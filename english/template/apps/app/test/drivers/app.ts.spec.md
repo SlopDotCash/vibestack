@@ -28,7 +28,7 @@ Runs `Said.use((said) => Ref.set(said, []))` through `Effect.as("refused" as con
 
 What the shell did with `input` from `by`: a refusal by the rules or the decoder is "refused", any other failure stays one.
 
-*Takes `_key: string`.*
+*Takes `_key` (`string`), `input`, and optional `by`.*
 
 Runs `(by === "Linked" ? linked : typed)(input)` through `Effect.flatMap(({ out }) => Said.use((said) => Ref.set(said, ou… → Effect.catchTags({ Rejected: refused, NotAnEvent: refused })`.
 
@@ -56,6 +56,6 @@ One greeter, so one key; the initial greeter is the empty store.
 
 *Returns `Options<any>`.*
 
-Computes `options` as `{ keys: ["greeter"], view: (g) => g.count === 0 ? null : g }`.
+Sets `options` to `{ keys: ["greeter"], view: (g) => g.count === 0 ? null : g }`.
 
 *Source: [app.ts:31](../../../../../../template/apps/app/test/drivers/app.ts#L31)*

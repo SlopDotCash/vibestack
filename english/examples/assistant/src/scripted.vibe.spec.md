@@ -12,15 +12,15 @@
 
 Says each of `answers` once, in order, then stops answering.
 
-*Takes `answers: ReadonlyArray<unknown>`.*
+*Takes `answers` (`ReadonlyArray<unknown>`).*
 
-Computes `left` as `[...answers]`, then returns the result of `Layer.succeed(Model, { choose() { return $gen(function* () { if (left.length === 0) ret…`.
+Sets `left` to `[...answers]`, then returns the result of `Layer.succeed(Model, { choose() { return $gen(function* () { if (left.length === 0) ret…`.
 
 *Source: [scripted.vibe:6–14](../../../../examples/assistant/src/scripted.vibe#L6-L14)*
 
 ### `scriptedWorld(scene)`
 
-*Takes `scene: Scene`.*
+*Takes `scene` (`Scene`).*
 
 Returns the result of `Layer.succeed(World, { page: () => sync(() => scene.page), bill() { return $gen(functio…`.
 

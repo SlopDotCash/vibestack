@@ -16,9 +16,9 @@ Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60
 
 *Source: [profile.ts:4–7](../../../../../packages/vibestack/src/testing/profile.ts#L4-L7)*
 
-### `profile(name)`
+### `profile(name?)`
 
-*Takes `name: TestProfile`; returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.*
+*Takes optional `name` (`TestProfile`); returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.*
 
 Returns `profiles[name]`.
 

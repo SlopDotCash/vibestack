@@ -4,7 +4,7 @@
 
 ## Types & Contracts
 
-- **`SpinnerProps`** *(type)* — Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive t… · [Spinner.tsx:10–14](../../../../../../template/packages/ui/src/components/Spinner.tsx#L10-L14)
+- **`SpinnerProps`** *(type)* — Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive technology. */ label?: string; } · [Spinner.tsx:10–14](../../../../../../template/packages/ui/src/components/Spinner.tsx#L10-L14)
 
 ## Behavior
 
@@ -14,12 +14,12 @@ Calls `cva("animate-spin motion-reduce:animate-none", { variants: { size: { sm: 
 
 *Source: [Spinner.tsx:5–8](../../../../../../template/packages/ui/src/components/Spinner.tsx#L5-L8)*
 
-### `Spinner({ size, label = "Loading", clas…)`
+### `Spinner(size, label?, className, props)`
 
 A turning ring for work whose length is unknown.
 
-*Takes `{ size, label = "Loading", clas…: SpinnerProps`.*
+*Accepts props `size`, optional `label`, `className`, and `props`.*
 
-Computes `hidden` as `props["aria-hidden"] === true || props["aria-hidden"] === "true"`, then returns `<svg role={hidden ? undefined : "status"} aria-label={hidden ? undefined : label} viewBox…`.
+Sets `hidden` to `props["aria-hidden"] === true || props["aria-hidden"] === "true"`, then renders a `<svg>` view.
 
 *Source: [Spinner.tsx:17–35](../../../../../../template/packages/ui/src/components/Spinner.tsx#L17-L35)*

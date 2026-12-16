@@ -6,7 +6,7 @@
 
 - **`NativeMode`** *(type)* — "capacitor" | "tauri" | "uniffi" | "web" · [device-native.ts:9](../../../../packages/vibestack/src/device-native.ts#L9)
 - **`NativePlatform`** *(type)* — "ios" | "android" | "desktop" · [device-native.ts:10](../../../../packages/vibestack/src/device-native.ts#L10)
-- **`NativeDeviceErrorCode`** *(type)* — | "NO_CONFIG" | "UNSUPPORTED_OS" | "EXPOSURE_REFUSED" | "UNSUPPORTED_MODE" | "COMMAND_FAILED" | "INVALID_OPTION" · [device-native.ts:11–17](../../../../packages/vibestack/src/device-native.ts#L11-L17)
+- **`NativeDeviceErrorCode`** *(type)* — "NO_CONFIG" | "UNSUPPORTED_OS" | "EXPOSURE_REFUSED" | "UNSUPPORTED_MODE" | "COMMAND_FAILED" | "INVALID_OPTION" · [device-native.ts:11–17](../../../../packages/vibestack/src/device-native.ts#L11-L17)
 - **`NativeDeviceError`** *(class)* — extends Error · [device-native.ts:19–27](../../../../packages/vibestack/src/device-native.ts#L19-L27)
 - **`NativeCommandStep`** *(interface)* — readonly `label: string`, readonly `command: string`, readonly `args: readonly string[]`, readonly `cwd: string`, readonly `env?: Readonly<Record<string, string>>`, readonly `shell: false` · [device-native.ts:29–36](../../../../packages/vibestack/src/device-native.ts#L29-L36)
 - **`NativeDevicePlan`** *(interface)* — readonly `mode: Exclude<NativeMode, "web">`, readonly `platform: NativePlatform`, readonly `appDir: string`, readonly `serverUrl?: string`, readonly `steps: readonly NativeCommandStep[]`, readonly `ephemeralConfigPath?: string`, readonly `ephemeralConfig?: Readonly<Record<string, unknown>>`, readonly `depsHash?: string`, readonly `depsHashPath?: string`, readonly `warning?: string` · [device-native.ts:38–49](../../../../packages/vibestack/src/device-native.ts#L38-L49)
@@ -29,13 +29,13 @@ What serving the app on this computer's networks lets others do.
 
 *Returns `"Anyone on this network can open this server and read the project's files through it while it runs."`.*
 
-Computes `EXPOSURE` as `"Anyone on this network can open this server and read the project's files through i…`.
+Sets `EXPOSURE` to `"Anyone on this network can open this server and read the project's files through i…`.
 
 *Source: [device-native.ts:7](../../../../packages/vibestack/src/device-native.ts#L7)*
 
 ### `isFile(filePath)`
 
-*Takes `filePath: string`; returns `boolean`.*
+*Takes `filePath` (`string`); returns `boolean`.*
 
 - Tries to returns the result of `fs.statSync(filePath).isFile()`; if that fails, returns `false`.
 
@@ -43,7 +43,7 @@ Computes `EXPOSURE` as `"Anyone on this network can open this server and read th
 
 ### `isDir(dirPath)`
 
-*Takes `dirPath: string`; returns `boolean`.*
+*Takes `dirPath` (`string`); returns `boolean`.*
 
 - Tries to returns the result of `fs.statSync(dirPath).isDirectory()`; if that fails, returns `false`.
 
@@ -51,9 +51,9 @@ Computes `EXPOSURE` as `"Anyone on this network can open this server and read th
 
 ### `findCapacitorConfig(appDir)`
 
-*Takes `appDir: string`; returns `string | undefined`.*
+*Takes `appDir` (`string`); returns `string | undefined`.*
 
-- **For const name of CAPACITOR_CONFIG_FILES:**
+- **For each `name` in `CAPACITOR_CONFIG_FILES`:**
   - Calls `path.join(appDir, name)` (as `candidate`).
   - Returns `candidate` if `isFile(candidate)`.
 - Returns `undefined`.
@@ -62,9 +62,9 @@ Computes `EXPOSURE` as `"Anyone on this network can open this server and read th
 
 ### `findTauriConfig(appDir)`
 
-*Takes `appDir: string`; returns `string | undefined`.*
+*Takes `appDir` (`string`); returns `string | undefined`.*
 
-- **For const rel of [path.join("src-tauri", "tauri.conf.json"), "taur…:**
+- **For each `rel` in `[path.join("src-tauri", "tauri.conf.json"), "tauri.conf.jso…`:**
   - Calls `path.join(appDir, rel)` (as `candidate`).
   - Returns `candidate` if `isFile(candidate)`.
 - Returns `undefined`.
@@ -73,7 +73,7 @@ Computes `EXPOSURE` as `"Anyone on this network can open this server and read th
 
 ### `hasUdlInSrc(dir)`
 
-*Takes `dir: string`; returns `boolean`.*
+*Takes `dir` (`string`); returns `boolean`.*
 
 - Calls `path.join(dir, "src")` (as `srcDir`).
 - Returns `false` if `!isDir(srcDir)`.
@@ -83,7 +83,7 @@ Computes `EXPOSURE` as `"Anyone on this network can open this server and read th
 
 ### `readCargoTomlText(dir)`
 
-*Takes `dir: string`; returns `string | undefined`.*
+*Takes `dir` (`string`); returns `string | undefined`.*
 
 - Calls `path.join(dir, "Cargo.toml")` (as `cargoToml`).
 - Returns `undefined` if `!isFile(cargoToml)`.
@@ -93,7 +93,7 @@ Computes `EXPOSURE` as `"Anyone on this network can open this server and read th
 
 ### `cargoHasPackageSection(dir)`
 
-*Takes `dir: string`; returns `boolean`.*
+*Takes `dir` (`string`); returns `boolean`.*
 
 Calls `readCargoTomlText(dir)` (as `text`), then returns the result of `Boolean(text && /^\s*\[package\]/m.test(text))`.
 
@@ -101,7 +101,7 @@ Calls `readCargoTomlText(dir)` (as `text`), then returns the result of `Boolean(
 
 ### `cargoHasUniffiDep(dir)`
 
-*Takes `dir: string`; returns `boolean`.*
+*Takes `dir` (`string`); returns `boolean`.*
 
 Calls `readCargoTomlText(dir)` (as `text`), then returns the result of `Boolean(text && /^\s*uniffi\s*=/m.test(text))`.
 
@@ -109,15 +109,15 @@ Calls `readCargoTomlText(dir)` (as `text`), then returns the result of `Boolean(
 
 ### `cargoHasUniffiFeature(dir)`
 
-*Takes `dir: string`; returns `boolean`.*
+*Takes `dir` (`string`); returns `boolean`.*
 
-Calls `readCargoTomlText(dir)` (as `text`), returns `false` if `text` is missing or false, computes `featuresBlock` as `/\[features\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`, and returns the result of `Boolean(featuresBlock && /^\s*uniffi\s*=/m.test(featuresBlock))`.
+Calls `readCargoTomlText(dir)` (as `text`), returns `false` if `text` is missing or false, sets `featuresBlock` to `/\[features\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`, and returns the result of `Boolean(featuresBlock && /^\s*uniffi\s*=/m.test(featuresBlock))`.
 
 *Source: [device-native.ts:204–209](../../../../packages/vibestack/src/device-native.ts#L204-L209)*
 
 ### `resolveUniffiTargetBase(crateDir, appDir)`
 
-*Takes `crateDir: string`, `appDir: string`; returns `string`.*
+*Takes `crateDir` (`string`) and `appDir` (`string`); returns `string`.*
 
 - Calls `process.env.CARGO_TARGET_DIR?.trim()` (as `envTarget`).
 - Returns `path.isAbsolute(envTarget) ? envTarget : (path.relative(crateDir, path.resolve(crateDir, …` if `envTarget`.
@@ -130,23 +130,23 @@ Calls `readCargoTomlText(dir)` (as `text`), returns `false` if `text` is missing
 
 ### `findUniffiCrateDir(appDir)`
 
-*Takes `appDir: string`; returns `string | undefined`.*
+*Takes `appDir` (`string`); returns `string | undefined`.*
 
 - Calls `isFile(path.join(appDir, "uniffi.toml"))` (as `hasRootToml`).
 - Returns `appDir` if `hasUdlInSrc(appDir)` or `hasRootToml` and `cargoHasPackageSection(appDir)`.
 - Calls `path.join(appDir, "crates")` (as `cratesDir`).
 - **If** `isDir(cratesDir)`:
-  - Computes `entries` as `undefined`.
+  - Sets `entries` to `undefined`.
   - Tries to updates `entries = fs.readdirSync(cratesDir, { withFileTypes: true })`; if that fails, updates `entries = []`.
   - Calls `entries.filter((entry) => entry.isDirectory()).sort((a, b) => a.name.localeCompare(b.na…` (as `sorted`).
-  - **For const entry of sorted:**
+  - **For each `entry` in `sorted`:**
     - Calls `path.join(cratesDir, entry.name)` (as `crateDir`).
     - Returns `crateDir` if `isFile(path.join(crateDir, "uniffi.toml"))` or `hasUdlInSrc(crateDir)`.
   - **If** `hasRootToml`:
-    - **For const entry of sorted:**
+    - **For each `entry` in `sorted`:**
       - Calls `path.join(cratesDir, entry.name)` (as `crateDir`).
       - Returns `crateDir` if `cargoHasUniffiDep(crateDir)`.
-    - **For const entry of sorted:**
+    - **For each `entry` in `sorted`:**
       - Calls `path.join(cratesDir, entry.name)` (as `crateDir`).
       - Returns `crateDir` if `cargoHasPackageSection(crateDir)`.
 - Returns `appDir` if `hasRootToml`.
@@ -156,7 +156,7 @@ Calls `readCargoTomlText(dir)` (as `text`), returns `false` if `text` is missing
 
 ### `readJsonObject(filePath)`
 
-*Takes `filePath: string`; returns `Record<string, unknown> | undefined`.*
+*Takes `filePath` (`string`); returns `Record<string, unknown> | undefined`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(filePath, "utf8"))` (as `parsed`).
@@ -168,17 +168,17 @@ Calls `readCargoTomlText(dir)` (as `text`), returns `false` if `text` is missing
 
 ### `readCargoLibName(crateDir)`
 
-*Takes `crateDir: string`; returns `string | undefined`.*
+*Takes `crateDir` (`string`); returns `string | undefined`.*
 
 - Calls `path.join(crateDir, "Cargo.toml")` (as `cargoToml`).
 - Returns `undefined` if `!isFile(cargoToml)`.
 - **Tries the following:**
   - Calls `fs.readFileSync(cargoToml, "utf8")` (as `text`).
-  - Computes `libBlock` as `/\[lib\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
-  - Computes `libName` as `libBlock ? /^\s*name\s*=\s*"([^"]+)"/m.exec(libBlock)?.[1] : undefined`.
+  - Sets `libBlock` to `/\[lib\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
+  - Sets `libName` to `libBlock ? /^\s*name\s*=\s*"([^"]+)"/m.exec(libBlock)?.[1] : undefined`.
   - If `libName`, returns the result of `libName.replaceAll("-", "_")`.
-  - Computes `pkgBlock` as `/\[package\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
-  - Computes `pkgName` as `pkgBlock ? /^\s*name\s*=\s*"([^"]+)"/m.exec(pkgBlock)?.[1] : undefined`.
+  - Sets `pkgBlock` to `/\[package\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
+  - Sets `pkgName` to `pkgBlock ? /^\s*name\s*=\s*"([^"]+)"/m.exec(pkgBlock)?.[1] : undefined`.
   - Returns `pkgName ? pkgName.replaceAll("-", "_") : undefined`.
   **On failure:**
     - Returns `undefined`.
@@ -187,7 +187,7 @@ Calls `readCargoTomlText(dir)` (as `text`), returns `false` if `text` is missing
 
 ### `normalizeHost(raw)`
 
-*Takes `raw: string`; returns `string`.*
+*Takes `raw` (`string`); returns `string`.*
 
 Returns the result of `raw.trim().replace(/^\[(.*)\]$/, "$1").toLowerCase()`.
 
@@ -195,7 +195,7 @@ Returns the result of `raw.trim().replace(/^\[(.*)\]$/, "$1").toLowerCase()`.
 
 ### `isLoopbackHost(host)`
 
-*Takes `host: string`; returns `boolean`.*
+*Takes `host` (`string`); returns `boolean`.*
 
 Calls `normalizeHost(host)` (as `normalized`), then returns `normalized === "localhost" || normalized === "::1" || /^127(?:\.\d{1,3}){3}$/.test(normal…`.
 
@@ -203,7 +203,7 @@ Calls `normalizeHost(host)` (as `normalized`), then returns `normalized === "loc
 
 ### `detectNativeMode(appDir)`
 
-*Takes `appDir: string`; returns `NativeMode`.*
+*Takes `appDir` (`string`); returns `NativeMode`.*
 
 - Calls `path.resolve(appDir)` (as `resolved`).
 - Returns `"capacitor"` if `findCapacitorConfig(resolved)` is not `undefined`.
@@ -215,7 +215,7 @@ Calls `normalizeHost(host)` (as `normalized`), then returns `normalized === "loc
 
 ### `isCapacitorPluginDep(name)`
 
-*Takes `name: string`; returns `boolean`.*
+*Takes `name` (`string`); returns `boolean`.*
 
 Returns `name.startsWith("@capacitor/") || name.startsWith("@capacitor-community/") || name.starts…`.
 
@@ -223,14 +223,14 @@ Returns `name.startsWith("@capacitor/") || name.startsWith("@capacitor-community
 
 ### `capacitorDepsHash(appDir)`
 
-*Takes `appDir: string`; returns `string`.*
+*Takes `appDir` (`string`); returns `string`.*
 
 - Calls `readJsonObject(path.join(path.resolve(appDir), "package.json"))` (as `pkg`).
-- Computes `entries` as `new Map<string, string>()`.
-- **For const field of ["dependencies", "devDependencies", "optionalDepe…:**
-  - Computes `section` as `pkg?.[field]`.
-  - If `section` is not an object or `section` is null or `Array.isArray(section)`, reads `continue;`.
-  - **For const [dep, version] of Object.entries(section as Record<string, unknown>):**
+- Sets `entries` to `new Map<string, string>()`.
+- **For each `field` in `["dependencies", "devDependencies", "optionalDependencies",…`:**
+  - Sets `section` to `pkg?.[field]`.
+  - If `section` is not an object or `section` is null or `Array.isArray(section)`, skips to the next iteration.
+  - **For each `[dep, version]` in `Object.entries(section as Record<string, unknown>)`:**
     - If `isCapacitorPluginDep(dep)` and `version` is a string, updates `Stores ``${field}:${dep}`` → `version` in `entries``.
 - Calls `[...entries.entries()].sort(([a], [b]) => a.localeCompare(b))` (as `canonical`).
 - Returns the result of `crypto.createHash("sha256").update(JSON.stringify(canonical)).digest("hex")`.
@@ -239,7 +239,7 @@ Returns `name.startsWith("@capacitor/") || name.startsWith("@capacitor-community
 
 ### `readCachedHash(hashPath)`
 
-*Takes `hashPath: string`; returns `string | undefined`.*
+*Takes `hashPath` (`string`); returns `string | undefined`.*
 
 - Tries to returns `fs.readFileSync(hashPath, "utf8").trim() || undefined`; if that fails, returns `undefined`.
 
@@ -247,44 +247,44 @@ Returns `name.startsWith("@capacitor/") || name.startsWith("@capacitor-community
 
 ### `planCapacitorDev(opts)`
 
-*Takes `opts: CapacitorDevOptions`; returns `NativeDevicePlan`.*
+*Takes `opts` (`CapacitorDevOptions`); returns `NativeDevicePlan`.*
 
 - Calls `path.resolve(opts.appDir)` (as `appDir`).
 - Calls `findCapacitorConfig(appDir)` (as `configFile`).
 - Throws `NativeDeviceError` if `configFile` is missing.
-- Computes `runtimePlatform` as `opts.runtimePlatform ?? process.platform`.
+- Sets `runtimePlatform` to `opts.runtimePlatform ?? process.platform`.
 - Throws `NativeDeviceError` if `opts.platform` is "ios" and `runtimePlatform` is not "darwin".
-- Computes `parsedUrl` as `undefined`.
+- Sets `parsedUrl` to `undefined`.
 - Tries to updates `parsedUrl = new URL(opts.serverUrl)`; if that fails, throws `NativeDeviceError`.
 - Throws `NativeDeviceError` if `parsedUrl.protocol` is not "http:" and `parsedUrl.protocol` is not "https:".
-- Computes `checkedHosts` as `[parsedUrl.hostname, ...(opts.host !== undefined ? [opts.host] : [])]`.
-- Calls `checkedHosts.find((candidate) => !isLoopbackHost(candidate))` (as `exposedHost`).
+- Sets `checkedHosts` to `[parsedUrl.hostname, ...(opts.host !== undefined ? [opts.host] : [])]`.
+- Finds the matching item in `checkedHosts` ((candidate) => !isLoopbackHost(candidate)) (as `exposedHost`).
 - Throws `NativeDeviceError` if `exposedHost` is present and `opts.allowExposure` is not `true`.
 - Calls `path.resolve(opts.cacheDir ?? path.join(appDir, ".cache"))` (as `cacheDir`).
 - Calls `path.join(cacheDir, EPHEMERAL_CAP_CONFIG)` (as `ephemeralConfigPath`).
-- Computes `baseConfig` as `configFile.endsWith(".json") ? (readJsonObject(configFile) ?? {}) : {}`.
-- Computes `existingServer` as `typeof baseConfig.server === "object" && baseConfig.server !== null && !Array.isArr…`.
-- Computes `ephemeralConfig` as `{ ...baseConfig, server: { ...existingServer, url: opts.serverUrl, cleartext: true,…`.
+- Sets `baseConfig` to `(readJsonObject(configFile) ?? {})` when `configFile` ends with `".json"`, otherwise `{}`.
+- Sets `existingServer` to `typeof baseConfig.server === "object" && baseConfig.server !== null && !Array.isArr…`.
+- Sets `ephemeralConfig` to `{ ...baseConfig, server: { ...existingServer, url: opts.serverUrl, cleartext: true,…`.
 - Calls `capacitorDepsHash(appDir)` (as `depsHash`).
 - Calls `path.join(cacheDir, CAP_DEPS_HASH_FILE)` (as `depsHashPath`).
 - Calls `readCachedHash(depsHashPath)` (as `previousHash`).
-- Computes `needsSync` as `previousHash === undefined || previousHash !== depsHash`.
-- Computes `capBin` as `opts.capBin ?? "cap"`.
-- Computes `stepEnv` as `{ VIBESTACK_CAP_DEV_URL: opts.serverUrl, VIBESTACK_CAP_DEV_CONFIG: ephemeralConfigP…`.
-- Computes `syncOrCopyStep` as `{ label: needsSync ? `capacitor sync (${opts.platform})` : `capacitor copy (${opts.…`.
-- Computes `runArgs` as `["run", opts.platform, "--no-sync", ...(opts.target ? ["--target", opts.target] : […`.
-- Computes `runStep` as `{ label: `capacitor run (${opts.platform})`, command: capBin, args: runArgs, cwd: a…`.
+- Sets `needsSync` to `previousHash === undefined || previousHash !== depsHash`.
+- Sets `capBin` to `opts.capBin ?? "cap"`.
+- Sets `stepEnv` to `{ VIBESTACK_CAP_DEV_URL: opts.serverUrl, VIBESTACK_CAP_DEV_CONFIG: ephemeralConfigP…`.
+- Sets `syncOrCopyStep` to `{ label: needsSync ? `capacitor sync (${opts.platform})` : `capacitor copy (${opts.…`.
+- Sets `runArgs` to `["run", opts.platform, "--no-sync", ...(opts.target ? ["--target", opts.target] : […`.
+- Sets `runStep` to `{ label: `capacitor run (${opts.platform})`, command: capBin, args: runArgs, cwd: a…`.
 - Returns `{ mode: "capacitor", platform: opts.platform, appDir, serverUrl: opts.serverUrl, steps: […`.
 
 *Source: [device-native.ts:334–425](../../../../packages/vibestack/src/device-native.ts#L334-L425)*
 
 ### `requireTauriContext(rawAppDir, rawPlatform, rawRuntimePlatform, iosMessage)`
 
-*Takes `rawAppDir: string`, `rawPlatform: NativePlatform | undefined`, `rawRuntimePlatform: NodeJS.Platform | undefined`, `iosMessage: string`; returns `{ appDir: string; platform: NativePlatform; }`.*
+*Takes `rawAppDir` (`string`), `rawPlatform` (`NativePlatform | undefined`), `rawRuntimePlatform` (`NodeJS.Platform | undefined`), and `iosMessage` (`string`); returns `{ appDir: string; platform: NativePlatform; }`.*
 
 - Calls `path.resolve(rawAppDir)` (as `appDir`).
 - Throws `NativeDeviceError` if `findTauriConfig(appDir)` is `undefined`.
-- Computes `platform` as `rawPlatform ?? "desktop"`.
+- Sets `platform` to `rawPlatform ?? "desktop"`.
 - Throws `NativeDeviceError` (`"UNSUPPORTED_OS", iosMessage`) if `platform` is "ios" and `(rawRuntimePlatform ?? process.platform)` is not "darwin".
 - Returns `{ appDir, platform }`.
 
@@ -292,20 +292,20 @@ Returns `name.startsWith("@capacitor/") || name.startsWith("@capacitor-community
 
 ### `requireUniffiContext(rawAppDir, rawCrateDir, platform, rawRuntimePlatform, rawLibraryName, iosMessage)`
 
-*Takes `rawAppDir: string`, `rawCrateDir: string | undefined`, `platform: "ios" | "android"`, `rawRuntimePlatform: NodeJS.Platform | undefined`, `rawLibraryName: string | undefined`, `iosMessage: string`; returns `{ appDir: string; detectedCrateDir: string; libName: string; }`.*
+*Takes `rawAppDir` (`string`), `rawCrateDir` (`string | undefined`), `platform` (`"ios" | "android"`), `rawRuntimePlatform` (`NodeJS.Platform | undefined`), `rawLibraryName` (`string | undefined`), and `iosMessage` (`string`); returns `{ appDir: string; detectedCrateDir: string; libName: string; }`.*
 
 - Calls `path.resolve(rawAppDir)` (as `appDir`).
-- Computes `detectedCrateDir` as `rawCrateDir ? path.resolve(appDir, rawCrateDir) : findUniffiCrateDir(appDir)`.
+- Sets `detectedCrateDir` to `path.resolve(appDir, rawCrateDir)` when `rawCrateDir`, otherwise `findUniffiCrateDir(appDir)`.
 - Throws `NativeDeviceError` if `detectedCrateDir` is missing.
 - Throws `NativeDeviceError` (`"UNSUPPORTED_OS", iosMessage`) if `platform` is "ios" and `(rawRuntimePlatform ?? process.platform)` is not "darwin".
-- Computes `libName` as `rawLibraryName ?? readCargoLibName(detectedCrateDir) ?? "core"`.
+- Sets `libName` to `rawLibraryName ?? readCargoLibName(detectedCrateDir) ?? "core"`.
 - Returns `{ appDir, detectedCrateDir, libName }`.
 
 *Source: [device-native.ts:444–465](../../../../packages/vibestack/src/device-native.ts#L444-L465)*
 
 ### `uniffiAndroidDirs(appDir)`
 
-*Takes `appDir: string`; returns `{ androidDir: string; jniLibsDir: string; kotlinOutDir: string; }`.*
+*Takes `appDir` (`string`); returns `{ androidDir: string; jniLibsDir: string; kotlinOutDir: string; }`.*
 
 Calls `path.join(appDir, "android")` (as `androidDir`), then returns `{ androidDir, jniLibsDir: path.join(androidDir, "app", "src", "main", "jniLibs"), kotlinO…`.
 
@@ -313,7 +313,7 @@ Calls `path.join(appDir, "android")` (as `androidDir`), then returns `{ androidD
 
 ### `uniffiBindgenStep(label, cargoBin, detectedCrateDir, libraryPath, language, outDir)`
 
-*Takes `label: string`, `cargoBin: string`, `detectedCrateDir: string`, `libraryPath: string`, `language: "swift" | "kotlin"`, `outDir: string`; returns `NativeCommandStep`.*
+*Takes `label` (`string`), `cargoBin` (`string`), `detectedCrateDir` (`string`), `libraryPath` (`string`), `language` (`"swift" | "kotlin"`), and `outDir` (`string`); returns `NativeCommandStep`.*
 
 Returns `{ label, command: cargoBin, args: ["run", "--bin", "uniffi-bindgen", "--", "generate", "-…`.
 
@@ -321,95 +321,95 @@ Returns `{ label, command: cargoBin, args: ["run", "--bin", "uniffi-bindgen", "-
 
 ### `planTauriDev(opts)`
 
-*Takes `opts: TauriDevOptions`; returns `NativeDevicePlan`.*
+*Takes `opts` (`TauriDevOptions`); returns `NativeDevicePlan`.*
 
 - Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios req…` (as `{ appDir, platform }`).
-- Computes `cargoBin` as `opts.cargoBin ?? "cargo"`.
-- Computes `adbBin` as `opts.adbBin ?? "adb"`.
-- Computes `steps` as `[]`.
+- Sets `cargoBin` to `opts.cargoBin ?? "cargo"`.
+- Sets `adbBin` to `opts.adbBin ?? "adb"`.
+- Sets `steps` to `[]`.
 - **If** `platform` is "desktop":
-  - Calls `steps.push({ label: "tauri dev (desktop)", command: cargoBin, args: ["tauri", "dev"], c…`.
+  - Appends `{ label: "tauri dev (desktop)", command: cargoBin, args: ["…` to `steps`.
 - **Otherwise:**
   - **If** `platform` is "ios":
-    - Calls `steps.push({ label: "tauri ios dev", command: cargoBin, args: ["tauri", "ios", "dev", .…`.
+    - Appends `{ label: "tauri ios dev", command: cargoBin, args: ["tauri"…` to `steps`.
   - **Otherwise:**
-    - **For const port of opts.ports ?? []:**
-      - Calls `steps.push({ label: `adb reverse tcp:${String(port)}`, command: adbBin, args: [ ...(opt…`.
-    - Calls `steps.push({ label: "tauri android dev", command: cargoBin, args: ["tauri", "android", …`.
+    - **For each `port` in `opts.ports ?? []`:**
+      - Appends `{ label: `adb reverse tcp:${String(port)}`, command: adbBin…` to `steps`.
+    - Appends `{ label: "tauri android dev", command: cargoBin, args: ["ta…` to `steps`.
 - Returns `{ mode: "tauri", platform, appDir, steps, }`.
 
 *Source: [device-native.ts:493–551](../../../../packages/vibestack/src/device-native.ts#L493-L551)*
 
 ### `planUniffiDev(opts)`
 
-*Takes `opts: UniffiDevOptions`; returns `NativeDevicePlan`.*
+*Takes `opts` (`UniffiDevOptions`); returns `NativeDevicePlan`.*
 
 - Calls `requireUniffiContext( opts.appDir, opts.crateDir, opts.platform, opts.runtimePlatform, …` (as `{ appDir, detectedCrateDir, libName }`).
-- Computes `cargoBin` as `opts.cargoBin ?? "cargo"`.
-- Computes `adbBin` as `opts.adbBin ?? "adb"`.
-- Computes `featureArgs` as `cargoHasUniffiFeature(detectedCrateDir) ? ["--features", "uniffi"] : []`.
+- Sets `cargoBin` to `opts.cargoBin ?? "cargo"`.
+- Sets `adbBin` to `opts.adbBin ?? "adb"`.
+- Sets `featureArgs` to `["--features", "uniffi"]` when `cargoHasUniffiFeature(detectedCrateDir)`, otherwise `[]`.
 - Calls `resolveUniffiTargetBase(detectedCrateDir, appDir)` (as `targetBase`).
-- Computes `steps` as `[]`.
+- Sets `steps` to `[]`.
 - **If** `opts.platform` is "ios":
-  - Computes `scheme` as `opts.scheme ?? "App"`.
-  - Computes `bundleId` as `opts.bundleId ?? "dev.vibestack.app"`.
-  - Computes `simulator` as `opts.target ?? "booted"`.
+  - Sets `scheme` to `opts.scheme ?? "App"`.
+  - Sets `bundleId` to `opts.bundleId ?? "dev.vibestack.app"`.
+  - Sets `simulator` to `opts.target ?? "booted"`.
   - Calls `path.join(".cache", "ios-build")` (as `derivedData`).
-  - Computes `destination` as `simulator === "booted" ? "platform=iOS Simulator,name=iPhone 16" : `platform=iOS Si…`.
-  - Calls `steps.push( { label: "cargo build (ios-sim)", command: cargoBin, args: ["build", ...fea…`.
+  - Sets `destination` to `"platform=iOS Simulator,name=iPhone 16"` when `simulator` is "booted", otherwise ``platform=iOS Si…`.
+  - Appends `{ label: "cargo build (ios-sim)", command: cargoBin, args: …` to `steps`.
 - **Otherwise:**
   - Calls `uniffiAndroidDirs(appDir)` (as `{ androidDir, jniLibsDir, kotlinOutDir }`).
-  - Computes `activity` as `opts.androidActivity ?? "dev.vibestack.app/.MainActivity"`.
-  - Calls `steps.push( { label: "cargo ndk build (android)", command: cargoBin, args: ["ndk", "-t"…`.
+  - Sets `activity` to `opts.androidActivity ?? "dev.vibestack.app/.MainActivity"`.
+  - Appends `{ label: "cargo ndk build (android)", command: cargoBin, ar…` to `steps`.
 - Returns `{ mode: "uniffi", platform: opts.platform, appDir, steps, }`.
 
 *Source: [device-native.ts:553–671](../../../../packages/vibestack/src/device-native.ts#L553-L671)*
 
 ### `planCapacitorRelease(opts)`
 
-*Takes `opts: CapacitorReleaseOptions`; returns `NativeDevicePlan`.*
+*Takes `opts` (`CapacitorReleaseOptions`); returns `NativeDevicePlan`.*
 
 - Calls `path.resolve(opts.appDir)` (as `appDir`).
 - Throws `NativeDeviceError` if `findCapacitorConfig(appDir)` is `undefined`.
-- Computes `runtimePlatform` as `opts.runtimePlatform ?? process.platform`.
+- Sets `runtimePlatform` to `opts.runtimePlatform ?? process.platform`.
 - Throws `NativeDeviceError` if `opts.platform` is "ios" and `runtimePlatform` is not "darwin".
-- Computes `capBin` as `opts.capBin ?? "cap"`.
-- Computes `syncArgs` as `opts.platform ? ["sync", opts.platform] : ["sync"]`.
+- Sets `capBin` to `opts.capBin ?? "cap"`.
+- Sets `syncArgs` to `["sync", opts.platform]` when `opts.platform`, otherwise `["sync"]`.
 - Returns `{ mode: "capacitor", platform: opts.platform ?? "desktop", appDir, steps: [ { label: opts…`.
 
 *Source: [device-native.ts:680–709](../../../../packages/vibestack/src/device-native.ts#L680-L709)*
 
 ### `planTauriRelease(opts)`
 
-*Takes `opts: TauriReleaseOptions`; returns `NativeDevicePlan`.*
+*Takes `opts` (`TauriReleaseOptions`); returns `NativeDevicePlan`.*
 
-Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios rel…` (as `{ appDir, platform }`), computes `cargoBin` as `opts.cargoBin ?? "cargo"`, computes `args` as `platform === "desktop" ? ["tauri", "build"] : platform === "ios" ? ["tauri", "ios",…`, and returns `{ mode: "tauri", platform, appDir, steps: [ { label: `tauri ${platform === "desktop" ? "b…`.
+Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios rel…` (as `{ appDir, platform }`), sets `cargoBin` to `opts.cargoBin ?? "cargo"`, sets `args` to `["tauri", "build"]` when `platform` is "desktop", otherwise `platform === "ios" ? ["tauri", "ios",…`, and returns `{ mode: "tauri", platform, appDir, steps: [ { label: `tauri ${platform === "desktop" ? "b…`.
 
 *Source: [device-native.ts:718–743](../../../../packages/vibestack/src/device-native.ts#L718-L743)*
 
 ### `planUniffiRelease(opts)`
 
-*Takes `opts: UniffiReleaseOptions`; returns `NativeDevicePlan`.*
+*Takes `opts` (`UniffiReleaseOptions`); returns `NativeDevicePlan`.*
 
 - Calls `requireUniffiContext( opts.appDir, opts.crateDir, opts.platform, opts.runtimePlatform, …` (as `{ appDir, detectedCrateDir, libName }`).
-- Computes `cargoBin` as `opts.cargoBin ?? "cargo"`.
+- Sets `cargoBin` to `opts.cargoBin ?? "cargo"`.
 - Calls `resolveUniffiTargetBase(detectedCrateDir, appDir)` (as `targetBase`).
-- Computes `steps` as `[]`.
+- Sets `steps` to `[]`.
 - **If** `opts.platform` is "ios":
   - Calls `path.join(targetBase, "aarch64-apple-ios", "release", `lib${libName}.a`)` (as `deviceLib`).
   - Calls `path.join(targetBase, "aarch64-apple-ios-sim", "release", `lib${libName}.a`)` (as `simLib`).
   - Calls `path.join(appDir, "ios", "Generated")` (as `headersDir`).
-  - Calls `steps.push( { label: "cargo build --release (ios)", command: cargoBin, args: ["build", …`.
+  - Appends `{ label: "cargo build --release (ios)", command: cargoBin, …` to `steps`.
 - **Otherwise:**
   - Calls `uniffiAndroidDirs(appDir)` (as `{ androidDir, jniLibsDir, kotlinOutDir }`).
-  - Calls `steps.push( { label: "cargo ndk build --release (android)", command: cargoBin, args: ["…`.
+  - Appends `{ label: "cargo ndk build --release (android)", command: ca…` to `steps`.
 - Returns `{ mode: "uniffi", platform: opts.platform, appDir, steps, }`.
 
 *Source: [device-native.ts:754–825](../../../../packages/vibestack/src/device-native.ts#L754-L825)*
 
 ### `execNativeStep(step)`
 
-*Takes `step: NativeCommandStep`; returns `Promise<Omit<NativeStepResult, "step">>`.*
+*Takes `step` (`NativeCommandStep`); returns `Promise<Omit<NativeStepResult, "step">>`.*
 
 Returns `new Promise((resolve) => { execFile( step.command, step.args, { cwd: step.cwd, env: step.…`.
 
@@ -417,7 +417,7 @@ Returns `new Promise((resolve) => { execFile( step.command, step.args, { cwd: st
 
 ### `removeFileQuietly(filePath)`
 
-*Takes `filePath: string`; returns `boolean`.*
+*Takes `filePath` (`string`); returns `boolean`.*
 
 - **Tries the following:**
   - Returns `false` if `!fs.existsSync(filePath)`.
@@ -430,11 +430,11 @@ Returns `new Promise((resolve) => { execFile( step.command, step.args, { cwd: st
 
 ### `runNativeDevice(opts)`
 
-*Takes `opts: NativeRunOptions`; asynchronously returns `Promise<NativeRunResult>`.*
+*Takes `opts` (`NativeRunOptions`); asynchronously returns `Promise<NativeRunResult>`.*
 
-- Computes `mode` as `opts.mode ?? detectNativeMode(opts.appDir)`.
+- Sets `mode` to `opts.mode ?? detectNativeMode(opts.appDir)`.
 - Throws `NativeDeviceError` if `mode` is "web".
-- Computes `plan` as `undefined`.
+- Sets `plan` to `undefined`.
 - **If** `mode` is "capacitor":
   - Throws `NativeDeviceError` if `opts.platform` is not "ios" and `opts.platform` is not "android".
   - Throws `NativeDeviceError` if `opts.serverUrl` is missing or false.
@@ -445,28 +445,28 @@ Returns `new Promise((resolve) => { execFile( step.command, step.args, { cwd: st
   - **Otherwise:**
     - Throws `NativeDeviceError` if `opts.platform` is not "ios" and `opts.platform` is not "android".
     - Updates `plan = planUniffiDev({ appDir: opts.appDir, platform: opts.platfor…`.
-- Computes `execute` as `opts.executor ?? execNativeStep`.
-- Computes `ephemeralPath` as `plan.ephemeralConfigPath`.
-- Computes `cleanedEphemeralConfig` as `false`.
-- Computes `cleanupEphemeral` as `() => { if (ephemeralPath !== undefined && removeFileQuietly(ephemeralPath)) { clea…`.
-- Computes `onSignal` as `() => { cleanupEphemeral(); }`.
+- Sets `execute` to `opts.executor ?? execNativeStep`.
+- Sets `ephemeralPath` to `plan.ephemeralConfigPath`.
+- Sets `cleanedEphemeralConfig` to `false`.
+- Sets `cleanupEphemeral` to `() => { if (ephemeralPath !== undefined && removeFileQuietly(ephemeralPath)) { clea…`.
+- Sets `onSignal` to `() => { cleanupEphemeral(); }`.
 - **If** `ephemeralPath` is present and `plan.ephemeralConfig` is present:
   - Calls `fs.mkdirSync(path.dirname(ephemeralPath), { recursive: true })`.
   - Calls `fs.writeFileSync(ephemeralPath, `${JSON.stringify(plan.ephemeralConfig, null, 2)}\n`, "…`.
-  - **For const signal of CLEANUP_SIGNALS:**
+  - **For each `signal` in `CLEANUP_SIGNALS`:**
     - Calls `process.once(signal, onSignal)`.
-- Computes `results` as `[]`.
+- Sets `results` to `[]`.
 - **Runs with guaranteed cleanup:**
-  - **For const step of plan.steps:**
+  - **For each `step` in `plan.steps`:**
     - Awaits `execute(step)` (as `outcome`).
-    - Computes `stepResult` as `{ step, ...outcome }`.
-    - Calls `results.push(stepResult)`.
+    - Sets `stepResult` to `{ step, ...outcome }`.
+    - Appends `stepResult` to `results`.
     - Throws `NativeDeviceError` if `outcome.ok` is missing or false.
   - **If** `plan.depsHash` is present and `plan.depsHashPath` is present:
     - Calls `fs.mkdirSync(path.dirname(plan.depsHashPath), { recursive: true })`.
     - Calls `fs.writeFileSync(plan.depsHashPath, `${plan.depsHash}\n`, "utf8")`.
   **Always afterwards:**
-    - **For const signal of CLEANUP_SIGNALS:**
+    - **For each `signal` in `CLEANUP_SIGNALS`:**
       - Calls `process.off(signal, onSignal)`.
     - Calls `cleanupEphemeral()`.
 - Returns `{ mode: plan.mode, platform: plan.platform, plan, results, cleanedEphemeralConfig, }`.

@@ -8,9 +8,9 @@
 
 ## Behavior
 
-### `runEmulate({ flags, positionals }, ctx)`
+### `runEmulate(flags, positionals, ctx)`
 
-*Takes `{ flags, positionals }: { readonly flags: EmulateFlags; readonly positi…`, `ctx: CliContext`; asynchronously returns `Promise<CommandResult>`.*
+*Accepts props `flags` (`EmulateFlags`), `positionals` (`readonly string[]`), and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
 
 Awaits `import("vibestack/emulate")` (as `{ runEmulateCommand }`), calls `buildDelegatedArgs({ positionals, strings: [ ["--manifest", flags.manifest], ["--servic…` (as `args`), and returns the result of `runDelegatedTool("emulate", positionals, args, ctx, runEmulateCommand)`.
 

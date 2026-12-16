@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<TextareaProps>`.*
 
-Computes `meta` as `{ args: { "aria-label": "Notes" }, }`.
+Sets `meta` to `{ args: { "aria-label": "Notes" }, }`.
 
 *Source: [Textarea.meta.tsx:4–6](../../../../../../template/packages/ui/src/components/Textarea.meta.tsx#L4-L6)*

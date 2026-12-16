@@ -17,15 +17,15 @@
 
 ### `hasBody(artifact)`
 
-*Takes `artifact: Artifact`; returns `boolean`.*
+*Takes `artifact` (`Artifact`); returns `boolean`.*
 
 Returns `"body" in artifact && artifact.body !== undefined`.
 
 *Source: [remote-cache.ts:13](../../../../packages/vibestack/src/remote-cache.ts#L13)*
 
-### `json(value, status)`
+### `json(value, status?)`
 
-*Takes `status: number`; returns `Response`.*
+*Takes `value` and optional `status` (`number`); returns `Response`.*
 
 Returns the result of `Response.json(value, { status, headers: { "Cache-Control": "no-store" } })`.
 
@@ -33,7 +33,7 @@ Returns the result of `Response.json(value, { status, headers: { "Cache-Control"
 
 ### `resolvePrefix(configured?)`
 
-*Takes `configured: string`; returns `string`.*
+*Takes optional `configured` (`string`); returns `string`.*
 
 - Calls `configured?.trim()` (as `trimmed`).
 - Returns `DEFAULT_PREFIX` if `trimmed` is missing or false.
@@ -43,9 +43,9 @@ Returns the result of `Response.json(value, { status, headers: { "Cache-Control"
 
 *Source: [remote-cache.ts:67–75](../../../../packages/vibestack/src/remote-cache.ts#L67-L75)*
 
-### `keyOf(hash, prefix, namespace)`
+### `keyOf(hash, prefix, namespace?)`
 
-*Takes `hash: string`, `prefix: string`, `namespace: string`; returns `string`.*
+*Takes `hash` (`string`), `prefix` (`string`), and optional `namespace` (`string`); returns `string`.*
 
 Throws `RequestError` (`400, "Invalid artifact hash"`) if `!HASH.test(hash)`, then returns `prefix + namespace + hash.toLowerCase()`.
 
@@ -55,7 +55,7 @@ Throws `RequestError` (`400, "Invalid artifact hash"`) if `!HASH.test(hash)`, th
 
 Where a role looks for an artifact, in order; a role writes only to the first.
 
-*Takes `hash: string`, `role: Role`, `prefix: string`; returns `string[]`.*
+*Takes `hash` (`string`), `role` (`Role`), and `prefix` (`string`); returns `string[]`.*
 
 Returns `role === "box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [keyOf(hash, prefix…`.
 
@@ -63,9 +63,9 @@ Returns `role === "box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [
 
 ### `first(keys, look)`
 
-*Takes `keys: readonly string[]`, `look: (key: string) => Promise<T | null>`; asynchronously returns `Promise<T | null>`.*
+*Takes `keys` (`readonly string[]`) and `look` (`(key: string) => Promise<T | null>`); asynchronously returns `Promise<T | null>`.*
 
-- **For const key of keys:**
+- **For each `key` in `keys`:**
   - Awaits `look(key)` (as `found`).
   - Returns `found` if `found`.
 - Returns `null`.
@@ -74,27 +74,27 @@ Returns `role === "box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [
 
 ### `equal(left, right)`
 
-*Takes `left: ArrayBuffer`, `right: ArrayBuffer`; returns `boolean`.*
+*Takes `left` (`ArrayBuffer`) and `right` (`ArrayBuffer`); returns `boolean`.*
 
-- Computes `a` as `new Uint8Array(left)`.
-- Computes `b` as `new Uint8Array(right)`.
+- Sets `a` to `new Uint8Array(left)`.
+- Sets `b` to `new Uint8Array(right)`.
 - Returns `false` if `a.length` is not `b.length`.
-- Computes `difference` as `0`.
+- Sets `difference` to `0`.
 - **For let i = 0; i < a.length; i++:**
   - Updates `difference |= a[i]! ^ b[i]!`.
 - Returns `difference === 0`.
 
 *Source: [remote-cache.ts:89–95](../../../../packages/vibestack/src/remote-cache.ts#L89-L95)*
 
-### `digestToken(value, cacheable)`
+### `digestToken(value, cacheable?)`
 
-*Takes `value: string`, `cacheable: boolean`; returns `Promise<ArrayBuffer>`.*
+*Takes `value` (`string`) and optional `cacheable` (`boolean`); returns `Promise<ArrayBuffer>`.*
 
 - If `cacheable` is missing or false, returns the result of `crypto.subtle.digest("SHA-256", TEXT_ENCODER.encode(value))`.
 - Calls `tokenDigestCache.get(value)` (as `promise`).
 - **If** `promise` is missing or false:
   - **If** `tokenDigestCache.size` is at least `16`:
-    - Computes `oldest` as `tokenDigestCache.keys().next().value`.
+    - Sets `oldest` to `tokenDigestCache.keys().next().value`.
     - If `oldest` is present, removes `oldest` from `tokenDigestCache`.
   - Calls `crypto.subtle.digest("SHA-256", TEXT_ENCODER.encode(value))` (as `created`).
   - Updates `promise = created`.
@@ -106,11 +106,11 @@ Returns `role === "box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [
 
 ### `authorize(request, env)`
 
-*Takes `request: Request`, `env: CacheEnvironment`; asynchronously returns `Promise<Role>`.*
+*Takes `request` (`Request`) and `env` (`CacheEnvironment`); asynchronously returns `Promise<Role>`.*
 
 - Throws `RequestError` if `!TOKEN.test(env.CACHE_READ_TOKEN ?? "")` or `!TOKEN.test(env.CACHE_WRITE_TOKEN ?? "")` or `env.CACHE_READ_TOKEN` is `env.CACHE_WRITE_TOKEN`.
-- Computes `box` as `TOKEN.test(env.CACHE_BOX_TOKEN ?? "") && env.CACHE_BOX_TOKEN !== env.CACHE_READ_TOK…`.
-- Computes `token` as `request.headers.get("Authorization")?.match(/^Bearer ([!-~]{32,512})$/)?.[1]`.
+- Sets `box` to `TOKEN.test(env.CACHE_BOX_TOKEN ?? "") && env.CACHE_BOX_TOKEN !== env.CACHE_READ_TOK…`.
+- Sets `token` to `request.headers.get("Authorization")?.match(/^Bearer ([!-~]{32,512})$/)?.[1]`.
 - Throws `RequestError` (`401, "Unauthorized"`) if `token` is missing or false.
 - Runs `digestToken(token)` and `digestToken(env.CACHE_READ_TOKEN, true)` and `digestToken(env.CACHE_WRITE_TOKEN, true)` and `box === undefined ? null : digestToken(box, true)` concurrently (as `[provided, read, write, boxed]`).
 - Calls `equal(provided, read)` (as `mayRead`).
@@ -124,13 +124,13 @@ Returns `role === "box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [
 
 ### `metadataOf(headers)`
 
-*Takes `headers: Headers`; returns `Record<string, string>`.*
+*Takes `headers` (`Headers`); returns `Record<string, string>`.*
 
-- Computes `metadata` as `{}`.
-- **For const name of METADATA:**
+- Sets `metadata` to `{}`.
+- **For each `name` in `METADATA`:**
   - Calls `headers.get(name)` (as `value`).
-  - If `value` is null, reads `continue;`.
-  - Computes `valid` as `name === "x-artifact-duration" ? /^\d{1,16}$/.test(value) && Number.isSafeInteger(N…`.
+  - If `value` is null, skips to the next iteration.
+  - Sets `valid` to `name === "x-artifact-duration" ? /^\d{1,16}$/.test(value) && Number.isSafeInteger(N…`.
   - Throws `RequestError` (`400, `Invalid ${name}``) if `valid` is missing or false.
   - Updates `metadata[name] = value`.
 - Returns `metadata`.
@@ -147,7 +147,7 @@ Returns `typeof caches !== "undefined" ? caches?.default : undefined`.
 
 ### `edgeCacheKey(key)`
 
-*Takes `key: string`; returns `string`.*
+*Takes `key` (`string`); returns `string`.*
 
 Returns ``${EDGE_CACHE_ORIGIN}${key}``.
 
@@ -155,7 +155,7 @@ Returns ``${EDGE_CACHE_ORIGIN}${key}``.
 
 ### `etagMatches(ifNoneMatch, etag)`
 
-*Takes `ifNoneMatch: string | null`, `etag: string | null`; returns `boolean`.*
+*Takes `ifNoneMatch` (`string | null`) and `etag` (`string | null`); returns `boolean`.*
 
 - Returns `false` if `ifNoneMatch` is missing or false or `etag` is missing or false.
 - Calls `ifNoneMatch.trim()` (as `trimmed`).
@@ -167,19 +167,19 @@ Returns ``${EDGE_CACHE_ORIGIN}${key}``.
 
 ### `clientHeadersFrom(source)`
 
-*Takes `source: Headers`; returns `Headers`.*
+*Takes `source` (`Headers`); returns `Headers`.*
 
-Computes `headers` as `new Headers(source)`, saves `"Cache-Control"` in `headers`, and returns `headers`.
+Sets `headers` to `new Headers(source)`, saves `"Cache-Control"` in `headers`, and returns `headers`.
 
 *Source: [remote-cache.ts:166–170](../../../../packages/vibestack/src/remote-cache.ts#L166-L170)*
 
-### `artifactHeaders(artifact, cacheControl)`
+### `artifactHeaders(artifact, cacheControl?)`
 
-*Takes `artifact: Artifact`, `cacheControl: string`; returns `Headers`.*
+*Takes `artifact` (`Artifact`) and optional `cacheControl` (`string`); returns `Headers`.*
 
-- Computes `headers` as `new Headers({ "Content-Type": "application/octet-stream", "Content-Length": String(…`.
-- **For const name of METADATA:**
-  - Computes `value` as `artifact.customMetadata?.[name]`.
+- Sets `headers` to `new Headers({ "Content-Type": "application/octet-stream", "Content-Length": String(…`.
+- **For each `name` in `METADATA`:**
+  - Sets `value` to `artifact.customMetadata?.[name]`.
   - If `value` is present, saves `name` in `headers`.
 - Returns `headers`.
 
@@ -187,28 +187,28 @@ Computes `headers` as `new Headers(source)`, saves `"Cache-Control"` in `headers
 
 ### `createFixedLengthStream(expected)`
 
-*Takes `expected: number`; returns `{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; }`.*
+*Takes `expected` (`number`); returns `{ readable: ReadableStream<Uint8Array>; writable: WritableStream<Uint8Array>; }`.*
 
-Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, computes `seen` as `0`, and returns `new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, controller) { seen += chun…`.
+Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, sets `seen` to `0`, and returns `new TransformStream<Uint8Array, Uint8Array>({ transform(chunk, controller) { seen += chun…`.
 
 *Source: [remote-cache.ts:182–195](../../../../packages/vibestack/src/remote-cache.ts#L182-L195)*
 
 ### `upload(request, env, key)`
 
-*Takes `request: Request`, `env: CacheEnvironment`, `key: string`; asynchronously returns `Promise<Response>`.*
+*Takes `request` (`Request`), `env` (`CacheEnvironment`), and `key` (`string`); asynchronously returns `Promise<Response>`.*
 
 - Calls `request.headers.get("Content-Length")` (as `header`).
 - Throws `RequestError` (`411, "Content-Length is required"`) if `header` is null.
 - Throws `RequestError` (`400, "Invalid Content-Length"`) if `!/^\d{1,16}$/.test(header)` or `!Number.isSafeInteger(Number(header))`.
 - Calls `Number(header)` (as `length`).
 - Throws `RequestError` (`413, "Artifact is too large"`) if `length` exceeds `MAX_ARTIFACT_BYTES`.
-- Computes `options` as `{ httpMetadata: { contentType: "application/octet-stream" }, customMetadata: metada…`.
+- Sets `options` to `{ httpMetadata: { contentType: "application/octet-stream" }, customMetadata: metada…`.
 - **If** `request.body` is missing or false:
   - Throws `RequestError` (`400, "Artifact body is missing"`) if `length` is not `0`.
   - Awaits `env.CACHE_BUCKET.put(key, new Uint8Array(), options)`.
 - **Otherwise:**
   - Calls `createFixedLengthStream(length)` (as `stream`).
-  - Computes `abort` as `new AbortController()`.
+  - Sets `abort` to `new AbortController()`.
   - Calls `env.CACHE_BUCKET.put(key, stream.readable, options)` (as `stored`).
   - Calls `request.body.pipeTo(stream.writable, { signal: abort.signal })` (as `copied`).
   - **Tries the following:**
@@ -227,25 +227,25 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
 
 ### `readJson(request)`
 
-*Takes `request: Request`; asynchronously returns `Promise<unknown>`.*
+*Takes `request` (`Request`); asynchronously returns `Promise<unknown>`.*
 
 - Throws `RequestError` (`400, "JSON body is required"`) if `request.body` is missing or false.
 - Calls `request.body.getReader()` (as `reader`).
-- Computes `chunks` as `[]`.
-- Computes `size` as `0`.
+- Sets `chunks` to `[]`.
+- Sets `size` to `0`.
 - **Runs with guaranteed cleanup:**
   - **For ; ; :**
     - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, reads `break;`.
+    - If `done`, exits the loop.
     - Updates `size += value.byteLength`.
     - **If** `size` exceeds `MAX_JSON_BYTES`:
       - Awaits `reader.cancel()`.
       - Throws `RequestError` (`413, "JSON body is too large"`).
-    - Calls `chunks.push(value)`.
+    - Appends `value` to `chunks`.
   **Always afterwards:** calls `reader.releaseLock()`.
-- Computes `bytes` as `new Uint8Array(size)`.
-- Computes `offset` as `0`.
-- **For const chunk of chunks:**
+- Sets `bytes` to `new Uint8Array(size)`.
+- Sets `offset` to `0`.
+- **For each `chunk` in `chunks`:**
   - Saves `chunk` in `bytes`.
   - Updates `offset += chunk.byteLength`.
 - Tries to returns the result of `JSON.parse(TEXT_DECODER.decode(bytes))`; if that fails, throws `RequestError` (`400, "Invalid JSON"`).
@@ -254,10 +254,10 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
 
 ### `handle(request, env, ctx?)`
 
-*Takes `request: Request`, `env: CacheEnvironment`, `ctx: ExecutionContextLike`; asynchronously returns `Promise<Response>`.*
+*Takes `request` (`Request`), `env` (`CacheEnvironment`), and optional `ctx` (`ExecutionContextLike`); asynchronously returns `Promise<Response>`.*
 
 - Awaits `authorize(request, env)` (as `role`).
-- Computes `url` as `new URL(request.url)`.
+- Sets `url` to `new URL(request.url)`.
 - Calls `url.pathname.replace(/^\/v8(?=\/)/, "")` (as `path`).
 - If `path` is "/artifacts/status" and `request.method` is "GET", returns the result of `json({ status: "enabled" })`.
 - **If** `path` is "/artifacts/events" and `request.method` is "POST":
@@ -267,23 +267,23 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
 - Calls `edgeCacheOf()` (as `edge`).
 - **If** `path` is "/artifacts" and `request.method` is "POST":
   - Awaits `readJson(request)` (as `body`).
-  - Computes `hashes` as `body && typeof body === "object" && "hashes" in body ? body.hashes : undefined`.
+  - Sets `hashes` to `body.hashes` when `body` and `body` is an object and `"hashes" in body`, otherwise `undefined`.
   - Throws `RequestError` if `!Array.isArray(hashes)` or `hashes.length` exceeds `100` or `hashes.some((hash) => typeof hash !== "string" || !HASH.test(hash))`.
-  - Computes `uniqueByHash` as `new Map<string, string[]>()`.
-  - **For const hash of hashes as string[]:**
+  - Sets `uniqueByHash` to `new Map<string, string[]>()`.
+  - **For each `hash` in `hashes as string[]`:**
     - Calls `hash.toLowerCase()` (as `normalized`).
     - Calls `uniqueByHash.get(normalized)` (as `list`).
     - **If** `list`:
-      - Calls `list.push(hash)`.
+      - Appends `hash` to `list`.
     - **Otherwise:**
       - Saves `normalized` in `uniqueByHash`.
-  - Computes `entries` as `[...uniqueByHash.entries()]`.
-  - Computes `result` as `{}`.
-  - Computes `next` as `0`.
-  - Computes `worker` as `async () => { while (next < entries.length) { const [normalized, matchingHashes] = …`.
+  - Sets `entries` to `[...uniqueByHash.entries()]`.
+  - Sets `result` to `{}`.
+  - Sets `next` to `0`.
+  - Sets `worker` to `async () => { while (next < entries.length) { const [normalized, matchingHashes] = …`.
   - Runs `Array.from({ length: Math.min(10, entries.length) }, worker)` concurrently.
   - Returns the result of `json(result)`.
-- Computes `artifact` as `path.match(/^\/artifacts\/([^/]+)$/)?.[1]`.
+- Sets `artifact` to `path.match(/^\/artifacts\/([^/]+)$/)?.[1]`.
 - Throws `RequestError` (`404, "Not found"`) if `artifact` is missing.
 - Calls `keysOf(artifact, role, prefix)` — Where a role looks for an artifact, in order; a role writes only to the first. (as `keys`).
 - **If** `request.method` is "PUT":
@@ -291,7 +291,7 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
   - Returns the result of `upload(request, env, keys[0]!)`.
 - Throws `RequestError` (`405, "Method not allowed"`) if `request.method` is not "GET" and `request.method` is not "HEAD".
 - Calls `request.headers.get("If-None-Match")` (as `ifNoneMatch`).
-- **For const key of keys:**
+- **For each `key` in `keys`:**
   - **If** `edge`:
     - **Tries the following:**
       - Awaits `edge.match(edgeCacheKey(key))` (as `cached`).
@@ -304,8 +304,8 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
           - Returns `new Response(null, { status: 200, headers: clientHeadersFrom(cached.headers) })`.
         - Returns `new Response(cached.body, { status: 200, headers: clientHeadersFrom(cached.headers) })`.
       **On failure:** handles it with ``.
-  - Computes `found` as `request.method === "HEAD" ? await env.CACHE_BUCKET.head(key) : await env.CACHE_BUCK…`.
-  - If `found` is missing or false, reads `continue;`.
+  - Sets `found` to `await env.CACHE_BUCKET.head(key)` when `request.method` is "HEAD", otherwise `await env.CACHE_BUCK…`.
+  - If `found` is missing or false, skips to the next iteration.
   - **If** `etagMatches(ifNoneMatch, found.httpEtag)`:
     - If `hasBody(found)`, awaits `found.body.cancel()`.
     - Returns `new Response(null, { status: 304, headers: artifactHeaders(found) })`.
@@ -324,9 +324,9 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
 
 One repository's authenticated artifact service; R2 and credentials are Cloudflare bindings.
 
-*Takes `request: Request`, `env: CacheEnvironment`, `ctx: ExecutionContextLike`; asynchronously returns `Promise<Response>`.*
+*Takes `request` (`Request`), `env` (`CacheEnvironment`), and optional `ctx` (`ExecutionContextLike`); asynchronously returns `Promise<Response>`.*
 
-- Computes `response` as `undefined`.
+- Sets `response` to `undefined`.
 - Tries to updates `response = await handle(request, env, ctx)`; if that fails, updates `response = error instanceof RequestError ? json({ error: error.message…`.
 - **If** `request.method` is "HEAD":
   - Awaits `response.body?.cancel()`.

@@ -12,7 +12,7 @@
 
 A driver from Effect code. Each `reset` releases the runtime and builds `layer` again, so every trace starts from a fresh application and its finalizers run; a layer with `TestClock.layer()` lets the driver move time.
 
-*Takes `layer: Layer.Layer<R, LE>`, `app: EffectDriver<E, V, R>`; returns `Driver<E, V> & AsyncDisposable`.*
+*Takes `layer` (`Layer.Layer<R, LE>`) and `app` (`EffectDriver<E, V, R>`); returns `Driver<E, V> & AsyncDisposable`.*
 
 - Calls `ManagedRuntime.make(layer)` (as `runtime`).
 - Calls `app.observeOutput?.bind(app)` (as `observeOutput`).

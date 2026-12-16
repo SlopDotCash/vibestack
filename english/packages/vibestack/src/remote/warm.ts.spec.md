@@ -13,7 +13,7 @@
 
 ### `entriesIn(dir)`
 
-*Takes `dir: string`.*
+*Takes `dir` (`string`).*
 
 - Tries to returns the result of `fs.readdirSync(dir).filter((name) => ENTRY_FILE.test(name))`; if that fails, returns `[]`.
 
@@ -21,7 +21,7 @@
 
 ### `namesIn(dir)`
 
-*Takes `dir: string`; returns `Set<unknown>`.*
+*Takes `dir` (`string`); returns `Set<unknown>`.*
 
 - Tries to returns `new Set(fs.readdirSync(dir))`; if that fails, returns `new Set<string>()`.
 
@@ -29,7 +29,7 @@
 
 ### `statOf(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns `fs.statSync(file, { throwIfNoEntry: false }) ?? null`.
 
@@ -37,7 +37,7 @@ Returns `fs.statSync(file, { throwIfNoEntry: false }) ?? null`.
 
 ### `giveTimes(file, of)`
 
-*Takes `file: string`, `of: fs.Stats`.*
+*Takes `file` (`string`) and `of` (`fs.Stats`).*
 
 - Tries to call `fs.utimesSync(file, of.atimeMs / 1000, of.mtimeMs / 1000)`; if that fails, handles it with ``.
 
@@ -47,12 +47,12 @@ Returns `fs.statSync(file, { throwIfNoEntry: false }) ?? null`.
 
 Puts `from` at `to` whole, never in part: a hard link, or a copy with the same times where the depot is on another device, made under another name and renamed when it copies or replaces. False when it could not, or when `to` was there and `how.replace` is off.
 
-*Takes `from: string`, `to: string`, `how: { readonly store: Depot["store"]; readonly repl…`; returns `boolean`.*
+*Takes `from` (`string`), `to` (`string`), and `how` (`{ readonly store: Depot["store"]; readonly replace: boolean…`); returns `boolean`.*
 
-- Computes `crossDevice` as `(error: unknown) => (error as NodeJS.ErrnoException).code === "EXDEV"`.
-- Computes `staged` as ``${to}.${process.pid}.${randomBytes(4).toString("hex")}.part``.
+- Sets `crossDevice` to `(error: unknown) => (error as NodeJS.ErrnoException).code === "EXDEV"`.
+- Sets `staged` to ``${to}.${process.pid}.${randomBytes(4).toString("hex")}.part``.
 - **Tries the following:**
-  - Computes `copy` as `how.store === "copied"`.
+  - Sets `copy` to `how.store === "copied"`.
   - **If** `copy` is missing or false and `how.replace` is missing or false:
     - **Tries the following:**
       - Calls `fs.linkSync(from, to)`.
@@ -84,19 +84,19 @@ Puts `from` at `to` whole, never in part: a hard link, or a copy with the same t
 
 Places each pool entry a worktree's spec cache directories lack, creating a `.spec-cache` a new worktree has not made yet wherever the directory that holds it exists: a package this branch lacks gets none. Returns how many it placed.
 
-*Takes `pool: string`, `worktree: string`, `store: Depot["store"]`; returns `number`.*
+*Takes `pool` (`string`), `worktree` (`string`), and `store` (`Depot["store"]`); returns `number`.*
 
-- Computes `seeded` as `0`.
-- **For const slug of namesIn(pool):**
+- Sets `seeded` to `0`.
+- **For each `slug` in `namesIn(pool)`:**
   - Calls `dirOfSlug(slug)` (as `dir`).
-  - Computes `names` as `dir ? entriesIn(path.join(pool, slug)) : []`.
-  - If `dir` is missing or false or `names` is empty, reads `continue;`.
+  - Sets `names` to `entriesIn(path.join(pool, slug))` when `dir`, otherwise `[]`.
+  - If `dir` is missing or false or `names` is empty, skips to the next iteration.
   - Calls `dir.split("/")` (as `parts`).
-  - If `!statOf(path.join(worktree, ...parts.slice(0, parts.indexOf(SPEC_CACHE))))?.isDirectory()`, reads `continue;`.
+  - If `!statOf(path.join(worktree, ...parts.slice(0, parts.indexOf(SPEC_CACHE))))?.isDirectory()`, skips to the next iteration.
   - Calls `path.join(worktree, dir)` (as `to`).
-  - Tries to call `fs.mkdirSync(to, { recursive: true })`; if that fails, reads `continue;`.
+  - Tries to call `fs.mkdirSync(to, { recursive: true })`; if that fails, skips to the next iteration.
   - Calls `namesIn(to)` (as `have`).
-  - **For const name of names:**
+  - **For each `name` in `names`:**
     - If `have` does not contain `name` and `place(path.join(pool, slug, name), path.join(to, name), { store, replace: false })`, increments `seeded`.
 - Returns `seeded`.
 
@@ -106,12 +106,12 @@ Places each pool entry a worktree's spec cache directories lack, creating a `.sp
 
 The worktree's spec cache directories, worktree-relative: every `.spec-cache` down to SPEC_DEPTH, and its subdirectories, outside node_modules and hidden directories: `.cache/selftest/.spec-cache` is a test's scratch.
 
-*Takes `worktree: string`; returns `string[]`.*
+*Takes `worktree` (`string`); returns `string[]`.*
 
-- Computes `found` as `new Set<string>()`.
-- **For const dir of dirsUnder(worktree, SPEC_DEPTH, specPathPart):**
-  - If `path.basename(dir)` is not `SPEC_CACHE`, reads `continue;`.
-  - **For const sub of dirsUnder(path.join(worktree, dir), SPEC_SUBDIR_D…:**
+- Sets `found` to `new Set<string>()`.
+- **For each `dir` in `dirsUnder(worktree, SPEC_DEPTH, specPathPart)`:**
+  - If `path.basename(dir)` is not `SPEC_CACHE`, skips to the next iteration.
+  - **For each `sub` in `dirsUnder(path.join(worktree, dir), SPEC_SUBDIR_DEPTH, spec…`:**
     - Calls `found.add(sub ? `${dir}/${sub}` : dir)`.
 - Returns `[...found]`.
 
@@ -119,7 +119,7 @@ The worktree's spec cache directories, worktree-relative: every `.spec-cache` do
 
 ### `isFormat(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns the result of `ENTRY_FORMATS.some((format) => format === value)`.
 
@@ -127,7 +127,7 @@ Returns the result of `ENTRY_FORMATS.some((format) => format === value)`.
 
 ### `isObject(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
@@ -135,11 +135,11 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `parseLedger(value)`
 
-*Returns `Ledger`.*
+*Takes `value`; returns `Ledger`.*
 
 - Returns `emptyLedger` if `!isObject(value)`.
-- Computes `{ box, imported, published, fresh, read…` as `value`.
-- Computes `isPublished` as `(ref: unknown) => isObject(ref) && typeof ref.sha256 === "string" && typeof ref.byt…`.
+- Sets `{ box, imported, published, fresh, read…` to `value`.
+- Sets `isPublished` to `(ref: unknown) => isObject(ref) && typeof ref.sha256 === "string" && typeof ref.byt…`.
 - Returns `emptyLedger` if `box` is not a string or `!isObject(imported)` or `!Object.values(imported).every((at) => typeof at === "string")`.
 - Returns `emptyLedger` if `!Array.isArray(published)` or `!published.every(isPublished)` or `!Array.isArray(fresh)` or `!fresh.every((item) => typeof item === "string")`.
 - Returns `emptyLedger` if `!isObject(reads)` or `!Object.values(reads).every(isFormat)`.
@@ -149,7 +149,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `readLedger(file)`
 
-*Takes `file: string`; returns `Ledger`.*
+*Takes `file` (`string`); returns `Ledger`.*
 
 - Tries to returns the result of `parseLedger(JSON.parse(fs.readFileSync(file, "utf8")))`; if that fails, returns `emptyLedger`.
 
@@ -159,7 +159,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 Rewrites the ledger under its lock, unless `change` hands back the ledger it was given: every worktree of the box harvests into it.
 
-*Takes `file: string`, `change: (ledger: Ledger) => Ledger`.*
+*Takes `file` (`string`) and `change` (`(ledger: Ledger) => Ledger`).*
 
 Returns the result of `withLock(`${file}.lock`, () => { const before = readLedger(file); const after = change(…`.
 
@@ -169,10 +169,10 @@ Returns the result of `withLock(`${file}.lock`, () => { const before = readLedge
 
 The format of the newest of `names` in `dir` that is an entry at all: what the cache.ts serving that directory writes now.
 
-*Takes `dir: string`, `names: readonly string[]`; returns `EntryFormat | null`.*
+*Takes `dir` (`string`) and `names` (`readonly string[]`); returns `EntryFormat | null`.*
 
 - Calls `names.map((name) => ({ name, at: statOf(path.join(dir, name))?.mtimeMs ?? 0 })).sort((a…` (as `newestFirst`).
-- **For const { name } of newestFirst.slice(0, 3):**
+- **For each `{ name }` in `newestFirst.slice(0, 3)`:**
   - **Tries the following:**
     - Calls `entryFormat(name, fs.readFileSync(path.join(dir, name)))` (as `format`).
     - Returns `format` if `format`.
@@ -185,41 +185,41 @@ The format of the newest of `names` in `dir` that is an entry at all: what the c
 
 The pool's entries used within SPEC_KEEP_MS, as "<slug>/<name>".
 
-*Takes `pool: string`, `now: number`; returns `string[]`.*
+*Takes `pool` (`string`) and `now` (`number`); returns `string[]`.*
 
-- Computes `slugs` as `undefined`.
+- Sets `slugs` to `undefined`.
 - Tries to updates `slugs = fs.readdirSync(pool).filter((slug) => dirOfSlug(slug) !== n…`; if that fails, returns `[]`.
 - Returns the result of `slugs.flatMap((slug) => entriesIn(path.join(pool, slug)) .filter((name) => now - (statO…`.
 
 *Source: [warm.ts:153–159](../../../../../packages/vibestack/src/remote/warm.ts#L153-L159)*
 
-### `harvest(paths, worktree, store, sharing, now)`
+### `harvest(paths, worktree, store, sharing, now?)`
 
 Places the worktree's entries the pool lacks, and those the worktree made again since (a newer file that is not the pool's own): the worktree's cache deletes a copy it cannot read and recomputes it. An entry unused for SPEC_KEEP_MS stays out. With `sharing`, the ledger learns the format each directory with such entries writes, and with "rw" the entries new to the pool, and replacements of another size, once each, as fresh: without a store to publish to nothing would ever take them off that list. A box with no ledger it can read (one upgraded from an older ledger, or sharing for the first time) lists the pool's recent entries too, once: harvests never find them new. Returns how many were new.
 
-*Takes `paths: DepotPaths`, `worktree: string`, `store: Depot["store"]`, `sharing: PackRemote["mode"] | null`, `now: number`; asynchronously returns `Promise<number>`.*
+*Takes `paths` (`DepotPaths`), `worktree` (`string`), `store` (`Depot["store"]`), `sharing` (`PackRemote["mode"] | null`), and optional `now` (`number`); asynchronously returns `Promise<number>`.*
 
-- Computes `fresh` as `[]`.
-- Computes `written` as `{}`.
-- **For const dir of specDirs(worktree):**
+- Sets `fresh` to `[]`.
+- Sets `written` to `{}`.
+- **For each `dir` in `specDirs(worktree)`:**
   - Calls `entriesIn(path.join(worktree, dir))` (as `names`).
-  - If `names` is empty, reads `continue;`.
+  - If `names` is empty, skips to the next iteration.
   - Calls `slugOf(dir)` (as `slug`).
   - Calls `path.join(paths.pool, slug)` (as `to`).
   - Calls `fs.mkdirSync(to, { recursive: true })`.
   - Calls `namesIn(to)` (as `have`).
-  - Computes `made` as `[]`.
-  - **For const name of names:**
+  - Sets `made` to `[]`.
+  - **For each `name` in `names`:**
     - Calls `path.join(worktree, dir, name)` (as `from`).
     - Calls `statOf(from)` (as `mine`).
-    - Computes `held` as `mine && have.has(name) ? statOf(path.join(to, name)) : null`.
-    - If `mine` is missing or false or `(held ? Math.floor(mine.mtimeMs) <= Math.floor(held.mtimeMs) || (mine.dev === held.dev && mine.ino === held.ino) : now - mine.mtim…`, reads `continue;`.
+    - Sets `held` to `statOf(path.join(to, name))` when `mine` and `have` already contains `name`, otherwise `null`.
+    - If `mine` is missing or false or `(held ? Math.floor(mine.mtimeMs) <= Math.floor(held.mtimeMs) || (mine.dev === held.dev && mine.ino === held.ino) : now - mine.mtim…`, skips to the next iteration.
     - **If** `held` and `store` is "copied" and `mine.size` is `held.size`:
       - Calls `giveTimes(path.join(to, name), mine)`.
     - **Otherwise:**
-      - If `place(from, path.join(to, name), { store, replace: held` is not `null })` and `mine.size` is not `held?.size`, calls `made.push(name)`.
-  - Calls `fresh.push(...made.map((name) => `${slug}/${name}`))`.
-  - Computes `format` as `sharing && made.length > 0 ? writtenFormat(to, made) : null`.
+      - If `place(from, path.join(to, name), { store, replace: held` is not `null })` and `mine.size` is not `held?.size`, appends `name` to `made`.
+  - Appends `...made.map((name) => `${slug}/${name}`)` to `fresh`.
+  - Sets `format` to `writtenFormat(to, made)` when `sharing` and `made` is non-empty, otherwise `null`.
   - If `format`, updates `written[slug] = format`.
 - If `sharing`, awaits `updateLedger(paths.ledger, (ledger) => { const listed = new Set(ledger.fresh); const of…` — Rewrites the ledger under its lock, unless `change` hands back the ledger it was given: every worktree of the box harvests into it..
 - Returns `fresh.length`.
@@ -230,15 +230,15 @@ Places the worktree's entries the pool lacks, and those the worktree made again 
 
 Pure. The ledger after one exchange: what the exchange returned, whole, plus the entries harvested while it ran and the formats harvests have learned.
 
-*Takes `before: Ledger`, `returned: Ledger`, `now: Ledger`; returns `Ledger`.*
+*Takes `before` (`Ledger`), `returned` (`Ledger`), and `now` (`Ledger`); returns `Ledger`.*
 
-Computes `known` as `new Set(before.fresh)`, then returns `{ ...returned, fresh: [...new Set([...returned.fresh, ...now.fresh.filter((item) => !know…`.
+Sets `known` to `new Set(before.fresh)`, then returns `{ ...returned, fresh: [...new Set([...returned.fresh, ...now.fresh.filter((item) => !know…`.
 
 *Source: [warm.ts:207–210](../../../../../packages/vibestack/src/remote/warm.ts#L207-L210)*
 
 ### `plus(a, b)`
 
-*Takes `a: ShareTotals`, `b: ShareTotals`; returns `ShareTotals`.*
+*Takes `a` (`ShareTotals`) and `b` (`ShareTotals`); returns `ShareTotals`.*
 
 Returns `{ pulled: a.pulled + b.pulled, pulledBytes: a.pulledBytes + b.pulledBytes, pushed: a.push…`.
 
@@ -248,39 +248,39 @@ Returns `{ pulled: a.pulled + b.pulled, pulledBytes: a.pulledBytes + b.pulledByt
 
 One exchange for a repository, done by `deadline` (epoch ms) whether it waits for another run's exchange or runs: null when that one held its turn past the deadline.
 
-*Takes `paths: DepotPaths`, `repoKey: string`, `node: string`, `packs: PackRemote`, `deadline: number`; returns `Promise<ShareTotals | null>`.*
+*Takes `paths` (`DepotPaths`), `repoKey` (`string`), `node` (`string`), `packs` (`PackRemote`), and `deadline` (`number`); returns `Promise<ShareTotals | null>`.*
 
 Returns the result of `withLockBy(`${paths.ledger}.exchange`, deadline, async () => { const before = readLedge…`.
 
 *Source: [warm.ts:242–249](../../../../../packages/vibestack/src/remote/warm.ts#L242-L249)*
 
-### `pullPool(want, cancelled, ms)`
+### `pullPool(want, cancelled, ms?)`
 
 One exchange before seeding, so a fresh box starts with other boxes' spec results: over within `ms` however long another run holds the exchange, and at once when `cancelled` resolves. Never throws: what went wrong is its `trouble`.
 
-*Takes `want: Pick<WarmWant, "depot" | "repoKey" | "node" | "…`, `cancelled: Promise<unknown>`, `ms: number`; asynchronously returns `Promise<ShareTotals>`.*
+*Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancelled` (`Promise<unknown>`), and optional `ms` (`number`); asynchronously returns `Promise<ShareTotals>`.*
 
-Computes `{ packs }` as `want`, returns `NOTHING_SHARED` if `packs` is missing or false, calls `swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, packs, Date.no…` (as `swapped`), and races `[swapped, cancelled.then(() => NOTHING_SHARED)]` and takes the first to finish.
+Sets `{ packs }` to `want`, returns `NOTHING_SHARED` if `packs` is missing or false, calls `swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, packs, Date.no…` (as `swapped`), and races `[swapped, cancelled.then(() => NOTHING_SHARED)]` and takes the first to finish.
 
 *Source: [warm.ts:255–261](../../../../../packages/vibestack/src/remote/warm.ts#L255-L261)*
 
-### `around(want, child, everyMs)`
+### `around(want, child, everyMs?)`
 
 Runs for as long as `child` does: every `everyMs`, and once after it exits whatever its exit code, harvests the worktree into the pool and, with a PackRemote, exchanges packs. Harvests never wait for an exchange; exchanges of one repository take turns across the box's runs, each over within `everyMs`, the last within LAST_SHARE_MS. The run gets one line for all of it once the command is over, with the first thing that went wrong, and none when nothing was seeded, harvested or exchanged.
 
-*Takes `want: WarmWant`, `child: { readonly exited: Promise<unknown> }`, `everyMs: number`; returns `Warming`.*
+*Takes `want` (`WarmWant`), `child` (`{ readonly exited: Promise<unknown> }`), and optional `everyMs` (`number`); returns `Warming`.*
 
 - Calls `depotPaths(want.depot, want.repoKey)` (as `paths`).
-- Computes `sharing` as `want.packs?.mode ?? null`.
-- Computes `harvested` as `0`.
-- Computes `shared` as `want.initial ?? NOTHING_SHARED`.
-- Computes `failure` as `null`.
-- Computes `failed` as `(error: unknown) => { failure ??= (error as Error).message; }`.
+- Sets `sharing` to `want.packs?.mode ?? null`.
+- Sets `harvested` to `0`.
+- Sets `shared` to `want.initial ?? NOTHING_SHARED`.
+- Sets `failure` to `null`.
+- Sets `failed` to `(error: unknown) => { failure ??= (error as Error).message; }`.
 - Calls `Promise.resolve()` (as `harvests`).
 - Calls `Promise.resolve()` (as `exchanges`).
-- Computes `over` as `false`.
-- Computes `gather` as `() => (harvests = harvests.then(async () => { harvested += await harvest(paths, wan…`.
-- Computes `share` as `(ms: number) => { const { packs } = want; if (!packs) return exchanges; return (exc…`.
+- Sets `over` to `false`.
+- Sets `gather` to `() => (harvests = harvests.then(async () => { harvested += await harvest(paths, wan…`.
+- Sets `share` to `(ms: number) => { const { packs } = want; if (!packs) return exchanges; return (exc…`.
 - Calls `setInterval(() => { void gather().then(() => (over ? undefined : share(everyMs))); }, e…` (as `timer`).
 - Calls `child.exited.catch(() => undefined).then(() => { over = true; clearInterval(timer); ret…` (as `gathered`).
 - Calls `gathered.then((): WarmReport => { const { pulled, pulledBytes, pushed, pushedBytes, rej…` (as `report`).

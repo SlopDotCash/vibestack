@@ -19,7 +19,7 @@ Returns `{ failed: true }`.
 
 ### `ErrorBoundary.render()`
 
-Returns `<main role="alert" className="mx-auto max-w-lg px-4 py-8 text-destructive"> Something wen…` if `this.state.failed`, then returns `this.props.children`.
+If `this.state.failed`, renders a `<main>` view, then returns `this.props.children`.
 
 *Source: [main.tsx:21–30](../../../../../examples/fullstack/src/web/main.tsx#L21-L30)*
 
@@ -39,7 +39,7 @@ Calls `ManagedRuntime.make(browser(location.origin, name))` (as `runtime`).
 
 ### `run(use)`
 
-*Takes `use: (tab: Tab.Shape) => Effect.Effect<unknown, unkn…`.*
+*Takes `use`.*
 
 Returns the result of `runtime.runFork(Effect.flatMap(Effect.service(Tab), use))`.
 
@@ -53,7 +53,7 @@ Calls `run((tab) => tab.listen())` (as `listening`).
 
 ### `App()`
 
-Calls `useMachine(runtime)` (as `{ state: client = initial, cause, send }`), calls `useCallback((op: Op) => { run((tab) => tab.enqueue(op)); }, [])` (as `onEdit`), calls `useCallback((online: boolean) => { if (online) run((tab) => tab.goOnline()); else send(…` (as `onOnline`), and returns `<> {cause !== undefined && ( <div role="alert" className="mx-auto max-w-lg px-4 pt-4 text…`.
+Calls `useMachine(runtime)` (as `{ state: client = initial, cause, send }`), calls `useCallback((op: Op) => { run((tab) => tab.enqueue(op)); }, [])` (as `onEdit`), calls `useCallback((online: boolean) => { if (online) run((tab) => tab.goOnline()); else send(…` (as `onOnline`), and renders a UI fragment, composed of `<TodoPage>`.
 
 *Source: [main.tsx:38–55](../../../../../examples/fullstack/src/web/main.tsx#L38-L55)*
 

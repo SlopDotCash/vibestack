@@ -4,70 +4,70 @@
 
 ## Behavior
 
-### `StoryToc({ spec })`
+### `StoryToc(spec)`
 
-*Takes `{ spec }: { spec: Working }`.*
+*Accepts props `spec` (`Working`).*
 
-Returns `null` if `spec.outline.stories.length` is missing or false, computes `jump` as `(storyId: number) => { const id = ui(spec.file, storyId); S.open.add(id); redraw();…`, and returns `<div className="mt-1 ml-3 flex flex-col gap-0.5 border-l border-border pl-2"> {spec.outli…`.
+Returns `null` if `spec.outline.stories.length` is missing or false, sets `jump` to `(storyId: number) => { const id = ui(spec.file, storyId); S.open.add(id); redraw();…`, and renders a `<div>` view, iterating over `spec.outline.stories`.
 
 *Source: [Rail.tsx:14–39](../../../../../packages/studio/src/page/Rail.tsx#L14-L39)*
 
-### `StateToc({ spec })`
+### `StateToc(spec)`
 
-*Takes `{ spec }: { spec: Working }`.*
+*Accepts props `spec` (`Working`).*
 
-- Calls `useState(true)` (as `[statesOpen, setStatesOpen]`).
-- Calls `useState(true)` (as `[edgesOpen, setEdgesOpen]`).
+- Tracks UI state `statesOpen` (initially `true`).
+- Tracks UI state `edgesOpen` (initially `true`).
 - Calls `graphOf(spec.file)` (as `graph`).
 - Returns `null` if `graph` is missing or false or `graph.nodes.length` is missing or false.
-- Computes `seen` as `new Set<string>()`.
+- Sets `seen` to `new Set<string>()`.
 - Calls `graph.edges.filter((e) => { if (seen.has(e.name)) return false; seen.add(e.name); retur…` (as `transitions`).
-- Returns `<div className="mt-2 flex flex-col gap-2"> <div> <button type="button" aria-expanded={sta…`.
+- Renders a `<div>` view, composed of `<Icon>`, `<Dot>`.
 
 *Source: [Rail.tsx:41–88](../../../../../packages/studio/src/page/Rail.tsx#L41-L88)*
 
-### `TreeHeader({ title, open, onToggle, curren…)`
+### `TreeHeader(title, open, onToggle, current, onOpen, count, children?)`
 
-*Takes `{ title, open, onToggle, curren…: { title: string; open: boolean; onToggle: () =>…`.*
+*Accepts props `title` (`string`), `open` (`boolean`), `onToggle` (`() => void`), `current` (`boolean`), `onOpen` (`() => void`), `count` (`ReactNode`), and optional `children` (`ReactNode`).*
 
-Returns `<div className="flex items-center gap-0.5"> <button type="button" aria-label={`${open ? "…`.
+Renders a `<div>` view, composed of `<Icon>`.
 
 *Source: [Rail.tsx:90–107](../../../../../packages/studio/src/page/Rail.tsx#L90-L107)*
 
-### `ComponentTree({ index })`
+### `ComponentTree(index)`
 
-*Takes `{ index }: { index: ComponentIndex }`.*
+*Accepts props `index` (`ComponentIndex`).*
 
-- Calls `useState(true)` (as `[open, setOpen]`).
-- Calls `useState(false)` (as `[searching, setSearching]`).
-- Calls `useState("")` (as `[filter, setFilter]`).
+- Tracks UI state `open` (initially `true`).
+- Tracks UI state `searching` (initially `false`).
+- Tracks UI state `filter` (initially `""`).
 - Calls `useMemo(() => splitComponents(index), [index])` (as `{ layouts, primitives }`).
-- Computes `inComponents` as `S.view === "components" || S.view === "split"`.
+- Sets `inComponents` to `S.view === "components" || S.view === "split"`.
 - Calls `filter.trim().toLowerCase().split(/\s+/).filter(Boolean)` (as `words`).
-- Computes `matches` as `(c: Component) => !words.length || words.every((w) => `${c.name} ${c.package} ${c.m…`.
+- Sets `matches` to `(c: Component) => !words.length || words.every((w) => `${c.name} ${c.package} ${c.m…`.
 - Calls `layouts.filter(({ component }) => matches(component))` (as `filteredLayouts`).
 - Calls `primitives.filter(({ component }) => matches(component))` (as `filteredPrimitives`).
-- Computes `renderSection` as `(title: string, children: ReactNode) => ( <div className="flex flex-col gap-0.5"> <…`.
-- Returns `<div className="flex flex-col gap-1.5 border-t border-border pt-3"> <TreeHeader title="Co…`.
+- Sets `renderSection` to `(title: string, children: ReactNode) => ( <div className="flex flex-col gap-0.5"> <…`.
+- Renders a "Filter components" `<div>` view, composed of `<TreeHeader>`, `<IconButton>`, `<Input>`.
 
 *Source: [Rail.tsx:109–176](../../../../../packages/studio/src/page/Rail.tsx#L109-L176)*
 
 ### `PrototypeTree()`
 
-Calls `useState(true)` (as `[open, setOpen]`), computes `files` as `S.prototypes?.files ?? []`, computes `totalNotes` as `S.prototypes?.notes.length ?? 0`, and returns `<div className="flex flex-col gap-1 border-t border-border pt-3"> <TreeHeader title="Prot…`.
+Tracks UI state `open` (initially `true`), sets `files` to `S.prototypes?.files ?? []`, sets `totalNotes` to `S.prototypes?.notes.length ?? 0`, and renders a `<div>` view, composed of `<TreeHeader>`, iterating over `files`.
 
 *Source: [Rail.tsx:178–224](../../../../../packages/studio/src/page/Rail.tsx#L178-L224)*
 
 ### `Rail()`
 
-- Computes `fails` as `failures().bySpec`.
-- Calls `useState(true)` (as `[specsOpen, setSpecsOpen]`).
-- Calls `useState("")` (as `[name, setName]`).
-- Calls `useState(false)` (as `[adding, setAdding]`).
-- Calls `useState("")` (as `[over, setOver]`).
-- Computes `create` as `() => { if (!name.trim()) return; newSpec(name.trim()); setName(""); setAdding(fals…`.
-- Computes `showNewSpec` as `adding || (!!S.snap && S.specs.length === 0)`.
-- Computes `verdict` as `S.snap?.session.verdict`.
-- Returns `<aside aria-label="Specs" className="flex w-56 flex-none flex-col overflow-hidden border-…`.
+- Sets `fails` to `failures().bySpec`.
+- Tracks UI state `specsOpen` (initially `true`).
+- Tracks UI state `name` (initially `""`).
+- Tracks UI state `adding` (initially `false`).
+- Tracks UI state `over` (initially `""`).
+- Sets `create` to `() => { if (!name.trim()) return; newSpec(name.trim()); setName(""); setAdding(fals…`.
+- Sets `showNewSpec` to `adding || (!!S.snap && S.specs.length === 0)`.
+- Sets `verdict` to `S.snap?.session.verdict`.
+- Renders a "Specs" `<aside>` view, composed of `<Icon>`, `<IconButton>`, `<Skeleton>`, `<Dot>`, `<StoryToc>`, `<StateToc>`, iterating over `S.specs`.
 
 *Source: [Rail.tsx:226–322](../../../../../packages/studio/src/page/Rail.tsx#L226-L322)*

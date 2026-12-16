@@ -4,9 +4,9 @@
 
 ## Behavior
 
-### `block(selector, lines, indent)`
+### `block(selector, lines, indent?)`
 
-*Takes `selector: string`, `lines: string[]`, `indent: string`; returns `string`.*
+*Takes `selector` (`string`), `lines` (`string[]`), and optional `indent` (`string`); returns `string`.*
 
 Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).join("")}${indent}}…`.
 
@@ -14,7 +14,7 @@ Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).j
 
 ### `vars(prefix, values)`
 
-*Takes `prefix: string`, `values: Record<string, string>`; returns `string[]`.*
+*Takes `prefix` (`string`) and `values` (`Record<string, string>`); returns `string[]`.*
 
 Returns the result of `Object.entries(values).map(([name, value]) => `--${prefix}${name}: ${value};`)`.
 
@@ -24,7 +24,7 @@ Returns the result of `Object.entries(values).map(([name, value]) => `--${prefix
 
 Every color the light theme names, in its order; a color the dark theme leaves out keeps its light value.
 
-*Takes `tokens: Tokens`; returns `string[]`.*
+*Takes `tokens` (`Tokens`); returns `string[]`.*
 
 Returns the result of `Object.keys(tokens.color.light)`.
 
@@ -32,7 +32,7 @@ Returns the result of `Object.keys(tokens.color.light)`.
 
 ### `scheme(tokens, theme)`
 
-*Takes `tokens: Tokens`, `theme: "light" | "dark"`; returns `string[]`.*
+*Takes `tokens` (`Tokens`) and `theme` (`"light" | "dark"`); returns `string[]`.*
 
 Returns `[`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in tokens.color[theme]…`.
 
@@ -42,7 +42,7 @@ Returns `[`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in t
 
 A font size, and the line height and letter spacing Tailwind sets with it where the size gives them.
 
-*Takes `tokens: Tokens`; returns `string[]`.*
+*Takes `tokens` (`Tokens`); returns `string[]`.*
 
 Returns the result of `Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--…`.
 
@@ -50,7 +50,7 @@ Returns the result of `Object.entries(tokens.text).flatMap(([name, value]) => ty
 
 ### `focus(tokens)`
 
-*Takes `tokens: Tokens`; returns `{ width: string; offset: string; }`.*
+*Takes `tokens` (`Tokens`); returns `{ width: string; offset: string; }`.*
 
 Returns `{ width: "2px", offset: "2px", ...tokens.focus }`.
 
@@ -58,7 +58,7 @@ Returns `{ width: "2px", offset: "2px", ...tokens.focus }`.
 
 ### `safe(tokens)`
 
-*Takes `tokens: Tokens`; returns `{ top: string; bottom: string; left: string; right: string; }`.*
+*Takes `tokens` (`Tokens`); returns `{ top: string; bottom: string; left: string; right: string; }`.*
 
 Returns `{ top: "max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px))", bottom: "max(e…`.
 
@@ -66,7 +66,7 @@ Returns `{ top: "max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px)
 
 ### `fixed(tokens, duration)`
 
-*Takes `tokens: Tokens`, `duration: string`; returns `string[]`.*
+*Takes `tokens` (`Tokens`) and `duration` (`string`); returns `string[]`.*
 
 Returns `[ ...vars("font-", tokens.font), ...vars("shadow-", tokens.shadow), ...vars(duration, tok…`.
 
@@ -76,7 +76,7 @@ Returns `[ ...vars("font-", tokens.font), ...vars("shadow-", tokens.shadow), ...
 
 Plain custom properties, usable without Tailwind.
 
-*Takes `tokens: Tokens`; returns `string`.*
+*Takes `tokens` (`Tokens`); returns `string`.*
 
 Returns `block(":root", [...scheme(tokens, "light"), `--radius: ${tokens.radius};`, ...fixed(token…`.
 
@@ -86,7 +86,7 @@ Returns `block(":root", [...scheme(tokens, "light"), `--radius: ${tokens.radius}
 
 The Tailwind v4 entry: utilities named after the tokens.
 
-*Takes `tokens: Tokens`; returns `string`.*
+*Takes `tokens` (`Tokens`); returns `string`.*
 
 Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css chooses the dark v…`.
 
@@ -94,7 +94,7 @@ Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css 
 
 ### `cell(value)`
 
-*Takes `value: string`; returns `string`.*
+*Takes `value` (`string`); returns `string`.*
 
 Returns the result of `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
@@ -102,7 +102,7 @@ Returns the result of `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
 ### `table(head, rows)`
 
-*Takes `head: string[]`, `rows: string[][]`; returns `string`.*
+*Takes `head` (`string[]`) and `rows` (`string[][]`); returns `string`.*
 
 Returns the result of `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)…`.
 
@@ -112,13 +112,13 @@ Returns the result of `[head, head.map(() => "---"), ...rows].map((row) => `| ${
 
 `design.md` with its token table regenerated; prose outside the markers is kept.
 
-*Takes `doc: string`, `tokens: Tokens`; returns `string`.*
+*Takes `doc` (`string`) and `tokens` (`Tokens`); returns `string`.*
 
-- Computes `[from, to]` as `[doc.indexOf(start), doc.indexOf(end)]`.
+- Sets `[from, to]` to `[doc.indexOf(start), doc.indexOf(end)]`.
 - Throws `Error` (``design.md needs ${start} and ${end}``) if `from` is below `0` or `to` is below `from`.
-- Computes `{ color, motion, ...rest }` as `tokens`.
+- Sets `{ color, motion, ...rest }` to `tokens`.
 - Calls `leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])` (as `flat`).
-- Computes `tables` as `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
+- Sets `tables` to `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
 - Returns ``${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}``.
 
 *Source: [generate.ts:67–77](../../../../../packages/vibestack/src/design/generate.ts#L67-L77)*
@@ -127,7 +127,7 @@ Returns the result of `[head, head.map(() => "---"), ...rows].map((row) => `| ${
 
 What `check` reports beyond the token shapes: contrast below AA and a stale design.md.
 
-*Takes `tokens: Tokens`, `doc: string`; returns `string[]`.*
+*Takes `tokens` (`Tokens`) and `doc` (`string`); returns `string[]`.*
 
 Returns `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens) === doc ? [] : ["design.md: the tok…`.
 

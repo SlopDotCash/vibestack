@@ -10,18 +10,18 @@
 - **`RunRequest`** *(interface)* — readonly `agent: string`, readonly `repoKey: string`, readonly `key: string`, readonly `worktree: string`, readonly `home: string`, readonly `cwd: string`, readonly `origin: string | null`, readonly `upstream: Sha | null`, readonly `state: Sha`, readonly `tree: Sha`, readonly `head: Sha | null`, readonly `delivered: Sha | null`, readonly `argv: readonly string[]`, readonly `script: string | null`, readonly `env: Readonly<Record<string, string>>`, readonly `needs: Requirements`, readonly `job: JobKey`, readonly `stayOn: StayOn | null`, readonly `packs: PackRemote | null` · [wire.ts:26–56](../../../../../packages/vibestack/src/remote/wire.ts#L26-L56)
 - **`Outcome`** *(type)* — "exited" | "oom" | "cancelled" | "failed" · [wire.ts:58](../../../../../packages/vibestack/src/remote/wire.ts#L58)
 - **`RunRecord`** *(interface)* — readonly `runId: string`, readonly `box: string`, readonly `worktree: string`, readonly `script: string | null`, readonly `argv: readonly string[]`, readonly `outcome: Outcome`, readonly `exitCode: number`, readonly `waitedMs: number`, readonly `setupMs: number`, readonly `durationMs: number`, readonly `requestedBytes: number`, readonly `limitBytes: number`, readonly `peakBytes: number`, readonly `cgroupPeakBytes: number`, readonly `swapPeakBytes?: number`, readonly `oomKills: number`, readonly `oomCause?: "limit" | "slice"`, readonly `boxMemoryBytes: number`, readonly `endedAt: string`, readonly `warm?: WarmReport`, readonly `facts?: BoxFacts` · [wire.ts:60–94](../../../../../packages/vibestack/src/remote/wire.ts#L60-L94)
-- **`ToBox`** *(type)* — | { readonly t: "start"; readonly run: RunRequest } /** A state is in the box's repository under `ref`, which the box d… · [wire.ts:96–108](../../../../../packages/vibestack/src/remote/wire.ts#L96-L108)
+- **`ToBox`** *(type)* — { readonly t: "start"; readonly run: RunRequest } /** A state is in the box's repository under `ref`, which the box deletes once applied. */ | { readonly t: … · [wire.ts:96–108](../../../../../packages/vibestack/src/remote/wire.ts#L96-L108)
 - **`JobPhase`** *(type)* — "preparing" | "running" | "finished" · [wire.ts:110](../../../../../packages/vibestack/src/remote/wire.ts#L110)
-- **`Link`** *(type)* — Unnumbered, never replayed: opens a link, acknowledges frames, and says whose job it carries. (| { readonly t: "hello"; readonly seen: number; readonly client: string; readonly tail?: number } /** Client: the last …) · [wire.ts:113–130](../../../../../packages/vibestack/src/remote/wire.ts#L113-L130)
+- **`Link`** *(type)* — Unnumbered, never replayed: opens a link, acknowledges frames, and says whose job it carries. ({ readonly t: "hello"; readonly seen: number; readonly client: string; readonly tail?: number } /** Client: the last box frame it handled. Box: the last fram…) · [wire.ts:113–130](../../../../../packages/vibestack/src/remote/wire.ts#L113-L130)
 - **`Numbered`** *(interface)* — readonly `n: number`, readonly `frame: F` · [wire.ts:132](../../../../../packages/vibestack/src/remote/wire.ts#L132)
 - **`Phase`** *(type)* — "seeding" | "worktree" | "setup" | "provision" | "start" | "waiting" · [wire.ts:139](../../../../../packages/vibestack/src/remote/wire.ts#L139)
-- **`FromBox`** *(type)* — | { readonly t: "need"; readonly state: Sha; readonly repo: string } /** The box is about to fetch from origin and asks… · [wire.ts:141–153](../../../../../packages/vibestack/src/remote/wire.ts#L141-L153)
+- **`FromBox`** *(type)* — { readonly t: "need"; readonly state: Sha; readonly repo: string } /** The box is about to fetch from origin and asks for a token to do it with. */ | { reado… · [wire.ts:141–153](../../../../../packages/vibestack/src/remote/wire.ts#L141-L153)
 
 ## Behavior
 
 ### `isJobKey(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "string" && /^[0-9a-f]{32}$/.test(value)`.
 
@@ -33,7 +33,7 @@ How often a linked client acknowledges; also its keepalive.
 
 *Returns `15000`.*
 
-Computes `PING_MS` as `15_000`.
+Sets `PING_MS` to `15_000`.
 
 *Source: [wire.ts:135](../../../../../packages/vibestack/src/remote/wire.ts#L135)*
 
@@ -49,7 +49,7 @@ Calls `Number(process.env.VS_LEASE_MS ?? 240_000)` (as `LEASE_MS`).
 
 ### `encode(frame, n?)`
 
-*Takes `frame: ToBox | FromBox | Link`, `n: number`; returns `string`.*
+*Takes `frame` (`ToBox | FromBox | Link`) and optional `n` (`number`); returns `string`.*
 
 Returns `JSON.stringify(n === undefined ? frame : { n, ...frame }) + "\n"`.
 
@@ -57,7 +57,7 @@ Returns `JSON.stringify(n === undefined ? frame : { n, ...frame }) + "\n"`.
 
 ### `isRecord(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
@@ -65,7 +65,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `isSha(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "string" && SHA.test(value)`.
 
@@ -73,7 +73,7 @@ Returns `typeof value === "string" && SHA.test(value)`.
 
 ### `parse(line)`
 
-*Takes `line: string`; returns `Record<string, unknown>`.*
+*Takes `line` (`string`); returns `Record<string, unknown>`.*
 
 Calls `JSON.parse(line)` (as `value`), throws `Error` (``not a frame: ${line.slice(0, 80)}``) if `!isRecord(value)` or `value.t` is not a string, and returns `value`.
 
@@ -81,7 +81,7 @@ Calls `JSON.parse(line)` (as `value`), throws `Error` (``not a frame: ${line.sli
 
 ### `isSeq(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `Number.isSafeInteger(value) && (value as number) >= 0`.
 
@@ -89,7 +89,7 @@ Returns `Number.isSafeInteger(value) && (value as number) >= 0`.
 
 ### `isName(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(value)`.
 
@@ -97,7 +97,7 @@ Returns `typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(
 
 ### `isJobPhase(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns the result of `PHASES_OF_JOB.has(value)`.
 
@@ -107,7 +107,7 @@ Returns the result of `PHASES_OF_JOB.has(value)`.
 
 Splits a line into a control line or a numbered run frame.
 
-*Takes `line: string`, `decode: (frame: Record<string, unknown>) => F`; returns `Link | Numbered<F>`.*
+*Takes `line` (`string`) and `decode` (`(frame: Record<string, unknown>) => F`); returns `Link | Numbered<F>`.*
 
 - Calls `parse(line)` (as `frame`).
 - **Branches on `frame.t`:**
@@ -130,7 +130,7 @@ Splits a line into a control line or a numbered run frame.
     - Returns `{ t: "gone", why: frame.why }` if `frame.why` is "unknown" or `frame.why` is "restarted".
     - Returns `{ t: "gone", why: "stopped", detail: frame.detail }` if `frame.why` is "stopped" and `frame.detail` is a string.
     - Throws `Error` (`"bad gone"`).
-- Computes `{ n, ...rest }` as `frame`.
+- Sets `{ n, ...rest }` to `frame`.
 - Throws `Error` (``unnumbered frame: ${String(frame.t)}``) if `!Number.isSafeInteger(n)` or `(n as number)` is below `1`.
 - Returns `{ n: n as number, frame: decode(rest) }`.
 
@@ -138,7 +138,7 @@ Splits a line into a control line or a numbered run frame.
 
 ### `decodeToBox(line)`
 
-*Takes `line: string`; returns `Link | Numbered<ToBox>`.*
+*Takes `line` (`string`); returns `Link | Numbered<ToBox>`.*
 
 Returns the result of `numbered(line, toBox)` — Splits a line into a control line or a numbered run frame.
 
@@ -146,7 +146,7 @@ Returns the result of `numbered(line, toBox)` — Splits a line into a control l
 
 ### `decodeFromBox(line)`
 
-*Takes `line: string`; returns `Numbered<FromBox> | Link`.*
+*Takes `line` (`string`); returns `Numbered<FromBox> | Link`.*
 
 Returns the result of `numbered(line, fromBox)` — Splits a line into a control line or a numbered run frame.
 
@@ -154,7 +154,7 @@ Returns the result of `numbered(line, fromBox)` — Splits a line into a control
 
 ### `isMs(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "number" && Number.isFinite(value) && value > 0`.
 
@@ -162,7 +162,7 @@ Returns `typeof value === "number" && Number.isFinite(value) && value > 0`.
 
 ### `isLifetime(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `false` if `!isRecord(value)`, returns `isMs(value.ceilingMs) && isMs(value.stallMs)` if `value.kind` is "result", and returns `value.kind === "service" && isMs(value.orphanMs)`.
 
@@ -170,7 +170,7 @@ Returns `false` if `!isRecord(value)`, returns `isMs(value.ceilingMs) && isMs(va
 
 ### `isStayOn(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `isRecord(value) && Array.isArray(value.argv) && value.argv.length > 0 && value.argv.every…`.
 
@@ -178,7 +178,7 @@ Returns `isRecord(value) && Array.isArray(value.argv) && value.argv.length > 0 &
 
 ### `isPackRemote(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `isRecord(value) && typeof value.apiUrl === "string" && typeof value.token === "string" &&…`.
 
@@ -186,7 +186,7 @@ Returns `isRecord(value) && typeof value.apiUrl === "string" && typeof value.tok
 
 ### `isRunRequest(run)`
 
-*Returns `boolean`.*
+*Takes `run`; returns `boolean`.*
 
 Returns `isRecord(run) && isName(run.repoKey) && isName(run.key) && isSha(run.state) && isSha(run.…`.
 
@@ -194,7 +194,7 @@ Returns `isRecord(run) && isName(run.repoKey) && isName(run.key) && isSha(run.st
 
 ### `toBox(frame)`
 
-*Takes `frame: Record<string, unknown>`; returns `ToBox`.*
+*Takes `frame` (`Record<string, unknown>`); returns `ToBox`.*
 
 - Returns `{ t: "start", run: frame.run }` if `frame.t` is "start" and `isRunRequest(frame.run)`.
 - Returns `{ t: "pushed", state: frame.state, ref: frame.ref }` if `frame.t` is "pushed" and `isSha(frame.state)` and `frame.ref` is a string and `/^refs\/vs\/[A-Za-z0-9._/-]+$/.test(frame.ref)`.
@@ -210,7 +210,7 @@ Returns `isRecord(run) && isName(run.repoKey) && isName(run.key) && isSha(run.st
 
 ### `fromBox(frame)`
 
-*Takes `frame: Record<string, unknown>`; returns `FromBox`.*
+*Takes `frame` (`Record<string, unknown>`); returns `FromBox`.*
 
 - **Branches on `frame.t`:**
   **When `"need"`:**
@@ -242,29 +242,29 @@ Returns `isRecord(run) && isName(run.repoKey) && isName(run.key) && isSha(run.st
 
 *Returns `number`.*
 
-Computes `MAX_LINE_BYTES` as `16 * 1024 * 1024`.
+Sets `MAX_LINE_BYTES` to `16 * 1024 * 1024`.
 
 *Source: [wire.ts:261](../../../../../packages/vibestack/src/remote/wire.ts#L261)*
 
-### `lineReader(onLine, options)`
+### `lineReader(onLine, options?)`
 
 Splits a byte stream into lines and hands each complete one to `onLine`.
 
-*Takes `onLine: (line: string) => void`, `options: { maxLength?: number; onOverflow?: (error: Erro…`; returns `(chunk: Buffer | string) => void`.*
+*Takes `onLine` (`(line: string) => void`) and optional `options` (`{ maxLength?: number; onOverflow?: (error: Error) => void }`); returns `(chunk: Buffer | string) => void`.*
 
-- Computes `maxLength` as `options.maxLength ?? MAX_LINE_BYTES`.
-- Computes `decoder` as `new StringDecoder("utf8")`.
-- Computes `pending` as `""`.
-- Computes `overflowed` as `false`.
+- Sets `maxLength` to `options.maxLength ?? MAX_LINE_BYTES`.
+- Sets `decoder` to `new StringDecoder("utf8")`.
+- Sets `pending` to `""`.
+- Sets `overflowed` to `false`.
 - Returns if `overflowed`.
 - Updates `pending += typeof chunk === "string" ? chunk : decoder.write(chunk)`.
-- Computes `offset` as `0`.
+- Sets `offset` to `0`.
 - Calls `pending.indexOf("\n", offset)` (as `newline`).
 - **For newline >= 0:**
   - **If** `newline - offset` exceeds `maxLength`:
     - Updates `overflowed = true`.
     - Updates `pending = ""`.
-    - Computes `error` as `new Error(`wire line exceeds ${maxLength} character limit`)`.
+    - Sets `error` to `new Error(`wire line exceeds ${maxLength} character limit`)`.
     - **If** `options.onOverflow`:
       - Calls `options.onOverflow(error)`.
       - Returns.
@@ -277,7 +277,7 @@ Splits a byte stream into lines and hands each complete one to `onLine`.
 - **If** `pending.length` exceeds `maxLength`:
   - Updates `overflowed = true`.
   - Updates `pending = ""`.
-  - Computes `error` as `new Error(`wire line exceeds ${maxLength} character limit`)`.
+  - Sets `error` to `new Error(`wire line exceeds ${maxLength} character limit`)`.
   - **If** `options.onOverflow`:
     - Calls `options.onOverflow(error)`.
     - Returns.

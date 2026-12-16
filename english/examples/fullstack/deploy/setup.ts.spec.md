@@ -6,6 +6,6 @@
 
 ### `prepareAssets()`
 
-Computes `windows` as `process.platform === "win32"`, then calls `execFileSync(windows ? "pnpm.cmd" : "pnpm", ["run", "build:web"], { cwd: path.resolve(i…`.
+Sets `windows` to `process.platform === "win32"`, then calls `execFileSync(windows ? "pnpm.cmd" : "pnpm", ["run", "build:web"], { cwd: path.resolve(i…`.
 
 *Source: [setup.ts:4–12](../../../../examples/fullstack/deploy/setup.ts#L4-L12)*

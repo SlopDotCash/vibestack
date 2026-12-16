@@ -16,13 +16,13 @@ Canonical placeholder replacing redacted secrets.
 
 *Returns `"[REDACTED]"`.*
 
-Computes `REDACTED` as `"[REDACTED]"`.
+Sets `REDACTED` to `"[REDACTED]"`.
 
 *Source: [redact.ts:2](../../../../packages/vibestack/src/redact.ts#L2)*
 
 ### `hasOnlyKeys(rec, allowed)`
 
-*Takes `rec: Record<string, unknown>`, `allowed: readonly string[]`; returns `boolean`.*
+*Takes `rec` (`Record<string, unknown>`) and `allowed` (`readonly string[]`); returns `boolean`.*
 
 Calls `Object.keys(rec)` (as `keys`), then returns the result of `keys.every((k) => allowed.includes(k))`.
 
@@ -32,11 +32,11 @@ Calls `Object.keys(rec)` (as `keys`), then returns the result of `keys.every((k)
 
 Structural runtime check for `ShapeNode` descriptors (holds only type tags, never raw secret values).
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 - Returns `false` if `value` is not an object or `value` is null or `Array.isArray(value)`.
-- Computes `rec` as `value`.
-- Computes `kind` as `rec.kind`.
+- Sets `rec` to `value`.
+- Sets `kind` to `rec.kind`.
 - Returns `false` if `kind` is not a string.
 - **Branches on `kind`:**
   **When `"null"`:**
@@ -64,15 +64,15 @@ Structural runtime check for `ShapeNode` descriptors (holds only type tags, neve
 
 Structural runtime check for `ResponseShape` descriptors.
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
-Returns `false` if `value` is not an object or `value` is null or `Array.isArray(value)`, computes `rec` as `value`, and returns `hasOnlyKeys(rec, ["status", "contentType", "body"]) && typeof rec.status === "number" && …`.
+Returns `false` if `value` is not an object or `value` is null or `Array.isArray(value)`, sets `rec` to `value`, and returns `hasOnlyKeys(rec, ["status", "contentType", "body"]) && typeof rec.status === "number" && …`.
 
 *Source: [redact.ts:202–211](../../../../packages/vibestack/src/redact.ts#L202-L211)*
 
 ### `splitIdentifierWords(key)`
 
-*Takes `key: string`; returns `string[]`.*
+*Takes `key` (`string`); returns `string[]`.*
 
 Returns the result of `key .replace(/([a-z0-9])([A-Z])/g, "$1_$2") .toLowerCase() .split(/[^a-z0-9]+/) .filter…`.
 
@@ -82,7 +82,7 @@ Returns the result of `key .replace(/([a-z0-9])([A-Z])/g, "$1_$2") .toLowerCase(
 
 Determine whether a JSON/object key name denotes a sensitive credential field (singular or plural).
 
-*Takes `key: string`; returns `boolean`.*
+*Takes `key` (`string`); returns `boolean`.*
 
 - Calls `key.toLowerCase()` (as `lower`).
 - Returns `false` if `SAFE_TELEMETRY_KEYS` already contains `lower`.
@@ -90,7 +90,7 @@ Determine whether a JSON/object key name denotes a sensitive credential field (s
 - Returns `false` if `words` is empty.
 - Calls `words.join("_")` (as `normalized`).
 - Returns `false` if `SAFE_TELEMETRY_KEYS` already contains `normalized`.
-- **For const word of words:**
+- **For each `word` in `words`:**
   - Returns `true` if `word` is "secret" or `word` is "secrets" or `word` is "password" or `word` is "passwords" or `word` is "passwd" or `word` is "passwds" or `word =…`.
 - Calls `words.at(-1)` (as `last`).
 - Returns `true` if `last` is "key" or `last` is "keys" or `last` is "token" or `last` is "tokens" or `last` is "auth" or `last` is "signature" or `last` is `"signatur…`.
@@ -103,7 +103,7 @@ Determine whether a JSON/object key name denotes a sensitive credential field (s
 
 Determine whether an HTTP header name is sensitive and must be redacted.
 
-*Takes `name: string`; returns `boolean`.*
+*Takes `name` (`string`); returns `boolean`.*
 
 Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_HEADER_EXACT.has(lower) || SECRET_HEADER_FRAGMENT.test(lower)`.
 
@@ -111,7 +111,7 @@ Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_HEADER_EXACT.has(l
 
 ### `isSecretParamName(name)`
 
-*Takes `name: string`; returns `boolean`.*
+*Takes `name` (`string`); returns `boolean`.*
 
 Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_QUERY_EXACT.has(lower) || isSecretKeyName(name)`.
 
@@ -119,7 +119,7 @@ Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_QUERY_EXACT.has(lo
 
 ### `isRedactedToken(value)`
 
-*Takes `value: string`; returns `boolean`.*
+*Takes `value` (`string`); returns `boolean`.*
 
 - Returns `true` if `value` is `REDACTED` or `value` is "".
 - Tries to returns `decodeURIComponent(value) === REDACTED`; if that fails, returns `false`.
@@ -128,10 +128,10 @@ Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_QUERY_EXACT.has(lo
 
 ### `redactPatternMatches(text)`
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
-- Computes `out` as `text`.
-- **For const pattern of SECRET_VALUE_PATTERNS:**
+- Sets `out` to `text`.
+- **For each `pattern` in `SECRET_VALUE_PATTERNS`:**
   - Updates `pattern.regex.lastIndex = 0`.
   - Updates `out = out.replace(pattern.regex, REDACTED)`.
 - Returns `out`.
@@ -140,12 +140,12 @@ Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_QUERY_EXACT.has(lo
 
 ### `redactParamString(raw)`
 
-*Takes `raw: string`; returns `string`.*
+*Takes `raw` (`string`); returns `string`.*
 
 - Returns `raw` if `raw` is missing or false.
 - If `!raw.includes("=")`, returns the result of `redactPatternMatches(raw)`.
-- Computes `next` as `new URLSearchParams()`.
-- **For const [k, v] of new URLSearchParams(raw):**
+- Sets `next` to `new URLSearchParams()`.
+- **For each `[k, v]` in `new URLSearchParams(raw)`:**
   - **If** `isSecretParamName(k)`:
     - Calls `next.append(k, v === "" ? "" : REDACTED)`.
   - **Otherwise:**
@@ -156,7 +156,7 @@ Calls `name.toLowerCase()` (as `lower`), then returns `SECRET_QUERY_EXACT.has(lo
 
 ### `isRelativeUrlString(value)`
 
-*Takes `value: string`; returns `boolean`.*
+*Takes `value` (`string`); returns `boolean`.*
 
 Returns `value.startsWith("/") && (value.includes("?") || value.includes("#"))`.
 
@@ -164,7 +164,7 @@ Returns `value.startsWith("/") && (value.includes("?") || value.includes("#"))`.
 
 ### `isUrlHeaderName(lowerKey)`
 
-*Takes `lowerKey: string`; returns `boolean`.*
+*Takes `lowerKey` (`string`); returns `boolean`.*
 
 Returns `lowerKey === "location" || lowerKey === "referer" || lowerKey === "referrer" || URL_LIKE_…`.
 
@@ -172,7 +172,7 @@ Returns `lowerKey === "location" || lowerKey === "referer" || lowerKey === "refe
 
 ### `isSolanaKeypairBytes(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `Array.isArray(value) && value.length === 64 && value.every((n) => typeof n === "number" &…`.
 
@@ -180,7 +180,7 @@ Returns `Array.isArray(value) && value.length === 64 && value.every((n) => typeo
 
 ### `hasEvmKeyContext(currentKey?, inheritedSecretKey?)`
 
-*Takes `currentKey: string`, `inheritedSecretKey: string`; returns `boolean`.*
+*Takes optional `currentKey` (`string`) and optional `inheritedSecretKey` (`string`); returns `boolean`.*
 
 Returns the result of `Boolean( (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(currentKey)) || (inheritedSecre…`.
 
@@ -188,7 +188,7 @@ Returns the result of `Boolean( (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(c
 
 ### `hasSolanaKeypairContext(currentKey?, inheritedSecretKey?)`
 
-*Takes `currentKey: string`, `inheritedSecretKey: string`; returns `boolean`.*
+*Takes optional `currentKey` (`string`) and optional `inheritedSecretKey` (`string`); returns `boolean`.*
 
 Returns the result of `Boolean( (currentKey && SOLANA_KEYPAIR_CONTEXT_RE.test(currentKey)) || (inheritedSecret…`.
 
@@ -196,7 +196,7 @@ Returns the result of `Boolean( (currentKey && SOLANA_KEYPAIR_CONTEXT_RE.test(cu
 
 ### `redactContextualEvmPrivateKeys(text)`
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then returns the result of `text.replace(EVM_PRIVATE_KEY_RE, REDACTED)`.
 
@@ -204,7 +204,7 @@ Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then returns the result of `text.rep
 
 ### `containsEvmPrivateKey(text)`
 
-*Takes `text: string`; returns `boolean`.*
+*Takes `text` (`string`); returns `boolean`.*
 
 Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then returns the result of `EVM_PRIVATE_KEY_RE.test(text)`.
 
@@ -212,7 +212,7 @@ Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then returns the result of `EVM_PRIV
 
 ### `redactInlineParamsAndPatterns(text)`
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRET_PARAM_RE, (full, sep: string, param: string, val: string) =>…` (as `scrubbed`), and returns the result of `redactPatternMatches(scrubbed)`.
 
@@ -220,18 +220,18 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
 
 ### `redactParsedUrl(rawUrl)`
 
-*Takes `rawUrl: string`; returns `string | undefined`.*
+*Takes `rawUrl` (`string`); returns `string | undefined`.*
 
 - Calls `/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawUrl)` (as `isAbsolute`).
-- Computes `isRelative` as `!isAbsolute && (rawUrl.startsWith("/") || rawUrl.startsWith("?") || rawUrl.startsWi…`.
+- Sets `isRelative` to `!isAbsolute && (rawUrl.startsWith("/") || rawUrl.startsWith("?") || rawUrl.startsWi…`.
 - Returns `undefined` if `isAbsolute` is missing or false and `isRelative` is missing or false.
 - **Tries the following:**
-  - Computes `parsed` as `isAbsolute ? new URL(rawUrl) : new URL(rawUrl, RELATIVE_URL_SENTINEL_ORIGIN)`.
+  - Sets `parsed` to `new URL(rawUrl)` when `isAbsolute`, otherwise `new URL(rawUrl, RELATIVE_URL_SENTINEL_ORIGIN)`.
   - If `parsed.username`, updates `parsed.username = REDACTED`.
   - If `parsed.password`, updates `parsed.password = REDACTED`.
   - **If** `parsed.search`:
-    - Computes `nextParams` as `new URLSearchParams()`.
-    - **For const [key, value] of parsed.searchParams:**
+    - Sets `nextParams` to `new URLSearchParams()`.
+    - **For each `[key, value]` in `parsed.searchParams`:**
       - **If** `isSecretParamName(key)`:
         - Calls `nextParams.append(key, value === "" ? "" : REDACTED)`.
       - **Otherwise:**
@@ -245,9 +245,9 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
   - If `isAbsolute` and `RPC_PATH_HOST_RE.test(parsed.hostname)`, updates `pathname = pathname.replace(RPC_PATH_KEY_RE, `$1${REDACTED}$3`)`.
   - Updates `parsed.pathname = pathname`.
   - Calls `parsed.toString()` (as `full`).
-  - **If** `isAbsolute` is missing or false and `full.startsWith(RELATIVE_URL_SENTINEL_ORIGIN)`:
+  - **If** `isAbsolute` is missing or false and `full` starts with `RELATIVE_URL_SENTINEL_ORIGIN`:
     - Calls `full.slice(RELATIVE_URL_SENTINEL_ORIGIN.length)` (as `stripped`).
-    - If `rawUrl.startsWith("?")` or `rawUrl.startsWith("#")`, returns the result of `stripped.replace(/^\//, "")`.
+    - If `rawUrl` starts with `"?"` or `rawUrl` starts with `"#"`, returns the result of `stripped.replace(/^\//, "")`.
     - Returns `stripped`.
   - Returns `full`.
   **On failure:**
@@ -259,7 +259,7 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
 
 Redact userinfo, secret query parameters, secret `#fragment` parameters, and inline secret patterns from absolute or relative URLs.
 
-*Takes `rawUrl: string`; returns `string`.*
+*Takes `rawUrl` (`string`); returns `string`.*
 
 Calls `redactParsedUrl(rawUrl)` (as `parsed`), returns `parsed` if `parsed` is present, and returns the result of `redactStringSecrets(rawUrl)` — Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.
 
@@ -269,7 +269,7 @@ Calls `redactParsedUrl(rawUrl)` (as `parsed`), returns `parsed` if `parsed` is p
 
 Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 - Returns `text` if `text` is missing or false or `text` is `REDACTED`.
 - **If** `isRelativeUrlString(text)`:
@@ -285,14 +285,14 @@ Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params,
 
 Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers (`location`), and inline secret tokens.
 
-*Takes `headers: Readonly<Record<string, string | readonly strin…`; returns `Record<string, string>`.*
+*Takes `headers` (`Readonly<Record<string, string | readonly string[] | undefi…`); returns `Record<string, string>`.*
 
-- Computes `out` as `{}`.
-- **For const [rawKey, rawValue] of Object.entries(headers):**
-  - If `rawValue` is missing, reads `continue;`.
+- Sets `out` to `{}`.
+- **For each `[rawKey, rawValue]` in `Object.entries(headers)`:**
+  - If `rawValue` is missing, skips to the next iteration.
   - Calls `rawKey.toLowerCase()` (as `key`).
-  - If `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
-  - Computes `joined` as `typeof rawValue === "string" ? rawValue : rawValue.join(", ")`.
+  - If `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
+  - Sets `joined` to `rawValue` when `rawValue` is a string, otherwise `rawValue.join(", ")`.
   - **If** `isSecretHeaderName(key)`:
     - Updates `out[key] = joined === "" ? "" : REDACTED`.
   - **Otherwise:**
@@ -306,11 +306,11 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
 
 ### `redactHeadersObject(headersObj, seen)`
 
-*Takes `headersObj: Record<string, unknown>`, `seen: WeakSet<object>`; returns `Record<string, unknown>`.*
+*Takes `headersObj` (`Record<string, unknown>`) and `seen` (`WeakSet<object>`); returns `Record<string, unknown>`.*
 
-- Computes `out` as `{}`.
-- **For const [rawKey, entry] of Object.entries(headersObj):**
-  - If `FORBIDDEN_KEYS` already contains `rawKey`, reads `continue;`.
+- Sets `out` to `{}`.
+- **For each `[rawKey, entry]` in `Object.entries(headersObj)`:**
+  - If `FORBIDDEN_KEYS` already contains `rawKey`, skips to the next iteration.
   - Calls `rawKey.toLowerCase()` (as `lower`).
   - **If** `isSecretHeaderName(lower)`:
     - **If** `entry` is a string:
@@ -334,11 +334,11 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
 
 ### `redactValueInner(value, seen, inheritedSecretKey?, currentKey?)`
 
-*Takes `seen: WeakSet<object>`, `inheritedSecretKey: string`, `currentKey: string`.*
+*Takes `value`, `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (`string`), and optional `currentKey` (`string`).*
 
 - **If** `value` is a string:
   - Returns `value.length === 0 ? "" : REDACTED` if `inheritedSecretKey` is present.
-  - Computes `scrubbed` as `currentKey && URL_LIKE_KEY.test(currentKey) ? redactUrl(value) : redactStringSecret…`.
+  - Sets `scrubbed` to `redactUrl(value)` when `currentKey` and `URL_LIKE_KEY.test(currentKey)`, otherwise `redactStringSecret…`.
   - Returns `hasEvmKeyContext(currentKey, inheritedSecretKey) ? redactContextualEvmPrivateKeys(scrubbe…`.
 - Returns `value` if `value` is null or `value` is not an object.
 - Returns `"[Circular]"` if `seen` already contains `value`.
@@ -347,13 +347,13 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
   - **If** `Array.isArray(value)`:
     - Returns `REDACTED` if `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and `isSolanaKeypairBytes(value)`.
     - Returns the result of `value.map((item) => redactValueInner(item, seen, inheritedSecretKey, currentKey))`.
-  - Computes `out` as `{}`.
-  - **For const [key, entry] of Object.entries(value as Record<string, unknown>):**
-    - If `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
+  - Sets `out` to `{}`.
+  - **For each `[key, entry]` in `Object.entries(value as Record<string, unknown>)`:**
+    - If `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
     - **If** `inheritedSecretKey` is missing and `key` is "headers" and `entry` is not null and `entry` is an object and `!Array.isArray(entry)`:
       - Updates `out[key] = redactHeadersObject(entry as Record<string, unknown>, seen)`.
-      - Reads `continue;`.
-    - Computes `secretKey` as `isSecretKeyName(key) ? key : inheritedSecretKey`.
+      - Skips to the next iteration.
+    - Sets `secretKey` to `key` when `isSecretKeyName(key)`, otherwise `inheritedSecretKey`.
     - **If** `secretKey` is present:
       - **If** `entry` is a string:
         - Updates `out[key] = entry.length === 0 ? "" : REDACTED`.
@@ -373,7 +373,7 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
 
 Deep-clone and strictly redact any secret keys, secret arrays/objects, URLs, headers, or secret token patterns in a JSON payload.
 
-*Takes `value: T`; returns `T`.*
+*Takes `value` (`T`); returns `T`.*
 
 Returns the result of `redactValueInner(value, new WeakSet<object>())`.
 
@@ -381,43 +381,43 @@ Returns the result of `redactValueInner(value, new WeakSet<object>())`.
 
 ### `matchStringSecretPatterns(text)`
 
-*Takes `text: string`; returns `string[]`.*
+*Takes `text` (`string`); returns `string[]`.*
 
-- Computes `reasons` as `[]`.
-- **For const pattern of SECRET_VALUE_PATTERNS:**
+- Sets `reasons` to `[]`.
+- **For each `pattern` in `SECRET_VALUE_PATTERNS`:**
   - Updates `pattern.regex.lastIndex = 0`.
-  - If `pattern.regex.test(text)`, calls `reasons.push(pattern.name)`.
+  - If `pattern.regex.test(text)`, appends `pattern.name` to `reasons`.
 - Returns `reasons`.
 
 *Source: [redact.ts:536–543](../../../../packages/vibestack/src/redact.ts#L536-L543)*
 
 ### `scanUrlSecrets(rawUrl, currentPath, out)`
 
-*Takes `rawUrl: string`, `currentPath: string`, `out: SecretMatch[]`; returns `boolean`.*
+*Takes `rawUrl` (`string`), `currentPath` (`string`), and `out` (`SecretMatch[]`); returns `boolean`.*
 
 - Calls `/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawUrl)` (as `isAbsolute`).
-- Computes `isRelative` as `!isAbsolute && (rawUrl.startsWith("/") || rawUrl.startsWith("?") || rawUrl.startsWi…`.
+- Sets `isRelative` to `!isAbsolute && (rawUrl.startsWith("/") || rawUrl.startsWith("?") || rawUrl.startsWi…`.
 - Returns `false` if `isAbsolute` is missing or false and `isRelative` is missing or false.
 - **Tries the following:**
-  - Computes `parsed` as `isAbsolute ? new URL(rawUrl) : new URL(rawUrl, RELATIVE_URL_SENTINEL_ORIGIN)`.
-  - If `parsed.username` and `!isRedactedToken(parsed.username)` or `parsed.password` and `!isRedactedToken(parsed.password)`, calls `out.push({ path: currentPath, reason: "unredacted-url-userinfo" })`.
-  - **For const [paramKey, paramVal] of parsed.searchParams:**
-    - If `isRedactedToken(paramVal)`, reads `continue;`.
+  - Sets `parsed` to `new URL(rawUrl)` when `isAbsolute`, otherwise `new URL(rawUrl, RELATIVE_URL_SENTINEL_ORIGIN)`.
+  - If `parsed.username` and `!isRedactedToken(parsed.username)` or `parsed.password` and `!isRedactedToken(parsed.password)`, appends `{ path: currentPath, reason: "unredacted-url-userinfo" }` to `out`.
+  - **For each `[paramKey, paramVal]` in `parsed.searchParams`:**
+    - If `isRedactedToken(paramVal)`, skips to the next iteration.
     - **If** `isSecretParamName(paramKey)`:
-      - Calls `out.push({ path: `${currentPath}?${paramKey}`, reason: `unredacted-secret-query:${param…`.
+      - Appends `{ path: `${currentPath}?${paramKey}`, reason: `unredacted-s…` to `out`.
     - **Otherwise:**
-      - **For const reason of matchStringSecretPatterns(paramVal):**
-        - Calls `out.push({ path: `${currentPath}?${paramKey}`, reason })`.
+      - **For each `reason` in `matchStringSecretPatterns(paramVal)`:**
+        - Appends `{ path: `${currentPath}?${paramKey}`, reason }` to `out`.
   - **If** `parsed.hash` and `parsed.hash.length` exceeds `1`:
     - Calls `parsed.hash.slice(1)` (as `frag`).
     - **If** `frag.includes("=")`:
-      - **For const [fragKey, fragVal] of new URLSearchParams(frag):**
-        - If `isRedactedToken(fragVal)`, reads `continue;`.
+      - **For each `[fragKey, fragVal]` in `new URLSearchParams(frag)`:**
+        - If `isRedactedToken(fragVal)`, skips to the next iteration.
         - **If** `isSecretParamName(fragKey)`:
-          - Calls `out.push({ path: `${currentPath}#${fragKey}`, reason: `unredacted-secret-fragment:${fra…`.
+          - Appends `{ path: `${currentPath}#${fragKey}`, reason: `unredacted-se…` to `out`.
         - **Otherwise:**
-          - **For const reason of matchStringSecretPatterns(fragVal):**
-            - Calls `out.push({ path: `${currentPath}#${fragKey}`, reason })`.
+          - **For each `reason` in `matchStringSecretPatterns(fragVal)`:**
+            - Appends `{ path: `${currentPath}#${fragKey}`, reason }` to `out`.
   - Returns `true`.
   **On failure:**
     - Returns `false`.
@@ -426,26 +426,26 @@ Returns the result of `redactValueInner(value, new WeakSet<object>())`.
 
 ### `scanInlineSecretParams(value, currentPath, out)`
 
-*Takes `value: string`, `currentPath: string`, `out: SecretMatch[]`.*
+*Takes `value` (`string`), `currentPath` (`string`), and `out` (`SecretMatch[]`).*
 
-- Computes `seenKeys` as `new Set(out.map((m) => `${m.path}\0${m.reason}`))`.
+- Sets `seenKeys` to `new Set(out.map((m) => `${m.path}\0${m.reason}`))`.
 - Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`.
-- **For const m of value.matchAll(INLINE_SECRET_PARAM_RE):**
-  - Computes `paramKey` as `m[2]`.
-  - Computes `paramVal` as `m[3]`.
+- **For each `m` in `value.matchAll(INLINE_SECRET_PARAM_RE)`:**
+  - Sets `paramKey` to `m[2]`.
+  - Sets `paramVal` to `m[3]`.
   - **If** `!isRedactedToken(paramVal)`:
-    - Computes `matchPath` as ``${currentPath}?${paramKey}``.
-    - Computes `reason` as ``unredacted-secret-query:${paramKey}``.
-    - Computes `dedup` as ``${matchPath}\0${reason}``.
+    - Sets `matchPath` to ``${currentPath}?${paramKey}``.
+    - Sets `reason` to ``unredacted-secret-query:${paramKey}``.
+    - Sets `dedup` to ``${matchPath}\0${reason}``.
     - **If** `seenKeys` does not contain `dedup`:
       - Calls `seenKeys.add(dedup)`.
-      - Calls `out.push({ path: matchPath, reason })`.
+      - Appends `{ path: matchPath, reason }` to `out`.
 
 *Source: [redact.ts:588–604](../../../../packages/vibestack/src/redact.ts#L588-L604)*
 
 ### `scanHeaderValue(headerName, headerVal, childPath, out)`
 
-*Takes `headerName: string`, `childPath: string`, `out: SecretMatch[]`.*
+*Takes `headerName` (`string`), `headerVal`, `childPath` (`string`), and `out` (`SecretMatch[]`).*
 
 - **If** `Array.isArray(headerVal)`:
   - **For let i = 0; i < headerVal.length; i += 1:**
@@ -453,37 +453,37 @@ Returns the result of `redactValueInner(value, new WeakSet<object>())`.
   - Returns.
 - Returns if `headerVal` is not a string or `isRedactedToken(headerVal)`.
 - **If** `isSecretHeaderName(headerName)`:
-  - Calls `out.push({ path: childPath, reason: `unredacted-secret-header:${headerName}` })`.
+  - Appends `{ path: childPath, reason: `unredacted-secret-header:${head…` to `out`.
   - Returns.
-- Computes `parsedWhole` as `isUrlHeaderName(headerName) && scanUrlSecrets(headerVal, childPath, out)`.
+- Sets `parsedWhole` to `isUrlHeaderName(headerName) && scanUrlSecrets(headerVal, childPath, out)`.
 - **If** `parsedWhole` is missing or false:
   - Updates `INLINE_ABSOLUTE_URL_RE.lastIndex = 0`.
-  - **For const m of headerVal.matchAll(INLINE_ABSOLUTE_URL_RE):**
+  - **For each `m` in `headerVal.matchAll(INLINE_ABSOLUTE_URL_RE)`:**
     - Calls `scanUrlSecrets(m[0]!, childPath, out)`.
 - Calls `scanInlineSecretParams(headerVal, childPath, out)`.
-- **For const reason of matchStringSecretPatterns(headerVal):**
-  - Calls `out.push({ path: childPath, reason })`.
+- **For each `reason` in `matchStringSecretPatterns(headerVal)`:**
+  - Appends `{ path: childPath, reason }` to `out`.
 
 *Source: [redact.ts:606–629](../../../../packages/vibestack/src/redact.ts#L606-L629)*
 
 ### `scanSecretsInner(value, currentPath, out, seen, inheritedSecretKey?, currentKey?)`
 
-*Takes `currentPath: string`, `out: SecretMatch[]`, `seen: WeakSet<object>`, `inheritedSecretKey: string`, `currentKey: string`.*
+*Takes `value`, `currentPath` (`string`), `out` (`SecretMatch[]`), `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (`string`), and optional `currentKey` (`string`).*
 
 - **If** `value` is a string:
   - Returns if `isRedactedToken(value)`.
   - Calls `matchStringSecretPatterns(value)` (as `patterns`).
-  - **For const reason of patterns:**
-    - Calls `out.push({ path: currentPath, reason })`.
-  - Computes `sawEvmPrivateKey` as `hasEvmKeyContext(currentKey, inheritedSecretKey) && containsEvmPrivateKey(value)`.
-  - If `sawEvmPrivateKey`, calls `out.push({ path: currentPath, reason: "evm-private-key" })`.
-  - Computes `parsedWhole` as `(Boolean(currentKey && URL_LIKE_KEY.test(currentKey)) || isRelativeUrlString(value)…`.
+  - **For each `reason` in `patterns`:**
+    - Appends `{ path: currentPath, reason }` to `out`.
+  - Sets `sawEvmPrivateKey` to `hasEvmKeyContext(currentKey, inheritedSecretKey) && containsEvmPrivateKey(value)`.
+  - If `sawEvmPrivateKey`, appends `{ path: currentPath, reason: "evm-private-key" }` to `out`.
+  - Sets `parsedWhole` to `(Boolean(currentKey && URL_LIKE_KEY.test(currentKey)) || isRelativeUrlString(value)…`.
   - **If** `parsedWhole` is missing or false:
     - Updates `INLINE_ABSOLUTE_URL_RE.lastIndex = 0`.
-    - **For const m of value.matchAll(INLINE_ABSOLUTE_URL_RE):**
+    - **For each `m` in `value.matchAll(INLINE_ABSOLUTE_URL_RE)`:**
       - Calls `scanUrlSecrets(m[0]!, currentPath, out)`.
   - Calls `scanInlineSecretParams(value, currentPath, out)`.
-  - If `patterns` is empty and `sawEvmPrivateKey` is missing or false and `inheritedSecretKey` is present, calls `out.push({ path: currentPath, reason: `unredacted-secret-field:${inheritedSecretKey}` })`.
+  - If `patterns` is empty and `sawEvmPrivateKey` is missing or false and `inheritedSecretKey` is present, appends `{ path: currentPath, reason: `unredacted-secret-field:${inh…` to `out`.
   - Returns.
 - Returns if `value` is null or `value` is not an object.
 - Returns if `seen` already contains `value`.
@@ -491,36 +491,36 @@ Returns the result of `redactValueInner(value, new WeakSet<object>())`.
 - **Runs with guaranteed cleanup:**
   - **If** `Array.isArray(value)`:
     - **If** `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and `isSolanaKeypairBytes(value)`:
-      - Calls `out.push({ path: currentPath, reason: "solana-keypair-bytes" })`.
+      - Appends `{ path: currentPath, reason: "solana-keypair-bytes" }` to `out`.
       - Returns.
     - **For let i = 0; i < value.length; i += 1:**
       - Calls `scanSecretsInner(value[i], `${currentPath}[${i}]`, out, seen, inheritedSecretKey, curre…`.
     - Returns.
   - Returns if `isShapeNodeLike(value)`.
   - **If** `isResponseShapeLike(value)`:
-    - Computes `contentType` as `(value as Record<string, unknown>).contentType`.
+    - Sets `contentType` to `(value as Record<string, unknown>).contentType`.
     - If `contentType` is a string, calls `scanSecretsInner(contentType, `${currentPath}.contentType`, out, seen, inheritedSecretK…`.
     - Returns.
-  - Computes `rec` as `value`.
-  - **For const [key, entry] of Object.entries(rec):**
-    - Computes `childPath` as `currentPath ? `${currentPath}.${key}` : key`.
+  - Sets `rec` to `value`.
+  - **For each `[key, entry]` in `Object.entries(rec)`:**
+    - Sets `childPath` to ``${currentPath}.${key}`` when `currentPath`, otherwise `key`.
     - **If** `inheritedSecretKey` is missing and `key` is "headers" and `entry` is not null and `entry` is an object and `!Array.isArray(entry)`:
-      - **For const [headerName, headerVal] of Object.entries(entry as Record<string, unknown>):**
+      - **For each `[headerName, headerVal]` in `Object.entries(entry as Record<string, unknown>)`:**
         - Calls `scanHeaderValue(headerName.toLowerCase(), headerVal, `${childPath}.${headerName}`, out)`.
-      - Reads `continue;`.
-    - Computes `nextSecretKey` as `isSecretKeyName(key) ? key : inheritedSecretKey`.
+      - Skips to the next iteration.
+    - Sets `nextSecretKey` to `key` when `isSecretKeyName(key)`, otherwise `inheritedSecretKey`.
     - Calls `scanSecretsInner(entry, childPath, out, seen, nextSecretKey, key)`.
   **Always afterwards:** removes `value` from `seen`.
 
 *Source: [redact.ts:631–700](../../../../packages/vibestack/src/redact.ts#L631-L700)*
 
-### `findSecrets(value, rootPath)`
+### `findSecrets(value, rootPath?)`
 
 Find all unredacted secrets in a string, header map, URL, or nested JSON structure.
 
-*Takes `rootPath: string`; returns `readonly SecretMatch[]`.*
+*Takes `value` and optional `rootPath` (`string`); returns `readonly SecretMatch[]`.*
 
-Computes `matches` as `[]`, calls `scanSecretsInner(value, rootPath, matches, new WeakSet<object>())`, and returns `matches`.
+Sets `matches` to `[]`, calls `scanSecretsInner(value, rootPath, matches, new WeakSet<object>())`, and returns `matches`.
 
 *Source: [redact.ts:703–707](../../../../packages/vibestack/src/redact.ts#L703-L707)*
 
@@ -528,7 +528,7 @@ Computes `matches` as `[]`, calls `scanSecretsInner(value, rootPath, matches, ne
 
 Assert that a value contains zero unredacted secrets; throws {@link SecretLeakError} otherwise.
 
-*Takes `context: string`.*
+*Takes `value` and optional `context` (`string`).*
 
 Calls `findSecrets(value)` — Find all unredacted secrets in a string, header map, URL, or nested JSON structure. (as `matches`), then throws `SecretLeakError` (`matches, context`) if `matches` is non-empty.
 

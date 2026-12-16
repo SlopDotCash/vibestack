@@ -17,38 +17,38 @@
 
 *Returns `string`.*
 
-Computes `USAGE` as ``usage: spec <command>\n\n${COMMANDS.map(([name, args, does]) => ` ${`${name} ${arg…`.
+Sets `USAGE` to ``usage: spec <command>\n\n${COMMANDS.map(([name, args, does]) => ` ${`${name} ${arg…`.
 
 *Source: [commands.ts:72](../../../../packages/vibestack/src/commands.ts#L72)*
 
 ### `parseInitArgs(args)`
 
-*Takes `args: string[]`; returns `{ dir?: string; options: InitOptions; }`.*
+*Takes `args` (`string[]`); returns `{ dir?: string; options: InitOptions; }`.*
 
-- Computes `options` as `{}`.
-- Computes `exclude` as `[]`.
-- Computes `dir` as `undefined`.
+- Sets `options` to `{}`.
+- Sets `exclude` to `[]`.
+- Sets `dir` to `undefined`.
 - **For let i = 0; i < args.length; i++:**
-  - Computes `arg` as `args[i]`.
+  - Sets `arg` to `args[i]`.
   - **If** `arg` is "--yes" or `arg` is "-y":
     - Updates `options.yes = true`.
   - **Otherwise:**
-    - **If** `arg` is "--lang" or `arg.startsWith("--lang=")`:
-      - Computes `value` as `arg === "--lang" ? args[++i] : arg.slice("--lang=".length)`.
+    - **If** `arg` is "--lang" or `arg` starts with `"--lang="`:
+      - Sets `value` to `args[++i]` when `arg` is "--lang", otherwise `arg.slice("--lang=".length)`.
       - Throws `Error` if `value` is missing or false or `INIT_LANGS` does not contain `value`.
       - Updates `options.lang = value as TargetLang`.
     - **Otherwise:**
-      - **If** `arg` is "--mode" or `arg.startsWith("--mode=")`:
-        - Computes `value` as `arg === "--mode" ? args[++i] : arg.slice("--mode=".length)`.
+      - **If** `arg` is "--mode" or `arg` starts with `"--mode="`:
+        - Sets `value` to `args[++i]` when `arg` is "--mode", otherwise `arg.slice("--mode=".length)`.
         - Throws `Error` if `value` is not "vibelang" and `value` is not "typescript" and `value` is not "specs-only".
         - Updates `options.mode = value as VibestackMode`.
       - **Otherwise:**
-        - **If** `arg` is "--exclude" or `arg.startsWith("--exclude=")`:
-          - Computes `value` as `arg === "--exclude" ? args[++i] : arg.slice("--exclude=".length)`.
+        - **If** `arg` is "--exclude" or `arg` starts with `"--exclude="`:
+          - Sets `value` to `args[++i]` when `arg` is "--exclude", otherwise `arg.slice("--exclude=".length)`.
           - Throws `Error` if `value` is missing or false.
-          - Calls `exclude.push(...value.split(",").map((part) => part.trim()).filter(Boolean))`.
+          - Appends `...value.split(",").map((part) => part.trim()).filter(Boole…` to `exclude`.
         - **Otherwise:**
-          - **If** `!arg.startsWith("-")` and `dir` is missing or false:
+          - **If** `arg` does not start with `"-"` and `dir` is missing or false:
             - Updates `dir = arg`.
           - **Otherwise:**
             - Throws `Error` (``init: unexpected argument ${arg}``).
@@ -64,16 +64,16 @@ Computes `USAGE` as ``usage: spec <command>\n\n${COMMANDS.map(([name, args, does
 
 ### `parseUpgradeArgs(args)`
 
-*Takes `args: string[]`; returns `{ version?: string; dryRun: boolean; from?: string; force: boolean; finish: boolean; fromVersion?: string; }`.*
+*Takes `args` (`string[]`); returns `{ version?: string; dryRun: boolean; from?: string; force: boolean; finish: boolean; fromVersion?: string; }`.*
 
-- Computes `version` as `undefined`.
-- Computes `dryRun` as `false`.
-- Computes `from` as `undefined`.
-- Computes `force` as `false`.
-- Computes `finish` as `false`.
-- Computes `fromVersion` as `undefined`.
+- Sets `version` to `undefined`.
+- Sets `dryRun` to `false`.
+- Sets `from` to `undefined`.
+- Sets `force` to `false`.
+- Sets `finish` to `false`.
+- Sets `fromVersion` to `undefined`.
 - **For let i = 0; i < args.length; i++:**
-  - Computes `arg` as `args[i]`.
+  - Sets `arg` to `args[i]`.
   - **If** `arg` is "--dry-run":
     - Updates `dryRun = true`.
   - **Otherwise:**
@@ -83,15 +83,15 @@ Computes `USAGE` as ``usage: spec <command>\n\n${COMMANDS.map(([name, args, does
       - **If** `arg` is "--finish":
         - Updates `finish = true`.
       - **Otherwise:**
-        - **If** `arg` is "--from-version" or `arg.startsWith("--from-version=")`:
+        - **If** `arg` is "--from-version" or `arg` starts with `"--from-version="`:
           - Updates `fromVersion = arg === "--from-version" ? args[++i] : arg.slice("--from-ve…`.
           - Throws `Error` if `fromVersion` is missing or false.
         - **Otherwise:**
-          - **If** `arg` is "--from" or `arg.startsWith("--from=")`:
+          - **If** `arg` is "--from" or `arg` starts with `"--from="`:
             - Updates `from = arg === "--from" ? args[++i] : arg.slice("--from=".length)`.
             - Throws `Error` (`"upgrade: --from requires a path"`) if `from` is missing or false.
           - **Otherwise:**
-            - **If** `!arg.startsWith("-")` and `version` is missing or false:
+            - **If** `arg` does not start with `"-"` and `version` is missing or false:
               - Updates `version = arg`.
             - **Otherwise:**
               - Throws `Error` (``upgrade: unexpected argument ${arg}``).
@@ -99,17 +99,17 @@ Computes `USAGE` as ``usage: spec <command>\n\n${COMMANDS.map(([name, args, does
 
 *Source: [commands.ts:121–146](../../../../packages/vibestack/src/commands.ts#L121-L146)*
 
-### `showMisses({ entries, misses, parts })`
+### `showMisses(entries, misses, parts)`
 
-*Takes `{ entries, misses, parts }: ReturnType<typeof explainMisses>`; returns `string`.*
+*Accepts props `entries`, `misses`, and `parts`; returns `string`.*
 
-Computes `latest` as `new Map(misses.flatMap(({ changed }) => changed.map((c) => [c.part, c] as const)))`, computes `short` as `(value?: string) => value === undefined ? "(none)" : value.length > 72 ? `${value.s…`, calls `Object.entries(parts).sort(([a, x], [b, y]) => y - x || a.localeCompare(b)) .map(([part…` (as `rows`), and returns the result of `[`${misses.length} of ${entries} entries were produced again for a changed key`, ...row…`.
+Sets `latest` to `new Map(misses.flatMap(({ changed }) => changed.map((c) => [c.part, c] as const)))`, sets `short` to `"(none)"` when `(value?: string) => value === undefined`, otherwise `value.length > 72 ? `${value.s…`, calls `Object.entries(parts).sort(([a, x], [b, y]) => y - x || a.localeCompare(b)) .map(([part…` (as `rows`), and returns the result of `[`${misses.length} of ${entries} entries were produced again for a changed key`, ...row…`.
 
 *Source: [commands.ts:148–154](../../../../packages/vibestack/src/commands.ts#L148-L154)*
 
-### `starterSpec(name, fence)`
+### `starterSpec(name, fence?)`
 
-*Takes `name: string`, `fence: string`; returns `string`.*
+*Takes `name` (`string`) and optional `fence` (`string`); returns `string`.*
 
 Returns ``# ${name} What the application is for, in a sentence or two. Replace the story and its r…`.
 
@@ -117,18 +117,18 @@ Returns ``# ${name} What the application is for, in a sentence or two. Replace t
 
 ### `createNewSpec(root, name, helpers)`
 
-*Takes `root: string`, `name: string`, `helpers: { badSpecName: (part: string) => string | undef…`; returns `string`.*
+*Takes `root` (`string`), `name` (`string`), and `helpers` (`{ badSpecName: (part: string) => string | undefined; specFi…`); returns `string`.*
 
-- Computes `parts` as `name === "index" || !name ? [] : name.split("/")`.
-- **For const part of parts:**
+- Sets `parts` to `[]` when `name` is "index" or `name` is missing or false, otherwise `name.split("/")`.
+- **For each `part` in `parts`:**
   - Calls `helpers.badSpecName(part)` (as `bad`).
   - Throws `Error` (``spec new ${name}: ${bad}``) if `bad`.
-- Computes `specDir` as `loadConfig(root).spec.dir`.
+- Sets `specDir` to `loadConfig(root).spec.dir`.
 - Calls `[specDir, ...parts, "index.md"].join("/")` (as `file`).
-- Calls `helpers.specFiles(root).find((existing) => existing !== file && helpers.specName(existi…` (as `collision`).
+- Finds the matching item in `helpers.specFiles(root)` ((existing) => existing !== file && helpers.specName(existin…) (as `collision`).
 - Throws `Error` if `collision`.
-- Computes `directory` as `root`.
-- **For const part of [...specDir.split("/"), ...parts]:**
+- Sets `directory` to `root`.
+- **For each `part` in `[...specDir.split("/"), ...parts]`:**
   - Updates `directory = path.join(directory, part)`.
   - Throws `Error` if `fs.existsSync(directory)` and `fs.lstatSync(directory).isSymbolicLink()`.
   - Calls `fs.mkdirSync(directory, { recursive: true })`.
@@ -142,9 +142,9 @@ Returns ``# ${name} What the application is for, in a sentence or two. Replace t
 
 *Source: [commands.ts:191–222](../../../../packages/vibestack/src/commands.ts#L191-L222)*
 
-### `formatResult({ ok, stage, summary, detail })`
+### `formatResult(ok, stage, summary, detail)`
 
-*Takes `{ ok, stage, summary, detail }: CommandResult`; returns `string`.*
+*Accepts props `ok`, `stage`, `summary`, and `detail`; returns `string`.*
 
 Returns ``${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} ${summary}${detail ? "\…`.
 
@@ -152,7 +152,7 @@ Returns ``${stage === "skipped" ? "-" : ok ? "✓" : "✗"} ${stage.padEnd(9)} $
 
 ### `toCommandResult(dir, [ok, stage, summary, detail = "…)`
 
-*Takes `dir: string`, `[ok, stage, summary, detail = "…: Reported`; returns `CommandResult`.*
+*Takes `dir` (`string`) and `[ok, stage, summary, detail = "…` (`Reported`); returns `CommandResult`.*
 
 Returns `{ ok, stage, summary: dir ? `${dir.slice(0, -1)}: ${summary}` : summary, detail: ok ? "" …`.
 
@@ -162,9 +162,9 @@ Returns `{ ok, stage, summary: dir ? `${dir.slice(0, -1)}: ${summary}` : summary
 
 *Returns `() => string`.*
 
-- Computes `starts` as `new Map<string, number>()`.
-- Computes `durations` as `new Map<string, { startMs: number; durationMs: number }>()`.
-- Computes `handler` as `(message: unknown) => { const evt = message as PhaseEvent; if (!evt || typeof evt.p…`.
+- Sets `starts` to `new Map<string, number>()`.
+- Sets `durations` to `new Map<string, { startMs: number; durationMs: number }>()`.
+- Sets `handler` to `(message: unknown) => { const evt = message as PhaseEvent; if (!evt || typeof evt.p…`.
 - Calls `subscribe("vibestack:check:phase", handler)`.
 - Calls `unsubscribe("vibestack:check:phase", handler)`.
 - Returns `""` if `durations.size` is missing or false.
@@ -175,11 +175,11 @@ Returns `{ ok, stage, summary: dir ? `${dir.slice(0, -1)}: ${summary}` : summary
 
 ### `runLockedCommand(root, mode, lockProject, run)`
 
-*Takes `root: string`, `mode: TestProfile`, `lockProject: ((root: string, cache?: string) => () => void) …`, `run: (memory: Memory, cache: string) => Promise<Comm…`; asynchronously returns `Promise<CommandResult[]>`.*
+*Takes `root` (`string`), `mode` (`TestProfile`), `lockProject` (`((root: string, cache?: string) => () => void) | undefined`), and `run` (`(memory: Memory, cache: string) => Promise<CommandResult[]>`); asynchronously returns `Promise<CommandResult[]>`.*
 
 - Awaits `import("./cache.ts")` (as `{ openCache, withStableInstallation }`).
 - Calls `openCache(root)` (as `cache`).
-- Computes `release` as `lockProject ? lockProject(root, cache) : () => {}`.
+- Sets `release` to `lockProject(root, cache)` when `lockProject`, otherwise `() => {}`.
 - **Runs with guaranteed cleanup:**
   - Returns the result of `withStableInstallation(() => run({ root, fresh: mode === "nightly", used: new Set() }, …`.
   **Always afterwards:** calls `release()`.
@@ -188,36 +188,36 @@ Returns `{ ok, stage, summary: dir ? `${dir.slice(0, -1)}: ${summary}` : summary
 
 ### `mapCodeDirs(root, run)`
 
-*Takes `root: string`, `run: (dir: string) => Promise<Reported[]>`; asynchronously returns `Promise<CommandResult[]>`.*
+*Takes `root` (`string`) and `run` (`(dir: string) => Promise<Reported[]>`); asynchronously returns `Promise<CommandResult[]>`.*
 
 Awaits `import("./util.ts")` (as `{ allDone, codeDirs }`), calls `codeDirs(root)` (as `dirs`), awaits `allDone(dirs.map(run))` (as `allRows`), and returns the result of `dirs.flatMap((dir, i) => allRows[i].map((r) => toCommandResult(dir, r)))`.
 
 *Source: [commands.ts:282–287](../../../../packages/vibestack/src/commands.ts#L282-L287)*
 
-### `runConformanceCommand(root, moduleName?, mode, lockProject?)`
+### `runConformanceCommand(root, moduleName?, mode?, lockProject?)`
 
-*Takes `root: string`, `moduleName: string`, `mode: TestProfile`, `lockProject: (root: string, cache?: string) => () => void`; asynchronously returns `Promise<boolean>`.*
+*Takes `root` (`string`), optional `moduleName` (`string`), optional `mode` (`TestProfile`), and optional `lockProject` (`(root: string, cache?: string) => () => void`); asynchronously returns `Promise<boolean>`.*
 
 - Runs `import("./cache.ts")` and `import("./conform.ts")` and `import("./kinds.ts")` and `import("./parse.ts")` and `import("./simulate.ts")` and `import("./targets/index.ts")` and `import("./testing/profile.ts")` and `import("./units.ts")` and `import("./util.ts")` concurrently (as `[ { entry, remembered }, { conformance …`).
 - Calls `readSpecs(root)` (as `specs`).
 - Calls `profile(mode)` (as `{ seed }`).
 - Awaits `runLockedCommand(root, mode, lockProject, async (memory, cache) => { const machines = n…` (as `results`).
-- **For const r of results:**
+- **For each `r` in `results`:**
   - Calls `console.log(formatResult(r))`.
 - Returns the result of `results.every((r) => r.ok)`.
 
 *Source: [commands.ts:289–388](../../../../packages/vibestack/src/commands.ts#L289-L388)*
 
-### `runExploreCommand(root, mode, lockProject?)`
+### `runExploreCommand(root, mode?, lockProject?)`
 
-*Takes `root: string`, `mode: TestProfile`, `lockProject: (root: string, cache?: string) => () => void`; asynchronously returns `Promise<boolean>`.*
+*Takes `root` (`string`), optional `mode` (`TestProfile`), and optional `lockProject` (`(root: string, cache?: string) => () => void`); asynchronously returns `Promise<boolean>`.*
 
 - Runs `import("./cache.ts")` and `import("./explore.ts")` and `import("./targets/index.ts")` concurrently (as `[{ entry, remembered }, { explore }, { …`).
 - Awaits `runLockedCommand(root, mode, lockProject, (memory) => mapCodeDirs(root, async (dir) => …` (as `results`).
 - **If** `results.length` is missing or false:
   - Calls `console.log("- explore no explorable pages found")`.
   - Returns `true`.
-- **For const r of results:**
+- **For each `r` in `results`:**
   - Calls `console.log(formatResult(r))`.
 - Returns the result of `results.every((r) => r.ok)`.
 
@@ -225,12 +225,12 @@ Awaits `import("./util.ts")` (as `{ allDone, codeDirs }`), calls `codeDirs(root)
 
 ### `readFlag(args, flag)`
 
-*Takes `args: string[]`, `flag: string`; returns `string | undefined`.*
+*Takes `args` (`string[]`) and `flag` (`string`); returns `string | undefined`.*
 
 - **For let i = 0; i < args.length; i++:**
   - **If** `args[i]` is `flag`:
-    - Computes `next` as `args[i + 1]`.
-    - Throws `Error` (``flag ${flag} requires a value``) if `next` is missing or `next.startsWith("--")` and `next.length` exceeds `2`.
+    - Sets `next` to `args[i + 1]`.
+    - Throws `Error` (``flag ${flag} requires a value``) if `next` is missing or `next` starts with `"--"` and `next.length` exceeds `2`.
     - Returns `next`.
   - **If** `args[i].startsWith(`${flag}=`)`:
     - Calls `args[i].slice(flag.length + 1)` (as `value`).
@@ -242,12 +242,12 @@ Awaits `import("./util.ts")` (as `{ allDone, codeDirs }`), calls `codeDirs(root)
 
 ### `parseShardWeights(file)`
 
-*Takes `file: string`; returns `Record<string, number>`.*
+*Takes `file` (`string`); returns `Record<string, number>`.*
 
 - Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `raw`).
 - Throws `Error` if `raw` is not an object or `raw` is null or `Array.isArray(raw)`.
-- Computes `weights` as `{}`.
-- **For const [key, value] of Object.entries(raw):**
+- Sets `weights` to `{}`.
+- **For each `[key, value]` in `Object.entries(raw)`:**
   - Throws `Error` if `value` is not a number or `value` is not finite or `value` is at most `0`.
   - Updates `weights[key] = value`.
 - Returns `weights`.
@@ -256,7 +256,7 @@ Awaits `import("./util.ts")` (as `{ allDone, codeDirs }`), calls `codeDirs(root)
 
 ### `isLikelySimulatable(spec)`
 
-*Takes `spec: Spec`; returns `boolean`.*
+*Takes `spec` (`Spec`); returns `boolean`.*
 
 Returns the result of `spec.rules.some((r) => /\b(?:pure\s+def|def|pure\s+val\s+initial|val\s+initial)\b/.test…`.
 
@@ -264,49 +264,49 @@ Returns the result of `spec.rules.some((r) => /\b(?:pure\s+def|def|pure\s+val\s+
 
 ### `specShardWeight(spec, weights?)`
 
-*Takes `spec: Spec`, `weights: Readonly<Record<string, number>>`; returns `number`.*
+*Takes `spec` (`Spec`) and optional `weights` (`Readonly<Record<string, number>>`); returns `number`.*
 
-Computes `configured` as `weights?.[spec.name] ?? weights?.[spec.file]`, returns `configured` if `configured` is present, returns `0` if `!isLikelySimulatable(spec)`, and returns the result of `Math.max(1, spec.rules.length * 2 + spec.imports.length + Math.ceil(spec.qnt.split("\n"…`.
+Sets `configured` to `weights?.[spec.name] ?? weights?.[spec.file]`, returns `configured` if `configured` is present, returns `0` if `!isLikelySimulatable(spec)`, and returns the result of `Math.max(1, spec.rules.length * 2 + spec.imports.length + Math.ceil(spec.qnt.split("\n"…`.
 
 *Source: [commands.ts:457–462](../../../../packages/vibestack/src/commands.ts#L457-L462)*
 
 ### `assignWeightedShard(specs, shard, shards, weightFn)`
 
-*Takes `specs: readonly Spec[]`, `shard: number`, `shards: number`, `weightFn: (spec: Spec) => number`; returns `{ readonly modules: string[]; readonly estimatedWeight: number; }`.*
+*Takes `specs` (`readonly Spec[]`), `shard` (`number`), `shards` (`number`), and `weightFn` (`(spec: Spec) => number`); returns `{ readonly modules: string[]; readonly estimatedWeight: number; }`.*
 
 - Calls `Array.from({ length: shards }, () => ({ weight: 0, specs: [] as Spec[] }))` (as `bins`).
-- Computes `weightOf` as `new Map(specs.map((spec) => [spec, weightFn(spec)]))`.
+- Sets `weightOf` to `new Map(specs.map((spec) => [spec, weightFn(spec)]))`.
 - Calls `[...specs].sort( (a, b) => (weightOf.get(b)! - weightOf.get(a)!) || a.file.localeCompar…` (as `ordered`).
-- **For const spec of ordered:**
-  - Computes `target` as `bins[0]`.
+- **For each `spec` in `ordered`:**
+  - Sets `target` to `bins[0]`.
   - **For let i = 1; i < bins.length; i++:**
     - If `bins[i]!.weight < target.weight`, updates `target = bins[i]!`.
   - Updates `target.weight += weightOf.get(spec)!`.
-  - Calls `target.specs.push(spec)`.
-- Computes `chosen` as `bins[shard - 1]`.
+  - Appends `spec` to `target.specs`.
+- Sets `chosen` to `bins[shard - 1]`.
 - Returns `{ modules: chosen.specs.map(({ name }) => name), estimatedWeight: Number(chosen.weight.to…`.
 
 *Source: [commands.ts:464–490](../../../../packages/vibestack/src/commands.ts#L464-L490)*
 
 ### `parseShardCli(root, args)`
 
-*Takes `root: string`, `args: string[]`; returns `{ shard: number; shards: number; weights?: Record<string, number>; listOnly: boolean; outParent: string; githubOutput?: string; }`.*
+*Takes `root` (`string`) and `args` (`string[]`); returns `{ shard: number; shards: number; weights?: Record<string, number>; listOnly: boolean; outParent: string; githubOutput?: string; }`.*
 
 - Calls `Number(readFlag(args, "--shard") ?? process.env.SHARD ?? "1")` (as `shard`).
 - Calls `Number(readFlag(args, "--shards") ?? process.env.SHARDS ?? "1")` (as `shards`).
 - Throws `Error` if `!Number.isInteger(shard)` or `!Number.isInteger(shards)` or `shard` is below `1` or `shards` is below `1` or `shard` exceeds `shards`.
 - Calls `readFlag(args, "--weights")` (as `weightsArg`).
-- Computes `weights` as `weightsArg ? parseShardWeights(path.resolve(root, weightsArg)) : undefined`.
+- Sets `weights` to `parseShardWeights(path.resolve(root, weightsArg))` when `weightsArg`, otherwise `undefined`.
 - Calls `args.includes("--list")` (as `listOnly`).
 - Calls `path.resolve(root, readFlag(args, "--out") ?? process.env.RUNNER_TEMP ?? os.tmpdir())` (as `outParent`).
-- Computes `githubOutput` as `readFlag(args, "--github-output") ?? process.env.GITHUB_OUTPUT`.
+- Sets `githubOutput` to `readFlag(args, "--github-output") ?? process.env.GITHUB_OUTPUT`.
 - Returns `{ shard, shards, weights, listOnly, outParent, githubOutput }`.
 
 *Source: [commands.ts:492–504](../../../../packages/vibestack/src/commands.ts#L492-L504)*
 
 ### `assignSimulationShard(specs, shard, shards, weights?)`
 
-*Takes `specs: readonly Spec[]`, `shard: number`, `shards: number`, `weights: Readonly<Record<string, number>>`; returns `{ readonly modules: string[]; readonly estimatedWeight: number; }`.*
+*Takes `specs` (`readonly Spec[]`), `shard` (`number`), `shards` (`number`), and optional `weights` (`Readonly<Record<string, number>>`); returns `{ readonly modules: string[]; readonly estimatedWeight: number; }`.*
 
 Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => specShardWeight(spec, weights))`.
 
@@ -314,7 +314,7 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => specS
 
 ### `printShardListing(shard, shards, totalSpecs, assignment)`
 
-*Takes `shard: number`, `shards: number`, `totalSpecs: number`, `assignment: { readonly modules: string[]; readonly estimate…`; returns `number`.*
+*Takes `shard` (`number`), `shards` (`number`), `totalSpecs` (`number`), and `assignment` (`{ readonly modules: string[]; readonly estimatedWeight: num…`); returns `number`.*
 
 Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: assignment.est…`, then returns `0`.
 
@@ -322,7 +322,7 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 
 ### `runCiPrecomputeSimulations(root, args, prepareSimulationReceipts)`
 
-*Takes `root: string`, `args: string[]`, `prepareSimulationReceipts: SimulationPrepFn`; asynchronously returns `Promise<number>`.*
+*Takes `root` (`string`), `args` (`string[]`), and `prepareSimulationReceipts` (`SimulationPrepFn`); asynchronously returns `Promise<number>`.*
 
 - Runs `import("./parse.ts")` and `import("./util.ts")` concurrently (as `[{ readSpecs }, { fileDigest }]`).
 - Calls `parseShardCli(root, args)` (as `{ shard, shards, weights, listOnly, out…`).
@@ -330,29 +330,29 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 - Calls `assignSimulationShard(specs, shard, shards, weights)` (as `assignment`).
 - If `listOnly`, returns the result of `printShardListing(shard, shards, specs.length, assignment)`.
 - Calls `cacheDirectory(root)` (as `cacheDir`).
-- Computes `aggregate` as `(name: string) => /^simulate-[a-f0-9]{24}\.json\.(?:zst|gz)$/.test(name)`.
-- Computes `listSimulations` as `() => fs.existsSync(cacheDir) ? fs.globSync("simulate-*.json.*", { cwd: cacheDir })…`.
-- Computes `restored` as `new Map<string, string>()`.
-- **For const name of listSimulations():**
+- Sets `aggregate` to `(name: string) => /^simulate-[a-f0-9]{24}\.json\.(?:zst|gz)$/.test(name)`.
+- Sets `listSimulations` to `() => fs.existsSync(cacheDir) ? fs.globSync("simulate-*.json.*", { cwd: cacheDir })…`.
+- Sets `restored` to `new Map<string, string>()`.
+- **For each `name` in `listSimulations()`:**
   - Tries to saves `name` in `restored`; if that fails, handles it with ``.
-- Computes `names` as `assignment.modules`.
+- Sets `names` to `assignment.modules`.
 - Calls `fs.mkdirSync(outParent, { recursive: true })`.
 - Awaits `prepareSimulationReceipts(root, specs, names, outParent)` (as `{ results, seedDirectory, partialDirect…`).
-- Computes `checkpoint` as `seedDirectory ?? partialDirectory`.
-- Computes `transfer` as `checkpoint ?? fs.mkdtempSync(path.join(outParent, "simulation-delta-"))`.
+- Sets `checkpoint` to `seedDirectory ?? partialDirectory`.
+- Sets `transfer` to `checkpoint ?? fs.mkdtempSync(path.join(outParent, "simulation-delta-"))`.
 - **If** `checkpoint` is missing or false:
-  - **For const name of listSimulations():**
+  - **For each `name` in `listSimulations()`:**
     - If `restored` does not contain `name`, calls `fs.copyFileSync(path.join(cacheDir, name), path.join(transfer, name))`.
 - **Otherwise:**
   - **If** `process.env.CACHE_PREFIX` and `githubOutput`:
     - Calls `fs.readdirSync(checkpoint).sort().map((name) => [name, fileDigest(path.join(checkpoint,…` (as `contents`).
     - **If** `contents.some(([name, hash]) => aggregate(name) && restored.get(name) !== hash)`:
       - Calls `createHash("sha256").update(JSON.stringify(contents)).digest("hex")` (as `fingerprint`).
-      - Computes `prefix` as ``${process.env.CACHE_PREFIX}${fingerprint}-``.
+      - Sets `prefix` to ``${process.env.CACHE_PREFIX}${fingerprint}-``.
       - **If** `!(process.env.RESTORED_KEY ?? "").startsWith(prefix)`:
-        - Computes `key` as ``${prefix}${process.env.GITHUB_RUN_ID ?? "0"}-${process.env.GITHUB_RUN_ATTEMPT ?? "…`.
+        - Sets `key` to ``${prefix}${process.env.GITHUB_RUN_ID ?? "0"}-${process.env.GITHUB_RUN_ATTEMPT ?? "…`.
         - Calls `path.join(outParent, "cached-simulation-receipts")` (as `staged`).
-        - Computes `stagedOk` as `false`.
+        - Sets `stagedOk` to `false`.
         - **Tries the following:**
           - **If** `path.resolve(checkpoint)` is not `path.resolve(staged)`:
             - Calls `fs.rmSync(staged, { recursive: true, force: true })`.
@@ -366,9 +366,9 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
           - Tries to call `fs.appendFileSync(githubOutput, `cache-key=${key}\ncache-prefix=${prefix}\n`)`; if that fails, calls `console.log(`::warning::Could not write simulation cache outputs: ${(error as Error).me…`.
 - If `githubOutput`, calls `fs.appendFileSync(githubOutput, `directory=${transfer}\n`)`.
 - Calls `results.filter(({ ok }) => !ok)` (as `failed`).
-- **For const row of failed:**
+- **For each `row` in `failed`:**
   - Calls `console.log(formatResult(row))`.
-- Computes `kind` as `seedDirectory ? "complete seed" : partialDirectory ? "partial seed" : "new aggregat…`.
+- Sets `kind` to `"complete seed"` when `seedDirectory`, otherwise `partialDirectory ? "partial seed" : "new aggregat…`.
 - Calls `console.log(`shard ${shard} of ${shards}: ${names.length} specs, ${results.length} resu…`.
 - Returns `failed.length ? 1 : 0`.
 
@@ -376,20 +376,20 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 
 ### `syncSpecCacheRemote(options)`
 
-*Takes `options: CiCacheSyncOptions`; asynchronously returns `Promise<CiCacheSyncResult>`.*
+*Takes `options` (`CiCacheSyncOptions`); asynchronously returns `Promise<CiCacheSyncResult>`.*
 
 - Runs `import("./remote/depot.ts")` and `import("./remote/warm.ts")` concurrently (as `[{ depotPaths }, { harvest, pullPool, s…`).
-- Computes `{ root, action, apiUrl, token, slug, re…` as `options`.
-- Computes `timeoutMs` as `options.timeoutMs ?? 120_000`.
-- Computes `depotDir` as `options.depotRoot ?? path.join(root, ".cache", "spec-cache-depot")`.
+- Sets `{ root, action, apiUrl, token, slug, re…` to `options`.
+- Sets `timeoutMs` to `options.timeoutMs ?? 120_000`.
+- Sets `depotDir` to `options.depotRoot ?? path.join(root, ".cache", "spec-cache-depot")`.
 - Calls `fs.mkdirSync(depotDir, { recursive: true })`.
-- Computes `depot` as `{ root: depotDir, store: "copied" }`.
+- Sets `depot` to `{ root: depotDir, store: "copied" }`.
 - Calls `depotPaths(depot, repoKey)` (as `paths`).
 - Calls `fs.mkdirSync(paths.pool, { recursive: true })`.
-- Computes `remote` as `{ apiUrl, token, mode: action === "push" ? "rw" : "r", ...(slug ? { slug } : {}) }`.
-- Computes `nodeVersion` as `process.versions.node.split(".")[0]`.
-- Computes `harvested` as `0`.
-- Computes `seeded` as `0`.
+- Sets `remote` to `{ apiUrl, token, mode: action === "push" ? "rw" : "r", ...(slug ? { slug } : {}) }`.
+- Sets `nodeVersion` to `process.versions.node.split(".")[0]`.
+- Sets `harvested` to `0`.
+- Sets `seeded` to `0`.
 - If `action` is "push", updates `harvested = await harvest(paths, root, depot.store, "rw")`.
 - Awaits `pullPool( { depot, repoKey, node: nodeVersion, packs: remote }, new Promise<never>(() =…` (as `totals`).
 - If `action` is "pull", updates `seeded = seedPool(paths.pool, root, depot.store)`.
@@ -399,22 +399,22 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 
 ### `resolveRemoteCacheConfig(root, args)`
 
-*Takes `root: string`, `args: string[]`; asynchronously returns `Promise<{ apiUrl?: string; token?: string; slug?: string; repoKey: string; }>`.*
+*Takes `root` (`string`) and `args` (`string[]`); asynchronously returns `Promise<{ apiUrl?: string; token?: string; slug?: string; repoKey: string; }>`.*
 
 - Awaits `import("./util.ts")` (as `{ manifest }`).
-- Computes `apiUrl` as `readFlag(args, "--api") ?? process.env.TURBO_API`.
-- Computes `token` as `readFlag(args, "--token") ?? process.env.TURBO_TOKEN`.
-- Computes `slug` as `readFlag(args, "--team") ?? process.env.TURBO_TEAM ?? "vibestack"`.
+- Sets `apiUrl` to `readFlag(args, "--api") ?? process.env.TURBO_API`.
+- Sets `token` to `readFlag(args, "--token") ?? process.env.TURBO_TOKEN`.
+- Sets `slug` to `readFlag(args, "--team") ?? process.env.TURBO_TEAM ?? "vibestack"`.
 - **If** `apiUrl` is missing or false:
-  - **For const candidate of [path.join(root, "turbo.json"), path.join(root, "…:**
+  - **For each `candidate` in `[path.join(root, "turbo.json"), path.join(root, ".turbo", "…`:**
     - **Tries the following:**
       - Calls `JSON.parse(fs.readFileSync(candidate, "utf8"))` (as `parsed`).
       - **If** `typeof parsed.remoteCache?.apiUrl` is "string" and `parsed.remoteCache.apiUrl`:
         - Updates `apiUrl = parsed.remoteCache.apiUrl`.
-        - Reads `break;`.
+        - Exits the loop.
       - **If** `parsed.apiurl` is a string and `parsed.apiurl`:
         - Updates `apiUrl = parsed.apiurl`.
-        - Reads `break;`.
+        - Exits the loop.
       **On failure:** handles it with ``.
 - **If** `token` is missing or false:
   - Calls `path.join(os.homedir(), ".config", "vibestack", "turbo-cache.json")` (as `credsPath`).
@@ -424,27 +424,27 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
     - If `apiUrl` and `creds.apiUrl` is `apiUrl`, updates `token = creds.writeToken ?? creds.boxToken`.
     **On failure:** handles it with ``.
 - Calls `(() => { try { return manifest(root).name; } catch { return undefined; } })()` (as `pkgName`).
-- Computes `repoKey` as `readFlag(args, "--repo-key") ?? process.env.VIBESTACK_CACHE_REPO_KEY ?? process.env…`.
+- Sets `repoKey` to `readFlag(args, "--repo-key") ?? process.env.VIBESTACK_CACHE_REPO_KEY ?? process.env…`.
 - Returns `{ apiUrl, token, slug, repoKey }`.
 
 *Source: [commands.ts:659–687](../../../../packages/vibestack/src/commands.ts#L659-L687)*
 
 ### `runCiCache(root, args)`
 
-*Takes `root: string`, `args: string[]`; asynchronously returns `Promise<number>`.*
+*Takes `root` (`string`) and `args` (`string[]`); asynchronously returns `Promise<number>`.*
 
-- Computes `[action, ...rest]` as `args`.
+- Sets `[action, ...rest]` to `args`.
 - Throws `Error` if `action` is not "pull" and `action` is not "push".
 - Calls `rest.includes("--json")` (as `json`).
 - Calls `readFlag(rest, "--timeout")` (as `timeoutArg`).
-- Computes `timeoutMs` as `120_000`.
+- Sets `timeoutMs` to `120_000`.
 - **If** `timeoutArg` is present:
   - Calls `Number(timeoutArg)` (as `parsedTimeout`).
   - Throws `Error` (``invalid --timeout: ${timeoutArg}``) if `parsedTimeout` is not finite or `parsedTimeout` is at most `0`.
   - Updates `timeoutMs = parsedTimeout * 1000`.
 - Awaits `resolveRemoteCacheConfig(root, rest)` (as `{ apiUrl, token, slug, repoKey }`).
 - **If** `apiUrl` is missing or false or `token` is missing or false:
-  - Computes `reason` as `!apiUrl ? "TURBO_API (or turbo.json remoteCache.apiUrl) is not configured" : "TURBO…`.
+  - Sets `reason` to `"TURBO_API (or turbo.json remoteCache.apiUrl) is not configured"` when `apiUrl` is missing or false, otherwise `"TURBO…`.
   - **If** `json`:
     - Calls `console.log(JSON.stringify({ skipped: true, action, reason }))`.
   - **Otherwise:**
@@ -455,7 +455,7 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
   - Calls `console.log(JSON.stringify(result))`.
 - **Otherwise:**
   - Awaits `import("./remote/packs.ts")` (as `{ platformClass }`).
-  - Computes `summary` as `action === "pull" ? `pulled ${result.pulled} pack(s) (${result.pulledBytes} B), lan…`.
+  - Sets `summary` to `action === "pull" ? `pulled ${result.pulled} pack(s) (${result.pulledBytes} B), lan…`.
   - Calls `console.log(`ci cache ${action}: ${summary}${result.trouble ? ` [warning: ${result.trou…`.
 - Returns `0`.
 
@@ -463,15 +463,15 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 
 ### `proofShardWeight(spec, root, weights?)`
 
-*Takes `spec: Spec`, `root: string`, `weights: Readonly<Record<string, number>>`; returns `number`.*
+*Takes `spec` (`Spec`), `root` (`string`), and optional `weights` (`Readonly<Record<string, number>>`); returns `number`.*
 
-- Computes `configured` as `weights?.[spec.name] ?? weights?.[spec.file]`.
+- Sets `configured` to `weights?.[spec.name] ?? weights?.[spec.file]`.
 - Returns `configured` if `configured` is present.
 - Calls `spec.file.replace(/\.md$/, ".proof.dfy")` (as `proofFile`).
 - Calls `path.join(root, proofFile)` (as `proofPath`).
-- Computes `proofLines` as `0`.
+- Sets `proofLines` to `0`.
 - Tries to if `fs.existsSync(proofPath)`, updates `proofLines = fs.readFileSync(proofPath, "utf8").split("\n").length`; if that fails, handles it with ``.
-- Computes `hasRules` as `spec.rules.length > 0 || proofLines > 0`.
+- Sets `hasRules` to `spec.rules.length > 0 || proofLines > 0`.
 - Returns `0` if `hasRules` is missing or false.
 - Returns the result of `Math.max(1, spec.rules.length * 3 + Math.ceil(proofLines / 20) + spec.imports.length)`.
 
@@ -479,7 +479,7 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 
 ### `assignProofShard(specs, root, shard, shards, weights?)`
 
-*Takes `specs: readonly Spec[]`, `root: string`, `shard: number`, `shards: number`, `weights: Readonly<Record<string, number>>`; returns `{ readonly modules: string[]; readonly estimatedWeight: number; }`.*
+*Takes `specs` (`readonly Spec[]`), `root` (`string`), `shard` (`number`), `shards` (`number`), and optional `weights` (`Readonly<Record<string, number>>`); returns `{ readonly modules: string[]; readonly estimatedWeight: number; }`.*
 
 Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proofShardWeight(spec, root, weight…`.
 
@@ -487,7 +487,7 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proof
 
 ### `runCiPrecomputeProofs(root, args, prepareProofReceipts)`
 
-*Takes `root: string`, `args: string[]`, `prepareProofReceipts: ProofPrepFn`; asynchronously returns `Promise<number>`.*
+*Takes `root` (`string`), `args` (`string[]`), and `prepareProofReceipts` (`ProofPrepFn`); asynchronously returns `Promise<number>`.*
 
 - Awaits `import("./parse.ts")` (as `{ readSpecs }`).
 - Calls `parseShardCli(root, args)` (as `{ shard, shards, weights, listOnly, out…`).
@@ -496,12 +496,12 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proof
 - If `listOnly`, returns the result of `printShardListing(shard, shards, specs.length, assignment)`.
 - Calls `fs.mkdirSync(outParent, { recursive: true })`.
 - Awaits `prepareProofReceipts(root, specs, assignment.modules, outParent)` (as `{ results, seedDirectory, partialDirect…`).
-- Computes `transfer` as `seedDirectory ?? partialDirectory ?? fs.mkdtempSync(path.join(outParent, "proof-del…`.
+- Sets `transfer` to `seedDirectory ?? partialDirectory ?? fs.mkdtempSync(path.join(outParent, "proof-del…`.
 - If `githubOutput`, calls `fs.appendFileSync(githubOutput, `directory=${transfer}\n`)`.
 - Calls `results.filter(({ ok }) => !ok)` (as `failed`).
-- **For const row of failed:**
+- **For each `row` in `failed`:**
   - Calls `console.log(formatResult(row))`.
-- Computes `kind` as `seedDirectory ? "complete seed" : partialDirectory ? "partial seed" : "empty delta"`.
+- Sets `kind` to `"complete seed"` when `seedDirectory`, otherwise `partialDirectory ? "partial seed" : "empty delta"`.
 - Calls `console.log(`proof shard ${shard} of ${shards}: ${assignment.modules.length} specs, ${r…`.
 - Returns `failed.length ? 1 : 0`.
 
@@ -509,13 +509,13 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proof
 
 ### `runCiTypecheckReceipt(root, args)`
 
-*Takes `root: string`, `args: string[]`; asynchronously returns `Promise<number>`.*
+*Takes `root` (`string`) and `args` (`string[]`); asynchronously returns `Promise<number>`.*
 
 - Awaits `import("./util.ts")` (as `{ writeTypecheckReceipt }`).
 - Calls `readFlag(args, "--compiler")` (as `compilerArg`).
-- Calls `args.find((arg, i) => !arg.startsWith("-") && args[i - 1] !== "--compiler")` (as `targetArg`).
-- Computes `dir` as `targetArg ? path.resolve(root, targetArg) : root`.
-- Computes `compiler` as `undefined`.
+- Finds the matching item in `args` ((arg, i) => !arg.startsWith("-") && args[i - 1] !== "--comp…) (as `targetArg`).
+- Sets `dir` to `path.resolve(root, targetArg)` when `targetArg`, otherwise `root`.
+- Sets `compiler` to `undefined`.
 - **If** `compilerArg` is "tsc" or `compilerArg` is "vibelang":
   - Updates `compiler = compilerArg`.
 - **Otherwise:**
@@ -531,9 +531,9 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proof
 
 ### `runCiCommand(root, args, prepareSimulationReceipts, prepareProofReceipts?)`
 
-*Takes `root: string`, `args: string[]`, `prepareSimulationReceipts: SimulationPrepFn`, `prepareProofReceipts: ProofPrepFn`; asynchronously returns `Promise<number>`.*
+*Takes `root` (`string`), `args` (`string[]`), `prepareSimulationReceipts` (`SimulationPrepFn`), and optional `prepareProofReceipts` (`ProofPrepFn`); asynchronously returns `Promise<number>`.*
 
-- Computes `[sub, ...rest]` as `args`.
+- Sets `[sub, ...rest]` to `args`.
 - If `sub` is "precompute-simulations", returns the result of `runCiPrecomputeSimulations(root, rest, prepareSimulationReceipts)`.
 - **If** `sub` is "precompute-proofs":
   - Throws `Error` if `prepareProofReceipts` is missing or false.
@@ -542,7 +542,7 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proof
 - If `sub` is "typecheck-receipt", returns the result of `runCiTypecheckReceipt(root, rest)`.
 - **If** `sub` is "chromium":
   - Awaits `import("./chromium.ts")` (as `{ installChromium, prepareChromiumShell…`).
-  - Computes `mode` as `rest[0] ?? "both"`.
+  - Sets `mode` to `rest[0] ?? "both"`.
   - **If** `mode` is "--prepare-shell":
     - If `!await prepareChromiumShell()`, awaits `installChromium("both", root)`.
     - Returns `0`.
@@ -555,7 +555,7 @@ Returns the result of `assignWeightedShard(specs, shard, shards, (spec) => proof
 
 ### `attachAndPropagateExit(exe, args, cwd, label)`
 
-*Takes `exe: string`, `args: string[]`, `cwd: string`, `label: string`.*
+*Takes `exe` (`string`), `args` (`string[]`), `cwd` (`string`), and `label` (`string`).*
 
 Calls `startAttached(exe, args, cwd)` (as `child`), calls `child.once("error", (error) => { console.error(`${label} could not be started: ${error.…`, and calls `child.on("exit", (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0); })`.
 
@@ -563,12 +563,12 @@ Calls `startAttached(exe, args, cwd)` (as `child`), calls `child.once("error", (
 
 ### `launchStudio(root, args)`
 
-*Takes `root: string`, `args: string[]`.*
+*Takes `root` (`string`) and `args` (`string[]`).*
 
-- Computes `envPath` as `process.env.VIBESTACK_STUDIO_PATH`.
+- Sets `envPath` to `process.env.VIBESTACK_STUDIO_PATH`.
 - **If** `envPath`:
   - Calls `path.resolve(envPath)` (as `resolved`).
-  - **If** `resolved.endsWith(".js")` or `resolved.endsWith(".mjs")` or `resolved.endsWith(".ts")`:
+  - **If** `resolved` ends with `".js"` or `resolved` ends with `".mjs"` or `resolved` ends with `".ts"`:
     - Calls `attachAndPropagateExit(process.execPath, [resolved, ...args], root, "studio")`.
   - **Otherwise:**
     - Calls `attachAndPropagateExit(resolved, args, root, "studio")`.
@@ -591,7 +591,7 @@ Calls `startAttached(exe, args, cwd)` (as `child`), calls `child.once("error", (
 
 ### `launchCreate(root, args)`
 
-*Takes `root: string`, `args: string[]`.*
+*Takes `root` (`string`) and `args` (`string[]`).*
 
 - Calls `path.resolve(import.meta.dirname, "../../create-vibestack/dist/cli.js")` (as `siblingDist`).
 - Calls `path.resolve(import.meta.dirname, "../../create-vibestack/src/cli.ts")` (as `siblingSrc`).
@@ -617,7 +617,7 @@ Calls `startAttached(exe, args, cwd)` (as `child`), calls `child.once("error", (
 
 Runs `pkg` from the tarball of the release this Vibestack came from: a release's tarballs never change, where pnpm and npx keep whatever they first downloaded from the moving `latest` URL.
 
-*Takes `pkg: Exclude<ReleasePackage, "vibestack">`, `root: string`, `args: string[]`, `label: string`.*
+*Takes `pkg` (`Exclude<ReleasePackage, "vibestack">`), `root` (`string`), `args` (`string[]`), and `label` (`string`).*
 
 - Awaits `import("./upgrade.ts")` (as `{ versionedReleaseTarballUrl }`).
 - Calls `versionedReleaseTarballUrl(pkg, resolvePackageAssets().version)` (as `tarball`).

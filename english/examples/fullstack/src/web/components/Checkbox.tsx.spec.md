@@ -8,12 +8,12 @@
 
 ## Behavior
 
-### `Checkbox({ className, ...props })`
+### `Checkbox(className, props)`
 
 A yes-or-no choice. Name it with `aria-label`.
 
-*Takes `{ className, ...props }: CheckboxProps`.*
+*Accepts props `className` and `props`.*
 
-Returns `<CheckboxPrimitive.Root className={cn(focusRing, "relative inline-flex size-5 shrink-0 it…`.
+Renders a `<CheckboxPrimitive.Root>` component, composed of `<CheckboxPrimitive.Indicator>`.
 
 *Source: [Checkbox.tsx:8–21](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx#L8-L21)*

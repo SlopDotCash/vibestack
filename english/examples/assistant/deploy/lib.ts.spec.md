@@ -4,7 +4,7 @@
 
 ## Types & Contracts
 
-- **`RedactedEffect`** *(type)* — | { readonly tag: "Said"; readonly text: string } | { readonly tag: "Filled"; readonly page: Model.Page; readonly cardR… · [lib.ts:3–6](../../../../examples/assistant/deploy/lib.ts#L3-L6)
+- **`RedactedEffect`** *(type)* — { readonly tag: "Said"; readonly text: string } | { readonly tag: "Filled"; readonly page: Model.Page; readonly cardRedacted: true } | { readonly tag: "Submitted"; readonly page: Model.Page; readonly amount: number } · [lib.ts:3–6](../../../../examples/assistant/deploy/lib.ts#L3-L6)
 - **`PublicAssistantState`** *(interface)* — readonly `seen: Model.Seen`, readonly `phase: Model.Phase`, readonly `budget: number`, readonly `page: Model.Page`, readonly `waiting: boolean`, readonly `bill: Model.Bill`, readonly `charged: number`, readonly `request: number`, readonly `answered: number`, readonly `pendingCount: number`, readonly `delivered: number`, readonly `cardSaved: boolean`, readonly `done: readonly RedactedEffect[]` · [lib.ts:8–22](../../../../examples/assistant/deploy/lib.ts#L8-L22)
 - **`ValidatedHearInput`** *(interface)* — readonly `event?: Model.Event`, readonly `saveCard?: string`, readonly `said?: "begin" | "confirm" | "decline" | "restart"` · [lib.ts:24–28](../../../../examples/assistant/deploy/lib.ts#L24-L28)
 - **`CorruptStateError`** *(class)* — extends Error · [lib.ts:34–39](../../../../examples/assistant/deploy/lib.ts#L34-L39)
@@ -16,7 +16,7 @@
 
 *Returns `16384`.*
 
-Computes `MAX_BODY_BYTES` as `16_384`.
+Sets `MAX_BODY_BYTES` to `16_384`.
 
 *Source: [lib.ts:30](../../../../examples/assistant/deploy/lib.ts#L30)*
 
@@ -24,7 +24,7 @@ Computes `MAX_BODY_BYTES` as `16_384`.
 
 *Returns `128`.*
 
-Computes `MAX_CARD_LENGTH` as `128`.
+Sets `MAX_CARD_LENGTH` to `128`.
 
 *Source: [lib.ts:31](../../../../examples/assistant/deploy/lib.ts#L31)*
 
@@ -32,13 +32,13 @@ Computes `MAX_CARD_LENGTH` as `128`.
 
 *Returns `RegExp`.*
 
-Computes `SAFE_SESSION` as `/^[a-zA-Z0-9._-]{1,64}$/`.
+Sets `SAFE_SESSION` to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 *Source: [lib.ts:32](../../../../examples/assistant/deploy/lib.ts#L32)*
 
 ### `isRecord(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
@@ -46,7 +46,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `isJsonContentType(header)`
 
-*Takes `header: string | null`; returns `boolean`.*
+*Takes `header` (`string | null`); returns `boolean`.*
 
 Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `normalized === "application/json" || normalized.startsWith("application/json;")`.
 
@@ -54,7 +54,7 @@ Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `nor
 
 ### `isPage(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `value === "Unknown" || value === "Genuine" || value === "Lookalike"`.
 
@@ -62,7 +62,7 @@ Returns `value === "Unknown" || value === "Genuine" || value === "Lookalike"`.
 
 ### `isSaid(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `value === "begin" || value === "confirm" || value === "decline" || value === "restart"`.
 
@@ -70,7 +70,7 @@ Returns `value === "begin" || value === "confirm" || value === "decline" || valu
 
 ### `redactEffect(effect)`
 
-*Takes `effect: Model.Effect`; returns `RedactedEffect`.*
+*Takes `effect` (`Model.Effect`); returns `RedactedEffect`.*
 
 - **When `effect.tag` is `"Said"`**, returns `{ tag: "Said", text: effect.text }`.
 - **When `effect.tag` is `"Filled"`**, returns `{ tag: "Filled", page: effect.page, cardRedacted: true }`.
@@ -80,7 +80,7 @@ Returns `value === "begin" || value === "confirm" || value === "decline" || valu
 
 ### `parseRedactedEffect(raw)`
 
-*Returns `RedactedEffect | undefined`.*
+*Takes `raw`; returns `RedactedEffect | undefined`.*
 
 - Returns `undefined` if `!isRecord(raw)`.
 - Returns `{ tag: "Said", text: raw.text }` if `raw.tag` is "Said" and `raw.text` is a string.
@@ -92,7 +92,7 @@ Returns `value === "begin" || value === "confirm" || value === "decline" || valu
 
 ### `toPublicState(state, done)`
 
-*Takes `state: Model.Assistant`, `done: readonly RedactedEffect[]`; returns `PublicAssistantState`.*
+*Takes `state` (`Model.Assistant`) and `done` (`readonly RedactedEffect[]`); returns `PublicAssistantState`.*
 
 Returns `{ seen: Model.seen(state), phase: state.phase, budget: state.budget, page: state.page, wa…`.
 
@@ -100,7 +100,7 @@ Returns `{ seen: Model.seen(state), phase: state.phase, budget: state.budget, pa
 
 ### `sha256(text)`
 
-*Takes `text: string`; asynchronously returns `Promise<Uint8Array<ArrayBufferLike>>`.*
+*Takes `text` (`string`); asynchronously returns `Promise<Uint8Array<ArrayBufferLike>>`.*
 
 Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))`.
 
@@ -108,10 +108,10 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `equalDigest(a, b)`
 
-*Takes `a: Uint8Array`, `b: Uint8Array`; returns `boolean`.*
+*Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns `boolean`.*
 
 - Returns `false` if `a.byteLength` is not `b.byteLength`.
-- Computes `diff` as `0`.
+- Sets `diff` to `0`.
 - **For let i = 0; i < a.byteLength; i += 1:**
   - Updates `diff |= a[i]! ^ b[i]!`.
 - Returns `diff === 0`.
@@ -120,26 +120,26 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `authenticateAssistantSender(rawTokens, authHeader)`
 
-*Takes `rawTokens: string | undefined`, `authHeader: string | null`; asynchronously returns `Promise<{ readonly ok: true; readonly by: Model.Actor; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }>`.*
+*Takes `rawTokens` (`string | undefined`) and `authHeader` (`string | null`); asynchronously returns `Promise<{ readonly ok: true; readonly by: Model.Actor; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }>`.*
 
 - Returns `{ ok: false, status: 500, error: "SENDER_TOKENS is not configured" }` if `rawTokens` is not a string.
-- Computes `table` as `cachedTokens?.raw === rawTokens ? cachedTokens : undefined`.
+- Sets `table` to `cachedTokens` when `cachedTokens?.raw` is `rawTokens`, otherwise `undefined`.
 - **If** `table` is missing or false:
-  - Computes `parsed` as `undefined`.
+  - Sets `parsed` to `undefined`.
   - Tries to updates `parsed = JSON.parse(rawTokens)`; if that fails, returns `{ ok: false, status: 500, error: "SENDER_TOKENS is not valid JSON" }`.
   - Returns `{ ok: false, status: 500, error: "SENDER_TOKENS must be a JSON object" }` if `!isRecord(parsed)`.
-  - Computes `entries` as `[]`.
-  - **For const [token, name] of Object.entries(parsed):**
+  - Sets `entries` to `[]`.
+  - **For each `[token, name]` in `Object.entries(parsed)`:**
     - Calls `Model.parseSender(name)` (as `actor`).
     - Returns `{ ok: false, status: 500, error: "SENDER_TOKENS contains an invalid entry" }` if `actor` is missing or `token` is empty.
-    - Calls `entries.push({ digest: await sha256(token), actor })`.
+    - Appends `{ digest: await sha256(token), actor }` to `entries`.
   - Updates `table = { raw: rawTokens, entries }`.
   - Updates `cachedTokens = table`.
-- Computes `token` as `/^Bearer (\S+)$/i.exec(authHeader ?? "")?.[1]`.
+- Sets `token` to `/^Bearer (\S+)$/i.exec(authHeader ?? "")?.[1]`.
 - Returns `{ ok: false, status: 401, error: "sign in with a sender token" }` if `token` is missing.
 - Awaits `sha256(token)` (as `candidate`).
-- Computes `matched` as `undefined`.
-- **For const entry of table.entries:**
+- Sets `matched` to `undefined`.
+- **For each `entry` in `table.entries`:**
   - If `equalDigest(entry.digest, candidate)`, updates `matched = entry.actor`.
 - Returns `{ ok: false, status: 401, error: "sign in with a sender token" }` if `matched` is missing.
 - Returns `{ ok: true, by: matched }`.
@@ -148,7 +148,7 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `validateHearPayload(payload)`
 
-*Returns `{ readonly ok: true; readonly input: ValidatedHearInput; } | { readonly ok: false; readonly status: 400 | 403; readonly error: string; }`.*
+*Takes `payload`; returns `{ readonly ok: true; readonly input: ValidatedHearInput; } | { readonly ok: false; readonly status: 400 | 403; readonly error: string; }`.*
 
 - Returns `{ ok: false, status: 400, error: "body must be a JSON object" }` if `!isRecord(payload)`.
 - Returns `{ ok: false, status: 400, error: "the sender comes from sign-in, never from the body" }` if `Object.hasOwn(payload, "by")`.
@@ -158,11 +158,11 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
   - Calls `Model.parseEvent(payload.event)` (as `event`).
   - Returns `{ ok: false, status: 400, error: "not a well-formed event" }` if `event` is missing.
   - Returns `{ ok: true, input: { event } }`.
-- Computes `saveCard` as `undefined`.
+- Sets `saveCard` to `undefined`.
 - **If** `payload.saveCard` is present:
   - Returns `{ ok: false, status: 400, error: "saveCard must be a non-empty string" }` if `payload.saveCard` is not a string or `payload.saveCard` is empty or `payload.saveCard.length` exceeds `MAX_CARD_LENGTH`.
   - Updates `saveCard = payload.saveCard`.
-- Computes `said` as `undefined`.
+- Sets `said` to `undefined`.
 - **If** `payload.said` is present:
   - Returns `{ ok: false, status: 400, error: "said must be begin, confirm, decline, or restart" }` if `!isSaid(payload.said)`.
   - Updates `said = payload.said`.
@@ -173,39 +173,39 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `loadAssistantColdStateStrict(rawState, doneRows, receiptRows, legacyDone, legacyReceipts)`
 
-*Takes `doneRows: readonly { readonly entry: string }[]`, `receiptRows: readonly { readonly delivery: number }[]`; returns `{ readonly state: Model.Assistant; readonly restarted: boolean; readonly done: RedactedEffect[]; readonly receipts: Set<number>; readonly migratedDone: RedactedEffect[]; readonly …`.*
+*Takes `rawState`, `doneRows` (`readonly { readonly entry: string }[]`), `receiptRows` (`readonly { readonly delivery: number }[]`), `legacyDone`, and `legacyReceipts`; returns `{ readonly state: Model.Assistant; readonly restarted: boolean; readonly done: RedactedEffect[]; readonly receipts: Set<number>; readonly migratedDone: RedactedEffect[]; readonly …`.*
 
-- Computes `done` as `[]`.
-- **For const row of doneRows:**
-  - Computes `rawEntry` as `undefined`.
+- Sets `done` to `[]`.
+- **For each `row` in `doneRows`:**
+  - Sets `rawEntry` to `undefined`.
   - Tries to updates `rawEntry = JSON.parse(row.entry)`; if that fails, throws `CorruptStateError` ("persisted assistant_done row contains invalid JSON").
   - Calls `parseRedactedEffect(rawEntry)` (as `parsed`).
   - Throws `CorruptStateError` ("persisted assistant_done row failed validation") if `parsed` is missing or false.
-  - Calls `done.push(parsed)`.
-- Computes `receipts` as `new Set<number>()`.
-- **For const row of receiptRows:**
+  - Appends `parsed` to `done`.
+- Sets `receipts` to `new Set<number>()`.
+- **For each `row` in `receiptRows`:**
   - Throws `CorruptStateError` ("persisted assistant_receipts row failed validation") if `row.delivery` is not a number or `!Number.isSafeInteger(row.delivery)` or `row.delivery` is below `1`.
   - Calls `receipts.add(row.delivery)`.
-- Computes `migratedDone` as `[]`.
+- Sets `migratedDone` to `[]`.
 - **If** `legacyDone` is present:
   - Throws `CorruptStateError` ("persisted legacy assistant done log is not an array") if `!Array.isArray(legacyDone)`.
-  - **For const item of legacyDone:**
+  - **For each `item` in `legacyDone`:**
     - Calls `parseRedactedEffect(item)` (as `parsed`).
     - Throws `CorruptStateError` ("persisted legacy assistant done entry failed validation") if `parsed` is missing or false.
-    - If `done` is empty, calls `migratedDone.push(parsed)`.
-- Computes `migratedReceipts` as `[]`.
+    - If `done` is empty, appends `parsed` to `migratedDone`.
+- Sets `migratedReceipts` to `[]`.
 - **If** `legacyReceipts` is present:
   - Throws `CorruptStateError` ("persisted legacy assistant receipts is not an array") if `!Array.isArray(legacyReceipts)`.
-  - **For const item of legacyReceipts:**
+  - **For each `item` in `legacyReceipts`:**
     - Throws `CorruptStateError` ("persisted legacy assistant receipt failed validation") if `item` is not a number or `!Number.isSafeInteger(item)` or `item` is below `1`.
-    - If `receipts` does not contain `item`, calls `migratedReceipts.push(item)`.
+    - If `receipts` does not contain `item`, appends `item` to `migratedReceipts`.
 - **If** `rawState` is missing:
   - Throws `CorruptStateError` ("persisted assistant logs exist without assistant state") if `done` is non-empty or `receipts.size` exceeds `0` or `migratedDone` is non-empty or `migratedReceipts` is non-empty.
   - Returns `{ state: Model.initial, restarted: false, done, receipts, migratedDone, migratedReceipts,…`.
 - Calls `Model.parseState(rawState)` (as `parsedState`).
 - Throws `CorruptStateError` ("persisted assistant state failed validation") if `parsedState` is missing.
-- Computes `restartedState` as `Model.step(parsedState, { type: "restart" }, "World").state`.
-- Computes `restarted` as `restartedState.phase !== parsedState.phase || restartedState.budget !== parsedState…`.
+- Sets `restartedState` to `Model.step(parsedState, { type: "restart" }, "World").state`.
+- Sets `restarted` to `restartedState.phase !== parsedState.phase || restartedState.budget !== parsedState…`.
 - Returns `{ state: restartedState, restarted, done, receipts, migratedDone, migratedReceipts, }`.
 
 *Source: [lib.ts:226–317](../../../../examples/assistant/deploy/lib.ts#L226-L317)*

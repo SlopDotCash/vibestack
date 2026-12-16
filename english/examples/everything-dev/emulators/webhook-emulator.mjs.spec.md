@@ -4,9 +4,9 @@
 
 ## Behavior
 
-### `startWebhookEmulator(options)`
+### `startWebhookEmulator(options?)`
 
-*Takes `options: {}`.*
+*Takes optional `options` (`{}`).*
 
 Returns the result of `createEmulatorServer({ options: { host: options.host ?? "127.0.0.1", port: options.port…`.
 

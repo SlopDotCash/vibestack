@@ -12,7 +12,7 @@
 
 src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
 
-*Takes `log: L.Sent[]`; returns `Order`.*
+*Takes `log` (`L.Sent[]`); returns `Order`.*
 
 Returns the result of `L.replay(log)`.
 
@@ -22,7 +22,7 @@ Returns the result of `L.replay(log)`.
 
 src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
 
-*Takes `order: Order`; returns `number`.*
+*Takes `order` (`Order`); returns `number`.*
 
 Returns the result of `L.balance(order)`.
 
@@ -32,7 +32,7 @@ Returns the result of `L.balance(order)`.
 
 - Calls `replay([])` (as `empty`).
 - Runs `SynchronizedRef.make(HashMap.empty<string, { readonly order: Order; readonly log: Sent[…` (as `orders`).
-- Computes `entry` as `(all: HashMap.HashMap<string, { readonly order: Order; readonly log: Sent[] }>, id:…`.
+- Sets `entry` to `(all: HashMap.HashMap<string, { readonly order: Order; readonly log: Sent[] }>, id:…`.
 - Helper **`get(id)`** — Returns `entry( try SynchronizedRef.get(orders), id).order`.
 - Helper **`send(id, event, by)`:**
   - **Atomically updates `orders`:**
@@ -48,7 +48,7 @@ Returns the result of `L.balance(order)`.
 
 Why the book did not take an input, for the person who sent it.
 
-*Takes `error: NotAnEvent | Rejected`; returns `string`.*
+*Takes `error` (`NotAnEvent | Rejected`); returns `string`.*
 
 - **When `error` is `NotAnEvent`**, returns `"not a well-formed event"`.
 - **When `error` is `Rejected`**, returns ``${error.event.type} is not allowed for a ${error.state.status} order``.

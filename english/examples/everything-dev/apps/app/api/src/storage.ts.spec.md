@@ -11,9 +11,9 @@
 
 ### `createPgliteStateStore(dataDir?)`
 
-*Takes `dataDir: string`; returns `PgliteStateStore`.*
+*Takes optional `dataDir` (`string`); returns `PgliteStateStore`.*
 
-- Computes `db` as `dataDir ? new PGlite(dataDir) : new PGlite()`.
+- Sets `db` to `new PGlite(dataDir)` when `dataDir`, otherwise `new PGlite()`.
 - Calls `db.exec(CREATE_TABLE_SQL).then(() => undefined)` (as `ready`).
 - **`readRaw(key)`** — Returns the result of `Effect.promise(async () => { await ready; const result = await db.query<{ readonly payl…`.
 - **`writeRaw(key, serialized)`** — Returns the result of `Effect.promise(async () => { await ready; await db.query( "INSERT INTO machine_state (k…`.

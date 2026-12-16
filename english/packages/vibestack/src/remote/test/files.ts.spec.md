@@ -8,10 +8,10 @@
 
 Writes `files` (relative path -> contents) under `dir`, creating directories; returns `dir`.
 
-*Takes `dir: string`, `files: Record<string, string>`; returns `string`.*
+*Takes `dir` (`string`) and `files` (`Record<string, string>`); returns `string`.*
 
 - Calls `fs.mkdirSync(dir, { recursive: true })`.
-- **For const [file, body] of Object.entries(files):**
+- **For each `[file, body]` in `Object.entries(files)`:**
   - Calls `fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })`.
   - Calls `fs.writeFileSync(path.join(dir, file), body)`.
 - Returns `dir`.

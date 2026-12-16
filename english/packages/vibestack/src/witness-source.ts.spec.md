@@ -21,54 +21,54 @@
 
 *Source: [witness-source.ts:23–29](../../../../packages/vibestack/src/witness-source.ts#L23-L29)*
 
-### `ordinarySource({ source, module, guides })`
+### `ordinarySource(source, module, guides)`
 
-*Takes `{ source, module, guides }: { source: string; module: string; guides: reado…`; returns `string | undefined`.*
+*Accepts props `source` (`string`), `module` (`string`), and `guides` (`readonly string[]`); returns `string | undefined`.*
 
-- Computes `wanted` as `new Set(guides)`.
+- Sets `wanted` to `new Set(guides)`.
 - Returns if `wanted.size` is missing or false or `wanted.size` is not `guides.length` or `guides.some((name) => !/^\w+$/.test(name))`.
 - Calls `parserRuntime()` (as `{ CharStreams, CommonTokenStream }`).
-- Computes `recovered` as `false`.
-- Computes `errors` as `{ syntaxError() { recovered = true; } }`.
-- Computes `lexer` as `new QuintLexer(CharStreams.fromString(source))`.
+- Sets `recovered` to `false`.
+- Sets `errors` to `{ syntaxError() { recovered = true; } }`.
+- Sets `lexer` to `new QuintLexer(CharStreams.fromString(source))`.
 - Calls `lexer.removeErrorListeners()`.
 - Calls `lexer.addErrorListener(errors)`.
-- Computes `tokens` as `new CommonTokenStream(lexer)`.
-- Computes `parser` as `new QuintParser(tokens)`.
+- Sets `tokens` to `new CommonTokenStream(lexer)`.
+- Sets `parser` to `new QuintParser(tokens)`.
 - Calls `parser.removeErrorListeners()`.
 - Calls `parser.addErrorListener(errors)`.
 - Calls `parser.modules().module()` (as `modules`).
 - Calls `tokens.fill()`.
-- Computes `own` as `modules[0]`.
+- Sets `own` to `modules[0]`.
 - Returns if `recovered` or `modules.length` is not `1` or `own` is missing or false or `own.qualId().text` is not `module`.
-- Computes `offset` as `0`.
-- Computes `utf16` as `[offset]`.
-- **For const character of source:**
-  - Calls `utf16.push(offset += character.length)`.
-- Computes `spans` as `[]`.
-- Computes `found` as `new Set<string>()`.
-- **For const documented of own.documentedDeclaration():**
+- Sets `offset` to `0`.
+- Sets `utf16` to `[offset]`.
+- **For each `character` in `source`:**
+  - Appends `offset += character.length` to `utf16`.
+- Sets `spans` to `[]`.
+- Sets `found` to `new Set<string>()`.
+- **For each `documented` in `own.documentedDeclaration()`:**
   - Calls `documented.declaration()` (as `declaration`).
-  - If `!(declaration instanceof OperContext)`, reads `continue;`.
+  - If `!(declaration instanceof OperContext)`, skips to the next iteration.
   - Calls `declaration.operDef()` (as `op`).
-  - If `!(op instanceof AnnotatedOperDefContext || op instanceof DeprecatedOperDefContext)`, reads `continue;`.
-  - Computes `name` as `op.normalCallName().text`.
-  - If `wanted` does not contain `name`, reads `continue;`.
+  - If `!(op instanceof AnnotatedOperDefContext || op instanceof DeprecatedOperDefContext)`, skips to the next iteration.
+  - Sets `name` to `op.normalCallName().text`.
+  - If `wanted` does not contain `name`, skips to the next iteration.
   - Returns if `documented.DOCCOMMENT().length` or `found` already contains `name` or `op.qualifier().text` is not "pureval" or `!op.expr()` or `op.stop` is missing or false.
-  - Computes `begin` as `utf16[declaration.start.startIndex]`.
-  - Computes `end` as `utf16[op.stop.stopIndex + 1]`.
+  - Sets `begin` to `utf16[declaration.start.startIndex]`.
+  - Sets `end` to `utf16[op.stop.stopIndex + 1]`.
   - Returns if `begin` is missing or `end` is missing or `end` is at most `begin` or `(spans.at(-1)?.end ?? 0)` exceeds `begin`.
   - Calls `found.add(name)`.
-  - Calls `spans.push({ begin, end, firstToken: declaration.start.tokenIndex, lastToken: op.stop.t…`.
+  - Appends `{ begin, end, firstToken: declaration.start.tokenIndex, las…` to `spans`.
 - Returns if `found.size` is not `wanted.size`.
-- Computes `mentionsGuide` as `new RegExp(`\\b(?:${guides.join("|")})\\b`)`.
-- Computes `ignored` as `new Set([QuintLexer.STRING, QuintLexer.DOCCOMMENT, QuintLexer.LINE_COMMENT, QuintLe…`.
-- **For const token of tokens.getTokens():**
-  - If `ignored` already contains `token.type` or `token.text` is missing or false or `!mentionsGuide.test(token.text)`, reads `continue;`.
+- Sets `mentionsGuide` to `new RegExp(`\\b(?:${guides.join("|")})\\b`)`.
+- Sets `ignored` to `new Set([QuintLexer.STRING, QuintLexer.DOCCOMMENT, QuintLexer.LINE_COMMENT, QuintLe…`.
+- **For each `token` in `tokens.getTokens()`:**
+  - If `ignored` already contains `token.type` or `token.text` is missing or false or `!mentionsGuide.test(token.text)`, skips to the next iteration.
   - Returns if `!spans.some(({ firstToken, lastToken }) => token.tokenIndex >= firstToken && token.tokenIndex <= lastToken)`.
-- Computes `cursor` as `0`.
-- Computes `projected` as `""`.
-- **For const { begin, end } of spans:**
+- Sets `cursor` to `0`.
+- Sets `projected` to `""`.
+- **For each `{ begin, end }` in `spans`:**
   - Updates `projected += source.slice(cursor, begin) + source.slice(begin, end).repl…`.
   - Updates `cursor = end`.
 - Returns `projected + source.slice(cursor)`.

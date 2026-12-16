@@ -40,6 +40,6 @@ Calls `defineLazyCommand({ name: "qa", summary: "Plan, run, record, or inspect c
 
 *Returns `readonly RegisteredCommand[]`.*
 
-Computes `commands` as `[ statusCommand, deployCommand, deviceCommand, emulateCommand, qaCommand, ]`.
+Sets `commands` to `[ statusCommand, deployCommand, deviceCommand, emulateCommand, qaCommand, ]`.
 
 *Source: [index.ts:193–199](../../../../../../template/packages/cli/src/commands/index.ts#L193-L199)*

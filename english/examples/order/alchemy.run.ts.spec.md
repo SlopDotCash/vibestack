@@ -18,7 +18,7 @@ Runs `{ Shopper: Alchemy.makeRandom("ShopperToken"), Staff: Alche…` concurrent
 
 ### `OrderWorker(tokens)`
 
-*Takes `tokens: Effect.Success<typeof SenderTokens>`.*
+*Takes `tokens` (`Effect.Success<typeof SenderTokens>`).*
 
 Returns the result of `Workers.Worker("OrderWorker", { main: "./deploy/worker.ts", workersDev: true, env: { OR…`.
 
@@ -26,9 +26,9 @@ Returns the result of `Workers.Worker("OrderWorker", { main: "./deploy/worker.ts
 
 ### `requestJson(url, method, body?, token?)`
 
-*Takes `url: string`, `method: "GET" | "POST" | "DELETE"`, `token: Redacted.Redacted<string>`; returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (`string`), `method` (`"GET" | "POST" | "DELETE"`), optional `body`, and optional `token` (`Redacted.Redacted<string>`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-Computes `headers` as `token === undefined ? {} : { authorization: `Bearer ${Redacted.value(token)}` }`, computes `response` as `method === "GET" ? yield* HttpClient.get(url, { headers }) : method === "DELETE" ? …`, runs `response.json` (as `data`), and returns `{ status: response.status, data }`.
+Sets `headers` to `{}` when `token` is missing, otherwise `{ authorization: `Bearer ${Redacted.value(token)}` }`, sets `response` to `yield* HttpClient.get(url, { headers })` when `method` is "GET", otherwise `method === "DELETE" ? …`, runs `response.json` (as `data`), and returns `{ status: response.status, data }`.
 
 *Source: [alchemy.run.ts:41–60](../../../examples/order/alchemy.run.ts#L41-L60)*
 

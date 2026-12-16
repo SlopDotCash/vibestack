@@ -8,9 +8,9 @@
 
 ## Behavior
 
-### `node.listening(port, create)`
+### `node.listening(port, create?)`
 
-*Takes `port: number`.*
+*Takes `port` (`number`) and optional `create`.*
 
 Returns the result of `NodeHttpServer.layer(create, { port, host: "127.0.0.1", gracefulShutdownTimeout: 0 })`.
 
@@ -18,7 +18,7 @@ Returns the result of `NodeHttpServer.layer(create, { port, host: "127.0.0.1", g
 
 ### `isJsonContentType(header)`
 
-*Takes `header: string | undefined`; returns `boolean`.*
+*Takes `header` (`string | undefined`); returns `boolean`.*
 
 Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `normalized === "application/json" || normalized.startsWith("application/json;")`.
 
@@ -26,7 +26,7 @@ Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `nor
 
 ### `snapshot(s)`
 
-*Takes `s: Server`; returns `Snapshot`.*
+*Takes `s` (`Server`); returns `Snapshot`.*
 
 Returns `{ version: s.version, todos: s.todos }`.
 
@@ -36,9 +36,9 @@ Returns `{ version: s.version, todos: s.todos }`.
 
 spec/system.md, "Story: The server answers every request once"; spec/system.md, "Story: Nobody can answer for my edits" spec/todo.md, "Story: Edits survive being sent twice"
 
-*Takes `request: Request`; returns `Answer`.*
+*Takes `request` (`Request`); returns `Answer`.*
 
-- Computes `{ client, seq, op }` as `request`.
+- Sets `{ client, seq, op }` to `request`.
 - Tries to call `Machine.send(request)` on the `Machine` service (as `s`); if that fails, returns `rejected.state`.
 - Returns `{ ok: acceptedAs(s, client, seq, op), seq, ...snapshot(s) }`.
 
@@ -64,7 +64,7 @@ Responds with JSON `snapshot( (yield* $run($try((try Machine).get()))…` ({ hea
 
 ### `toJson(value)`
 
-*Returns `string`.*
+*Takes `value`; returns `string`.*
 
 - Tries to returns the result of `JSON.stringify(value)`; if that fails, returns `"null"`.
 
@@ -86,9 +86,9 @@ Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provide
 
 - Runs `Effect.serviceOption(SecureRandom.SecureRandom)` (as `secure`).
 - If `Option.isSome(secure)`, runs `secure.value.uuidV4()`.
-- Computes `parts` as `[]`.
+- Sets `parts` to `[]`.
 - **For let i = 0; i < 4; i += 1:**
-  - Calls `parts.push(( try Random.nextIntBetween(0, 0x100000000)).toString(16).padStart(8, "0"))`.
+  - Appends `( try Random.nextIntBetween(0, 0x100000000)).toString(16).p…` to `parts`.
 - Returns the result of `parts.join("")`.
 
 *Source: [server.vibe:80–88](../../../../examples/fullstack/src/server.vibe#L80-L88)*
@@ -97,7 +97,7 @@ Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provide
 
 spec/server.md, "Story: A to-do keeps its id for ever"
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `Layer.effect(Machine, ()=> { return $gen(function* () { const fs = try FileSystem.FileS…`.
 
@@ -105,7 +105,7 @@ Returns the result of `Layer.effect(Machine, ()=> { return $gen(function* () { c
 
 ### `server(web, listener, file)`
 
-*Takes `web: string`, `listener: ReturnType<typeof listening>`, `file: string`.*
+*Takes `web` (`string`), `listener` (`ReturnType<typeof listening>`), and `file` (`string`).*
 
 Calls `Layer.mergeAll(Api, HttpStaticServer.layer({ root: web }))` (as `app`), then returns the result of `Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true …`.
 

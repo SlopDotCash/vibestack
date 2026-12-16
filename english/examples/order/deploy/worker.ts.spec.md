@@ -5,14 +5,14 @@
 ## Types & Contracts
 
 - **`OrderSnapshot`** *(interface)* — readonly `id: string`, readonly `order: Order`, readonly `balance: number`, readonly `log: readonly Sent[]` · [worker.ts:25–30](../../../../examples/order/deploy/worker.ts#L25-L30)
-- **`DispatchResult`** *(type)* — | { readonly ok: true; readonly snapshot: OrderSnapshot } | { readonly ok: false; readonly error: string; readonly snap… · [worker.ts:32–34](../../../../examples/order/deploy/worker.ts#L32-L34)
+- **`DispatchResult`** *(type)* — { readonly ok: true; readonly snapshot: OrderSnapshot } | { readonly ok: false; readonly error: string; readonly snapshot: OrderSnapshot } · [worker.ts:32–34](../../../../examples/order/deploy/worker.ts#L32-L34)
 - **`OrderBookDO`** *(class)* — extends DurableObject · [worker.ts:126–241](../../../../examples/order/deploy/worker.ts#L126-L241)
 
 ## Behavior
 
-### `jsonResponse(body, status, extraHeaders?)`
+### `jsonResponse(body, status?, extraHeaders?)`
 
-*Takes `status: number`, `extraHeaders: Record<string, string>`; returns `Response`.*
+*Takes `body`, optional `status` (`number`), and optional `extraHeaders` (`Record<string, string>`); returns `Response`.*
 
 Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders, ...extraHeaders }…`.
 
@@ -20,7 +20,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders,
 
 ### `readJsonBounded(request, maxBytes)`
 
-*Takes `request: Request`, `maxBytes: number`; asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
+*Takes `request` (`Request`) and `maxBytes` (`number`); asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
 
 - Calls `request.headers.get("content-length")` (as `contentLength`).
 - **If** `contentLength` is not null:
@@ -28,22 +28,22 @@ Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders,
   - Returns `{ ok: false, status: 413, error: "request body too large" }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
 - Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if `request.body` is missing or false.
 - Calls `request.body.getReader()` (as `reader`).
-- Computes `chunks` as `[]`.
-- Computes `total` as `0`.
+- Sets `chunks` to `[]`.
+- Sets `total` to `0`.
 - **Tries the following:**
   - **For ; ; :**
     - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, reads `break;`.
+    - If `done`, exits the loop.
     - Updates `total += value.byteLength`.
     - **If** `total` exceeds `maxBytes`:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Returns `{ ok: false, status: 413, error: "request body too large" }`.
-    - Calls `chunks.push(value)`.
+    - Appends `value` to `chunks`.
   **On failure:**
     - Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-- Computes `merged` as `new Uint8Array(total)`.
-- Computes `offset` as `0`.
-- **For const chunk of chunks:**
+- Sets `merged` to `new Uint8Array(total)`.
+- Sets `offset` to `0`.
+- **For each `chunk` in `chunks`:**
   - Saves `chunk` in `merged`.
   - Updates `offset += chunk.byteLength`.
 - Tries to returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`; if that fails, returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
@@ -71,7 +71,7 @@ Returns if `this.tableReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF
 
 ### `OrderBookDO.ensureLoaded(createIfMissing)`
 
-*Takes `createIfMissing: boolean`; returns `{ order: Order; log: Sent[]; }`.*
+*Takes `createIfMissing` (`boolean`); returns `{ order: Order; log: Sent[]; }`.*
 
 - Returns `this.cache` if `this.cache`.
 - Calls `this.hasEventsTable()` (as `tableExists`).
@@ -82,12 +82,12 @@ Returns if `this.tableReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF
   - Updates `this.cache = { order: initial, log: [] }`.
   - Returns `this.cache`.
 - If `createIfMissing` or `rawLegacy` is present, calls `this.ensureTable()`.
-- Computes `rows` as `tableExists ? this.ctx.storage.sql .exec<{ event: string; by_role: string }>("SELEC…`.
+- Sets `rows` to `tableExists ? this.ctx.storage.sql .exec<{ event: string; by_role: string }>("SELEC…`.
 - Calls `parseOrderEventRowsStrict(rows)` (as `log`).
 - **If** `rawLegacy` is present:
   - Calls `parseStoredOrderLogStrict(rawLegacy)` (as `legacy`).
   - Calls `this.ctx.storage.transactionSync(() => { if (log.length === 0) { for (const entry of le…`.
-  - If `log` is empty, calls `log.push(...legacy)`.
+  - If `log` is empty, appends `...legacy` to `log`.
 - Updates `this.cache = { order: replay(log), log }`.
 - Returns `this.cache`.
 
@@ -95,7 +95,7 @@ Returns if `this.tableReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF
 
 ### `OrderBookDO.snapshotOf(id, order, log)`
 
-*Takes `id: string`, `order: Order`, `log: readonly Sent[]`; returns `OrderSnapshot`.*
+*Takes `id` (`string`), `order` (`Order`), and `log` (`readonly Sent[]`); returns `OrderSnapshot`.*
 
 Returns `{ id, order, balance: balance(order), log }`.
 
@@ -103,7 +103,7 @@ Returns `{ id, order, balance: balance(order), log }`.
 
 ### `OrderBookDO.getSnapshot(id)`
 
-*Takes `id: string`; asynchronously returns `Promise<OrderSnapshot>`.*
+*Takes `id` (`string`); asynchronously returns `Promise<OrderSnapshot>`.*
 
 Calls `this.ensureLoaded(false)` (as `current`), then returns the result of `this.snapshotOf(id, current.order, current.log)`.
 
@@ -123,18 +123,18 @@ Updates `this.cache = undefined`, updates `this.tableReady = false`, and awaits 
 
 ### `OrderBookDO.dispatch(id, event, by)`
 
-*Takes `id: string`, `event: Event`, `by: Role`; asynchronously returns `Promise<DispatchResult>`.*
+*Takes `id` (`string`), `event` (`Event`), and `by` (`Role`); asynchronously returns `Promise<DispatchResult>`.*
 
 - Calls `this.ensureLoaded(true)` (as `current`).
 - Returns `{ ok: false, error: `${event.type} is not allowed for a ${current.order.status} order`, s…` if `!enabled(current.order, event, by)`.
 - Calls `step(current.order, event, by)` (as `nextOrder`).
 - **Tries the following:**
   - Calls `this.ctx.storage.sql.exec( "INSERT INTO order_events (event, by_role) VALUES (?, ?)", J…`.
-  - If `id.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+  - If `id` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
   **If `error (error)` occurs:**
     - Updates `this.cache = undefined`.
     - Throws `error`.
-- Computes `nextLog` as `[...current.log, { event, by }]`.
+- Sets `nextLog` to `[...current.log, { event, by }]`.
 - Updates `this.cache = { order: nextOrder, log: nextLog }`.
 - Returns `{ ok: true, snapshot: this.snapshotOf(id, nextOrder, nextLog) }`.
 

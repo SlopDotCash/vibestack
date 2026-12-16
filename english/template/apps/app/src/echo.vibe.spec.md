@@ -10,7 +10,7 @@
 
 ### `request(id)`
 
-*Takes `id: number`.*
+*Takes `id` (`number`).*
 
 Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)` (as `client`), runs `client.get(`/echo/${id}.json`)` (as `response`), runs `Schema.decodeUnknownEffect(Answer)(try response.json)` (as `answer`), and returns `answer.id === id && answer.reply !== "" ? answer.reply : undefined`.
 
@@ -18,9 +18,9 @@ Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)` (as `client`), runs
 
 ### `hear(sent, reply)`
 
-*Takes `sent: Echo`, `reply: string`.*
+*Takes `sent` (`Echo`) and `reply` (`string`).*
 
-- Computes `previous` as `opaque.reply`.
+- Sets `previous` to `opaque.reply`.
 - **Runs with guaranteed cleanup:**
   - Updates `opaque.reply = () => reply`.
   - Returns the result of `step(sent, { type: "deliver", i: 0 })`.
@@ -30,7 +30,7 @@ Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)` (as `client`), runs
 
 ### `hearBack(name, previous?)`
 
-*Takes `name: string`, `previous: Echo`.*
+*Takes `name` (`string`) and optional `previous` (`Echo`).*
 
 Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…` (as `options`), runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…` (as `$c`), and returns the result of `$unboxed($c)`.
 

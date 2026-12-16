@@ -22,7 +22,7 @@ Returns the result of `Effect.succeed("refused" as const)`.
 
 What the book did with `input` from `by`, as the network would send it: any failure but a refusal stays a failure.
 
-*Takes `id: string`; returns `Promise<unknown>`.*
+*Takes `id` (`string`), `input`, and `by`; returns `Promise<unknown>`.*
 
 Returns the result of `book.runPromise(OrderBook.use((b) => b.dispatch(id, input, signedIn(by as Role))).pipe(…`.
 
@@ -30,6 +30,6 @@ Returns the result of `book.runPromise(OrderBook.use((b) => b.dispatch(id, input
 
 ### `driver`
 
-Computes `driver` as `{ reset: async () => { await book.dispose(); book = ManagedRuntime.make(OrderBookMe…`.
+Sets `driver` to `{ reset: async () => { await book.dispose(); book = ManagedRuntime.make(OrderBookMe…`.
 
 *Source: [index.ts:16–25](../../../../../examples/order/test/drivers/index.ts#L16-L25)*

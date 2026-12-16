@@ -16,6 +16,8 @@ Calls `stored("greeter")` (as `greeter`).
 
 An event typed into the page; like any input, it is decoded before the rules see it.
 
+*Takes `input`.*
+
 Gets the `Machine` service (as `machine`), then runs `machine.receive(input, arrived("Typed"))`.
 
 *Source: [greeter.vibe:11–14](../../../../../template/apps/app/src/greeter.vibe#L11-L14)*
@@ -23,6 +25,8 @@ Gets the `Machine` service (as `machine`), then runs `machine.receive(input, arr
 ### `linked(input)`
 
 An event from the link the page was opened with (link.ts).
+
+*Takes `input`.*
 
 Gets the `Machine` service (as `machine`), then runs `machine.receive(input, arrived("Linked"))`.
 

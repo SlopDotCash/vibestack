@@ -25,7 +25,7 @@
 
 Quote an executable path for a shell command on the current platform; undefined on Windows when it holds shell metacharacters.
 
-*Takes `binPath: string`; returns `string | undefined`.*
+*Takes `binPath` (`string`); returns `string | undefined`.*
 
 - **If** `process.platform` is "win32":
   - Returns `undefined` if `/["%&^]/.test(binPath)`.
@@ -48,7 +48,7 @@ Load TypeScript lazily so commands that never touch it skip its startup cost.
 
 ### `digest(text)`
 
-*Takes `text: string`.*
+*Takes `text` (`string`).*
 
 Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
@@ -58,7 +58,7 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
 A hash of several texts, in which no two lists of texts give the same input.
 
-*Takes `parts: string[]`.*
+*Takes `parts` (`string[]`).*
 
 Returns the result of `digest(JSON.stringify(parts))`.
 
@@ -66,15 +66,15 @@ Returns the result of `digest(JSON.stringify(parts))`.
 
 ### `short(text)`
 
-*Takes `text: string`.*
+*Takes `text` (`string`).*
 
 Returns the result of `digest(text).slice(0, 12)`.
 
 *Source: [util.ts:52](../../../../packages/vibestack/src/util.ts#L52)*
 
-### `indent(s, by)`
+### `indent(s, by?)`
 
-*Takes `s: string`, `by: number`; returns `string`.*
+*Takes `s` (`string`) and optional `by` (`number`); returns `string`.*
 
 Returns the result of `s.split("\n").map((l) => " ".repeat(by) + l).join("\n")`.
 
@@ -84,27 +84,27 @@ Returns the result of `s.split("\n").map((l) => " ".repeat(by) + l).join("\n")`.
 
 What each promise gives, once every one has finished: a failure is thrown only then, so that nothing is left running.
 
-*Takes `promises: T`; returns `Promise<{ -readonly [I in keyof T]: Awaited<T[I]>; }>`.*
+*Takes `promises` (`T`); returns `Promise<{ -readonly [I in keyof T]: Awaited<T[I]>; }>`.*
 
 *Source: [util.ts:55](../../../../packages/vibestack/src/util.ts#L55)*
 
 ### `allDone(promises)`
 
-*Takes `promises: readonly unknown[]`; asynchronously returns `Promise<unknown[]>`.*
+*Takes `promises` (`readonly unknown[]`); asynchronously returns `Promise<unknown[]>`.*
 
 Runs `promises` concurrently and collects every outcome (as `settled`), then returns the result of `settled.map((r) => { if (r.status === "rejected") throw r.reason; return r.value; })`.
 
 *Source: [util.ts:56–62](../../../../packages/vibestack/src/util.ts#L56-L62)*
 
-### `pool(items, work, concurrency)`
+### `pool(items, work, concurrency?)`
 
 What `work` gives for each item, with at most `concurrency` of them running at once: a failure is thrown only once every lane has stopped.
 
-*Takes `items: readonly T[]`, `work: (item: T) => Promise<R>`, `concurrency: number`; asynchronously returns `Promise<R[]>`.*
+*Takes `items` (`readonly T[]`), `work` (`(item: T) => Promise<R>`), and optional `concurrency` (`number`); asynchronously returns `Promise<R[]>`.*
 
-- Computes `results` as `new Array(items.length)`.
-- Computes `next` as `0`.
-- Computes `lane` as `async () => { while (next < items.length) { const i = next++; results[i] = await wo…`.
+- Sets `results` to `new Array(items.length)`.
+- Sets `next` to `0`.
+- Sets `lane` to `async () => { while (next < items.length) { const i = next++; results[i] = await wo…`.
 - Awaits `allDone(Array.from({ length: Math.min(items.length, Math.max(1, concurrency)) }, lane))`.
 - Returns `results`.
 
@@ -114,27 +114,27 @@ What `work` gives for each item, with at most `concurrency` of them running at o
 
 Regular files (including symlinks targeting regular files) below a project directory.
 
-*Takes `root: string`, `dir: string`; returns `string[]`.*
+*Takes `root` (`string`) and `dir` (`string`); returns `string[]`.*
 
 - Calls `path.join(root, dir)` (as `base`).
 - Returns `[]` if `!fs.existsSync(base)`.
-- Computes `out` as `[]`.
-- Computes `stack` as `[base]`.
+- Sets `out` to `[]`.
+- Sets `stack` to `[base]`.
 - **For stack.length > 0:**
   - Calls `stack.pop()` (as `current`).
-  - **For const e of fs.readdirSync(current, { withFileTypes: true }):**
+  - **For each `e` in `fs.readdirSync(current, { withFileTypes: true })`:**
     - Calls `path.join(current, e.name)` (as `full`).
     - **If** `e.isDirectory()`:
-      - Calls `stack.push(full)`.
+      - Appends `full` to `stack`.
     - **Otherwise:**
-      - If `e.isFile()` or `e.isSymbolicLink()` and `fs.statSync(full, { throwIfNoEntry: false })?.isFile()` is `true`, calls `out.push(path.relative(root, full).split(path.sep).join("/"))`.
+      - If `e.isFile()` or `e.isSymbolicLink()` and `fs.statSync(full, { throwIfNoEntry: false })?.isFile()` is `true`, appends `path.relative(root, full).split(path.sep).join("/")` to `out`.
 - Returns the result of `out.sort()`.
 
 *Source: [util.ts:79–96](../../../../packages/vibestack/src/util.ts#L79-L96)*
 
 ### `contractMarker(file, bytes)`
 
-*Takes `file: string`, `bytes: Buffer`.*
+*Takes `file` (`string`) and `bytes` (`Buffer`).*
 
 Returns `file.endsWith(".py") ? hasPythonDirective(bytes) : bytes.includes("//@")`.
 
@@ -142,11 +142,11 @@ Returns `file.endsWith(".py") ? hasPythonDirective(bytes) : bytes.includes("//@"
 
 ### `extractNamesFromText(text)`
 
-*Takes `text: string`; returns `Names`.*
+*Takes `text` (`string`); returns `Names`.*
 
-- Computes `stems` as `new Set<string>()`.
-- Computes `prefixes` as `new Set<string>()`.
-- **For const [word] of text.matchAll(WORD):**
+- Sets `stems` to `new Set<string>()`.
+- Sets `prefixes` to `new Set<string>()`.
+- **For each `[word]` in `text.matchAll(WORD)`:**
   - Calls `word.indexOf("*")` (as `wild`).
   - **If** `wild` is below `0`:
     - Calls `stems.add(stem(word))`.
@@ -158,13 +158,13 @@ Returns `file.endsWith(".py") ? hasPythonDirective(bytes) : bytes.includes("//@"
 
 ### `putBounded(map, limit, key, value)`
 
-*Takes `map: Map<string, V>`, `limit: number`, `key: string`, `value: V`.*
+*Takes `map` (`Map<string, V>`), `limit` (`number`), `key` (`string`), and `value` (`V`).*
 
 - **If** `map` already contains `key`:
   - Removes `key` from `map`.
 - **Otherwise:**
   - **If** `map.size` is at least `limit`:
-    - Computes `oldest` as `map.keys().next().value`.
+    - Sets `oldest` to `map.keys().next().value`.
     - If `oldest` is present, removes `oldest` from `map`.
 - Saves `key` in `map`.
 
@@ -174,7 +174,7 @@ Returns `file.endsWith(".py") ? hasPythonDirective(bytes) : bytes.includes("//@"
 
 Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it.
 
-*Takes `file: string`, `entry: Stamped`.*
+*Takes `file` (`string`) and `entry` (`Stamped`).*
 
 - **If** `entry.stamp` is missing:
   - Removes `file` from `fileDigestCache`.
@@ -187,23 +187,23 @@ Remembers an entry only under a held stamp, so that no stat taken while its file
 
 A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time.
 
-*Takes `stat: fs.BigIntStats`; returns `string | undefined`.*
+*Takes `stat` (`fs.BigIntStats`); returns `string | undefined`.*
 
-Computes `changed` as `stat.mtimeNs > stat.ctimeNs ? stat.mtimeNs : stat.ctimeNs`, then returns `changed < BigInt(Date.now()) * 1_000_000n - SETTLE_NS ? formatStamp(stat) : undefined`.
+Sets `changed` to `stat.mtimeNs` when `stat.mtimeNs` exceeds `stat.ctimeNs`, otherwise `stat.ctimeNs`, then returns `changed < BigInt(Date.now()) * 1_000_000n - SETTLE_NS ? formatStamp(stat) : undefined`.
 
 *Source: [util.ts:149–152](../../../../packages/vibestack/src/util.ts#L149-L152)*
 
 ### `generatedImports(file, bytes, text?)`
 
-*Takes `file: string`, `bytes: Buffer`, `text: string`; returns `readonly string[]`.*
+*Takes `file` (`string`), `bytes` (`Buffer`), and optional `text` (`string`); returns `readonly string[]`.*
 
 Returns `noImports` if `!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)` or `!bytes.includes("../")` or `!bytes.includes("gen/")`, then returns the result of `Array.from((text ?? bytes.toString("utf8")).matchAll(/["'`](\.\.\/(?:[^"'`\r\n]+\/)?gen…`.
 
 *Source: [util.ts:155–158](../../../../packages/vibestack/src/util.ts#L155-L158)*
 
-### `statEntry(file, checkGen?, wantNames)`
+### `statEntry(file, checkGen?, wantNames?)`
 
-*Takes `file: string`, `checkGen: (text: string) => boolean`, `wantNames: boolean`; returns `Stamped | undefined`.*
+*Takes `file` (`string`), optional `checkGen` (`(text: string) => boolean`), and optional `wantNames` (`boolean`); returns `Stamped | undefined`.*
 
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`).
 - Returns `undefined` if `stat` is missing or false.
@@ -213,8 +213,8 @@ Returns `noImports` if `!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)` or `!bytes.inc
   - Calls `putDigestCache(file, cached)` — Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it..
   - Returns `cached`.
 - Calls `fs.readFileSync(file)` (as `bytes`).
-- Computes `text` as `checkGen || wantNames ? bytes.toString("utf8") : undefined`.
-- Computes `entry` as `{ stamp: at, sha: createHash("sha256").update(bytes).digest("hex"), hasContract: co…`.
+- Sets `text` to `bytes.toString("utf8")` when `checkGen` or `wantNames`, otherwise `undefined`.
+- Sets `entry` to `{ stamp: at, sha: createHash("sha256").update(bytes).digest("hex"), hasContract: co…`.
 - If `wantNames` and `text` is present and `at` is present, calls `putBounded(namesCache, NAMES_CACHE_LIMIT, file, { stamp: at, names: extractNamesFromTex…`.
 - Calls `putDigestCache(file, entry)` — Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it..
 - Returns `entry`.
@@ -225,7 +225,7 @@ Returns `noImports` if `!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)` or `!bytes.inc
 
 A file's text and the SHA-256 hex digest of the same bytes, the digest remembered while its `heldStamp` holds.
 
-*Takes `file: string`; returns `{ sha: string; text: string; }`.*
+*Takes `file` (`string`); returns `{ sha: string; text: string; }`.*
 
 - Calls `heldStamp(fs.statSync(file, { bigint: true }))` — A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time. (as `at`).
 - Calls `fileDigestCache.get(file)` (as `cached`).
@@ -246,7 +246,7 @@ A file's text and the SHA-256 hex digest of the same bytes, the digest remembere
 
 The file's `heldStamp`, or nothing while it is missing or still settling.
 
-*Takes `file: string`; returns `string | undefined`.*
+*Takes `file` (`string`); returns `string | undefined`.*
 
 Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`), then returns `stat ? heldStamp(stat) : undefined`.
 
@@ -254,7 +254,7 @@ Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`), 
 
 ### `fileMayRunFormalTools(file)`
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`).
 - Returns `false` if `stat` is missing or false.
@@ -277,19 +277,19 @@ Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`), 
 
 ### `packageRunsFormalTools(root, stage)`
 
-*Takes `root: string`, `stage: "tests" | "traces"`; returns `boolean`.*
+*Takes `root` (`string`) and `stage` (`"tests" | "traces"`); returns `boolean`.*
 
 - Calls `manifest(root)` — A package's package.json, or nothing where it has none. (as `pkg`).
-- Computes `scripts` as `pkg.scripts ?? {}`.
+- Sets `scripts` to `pkg.scripts ?? {}`.
 - **If** `stage` is "tests":
-  - Computes `testScript` as `typeof scripts.test === "string" ? scripts.test : ""`.
+  - Sets `testScript` to `scripts.test` when `scripts.test` is a string, otherwise `""`.
   - Returns `true` if `testScript` and `!/\bvitest\b/.test(testScript)` or `PLAIN_TEST_SCRIPT_FORBIDDEN.test(testScript)`.
 - **Otherwise:**
   - Returns `true` if `Object.keys(scripts).some((name) => name.startsWith("driver:"))`.
-- **For const { directory } of workspacePackages(root):**
-  - Computes `depPkg` as `directory === root ? pkg : manifest(directory)`.
+- **For each `{ directory }` in `workspacePackages(root)`:**
+  - Sets `depPkg` to `pkg` when `directory` is `root`, otherwise `manifest(directory)`.
   - Returns `true` if `depPkg.dependencies` and `FORMAL_DEP_NAMES.some((dep) => dep in depPkg.dependencies)`.
-  - **For const file of packageFiles(directory, isCodeFile):**
+  - **For each `file` in `packageFiles(directory, isCodeFile)`:**
     - Returns `true` if `fileMayRunFormalTools(path.join(directory, file))`.
 - Returns `false`.
 
@@ -297,7 +297,7 @@ Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`), 
 
 ### `cachedFileData(file, key, compute)`
 
-*Takes `file: string`, `key: "shelled" | "rustInputs" | "cargoInputs"`, `compute: (bytes: Buffer) => T`; returns `T`.*
+*Takes `file` (`string`), `key` (`"shelled" | "rustInputs" | "cargoInputs"`), and `compute` (`(bytes: Buffer) => T`); returns `T`.*
 
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`).
 - Throws `Error` if `stat` is missing or false.
@@ -311,7 +311,7 @@ Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`), 
 - **If** `cached` and `cached.stamp` is `at`:
   - Updates `cached[key] = computed as unknown as string[]`.
   - Returns `computed`.
-- Computes `entry` as `{ stamp: at, sha: createHash("sha256").update(bytes).digest("hex"), externalGen: ge…`.
+- Sets `entry` to `{ stamp: at, sha: createHash("sha256").update(bytes).digest("hex"), externalGen: ge…`.
 - Calls `putDigestCache(file, entry)` — Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it..
 - Returns `computed`.
 
@@ -321,7 +321,7 @@ Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`), 
 
 SHA-256 hex digest of a file, remembered while its `heldStamp` holds.
 
-*Takes `file: string`; returns `string`.*
+*Takes `file` (`string`); returns `string`.*
 
 Calls `statEntry(file)` (as `entry`), throws `Error` if `entry` is missing or false, and returns `entry.sha`.
 
@@ -331,7 +331,7 @@ Calls `statEntry(file)` (as `entry`), throws `Error` if `entry` is missing or fa
 
 SHA-256 hex digest of a file if it exists, or "" if absent.
 
-*Takes `file: string`; returns `string`.*
+*Takes `file` (`string`); returns `string`.*
 
 Returns `statEntry(file)?.sha ?? ""`.
 
@@ -339,24 +339,24 @@ Returns `statEntry(file)?.sha ?? ""`.
 
 ### `pruneSidecars(dir)`
 
-*Takes `dir: string`.*
+*Takes `dir` (`string`).*
 
 - Calls `path.join(dir, "tsconfig.json")` (as `configFile`).
-- Computes `config` as `undefined`.
-- Computes `parsedJson` as `false`.
+- Sets `config` to `undefined`.
+- Sets `parsedJson` to `false`.
 - **Tries the following:**
   - Updates `config = JSON.parse(fs.readFileSync(configFile, "utf8")) as Record<s…`.
   - Updates `parsedJson = true`.
   **On failure:**
     - Updates `config = tsApi().readConfigFile(configFile, tsApi().sys.readFile).co…`.
-- Computes `sidecarDir` as `config?.vibe?.sidecarDir`.
+- Sets `sidecarDir` to `config?.vibe?.sidecarDir`.
 - Returns if `sidecarDir` is not a string.
 - Calls `path.resolve(dir, sidecarDir)` (as `sidecars`).
 - Returns if `!fs.existsSync(sidecars)`.
 - Calls `filesUnder(sidecars, "")` — Regular files (including symlinks targeting regular files) below a project directory. (as `existing`).
 - Returns if `existing.length` is missing or false.
-- Computes `rawRootDirs` as `config?.compilerOptions?.rootDirs`.
-- Computes `rootDirs` as `undefined`.
+- Sets `rawRootDirs` to `config?.compilerOptions?.rootDirs`.
+- Sets `rootDirs` to `undefined`.
 - **If** `Array.isArray(rawRootDirs)` and `rawRootDirs.every((entry): entry is string => typeof entry === "string" && !entry.includes("${configDir}"))`:
   - Updates `rootDirs = rawRootDirs.map((entry) => path.resolve(dir, entry))`.
 - **Otherwise:**
@@ -364,38 +364,38 @@ Returns `statEntry(file)?.sha ?? ""`.
     - Returns.
   - **Otherwise:**
     - Calls `tsApi()` — Load TypeScript lazily so commands that never touch it skip its startup cost. (as `ts`).
-    - Computes `host` as `{ ...ts.sys, readDirectory: () => [] }`.
+    - Sets `host` to `{ ...ts.sys, readDirectory: () => [] }`.
     - Updates `rootDirs = ts.parseJsonConfigFileContent(config, host, dir).options.ro…`.
-- Computes `bases` as `[]`.
-- **For const mirror of rootDirs:**
+- Sets `bases` to `[]`.
+- **For each `mirror` in `rootDirs`:**
   - Calls `path.relative(sidecars, mirror)` (as `within`).
-  - If `within.startsWith("..")` or `path.isAbsolute(within)`, reads `continue;`.
-  - Calls `bases.push(path.resolve(dir, ...within.split(path.sep).filter(Boolean).map(() => "..")))`.
+  - If `within` starts with `".."` or `path.isAbsolute(within)`, skips to the next iteration.
+  - Appends `path.resolve(dir, ...within.split(path.sep).filter(Boolean)…` to `bases`.
 - Returns if `bases.length` is missing or false.
-- **For const file of existing:**
-  - Computes `stem` as `sidecarSource.exec(file)?.[1]`.
+- **For each `file` in `existing`:**
+  - Sets `stem` to `sidecarSource.exec(file)?.[1]`.
   - If `stem` and `!bases.some((base) => [".vibe", ".vibex"].some((ext) => fs.existsSync(path.join(base, stem + ext))))`, calls `fs.rmSync(path.join(sidecars, file), { force: true })`.
 
 *Source: [util.ts:293–333](../../../../packages/vibestack/src/util.ts#L293-L333)*
 
-### `watchStamp(target, shallow)`
+### `watchStamp(target, shallow?)`
 
-*Takes `target: string`, `shallow: boolean`; returns `string`.*
+*Takes `target` (`string`) and optional `shallow` (`boolean`); returns `string`.*
 
 - Calls `fs.lstatSync(target, { bigint: true, throwIfNoEntry: false })` (as `stat`).
 - Returns `""` if `stat` is missing or false.
 - Returns ``${stat.isSymbolicLink() ? "l" : "f"}:${formatStamp(stat)}`` if `!stat.isDirectory()`.
-- Computes `entries` as `[]`.
-- **For const entry of fs.readdirSync(target, { withFileTypes: true }):**
-  - If `entry.name` is "node_modules" or `entry.name` is ".git", reads `continue;`.
+- Sets `entries` to `[]`.
+- **For each `entry` in `fs.readdirSync(target, { withFileTypes: true })`:**
+  - If `entry.name` is "node_modules" or `entry.name` is ".git", skips to the next iteration.
   - **If** `entry.isDirectory()`:
-    - If `shallow` is missing or false, calls `entries.push(`${entry.name}:d`)`.
+    - If `shallow` is missing or false, appends ``${entry.name}:d`` to `entries`.
   - **Otherwise:**
     - **If** `entry.isSymbolicLink()`:
       - Calls `fs.statSync(path.join(target, entry.name), { throwIfNoEntry: false })` (as `linked`).
-      - Calls `entries.push(`${entry.name}:${linked?.isDirectory() ? "ld" : linked?.isFile() ? "lf" : …`.
+      - Appends ``${entry.name}:${linked?.isDirectory() ? "ld" : linked?.isF…` to `entries`.
     - **Otherwise:**
-      - Calls `entries.push(`${entry.name}:f`)`.
+      - Appends ``${entry.name}:f`` to `entries`.
 - Calls `entries.sort()`.
 - Returns ``d:${digest(entries.join("\0"))}``.
 
@@ -405,79 +405,79 @@ Returns `statEntry(file)?.sha ?? ""`.
 
 What a package's tsconfig.json names: itself, the configurations it extends and the files it includes, VibeLang's among them, plus the paths whose stat stamps guard skipping `tsconfig` parsing on warm checks.
 
-*Takes `dir: string`; returns `ConfiguredSnapshot`.*
+*Takes `dir` (`string`); returns `ConfiguredSnapshot`.*
 
 - Calls `tsApi()` — Load TypeScript lazily so commands that never touch it skip its startup cost. (as `ts`).
 - Calls `fs.realpathSync(path.resolve(dir))` (as `at`).
 - Calls `path.join(at, "tsconfig.json")` (as `config`).
 - Calls `ts.readJsonConfigFile(config, ts.sys.readFile)` (as `source`).
-- Computes `readDirCalls` as `[]`.
-- Computes `absentProbes` as `new Set<string>()`.
-- Computes `host` as `{ useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames, readFile: (file) => …`.
+- Sets `readDirCalls` to `[]`.
+- Sets `absentProbes` to `new Set<string>()`.
+- Sets `host` to `{ useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames, readFile: (file) => …`.
 - Calls `ts.parseJsonSourceFileConfigFileContent(source, host, path.dirname(config), undefined, …` (as `{ fileNames }`).
-- Computes `files` as `[config, ...source.extendedSourceFiles ?? [], ...fileNames]`.
-- Computes `watched` as `new Map<string, boolean>()`.
-- **For const probe of absentProbes:**
+- Sets `files` to `[config, ...source.extendedSourceFiles ?? [], ...fileNames]`.
+- Sets `watched` to `new Map<string, boolean>()`.
+- **For each `probe` in `absentProbes`:**
   - Saves `probe` in `watched`.
-- Computes `watchPath` as `(target: string, shallow: boolean) => { const existing = watched.get(target); if (e…`.
-- Computes `MAX_WATCHED` as `256`.
-- Computes `addTree` as `(target: string, recursive: boolean): boolean => { const stat = fs.lstatSync(target…`.
-- Computes `safeSkip` as `true`.
-- **For const call of readDirCalls:**
+- Sets `watchPath` to `(target: string, shallow: boolean) => { const existing = watched.get(target); if (e…`.
+- Sets `MAX_WATCHED` to `256`.
+- Sets `addTree` to `(target: string, recursive: boolean): boolean => { const stat = fs.lstatSync(target…`.
+- Sets `safeSkip` to `true`.
+- **For each `call` in `readDirCalls`:**
   - **If** `call.includes` is missing or false or `call.includes.length` is missing or false:
     - Updates `safeSkip = false`.
-    - Reads `break;`.
-  - Computes `realRoot` as `undefined`.
+    - Exits the loop.
+  - Sets `realRoot` to `undefined`.
   - **Tries the following:**
     - Updates `realRoot = fs.realpathSync(call.rootDir)`.
     **On failure:**
       - Updates `safeSkip = false`.
-      - Reads `break;`.
-  - **For const raw of call.includes:**
+      - Exits the loop.
+  - **For each `raw` in `call.includes`:**
     - **If** `path.isAbsolute(raw)`:
       - Updates `safeSkip = false`.
-      - Reads `break;`.
+      - Exits the loop.
     - Calls `raw.replace(/\\/g, "/").split("/").filter((s) => s !== "" && s !== ".")` (as `segs`).
     - **If** `segs.length` is missing or false:
       - Updates `safeSkip = false`.
-      - Reads `break;`.
-    - Calls `segs.findIndex((s) => s.includes("*") || s.includes("?"))` (as `wildIdx`).
-    - Computes `prefix` as `wildIdx === -1 ? segs : segs.slice(0, wildIdx)`.
-    - Computes `sawNonParent` as `false`.
-    - Computes `hasNestedParent` as `false`.
-    - **For const seg of prefix:**
+      - Exits the loop.
+    - Finds the index in `segs` ((s) => s.includes("*") || s.includes("?")) (as `wildIdx`).
+    - Sets `prefix` to `segs` when `wildIdx` is `-1`, otherwise `segs.slice(0, wildIdx)`.
+    - Sets `sawNonParent` to `false`.
+    - Sets `hasNestedParent` to `false`.
+    - **For each `seg` in `prefix`:**
       - **If** `seg` is "..":
         - **If** `sawNonParent`:
           - Updates `hasNestedParent = true`.
-          - Reads `break;`.
+          - Exits the loop.
       - **Otherwise:**
         - Updates `sawNonParent = true`.
     - **If** `hasNestedParent`:
       - Updates `safeSkip = false`.
-      - Reads `break;`.
+      - Exits the loop.
     - **If** `wildIdx` is `-1`:
       - Calls `path.resolve(realRoot, ...prefix)` (as `target`).
-      - **If** `target` is `at` or `at.startsWith(target + path.sep)` or `!addTree(target, true)`:
+      - **If** `target` is `at` or `at` starts with `target + path.sep` or `!addTree(target, true)`:
         - Updates `safeSkip = false`.
-        - Reads `break;`.
+        - Exits the loop.
     - **Otherwise:**
       - Calls `segs.slice(wildIdx)` (as `rest`).
-      - Computes `recursive` as `rest.length > 1 || rest[0].includes("**")`.
-      - Computes `base` as `prefix.length ? path.resolve(realRoot, ...prefix) : realRoot`.
-      - **If** `recursive` and `base` is `at` or `at.startsWith(base + path.sep)` or `!addTree(base, recursive)`:
+      - Sets `recursive` to `rest.length > 1 || rest[0].includes("**")`.
+      - Sets `base` to `path.resolve(realRoot, ...prefix)` when `prefix.length`, otherwise `realRoot`.
+      - **If** `recursive` and `base` is `at` or `at` starts with `base + path.sep` or `!addTree(base, recursive)`:
         - Updates `safeSkip = false`.
-        - Reads `break;`.
-  - If `safeSkip` is missing or false, reads `break;`.
-- Computes `watchedList` as `safeSkip ? [...watched.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([watc…`.
+        - Exits the loop.
+  - If `safeSkip` is missing or false, exits the loop.
+- Sets `watchedList` to `safeSkip ? [...watched.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([watc…`.
 - Returns `{ files, safeSkip, watched: watchedList }`.
 
 *Source: [util.ts:367–492](../../../../packages/vibestack/src/util.ts#L367-L492)*
 
-### `projectRoot(directory, base)`
+### `projectRoot(directory, base?)`
 
 Resolve a project folder before a command reads or writes its files.
 
-*Takes `directory: string`; returns `string`.*
+*Takes `directory` (`string`) and optional `base`; returns `string`.*
 
 Calls `path.resolve(base, directory)` (as `root`), throws `Error` if `!fs.statSync(root, { throwIfNoEntry: false })?.isDirectory()`, and returns the result of `fs.realpathSync(root)`.
 
@@ -485,14 +485,14 @@ Calls `path.resolve(base, directory)` (as `root`), throws `Error` if `!fs.statSy
 
 ### `specOwnerPathsFrom(declared, name)`
 
-*Takes `declared: Readonly<Record<string, string>>`, `name: string`; returns `string[]`.*
+*Takes `declared` (`Readonly<Record<string, string>>`) and `name` (`string`); returns `string[]`.*
 
-- Computes `conventional` as `[`apps/${name}`, `packages/${name}`]`.
+- Sets `conventional` to `[`apps/${name}`, `packages/${name}`]`.
 - Calls `Object.entries(declared)` (as `entries`).
 - Returns `conventional` if `entries.length` is missing or false.
-- Computes `claimed` as `new Set<string>()`.
-- Computes `match` as `undefined`.
-- **For const [area, dir] of entries:**
+- Sets `claimed` to `new Set<string>()`.
+- Sets `match` to `undefined`.
+- **For each `[area, dir]` in `entries`:**
   - If `dir`, calls `claimed.add(dir)`.
   - If `area` is `name`, updates `match = dir`.
 - Returns `match ? [match] : []` if `match` is present.
@@ -504,7 +504,7 @@ Calls `path.resolve(base, directory)` (as `root`), throws `Error` if `!fs.statSy
 
 The directories a spec area may map to: an entry in `vibestack.json` `spec.owners` or `package.json` `specOwners`, or conventional `apps/<name>` and `packages/<name>`.
 
-*Takes `root: string`, `name: string`; returns `string[]`.*
+*Takes `root` (`string`) and `name` (`string`); returns `string[]`.*
 
 Returns the result of `specOwnerPathsFrom(loadConfig(root).spec.owners, name)`.
 
@@ -512,7 +512,7 @@ Returns the result of `specOwnerPathsFrom(loadConfig(root).spec.owners, name)`.
 
 ### `isOwnerDir(root, dir, specDir, isDeclared, exists)`
 
-*Takes `root: string`, `dir: string`, `specDir: string`, `isDeclared: boolean`, `exists: (file: string) => boolean`; returns `boolean`.*
+*Takes `root` (`string`), `dir` (`string`), `specDir` (`string`), `isDeclared` (`boolean`), and `exists` (`(file: string) => boolean`); returns `boolean`.*
 
 - Calls `path.join(root, dir)` (as `full`).
 - Returns `false` if `!exists(full)` or `!fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()`.
@@ -524,10 +524,10 @@ Returns the result of `specOwnerPathsFrom(loadConfig(root).spec.owners, name)`.
 
 ### `ownerFrom(root, spec, specConfig, observe?)`
 
-*Takes `root: string`, `spec: string`, `specConfig: ResolvedVibestackConfig["spec"]`, `observe: (file: string) => void`; returns `string | undefined`.*
+*Takes `root` (`string`), `spec` (`string`), `specConfig` (`ResolvedVibestackConfig["spec"]`), and optional `observe` (`(file: string) => void`); returns `string | undefined`.*
 
-- Computes `prefix` as ``${specConfig.dir}/``.
-- Returns `undefined` if `!spec.startsWith(prefix)`.
+- Sets `prefix` to ``${specConfig.dir}/``.
+- Returns `undefined` if `spec` does not start with `prefix`.
 - Calls `spec.slice(prefix.length)` (as `rest`).
 - Calls `rest.indexOf("/")` (as `slash`).
 - Returns `undefined` if `slash` is below `0`.
@@ -535,9 +535,9 @@ Returns the result of `specOwnerPathsFrom(loadConfig(root).spec.owners, name)`.
 - Returns `undefined` if `isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig)`.
 - Calls `observe?.(path.join(root, "package.json"))`.
 - Calls `observe?.(path.join(root, "vibestack.json"))`.
-- Computes `exists` as `observe ? (file: string) => { observe(file); return fs.existsSync(file); } : fs.exi…`.
+- Sets `exists` to `(file: string) => { observe(file); return fs.existsSync(file); }` when `observe`, otherwise `fs.exi…`.
 - Calls `Object.hasOwn(specConfig.owners, name)` (as `isDeclared`).
-- Returns the result of `specOwnerPathsFrom(specConfig.owners, name).find((dir) => isOwnerDir(root, dir, specCon…`.
+- Finds the matching item in `specOwnerPathsFrom(specConfig.owners, name)` ((dir) => isOwnerDir(root, dir, specConfig.dir, isDeclared, …).
 
 *Source: [util.ts:532–545](../../../../packages/vibestack/src/util.ts#L532-L545)*
 
@@ -545,7 +545,7 @@ Returns the result of `specOwnerPathsFrom(loadConfig(root).spec.owners, name)`.
 
 The workspace package a spec belongs to by name, as a path from the root: `<specDir>/<name>/…` is a declared owner or conventional `apps/<name>` / `packages/<name>`, if that directory has no `<specDir>/` of its own. The root's check generates into its `gen/` and checks its code (SPEC.md, "One spec tree").
 
-*Takes `root: string`, `spec: string`, `observe: (file: string) => void`; returns `string | undefined`.*
+*Takes `root` (`string`), `spec` (`string`), and optional `observe` (`(file: string) => void`); returns `string | undefined`.*
 
 Returns the result of `ownerFrom(root, spec, loadConfig(root).spec, observe)`.
 
@@ -555,11 +555,11 @@ Returns the result of `ownerFrom(root, spec, loadConfig(root).spec, observe)`.
 
 The directories whose code a check reads, each as the prefix of a path from the root: "" for the root's own `src/` and `test/`, then `<dir>/` for each package that owns a directory of the spec tree.
 
-*Takes `root: string`; returns `string[]`.*
+*Takes `root` (`string`); returns `string[]`.*
 
 - Calls `loadConfig(root)` (as `{ spec: specConfig }`).
 - Calls `path.join(root, specConfig.dir)` (as `specRoot`).
-- Computes `discovered` as `!fs.existsSync(specRoot) ? [] : fs.readdirSync(specRoot) .filter((name) => !isExclu…`.
+- Sets `discovered` to `[]` when `!fs.existsSync(specRoot)`, otherwise `fs.readdirSync(specRoot) .filter((name) => !isExclu…`.
 - Calls `Object.values(specConfig.ownerConfigs) .map((cfg) => cfg.dir) .filter((dir) => dir !== …` (as `declared`).
 - Returns `["", ...[...new Set([...discovered, ...declared])].sort().map((dir) => `${dir}/`)]`.
 
@@ -569,33 +569,33 @@ The directories whose code a check reads, each as the prefix of a path from the 
 
 Parse a TOML string array value (e.g. `members = [...]`) under a matching `[section]`.
 
-*Takes `content: string`, `sectionHeaderRe: RegExp`, `keyName: string`; returns `string[]`.*
+*Takes `content` (`string`), `sectionHeaderRe` (`RegExp`), and `keyName` (`string`); returns `string[]`.*
 
 - Calls `content.split(/\r?\n/)` (as `lines`).
-- Computes `inSection` as `false`.
-- Computes `collecting` as `false`.
-- Computes `buffer` as `""`.
-- Computes `results` as `[]`.
-- **For const rawLine of lines:**
+- Sets `inSection` to `false`.
+- Sets `collecting` to `false`.
+- Sets `buffer` to `""`.
+- Sets `results` to `[]`.
+- **For each `rawLine` in `lines`:**
   - Calls `rawLine.replace(/#.*$/, "").trim()` (as `line`).
-  - If `line` is missing or false, reads `continue;`.
-  - **If** `line.startsWith("[")`:
-    - If `collecting`, reads `break;`.
+  - If `line` is missing or false, skips to the next iteration.
+  - **If** `line` starts with `"["`:
+    - If `collecting`, exits the loop.
     - Updates `inSection = sectionHeaderRe.test(line)`.
-    - Reads `continue;`.
-  - If `inSection` is missing or false, reads `continue;`.
+    - Skips to the next iteration.
+  - If `inSection` is missing or false, skips to the next iteration.
   - **If** `collecting` is missing or false:
     - Calls `new RegExp(`^${keyName}\\s*=\\s*(.*)$`).exec(line)` (as `m`).
-    - If `m` is missing or false, reads `continue;`.
+    - If `m` is missing or false, skips to the next iteration.
     - Updates `collecting = true`.
     - Updates `buffer = m[1]!`.
   - **Otherwise:**
     - Updates `buffer += ` ${line}``.
   - **If** `collecting` and `buffer.includes("]")`:
     - Calls `buffer.slice(0, buffer.indexOf("]") + 1)` (as `slice`).
-    - **For const strMatch of slice.matchAll(/["']([^"']+)["']/g):**
+    - **For each `strMatch` in `slice.matchAll(/["']([^"']+)["']/g)`:**
       - Calls `strMatch[1]!.trim().replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")` (as `val`).
-      - If `val`, calls `results.push(val)`.
+      - If `val`, appends `val` to `results`.
     - Updates `collecting = false`.
     - Updates `buffer = ""`.
 - Returns `results`.
@@ -606,16 +606,16 @@ Parse a TOML string array value (e.g. `members = [...]`) under a matching `[sect
 
 Which of `codeDirs` a path from the root is in.
 
-*Takes `file: string`, `rootOrDirs: string | readonly string[]`; returns `string`.*
+*Takes `file` (`string`) and optional `rootOrDirs` (`string | readonly string[]`); returns `string`.*
 
 - Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")` (as `normalized`).
 - **If** `rootOrDirs` is present:
-  - Computes `dirs` as `typeof rootOrDirs === "string" ? codeDirs(rootOrDirs) : rootOrDirs`.
-  - Computes `best` as `""`.
-  - **For const dir of dirs:**
-    - If `dir` is missing or false, reads `continue;`.
-    - Computes `prefix` as `dir.endsWith("/") ? dir : `${dir}/``.
-    - If `normalized.startsWith(prefix)` and `prefix.length` exceeds `best.length`, updates `best = prefix`.
+  - Sets `dirs` to `codeDirs(rootOrDirs)` when `rootOrDirs` is a string, otherwise `rootOrDirs`.
+  - Sets `best` to `""`.
+  - **For each `dir` in `dirs`:**
+    - If `dir` is missing or false, skips to the next iteration.
+    - Sets `prefix` to `dir` when `dir` ends with `"/"`, otherwise ``${dir}/``.
+    - If `normalized` starts with `prefix` and `prefix.length` exceeds `best.length`, updates `best = prefix`.
   - Returns `best`.
 - Returns `normalized.match(/^(?:(?:apps|packages)\/[^/]+\/)?/)![0]`.
 
@@ -625,20 +625,20 @@ Which of `codeDirs` a path from the root is in.
 
 Every such file, read once: a check proves and reviews the same text, even if a file changes while it runs.
 
-*Takes `root: string`; returns `SrcFile[]`.*
+*Takes `root` (`string`); returns `SrcFile[]`.*
 
 - Calls `codeDirs(root)` — The directories whose code a check reads, each as the prefix of a path from the root: "" for the root's own `src/` and `test/`, then `<dir>/` for each package that owns a directory of the spec tree. (as `dirs`).
 - Calls `dirs.flatMap((dir) => filesUnder(root, `${dir}src`)).filter((f) => /\.(?:[mc]?ts|tsx|[m…` (as `files`).
-- Computes `out` as `[]`.
-- **For const f of files:**
+- Sets `out` to `[]`.
+- **For each `f` in `files`:**
   - Calls `path.join(root, f)` (as `full`).
   - Calls `fs.statSync(full, { bigint: true, throwIfNoEntry: false })` (as `stat`).
-  - If `stat` is missing or false, reads `continue;`.
+  - If `stat` is missing or false, skips to the next iteration.
   - Calls `heldStamp(stat)` — A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time. (as `at`).
   - Calls `fileDigestCache.get(full)` (as `cached`).
   - **If** `cached` and `cached.stamp` is `at` and `cached.hasContract` is `false`:
     - Calls `putDigestCache(full, cached)` — Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it..
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Calls `fs.readFileSync(full)` (as `buf`).
   - Calls `f.endsWith(".py")` (as `python`).
   - Calls `contractMarker(f, buf)` (as `hasContract`).
@@ -647,11 +647,11 @@ Every such file, read once: a check proves and reviews the same text, even if a 
     - Calls `putDigestCache(full, cached)` — Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it..
   - **Otherwise:**
     - Calls `putDigestCache(full, { stamp: at, sha: createHash("sha256").update(buf).digest("hex"), …` — Remembers an entry only under a held stamp, so that no stat taken while its file was still settling finds it..
-  - If `hasContract` is missing or false, reads `continue;`.
-  - Computes `code` as `python ? new TextDecoder("utf-8", { fatal: true }).decode(buf) : buf.toString("utf8…`.
-  - Computes `contract` as `python && pythonContract(root, path.join(root, codeDirOf(f, dirs)), f, code)`.
-  - If `python` and `contract` is missing or false, reads `continue;`.
-  - Calls `out.push({ file: f, code, ts: /\.ts$/.test(f), ...(contract ? { python: contract } : {}…`.
+  - If `hasContract` is missing or false, skips to the next iteration.
+  - Sets `code` to `new TextDecoder("utf-8", { fatal: true }).decode(buf)` when `python`, otherwise `buf.toString("utf8…`.
+  - Sets `contract` to `python && pythonContract(root, path.join(root, codeDirOf(f, dirs)), f, code)`.
+  - If `python` and `contract` is missing or false, skips to the next iteration.
+  - Appends `{ file: f, code, ts: /\.ts$/.test(f), ...(contract ? { pyth…` to `out`.
 - Returns `out`.
 
 *Source: [util.ts:629–659](../../../../packages/vibestack/src/util.ts#L629-L659)*
@@ -660,7 +660,7 @@ Every such file, read once: a check proves and reviews the same text, even if a 
 
 A package's package.json, or nothing where it has none.
 
-*Takes `dir: string`; returns `Record<string, any>`.*
+*Takes `dir` (`string`); returns `Record<string, any>`.*
 
 - Calls `path.join(dir, "package.json")` (as `file`).
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`).
@@ -686,7 +686,7 @@ A package's package.json, or nothing where it has none.
 
 A package's scripts.
 
-*Takes `root: string`; returns `Record<string, string>`.*
+*Takes `root` (`string`); returns `Record<string, string>`.*
 
 Returns `manifest(root).scripts ?? {}`.
 
@@ -696,7 +696,7 @@ Returns `manifest(root).scripts ?? {}`.
 
 The script that runs the package's app, for Studio's preview and the explore stage: `start`, or `dev` when that neither is nor starts the studio.
 
-*Takes `root: string`; returns `"start" | "dev" | undefined`.*
+*Takes `root` (`string`); returns `"start" | "dev" | undefined`.*
 
 Calls `packageScripts(root)` — A package's scripts. (as `scripts`), then returns `scripts.start ? "start" : scripts.dev && !/\bspec(\.ts)? studio\b|\/\/#studio\b/.test(scr…`.
 
@@ -708,7 +708,7 @@ A terminal colour code, which development servers print around their address.
 
 *Returns `RegExp`.*
 
-Computes `COLOUR` as `new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")`.
+Sets `COLOUR` to `new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")`.
 
 *Source: [util.ts:697](../../../../packages/vibestack/src/util.ts#L697)*
 
@@ -716,7 +716,7 @@ Computes `COLOUR` as `new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g")`.
 
 The address a development server says it serves at, in a line it printed. @throws {never}
 
-*Takes `line: string`; returns `string | undefined`.*
+*Takes `line` (`string`); returns `string | undefined`.*
 
 Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\]):\d+[^\s]*…`.
 
@@ -724,7 +724,7 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
 
 ### `unquoteYamlKey(raw)`
 
-*Takes `raw: string`; returns `string`.*
+*Takes `raw` (`string`); returns `string`.*
 
 - Calls `raw.trim()` (as `trimmed`).
 - **If** `trimmed.length` is at least `2` and `trimmed[0]` is "'" and `trimmed.at(-1)` is "'" or `trimmed[0]` is '"' and `trimmed.at(-1)` is '"':
@@ -736,16 +736,16 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
 
 ### `splitYamlEntry(trimmed)`
 
-*Takes `trimmed: string`; returns `[key: string, rest: string] | undefined`.*
+*Takes `trimmed` (`string`); returns `[key: string, rest: string] | undefined`.*
 
 - Returns `undefined` if `trimmed` is missing or false.
-- Computes `quote` as `trimmed[0]`.
+- Sets `quote` to `trimmed[0]`.
 - **If** `quote` is "'" or `quote` is '"':
   - **For let i = 1; i < trimmed.length; i++:**
     - **If** `trimmed[i]` is `quote`:
       - **If** `quote` is "'" and `trimmed[i + 1]` is "'":
         - Increments `i`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
       - Returns `[unquoteYamlKey(trimmed.slice(0, i + 1)), trimmed.slice(i + 2).trim()]` if `trimmed[i + 1]` is ":".
       - Returns `undefined`.
   - Returns `undefined`.
@@ -757,29 +757,29 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
 
 ### `parsePnpmLock(lockFile, lockSha)`
 
-*Takes `lockFile: string`, `lockSha: string`; returns `ParsedPnpmLock | null`.*
+*Takes `lockFile` (`string`) and `lockSha` (`string`); returns `ParsedPnpmLock | null`.*
 
 - Calls `pnpmLockCache.get(lockFile)` (as `cached`).
 - Returns `cached.parsed` if `cached` is present and `cached.sha` is `lockSha`.
-- Computes `cacheResult` as `(parsed: ParsedPnpmLock | null): ParsedPnpmLock | null => { if (pnpmLockCache.size …`.
+- Sets `cacheResult` to `(parsed: ParsedPnpmLock | null): ParsedPnpmLock | null => { if (pnpmLockCache.size …`.
 - Calls `fs.readFileSync(lockFile, "utf8")` (as `text`).
 - Calls `text.split(/\r?\n/)` (as `lines`).
-- Computes `versionOk` as `false`.
-- Computes `section` as `""`.
-- Computes `headerLines` as `[]`.
-- Computes `importers` as `new Map<string, { block: string; deps: [string, string][] }>()`.
-- Computes `packages` as `new Map<string, string>()`.
-- Computes `snapshots` as `new Map<string, { block: string; deps: [string, string][] }>()`.
-- Computes `currentKey` as `undefined`.
-- Computes `blockStart` as `-1`.
-- Computes `subSection` as `""`.
-- Computes `importerPkg` as `undefined`.
-- Computes `currentDeps` as `[]`.
-- Computes `flushBlock` as `(endIndex: number) => { if (currentKey === undefined || blockStart < 0) return; con…`.
+- Sets `versionOk` to `false`.
+- Sets `section` to `""`.
+- Sets `headerLines` to `[]`.
+- Sets `importers` to `new Map<string, { block: string; deps: [string, string][] }>()`.
+- Sets `packages` to `new Map<string, string>()`.
+- Sets `snapshots` to `new Map<string, { block: string; deps: [string, string][] }>()`.
+- Sets `currentKey` to `undefined`.
+- Sets `blockStart` to `-1`.
+- Sets `subSection` to `""`.
+- Sets `importerPkg` to `undefined`.
+- Sets `currentDeps` to `[]`.
+- Sets `flushBlock` to `(endIndex: number) => { if (currentKey === undefined || blockStart < 0) return; con…`.
 - **For let i = 0; i < lines.length; i++:**
-  - Computes `line` as `lines[i]`.
-  - If `line` is missing or false or `line.startsWith("#")`, reads `continue;`.
-  - Computes `indentLen` as `line.length - line.trimStart().length`.
+  - Sets `line` to `lines[i]`.
+  - If `line` is missing or false or `line` starts with `"#"`, skips to the next iteration.
+  - Sets `indentLen` to `line.length - line.trimStart().length`.
   - **If** `indentLen` is `0`:
     - Calls `flushBlock(i)`.
     - Calls `line.indexOf(":")` (as `colon`).
@@ -788,11 +788,11 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
     - **If** `section` is "lockfileVersion":
       - Calls `unquoteYamlKey(line.slice(colon + 1))` (as `ver`).
       - Updates `versionOk = ver.startsWith("9.")`.
-    - If `section` is not "catalogs" and `section` is not "importers" and `section` is not "packages" and `section` is not "snapshots" and `section` is not "time", calls `headerLines.push(line)`.
-    - Reads `continue;`.
+    - If `section` is not "catalogs" and `section` is not "importers" and `section` is not "packages" and `section` is not "snapshots" and `section` is not "time", appends `line` to `headerLines`.
+    - Skips to the next iteration.
   - **If** `section` is not "importers" and `section` is not "packages" and `section` is not "snapshots":
-    - If `section` is not "catalogs" and `section` is not "time", calls `headerLines.push(line)`.
-    - Reads `continue;`.
+    - If `section` is not "catalogs" and `section` is not "time", appends `line` to `headerLines`.
+    - Skips to the next iteration.
   - **If** `indentLen` is `2`:
     - Calls `flushBlock(i)`.
     - Calls `splitYamlEntry(line.slice(2))` (as `entry`).
@@ -802,12 +802,12 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
     - Updates `subSection = ""`.
     - Updates `importerPkg = undefined`.
     - Updates `currentDeps = []`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - **If** `section` is "importers":
     - **If** `indentLen` is `4`:
       - Calls `splitYamlEntry(line.slice(4))` (as `entry`).
       - If `entry` is missing or false, returns the result of `cacheResult(null)`.
-      - Computes `isDepGroup` as `entry[0] === "dependencies" || entry[0] === "devDependencies" || entry[0] === "opti…`.
+      - Sets `isDepGroup` to `entry[0] === "dependencies" || entry[0] === "devDependencies" || entry[0] === "opti…`.
       - If `isDepGroup` and `entry[1]` and `entry[1]` is not "{}", returns the result of `cacheResult(null)`.
       - Updates `subSection = isDepGroup && !entry[1] ? entry[0] : ""`.
       - Updates `importerPkg = undefined`.
@@ -819,19 +819,19 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
       - **Otherwise:**
         - **If** `indentLen` is `8` and `importerPkg`:
           - Calls `line.slice(8)` (as `trimmed`).
-          - If `trimmed.startsWith("version:")`, calls `currentDeps.push([importerPkg, unquoteYamlKey(trimmed.slice("version:".length))])`.
+          - If `trimmed` starts with `"version:"`, appends `[importerPkg, unquoteYamlKey(trimmed.slice("version:".lengt…` to `currentDeps`.
   - **Otherwise:**
     - **If** `section` is "snapshots":
       - **If** `indentLen` is `4`:
         - Calls `splitYamlEntry(line.slice(4))` (as `entry`).
         - If `entry` is missing or false, returns the result of `cacheResult(null)`.
-        - Computes `isDepGroup` as `entry[0] === "dependencies" || entry[0] === "optionalDependencies"`.
+        - Sets `isDepGroup` to `entry[0] === "dependencies" || entry[0] === "optionalDependencies"`.
         - If `isDepGroup` and `entry[1]` and `entry[1]` is not "{}", returns the result of `cacheResult(null)`.
         - Updates `subSection = isDepGroup && !entry[1] ? entry[0] : ""`.
       - **Otherwise:**
         - **If** `indentLen` is `6` and `subSection`:
           - Calls `splitYamlEntry(line.slice(6))` (as `entry`).
-          - If `entry` and `entry[1]`, calls `currentDeps.push([entry[0], unquoteYamlKey(entry[1])])`.
+          - If `entry` and `entry[1]`, appends `[entry[0], unquoteYamlKey(entry[1])]` to `currentDeps`.
 - Calls `flushBlock(lines.length)`.
 - If `versionOk` is missing or false or `importers.size` is missing or false or `snapshots.size` is missing or false, returns the result of `cacheResult(null)`.
 - Returns the result of `cacheResult({ sha: lockSha, headerDigest: digest(headerLines.join("\n")), importers, pa…`.
@@ -842,56 +842,56 @@ Returns the result of `line.replace(COLOUR, "").match(/https?:\/\/(?:localhost|1
 
 Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the workspace root `.`), falling back to full `fileDigest(lockFile)` for other lockfile formats or unrecognized layouts.
 
-*Takes `lockFile: string`, `workspaceDirs: readonly string[]`; returns `string`.*
+*Takes `lockFile` (`string`) and `workspaceDirs` (`readonly string[]`); returns `string`.*
 
 - Calls `fileDigest(lockFile)` — SHA-256 hex digest of a file, remembered while its `heldStamp` holds. (as `fullSha`).
 - Returns `fullSha` if `path.basename(lockFile)` is not "pnpm-lock.yaml".
 - Calls `fs.realpathSync(path.dirname(lockFile))` (as `lockDir`).
-- Computes `relSet` as `new Set<string>()`.
-- **For const dir of workspaceDirs:**
-  - Computes `realDir` as `undefined`.
+- Sets `relSet` to `new Set<string>()`.
+- **For each `dir` in `workspaceDirs`:**
+  - Sets `realDir` to `undefined`.
   - Tries to updates `realDir = fs.realpathSync(dir)`; if that fails, returns `fullSha`.
-  - Computes `rel` as `path.relative(lockDir, realDir).split(path.sep).join("/") || "."`.
-  - Returns `fullSha` if `rel` is ".." or `rel.startsWith("../")` or `path.isAbsolute(rel)`.
+  - Sets `rel` to `path.relative(lockDir, realDir).split(path.sep).join("/") || "."`.
+  - Returns `fullSha` if `rel` is ".." or `rel` starts with `"../"` or `path.isAbsolute(rel)`.
   - Calls `relSet.add(rel)`.
 - Calls `[...relSet].sort().join("\0")` (as `relKey`).
 - Calls `lasting(`lock-slice ${lockFile}\0${relKey}`, [lockFile], fullSha)` (as `{ value: persisted, keep: persistSlice }`).
 - Returns `persisted` if `persisted` is present.
 - Calls `parsePnpmLock(lockFile, fullSha)` (as `parsed`).
 - If `parsed` is missing or false, returns the result of `persistSlice(fullSha)`.
-- Computes `selectedImporters` as `new Set<string>()`.
+- Sets `selectedImporters` to `new Set<string>()`.
 - If `parsed.importers` already contains `"."`, calls `selectedImporters.add(".")`.
-- **For const rel of relSet:**
+- **For each `rel` in `relSet`:**
   - If `parsed.importers` does not contain `rel`, returns the result of `persistSlice(fullSha)`.
   - Calls `selectedImporters.add(rel)`.
 - Calls `[...selectedImporters].sort()` (as `initialImporters`).
 - Calls `initialImporters.join("\0")` (as `sliceKey`).
 - Calls `parsed.sliceDigests.get(sliceKey)` (as `cached`).
 - If `cached`, returns the result of `persistSlice(cached)`.
-- Computes `importerQueue` as `[...initialImporters]`.
-- Computes `seenSnaps` as `new Set<string>()`.
-- Computes `queue` as `[]`.
-- Computes `enqueue` as `(pkg: string, ver: string, fromImporter?: string): boolean => { if (ver.startsWith(…`.
+- Sets `importerQueue` to `[...initialImporters]`.
+- Sets `seenSnaps` to `new Set<string>()`.
+- Sets `queue` to `[]`.
+- Sets `enqueue` to `(pkg: string, ver: string, fromImporter?: string): boolean => { if (ver.startsWith(…`.
 - **For let i = 0; i < importerQueue.length; i++:**
-  - Computes `imp` as `importerQueue[i]`.
-  - **For const [pkg, ver] of parsed.importers.get(imp)!.deps:**
+  - Sets `imp` to `importerQueue[i]`.
+  - **For each `[pkg, ver]` in `parsed.importers.get(imp)!.deps`:**
     - If `!enqueue(pkg, ver, imp)`, returns the result of `persistSlice(fullSha)`.
-- Computes `seenPkgs` as `new Set<string>()`.
+- Sets `seenPkgs` to `new Set<string>()`.
 - **For let i = 0; i < queue.length; i++:**
-  - Computes `snapKey` as `queue[i]`.
+  - Sets `snapKey` to `queue[i]`.
   - Calls `parsed.snapshots.get(snapKey)` (as `snap`).
   - Calls `snapKey.indexOf("(", 1)` (as `paren`).
-  - Computes `baseKey` as `paren >= 0 ? snapKey.slice(0, paren) : snapKey`.
+  - Sets `baseKey` to `snapKey.slice(0, paren)` when `paren` is at least `0`, otherwise `snapKey`.
   - If `parsed.packages` does not contain `baseKey`, returns the result of `persistSlice(fullSha)`.
   - Calls `seenPkgs.add(baseKey)`.
-  - **For const [dep, ver] of snap.deps:**
+  - **For each `[dep, ver]` in `snap.deps`:**
     - If `!enqueue(dep, ver)`, returns the result of `persistSlice(fullSha)`.
 - Calls `createHash("sha256").update("pnpm-lock-slice-v1\0").update(parsed.headerDigest)` (as `hash`).
-- **For const imp of [...selectedImporters].sort():**
+- **For each `imp` in `[...selectedImporters].sort()`:**
   - Calls `hash.update(`\0I:${imp}\0`).update(parsed.importers.get(imp)!.block)`.
-- **For const snapKey of [...seenSnaps].sort():**
+- **For each `snapKey` in `[...seenSnaps].sort()`:**
   - Calls `hash.update(`\0S:${snapKey}\0`).update(parsed.snapshots.get(snapKey)!.block)`.
-- **For const pkgKey of [...seenPkgs].sort():**
+- **For each `pkgKey` in `[...seenPkgs].sort()`:**
   - Calls `hash.update(`\0P:${pkgKey}\0`).update(parsed.packages.get(pkgKey)!)`.
 - Calls `hash.digest("hex")` (as `result`).
 - Saves `sliceKey` in `parsed.sliceDigests`.
@@ -901,15 +901,15 @@ Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the
 
 ### `turboTestConfig(owner, workspace?)`
 
-*Takes `owner: string`, `workspace: string`; returns `{ tasks: Record<string, unknown>; globalEnv: unknown; relative: any; } | undefined`.*
+*Takes `owner` (`string`) and optional `workspace` (`string`); returns `{ tasks: Record<string, unknown>; globalEnv: unknown; relative: any; } | undefined`.*
 
 - Calls `["turbo.json", "turbo.jsonc"].map((name) => path.join(owner, name)) .filter((file) => f…` (as `configs`).
-- Computes `config` as `configs[0]`.
-- Computes `relative` as `workspace && config && path.relative(workspace, config)`.
-- Computes `data` as `{}`.
+- Sets `config` to `configs[0]`.
+- Sets `relative` to `workspace && config && path.relative(workspace, config)`.
+- Sets `data` to `{}`.
 - **If** `config`:
   - Returns `undefined` if `configs.length` is not `1` or `!fs.lstatSync(config).isFile()`.
-  - Returns `undefined` if `relative` and `relative.startsWith("..")` or `path.isAbsolute(relative)`.
+  - Returns `undefined` if `relative` and `relative` starts with `".."` or `path.isAbsolute(relative)`.
   - Returns `undefined` if `workspace` and `relative` and `fs.realpathSync(config)` is not `path.join(fs.realpathSync(workspace), relative)`.
   - Calls `fileDigest(config)` — SHA-256 hex digest of a file, remembered while its `heldStamp` holds. (as `key`).
   - Calls `turboConfigs.get(key)` (as `cached`).
@@ -921,37 +921,37 @@ Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the
     - Returns `undefined` if `parsed.error` or `!isRecord(parsed.config)`.
     - Updates `data = parsed.config`.
     - Calls `putBounded(turboConfigs, 256, source.sha, data)`.
-- Computes `tasks` as `data.tasks === undefined ? {} : data.tasks`.
+- Sets `tasks` to `{}` when `data.tasks` is missing, otherwise `data.tasks`.
 - Returns `undefined` if `!isRecord(tasks)`.
 - Returns `{ tasks, globalEnv: data.globalEnv, relative }`.
 
 *Source: [util.ts:953–977](../../../../packages/vibestack/src/util.ts#L953-L977)*
 
-### `testEnvDigest(owner, workspace)`
+### `testEnvDigest(owner, workspace?)`
 
-*Takes `owner: string`, `workspace: string`; returns `string | undefined`.*
+*Takes `owner` (`string`) and optional `workspace` (`string`); returns `string | undefined`.*
 
 - **Tries the following:**
   - Calls `turboTestConfig(workspace, workspace)` (as `root`).
-  - Computes `local` as `path.resolve(workspace) === path.resolve(owner) ? root : turboTestConfig(owner, wor…`.
+  - Sets `local` to `root` when `path.resolve(workspace)` is `path.resolve(owner)`, otherwise `turboTestConfig(owner, wor…`.
   - Returns `undefined` if `root` is missing or false or `local` is missing or false.
-  - Computes `name` as `manifest(owner).name`.
-  - Computes `names` as `new Set<string>()`.
-  - Computes `declarations` as `[root.globalEnv]`.
-  - Computes `tasks` as `[root.tasks.test]`.
+  - Sets `name` to `manifest(owner).name`.
+  - Sets `names` to `new Set<string>()`.
+  - Sets `declarations` to `[root.globalEnv]`.
+  - Sets `tasks` to `[root.tasks.test]`.
   - **If** `local` is `root`:
-    - Calls `tasks.push(root.tasks["//#test"])`.
+    - Appends `root.tasks["//#test"]` to `tasks`.
   - **Otherwise:**
-    - Calls `tasks.push(local.tasks.test)`.
-    - If `name` is a string, calls `tasks.push(root.tasks[name + "#test"])`.
-  - **For const task of tasks:**
-    - If `task` is missing, reads `continue;`.
+    - Appends `local.tasks.test` to `tasks`.
+    - If `name` is a string, appends `root.tasks[name + "#test"]` to `tasks`.
+  - **For each `task` in `tasks`:**
+    - If `task` is missing, skips to the next iteration.
     - Returns `undefined` if `!isRecord(task)`.
-    - Calls `declarations.push(task.env)`.
-  - **For const declaration of declarations:**
-    - If `declaration` is missing, reads `continue;`.
+    - Appends `task.env` to `declarations`.
+  - **For each `declaration` in `declarations`:**
+    - If `declaration` is missing, skips to the next iteration.
     - Returns `undefined` if `!Array.isArray(declaration)`.
-    - **For const key of declaration:**
+    - **For each `key` in `declaration`:**
       - Returns `undefined` if `key` is not a string or `!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)`.
       - Calls `names.add(key)`.
   - Returns `names.size ? digest(JSON.stringify([...names].sort().map((key) => [key, process.env[key] …`.
@@ -962,14 +962,14 @@ Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the
 
 ### `workspaceTestFiles(owner, workspace?)`
 
-*Takes `owner: string`, `workspace: string`; returns `string[] | undefined`.*
+*Takes `owner` (`string`) and optional `workspace` (`string`); returns `string[] | undefined`.*
 
 - Returns `[]` if `workspace` and `path.resolve(owner)` is `path.resolve(workspace)`.
 - **Tries the following:**
   - Calls `turboTestConfig(owner, workspace)` (as `config`).
   - Returns `undefined` if `config` is missing or false.
-  - Computes `{ tasks, relative }` as `config`.
-  - Computes `task` as `tasks.test`.
+  - Sets `{ tasks, relative }` to `config`.
+  - Sets `task` to `tasks.test`.
   - Returns `[]` if `task` is missing.
   - Returns `undefined` if `!isRecord(task)`.
   - Returns `[]` if `task.inputs` is missing.
@@ -978,17 +978,17 @@ Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the
   - Returns `[]` if `patterns.length` is missing or false.
   - Returns `undefined` if `workspace` is missing or false or `relative` is missing or false.
   - Calls `path.resolve(workspace)` (as `root`).
-  - Computes `files` as `new Set([relative.split(path.sep).join("/")])`.
-  - **For const pattern of patterns:**
-    - Returns `undefined` if `!pattern.startsWith("$TURBO_ROOT$/")`.
+  - Sets `files` to `new Set([relative.split(path.sep).join("/")])`.
+  - **For each `pattern` in `patterns`:**
+    - Returns `undefined` if `pattern` does not start with `"$TURBO_ROOT$/"`.
     - Calls `pattern.slice("$TURBO_ROOT$/".length).split("/")` (as `segments`).
     - Returns `undefined` if `!segments.every((part) => /^[\w@-][\w@.-]*$|^\*(?:\.[\w.-]+)?$|^\*\*$/u.test(part))`.
     - Calls `segments.pop()` (as `leaf`).
-    - Computes `recursive` as `segments.at(-1) === "**"`.
+    - Sets `recursive` to `segments.at(-1) === "**"`.
     - If `recursive`, calls `segments.pop()`.
     - Returns `undefined` if `leaf` is missing or false or `leaf` is "**" or `segments.some((part) => part.includes("*") && part !== "*")`.
     - Returns `undefined` if `recursive` and `segments.length` is missing or false.
-    - Computes `visit` as `(dir: string, depth: number): void => { const part = segments[depth]; for (const en…`.
+    - Sets `visit` to `(dir: string, depth: number): void => { const part = segments[depth]; for (const en…`.
     - Calls `visit(root, 0)`.
   - Returns the result of `[...files].sort()`.
   **On failure:**
@@ -1000,7 +1000,7 @@ Digest of the slice of `pnpm-lock.yaml` reachable from `workspaceDirs` (plus the
 
 What no test reads: a spec's prose and its Quint copy, and the prose `spec init` and these tools keep for people and agents at a package's top.
 
-*Takes `specDir: string`; returns `RegExp`.*
+*Takes `specDir` (`string`); returns `RegExp`.*
 
 - Calls `prosePatterns.get(specDir)` (as `pattern`).
 - **If** `pattern` is missing or false:
@@ -1010,68 +1010,68 @@ What no test reads: a spec's prose and its Quint copy, and the prose `spec init`
 
 *Source: [util.ts:1064–1071](../../../../packages/vibestack/src/util.ts#L1064-L1071)*
 
-### `workspacePackages(root, observe?, fields)`
+### `workspacePackages(root, observe?, fields?)`
 
 A package and the workspace packages it depends on by `fields`, and theirs, each once: by its real directory and the name it is depended on by.
 
-*Takes `root: string`, `observe: (directory: string) => void`, `fields: string[]`; returns `{ directory: string; name: string; }[]`.*
+*Takes `root` (`string`), optional `observe` (`(directory: string) => void`), and optional `fields` (`string[]`); returns `{ directory: string; name: string; }[]`.*
 
-- Computes `found` as `new Map<string, string>()`.
-- Computes `pending` as `[{ directory: root, name: "." }]`.
-- **For const { directory, name } of pending:**
+- Sets `found` to `new Map<string, string>()`.
+- Sets `pending` to `[{ directory: root, name: "." }]`.
+- **For each `{ directory, name }` in `pending`:**
   - Calls `fs.realpathSync(directory)` (as `from`).
-  - If `found` already contains `from`, reads `continue;`.
+  - If `found` already contains `from`, skips to the next iteration.
   - Saves `from` in `found`.
   - Calls `observe?.(from)`.
   - Calls `manifest(from)` — A package's package.json, or nothing where it has none. (as `pkg`).
-  - **For const [dependency, version] of Object.entries<unknown>(Object.assign({}, ...fiel…:**
+  - **For each `[dependency, version]` in `Object.entries<unknown>(Object.assign({}, ...fields.map((fi…`:**
     - Calls `path.join(from, "node_modules", dependency)` (as `at`).
-    - If `String(version).startsWith("workspace:")` and `fs.existsSync(at)`, calls `pending.push({ directory: at, name: dependency })`.
+    - If `String(version).startsWith("workspace:")` and `fs.existsSync(at)`, appends `{ directory: at, name: dependency }` to `pending`.
 - Returns the result of `[...found].map(([directory, name]) => ({ directory, name }))`.
 
 *Source: [util.ts:1074–1089](../../../../packages/vibestack/src/util.ts#L1074-L1089)*
 
 ### `testNodePath(root)`
 
-*Takes `root: string`; returns `string`.*
+*Takes `root` (`string`); returns `string`.*
 
-- Computes `raw` as `process.env.NODE_PATH ?? ""`.
+- Sets `raw` to `process.env.NODE_PATH ?? ""`.
 - Returns `raw` if `raw` is missing or false or `!/^(?:pnpm exec )?vitest run(?: [\w./:=@-]+)*$/.test(packageScripts(root).test ?? "")`.
 - Calls `localBin("vitest", root)` (as `bin`).
 - Calls `packageLocation("vitest", root)` (as `vitest`).
 - Returns `raw` if `bin` is missing or false or `vitest` is missing or false.
 - Calls `[path.join(vitest, "node_modules"), path.dirname(vitest), path.resolve(vitest, "../../.…` (as `prefix`).
-- Returns `raw` if `raw` is not `prefix` and `!raw.startsWith(prefix + path.delimiter)`.
-- Computes `assignment` as `process.platform === "win32" ? `@SET "NODE_PATH=${prefix};%NODE_PATH%"` : `export N…`.
+- Returns `raw` if `raw` is not `prefix` and `raw` does not start with `prefix + path.delimiter`.
+- Sets `assignment` to ``@SET "NODE_PATH=${prefix};%NODE_PATH%"`` when `process.platform` is "win32", otherwise ``export N…`.
 - Tries to returns `raw` if `!fs.readFileSync(bin, "utf8").split(/\r?\n/).some((line) => line.trim() === assignment)`; if that fails, returns `raw`.
-- Computes `value` as `raw`.
+- Sets `value` to `raw`.
 - **For value === prefix || value.startsWith(prefix + path.delimite…:**
   - Updates `value = value.slice(prefix.length + 1)`.
 - Returns `value`.
 
 *Source: [util.ts:1091–1108](../../../../packages/vibestack/src/util.ts#L1091-L1108)*
 
-### `nodeTestEnvironment(nodePath)`
+### `nodeTestEnvironment(nodePath?)`
 
-*Returns `string`.*
+*Takes optional `nodePath`; returns `string`.*
 
 Returns the result of `JSON.stringify([ process.versions.node, process.platform, process.arch, process.env.NOD…`.
 
 *Source: [util.ts:1110–1116](../../../../packages/vibestack/src/util.ts#L1110-L1116)*
 
-### `testInputs(root, mode, read, options?)`
+### `testInputs(root, mode?, read?, options?)`
 
 A fingerprint of what a package's tests or its typecheck read: its files but `PROSE` and the simulations' traces, and the top of its gen/ (an owner's is mirrored from the root's), the fixtures nested under its test/, the workspace packages it depends on, the lock file and the fuzzing budget. Of a workspace package depended on, only what a dependent can load: not its spec/, Markdown outside fixtures/, tests, drivers, traces or counterexamples, nor the packages nested in it, nor its gen/ unless its scripts or its manifest reach into it, nor what git ignores unless it names it (`dependencyFiles`).
 
-*Takes `root: string`, `mode: TestProfile`, `read: Inputs`, `options: { fresh?: boolean }`; returns `string | undefined`.*
+*Takes `root` (`string`), optional `mode` (`TestProfile`), optional `read` (`Inputs`), and optional `options` (`{ fresh?: boolean }`); returns `string | undefined`.*
 
-Computes `environment` as `read === "types" ? "" : nodeTestEnvironment(read === "tests" ? testNodePath(root) :…`, then returns the result of `packageInputs(root, mode, read, environment, options?.fresh)`.
+Sets `environment` to `""` when `read` is "types", otherwise `nodeTestEnvironment(read === "tests" ? testNodePath(root) :…`, then returns the result of `packageInputs(root, mode, read, environment, options?.fresh)`.
 
 *Source: [util.ts:1125–1128](../../../../packages/vibestack/src/util.ts#L1125-L1128)*
 
 ### `packageInputs(root, mode, read, environment, fresh?)`
 
-*Takes `root: string`, `mode: TestProfile`, `read: Inputs`, `environment: string`, `fresh: boolean`; returns `string | undefined`.*
+*Takes `root` (`string`), `mode` (`TestProfile`), `read` (`Inputs`), `environment` (`string`), and optional `fresh` (`boolean`); returns `string | undefined`.*
 
 - **If** `read` is "tests":
   - Calls `packageManager(root)` — The package manager a package declares, or whose lock file sits in it or a directory above it, up to the repository or workspace root. (as `{ lock }`).
@@ -1079,54 +1079,54 @@ Computes `environment` as `read === "types" ? "" : nodeTestEnvironment(read === 
   - Returns `undefined` if `declared` is missing.
   - If `declared`, updates `environment += "\0" + declared`.
 - Calls `currentCheckMemo()` (as `memo`).
-- Computes `memoKey` as `memo && !fresh ? `${path.resolve(root)}\0${mode}\0${read}\0${environment}` : undefi…`.
+- Sets `memoKey` to ``${path.resolve(root)}\0${mode}\0${read}\0${environment}`` when `memo` and `fresh` is missing or false, otherwise `undefi…`.
 - If `memoKey` and `memo!.testInputs.has(memoKey)`, returns the result of `memo!.testInputs.get(memoKey)`.
-- Computes `needsEvaluator` as `(read === "tests" || read === "driver") && packageRunsFormalTools(root, read === "d…`.
-- Computes `evaluator` as `needsEvaluator ? evaluatorIdentity(root) : undefined`.
+- Sets `needsEvaluator` to `(read === "tests" || read === "driver") && packageRunsFormalTools(root, read === "d…`.
+- Sets `evaluator` to `evaluatorIdentity(root)` when `needsEvaluator`, otherwise `undefined`.
 - Returns `undefined` if `needsEvaluator` and `evaluator` is missing or false.
 - Calls `createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, pr…` (as `hash`).
 - Calls `hash.update(environment)`.
 - Calls `packageManager(root)` — The package manager a package declares, or whose lock file sits in it or a directory above it, up to the repository or workspace root. (as `{ lock }`).
-- Computes `parent` as `lock && path.dirname(lock)`.
+- Sets `parent` to `lock && path.dirname(lock)`.
 - **If** `parent` and `path.resolve(root)` is not `path.resolve(parent)`:
   - Calls `hash.update(JSON.stringify(["workspace", fileDigestIfExists(path.join(parent, "vibestac…`.
   - **If** `read` is "tests" and `packageScripts(parent).test` is `pnpm --filter ${manifest(root).name} test`:
     - Calls `packageInputs(parent, mode, read, environment, fresh)` (as `shared`).
     - Returns `undefined` if `shared` is missing or false.
     - Calls `hash.update(shared)`.
-- Computes `externalGen` as `new Set<string>()`.
-- Computes `served` as `(file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((di…`.
-- Computes `update` as `(from: string, file: string, checkGenImport: boolean): boolean => { const full = pa…`.
+- Sets `externalGen` to `new Set<string>()`.
+- Sets `served` to `(file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((di…`.
+- Sets `update` to `(from: string, file: string, checkGenImport: boolean): boolean => { const full = pa…`.
 - **If** `read` is "tests":
   - Calls `workspaceTestFiles(root, parent)` (as `extra`).
   - Returns `undefined` if `extra` is missing or false.
   - **If** `parent`:
-    - **For const file of extra:**
+    - **For each `file` in `extra`:**
       - Calls `hash.update(JSON.stringify(["workspace-test-input", file, fileDigest(path.join(parent, …`.
 - Calls `workspacePackages(root)` — A package and the workspace packages it depends on by `fields`, and theirs, each once: by its real directory and the name it is depended on by. (as `workspaces`).
-- **For const { directory: from, name } of workspaces:**
+- **For each `{ directory: from, name }` in `workspaces`:**
   - Calls `hash.update(JSON.stringify(name))`.
-  - Computes `own` as `name === "."`.
-  - Computes `specDir` as `loadConfig(from).spec.dir`.
+  - Sets `own` to `name === "."`.
+  - Sets `specDir` to `loadConfig(from).spec.dir`.
   - Calls `prosePattern(specDir)` — What no test reads: a spec's prose and its Quint copy, and the prose `spec init` and these tools keep for people and agents at a package's top. (as `prose`).
-  - Computes `lockPath` as ``${specDir}/lock.json``.
-  - Computes `reads` as `{ tests: (file) => !prose.test(file) && file !== lockPath && !file.startsWith(`${SI…`.
-  - Computes `keep` as `(file: string) => reads[read](file) && (own || (served(file) && !file.startsWith(`$…`.
+  - Sets `lockPath` to ``${specDir}/lock.json``.
+  - Sets `reads` to `{ tests: (file) => !prose.test(file) && file !== lockPath && !file.startsWith(`${SI…`.
+  - Sets `keep` to `(file: string) => reads[read](file) && (own || (served(file) && !file.startsWith(`$…`.
   - Calls `manifest(from)` — A package's package.json, or nothing where it has none. (as `pkg`).
   - **If** `[pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some((deps) => Object.values(deps ?? {}).some((vers…`:
     - If `memoKey`, saves `memoKey` in `memo!.testInputs`.
     - Returns `undefined`.
-  - Computes `gen` as `own || /(?:^|["/.])gen\//.test(JSON.stringify([pkg.exports, pkg.main, pkg.module, p…`.
-  - **For const file of own ? packageFiles(from, keep, { fixtures: true }…:**
-    - Computes `checkGen` as `!gen && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`.
+  - Sets `gen` to `own || /(?:^|["/.])gen\//.test(JSON.stringify([pkg.exports, pkg.main, pkg.module, p…`.
+  - **For each `file` in `own ? packageFiles(from, keep, { fixtures: true }) : depend…`:**
+    - Sets `checkGen` to `!gen && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`.
     - If `update(from, file, checkGen)`, updates `gen = true`.
-  - Computes `top` as `gen && fs.existsSync(path.join(from, "gen")) ? fs.readdirSync(path.join(from, "gen"…`.
-  - **For const file of top.filter(reads[read]):**
+  - Sets `top` to `gen && fs.existsSync(path.join(from, "gen")) ? fs.readdirSync(path.join(from, "gen"…`.
+  - **For each `file` in `top.filter(reads[read])`:**
     - Calls `update(from, file, false)`.
-- **For const dir of [...externalGen].sort():**
+- **For each `dir` in `[...externalGen].sort()`:**
   - Calls `hash.update(JSON.stringify(["imported-gen", path.relative(root, dir)]))`.
-  - If `!fs.existsSync(dir)`, reads `continue;`.
-  - **For const file of fs.readdirSync(dir, { withFileTypes: true }).filt…:**
+  - If `!fs.existsSync(dir)`, skips to the next iteration.
+  - **For each `file` in `fs.readdirSync(dir, { withFileTypes: true }).filter((e) => …`:**
     - Calls `hash.update(JSON.stringify([file, fileDigest(path.join(dir, file))]))`.
 - If `lock`, calls `hash.update(lockSliceDigest(lock, workspaces.map((w) => w.directory)))`.
 - Calls `hash.digest("hex")` (as `result`).
@@ -1135,11 +1135,11 @@ Computes `environment` as `read === "types" ? "" : nodeTestEnvironment(read === 
 
 *Source: [util.ts:1130–1218](../../../../packages/vibestack/src/util.ts#L1130-L1218)*
 
-### `testReceipt(root, mode)`
+### `testReceipt(root, mode?)`
 
 A successful complete Node test run, also restored by the Turbo test task.
 
-*Takes `root: string`, `mode: TestProfile`.*
+*Takes `root` (`string`) and optional `mode` (`TestProfile`).*
 
 Returns the result of `path.join(root, ".cache", `test-result-${mode}.json`)`.
 
@@ -1149,7 +1149,7 @@ Returns the result of `path.join(root, ".cache", `test-result-${mode}.json`)`.
 
 A successful sharded Node test run receipt for shard `index` of `count`.
 
-*Takes `root: string`, `mode: TestProfile`, `index: number`, `count: number`.*
+*Takes `root` (`string`), `mode` (`TestProfile`), `index` (`number`), and `count` (`number`).*
 
 Returns the result of `path.join(root, ".cache", `test-result-${mode}-shard-${index}-of-${count}.json`)`.
 
@@ -1159,27 +1159,27 @@ Returns the result of `path.join(root, ".cache", `test-result-${mode}-shard-${in
 
 True when either an unsharded test receipt or a complete 1..count set of sharded receipts matches `fingerprint`.
 
-*Takes `root: string`, `mode: TestProfile`, `fingerprint: string`; returns `boolean`.*
+*Takes `root` (`string`), `mode` (`TestProfile`), and `fingerprint` (`string`); returns `boolean`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(testReceipt(root, mode), "utf8"))` (as `data`).
   - Returns `true` if `data.fingerprint` is `fingerprint` and `data.shard` is missing.
   **On failure:** handles it with ``.
 - Calls `path.join(root, ".cache")` (as `cacheDir`).
-- Computes `files` as `undefined`.
+- Sets `files` to `undefined`.
 - Tries to updates `files = fs.readdirSync(cacheDir)`; if that fails, returns `false`.
-- Computes `prefix` as ``test-result-${mode}-shard-``.
-- Computes `shardPattern` as `new RegExp(`^${escapeRegex(prefix)}(\\d+)-of-(\\d+)\\.json$`)`.
-- Computes `matchedByCount` as `new Map<number, Set<number>>()`.
-- **For const file of files:**
+- Sets `prefix` to ``test-result-${mode}-shard-``.
+- Sets `shardPattern` to `new RegExp(`^${escapeRegex(prefix)}(\\d+)-of-(\\d+)\\.json$`)`.
+- Sets `matchedByCount` to `new Map<number, Set<number>>()`.
+- **For each `file` in `files`:**
   - Calls `shardPattern.exec(file)` (as `m`).
-  - If `m` is missing or false, reads `continue;`.
+  - If `m` is missing or false, skips to the next iteration.
   - Calls `Number(m[1])` (as `index`).
   - Calls `Number(m[2])` (as `count`).
-  - If `!Number.isInteger(index)` or `!Number.isInteger(count)` or `count` is below `1` or `index` is below `1` or `index` exceeds `count`, reads `continue;`.
+  - If `!Number.isInteger(index)` or `!Number.isInteger(count)` or `count` is below `1` or `index` is below `1` or `index` exceeds `count`, skips to the next iteration.
   - **Tries the following:**
     - Calls `JSON.parse(fs.readFileSync(path.join(cacheDir, file), "utf8"))` (as `data`).
-    - If `data.fingerprint` is not `fingerprint` or `data.shard?.index` is not `index` or `data.shard?.count` is not `count`, reads `continue;`.
+    - If `data.fingerprint` is not `fingerprint` or `data.shard?.index` is not `index` or `data.shard?.count` is not `count`, skips to the next iteration.
     - Calls `matchedByCount.get(count)` (as `seen`).
     - **If** `seen` is missing or false:
       - Updates `seen = new Set()`.
@@ -1191,19 +1191,19 @@ True when either an unsharded test receipt or a complete 1..count set of sharded
 
 *Source: [util.ts:1228–1258](../../../../packages/vibestack/src/util.ts#L1228-L1258)*
 
-### `typecheckReceipt(root, compiler)`
+### `typecheckReceipt(root, compiler?)`
 
 A successful typecheck receipt written by a standalone typecheck task (e.g. Turbo `typecheck`).
 
-*Takes `root: string`, `compiler: "vibelang" | "tsc"`.*
+*Takes `root` (`string`) and optional `compiler` (`"vibelang" | "tsc"`).*
 
 Returns the result of `path.join(root, ".cache", `typecheck-result-${compiler}.json`)`.
 
 *Source: [util.ts:1261–1262](../../../../packages/vibestack/src/util.ts#L1261-L1262)*
 
-### `writeTypecheckReceipt(root, compiler, readFiles?)`
+### `writeTypecheckReceipt(root, compiler?, readFiles?)`
 
-*Takes `root: string`, `compiler: "vibelang" | "tsc"`, `readFiles: readonly string[]`; returns `boolean`.*
+*Takes `root` (`string`), optional `compiler` (`"vibelang" | "tsc"`), and optional `readFiles` (`readonly string[]`); returns `boolean`.*
 
 - Calls `testInputs(root, "normal", "types")` — A fingerprint of what a package's tests or its typecheck read: its files but `PROSE` and the simulations' traces, and the top of its gen/ (an owner's is mirrored from the root's), the fixtures nested under its test/, the workspace packages it depends on, the lock file and the fuzzing budget. Of a workspace package depended on, only what a dependent can load: not its spec/, Markdown outside fixtures/, tests, drivers, traces or counterexamples, nor the packages nested in it, nor its gen/ unless its scripts or its manifest reach into it, nor what git ignores unless it names it (`dependencyFiles`). (as `inputs`).
 - Returns `false` if `inputs` is missing.
@@ -1217,18 +1217,18 @@ Returns the result of `path.join(root, ".cache", `typecheck-result-${compiler}.j
 
 ### `readValidTypecheckReceipt(root, compiler, inputs)`
 
-*Takes `root: string`, `compiler: "vibelang" | "tsc"`, `inputs: string`; returns `{ safeSkip: boolean; configuredFiles: string[]; } | undefined`.*
+*Takes `root` (`string`), `compiler` (`"vibelang" | "tsc"`), and `inputs` (`string`); returns `{ safeSkip: boolean; configuredFiles: string[]; } | undefined`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(typecheckReceipt(root, compiler), "utf8"))` (as `raw`).
   - Returns `undefined` if `raw.format` is not "typecheck-receipt-v1" or `raw.compiler` is not `compiler` or `raw.fingerprint` is not `inputs` or `!Array.isArray(raw.configured)`.
-  - Computes `saved` as `[]`.
-  - **For const item of raw.configured:**
+  - Sets `saved` to `[]`.
+  - **For each `item` in `raw.configured`:**
     - Returns `undefined` if `!Array.isArray(item)` or `item.length` is not `2` or `typeof item[0]` is not "string" or `typeof item[1]` is not "string".
-    - Calls `saved.push([item[0], item[1]])`.
+    - Appends `[item[0], item[1]]` to `saved`.
   - **If** `raw.read` is present:
     - Returns `undefined` if `!Array.isArray(raw.read)`.
-    - **For const item of raw.read:**
+    - **For each `item` in `raw.read`:**
       - Returns `undefined` if `!Array.isArray(item)` or `item.length` is not `2` or `typeof item[0]` is not "string" or `typeof item[1]` is not "string".
       - Returns `undefined` if `fileDigestIfExists(path.join(root, item[0]))` is not `item[1]`.
   - Calls `configuredSnapshot(root)` — What a package's tsconfig.json names: itself, the configurations it extends and the files it includes, VibeLang's among them, plus the paths whose stat stamps guard skipping `tsconfig` parsing on warm checks. (as `snapshot`).
@@ -1244,7 +1244,7 @@ Returns the result of `path.join(root, ".cache", `typecheck-result-${compiler}.j
 
 ### `withSpecDir(specDir, run)`
 
-*Takes `specDir: string`, `run: () => T`; returns `T`.*
+*Takes `specDir` (`string`) and `run` (`() => T`); returns `T`.*
 
 Returns the result of `specDirContext.run(specDir, run)`.
 
@@ -1252,11 +1252,11 @@ Returns the result of `specDirContext.run(specDir, run)`.
 
 ### `citationMatcher(specDir)`
 
-*Takes `specDir: string`; returns `{ prefix: RegExp; test: RegExp; }`.*
+*Takes `specDir` (`string`); returns `{ prefix: RegExp; test: RegExp; }`.*
 
 - Calls `citationMatchers.get(specDir)` (as `entry`).
 - **If** `entry` is missing or false:
-  - Computes `source` as ``(?<![\\w/.-])(${escapeRegex(specDir)}\\/${CITED_SPEC_PATH}), "``.
+  - Sets `source` to ``(?<![\\w/.-])(${escapeRegex(specDir)}\\/${CITED_SPEC_PATH}), "``.
   - Updates `entry = { prefix: new RegExp(source, "g"), test: new RegExp(source …`.
   - Saves `specDir` in `citationMatchers`.
 - Returns `entry`.
@@ -1265,7 +1265,7 @@ Returns the result of `specDirContext.run(specDir, run)`.
 
 ### `ActiveCitationRegExp.test(input)`
 
-*Takes `input: string`; returns `boolean`.*
+*Takes `input` (`string`); returns `boolean`.*
 
 Returns the result of `citationMatcher(specDirContext.getStore() ?? "spec").test.test(input)`.
 
@@ -1277,13 +1277,13 @@ Where code cites a story or rule (AGENTS.md, "Tests").
 
 *Returns `RegExp`.*
 
-Computes `HAS_CITATION` as `new ActiveCitationRegExp()`.
+Sets `HAS_CITATION` to `new ActiveCitationRegExp()`.
 
 *Source: [util.ts:1348](../../../../packages/vibestack/src/util.ts#L1348)*
 
 ### `citationHeading(row, targets?)`
 
-*Takes `row: Citation`, `targets: Pick<ReadonlySet<string>, "has">`; returns `string`.*
+*Takes `row` (`Citation`) and optional `targets` (`Pick<ReadonlySet<string>, "has">`); returns `string`.*
 
 Returns `row.literalHeading && (!targets || targets.has(row.spec + "\0" + row.literalHeading)) ? r…`.
 
@@ -1291,7 +1291,7 @@ Returns `row.literalHeading && (!targets || targets.has(row.spec + "\0" + row.li
 
 ### `citationKey(row)`
 
-*Takes `row: Citation`; returns `string`.*
+*Takes `row` (`Citation`); returns `string`.*
 
 Returns `row.spec + "\0" + citationHeading(row)`.
 
@@ -1299,33 +1299,33 @@ Returns `row.spec + "\0" + citationHeading(row)`.
 
 ### `scriptCitationRanges(file, text, script?)`
 
-*Takes `file: string`, `text: string`, `script: ScriptRegistration`; returns `CitationRange[]`.*
+*Takes `file` (`string`), `text` (`string`), and optional `script` (`ScriptRegistration`); returns `CitationRange[]`.*
 
-- Computes `tokens` as `script?.tokens ?? tokenize(text, file)`.
+- Sets `tokens` to `script?.tokens ?? tokenize(text, file)`.
 - Returns `[]` if `tokens` is missing or false.
-- Computes `titles` as `new Set<number>()`.
+- Sets `titles` to `new Set<number>()`.
 - **If** `script` or `isTestFile(file)`:
-  - **For const { open } of script?.blocks ?? scriptTests(tokens).blocks:**
+  - **For each `{ open }` in `script?.blocks ?? scriptTests(tokens).blocks`:**
     - If `/^['"\x60]/.test(tokens[open + 1]?.text ?? "")`, calls `titles.add(open + 1)`.
-- Computes `ranges` as `[]`.
-- Computes `last` as `0`.
-- **For const [index, token] of tokens.entries():**
-  - If `token.start` exceeds `last`, calls `ranges.push([last, token.start])`.
-  - If `titles` already contains `index`, calls `ranges.push([token.start, token.start + token.text.length, true])`.
+- Sets `ranges` to `[]`.
+- Sets `last` to `0`.
+- **For each `[index, token]` in `tokens.entries()`:**
+  - If `token.start` exceeds `last`, appends `[last, token.start]` to `ranges`.
+  - If `titles` already contains `index`, appends `[token.start, token.start + token.text.length, true]` to `ranges`.
   - Updates `last = token.start + token.text.length`.
-- If `last` is below `text.length`, calls `ranges.push([last, text.length])`.
+- If `last` is below `text.length`, appends `[last, text.length]` to `ranges`.
 - Returns `ranges`.
 
 *Source: [util.ts:1355–1373](../../../../packages/vibestack/src/util.ts#L1355-L1373)*
 
 ### `unescapeTitle(raw)`
 
-*Takes `raw: string`; returns `{ text: string; offset: (index: number, edge: "start" | "end") => number; }`.*
+*Takes `raw` (`string`); returns `{ text: string; offset: (index: number, edge: "start" | "end") => number; }`.*
 
 - Calls `tsApi()` — Load TypeScript lazily so commands that never touch it skip its startup cost. (as `ts`).
 - Calls `ts.createScanner(ts.ScriptTarget.Latest, true)` (as `scanner`).
-- Computes `shifts` as `[]`.
-- Computes `width` as `0`.
+- Sets `shifts` to `[]`.
+- Sets `width` to `0`.
 - Calls `raw.replace(/\\(?:u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r\n|[\s\S])/g, (escap…` (as `text`).
 - Helper **`offset(index, edge)`** — Calls `shifts.findLast(({ at, continuation }) => at < index || at === index && (!continuation …` (as `shift`), then returns `index + (shift?.width ?? 0)`.
 - Returns `{ text, offset }`.
@@ -1334,26 +1334,26 @@ Returns `row.spec + "\0" + citationHeading(row)`.
 
 ### `jvmSource(text)`
 
-*Takes `text: string`; returns `{ comments: CitationRange[]; code: string; }`.*
+*Takes `text` (`string`); returns `{ comments: CitationRange[]; code: string; }`.*
 
-Computes `comments` as `[]`, calls `text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s…` (as `code`), and returns `{ comments, code }`.
+Sets `comments` to `[]`, calls `text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|\/\/[^\n]*|\/\*[\s…` (as `code`), and returns `{ comments, code }`.
 
 *Source: [util.ts:1395–1402](../../../../packages/vibestack/src/util.ts#L1395-L1402)*
 
 ### `citationMatches(file, text, specDir, includeDocs, script?)`
 
-*Takes `file: string`, `text: string`, `specDir: string`, `includeDocs: boolean`, `script: ScriptRegistration`; returns `{ start: number; end: number; citation: Citation; }[]`.*
+*Takes `file` (`string`), `text` (`string`), `specDir` (`string`), `includeDocs` (`boolean`), and optional `script` (`ScriptRegistration`); returns `{ start: number; end: number; citation: Citation; }[]`.*
 
-- Computes `found` as `[]`.
+- Sets `found` to `[]`.
 - Returns `found` if `!text.includes(specDir + "/")`.
-- Computes `ranges` as `undefined`.
-- **If** `file.endsWith(".rs")`:
+- Sets `ranges` to `undefined`.
+- **If** `file` ends with `".rs"`:
   - Updates `ranges = rustLex(text).comments`.
 - **Otherwise:**
   - **If** `/\.(?:java|kt)$/.test(file)`:
     - Updates `ranges = jvmSource(text).comments`.
   - **Otherwise:**
-    - **If** `file.endsWith(".py")`:
+    - **If** `file` ends with `".py"`:
       - Calls `scanPythonLines(text.split("\n"))` (as `{ comments, docstrings }`).
       - Updates `ranges = includeDocs ? [...comments, ...docstrings].sort(([a], [b]) …`.
     - **Otherwise:**
@@ -1361,56 +1361,56 @@ Computes `comments` as `[]`, calls `text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n
         - Updates `ranges = scriptCitationRanges(file, text, script)`.
       - **Otherwise:**
         - Updates `ranges = [[0, text.length]]`.
-- Computes `pattern` as `citationMatcher(specDir).prefix`.
-- Computes `line` as `1`.
-- Computes `pos` as `0`.
-- **For const [from, to, title] of ranges:**
+- Sets `pattern` to `citationMatcher(specDir).prefix`.
+- Sets `line` to `1`.
+- Sets `pos` to `0`.
+- **For each `[from, to, title]` in `ranges`:**
   - Calls `text.slice(from, to)` (as `part`).
-  - If `!part.includes(specDir + "/")`, reads `continue;`.
-  - Computes `decoded` as `title && part.includes("\\") ? unescapeTitle(part) : undefined`.
-  - **For const row of (decoded?.text ?? part).matchAll(/[^\n]+/g):**
-    - Computes `prefixes` as `[...row[0].matchAll(pattern)]`.
-    - **For const [i, match] of prefixes.entries():**
-      - Computes `offset` as `match.index + match[0].length`.
+  - If `!part.includes(specDir + "/")`, skips to the next iteration.
+  - Sets `decoded` to `unescapeTitle(part)` when `title` and `part.includes("\\")`, otherwise `undefined`.
+  - **For each `row` in `(decoded?.text ?? part).matchAll(/[^\n]+/g)`:**
+    - Sets `prefixes` to `[...row[0].matchAll(pattern)]`.
+    - **For each `[i, match]` in `prefixes.entries()`:**
+      - Sets `offset` to `match.index + match[0].length`.
       - Calls `quotedHeading.exec(row[0].slice(offset, prefixes[i + 1]?.index))` (as `quoted`).
-      - If `quoted` is missing or false, reads `continue;`.
-      - Computes `index` as `row.index + match.index`.
-      - Computes `limit` as `row.index + offset + quoted[0].length`.
-      - Computes `start` as `from + (decoded?.offset(index, "start") ?? index)`.
-      - Computes `end` as `from + (decoded?.offset(limit, "end") ?? limit)`.
+      - If `quoted` is missing or false, skips to the next iteration.
+      - Sets `index` to `row.index + match.index`.
+      - Sets `limit` to `row.index + offset + quoted[0].length`.
+      - Sets `start` to `from + (decoded?.offset(index, "start") ?? index)`.
+      - Sets `end` to `from + (decoded?.offset(limit, "end") ?? limit)`.
       - **For pos < start:**
         - If `text[pos++]` is "\n", increments `line`.
-      - Computes `literalHeading` as `quoted[1]`.
+      - Sets `literalHeading` to `quoted[1]`.
       - Calls `literalHeading.replace(/\\(["\\])/g, "$1")` (as `heading`).
-      - Calls `found.push({ start, end, citation: { at: file + ":" + line, spec: match[1], heading, ..…`.
+      - Appends `{ start, end, citation: { at: file + ":" + line, spec: matc…` to `found`.
 - Returns `found`.
 
 *Source: [util.ts:1404–1440](../../../../packages/vibestack/src/util.ts#L1404-L1440)*
 
 ### `fileCitationSpans(file, text, specDir, script?)`
 
-*Takes `file: string`, `text: string`, `specDir: string`, `script: ScriptRegistration`; returns `{ start: number; end: number; citation: Citation; }[]`.*
+*Takes `file` (`string`), `text` (`string`), `specDir` (`string`), and optional `script` (`ScriptRegistration`); returns `{ start: number; end: number; citation: Citation; }[]`.*
 
 Returns the result of `citationMatches(file, text, specDir, false, script)`.
 
 *Source: [util.ts:1442–1444](../../../../packages/vibestack/src/util.ts#L1442-L1444)*
 
-### `fileCitations(file, text, specDir)`
+### `fileCitations(file, text, specDir?)`
 
-*Takes `file: string`, `text: string`; returns `Citation[]`.*
+*Takes `file` (`string`), `text` (`string`), and optional `specDir`; returns `Citation[]`.*
 
 Returns the result of `citationMatches(file, text, specDir, true).map(({ citation }) => citation)`.
 
 *Source: [util.ts:1446–1448](../../../../packages/vibestack/src/util.ts#L1446-L1448)*
 
-### `cachedFileCitations(displayFile, absFile, specDir)`
+### `cachedFileCitations(displayFile, absFile, specDir?)`
 
-*Takes `displayFile: string`, `absFile: string`; returns `Citation[]`.*
+*Takes `displayFile` (`string`), `absFile` (`string`), and optional `specDir`; returns `Citation[]`.*
 
 - Calls `fs.statSync(absFile, { bigint: true, throwIfNoEntry: false })` (as `stat`).
 - Returns `[]` if `stat` is missing or false.
 - Calls `heldStamp(stat)` — A file's stamp (device, inode, size, modification and change time) when a later write is sure to change it, or nothing while the file changed within `SETTLE_NS` of now: git's "racily clean" rule. Take it before reading the bytes it is to name; a cache keeps nothing read under no stamp, so a file still settling is read again each time. (as `at`).
-- Computes `cacheKey` as ``${absFile}\0${specDir}\0${displayFile}``.
+- Sets `cacheKey` to ``${absFile}\0${specDir}\0${displayFile}``.
 - Calls `citationsCache.get(cacheKey)` (as `cached`).
 - **If** `cached` and `cached.stamp` is `at`:
   - Calls `putBounded(citationsCache, CITATIONS_CACHE_LIMIT, cacheKey, cached)`.
@@ -1422,26 +1422,26 @@ Returns the result of `citationMatches(file, text, specDir, true).map(({ citatio
 
 *Source: [util.ts:1449–1463](../../../../packages/vibestack/src/util.ts#L1449-L1463)*
 
-### `citations(root, dirs)`
+### `citations(root, dirs?)`
 
 Every citation in the code of `dirs`, which are `codeDirs` (all of them unless given): an owner cites as the root does.
 
-*Takes `root: string`, `dirs: string[]`; returns `Citation[]`.*
+*Takes `root` (`string`) and optional `dirs` (`string[]`); returns `Citation[]`.*
 
-Computes `specDir` as `loadConfig(root).spec.dir`, then returns the result of `dirs.flatMap((dir) => packageCode(path.join(root, dir)) .flatMap((f) => cachedFileCitat…`.
+Sets `specDir` to `loadConfig(root).spec.dir`, then returns the result of `dirs.flatMap((dir) => packageCode(path.join(root, dir)) .flatMap((f) => cachedFileCitat…`.
 
 *Source: [util.ts:1466–1470](../../../../packages/vibestack/src/util.ts#L1466-L1470)*
 
 ### `citationTargets(specs)`
 
-*Takes `specs: readonly Pick<Spec, "file" | "stories" | "rules…`; returns `Map<string, string[]>`.*
+*Takes `specs` (`readonly Pick<Spec, "file" | "stories" | "rules">[]`); returns `Map<string, string[]>`.*
 
-- Computes `valid` as `new Map<string, string[]>()`.
-- Computes `add` as `(spec: string, title: string, key: string) => { const target = spec + "\0" + title;…`.
-- **For const s of specs:**
-  - **For const t of s.stories:**
+- Sets `valid` to `new Map<string, string[]>()`.
+- Sets `add` to `(spec: string, title: string, key: string) => { const target = spec + "\0" + title;…`.
+- **For each `s` in `specs`:**
+  - **For each `t` in `s.stories`:**
     - Calls `add(s.file, t.title, t.title)`.
-  - **For const r of s.rules:**
+  - **For each `r` in `s.rules`:**
     - Calls `add(s.file, heading(r), r.key)`.
     - Calls `add(s.file, r.key, r.key)`.
 - Returns `valid`.
@@ -1450,27 +1450,27 @@ Computes `specDir` as `loadConfig(root).spec.dir`, then returns the result of `d
 
 ### `missingCitations(specs, found)`
 
-*Takes `specs: Spec[]`, `found: Citation[]`; returns `string[]`.*
+*Takes `specs` (`Spec[]`) and `found` (`Citation[]`); returns `string[]`.*
 
 - Calls `citationTargets(specs)` (as `valid`).
-- Computes `issues` as `[]`.
-- **For const c of found:**
+- Sets `issues` to `[]`.
+- **For each `c` in `found`:**
   - Calls `citationHeading(c, valid)` (as `title`).
   - Calls `valid.get(c.spec + "\0" + title)` (as `keys`).
-  - Computes `citation` as `c.at + " " + c.spec + ', "' + title + '"'`.
+  - Sets `citation` to `c.at + " " + c.spec + ', "' + title + '"'`.
   - **If** `keys` is missing or false:
-    - Calls `issues.push(citation)`.
+    - Appends `citation` to `issues`.
   - **Otherwise:**
-    - If `keys.length` exceeds `1`, calls `issues.push(citation + " is ambiguous. Cite the full heading " + keys.map((key) => JSON…`.
+    - If `keys.length` exceeds `1`, appends `citation + " is ambiguous. Cite the full heading " + keys.m…` to `issues`.
 - Returns `issues`.
 
 *Source: [util.ts:1490–1501](../../../../packages/vibestack/src/util.ts#L1490-L1501)*
 
-### `danglingCitations(root, specs, dir)`
+### `danglingCitations(root, specs, dir?)`
 
 Every citation in a package's code whose heading is no story or rule of that spec, as `file:line  citation`.
 
-*Takes `root: string`, `specs: Spec[]`, `dir: string`; returns `string[]`.*
+*Takes `root` (`string`), `specs` (`Spec[]`), and optional `dir` (`string`); returns `string[]`.*
 
 Returns the result of `missingCitations(specs, citations(root, [dir]))`.
 
@@ -1482,19 +1482,19 @@ A directory no stage reads in a package: build output, dependencies, saved explo
 
 *Returns `RegExp`.*
 
-Computes `UNREAD` as `/^(node_modules|dist|build|out|coverage|storybook-static|__traces__|__screenshots__…`.
+Sets `UNREAD` to `/^(node_modules|dist|build|out|coverage|storybook-static|__traces__|__screenshots__…`.
 
 *Source: [util.ts:1506](../../../../packages/vibestack/src/util.ts#L1506)*
 
-### `packageFiles(root, keep, { dir = "", fixtures = false, e…)`
+### `packageFiles(root, keep, dir?, fixtures?, enters?, onSymlink?)`
 
 A package's files under `dir` that `keep` accepts, as paths from it: not gen/, build output, dependencies, hidden directories (such as `.cache/`), `.DS_Store` or the worktree registry, nor the packages nested in it, which are checked on their own, except, with `fixtures`, those under a test/ directory, which its tests read; and in no directory `enters` refuses.
 
-*Takes `root: string`, `keep: (file: string) => boolean`, `{ dir = "", fixtures = false, e…: { dir?: string; fixtures?: boolean; enters?: (d…`; returns `string[]`.*
+*Accepts props `root` (`string`), `keep` (`(file: string) => boolean`), optional `dir` (`string`), optional `fixtures` (`boolean`), optional `enters` (`(dir: string) => boolean`), and optional `onSymlink` (`(file: string) => void`); returns `string[]`.*
 
-- Computes `out` as `[]`.
-- Computes `declaredOwners` as `undefined`.
-- Computes `specDir` as `"spec"`.
+- Sets `out` to `[]`.
+- Sets `declaredOwners` to `undefined`.
+- Sets `specDir` to `"spec"`.
 - **If** `fs.existsSync(path.join(root, "vibestack.json"))` or `fs.existsSync(path.join(root, "package.json"))`:
   - **Tries the following:**
     - Calls `loadConfig(root)` (as `cfg`).
@@ -1503,7 +1503,7 @@ A package's files under `dir` that `keep` accepts, as paths from it: not gen/, b
     - If `owners.length`, updates `declaredOwners = new Set(owners)`.
     **On failure:** handles it with ``.
 - Calls `cargoWorkspaceMemberDirs(root)` (as `cargoMembers`).
-- Computes `walk` as `(current: string) => { for (const e of fs.readdirSync(path.join(root, current), { w…`.
+- Sets `walk` to `(current: string) => { for (const e of fs.readdirSync(path.join(root, current), { w…`.
 - Calls `walk(dir)`.
 - Returns the result of `out.sort()`.
 
@@ -1513,13 +1513,13 @@ A package's files under `dir` that `keep` accepts, as paths from it: not gen/, b
 
 *Returns `RegExp`.*
 
-Computes `CODE_EXT` as `/\.(?:[cm]?[jt]sx?|vibex?|rs|py|sol|swift|kt|java)$/`.
+Sets `CODE_EXT` to `/\.(?:[cm]?[jt]sx?|vibex?|rs|py|sol|swift|kt|java)$/`.
 
 *Source: [util.ts:1548](../../../../packages/vibestack/src/util.ts#L1548)*
 
 ### `isCodeFile(file)`
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
 Returns `CODE_EXT.test(file) && !SIDECAR.test(file) && !/(?:^|\/)generated\/stories\//.test(file)`.
 
@@ -1527,7 +1527,7 @@ Returns `CODE_EXT.test(file) && !SIDECAR.test(file) && !/(?:^|\/)generated\/stor
 
 ### `packageCode(root)`
 
-*Takes `root: string`; returns `string[]`.*
+*Takes `root` (`string`); returns `string[]`.*
 
 Calls `path.relative(fs.realpathSync.native(root), import.meta.dirname).split(path.sep).join("…` (as `tools`), then returns the result of `packageFiles(root, isCodeFile, { enters: (dir) => dir !== tools })` — A package's files under `dir` that `keep` accepts, as paths from it: not gen/, build output, dependencies, hidden directories (such as `.cache/`), `.DS_Store` or the worktree registry, nor the packages nested in it, which are checked on their own, except, with `fixtures`, those under a test/ directory, which its tests read; and in no directory `enters` refuses.
 
@@ -1535,9 +1535,9 @@ Calls `path.relative(fs.realpathSync.native(root), import.meta.dirname).split(pa
 
 ### `findGitTopLevel(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
-- Computes `dir` as `undefined`.
+- Sets `dir` to `undefined`.
 - Tries to updates `dir = fs.realpathSync(path.resolve(root))`; if that fails, updates `dir = path.resolve(root)`.
 - **For ; ; :**
   - Returns `dir` if `fs.lstatSync(path.join(dir, ".git"), { throwIfNoEntry: false })`.
@@ -1551,7 +1551,7 @@ Calls `path.relative(fs.realpathSync.native(root), import.meta.dirname).split(pa
 
 What git ignores and does not track in a package, as paths from it, a directory's ending in "/": nothing outside a repository.
 
-*Takes `root: string`; returns `Set<string>`.*
+*Takes `root` (`string`); returns `Set<string>`.*
 
 - Calls `currentCheckMemo()` (as `memo`).
 - Calls `path.resolve(root)` (as `resolved`).
@@ -1560,34 +1560,34 @@ What git ignores and does not track in a package, as paths from it, a directory'
   - Returns `cached` if `cached`.
 - Calls `findGitTopLevel(resolved)` (as `gitTop`).
 - **If** `gitTop` is missing or false:
-  - Computes `empty` as `new Set<string>()`.
+  - Sets `empty` to `new Set<string>()`.
   - Saves `resolved` in `memo?.gitIgnored`.
   - Returns `empty`.
 - **If** `memo`:
-  - Computes `realRoot` as `undefined`.
+  - Sets `realRoot` to `undefined`.
   - Tries to updates `realRoot = fs.realpathSync(resolved)`; if that fails, updates `realRoot = resolved`.
   - Calls `path.relative(gitTop, realRoot).split(path.sep).join("/")` (as `rel`).
   - Calls `memo.gitRepoIgnored.get(gitTop)` (as `repoMap`).
   - **If** `repoMap` is missing or false:
     - Calls `spawnSync("git", ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--d…` (as `listed`).
-    - Computes `entries` as `listed.status === 0 ? listed.stdout.split("\0").filter((entry) => entry && entry !=…`.
+    - Sets `entries` to `listed.status === 0 ? listed.stdout.split("\0").filter((entry) => entry && entry !=…`.
     - Updates `repoMap = new Map([["", entries]])`.
     - Saves `gitTop` in `memo.gitRepoIgnored`.
   - Calls `repoMap.get("")` (as `allEntries`).
   - **If** `rel` is missing or false:
-    - Computes `result` as `new Set(allEntries)`.
+    - Sets `result` to `new Set(allEntries)`.
     - Saves `resolved` in `memo.gitIgnored`.
     - Returns `result`.
-  - Computes `prefix` as ``${rel}/``.
+  - Sets `prefix` to ``${rel}/``.
   - Calls `allEntries.some((entry) => entry.endsWith("/") && (prefix === entry || prefix.startsWit…` (as `ancestorCollapsed`).
   - **If** `ancestorCollapsed` is missing or false:
-    - Computes `scoped` as `new Set<string>()`.
-    - **For const entry of allEntries:**
-      - If `entry.startsWith(prefix)`, calls `scoped.add(entry.slice(prefix.length))`.
+    - Sets `scoped` to `new Set<string>()`.
+    - **For each `entry` in `allEntries`:**
+      - If `entry` starts with `prefix`, calls `scoped.add(entry.slice(prefix.length))`.
     - Saves `resolved` in `memo.gitIgnored`.
     - Returns `scoped`.
 - Calls `spawnSync("git", ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--d…` (as `listed`).
-- Computes `ignored` as `new Set(listed.status === 0 ? listed.stdout.split("\0").filter((entry) => entry && …`.
+- Sets `ignored` to `new Set(listed.status === 0 ? listed.stdout.split("\0").filter((entry) => entry && …`.
 - Saves `resolved` in `memo?.gitIgnored`.
 - Returns `ignored`.
 
@@ -1599,7 +1599,7 @@ A file that may name what else is loaded: a script, a style sheet, a page or a c
 
 *Returns `RegExp`.*
 
-Computes `NAMES_PATHS` as `/\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/`.
+Sets `NAMES_PATHS` to `/\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/`.
 
 *Source: [util.ts:1615](../../../../packages/vibestack/src/util.ts#L1615)*
 
@@ -1607,7 +1607,7 @@ Computes `NAMES_PATHS` as `/\.(?:[cm]?[jt]sx?|vibex?|css|html?|json)$/`.
 
 A name as code may write it, without what follows its first dot: `made` for `made.ts`, `made.js` or `made.d.ts`.
 
-*Takes `name: string`; returns `string`.*
+*Takes `name` (`string`); returns `string`.*
 
 Returns the result of `name.replace(/(?<=.)\..*$/, "")`.
 
@@ -1617,10 +1617,10 @@ Returns the result of `name.replace(/(?<=.)\..*$/, "")`.
 
 The names a file writes, remembered while it holds the bytes they were read from.
 
-*Takes `file: string`; returns `Names`.*
+*Takes `file` (`string`); returns `Names`.*
 
 - Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })` (as `stat`).
-- Computes `at` as `stat ? heldStamp(stat) : undefined`.
+- Sets `at` to `heldStamp(stat)` when `stat`, otherwise `undefined`.
 - **If** `at` is present:
   - Calls `namesCache.get(file)` (as `cached`).
   - **If** `cached` and `cached.stamp` is `at`:
@@ -1637,31 +1637,31 @@ The names a file writes, remembered while it holds the bytes they were read from
 
 Of a workspace package depended on, the files `keep` accepts (`packageFiles`) that a dependent can reach: those git tracks or does not ignore, and each it ignores whose outermost ignored file or directory its manifest, or a file reached, names anywhere as a word, with any suffix: `./made.js` names an ignored `made.ts`, and an export of `./generated/tokens.css`, a template `${dir}/generated/${name}.json` or `gen*` names all of `generated/`. A pattern such as `**\/*.json` names nothing, so captures and build output that the package never names stay out, and an ignored directory is listed only once it is named.
 
-*Takes `root: string`, `keep: (file: string) => boolean`; returns `string[]`.*
+*Takes `root` (`string`) and `keep` (`(file: string) => boolean`); returns `string[]`.*
 
 - Calls `gitIgnored(root)` — What git ignores and does not track in a package, as paths from it, a directory's ending in "/": nothing outside a repository. (as `ignored`).
-- Computes `unnamed` as `new Map<string, () => string[]>()`.
-- Computes `enters` as `(dir: string) => { if (!ignored.has(`${dir}/`)) return true; unnamed.set(dir, () =>…`.
-- Computes `reached` as `new Set<string>()`.
-- **For const file of packageFiles(root, keep, { enters }):**
+- Sets `unnamed` to `new Map<string, () => string[]>()`.
+- Sets `enters` to `(dir: string) => { if (!ignored.has(`${dir}/`)) return true; unnamed.set(dir, () =>…`.
+- Sets `reached` to `new Set<string>()`.
+- **For each `file` in `packageFiles(root, keep, { enters })`:**
   - **If** `ignored` already contains `file`:
     - Saves `file` in `unnamed`.
   - **Otherwise:**
     - Calls `reached.add(file)`.
 - Returns `[...reached]` if `unnamed.size` is missing or false.
-- Computes `stems` as `new Set<string>()`.
-- Computes `prefixes` as `new Set<string>()`.
-- Computes `scan` as `(file: string) => { const names = namesIn(path.join(root, file)); for (const name o…`.
-- **For const file of new Set(["package.json", ...reached]):**
+- Sets `stems` to `new Set<string>()`.
+- Sets `prefixes` to `new Set<string>()`.
+- Sets `scan` to `(file: string) => { const names = namesIn(path.join(root, file)); for (const name o…`.
+- **For each `file` in `new Set(["package.json", ...reached])`:**
   - If `NAMES_PATHS.test(file)` and `fs.existsSync(path.join(root, file))`, calls `scan(file)`.
 - **For let found = true; found; :**
   - Updates `found = false`.
-  - **For const [entry, under] of unnamed:**
+  - **For each `[entry, under]` in `unnamed`:**
     - Calls `path.posix.basename(entry)` (as `name`).
-    - If `!stems.has(stem(name))` and `![...prefixes].some((prefix) => name.startsWith(prefix))`, reads `continue;`.
+    - If `!stems.has(stem(name))` and `![...prefixes].some((prefix) => name.startsWith(prefix))`, skips to the next iteration.
     - Removes `entry` from `unnamed`.
     - Updates `found = true`.
-    - **For const file of under():**
+    - **For each `file` in `under()`:**
       - Calls `reached.add(file)`.
       - If `NAMES_PATHS.test(file)`, calls `scan(file)`.
 - Returns the result of `[...reached].sort()`.
@@ -1672,7 +1672,7 @@ Of a workspace package depended on, the files `keep` accepts (`packageFiles`) th
 
 A test of a package across supported targets, excluding conformance drivers.
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
 Returns `!/(?:^|\/)generated\/stories\//.test(file) && TEST_FILE_PATTERNS.some((pattern) => patter…`.
 
@@ -1684,7 +1684,7 @@ Where a package keeps its drivers, the traces they replay and the counterexample
 
 *Returns `"test/traces"`.*
 
-Computes `TRACES` as `"test/traces"`.
+Sets `TRACES` to `"test/traces"`.
 
 *Source: [util.ts:1701](../../../../packages/vibestack/src/util.ts#L1701)*
 
@@ -1694,7 +1694,7 @@ Where a package keeps its drivers, the traces they replay and the counterexample
 
 *Returns `"test/drivers"`.*
 
-Computes `DRIVERS` as `"test/drivers"`.
+Sets `DRIVERS` to `"test/drivers"`.
 
 *Source: [util.ts:1701](../../../../packages/vibestack/src/util.ts#L1701)*
 
@@ -1704,7 +1704,7 @@ Where a package keeps its drivers, the traces they replay and the counterexample
 
 *Returns `"test/counterexamples"`.*
 
-Computes `COUNTEREXAMPLES` as `"test/counterexamples"`.
+Sets `COUNTEREXAMPLES` to `"test/counterexamples"`.
 
 *Source: [util.ts:1701](../../../../packages/vibestack/src/util.ts#L1701)*
 
@@ -1714,13 +1714,13 @@ Where Quint writes the traces of the simulations a check ran.
 
 *Returns `"gen/traces"`.*
 
-Computes `SIMULATIONS` as `"gen/traces"`.
+Sets `SIMULATIONS` to `"gen/traces"`.
 
 *Source: [util.ts:1703](../../../../packages/vibestack/src/util.ts#L1703)*
 
 ### `hasLineBreak(text, from, to)`
 
-*Takes `text: string`, `from: number`, `to: number`; returns `boolean`.*
+*Takes `text` (`string`), `from` (`number`), and `to` (`number`); returns `boolean`.*
 
 - **For let i = from; i < to; i++:**
   - Calls `text.charCodeAt(i)` (as `code`).
@@ -1731,15 +1731,15 @@ Computes `SIMULATIONS` as `"gen/traces"`.
 
 ### `tokenizeJsx(text)`
 
-*Takes `text: string`; returns `Token[] | undefined`.*
+*Takes `text` (`string`); returns `Token[] | undefined`.*
 
 - Calls `tsApi()` — Load TypeScript lazily so commands that never touch it skip its startup cost. (as `ts`).
-- Computes `K` as `ts.SyntaxKind`.
+- Sets `K` to `ts.SyntaxKind`.
 - Calls `ts.createSourceFile("file.tsx", text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)` (as `source`).
-- Computes `out` as `[]`.
-- Computes `open` as `[]`.
-- Computes `balanced` as `true`.
-- Computes `walk` as `(node: TS.Node) => { if (!balanced || ts.isJSDoc(node)) return; const children = no…`.
+- Sets `out` to `[]`.
+- Sets `open` to `[]`.
+- Sets `balanced` to `true`.
+- Sets `walk` to `(node: TS.Node) => { if (!balanced || ts.isJSDoc(node)) return; const children = no…`.
 - Calls `walk(source)`.
 - Returns `balanced && !open.length ? out : undefined`.
 
@@ -1749,23 +1749,23 @@ Computes `SIMULATIONS` as `"gen/traces"`.
 
 A script's tokens, or nothing if its brackets do not balance; TypeScript's scanner reads VibeLang's too.
 
-*Takes `text: string`, `file: string`; returns `Token[] | undefined`.*
+*Takes `text` (`string`) and optional `file` (`string`); returns `Token[] | undefined`.*
 
 - If `file` is present and `JSX_FILE.test(file)`, returns the result of `tokenizeJsx(text)`.
-- Computes `K` as `tsApi().SyntaxKind`.
+- Sets `K` to `tsApi().SyntaxKind`.
 - Calls `tsApi().createScanner(tsApi().ScriptTarget.Latest, true, tsApi().LanguageVariant.Standa…` (as `scanner`).
-- Computes `out` as `[]`.
-- Computes `open` as `[]`.
+- Sets `out` to `[]`.
+- Sets `open` to `[]`.
 - **For let kind = scanner.scan(); kind !== K.EndOfFileToken; kind = scanner.scan():**
-  - Computes `last` as `out.at(-1)?.text ?? ""`.
-  - Computes `dividesAfter` as `(/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void…`.
+  - Sets `last` to `out.at(-1)?.text ?? ""`.
+  - Sets `dividesAfter` to `(/[\w$)\]}'"`]$/.test(last) && !/^(?:return|typeof|instanceof|in|of|new|delete|void…`.
   - If `kind` is `K.SlashToken` or `kind` is `K.SlashEqualsToken` and `dividesAfter` is missing or false, updates `kind = scanner.reScanSlashToken()`.
   - If `kind` is `K.CloseBraceToken` and `open.at(-1)`, updates `kind = scanner.reScanTemplateToken(false)`.
   - **If** `kind` is `K.CloseParenToken` or `kind` is `K.CloseBracketToken` or `kind` is `K.CloseBraceToken` or `kind` is `K.TemplateTail`:
     - Returns `undefined` if `open.length` is missing or false.
     - Calls `open.pop()`.
-  - Calls `out.push({ text: scanner.getTokenText(), pos: scanner.getTokenFullStart(), start: scann…`.
-  - If `kind` is `K.OpenParenToken` or `kind` is `K.OpenBracketToken` or `kind` is `K.OpenBraceToken` or `kind` is `K.TemplateHead`, calls `open.push(kind === K.TemplateHead)`.
+  - Appends `{ text: scanner.getTokenText(), pos: scanner.getTokenFullSt…` to `out`.
+  - If `kind` is `K.OpenParenToken` or `kind` is `K.OpenBracketToken` or `kind` is `K.OpenBraceToken` or `kind` is `K.TemplateHead`, appends `kind === K.TemplateHead` to `open`.
 - Returns `open.length ? undefined : out`.
 
 *Source: [util.ts:1749–1771](../../../../packages/vibestack/src/util.ts#L1749-L1771)*
@@ -1774,25 +1774,25 @@ A script's tokens, or nothing if its brackets do not balance; TypeScript's scann
 
 The package manager a package declares, or whose lock file sits in it or a directory above it, up to the repository or workspace root.
 
-*Takes `root: string`; returns `{ name: string; lock?: string; }`.*
+*Takes `root` (`string`); returns `{ name: string; lock?: string; }`.*
 
 - Calls `currentCheckMemo()` (as `memo`).
 - Calls `path.resolve(root)` (as `resolved`).
 - Calls `memo?.packageManagers.get(resolved)` (as `cached`).
 - Returns `cached` if `cached`.
-- Computes `locks` as `{ "pnpm-lock.yaml": "pnpm", "bun.lock": "bun", "bun.lockb": "bun", "yarn.lock": "ya…`.
-- Computes `declared` as `undefined`.
-- Computes `result` as `undefined`.
+- Sets `locks` to `{ "pnpm-lock.yaml": "pnpm", "bun.lock": "bun", "bun.lockb": "bun", "yarn.lock": "ya…`.
+- Sets `declared` to `undefined`.
+- Sets `result` to `undefined`.
 - **For let dir = resolved; ; dir = path.dirname(dir):**
   - Calls `manifest(dir)` — A package's package.json, or nothing where it has none. (as `pkg`).
   - Updates `declared ??= pkg.packageManager?.split("@")[0]`.
-  - Calls `Object.keys(locks).find((f) => fs.existsSync(path.join(dir, f)))` (as `lock`).
+  - Finds the matching item in `Object.keys(locks)` ((f) => fs.existsSync(path.join(dir, f))) (as `lock`).
   - **If** `lock`:
     - Updates `result = { name: declared ?? locks[lock], lock: path.join(dir, lock)…`.
-    - Reads `break;`.
+    - Exits the loop.
   - **If** `pkg.workspaces` or `fs.existsSync(path.join(dir, "pnpm-workspace.yaml"))` or `fs.existsSync(path.join(dir, ".git"))` or `path.dirname(dir)` is `dir`:
     - Updates `result = { name: declared ?? "npm" }`.
-    - Reads `break;`.
+    - Exits the loop.
 - Saves `resolved` in `memo?.packageManagers`.
 - Returns `result`.
 
@@ -1802,19 +1802,19 @@ The package manager a package declares, or whose lock file sits in it or a direc
 
 Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file.
 
-*Takes `cargoTomlPath: string`; returns `string | undefined`.*
+*Takes `cargoTomlPath` (`string`); returns `string | undefined`.*
 
 - Returns `undefined` if `!fs.existsSync(cargoTomlPath)`.
 - **Tries the following:**
   - Calls `fs.readFileSync(cargoTomlPath, "utf8")` (as `text`).
-  - Computes `inPkg` as `false`.
-  - **For const rawLine of text.split(/\r?\n/):**
+  - Sets `inPkg` to `false`.
+  - **For each `rawLine` in `text.split(/\r?\n/)`:**
     - Calls `rawLine.replace(/#.*$/, "").trim()` (as `line`).
-    - If `line` is missing or false, reads `continue;`.
-    - **If** `line.startsWith("[")`:
+    - If `line` is missing or false, skips to the next iteration.
+    - **If** `line` starts with `"["`:
       - Updates `inPkg = /^\[package\]$/i.test(line)`.
-      - Reads `continue;`.
-    - If `inPkg` is missing or false, reads `continue;`.
+      - Skips to the next iteration.
+    - If `inPkg` is missing or false, skips to the next iteration.
     - Calls `/^name\s*=\s*["']([^"']+)["']/.exec(line)` (as `match`).
     - If `match?.[1]?.trim()`, returns the result of `match[1].trim()`.
   **On failure:** handles it with ``.
@@ -1826,7 +1826,7 @@ Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file.
 
 Read `[package] name` from a Cargo.toml file, normalized to Rust's underscore crate identifier.
 
-*Takes `cargoTomlPath: string`; returns `string | undefined`.*
+*Takes `cargoTomlPath` (`string`); returns `string | undefined`.*
 
 Returns the result of `readRawCargoPackageName(cargoTomlPath)?.replaceAll("-", "_")`.
 
@@ -1836,140 +1836,140 @@ Returns the result of `readRawCargoPackageName(cargoTomlPath)?.replaceAll("-", "
 
 Discover Cargo workspace member relative directories under `ownerRoot` (expanding globs and excludes safely).
 
-*Takes `ownerRoot: string`, `options: { readonly excludeDirs?: ReadonlySet<string>; r…`; returns `string[]`.*
+*Takes `ownerRoot` (`string`) and optional `options` (`{ readonly excludeDirs?: ReadonlySet<string>; readonly dirP…`); returns `string[]`.*
 
-- Computes `cargoPath` as `options?.manifestPath ?? path.join(ownerRoot, "Cargo.toml")`.
+- Sets `cargoPath` to `options?.manifestPath ?? path.join(ownerRoot, "Cargo.toml")`.
 - Returns `[]` if `!fs.existsSync(cargoPath)`.
-- Computes `cargoText` as `undefined`.
+- Sets `cargoText` to `undefined`.
 - Tries to updates `cargoText = fs.readFileSync(cargoPath, "utf8")`; if that fails, returns `[]`.
 - Calls `parseTomlStringArray(cargoText, /^\[workspace\]$/i, "members")` — Parse a TOML string array value (e.g. `members = [...]`) under a matching `[section]`. (as `members`).
 - Returns `[]` if `members` is empty.
-- Computes `normRel` as `(rel: string) => rel.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace…`.
-- Computes `excluded` as `new Set<string>()`.
-- **For const rawEx of parseTomlStringArray(cargoText, /^\[workspace\]$/…:**
+- Sets `normRel` to `(rel: string) => rel.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace…`.
+- Sets `excluded` to `new Set<string>()`.
+- **For each `rawEx` in `parseTomlStringArray(cargoText, /^\[workspace\]$/i, "exclud…`:**
   - Calls `normRel(rawEx)` (as `normEx`).
   - If `normEx`, calls `excluded.add(normEx)`.
-  - **For const hit of expandWorkspacePattern(ownerRoot, rawEx):**
+  - **For each `hit` in `expandWorkspacePattern(ownerRoot, rawEx)`:**
     - Calls `excluded.add(hit)`.
-- Computes `dirPrefix` as `options?.dirPrefix ?? ""`.
-- Computes `excludeDirs` as `options?.excludeDirs`.
-- Computes `skipWithSpec` as `options?.skipWithSpec ?? false`.
-- Computes `includeGen` as `options?.includeGen ?? false`.
-- Computes `requireCargoToml` as `options?.requireCargoToml ?? false`.
+- Sets `dirPrefix` to `options?.dirPrefix ?? ""`.
+- Sets `excludeDirs` to `options?.excludeDirs`.
+- Sets `skipWithSpec` to `options?.skipWithSpec ?? false`.
+- Sets `includeGen` to `options?.includeGen ?? false`.
+- Sets `requireCargoToml` to `options?.requireCargoToml ?? false`.
 - Calls `path.resolve(ownerRoot)` (as `rootAbs`).
-- Computes `out` as `[]`.
-- Computes `addCandidate` as `(norm: string, fromGlob: boolean): void => { if (!norm || (!includeGen && norm === …`.
-- **For const rawPattern of members:**
+- Sets `out` to `[]`.
+- Sets `addCandidate` to `(norm: string, fromGlob: boolean): void => { if (!norm || (!includeGen && norm === …`.
+- **For each `rawPattern` in `members`:**
   - Calls `rawPattern.includes("*")` (as `fromGlob`).
-  - **For const hit of expandWorkspacePattern(ownerRoot, rawPattern):**
+  - **For each `hit` in `expandWorkspacePattern(ownerRoot, rawPattern)`:**
     - Calls `addCandidate(hit, fromGlob)`.
 - Returns the result of `[...new Set(out)].sort()`.
 
 *Source: [util.ts:1822–1878](../../../../packages/vibestack/src/util.ts#L1822-L1878)*
 
-### `findCodeBraceBlockEnd(lines, startIdx, ext)`
+### `findCodeBraceBlockEnd(lines, startIdx, ext?)`
 
 Find the 1-based closing line of a `{ ... }` block starting at 0-based `startIdx`, ignoring strings and comments.
 
-*Takes `lines: readonly string[]`, `startIdx: number`, `ext: string`; returns `number`.*
+*Takes `lines` (`readonly string[]`), `startIdx` (`number`), and optional `ext` (`string`); returns `number`.*
 
-- Computes `depth` as `0`.
-- Computes `opened` as `false`.
-- Computes `blockCommentDepth` as `0`.
-- Computes `inTripleQuote` as `false`.
-- Computes `rawHashes` as `-1`.
-- Computes `isRust` as `ext === ".rs"`.
-- Computes `supportsTriple` as `ext === ".swift" || ext === ".kt" || ext === ".java"`.
+- Sets `depth` to `0`.
+- Sets `opened` to `false`.
+- Sets `blockCommentDepth` to `0`.
+- Sets `inTripleQuote` to `false`.
+- Sets `rawHashes` to `-1`.
+- Sets `isRust` to `ext === ".rs"`.
+- Sets `supportsTriple` to `ext === ".swift" || ext === ".kt" || ext === ".java"`.
 - **For let i = startIdx; i < lines.length; i += 1:**
-  - Computes `line` as `lines[i]`.
-  - Computes `k` as `0`.
+  - Sets `line` to `lines[i]`.
+  - Sets `k` to `0`.
   - **For k < line.length:**
-    - Computes `ch` as `line[k]`.
-    - Computes `next` as `line[k + 1]`.
+    - Sets `ch` to `line[k]`.
+    - Sets `next` to `line[k + 1]`.
     - **If** `blockCommentDepth` exceeds `0`:
       - **If** `isRust` and `ch` is "/" and `next` is "*":
         - Updates `blockCommentDepth += 1`.
         - Updates `k += 2`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
       - **If** `ch` is "*" and `next` is "/":
         - Updates `blockCommentDepth -= 1`.
         - Updates `k += 2`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
       - Updates `k += 1`.
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - **If** `rawHashes` is at least `0`:
       - **If** `ch` is '"':
-        - Computes `matched` as `0`.
+        - Sets `matched` to `0`.
         - **For matched < rawHashes && line[k + 1 + matched] === "#":**
           - Updates `matched += 1`.
         - **If** `matched` is `rawHashes`:
           - Updates `rawHashes = -1`.
           - Updates `k += 1 + rawHashes`.
-          - Reads `continue;`.
+          - Skips to the next iteration.
       - Updates `k += 1`.
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - **If** `inTripleQuote`:
       - **If** `ch` is '"' and `next` is '"' and `line[k + 2]` is '"':
         - Updates `inTripleQuote = false`.
         - Updates `k += 3`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
       - Updates `k += 1`.
-      - Reads `continue;`.
-    - If `ch` is "/" and `next` is "/", reads `break;`.
+      - Skips to the next iteration.
+    - If `ch` is "/" and `next` is "/", exits the loop.
     - **If** `ch` is "/" and `next` is "*":
       - Updates `blockCommentDepth = 1`.
       - Updates `k += 2`.
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - **If** `supportsTriple` and `ch` is '"' and `next` is '"' and `line[k + 2]` is '"':
       - Updates `inTripleQuote = true`.
       - Updates `k += 3`.
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - **If** `isRust` and `ch` is "r" or `ch` is "b" and `next` is "r":
-      - Computes `prefixLen` as `ch === "b" ? 2 : 1`.
-      - Computes `prev` as `k > 0 ? line[k - 1]! : " "`.
+      - Sets `prefixLen` to `2` when `ch` is "b", otherwise `1`.
+      - Sets `prev` to `line[k - 1]!` when `k` exceeds `0`, otherwise `" "`.
       - **If** `!/[A-Za-z0-9_]/.test(prev)`:
-        - Computes `h` as `0`.
+        - Sets `h` to `0`.
         - **For line[k + prefixLen + h] === "#":**
           - Updates `h += 1`.
         - **If** `line[k + prefixLen + h]` is '"':
           - Updates `rawHashes = h`.
           - Updates `k += prefixLen + h + 1`.
-          - Reads `continue;`.
+          - Skips to the next iteration.
     - **If** `ch` is '"':
       - Updates `k += 1`.
       - **For k < line.length:**
         - **If** `line[k]` is "\\":
           - Updates `k += 2`.
-          - Reads `continue;`.
+          - Skips to the next iteration.
         - **If** `line[k]` is '"':
           - Updates `k += 1`.
-          - Reads `break;`.
+          - Exits the loop.
         - Updates `k += 1`.
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - **If** `ch` is "'":
       - **If** `isRust`:
         - **If** `next` is "\\" and `k + 2` is below `line.length`:
-          - Computes `end` as `k + 3`.
+          - Sets `end` to `k + 3`.
           - **For end < line.length && line[end] !== "'" && end - k < 12:**
             - Updates `end += 1`.
           - **If** `line[end]` is "'":
             - Updates `k = end + 1`.
-            - Reads `continue;`.
+            - Skips to the next iteration.
         - **Otherwise:**
           - **If** `next` is present and `next` is not "'" and `line[k + 2]` is "'":
             - Updates `k += 3`.
-            - Reads `continue;`.
+            - Skips to the next iteration.
       - **Otherwise:**
         - Updates `k += 1`.
         - **For k < line.length:**
           - **If** `line[k]` is "\\":
             - Updates `k += 2`.
-            - Reads `continue;`.
+            - Skips to the next iteration.
           - **If** `line[k]` is "'":
             - Updates `k += 1`.
-            - Reads `break;`.
+            - Exits the loop.
           - Updates `k += 1`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
     - **If** `ch` is "{":
       - Updates `depth += 1`.
       - Updates `opened = true`.
@@ -1982,39 +1982,39 @@ Find the 1-based closing line of a `{ ... }` block starting at 0-based `startIdx
 
 *Source: [util.ts:1881–1989](../../../../packages/vibestack/src/util.ts#L1881-L1989)*
 
-### `scanRustTestFns(lines, code)`
+### `scanRustTestFns(lines, code?)`
 
-*Takes `lines: readonly string[]`, `code: readonly string[]`; returns `RustTestSpan[]`.*
+*Takes `lines` (`readonly string[]`) and optional `code` (`readonly string[]`); returns `RustTestSpan[]`.*
 
-- Computes `fns` as `[]`.
-- Computes `disabled` as `/#\s*\[\s*(?:ignore\b|cfg_attr\s*\(\s*test\s*,\s*ignore\b|cfg\s*\(\s*(?:any\s*\(\s*…`.
+- Sets `fns` to `[]`.
+- Sets `disabled` to `/#\s*\[\s*(?:ignore\b|cfg_attr\s*\(\s*test\s*,\s*ignore\b|cfg\s*\(\s*(?:any\s*\(\s*…`.
 - Calls `code.join("\n")` (as `source`).
-- Computes `annotated` as `/(?:^|(?<=\{))[ \t]*((?:#\s*!?\s*\[(?:[^[\]]|\[[^\]]*\])*\]\s*)+)(?:pub(?:\([^)]*\)…`.
-- Computes `line` as `1`.
-- Computes `offset` as `0`.
-- **For const match of source.matchAll(annotated):**
-  - Computes `attrs` as `match[1]`.
-  - If `!/#\s*\[\s*(?:\w+\s*::\s*)*(?:test|rstest|proptest)\b/.test(attrs)`, reads `continue;`.
+- Sets `annotated` to `/(?:^|(?<=\{))[ \t]*((?:#\s*!?\s*\[(?:[^[\]]|\[[^\]]*\])*\]\s*)+)(?:pub(?:\([^)]*\)…`.
+- Sets `line` to `1`.
+- Sets `offset` to `0`.
+- **For each `match` in `source.matchAll(annotated)`:**
+  - Sets `attrs` to `match[1]`.
+  - If `!/#\s*\[\s*(?:\w+\s*::\s*)*(?:test|rstest|proptest)\b/.test(attrs)`, skips to the next iteration.
   - **For offset < match.index:**
     - If `source[offset++]` is "\n", increments `line`.
-  - Computes `startLine` as `line + attrs.split("\n").length - 1`.
+  - Sets `startLine` to `line + attrs.split("\n").length - 1`.
   - Calls `findCodeBraceBlockEnd(code, startLine - 1, ".rs")` — Find the 1-based closing line of a `{ ... }` block starting at 0-based `startIdx`, ignoring strings and comments. (as `endLine`).
   - Calls `code.slice(startLine - 1, endLine).join("").replace(/^.*?\bfn\s+/, "")` (as `fn`).
   - Calls `fn.slice(fn.indexOf("{") + 1, fn.lastIndexOf("}")).replace(/\s+/g, "")` (as `body`).
-  - Computes `inactive` as `disabled.test(attrs) || /^(?:return)?(?:Ok\(\(\)\)|\(\)|assert!\(true\)|todo!\(\)|u…`.
-  - Calls `fns.push({ name: match[2]!, startLine, attrLine: line, endLine, ...(inactive ? { inacti…`.
+  - Sets `inactive` to `disabled.test(attrs) || /^(?:return)?(?:Ok\(\(\)\)|\(\)|assert!\(true\)|todo!\(\)|u…`.
+  - Appends `{ name: match[2]!, startLine, attrLine: line, endLine, ...(…` to `fns`.
 - Returns `fns` if `fns.length` is missing or false.
 - **For let i = code.length - 1; i >= 0; i--:**
   - Calls `/^\s*(?:#\s*\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*\{/.exec(code[i]!)` (as `mod`).
-  - If `mod` is missing or false and `!/^\s*(?:\w+::)*proptest!\s*\{/.test(code[i]!)`, reads `continue;`.
+  - If `mod` is missing or false and `!/^\s*(?:\w+::)*proptest!\s*\{/.test(code[i]!)`, skips to the next iteration.
   - Calls `findCodeBraceBlockEnd(code, i, ".rs")` — Find the 1-based closing line of a `{ ... }` block starting at 0-based `startIdx`, ignoring strings and comments. (as `end`).
   - Calls `fns.filter((f) => f.startLine > i && f.startLine <= end)` (as `members`).
   - **If** `mod`:
-    - Computes `first` as `i`.
+    - Sets `first` to `i`.
     - **For first > 0 && /^\s*(?:#\s*\[[^\]]*\]\s*)?$/.test(code[first …:**
       - Decrements `first`.
     - Calls `disabled.test([...code.slice(first, i), mod[0]].join("\n"))` (as `skipped`).
-    - **For const member of members:**
+    - **For each `member` in `members`:**
       - Updates `member.name = mod[1]! + "::" + member.name`.
       - If `skipped`, updates `member.inactive = true`.
   - **Otherwise:**

@@ -14,9 +14,9 @@ What one line of a spec is: a story or rule heading, a fence that opens or close
 
 Every line of a spec with what it is. A fence of any kind (``` or ~~~, of any length) closes only with a fence of the same character at least as long and nothing after it; `##` and `###` inside a fence are not headings.
 
-*Takes `text: string`; returns `{ text: string; kind: LineKind; }[]`.*
+*Takes `text` (`string`); returns `{ text: string; kind: LineKind; }[]`.*
 
-Computes `fence` as `undefined`, then returns the result of `text.split("\n").map((text) => { const marker = text.match(/^\s*(`{3,}|~{3,})(.*)$/); i…`.
+Sets `fence` to `undefined`, then returns the result of `text.split("\n").map((text) => { const marker = text.match(/^\s*(`{3,}|~{3,})(.*)$/); i…`.
 
 *Source: [scan.ts:10–25](../../../../packages/vibestack/src/scan.ts#L10-L25)*
 
@@ -24,10 +24,10 @@ Computes `fence` as `undefined`, then returns the result of `text.split("\n").ma
 
 `text` with `\r\n` read as `\n`, or a refusal naming the file and line if it holds NUL or a line break other than `\n`. Quint, TypeScript, Dafny and these tools do not all agree on where a line ends at `\r`, `\v`, `\f`, U+0085, U+2028 or U+2029, so a reviewer could see lines that differ from what a compiler reads, and prose could end a comment early. No source needs NUL.
 
-*Takes `file: string`, `text: string`; returns `string`.*
+*Takes `file` (`string`) and `text` (`string`); returns `string`.*
 
 - Calls `text.replace(/\r\n/g, "\n")` (as `plain`).
-- Computes `lineOf` as `(at: number) => plain.slice(0, at).split("\n").length`.
+- Sets `lineOf` to `(at: number) => plain.slice(0, at).split("\n").length`.
 - Calls `plain.indexOf("\0")` (as `nul`).
 - Throws `Error` if `nul` is at least `0`.
 - Calls `plain.search(/[\r\v\f\u0085\u2028\u2029]/)` (as `odd`).

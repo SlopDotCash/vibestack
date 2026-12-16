@@ -8,7 +8,7 @@
 
 Display a package.json script with `pnpm ` and a full configured `studio.dev` command as-is.
 
-*Takes `script: string`; returns `string`.*
+*Takes `script` (`string`); returns `string`.*
 
 Calls `script.trim()` (as `trimmed`), then returns `/[\s=/]/.test(trimmed) ? trimmed : `pnpm ${trimmed}``.
 
@@ -18,9 +18,9 @@ Calls `script.trim()` (as `trimmed`), then returns `/[\s=/]/.test(trimmed) ? tri
 
 Whether Studio should request `/api/components` for `snap` (false for non-React repos or projects known to lack a catalog).
 
-*Takes `snap: Snapshot`; returns `boolean`.*
+*Takes `snap` (`Snapshot`); returns `boolean`.*
 
-- Computes `projectId` as `snap.project.id`.
+- Sets `projectId` to `snap.project.id`.
 - **If** `Object.values(snap.graphs).some((graph) => graph.components.length > 0)`:
   - Removes `projectId` from `missingComponentsProjects`.
   - Returns `true`.
@@ -35,7 +35,7 @@ Whether Studio should request `/api/components` for `snap` (false for non-React 
 
 Remember that `projectId` returned 404 for `/api/components` so later refreshes do not re-poll it.
 
-*Takes `projectId: string`.*
+*Takes `projectId` (`string`).*
 
 Calls `missingComponentsProjects.add(projectId)`.
 

@@ -5,13 +5,13 @@
 ## Types & Contracts
 
 - **`ExplorePlan`** *(interface)* — readonly `owner: ResolvedOwnerConfig`, readonly `isTsLike: boolean`, readonly `page: string`, readonly `specFile?: string`, readonly `command?: string`, readonly `script?: "start" | "dev"`, readonly `url?: string`, readonly `readyPath?: string` · [explore.ts:33–42](../../../../packages/vibestack/src/explore.ts#L33-L42)
-- **`Explored`** *(type)* — | { kind: "held"; actions: number } | { kind: "broke"; properties: string[]; report: string } | { kind: "diverged"; out… · [explore.ts:44–48](../../../../packages/vibestack/src/explore.ts#L44-L48)
+- **`Explored`** *(type)* — { kind: "held"; actions: number } | { kind: "broke"; properties: string[]; report: string } | { kind: "diverged"; output: string } | { kind: "failed"; why: string; output: string } · [explore.ts:44–48](../../../../packages/vibestack/src/explore.ts#L44-L48)
 
 ## Behavior
 
 ### `pageOf(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
 Returns `fs.existsSync(path.join(root, "index.html")) ? "index.html" : filesUnder(root, "src").fin…`.
 
@@ -21,7 +21,7 @@ Returns `fs.existsSync(path.join(root, "index.html")) ? "index.html" : filesUnde
 
 A package's files that only its checks or tooling read: tests, docs, lint/test configs, stories, drivers, traces, counterexamples, contracts, proofs and spec/.
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
 Returns `isTestFile(file) || /^(?:vitest|eslint|knip|stylelint|playwright)\.(?:config|workspace)\.…`.
 
@@ -29,7 +29,7 @@ Returns `isTestFile(file) || /^(?:vitest|eslint|knip|stylelint|playwright)\.(?:c
 
 ### `isFile(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 - Tries to returns the result of `fs.statSync(file).isFile()`; if that fails, returns `false`.
 
@@ -39,31 +39,31 @@ Returns `isTestFile(file) || /^(?:vitest|eslint|knip|stylelint|playwright)\.(?:c
 
 The workspace package `name` as seen from `from`: its directory, or nothing for a package installed from a registry or not installed.
 
-*Takes `realPath: (target: string) => string`; returns `{ lookup: (from: string, name: string) => string | undefined; indexAncestors: (startDir: string) => void; couldExist: (name: string) => boolean; }`.*
+*Takes `realPath` (`(target: string) => string`); returns `{ lookup: (from: string, name: string) => string | undefined; indexAncestors: (startDir: string) => void; couldExist: (name: string) => boolean; }`.*
 
-- Computes `dirEntries` as `new Map<string, Set<string> | null>()`.
-- Computes `scopeEntries` as `new Map<string, Set<string> | null>()`.
-- Computes `indexedAncestors` as `new Set<string>()`.
-- Computes `knownTop` as `new Set<string>()`.
-- Computes `knownScoped` as `new Set<string>()`.
-- Computes `resolvedEntry` as `new Map<string, string | null>()`.
-- Computes `readDirSet` as `(dir: string, cache: Map<string, Set<string> | null>) => { let entries = cache.get(…`.
-- Computes `indexAncestors` as `(startDir: string) => { for (let dir = startDir; ; dir = path.dirname(dir)) { if (i…`.
-- Computes `couldExist` as `(name: string) => (name.startsWith("@") ? knownScoped.has(name) : knownTop.has(name…`.
-- Computes `hasEntry` as `(dir: string, name: string): boolean => { const nm = path.join(dir, "node_modules")…`.
-- Computes `lookup` as `(from: string, name: string): string | undefined => { const startDir = path.dirname…`.
+- Sets `dirEntries` to `new Map<string, Set<string> | null>()`.
+- Sets `scopeEntries` to `new Map<string, Set<string> | null>()`.
+- Sets `indexedAncestors` to `new Set<string>()`.
+- Sets `knownTop` to `new Set<string>()`.
+- Sets `knownScoped` to `new Set<string>()`.
+- Sets `resolvedEntry` to `new Map<string, string | null>()`.
+- Sets `readDirSet` to `(dir: string, cache: Map<string, Set<string> | null>) => { let entries = cache.get(…`.
+- Sets `indexAncestors` to `(startDir: string) => { for (let dir = startDir; ; dir = path.dirname(dir)) { if (i…`.
+- Sets `couldExist` to `(name: string) => (name.startsWith("@") ? knownScoped.has(name) : knownTop.has(name…`.
+- Sets `hasEntry` to `(dir: string, name: string): boolean => { const nm = path.join(dir, "node_modules")…`.
+- Sets `lookup` to `(from: string, name: string): string | undefined => { const startDir = path.dirname…`.
 - Returns `{ lookup, indexAncestors, couldExist }`.
 
 *Source: [explore.ts:69–139](../../../../packages/vibestack/src/explore.ts#L69-L139)*
 
 ### `offered(dir, subpath?)`
 
-*Takes `dir: string`, `subpath: string`; returns `string[]`.*
+*Takes `dir` (`string`) and optional `subpath` (`string`); returns `string[]`.*
 
 - Calls `manifest(dir)` (as `pkg`).
-- Computes `leaves` as `(value: unknown): string[] => typeof value === "string" ? [value] : value && typeof…`.
-- Computes `matchedExport` as `subpath && pkg.exports && typeof pkg.exports === "object" && !Array.isArray(pkg.exp…`.
-- Computes `entries` as `matchedExport !== undefined ? leaves(matchedExport) : leaves([pkg.exports, pkg.main…`.
+- Sets `leaves` to `[value]` when `(value: unknown): string[] => typeof value === "string"`, otherwise `value && typeof…`.
+- Sets `matchedExport` to `subpath && pkg.exports && typeof pkg.exports === "object" && !Array.isArray(pkg.exp…`.
+- Sets `entries` to `leaves(matchedExport)` when `matchedExport` is present, otherwise `leaves([pkg.exports, pkg.main…`.
 - If `entries.length` is missing or false, returns the result of `dependencyFiles(dir, (file) => !file.startsWith("spec/")).map((file) => path.join(dir, …`.
 - Returns the result of `entries.flatMap((entry) => { const wildcard = entry.indexOf("*"); if (wildcard === -1) …`.
 
@@ -73,15 +73,15 @@ The workspace package `name` as seen from `from`: its directory, or nothing for 
 
 The literal public base in Vite's exported configuration names a URL.
 
-*Takes `from: string`, `literal: RegExpMatchArray`; returns `boolean`.*
+*Takes `from` (`string`) and `literal` (`RegExpMatchArray`); returns `boolean`.*
 
 - Returns `false` if `literal.input` is missing or false.
 - Calls `tsApi()` (as `ts`).
 - Calls `ts.createSourceFile(from, literal.input, ts.ScriptTarget.Latest, false)` (as `source`).
-- Computes `exported` as `source.statements.find(ts.isExportAssignment)?.expression`.
-- Computes `config` as `exported`.
+- Sets `exported` to `source.statements.find(ts.isExportAssignment)?.expression`.
+- Sets `config` to `exported`.
 - **If** `exported` and `ts.isCallExpression(exported)` and `ts.isIdentifier(exported.expression)`:
-  - Computes `callee` as `exported.expression.text`.
+  - Sets `callee` to `exported.expression.text`.
   - Calls `source.statements.some((stmt) => { if (!ts.isImportDeclaration(stmt) || !ts.isStringLit…` (as `isViteConfig`).
   - If `isViteConfig`, updates `config = exported.arguments[0]`.
 - Returns `!!config && ts.isObjectLiteralExpression(config) && config.properties.some((prop) => ts.i…`.
@@ -92,109 +92,109 @@ The literal public base in Vite's exported configuration names a URL.
 
 What the page of the package at `root` reads, which its exploration is remembered under: the package's files but those only its checks read; each file its code or its scripts name by a path, and each directory, which Tailwind scans as text, where it lies in `project`, the project being checked, or in a package the page reads; what each workspace package its code imports, or its scripts run, offers; and, in turn, what those name, the generated modules it imports among them, or all of them where its code names none, as through an alias. A page that runs one of these tools may run any of them, as Studio's does, and reads the code of them all, as the stages do (cache.ts). An unbounded enclosing directory has no reusable fingerprint.
 
-*Takes `scripts: Readonly<Record<string, string>>`, `launch: { readonly script?: "start" | "dev"; readonly c…`; returns `string[]`.*
+*Takes `scripts` (`Readonly<Record<string, string>>`) and optional `launch` (`{ readonly script?: "start" | "dev"; readonly command?: str…`); returns `string[]`.*
 
 - If `launch` is missing or false or `launch.script` is missing or false and `launch.command` is missing or false, returns the result of `Object.values(scripts).map(String)`.
-- Computes `seen` as `new Set<string>()`.
-- Computes `bodies` as `[]`.
-- Computes `queue` as `[]`.
-- Computes `enqueue` as `(name: string) => { if (seen.has(name) || !Object.hasOwn(scripts, name)) return; se…`.
+- Sets `seen` to `new Set<string>()`.
+- Sets `bodies` to `[]`.
+- Sets `queue` to `[]`.
+- Sets `enqueue` to `(name: string) => { if (seen.has(name) || !Object.hasOwn(scripts, name)) return; se…`.
 - **If** `launch.script`:
   - Calls `enqueue(launch.script)`.
 - **Otherwise:**
   - **If** `launch.command`:
-    - Calls `bodies.push(launch.command)`.
-    - Calls `queue.push(launch.command)`.
+    - Appends `launch.command` to `bodies`.
+    - Appends `launch.command` to `queue`.
 - Calls `Object.keys(scripts)` (as `scriptNames`).
 - **For queue.length > 0:**
   - Calls `queue.pop()` (as `body`).
-  - **For const name of scriptNames:**
-    - If `seen` already contains `name`, reads `continue;`.
+  - **For each `name` in `scriptNames`:**
+    - If `seen` already contains `name`, skips to the next iteration.
     - Calls `name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")` (as `escaped`).
     - If `new RegExp(`(?:^|[\\s'"\`/(=,;])(?:run\\s+(?:-\\w+\\s+)*)?${escaped}(?:$|[\\s'"\`),;&|])`).test(body)`, calls `enqueue(name)`.
 - Returns `bodies`.
 
 *Source: [explore.ts:194–230](../../../../packages/vibestack/src/explore.ts#L194-L230)*
 
-### `pageInputsInfo(root, mode, project?, launch?)`
+### `pageInputsInfo(root, mode?, project?, launch?)`
 
-*Takes `root: string`, `mode: TestProfile`, `project: string`, `launch: { readonly script?: "start" | "dev"; readonly c…`; returns `{ fingerprint: string; runsTools: boolean; } | undefined`.*
+*Takes `root` (`string`), optional `mode` (`TestProfile`), optional `project` (`string`), and optional `launch` (`{ readonly script?: "start" | "dev"; readonly command?: str…`); returns `{ fingerprint: string; runsTools: boolean; } | undefined`.*
 
 - Calls `currentCheckMemo()` (as `memo`).
-- Computes `memoKey` as `memo ? `${path.resolve(root)}\0${mode}\0${project === undefined ? "" : path.resolve…`.
+- Sets `memoKey` to `memo ? `${path.resolve(root)}\0${mode}\0${project === undefined ? "" : path.resolve…`.
 - If `memoKey` and `memo!.pageInputs.has(memoKey)`, returns the result of `memo!.pageInputs.get(memoKey)`.
-- Computes `realCache` as `new Map<string, string>()`.
-- Computes `realPath` as `(target: string): string => { let resolved = realCache.get(target); if (resolved ==…`.
+- Sets `realCache` to `new Map<string, string>()`.
+- Sets `realPath` to `(target: string): string => { let resolved = realCache.get(target); if (resolved ==…`.
 - Calls `realPath(root)` (as `base`).
-- Computes `top` as `project === undefined ? undefined : realPath(project)`.
+- Sets `top` to `undefined` when `project` is missing, otherwise `realPath(project)`.
 - Calls `makeWorkspaceLookup(realPath)` — The workspace package `name` as seen from `from`: its directory, or nothing for a package installed from a registry or not installed. (as `{ lookup: workspacePackage, indexAncest…`).
 - Calls `indexAncestors(base)`.
-- Computes `fileKind` as `new Map<string, "file" | "dir" | "other">()`.
-- Computes `statKind` as `(target: string): "file" | "dir" | "other" => { let kind = fileKind.get(target); if…`.
-- Computes `checkFile` as `(file: string) => statKind(file) === "file"`.
-- Computes `checkDirectory` as `(dir: string) => statKind(dir) === "dir"`.
-- Computes `reads` as `new Map<string, boolean>()`.
-- Computes `readDigests` as `new Map<string, string>()`.
-- Computes `queue` as `[]`.
-- Computes `read` as `(file: string, runs: boolean) => { if (reads.has(file) && (reads.get(file) || !runs…`.
-- Computes `packages` as `new Set([base])`.
-- Computes `withinScope` as `(target: string) => top === undefined || [top, ...packages].some((dir) => { const r…`.
-- Computes `found` as `new Map<string, string | undefined>()`.
-- Computes `offeredKeys` as `new Set<string>()`.
-- Computes `offer` as `(dir: string, subpath?: string) => { const narrow = subpath && manifest(dir).name =…`.
-- Computes `complete` as `true`.
-- Computes `untrackedLinks` as `new Set<string>()`.
-- Computes `onSymlink` as `(file: string) => { untrackedLinks.add(path.join(base, file)); }`.
-- Computes `follow` as `(from: string, name: string, quoted?: RegExpMatchArray, allowBare = true) => { cons…`.
-- **For const file of packageFiles(base, (file) => !checkedOnly(file) &…:**
+- Sets `fileKind` to `new Map<string, "file" | "dir" | "other">()`.
+- Sets `statKind` to `(target: string): "file" | "dir" | "other" => { let kind = fileKind.get(target); if…`.
+- Sets `checkFile` to `(file: string) => statKind(file) === "file"`.
+- Sets `checkDirectory` to `(dir: string) => statKind(dir) === "dir"`.
+- Sets `reads` to `new Map<string, boolean>()`.
+- Sets `readDigests` to `new Map<string, string>()`.
+- Sets `queue` to `[]`.
+- Sets `read` to `(file: string, runs: boolean) => { if (reads.has(file) && (reads.get(file) || !runs…`.
+- Sets `packages` to `new Set([base])`.
+- Sets `withinScope` to `(target: string) => top === undefined || [top, ...packages].some((dir) => { const r…`.
+- Sets `found` to `new Map<string, string | undefined>()`.
+- Sets `offeredKeys` to `new Set<string>()`.
+- Sets `offer` to `(dir: string, subpath?: string) => { const narrow = subpath && manifest(dir).name =…`.
+- Sets `complete` to `true`.
+- Sets `untrackedLinks` to `new Set<string>()`.
+- Sets `onSymlink` to `(file: string) => { untrackedLinks.add(path.join(base, file)); }`.
+- Sets `follow` to `(from: string, name: string, quoted?: RegExpMatchArray, allowBare = true) => { cons…`.
+- **For each `file` in `packageFiles(base, (file) => !checkedOnly(file) && !file.st…`:**
   - Calls `read(path.join(base, file), true)`.
 - Calls `manifest(base)` (as `own`).
-- Computes `words` as `new Set(reachableScriptBodies(own.scripts ?? {}, launch).flatMap((script) => script…`.
-- **For const word of words:**
-  - If `word.startsWith("./")` or `word.startsWith("../")`, calls `follow(path.join(base, "package.json"), word)`.
-- **For const name of Object.keys({ ...own.dependencies, ...own.devDepe…:**
+- Sets `words` to `new Set(reachableScriptBodies(own.scripts ?? {}, launch).flatMap((script) => script…`.
+- **For each `word` in `words`:**
+  - If `word` starts with `"./"` or `word` starts with `"../"`, calls `follow(path.join(base, "package.json"), word)`.
+- **For each `name` in `Object.keys({ ...own.dependencies, ...own.devDependencies })`:**
   - Calls `workspacePackage(path.join(base, "package.json"), name)` (as `dir`).
-  - Computes `{ bin }` as `dir ? manifest(dir) : {}`.
+  - Sets `{ bin }` to `manifest(dir)` when `dir`, otherwise `{}`.
   - If `dir` and `(typeof bin === "string" ? [name.split("/").pop()!] : Object.keys(bin ?? {})).some((command) => words.has(command))`, calls `offer(dir)`.
-- Computes `tools` as `new Set(toolScripts().map((tool) => realPath(tool)))`.
+- Sets `tools` to `new Set(toolScripts().map((tool) => realPath(tool)))`.
 - Calls `otherToolBuild()` (as `other`).
-- Computes `built` as `other?.scripts ?? new Set<string>()`.
-- Computes `isRuntimeTool` as `(file: string) => RUNTIME_TOOL_RE.test(file.replaceAll("\\", "/"))`.
-- Computes `isTool` as `(file: string) => (tools.has(file) || built.has(file)) && !isRuntimeTool(file)`.
-- Computes `next` as `0`.
-- Computes `walk` as `() => { for (; complete && next < queue.length; next++) { const target = queue[next…`.
+- Sets `built` to `other?.scripts ?? new Set<string>()`.
+- Sets `isRuntimeTool` to `(file: string) => RUNTIME_TOOL_RE.test(file.replaceAll("\\", "/"))`.
+- Sets `isTool` to `(file: string) => (tools.has(file) || built.has(file)) && !isRuntimeTool(file)`.
+- Sets `next` to `0`.
+- Sets `walk` to `() => { for (; complete && next < queue.length; next++) { const target = queue[next…`.
 - Calls `walk()`.
 - **If** `complete` is missing or false:
   - If `memoKey`, saves `memoKey` in `memo!.pageInputs`.
   - Returns `undefined`.
 - Calls `path.join(base, "gen")` (as `gen`).
 - **If** `checkDirectory(gen)` and `![...reads.keys()].some((file) => path.dirname(file) === gen)`:
-  - **For const e of fs.readdirSync(gen, { withFileTypes: true }):**
-    - If `e.isFile()` and `!e.name.endsWith(".qnt")`, calls `read(path.join(gen, e.name), true)`.
+  - **For each `e` in `fs.readdirSync(gen, { withFileTypes: true })`:**
+    - If `e.isFile()` and `e.name` does not end with `".qnt"`, calls `read(path.join(gen, e.name), true)`.
   - Calls `walk()`.
 - **If** `complete` is missing or false or `untrackedLinks.size`:
   - If `memoKey`, saves `memoKey` in `memo!.pageInputs`.
   - Returns `undefined`.
 - Calls `[...built].some((tool) => !isRuntimeTool(tool) && reads.has(tool))` (as `runsBuilt`).
-- Computes `builtBytes` as `runsBuilt ? other!.digest() : undefined`.
+- Sets `builtBytes` to `other!.digest()` when `runsBuilt`, otherwise `undefined`.
 - **If** `runsBuilt` and `builtBytes` is missing:
   - If `memoKey`, saves `memoKey` in `memo!.pageInputs`.
   - Returns `undefined`.
-- Computes `runsTools` as `runsBuilt || [...tools].some((tool) => !isRuntimeTool(tool) && reads.has(tool))`.
+- Sets `runsTools` to `runsBuilt || [...tools].some((tool) => !isRuntimeTool(tool) && reads.has(tool))`.
 - Calls `createHash("sha256").update(JSON.stringify(["page-v3", pageEnvironment(), process.versi…` (as `hash`).
-- **For const [name, file] of [...reads.keys()].filter((file) => !isTool(file))…:**
+- **For each `[name, file]` in `[...reads.keys()].filter((file) => !isTool(file)).map((file…`:**
   - Calls `hash.update(`${name}\0${readDigests.get(file) ?? fileDigest(file)}\0`)`.
 - Calls `packageManager(root)` (as `{ lock }`).
 - If `lock`, calls `hash.update(lockSliceDigest(lock, [...packages]))`.
-- Computes `result` as `{ fingerprint: hash.digest("hex"), runsTools }`.
+- Sets `result` to `{ fingerprint: hash.digest("hex"), runsTools }`.
 - If `memoKey`, saves `memoKey` in `memo!.pageInputs`.
 - Returns `result`.
 
 *Source: [explore.ts:232–426](../../../../packages/vibestack/src/explore.ts#L232-L426)*
 
-### `pageInputs(root, mode, project?)`
+### `pageInputs(root, mode?, project?)`
 
-*Takes `root: string`, `mode: TestProfile`, `project: string`; returns `string | undefined`.*
+*Takes `root` (`string`), optional `mode` (`TestProfile`), and optional `project` (`string`); returns `string | undefined`.*
 
 Returns `pageInputsInfo(root, mode, project)?.fingerprint`.
 
@@ -204,22 +204,22 @@ Returns `pageInputsInfo(root, mode, project)?.fingerprint`.
 
 What a run of Bombadil found, from its exit status and what it printed: an exploration that took no action held nothing, and a replay that could not follow its trace has diverged from the page.
 
-*Takes `status: number`, `stdout: string`, `stderr: string`, `replay: boolean`; returns `Explored`.*
+*Takes `status` (`number`), `stdout` (`string`), `stderr` (`string`), and `replay` (`boolean`); returns `Explored`.*
 
 - Calls ``${stdout}\n${stderr}`.replace(COLOUR, "").split("\n")` (as `lines`).
 - Calls `lines.filter((l) => /^\d\d:\d\d\.\d{3} /.test(l))` (as `actions`).
 - Calls `lines.filter((l) => l.trim()).slice(-40).join("\n")` (as `tail`).
-- Computes `overlay` as `actions.filter((l) => /content: "[^"]*node_modules\/[^"]*:\d+:\d+"\)$/.test(l)).len…`.
+- Sets `overlay` to `actions.filter((l) => /content: "[^"]*node_modules\/[^"]*:\d+:\d+"\)$/.test(l)).len…`.
 - Returns `{ kind: "failed", why: "the page showed a build error, not the app: Bombadil clicked thro…` if `replay` is missing or false and `overlay` exceeds `0` and `overlay * 2` is at least `actions.length`.
 - Returns `{ kind: "held", actions: actions.length }` if `status` is `0` and `replay` or `actions.length`.
 - Returns `{ kind: "failed", why: "Bombadil took no action: Chrome took the whole time to start, or …` if `status` is `0`.
 - Calls `lines.flatMap((l) => l.match(/^(\S+) was violated:$/)?.slice(1) ?? [])` (as `properties`).
 - **If** `status` is `2` and `properties.length`:
-  - Calls `lines.findIndex((l) => /^\S+ was violated:$/.test(l))` (as `from`).
-  - Calls `lines.findIndex((l, i) => i > from && /^(?:Test|Reproduction) finished/.test(l))` (as `to`).
+  - Finds the index in `lines` ((l) => /^\S+ was violated:$/.test(l)) (as `from`).
+  - Finds the index in `lines` ((l, i) => i > from && /^(?:Test|Reproduction) finished/.tes…) (as `to`).
   - Calls `lines.slice(from, to < 0 ? undefined : to).join("\n").trim()` (as `violations`).
   - Calls `actions.slice(-15)` (as `last`).
-  - Computes `before` as `actions.length > last.length ? [`… ${actions.length - last.length} actions before t…`.
+  - Sets `before` to `actions.length > last.length ? [`… ${actions.length - last.length} actions before t…`.
   - Returns `{ kind: "broke", properties, report: [...before, ...last, ...last.length ? [""] : [], vio…`.
 - Returns `{ kind: "failed", why: `Bombadil found no Chromium: run \`${vibestackCommand("doctor --in…` if `/failed to locate chromium/.test(tail)`.
 - Returns `{ kind: "diverged", output: tail }` if `replay` and `/reproduction and original test diverged!/.test(tail)`.
@@ -231,40 +231,40 @@ What a run of Bombadil found, from its exit status and what it printed: an explo
 
 *Returns `"@antithesishq/bombadil is not installed (add it to devDependencies to enable browser exploration)"`.*
 
-Computes `MISSING_BOMBADIL_MESSAGE` as `"@antithesishq/bombadil is not installed (add it to devDependencies to enable brows…`.
+Sets `MISSING_BOMBADIL_MESSAGE` to `"@antithesishq/bombadil is not installed (add it to devDependencies to enable brows…`.
 
 *Source: [explore.ts:460–461](../../../../packages/vibestack/src/explore.ts#L460-L461)*
 
-### `findBombadilBin(ownerDir, projectDir)`
+### `findBombadilBin(ownerDir, projectDir?)`
 
-*Takes `ownerDir: string`, `projectDir: string`; returns `string | undefined`.*
+*Takes `ownerDir` (`string`) and optional `projectDir` (`string`); returns `string | undefined`.*
 
 Returns `findBin("bombadil", ownerDir) ?? (projectDir !== ownerDir ? findBin("bombadil", projectDi…`.
 
 *Source: [explore.ts:463–467](../../../../packages/vibestack/src/explore.ts#L463-L467)*
 
-### `resolveExplorePlan(directory, checking, ownerOverride?)`
+### `resolveExplorePlan(directory, checking?, ownerOverride?)`
 
-*Takes `directory: string`, `checking: string`, `ownerOverride: ResolvedOwnerConfig`; returns `ExplorePlan | undefined`.*
+*Takes `directory` (`string`), optional `checking` (`string`), and optional `ownerOverride` (`ResolvedOwnerConfig`); returns `ExplorePlan | undefined`.*
 
 - Calls `path.resolve(directory)` (as `ownerDir`).
 - Calls `path.resolve(checking)` (as `projectDir`).
-- Computes `owner` as `undefined`.
+- Sets `owner` to `undefined`.
 - **If** `ownerOverride`:
   - Updates `owner = ownerOverride`.
 - **Otherwise:**
   - Calls `path.relative(projectDir, ownerDir).split(path.sep).join("/")` (as `rel`).
-  - Computes `within` as `rel !== ".." && !rel.startsWith("../") && !path.isAbsolute(rel)`.
+  - Sets `within` to `rel !== ".." && !rel.startsWith("../") && !path.isAbsolute(rel)`.
   - Updates `owner = within ? ownerConfigFor(projectDir, rel === "." ? "" : rel)…`.
-- Computes `isTsLike` as `owner.lang === "vibelang" || owner.lang === "ts"`.
-- Computes `exploreCfg` as `owner.explore`.
-- Computes `studioDev` as `undefined`.
+- Sets `isTsLike` to `owner.lang === "vibelang" || owner.lang === "ts"`.
+- Sets `exploreCfg` to `owner.explore`.
+- Sets `studioDev` to `undefined`.
 - Tries to updates `studioDev = loadConfig(projectDir).studio.dev`; if that fails, updates `studioDev = undefined`.
-- Computes `page` as `exploreCfg?.page ?? pageOf(ownerDir) ?? (!isTsLike ? NON_TS_PAGE_CANDIDATES.find((c…`.
+- Sets `page` to `exploreCfg?.page ?? pageOf(ownerDir) ?? (!isTsLike ? NON_TS_PAGE_CANDIDATES.find((c…`.
 - Returns `undefined` if `page` is missing or false.
-- Computes `specFile` as `exploreCfg?.spec ?? (isFile(path.join(ownerDir, SPECIFICATION)) ? SPECIFICATION : i…`.
-- Computes `script` as `undefined`.
-- Computes `command` as `undefined`.
+- Sets `specFile` to `exploreCfg?.spec ?? (isFile(path.join(ownerDir, SPECIFICATION)) ? SPECIFICATION : i…`.
+- Sets `script` to `undefined`.
+- Sets `command` to `undefined`.
 - **If** `exploreCfg?.command`:
   - Updates `command = exploreCfg.command`.
 - **Otherwise:**
@@ -280,7 +280,7 @@ Returns `findBin("bombadil", ownerDir) ?? (projectDir !== ownerDir ? findBin("bo
 
 ### `isExploreExcludedPath(relPosix)`
 
-*Takes `relPosix: string`; returns `boolean`.*
+*Takes `relPosix` (`string`); returns `boolean`.*
 
 Calls `relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")` (as `norm`), then returns `/(?:^|\/)tests\/.*\.rs$/.test(norm) || /(?:^|\/)bin\/driver[^/]*\.rs$/.test(norm) || /(?:…`.
 
@@ -288,44 +288,44 @@ Calls `relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")` (as `norm`), th
 
 ### `nonTsExploreInputs(ownerDir, plan, mode)`
 
-*Takes `ownerDir: string`, `plan: ExplorePlan`, `mode: TestProfile`; returns `string | undefined`.*
+*Takes `ownerDir` (`string`), `plan` (`ExplorePlan`), and `mode` (`TestProfile`); returns `string | undefined`.*
 
 - Calls `getTarget(plan.owner.lang)` (as `backend`).
 - Calls `backend?.exploreFingerprint?.(ownerDir, mode)` (as `compiled`).
 - Returns `undefined` if `backend?.exploreFingerprint` or `plan.owner.lang` is "rust" and `compiled` is missing or false.
-- Computes `skipDirs` as `new Set<string>([...EXPLORE_SKIP_DIRS, ...(backend?.ignoreDirs ?? [])])`.
-- Computes `manifests` as `new Set<string>([ ...EXPLORE_MANIFEST_NAMES, ...(backend?.manifestFiles ?? []), ...…`.
-- Computes `exts` as `new Set<string>([ ".rs", ".py", ".pyi", ".sol", ".swift", ".kt", ".html", ".htm", "…`.
+- Sets `skipDirs` to `new Set<string>([...EXPLORE_SKIP_DIRS, ...(backend?.ignoreDirs ?? [])])`.
+- Sets `manifests` to `new Set<string>([ ...EXPLORE_MANIFEST_NAMES, ...(backend?.manifestFiles ?? []), ...…`.
+- Sets `exts` to `new Set<string>([ ".rs", ".py", ".pyi", ".sol", ".swift", ".kt", ".html", ".htm", "…`.
 - Calls `createHash("sha256").update(JSON.stringify([ "explore-polyglot-v3", compiled, targetEnv…` (as `hash`).
-- Computes `files` as `new Set<string>()`.
-- Computes `linked` as `false`.
+- Sets `files` to `new Set<string>()`.
+- Sets `linked` to `false`.
 - Calls `collectOwnerFiles( ownerDir, skipDirs, (name) => manifests.has(name) || exts.has(path.e…` (as `collected`).
 - Returns `undefined` if `linked`.
-- **For const abs of collected:**
+- **For each `abs` in `collected`:**
   - Calls `path.relative(ownerDir, abs).split(path.sep).join("/")` (as `rel`).
-  - If `isExploreExcludedPath(rel)`, reads `continue;`.
+  - If `isExploreExcludedPath(rel)`, skips to the next iteration.
   - Calls `files.add(abs)`.
 - **If** `plan.specFile`:
   - Calls `path.join(ownerDir, plan.specFile)` (as `absSpec`).
   - If `isFile(absSpec)`, calls `files.add(absSpec)`.
-- **If** `plan.page` and `!/^https?:\/\//.test(plan.page)` and `!plan.page.startsWith("/")`:
+- **If** `plan.page` and `!/^https?:\/\//.test(plan.page)` and `plan.page` does not start with `"/"`:
   - Calls `path.join(ownerDir, plan.page)` (as `absPage`).
   - **If** `isFile(absPage)`:
     - Calls `files.add(absPage)`.
     - Calls `path.dirname(absPage)` (as `pageDir`).
     - Calls `path.relative(ownerDir, pageDir).split(path.sep).join("/")` (as `relPageDir`).
-    - **If** `relPageDir` and `relPageDir` is not "." and `!relPageDir.startsWith("..")`:
-      - **For const rel of filesUnder(ownerDir, relPageDir):**
+    - **If** `relPageDir` and `relPageDir` is not "." and `relPageDir` does not start with `".."`:
+      - **For each `rel` in `filesUnder(ownerDir, relPageDir)`:**
         - Calls `path.join(ownerDir, rel)` (as `abs`).
         - If `isFile(abs)`, calls `files.add(abs)`.
-- **For const sub of ["static", "templates", "public", "web"]:**
+- **For each `sub` in `["static", "templates", "public", "web"]`:**
   - Calls `path.join(ownerDir, sub)` (as `subDir`).
   - **If** `fs.statSync(subDir, { throwIfNoEntry: false })?.isDirectory()`:
-    - **For const rel of filesUnder(ownerDir, sub):**
+    - **For each `rel` in `filesUnder(ownerDir, sub)`:**
       - Calls `path.join(ownerDir, rel)` (as `abs`).
       - If `isFile(abs)`, calls `files.add(abs)`.
 - Returns `undefined` if `files.size` is missing or false.
-- **For const file of [...files].sort():**
+- **For each `file` in `[...files].sort()`:**
   - Calls `hash.update(`${path.relative(ownerDir, file).split(path.sep).join("/")}\0${fileDigest(f…`.
 - Returns the result of `hash.digest("hex")`.
 
@@ -335,12 +335,12 @@ Calls `relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")` (as `norm`), th
 
 One `bombadil browser test` of `origin`: a bounded exploration, or the replay of a saved trace.
 
-*Takes `root: string`, `bombadilExe: string`, `origin: string`, `how: { seconds: number } | { reproduce: string }`, `output: string`, `tmpDir: string`, `specFile: string`, `signal: AbortSignal`; asynchronously returns `Promise<Explored>`.*
+*Takes `root` (`string`), `bombadilExe` (`string`), `origin` (`string`), `how` (`{ seconds: number } | { reproduce: string }`), `output` (`string`), `tmpDir` (`string`), optional `specFile` (`string`), and optional `signal` (`AbortSignal`); asynchronously returns `Promise<Explored>`.*
 
 - Returns `{ kind: "failed", why: "aborted", output: "" }` if `signal?.aborted`.
-- Computes `specification` as `specFile && fs.existsSync(path.join(root, specFile)) ? [specFile] : []`.
-- Computes `args` as `["browser", "test", origin, ...specification, "--headless", "--no-sandbox", "--inst…`.
-- Computes `browser` as `undefined`.
+- Sets `specification` to `[specFile]` when `specFile` and `fs.existsSync(path.join(root, specFile))`, otherwise `[]`.
+- Sets `args` to `["browser", "test", origin, ...specification, "--headless", "--no-sandbox", "--inst…`.
+- Sets `browser` to `undefined`.
 - Tries to updates `browser = await chromiumForExplore()`; if that fails, returns `{ kind: "failed", why: error instanceof Error ? error.message : String(error), output: ""…`.
 - Returns `{ kind: "failed", why: "aborted", output: "" }` if `signal?.aborted`.
 - Calls `fs.mkdirSync(tmpDir, { recursive: true })`.
@@ -351,14 +351,14 @@ One `bombadil browser test` of `origin`: a bounded exploration, or the replay of
 
 ### `newestMtimeIn(dir, limitMs)`
 
-*Takes `dir: string`, `limitMs: number`; returns `boolean`.*
+*Takes `dir` (`string`) and `limitMs` (`number`); returns `boolean`.*
 
 - Calls `fs.statSync(dir, { throwIfNoEntry: false })` (as `dirStat`).
 - Returns `false` if `dirStat` and `dirStat.mtimeMs` exceeds `limitMs`.
-- Computes `entries` as `undefined`.
+- Sets `entries` to `undefined`.
 - Tries to updates `entries = fs.readdirSync(dir, { withFileTypes: true })`; if that fails, returns `true`.
-- **For const entry of entries:**
-  - If `entry.name` is "node_modules" or `entry.name` is "dist" or `entry.name` is ".cache" or `entry.name` is ".spec-cache" or `entry.name` is ".turbo", reads `continue;`.
+- **For each `entry` in `entries`:**
+  - If `entry.name` is "node_modules" or `entry.name` is "dist" or `entry.name` is ".cache" or `entry.name` is ".spec-cache" or `entry.name` is ".turbo", skips to the next iteration.
   - Calls `path.join(dir, entry.name)` (as `full`).
   - Returns `false` if `entry.isSymbolicLink()`.
   - **If** `entry.isDirectory()`:
@@ -373,9 +373,9 @@ One `bombadil browser test` of `origin`: a bounded exploration, or the replay of
 
 ### `viteConfigHasDevHooks(root)`
 
-*Takes `root: string`; returns `boolean`.*
+*Takes `root` (`string`); returns `boolean`.*
 
-- **For const name of ["vite.config.ts", "vite.config.js", "vite.config…:**
+- **For each `name` in `["vite.config.ts", "vite.config.js", "vite.config.mts", "vi…`:**
   - Calls `path.join(root, name)` (as `full`).
   - **Tries the following:**
     - Calls `fs.readFileSync(full, "utf8")` (as `text`).
@@ -387,7 +387,7 @@ One `bombadil browser test` of `origin`: a bounded exploration, or the replay of
 
 ### `previewReceipt(root)`
 
-*Takes `root: string`.*
+*Takes `root` (`string`).*
 
 Returns the result of `path.join(root, ".cache", "vite-preview.json")`.
 
@@ -395,7 +395,7 @@ Returns the result of `path.join(root, ".cache", "vite-preview.json")`.
 
 ### `previewKey(root, inputs)`
 
-*Takes `root: string`, `inputs: string`; returns `string`.*
+*Takes `root` (`string`) and `inputs` (`string`); returns `string`.*
 
 Returns the result of `JSON.stringify([inputs, hashAssetDirectory(path.join(root, "dist")).hash])`.
 
@@ -403,7 +403,7 @@ Returns the result of `JSON.stringify([inputs, hashAssetDirectory(path.join(root
 
 ### `recordPreviewBuild(root, before)`
 
-*Takes `root: string`, `before: string`.*
+*Takes `root` (`string`) and `before` (`string`).*
 
 If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(root)`, calls `writeWhole(previewReceipt(root), previewKey(root, before))`.
 
@@ -411,29 +411,29 @@ If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(r
 
 ### `isFreshDist(root)`
 
-*Takes `root: string`; returns `boolean`.*
+*Takes `root` (`string`); returns `boolean`.*
 
 - Returns `false` if `process.env.VIBESTACK_EXPLORE_DEV` is "1".
 - Returns `false` if `viteConfigHasDevHooks(root)`.
 - Calls `path.join(root, "dist", "index.html")` (as `distIndex`).
 - Calls `fs.statSync(distIndex, { throwIfNoEntry: false })` (as `distStat`).
 - Returns `false` if `!distStat?.isFile()` or `!isFile(previewReceipt(root))`.
-- Computes `distMtime` as `distStat.mtimeMs`.
-- **For const name of ["index.html", "package.json", "tsconfig.json", "…:**
+- Sets `distMtime` to `distStat.mtimeMs`.
+- **For each `name` in `["index.html", "package.json", "tsconfig.json", "vite.confi…`:**
   - Calls `fs.statSync(path.join(root, name), { throwIfNoEntry: false })` (as `stat`).
   - Returns `false` if `stat` and `stat.mtimeMs` exceeds `distMtime`.
 - Calls `packageManager(root)` (as `{ lock }`).
 - **If** `lock`:
   - Calls `fs.statSync(lock, { throwIfNoEntry: false })` (as `lockStat`).
   - Returns `false` if `lockStat` and `lockStat.mtimeMs` exceeds `distMtime`.
-- **For const subdir of ["src", "gen", "public"]:**
+- **For each `subdir` in `["src", "gen", "public"]`:**
   - Calls `path.join(root, subdir)` (as `full`).
   - Returns `false` if `fs.existsSync(full)` and `!newestMtimeIn(full, distMtime)`.
-- **For const { directory, name } of workspacePackages(root):**
-  - If `name` is ".", reads `continue;`.
+- **For each `{ directory, name }` in `workspacePackages(root)`:**
+  - If `name` is ".", skips to the next iteration.
   - Calls `fs.statSync(path.join(directory, "package.json"), { throwIfNoEntry: false })` (as `pkgStat`).
   - Returns `false` if `pkgStat` and `pkgStat.mtimeMs` exceeds `distMtime`.
-  - **For const subdir of ["src", "dist", "gen", "generated"]:**
+  - **For each `subdir` in `["src", "dist", "gen", "generated"]`:**
     - Calls `path.join(directory, subdir)` (as `full`).
     - Returns `false` if `fs.existsSync(full)` and `!newestMtimeIn(full, distMtime)`.
 - **Tries the following:**
@@ -446,26 +446,26 @@ If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(r
 
 ### `nodeBinPath(root)`
 
-*Takes `root: string`; returns `string`.*
+*Takes `root` (`string`); returns `string`.*
 
-- Computes `bins` as `[]`.
+- Sets `bins` to `[]`.
 - **For let dir = path.resolve(root); ; dir = path.dirname(dir):**
   - Calls `path.join(dir, "node_modules", ".bin")` (as `candidate`).
-  - If `fs.existsSync(candidate)`, calls `bins.push(candidate)`.
+  - If `fs.existsSync(candidate)`, appends `candidate` to `bins`.
   - Calls `path.dirname(dir)` (as `parent`).
-  - If `parent` is `dir`, reads `break;`.
-- Computes `existing` as `process.env.PATH ?? ""`.
+  - If `parent` is `dir`, exits the loop.
+- Sets `existing` to `process.env.PATH ?? ""`.
 - Returns `bins.length ? [...bins, ...(existing ? [existing] : [])].join(path.delimiter) : existing`.
 
 *Source: [explore.ts:719–729](../../../../packages/vibestack/src/explore.ts#L719-L729)*
 
 ### `resolveViteServeCommand(root, script)`
 
-*Takes `root: string`, `script: string`; returns `string | undefined`.*
+*Takes `root` (`string`) and `script` (`string`); returns `string | undefined`.*
 
-- Computes `scripts` as `manifest(root).scripts`.
+- Sets `scripts` to `manifest(root).scripts`.
 - Returns `undefined` if `scripts` is missing or false or `scripts[`pre${script}`]` is not `undefined` or `scripts[`post${script}`]` is not `undefined`.
-- Computes `raw` as `scripts[script]`.
+- Sets `raw` to `scripts[script]`.
 - Returns `undefined` if `raw` is not a string.
 - Calls `raw.trim()` (as `trimmed`).
 - Returns `undefined` if `/[;&|<>()$`\r\n"']/.test(trimmed)`.
@@ -475,8 +475,8 @@ If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(r
 - Returns `undefined` if `viteBin` is missing or false.
 - Calls `quoteCommandBin(viteBin)` (as `quotedBin`).
 - Returns `undefined` if `quotedBin` is missing or false.
-- Computes `rest` as `match[1]?.trim() ?? ""`.
-- Computes `isPlainDev` as `!rest || (/^--(?:host|port|strictPort|open|clearScreen)\b/.test(rest) && !/(?:^|\s)…`.
+- Sets `rest` to `match[1]?.trim() ?? ""`.
+- Sets `isPlainDev` to `!rest || (/^--(?:host|port|strictPort|open|clearScreen)\b/.test(rest) && !/(?:^|\s)…`.
 - Returns ``${quotedBin} preview --host 127.0.0.1 --port 0 --strictPort=false`` if `isPlainDev` and `isFreshDist(root)`.
 - Returns `rest ? `${quotedBin} ${rest}` : quotedBin`.
 
@@ -486,14 +486,14 @@ If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(r
 
 `origin` at the loopback address that first answers it over HTTP, or nothing if none does within `ANSWERS_WITHIN` or before `ended`. `localhost` names both 127.0.0.1 and [::1], and Chrome tries [::1] first: a server listening on 127.0.0.1 alone is reached through `localhost` only while no other process holds its port on [::1].
 
-*Takes `origin: string`, `ended: Promise<unknown>`, `cancelled: AbortSignal`, `launch: { url?: string; readyPath?: string }`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `origin` (`string`), `ended` (`Promise<unknown>`), optional `cancelled` (`AbortSignal`), and optional `launch` (`{ url?: string; readyPath?: string }`); asynchronously returns `Promise<string | undefined>`.*
 
-- Computes `at` as `(host: string) => Object.assign(new URL(origin), { hostname: host }).href`.
-- Computes `addresses` as `new URL(origin).hostname === "localhost" ? ["127.0.0.1", "[::1]"].map(at) : [origin]`.
-- Computes `done` as `new AbortController()`.
+- Sets `at` to `(host: string) => Object.assign(new URL(origin), { hostname: host }).href`.
+- Sets `addresses` to `["127.0.0.1", "[::1]"].map(at)` when `new URL(origin).hostname` is "localhost", otherwise `[origin]`.
+- Sets `done` to `new AbortController()`.
 - Reads `void ended.then(() => done.abort())`.
 - Calls `AbortSignal.any([done.signal, AbortSignal.timeout(launch?.url ? SAYS_WHERE_WITHIN : ANS…` (as `signal`).
-- Computes `answers` as `async (address: string) => { for (;;) { try { const probe = launch?.readyPath ? new…`.
+- Sets `answers` to `async (address: string) => { for (;;) { try { const probe = launch?.readyPath ? new…`.
 - **Tries the following:**
   - Returns the result of `Promise.any(addresses.map(answers))`.
   **On failure:**
@@ -504,16 +504,16 @@ If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(r
 
 ### `resolveDirectPythonCommand(command, root)`
 
-*Takes `command: string`, `root: string`; returns `string | undefined`.*
+*Takes `command` (`string`) and `root` (`string`); returns `string | undefined`.*
 
 - Calls `command.trim()` (as `trimmed`).
 - Returns `undefined` if `/[;&|<>()$`\r\n"']/.test(trimmed)`.
 - Calls `/^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+run(?:\s+--no-sync)?\s+(python3?|uvicorn)\s+…` (as `match`).
 - Returns `undefined` if `match` is missing or false.
-- Computes `[, envPrefix, tool, rest]` as `match`.
+- Sets `[, envPrefix, tool, rest]` to `match`.
 - Calls `path.join(root, ".venv", process.platform === "win32" ? "Scripts" : "bin")` (as `binDir`).
-- Computes `candidates` as `process.platform === "win32" ? [`${tool}.exe`] : tool === "python" ? ["python", "py…`.
-- Calls `candidates.map((name) => path.join(binDir, name)).find((candidate) => fs.existsSync(can…` (as `exe`).
+- Sets `candidates` to `[`${tool}.exe`]` when `process.platform` is "win32", otherwise `tool === "python" ? ["python", "py…`.
+- Finds the matching item in `candidates.map((name) => path.join(binDir, name))` ((candidate) => fs.existsSync(candidate)) (as `exe`).
 - Returns `undefined` if `exe` is missing or false.
 - Calls `quoteCommandBin(exe)` (as `quoted`).
 - Returns `quoted ? `${envPrefix}${quoted} ${rest}` : undefined`.
@@ -524,79 +524,79 @@ If `isFile(path.join(root, "dist", "index.html"))` and `before` is `pageInputs(r
 
 Run the package's app script or configured explore command until it serves, explore it, and stop it.
 
-*Takes `root: string`, `launch: { command: string; script?: "start" | "dev"; ur…`, `checking: string`, `explore: (origin: string) => Promise<T>`, `onFailed: (failed: Extract<Explored, { kind: "failed" }>)…`, `signal: AbortSignal`; asynchronously returns `Promise<T>`.*
+*Takes `root` (`string`), `launch` (`{ command: string; script?: "start" | "dev"; url?: string; …`), `checking` (`string`), `explore` (`(origin: string) => Promise<T>`), `onFailed` (`(failed: Extract<Explored, { kind: "failed" }>) => T`), and optional `signal` (`AbortSignal`); asynchronously returns `Promise<T>`.*
 
 - If `signal?.aborted`, returns the result of `onFailed({ kind: "failed", why: "aborted", output: "" })`.
-- Computes `command` as `launch.command`.
-- Computes `directVite` as `launch.script ? resolveViteServeCommand(root, launch.script) : undefined`.
-- Computes `directPython` as `!directVite ? resolveDirectPythonCommand(launch.command, root) : undefined`.
-- Computes `directCargo` as `!directVite && !directPython ? await resolveDirectCargoCommand(launch.command, root…`.
-- Computes `env` as `{ ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", BROWSER: "none", SPEC_TESTS: che…`.
+- Sets `command` to `launch.command`.
+- Sets `directVite` to `resolveViteServeCommand(root, launch.script)` when `launch.script`, otherwise `undefined`.
+- Sets `directPython` to `resolveDirectPythonCommand(launch.command, root)` when `directVite` is missing or false, otherwise `undefined`.
+- Sets `directCargo` to `!directVite && !directPython ? await resolveDirectCargoCommand(launch.command, root…`.
+- Sets `env` to `{ ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", BROWSER: "none", SPEC_TESTS: che…`.
 - Calls `startGroup(directVite ?? directPython ?? directCargo ?? launch.command, root, env)` (as `app`).
 - Calls `app.child.stdin.end()`.
-- Computes `said` as `[]`.
-- Computes `error` as `undefined`.
-- Computes `readers` as `[]`.
-- Computes `onAbort` as `() => { void app.stop(); }`.
+- Sets `said` to `[]`.
+- Sets `error` to `undefined`.
+- Sets `readers` to `[]`.
+- Sets `onAbort` to `() => { void app.stop(); }`.
 - Calls `signal?.addEventListener("abort", onAbort, { once: true })`.
 - **Runs with guaranteed cleanup:**
-  - Computes `origin` as `new Promise<string | undefined>((resolve) => { if (signal?.aborted) { resolve(undef…`.
+  - Sets `origin` to `new Promise<string | undefined>((resolve) => { if (signal?.aborted) { resolve(undef…`.
   - If `signal?.aborted`, returns the result of `onFailed({ kind: "failed", why: "aborted", output: "" })`.
   - If `origin` is missing or false, returns the result of `onFailed({ kind: "failed", why: `\`${command}\` printed no http://localhost address ${e…`.
   - Awaits `answering(origin, app.closed, signal, launch)` — `origin` at the loopback address that first answers it over HTTP, or nothing if none does within `ANSWERS_WITHIN` or before `ended`. `localhost` names both 127.0.0.1 and [::1], and Chrome tries [::1] first: a server listening on 127.0.0.1 alone is reached through `localhost` only while no other process holds its port on [::1]. (as `answered`).
   - If `signal?.aborted`, returns the result of `onFailed({ kind: "failed", why: "aborted", output: "" })`.
   - **If** `answered` is missing or false:
-    - Computes `readiness` as `launch.url || launch.readyPath ? `did not become ready at ${new URL(launch.readyPat…`.
-    - Computes `until` as `app.child.exitCode === null ? `within ${(launch.url ? SAYS_WHERE_WITHIN : ANSWERS_W…`.
-    - Computes `hint` as `launch.url ? "serve the page at the configured address and make its readiness endpo…`.
+    - Sets `readiness` to `launch.url || launch.readyPath ? `did not become ready at ${new URL(launch.readyPat…`.
+    - Sets `until` to `app.child.exitCode === null ? `within ${(launch.url ? SAYS_WHERE_WITHIN : ANSWERS_W…`.
+    - Sets `hint` to `launch.url ? "serve the page at the configured address and make its readiness endpo…`.
     - Returns the result of `onFailed({ kind: "failed", why: `\`${command}\` ${readiness} ${until}: ${hint}`, output…`.
   - Returns the result of `explore(answered)` — The explore stage of the package `directory`, checked from `checking`: nothing if it has no page. A trace saved by an earlier failure is replayed first; then the page is explored for the profile's time. A pass is remembered until what the page reads (`pageInputs`), the installed Bombadil and the packages it loads, or the script change..
   **Always afterwards:**
     - Calls `signal?.removeEventListener("abort", onAbort)`.
-    - **For const reader of readers:**
+    - **For each `reader` in `readers`:**
       - Closes `reader`.
     - Awaits `app.stop()`.
 
 *Source: [explore.ts:799–854](../../../../packages/vibestack/src/explore.ts#L799-L854)*
 
-### `explore(directory, remember, mode, checking, options?)`
+### `explore(directory, remember, mode?, checking?, options?)`
 
 The explore stage of the package `directory`, checked from `checking`: nothing if it has no page. A trace saved by an earlier failure is replayed first; then the page is explored for the profile's time. A pass is remembered until what the page reads (`pageInputs`), the installed Bombadil and the packages it loads, or the script change.
 
-*Takes `directory: string`, `remember: Remember`, `mode: TestProfile`, `checking: string`, `options: { findBombadil?: (root: string) => string | und…`; asynchronously returns `Promise<Reported<"explore" | "skipped">[]>`.*
+*Takes `directory` (`string`), `remember` (`Remember`), optional `mode` (`TestProfile`), optional `checking` (`string`), and optional `options` (`{ findBombadil?: (root: string) => string | undefined; owne…`); asynchronously returns `Promise<Reported<"explore" | "skipped">[]>`.*
 
-- Computes `signal` as `options?.signal`.
+- Sets `signal` to `options?.signal`.
 - Returns `[]` if `signal?.aborted`.
 - Calls `path.resolve(directory)` (as `root`).
 - Calls `resolveExplorePlan(root, checking, options?.owner)` (as `plan`).
 - Returns `[]` if `plan` is missing or false.
-- Computes `{ page, specFile }` as `plan`.
-- Computes `platform` as ``${process.platform}-${process.arch}``.
+- Sets `{ page, specFile }` to `plan`.
+- Sets `platform` to ``${process.platform}-${process.arch}``.
 - Returns `[[true, "skipped", `explore of ${page}: Bombadil runs on ${PLATFORMS.join(", ")}, not ${p…` if `!PLATFORMS.includes(platform)`.
 - Calls `(options?.findBombadil ?? ((dir: string) => findBombadilBin(dir, path.resolve(checking)…` (as `bombadilExe`).
 - Returns `[[true, "skipped", `explore of ${page}: ${MISSING_BOMBADIL_MESSAGE}`]]` if `bombadilExe` is missing or false.
 - **If** `plan.command` is missing or false and `plan.url` is missing or false:
-  - Computes `why` as `plan.isTsLike ? `${page} is a page, and package.json has no start or dev script tha…`.
+  - Sets `why` to `plan.isTsLike ? `${page} is a page, and package.json has no start or dev script tha…`.
   - Returns `[[false, "explore", why, "", page]]`.
 - Calls `path.join(root, SAVED)` (as `saved`).
-- Computes `commandLabel` as `plan.command ?? plan.url!`.
-- Computes `specification` as `specFile && fs.existsSync(path.join(root, specFile)) ? specFile : "Bombadil's defau…`.
-- Computes `broke` as `(r: Extract<Explored, { kind: "broke" }>, how: string): Reported<"explore"> => [fal…`.
-- Computes `failed` as `(r: Extract<Explored, { kind: "failed" }>): Reported<"explore"> => [false, "explore…`.
-- Computes `drop` as `() => { fs.rmSync(saved, { recursive: true, force: true }); for (const dir of [path…`.
+- Sets `commandLabel` to `plan.command ?? plan.url!`.
+- Sets `specification` to `specFile` when `specFile` and `fs.existsSync(path.join(root, specFile))`, otherwise `"Bombadil's defau…`.
+- Sets `broke` to `(r: Extract<Explored, { kind: "broke" }>, how: string): Reported<"explore"> => [fal…`.
+- Sets `failed` to `(r: Extract<Explored, { kind: "failed" }>): Reported<"explore"> => [false, "explore…`.
+- Sets `drop` to `() => { fs.rmSync(saved, { recursive: true, force: true }); for (const dir of [path…`.
 - Calls `fs.realpathSync(path.resolve(checking))` (as `resolved`).
-- Computes `scratch` as `undefined`.
-- Computes `ensureScratch` as `() => scratch ??= fs.mkdtempSync(path.join(os.tmpdir(), "spec-explore-"))`.
+- Sets `scratch` to `undefined`.
+- Sets `ensureScratch` to `() => scratch ??= fs.mkdtempSync(path.join(os.tmpdir(), "spec-explore-"))`.
 - Calls `profile(mode)` (as `{ explore: seconds }`).
-- Computes `launch` as `plan.command ? { command: plan.command, script: plan.script, url: plan.url, readyPa…`.
-- Computes `handleFresh` as `(fresh: Explored, output: string): Reported<"explore"> => { if (fresh.kind === "bro…`.
-- Computes `runFresh` as `async (existingOrigin?: string): Promise<Reported<"explore">> => { const work = ens…`.
-- Computes `runRemembered` as `async (existingOrigin?: string): Promise<Reported<"explore">> => { if (!launch || p…`.
+- Sets `launch` to `plan.command ? { command: plan.command, script: plan.script, url: plan.url, readyPa…`.
+- Sets `handleFresh` to `(fresh: Explored, output: string): Reported<"explore"> => { if (fresh.kind === "bro…`.
+- Sets `runFresh` to `async (existingOrigin?: string): Promise<Reported<"explore">> => { const work = ens…`.
+- Sets `runRemembered` to `async (existingOrigin?: string): Promise<Reported<"explore">> => { if (!launch || p…`.
 - **Runs with guaranteed cleanup:**
   - **If** `fs.existsSync(saved)`:
     - Calls `ensureScratch()` (as `work`).
     - Calls `path.join(work, "tmp")` (as `tmpDir`).
-    - Computes `replayOnOrigin` as `async (origin: string): Promise<Reported<"explore">[]> => { const again = await bom…`.
+    - Sets `replayOnOrigin` to `async (origin: string): Promise<Reported<"explore">[]> => { const again = await bom…`.
     - If `launch` is missing or false and `plan.url`, returns the result of `replayOnOrigin(plan.url)`.
     - Returns the result of `served<Reported<"explore">[]>( root, launch!, resolved, replayOnOrigin, (f) => [failed(…` — Run the package's app script or configured explore command until it serves, explore it, and stop it..
   - Returns `[await runRemembered()]`.

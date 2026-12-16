@@ -13,7 +13,7 @@
 
 ### `wireJson(value)`
 
-*Returns `string`.*
+*Takes `value`; returns `string`.*
 
 Returns the result of `JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v))`.
 
@@ -21,39 +21,39 @@ Returns the result of `JSON.stringify(value, (_k, v) => (typeof v === "bigint" ?
 
 ### `walkPythonFiles(dir, relBase, out)`
 
-*Takes `dir: string`, `relBase: string`, `out: PythonFiles`.*
+*Takes `dir` (`string`), `relBase` (`string`), and `out` (`PythonFiles`).*
 
-- Computes `entries` as `undefined`.
+- Sets `entries` to `undefined`.
 - **Tries the following:**
   - Updates `entries = fs.readdirSync(dir, { withFileTypes: true })`.
   **On failure:**
     - Updates `out.cacheable = false`.
     - Returns.
 - Calls `entries.sort((a, b) => a.name.localeCompare(b.name))`.
-- **For const item of entries:**
-  - If `PY_IGNORE_SET` already contains `item.name`, reads `continue;`.
-  - Computes `rel` as `relBase ? `${relBase}/${item.name}` : item.name`.
+- **For each `item` in `entries`:**
+  - If `PY_IGNORE_SET` already contains `item.name`, skips to the next iteration.
+  - Sets `rel` to ``${relBase}/${item.name}`` when `relBase`, otherwise `item.name`.
   - **If** `item.isDirectory()`:
-    - If `!item.name.startsWith(".")`, calls `walkPythonFiles(path.join(dir, item.name), rel, out)`.
+    - If `item.name` does not start with `"."`, calls `walkPythonFiles(path.join(dir, item.name), rel, out)`.
   - **Otherwise:**
     - **If** `item.isSymbolicLink()`:
       - Calls `fs.statSync(path.join(dir, item.name), { throwIfNoEntry: false })` (as `target`).
       - If `isPythonInput(item.name)` or `target?.isDirectory()`, updates `out.cacheable = false`.
-      - If `isPythonInput(item.name)` and `target?.isFile()`, calls `out.files.push(rel)`.
+      - If `isPythonInput(item.name)` and `target?.isFile()`, appends `rel` to `out.files`.
     - **Otherwise:**
-      - If `item.isFile()` and `isPythonInput(item.name)`, calls `out.files.push(rel)`.
+      - If `item.isFile()` and `isPythonInput(item.name)`, appends `rel` to `out.files`.
 
 *Source: [python.ts:63–83](../../../../../packages/vibestack/src/targets/python.ts#L63-L83)*
 
 ### `collectOwnerFiles(ownerDir, root?)`
 
-*Takes `ownerDir: string`, `root: string`; returns `PythonFiles`.*
+*Takes `ownerDir` (`string`) and optional `root` (`string`); returns `PythonFiles`.*
 
-- Computes `files` as `[]`.
-- If `root`, calls `files.push(...inheritedPytestFiles(root, ownerDir).map((file) => path.relative(ownerDir…`.
-- **For const name of [...PY_MANIFESTS, ...PY_LOCKFILES, ...PY_CONFIG_F…:**
-  - If `fs.existsSync(path.join(ownerDir, name))`, calls `files.push(name)`.
-- Computes `out` as `{ files, cacheable: !fs.lstatSync(ownerDir, { throwIfNoEntry: false })?.isSymbolicL…`.
+- Sets `files` to `[]`.
+- If `root`, appends `...inheritedPytestFiles(root, ownerDir).map((file) => path.…` to `files`.
+- **For each `name` in `[...PY_MANIFESTS, ...PY_LOCKFILES, ...PY_CONFIG_FILES]`:**
+  - If `fs.existsSync(path.join(ownerDir, name))`, appends `name` to `files`.
+- Sets `out` to `{ files, cacheable: !fs.lstatSync(ownerDir, { throwIfNoEntry: false })?.isSymbolicL…`.
 - Calls `walkPythonFiles(ownerDir, "", out)`.
 - Returns `{ files: [...new Set(files)].sort(), cacheable: out.cacheable }`.
 
@@ -61,15 +61,15 @@ Returns the result of `JSON.stringify(value, (_k, v) => (typeof v === "bigint" ?
 
 ### `isPythonTestFile(relPosixPath)`
 
-*Takes `relPosixPath: string`; returns `boolean`.*
+*Takes `relPosixPath` (`string`); returns `boolean`.*
 
-Returns `false` if `relPosixPath.startsWith("gen/")` or `isPythonDriverOrExploreFile(relPosixPath)`, then returns the result of `/(?:^|\/)(?:test_[^/]+\.py|[^/]+_test\.py)$/.test(relPosixPath)`.
+Returns `false` if `relPosixPath` starts with `"gen/"` or `isPythonDriverOrExploreFile(relPosixPath)`, then returns the result of `/(?:^|\/)(?:test_[^/]+\.py|[^/]+_test\.py)$/.test(relPosixPath)`.
 
 *Source: [python.ts:96–99](../../../../../packages/vibestack/src/targets/python.ts#L96-L99)*
 
 ### `isPythonDriverOrExploreFile(relPosixPath)`
 
-*Takes `relPosixPath: string`; returns `boolean`.*
+*Takes `relPosixPath` (`string`); returns `boolean`.*
 
 Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) || /^tests?\/bombadi…`.
 
@@ -77,48 +77,48 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 
 ### `computePythonFingerprint(ownerDir, kind, mode, knownFiles?)`
 
-*Takes `ownerDir: string`, `kind: "types" | "tests" | "driver"`, `mode: string`, `knownFiles: PythonFiles`; returns `string | undefined`.*
+*Takes `ownerDir` (`string`), `kind` (`"types" | "tests" | "driver"`), `mode` (`string`), and optional `knownFiles` (`PythonFiles`); returns `string | undefined`.*
 
 - Returns `undefined` if `!fs.existsSync(ownerDir)`.
-- Computes `inputs` as `knownFiles ?? collectOwnerFiles(ownerDir)`.
+- Sets `inputs` to `knownFiles ?? collectOwnerFiles(ownerDir)`.
 - Returns `undefined` if `inputs.cacheable` is missing or false.
-- Computes `files` as `inputs.files`.
+- Sets `files` to `inputs.files`.
 - **If** `kind` is "driver":
   - Updates `files = files.filter((rel) => !isPythonTestFile(rel))`.
 - **Otherwise:**
   - If `kind` is "tests", updates `files = files.filter((rel) => !isPythonDriverOrExploreFile(rel))`.
-- Computes `parts` as `[`python-inputs-v6:${kind}:${mode}`, targetEnvironment("python", kind === "tests")]`.
-- **For const rel of files:**
+- Sets `parts` to `[`python-inputs-v6:${kind}:${mode}`, targetEnvironment("python", kind === "tests")]`.
+- **For each `rel` in `files`:**
   - Calls `path.join(ownerDir, rel)` (as `abs`).
-  - Calls `parts.push(`${rel}:${fileDigestIfExists(abs)}`)`.
+  - Appends ``${rel}:${fileDigestIfExists(abs)}`` to `parts`.
 - Returns the result of `digest(parts.join("\n"))`.
 
 *Source: [python.ts:105–121](../../../../../packages/vibestack/src/targets/python.ts#L105-L121)*
 
 ### `collectPythonStamps(root, ownerDir, clock?)`
 
-*Takes `root: string`, `ownerDir: string`, `clock: { maxCtimeMs: number }`; returns `readonly [string, string][]`.*
+*Takes `root` (`string`), `ownerDir` (`string`), and optional `clock` (`{ maxCtimeMs: number }`); returns `readonly [string, string][]`.*
 
-- Computes `out` as `[]`.
-- **For const rel of collectOwnerFiles(ownerDir, root).files:**
+- Sets `out` to `[]`.
+- **For each `rel` in `collectOwnerFiles(ownerDir, root).files`:**
   - Calls `path.join(ownerDir, rel)` (as `abs`).
   - **Tries the following:**
     - Calls `fs.statSync(abs, { bigint: true })` (as `stat`).
-    - **If** `clock` and `!rel.startsWith("gen/")`:
+    - **If** `clock` and `rel` does not start with `"gen/"`:
       - Calls `Number(stat.ctimeNs / 1_000_000n)` (as `ctimeMs`).
       - If `ctimeMs` exceeds `clock.maxCtimeMs`, updates `clock.maxCtimeMs = ctimeMs`.
-    - Calls `out.push([path.relative(root, abs).replaceAll(path.sep, "/"), formatStamp(stat)])`.
+    - Appends `[path.relative(root, abs).replaceAll(path.sep, "/"), format…` to `out`.
     **On failure:**
-      - Reads `continue;`.
+      - Skips to the next iteration.
 - Returns `out`.
 
 *Source: [python.ts:123–139](../../../../../packages/vibestack/src/targets/python.ts#L123-L139)*
 
 ### `executableInVenv(baseDir, tool)`
 
-*Takes `baseDir: string`, `tool: string`; returns `string | undefined`.*
+*Takes `baseDir` (`string`) and `tool` (`string`); returns `string | undefined`.*
 
-- Computes `binDir` as `process.platform === "win32" ? "Scripts" : "bin"`.
+- Sets `binDir` to `"Scripts"` when `process.platform` is "win32", otherwise `"bin"`.
 - Calls `path.join(baseDir, ".venv", binDir, `${tool}${EXE_SUFFIX}`)` (as `candidate`).
 - **Tries the following:**
   - Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
@@ -130,7 +130,7 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 
 ### `venvSitePackagesDir(venvDir)`
 
-*Takes `venvDir: string`; returns `string | undefined`.*
+*Takes `venvDir` (`string`); returns `string | undefined`.*
 
 - **If** `process.platform` is "win32":
   - Calls `path.join(venvDir, "Lib", "site-packages")` (as `winDir`).
@@ -138,8 +138,8 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 - Calls `path.join(venvDir, "lib")` (as `libDir`).
 - Returns `undefined` if `!fs.existsSync(libDir)`.
 - **Tries the following:**
-  - **For const item of fs.readdirSync(libDir, { withFileTypes: true }):**
-    - **If** `item.isDirectory()` and `item.name.startsWith("python")`:
+  - **For each `item` in `fs.readdirSync(libDir, { withFileTypes: true })`:**
+    - **If** `item.isDirectory()` and `item.name` starts with `"python"`:
       - Calls `path.join(libDir, item.name, "site-packages")` (as `sp`).
       - Returns `sp` if `fs.existsSync(sp)`.
   **On failure:**
@@ -150,18 +150,18 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 
 ### `readVenvDistVersion(venvDir, pkgName)`
 
-*Takes `venvDir: string`, `pkgName: string`; returns `string | undefined`.*
+*Takes `venvDir` (`string`) and `pkgName` (`string`); returns `string | undefined`.*
 
 - Calls `venvSitePackagesDir(venvDir)` (as `sp`).
 - Returns `undefined` if `sp` is missing or false.
 - Calls `pkgName.toLowerCase().replaceAll("-", "_")` (as `norm`).
 - **Tries the following:**
-  - **For const item of fs.readdirSync(sp):**
-    - If `!item.endsWith(".dist-info")`, reads `continue;`.
+  - **For each `item` in `fs.readdirSync(sp)`:**
+    - If `item` does not end with `".dist-info"`, skips to the next iteration.
     - Calls `item.toLowerCase()` (as `lower`).
-    - If `!lower.startsWith(`${norm}-`)`, reads `continue;`.
+    - If `lower` does not start with ``${norm}-``, skips to the next iteration.
     - Calls `path.join(sp, item, "METADATA")` (as `meta`).
-    - If `!fs.existsSync(meta)`, reads `continue;`.
+    - If `!fs.existsSync(meta)`, skips to the next iteration.
     - Calls `/^Version:\s*(.+)$/m.exec(fs.readFileSync(meta, "utf8"))` (as `match`).
     - Returns ``${pkgName} ${match[1]!.trim()}`` if `match`.
   **On failure:**
@@ -172,9 +172,9 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 
 ### `hasPytestXdist(ownerDir, root?)`
 
-*Takes `ownerDir: string`, `root: string`; returns `boolean`.*
+*Takes `ownerDir` (`string`) and optional `root` (`string`); returns `boolean`.*
 
-- **For const base of [ownerDir, ...(root && path.resolve(root) !== pat…:**
+- **For each `base` in `[ownerDir, ...(root && path.resolve(root) !== path.resolve(…`:**
   - Calls `venvSitePackagesDir(path.join(base, ".venv"))` (as `sp`).
   - Returns `true` if `sp` and `fs.existsSync(path.join(sp, "xdist"))`.
 - Returns `false`.
@@ -183,16 +183,16 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 
 ### `discoverPythonPackages(ownerDir)`
 
-*Takes `ownerDir: string`; returns `string[]`.*
+*Takes `ownerDir` (`string`); returns `string[]`.*
 
-- Computes `pkgs` as `[]`.
-- If `fs.existsSync(path.join(ownerDir, "src"))`, calls `pkgs.push("src")`.
+- Sets `pkgs` to `[]`.
+- If `fs.existsSync(path.join(ownerDir, "src"))`, appends `"src"` to `pkgs`.
 - **Tries the following:**
-  - **For const item of fs.readdirSync(ownerDir, { withFileTypes: true })…:**
-    - If `item.isFile()` and `item.name.endsWith(".py")` and `!isPythonTestFile(item.name)` and `item.name` is not "conftest.py", calls `pkgs.push(`./${item.name}`)`.
-    - If `!item.isDirectory()` or `PY_IGNORE_SET` already contains `item.name` or `item.name.startsWith(".")`, reads `continue;`.
-    - If `item.name` is "src" or `item.name` is "gen" or `item.name` is "tests" or `item.name` is "test" or `item.name` is "emulators" or `item.name` is `"…`, reads `continue;`.
-    - If `fs.existsSync(path.join(ownerDir, item.name, "__init__.py"))`, calls `pkgs.push(item.name)`.
+  - **For each `item` in `fs.readdirSync(ownerDir, { withFileTypes: true }).sort((a, …`:**
+    - If `item.isFile()` and `item.name` ends with `".py"` and `!isPythonTestFile(item.name)` and `item.name` is not "conftest.py", appends ``./${item.name}`` to `pkgs`.
+    - If `!item.isDirectory()` or `PY_IGNORE_SET` already contains `item.name` or `item.name` starts with `"."`, skips to the next iteration.
+    - If `item.name` is "src" or `item.name` is "gen" or `item.name` is "tests" or `item.name` is "test" or `item.name` is "emulators" or `item.name` is `"…`, skips to the next iteration.
+    - If `fs.existsSync(path.join(ownerDir, item.name, "__init__.py"))`, appends `item.name` to `pkgs`.
   **On failure:**
     - Returns `pkgs`.
 - Returns `pkgs`.
@@ -201,39 +201,39 @@ Returns `/(?:^|\/)(?:tests?\/drivers\/|driver_[^/]+\.py$)/.test(relPosixPath) ||
 
 ### `pyrightTomlConfig(text, checker)`
 
-*Takes `text: string`, `checker: "pyright" | "basedpyright"`; returns `Record<string, unknown> | undefined`.*
+*Takes `text` (`string`) and `checker` (`"pyright" | "basedpyright"`); returns `Record<string, unknown> | undefined`.*
 
-Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)`, computes `section` as `tool[checker] ?? tool.pyright`, and returns `isRecord(section) ? section : undefined`.
+Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)`, sets `section` to `tool[checker] ?? tool.pyright`, and returns `isRecord(section) ? section : undefined`.
 
 *Source: [python.ts:218–223](../../../../../packages/vibestack/src/targets/python.ts#L218-L223)*
 
 ### `omittedPythonInput(ownerDir, include, exclude)`
 
-*Takes `ownerDir: string`, `include: readonly unknown[] | undefined`, `exclude: readonly unknown[]`; returns `string | undefined`.*
+*Takes `ownerDir` (`string`), `include` (`readonly unknown[] | undefined`), and `exclude` (`readonly unknown[]`); returns `string | undefined`.*
 
-- Computes `inputs` as `{ files: [], cacheable: true }`.
-- **For const dir of ["gen", "src", "tests", "test"]:**
+- Sets `inputs` to `{ files: [], cacheable: true }`.
+- **For each `dir` in `["gen", "src", "tests", "test"]`:**
   - Calls `walkPythonFiles(path.join(ownerDir, dir), dir, inputs)`.
-- Computes `matches` as `(file: string, pattern: unknown): boolean => { if (typeof pattern !== "string") ret…`.
-- Returns the result of `inputs.files.find((file) => /\.pyi?$/.test(file) && (exclude.some((glob) => matches(fil…`.
+- Sets `matches` to `(file: string, pattern: unknown): boolean => { if (typeof pattern !== "string") ret…`.
+- Finds the matching item in `inputs.files` ((file) => /\.pyi?$/.test(file) && (exclude.some((glob) => m…).
 
 *Source: [python.ts:225–235](../../../../../packages/vibestack/src/targets/python.ts#L225-L235)*
 
 ### `readPyrightConfig(ownerDir, checker)`
 
-*Takes `ownerDir: string`, `checker: "pyright" | "basedpyright"`; returns `{ error?: string; interpreter?: string; } | undefined`.*
+*Takes `ownerDir` (`string`) and `checker` (`"pyright" | "basedpyright"`); returns `{ error?: string; interpreter?: string; } | undefined`.*
 
 - Calls `fs.existsSync(path.join(ownerDir, "pyrightconfig.json"))` (as `json`).
-- Computes `file` as `json ? "pyrightconfig.json" : "pyproject.toml"`.
+- Sets `file` to `"pyrightconfig.json"` when `json`, otherwise `"pyproject.toml"`.
 - Calls `path.join(ownerDir, file)` (as `abs`).
 - Returns `undefined` if `!fs.existsSync(abs)`.
 - **Tries the following:**
   - Calls `fs.readFileSync(abs, "utf8")` (as `text`).
-  - Computes `config` as `json ? JSON.parse(text) as Record<string, unknown> : pyrightTomlConfig(text, checke…`.
+  - Sets `config` to `JSON.parse(text) as Record<string, unknown>` when `json`, otherwise `pyrightTomlConfig(text, checke…`.
   - Returns `undefined` if `config` is missing.
-  - Computes `mode` as `config.typeCheckingMode`.
+  - Sets `mode` to `config.typeCheckingMode`.
   - Returns `{ error: `[${checker}]\n${file} must set typeCheckingMode to "strict" (got ${mode ? JSON.…` if `mode` is not "strict" and `!(checker === "basedpyright" && mode === "all")`.
-  - Computes `include` as `Array.isArray(config.include) ? config.include : undefined`.
+  - Sets `include` to `config.include` when `Array.isArray(config.include)`, otherwise `undefined`.
   - Calls `[config.ignore, config.exclude].flatMap((value) => Array.isArray(value) ? value : [])` (as `exclude`).
   - Returns `{ error: `[${checker}]\n${file} must not ignore or exclude gen/. Restore generated module…` if `exclude.some((entry) => typeof entry === "string" && /^(?:\.\/)?gen\/?$/.test(entry.trim().replaceAll("\\", "/")))`.
   - Calls `omittedPythonInput(ownerDir, include, exclude)` (as `omitted`).
@@ -247,13 +247,13 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `writeStrictPyrightConfig(root, ownerDir, dirs)`
 
-*Takes `root: string`, `ownerDir: string`, `dirs: readonly string[]`; returns `string`.*
+*Takes `root` (`string`), `ownerDir` (`string`), and `dirs` (`readonly string[]`); returns `string`.*
 
 - Calls `path.resolve(ownerDir)` (as `absOwner`).
 - Calls `dirs.map((d) => path.resolve(absOwner, d))` (as `absDirs`).
 - Calls `[path.resolve(absOwner, "src"), absOwner].filter((p) => fs.existsSync(p))` (as `extraPaths`).
 - Calls `fs.existsSync(path.join(absOwner, ".venv"))` (as `hasVenv`).
-- Computes `cfg` as `{ include: absDirs, exclude: [...PY_IGNORE_DIRS].map((d) => path.resolve(absOwner, …`.
+- Sets `cfg` to `{ include: absDirs, exclude: [...PY_IGNORE_DIRS].map((d) => path.resolve(absOwner, …`.
 - Calls `path.join(cacheDirectory(root), `pyright-strict-${digest(absOwner).slice(0, 10)}.json`)` (as `cfgPath`).
 - Calls `writeWhole(cfgPath, `${JSON.stringify(cfg, null, 2)}\n`)`.
 - Returns `cfgPath`.
@@ -262,7 +262,7 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `pyprojectMentions(ownerDir, tool)`
 
-*Takes `ownerDir: string`, `tool: string`; returns `boolean`.*
+*Takes `ownerDir` (`string`) and `tool` (`string`); returns `boolean`.*
 
 - Calls `path.join(ownerDir, "pyproject.toml")` (as `pyproj`).
 - Returns `false` if `!fs.existsSync(pyproj)`.
@@ -272,7 +272,7 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `resolvePythonTool(tool, ownerDir, root?)`
 
-*Takes `tool: string`, `ownerDir: string`, `root: string`; returns `ResolvedPyTool | undefined`.*
+*Takes `tool` (`string`), `ownerDir` (`string`), and optional `root` (`string`); returns `ResolvedPyTool | undefined`.*
 
 - Calls `executableInVenv(ownerDir, tool)` (as `ownerVenv`).
 - Returns `{ exe: ownerVenv, prefix: [], viaUv: false }` if `ownerVenv`.
@@ -291,14 +291,14 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `resolvePythonInterpreter(ownerDir, root?)`
 
-*Takes `ownerDir: string`, `root: string`; returns `ResolvedPyTool | undefined`.*
+*Takes `ownerDir` (`string`) and optional `root` (`string`); returns `ResolvedPyTool | undefined`.*
 
-- Computes `direct` as `executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python")`.
+- Sets `direct` to `executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python")`.
 - Returns `{ exe: direct, prefix: [], viaUv: false }` if `direct`.
 - **If** `root` and `path.resolve(root)` is not `path.resolve(ownerDir)`:
-  - Computes `rootPy` as `executableInVenv(root, "python3") ?? executableInVenv(root, "python")`.
+  - Sets `rootPy` to `executableInVenv(root, "python3") ?? executableInVenv(root, "python")`.
   - Returns `{ exe: rootPy, prefix: [], viaUv: false }` if `rootPy`.
-- Computes `onPathPy` as `onPath("python3") ?? onPath("python")`.
+- Sets `onPathPy` to `onPath("python3") ?? onPath("python")`.
 - Returns `{ exe: onPathPy, prefix: [], viaUv: false }` if `onPathPy`.
 - Calls `onPath("uv")` (as `uvBin`).
 - Returns `{ exe: uvBin, prefix: ["run", "--no-sync", "python"], viaUv: true }` if `uvBin` and `fs.existsSync(path.join(ownerDir, ".venv"))`.
@@ -308,11 +308,11 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `resolvePytestCommand(ownerDir, root?)`
 
-*Takes `ownerDir: string`, `root: string`; returns `ResolvedPyTool | undefined`.*
+*Takes `ownerDir` (`string`) and optional `root` (`string`); returns `ResolvedPyTool | undefined`.*
 
 - Calls `resolvePythonTool("pytest", ownerDir, root)` (as `direct`).
 - Returns `direct` if `direct`.
-- Computes `venvPy` as `executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python")`.
+- Sets `venvPy` to `executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python")`.
 - Returns `{ exe: venvPy, prefix: ["-m", "pytest"], viaUv: false }` if `venvPy`.
 - Calls `onPath("python3")` (as `py3`).
 - Returns `{ exe: py3, prefix: ["-m", "pytest"], viaUv: false }` if `py3`.
@@ -322,12 +322,12 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `resolvePythonExecutable(ownerDir, root?)`
 
-*Takes `ownerDir: string`, `root: string`; returns `string | undefined`.*
+*Takes `ownerDir` (`string`) and optional `root` (`string`); returns `string | undefined`.*
 
-- Computes `own` as `executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python")`.
+- Sets `own` to `executableInVenv(ownerDir, "python3") ?? executableInVenv(ownerDir, "python")`.
 - Returns `own` if `own`.
 - **If** `root` and `path.resolve(root)` is not `path.resolve(ownerDir)`:
-  - Computes `parent` as `executableInVenv(root, "python3") ?? executableInVenv(root, "python")`.
+  - Sets `parent` to `executableInVenv(root, "python3") ?? executableInVenv(root, "python")`.
   - Returns `parent` if `parent`.
 - Returns `onPath("python3") ?? onPath("python")`.
 
@@ -335,13 +335,13 @@ Calls `parseToml(text)` (as `{ tool }`), returns `undefined` if `!isRecord(tool)
 
 ### `buildPythonEnv(ownerDir, extra?, root?)`
 
-*Takes `ownerDir: string`, `extra: Record<string, string>`, `root: string`; returns `NodeJS.ProcessEnv`.*
+*Takes `ownerDir` (`string`), optional `extra` (`Record<string, string>`), and optional `root` (`string`); returns `NodeJS.ProcessEnv`.*
 
-- Computes `pathParts` as `[ownerDir]`.
+- Sets `pathParts` to `[ownerDir]`.
 - Calls `path.join(ownerDir, "src")` (as `srcDir`).
-- If `fs.existsSync(srcDir)`, calls `pathParts.push(srcDir)`.
-- If `process.env.PYTHONPATH`, calls `pathParts.push(process.env.PYTHONPATH)`.
-- Computes `env` as `{ ...process.env, PYTHONPATH: pathParts.join(path.delimiter), PYTHONPYCACHEPREFIX: …`.
+- If `fs.existsSync(srcDir)`, appends `srcDir` to `pathParts`.
+- If `process.env.PYTHONPATH`, appends `process.env.PYTHONPATH` to `pathParts`.
+- Sets `env` to `{ ...process.env, PYTHONPATH: pathParts.join(path.delimiter), PYTHONPYCACHEPREFIX: …`.
 - Reads `delete env.PYTHONDONTWRITEBYTECODE`.
 - Reads `delete env.PYTHONOPTIMIZE`.
 - Returns `env`.
@@ -356,12 +356,12 @@ Returns the result of `fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vibestac
 
 ### `probeResolvedVersion(tool, cwd, distPkg?)`
 
-*Takes `tool: ResolvedPyTool | undefined`, `cwd: string`, `distPkg: { ownerDir: string; root?: string; name: string…`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `tool` (`ResolvedPyTool | undefined`), `cwd` (`string`), and optional `distPkg` (`{ ownerDir: string; root?: string; name: string }`); asynchronously returns `Promise<string | undefined>`.*
 
 - Returns `undefined` if `tool` is missing or false.
 - **If** `distPkg`:
-  - Computes `venvDir` as `tool.viaUv ? path.join(distPkg.ownerDir, ".venv") : path.dirname(path.dirname(tool.…`.
-  - Computes `fast` as `(tool.viaUv || fs.existsSync(path.join(venvDir, "pyvenv.cfg"))) ? readVenvDistVersi…`.
+  - Sets `venvDir` to `path.join(distPkg.ownerDir, ".venv")` when `tool.viaUv`, otherwise `path.dirname(path.dirname(tool.…`.
+  - Sets `fast` to `(tool.viaUv || fs.existsSync(path.join(venvDir, "pyvenv.cfg"))) ? readVenvDistVersi…`.
   - Returns `fast` if `fast` or `distPkg.name` is "crosshair-tool".
 - Returns the result of `probeToolVersion(tool.exe, [...tool.prefix, "--version"], cwd)`.
 
@@ -369,7 +369,7 @@ Returns the result of `fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vibestac
 
 ### `binStamp(bin)`
 
-*Takes `bin: string | undefined`; returns `string`.*
+*Takes `bin` (`string | undefined`); returns `string`.*
 
 - Returns `""` if `bin` is missing or false.
 - Tries to returns ``${bin}@${formatStamp(fs.statSync(bin, { bigint: true }))}``; if that fails, returns `bin`.
@@ -378,7 +378,7 @@ Returns the result of `fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vibestac
 
 ### `toolSignature(tool)`
 
-*Takes `tool: ResolvedPyTool | undefined`; returns `string`.*
+*Takes `tool` (`ResolvedPyTool | undefined`); returns `string`.*
 
 Returns `tool ? `${binStamp(tool.exe)}\0${tool.prefix.join(" ")}` : ""`.
 
@@ -386,7 +386,7 @@ Returns `tool ? `${binStamp(tool.exe)}\0${tool.prefix.join(" ")}` : ""`.
 
 ### `resolvePipAuditBin(ownerDir, root?)`
 
-*Takes `ownerDir: string`, `root: string`; returns `string | undefined`.*
+*Takes `ownerDir` (`string`) and optional `root` (`string`); returns `string | undefined`.*
 
 - Calls `executableInVenv(ownerDir, "pip-audit")` (as `ownerVenv`).
 - Returns `ownerVenv` if `ownerVenv`.
@@ -397,28 +397,28 @@ Returns `tool ? `${binStamp(tool.exe)}\0${tool.prefix.join(" ")}` : ""`.
 
 *Source: [python.ts:401–409](../../../../../packages/vibestack/src/targets/python.ts#L401-L409)*
 
-### `fingerprintPython(ownerDir, root?, scope)`
+### `fingerprintPython(ownerDir, root?, scope?)`
 
-*Takes `ownerDir: string`, `root: string`, `scope: PythonFingerprintScope`; asynchronously returns `Promise<TargetFingerprint>`.*
+*Takes `ownerDir` (`string`), optional `root` (`string`), and optional `scope` (`PythonFingerprintScope`); asynchronously returns `Promise<TargetFingerprint>`.*
 
-- Computes `cwd` as `fs.existsSync(ownerDir) ? ownerDir : process.cwd()`.
+- Sets `cwd` to `ownerDir` when `fs.existsSync(ownerDir)`, otherwise `process.cwd()`.
 - Calls `resolvePythonExecutable(ownerDir, root)` (as `pyBin`).
 - Calls `onPath("uv")` (as `uvBin`).
-- Computes `typesMode` as `scope.types`.
-- Computes `wantPyright` as `typesMode === "pyright" || typesMode === "auto"`.
-- Computes `wantBasedPyright` as `typesMode === "basedpyright"`.
-- Computes `wantTy` as `typesMode === "ty"`.
-- Computes `wantMypy` as `typesMode === "mypy"`.
+- Sets `typesMode` to `scope.types`.
+- Sets `wantPyright` to `typesMode === "pyright" || typesMode === "auto"`.
+- Sets `wantBasedPyright` to `typesMode === "basedpyright"`.
+- Sets `wantTy` to `typesMode === "ty"`.
+- Sets `wantMypy` to `typesMode === "mypy"`.
 - Calls `Boolean(scope.lint || scope.format)` (as `wantRuff`).
-- Computes `wantSemgrep` as `Boolean(scope.semgrep) && fs.existsSync(path.join(ownerDir, "gen", "_vibestack.semg…`.
-- Computes `wantCrosshair` as `scope.verify === "crosshair"`.
-- Computes `pyrightTool` as `wantPyright ? resolvePythonTool("pyright", ownerDir, root) : undefined`.
-- Computes `basedpyrightTool` as `wantBasedPyright ? resolvePythonTool("basedpyright", ownerDir, root) : undefined`.
-- Computes `tyTool` as `wantTy ? resolvePythonTool("ty", ownerDir, root) : undefined`.
-- Computes `mypyTool` as `wantMypy ? resolvePythonTool("mypy", ownerDir, root) : undefined`.
-- Computes `ruffTool` as `wantRuff ? resolvePythonTool("ruff", ownerDir, root) : undefined`.
-- Computes `semgrepBin` as `wantSemgrep ? onPath("semgrep") : undefined`.
-- Computes `crosshairTool` as `wantCrosshair ? resolvePythonTool("crosshair", ownerDir, root) : undefined`.
+- Sets `wantSemgrep` to `Boolean(scope.semgrep) && fs.existsSync(path.join(ownerDir, "gen", "_vibestack.semg…`.
+- Sets `wantCrosshair` to `scope.verify === "crosshair"`.
+- Sets `pyrightTool` to `resolvePythonTool("pyright", ownerDir, root)` when `wantPyright`, otherwise `undefined`.
+- Sets `basedpyrightTool` to `resolvePythonTool("basedpyright", ownerDir, root)` when `wantBasedPyright`, otherwise `undefined`.
+- Sets `tyTool` to `resolvePythonTool("ty", ownerDir, root)` when `wantTy`, otherwise `undefined`.
+- Sets `mypyTool` to `resolvePythonTool("mypy", ownerDir, root)` when `wantMypy`, otherwise `undefined`.
+- Sets `ruffTool` to `resolvePythonTool("ruff", ownerDir, root)` when `wantRuff`, otherwise `undefined`.
+- Sets `semgrepBin` to `onPath("semgrep")` when `wantSemgrep`, otherwise `undefined`.
+- Sets `crosshairTool` to `resolvePythonTool("crosshair", ownerDir, root)` when `wantCrosshair`, otherwise `undefined`.
 - Calls `[ ownerDir, root ?? "", typesMode ?? "", String(wantRuff), String(wantSemgrep), String(…` (as `cacheKey`).
 - Calls `fingerprintCache.get(cacheKey)` (as `cached`).
 - Returns `cached` if `cached`.
@@ -440,36 +440,36 @@ Calls `[ "import sys", "from gen.test_replay import test_initial_invariants, rep
 
 ### `runPythonReplayItems(items)`
 
-*Takes `items: readonly ReplayItem[]`.*
+*Takes `items` (`readonly ReplayItem[]`).*
 
 - Returns if `items` is empty.
-- Computes `first` as `items[0]!.req`.
+- Sets `first` to `items[0]!.req`.
 - Calls `resolvePythonInterpreter(first.ownerDir, first.root)` (as `pyCmd`).
 - **If** `pyCmd` is missing or false:
-  - **For const item of items:**
+  - **For each `item` in `items`:**
     - Calls `item.resolve({ ok: false, summary: "python3 is not installed; cannot replay Python core…`.
   - Returns.
 - Calls `items.reduce((total, item) => total + item.req.traces.length, 0)` (as `count`).
 - Calls `runtimePycache()` (as `bytecode`).
 - Awaits `exec( pyCmd.exe, [...pyCmd.prefix, "-X", "utf8", "-c", DIRECT_REPLAY_SNIPPET, first.wir…` (as `outcome`).
 - Calls ``${outcome.stdout}${outcome.stderr}${outcome.stopped ? `\n${outcome.stopped}` : ""}`.tr…` (as `detail`).
-- Computes `ok` as `outcome.status === 0 && !outcome.stopped`.
+- Sets `ok` to `outcome.status === 0 && !outcome.stopped`.
 - **If** `ok`:
-  - **For const item of items:**
+  - **For each `item` in `items`:**
     - If `item.kept`, calls `store(item.req.memory, item.kept, true)`.
     - Calls `item.resolve({ ok: true, summary: item.okSummary, detail, cacheable: !!item.kept })`.
   - Returns.
 - **If** `items.length` is `1`:
   - Calls `items[0]!.resolve({ ok: false, summary: `generated Python disagreed with Quint during r…`.
   - Returns.
-- **For const item of items:**
+- **For each `item` in `items`:**
   - Awaits `runPythonReplayItems([item])`.
 
 *Source: [python.ts:513–555](../../../../../packages/vibestack/src/targets/python.ts#L513-L555)*
 
 ### `preparePythonReplayItem(req, fingerprints?)`
 
-*Takes `req: ReplayRequest`, `fingerprints: Map<string, string>`; asynchronously returns `Promise<PreparedReplay>`.*
+*Takes `req` (`ReplayRequest`) and optional `fingerprints` (`Map<string, string>`); asynchronously returns `Promise<PreparedReplay>`.*
 
 - Calls `missingReplayEvidence(req)` (as `missing`).
 - Returns `{ immediate: missing }` if `missing`.
@@ -478,14 +478,14 @@ Calls `[ "import sys", "from gen.test_replay import test_initial_invariants, rep
 - Calls `resolvePythonInterpreter(req.ownerDir, req.root)` (as `pyCmd`).
 - Returns `{ immediate: { ok: false, summary: "Python replay requires Python 3.12 or newer. Run uv s…` if `pyCmd` is missing or false.
 - Calls `req.traces.map((trace) => wireJson({ spec: req.spec.name, trace }))` (as `lines`).
-- Computes `traceContent` as ``${lines.join("\n")}\n``.
+- Sets `traceContent` to ``${lines.join("\n")}\n``.
 - Calls `digest(traceContent)` (as `traceHash`).
 - Awaits `fingerprintPython(req.ownerDir, req.root, {})` (as `fp`).
-- Computes `genInputs` as `fingerprints?.get(req.ownerDir) ?? computePythonFingerprint(path.join(req.ownerDir,…`.
+- Sets `genInputs` to `fingerprints?.get(req.ownerDir) ?? computePythonFingerprint(path.join(req.ownerDir,…`.
 - If `genInputs`, saves `req.ownerDir` in `fingerprints`.
 - Calls `path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/")` (as `relOwner`).
-- Computes `kept` as `genInputs ? await entry(req.root, "action", `py-replay:${relOwner}:${req.spec.name}…`.
-- Computes `okSummary` as ``generated Python agrees with Quint on ${req.traces.length} traces``.
+- Sets `kept` to `genInputs ? await entry(req.root, "action", `py-replay:${relOwner}:${req.spec.name}…`.
+- Sets `okSummary` to ``generated Python agrees with Quint on ${req.traces.length} traces``.
 - Returns `{ immediate: { ok: true, summary: `${okSummary} (cached)`, detail: "", cacheable: true } }` if `kept` and `recall<boolean>(req.memory, kept)`.
 - Returns `{ traceContent, kept, okSummary }`.
 
@@ -493,44 +493,44 @@ Calls `[ "import sys", "from gen.test_replay import test_initial_invariants, rep
 
 ### `replayPythonBatch(reqs)`
 
-*Takes `reqs: readonly ReplayRequest[]`; asynchronously returns `Promise<StageOutcome[]>`.*
+*Takes `reqs` (`readonly ReplayRequest[]`); asynchronously returns `Promise<StageOutcome[]>`.*
 
-Computes `fingerprints` as `new Map<string, string>()`, then returns the result of `runGroupedReplayBatch(reqs, (req) => preparePythonReplayItem(req, fingerprints), runPyt…`.
+Sets `fingerprints` to `new Map<string, string>()`, then returns the result of `runGroupedReplayBatch(reqs, (req) => preparePythonReplayItem(req, fingerprints), runPyt…`.
 
 *Source: [python.ts:591–594](../../../../../packages/vibestack/src/targets/python.ts#L591-L594)*
 
 ### `replayPythonOwner(req)`
 
-*Takes `req: ReplayRequest`; asynchronously returns `Promise<StageOutcome>`.*
+*Takes `req` (`ReplayRequest`); asynchronously returns `Promise<StageOutcome>`.*
 
-Awaits `preparePythonReplayItem(req)` (as `prep`), returns `prep.immediate` if `"immediate" in prep`, computes `key` as ``${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}``, and returns `new Promise<StageOutcome>((resolve) => { let queue = pythonReplayQueues.get(key); if (!qu…`.
+Awaits `preparePythonReplayItem(req)` (as `prep`), returns `prep.immediate` if `"immediate" in prep`, sets `key` to ``${path.resolve(req.ownerDir)}\0${Boolean(req.wireRoundtrip)}``, and returns `new Promise<StageOutcome>((resolve) => { let queue = pythonReplayQueues.get(key); if (!qu…`.
 
 *Source: [python.ts:596–618](../../../../../packages/vibestack/src/targets/python.ts#L596-L618)*
 
 ### `runToolStep(exe, args, cwd, env, signal?)`
 
-*Takes `exe: string`, `args: string[]`, `cwd: string`, `env: NodeJS.ProcessEnv`, `signal: AbortSignal`; asynchronously returns `Promise<{ ok: boolean; out: string; }>`.*
+*Takes `exe` (`string`), `args` (`string[]`), `cwd` (`string`), `env` (`NodeJS.ProcessEnv`), and optional `signal` (`AbortSignal`); asynchronously returns `Promise<{ ok: boolean; out: string; }>`.*
 
 Awaits `exec(exe, args, cwd, env, undefined, signal)` (as `r`), calls ``${r.stdout}${r.stderr}${r.stopped ? `\n${r.stopped}` : ""}`.trim()` (as `out`), and returns `{ ok: r.status === 0 && !r.stopped, out }`.
 
 *Source: [python.ts:620–630](../../../../../packages/vibestack/src/targets/python.ts#L620-L630)*
 
-### `lookupPythonStageCache(root, stage, dirPrefix, format, ownerDir, mode, memory, fresh, extraKey?, fpScope?, files?)`
+### `lookupPythonStageCache(root, stage, dirPrefix, format, ownerDir, mode, memory, fresh?, extraKey?, fpScope?, files?)`
 
-*Takes `root: string`, `stage: "types" | "tests" | "action"`, `dirPrefix: string`, `format: string`, `ownerDir: string`, `mode: TestProfile`, `memory: TypecheckRequest["memory"]`, `fresh: boolean`, `extraKey: Record<string, string>`, `fpScope: PythonFingerprintScope`, `files: PythonFiles`; asynchronously returns `Promise<{ kept: Awaited<ReturnType<typeof entry>> | undefined; cached?: StageOutcome; fp: TargetFingerprint; }>`.*
+*Takes `root` (`string`), `stage` (`"types" | "tests" | "action"`), `dirPrefix` (`string`), `format` (`string`), `ownerDir` (`string`), `mode` (`TestProfile`), `memory` (`TypecheckRequest["memory"]`), optional `fresh` (`boolean`), optional `extraKey` (`Record<string, string>`), optional `fpScope` (`PythonFingerprintScope`), and optional `files` (`PythonFiles`); asynchronously returns `Promise<{ kept: Awaited<ReturnType<typeof entry>> | undefined; cached?: StageOutcome; fp: TargetFingerprint; }>`.*
 
-- Computes `fpKind` as `stage === "tests" ? "tests" : "types"`.
+- Sets `fpKind` to `"tests"` when `stage` is "tests", otherwise `"types"`.
 - Calls `computePythonFingerprint(ownerDir, fpKind, mode, files)` (as `inputs`).
 - Awaits `fingerprintPython(ownerDir, root, fpScope)` (as `fp`).
-- Computes `kept` as `!fresh && inputs !== undefined ? await (stage === "tests" ? withTestsTools(false, (…`.
-- Computes `hit` as `kept && recall<PythonStageCache>(memory, kept)`.
+- Sets `kept` to `!fresh && inputs !== undefined ? await (stage === "tests" ? withTestsTools(false, (…`.
+- Sets `hit` to `kept && recall<PythonStageCache>(memory, kept)`.
 - Returns `{ kept, fp, ...(hit?.ok ? { cached: { ok: true, summary: hit.summary, detail: hit.detail,…`.
 
 *Source: [python.ts:632–659](../../../../../packages/vibestack/src/targets/python.ts#L632-L659)*
 
 ### `installPythonTool(pkg, stage)`
 
-*Takes `pkg: string`, `stage: "types" | "tests" | "verify"`; returns `string`.*
+*Takes `pkg` (`string`) and `stage` (`"types" | "tests" | "verify"`); returns `string`.*
 
 Returns ``Run uv sync in the Python owner. If ${pkg} is undeclared, run uv add --dev ${pkg}. Then …`.
 
@@ -538,31 +538,31 @@ Returns ``Run uv sync in the Python owner. If ${pkg} is undeclared, run uv add -
 
 ### `missingPythonChecker(name, detail?)`
 
-*Takes `name: string`, `detail: string`; returns `{ failure: string; }`.*
+*Takes `name` (`string`) and optional `detail` (`string`); returns `{ failure: string; }`.*
 
-Computes `pkg` as `name === "ruff-format" ? "ruff" : name`, then returns `{ failure: `[${name}]\n${detail ? detail + "\n" : ""}${pkg} is unavailable. ${installPyth…`.
+Sets `pkg` to `"ruff"` when `name` is "ruff-format", otherwise `name`, then returns `{ failure: `[${name}]\n${detail ? detail + "\n" : ""}${pkg} is unavailable. ${installPyth…`.
 
 *Source: [python.ts:668–671](../../../../../packages/vibestack/src/targets/python.ts#L668-L671)*
 
 ### `auditPythonOwner(req, required)`
 
-*Takes `req: TypecheckRequest`, `required: boolean`; asynchronously returns `Promise<StageOutcome | undefined>`.*
+*Takes `req` (`TypecheckRequest`) and `required` (`boolean`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
 - Calls `resolvePipAuditBin(req.ownerDir, req.root)` (as `audit`).
 - Returns `required ? { ok: false, summary: "pip-audit is required for Python advisory verification"…` if `audit` is missing or false.
 - Calls `resolvePythonExecutable(req.ownerDir, req.root)` (as `python`).
-- Computes `site` as `venvSitePackagesDir(path.join(req.ownerDir, ".venv")) ?? venvSitePackagesDir(path.j…`.
+- Sets `site` to `venvSitePackagesDir(path.join(req.ownerDir, ".venv")) ?? venvSitePackagesDir(path.j…`.
 - Returns `{ ok: false, summary: "pip-audit cannot locate the project environment. Run uv sync first…` if `required` and `site` is missing or false and `python` is missing or false or `path.dirname(python)` is not `path.dirname(audit)`.
-- Computes `args` as `site ? ["--path", site] : ["--local"]`.
+- Sets `args` to `["--path", site]` when `site`, otherwise `["--local"]`.
 - Awaits `runToolStep(audit, args, req.ownerDir, buildPythonEnv(req.ownerDir, undefined, req.root…` (as `report`).
-- Computes `offline` as `!required && !report.ok && !PIP_AUDIT_VULN_RE.test(report.out) && PIP_AUDIT_OFFLINE…`.
+- Sets `offline` to `!required && !report.ok && !PIP_AUDIT_VULN_RE.test(report.out) && PIP_AUDIT_OFFLINE…`.
 - Returns `{ ok: report.ok || offline, summary: `pip-audit ${report.ok ? "passed" : offline ? "skipp…`.
 
 *Source: [python.ts:675–696](../../../../../packages/vibestack/src/targets/python.ts#L675-L696)*
 
 ### `typecheckPythonOwner(req)`
 
-*Takes `req: TypecheckRequest`; asynchronously returns `Promise<StageOutcome | undefined>`.*
+*Takes `req` (`TypecheckRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
 Returns `undefined` if `req.owner.stages.types` is "skip", runs `checkPythonSources(req)` and `req.owner.stages.audit === "skip" || req.owner.stages.verif…` concurrently (as `[checks, audit]`), returns `checks` if `audit` is missing or false, and returns `{ ok: checks.ok && audit.ok, summary: `${checks.summary}, ${audit.summary}`, detail: [che…`.
 
@@ -570,37 +570,37 @@ Returns `undefined` if `req.owner.stages.types` is "skip", runs `checkPythonSour
 
 ### `checkPythonSources(req)`
 
-*Takes `req: TypecheckRequest`; asynchronously returns `Promise<StageOutcome>`.*
+*Takes `req` (`TypecheckRequest`); asynchronously returns `Promise<StageOutcome>`.*
 
-- Computes `typesMode` as `req.owner.stages.types`.
+- Sets `typesMode` to `req.owner.stages.types`.
 - Calls `Boolean(req.frozen)` (as `frozen`).
-- Computes `skipLint` as `(req.owner.stages as { readonly lint?: string }).lint === "skip"`.
-- Computes `skipFormat` as `req.owner.stages.format === "skip"`.
+- Sets `skipLint` to `(req.owner.stages as { readonly lint?: string }).lint === "skip"`.
+- Sets `skipFormat` to `req.owner.stages.format === "skip"`.
 - Awaits `lookupPythonStageCache( req.root, "types", req.dirPrefix, "py-types-v9", req.ownerDir, …` (as `{ kept, cached, fp }`).
 - Returns `cached` if `cached`.
 - Calls `buildPythonEnv(req.ownerDir, undefined, req.root)` (as `env`).
 - Calls `discoverPythonPackages(req.ownerDir)` (as `pkgDirs`).
-- Computes `existingExtra` as `(names: readonly string[]) => names.filter((d) => fs.existsSync(path.join(req.owner…`.
-- Computes `userCodeDirs` as `[...new Set([...pkgDirs, ...existingExtra(["tests", "test"])])]`.
-- Computes `pyrightDirs` as `[...new Set([...userCodeDirs, ...existingExtra(["gen"])])]`.
-- Computes `tyDirs` as `[...new Set([...userCodeDirs, ...existingExtra(["emulators", "gen"])])]`.
-- Computes `semgrepDirs` as `[...new Set([...userCodeDirs, ...existingExtra(["emulators"])])]`.
-- Computes `ruffDirs` as `userCodeDirs.length ? userCodeDirs : pyrightDirs`.
-- Computes `runPolicyCheck` as `async (): Promise<{ ran: string; failure?: string }> => { const policy = await lint…`.
-- Computes `runTypeChecker` as `async (): Promise<{ ran?: string; failure?: string }> => { if (typesMode === "ty") …`.
-- Computes `ruffTool` as `(!skipLint || !skipFormat) && ruffDirs.length ? resolvePythonTool("ruff", req.owner…`.
-- Computes `runRuffLint` as `async (): Promise<{ ran?: string; failure?: string }> => { if (skipLint || !ruffDir…`.
-- Computes `runRuffFormat` as `async (): Promise<{ ran?: string; failure?: string }> => { if (skipFormat || !userC…`.
-- Computes `runSemgrep` as `async (): Promise<{ ran?: string; failure?: string }> => { const semgrepBin = onPat…`.
-- Computes `runUvLockCheck` as `async (): Promise<{ ran?: string; failure?: string }> => { if (!frozen || !fs.exist…`.
+- Sets `existingExtra` to `(names: readonly string[]) => names.filter((d) => fs.existsSync(path.join(req.owner…`.
+- Sets `userCodeDirs` to `[...new Set([...pkgDirs, ...existingExtra(["tests", "test"])])]`.
+- Sets `pyrightDirs` to `[...new Set([...userCodeDirs, ...existingExtra(["gen"])])]`.
+- Sets `tyDirs` to `[...new Set([...userCodeDirs, ...existingExtra(["emulators", "gen"])])]`.
+- Sets `semgrepDirs` to `[...new Set([...userCodeDirs, ...existingExtra(["emulators"])])]`.
+- Sets `ruffDirs` to `userCodeDirs` when `userCodeDirs.length`, otherwise `pyrightDirs`.
+- Sets `runPolicyCheck` to `async (): Promise<{ ran: string; failure?: string }> => { const policy = await lint…`.
+- Sets `runTypeChecker` to `async (): Promise<{ ran?: string; failure?: string }> => { if (typesMode === "ty") …`.
+- Sets `ruffTool` to `(!skipLint || !skipFormat) && ruffDirs.length ? resolvePythonTool("ruff", req.owner…`.
+- Sets `runRuffLint` to `async (): Promise<{ ran?: string; failure?: string }> => { if (skipLint || !ruffDir…`.
+- Sets `runRuffFormat` to `async (): Promise<{ ran?: string; failure?: string }> => { if (skipFormat || !userC…`.
+- Sets `runSemgrep` to `async (): Promise<{ ran?: string; failure?: string }> => { const semgrepBin = onPat…`.
+- Sets `runUvLockCheck` to `async (): Promise<{ ran?: string; failure?: string }> => { if (!frozen || !fs.exist…`.
 - Runs `runPolicyCheck()` and `runTypeChecker()` and `runRuffLint()` and `runRuffFormat()` and `runSemgrep()` and `runUvLockCheck()` concurrently (as `checks`).
-- Computes `ran` as `[]`.
-- Computes `failures` as `[]`.
-- **For const check of checks:**
-  - If `check.ran`, calls `ran.push(check.ran)`.
-  - If `check.failure`, calls `failures.push(check.failure)`.
-- Computes `ok` as `failures.length === 0`.
-- Computes `summary` as `ok ? `Python static checks passed (${ran.join(", ")})` : `Python static checks fail…`.
+- Sets `ran` to `[]`.
+- Sets `failures` to `[]`.
+- **For each `check` in `checks`:**
+  - If `check.ran`, appends `check.ran` to `ran`.
+  - If `check.failure`, appends `check.failure` to `failures`.
+- Sets `ok` to `failures.length === 0`.
+- Sets `summary` to ``Python static checks passed (${ran.join(", ")})`` when `ok`, otherwise ``Python static checks fail…`.
 - Calls `failures.join("\n\n")` (as `detail`).
 - If `ok` and `kept`, calls `store(req.memory, kept, { ok, summary, detail } satisfies PythonStageCache)`.
 - Returns `{ ok, summary, detail, cacheable: ok && !!kept }`.
@@ -609,7 +609,7 @@ Returns `undefined` if `req.owner.stages.types` is "skip", runs `checkPythonSour
 
 ### `pytestCollectionPlugin(root)`
 
-*Takes `root: string`; returns `string`.*
+*Takes `root` (`string`); returns `string`.*
 
 Returns `String.raw` import json, os, shlex, sys from pathlib import Path base = Path.cwd() root =…`.
 
@@ -617,22 +617,22 @@ Returns `String.raw` import json, os, shlex, sys from pathlib import Path base =
 
 ### `pytestCollection(dir, plugin, inputs)`
 
-*Takes `dir: string`, `plugin: string`, `inputs: readonly string[]`; returns `{ files: Set<string>; dropped: Set<string>; passed: Set<string>; cacheable: boolean; }`.*
+*Takes `dir` (`string`), `plugin` (`string`), and `inputs` (`readonly string[]`); returns `{ files: Set<string>; dropped: Set<string>; passed: Set<string>; cacheable: boolean; }`.*
 
-- Computes `files` as `new Set<string>()`.
-- Computes `dropped` as `new Set<string>()`.
-- Computes `passed` as `new Set<string>()`.
-- Computes `known` as `new Set(inputs.filter((file) => !isPythonDriverOrExploreFile(file)))`.
-- Computes `cacheable` as `true`.
-- **For const file of fs.readdirSync(dir):**
-  - If `!file.startsWith(plugin + ".")` or `!file.endsWith(".json")`, reads `continue;`.
+- Sets `files` to `new Set<string>()`.
+- Sets `dropped` to `new Set<string>()`.
+- Sets `passed` to `new Set<string>()`.
+- Sets `known` to `new Set(inputs.filter((file) => !isPythonDriverOrExploreFile(file)))`.
+- Sets `cacheable` to `true`.
+- **For each `file` in `fs.readdirSync(dir)`:**
+  - If `file` does not start with `plugin + "."` or `file` does not end with `".json"`, skips to the next iteration.
   - Calls `JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"))` (as `record`).
   - Throws `Error` (`"Invalid pytest collection report"`) if `!isRecord(record)` or `record.config` is not a string or `record.volatile` is not a boolean or `!Array.isArray(record.passed)` or `!Array.i…`.
-  - **For const item of record.files:**
+  - **For each `item` in `record.files`:**
     - Calls `files.add(item)`.
-  - **For const item of record.dropped:**
+  - **For each `item` in `record.dropped`:**
     - Calls `dropped.add(item)`.
-  - **For const item of record.passed:**
+  - **For each `item` in `record.passed`:**
     - Calls `passed.add(item)`.
   - If `record.volatile` or `record.config` and `known` does not contain `record.config` or `record.imports.some((file) => !known.has(file))`, updates `cacheable = false`.
 - If `[...files].some((file) => !known.has(file))`, updates `cacheable = false`.
@@ -642,56 +642,56 @@ Returns `String.raw` import json, os, shlex, sys from pathlib import Path base =
 
 ### `runPythonTests(req)`
 
-*Takes `req: TestRequest`; asynchronously returns `Promise<StageOutcome | undefined>`.*
+*Takes `req` (`TestRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
 - Returns `undefined` if `req.owner.stages.tests` is "skip".
 - Calls `collectOwnerFiles(req.ownerDir, req.root)` (as `inputs`).
-- Computes `allFiles` as `inputs.files`.
+- Sets `allFiles` to `inputs.files`.
 - Calls `allFiles.filter((rel) => isPythonTestFile(rel))` (as `testFiles`).
 - Calls `path.join(req.ownerDir, "gen", "test_properties.py")` (as `genPropsPath`).
-- Computes `hasGenProps` as `req.owner.faces.hypothesis !== false && fs.existsSync(genPropsPath)`.
+- Sets `hasGenProps` to `req.owner.faces.hypothesis !== false && fs.existsSync(genPropsPath)`.
 - Returns `{ ok: true, summary: "no Python test files found", cacheable: inputs.cacheable }` if `testFiles.length` is missing or false and `hasGenProps` is missing or false.
 - Calls `resolvePytestCommand(req.ownerDir, req.root)` (as `cmd`).
 - Returns `{ ok: false, summary: "pytest is unavailable", detail: installPythonTool("pytest", "tests…` if `cmd` is missing or false.
-- Computes `totalFiles` as `testFiles.length + (hasGenProps ? 1 : 0)`.
+- Sets `totalFiles` to `testFiles.length + (hasGenProps ? 1 : 0)`.
 - Calls `Math.min(totalFiles, req.maxWorkers && req.maxWorkers > 0 ? req.maxWorkers : os.availab…` (as `workers`).
-- Computes `xdist` as `workers > 1 && hasPytestXdist(req.ownerDir, req.root)`.
+- Sets `xdist` to `workers > 1 && hasPytestXdist(req.ownerDir, req.root)`.
 - Awaits `lookupPythonStageCache( req.root, "tests", req.dirPrefix, "py-tests-v7", req.ownerDir, …` (as `{ kept, cached }`).
 - Returns `cached` if `cached`.
 - Calls `runtimePycache()` (as `bytecode`).
-- Computes `plugin` as ``vibestack_collection_${digest(bytecode.path).slice(0, 16)}``.
+- Sets `plugin` to ``vibestack_collection_${digest(bytecode.path).slice(0, 16)}``.
 - Calls `fs.writeFileSync(path.join(bytecode.path, `${plugin}.py`), pytestCollectionPlugin(req.r…`.
 - Calls `buildPythonEnv( req.ownerDir, { PYTHONPYCACHEPREFIX: bytecode.path, ...(req.mode === "n…` (as `env`).
 - Updates `env.PYTHONPATH = bytecode.path + path.delimiter + env.PYTHONPATH`.
-- Computes `testTargets` as `[]`.
+- Sets `testTargets` to `[]`.
 - **If** `testFiles.length`:
-  - **For const dirName of ["tests", "test"]:**
-    - If `fs.existsSync(path.join(req.ownerDir, dirName))`, calls `testTargets.push(dirName)`.
-- **For const file of testFiles:**
-  - If `!/^tests?\//.test(file)`, calls `testTargets.push(file)`.
-- If `hasGenProps`, calls `testTargets.push("gen/test_properties.py")`.
-- Computes `xdistArgs` as `xdist ? ["-n", String(workers), "--dist=loadfile"] : []`.
+  - **For each `dirName` in `["tests", "test"]`:**
+    - If `fs.existsSync(path.join(req.ownerDir, dirName))`, appends `dirName` to `testTargets`.
+- **For each `file` in `testFiles`:**
+  - If `!/^tests?\//.test(file)`, appends `file` to `testTargets`.
+- If `hasGenProps`, appends `"gen/test_properties.py"` to `testTargets`.
+- Sets `xdistArgs` to `["-n", String(workers), "--dist=loadfile"]` when `xdist`, otherwise `[]`.
 - Calls `allFiles.filter((file) => /^tests?\/.*\.py$/.test(file) && isPythonDriverOrExploreFile(…` (as `ignored`).
 - Calls `path.join(bytecode.path, "pytest.xml")` (as `reportPath`).
-- Computes `args` as `[ ...cmd.prefix, "-p", plugin, "-q", "--no-header", ...xdistArgs, "--ignore=gen/tes…`.
+- Sets `args` to `[ ...cmd.prefix, "-p", plugin, "-q", "--no-header", ...xdistArgs, "--ignore=gen/tes…`.
 - Awaits `runToolStep(cmd.exe, args, req.ownerDir, env, req.memory.actionSignal)` (as `r`).
 - Returns `{ ok: false, summary: "pytest is unavailable", detail: `${r.out}\n${installPythonTool("py…` if `r.ok` is missing or false and `cmd.viaUv ? MISSING_PYTHON_TOOL.test(r.out) : /No module named pytest\s*$/.test(r.out)`.
-- Computes `cacheable` as `false`.
+- Sets `cacheable` to `false`.
 - **If** `r.ok`:
   - Calls `pytestCollection(bytecode.path, plugin, allFiles)` (as `collection`).
   - Updates `cacheable = inputs.cacheable && collection.cacheable`.
-  - Computes `cases` as `fs.existsSync(reportPath) ? parseJunitXml(fs.readFileSync(reportPath, "utf8")) : []`.
-  - Computes `executed` as `collection.passed.size > 0 && cases.some((item) => item.status === "passed")`.
+  - Sets `cases` to `parseJunitXml(fs.readFileSync(reportPath, "utf8"))` when `fs.existsSync(reportPath)`, otherwise `[]`.
+  - Sets `executed` to `collection.passed.size > 0 && cases.some((item) => item.status === "passed")`.
   - Calls `collection.passed.has("gen/test_properties.py")` (as `generated`).
   - **If** `cases.some((item) => item.status === "failed")` or `executed` is missing or false or `hasGenProps` and `generated` is missing or false or `(testFiles.length && !testFiles.some((file) =…`:
-    - Computes `missing` as `!executed ? "tests" : hasGenProps && !generated ? "generated properties" : "project…`.
+    - Sets `missing` to `"tests"` when `executed` is missing or false, otherwise `hasGenProps && !generated ? "generated properties" : "project…`.
     - Returns `{ ok: false, summary: `pytest did not confirm passing ${missing}`, detail: `Check PYTEST_…`.
-  - **For const file of testFiles:**
-    - If `collection.files` already contains `file`, reads `continue;`.
+  - **For each `file` in `testFiles`:**
+    - If `collection.files` already contains `file`, skips to the next iteration.
     - Calls `fs.readFileSync(path.join(req.ownerDir, file), "utf8").split(/\r?\n/)` (as `lines`).
     - If `scanPythonTestDefs(lines).some((test) => !test.inactive)`, calls `collection.dropped.add(file)`.
   - Returns `{ ok: false, summary: "pytest omitted tests from the full run", detail: `Remove filters f…` if `collection.dropped.size`.
-- Computes `summary` as `r.ok ? `Python tests passed (${totalFiles} test target${totalFiles === 1 ? "" : "s"…`.
+- Sets `summary` to `r.ok ? `Python tests passed (${totalFiles} test target${totalFiles === 1 ? "" : "s"…`.
 - If `cacheable` and `kept`, calls `store(req.memory, kept, { ok: true, summary, detail: r.out } satisfies PythonStageCache)`.
 - Returns `{ ok: r.ok, summary, detail: r.out, cacheable }`.
 
@@ -699,7 +699,7 @@ Returns `String.raw` import json, os, shlex, sys from pathlib import Path base =
 
 ### `verifyPythonOwner(req)`
 
-*Takes `req: VerifyRequest`; asynchronously returns `Promise<StageOutcome | undefined>`.*
+*Takes `req` (`VerifyRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
 - If `req.owner.stages.verify` is "audit", returns the result of `auditPythonOwner(req, true)`.
 - Returns `undefined` if `req.owner.stages.verify` is not "crosshair".
@@ -707,43 +707,43 @@ Returns `String.raw` import json, os, shlex, sys from pathlib import Path base =
 - Returns `{ ok: false, summary: "no Python sources for CrossHair verification. Add a contracted fun…` if `verifyDirs.length` is missing or false.
 - Calls `resolvePythonTool("crosshair", req.ownerDir, req.root)` (as `crosshairTool`).
 - Returns `{ ok: false, summary: "CrossHair is unavailable", detail: installPythonTool("crosshair-to…` if `crosshairTool` is missing or false.
-- Computes `src` as `path.resolve(req.ownerDir, "src") + path.sep`.
-- Computes `sources` as `undefined`.
+- Sets `src` to `path.resolve(req.ownerDir, "src") + path.sep`.
+- Sets `sources` to `undefined`.
 - Tries to updates `sources = req.srcFiles ?? (fs.existsSync(src) ? readSrc(req.root) : […`; if that fails, returns `{ ok: false, summary: "Cannot translate Python contracts for CrossHair", detail: error in…`.
 - Calls `sources.flatMap(({ file, code, python }) => python && path.resolve(req.root, file).star…` (as `contracts`).
-- Computes `snapshot` as `new Set(contracts.map(({ file }) => file))`.
-- Computes `drift` as `(): StageOutcome | undefined => { const changed = (file: string) => ({ ok: false, s…`.
-- Computes `checkerDir` as `crosshairTool.viaUv ? path.join(req.ownerDir, ".venv") : path.dirname(path.dirname(…`.
+- Sets `snapshot` to `new Set(contracts.map(({ file }) => file))`.
+- Sets `drift` to `(): StageOutcome | undefined => { const changed = (file: string) => ({ ok: false, s…`.
+- Sets `checkerDir` to `path.join(req.ownerDir, ".venv")` when `crosshairTool.viaUv`, otherwise `path.dirname(path.dirname(…`.
 - Calls `readVenvDistVersion(checkerDir, "crosshair-tool")` (as `checker`).
 - Calls `readVenvDistVersion(checkerDir, "z3-solver")` (as `solver`).
 - Calls `Boolean(checker && solver)` (as `identifiable`).
 - Awaits `lookupPythonStageCache( req.root, "action", `py-verify:${req.dirPrefix}`, "py-verify-cr…` (as `{ kept, cached }`).
-- Computes `outcome` as `drift() ?? cached`.
+- Sets `outcome` to `drift() ?? cached`.
 - Returns `outcome` if `outcome`.
 - Calls `runtimePycache()` (as `bytecode`).
-- Computes `locations` as `new Map<string, string>()`.
-- Computes `expected` as `new Set<string>()`.
+- Sets `locations` to `new Map<string, string>()`.
+- Sets `expected` to `new Set<string>()`.
 - Calls `fs.realpathSync(bytecode.path)` (as `scratch`).
-- **For const { file, python } of contracts:**
+- **For each `{ file, python }` in `contracts`:**
   - Calls `path.join(scratch, `vibestack_contract_${digest(file).slice(0, 16)}.py`)` (as `target`).
   - Calls `fs.writeFileSync(target, python.crosshair)`.
-  - Calls `verifyDirs.push(target)`.
-  - **For const [line, origin, post] of python.clauses:**
-    - Computes `key` as ``${target}:${line}``.
+  - Appends `target` to `verifyDirs`.
+  - **For each `[line, origin, post]` in `python.clauses`:**
+    - Sets `key` to ``${target}:${line}``.
     - Updates `Stores `key` → ``${file}:${origin}`` in `locations``.
     - If `post`, calls `expected.add(key)`.
 - Awaits `runToolStep( crosshairTool.exe, [...crosshairTool.prefix, "check", "--report_all", ...v…` (as `r`).
 - Returns `{ ok: false, summary: "CrossHair is unavailable", detail: `${r.out}\n${installPythonTool(…` if `r.ok` is missing or false and `crosshairTool.viaUv` and `MISSING_PYTHON_TOOL.test(r.out)`.
 - Calls `drift()` (as `changed`).
 - Returns `changed` if `changed`.
-- Computes `confirmed` as `0`.
+- Sets `confirmed` to `0`.
 - Calls `r.out.split(/\r?\n/).filter(Boolean).map((line) => { const match = /^(.+:\d+): (.*)$/.e…` (as `reports`).
-- Computes `ok` as `r.ok && confirmed > 0 && confirmed === reports.length && expected.size === 0`.
-- **For const key of expected:**
-  - Calls `reports.push(`${locations.get(key)}: CrossHair did not confirm this #@ ensures clause`)`.
-- If `ok` is missing or false and `confirmed` is missing or false and `r.ok` and `expected.size` is missing or false, calls `reports.push("Add a #@ ensures clause before the first statement of a pure function in …`.
+- Sets `ok` to `r.ok && confirmed > 0 && confirmed === reports.length && expected.size === 0`.
+- **For each `key` in `expected`:**
+  - Appends ``${locations.get(key)}: CrossHair did not confirm this #@ e…` to `reports`.
+- If `ok` is missing or false and `confirmed` is missing or false and `r.ok` and `expected.size` is missing or false, appends `"Add a #@ ensures clause before the first statement of a pu…` to `reports`.
 - Calls `reports.join("\n")` (as `detail`).
-- Computes `summary` as `ok ? `CrossHair confirmed ${confirmed} contract condition${confirmed === 1 ? "" : "…`.
+- Sets `summary` to `ok ? `CrossHair confirmed ${confirmed} contract condition${confirmed === 1 ? "" : "…`.
 - If `ok` and `kept`, calls `store(req.memory, kept, { ok: true, summary, detail } satisfies PythonStageCache)`.
 - Returns `{ ok, summary, detail, cacheable: ok && !!kept, }`.
 
@@ -753,6 +753,6 @@ Returns `String.raw` import json, os, shlex, sys from pathlib import Path base =
 
 *Returns `TargetBackend`.*
 
-Computes `pythonTarget` as `{ id: "python", label: "Python", mode: "native-core", extensions: PY_EXTENSIONS, ma…`.
+Sets `pythonTarget` to `{ id: "python", label: "Python", mode: "native-core", extensions: PY_EXTENSIONS, ma…`.
 
 *Source: [python.ts:1186–1203](../../../../../packages/vibestack/src/targets/python.ts#L1186-L1203)*

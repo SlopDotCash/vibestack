@@ -8,12 +8,12 @@
 
 ## Behavior
 
-### `Input({ className, ...props })`
+### `Input(className, props)`
 
 A single-line text field, underlined. Name it with `aria-label`.
 
-*Takes `{ className, ...props }: InputProps`.*
+*Accepts props `className` and `props`.*
 
-Returns `<input className={cn(focusRing, "h-9 w-full rounded-sm border-b-2 border-input bg-transpa…`.
+Renders a `<input>` view.
 
 *Source: [Input.tsx:7–9](../../../../../../examples/fullstack/src/web/components/Input.tsx#L7-L9)*

@@ -10,7 +10,7 @@
 
 ### `hasPythonDirective(bytes)`
 
-*Takes `bytes: Buffer`; returns `boolean`.*
+*Takes `bytes` (`Buffer`); returns `boolean`.*
 
 Returns `bytes.includes("#@") || bytes.includes("# @")`.
 
@@ -18,11 +18,11 @@ Returns `bytes.includes("#@") || bytes.includes("# @")`.
 
 ### `pythonContract(root, owner, file, code)`
 
-*Takes `root: string`, `owner: string`, `file: string`, `code: string`; returns `PythonContract | undefined`.*
+*Takes `root` (`string`), `owner` (`string`), `file` (`string`), and `code` (`string`); returns `PythonContract | undefined`.*
 
-- Computes `win` as `process.platform === "win32"`.
+- Sets `win` to `process.platform === "win32"`.
 - Calls `[owner, root].flatMap((dir) => ["python3", "python"].map((name) => path.join(dir, ".ven…` (as `local`).
-- Computes `python` as `local.find((exe) => fs.existsSync(exe)) ?? onPath("python3") ?? onPath("python")`.
+- Sets `python` to `local.find((exe) => fs.existsSync(exe)) ?? onPath("python3") ?? onPath("python")`.
 - Throws `Error` if `python` is missing or false.
 - Calls `spawnSync(python, ["-I", "-B", "-S", "-c", lower, path.resolve(root, file)], { cwd: own…` (as `run`).
 - Throws `Error` if `run.status` is not `0`.

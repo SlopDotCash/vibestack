@@ -8,7 +8,7 @@
 
 What the page says: an invitation until someone is greeted, then a greeting for the last name.
 
-*Takes `g: Greeter`; returns `string`.*
+*Takes `g` (`Greeter`); returns `string`.*
 
 Returns `"Hello, " + g.name + "!"` if `g.count` exceeds `0`, then returns `"Who should I greet?"`.
 

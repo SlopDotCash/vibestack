@@ -35,7 +35,7 @@ Header checked first for request-scoped namespace isolation.
 
 *Returns `"x-vibestack-namespace"`.*
 
-Computes `NAMESPACE_HEADER` as `"x-vibestack-namespace"`.
+Sets `NAMESPACE_HEADER` to `"x-vibestack-namespace"`.
 
 *Source: [server.ts:9](../../../../../packages/vibestack/src/emulate/server.ts#L9)*
 
@@ -45,7 +45,7 @@ Cookie checked as fallback for request-scoped namespace isolation.
 
 *Returns `"vibestack-ns"`.*
 
-Computes `NAMESPACE_COOKIE` as `"vibestack-ns"`.
+Sets `NAMESPACE_COOKIE` to `"vibestack-ns"`.
 
 *Source: [server.ts:12](../../../../../packages/vibestack/src/emulate/server.ts#L12)*
 
@@ -55,7 +55,7 @@ Default namespace used when neither header nor cookie is present.
 
 *Returns `"default"`.*
 
-Computes `DEFAULT_NAMESPACE` as `"default"`.
+Sets `DEFAULT_NAMESPACE` to `"default"`.
 
 *Source: [server.ts:15](../../../../../packages/vibestack/src/emulate/server.ts#L15)*
 
@@ -65,13 +65,13 @@ Permissive CORS headers allowing browser/Playwright/workerd clients to reach loo
 
 *Returns `Readonly<Record<string, string>>`.*
 
-Computes `CORS_HEADERS` as `{ "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, P…`.
+Sets `CORS_HEADERS` to `{ "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, P…`.
 
 *Source: [server.ts:159–165](../../../../../packages/vibestack/src/emulate/server.ts#L159-L165)*
 
 ### `sanitizeNamespace(candidate)`
 
-*Takes `candidate: string | undefined`; returns `string | undefined`.*
+*Takes `candidate` (`string | undefined`); returns `string | undefined`.*
 
 Returns `undefined` if `candidate` is missing or false, calls `candidate.trim()` (as `trimmed`), returns `undefined` if `trimmed` is missing or false or `FORBIDDEN_KEYS` already contains `trimmed`, and returns `trimmed`.
 
@@ -79,7 +79,7 @@ Returns `undefined` if `candidate` is missing or false, calls `candidate.trim()`
 
 ### `safeNamespaceOrDefault(candidate, defaultNamespace)`
 
-*Takes `candidate: string | undefined`, `defaultNamespace: string`; returns `string`.*
+*Takes `candidate` (`string | undefined`) and `defaultNamespace` (`string`); returns `string`.*
 
 Returns `sanitizeNamespace(candidate) ?? defaultNamespace`.
 
@@ -89,7 +89,7 @@ Returns `sanitizeNamespace(candidate) ?? defaultNamespace`.
 
 Safe own-property lookup on plain object dictionaries, preventing prototype chain reads.
 
-*Takes `record: Readonly<Record<string, T>> | undefined`, `key: string | undefined`; returns `T | undefined`.*
+*Takes `record` (`Readonly<Record<string, T>> | undefined`) and `key` (`string | undefined`); returns `T | undefined`.*
 
 Returns `undefined` if `record` is missing or `key` is missing, then returns `Object.hasOwn(record, key) ? record[key] : undefined`.
 
@@ -99,11 +99,11 @@ Returns `undefined` if `record` is missing or `key` is missing, then returns `Ob
 
 Evict the oldest keys from a mutable record once its size exceeds `max`.
 
-*Takes `record: Record<string, unknown>`, `max: number`.*
+*Takes `record` (`Record<string, unknown>`) and `max` (`number`).*
 
 - Calls `Object.keys(record)` (as `keys`).
 - Returns if `keys.length` is at most `max`.
-- **For const key of keys.slice(0, keys.length - max):**
+- **For each `key` in `keys.slice(0, keys.length - max)`:**
   - Reads `delete record[key]`.
 
 *Source: [server.ts:199–205](../../../../../packages/vibestack/src/emulate/server.ts#L199-L205)*
@@ -112,7 +112,7 @@ Evict the oldest keys from a mutable record once its size exceeds `max`.
 
 Safe narrow to plain record.
 
-*Returns `Record<string, unknown> | undefined`.*
+*Takes `value`; returns `Record<string, unknown> | undefined`.*
 
 Returns `undefined` if `value` is not an object or `value` is null or `Array.isArray(value)`, then returns `value`.
 
@@ -122,7 +122,7 @@ Returns `undefined` if `value` is not an object or `value` is null or `Array.isA
 
 Safe narrow to string.
 
-*Returns `string | undefined`.*
+*Takes `value`; returns `string | undefined`.*
 
 Returns `typeof value === "string" ? value : undefined`.
 
@@ -132,7 +132,7 @@ Returns `typeof value === "string" ? value : undefined`.
 
 Safe narrow to finite number (parsing numeric strings from query/form payloads).
 
-*Returns `number | undefined`.*
+*Takes `value`; returns `number | undefined`.*
 
 - Returns `value` if `value` is a number and `value` is a finite number.
 - **If** `value` is a string and `value.trim()` is not "":
@@ -146,7 +146,7 @@ Safe narrow to finite number (parsing numeric strings from query/form payloads).
 
 Safe narrow to boolean (parsing `"true"`/`"false"`/`"1"`/`"0"` from query/form payloads).
 
-*Returns `boolean | undefined`.*
+*Takes `value`; returns `boolean | undefined`.*
 
 Returns `value` if `value` is a boolean, returns `true` if `value` is "true" or `value` is "1", returns `false` if `value` is "false" or `value` is "0", and returns `undefined`.
 
@@ -156,12 +156,12 @@ Returns `value` if `value` is a boolean, returns `true` if `value` is "true" or 
 
 Safe narrow to string array.
 
-*Returns `string[] | undefined`.*
+*Takes `value`; returns `string[] | undefined`.*
 
 - Returns `undefined` if `!Array.isArray(value)`.
-- Computes `out` as `[]`.
-- **For const item of value:**
-  - If `item` is a string, calls `out.push(item)`.
+- Sets `out` to `[]`.
+- **For each `item` in `value`:**
+  - If `item` is a string, appends `item` to `out`.
 - Returns `out`.
 
 *Source: [server.ts:237–244](../../../../../packages/vibestack/src/emulate/server.ts#L237-L244)*
@@ -170,24 +170,24 @@ Safe narrow to string array.
 
 Safe narrow to finite number array (also accepting a single number).
 
-*Returns `number[] | undefined`.*
+*Takes `value`; returns `number[] | undefined`.*
 
 - Calls `asNumber(value)` — Safe narrow to finite number (parsing numeric strings from query/form payloads). (as `single`).
 - Returns `[single]` if `single` is present.
 - Returns `undefined` if `!Array.isArray(value)`.
-- Computes `out` as `[]`.
-- **For const item of value:**
+- Sets `out` to `[]`.
+- **For each `item` in `value`:**
   - Calls `asNumber(item)` — Safe narrow to finite number (parsing numeric strings from query/form payloads). (as `num`).
-  - If `num` is present, calls `out.push(num)`.
+  - If `num` is present, appends `num` to `out`.
 - Returns `out`.
 
 *Source: [server.ts:247–257](../../../../../packages/vibestack/src/emulate/server.ts#L247-L257)*
 
-### `randomToken(prefix, bytes)`
+### `randomToken(prefix, bytes?)`
 
 Generate a URL-safe random token with a caller-specified prefix.
 
-*Takes `prefix: string`, `bytes: number`; returns `string`.*
+*Takes `prefix` (`string`) and optional `bytes` (`number`); returns `string`.*
 
 Returns ``${prefix}${randomBytes(bytes).toString("base64url")}``.
 
@@ -197,7 +197,7 @@ Returns ``${prefix}${randomBytes(bytes).toString("base64url")}``.
 
 Extract a Bearer token from normalized request headers.
 
-*Takes `headers: Readonly<Record<string, string>>`; returns `string | undefined`.*
+*Takes `headers` (`Readonly<Record<string, string>>`); returns `string | undefined`.*
 
 Calls `ownGet(headers, "authorization")` — Safe own-property lookup on plain object dictionaries, preventing prototype chain reads. (as `auth`), returns `undefined` if `auth` is missing or false, calls `/^Bearer\s+(\S+)$/i.exec(auth.trim())` (as `match`), and returns `match?.[1]`.
 
@@ -207,7 +207,7 @@ Calls `ownGet(headers, "authorization")` — Safe own-property lookup on plain o
 
 Verify an OAuth2 PKCE S256 verifier against its base64url challenge using timing-safe comparison.
 
-*Takes `verifier: string`, `challenge: string`; returns `boolean`.*
+*Takes `verifier` (`string`) and `challenge` (`string`); returns `boolean`.*
 
 Calls `Buffer.from(createHash("sha256").update(verifier, "ascii").digest("base64url"), "utf8")` (as `digest`), calls `Buffer.from(challenge, "utf8")` (as `expected`), returns `false` if `digest.byteLength` is not `expected.byteLength`, and returns the result of `timingSafeEqual(digest, expected)`.
 
@@ -217,7 +217,7 @@ Calls `Buffer.from(createHash("sha256").update(verifier, "ascii").digest("base64
 
 Escape special HTML characters for safe rendering in OAuth consent or status pages.
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Returns the result of `text .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") .replaceAll(">", "&gt;") .repla…`.
 
@@ -227,17 +227,17 @@ Returns the result of `text .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") .
 
 Paginate an array using an opaque base64url offset cursor.
 
-*Takes `items: readonly T[]`, `cursor: string | undefined`, `limit: number`; returns `{ readonly items: readonly T[]; readonly nextCursor: string; readonly hasMore: boolean; }`.*
+*Takes `items` (`readonly T[]`), `cursor` (`string | undefined`), and `limit` (`number`); returns `{ readonly items: readonly T[]; readonly nextCursor: string; readonly hasMore: boolean; }`.*
 
 - Calls `Math.max(1, Math.min(limit, 200))` (as `safeLimit`).
-- Computes `offset` as `0`.
+- Sets `offset` to `0`.
 - **If** `cursor` and `cursor` is non-empty:
   - Calls `Number(Buffer.from(cursor, "base64url").toString("utf8"))` (as `decoded`).
   - If `Number.isInteger(decoded)` and `decoded` is at least `0`, updates `offset = decoded`.
 - Calls `items.slice(offset, offset + safeLimit)` (as `page`).
-- Computes `nextOffset` as `offset + page.length`.
-- Computes `hasMore` as `nextOffset < items.length`.
-- Computes `nextCursor` as `hasMore ? Buffer.from(String(nextOffset), "utf8").toString("base64url") : ""`.
+- Sets `nextOffset` to `offset + page.length`.
+- Sets `hasMore` to `nextOffset < items.length`.
+- Sets `nextCursor` to `Buffer.from(String(nextOffset), "utf8").toString("base64url")` when `hasMore`, otherwise `""`.
 - Returns `{ items: page, nextCursor, hasMore }`.
 
 *Source: [server.ts:291–307](../../../../../packages/vibestack/src/emulate/server.ts#L291-L307)*
@@ -246,28 +246,28 @@ Paginate an array using an opaque base64url offset cursor.
 
 Parse a `Cookie` header into a safe key-value map.
 
-*Takes `cookieHeader: string | undefined`; returns `Record<string, string>`.*
+*Takes `cookieHeader` (`string | undefined`); returns `Record<string, string>`.*
 
-- Computes `cookies` as `{}`.
+- Sets `cookies` to `{}`.
 - Returns `cookies` if `cookieHeader` is missing or false.
-- **For const part of cookieHeader.split(";"):**
+- **For each `part` in `cookieHeader.split(";")`:**
   - Calls `part.indexOf("=")` (as `eq`).
-  - If `eq` is at most `0`, reads `continue;`.
+  - If `eq` is at most `0`, skips to the next iteration.
   - Calls `part.slice(0, eq).trim()` (as `key`).
-  - If `key` is missing or false or `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
+  - If `key` is missing or false or `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
   - Calls `part.slice(eq + 1).trim()` (as `rawValue`).
   - Tries to updates `cookies[key] = decodeURIComponent(rawValue)`; if that fails, updates `cookies[key] = rawValue`.
 - Returns `cookies`.
 
 *Source: [server.ts:310–326](../../../../../packages/vibestack/src/emulate/server.ts#L310-L326)*
 
-### `resolveNamespace(headers, cookies, defaultNamespace)`
+### `resolveNamespace(headers, cookies, defaultNamespace?)`
 
 Resolve request namespace from `x-vibestack-namespace` header, then `vibestack-ns` cookie, else default. Rejects prototype-polluting keys.
 
-*Takes `headers: Readonly<Record<string, string>>`, `cookies: Readonly<Record<string, string>>`, `defaultNamespace: string`; returns `{ readonly namespace: string; readonly explicit?: string; }`.*
+*Takes `headers` (`Readonly<Record<string, string>>`), `cookies` (`Readonly<Record<string, string>>`), and optional `defaultNamespace` (`string`); returns `{ readonly namespace: string; readonly explicit?: string; }`.*
 
-- Computes `safeDefault` as `sanitizeNamespace(defaultNamespace) ?? DEFAULT_NAMESPACE`.
+- Sets `safeDefault` to `sanitizeNamespace(defaultNamespace) ?? DEFAULT_NAMESPACE`.
 - Calls `sanitizeNamespace(ownGet(headers, NAMESPACE_HEADER))` (as `fromHeader`).
 - Returns `{ namespace: fromHeader, explicit: fromHeader }` if `fromHeader`.
 - Calls `sanitizeNamespace(ownGet(cookies, NAMESPACE_COOKIE))` (as `fromCookie`).
@@ -280,7 +280,7 @@ Resolve request namespace from `x-vibestack-namespace` header, then `vibestack-n
 
 Write a JSON response with CORS headers.
 
-*Takes `res: ServerResponse`, `status: number`, `extraHeaders: Readonly<Record<string, string>>`.*
+*Takes `res` (`ServerResponse`), `status` (`number`), `data`, and optional `extraHeaders` (`Readonly<Record<string, string>>`).*
 
 Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": "application/json; charset=utf…`, and calls `res.end(JSON.stringify(data))`.
 
@@ -290,17 +290,17 @@ Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, 
 
 Write an HTML response with CORS headers.
 
-*Takes `res: ServerResponse`, `status: number`, `html: string`, `extraHeaders: Readonly<Record<string, string>>`.*
+*Takes `res` (`ServerResponse`), `status` (`number`), `html` (`string`), and optional `extraHeaders` (`Readonly<Record<string, string>>`).*
 
 Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": "text/html; charset=utf-8", ..…`, and calls `res.end(html)`.
 
 *Source: [server.ts:359–372](../../../../../packages/vibestack/src/emulate/server.ts#L359-L372)*
 
-### `sendRedirect(res, location, extraHeaders?, status)`
+### `sendRedirect(res, location, extraHeaders?, status?)`
 
 Write an HTTP redirect response (302 by default) with CORS headers.
 
-*Takes `res: ServerResponse`, `location: string`, `extraHeaders: Readonly<Record<string, string>>`, `status: number`.*
+*Takes `res` (`ServerResponse`), `location` (`string`), optional `extraHeaders` (`Readonly<Record<string, string>>`), and optional `status` (`number`).*
 
 Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, { ...CORS_HEADERS, location, ...extraHeaders })`, and calls `res.end()`.
 
@@ -310,9 +310,9 @@ Returns if `res.writableEnded` or `res.destroyed`, calls `res.writeHead(status, 
 
 Write raw binary bytes (e.g. PNG, WAV, protobuf) with CORS headers and exact `content-length`.
 
-*Takes `res: ServerResponse`, `status: number`, `data: Uint8Array | Buffer`, `contentType: string`, `extraHeaders: Readonly<Record<string, string>>`.*
+*Takes `res` (`ServerResponse`), `status` (`number`), `data` (`Uint8Array | Buffer`), `contentType` (`string`), and optional `extraHeaders` (`Readonly<Record<string, string>>`).*
 
-Returns if `res.writableEnded` or `res.destroyed`, computes `buf` as `Buffer.isBuffer(data) ? data : Buffer.from(data.buffer, data.byteOffset, data.byteL…`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": contentType, "content-length":…`, and calls `res.end(buf)`.
+Returns if `res.writableEnded` or `res.destroyed`, sets `buf` to `data` when `Buffer.isBuffer(data)`, otherwise `Buffer.from(data.buffer, data.byteOffset, data.byteL…`, calls `res.writeHead(status, { ...CORS_HEADERS, "content-type": contentType, "content-length":…`, and calls `res.end(buf)`.
 
 *Source: [server.ts:387–403](../../../../../packages/vibestack/src/emulate/server.ts#L387-L403)*
 
@@ -320,13 +320,13 @@ Returns if `res.writableEnded` or `res.destroyed`, computes `buf` as `Buffer.isB
 
 Format a single SSE envelope into wire frames.
 
-*Takes `envelope: SseEnvelope`; returns `string`.*
+*Takes `envelope` (`SseEnvelope`); returns `string`.*
 
-- Computes `frame` as `""`.
+- Sets `frame` to `""`.
 - If `envelope.id` is present, updates `frame += `id: ${envelope.id}\n``.
 - If `envelope.event` is present, updates `frame += `event: ${envelope.event}\n``.
-- Computes `payload` as `typeof envelope.data === "string" ? envelope.data : JSON.stringify(envelope.data)`.
-- **For const line of payload.split(/\r?\n/):**
+- Sets `payload` to `envelope.data` when `envelope.data` is a string, otherwise `JSON.stringify(envelope.data)`.
+- **For each `line` in `payload.split(/\r?\n/)`:**
   - Updates `frame += `data: ${line}\n``.
 - Updates `frame += "\n"`.
 - Returns `frame`.
@@ -335,7 +335,7 @@ Format a single SSE envelope into wire frames.
 
 ### `waitOnResponse(ms, res)`
 
-*Takes `ms: number`, `res: ServerResponse`; returns `Promise<boolean>`.*
+*Takes `ms` (`number`) and `res` (`ServerResponse`); returns `Promise<boolean>`.*
 
 Returns `new Promise((resolve) => { if (res.writableEnded || res.destroyed) { resolve(false); retu…`.
 
@@ -345,20 +345,20 @@ Returns `new Promise((resolve) => { if (res.writableEnded || res.destroyed) { re
 
 Write a finite Server-Sent Events stream (`text/event-stream`) with optional inter-chunk delay and terminal sentinel.
 
-*Takes `res: ServerResponse`, `chunks: Iterable<SseEnvelope> | AsyncIterable<SseEnvelo…`, `options: SendSseStreamOptions`.*
+*Takes `res` (`ServerResponse`), `chunks` (`Iterable<SseEnvelope> | AsyncIterable<SseEnvelope>`), and optional `options` (`SendSseStreamOptions`).*
 
 - Returns if `res.writableEnded` or `res.destroyed`.
 - Calls `res.writeHead(200, { ...CORS_HEADERS, "content-type": "text/event-stream; charset=utf-8…`.
 - Calls `res.flushHeaders()`.
-- Computes `delayMs` as `options?.delayMs !== undefined && options.delayMs > 0 ? options.delayMs : 0`.
-- **For const chunk of chunks:**
+- Sets `delayMs` to `options.delayMs` when `options?.delayMs` is not `undefined` and `options.delayMs` exceeds `0`, otherwise `0`.
+- **For each `chunk` in `chunks`:**
   - Returns if `res.writableEnded` or `res.destroyed`.
   - **If** `delayMs` exceeds `0`:
     - Awaits `waitOnResponse(delayMs, res)` (as `alive`).
     - Returns if `alive` is missing or false.
   - Calls `res.write(formatSseFrame(chunk))`.
 - Returns if `res.writableEnded` or `res.destroyed`.
-- Computes `sentinel` as `options?.doneSentinel === true ? "[DONE]" : typeof options?.doneSentinel === "strin…`.
+- Sets `sentinel` to `"[DONE]"` when `options?.doneSentinel` is `true`, otherwise `typeof options?.doneSentinel === "strin…`.
 - If `sentinel` is present, calls `res.write(formatSseFrame({ data: sentinel }))`.
 - If `res.writableEnded` is missing or false and `res.destroyed` is missing or false, calls `res.end()`.
 
@@ -366,10 +366,10 @@ Write a finite Server-Sent Events stream (`text/event-stream`) with optional int
 
 ### `encodeWsFrame(opcode, payload)`
 
-*Takes `opcode: number`, `payload: Buffer`; returns `Buffer`.*
+*Takes `opcode` (`number`) and `payload` (`Buffer`); returns `Buffer`.*
 
-- Computes `len` as `payload.byteLength`.
-- Computes `header` as `undefined`.
+- Sets `len` to `payload.byteLength`.
+- Sets `header` to `undefined`.
 - **If** `len` is below `126`:
   - Updates `header = Buffer.alloc(2)`.
   - Updates `header[0] = 0x80 | (opcode & 0x0f)`.
@@ -391,10 +391,10 @@ Write a finite Server-Sent Events stream (`text/event-stream`) with optional int
 
 ### `buildWsClosePayload(code?, reason?)`
 
-*Takes `code: number`, `reason: string`; returns `Buffer`.*
+*Takes optional `code` (`number`) and optional `reason` (`string`); returns `Buffer`.*
 
 - If `code` is missing, returns the result of `Buffer.alloc(0)`.
-- Computes `reasonBuf` as `reason ? Buffer.from(reason, "utf8") : Buffer.alloc(0)`.
+- Sets `reasonBuf` to `Buffer.from(reason, "utf8")` when `reason`, otherwise `Buffer.alloc(0)`.
 - Calls `Buffer.alloc(2 + reasonBuf.byteLength)` (as `out`).
 - Calls `out.writeUInt16BE(code, 0)`.
 - Calls `reasonBuf.copy(out, 2)`.
@@ -406,44 +406,44 @@ Write a finite Server-Sent Events stream (`text/event-stream`) with optional int
 
 Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame codec (FIN, continuation, ping/pong, close, caps).
 
-*Takes `req: IncomingMessage`, `socket: Duplex`, `options: AcceptWebSocketOptions`; returns `EmulatorWebSocket`.*
+*Takes `req` (`IncomingMessage`), `socket` (`Duplex`), and optional `options` (`AcceptWebSocketOptions`); returns `EmulatorWebSocket`.*
 
-- Computes `rawKey` as `req.headers["sec-websocket-key"]`.
-- Computes `key` as `Array.isArray(rawKey) ? rawKey[0] : rawKey`.
+- Sets `rawKey` to `req.headers["sec-websocket-key"]`.
+- Sets `key` to `rawKey[0]` when `Array.isArray(rawKey)`, otherwise `rawKey`.
 - **If** `key` is missing or false or `!key.trim()`:
   - **If** `socket.destroyed` is missing or false:
     - Calls `socket.write("HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")`.
     - Calls `socket.destroy()`.
   - Throws `Error` (`"Missing Sec-WebSocket-Key header"`).
 - Calls `createHash("sha1") .update(`${key.trim()}${WS_ACCEPT_GUID}`, "ascii") .digest("base64")` (as `accept`).
-- Computes `lines` as `[ "HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", …`.
+- Sets `lines` to `[ "HTTP/1.1 101 Switching Protocols", "Upgrade: websocket", "Connection: Upgrade", …`.
 - **If** `options?.protocol` is not `undefined`:
   - **If** `CRLF_RE.test(options.protocol)`:
     - If `socket.destroyed` is missing or false, calls `socket.destroy()`.
     - Throws `Error`.
-  - If `options.protocol`, calls `lines.push(`Sec-WebSocket-Protocol: ${options.protocol}`)`.
+  - If `options.protocol`, appends ``Sec-WebSocket-Protocol: ${options.protocol}`` to `lines`.
 - **If** `options?.extraHeaders`:
-  - **For const [hKey, hVal] of Object.entries(options.extraHeaders):**
+  - **For each `[hKey, hVal]` in `Object.entries(options.extraHeaders)`:**
     - **If** `!hKey.trim()` or `hKey.includes(":")` or `CRLF_RE.test(hKey)` or `CRLF_RE.test(hVal)`:
       - If `socket.destroyed` is missing or false, calls `socket.destroy()`.
       - Throws `Error`.
-    - Calls `lines.push(`${hKey}: ${hVal}`)`.
+    - Appends ``${hKey}: ${hVal}`` to `lines`.
 - If `"setNoDelay" in socket` and `typeof (socket as { setNoDelay?: (noDelay?: boolean) => unknown }).setNoDelay === "function"`, calls `(socket as { setNoDelay: (noDelay?: boolean) => unknown }).setNoDelay(true)`.
 - Calls `socket.write(`${lines.join("\r\n")}\r\n\r\n`)`.
 - Calls `Math.max(1, options?.maxFrameBytes ?? DEFAULT_WS_MAX_FRAME_BYTES)` (as `maxFrameBytes`).
 - Calls `Math.max(maxFrameBytes, options?.maxBufferBytes ?? DEFAULT_WS_MAX_BUFFER_BYTES)` (as `maxBufferBytes`).
-- Computes `open` as `!socket.destroyed`.
-- Computes `closedNotified` as `false`.
+- Sets `open` to `!socket.destroyed`.
+- Sets `closedNotified` to `false`.
 - Calls `Buffer.alloc(0)` (as `pending`).
-- Computes `fragmentOpcode` as `null`.
-- Computes `fragmentChunks` as `[]`.
-- Computes `fragmentBytes` as `0`.
-- Computes `notifyClose` as `(code: number, reason: string): void => { open = false; if (closedNotified) return;…`.
-- Computes `writeFrame` as `(opcode: number, payload: Buffer): void => { if (!open || socket.destroyed) return;…`.
-- Computes `failClose` as `(code: number, reason: string): void => { if (open && !socket.destroyed) { try { so…`.
-- Computes `handle` as `{ get isOpen(): boolean { return open && !socket.destroyed; }, sendText(text: strin…`.
-- Computes `dispatchCallback` as `(promiseOrVoid: void | Promise<void>): void => { if (promiseOrVoid && typeof (promi…`.
-- Computes `processData` as `(chunk: Buffer): void => { if (!open || chunk.byteLength === 0) return; if (pending…`.
+- Sets `fragmentOpcode` to `null`.
+- Sets `fragmentChunks` to `[]`.
+- Sets `fragmentBytes` to `0`.
+- Sets `notifyClose` to `(code: number, reason: string): void => { open = false; if (closedNotified) return;…`.
+- Sets `writeFrame` to `(opcode: number, payload: Buffer): void => { if (!open || socket.destroyed) return;…`.
+- Sets `failClose` to `(code: number, reason: string): void => { if (open && !socket.destroyed) { try { so…`.
+- Sets `handle` to `{ get isOpen(): boolean { return open && !socket.destroyed; }, sendText(text: strin…`.
+- Sets `dispatchCallback` to `(promiseOrVoid: void | Promise<void>): void => { if (promiseOrVoid && typeof (promi…`.
+- Sets `processData` to `(chunk: Buffer): void => { if (!open || chunk.byteLength === 0) return; if (pending…`.
 - Calls `socket.on("data", (data: Buffer | string) => { const buf = Buffer.isBuffer(data) ? data…`.
 - Calls `socket.once("close", () => notifyClose(1006, ""))`.
 - Calls `socket.once("error", (error: Error) => { options?.onError?.(error); notifyClose(1006, e…`.
@@ -456,11 +456,11 @@ Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame code
 
 ### `SseHub.connect(res, options?)`
 
-*Takes `res: ServerResponse`, `options: { readonly filter?: (envelope: SseEnvelope) => …`.*
+*Takes `res` (`ServerResponse`) and optional `options` (`{ readonly filter?: (envelope: SseEnvelope) => boolean; rea…`).*
 
 - Returns if `res.writableEnded` or `res.destroyed`.
-- Computes `client` as `{ res, filter: options?.filter, meta: options?.meta }`.
-- Computes `cleanup` as `(): void => { this.#clients.delete(client); }`.
+- Sets `client` to `{ res, filter: options?.filter, meta: options?.meta }`.
+- Sets `cleanup` to `(): void => { this.#clients.delete(client); }`.
 - Calls `res.on("error", () => { cleanup(); if (!res.destroyed) res.destroy(); })`.
 - Calls `res.on("close", cleanup)`.
 - **Tries the following:**
@@ -468,8 +468,8 @@ Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame code
   - Calls `res.flushHeaders()`.
   - Calls `res.write(": connected\n\n")`.
   - **If** `options?.replay`:
-    - **For const item of options.replay:**
-      - If `res.writableEnded` or `res.destroyed`, reads `break;`.
+    - **For each `item` in `options.replay`:**
+      - If `res.writableEnded` or `res.destroyed`, exits the loop.
       - If `options.filter` is missing or false or `options.filter(item)`, calls `res.write(formatSseFrame(item))`.
   **On failure:**
     - Calls `cleanup()`.
@@ -482,13 +482,13 @@ Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame code
 
 ### `SseHub.broadcast(envelope)`
 
-*Takes `envelope: SseEnvelope`.*
+*Takes `envelope` (`SseEnvelope`).*
 
 - Calls `formatSseFrame(envelope)` — Format a single SSE envelope into wire frames. (as `wire`).
-- **For const client of [...this.#clients]:**
+- **For each `client` in `[...this.#clients]`:**
   - **If** `client.res.writableEnded` or `client.res.destroyed`:
     - Removes `client` from `this.#clients`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - **If** `client.filter` is missing or false or `client.filter(envelope)`:
     - **Tries the following:**
       - Calls `client.res.write(wire)`.
@@ -500,10 +500,10 @@ Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame code
 
 ### `SseHub.closeWhere(predicate)`
 
-*Takes `predicate: (meta: Readonly<Record<string, string>> | undef…`.*
+*Takes `predicate` (`(meta: Readonly<Record<string, string>> | undefined) => boo…`).*
 
-- **For const client of [...this.#clients]:**
-  - If `!predicate(client.meta)`, reads `continue;`.
+- **For each `client` in `[...this.#clients]`:**
+  - If `!predicate(client.meta)`, skips to the next iteration.
   - Removes `client` from `this.#clients`.
   - **If** `client.res.writableEnded` is missing or false and `client.res.destroyed` is missing or false:
     - Tries to call `client.res.end()`; if that fails, calls `client.res.destroy()`.
@@ -512,7 +512,7 @@ Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame code
 
 ### `SseHub.closeAll()`
 
-- **For const client of [...this.#clients]:**
+- **For each `client` in `[...this.#clients]`:**
   - **If** `client.res.writableEnded` is missing or false and `client.res.destroyed` is missing or false:
     - Tries to call `client.res.end()`; if that fails, calls `client.res.destroy()`.
 - Calls `this.#clients.clear()`.
@@ -521,37 +521,37 @@ Complete an RFC 6455 WebSocket server handshake and attach a zero-dep frame code
 
 ### `matchesPathPrefix(itemPath, filterPath)`
 
-*Takes `itemPath: string`, `filterPath: string`; returns `boolean`.*
+*Takes `itemPath` (`string`) and `filterPath` (`string`); returns `boolean`.*
 
-Returns `true` if `itemPath` is `filterPath`, computes `prefix` as `filterPath.endsWith("/") ? filterPath : `${filterPath}/``, and returns the result of `itemPath.startsWith(prefix)`.
+Returns `true` if `itemPath` is `filterPath`, sets `prefix` to `filterPath` when `filterPath` ends with `"/"`, otherwise ``${filterPath}/``, and returns the result of `itemPath.startsWith(prefix)`.
 
 *Source: [server.ts:913–917](../../../../../packages/vibestack/src/emulate/server.ts#L913-L917)*
 
 ### `RequestLog.record(req)`
 
-*Takes `req: ParsedRequest`; returns `RecordedRequest`.*
+*Takes `req` (`ParsedRequest`); returns `RecordedRequest`.*
 
-- Computes `entry` as `{ seq: ++this.#seq, at: Date.now(), namespace: req.namespace, method: req.method, p…`.
+- Sets `entry` to `{ seq: ++this.#seq, at: Date.now(), namespace: req.namespace, method: req.method, p…`.
 - **If** `this.#items.length` is at least `this.#capacity`:
   - Updates `this.#items[this.#oldest] = entry`.
   - Updates `this.#oldest = (this.#oldest + 1) % this.#items.length`.
 - **Otherwise:**
-  - Calls `this.#items.push(entry)`.
+  - Appends `entry` to `this.#items`.
 - Returns `entry`.
 
 *Source: [server.ts:934–952](../../../../../packages/vibestack/src/emulate/server.ts#L934-L952)*
 
 ### `RequestLog.list(filter?)`
 
-*Takes `filter: string | RequestLogFilter`; returns `readonly RecordedRequest[]`.*
+*Takes optional `filter` (`string | RequestLogFilter`); returns `readonly RecordedRequest[]`.*
 
-If `filter` is missing or false, returns the result of `this.#chronological()`, computes `normalized` as `typeof filter === "string" ? { path: filter } : filter`, calls `normalized.method?.toUpperCase()` (as `upperMethod`), and returns the result of `this.#chronological((item) => { if (normalized.namespace && item.namespace !== normaliz…`.
+If `filter` is missing or false, returns the result of `this.#chronological()`, sets `normalized` to `{ path: filter }` when `filter` is a string, otherwise `filter`, calls `normalized.method?.toUpperCase()` (as `upperMethod`), and returns the result of `this.#chronological((item) => { if (normalized.namespace && item.namespace !== normaliz…`.
 
 *Source: [server.ts:954–964](../../../../../packages/vibestack/src/emulate/server.ts#L954-L964)*
 
 ### `RequestLog.clear(namespace?)`
 
-*Takes `namespace: string`.*
+*Takes optional `namespace` (`string`).*
 
 Updates `this.#items = namespace ? this.#chronological((item) => item.namespace !=…`, then updates `this.#oldest = 0`.
 
@@ -559,14 +559,14 @@ Updates `this.#items = namespace ? this.#chronological((item) => item.namespace 
 
 ### `RequestLog.#chronological(accept?)`
 
-*Takes `accept: (item: RecordedRequest) => boolean`; returns `RecordedRequest[]`.*
+*Takes optional `accept` (`(item: RecordedRequest) => boolean`); returns `RecordedRequest[]`.*
 
 - If `accept` is missing or false and `this.#oldest` is `0`, returns the result of `this.#items.slice()`.
-- Computes `chronological` as `[]`.
-- Computes `index` as `this.#oldest`.
+- Sets `chronological` to `[]`.
+- Sets `index` to `this.#oldest`.
 - **For let seen = 0; seen < this.#items.length; seen++:**
-  - Computes `item` as `this.#items[index]`.
-  - If `accept` is missing or false or `accept(item)`, calls `chronological.push(item)`.
+  - Sets `item` to `this.#items[index]`.
+  - If `accept` is missing or false or `accept(item)`, appends `item` to `chronological`.
   - If `++index` is `this.#items.length`, updates `index = 0`.
 - Returns `chronological`.
 
@@ -574,11 +574,11 @@ Updates `this.#items = namespace ? this.#chronological((item) => item.namespace 
 
 ### `globToRegExp(pattern)`
 
-*Takes `pattern: string`; returns `RegExp`.*
+*Takes `pattern` (`string`); returns `RegExp`.*
 
-- Computes `out` as `"^"`.
+- Sets `out` to `"^"`.
 - **For let i = 0; i < pattern.length; i += 1:**
-  - Computes `ch` as `pattern[i]`.
+  - Sets `ch` to `pattern[i]`.
   - **If** `ch` is "*":
     - **If** `pattern[i + 1]` is "*":
       - **If** `pattern[i + 2]` is "/":
@@ -604,7 +604,7 @@ Updates `this.#items = namespace ? this.#chronological((item) => item.namespace 
 
 ### `compilePathGlob(pattern)`
 
-*Takes `pattern: string`; returns `(pathname: string) => boolean`.*
+*Takes `pattern` (`string`); returns `(pathname: string) => boolean`.*
 
 Returns `() => true` if `pattern` is "*" or `pattern` is "**", returns `(pathname) => pathname === pattern` if `!pattern.includes("*")` and `!pattern.includes("?")`, calls `globToRegExp(pattern)` (as `compiled`), and returns `(pathname) => compiled.test(pathname)`.
 
@@ -614,7 +614,7 @@ Returns `() => true` if `pattern` is "*" or `pattern` is "**", returns `(pathnam
 
 Match a request pathname against an exact path or glob pattern (`*` single segment, `**` multi-segment, `?` single char).
 
-*Takes `pattern: string`, `pathname: string`; returns `boolean`.*
+*Takes `pattern` (`string`) and `pathname` (`string`); returns `boolean`.*
 
 Returns the result of `compilePathGlob(pattern)(pathname)`.
 
@@ -622,7 +622,7 @@ Returns the result of `compilePathGlob(pattern)(pathname)`.
 
 ### `validateFaultStatus(status)`
 
-*Takes `status: number | undefined`; returns `number | undefined`.*
+*Takes `status` (`number | undefined`); returns `number | undefined`.*
 
 Returns `undefined` if `status` is missing, throws `InvalidFaultError` if `!Number.isInteger(status)` or `status` is below `100` or `status` exceeds `599`, and returns `status`.
 
@@ -630,15 +630,15 @@ Returns `undefined` if `status` is missing, throws `InvalidFaultError` if `!Numb
 
 ### `sanitizeHeadersRecord(raw)`
 
-*Returns `Record<string, string> | undefined`.*
+*Takes `raw`; returns `Record<string, string> | undefined`.*
 
 - Calls `asRecord(raw)` — Safe narrow to plain record. (as `rec`).
 - Returns `undefined` if `rec` is missing or false.
-- Computes `out` as `{}`.
-- Computes `count` as `0`.
-- **For const [key, value] of Object.entries(rec):**
+- Sets `out` to `{}`.
+- Sets `count` to `0`.
+- **For each `[key, value]` in `Object.entries(rec)`:**
   - Calls `key.toLowerCase()` (as `lower`).
-  - If `FORBIDDEN_KEYS` already contains `lower`, reads `continue;`.
+  - If `FORBIDDEN_KEYS` already contains `lower`, skips to the next iteration.
   - **If** `value` is a string:
     - Updates `out[lower] = value`.
     - Updates `count += 1`.
@@ -648,31 +648,31 @@ Returns `undefined` if `status` is missing, throws `InvalidFaultError` if `!Numb
 
 ### `FaultArmory.arm(rule)`
 
-*Takes `rule: FaultRuleInput`; returns `FaultRule`.*
+*Takes `rule` (`FaultRuleInput`); returns `FaultRule`.*
 
-- Computes `remaining` as `rule.remaining ?? 1`.
+- Sets `remaining` to `rule.remaining ?? 1`.
 - Calls `validateFaultStatus(rule.status)` (as `status`).
 - Calls `sanitizeHeadersRecord(rule.headers)` (as `headers`).
-- Computes `normalized` as `{ method: rule.method?.toUpperCase(), path: rule.path, namespace: rule.namespace ? …`.
-- If `normalized.remaining` exceeds `0`, calls `this.#entries.push({ rule: normalized, matchPath: compilePathGlob(normalized.path) })`.
+- Sets `normalized` to `{ method: rule.method?.toUpperCase(), path: rule.path, namespace: rule.namespace ? …`.
+- If `normalized.remaining` exceeds `0`, appends `{ rule: normalized, matchPath: compilePathGlob(normalized.p…` to `this.#entries`.
 - Returns `normalized`.
 
 *Source: [server.ts:1064–1085](../../../../../packages/vibestack/src/emulate/server.ts#L1064-L1085)*
 
 ### `FaultArmory.consume(method, pathname, namespace?)`
 
-*Takes `method: string`, `pathname: string`, `namespace: string`; returns `FaultRule | undefined`.*
+*Takes `method` (`string`), `pathname` (`string`), and optional `namespace` (`string`); returns `FaultRule | undefined`.*
 
 - Calls `method.toUpperCase()` (as `upper`).
 - **For let index = 0; index < this.#entries.length; index += 1:**
-  - Computes `entry` as `this.#entries[index]`.
-  - Computes `{ rule, matchPath }` as `entry`.
+  - Sets `entry` to `this.#entries[index]`.
+  - Sets `{ rule, matchPath }` to `entry`.
   - **If** `rule.remaining` is at most `0`:
     - Calls `this.#entries.splice(index, 1)`.
     - Updates `index -= 1`.
-    - Reads `continue;`.
-  - Computes `methodOk` as `!rule.method || rule.method === upper`.
-  - Computes `namespaceOk` as `!rule.namespace || rule.namespace === namespace`.
+    - Skips to the next iteration.
+  - Sets `methodOk` to `!rule.method || rule.method === upper`.
+  - Sets `namespaceOk` to `!rule.namespace || rule.namespace === namespace`.
   - **If** `methodOk` and `namespaceOk` and `matchPath(pathname)`:
     - Updates `rule.remaining -= 1`.
     - If `rule.remaining` is at most `0`, calls `this.#entries.splice(index, 1)`.
@@ -683,34 +683,34 @@ Returns `undefined` if `status` is missing, throws `InvalidFaultError` if `!Numb
 
 ### `FaultArmory.list(namespace?)`
 
-*Takes `namespace: string`; returns `readonly FaultRule[]`.*
+*Takes optional `namespace` (`string`); returns `readonly FaultRule[]`.*
 
-Computes `matching` as `namespace ? this.#entries.filter(({ rule }) => !rule.namespace || rule.namespace ==…`, then returns the result of `matching.map(({ rule }) => ({ ...rule, ...(rule.headers ? { headers: { ...rule.headers …`.
+Sets `matching` to `namespace ? this.#entries.filter(({ rule }) => !rule.namespace || rule.namespace ==…`, then returns the result of `matching.map(({ rule }) => ({ ...rule, ...(rule.headers ? { headers: { ...rule.headers …`.
 
 *Source: [server.ts:1108–1113](../../../../../packages/vibestack/src/emulate/server.ts#L1108-L1113)*
 
 ### `FaultArmory.clear(namespace?, options?)`
 
-*Takes `namespace: string`, `options: { readonly includeUnscoped?: boolean }`.*
+*Takes optional `namespace` (`string`) and optional `options` (`{ readonly includeUnscoped?: boolean }`).*
 
 - **If** `namespace` is missing or false:
   - Updates `this.#entries.length = 0`.
   - Returns.
-- Computes `includeUnscoped` as `options?.includeUnscoped ?? false`.
+- Sets `includeUnscoped` to `options?.includeUnscoped ?? false`.
 - **For let i = this.#entries.length …; i >= 0; i -= 1:**
-  - Computes `ruleNs` as `this.#entries[i]!.rule.namespace`.
+  - Sets `ruleNs` to `this.#entries[i]!.rule.namespace`.
   - If `ruleNs` is `namespace` or `includeUnscoped` and `ruleNs` is missing, calls `this.#entries.splice(i, 1)`.
 
 *Source: [server.ts:1115–1127](../../../../../packages/vibestack/src/emulate/server.ts#L1115-L1127)*
 
 ### `normalizeHeaders(raw)`
 
-*Takes `raw: IncomingMessage["headers"]`; returns `Record<string, string>`.*
+*Takes `raw` (`IncomingMessage["headers"]`); returns `Record<string, string>`.*
 
-- Computes `out` as `{}`.
-- **For const [key, value] of Object.entries(raw):**
+- Sets `out` to `{}`.
+- **For each `[key, value]` in `Object.entries(raw)`:**
   - Calls `key.toLowerCase()` (as `lower`).
-  - If `FORBIDDEN_KEYS` already contains `lower`, reads `continue;`.
+  - If `FORBIDDEN_KEYS` already contains `lower`, skips to the next iteration.
   - **If** `value` is a string:
     - Updates `out[lower] = value`.
   - **Otherwise:**
@@ -721,11 +721,13 @@ Computes `matching` as `namespace ? this.#entries.filter(({ rule }) => !rule.nam
 
 ### `stripForbiddenKeys(value)`
 
+*Takes `value`.*
+
 - If `Array.isArray(value)`, returns the result of `value.map((item) => stripForbiddenKeys(item))`.
 - Returns `value` if `value` is not an object or `value` is null.
-- Computes `clean` as `{}`.
-- **For const [key, entry] of Object.entries(value as Record<string, unknown>):**
-  - If `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
+- Sets `clean` to `{}`.
+- **For each `[key, entry]` in `Object.entries(value as Record<string, unknown>)`:**
+  - If `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
   - Updates `clean[key] = stripForbiddenKeys(entry)`.
 - Returns `clean`.
 
@@ -735,10 +737,10 @@ Computes `matching` as `namespace ? this.#entries.filter(({ rule }) => !rule.nam
 
 Parse a JSON-like string payload heuristically, returning the original string on parse failure.
 
-*Takes `raw: string`, `options: { readonly forceJson?: boolean; readonly primit…`.*
+*Takes `raw` (`string`) and optional `options` (`{ readonly forceJson?: boolean; readonly primitives?: boole…`).*
 
 - Calls `raw.trim()` (as `trimmed`).
-- Computes `looksJson` as `Boolean(options?.forceJson) || trimmed.startsWith("{") || trimmed.startsWith("[") |…`.
+- Sets `looksJson` to `Boolean(options?.forceJson) || trimmed.startsWith("{") || trimmed.startsWith("[") |…`.
 - Returns `raw` if `looksJson` is missing or false.
 - **Tries the following:**
   - Calls `JSON.parse(trimmed)` (as `parsed`).
@@ -750,14 +752,14 @@ Parse a JSON-like string payload heuristically, returning the original string on
 
 ### `parseRawBody(rawBody, contentType)`
 
-*Takes `rawBody: string`, `contentType: string`.*
+*Takes `rawBody` (`string`) and `contentType` (`string`).*
 
 - Returns `undefined` if `rawBody.trim()` is "".
 - Calls `contentType.toLowerCase()` (as `lower`).
 - **If** `lower.includes("application/x-www-form-urlencoded")`:
-  - Computes `form` as `{}`.
-  - **For const [key, value] of new URLSearchParams(rawBody):**
-    - If `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
+  - Sets `form` to `{}`.
+  - **For each `[key, value]` in `new URLSearchParams(rawBody)`:**
+    - If `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
     - Updates `form[key] = value`.
   - Returns `form`.
 - Returns the result of `tryParseJsonHeuristic(rawBody, { forceJson: lower.includes("application/json"), stripFo…` — Parse a JSON-like string payload heuristically, returning the original string on parse failure..
@@ -768,14 +770,14 @@ Parse a JSON-like string payload heuristically, returning the original string on
 
 Read and parse an incoming Node HTTP request into query, body, namespace, cookies, and merged params.
 
-*Takes `req: IncomingMessage`, `options: { readonly maxBodyBytes?: number; readonly defa…`; asynchronously returns `Promise<ParsedRequest>`.*
+*Takes `req` (`IncomingMessage`) and optional `options` (`{ readonly maxBodyBytes?: number; readonly defaultNamespace…`); asynchronously returns `Promise<ParsedRequest>`.*
 
-- Computes `maxBodyBytes` as `options?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES`.
-- Computes `defaultNamespace` as `options?.defaultNamespace ?? DEFAULT_NAMESPACE`.
-- Computes `url` as `new URL(req.url ?? "/", "http://127.0.0.1")`.
-- Computes `query` as `{}`.
-- **For const [key, value] of url.searchParams:**
-  - If `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
+- Sets `maxBodyBytes` to `options?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES`.
+- Sets `defaultNamespace` to `options?.defaultNamespace ?? DEFAULT_NAMESPACE`.
+- Sets `url` to `new URL(req.url ?? "/", "http://127.0.0.1")`.
+- Sets `query` to `{}`.
+- **For each `[key, value]` in `url.searchParams`:**
+  - If `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
   - Updates `query[key] = value`.
 - Calls `normalizeHeaders(req.headers)` (as `headers`).
 - Calls `ownGet(headers, "content-length")` — Safe own-property lookup on plain object dictionaries, preventing prototype chain reads. (as `declaredLength`).
@@ -784,21 +786,21 @@ Read and parse an incoming Node HTTP request into query, body, namespace, cookie
   - Throws `PayloadTooLargeError` (`maxBodyBytes`) if `parsedLength` is a finite number and `parsedLength` exceeds `maxBodyBytes`.
 - Calls `parseCookies(ownGet(headers, "cookie"))` — Parse a `Cookie` header into a safe key-value map. (as `cookies`).
 - Calls `resolveNamespace(headers, cookies, defaultNamespace)` — Resolve request namespace from `x-vibestack-namespace` header, then `vibestack-ns` cookie, else default. Rejects prototype-polluting keys. (as `{ namespace, explicit }`).
-- Computes `chunks` as `[]`.
-- Computes `totalBytes` as `0`.
-- **For const chunk of req:**
-  - Computes `buffer` as `Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), "utf8")`.
+- Sets `chunks` to `[]`.
+- Sets `totalBytes` to `0`.
+- **For each `chunk` in `req`:**
+  - Sets `buffer` to `chunk` when `Buffer.isBuffer(chunk)`, otherwise `Buffer.from(String(chunk), "utf8")`.
   - Updates `totalBytes += buffer.byteLength`.
   - Throws `PayloadTooLargeError` (`maxBodyBytes`) if `totalBytes` exceeds `maxBodyBytes`.
-  - Calls `chunks.push(buffer)`.
+  - Appends `buffer` to `chunks`.
 - Calls `Buffer.concat(chunks)` (as `rawBytes`).
 - Calls `rawBytes.toString("utf8")` (as `rawBody`).
 - Calls `parseRawBody(rawBody, ownGet(headers, "content-type") ?? "")` (as `body`).
 - Calls `asRecord(body)` — Safe narrow to plain record. (as `bodyRecord`).
-- Computes `params` as `{ ...query }`.
+- Sets `params` to `{ ...query }`.
 - **If** `bodyRecord` is present:
-  - **For const [key, value] of Object.entries(bodyRecord):**
-    - If `FORBIDDEN_KEYS` already contains `key`, reads `continue;`.
+  - **For each `[key, value]` in `Object.entries(bodyRecord)`:**
+    - If `FORBIDDEN_KEYS` already contains `key`, skips to the next iteration.
     - Updates `params[key] = value`.
 - Returns `{ method: (req.method ?? "GET").toUpperCase(), url, pathname: url.pathname, namespace, ex…`.
 
@@ -808,10 +810,10 @@ Read and parse an incoming Node HTTP request into query, body, namespace, cookie
 
 Atomically write JSON to disk using a `0o600` temp file + rename.
 
-*Takes `filePath: string`.*
+*Takes `filePath` (`string`) and `data`.*
 
 - Calls `fs.mkdirSync(path.dirname(filePath), { recursive: true })`.
-- Computes `temp` as ``${filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp``.
+- Sets `temp` to ``${filePath}.${process.pid}.${randomBytes(6).toString("hex")}.tmp``.
 - **Tries the following:**
   - Calls `fs.writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, { encoding: "utf8", mode: …`.
   - Calls `fs.chmodSync(temp, 0o600)`.
@@ -824,7 +826,7 @@ Atomically write JSON to disk using a `0o600` temp file + rename.
 
 ### `isPersistedEnvelope(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then returns `rec !== undefined && rec.__vibestackEmulatorState === 1 && asRecord(rec.namespaces) !== u…`.
 
@@ -832,17 +834,17 @@ Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then return
 
 ### `loadNamespacesFromFile(stateFile, defaultNamespace, config)`
 
-*Takes `stateFile: string | undefined`, `defaultNamespace: string`, `config: EmulatorServerConfig<S>`; returns `Map<string, S>`.*
+*Takes `stateFile` (`string | undefined`), `defaultNamespace` (`string`), and `config` (`EmulatorServerConfig<S>`); returns `Map<string, S>`.*
 
-- Computes `map` as `new Map<string, S>()`.
+- Sets `map` to `new Map<string, S>()`.
 - **If** `stateFile` is missing or false:
   - Saves `defaultNamespace` in `map`.
   - Returns `map`.
 - **If** `fs.existsSync(stateFile)`:
   - Calls `JSON.parse(fs.readFileSync(stateFile, "utf8"))` (as `parsed`).
   - **If** `isPersistedEnvelope(parsed)`:
-    - **For const [ns, raw] of Object.entries(parsed.namespaces):**
-      - If `FORBIDDEN_KEYS` already contains `ns`, reads `continue;`.
+    - **For each `[ns, raw]` in `Object.entries(parsed.namespaces)`:**
+      - If `FORBIDDEN_KEYS` already contains `ns`, skips to the next iteration.
       - Saves `ns` in `map`.
     - If `map` does not contain `defaultNamespace`, saves `defaultNamespace` in `map`.
     - Returns `map`.
@@ -857,39 +859,39 @@ Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then return
 
 ### `saveNamespacesToFile(stateFile, states, serializeState?)`
 
-*Takes `stateFile: string | undefined`, `states: ReadonlyMap<string, S>`, `serializeState: (state: S) => unknown`.*
+*Takes `stateFile` (`string | undefined`), `states` (`ReadonlyMap<string, S>`), and optional `serializeState` (`(state: S) => unknown`).*
 
 - Returns if `stateFile` is missing or false.
 - Calls `Object.create(null)` (as `namespaces`).
-- **For const [ns, value] of states:**
-  - If `FORBIDDEN_KEYS` already contains `ns`, reads `continue;`.
+- **For each `[ns, value]` in `states`:**
+  - If `FORBIDDEN_KEYS` already contains `ns`, skips to the next iteration.
   - Updates `namespaces[ns] = serializeState ? serializeState(value) : value`.
-- Computes `envelope` as `{ __vibestackEmulatorState: 1, namespaces, }`.
+- Sets `envelope` to `{ __vibestackEmulatorState: 1, namespaces, }`.
 - Calls `saveJsonAtomic(stateFile, envelope)` — Atomically write JSON to disk using a `0o600` temp file + rename..
 
 *Source: [server.ts:1305–1321](../../../../../packages/vibestack/src/emulate/server.ts#L1305-L1321)*
 
 ### `armFaultsFromParams(params, faults, explicitNamespace?)`
 
-*Takes `params: Readonly<Record<string, unknown>>`, `faults: FaultArmory`, `explicitNamespace: string`.*
+*Takes `params` (`Readonly<Record<string, unknown>>`), `faults` (`FaultArmory`), and optional `explicitNamespace` (`string`).*
 
 - **If** `asBoolean(params.clear)` is `true`:
   - Calls `faults.clear(sanitizeNamespace(asString(params.namespace)) ?? explicitNamespace)`.
   - Returns.
-- Computes `rulesRaw` as `Array.isArray(params.rules) ? params.rules : [params]`.
-- **For const item of rulesRaw:**
+- Sets `rulesRaw` to `params.rules` when `Array.isArray(params.rules)`, otherwise `[params]`.
+- **For each `item` in `rulesRaw`:**
   - Calls `asRecord(item)` — Safe narrow to plain record. (as `rec`).
-  - If `rec` is missing or false, reads `continue;`.
-  - Computes `faultPath` as `asString(rec.path) ?? "*"`.
+  - If `rec` is missing or false, skips to the next iteration.
+  - Sets `faultPath` to `asString(rec.path) ?? "*"`.
   - Calls `asNumber(rec.delayMs ?? rec.delay_ms)` — Safe narrow to finite number (parsing numeric strings from query/form payloads). (as `delayMs`).
   - Calls `asBoolean(rec.stall)` — Safe narrow to boolean (parsing `"true"`/`"false"`/`"1"`/`"0"` from query/form payloads). (as `stall`).
   - Calls `asBoolean(rec.dropConnection ?? rec.drop_connection)` — Safe narrow to boolean (parsing `"true"`/`"false"`/`"1"`/`"0"` from query/form payloads). (as `dropConnection`).
-  - Computes `rawStatus` as `undefined`.
+  - Sets `rawStatus` to `undefined`.
   - **If** `rec.status` is present:
     - Calls `asNumber(rec.status)` — Safe narrow to finite number (parsing numeric strings from query/form payloads). (as `parsedStatus`).
     - Throws `InvalidFaultError` if `parsedStatus` is missing.
     - Updates `rawStatus = validateFaultStatus(parsedStatus)`.
-  - Computes `status` as `rawStatus ?? (delayMs === undefined && !stall && !dropConnection ? 503 : undefined)`.
+  - Sets `status` to `rawStatus ?? (delayMs === undefined && !stall && !dropConnection ? 503 : undefined)`.
   - Calls `sanitizeHeadersRecord(rec.headers)` (as `headers`).
   - Calls `faults.arm({ method: asString(rec.method), path: faultPath, namespace: sanitizeNamespac…`.
 
@@ -897,22 +899,22 @@ Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then return
 
 ### `handleSharedControl(parsed, res, config, ctx, peekState, resetNamespaceNoSave, resetAllNoSave, snapshotAll)`
 
-*Takes `parsed: ParsedRequest`, `res: ServerResponse`, `config: EmulatorServerConfig<S>`, `ctx: EmulatorContext<S>`, `peekState: (ns?: string) => S`, `resetNamespaceNoSave: (ns?: string) => void`, `resetAllNoSave: () => void`, `snapshotAll: () => Record<string, unknown>`; asynchronously returns `Promise<boolean>`.*
+*Takes `parsed` (`ParsedRequest`), `res` (`ServerResponse`), `config` (`EmulatorServerConfig<S>`), `ctx` (`EmulatorContext<S>`), `peekState` (`(ns?: string) => S`), `resetNamespaceNoSave` (`(ns?: string) => void`), `resetAllNoSave` (`() => void`), and `snapshotAll` (`() => Record<string, unknown>`); asynchronously returns `Promise<boolean>`.*
 
 - **If** `parsed.pathname` is "/__control/reset" and `parsed.method` is "POST":
-  - Computes `targetNs` as `sanitizeNamespace(asString(parsed.params.namespace)) ?? parsed.explicitNamespace`.
+  - Sets `targetNs` to `sanitizeNamespace(asString(parsed.params.namespace)) ?? parsed.explicitNamespace`.
   - **If** `asBoolean(parsed.params.all)` is `true`:
     - Calls `resetAllNoSave()`.
   - **Otherwise:**
-    - Computes `scopeNs` as `targetNs ?? ctx.namespace`.
+    - Sets `scopeNs` to `targetNs ?? ctx.namespace`.
     - Calls `resetNamespaceNoSave(scopeNs)`.
   - Awaits `config.onReset?.(parsed.params, ctx)`.
   - Calls `ctx.save()`.
   - Calls `sendJson(res, 200, { ok: true, reset: true, namespace: asBoolean(parsed.params.all) ? "…` — Write a JSON response with CORS headers..
   - Returns `true`.
 - **If** `parsed.pathname` is "/__control/requests" and `parsed.method` is "GET":
-  - Computes `queryNs` as `parsed.query.namespace`.
-  - Computes `namespaceFilter` as `queryNs === "*" ? undefined : (sanitizeNamespace(queryNs) ?? parsed.explicitNamespa…`.
+  - Sets `queryNs` to `parsed.query.namespace`.
+  - Sets `namespaceFilter` to `undefined` when `queryNs` is "*", otherwise `(sanitizeNamespace(queryNs) ?? parsed.explicitNamespa…`.
   - Calls `ctx.requests.list({ path: parsed.query.path, method: parsed.query.method, namespace: na…` (as `requests`).
   - Calls `sendJson(res, 200, { ok: true, requests })` — Write a JSON response with CORS headers..
   - Returns `true`.
@@ -920,14 +922,14 @@ Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then return
   - **If** `asBoolean(parsed.query.all)` is `true`:
     - Calls `sendJson(res, 200, { ok: true, namespaces: snapshotAll() })` — Write a JSON response with CORS headers..
     - Returns `true`.
-  - Computes `targetNs` as `sanitizeNamespace(parsed.query.namespace) ?? ctx.namespace`.
+  - Sets `targetNs` to `sanitizeNamespace(parsed.query.namespace) ?? ctx.namespace`.
   - Calls `peekState(targetNs)` (as `state`).
-  - Computes `snapshot` as `config.serializeState ? config.serializeState(state) : state`.
+  - Sets `snapshot` to `config.serializeState(state)` when `config.serializeState`, otherwise `state`.
   - Calls `sendJson(res, 200, { ok: true, namespace: targetNs, state: snapshot })` — Write a JSON response with CORS headers..
   - Returns `true`.
 - **If** `parsed.pathname` is "/__control/fault" and `parsed.method` is "GET":
-  - Computes `queryNs` as `parsed.query.namespace`.
-  - Computes `targetNs` as `queryNs === "*" ? undefined : (sanitizeNamespace(queryNs) ?? parsed.explicitNamespa…`.
+  - Sets `queryNs` to `parsed.query.namespace`.
+  - Sets `targetNs` to `undefined` when `queryNs` is "*", otherwise `(sanitizeNamespace(queryNs) ?? parsed.explicitNamespa…`.
   - Calls `sendJson(res, 200, { ok: true, armed: ctx.faults.list(targetNs) })` — Write a JSON response with CORS headers..
   - Returns `true`.
 - **If** `parsed.pathname` is "/__control/fault" and `parsed.method` is "POST":
@@ -939,12 +941,12 @@ Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then return
         - Returns `true`.
       - Throws `error`.
   - Calls `asString(parsed.params.namespace)` — Safe narrow to string. (as `paramNs`).
-  - Computes `targetNs` as `paramNs === "*" ? undefined : (sanitizeNamespace(paramNs) ?? parsed.explicitNamespa…`.
+  - Sets `targetNs` to `undefined` when `paramNs` is "*", otherwise `(sanitizeNamespace(paramNs) ?? parsed.explicitNamespa…`.
   - Calls `sendJson(res, 200, { ok: true, armed: ctx.faults.list(targetNs) })` — Write a JSON response with CORS headers..
   - Returns `true`.
 - **If** `parsed.pathname` is "/__control/fault" and `parsed.method` is "DELETE":
-  - Computes `queryNs` as `parsed.query.namespace ?? asString(parsed.params.namespace)`.
-  - Computes `targetNs` as `queryNs === "*" ? undefined : (sanitizeNamespace(queryNs) ?? parsed.explicitNamespa…`.
+  - Sets `queryNs` to `parsed.query.namespace ?? asString(parsed.params.namespace)`.
+  - Sets `targetNs` to `undefined` when `queryNs` is "*", otherwise `(sanitizeNamespace(queryNs) ?? parsed.explicitNamespa…`.
   - Calls `ctx.faults.clear(targetNs)`.
   - Calls `sendJson(res, 200, { ok: true, cleared: true, armed: ctx.faults.list(targetNs) })` — Write a JSON response with CORS headers..
   - Returns `true`.
@@ -955,21 +957,21 @@ Calls `asRecord(value)` — Safe narrow to plain record. (as `rec`), then return
 
 ### `buildRequestCorsHeaders(incoming)`
 
-*Takes `incoming: IncomingMessage`; returns `Record<string, string>`.*
+*Takes `incoming` (`IncomingMessage`); returns `Record<string, string>`.*
 
-Computes `reqOrigin` as `incoming.headers.origin`, returns `{ "access-control-allow-origin": reqOrigin, "access-control-allow-credentials": "true", v…` if `reqOrigin` is a string and `reqOrigin.trim()` is not "" and `!CRLF_RE.test(reqOrigin)`, and returns `{}`.
+Sets `reqOrigin` to `incoming.headers.origin`, returns `{ "access-control-allow-origin": reqOrigin, "access-control-allow-credentials": "true", v…` if `reqOrigin` is a string and `reqOrigin.trim()` is not "" and `!CRLF_RE.test(reqOrigin)`, and returns `{}`.
 
 *Source: [server.ts:1461–1471](../../../../../packages/vibestack/src/emulate/server.ts#L1461-L1471)*
 
 ### `buildPreflightHeaders(incoming, config)`
 
-*Takes `incoming: IncomingMessage`, `config: EmulatorServerConfig<S>`; returns `Readonly<Record<string, string>>`.*
+*Takes `incoming` (`IncomingMessage`) and `config` (`EmulatorServerConfig<S>`); returns `Readonly<Record<string, string>>`.*
 
-- Computes `pathname` as `new URL(incoming.url ?? "/", "http://127.0.0.1").pathname`.
+- Sets `pathname` to `new URL(incoming.url ?? "/", "http://127.0.0.1").pathname`.
 - Calls `config.preflightHeaders?.(pathname)` (as `customAllowed`).
-- Computes `requested` as `incoming.headers["access-control-request-headers"]`.
-- Computes `allowHeaders` as `typeof customAllowed === "string" && customAllowed.trim() !== "" ? customAllowed : …`.
-- Computes `headers` as `{ ...CORS_HEADERS, ...buildRequestCorsHeaders(incoming), }`.
+- Sets `requested` to `incoming.headers["access-control-request-headers"]`.
+- Sets `allowHeaders` to `customAllowed` when `customAllowed` is a string and `customAllowed.trim()` is not "", otherwise `…`.
+- Sets `headers` to `{ ...CORS_HEADERS, ...buildRequestCorsHeaders(incoming), }`.
 - If `allowHeaders`, updates `headers["access-control-allow-headers"] = allowHeaders`.
 - Returns `headers`.
 
@@ -979,101 +981,101 @@ Computes `reqOrigin` as `incoming.headers.origin`, returns `{ "access-control-al
 
 Create and start a zero-dep stateful loopback HTTP+SSE emulator server with namespace isolation, fault injection, request log, and `/__control/*` plane.
 
-*Takes `config: EmulatorServerConfig<S>`; asynchronously returns `Promise<RunningEmulator<S>>`.*
+*Takes `config` (`EmulatorServerConfig<S>`); asynchronously returns `Promise<RunningEmulator<S>>`.*
 
 - Calls `safeNamespaceOrDefault(config.options?.defaultNamespace, DEFAULT_NAMESPACE)` (as `defaultNamespace`).
-- Computes `stateFile` as `config.options?.stateFile`.
-- Computes `maxBodyBytes` as `config.options?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES`.
+- Sets `stateFile` to `config.options?.stateFile`.
+- Sets `maxBodyBytes` to `config.options?.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES`.
 - Calls `Math.max(1, Math.floor(config.options?.maxNamespaces ?? DEFAULT_MAX_NAMESPACES))` (as `maxNamespaces`).
 - Calls `loadNamespacesFromFile(stateFile, defaultNamespace, config)` (as `states`).
-- Computes `sse` as `new SseHub()`.
-- Computes `faults` as `new FaultArmory()`.
-- Computes `requests` as `new RequestLog(config.options?.maxRequestLog ?? DEFAULT_MAX_REQUEST_LOG)`.
-- Computes `pendingTimers` as `new Set<() => void>()`.
-- Computes `stopped` as `false`.
-- Computes `sleepCancellable` as `(ms: number, res: ServerResponse): Promise<boolean> => new Promise((resolve) => { i…`.
-- Computes `putState` as `(safeNs: string, value: S): void => { if (states.has(safeNs)) { states.delete(safeN…`.
-- Computes `peekState` as `(ns?: string): S => { const safeNs = safeNamespaceOrDefault(ns, defaultNamespace); …`.
-- Computes `getState` as `(ns?: string): S => { const safeNs = safeNamespaceOrDefault(ns, defaultNamespace); …`.
-- Computes `setState` as `(next: S, ns?: string): void => { const safeNs = safeNamespaceOrDefault(ns, default…`.
-- Computes `save` as `(): void => { saveNamespacesToFile(stateFile, states, config.serializeState); }`.
-- Computes `resetNamespaceNoSave` as `(ns?: string): void => { const safeNs = safeNamespaceOrDefault(ns, defaultNamespace…`.
-- Computes `reset` as `(ns?: string): void => { resetNamespaceNoSave(ns); save(); }`.
-- Computes `resetAllNoSave` as `(): void => { states.clear(); states.set(defaultNamespace, config.createInitial(def…`.
-- Computes `listNamespaces` as `(): readonly string[] => [...states.keys()].sort()`.
-- Computes `snapshotAll` as `(): Record<string, unknown> => { const out: Record<string, unknown> = Object.create…`.
-- Computes `makeContext` as `(namespace: string): EmulatorContext<S> => ({ namespace, getState: (ns = namespace)…`.
-- Computes `upgradeSockets` as `new Set<Duplex>()`.
+- Sets `sse` to `new SseHub()`.
+- Sets `faults` to `new FaultArmory()`.
+- Sets `requests` to `new RequestLog(config.options?.maxRequestLog ?? DEFAULT_MAX_REQUEST_LOG)`.
+- Sets `pendingTimers` to `new Set<() => void>()`.
+- Sets `stopped` to `false`.
+- Sets `sleepCancellable` to `(ms: number, res: ServerResponse): Promise<boolean> => new Promise((resolve) => { i…`.
+- Sets `putState` to `(safeNs: string, value: S): void => { if (states.has(safeNs)) { states.delete(safeN…`.
+- Sets `peekState` to `(ns?: string): S => { const safeNs = safeNamespaceOrDefault(ns, defaultNamespace); …`.
+- Sets `getState` to `(ns?: string): S => { const safeNs = safeNamespaceOrDefault(ns, defaultNamespace); …`.
+- Sets `setState` to `(next: S, ns?: string): void => { const safeNs = safeNamespaceOrDefault(ns, default…`.
+- Sets `save` to `(): void => { saveNamespacesToFile(stateFile, states, config.serializeState); }`.
+- Sets `resetNamespaceNoSave` to `(ns?: string): void => { const safeNs = safeNamespaceOrDefault(ns, defaultNamespace…`.
+- Sets `reset` to `(ns?: string): void => { resetNamespaceNoSave(ns); save(); }`.
+- Sets `resetAllNoSave` to `(): void => { states.clear(); states.set(defaultNamespace, config.createInitial(def…`.
+- Sets `listNamespaces` to `(): readonly string[] => [...states.keys()].sort()`.
+- Sets `snapshotAll` to `(): Record<string, unknown> => { const out: Record<string, unknown> = Object.create…`.
+- Sets `makeContext` to `(namespace: string): EmulatorContext<S> => ({ namespace, getState: (ns = namespace)…`.
+- Sets `upgradeSockets` to `new Set<Duplex>()`.
 - Calls `http.createServer((incoming, outgoing) => { void (async () => { const scope = config.sc…` (as `server`).
 - **If** `config.onUpgrade`:
-  - Computes `handleUpgrade` as `config.onUpgrade`.
+  - Sets `handleUpgrade` to `config.onUpgrade`.
   - Calls `server.on("upgrade", (incoming, socket, head) => { if (stopped || socket.destroyed) { s…`.
-- Computes `requestedPort` as `config.options?.port ?? 0`.
-- Computes `host` as `config.options?.host ?? "127.0.0.1"`.
+- Sets `requestedPort` to `config.options?.port ?? 0`.
+- Sets `host` to `config.options?.host ?? "127.0.0.1"`.
 - Reads `new Promise<void>((resolve, reject) => { server.once("error", reject); server.liste…`.
-- Computes `port` as `(server.address() as AddressInfo).port`.
-- Computes `origin` as ``http://${host}:${port}``.
+- Sets `port` to `(server.address() as AddressInfo).port`.
+- Sets `origin` to ``http://${host}:${port}``.
 - **`stop()`:**
   - Updates `stopped = true`.
-  - **For const cancel of [...pendingTimers]:**
+  - **For each `cancel` in `[...pendingTimers]`:**
     - Calls `cancel()`.
   - Calls `pendingTimers.clear()`.
   - Calls `sse.closeAll()`.
-  - **For const socket of [...upgradeSockets]:**
+  - **For each `socket` in `[...upgradeSockets]`:**
     - If `socket.destroyed` is missing or false, calls `socket.destroy()`.
   - Calls `upgradeSockets.clear()`.
   - Reads `new Promise<void>((resolve) => { server.close(() => resolve()); server.closeAllConn…`.
 
 *Source: [server.ts:1497–1754](../../../../../packages/vibestack/src/emulate/server.ts#L1497-L1754)*
 
-### `createEmulatorControlClient(origin, defaultNamespace?, fetchImpl)`
+### `createEmulatorControlClient(origin, defaultNamespace?, fetchImpl?)`
 
 Create a typed client for `/__control/{reset,requests,state,fault}` on a running emulator server.
 
-*Takes `origin: string`, `defaultNamespace: string`, `fetchImpl: typeof fetch`; returns `EmulatorControlClient`.*
+*Takes `origin` (`string`), optional `defaultNamespace` (`string`), and optional `fetchImpl` (`typeof fetch`); returns `EmulatorControlClient`.*
 
 - Calls `origin.replace(/\/+$/, "")` (as `baseOrigin`).
-- Computes `callControl` as `async ( method: "GET" | "POST" | "DELETE", pathname: string, options?: { readonly b…`.
+- Sets `callControl` to `async ( method: "GET" | "POST" | "DELETE", pathname: string, options?: { readonly b…`.
 - **`reset(options)`:**
-  - Computes `body` as `{}`.
+  - Sets `body` to `{}`.
   - If `options?.all`, updates `body.all = true`.
-  - Computes `targetNs` as `options?.namespace ?? defaultNamespace`.
+  - Sets `targetNs` to `options?.namespace ?? defaultNamespace`.
   - If `!options?.all` and `targetNs`, updates `body.namespace = targetNs`.
   - Awaits `callControl("POST", "/__control/reset", { body, namespace: targetNs })`.
 - **`requests(filter)`:**
-  - Computes `params` as `new URLSearchParams()`.
+  - Sets `params` to `new URLSearchParams()`.
   - If `filter?.path`, saves `"path"` in `params`.
   - If `filter?.method`, saves `"method"` in `params`.
-  - Computes `ns` as `filter?.namespace !== undefined ? filter.namespace : defaultNamespace`.
+  - Sets `ns` to `filter.namespace` when `filter?.namespace` is not `undefined`, otherwise `defaultNamespace`.
   - If `ns`, saves `"namespace"` in `params`.
   - Calls `params.toString()` (as `qs`).
   - Awaits `callControl("GET", `/__control/requests${qs ? `?${qs}` : ""}`, { namespace: ns })` (as `data`).
   - Throws `Error` if `!Array.isArray(data.requests)`.
   - Returns `data.requests`.
 - **`state(options)`:**
-  - Computes `params` as `new URLSearchParams()`.
+  - Sets `params` to `new URLSearchParams()`.
   - **If** `options?.all`:
     - Saves `"all"` in `params`.
     - Awaits `callControl("GET", `/__control/state?${params.toString()}`)` (as `data`).
     - Returns `data.namespaces`.
-  - Computes `ns` as `options?.namespace ?? defaultNamespace`.
+  - Sets `ns` to `options?.namespace ?? defaultNamespace`.
   - If `ns`, saves `"namespace"` in `params`.
   - Calls `params.toString()` (as `qs`).
   - Awaits `callControl("GET", `/__control/state${qs ? `?${qs}` : ""}`, { namespace: ns })` (as `data`).
   - Returns `data.state`.
 - **`armFault(rule)`:**
-  - Computes `body` as `Array.isArray(rule) ? { rules: rule } : rule`.
-  - Computes `singleNs` as `!Array.isArray(rule) ? (rule as FaultRuleInput).namespace : undefined`.
+  - Sets `body` to `{ rules: rule }` when `Array.isArray(rule)`, otherwise `rule`.
+  - Sets `singleNs` to `(rule as FaultRuleInput).namespace` when `!Array.isArray(rule)`, otherwise `undefined`.
   - Awaits `callControl("POST", "/__control/fault", { body, namespace: singleNs ?? defaultNamespace…` (as `data`).
   - Returns `Array.isArray(data.armed) ? (data.armed as readonly FaultRule[]) : []`.
 - **`clearFaults(namespace)`:**
-  - Computes `ns` as `namespace !== undefined ? namespace : defaultNamespace`.
-  - Computes `qs` as `ns ? `?namespace=${encodeURIComponent(ns)}` : ""`.
+  - Sets `ns` to `namespace` when `namespace` is present, otherwise `defaultNamespace`.
+  - Sets `qs` to ``?namespace=${encodeURIComponent(ns)}`` when `ns`, otherwise `""`.
   - Awaits `callControl("DELETE", `/__control/fault${qs}`, { namespace: ns })` (as `data`).
   - Returns `Array.isArray(data.armed) ? (data.armed as readonly FaultRule[]) : []`.
 - **`listFaults(namespace)`:**
-  - Computes `ns` as `namespace !== undefined ? namespace : defaultNamespace`.
-  - Computes `qs` as `ns ? `?namespace=${encodeURIComponent(ns)}` : ""`.
+  - Sets `ns` to `namespace` when `namespace` is present, otherwise `defaultNamespace`.
+  - Sets `qs` to ``?namespace=${encodeURIComponent(ns)}`` when `ns`, otherwise `""`.
   - Awaits `callControl("GET", `/__control/fault${qs}`, { namespace: ns })` (as `data`).
   - Returns `Array.isArray(data.armed) ? (data.armed as readonly FaultRule[]) : []`.
 

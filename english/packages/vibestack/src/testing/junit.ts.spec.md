@@ -10,7 +10,7 @@
 
 ### `decodeXmlEntities(text)`
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Returns the result of `text .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") .replace(/&#x([0-9a-fA-F]+);/g, (_, …`.
 
@@ -18,13 +18,13 @@ Returns the result of `text .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") .repla
 
 ### `parseXmlAttributes(rawAttrs)`
 
-*Takes `rawAttrs: string`; returns `Record<string, string>`.*
+*Takes `rawAttrs` (`string`); returns `Record<string, string>`.*
 
-- Computes `attrs` as `{}`.
-- Computes `attrRe` as `/([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g`.
-- **For const match of rawAttrs.matchAll(attrRe):**
-  - Computes `key` as `match[1]`.
-  - Computes `val` as `match[2] ?? match[3] ?? ""`.
+- Sets `attrs` to `{}`.
+- Sets `attrRe` to `/([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g`.
+- **For each `match` in `rawAttrs.matchAll(attrRe)`:**
+  - Sets `key` to `match[1]`.
+  - Sets `val` to `match[2] ?? match[3] ?? ""`.
   - Updates `attrs[key] = decodeXmlEntities(val)`.
 - Returns `attrs`.
 
@@ -34,33 +34,33 @@ Returns the result of `text .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") .repla
 
 Zero-dependency JUnit / xUnit XML parser shared by pytest, Swift, and Gradle QA runners.
 
-*Takes `xml: string`; returns `ParsedJunitTestCase[]`.*
+*Takes `xml` (`string`); returns `ParsedJunitTestCase[]`.*
 
-- Computes `cases` as `[]`.
-- Computes `testcaseRe` as `/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g`.
-- **For const match of xml.matchAll(testcaseRe):**
+- Sets `cases` to `[]`.
+- Sets `testcaseRe` to `/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g`.
+- **For each `match` in `xml.matchAll(testcaseRe)`:**
   - Calls `parseXmlAttributes(match[1] ?? "")` (as `attrs`).
-  - Computes `body` as `match[2] ?? ""`.
-  - Computes `classname` as `attrs.classname ?? ""`.
-  - Computes `name` as `attrs.name ?? "test"`.
-  - Computes `file` as `attrs.file`.
-  - Computes `rawTime` as `attrs.time ? Number.parseFloat(attrs.time) : 0`.
-  - Computes `durationMs` as `Number.isFinite(rawTime) && rawTime >= 0 ? Math.round(rawTime * 1000) : 0`.
-  - Computes `failureMessages` as `[]`.
-  - Computes `status` as `"passed"`.
-  - Computes `failRe` as `/<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g`.
-  - **For const fMatch of body.matchAll(failRe):**
+  - Sets `body` to `match[2] ?? ""`.
+  - Sets `classname` to `attrs.classname ?? ""`.
+  - Sets `name` to `attrs.name ?? "test"`.
+  - Sets `file` to `attrs.file`.
+  - Sets `rawTime` to `Number.parseFloat(attrs.time)` when `attrs.time`, otherwise `0`.
+  - Sets `durationMs` to `Math.round(rawTime * 1000)` when `rawTime` is a finite number and `rawTime` is at least `0`, otherwise `0`.
+  - Sets `failureMessages` to `[]`.
+  - Sets `status` to `"passed"`.
+  - Sets `failRe` to `/<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g`.
+  - **For each `fMatch` in `body.matchAll(failRe)`:**
     - Updates `status = "failed"`.
     - Calls `parseXmlAttributes(fMatch[2] ?? "")` (as `fAttrs`).
     - Calls `(fAttrs.message ?? "").trim()` (as `msg`).
     - Calls `decodeXmlEntities((fMatch[3] ?? "").trim()).trim()` (as `inner`).
     - Calls `[msg, inner].filter(Boolean).join("\n")` (as `combined`).
     - **If** `combined`:
-      - Calls `failureMessages.push(combined)`.
+      - Appends `combined` to `failureMessages`.
     - **Otherwise:**
-      - Calls `failureMessages.push(`${classname ? `${classname}.` : ""}${name} failed`)`.
+      - Appends ``${classname ? `${classname}.` : ""}${name} failed`` to `failureMessages`.
   - If `status` is not "failed" and `/` is below `skipped\b/.test(body)`, updates `status = "skipped"`.
-  - Calls `cases.push({ classname, name, ...(file ? { file } : {}), status, durationMs, failureMes…`.
+  - Appends `{ classname, name, ...(file ? { file } : {}), status, durat…` to `cases`.
 - Returns `cases`.
 
 *Source: [junit.ts:40–82](../../../../../packages/vibestack/src/testing/junit.ts#L40-L82)*

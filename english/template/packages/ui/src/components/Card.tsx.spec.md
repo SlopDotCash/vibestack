@@ -4,37 +4,37 @@
 
 ## Types & Contracts
 
-- **`CardProps`** *(type)* — ComponentProps<"div"> & { /** Renders the single child element with the card's styles, for a card that is a link as a w… · [Card.tsx:5–8](../../../../../../template/packages/ui/src/components/Card.tsx#L5-L8)
+- **`CardProps`** *(type)* — ComponentProps<"div"> & { /** Renders the single child element with the card's styles, for a card that is a link as a whole. */ asChild?: boolean; } · [Card.tsx:5–8](../../../../../../template/packages/ui/src/components/Card.tsx#L5-L8)
 - **`CardTitleProps`** *(type)* — ComponentProps<"h3"> · [Card.tsx:9](../../../../../../template/packages/ui/src/components/Card.tsx#L9)
 
 ## Behavior
 
-### `Card({ asChild = false, className, .…)`
+### `Card(asChild?, className, props)`
 
 A surface that groups what belongs to one thing.
 
-*Takes `{ asChild = false, className, .…: CardProps`.*
+*Accepts props optional `asChild`, `className`, and `props`.*
 
-Computes `Comp` as `asChild ? Slot : "div"`, then returns `<Comp className={cn("flex flex-col gap-4 rounded-lg border border-border bg-card p-6 text…`.
+Sets `Comp` to `Slot` when `asChild`, otherwise `"div"`, then renders a `<Comp>` component.
 
 *Source: [Card.tsx:12–15](../../../../../../template/packages/ui/src/components/Card.tsx#L12-L15)*
 
-### `CardTitle({ className, ...props })`
+### `CardTitle(className, props)`
 
 The name of what a `Card` holds.
 
-*Takes `{ className, ...props }: CardTitleProps`.*
+*Accepts props `className` and `props`.*
 
-Returns `<h3 className={cn("text-base leading-none font-semibold", className)} {...props} />`.
+Renders a `<h3>` view.
 
 *Source: [Card.tsx:18–20](../../../../../../template/packages/ui/src/components/Card.tsx#L18-L20)*
 
-### `CardFooter({ className, ...props })`
+### `CardFooter(className, props)`
 
 The actions of a `Card`, in a row at its end.
 
-*Takes `{ className, ...props }: Omit<CardProps, "asChild">`.*
+*Accepts props `className` and `props`.*
 
-Returns `<div className={cn("flex items-center justify-end gap-2", className)} {...props} />`.
+Renders a `<div>` view.
 
 *Source: [Card.tsx:23–25](../../../../../../template/packages/ui/src/components/Card.tsx#L23-L25)*

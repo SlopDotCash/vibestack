@@ -12,7 +12,7 @@
 
 *Returns `"[toolchain]\nchannel = \"stable\"\ncomponents = [\"clippy\", \"rustfmt\"]\n"`.*
 
-Computes `RUST_TOOLCHAIN_TOML` as ``[toolchain] channel = "stable" components = ["clippy", "rustfmt"] ``.
+Sets `RUST_TOOLCHAIN_TOML` to ``[toolchain] channel = "stable" components = ["clippy", "rustfmt"] ``.
 
 *Source: [rust.ts:10–13](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L10-L13)*
 
@@ -20,21 +20,21 @@ Computes `RUST_TOOLCHAIN_TOML` as ``[toolchain] channel = "stable" components = 
 
 *Returns `"[advisories]\nyanked = \"deny\"\n\n[licenses]\nallow = [\n \"MIT\",\n \"Apache-2.0\",\n \"Apache-2.0 WITH LLVM-exception\",\n \"BSD-2-Clause\",\n \"BSD-3-Clause\",\n \"ISC\",\n \…`.*
 
-Computes `RUST_DENY_TOML` as ``[advisories] yanked = "deny" [licenses] allow = [ "MIT", "Apache-2.0", "Apache-2.0…`.
+Sets `RUST_DENY_TOML` to ``[advisories] yanked = "deny" [licenses] allow = [ "MIT", "Apache-2.0", "Apache-2.0…`.
 
 *Source: [rust.ts:15–37](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L15-L37)*
 
 ### `buildRustLintsSection(prefix)`
 
-*Takes `prefix: "workspace.lints" | "lints"`; returns `string`.*
+*Takes `prefix` (`"workspace.lints" | "lints"`); returns `string`.*
 
 Returns ``[${prefix}.rust] unsafe_code = "forbid" [${prefix}.clippy] unwrap_used = "deny" expect_u…`.
 
 *Source: [rust.ts:39–54](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L39-L54)*
 
-### `buildRustWorkspaceCargoHeader(members, resolver)`
+### `buildRustWorkspaceCargoHeader(members, resolver?)`
 
-*Takes `members: readonly string[]`, `resolver: "2" | "3"`; returns `string`.*
+*Takes `members` (`readonly string[]`) and optional `resolver` (`"2" | "3"`); returns `string`.*
 
 Calls `members.map((member) => JSON.stringify(member)).join(", ")` (as `memberList`), then returns ``[workspace] members = [${memberList}] resolver = "${resolver}" ${buildRustLintsSection("…`.
 
@@ -42,7 +42,7 @@ Calls `members.map((member) => JSON.stringify(member)).join(", ")` (as `memberLi
 
 ### `buildRustCounterCargoToml(options)`
 
-*Takes `options: RustCounterFilesOptions`; returns `string`.*
+*Takes `options` (`RustCounterFilesOptions`); returns `string`.*
 
 Returns ``${buildRustWorkspaceCargoHeader(["gen"])} [package] name = "${options.packageName}" vers…`.
 
@@ -50,7 +50,7 @@ Returns ``${buildRustWorkspaceCargoHeader(["gen"])} [package] name = "${options.
 
 ### `buildRustCounterLibRs(genCrateName)`
 
-*Takes `genCrateName: string`; returns `string`.*
+*Takes `genCrateName` (`string`); returns `string`.*
 
 Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" use core::convert::I…`.
 
@@ -58,7 +58,7 @@ Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" us
 
 ### `buildRustCounterDriverRs(packageName, genCrateName)`
 
-*Takes `packageName: string`, `genCrateName: string`; returns `string`.*
+*Takes `packageName` (`string`) and `genCrateName` (`string`); returns `string`.*
 
 Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" use core::convert::I…`.
 
@@ -66,7 +66,7 @@ Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" us
 
 ### `buildRustCounterTestRs(packageName)`
 
-*Takes `packageName: string`; returns `string`.*
+*Takes `packageName` (`string`); returns `string`.*
 
 Returns ``// spec/counter/index.md, "Story: Count up" use ${packageName}::CounterService; #[test] …`.
 
@@ -74,8 +74,8 @@ Returns ``// spec/counter/index.md, "Story: Count up" use ${packageName}::Counte
 
 ### `scaffoldRust(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
-Calls `toIdent(plan.projectName)` (as `crateName`), computes `genCrateName` as `"vs_spec_gen"`, and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\n`, ".github/wo…`.
+Calls `toIdent(plan.projectName)` (as `crateName`), sets `genCrateName` to `"vs_spec_gen"`, and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\n`, ".github/wo…`.
 
 *Source: [rust.ts:258–327](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L258-L327)*

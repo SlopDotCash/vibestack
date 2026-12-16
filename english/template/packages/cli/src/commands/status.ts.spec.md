@@ -11,15 +11,15 @@
 
 ### `readScriptNames(manifest)`
 
-*Takes `manifest: Record<string, unknown>`; returns `readonly string[]`.*
+*Takes `manifest` (`Record<string, unknown>`); returns `readonly string[]`.*
 
-Computes `scripts` as `manifest.scripts`, returns `[]` if `scripts` is not an object or `scripts` is null or `Array.isArray(scripts)`, and returns the result of `Object.keys(scripts).sort()`.
+Sets `scripts` to `manifest.scripts`, returns `[]` if `scripts` is not an object or `scripts` is null or `Array.isArray(scripts)`, and returns the result of `Object.keys(scripts).sort()`.
 
 *Source: [status.ts:20–24](../../../../../../template/packages/cli/src/commands/status.ts#L20-L24)*
 
 ### `listSpecs(rootDir)`
 
-*Takes `rootDir: string`; returns `readonly string[]`.*
+*Takes `rootDir` (`string`); returns `readonly string[]`.*
 
 Calls `path.join(rootDir, "spec")` (as `specDir`), returns `[]` if `!fs.existsSync(specDir)`, and returns the result of `fs .globSync("**/*.md", { cwd: specDir }) .map((rel) => `spec/${rel.split(path.sep).joi…`.
 
@@ -27,61 +27,61 @@ Calls `path.join(rootDir, "spec")` (as `specDir`), returns `[]` if `!fs.existsSy
 
 ### `readWorkspacePatterns(rootDir)`
 
-*Takes `rootDir: string`; returns `readonly string[]`.*
+*Takes `rootDir` (`string`); returns `readonly string[]`.*
 
 - Calls `path.join(rootDir, "pnpm-workspace.yaml")` (as `workspaceFile`).
 - Returns `["apps/*", "packages/*"]` if `!fs.existsSync(workspaceFile)`.
 - Calls `fs.readFileSync(workspaceFile, "utf8")` (as `content`).
-- Computes `patterns` as `[]`.
-- Computes `inPackages` as `false`.
-- **For const rawLine of content.split(/\r?\n/):**
+- Sets `patterns` to `[]`.
+- Sets `inPackages` to `false`.
+- **For each `rawLine` in `content.split(/\r?\n/)`:**
   - Calls `rawLine.replace(/#.*$/, "")` (as `stripped`).
   - **If** `inPackages` is missing or false:
     - If `/^packages\s*:\s*$/.test(stripped)`, updates `inPackages = true`.
-    - Reads `continue;`.
-  - If `/^\S/.test(stripped)`, reads `break;`.
+    - Skips to the next iteration.
+  - If `/^\S/.test(stripped)`, exits the loop.
   - Calls `/^\s*-\s+(.+?)\s*$/.exec(stripped)` (as `item`).
-  - If `item` is missing or false, reads `continue;`.
+  - If `item` is missing or false, skips to the next iteration.
   - Calls `item[1].replace(/^["']|["']$/g, "")` (as `value`).
-  - If `value` is non-empty, calls `patterns.push(value)`.
+  - If `value` is non-empty, appends `value` to `patterns`.
 - Returns `patterns.length > 0 ? patterns : ["apps/*", "packages/*"]`.
 
 *Source: [status.ts:35–54](../../../../../../template/packages/cli/src/commands/status.ts#L35-L54)*
 
 ### `listWorkspacePackages(rootDir)`
 
-*Takes `rootDir: string`; returns `readonly PackageSummary[]`.*
+*Takes `rootDir` (`string`); returns `readonly PackageSummary[]`.*
 
 - Calls `readWorkspacePatterns(rootDir)` (as `patterns`).
 - Calls `patterns.filter((pattern) => !pattern.startsWith("!"))` (as `includes`).
 - Calls `patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => pattern.slice(1))` (as `excludes`).
-- Computes `matched` as `new Set<string>()`.
-- **For const pattern of includes:**
-  - **For const rel of fs.globSync(pattern, { cwd: rootDir, exclude: exc…:**
+- Sets `matched` to `new Set<string>()`.
+- **For each `pattern` in `includes`:**
+  - **For each `rel` in `fs.globSync(pattern, { cwd: rootDir, exclude: excludes })`:**
     - Calls `rel.split(path.sep).join("/").replace(/\/+$/, "")` (as `normalized`).
     - If `normalized` is non-empty and `normalized` is not ".", calls `matched.add(normalized)`.
-- Computes `results` as `[]`.
-- **For const relPath of [...matched].sort((a, b) => a.localeCompare(b)):**
+- Sets `results` to `[]`.
+- **For each `relPath` in `[...matched].sort((a, b) => a.localeCompare(b))`:**
   - Calls `path.join(rootDir, relPath)` (as `pkgDir`).
-  - If `!fs.statSync(pkgDir, { throwIfNoEntry: false })?.isDirectory()`, reads `continue;`.
+  - If `!fs.statSync(pkgDir, { throwIfNoEntry: false })?.isDirectory()`, skips to the next iteration.
   - Calls `readJsonRecord(path.join(pkgDir, "package.json"))` (as `manifest`).
-  - If `manifest` is missing or false, reads `continue;`.
-  - Computes `name` as `typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : rel…`.
-  - Calls `results.push({ name, path: relPath, scripts: readScriptNames(manifest), hasGen: fs.exis…`.
+  - If `manifest` is missing or false, skips to the next iteration.
+  - Sets `name` to `manifest.name` when `manifest.name` is a string and `manifest.name` is non-empty, otherwise `rel…`.
+  - Appends `{ name, path: relPath, scripts: readScriptNames(manifest), …` to `results`.
 - Returns `results`.
 
 *Source: [status.ts:56–82](../../../../../../template/packages/cli/src/commands/status.ts#L56-L82)*
 
 ### `formatStatus(status)`
 
-*Takes `status: WorkspaceStatus`; returns `readonly string[]`.*
+*Takes `status` (`WorkspaceStatus`); returns `readonly string[]`.*
 
-- Computes `nameWidth` as `Math.max(7, ...status.packages.map((pkg) => pkg.name.length)) + 2`.
-- Computes `pathWidth` as `Math.max(4, ...status.packages.map((pkg) => pkg.path.length)) + 2`.
-- Computes `lines` as `[ `${status.project} specs:${String(status.specs.length)} packages:${String(status.…`.
-- **For const pkg of status.packages:**
-  - Computes `scripts` as `pkg.scripts.length > 0 ? pkg.scripts.join(", ") : "-"`.
-  - Calls `lines.push(` ${pkg.name.padEnd(nameWidth)}${pkg.path.padEnd(pathWidth)}[${scripts}]`)`.
+- Sets `nameWidth` to `Math.max(7, ...status.packages.map((pkg) => pkg.name.length)) + 2`.
+- Sets `pathWidth` to `Math.max(4, ...status.packages.map((pkg) => pkg.path.length)) + 2`.
+- Sets `lines` to `[ `${status.project} specs:${String(status.specs.length)} packages:${String(status.…`.
+- **For each `pkg` in `status.packages`:**
+  - Sets `scripts` to `pkg.scripts.join(", ")` when `pkg.scripts` is non-empty, otherwise `"-"`.
+  - Appends `` ${pkg.name.padEnd(nameWidth)}${pkg.path.padEnd(pathWidth)…` to `lines`.
 - Returns `lines`.
 
 *Source: [status.ts:84–95](../../../../../../template/packages/cli/src/commands/status.ts#L84-L95)*

@@ -11,7 +11,7 @@
 
 ### `slugOf(text)`
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Returns the result of `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .trim() .replace(/\s/g, "-")`.
 
@@ -19,7 +19,7 @@ Returns the result of `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .
 
 ### `plainText(inlines)`
 
-*Takes `inlines: readonly Inline[]`; returns `string`.*
+*Takes `inlines` (`readonly Inline[]`); returns `string`.*
 
 Returns the result of `inlines .map((inline) => { switch (inline.kind) { case "text": case "code": return inli…`.
 

@@ -4,10 +4,10 @@
 
 ## Behavior
 
-### `Many({ shade, hue, dense })`
+### `Many(shade, hue?, dense?)`
 
-*Takes `{ shade, hue, dense }: { shade: Shade; hue?: Hue; dense?: boolean }`.*
+*Accepts props `shade` (`Shade`), optional `hue` (`Hue`), and optional `dense` (`boolean`).*
 
-Returns `<i data-shade={shade} data-hue={hue} data-dense={dense} />`.
+Renders a `<i>` view.
 
 *Source: [Many.tsx:3–5](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Many.tsx#L3-L5)*

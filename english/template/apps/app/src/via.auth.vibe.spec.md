@@ -6,7 +6,7 @@
 
 ### `arrived(by)`
 
-*Takes `by: By`; returns `Sender<By>`.*
+*Takes `by` (`By`); returns `Sender<By>`.*
 
 Returns the result of `authenticated(by)`.
 

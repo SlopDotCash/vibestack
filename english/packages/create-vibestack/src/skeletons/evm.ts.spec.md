@@ -6,7 +6,7 @@
 
 ### `buildAnvilDriverTs(contractName)`
 
-*Takes `contractName: string`; returns `string`.*
+*Takes `contractName` (`string`); returns `string`.*
 
 Returns ``${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.stringify(contractName)}…`.
 
@@ -14,7 +14,7 @@ Returns ``${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.string
 
 ### `buildContractFiles(contractName)`
 
-*Takes `contractName: string`; returns `Record<string, string>`.*
+*Takes `contractName` (`string`); returns `Record<string, string>`.*
 
 Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test" script = "script…`.
 
@@ -22,7 +22,7 @@ Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test
 
 ### `scaffoldEvm(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
 Calls `toPascal(plan.projectName)` (as `contractName`), calls `plan.modules.includes("halmos")` (as `hasHalmos`), calls `plan.modules.includes("revm")` (as `hasRevm`), and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontrac…`.
 

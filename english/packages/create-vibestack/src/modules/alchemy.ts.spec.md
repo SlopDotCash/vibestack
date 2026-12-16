@@ -6,7 +6,7 @@
 
 ### `stripAlchemyFromPackageJson(pkgPath)`
 
-*Takes `pkgPath: string`.*
+*Takes `pkgPath` (`string`).*
 
 - Calls `stripPackageJsonEntries( pkgPath, ALCHEMY_DEPS, ["dev:cf", "deploy", "deploy:plan", "te…`.
 - Returns if `!fs.existsSync(pkgPath)`.
@@ -21,7 +21,7 @@
 
 ### `applyAlchemyModule(targetDir, plan)`
 
-*Takes `targetDir: string`, `plan: ScaffoldPlan`.*
+*Takes `targetDir` (`string`) and `plan` (`ScaffoldPlan`).*
 
 - **If** `plan.withoutModules.includes("alchemy")`:
   - Calls `fs.rmSync(path.join(targetDir, "alchemy.run.ts"), { force: true })`.
@@ -38,10 +38,10 @@
 - Returns if `!fs.existsSync(rootPkgPath)`.
 - Calls `JSON.parse(fs.readFileSync(rootPkgPath, "utf8"))` (as `parsed`).
 - **If** `isPlainRecord(parsed)`:
-  - Computes `scripts` as `isPlainRecord(parsed.scripts) ? parsed.scripts : {}`.
+  - Sets `scripts` to `parsed.scripts` when `isPlainRecord(parsed.scripts)`, otherwise `{}`.
   - Updates `scripts["dev:cf"] = "ALCHEMY_FAST_DISTILLED=1 alchemy dev"`.
   - Updates `parsed.scripts = scripts`.
-  - Computes `devDeps` as `isPlainRecord(parsed.devDependencies) ? parsed.devDependencies : {}`.
+  - Sets `devDeps` to `parsed.devDependencies` when `isPlainRecord(parsed.devDependencies)`, otherwise `{}`.
   - Updates `devDeps.alchemy = "2.0.0-beta.85"`.
   - Updates `devDeps["@alchemy.run/cloudflare"] = "2.0.0-beta.85"`.
   - Updates `parsed.devDependencies = devDeps`.

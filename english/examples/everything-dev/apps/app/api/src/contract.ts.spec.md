@@ -14,12 +14,12 @@ Calls `bindEveryEndpoints({ [counter.getEndpoint.procedure]: oc.output(StandardS
 
 *Returns `{ readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }`.*
 
-Computes `counterContract` as `{ counter: { get: counterProcedures[counter.getEndpoint.procedure], increment: coun…`.
+Sets `counterContract` to `{ counter: { get: counterProcedures[counter.getEndpoint.procedure], increment: coun…`.
 
 *Source: [contract.ts:14–21](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts#L14-L21)*
 
 ### `openApiSchemas`
 
-Computes `openApiSchemas` as `StandardJsonSchemas`.
+Sets `openApiSchemas` to `StandardJsonSchemas`.
 
 *Source: [contract.ts:24](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts#L24)*

@@ -10,6 +10,6 @@
 
 ### `StackFooter()`
 
-Returns `<footer className="border-t border-border"> <div className="mx-auto flex w-full max-w-6xl…`.
+Renders a `<footer>` view, iterating over `STACK_LINKS`.
 
 *Source: [StackFooter.tsx:129–168](../../../../apps/site/src/StackFooter.tsx#L129-L168)*

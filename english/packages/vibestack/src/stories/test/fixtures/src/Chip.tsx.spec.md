@@ -4,10 +4,10 @@
 
 ## Behavior
 
-### `Chip({ text, on = false })`
+### `Chip(text, on?)`
 
-*Takes `{ text, on = false }: { text: string | number; on?: boolean }`.*
+*Accepts props `text` (`string | number`) and optional `on` (`boolean`).*
 
-Returns `<b aria-pressed={on}>{text}</b>`.
+Renders a `<b>` view.
 
 *Source: [Chip.tsx:1–3](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Chip.tsx#L1-L3)*

@@ -20,13 +20,13 @@
 
 *Returns `".spec-cache/emulate"`.*
 
-Computes `EMULATE_STATE_DIR` as `".spec-cache/emulate"`.
+Sets `EMULATE_STATE_DIR` to `".spec-cache/emulate"`.
 
 *Source: [runtime.ts:9](../../../../../packages/vibestack/src/emulate/runtime.ts#L9)*
 
 ### `sanitizeServiceSlug(service)`
 
-*Takes `service: string`; returns `string`.*
+*Takes `service` (`string`); returns `string`.*
 
 Returns `service .toLowerCase() .replace(/[^a-z0-9_-]+/g, "-") .replace(/^-+|-+$/g, "") || "emulat…`.
 
@@ -34,7 +34,7 @@ Returns `service .toLowerCase() .replace(/[^a-z0-9_-]+/g, "-") .replace(/^-+|-+$
 
 ### `pidsDir(root)`
 
-*Takes `root: string`; returns `string`.*
+*Takes `root` (`string`); returns `string`.*
 
 Returns the result of `path.join(path.resolve(root), EMULATE_STATE_DIR, "pids")`.
 
@@ -42,7 +42,7 @@ Returns the result of `path.join(path.resolve(root), EMULATE_STATE_DIR, "pids")`
 
 ### `logsDir(root)`
 
-*Takes `root: string`; returns `string`.*
+*Takes `root` (`string`); returns `string`.*
 
 Returns the result of `path.join(path.resolve(root), EMULATE_STATE_DIR, "logs")`.
 
@@ -50,7 +50,7 @@ Returns the result of `path.join(path.resolve(root), EMULATE_STATE_DIR, "logs")`
 
 ### `pidFileFor(root, service)`
 
-*Takes `root: string`, `service: string`; returns `string`.*
+*Takes `root` (`string`) and `service` (`string`); returns `string`.*
 
 Returns the result of `path.join(pidsDir(root), `${sanitizeServiceSlug(service)}.json`)`.
 
@@ -58,7 +58,7 @@ Returns the result of `path.join(pidsDir(root), `${sanitizeServiceSlug(service)}
 
 ### `logFileFor(root, service)`
 
-*Takes `root: string`, `service: string`; returns `string`.*
+*Takes `root` (`string`) and `service` (`string`); returns `string`.*
 
 Returns the result of `path.join(logsDir(root), `${sanitizeServiceSlug(service)}.log`)`.
 
@@ -66,7 +66,7 @@ Returns the result of `path.join(logsDir(root), `${sanitizeServiceSlug(service)}
 
 ### `parseEmulatorStartCommand(raw)`
 
-*Takes `raw: string`; returns `ParsedEmulatorCommand | undefined`.*
+*Takes `raw` (`string`); returns `ParsedEmulatorCommand | undefined`.*
 
 Returns the result of `parseCommandString(raw)`.
 
@@ -74,21 +74,21 @@ Returns the result of `parseCommandString(raw)`.
 
 ### `isPidAlive(pid)`
 
-*Takes `pid: number`; returns `boolean`.*
+*Takes `pid` (`number`); returns `boolean`.*
 
 - Returns `false` if `!Number.isInteger(pid)` or `pid` is at most `0`.
 - **Tries the following:**
   - Calls `process.kill(pid, 0)`.
   - Returns `true`.
   **If `error (error)` occurs:**
-    - Computes `code` as `(error as NodeJS.ErrnoException).code`.
+    - Sets `code` to `(error as NodeJS.ErrnoException).code`.
     - Returns `code === "EPERM"`.
 
 *Source: [runtime.ts:100–109](../../../../../packages/vibestack/src/emulate/runtime.ts#L100-L109)*
 
 ### `sendSignal(pid, signal)`
 
-*Takes `pid: number`, `signal: NodeJS.Signals`.*
+*Takes `pid` (`number`) and `signal` (`NodeJS.Signals`).*
 
 - **If** `process.platform` is not "win32":
   - **Tries the following:**
@@ -101,34 +101,34 @@ Returns the result of `parseCommandString(raw)`.
 
 ### `sleep(ms)`
 
-*Takes `ms: number`.*
+*Takes `ms` (`number`).*
 
 Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 *Source: [runtime.ts:127–129](../../../../../packages/vibestack/src/emulate/runtime.ts#L127-L129)*
 
-### `terminatePid(pid, timeoutMs)`
+### `terminatePid(pid, timeoutMs?)`
 
-*Takes `pid: number`, `timeoutMs: number`.*
+*Takes `pid` (`number`) and optional `timeoutMs` (`number`).*
 
 - Returns if `!isPidAlive(pid)`.
 - Calls `sendSignal(pid, "SIGTERM")`.
-- Computes `deadline` as `Date.now() + Math.max(200, timeoutMs)`.
+- Sets `deadline` to `Date.now() + Math.max(200, timeoutMs)`.
 - **For Date.now() < deadline:**
   - Returns if `!isPidAlive(pid)`.
   - Awaits `sleep(40)`.
 - **If** `isPidAlive(pid)`:
   - Calls `sendSignal(pid, "SIGKILL")`.
-  - Computes `killDeadline` as `Date.now() + 1_000`.
+  - Sets `killDeadline` to `Date.now() + 1_000`.
   - **For Date.now() < killDeadline:**
     - Returns if `!isPidAlive(pid)`.
     - Awaits `sleep(30)`.
 
 *Source: [runtime.ts:131–147](../../../../../packages/vibestack/src/emulate/runtime.ts#L131-L147)*
 
-### `probeTcpPort(port, host, timeoutMs)`
+### `probeTcpPort(port, host?, timeoutMs?)`
 
-*Takes `port: number`, `host: string`, `timeoutMs: number`; returns `Promise<boolean>`.*
+*Takes `port` (`number`), optional `host` (`string`), and optional `timeoutMs` (`number`); returns `Promise<boolean>`.*
 
 Returns `new Promise((resolve) => { let settled = false; const done = (ok: boolean): void => { if …`.
 
@@ -136,11 +136,11 @@ Returns `new Promise((resolve) => { let settled = false; const done = (ok: boole
 
 ### `probeReadiness(port, healthPath, fetchImpl)`
 
-*Takes `port: number | undefined`, `healthPath: string | undefined`, `fetchImpl: typeof fetch`; asynchronously returns `Promise<boolean>`.*
+*Takes `port` (`number | undefined`), `healthPath` (`string | undefined`), and `fetchImpl` (`typeof fetch`); asynchronously returns `Promise<boolean>`.*
 
 - Returns `true` if `port` is missing.
 - **If** `healthPath`:
-  - Computes `normalized` as `healthPath.startsWith("/") ? healthPath : `/${healthPath}``.
+  - Sets `normalized` to `healthPath` when `healthPath` starts with `"/"`, otherwise ``/${healthPath}``.
   - **Tries the following:**
     - Awaits `fetchImpl(`http://127.0.0.1:${port}${normalized}`, { method: "GET", signal: AbortSignal…` (as `res`).
     - Returns `res.status >= 200 && res.status < 400`.
@@ -152,15 +152,15 @@ Returns `new Promise((resolve) => { let settled = false; const done = (ok: boole
 
 ### `urlForEntry(entry)`
 
-*Takes `entry: Pick<EmulatorEntry, "kind" | "port">`; returns `string | undefined`.*
+*Takes `entry` (`Pick<EmulatorEntry, "kind" | "port">`); returns `string | undefined`.*
 
 Returns `undefined` if `entry.port` is missing, returns ``ws://127.0.0.1:${entry.port}`` if `entry.kind` is "ws", returns ``grpc://127.0.0.1:${entry.port}`` if `entry.kind` is "grpc", and returns ``http://127.0.0.1:${entry.port}``.
 
 *Source: [runtime.ts:187–192](../../../../../packages/vibestack/src/emulate/runtime.ts#L187-L192)*
 
-### `readLogTail(logPath, maxChars)`
+### `readLogTail(logPath, maxChars?)`
 
-*Takes `logPath: string`, `maxChars: number`; returns `string`.*
+*Takes `logPath` (`string`) and optional `maxChars` (`number`); returns `string`.*
 
 - **Tries the following:**
   - Calls `fs.readFileSync(logPath, "utf8").trim()` (as `raw`).
@@ -172,7 +172,7 @@ Returns `undefined` if `entry.port` is missing, returns ``ws://127.0.0.1:${entry
 
 ### `readProcessRecord(filePath)`
 
-*Takes `filePath: string`; returns `ManagedEmulatorProcess | undefined`.*
+*Takes `filePath` (`string`); returns `ManagedEmulatorProcess | undefined`.*
 
 - Returns `undefined` if `!fs.existsSync(filePath)`.
 - **Tries the following:**
@@ -186,23 +186,23 @@ Returns `undefined` if `entry.port` is missing, returns ``ws://127.0.0.1:${entry
 
 ### `loadAllRecords(root)`
 
-*Takes `root: string`; returns `{ readonly filePath: string; readonly record: ManagedEmulatorProcess; }[]`.*
+*Takes `root` (`string`); returns `{ readonly filePath: string; readonly record: ManagedEmulatorProcess; }[]`.*
 
 - Calls `pidsDir(root)` (as `dir`).
 - Returns `[]` if `!fs.existsSync(dir)`.
-- Computes `items` as `[]`.
-- **For const entry of fs.readdirSync(dir, { withFileTypes: true }):**
-  - If `!entry.isFile()` or `!entry.name.endsWith(".json")`, reads `continue;`.
+- Sets `items` to `[]`.
+- **For each `entry` in `fs.readdirSync(dir, { withFileTypes: true })`:**
+  - If `!entry.isFile()` or `entry.name` does not end with `".json"`, skips to the next iteration.
   - Calls `path.join(dir, entry.name)` (as `filePath`).
   - Calls `readProcessRecord(filePath)` (as `record`).
-  - If `record`, calls `items.push({ filePath, record })`.
+  - If `record`, appends `{ filePath, record }` to `items`.
 - Returns the result of `items.sort((a, b) => a.record.service.localeCompare(b.record.service))`.
 
 *Source: [runtime.ts:233–244](../../../../../packages/vibestack/src/emulate/runtime.ts#L233-L244)*
 
 ### `startSingleEmulator(resolvedRoot, entry, timeoutMs, fetchImpl)`
 
-*Takes `resolvedRoot: string`, `entry: EmulatorEntry`, `timeoutMs: number`, `fetchImpl: typeof fetch`; asynchronously returns `Promise<StartedEmulatorProcess>`.*
+*Takes `resolvedRoot` (`string`), `entry` (`EmulatorEntry`), `timeoutMs` (`number`), and `fetchImpl` (`typeof fetch`); asynchronously returns `Promise<StartedEmulatorProcess>`.*
 
 - Throws `Error` if `entry.startCommand` is missing or false.
 - Calls `pidFileFor(resolvedRoot, entry.service)` (as `pidPath`).
@@ -218,27 +218,27 @@ Returns `undefined` if `entry.port` is missing, returns ``ws://127.0.0.1:${entry
 - Calls `logFileFor(resolvedRoot, entry.service)` (as `logAbs`).
 - Calls `path.relative(resolvedRoot, logAbs).split(path.sep).join("/")` (as `logRel`).
 - Calls `fs.openSync(logAbs, "a")` (as `logFd`).
-- Computes `child` as `undefined`.
+- Sets `child` to `undefined`.
 - **Runs with guaranteed cleanup:**
   - Updates `child = spawn(parsed.command, [...parsed.args], { cwd: resolvedRoot…`.
   **Always afterwards:** calls `fs.closeSync(logFd)`.
-- Computes `spawnError` as `undefined`.
-- Computes `exited` as `undefined`.
+- Sets `spawnError` to `undefined`.
+- Sets `exited` to `undefined`.
 - Calls `child.once("error", (err) => { spawnError = err; })`.
 - Calls `child.once("exit", (code, signal) => { exited = { code, signal }; })`.
-- Computes `pid` as `child.pid`.
+- Sets `pid` to `child.pid`.
 - **If** `pid` is missing or false:
   - Awaits `sleep(20)`.
   - Throws `Error`.
-- Computes `deadline` as `Date.now() + Math.max(200, timeoutMs)`.
-- Computes `ready` as `false`.
+- Sets `deadline` to `Date.now() + Math.max(200, timeoutMs)`.
+- Sets `ready` to `false`.
 - **If** `entry.port` is present:
   - **For Date.now() < deadline:**
-    - If `spawnError`, reads `break;`.
-    - If `exited`, reads `break;`.
+    - If `spawnError`, exits the loop.
+    - If `exited`, exits the loop.
     - **If** `await probeReadiness(entry.port, entry.healthPath, fetchImpl)`:
       - Updates `ready = true`.
-      - Reads `break;`.
+      - Exits the loop.
     - Awaits `sleep(50)`.
 - **Otherwise:**
   - Awaits `sleep(Math.min(120, Math.max(40, timeoutMs)))`.
@@ -246,17 +246,17 @@ Returns `undefined` if `entry.port` is missing, returns ``ws://127.0.0.1:${entry
 - Throws `Error` if `spawnError`.
 - **If** `exited`:
   - Calls `readLogTail(logAbs)` (as `tail`).
-  - Computes `detail` as `tail ? `\n${tail}` : ""`.
+  - Sets `detail` to ``\n${tail}`` when `tail`, otherwise `""`.
   - Throws `Error`.
 - **If** `ready` is missing or false:
   - Awaits `terminatePid(pid, 1_500)`.
   - Calls `readLogTail(logAbs)` (as `tail`).
-  - Computes `detail` as `tail ? `\n${tail}` : ""`.
-  - Computes `target` as `entry.port !== undefined ? `127.0.0.1:${entry.port}${entry.healthPath ?? ""}` : "pr…`.
+  - Sets `detail` to ``\n${tail}`` when `tail`, otherwise `""`.
+  - Sets `target` to ``127.0.0.1:${entry.port}${entry.healthPath ?? ""}`` when `entry.port` is present, otherwise `"pr…`.
   - Throws `Error`.
 - Calls `child.unref()`.
 - Calls `urlForEntry(entry)` (as `url`).
-- Computes `record` as `{ service: entry.service, pid, startCommand: entry.startCommand, baseUrlEnv: entry.…`.
+- Sets `record` to `{ service: entry.service, pid, startCommand: entry.startCommand, baseUrlEnv: entry.…`.
 - Calls `saveJsonAtomic(pidPath, record)`.
 - Returns `{ ...record, running: true, healthy: true, alreadyRunning: false }`.
 
@@ -266,25 +266,25 @@ Returns `undefined` if `entry.port` is missing, returns ``ws://127.0.0.1:${entry
 
 Start one named emulator or all emulators with `startCommand` in `emulators/manifest.json`.
 
-*Takes `root: string`, `options: StartEmulatorsOptions`; asynchronously returns `Promise<readonly StartedEmulatorProcess[]>`.*
+*Takes `root` (`string`) and optional `options` (`StartEmulatorsOptions`); asynchronously returns `Promise<readonly StartedEmulatorProcess[]>`.*
 
 - Calls `path.resolve(root)` (as `resolvedRoot`).
-- Computes `manifestPath` as `options?.manifestPath ?? DEFAULT_MANIFEST_PATH`.
+- Sets `manifestPath` to `options?.manifestPath ?? DEFAULT_MANIFEST_PATH`.
 - Calls `loadManifest(resolvedRoot, manifestPath)` (as `manifest`).
-- Computes `timeoutMs` as `options?.timeoutMs ?? DEFAULT_START_TIMEOUT_MS`.
-- Computes `fetchImpl` as `options?.fetchImpl ?? fetch`.
-- Computes `targets` as `undefined`.
+- Sets `timeoutMs` to `options?.timeoutMs ?? DEFAULT_START_TIMEOUT_MS`.
+- Sets `fetchImpl` to `options?.fetchImpl ?? fetch`.
+- Sets `targets` to `undefined`.
 - **If** `options?.service`:
-  - Calls `manifest.entries.find((e) => e.service === options.service)` (as `entry`).
+  - Finds the matching item in `manifest.entries` ((e) => e.service === options.service) (as `entry`).
   - Throws `Error` if `entry` is missing or false.
   - Throws `Error` if `entry.startCommand` is missing or false.
   - Updates `targets = [entry]`.
 - **Otherwise:**
   - Updates `targets = manifest.entries.filter((e) => Boolean(e.startCommand))`.
   - Throws `Error` if `targets` is empty.
-- Computes `started` as `[]`.
-- **For const entry of targets:**
-  - Calls `started.push(await startSingleEmulator(resolvedRoot, entry, timeoutMs, fetchImpl))`.
+- Sets `started` to `[]`.
+- **For each `entry` in `targets`:**
+  - Appends `await startSingleEmulator(resolvedRoot, entry, timeoutMs, f…` to `started`.
 - Returns `started`.
 
 *Source: [runtime.ts:361–393](../../../../../packages/vibestack/src/emulate/runtime.ts#L361-L393)*
@@ -293,10 +293,10 @@ Start one named emulator or all emulators with `startCommand` in `emulators/mani
 
 Stop one named emulator or all tracked emulators under `.spec-cache/emulate/`.
 
-*Takes `root: string`, `options: StopEmulatorsOptions`; asynchronously returns `Promise<readonly StoppedEmulatorProcess[]>`.*
+*Takes `root` (`string`) and optional `options` (`StopEmulatorsOptions`); asynchronously returns `Promise<readonly StoppedEmulatorProcess[]>`.*
 
 - Calls `path.resolve(root)` (as `resolvedRoot`).
-- Computes `timeoutMs` as `options?.timeoutMs ?? DEFAULT_STOP_TIMEOUT_MS`.
+- Sets `timeoutMs` to `options?.timeoutMs ?? DEFAULT_STOP_TIMEOUT_MS`.
 - **If** `options?.service`:
   - Calls `pidFileFor(resolvedRoot, options.service)` (as `pidPath`).
   - Calls `readProcessRecord(pidPath)` (as `record`).
@@ -306,12 +306,12 @@ Stop one named emulator or all tracked emulators under `.spec-cache/emulate/`.
   - Calls `fs.rmSync(pidPath, { force: true })`.
   - Returns `[{ service: record.service, pid: record.pid, stopped: true, wasRunning: alive }]`.
 - Calls `loadAllRecords(resolvedRoot)` (as `all`).
-- Computes `results` as `[]`.
-- **For const { filePath, record } of all:**
+- Sets `results` to `[]`.
+- **For each `{ filePath, record }` in `all`:**
   - Calls `isPidAlive(record.pid)` (as `alive`).
   - If `alive`, awaits `terminatePid(record.pid, timeoutMs)`.
   - Calls `fs.rmSync(filePath, { force: true })`.
-  - Calls `results.push({ service: record.service, pid: record.pid, stopped: true, wasRunning: ali…`.
+  - Appends `{ service: record.service, pid: record.pid, stopped: true, …` to `results`.
 - Returns `results`.
 
 *Source: [runtime.ts:396–424](../../../../../packages/vibestack/src/emulate/runtime.ts#L396-L424)*
@@ -320,21 +320,21 @@ Stop one named emulator or all tracked emulators under `.spec-cache/emulate/`.
 
 List running tracked emulators, probing readiness and pruning dead PID records.
 
-*Takes `root: string`, `options: ListEmulatorProcessesOptions`; asynchronously returns `Promise<ListEmulatorProcessesResult>`.*
+*Takes `root` (`string`) and optional `options` (`ListEmulatorProcessesOptions`); asynchronously returns `Promise<ListEmulatorProcessesResult>`.*
 
 - Calls `path.resolve(root)` (as `resolvedRoot`).
-- Computes `fetchImpl` as `options?.fetchImpl ?? fetch`.
+- Sets `fetchImpl` to `options?.fetchImpl ?? fetch`.
 - Calls `loadAllRecords(resolvedRoot)` (as `all`).
-- Computes `running` as `[]`.
-- Computes `pruned` as `[]`.
-- **For const { filePath, record } of all:**
-  - If `options?.service` and `record.service` is not `options.service`, reads `continue;`.
+- Sets `running` to `[]`.
+- Sets `pruned` to `[]`.
+- **For each `{ filePath, record }` in `all`:**
+  - If `options?.service` and `record.service` is not `options.service`, skips to the next iteration.
   - **If** `!isPidAlive(record.pid)`:
     - Calls `fs.rmSync(filePath, { force: true })`.
-    - Calls `pruned.push(record.service)`.
-    - Reads `continue;`.
+    - Appends `record.service` to `pruned`.
+    - Skips to the next iteration.
   - Awaits `probeReadiness(record.port, record.healthPath, fetchImpl)` (as `healthy`).
-  - Calls `running.push({ ...record, running: true, healthy })`.
+  - Appends `{ ...record, running: true, healthy }` to `running`.
 - Returns `{ running, pruned }`.
 
 *Source: [runtime.ts:427–448](../../../../../packages/vibestack/src/emulate/runtime.ts#L427-L448)*

@@ -43,6 +43,6 @@ Calls `Schema.Int.check(Schema.makeFilter(() => false))` (as `Refused`).
 
 *Returns `3`.*
 
-Computes `limit` as `3`.
+Sets `limit` to `3`.
 
 *Source: [user.schema.ts:25](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L25)*

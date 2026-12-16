@@ -46,7 +46,7 @@ Calls `[...STD_SEQ.matchAll(/^ {2}(?:opaque )?(?:function|predicate) (\w+)/gm)].
 
 How an obligation is named: its definition, without `_ensures`, and its clause.
 
-*Takes `def: string`, `clause: string`; returns `string`.*
+*Takes `def` (`string`) and `clause` (`string`); returns `string`.*
 
 Returns ``${def.replace(/_ensures$/, "")}: ${clause}``.
 
@@ -56,7 +56,7 @@ Returns ``${def.replace(/_ensures$/, "")}: ${clause}``.
 
 The clause of an `ensures` line; undefined for any other line.
 
-*Takes `line: string`; returns `string | undefined`.*
+*Takes `line` (`string`); returns `string | undefined`.*
 
 Returns the result of `line.match(/^\s*ensures\b\s*(.*)$/)?.[1].trimEnd()`.
 
@@ -66,7 +66,7 @@ Returns the result of `line.match(/^\s*ensures\b\s*(.*)$/)?.[1].trimEnd()`.
 
 The last lines of a tool's output, on one line.
 
-*Takes `out: string`; returns `string`.*
+*Takes `out` (`string`); returns `string`.*
 
 Returns the result of `out.trim().split("\n").slice(-3).join(" / ")`.
 
@@ -74,7 +74,7 @@ Returns the result of `out.trim().split("\n").slice(-3).join(" / ")`.
 
 ### `sticky(re, text, at)`
 
-*Takes `re: RegExp`, `text: string`, `at: number`; returns `RegExpExecArray | null`.*
+*Takes `re` (`RegExp`), `text` (`string`), and `at` (`number`); returns `RegExpExecArray | null`.*
 
 Updates `re.lastIndex = at`, then returns the result of `re.exec(text)`.
 
@@ -84,32 +84,32 @@ Updates `re.lastIndex = at`, then returns the result of `re.exec(text)`.
 
 Dafny's tokens, as far as they matter here: comments and whitespace dropped, strings kept whole, `{:` attributes told apart from braces. With `refuse`, anything a proof file may not contain is refused where it appears.
 
-*Takes `text: string`, `refuse: (line: number, why: string) => never`; returns `Token[]`.*
+*Takes `text` (`string`) and optional `refuse` (`(line: number, why: string) => never`); returns `Token[]`.*
 
-- Computes `out` as `[]`.
-- Computes `line` as `1`.
+- Sets `out` to `[]`.
+- Sets `line` to `1`.
 - **For let i = 0; i < text.length; :**
-  - Computes `ch` as `text[i]`.
+  - Sets `ch` to `text[i]`.
   - **If** `ch` is "\n":
     - Increments `line`.
     - Increments `i`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - **If** `/\s/.test(ch)`:
     - Increments `i`.
-    - Reads `continue;`.
-  - **If** `text.startsWith("//", i)`:
+    - Skips to the next iteration.
+  - **If** `text` starts with `"//", i`:
     - Calls `text.indexOf("\n", i)` (as `e`).
     - Updates `i = e < 0 ? text.length : e`.
-    - Reads `continue;`.
-  - **If** `text.startsWith("/*", i)`:
+    - Skips to the next iteration.
+  - **If** `text` starts with `"/*", i`:
     - If `refuse`, calls `refuse(line, "block comments are not allowed; use //")`.
     - Calls `text.indexOf("*/", i + 2)` (as `close`).
-    - Computes `end` as `close < 0 ? text.length : close + 2`.
+    - Sets `end` to `text.length` when `close` is below `0`, otherwise `close + 2`.
     - Updates `line += text.slice(i, end).split("\n").length - 1`.
     - Updates `i = end`.
-    - Reads `continue;`.
-  - Computes `kind` as `"other"`.
-  - Computes `t` as `ch`.
+    - Skips to the next iteration.
+  - Sets `kind` to `"other"`.
+  - Sets `t` to `ch`.
   - **If** `ch` is '"':
     - Calls `sticky(STRING, text, i)` (as `m`).
     - **If** `m`:
@@ -121,8 +121,8 @@ Dafny's tokens, as far as they matter here: comments and whitespace dropped, str
       - If `ch` is "@", calls `refuse(line, "`@` is not allowed: attributes and verbatim strings could change what is …`.
       - If `ch` is "'", calls `refuse(line, "character literals are not allowed")`.
       - If `/[^\x20-\x7e]/.test(ch)`, calls `refuse(line, "outside comments and strings only ASCII is allowed")`.
-    - Computes `attr` as `ch === "{" && sticky(ATTR, text, i)`.
-    - Computes `word` as `!attr && sticky(WORD, text, i)`.
+    - Sets `attr` to `ch === "{" && sticky(ATTR, text, i)`.
+    - Sets `word` to `!attr && sticky(WORD, text, i)`.
     - **If** `attr`:
       - If `refuse` and `ATTRIBUTES` does not contain `attr[1] ?? ""`, calls `refuse(line, `the attribute {:${attr[1] ?? ""}} is not allowed; only ${[...ATTRIBUTES].…`.
       - Updates `[kind, t] = ["attr", attr[0]]`.
@@ -136,7 +136,7 @@ Dafny's tokens, as far as they matter here: comments and whitespace dropped, str
           - **If** `word`:
             - If `refuse` and `FORBIDDEN` already contains `word[0]`, calls `refuse(line, `\`${word[0]}\` is not allowed in a proof file`)`.
             - Updates `[kind, t] = ["word", word[0]]`.
-  - Calls `out.push({ t, kind, at: i, end: i + t.length, line })`.
+  - Appends `{ t, kind, at: i, end: i + t.length, line }` to `out`.
   - Updates `i += t.length`.
 - Returns `out`.
 
@@ -144,7 +144,7 @@ Dafny's tokens, as far as they matter here: comments and whitespace dropped, str
 
 ### `endsHeader(t)`
 
-*Takes `t: Token | undefined`; returns `boolean`.*
+*Takes `t` (`Token | undefined`); returns `boolean`.*
 
 Returns `!!t && (t.kind === "close" || /^[)\]|0-9"]/.test(t.t) || (t.kind === "word" && !OPERAND_A…`.
 
@@ -154,28 +154,28 @@ Returns `!!t && (t.kind === "close" || /^[)\]|0-9"]/.test(t.t) || (t.kind === "w
 
 A proof file holds only `lemma` declarations, each with a body, and `//` comments. Anything else is refused with the file and line. A lemma runs to the next `lemma`; its body is the brace group it ends with, which must follow a complete header.
 
-*Takes `source: string`, `file: string`; returns `Lemma[]`.*
+*Takes `source` (`string`) and `file` (`string`); returns `Lemma[]`.*
 
 - Calls `plainText(file, source)` (as `text`).
-- Computes `refuse` as `(line: number, why: string): never => { throw new Error(`${file}:${line}: ${why}`);…`.
+- Sets `refuse` to `(line: number, why: string): never => { throw new Error(`${file}:${line}: ${why}`);…`.
 - Calls `tokenize(text, refuse)` — Dafny's tokens, as far as they matter here: comments and whitespace dropped, strings kept whole, `{:` attributes told apart from braces. With `refuse`, anything a proof file may not contain is refused where it appears. (as `toks`).
-- Computes `lemmas` as `[]`.
+- Sets `lemmas` to `[]`.
 - **For let p = 0; p < toks.length; :**
-  - Computes `start` as `toks[p]`.
+  - Sets `start` to `toks[p]`.
   - If `start.kind` is "close", calls `refuse(start.line, "unbalanced braces: this } closes nothing")`.
   - If `start.t` is not "lemma", calls `refuse(start.line, `only \`lemma\` declarations and // comments may appear at the top l…`.
-  - Computes `q` as `p + 1`.
+  - Sets `q` to `p + 1`.
   - **For let depth = 0; toks[q] && (toks[q].kind === …; q++:**
     - **If** `toks[q].kind` is "attr" or `toks[q].kind` is "open":
       - Increments `depth`.
     - **Otherwise:**
       - If `toks[q].kind` is "close", decrements `depth`.
-  - Computes `name` as `toks[q]?.kind === "word" ? toks[q].t : refuse(start.line, "a lemma needs a name")`.
-  - Computes `open` as `-1`.
-  - Computes `end` as `q + 1`.
-  - Computes `depth` as `0`.
+  - Sets `name` to `toks[q].t` when `toks[q]?.kind` is "word", otherwise `refuse(start.line, "a lemma needs a name")`.
+  - Sets `open` to `-1`.
+  - Sets `end` to `q + 1`.
+  - Sets `depth` to `0`.
   - **For ; end < toks.length && toks[end…; end++:**
-    - Computes `k` as `toks[end]`.
+    - Sets `k` to `toks[end]`.
     - **If** `k.kind` is "open" or `k.kind` is "attr":
       - If `depth++` is `0`, updates `open = k.kind === "open" ? end : -1`.
     - **Otherwise:**
@@ -186,8 +186,8 @@ A proof file holds only `lemma` declarations, each with a body, and `//` comment
   - If `depth` exceeds `0`, calls `refuse(start.line, `lemma ${name}: unbalanced braces, its body is never closed`)`.
   - If `open` is below `0` or `!endsHeader(toks[open - 1])`, calls `refuse(start.line, `lemma ${name} has no body; every lemma must be proved, and end with…`.
   - If `lemmas.some((l) => l.name === name)`, calls `refuse(start.line, `lemma ${name} is declared twice`)`.
-  - Computes `close` as `end - 1`.
-  - Calls `lemmas.push({ name, line: start.line, header: toks.slice(p, open).map((t) => t.t).join(…`.
+  - Sets `close` to `end - 1`.
+  - Appends `{ name, line: start.line, header: toks.slice(p, open).map((…` to `lemmas`.
   - Updates `p = end`.
 - Returns `lemmas`.
 
@@ -197,16 +197,16 @@ A proof file holds only `lemma` declarations, each with a body, and `//` comment
 
 Each dotted name a Dafny text uses, such as `Std.Collections.Seq.Filter`, from its first word; comments and strings are not names.
 
-*Takes `toks: Token[]`; returns `{ name: string; first: Token; inner: boolean; }[]`.*
+*Takes `toks` (`Token[]`); returns `{ name: string; first: Token; inner: boolean; }[]`.*
 
-- Computes `out` as `[]`.
+- Sets `out` to `[]`.
 - **For let i = 0; i < toks.length; i++:**
-  - Computes `inner` as `toks[i - 1]?.t === "."`.
-  - If `toks[i].kind` is not "word" or `inner` and `toks[i - 2]?.kind` is "word", reads `continue;`.
-  - Computes `parts` as `[toks[i].t]`.
+  - Sets `inner` to `toks[i - 1]?.t === "."`.
+  - If `toks[i].kind` is not "word" or `inner` and `toks[i - 2]?.kind` is "word", skips to the next iteration.
+  - Sets `parts` to `[toks[i].t]`.
   - **For let j = i; toks[j + 1]?.t === "." && tok…; j += 2:**
-    - Calls `parts.push(toks[j + 2].t)`.
-  - Calls `out.push({ name: parts.join("."), first: toks[i], inner })`.
+    - Appends `toks[j + 2].t` to `parts`.
+  - Appends `{ name: parts.join("."), first: toks[i], inner }` to `out`.
 - Returns `out`.
 
 *Source: [prove.ts:229–239](../../../../packages/vibestack/src/prove.ts#L229-L239)*
@@ -215,13 +215,13 @@ Each dotted name a Dafny text uses, such as `Std.Collections.Seq.Filter`, from i
 
 A proof file may reach `Std` and the library of the tools only by the functions and lemmas the tools declare in them.
 
-*Takes `proof: { file: string; text: string }`, `lib: string | undefined`.*
+*Takes `proof` (`{ file: string; text: string }`) and `lib` (`string | undefined`).*
 
-- Computes `own` as `new Set((lib ?? "").split("\n").flatMap((line) => { const d = declarationAt(line); …`.
-- **For const d of dottedNames(tokenize(proof.text.replace(/\r\n/g, …:**
+- Sets `own` to `new Set((lib ?? "").split("\n").flatMap((line) => { const d = declarationAt(line); …`.
+- **For each `d` in `dottedNames(tokenize(proof.text.replace(/\r\n/g, "\n")))`:**
   - Calls `d.name.split(".")` (as `parts`).
-  - Computes `at` as ``${proof.file}:${d.first.line}``.
-  - Calls `parts.find((p, i) => (i > 0 || d.inner) && (p === STD_MODULE || p === LIB_MODULE))` (as `misplaced`).
+  - Sets `at` to ``${proof.file}:${d.first.line}``.
+  - Finds the matching item in `parts` ((p, i) => (i > 0 || d.inner) && (p === STD_MODULE || p === …) (as `misplaced`).
   - Throws `Error` if `misplaced`.
   - Throws `Error` if `parts[0]` is `STD_MODULE` and `!STD_NAMES.includes(d.name)`.
   - Throws `Error` if `parts[0]` is `LIB_MODULE` and `!(parts.length === 2 && own.has(parts[1]))`.
@@ -232,7 +232,7 @@ A proof file may reach `Std` and the library of the tools only by the functions 
 
 The declaration a line of Dafny starts, if it starts one: how far it is indented, its kind and its name.
 
-*Takes `line: string`; returns `{ indent: number; kind: string; name: string; } | undefined`.*
+*Takes `line` (`string`); returns `{ indent: number; kind: string; name: string; } | undefined`.*
 
 Calls `line.match(DECLARATION)` (as `m`), then returns `m ? { indent: m[1].length, kind: m[2], name: m[3] } : undefined`.
 
@@ -242,16 +242,16 @@ Calls `line.match(DECLARATION)` (as `m`), then returns `m ? { indent: m[1].lengt
 
 Every name a Dafny text declares at the top level, constructors of its datatypes included.
 
-*Takes `dfy: string`; returns `Set<string>`.*
+*Takes `dfy` (`string`); returns `Set<string>`.*
 
-- Computes `names` as `new Set<string>()`.
-- **For const line of dfy.split("\n"):**
+- Sets `names` to `new Set<string>()`.
+- **For each `line` in `dfy.split("\n")`:**
   - Calls `declarationAt(line)` — The declaration a line of Dafny starts, if it starts one: how far it is indented, its kind and its name. (as `d`).
-  - If `d` is missing or false or `d.indent`, reads `continue;`.
+  - If `d` is missing or false or `d.indent`, skips to the next iteration.
   - Calls `names.add(d.name)`.
   - Calls `line.match(/^(?:co)?datatype\s+\w+(?:<[^>]*>)?\s*=(.*)$/)` (as `data`).
   - **If** `data`:
-    - **For const c of data[1].matchAll(/(?:^|\|)\s*([A-Za-z_][\w']*)/g):**
+    - **For each `c` in `data[1].matchAll(/(?:^|\|)\s*([A-Za-z_][\w']*)/g)`:**
       - Calls `names.add(c[1])`.
 - Returns `names`.
 
@@ -261,10 +261,10 @@ Every name a Dafny text declares at the top level, constructors of its datatypes
 
 The generated `<fn>_ensures` lemmas with an empty body: where each one's header ends, its lines and its tokens.
 
-*Takes `gen: string`; returns `Map<string, { bodyAt: number; lines: string; header: string; headerText: string; }>`.*
+*Takes `gen` (`string`); returns `Map<string, { bodyAt: number; lines: string; header: string; headerText: string; }>`.*
 
-- Computes `found` as `new Map<string, { bodyAt: number; lines: string; header: string; headerText: string…`.
-- **For const m of gen.matchAll(/^lemma (\w+_ensures)\([^\n]*\n(?:(?…:**
+- Sets `found` to `new Map<string, { bodyAt: number; lines: string; header: string; headerText: string…`.
+- **For each `m` in `gen.matchAll(/^lemma (\w+_ensures)\([^\n]*\n(?:(?!\{\n)[^\n…`:**
   - Saves `m[1]` in `found`.
 - Returns `found`.
 
@@ -274,9 +274,9 @@ The generated `<fn>_ensures` lemmas with an empty body: where each one's header 
 
 The names of a parameter list: each is the word before a `:` at the top level; the `>` of an arrow `->` closes nothing.
 
-*Takes `params: string`; returns `string[]`.*
+*Takes `params` (`string`); returns `string[]`.*
 
-Calls `tokenize(params)` — Dafny's tokens, as far as they matter here: comments and whitespace dropped, strings kept whole, `{:` attributes told apart from braces. With `refuse`, anything a proof file may not contain is refused where it appears. (as `toks`), computes `depth` as `0`, and returns the result of `toks.filter((t, i) => { const arrow = t.t === ">" && toks[i - 1]?.t === "-" && toks[i -…`.
+Calls `tokenize(params)` — Dafny's tokens, as far as they matter here: comments and whitespace dropped, strings kept whole, `{:` attributes told apart from braces. With `refuse`, anything a proof file may not contain is refused where it appears. (as `toks`), sets `depth` to `0`, and returns the result of `toks.filter((t, i) => { const arrow = t.t === ">" && toks[i - 1]?.t === "-" && toks[i -…`.
 
 *Source: [prove.ts:287–295](../../../../packages/vibestack/src/prove.ts#L287-L295)*
 
@@ -284,7 +284,7 @@ Calls `tokenize(params)` — Dafny's tokens, as far as they matter here: comment
 
 Where a proof starts (.agents/skills/prove/SKILL.md, "To prove an obligation"): each generated lemma that still has no body and an obligation not proved, under its exact header. A transition's opens on what its first clause assumes, `inv` and the guard, with the state after it; any other is empty.
 
-*Takes `dfy: string`, `failing: ReadonlySet<string>`, `transitions: string[]`; returns `string`.*
+*Takes `dfy` (`string`), `failing` (`ReadonlySet<string>`), and `transitions` (`string[]`); returns `string`.*
 
 Returns the result of `[...emptyLemmas(dfy)].filter(([name]) => failing.has(name)).map(([name, { lines }]) => …`.
 
@@ -294,34 +294,34 @@ Returns the result of `[...emptyLemmas(dfy)].filter(([name]) => failing.has(name
 
 For each line of generated Dafny, the definition it belongs to: each declaration starts one, which runs to the next. A declaration that is not callable, such as a datatype or a constant, is a definition without obligations.
 
-*Takes `gen: string`, `prelude: ReadonlySet<string>`; returns `Region[]`.*
+*Takes `gen` (`string`) and `prelude` (`ReadonlySet<string>`); returns `Region[]`.*
 
-Computes `region` as `{ def: "?", generated: false }`, then returns the result of `gen.split("\n").map((line) => { const d = declarationAt(line); if (d) region = { def: d…`.
+Sets `region` to `{ def: "?", generated: false }`, then returns the result of `gen.split("\n").map((line) => { const d = declarationAt(line); if (d) region = { def: d…`.
 
 *Source: [prove.ts:338–345](../../../../packages/vibestack/src/prove.ts#L338-L345)*
 
 ### `parseLibrary(lib)`
 
-*Takes `lib: string`; returns `ParsedLibrary | null`.*
+*Takes `lib` (`string`); returns `ParsedLibrary | null`.*
 
 - Calls `parsedLibraries.get(lib)` (as `cached`).
 - Returns `cached` if `cached` is present.
 - Calls `lib.trimEnd().split("\n")` (as `lines`).
 - Calls `lines.flatMap((line, at) => { const d = declarationAt(line); return d?.indent === 2 ? […` (as `members`).
 - Calls `lines.indexOf(`module ${LIB_MODULE} {`)` (as `moduleIdx`).
-- Computes `parsed` as `null`.
+- Sets `parsed` to `null`.
 - **If** `members.length` and `lines.at(-1)` is "}" and `moduleIdx` is at least `0` and `moduleIdx` is below `members[0].at` and `!members.some((d) => !LIBRARY_KINDS.has(d.kind))`:
-  - Computes `note` as `(line: string) => /^\s*(?:\/\/|\/\*\*|\*|$)/.test(line)`.
+  - Sets `note` to `(line: string) => /^\s*(?:\/\/|\/\*\*|\*|$)/.test(line)`.
   - Calls `members.map(({ name, at }, i) => { while (at > (members[i - 1]?.at ?? 0) + 1 && note(li…` (as `starts`).
-  - Computes `chunks` as `new Map(starts.map(({ at, name }, i) => [name, lines.slice(at, starts[i + 1]?.at ??…`.
-  - Computes `deps` as `new Map<string, string[]>()`.
-  - Computes `usesSeq` as `new Set<string>()`.
-  - **For const [name, chunk] of chunks:**
+  - Sets `chunks` to `new Map(starts.map(({ at, name }, i) => [name, lines.slice(at, starts[i + 1]?.at ??…`.
+  - Sets `deps` to `new Map<string, string[]>()`.
+  - Sets `usesSeq` to `new Set<string>()`.
+  - **For each `[name, chunk]` in `chunks`:**
     - Calls `tokenize(chunk)` — Dafny's tokens, as far as they matter here: comments and whitespace dropped, strings kept whole, `{:` attributes told apart from braces. With `refuse`, anything a proof file may not contain is refused where it appears. (as `toks`).
-    - Computes `referenced` as `new Set<string>()`.
+    - Sets `referenced` to `new Set<string>()`.
     - **For let j = 0; j < toks.length; j++:**
-      - Computes `tok` as `toks[j]`.
-      - If `tok.kind` is not "word", reads `continue;`.
+      - Sets `tok` to `toks[j]`.
+      - If `tok.kind` is not "word", skips to the next iteration.
       - If `chunks` already contains `tok.t` and `tok.t` is not `name`, calls `referenced.add(tok.t)`.
       - If `tok.t` is "Seq" or `tok.t` is `STD_MODULE` and `toks[j + 1]?.t` is ".", calls `usesSeq.add(name)`.
     - Saves `name` in `deps`.
@@ -336,11 +336,11 @@ Computes `region` as `{ def: "?", generated: false }`, then returns the result o
 
 The subset of imported `_ensures` lemmas whose `<fn>_ensures` name appears as a Dafny token in `proofText`.
 
-*Takes `proofText: string | undefined`, `lemmas: readonly T[]`; returns `T[]`.*
+*Takes `proofText` (`string | undefined`) and `lemmas` (`readonly T[]`); returns `T[]`.*
 
 - Returns `[]` if `proofText` is missing or `lemmas.length` is missing or false.
-- Computes `words` as `new Set<string>()`.
-- **For const tok of tokenize(proofText):**
+- Sets `words` to `new Set<string>()`.
+- **For each `tok` in `tokenize(proofText)`:**
   - If `tok.kind` is "word", calls `words.add(tok.t)`.
 - Returns the result of `lemmas.filter(({ fn }) => words.has(`${fn}_ensures`))`.
 
@@ -350,39 +350,39 @@ The subset of imported `_ensures` lemmas whose `<fn>_ensures` name appears as a 
 
 The library declarations the proof names, with every library declaration they use, each with the comments and blank lines above it. Unknown layouts stay whole.
 
-*Takes `lib: string`, `proof: string`; returns `string | undefined`.*
+*Takes `lib` (`string`) and `proof` (`string`); returns `string | undefined`.*
 
 - Calls `dottedNames(tokenize(proof)).filter((name) => name.name.startsWith(`${LIB_MODULE}.`)).m…` (as `wanted`).
 - Returns `undefined` if `wanted.length` is missing or false.
 - Calls `parseLibrary(lib)` (as `parsed`).
 - Returns `lib` if `parsed` is missing or false or `wanted.some((name) => !parsed.chunks.has(name))`.
-- Computes `keep` as `new Set<string>()`.
-- Computes `needsSeq` as `false`.
+- Sets `keep` to `new Set<string>()`.
+- Sets `needsSeq` to `false`.
 - **For const queue = [...wanted]; queue.length; :**
   - Calls `queue.pop()` (as `name`).
-  - If `keep` already contains `name`, reads `continue;`.
+  - If `keep` already contains `name`, skips to the next iteration.
   - Calls `keep.add(name)`.
   - If `parsed.usesSeq` already contains `name`, updates `needsSeq = true`.
-  - **For const dep of parsed.deps.get(name) ?? []:**
-    - If `keep` does not contain `dep`, calls `queue.push(dep)`.
-- Computes `headerLines` as `needsSeq ? parsed.headerLines : parsed.headerLines.filter((line) => !/^\s*import\s+…`.
+  - **For each `dep` in `parsed.deps.get(name) ?? []`:**
+    - If `keep` does not contain `dep`, appends `dep` to `queue`.
+- Sets `headerLines` to `parsed.headerLines` when `needsSeq`, otherwise `parsed.headerLines.filter((line) => !/^\s*import\s+…`.
 - Returns the result of `[...headerLines, ...parsed.starts.filter(({ name }) => keep.has(name)).map(({ name }) =…`.
 
 *Source: [prove.ts:402–418](../../../../packages/vibestack/src/prove.ts#L402-L418)*
 
-### `splice(gen, { proof, stepBody, python, axio…, where, prelude)`
+### `splice(gen, proof, stepBody, python, axioms, lib, where?, prelude?)`
 
 The final Dafny for a unit: what LemmaScript generated, with the bodies the proof file supplies inside the empty generated lemmas, and after it the tools' lemmas, the proof file's helpers and the library. Only lines are added; nothing generated changes. Each line is recorded with the definition it belongs to, so that a failure is charged to where it really is.
 
-*Takes `gen: string`, `{ proof, stepBody, python, axio…: Additions`, `where: string`, `prelude: ReadonlySet<string>`; returns `Spliced`.*
+*Accepts props `gen` (`string`), `proof`, `stepBody`, `python`, `axioms`, `lib`, optional `where` (`string`), and optional `prelude` (`ReadonlySet<string>`); returns `Spliced`.*
 
-- Computes `lemmas` as `proof ? parseProofFile(proof.text, proof.file) : []`.
+- Sets `lemmas` to `parseProofFile(proof.text, proof.file)` when `proof`, otherwise `[]`.
 - Calls `emptyLemmas(gen)` — The generated `<fn>_ensures` lemmas with an empty body: where each one's header ends, its lines and its tokens. (as `empty`).
-- Computes `bodies` as `new Map<string, string>()`.
-- Computes `helpers` as `[]`.
+- Sets `bodies` to `new Map<string, string>()`.
+- Sets `helpers` to `[]`.
 - Calls `declaredNames([gen, ...axioms.map((a) => a.text)].join("\n"))` — Every name a Dafny text declares at the top level, constructors of its datatypes included. (as `taken`).
 - Calls `taken.add(LIB_MODULE).add(STD_MODULE)`.
-- **For const l of lemmas:**
+- **For each `l` in `lemmas`:**
   - Calls `empty.get(l.name)` (as `generated`).
   - **If** `generated`:
     - Throws `Error` if `generated.header` is not `l.header`.
@@ -391,35 +391,35 @@ The final Dafny for a unit: what LemmaScript generated, with the bodies the proo
     - **If** `taken` already contains `l.name`:
       - Throws `Error`.
     - **Otherwise:**
-      - Calls `helpers.push(l)`.
+      - Appends `l` to `helpers`.
 - If `proof`, calls `checkNames(proof, lib)` — A proof file may reach `Std` and the library of the tools only by the functions and lemmas the tools declare in them..
-- Computes `usedLibrary` as `lib && proof ? libraryFor(lib, proof.text) : undefined`.
+- Sets `usedLibrary` to `libraryFor(lib, proof.text)` when `lib` and `proof`, otherwise `undefined`.
 - If `stepBody` and `empty` already contains `"step_ensures"` and `bodies` does not contain `"step_ensures"`, saves `"step_ensures"` in `bodies`.
 - **If** `python`:
-  - **For const [name, { lines }] of empty:**
-    - If `!name.endsWith("_feasible_ensures")` or `bodies` already contains `name`, reads `continue;`.
-    - Computes `ints` as `new Set(["0", "1", "-1"])`.
-    - **For const literal of lines.match(/\b\d{1,24}\b/g) ?? []:**
+  - **For each `[name, { lines }]` in `empty`:**
+    - If `name` does not end with `"_feasible_ensures"` or `bodies` already contains `name`, skips to the next iteration.
+    - Sets `ints` to `new Set(["0", "1", "-1"])`.
+    - **For each `literal` in `lines.match(/\b\d{1,24}\b/g) ?? []`:**
       - Calls `BigInt(literal)` (as `n`).
-      - **For const i of [n, n + 1n, n - 1n, -n, -n - 1n, 1n - n]:**
+      - **For each `i` in `[n, n + 1n, n - 1n, -n, -n - 1n, 1n - n]`:**
         - Calls `ints.add(String(i))`.
-      - If `ints.size` is at least `24`, reads `break;`.
+      - If `ints.size` is at least `24`, exits the loop.
     - Calls `[...ints].map((n) => `PyInt(${n})`).concat("PyBool(false)", "PyBool(true)")` (as `terms`).
     - Updates `Stores `name` → `` assert ${terms.join(" && ")};`` in `bodies``.
-- Computes `lines` as `[]`.
-- Computes `regions` as `[]`.
-- Computes `add` as `(text: string, region: Region) => { for (const l of text.split("\n")) { lines.push(…`.
-- Computes `opens` as `new Map([...empty].map(([name, { bodyAt }]) => [gen.slice(0, bodyAt).split("\n").le…`.
+- Sets `lines` to `[]`.
+- Sets `regions` to `[]`.
+- Sets `add` to `(text: string, region: Region) => { for (const l of text.split("\n")) { lines.push(…`.
+- Sets `opens` to `new Map([...empty].map(([name, { bodyAt }]) => [gen.slice(0, bodyAt).split("\n").le…`.
 - Calls `regionsOf(gen, prelude)` — For each line of generated Dafny, the definition it belongs to: each declaration starts one, which runs to the next. A declaration that is not callable, such as a datatype or a constant, is a definition without obligations. (as `genRegions`).
 - Calls `gen.split("\n").forEach((line, i) => { add(line, genRegions[i]); const body = bodies.ge…`.
-- Computes `tail` as `[ ...axioms.map((a, i): [string, Region] => [`${i ? "" : "// ---- taken as given: w…`.
-- If `[gen, proof?.text, usedLibrary, ...axioms.map((a) => a.text)].some((text) => text?.includes(`${STD_MODULE}.`))`, calls `tail.push([`// ---- Std.Collections.Seq, as Dafny's standard library declares it (added…`.
+- Sets `tail` to `[ ...axioms.map((a, i): [string, Region] => [`${i ? "" : "// ---- taken as given: w…`.
+- If `[gen, proof?.text, usedLibrary, ...axioms.map((a) => a.text)].some((text) => text?.includes(`${STD_MODULE}.`))`, appends `[`// ---- Std.Collections.Seq, as Dafny's standard library …` to `tail`.
 - **If** `tail.length`:
   - **For lines.length && !lines.at(-1)!.trim():**
     - Calls `lines.pop()`.
     - Calls `regions.pop()`.
   - Updates `lines[lines.length - 1] = lines.at(-1)!.trimEnd()`.
-  - **For const [text, r] of tail:**
+  - **For each `[text, r]` in `tail`:**
     - Calls `add(`\n${text}`, r)`.
   - Calls `add("", genRegions.at(-1)!)`.
 - Returns `{ dfy: lines.join("\n"), regions }`.
@@ -430,9 +430,9 @@ The final Dafny for a unit: what LemmaScript generated, with the bodies the proo
 
 The header of a top-level definition, from its declaration to before the `{` line of its body; empty if it has none.
 
-*Takes `dfy: string`, `name: string`; returns `string[]`.*
+*Takes `dfy` (`string`) and `name` (`string`); returns `string[]`.*
 
-Calls `dfy.split("\n")` (as `lines`), calls `lines.findIndex((l) => { const d = declarationAt(l); return d?.indent === 0 && d.name =…` (as `start`), computes `end` as `start < 0 ? -1 : lines.findIndex((l, i) => i > start && (l === "{" || declarationAt…`, and returns `end < 0 || lines[end] !== "{" ? [] : lines.slice(start, end)`.
+Calls `dfy.split("\n")` (as `lines`), finds the index in `lines` ((l) => { const d = declarationAt(l); return d?.indent === 0…) (as `start`), sets `end` to `-1` when `start` is below `0`, otherwise `lines.findIndex((l, i) => i > start && (l === "{" || declarationAt…`, and returns `end < 0 || lines[end] !== "{" ? [] : lines.slice(start, end)`.
 
 *Source: [prove.ts:486–491](../../../../packages/vibestack/src/prove.ts#L486-L491)*
 
@@ -440,7 +440,7 @@ Calls `dfy.split("\n")` (as `lines`), calls `lines.findIndex((l) => { const d = 
 
 The clauses of a generated definition, as an obligation not proved names them after `<definition>: ` (obligationKey).
 
-*Takes `dfy: string`, `name: string`; returns `string[]`.*
+*Takes `dfy` (`string`) and `name` (`string`); returns `string[]`.*
 
 Returns the result of `header(dfy, name).flatMap((l) => ensured(l) ?? [])`.
 
@@ -450,7 +450,7 @@ Returns the result of `header(dfy, name).flatMap((l) => ensured(l) ?? [])`.
 
 The lemmas that make what imported units proved usable here. `gen` is the imported modules with their obligations, as this unit spells them, so each lemma is the one LemmaScript generated there, with its `requires` and only the clauses proved. They must be as many as in the module's own unit, or the lemma is not offered.
 
-*Takes `gen: string`, `offered: Offered[]`; returns `{ name: string; text: string; }[]`.*
+*Takes `gen` (`string`) and `offered` (`Offered[]`); returns `{ name: string; text: string; }[]`.*
 
 Returns the result of `offered.flatMap(({ fn, proved }) => { const [first, ...rest] = header(gen, `${fn}_ensur…`.
 
@@ -460,7 +460,7 @@ Returns the result of `offered.flatMap(({ fn, proved }) => { const [first, ...re
 
 The laws assumed of the unit's opaque functions (SPEC.md, "Opaque functions"), each as a lemma `<law>_ensures` without a body, from the law's function as LemmaScript generated it.
 
-*Takes `gen: string`, `laws: string[]`; returns `{ name: string; text: string; }[]`.*
+*Takes `gen` (`string`) and `laws` (`string[]`); returns `{ name: string; text: string; }[]`.*
 
 Returns the result of `laws.map((law) => { const params = gen.match(new RegExp(`^function ${law}\\((.*)\\): bo…`.
 
@@ -468,32 +468,32 @@ Returns the result of `laws.map((law) => { const params = gen.match(new RegExp(`
 
 ### `finished(out)`
 
-*Takes `out: string`; returns `boolean`.*
+*Takes `out` (`string`); returns `boolean`.*
 
 Returns the result of `FINISHED.test(out)`.
 
 *Source: [prove.ts:535](../../../../packages/vibestack/src/prove.ts#L535)*
 
-### `readVerdict(out, dfy, file, regions, rename)`
+### `readVerdict(out, dfy, file, regions, rename?)`
 
 Sort Dafny's messages about `file` into obligations not proved (keyed by definition and clause), obligations it ran out of resources on, and errors. A message counts only at the start of a line and with the bare file name (Dafny runs in the unit's directory, without echoing source lines); a postcondition is taken only from the error's own block and definition. A failure in the body of a generated definition, such as an assertion, fails every obligation of that definition. A failure anywhere but in a generated definition (a helper, the library, a lemma the tools add) is an error: the proof itself is broken. So is a count of failures that differs from the one Dafny reports, and any error from a run that never reached verification, such as a name that does not resolve.
 
-*Takes `out: string`, `dfy: string`, `file: string`, `regions: Region[]`, `rename: (n: string) => string`; returns `Verdict`.*
+*Takes `out` (`string`), `dfy` (`string`), `file` (`string`), `regions` (`Region[]`), and optional `rename` (`(n: string) => string`); returns `Verdict`.*
 
 - Calls `out.replace(/\r\n/g, "\n")` (as `normalizedOut`).
 - Calls `dfy.replace(/\r\n/g, "\n")` (as `normalizedDfy`).
 - Calls `normalizedOut.split("\n")` (as `lines`).
 - Calls `normalizedDfy.split("\n")` (as `source`).
-- Computes `own` as ``${file}(``.
-- Computes `pattern` as `/^\((\d+),\d+\): (Error|Warning|Related location): (.*)$/`.
+- Sets `own` to ``${file}(``.
+- Sets `pattern` to `/^\((\d+),\d+\): (Error|Warning|Related location): (.*)$/`.
 - Calls `lines.map((l) => { const m = l.startsWith(own) ? l.slice(file.length).match(pattern) : …` (as `messages`).
-- Computes `defAt` as `(line: number) => regions[line - 1]?.def ?? "?"`.
-- Computes `clause` as `(line: number) => { const l = source[line - 1] ?? ""; return ensured(l) ?? l.trim()…`.
+- Sets `defAt` to `(line: number) => regions[line - 1]?.def ?? "?"`.
+- Sets `clause` to `(line: number) => { const l = source[line - 1] ?? ""; return ensured(l) ?? l.trim()…`.
 - Calls `finished(normalizedOut)` (as `verified`).
-- Computes `v` as `{ unproved: new Map(), exhausted: new Set(), errors: new Set(), failing: new Map() }`.
-- Computes `fail` as `(line: number, text: string, exhausted: boolean) => { const r = regions[line - 1]; …`.
-- Computes `failBody` as `(line: number, what: string, exhausted: boolean) => { const r = regions[line - 1]; …`.
-- Computes `read` as `0`.
+- Sets `v` to `{ unproved: new Map(), exhausted: new Set(), errors: new Set(), failing: new Map() }`.
+- Sets `fail` to `(line: number, text: string, exhausted: boolean) => { const r = regions[line - 1]; …`.
+- Sets `failBody` to `(line: number, what: string, exhausted: boolean) => { const r = regions[line - 1]; …`.
+- Sets `read` to `0`.
 - Calls `lines.forEach((l, i) => { const m = messages[i]; if (!m) { if (!l.startsWith(own) && /^…`.
 - Calls `[...normalizedOut.matchAll(SUMMARY)].reduce((n, s) => n + Number(s[1]) + [...s[2].match…` (as `reported`).
 - If `verified` and `reported` is not `read`, calls `v.errors.add(`Dafny reported ${reported} failures, but ${read} were read from its outpu…`.
@@ -503,7 +503,7 @@ Sort Dafny's messages about `file` into obligations not proved (keyed by definit
 
 ### `verifyArgs(solverPath, libraryFile?)`
 
-*Takes `solverPath: string`, `libraryFile: string`; returns `string[]`.*
+*Takes `solverPath` (`string`) and optional `libraryFile` (`string`); returns `string[]`.*
 
 Returns `[ "verify", ...TEXT_FLAGS, ...DAFNY_FLAGS, "--verification-time-limit", "0", "--solver-pa…`.
 
@@ -511,7 +511,7 @@ Returns `[ "verify", ...TEXT_FLAGS, ...DAFNY_FLAGS, "--verification-time-limit",
 
 ### `hashText(text)`
 
-*Takes `text: string | Buffer`.*
+*Takes `text` (`string | Buffer`).*
 
 Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
@@ -519,16 +519,16 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
 ### `reproducibleDoo(archive)`
 
-*Takes `archive: Buffer`; returns `Buffer`.*
+*Takes `archive` (`Buffer`); returns `Buffer`.*
 
-- Computes `end` as `archive.length - 22`.
+- Sets `end` to `archive.length - 22`.
 - Returns `archive` if `end` is below `0` or `archive.readUInt32LE(end)` is not `0x06054b50` or `archive.readUInt16LE(end + 20)`.
 - Calls `archive.readUInt16LE(end + 10)` (as `count`).
 - Calls `archive.readUInt32LE(end + 16)` (as `directory`).
 - Calls `Buffer.from(archive)` (as `normalized`).
-- Computes `zipEpoch` as `0x00210000`.
-- Computes `central` as `directory`.
-- Computes `local` as `0`.
+- Sets `zipEpoch` to `0x00210000`.
+- Sets `central` to `directory`.
+- Sets `local` to `0`.
 - **For let i = 0; i < count; i++:**
   - Returns `archive` if `central + 46` exceeds `end` or `archive.readUInt32LE(central)` is not `0x02014b50`.
   - Returns `archive` if `local` is not `archive.readUInt32LE(central + 42)`.
@@ -543,7 +543,7 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
 ### `materializeDoo(root, buf)`
 
-*Takes `root: string`, `buf: Buffer`; returns `ProofLibraryDoo`.*
+*Takes `root` (`string`) and `buf` (`Buffer`); returns `ProofLibraryDoo`.*
 
 - Calls `hashText(buf)` (as `key`).
 - Calls `path.join(root, "gen", "proof", ".shared", `proof-lib-${key.slice(0, 16)}.doo`)` (as `dest`).
@@ -558,28 +558,28 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
 ### `buildProofLibrary(memory, libText, solverPath)`
 
-*Takes `memory: Memory`, `libText: string`, `solverPath: string`; asynchronously returns `Promise<ProofLibraryDoo | undefined>`.*
+*Takes `memory` (`Memory`), `libText` (`string`), and `solverPath` (`string`); asynchronously returns `Promise<ProofLibraryDoo | undefined>`.*
 
 - If `!inSteadyCheck()`, returns the result of `steady(() => buildProofLibrary(memory, libText, solverPath))`.
 - Returns `undefined` if `memory.actionSignal?.aborted`.
-- Computes `libSource` as ``${STD_SEQ}\n\n${libText.trimEnd()}\n``.
+- Sets `libSource` to ``${STD_SEQ}\n\n${libText.trimEnd()}\n``.
 - Calls `hashText(libSource)` (as `sourceKey`).
-- Computes `inflightKey` as ``${memory.root}\0${memory.fresh ? "1" : "0"}\0${sourceKey}\0${solverPath}``.
+- Sets `inflightKey` to ``${memory.root}\0${memory.fresh ? "1" : "0"}\0${sourceKey}\0${solverPath}``.
 - Calls `proofLibBuilds.get(inflightKey)` (as `inflight`).
 - **If** `inflight` is missing or false or `inflight.controller.signal.aborted`:
-  - Computes `controller` as `new AbortController()`.
-  - Computes `capturedReceipt` as `undefined`.
-  - Computes `sharedMemory` as `{ root: memory.root, fresh: memory.fresh, used: new Set(), actionSignal: controller…`.
+  - Sets `controller` to `new AbortController()`.
+  - Sets `capturedReceipt` to `undefined`.
+  - Sets `sharedMemory` to `{ root: memory.root, fresh: memory.fresh, used: new Set(), actionSignal: controller…`.
   - Calls `(async () => { const buildArgs = ["build", "--target:lib", ...TEXT_FLAGS, ...DAFNY_FLAG…` (as `promise`).
   - Updates `inflight = { promise, controller, activeCallers: 0 }`.
   - Saves `inflightKey` in `proofLibBuilds`.
   - Reads `void promise.finally(() => { if (proofLibBuilds.get(inflightKey) === inflight) proo…`.
-- Computes `current` as `inflight`.
+- Sets `current` to `inflight`.
 - Increments `current.activeCallers`.
-- Computes `released` as `false`.
-- Computes `releaseCaller` as `(aborted: boolean) => { if (released) return; released = true; current.activeCaller…`.
-- Computes `built` as `undefined`.
-- Computes `callerSignal` as `memory.actionSignal`.
+- Sets `released` to `false`.
+- Sets `releaseCaller` to `(aborted: boolean) => { if (released) return; released = true; current.activeCaller…`.
+- Sets `built` to `undefined`.
+- Sets `callerSignal` to `memory.actionSignal`.
 - **If** `callerSignal`:
   - Updates `built = await new Promise((resolve) => { const sub = addAbortListen…`.
 - **Otherwise:**
@@ -596,18 +596,18 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
 ### `stripLibraryTail(spliced)`
 
-*Takes `spliced: Spliced`; returns `{ stripped: Spliced; usesLib: boolean; usesStd: boolean; } | undefined`.*
+*Takes `spliced` (`Spliced`); returns `{ stripped: Spliced; usesLib: boolean; usesStd: boolean; } | undefined`.*
 
 - Calls `spliced.dfy.split("\n")` (as `lines`).
-- Computes `{ regions }` as `spliced`.
-- Computes `end` as `lines.length`.
+- Sets `{ regions }` to `spliced`.
+- Sets `end` to `lines.length`.
 - If `end` exceeds `0` and `lines[end - 1]` is "", decrements `end`.
-- Computes `cut` as `end`.
-- Computes `usesLib` as `false`.
-- Computes `usesStd` as `false`.
+- Sets `cut` to `end`.
+- Sets `usesLib` to `false`.
+- Sets `usesStd` to `false`.
 - **For cut > 0:**
-  - Computes `r` as `regions[cut - 1]`.
-  - If `r` is missing or false or `r.generated`, reads `break;`.
+  - Sets `r` to `regions[cut - 1]`.
+  - If `r` is missing or false or `r.generated`, exits the loop.
   - **If** `r.def` is `LIB_MODULE`:
     - Updates `usesLib = true`.
     - Decrements `cut`.
@@ -616,13 +616,13 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
       - Updates `usesStd = true`.
       - Decrements `cut`.
     - **Otherwise:**
-      - Reads `break;`.
+      - Exits the loop.
 - Returns `undefined` if `usesLib` is missing or false and `usesStd` is missing or false.
 - Calls `lines.slice(0, cut)` (as `keptLines`).
 - Calls `regions.slice(0, cut)` (as `keptRegions`).
 - **If** `end` is below `lines.length`:
-  - Calls `keptLines.push("")`.
-  - Calls `keptRegions.push(keptRegions.at(-1) ?? regions[0])`.
+  - Appends `""` to `keptLines`.
+  - Appends `keptRegions.at(-1) ?? regions[0]` to `keptRegions`.
 - Returns `{ stripped: { dfy: keptLines.join("\n"), regions: keptRegions }, usesLib, usesStd }`.
 
 *Source: [prove.ts:767–790](../../../../packages/vibestack/src/prove.ts#L767-L790)*
@@ -631,44 +631,44 @@ Returns the result of `createHash("sha256").update(text).digest("hex")`.
 
 A generated definition's lines (0-based), the `{` that opens its body, and the `ensures` before it.
 
-*Takes `lines: string[]`, `regions: Region[]`, `def: string`; returns `{ own: number[]; open: number | undefined; obligations: number[]; }`.*
+*Takes `lines` (`string[]`), `regions` (`Region[]`), and `def` (`string`); returns `{ own: number[]; open: number | undefined; obligations: number[]; }`.*
 
-Calls `lines.flatMap((_, i) => regions[i]?.generated && !regions[i].prelude && regions[i].def …` (as `own`), calls `own.find((i) => i > own[0] && lines[i] === "{")` (as `open`), and returns `{ own, open, obligations: own.filter((i) => i < (open ?? Infinity) && ensured(lines[i]) !…`.
+Calls `lines.flatMap((_, i) => regions[i]?.generated && !regions[i].prelude && regions[i].def …` (as `own`), finds the matching item in `own` ((i) => i > own[0] && lines[i] === "{") (as `open`), and returns `{ own, open, obligations: own.filter((i) => i < (open ?? Infinity) && ensured(lines[i]) !…`.
 
 *Source: [prove.ts:793–797](../../../../packages/vibestack/src/prove.ts#L793-L797)*
 
-### `isolatedCopies({ dfy, regions }, wanted, prefix)`
+### `isolatedCopies(dfy, regions, wanted, prefix?)`
 
 Copies of generated definitions, named apart with `prefix` so that a filter verifies only them. For each definition, `wanted` picks from the lines of its `ensures` (in the unit's Dafny) the ones each copy keeps, one list per copy. A definition whose declaration cannot be read is never copied: the obligations a copy of it would check are `closed`, counted as not proved, and one that cannot be found is an error.
 
-*Takes `{ dfy, regions }: Spliced`, `wanted: Map<string, (ensures: number[]) => number[][]>`, `prefix: string`; returns `{ copies: Copy[]; closed: Map<string, string>; errors: string[]; }`.*
+*Accepts props `dfy`, `regions`, `wanted` (`Map<string, (ensures: number[]) => number[][]>`), and optional `prefix` (`string`); returns `{ copies: Copy[]; closed: Map<string, string>; errors: string[]; }`.*
 
 - Calls `dfy.split("\n")` (as `lines`).
-- Computes `copies` as `[]`.
-- Computes `closed` as `new Map<string, string>()`.
-- Computes `errors` as `[]`.
-- **For const [def, pick] of wanted:**
+- Sets `copies` to `[]`.
+- Sets `closed` to `new Map<string, string>()`.
+- Sets `errors` to `[]`.
+- **For each `[def, pick]` in `wanted`:**
   - Calls `definitionLines(lines, regions, def)` — A generated definition's lines (0-based), the `{` that opens its body, and the `ensures` before it. (as `{ own, open, obligations }`).
   - **If** `own.length` is missing or false:
-    - Calls `errors.push(`${def}: cannot locate the generated definition to verify it again`)`.
-    - Reads `continue;`.
-  - Computes `start` as `own[0]`.
-  - Computes `shaped` as `open !== undefined && declarationAt(lines[start])?.name === def`.
+    - Appends ``${def}: cannot locate the generated definition to verify i…` to `errors`.
+    - Skips to the next iteration.
+  - Sets `start` to `own[0]`.
+  - Sets `shaped` to `open !== undefined && declarationAt(lines[start])?.name === def`.
   - Calls `pick(obligations.map((i) => i + 1))` (as `keeps`).
-  - Computes `body` as `undefined`.
+  - Sets `body` to `undefined`.
   - **If** `shaped`:
     - Calls `lines.slice(open, own.at(-1)! + 1).join("\n")` (as `rest`).
-    - Computes `depth` as `0`.
-    - Calls `tokenize(rest).find((t) => (t.kind === "open" || t.kind === "attr" ? (depth++, false) :…` (as `close`).
+    - Sets `depth` to `0`.
+    - Finds the matching item in `tokenize(rest)` ((t) => (t.kind === "open" || t.kind === "attr" ? (depth++, …) (as `close`).
     - If `close`, updates `body = rest.slice(0, close.end).split("\n")`.
-  - **For const keep of keeps:**
+  - **For each `keep` in `keeps`:**
     - **If** `body` is missing or false:
-      - **For const line of keep:**
+      - **For each `line` in `keep`:**
         - Saves `obligationKey(def, ensured(lines[line - 1])!)` in `closed`.
-      - Reads `continue;`.
-    - Computes `name` as ``${prefix}${copies.length}_${def}``.
+      - Skips to the next iteration.
+    - Sets `name` to ``${prefix}${copies.length}_${def}``.
     - Calls `Array.from({ length: open! - start }, (_, i) => start + i).filter((i) => ensured(lines[…` (as `header`).
-    - Calls `copies.push({ name, def, lines: [lines[start].replace(new RegExp(`(?<![A-Za-z0-9_'?])${…`.
+    - Appends `{ name, def, lines: [lines[start].replace(new RegExp(`(?<![…` to `copies`.
 - Returns `{ copies, closed, errors }`.
 
 *Source: [prove.ts:808–841](../../../../packages/vibestack/src/prove.ts#L808-L841)*
@@ -677,51 +677,51 @@ Copies of generated definitions, named apart with `prefix` so that a filter veri
 
 Add what one verdict found to another.
 
-*Takes `into: Verdict`, `from: Verdict`.*
+*Takes `into` (`Verdict`) and `from` (`Verdict`).*
 
-- **For const [k, def] of from.unproved:**
+- **For each `[k, def]` in `from.unproved`:**
   - Saves `k` in `into.unproved`.
-- **For const k of from.exhausted:**
+- **For each `k` in `from.exhausted`:**
   - Calls `into.exhausted.add(k)`.
-- **For const e of from.errors:**
+- **For each `e` in `from.errors`:**
   - Calls `into.errors.add(e)`.
-- **For const [def, at] of from.failing:**
+- **For each `[def, at]` in `from.failing`:**
   - Saves `def` in `into.failing`.
 
 *Source: [prove.ts:844–849](../../../../packages/vibestack/src/prove.ts#L844-L849)*
 
-### `verifyAgain(memory, dir, spliced, file, tag, wanted, solverPath, maxCores, doo?)`
+### `verifyAgain(memory, dir, spliced, file, tag, wanted, solverPath, maxCores?, doo?)`
 
 Verify copies of generated definitions (`isolatedCopies`) in one run of Dafny, every assertion isolated. The verdict names the originals, at their own lines; `copied` is the definitions that were copied.
 
-*Takes `memory: Memory`, `dir: string`, `spliced: Spliced`, `file: string`, `tag: string`, `wanted: Map<string, (ensures: number[]) => number[][]>`, `solverPath: string`, `maxCores: number`, `doo: ProofLibraryDoo`; asynchronously returns `Promise<{ verdict: Verdict; log: string; copied: Set<string>; }>`.*
+*Takes `memory` (`Memory`), `dir` (`string`), `spliced` (`Spliced`), `file` (`string`), `tag` (`string`), `wanted` (`Map<string, (ensures: number[]) => number[][]>`), `solverPath` (`string`), optional `maxCores` (`number`), and optional `doo` (`ProofLibraryDoo`); asynchronously returns `Promise<{ verdict: Verdict; log: string; copied: Set<string>; }>`.*
 
-- Computes `{ dfy, regions }` as `spliced`.
-- Computes `prefix` as `tag`.
+- Sets `{ dfy, regions }` to `spliced`.
+- Sets `prefix` to `tag`.
 - **For dfy.includes(prefix):**
   - Updates `prefix = `x${prefix}``.
 - Calls `isolatedCopies(spliced, wanted, prefix)` — Copies of generated definitions, named apart with `prefix` so that a filter verifies only them. For each definition, `wanted` picks from the lines of its `ensures` (in the unit's Dafny) the ones each copy keeps, one list per copy. A definition whose declaration cannot be read is never copied: the obligations a copy of it would check are `closed`, counted as not proved, and one that cannot be found is an error. (as `{ copies, closed, errors }`).
-- Computes `failedClosed` as `{ unproved: closed, exhausted: new Set(), errors: new Set(errors), failing: new Map…`.
+- Sets `failedClosed` to `{ unproved: closed, exhausted: new Set(), errors: new Set(errors), failing: new Map…`.
 - Returns `{ verdict: failedClosed, log: "", copied: new Set() }` if `copies.length` is missing or false.
 - Calls `dfy.trimEnd().split("\n")` (as `derived`).
 - Calls `regions.slice(0, derived.length)` (as `derivedRegions`).
 - Calls `derived.map((_, i) => i + 1)` (as `origin`).
-- **For const c of copies:**
-  - Computes `region` as `{ def: c.name, generated: true }`.
+- **For each `c` in `copies`:**
+  - Sets `region` to `{ def: c.name, generated: true }`.
   - Calls `["", ...c.lines].forEach((l, i) => { derived.push(l); derivedRegions.push(region); orig…`.
 - Calls `file.replace(/\.dfy$/, `.${tag}.dfy`)` (as `name`).
-- Computes `text` as ``${derived.join("\n")}\n``.
+- Sets `text` to ``${derived.join("\n")}\n``.
 - Calls `name.replace(/\.dfy$/, ".csv")` (as `csv`).
-- Computes `inputs` as `{ [name]: { text, key: text } }`.
+- Sets `inputs` to `{ [name]: { text, key: text } }`.
 - If `doo`, updates `inputs[PROOF_LIB_DOO] = { text: "", key: doo.key, binaryFrom: doo.path }`.
 - Awaits `act(memory, "dafny", [...verifyArgs(solverPath, doo ? PROOF_LIB_DOO : undefined), "--is…` (as `{ out, files }`).
-- Computes `copyOf` as `new Map(copies.map((c) => [c.name, c.def]))`.
+- Sets `copyOf` to `new Map(copies.map((c) => [c.name, c.def]))`.
 - Calls `readVerdict(out, text, name, derivedRegions, (n) => copyOf.get(n) ?? n)` — Sort Dafny's messages about `file` into obligations not proved (keyed by definition and clause), obligations it ran out of resources on, and errors. A message counts only at the start of a line and with the bare file name (Dafny runs in the unit's directory, without echoing source lines); a postcondition is taken only from the error's own block and definition. A failure in the body of a generated definition, such as an assertion, fails every obligation of that definition. A failure anywhere but in a generated definition (a helper, the library, a lemma the tools add) is an error: the proof itself is broken. So is a count of failures that differs from the one Dafny reports, and any error from a run that never reached verification, such as a name that does not resolve. (as `verdict`).
 - Updates `verdict.failing = new Map([...verdict.failing].map(([def, at]) => [def, new S…`.
 - Calls `absorb(verdict, failedClosed)` — Add what one verdict found to another..
-- Computes `rows` as `files[csv]?.split("\n").slice(1) ?? []`.
-- Computes `checked` as `new Set(rows.map((row) => { const cells = row.match(/^"((?:[^"]|"")*)",|^([^,]*),/)…`.
-- **For const c of copies:**
+- Sets `rows` to `files[csv]?.split("\n").slice(1) ?? []`.
+- Sets `checked` to `new Set(rows.map((row) => { const cells = row.match(/^"((?:[^"]|"")*)",|^([^,]*),/)…`.
+- **For each `c` in `copies`:**
   - If `checked` does not contain `c.name`, calls `verdict.errors.add(`${c.def}: Dafny did not check ${c.name}, its copy verified again`)`.
 - If `!finished(out)`, calls `verdict.errors.add(`the definitions verified again gave no verdict: ${lastLines(out)}`)`.
 - Returns `{ verdict, log: out, copied: new Set(copies.map((c) => c.def)) }`.
@@ -730,28 +730,28 @@ Verify copies of generated definitions (`isolatedCopies`) in one run of Dafny, e
 
 ### `reverseCallersOf(spliced)`
 
-*Takes `spliced: Spliced`; returns `Map<string, Set<string>>`.*
+*Takes `spliced` (`Spliced`); returns `Map<string, Set<string>>`.*
 
 - Calls `reverseCallersCache.get(spliced)` (as `cached`).
 - Returns `cached` if `cached`.
-- Computes `{ dfy, regions }` as `spliced`.
-- Computes `texts` as `new Map<Region, string[]>()`.
+- Sets `{ dfy, regions }` to `spliced`.
+- Sets `texts` to `new Map<Region, string[]>()`.
 - Calls `dfy.split("\n")` (as `lines`).
 - **For let i = 0; i < lines.length; i++:**
-  - Computes `r` as `regions[i]`.
+  - Sets `r` to `regions[i]`.
   - Calls `texts.get(r)` (as `t`).
   - **If** `t`:
-    - Calls `t.push(lines[i])`.
+    - Appends `lines[i]` to `t`.
   - **Otherwise:**
     - Saves `r` in `texts`.
-- Computes `reverse` as `new Map<string, Set<string>>()`.
-- **For const [r, t] of texts:**
-  - Computes `skippedOwn` as `false`.
-  - **For const tok of tokenize(t.join("\n")):**
-    - If `tok.kind` is not "word", reads `continue;`.
+- Sets `reverse` to `new Map<string, Set<string>>()`.
+- **For each `[r, t]` in `texts`:**
+  - Sets `skippedOwn` to `false`.
+  - **For each `tok` in `tokenize(t.join("\n"))`:**
+    - If `tok.kind` is not "word", skips to the next iteration.
     - **If** `skippedOwn` is missing or false and `tok.t` is `r.def`:
       - Updates `skippedOwn = true`.
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - Calls `reverse.get(tok.t)` (as `callers`).
     - If `callers` is missing or false, saves `tok.t` in `reverse`.
     - Calls `callers.add(r.def)`.
@@ -764,36 +764,36 @@ Verify copies of generated definitions (`isolatedCopies`) in one run of Dafny, e
 
 The definitions that rest on an obligation not proved: a lemma assumes every postcondition of each lemma it calls, so one that calls a lemma with a failing postcondition, or a lemma that does, proves nothing more than that one does. Calls are read conservatively, as any mention of the name. Returns, for each such definition, one obligation it rests on.
 
-*Takes `spliced: Spliced`, `unproved: Map<string, string>`; returns `Map<string, string>`.*
+*Takes `spliced` (`Spliced`) and `unproved` (`Map<string, string>`); returns `Map<string, string>`.*
 
 - Returns `new Map()` if `unproved.size` is missing or false.
 - Calls `reverseCallersOf(spliced)` (as `reverse`).
-- Computes `failing` as `new Map<string, string>()`.
-- **For const [k, def] of unproved:**
+- Sets `failing` to `new Map<string, string>()`.
+- **For each `[k, def]` in `unproved`:**
   - If `failing` does not contain `def`, saves `def` in `failing`.
-- Computes `rests` as `new Map<string, string>()`.
-- Computes `queue` as `[...failing.entries()]`.
+- Sets `rests` to `new Map<string, string>()`.
+- Sets `queue` to `[...failing.entries()]`.
 - **For let head = 0; head < queue.length; head++:**
-  - Computes `[callee, reason]` as `queue[head]`.
+  - Sets `[callee, reason]` to `queue[head]`.
   - Calls `reverse.get(callee)` (as `callers`).
-  - If `callers` is missing or false, reads `continue;`.
-  - **For const caller of callers:**
-    - If `rests` already contains `caller`, reads `continue;`.
+  - If `callers` is missing or false, skips to the next iteration.
+  - **For each `caller` in `callers`:**
+    - If `rests` already contains `caller`, skips to the next iteration.
     - Saves `caller` in `rests`.
-    - Calls `queue.push([caller, reason])`.
+    - Appends `[caller, reason]` to `queue`.
 - Returns `rests`.
 
 *Source: [prove.ts:927–945](../../../../packages/vibestack/src/prove.ts#L927-L945)*
 
 ### `parseAuditFindings(ran, file, allowed)`
 
-*Takes `ran: Pick<Ran, "ok" | "out">`, `file: string`, `allowed: Set<string>`; returns `{ findings: string[]; log: string; }`.*
+*Takes `ran` (`Pick<Ran, "ok" | "out">`), `file` (`string`), and `allowed` (`Set<string>`); returns `{ findings: string[]; log: string; }`.*
 
 - Calls `ran.out.split("\n").filter((l) => l.startsWith(`${file}(`) && /: (Warning|Error): /.tes…` (as `findings`).
 - **If** `!/Dafny auditor completed/.test(ran.out)`:
-  - Calls `findings.push(`dafny audit gave no verdict: ${lastLines(ran.out)}`)`.
+  - Appends ``dafny audit gave no verdict: ${lastLines(ran.out)}`` to `findings`.
 - **Otherwise:**
-  - If `ran.ok` is missing or false and `findings.length` is missing or false, calls `findings.push(`dafny audit failed: ${lastLines(ran.out)}`)`.
+  - If `ran.ok` is missing or false and `findings.length` is missing or false, appends ``dafny audit failed: ${lastLines(ran.out)}`` to `findings`.
 - Returns `{ findings: findings.map((f) => `dafny audit: ${f}`), log: ran.out }`.
 
 *Source: [prove.ts:947–953](../../../../packages/vibestack/src/prove.ts#L947-L953)*
@@ -802,8 +802,8 @@ The definitions that rest on an obligation not proved: a lemma assumes every pos
 
 *Returns `BatchAuditor`.*
 
-- Computes `buckets` as `new Map<string, { items: QueuedAudit[]; timer?: NodeJS.Timeout }>()`.
-- Computes `flush` as `(key: string) => { const bucket = buckets.get(key); if (!bucket) return; if (bucket…`.
+- Sets `buckets` to `new Map<string, { items: QueuedAudit[]; timer?: NodeJS.Timeout }>()`.
+- Sets `flush` to `(key: string) => { const bucket = buckets.get(key); if (!bucket) return; if (bucket…`.
 - **`run(item)`** — Returns `new Promise((resolve, reject) => { const sig = item.memory.actionSignal; let sigId = 0; i…`.
 
 *Source: [prove.ts:978–1095](../../../../packages/vibestack/src/prove.ts#L978-L1095)*
@@ -812,10 +812,10 @@ The definitions that rest on an obligation not proved: a lemma assumes every pos
 
 Findings of `dafny audit` in the unit's own file, other than the lemmas the tools add on purpose.
 
-*Takes `memory: Memory`, `dir: string`, `dfy: string`, `file: string`, `allowed: Set<string>`, `doo: ProofLibraryDoo`, `batchAuditor: BatchAuditor`, `dfySharedKey: string`; asynchronously returns `Promise<{ findings: string[]; log: string; }>`.*
+*Takes `memory` (`Memory`), `dir` (`string`), `dfy` (`string`), `file` (`string`), `allowed` (`Set<string>`), optional `doo` (`ProofLibraryDoo`), optional `batchAuditor` (`BatchAuditor`), and optional `dfySharedKey` (`string`); asynchronously returns `Promise<{ findings: string[]; log: string; }>`.*
 
-- Computes `args` as `["audit", ...TEXT_FLAGS, "--cores", "1", ...(doo ? ["--library", PROOF_LIB_DOO] : […`.
-- Computes `files` as `{ [file]: { text: dfy, key: dfy, sharedKey: dfySharedKey } }`.
+- Sets `args` to `["audit", ...TEXT_FLAGS, "--cores", "1", ...(doo ? ["--library", PROOF_LIB_DOO] : […`.
+- Sets `files` to `{ [file]: { text: dfy, key: dfy, sharedKey: dfySharedKey } }`.
 - If `doo`, updates `files[PROOF_LIB_DOO] = { text: "", key: doo.key, binaryFrom: doo.path }`.
 - **If** `batchAuditor` is missing or false or `/^\s*module\b/m.test(dfy)`:
   - Awaits `act(memory, "dafny", args, path.join(dir, "audit"), files)` (as `ran`).
@@ -823,7 +823,7 @@ Findings of `dafny audit` in the unit's own file, other than the lemmas the tool
 - If `!inSteadyCheck()`, returns the result of `steady(() => audit(memory, dir, dfy, file, allowed, doo, batchAuditor, dfySharedKey))`.
 - Calls `Object.keys(files).sort()` (as `inputs`).
 - Calls `["dafny", args[0], ...inputs].join(" ")` (as `subject`).
-- Computes `key` as `{ answers: String(ANSWERS), args: JSON.stringify(args), ...Object.fromEntries(input…`.
+- Sets `key` to `{ answers: String(ANSWERS), args: JSON.stringify(args), ...Object.fromEntries(input…`.
 - Awaits `entry(memory.root, "action", subject, { program: await verifierIdentity(), ...key }, fa…` (as `at`).
 - Calls `recall<Ran>(memory, at)` (as `known`).
 - If `known`, returns the result of `parseAuditFindings(known, file, allowed)`.
@@ -837,12 +837,12 @@ Findings of `dafny audit` in the unit's own file, other than the lemmas the tool
 
 The body the tools give step_ensures: each event is covered by its transition's own lemma, and the prover sees the bodies of `step` and `inv` only: hiding the rest takes facts away, never adds one. Constructors are read from the generated Event type, which spells a name that is a Dafny keyword differently; undefined if the generated text is not as expected.
 
-*Takes `gen: string`, `transitions: { name: string; params: string[] }[]`; returns `string | undefined`.*
+*Takes `gen` (`string`) and `transitions` (`{ name: string; params: string[] }[]`); returns `string | undefined`.*
 
 - Calls `gen.match(/^datatype Event = (.*)$/m)` (as `event`).
-- Computes `constructors` as `event ? event[1].split("|").map((c) => c.trim().match(/^(\w+)/)?.[1] ?? "") : []`.
+- Sets `constructors` to `event[1].split("|").map((c) => c.trim().match(/^(\w+)/)?.[1] ?? "")` when `event`, otherwise `[]`.
 - Returns `undefined` if `constructors.length` is not `transitions.length`.
-- Computes `sender` as `gen.match(/^lemma step_ensures\(current: \w+, event: Event, (\w+):/m)?.[1]`.
+- Sets `sender` to `gen.match(/^lemma step_ensures\(current: \w+, event: Event, (\w+):/m)?.[1]`.
 - Calls `transitions.map(({ name, params }, i) => { if (!new RegExp(`^lemma ${name}_ensures\\(`,…` (as `cases`).
 - Returns `cases.every(Boolean) ? [" hide *;", " reveal step, inv;", " match event {", ...cases, " }…`.
 
@@ -852,9 +852,9 @@ The body the tools give step_ensures: each event is covered by its transition's 
 
 LemmaScript's own generated helpers are runtime support, not obligations the user may accept as simulated.
 
-*Takes `memory: Memory`; asynchronously returns `Promise<ReadonlySet<string>>`.*
+*Takes `memory` (`Memory`); asynchronously returns `Promise<ReadonlySet<string>>`.*
 
-- Computes `{ root }` as `memory`.
+- Sets `{ root }` to `memory`.
 - Calls `installedProgram(root, "lsc")` (as `program`).
 - **If** `program?.isolated`:
   - Calls `path.join(path.dirname(program.isolated.entry), "dafny-emit.js")` (as `file`).
@@ -866,11 +866,11 @@ LemmaScript's own generated helpers are runtime support, not obligations the use
   - Returns `pending`.
 - Calls `unisolatedHelperNamesCache.get(memory)` (as `pending`).
 - **If** `pending` is missing or false:
-  - Computes `lsc` as `program?.exe ?? bin("lsc", root)`.
+  - Sets `lsc` to `program?.exe ?? bin("lsc", root)`.
   - Calls `fs.realpathSync(lsc)` (as `real`).
-  - Computes `dependency` as `undefined`.
+  - Sets `dependency` to `undefined`.
   - Tries to updates `dependency = createRequire(import.meta.url).resolve("lemmascript/tools/d…`; if that fails, handles it with ``.
-  - Calls `[path.join(path.dirname(real), "dafny-emit.js"), path.join(path.dirname(lsc), "..", "le…` (as `file`).
+  - Finds the matching item in `[path.join(path.dirname(real), "dafny-emit.js"), path.join(path.dirname(lsc), "..", "lemmascript", "tools", "dist", "dafny-emit.js"), dependency]` ((f): f is string => f !== undefined && fs.existsSync(f)) (as `file`).
   - Throws `Error` if `file` is missing or false.
   - Updates `pending = exec(process.execPath, ["--input-type=module", "-e", 'const…`.
   - Calls `pending.catch(() => unisolatedHelperNamesCache.delete(memory))`.
@@ -883,7 +883,7 @@ LemmaScript's own generated helpers are runtime support, not obligations the use
 
 Where a unit's proof is written: its directory, Dafny's full output, the final Dafny, and the lemmas left to prove.
 
-*Takes `unit: string`; returns `{ dir: string; log: string; dfy: string; scaffold: string; }`.*
+*Takes `unit` (`string`); returns `{ dir: string; log: string; dfy: string; scaffold: string; }`.*
 
 Calls `unit.replace(/\.ts$/, "")` (as `base`), then returns `{ dir: `gen/proof/${base}`, log: `gen/proof/${base}.log`, dfy: `gen/proof/${base}/${base}…`.
 
@@ -897,13 +897,13 @@ Calls `Symbol("abandoned proof")` (as `abandonedProof`).
 
 *Source: [prove.ts:1241](../../../../packages/vibestack/src/prove.ts#L1241)*
 
-### `prove(memory, u, offered, discarded?, maxCores, batchAuditor?)`
+### `prove(memory, u, offered, discarded?, maxCores?, batchAuditor?)`
 
 Prove one unit in a directory of its own, so that nothing left over from another run or project can vouch for it.
 
-*Takes `memory: Memory`, `u: Unit`, `offered: { proof?: { file: string; text: string }; lib?:…`, `discarded: () => boolean`, `maxCores: number | (() => number)`, `batchAuditor: BatchAuditor`; asynchronously returns `Promise<typeof abandonedProof | Proof>`.*
+*Takes `memory` (`Memory`), `u` (`Unit`), `offered` (`{ proof?: { file: string; text: string }; lib?: string; axi…`), optional `discarded` (`() => boolean`), optional `maxCores` (`number | (() => number)`), and optional `batchAuditor` (`BatchAuditor`); asynchronously returns `Promise<typeof abandonedProof | Proof>`.*
 
-- Computes `{ root }` as `memory`.
+- Sets `{ root }` to `memory`.
 - Calls `proofPaths(u.unit)` — Where a unit's proof is written: its directory, Dafny's full output, the final Dafny, and the lemmas left to prove. (as `where`).
 - Calls `path.join(root, where.dir)` (as `dir`).
 - Calls `path.basename(where.dfy)` (as `file`).
@@ -911,16 +911,16 @@ Prove one unit in a directory of its own, so that nothing left over from another
 - Calls `fs.mkdirSync(dir, { recursive: true })`.
 - Calls `JSON.stringify({ "unread-annotations": "error", "run-log": false })` (as `lscCfg`).
 - Calls `JSON.stringify({ compilerOptions: { target: "es2023", lib: ["es2023"], module: "nodenex…` (as `tsCfg`).
-- Computes `total` as `0`.
-- Computes `result` as `(errors: string[], log: string, dfy = ""): Proof => ({ total, unproved: [], exhaust…`.
-- Computes `isDirect` as `u.backend === "direct-dafny" && u.dfy !== undefined`.
-- Computes `gen` as `undefined`.
-- Computes `importedGen` as `undefined`.
-- Computes `genOut` as `""`.
-- Computes `prelude` as `undefined`.
-- Computes `unitText` as `""`.
-- Computes `unitTextHash` as `""`.
-- Computes `sources` as `(text: string, key = text, sharedKey?: string): Record<string, Input> => ({ [u.unit…`.
+- Sets `total` to `0`.
+- Sets `result` to `(errors: string[], log: string, dfy = ""): Proof => ({ total, unproved: [], exhaust…`.
+- Sets `isDirect` to `u.backend === "direct-dafny" && u.dfy !== undefined`.
+- Sets `gen` to `undefined`.
+- Sets `importedGen` to `undefined`.
+- Sets `genOut` to `""`.
+- Sets `prelude` to `undefined`.
+- Sets `unitText` to `""`.
+- Sets `unitTextHash` to `""`.
+- Sets `sources` to `(text: string, key = text, sharedKey?: string): Record<string, Input> => ({ [u.unit…`.
 - **If** `isDirect`:
   - Updates `gen = u.dfy!`.
   - Updates `importedGen = offered.proof && offered.axioms.length ? u.importedDfy : un…`.
@@ -928,9 +928,9 @@ Prove one unit in a directory of its own, so that nothing left over from another
 - **Otherwise:**
   - Updates `unitText = u.text`.
   - Updates `unitTextHash = hashText(unitText)`.
-  - Computes `lsc` as `async (at: string, text: string, key = text, sharedKey?: string) => { const { ok, o…`.
+  - Sets `lsc` to `async (at: string, text: string, key = text, sharedKey?: string) => { const { ok, o…`.
   - Awaits `allDone([lsc("gen", unitText, u.meaning, unitTextHash), offered.proof && offered.axioms…` (as `[generated, imported]`).
-  - **For const g of [generated, imported]:**
+  - **For each `g` in `[generated, imported]`:**
     - If `g` and `g.gen` is missing or false, returns the result of `result([lastLines(g.out) || "lsc generated nothing"], g.out)`.
   - Updates `gen = generated.gen!`.
   - Updates `importedGen = imported?.gen`.
@@ -939,25 +939,25 @@ Prove one unit in a directory of its own, so that nothing left over from another
 - Awaits `solver()` (as `selectedSolver`).
 - Calls `regionsOf(gen, prelude)` — For each line of generated Dafny, the definition it belongs to: each declaration starts one, which runs to the next. A declaration that is not callable, such as a datatype or a constant, is a definition without obligations. (as `genRegions`).
 - Updates `total = gen.split("\n").filter((line, i) => ensured(line) !== undef…`.
-- Computes `axioms` as `undefined`.
-- Computes `spliced` as `undefined`.
+- Sets `axioms` to `undefined`.
+- Sets `spliced` to `undefined`.
 - **Tries the following:**
   - Updates `axioms = [...(importedGen ? importedAxioms(importedGen, offered.axio…`.
   - Updates `spliced = splice(gen, { proof: offered.proof, lib: offered.proof && o…`.
   **If `error (e)` occurs:**
     - Returns the result of `result([(e as Error).message], genOut)`.
-- Computes `axiomNames` as `new Set([...axioms.map((a) => a.name), ...u.externs])`.
-- Computes `{ dfy }` as `spliced`.
+- Sets `axiomNames` to `new Set([...axioms.map((a) => a.name), ...u.externs])`.
+- Sets `{ dfy }` to `spliced`.
 - Calls `hashText(dfy)` (as `dfyHash`).
 - Calls `stripLibraryTail(spliced)` (as `tail`).
-- Computes `doo` as `tail ? await buildProofLibrary(memory, offered.lib ?? fs.readFileSync(LIB_FILE, "ut…`.
-- Computes `verifySpliced` as `doo && tail ? tail.stripped : spliced`.
-- Computes `verifyDfyHash` as `verifySpliced === spliced ? dfyHash : hashText(verifySpliced.dfy)`.
-- Computes `verifyFiles` as `{ [file]: { text: verifySpliced.dfy, key: verifySpliced.dfy, sharedKey: verifyDfyHa…`.
+- Sets `doo` to `tail ? await buildProofLibrary(memory, offered.lib ?? fs.readFileSync(LIB_FILE, "ut…`.
+- Sets `verifySpliced` to `tail.stripped` when `doo` and `tail`, otherwise `spliced`.
+- Sets `verifyDfyHash` to `dfyHash` when `verifySpliced` is `spliced`, otherwise `hashText(verifySpliced.dfy)`.
+- Sets `verifyFiles` to `{ [file]: { text: verifySpliced.dfy, key: verifySpliced.dfy, sharedKey: verifyDfyHa…`.
 - If `doo`, updates `verifyFiles[PROOF_LIB_DOO] = { text: "", key: doo.key, binaryFrom: doo.path }`.
-- Computes `cores` as `() => typeof maxCores === "function" ? maxCores() : maxCores`.
+- Sets `cores` to `maxCores()` when `() => typeof maxCores === "function"`, otherwise `maxCores`.
 - Awaits `allDone([ audit(memory, dir, verifySpliced.dfy, file, axiomNames, doo, batchAuditor, ve…` (as `[audited, integrity, checked]`).
-- Computes `log` as ``solver: Z3 ${selectedSolver.version} (${selectedSolver.path})\n${genOut}${integrit…`.
+- Sets `log` to ``solver: Z3 ${selectedSolver.version} (${selectedSolver.path})\n${genOut}${integrit…`.
 - Calls `readVerdict(checked.out, verifySpliced.dfy, file, verifySpliced.regions)` — Sort Dafny's messages about `file` into obligations not proved (keyed by definition and clause), obligations it ran out of resources on, and errors. A message counts only at the start of a line and with the bare file name (Dafny runs in the unit's directory, without echoing source lines); a postcondition is taken only from the error's own block and definition. A failure in the body of a generated definition, such as an assertion, fails every obligation of that definition. A failure anywhere but in a generated definition (a helper, the library, a lemma the tools add) is an error: the proof itself is broken. So is a count of failures that differs from the one Dafny reports, and any error from a run that never reached verification, such as a name that does not resolve. (as `v`).
 - If `integrity.ok` is missing or false, calls `v.errors.add(`LemmaScript refused the final Dafny: ${lastLines(integrity.out)}`)`.
 - If `v.errors.size` is missing or false and `!finished(checked.out)` or `checked.ok` is missing or false and `v.unproved.size` is missing or false, calls `v.errors.add(lastLines(checked.out) || "Dafny produced no verdict")`.
@@ -969,11 +969,11 @@ Prove one unit in a directory of its own, so that nothing left over from another
   - **If** `toIsolate.length`:
     - Awaits `verifyAgain(memory, dir, verifySpliced, file, "isolated", new Map(toIsolate.map((def) =…` — Verify copies of generated definitions (`isolatedCopies`) in one run of Dafny, every assertion isolated. The verdict names the originals, at their own lines; `copied` is the definitions that were copied. (as `isolated`).
     - Updates `log += `\n---- each definition with a failure, every assertion iso…`.
-    - **For const [k, def] of v.unproved:**
+    - **For each `[k, def]` in `v.unproved`:**
       - **If** `isolated.copied` already contains `def`:
         - Removes `k` from `v.unproved`.
         - Removes `k` from `v.exhausted`.
-    - **For const def of isolated.copied:**
+    - **For each `def` in `isolated.copied`:**
       - Removes `def` from `v.failing`.
     - Calls `absorb(v, isolated.verdict)` — Add what one verdict found to another..
 - **If** `v.errors.size` is missing or false and `v.failing.size`:
@@ -982,15 +982,15 @@ Prove one unit in a directory of its own, so that nothing left over from another
   - Awaits `verifyAgain(memory, dir, verifySpliced, file, "alone", new Map([...v.failing].filter(([…` — Verify copies of generated definitions (`isolatedCopies`) in one run of Dafny, every assertion isolated. The verdict names the originals, at their own lines; `copied` is the definitions that were copied. (as `alone`).
   - If `alone.log`, updates `log += `\n---- each postcondition of a definition with a failure, …`.
   - Calls `absorb(v, alone.verdict)` — Add what one verdict found to another..
-- Computes `resting` as `{}`.
-- **For const [def, on] of restingOn(verifySpliced, v.unproved):**
-  - **For const i of definitionLines(dfyLines, verifySpliced.regions, …:**
+- Sets `resting` to `{}`.
+- **For each `[def, on]` in `restingOn(verifySpliced, v.unproved)`:**
+  - **For each `i` in `definitionLines(dfyLines, verifySpliced.regions, def).oblig…`:**
     - Calls `obligationKey(def, ensured(dfyLines[i])!)` — How an obligation is named: its definition, without `_ensures`, and its clause. (as `k`).
     - Saves `k` in `v.unproved`.
     - Updates `resting[k] = on`.
-- Computes `{ findings, log: auditLog }` as `audited`.
+- Sets `{ findings, log: auditLog }` to `audited`.
 - Updates `log += `\n---- dafny audit ----\n${auditLog}``.
-- **For const f of findings:**
+- **For each `f` in `findings`:**
   - Calls `v.errors.add(f)`.
 - Returns `{ total, unproved: [...v.unproved.keys()].sort(), exhausted: [...v.exhausted].sort(), res…`.
 

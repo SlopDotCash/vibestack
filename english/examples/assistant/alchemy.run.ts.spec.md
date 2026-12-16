@@ -19,17 +19,17 @@ Runs `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…` concurrent
 
 ### `assistantWorker(tokens)`
 
-*Takes `tokens: SenderTokens`.*
+*Takes `tokens` (`SenderTokens`).*
 
 Returns the result of `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
 
 *Source: [alchemy.run.ts:29–49](../../../examples/assistant/alchemy.run.ts#L29-L49)*
 
-### `requestTextAndJson(url, method, options)`
+### `requestTextAndJson(url, method, options?)`
 
-*Takes `url: string`, `method: "GET" | "POST" | "DELETE"`, `options: { readonly body?: unknown; readonly token?: Red…`; returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (`string`), `method` (`"GET" | "POST" | "DELETE"`), and optional `options` (`{ readonly body?: unknown; readonly token?: Redacted.Redact…`); returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-Computes `headers` as `options.token ? { authorization: `Bearer ${Redacted.value(options.token)}` } : {}`, computes `response` as `method === "GET" ? yield* HttpClient.get(url, { headers }) : method === "DELETE" ? …`, runs `response.text` (as `text`), and returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
+Sets `headers` to `{ authorization: `Bearer ${Redacted.value(options.token)}` }` when `options.token`, otherwise `{}`, sets `response` to `yield* HttpClient.get(url, { headers })` when `method` is "GET", otherwise `method === "DELETE" ? …`, runs `response.text` (as `text`), and returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
 
 *Source: [alchemy.run.ts:53–71](../../../examples/assistant/alchemy.run.ts#L53-L71)*
 

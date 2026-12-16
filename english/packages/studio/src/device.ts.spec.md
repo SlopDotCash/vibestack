@@ -16,7 +16,7 @@
 
 `text` as a QR code with a two-module border.
 
-*Takes `text: string`; returns `QrCode`.*
+*Takes `text` (`string`); returns `QrCode`.*
 
 Calls `encode(text, { border: 2 })` (as `{ data, size }`), then returns `{ size, modules: data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${String(x)…`.
 
@@ -24,7 +24,7 @@ Calls `encode(text, { border: 2 })` (as `{ data, size }`), then returns `{ size,
 
 ### `parseCommandPort(command)`
 
-*Takes `command: string | undefined`; returns `number | undefined`.*
+*Takes `command` (`string | undefined`); returns `number | undefined`.*
 
 - Returns `undefined` if `command` is missing or false.
 - Calls `/(?:^|\s)(?:--port|-p)(?:\s+|=)(\d+)\b/.exec(command)` (as `match`).
@@ -36,7 +36,7 @@ Calls `encode(text, { border: 2 })` (as `{ data, size }`), then returns `{ size,
 
 ### `shellWord(word)`
 
-*Takes `word: string`; returns `string`.*
+*Takes `word` (`string`); returns `string`.*
 
 Returns `/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
@@ -44,7 +44,7 @@ Returns `/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
 ### `realDir(dir)`
 
-*Takes `dir: string`.*
+*Takes `dir` (`string`).*
 
 - Tries to returns the result of `fs.realpathSync(dir)`; if that fails, returns `undefined`.
 
@@ -52,7 +52,7 @@ Returns `/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
 ### `inside(root, dir)`
 
-*Takes `root: string`, `dir: string`; returns `boolean`.*
+*Takes `root` (`string`) and `dir` (`string`); returns `boolean`.*
 
 Calls `path.relative(root, dir)` (as `relative`), then returns `!path.isAbsolute(relative) && relative.split(path.sep)[0] !== ".."`.
 
@@ -60,20 +60,20 @@ Calls `path.relative(root, dir)` (as `relative`), then returns `!path.isAbsolute
 
 ### `servedAt(root, port, addresses)`
 
-*Takes `root: string`, `port: number`, `addresses: readonly string[]`; asynchronously returns `Promise<Served | undefined>`.*
+*Takes `root` (`string`), `port` (`number`), and `addresses` (`readonly string[]`); asynchronously returns `Promise<Served | undefined>`.*
 
 - Calls `(await Promise.all(addresses.map(async (host) => (await accepts(host, port)) ? [host] :…` (as `reachableLan`).
-- Computes `reachable` as `["localhost", ...reachableLan]`.
-- **For const protocol of ["http", "https"]:**
-  - Computes `at` as `(host: string) => `${protocol}://${host}:${String(port)}/``.
-  - Computes `folderAt` as `async (host: string) => { const answered = await appDirAt(at(host)); const parsed =…`.
+- Sets `reachable` to `["localhost", ...reachableLan]`.
+- **For each `protocol` in `["http", "https"]`:**
+  - Sets `at` to `(host: string) => `${protocol}://${host}:${String(port)}/``.
+  - Sets `folderAt` to `async (host: string) => { const answered = await appDirAt(at(host)); const parsed =…`.
   - Calls `(await Promise.all(reachable.map(async (host) => { const dir = await folderAt(host); re…` (as `endpoints`).
-  - Computes `first` as `endpoints[0]`.
-  - If `first` is missing, reads `continue;`.
-  - Computes `{ dir }` as `first`.
-  - Computes `local` as `first.host === "localhost" ? at(first.host) : undefined`.
+  - Sets `first` to `endpoints[0]`.
+  - If `first` is missing, skips to the next iteration.
+  - Sets `{ dir }` to `first`.
+  - Sets `local` to `at(first.host)` when `first.host` is "localhost", otherwise `undefined`.
   - Calls `endpoints.filter((endpoint) => endpoint.dir === dir && endpoint.host !== "localhost").m…` (as `network`).
-  - Computes `reuse` as `protocol === "http" && local !== undefined && addresses[0] !== undefined && network…`.
+  - Sets `reuse` to `protocol === "http" && local !== undefined && addresses[0] !== undefined && network…`.
   - Returns `{ dir, ...(local === undefined ? {} : { local }), network, ...(reuse ? { reusePort: port …`.
 - Returns `undefined`.
 
@@ -81,10 +81,10 @@ Calls `path.relative(root, dir)` (as `relative`), then returns `!path.isAbsolute
 
 ### `portOfUrl(raw)`
 
-*Takes `raw: string`; returns `number | undefined`.*
+*Takes `raw` (`string`); returns `number | undefined`.*
 
 - **Tries the following:**
-  - Computes `parsed` as `new URL(raw)`.
+  - Sets `parsed` to `new URL(raw)`.
   - **If** `parsed.port`:
     - Calls `Number(parsed.port)` (as `port`).
     - Returns `Number.isInteger(port) && port > 0 && port < 65536 ? port : undefined`.
@@ -96,27 +96,27 @@ Calls `path.relative(root, dir)` (as `relative`), then returns `!path.isAbsolute
 
 ### `detectProjectNative(root, servedDir?)`
 
-*Takes `root: string`, `servedDir: string`; returns `{ mode: Exclude<NativeMode, "web">; relDir: string; } | undefined`.*
+*Takes `root` (`string`) and optional `servedDir` (`string`); returns `{ mode: Exclude<NativeMode, "web">; relDir: string; } | undefined`.*
 
-- Computes `candidates` as `[]`.
-- Computes `add` as `(dir: string) => { const abs = realDir(dir); if (abs !== undefined && inside(root, …`.
+- Sets `candidates` to `[]`.
+- Sets `add` to `(dir: string) => { const abs = realDir(dir); if (abs !== undefined && inside(root, …`.
 - If `servedDir`, calls `add(servedDir)`.
 - Calls `add(root)`.
 - Calls `add(path.join(root, DEFAULT_APP))`.
 - **Tries the following:**
-  - **For const rel of Object.values(loadConfig(root).spec.owners):**
+  - **For each `rel` in `Object.values(loadConfig(root).spec.owners)`:**
     - Calls `add(path.join(root, rel))`.
   **On failure:** handles it with ``.
 - Calls `path.join(root, "apps")` (as `appsDir`).
 - **If** `fs.existsSync(appsDir)`:
   - **Tries the following:**
-    - **For const entry of fs.readdirSync(appsDir, { withFileTypes: true }).…:**
+    - **For each `entry` in `fs.readdirSync(appsDir, { withFileTypes: true }).sort((a, b…`:**
       - If `entry.isDirectory()`, calls `add(path.join(appsDir, entry.name))`.
     **On failure:** handles it with ``.
-- **For const dir of candidates:**
+- **For each `dir` in `candidates`:**
   - Calls `detectNativeMode(dir)` (as `mode`).
   - **If** `mode` is not "web":
-    - Computes `rel` as `path.relative(root, dir).split(path.sep).join("/") || "."`.
+    - Sets `rel` to `path.relative(root, dir).split(path.sep).join("/") || "."`.
     - Returns `{ mode, relDir: rel }`.
 - Returns `undefined`.
 
@@ -124,7 +124,7 @@ Calls `path.relative(root, dir)` (as `relative`), then returns `!path.isAbsolute
 
 ### `dirHasVite(dir)`
 
-*Takes `dir: string`; returns `boolean`.*
+*Takes `dir` (`string`); returns `boolean`.*
 
 - Returns `true` if `VITE_CONFIG_FILES.some((f) => fs.existsSync(path.join(dir, f)))`.
 - Calls `packageScripts(dir)` (as `scripts`).
@@ -141,14 +141,14 @@ Calls `path.relative(root, dir)` (as `relative`), then returns `!path.isAbsolute
 
 Ports relevant to `project` for device preview probing, scoped by configured command or active ecosystem.
 
-*Takes `project: string`, `started: string`; returns `number[]`.*
+*Takes `project` (`string`) and optional `started` (`string`); returns `number[]`.*
 
-- Computes `root` as `realDir(project) ?? project`.
-- Computes `studioDev` as `undefined`.
-- Computes `exploreCommand` as `undefined`.
-- Computes `exploreUrl` as `undefined`.
-- Computes `langs` as `new Set<string>()`.
-- Computes `ownerDirs` as `[]`.
+- Sets `root` to `realDir(project) ?? project`.
+- Sets `studioDev` to `undefined`.
+- Sets `exploreCommand` to `undefined`.
+- Sets `exploreUrl` to `undefined`.
+- Sets `langs` to `new Set<string>()`.
+- Sets `ownerDirs` to `[]`.
 - **Tries the following:**
   - Calls `loadConfig(root)` (as `config`).
   - Updates `studioDev = config.studio.dev`.
@@ -156,37 +156,37 @@ Ports relevant to `project` for device preview probing, scoped by configured com
   - Updates `exploreUrl = config.explore?.url`.
   - Calls `Object.values(config.spec.ownerConfigs)` (as `ownerConfigs`).
   - **If** `ownerConfigs` is non-empty:
-    - **For const owner of ownerConfigs:**
-      - **For const t of owner.targets:**
+    - **For each `owner` in `ownerConfigs`:**
+      - **For each `t` in `owner.targets`:**
         - Calls `langs.add(t)`.
-      - Calls `ownerDirs.push(owner.dir ? path.join(root, owner.dir) : root)`.
+      - Appends `owner.dir ? path.join(root, owner.dir) : root` to `ownerDirs`.
   - **Otherwise:**
     - If `fs.existsSync(path.join(root, "vibestack.json"))`, calls `langs.add(config.defaults.lang)`.
   **On failure:** handles it with ``.
-- Computes `startedPort` as `started === undefined ? undefined : portOfUrl(started)`.
-- Computes `configuredPort` as `parseCommandPort(studioDev) ?? parseCommandPort(exploreCommand) ?? (exploreUrl ? po…`.
+- Sets `startedPort` to `undefined` when `started` is missing, otherwise `portOfUrl(started)`.
+- Sets `configuredPort` to `parseCommandPort(studioDev) ?? parseCommandPort(exploreCommand) ?? (exploreUrl ? po…`.
 - Returns `[...new Set([ ...(startedPort !== undefined ? [startedPort] : []), configuredPort, ])]` if `configuredPort` is present.
-- Computes `hasNode` as `fs.existsSync(path.join(root, "package.json")) || fs.existsSync(path.join(root, "pn…`.
-- Computes `hasPython` as `fs.existsSync(path.join(root, "pyproject.toml")) || langs.has("python")`.
+- Sets `hasNode` to `fs.existsSync(path.join(root, "package.json")) || fs.existsSync(path.join(root, "pn…`.
+- Sets `hasPython` to `fs.existsSync(path.join(root, "pyproject.toml")) || langs.has("python")`.
 - Calls `fs.existsSync(path.join(root, "Anchor.toml"))` (as `hasAnchor`).
-- Computes `hasRust` as `(fs.existsSync(path.join(root, "Cargo.toml")) && !hasAnchor) || langs.has("rust")`.
-- Computes `ports` as `[]`.
-- If `startedPort` is present, calls `ports.push(startedPort)`.
+- Sets `hasRust` to `(fs.existsSync(path.join(root, "Cargo.toml")) && !hasAnchor) || langs.has("rust")`.
+- Sets `ports` to `[]`.
+- If `startedPort` is present, appends `startedPort` to `ports`.
 - **If** `hasNode`:
-  - Computes `appDirs` as `[root, path.join(root, DEFAULT_APP), ...ownerDirs]`.
+  - Sets `appDirs` to `[root, path.join(root, DEFAULT_APP), ...ownerDirs]`.
   - Calls `path.join(root, "apps")` (as `appsDir`).
   - **If** `fs.existsSync(appsDir)`:
     - **Tries the following:**
-      - **For const entry of fs.readdirSync(appsDir, { withFileTypes: true }):**
-        - If `entry.isDirectory()`, calls `appDirs.push(path.join(appsDir, entry.name))`.
+      - **For each `entry` in `fs.readdirSync(appsDir, { withFileTypes: true })`:**
+        - If `entry.isDirectory()`, appends `path.join(appsDir, entry.name)` to `appDirs`.
       **On failure:** handles it with ``.
   - Calls `appDirs.some((dir) => dirHasVite(dir))` (as `isVite`).
   - **If** `isVite`:
-    - Calls `ports.push(...Array.from({ length: VITE_PORTS_TRIED }, (_, offset) => VITE_PORT + offse…`.
+    - Appends `...Array.from({ length: VITE_PORTS_TRIED }, (_, offset) => …` to `ports`.
   - **Otherwise:**
-    - Calls `ports.push(...API_DEFAULT_PORTS)`.
-- If `hasPython`, calls `ports.push(...PYTHON_DEFAULT_PORTS)`.
-- If `hasRust`, calls `ports.push(...API_DEFAULT_PORTS)`.
+    - Appends `...API_DEFAULT_PORTS` to `ports`.
+- If `hasPython`, appends `...PYTHON_DEFAULT_PORTS` to `ports`.
+- If `hasRust`, appends `...API_DEFAULT_PORTS` to `ports`.
 - Returns `[...new Set(ports)]`.
 
 *Source: [device.ts:138–204](../../../../packages/studio/src/device.ts#L138-L204)*
@@ -195,55 +195,55 @@ Ports relevant to `project` for device preview probing, scoped by configured com
 
 Where an app of `project` answers, on ecosystem-scoped ports or at `started`, the address of the app Studio runs.
 
-*Takes `project: string`, `started: string`, `options: { platform?: NodeJS.Platform }`; asynchronously returns `Promise<DeviceView>`.*
+*Takes `project` (`string`), optional `started` (`string`), and optional `options` (`{ platform?: NodeJS.Platform }`); asynchronously returns `Promise<DeviceView>`.*
 
-- Computes `root` as `realDir(project) ?? project`.
-- Computes `platform` as `options?.platform ?? process.platform`.
-- Computes `studioDev` as `undefined`.
-- Computes `exploreCommand` as `undefined`.
+- Sets `root` to `realDir(project) ?? project`.
+- Sets `platform` to `options?.platform ?? process.platform`.
+- Sets `studioDev` to `undefined`.
+- Sets `exploreCommand` to `undefined`.
 - **Tries the following:**
   - Calls `loadConfig(root)` (as `config`).
   - Updates `studioDev = config.studio.dev`.
   - Updates `exploreCommand = config.explore?.command`.
   **On failure:** handles it with ``.
 - Calls `candidatePortsFor(root, started)` — Ports relevant to `project` for device preview probing, scoped by configured command or active ecosystem. (as `ports`).
-- Computes `addresses` as `ports.length > 0 ? lanAddresses() : []`.
+- Sets `addresses` to `lanAddresses()` when `ports` is non-empty, otherwise `[]`.
 - Calls `(await Promise.all(ports.map((port) => servedAt(root, port, addresses)))).filter((serve…` (as `found`).
-- Calls `found.find((served) => served.network.length > 0)` (as `shared`).
-- Computes `app` as `found.find((served) => served.network.length === 0 && (shared === undefined || serv…`.
-- Computes `served` as `shared ?? app`.
-- Computes `hasCli` as `packageScripts(root).cli !== undefined`.
+- Finds the matching item in `found` ((served) => served.network.length > 0) (as `shared`).
+- Sets `app` to `found.find((served) => served.network.length === 0 && (shared === undefined || serv…`.
+- Sets `served` to `shared ?? app`.
+- Sets `hasCli` to `packageScripts(root).cli !== undefined`.
 - Calls `detectProjectNative(root, served?.dir)` (as `native`).
-- Computes `commands` as `undefined`.
+- Sets `commands` to `undefined`.
 - **If** `native` is present:
-  - Computes `appRel` as `native.relDir`.
-  - Computes `isDefaultOrRoot` as `appRel === "." || appRel === DEFAULT_APP`.
-  - Computes `appFlag` as `isDefaultOrRoot ? "" : ` --app ${shellWord(appRel)}``.
+  - Sets `appRel` to `native.relDir`.
+  - Sets `isDefaultOrRoot` to `appRel === "." || appRel === DEFAULT_APP`.
+  - Sets `appFlag` to `""` when `isDefaultOrRoot`, otherwise `` --app ${shellWord(appRel)}``.
   - **If** `native.mode` is "capacitor":
-    - Computes `chosen` as `appRel === DEFAULT_APP ? "" : (appRel === "." && !hasCli ? "" : ` --app ${shellWord…`.
-    - Computes `simulated` as `shared?.reusePort === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port …`.
-    - Computes `base` as `hasCli ? "pnpm cli device" : "vibestack device"`.
+    - Sets `chosen` to `""` when `appRel` is `DEFAULT_APP`, otherwise `(appRel === "." && !hasCli ? "" : ` --app ${shellWord…`.
+    - Sets `simulated` to `` --host 127.0.0.1${chosen}`` when `shared?.reusePort` is `undefined`, otherwise ``${chosen} --port …`.
+    - Sets `base` to `"pnpm cli device"` when `hasCli`, otherwise `"vibestack device"`.
     - Updates `commands = [ ...(hasCli && shared === undefined ? [{ device: "phone" a…`.
   - **Otherwise:**
     - **If** `native.mode` is "tauri":
-      - Computes `base` as `hasCli ? "pnpm cli device" : "vibestack device"`.
+      - Sets `base` to `"pnpm cli device"` when `hasCli`, otherwise `"vibestack device"`.
       - Updates `commands = [ ...(platform === "darwin" ? [{ device: "ios" as const, co…`.
     - **Otherwise:**
       - Updates `commands = [ ...(platform === "darwin" ? [{ device: "ios" as const, co…`.
 - **Otherwise:**
   - **If** `hasCli` is missing or false:
-    - Computes `hasWebServer` as `served !== undefined || Boolean(studioDev) || Boolean(exploreCommand)`.
+    - Sets `hasWebServer` to `served !== undefined || Boolean(studioDev) || Boolean(exploreCommand)`.
     - **If** `hasWebServer` is missing or false:
       - Updates `commands = []`.
     - **Otherwise:**
-      - Computes `portFlag` as `shared?.reusePort !== undefined ? ` --port ${String(shared.reusePort)}` : ""`.
+      - Sets `portFlag` to `` --port ${String(shared.reusePort)}`` when `shared?.reusePort` is not `undefined`, otherwise `""`.
       - Updates `commands = [ ...(shared === undefined ? [{ device: "phone" as const, c…`.
   - **Otherwise:**
-    - Computes `named` as `served === undefined ? (fs.existsSync(path.join(root, DEFAULT_APP, "package.json"))…`.
-    - Computes `chosen` as `named === undefined || named === DEFAULT_APP ? "" : ` --app ${shellWord(named)}``.
-    - Computes `simulated` as `shared?.reusePort === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port …`.
+    - Sets `named` to `served === undefined ? (fs.existsSync(path.join(root, DEFAULT_APP, "package.json"))…`.
+    - Sets `chosen` to `""` when `named` is missing or `named` is `DEFAULT_APP`, otherwise `` --app ${shellWord(named)}``.
+    - Sets `simulated` to `` --host 127.0.0.1${chosen}`` when `shared?.reusePort` is `undefined`, otherwise ``${chosen} --port …`.
     - Updates `commands = named === undefined ? [] : [ ...(shared === undefined ? [{ …`.
-- Computes `[first, ...more]` as `shared?.network ?? []`.
+- Sets `[first, ...more]` to `shared?.network ?? []`.
 - Returns `{ ...(app?.local === undefined ? {} : { local: app.local }), ...(first === undefined ? {}…`.
 
 *Source: [device.ts:207–285](../../../../packages/studio/src/device.ts#L207-L285)*

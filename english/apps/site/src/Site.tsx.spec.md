@@ -11,15 +11,15 @@
 
 ### `loadDocPages(pathname)`
 
-*Takes `pathname: string`; asynchronously returns `Promise<readonly DocPage[]>`.*
+*Takes `pathname` (`string`); asynchronously returns `Promise<readonly DocPage[]>`.*
 
-Returns `(await import("virtual:docs-file/SPEC.md")).DOC_FILE_PAGES` if `pathname` is "/docs/spec" or `pathname.startsWith("/docs/spec/")`, returns `(await import("virtual:docs-file/README.md")).DOC_FILE_PAGES` if `pathname` is "/docs" or `pathname.startsWith("/docs/")`, and returns `[]`.
+Returns `(await import("virtual:docs-file/SPEC.md")).DOC_FILE_PAGES` if `pathname` is "/docs/spec" or `pathname` starts with `"/docs/spec/"`, returns `(await import("virtual:docs-file/README.md")).DOC_FILE_PAGES` if `pathname` is "/docs" or `pathname` starts with `"/docs/"`, and returns `[]`.
 
 *Source: [Site.tsx:11–19](../../../../apps/site/src/Site.tsx#L11-L19)*
 
 ### `loadSiteRoute(pathname)`
 
-*Takes `pathname: string`; asynchronously returns `Promise<LoadedSiteRoute>`.*
+*Takes `pathname` (`string`); asynchronously returns `Promise<LoadedSiteRoute>`.*
 
 - **If** `pathname` is "/" or `pathname` is "/index.html":
   - Awaits `import("./App.tsx")` (as `{ App }`).

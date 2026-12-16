@@ -8,12 +8,12 @@
 
 ## Behavior
 
-### `Skeleton({ className, ...props })`
+### `Skeleton(className, props)`
 
 A placeholder in the shape of content still loading; size it with `className`.
 
-*Takes `{ className, ...props }: SkeletonProps`.*
+*Accepts props `className` and `props`.*
 
-Returns `<div aria-hidden className={cn("h-4 w-full animate-pulse rounded-md bg-muted motion-reduc…`.
+Renders a `<div>` view.
 
 *Source: [Skeleton.tsx:7–9](../../../../../../template/packages/ui/src/components/Skeleton.tsx#L7-L9)*

@@ -12,25 +12,25 @@ Calls `lazy(() => import("./StatesFigure.tsx").then(({ StatesFigure }) => ({ def
 
 ### `DeferredStatesFigure()`
 
-Returns `<Suspense fallback={<div className="aspect-[800/314] w-full rounded-xl border border-bord…`.
+Renders a `<Suspense>` component, composed of `<LazyStatesFigure>`.
 
 *Source: [figures.tsx:14–20](../../../../../apps/site/src/docs/figures.tsx#L14-L20)*
 
 ### `PipelineFigure()`
 
-Returns `<Steps label="From a story to a running app, in the order example" steps={PIPELINE.map( (…`.
+Renders a `<Steps>` component.
 
 *Source: [figures.tsx:22–48](../../../../../apps/site/src/docs/figures.tsx#L22-L48)*
 
 ### `CheckStagesFigure()`
 
-Returns `<Steps label="The stages of pnpm check" steps={STAGES.map( (row, index): Step => ({ id: S…`.
+Renders a `<Steps>` component.
 
 *Source: [figures.tsx:50–78](../../../../../apps/site/src/docs/figures.tsx#L50-L78)*
 
 ### `ReliesFigure()`
 
-Returns `<figure aria-label="Which rules a rule relies on" className="rounded-xl border border-bor…`.
+Renders a "Which rules a rule relies on" `<figure>` view, iterating over `RELIES.nodes` and `more`.
 
 *Source: [figures.tsx:80–107](../../../../../apps/site/src/docs/figures.tsx#L80-L107)*
 
@@ -38,6 +38,6 @@ Returns `<figure aria-label="Which rules a rule relies on" className="rounded-xl
 
 *Returns `Readonly<Partial<Record<`${DocFile}#${string}`, ComponentType>>>`.*
 
-Computes `FIGURES` as `{ "README.md#from-a-story-to-a-running-app": PipelineFigure, "README.md#what-pnpm-c…`.
+Sets `FIGURES` to `{ "README.md#from-a-story-to-a-running-app": PipelineFigure, "README.md#what-pnpm-c…`.
 
 *Source: [figures.tsx:109–114](../../../../../apps/site/src/docs/figures.tsx#L109-L114)*

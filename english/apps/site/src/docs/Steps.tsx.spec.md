@@ -8,22 +8,22 @@
 
 ## Behavior
 
-### `Arrow({ flip = false })`
+### `Arrow(flip?)`
 
-*Takes `{ flip = false }: { readonly flip?: boolean }`.*
+*Accepts props optional `flip` (`boolean`).*
 
-Returns `<svg viewBox="0 0 16 16" aria-hidden className={cn("size-4 fill-none stroke-current", fli…`.
+Renders a `<svg>` view.
 
 *Source: [Steps.tsx:10–16](../../../../../apps/site/src/docs/Steps.tsx#L10-L16)*
 
-### `Steps({ label, steps })`
+### `Steps(label, steps)`
 
-*Takes `{ label, steps }: { readonly label: string; readonly steps: reado…`.*
+*Accepts props `label` (`string`) and `steps` (`readonly Step[]`).*
 
-- Calls `useState(0)` (as `[at, setAt]`).
-- Computes `current` as `steps[at]`.
-- Computes `last` as `steps.length - 1`.
+- Tracks UI state `at` (initially `0`).
+- Sets `current` to `steps[at]`.
+- Sets `last` to `steps.length - 1`.
 - Returns `null` if `current` is missing or false.
-- Returns `<figure aria-label={label} className="flex flex-col overflow-hidden rounded-xl border bor…`.
+- Renders a "Previous step" `<figure>` view, composed of `<Button>`, `<Arrow>`, iterating over `steps`.
 
 *Source: [Steps.tsx:18–64](../../../../../apps/site/src/docs/Steps.tsx#L18-L64)*

@@ -6,7 +6,7 @@
 
 ### `read(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `readFileSync(file, "utf8")`.
 
@@ -16,7 +16,7 @@ Returns the result of `readFileSync(file, "utf8")`.
 
 Writes `text` unless the file already holds it, and says whether it wrote.
 
-*Takes `file: string`, `text: string`; returns `boolean`.*
+*Takes `file` (`string`) and `text` (`string`); returns `boolean`.*
 
 Returns `false` if `existsSync(file)` and `read(file)` is `text`, calls `writeWhole(file, text)`, and returns `true`.
 
@@ -24,30 +24,30 @@ Returns `false` if `existsSync(file)` and `read(file)` is `text`, calls `writeWh
 
 ### `loadTokens(directory)`
 
-*Takes `directory: string`; returns `Tokens`.*
+*Takes `directory` (`string`); returns `Tokens`.*
 
 Returns the result of `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
 
 *Source: [project.ts:16–18](../../../../../packages/vibestack/src/design/project.ts#L16-L18)*
 
-### `buildTokenProject(directory, tokens)`
+### `buildTokenProject(directory, tokens?)`
 
 Brings the generated CSS and design.md up to date with the tokens, and returns the files it rewrote.
 
-*Takes `directory: string`, `tokens: Tokens`; returns `string[]`.*
+*Takes `directory` (`string`) and optional `tokens` (`Tokens`); returns `string[]`.*
 
 - Builds path from `directory` / `"generated"` (as `generated`).
 - Calls `mkdirSync(generated, { recursive: true })`.
 - Builds path from `directory` / `"design.md"` (as `design`).
-- Computes `outputs` as `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
-- If `existsSync(design)`, calls `outputs.push([design, syncDoc(read(design), tokens)])`.
+- Sets `outputs` to `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
+- If `existsSync(design)`, appends `[design, syncDoc(read(design), tokens)]` to `outputs`.
 - Returns the result of `outputs.filter(([file, text]) => writeTextIfChanged(file, text)).map(([file]) => file)`.
 
 *Source: [project.ts:21–31](../../../../../packages/vibestack/src/design/project.ts#L21-L31)*
 
 ### `checkTokenProject(directory)`
 
-*Takes `directory: string`; returns `string[]`.*
+*Takes `directory` (`string`); returns `string[]`.*
 
 Returns the result of `check(loadTokens(directory), read(join(directory, "design.md")))`.
 

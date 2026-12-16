@@ -8,10 +8,10 @@
 
 ## Behavior
 
-### `Table({ rows, sort })`
+### `Table(rows, sort)`
 
-*Takes `{ rows, sort }: { rows: Row[]; sort: { by: string } }`.*
+*Accepts props `rows` (`Row[]`) and `sort` (`{ by: string }`).*
 
-Returns `<table data-sort={sort.by}>{rows.map((row) => <tr key={row.id} />)}</table>`.
+Renders a `<table>` view, iterating over `rows`.
 
 *Source: [Table.tsx:3–5](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Table.tsx#L3-L5)*

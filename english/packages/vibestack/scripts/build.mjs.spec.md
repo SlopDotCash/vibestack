@@ -60,25 +60,29 @@ Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")` (as `tscBin
 
 ### `filesEqual(a, b)`
 
+*Takes `a` and `b`.*
+
 Calls `fs.statSync(b, { throwIfNoEntry: false })` (as `statB`), returns `false` if `!statB?.isFile()` or `fs.statSync(a).size` is not `statB.size`, and returns the result of `fs.readFileSync(a).equals(fs.readFileSync(b))`.
 
 *Source: [build.mjs:18–22](../../../../packages/vibestack/scripts/build.mjs#L18-L22)*
 
 ### `syncFile(from, to)`
 
+*Takes `from` and `to`.*
+
 Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqual(from, to)`, calls `fs.copyFileSync(from, to)`.
 
 *Source: [build.mjs:24–29](../../../../packages/vibestack/scripts/build.mjs#L24-L29)*
 
-### `collectFiles(rootDir, filter, rel, out)`
+### `collectFiles(rootDir, filter?, rel?, out?)`
 
-*Takes `filter: () => boolean`, `rel: string`, `out: Map<any, any>`; returns `Map<any, any>`.*
+*Takes `rootDir`, optional `filter` (`() => boolean`), optional `rel` (`string`), and optional `out` (`Map<any, any>`); returns `Map<any, any>`.*
 
 - Returns `out` if `!fs.existsSync(rootDir)`.
-- **For const entry of fs.readdirSync(rootDir, { withFileTypes: true }):**
+- **For each `entry` in `fs.readdirSync(rootDir, { withFileTypes: true })`:**
   - Calls `path.join(rootDir, entry.name)` (as `srcPath`).
-  - If `!filter(srcPath, entry)`, reads `continue;`.
-  - Computes `nextRel` as `rel ? path.join(rel, entry.name) : entry.name`.
+  - If `!filter(srcPath, entry)`, skips to the next iteration.
+  - Sets `nextRel` to `path.join(rel, entry.name)` when `rel`, otherwise `entry.name`.
   - **If** `entry.isDirectory()`:
     - Calls `collectFiles(srcPath, filter, nextRel, out)`.
   - **Otherwise:**
@@ -87,13 +91,13 @@ Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqua
 
 *Source: [build.mjs:31–44](../../../../packages/vibestack/scripts/build.mjs#L31-L44)*
 
-### `pruneExtras(targetDir, expected, rel)`
+### `pruneExtras(targetDir, expected, rel?)`
 
-*Takes `rel: string`.*
+*Takes `targetDir`, `expected`, and optional `rel` (`string`).*
 
 - Returns if `!fs.existsSync(targetDir)`.
-- **For const entry of fs.readdirSync(targetDir, { withFileTypes: true }):**
-  - Computes `nextRel` as `rel ? path.join(rel, entry.name) : entry.name`.
+- **For each `entry` in `fs.readdirSync(targetDir, { withFileTypes: true })`:**
+  - Sets `nextRel` to `path.join(rel, entry.name)` when `rel`, otherwise `entry.name`.
   - Calls `path.join(targetDir, entry.name)` (as `full`).
   - **If** `entry.isDirectory()`:
     - Calls `pruneExtras(full, expected, nextRel)`.
@@ -105,26 +109,28 @@ Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqua
 
 ### `syncTree(filesMap, destDir)`
 
+*Takes `filesMap` and `destDir`.*
+
 - Calls `fs.mkdirSync(destDir, { recursive: true })`.
-- **For const [rel, srcPath] of filesMap:**
+- **For each `[rel, srcPath]` in `filesMap`:**
   - Calls `syncFile(srcPath, path.join(destDir, rel))`.
 - Calls `pruneExtras(destDir, filesMap)`.
 
 *Source: [build.mjs:60–66](../../../../packages/vibestack/scripts/build.mjs#L60-L66)*
 
-### `pruneStaleStageOutputs(dir, rel)`
+### `pruneStaleStageOutputs(dir, rel?)`
 
-*Takes `rel: string`.*
+*Takes `dir` and optional `rel` (`string`).*
 
 - Returns if `!fs.existsSync(dir)`.
-- **For const entry of fs.readdirSync(dir, { withFileTypes: true }):**
-  - Computes `nextRel` as `rel ? path.join(rel, entry.name) : entry.name`.
+- **For each `entry` in `fs.readdirSync(dir, { withFileTypes: true })`:**
+  - Sets `nextRel` to `path.join(rel, entry.name)` when `rel`, otherwise `entry.name`.
   - Calls `path.join(dir, entry.name)` (as `full`).
   - **If** `entry.isDirectory()`:
     - Calls `pruneStaleStageOutputs(full, nextRel)`.
     - If `fs.readdirSync(full).length` is `0`, calls `fs.rmdirSync(full)`.
   - **Otherwise:**
-    - **If** `entry.name.endsWith(".js")` or `entry.name.endsWith(".d.ts")`:
+    - **If** `entry.name` ends with `".js"` or `entry.name` ends with `".d.ts"`:
       - Calls `nextRel.replace(/(?:\.d\.ts|\.js)$/, ".ts")` (as `stem`).
       - If `!fs.existsSync(path.join(srcDir, stem))`, calls `fs.rmSync(full, { force: true })`.
 
@@ -205,7 +211,7 @@ Reads `if ((fs.statSync(specOut).mode & 0o777) !== 0o755) { fs.chmodSync(specOut
 - Calls `path.join(assetsDir, "skills")` (as `targetSkills`).
 - Calls `collectFiles(canonicalSkills, (source) => path.basename(source) !== ".DS_Store")` (as `skillFiles`).
 - Calls `syncTree(skillFiles, targetSkills)`.
-- **For const [from, to] of [ [path.join(repoRoot, ".agents/claude-settings.j…:**
+- **For each `[from, to]` in `[ [path.join(repoRoot, ".agents/claude-settings.json"), pat…`:**
   - If `fs.existsSync(from)`, calls `syncFile(from, to)`.
 
 *Source: [build.mjs:117–135](../../../../packages/vibestack/scripts/build.mjs#L117-L135)*

@@ -25,7 +25,7 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
 
 ### `getGenCached(key)`
 
-*Takes `key: string`; returns `string | undefined`.*
+*Takes `key` (`string`); returns `string | undefined`.*
 
 - Calls `genCache.get(key)` (as `hit`).
 - Returns `undefined` if `hit` is missing.
@@ -37,7 +37,7 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
 
 ### `putGenCached(key, value)`
 
-*Takes `key: string`, `value: string`.*
+*Takes `key` (`string`) and `value` (`string`).*
 
 - Returns if `value.length` exceeds `MAX_GEN_CACHE_BYTES`.
 - Calls `genCache.get(key)` (as `prev`).
@@ -45,8 +45,8 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
   - Updates `genCacheBytes -= prev.length`.
   - Removes `key` from `genCache`.
 - **For genCache.size >= MAX_GEN_CACHE_ENTRIES || genCacheBytes + v…:**
-  - Computes `oldest` as `genCache.keys().next().value`.
-  - If `oldest` is missing, reads `break;`.
+  - Sets `oldest` to `genCache.keys().next().value`.
+  - If `oldest` is missing, exits the loop.
   - Updates `genCacheBytes -= genCache.get(oldest)!.length`.
   - Removes `oldest` from `genCache`.
 - Saves `key` in `genCache`.
@@ -56,7 +56,7 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
 
 ### `getSharedProject(lsc, key, compilerOptions)`
 
-*Takes `lsc: LscModules`, `key: string`, `compilerOptions: Record<string, unknown>`; returns `ProjectLike`.*
+*Takes `lsc` (`LscModules`), `key` (`string`), and `compilerOptions` (`Record<string, unknown>`); returns `ProjectLike`.*
 
 - Calls `sharedProjects.get(key)` (as `entry`).
 - **If** `entry` and `entry.uses` is below `PROJECT_RESET_USES`:
@@ -66,9 +66,9 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
   - Returns `entry.project`.
 - If `entry`, removes `key` from `sharedProjects`.
 - **If** `sharedProjects.size` is at least `MAX_SHARED_PROJECTS`:
-  - Computes `oldest` as `sharedProjects.keys().next().value`.
+  - Sets `oldest` to `sharedProjects.keys().next().value`.
   - If `oldest` is present, removes `oldest` from `sharedProjects`.
-- Computes `project` as `new lsc.tsMorph.Project({ compilerOptions, skipAddingFilesFromTsConfig: true })`.
+- Sets `project` to `new lsc.tsMorph.Project({ compilerOptions, skipAddingFilesFromTsConfig: true })`.
 - Updates `entry = { project, uses: 1 }`.
 - Saves `key` in `sharedProjects`.
 - Returns `project`.
@@ -77,13 +77,13 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
 
 ### `loadConfigFresh(lsc, sourcePath, configPath?)`
 
-*Takes `lsc: LscModules`, `sourcePath: string`, `configPath: string`; returns `{ explicit: Record<string, unknown>; configFile: string | null; raw: string; }`.*
+*Takes `lsc` (`LscModules`), `sourcePath` (`string`), and optional `configPath` (`string`); returns `{ explicit: Record<string, unknown>; configFile: string | null; raw: string; }`.*
 
-- Computes `configFile` as `configPath ? path.resolve(configPath) : lsc.findUp("lemmascript.json", sourcePath)`.
+- Sets `configFile` to `path.resolve(configPath)` when `configPath`, otherwise `lsc.findUp("lemmascript.json", sourcePath)`.
 - Returns `{ explicit: {}, configFile: null, raw: "" }` if `configFile` is missing or false.
 - Throws `Error` (``${configFile}: config file not found``) if `!fs.existsSync(configFile)`.
 - Calls `fs.readFileSync(configFile, "utf8")` (as `raw`).
-- Computes `parsed` as `undefined`.
+- Sets `parsed` to `undefined`.
 - Tries to updates `parsed = JSON.parse(raw)`; if that fails, throws `Error`.
 - Returns `{ explicit: lsc.validateOptions(parsed, configFile), configFile, raw }`.
 
@@ -91,7 +91,7 @@ Calls `(() => { let pending: Promise<LscModules> | undefined; return () => pendi
 
 ### `effectiveOptionsFresh(lsc, sourcePath, sourceText, configPath?)`
 
-*Takes `lsc: LscModules`, `sourcePath: string`, `sourceText: string`, `configPath: string`; returns `{ options: LscOptions; configFile: string | null; configRaw: string; }`.*
+*Takes `lsc` (`LscModules`), `sourcePath` (`string`), `sourceText` (`string`), and optional `configPath` (`string`); returns `{ options: LscOptions; configFile: string | null; configRaw: string; }`.*
 
 Calls `loadConfigFresh(lsc, sourcePath, configPath)` (as `loaded`), calls `lsc.parseFileOptions(sourceText, sourcePath)` (as `fileOptions`), calls `lsc.resolveOptions({ ...loaded.explicit, ...fileOptions }, sourcePath)` (as `options`), and returns `{ options, configFile: loaded.configFile, configRaw: loaded.raw }`.
 
@@ -99,16 +99,16 @@ Calls `loadConfigFresh(lsc, sourcePath, configPath)` (as `loaded`), calls `lsc.p
 
 ### `stringModelValidator(lsc, source, options, configPath?)`
 
-*Takes `lsc: LscModules`, `source: SourceFileLike`, `options: LscOptions`, `configPath: string`; returns `(start: SourceFileLike) => void`.*
+*Takes `lsc` (`LscModules`), `source` (`SourceFileLike`), `options` (`LscOptions`), and optional `configPath` (`string`); returns `(start: SourceFileLike) => void`.*
 
-- Computes `seen` as `new Set<SourceFileLike>()`.
-- Computes `pending` as `[start]`.
+- Sets `seen` to `new Set<SourceFileLike>()`.
+- Sets `pending` to `[start]`.
 - **For pending.length > 0:**
   - Calls `pending.pop()` (as `dependency`).
-  - If `seen` already contains `dependency`, reads `continue;`.
+  - If `seen` already contains `dependency`, skips to the next iteration.
   - Calls `seen.add(dependency)`.
-  - Calls `pending.push(...dependency.getReferencedSourceFiles())`.
-  - If `dependency` is `source` or `dependency.isDeclarationFile()`, reads `continue;`.
+  - Appends `...dependency.getReferencedSourceFiles()` to `pending`.
+  - If `dependency` is `source` or `dependency.isDeclarationFile()`, skips to the next iteration.
   - Calls `effectiveOptionsFresh(lsc, dependency.getFilePath(), dependency.getFullText(), configPa…` (as `{ options: imported }`).
   - Throws `Error` if `imported["string-semantics"]` is not `options["string-semantics"]`.
 
@@ -116,7 +116,7 @@ Calls `loadConfigFresh(lsc, sourcePath, configPath)` (as `loaded`), calls `lsc.p
 
 ### `guardRelocatedDafnyProof(sourceDir, artifactDir, base, targetDfyPath)`
 
-*Takes `sourceDir: string`, `artifactDir: string`, `base: string`, `targetDfyPath: string`.*
+*Takes `sourceDir` (`string`), `artifactDir` (`string`), `base` (`string`), and `targetDfyPath` (`string`).*
 
 Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.existsSync(targetDfyPath)`, calls `[ path.join(sourceDir, `${base}.dfy`), path.join(sourceDir, `${base}.dfy.base`), path.j…` (as `legacyPaths`), returns if `legacyPaths` is empty, and throws `Error`.
 
@@ -124,16 +124,16 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 
 ### `readStringSemantics(lsc, content)`
 
-*Takes `lsc: LscModules`, `content: string`; returns `string`.*
+*Takes `lsc` (`LscModules`) and `content` (`string`); returns `string`.*
 
-- Computes `headers` as `[...content.matchAll(/^\/\/ lsc options:(.*)$/gm)]`.
+- Sets `headers` to `[...content.matchAll(/^\/\/ lsc options:(.*)$/gm)]`.
 - Throws `Error` if `headers.length` exceeds `1`.
-- Computes `model` as `lsc.DEFAULT_OPTIONS["string-semantics"]`.
-- Computes `seen` as `false`.
-- **For const token of (headers[0]?.[1] ?? "").trim().split(/\s+/).filte…:**
+- Sets `model` to `lsc.DEFAULT_OPTIONS["string-semantics"]`.
+- Sets `seen` to `false`.
+- **For each `token` in `(headers[0]?.[1] ?? "").trim().split(/\s+/).filter(Boolean)`:**
   - Calls `token.indexOf("=")` (as `eq`).
-  - Computes `key` as `eq < 0 ? token : token.slice(0, eq)`.
-  - If `key` is not "string-semantics", reads `continue;`.
+  - Sets `key` to `token` when `eq` is below `0`, otherwise `token.slice(0, eq)`.
+  - If `key` is not "string-semantics", skips to the next iteration.
   - Throws `Error` if `seen`.
   - Updates `seen = true`.
   - Updates `model = String(lsc.parseOptionValue(key, eq < 0 ? "" : token.slice(…`.
@@ -143,15 +143,15 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 
 ### `splitLinesWithEol(text)`
 
-*Takes `text: string`; returns `string[]`.*
+*Takes `text` (`string`); returns `string[]`.*
 
-- Computes `lines` as `[]`.
+- Sets `lines` to `[]`.
 - **For let i = 0; i < text.length; :**
   - Calls `text.indexOf("\n", i)` (as `nl`).
   - **If** `nl` is below `0`:
-    - Calls `lines.push(text.slice(i))`.
-    - Reads `break;`.
-  - Calls `lines.push(text.slice(i, nl + 1))`.
+    - Appends `text.slice(i)` to `lines`.
+    - Exits the loop.
+  - Appends `text.slice(i, nl + 1)` to `lines`.
   - Updates `i = nl + 1`.
 - Returns `lines`.
 
@@ -159,9 +159,9 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 
 ### `additionsOnlyFast(lsc, genPath, dfyPath, genText)`
 
-*Takes `lsc: LscModules`, `genPath: string`, `dfyPath: string`, `genText: string`; returns `boolean`.*
+*Takes `lsc` (`LscModules`), `genPath` (`string`), `dfyPath` (`string`), and `genText` (`string`); returns `boolean`.*
 
-- **For const filePath of [genPath, dfyPath]:**
+- **For each `filePath` in `[genPath, dfyPath]`:**
   - **If** `!fs.existsSync(filePath)`:
     - Calls `console.error(`ERROR: cannot verify additions-only diff; file does not exist: ${filePat…`.
     - Returns `false`.
@@ -176,17 +176,17 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 - Returns `true` if `genText` is `dfyText`.
 - Calls `splitLinesWithEol(genText)` (as `genLines`).
 - Calls `splitLinesWithEol(dfyText)` (as `dfyLines`).
-- Computes `gi` as `0`.
+- Sets `gi` to `0`.
 - **For let di = 0; di < dfyLines.length && gi < …; di++:**
   - If `dfyLines[di]` is `genLines[gi]`, increments `gi`.
 - Returns `true` if `gi` is `genLines.length`.
-- Computes `dfyRemaining` as `new Set(dfyLines)`.
-- Computes `missing` as `[]`.
-- Calls `missing.push(genLines[gi])`.
+- Sets `dfyRemaining` to `new Set(dfyLines)`.
+- Sets `missing` to `[]`.
+- Appends `genLines[gi]` to `missing`.
 - **For let k = gi + 1; k < genLines.length && missin…; k++:**
-  - If `dfyRemaining` does not contain `genLines[k]`, calls `missing.push(genLines[k])`.
+  - If `dfyRemaining` does not contain `genLines[k]`, appends `genLines[k]` to `missing`.
 - Calls `console.error(`WARNING: ${path.basename(dfyPath)} has modifications to generated lines …`.
-- **For const line of missing:**
+- **For each `line` in `missing`:**
   - Calls `console.error(` -${line.endsWith("\n") ? line.slice(0, -1) : line}`)`.
 - Returns `false`.
 
@@ -194,30 +194,30 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 
 ### `parseIsolatedSingleFileTsConfig(absPath, tsConfigPath)`
 
-*Takes `absPath: string`, `tsConfigPath: string | null`; returns `{ raw: string; optionsKey: string; rawOptions: Record<string, unknown>; } | undefined`.*
+*Takes `absPath` (`string`) and `tsConfigPath` (`string | null`); returns `{ raw: string; optionsKey: string; rawOptions: Record<string, unknown>; } | undefined`.*
 
 - Returns `undefined` if `tsConfigPath` is missing or false or `path.dirname(tsConfigPath)` is not `path.dirname(absPath)`.
-- Computes `raw` as `undefined`.
-- Computes `parsed` as `undefined`.
+- Sets `raw` to `undefined`.
+- Sets `parsed` to `undefined`.
 - **Tries the following:**
   - Updates `raw = fs.readFileSync(tsConfigPath, "utf8")`.
   - Updates `parsed = JSON.parse(raw)`.
   **On failure:**
     - Returns `undefined`.
 - Returns `undefined` if `parsed` is missing or false or `parsed` is not an object or `Array.isArray(parsed)`.
-- Computes `cfg` as `parsed`.
+- Sets `cfg` to `parsed`.
 - Returns `undefined` if `cfg.extends` is present or `cfg.include` is present or `cfg.exclude` is present or `cfg.references` is present.
 - Returns `undefined` if `!Array.isArray(cfg.files)` or `cfg.files.length` is not `1` or `typeof cfg.files[0]` is not "string".
 - Returns `undefined` if `path.resolve(path.dirname(tsConfigPath), cfg.files[0])` is not `absPath`.
 - Calls `path.dirname(absPath)` (as `dir`).
 - Calls `path.basename(absPath)` (as `baseName`).
 - **Tries the following:**
-  - **For const entry of fs.readdirSync(dir):**
+  - **For each `entry` in `fs.readdirSync(dir)`:**
     - Returns `undefined` if `entry` is not `baseName` and `TS_FILE.test(entry)`.
   **On failure:**
     - Returns `undefined`.
-- Computes `rawOptions` as `(cfg.compilerOptions && typeof cfg.compilerOptions === "object" && !Array.isArray(c…`.
-- **For const key of Object.keys(rawOptions):**
+- Sets `rawOptions` to `(cfg.compilerOptions && typeof cfg.compilerOptions === "object" && !Array.isArray(c…`.
+- **For each `key` in `Object.keys(rawOptions)`:**
   - Returns `undefined` if `PATH_BEARING_TS_OPTIONS` already contains `key`.
 - Returns `undefined` if `rawOptions.types` is present and `!Array.isArray(rawOptions.types)` or `rawOptions.types` is non-empty.
 - Returns `{ raw, optionsKey: JSON.stringify(rawOptions), rawOptions }`.
@@ -226,7 +226,7 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 
 ### `emitFromSourceFile(lsc, sourceFile, basename, options, configPath?)`
 
-*Takes `lsc: LscModules`, `sourceFile: SourceFileLike`, `basename: string`, `options: LscOptions`, `configPath: string`; returns `string`.*
+*Takes `lsc` (`LscModules`), `sourceFile` (`SourceFileLike`), `basename` (`string`), `options` (`LscOptions`), and optional `configPath` (`string`); returns `string`.*
 
 - Calls `stringModelValidator(lsc, sourceFile, options, configPath)` (as `validateDependency`).
 - Calls `validateDependency(sourceFile)`.
@@ -236,38 +236,38 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 - Calls `lsc.transformModuleDafny(typed)` (as `{ typesFile, defFile }`).
 - If `typesFile`, updates `typesFile = lsc.peepholeModule(typesFile, "dafny")`.
 - Updates `defFile = lsc.peepholeModule(defFile, "dafny")`.
-- Computes `allDecls` as `[...(typesFile?.decls ?? []), ...defFile.decls]`.
+- Sets `allDecls` to `[...(typesFile?.decls ?? []), ...defFile.decls]`.
 - Returns the result of `lsc.emitDafnyFile({ ...defFile, decls: allDecls }, basename, options)`.
 
 *Source: [lsc-worker.ts:325–336](../../../../packages/vibestack/src/lsc-worker.ts#L325-L336)*
 
 ### `answer(rawArgs)`
 
-*Takes `rawArgs: string[]`; asynchronously returns `Promise<number>`.*
+*Takes `rawArgs` (`string[]`); asynchronously returns `Promise<number>`.*
 
-- Computes `args` as `[...rawArgs]`.
-- Computes `backend` as `"dafny"`.
-- Calls `args.findIndex((a) => a.startsWith("--backend="))` (as `backendIdx`).
+- Sets `args` to `[...rawArgs]`.
+- Sets `backend` to `"dafny"`.
+- Finds the index in `args` ((a) => a.startsWith("--backend=")) (as `backendIdx`).
 - **If** `backendIdx` is at least `0`:
-  - Computes `val` as `args[backendIdx].split("=")[1]`.
+  - Sets `val` to `args[backendIdx].split("=")[1]`.
   - **If** `val` is not "lean" and `val` is not "dafny":
     - Calls `console.error(`Unknown backend: ${val}. Use --backend=lean or --backend=dafny`)`.
     - Returns `1`.
   - Updates `backend = val`.
   - Calls `args.splice(backendIdx, 1)`.
-- Computes `configPath` as `undefined`.
-- Calls `args.findIndex((a) => a.startsWith("--config="))` (as `configIdx`).
+- Sets `configPath` to `undefined`.
+- Finds the index in `args` ((a) => a.startsWith("--config=")) (as `configIdx`).
 - **If** `configIdx` is at least `0`:
   - Updates `configPath = args[configIdx].slice("--config=".length)`.
   - **If** `configPath` is missing or false:
     - Calls `console.error("Invalid --config: expected a path after '='")`.
     - Returns `1`.
   - Calls `args.splice(configIdx, 1)`.
-- Calls `args.find((a) => a.startsWith("-"))` (as `stray`).
+- Finds the matching item in `args` ((a) => a.startsWith("-")) (as `stray`).
 - **If** `stray`:
   - Calls `console.error(`Unknown flag: ${stray} (flags take the form --flag=value, e.g. --backend…`.
   - Returns `1`.
-- Computes `[cmd, filePath]` as `args`.
+- Sets `[cmd, filePath]` to `args`.
 - **If** `cmd` is missing or false or `filePath` is missing or false:
   - Calls `console.error("Usage: lsc <gen|gen-check> [--backend=dafny] [--config=path] <file.ts>")`.
   - Returns `1`.
@@ -290,7 +290,7 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 - Calls `path.basename(filePath, ".ts")` (as `base`).
 - Calls `lsc.findUp("tsconfig.json", absPath)` (as `tsConfigPath`).
 - Calls `parseIsolatedSingleFileTsConfig(absPath, tsConfigPath)` (as `single`).
-- Computes `text` as `undefined`.
+- Sets `text` to `undefined`.
 - **If** `single`:
   - Calls `createHash("sha256") .update(basename).update("\0") .update(single.raw).update("\0") .u…` (as `cacheKey`).
   - If `!MAY_HAVE_IMPORT.test(sourceText)`, updates `text = getGenCached(cacheKey)`.
@@ -300,13 +300,13 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
       - Calls `getSharedProject(lsc, single.optionsKey, converted.options)` (as `project`).
       - Calls `project.createSourceFile(absPath, sourceText, { overwrite: true })` (as `sourceFile`).
       - **Runs with guaranteed cleanup:**
-        - Computes `hasImports` as `sourceFile.getImportDeclarations().length > 0 || sourceFile.getExportDeclarations()…`.
+        - Sets `hasImports` to `sourceFile.getImportDeclarations().length > 0 || sourceFile.getExportDeclarations()…`.
         - **If** `hasImports` is missing or false:
           - Updates `text = emitFromSourceFile(lsc, sourceFile, basename, options, conf…`.
           - If `sourceFile.getReferencedSourceFiles().every((dep) => dep === sourceFile || dep.isDeclarationFile())`, calls `putGenCached(cacheKey, text)`.
         **Always afterwards:** calls `project.removeSourceFile(sourceFile)`.
 - **If** `text` is missing:
-  - Computes `project` as `tsConfigPath ? new lsc.tsMorph.Project({ tsConfigFilePath: tsConfigPath }) : new ls…`.
+  - Sets `project` to `new lsc.tsMorph.Project({ tsConfigFilePath: tsConfigPath })` when `tsConfigPath`, otherwise `new ls…`.
   - Calls `project.getSourceFile(absPath)` (as `sourceFile`).
   - **If** `sourceFile` is missing or false:
     - Updates `sourceFile = project.addSourceFileAtPath(absPath)`.
@@ -325,7 +325,7 @@ Returns if `path.resolve(sourceDir)` is `path.resolve(artifactDir)` or `fs.exist
 
 ### `forwardIpcStream(name, send)`
 
-*Takes `name: "stdout" | "stderr"`, `send: (msg: Said) => void`.*
+*Takes `name` (`"stdout" | "stderr"`) and `send` (`(msg: Said) => void`).*
 
 Updates `process[name].write = (data: string | Uint8Array, ...args: unknown[]) => { send({…`.
 

@@ -4,16 +4,16 @@
 
 ## Types & Contracts
 
-- **`EmptyStateProps`** *(type)* — Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what i… · [EmptyState.tsx:4–11](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L4-L11)
+- **`EmptyStateProps`** *(type)* — Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what is missing; decorative, so hidden from as… · [EmptyState.tsx:4–11](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L4-L11)
 
 ## Behavior
 
-### `EmptyState({ title, icon, className, child…)`
+### `EmptyState(title, icon, className, children, props)`
 
 Stands where a list or view has nothing to show yet.
 
-*Takes `{ title, icon, className, child…: EmptyStateProps`.*
+*Accepts props `title`, `icon`, `className`, `children`, and `props`.*
 
-Returns `<div className={cn("flex flex-col items-center gap-4 p-8 text-center", className)} {...pr…`.
+Renders a `<div>` view, with conditional content.
 
 *Source: [EmptyState.tsx:14–22](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L14-L22)*

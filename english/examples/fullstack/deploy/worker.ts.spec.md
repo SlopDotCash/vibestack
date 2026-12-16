@@ -10,9 +10,9 @@
 
 ## Behavior
 
-### `jsonResponse(body, status)`
+### `jsonResponse(body, status?)`
 
-*Takes `status: number`; returns `Response`.*
+*Takes `body` and optional `status` (`number`); returns `Response`.*
 
 Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
@@ -20,7 +20,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 ### `snapshotOf(state)`
 
-*Takes `state: Server`; returns `Snapshot`.*
+*Takes `state` (`Server`); returns `Snapshot`.*
 
 Returns `{ version: state.version, todos: state.todos, }`.
 
@@ -28,7 +28,7 @@ Returns `{ version: state.version, todos: state.todos, }`.
 
 ### `sseFrame(snapshot)`
 
-*Takes `snapshot: Snapshot`; returns `Uint8Array<ArrayBufferLike>`.*
+*Takes `snapshot` (`Snapshot`); returns `Uint8Array<ArrayBufferLike>`.*
 
 Returns the result of `encoder.encode(`data: ${JSON.stringify(snapshot)}\n\n`)`.
 
@@ -36,7 +36,7 @@ Returns the result of `encoder.encode(`data: ${JSON.stringify(snapshot)}\n\n`)`.
 
 ### `readTextBounded(request, maxBytes)`
 
-*Takes `request: Request`, `maxBytes: number`; asynchronously returns `Promise<{ readonly ok: true; readonly text: string; } | { readonly ok: false; readonly status: 400 | 413; }>`.*
+*Takes `request` (`Request`) and `maxBytes` (`number`); asynchronously returns `Promise<{ readonly ok: true; readonly text: string; } | { readonly ok: false; readonly status: 400 | 413; }>`.*
 
 - Calls `request.headers.get("content-length")` (as `contentLength`).
 - **If** `contentLength` is not null:
@@ -44,22 +44,22 @@ Returns the result of `encoder.encode(`data: ${JSON.stringify(snapshot)}\n\n`)`.
   - Returns `{ ok: false, status: 413 }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
 - Returns `{ ok: false, status: 400 }` if `request.body` is missing or false.
 - Calls `request.body.getReader()` (as `reader`).
-- Computes `chunks` as `[]`.
-- Computes `total` as `0`.
+- Sets `chunks` to `[]`.
+- Sets `total` to `0`.
 - **Tries the following:**
   - **For ; ; :**
     - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, reads `break;`.
+    - If `done`, exits the loop.
     - Updates `total += value.byteLength`.
     - **If** `total` exceeds `maxBytes`:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Returns `{ ok: false, status: 413 }`.
-    - Calls `chunks.push(value)`.
+    - Appends `value` to `chunks`.
   **On failure:**
     - Returns `{ ok: false, status: 400 }`.
-- Computes `merged` as `new Uint8Array(total)`.
-- Computes `offset` as `0`.
-- **For const chunk of chunks:**
+- Sets `merged` to `new Uint8Array(total)`.
+- Sets `offset` to `0`.
+- **For each `chunk` in `chunks`:**
   - Saves `chunk` in `merged`.
   - Updates `offset += chunk.byteLength`.
 - Returns `{ ok: true, text: new TextDecoder().decode(merged) }`.
@@ -87,7 +87,7 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 ### `TodoRoom.ensureLoaded(createIfMissing)`
 
-*Takes `createIfMissing: boolean`; returns `Server`.*
+*Takes `createIfMissing` (`boolean`); returns `Server`.*
 
 - Returns `this.cache` if `this.cache`.
 - Calls `this.hasTables()` (as `tablesExist`).
@@ -98,8 +98,8 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
   - Updates `this.cache = initial`.
   - Returns `initial`.
 - If `createIfMissing` or `rawLegacy` is present, calls `this.ensureTables()`.
-- Computes `meta` as `tablesExist ? this.ctx.storage.sql .exec<TodoMetaRow>("SELECT version, todos FROM t…`.
-- Computes `logRows` as `tablesExist ? this.ctx.storage.sql .exec<TodoLogRow>("SELECT client, seq, op, ok FR…`.
+- Sets `meta` to `tablesExist ? this.ctx.storage.sql .exec<TodoMetaRow>("SELECT version, todos FROM t…`.
+- Sets `logRows` to `tablesExist ? this.ctx.storage.sql .exec<TodoLogRow>("SELECT client, seq, op, ok FR…`.
 - Calls `parseTodoSqlStrict(meta, logRows)` (as `loaded`).
 - **If** `rawLegacy` is present:
   - Calls `parseLegacyTodoStrict(rawLegacy)` (as `legacy`).
@@ -114,14 +114,14 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 ### `TodoRoom.broadcast(snapshot)`
 
-*Takes `snapshot: Snapshot`.*
+*Takes `snapshot` (`Snapshot`).*
 
 - Calls `sseFrame(snapshot)` (as `frame`).
-- **For const writer of [...this.subscribers]:**
+- **For each `writer` in `[...this.subscribers]`:**
   - **If** `(writer.desiredSize ?? 0)` is at most `0`:
     - Removes `writer` from `this.subscribers`.
     - Reads `void writer.abort().catch(() => undefined)`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Reads `void writer.write(frame).catch(() => { this.subscribers.delete(writer); })`.
 
 *Source: [worker.ts:187–199](../../../../examples/fullstack/deploy/worker.ts#L187-L199)*
@@ -130,7 +130,7 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 - Updates `this.cache = undefined`.
 - Updates `this.tablesReady = false`.
-- **For const writer of [...this.subscribers]:**
+- **For each `writer` in `[...this.subscribers]`:**
   - Removes `writer` from `this.subscribers`.
   - Reads `void writer.close().catch(() => undefined)`.
 - Awaits `this.ctx.storage.deleteAll()`.
@@ -139,16 +139,16 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 ### `TodoRoom.handleEvent(room, event)`
 
-*Takes `room: string`, `event: Event`; asynchronously returns `Promise<Answer>`.*
+*Takes `room` (`string`) and `event` (`Event`); asynchronously returns `Promise<Answer>`.*
 
 - Calls `this.ensureLoaded(true)` (as `current`).
-- Computes `next` as `enabled(current, event) ? step(current, event) : current`.
+- Sets `next` to `step(current, event)` when `enabled(current, event)`, otherwise `current`.
 - **If** `next` is not `current`:
   - Calls `next.log.slice(current.log.length)` (as `appended`).
-  - Computes `shouldWriteMeta` as `next.version !== current.version || current.log.length === 0`.
+  - Sets `shouldWriteMeta` to `next.version !== current.version || current.log.length === 0`.
   - **Tries the following:**
     - Calls `this.ctx.storage.transactionSync(() => { if (shouldWriteMeta) { this.ctx.storage.sql.ex…`.
-    - If `room.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+    - If `room` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
     **If `error (error)` occurs:**
       - Updates `this.cache = undefined`.
       - Throws `error`.
@@ -161,13 +161,13 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 ### `TodoRoom.fetch(request)`
 
-*Takes `request: Request`; asynchronously returns `Promise<Response>`.*
+*Takes `request` (`Request`); asynchronously returns `Promise<Response>`.*
 
 - **Tries the following:**
-  - Computes `url` as `new URL(request.url)`.
-  - Computes `room` as `url.searchParams.get("room") ?? "default"`.
+  - Sets `url` to `new URL(request.url)`.
+  - Sets `room` to `url.searchParams.get("room") ?? "default"`.
   - **If** `request.method` is "DELETE" and `url.pathname` is "/api/smoke":
-    - If `!room.startsWith("smoke-")`, returns the result of `jsonResponse({ error: "only smoke rooms may be deleted" }, 403)`.
+    - If `room` does not start with `"smoke-"`, returns the result of `jsonResponse({ error: "only smoke rooms may be deleted" }, 403)`.
     - Awaits `this.alarm()`.
     - Returns the result of `jsonResponse({ ok: true, purged: room })`.
   - **If** `request.method` is "GET" and `url.pathname` is "/api/health":
@@ -177,7 +177,7 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
   - **If** `request.method` is "GET" and `url.pathname` is `streamRoute.path`:
     - If `this.subscribers.size` is at least `MAX_SUBSCRIBERS`, returns the result of `jsonResponse({ error: "too many subscribers" }, 503)`.
     - Calls `snapshotOf(this.ensureLoaded(false))` (as `initialSnap`).
-    - Computes `{ readable, writable }` as `new TransformStream<Uint8Array, Uint8Array>( undefined, { highWaterMark: 16 }, { hi…`.
+    - Sets `{ readable, writable }` to `new TransformStream<Uint8Array, Uint8Array>( undefined, { highWaterMark: 16 }, { hi…`.
     - Calls `writable.getWriter()` (as `writer`).
     - Calls `this.subscribers.add(writer)`.
     - Reads `void writer.closed.catch(() => undefined).finally(() => { this.subscribers.delete(w…`.
@@ -188,7 +188,7 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
     - If `!isJsonContentType(request.headers.get("content-type"))`, returns the result of `jsonResponse({ error: "send application/json" }, 415)`.
     - Awaits `readTextBounded(request, MAX_EVENT_BODY_BYTES)` (as `raw`).
     - If `raw.ok` is missing or false, returns the result of `jsonResponse({ error: "not a well-formed request" }, raw.status === 413 ? 413 : 400)`.
-    - Computes `parsedJson` as `undefined`.
+    - Sets `parsedJson` to `undefined`.
     - Tries to updates `parsedJson = JSON.parse(raw.text)`; if that fails, returns the result of `jsonResponse({ error: "not a well-formed request" }, 400)`.
     - Calls `parseEvent(parsedJson)` (as `event`).
     - If `event` is missing, returns the result of `jsonResponse({ error: "not a well-formed request" }, 400)`.

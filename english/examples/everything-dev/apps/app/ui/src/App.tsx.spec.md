@@ -11,28 +11,28 @@
 
 ### `publish(next)`
 
-*Takes `next: StoreSnapshot`.*
+*Takes `next` (`StoreSnapshot`).*
 
 - Updates `snapshot = next`.
-- **For const listener of listeners:**
+- **For each `listener` in `listeners`:**
   - Calls `listener()`.
 
 *Source: [App.tsx:29–34](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L29-L34)*
 
 ### `callRpc(role, event?)`
 
-*Takes `role: DemoRole`, `event: counter.Event`.*
+*Takes `role` (`DemoRole`) and optional `event` (`counter.Event`).*
 
-- Computes `{ procedure }` as `event ? endpoints[event.type] : counter.getEndpoint`.
+- Sets `{ procedure }` to `endpoints[event.type]` when `event`, otherwise `counter.getEndpoint`.
 - Calls `publish({ ...snapshot, pending: true })`.
 - **Tries the following:**
   - Awaits `fetch(`/rpc/${procedure}`, { method: "POST", headers: { "content-type": "application/js…` (as `response`).
   - Awaits `response.json()` (as `parsed`).
   - Throws `Error` (`"Invalid RPC response"`) if `parsed` is missing or false or `parsed` is not an object or `!("ok" in parsed)` or `parsed.ok` is not a boolean.
-  - Computes `state` as `"state" in parsed ? counter.parseState(parsed.state) : undefined`.
+  - Sets `state` to `counter.parseState(parsed.state)` when `"state" in parsed`, otherwise `undefined`.
   - Throws `Error` (`"Invalid counter state"`) if `parsed.ok` and `state` is missing or false.
-  - Computes `error` as `"error" in parsed ? parsed.error : undefined`.
-  - Computes `refusal` as `error && typeof error === "object" && "code" in error && typeof error.code === "str…`.
+  - Sets `error` to `parsed.error` when `"error" in parsed`, otherwise `undefined`.
+  - Sets `refusal` to `error && typeof error === "object" && "code" in error && typeof error.code === "str…`.
   - Calls `publish({ ...snapshot, state: state ?? snapshot.state, pending: false, error: parsed.ok…`.
   **On failure:**
     - Calls `publish({ ...snapshot, pending: false, error: "Unable to reach the verified plugin API.…`.
@@ -41,7 +41,7 @@
 
 ### `subscribe(listener)`
 
-*Takes `listener: () => void`; returns `() => void`.*
+*Takes `listener` (`() => void`); returns `() => void`.*
 
 - Calls `listeners.add(listener)`.
 - **If** `initialized` is missing or false:
@@ -61,7 +61,7 @@ Returns `snapshot`.
 
 ### `selectRole(role)`
 
-*Takes `role: DemoRole`.*
+*Takes `role` (`DemoRole`).*
 
 Calls `publish({ ...snapshot, role, error: null })`.
 
@@ -69,6 +69,6 @@ Calls `publish({ ...snapshot, role, error: null })`.
 
 ### `App()`
 
-Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)` (as `{ role, state, pending, error }`), then returns `<main data-story='spec/counter/index.md, "Story: Manage verified plugin counter"' data-qu…`.
+Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)` (as `{ role, state, pending, error }`), then renders a "Everything.dev Verified Counter" `<main>` view, iterating over `ROLES`.
 
 *Source: [App.tsx:98–199](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L98-L199)*

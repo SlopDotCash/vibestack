@@ -12,15 +12,15 @@
 
 *Returns `string | undefined`.*
 
-Computes `{ GITHUB_ACTIONS, GITHUB_REPOSITORY, GI…` as `process.env`, then returns `GITHUB_WORKSPACE` if `GITHUB_ACTIONS` is "true" and `GITHUB_WORKSPACE` and `(!GITHUB_REPOSITORY || !GITHUB_WORKFLOW_REF || GITHUB_WORKFLOW_REF.startsWith(`${GITHUB_RE…`.
+Sets `{ GITHUB_ACTIONS, GITHUB_REPOSITORY, GI…` to `process.env`, then returns `GITHUB_WORKSPACE` if `GITHUB_ACTIONS` is "true" and `GITHUB_WORKSPACE` and `(!GITHUB_REPOSITORY || !GITHUB_WORKFLOW_REF || GITHUB_WORKFLOW_REF.startsWith(`${GITHUB_RE…`.
 
 *Source: [chromium.ts:14–20](../../../../packages/vibestack/src/chromium.ts#L14-L20)*
 
 ### `isWorkspaceChromium(workspace)`
 
-*Takes `workspace: string`; returns `boolean`.*
+*Takes `workspace` (`string`); returns `boolean`.*
 
-Computes `candidates` as `[ path.join(workspace, "vibestack", "chromium.ts"), path.join(workspace, "packages"…`, returns `true` if `candidates.includes(import.meta.filename)`, calls `path.relative(workspace, import.meta.filename)` (as `rel`), and returns `!rel.startsWith("..") && !path.isAbsolute(rel)`.
+Sets `candidates` to `[ path.join(workspace, "vibestack", "chromium.ts"), path.join(workspace, "packages"…`, returns `true` if `candidates.includes(import.meta.filename)`, calls `path.relative(workspace, import.meta.filename)` (as `rel`), and returns `!rel.startsWith("..") && !path.isAbsolute(rel)`.
 
 *Source: [chromium.ts:22–32](../../../../packages/vibestack/src/chromium.ts#L22-L32)*
 
@@ -29,16 +29,16 @@ Computes `candidates` as `[ path.join(workspace, "vibestack", "chromium.ts"), pa
 *Returns `{ workspace: string; directory: any; lock: any; } | undefined`.*
 
 - Calls `hostedCiWorkspace()` (as `workspace`).
-- Computes `{ GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, PL…` as `process.env`.
+- Sets `{ GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, PL…` to `process.env`.
 - Returns if `process.platform` is not "linux" or `workspace` is missing or false or `browserPath` and `!path.isAbsolute(browserPath)` or `!/^[1-9]\d*$/.test(GITHUB_RUN_ID ?? "")` or `…`.
 - Calls `path.join(workspace, ".cache", `hosted-chromium-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}`)` (as `directory`).
 - Returns `{ workspace, directory, lock: path.join(directory, "lock") }`.
 
 *Source: [chromium.ts:34–43](../../../../packages/vibestack/src/chromium.ts#L34-L43)*
 
-### `run(cwd, command, args, stdout)`
+### `run(cwd, command, args, stdout?)`
 
-*Takes `cwd: string`, `command: string`, `args: string[]`, `stdout: NodeJS.WritableStream`.*
+*Takes `cwd` (`string`), `command` (`string`), `args` (`string[]`), and optional `stdout` (`NodeJS.WritableStream`).*
 
 - Awaits `import("./run.ts")` (as `{ exec }`).
 - Awaits `exec(command, args, cwd)` (as `result`).
@@ -52,7 +52,7 @@ Computes `candidates` as `[ path.join(workspace, "vibestack", "chromium.ts"), pa
 
 Who runs `install-deps`, the arguments of Playwright's command that installs packages as root and otherwise through sudo: the check, when that needs no password; the check on this terminal, where sudo can ask for one; or the person, with the command named, when sudo can ask no one.
 
-*Takes `host: { linux: boolean; root: boolean; terminal: bool…`, `installDeps: string[]`; returns `{ by: "check"; } | { by: "terminal"; } | { by: "person"; command: string; }`.*
+*Takes `host` (`{ linux: boolean; root: boolean; terminal: boolean; passwor…`) and `installDeps` (`string[]`); returns `{ by: "check"; } | { by: "terminal"; } | { by: "person"; command: string; }`.*
 
 Returns `{ by: "check" }` if `host.linux` is missing or false or `host.root` or `host.passwordlessSudo()`, then returns `host.terminal ? { by: "terminal" } : { by: "person", command: ["sudo", ...installDeps].ma…`.
 
@@ -60,17 +60,17 @@ Returns `{ by: "check" }` if `host.linux` is missing or false or `host.root` or 
 
 ### `attached(cwd, command, args)`
 
-*Takes `cwd: string`, `command: string`, `args: string[]`.*
+*Takes `cwd` (`string`), `command` (`string`), and `args` (`string[]`).*
 
-Calls `spawn(command, args, { cwd, stdio: "inherit" })` (as `child`), computes `status` as `new Promise<number | null>((resolve, reject) => child.once("error", reject).once("c…`, and throws `Error` if `status` is not `0`.
+Calls `spawn(command, args, { cwd, stdio: "inherit" })` (as `child`), sets `status` to `new Promise<number | null>((resolve, reject) => child.once("error", reject).once("c…`, and throws `Error` if `status` is not `0`.
 
 *Source: [chromium.ts:63–67](../../../../packages/vibestack/src/chromium.ts#L63-L67)*
 
 ### `installDeps(cwd, cli)`
 
-*Takes `cwd: string`, `cli: string`.*
+*Takes `cwd` (`string`) and `cli` (`string`).*
 
-- Computes `args` as `[cli, "install-deps", "chromium"]`.
+- Sets `args` to `[cli, "install-deps", "chromium"]`.
 - Calls `depsInstaller({ linux: process.platform === "linux", root: process.getuid?.() === 0, te…` — Who runs `install-deps`, the arguments of Playwright's command that installs packages as root and otherwise through sudo: the check, when that needs no password; the check on this terminal, where sudo can ask for one; or the person, with the command named, when sudo can ask no one. (as `installer`).
 - If `installer.by` is "check", returns the result of `run(cwd, process.execPath, args)`.
 - If `installer.by` is "terminal", returns the result of `attached(cwd, process.execPath, args)`.
@@ -82,19 +82,19 @@ Calls `spawn(command, args, { cwd, stdio: "inherit" })` (as `child`), computes `
 
 *Returns `"Playwright is not installed; add \"playwright\" to devDependencies (e.g. `pnpm add -D playwright`) to install Chromium, or skip the explore stage."`.*
 
-Computes `MISSING_PLAYWRIGHT_MESSAGE` as `'Playwright is not installed; add "playwright" to devDependencies (e.g. `pnpm add -…`.
+Sets `MISSING_PLAYWRIGHT_MESSAGE` to `'Playwright is not installed; add "playwright" to devDependencies (e.g. `pnpm add -…`.
 
 *Source: [chromium.ts:82–83](../../../../packages/vibestack/src/chromium.ts#L82-L83)*
 
-### `resolvePlaywrightDir(cwd, options?)`
+### `resolvePlaywrightDir(cwd?, options?)`
 
 Locate an installed `playwright` package directory, searching `cwd` first and then beside Vibestack.
 
-*Takes `options: { searchSelf?: boolean }`; returns `string | undefined`.*
+*Takes optional `cwd` and optional `options` (`{ searchSelf?: boolean }`); returns `string | undefined`.*
 
-- Computes `bases` as `[path.join(path.resolve(cwd), "package.json")]`.
-- If `options?.searchSelf` is not `false`, calls `bases.push(import.meta.url)`.
-- **For const base of bases:**
+- Sets `bases` to `[path.join(path.resolve(cwd), "package.json")]`.
+- If `options?.searchSelf` is not `false`, appends `import.meta.url` to `bases`.
+- **For each `base` in `bases`:**
   - Tries to returns the result of `path.dirname(createRequire(base).resolve("playwright/package.json"))`; if that fails, handles it with ``.
 - Returns `undefined`.
 
@@ -102,15 +102,15 @@ Locate an installed `playwright` package directory, searching `cwd` first and th
 
 ### `loadPlaywrightChromium(pwDir)`
 
-*Takes `pwDir: string`; asynchronously returns `Promise<{ executablePath(): string; }>`.*
+*Takes `pwDir` (`string`); asynchronously returns `Promise<{ executablePath(): string; }>`.*
 
-Calls `path.join(pwDir, "index.mjs")` (as `entry`), computes `mod` as `fs.existsSync(entry) ? await import(pathToFileURL(entry).href) : await import("play…`, and returns `mod.chromium`.
+Calls `path.join(pwDir, "index.mjs")` (as `entry`), sets `mod` to `await import(pathToFileURL(entry).href)` when `fs.existsSync(entry)`, otherwise `await import("play…`, and returns `mod.chromium`.
 
 *Source: [chromium.ts:97–103](../../../../packages/vibestack/src/chromium.ts#L97-L103)*
 
 ### `playwrightBrowsersRoot(fullExecutable)`
 
-*Takes `fullExecutable: string`; returns `{ baseDir: string; revision?: string; } | undefined`.*
+*Takes `fullExecutable` (`string`); returns `{ baseDir: string; revision?: string; } | undefined`.*
 
 - **For let dir = path.dirname(fullEx…; ; dir = path.dirname(dir):**
   - Calls `/^chromium-(\d+)$/.exec(path.basename(dir))` (as `match`).
@@ -120,23 +120,23 @@ Calls `path.join(pwDir, "index.mjs")` (as `entry`), computes `mod` as `fs.exists
 
 *Source: [chromium.ts:105–112](../../../../packages/vibestack/src/chromium.ts#L105-L112)*
 
-### `chromiumVerificationFiles(mode, fullExecutable?, cwd)`
+### `chromiumVerificationFiles(mode, fullExecutable?, cwd?)`
 
-*Takes `mode: BrowserInstall`, `fullExecutable: string`; returns `string[] | undefined`.*
+*Takes `mode` (`BrowserInstall`), optional `fullExecutable` (`string`), and optional `cwd`; returns `string[] | undefined`.*
 
 - **If** `mode` is "shell":
   - Calls `findPlaywrightBrowsersJson(cwd)` (as `browsersJson`).
   - Returns `undefined` if `browsersJson` is missing or false or `!fs.existsSync(browsersJson)`.
-  - Computes `located` as `fullExecutable ? playwrightBrowsersRoot(fullExecutable) : undefined`.
-  - Computes `baseDir` as `located?.baseDir ?? (fullExecutable ? path.dirname(path.dirname(path.dirname(fullEx…`.
+  - Sets `located` to `playwrightBrowsersRoot(fullExecutable)` when `fullExecutable`, otherwise `undefined`.
+  - Sets `baseDir` to `located?.baseDir ?? (fullExecutable ? path.dirname(path.dirname(path.dirname(fullEx…`.
   - **If** `baseDir` and `fs.existsSync(baseDir)`:
     - Calls `fs.readdirSync(baseDir)` (as `entries`).
-    - Computes `preferred` as `located?.revision ? `chromium_headless_shell-${located.revision}` : undefined`.
-    - Computes `headlessDir` as `(preferred && entries.includes(preferred) ? preferred : undefined) ?? entries.filte…`.
+    - Sets `preferred` to ``chromium_headless_shell-${located.revision}`` when `located?.revision`, otherwise `undefined`.
+    - Sets `headlessDir` to `(preferred && entries.includes(preferred) ? preferred : undefined) ?? entries.filte…`.
     - **If** `headlessDir`:
       - Calls `path.join(baseDir, headlessDir)` (as `shellRoot`).
-      - Computes `candidates` as `[ path.join(shellRoot, "chrome-linux", "headless_shell"), path.join(shellRoot, "chr…`.
-      - Calls `candidates.find((candidate) => fs.existsSync(candidate))` (as `found`).
+      - Sets `candidates` to `[ path.join(shellRoot, "chrome-linux", "headless_shell"), path.join(shellRoot, "chr…`.
+      - Finds the matching item in `candidates` ((candidate) => fs.existsSync(candidate)) (as `found`).
       - Returns `[found]` if `found`.
   - Returns `undefined`.
 - Returns `undefined` if `fullExecutable` is missing or false or `!fs.existsSync(fullExecutable)`.
@@ -148,15 +148,15 @@ Calls `path.join(pwDir, "index.mjs")` (as `entry`), computes `mod` as `fs.exists
 
 ### `verificationKey(mode, files)`
 
-*Takes `mode: BrowserInstall`, `files: readonly string[]`; returns `string`.*
+*Takes `mode` (`BrowserInstall`) and `files` (`readonly string[]`); returns `string`.*
 
 Returns ``chromium-verified:${mode}:${process.platform}:${process.arch}:${os.release()}:${files.jo…`.
 
 *Source: [chromium.ts:148–150](../../../../packages/vibestack/src/chromium.ts#L148-L150)*
 
-### `isChromiumVerified(mode, cwd)`
+### `isChromiumVerified(mode, cwd?)`
 
-*Takes `mode: BrowserInstall`; asynchronously returns `Promise<boolean>`.*
+*Takes `mode` (`BrowserInstall`) and optional `cwd`; asynchronously returns `Promise<boolean>`.*
 
 Awaits `resolveChromiumPath(cwd)` (as `fullExecutable`), then returns the result of `verifiedChromiumFiles(mode, chromiumVerificationFiles(mode, fullExecutable, cwd))`.
 
@@ -164,7 +164,7 @@ Awaits `resolveChromiumPath(cwd)` (as `fullExecutable`), then returns the result
 
 ### `verifiedChromiumFiles(mode, files)`
 
-*Takes `mode: BrowserInstall`, `files: string[] | undefined`; returns `boolean`.*
+*Takes `mode` (`BrowserInstall`) and `files` (`string[] | undefined`); returns `boolean`.*
 
 Returns `false` if `files` is missing or false, returns `true` if `process.env.VIBESTACK_CHROMIUM_CACHE_HIT` is "true" or `process.env.VIBESTACK_CHROMIUM_CACHE_HIT` is "1", calls `lasting(verificationKey(mode, files), files)` (as `{ value }`), and returns `value === "ok"`.
 
@@ -172,7 +172,7 @@ Returns `false` if `files` is missing or false, returns `true` if `process.env.V
 
 ### `recordChromiumVerified(mode, files)`
 
-*Takes `mode: BrowserInstall`, `files: string[] | undefined`.*
+*Takes `mode` (`BrowserInstall`) and `files` (`string[] | undefined`).*
 
 Returns if `files` is missing or false, calls `lasting(verificationKey(mode, files), files)` (as `{ keep }`), and calls `keep("ok")`.
 
@@ -180,17 +180,17 @@ Returns if `files` is missing or false, calls `lasting(verificationKey(mode, fil
 
 ### `probeChromium(mode, cwd, playwright)`
 
-*Takes `mode: BrowserInstall`, `cwd: string`, `playwright: string`.*
+*Takes `mode` (`BrowserInstall`), `cwd` (`string`), and `playwright` (`string`).*
 
 Awaits `run(cwd, process.execPath, ["--input-type=module", "-e", ` const { chromium } = await i…`.
 
 *Source: [chromium.ts:172–182](../../../../packages/vibestack/src/chromium.ts#L172-L182)*
 
-### `checkChromiumReady(mode, cwd)`
+### `checkChromiumReady(mode, cwd?)`
 
 Checks whether the requested Chromium binary is already installed and launchable without re-running `playwright install`.
 
-*Takes `mode: BrowserInstall`; asynchronously returns `Promise<boolean>`.*
+*Takes `mode` (`BrowserInstall`) and optional `cwd`; asynchronously returns `Promise<boolean>`.*
 
 - Calls `resolvePlaywrightDir(cwd)` — Locate an installed `playwright` package directory, searching `cwd` first and then beside Vibestack. (as `playwright`).
 - Returns `false` if `playwright` is missing or false.
@@ -207,11 +207,11 @@ Checks whether the requested Chromium binary is already installed and launchable
 
 *Source: [chromium.ts:185–199](../../../../packages/vibestack/src/chromium.ts#L185-L199)*
 
-### `installChromium(mode, cwd, options?)`
+### `installChromium(mode, cwd?, options?)`
 
 Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` look for, and the system libraries it fails to launch without.
 
-*Takes `mode: BrowserInstall`, `options: { resolvePlaywright?: (dir: string) => string |…`.*
+*Takes `mode` (`BrowserInstall`), optional `cwd`, and optional `options` (`{ resolvePlaywright?: (dir: string) => string | undefined }`).*
 
 - Calls `(options?.resolvePlaywright ?? resolvePlaywrightDir)(cwd)` (as `playwright`).
 - Throws `Error` (`MISSING_PLAYWRIGHT_MESSAGE`) if `playwright` is missing or false.
@@ -220,13 +220,13 @@ Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` 
 - Calls `chromiumVerificationFiles(mode, fullExecutable, cwd)` (as `existingFiles`).
 - Returns if `verifiedChromiumFiles(mode, existingFiles)`.
 - **If** `existingFiles` is missing or false:
-  - Computes `flags` as `mode === "full" ? ["--no-shell"] : mode === "shell" ? ["--only-shell"] : []`.
+  - Sets `flags` to `["--no-shell"]` when `mode` is "full", otherwise `mode === "shell" ? ["--only-shell"] : []`.
   - Awaits `run(cwd, process.execPath, [cli, "install", "chromium", ...flags])`.
 - **Tries the following:**
   - Awaits `probeChromium(mode, cwd, playwright)`.
   **On failure:**
     - **If** `existingFiles`:
-      - Computes `flags` as `mode === "full" ? ["--no-shell"] : mode === "shell" ? ["--only-shell"] : []`.
+      - Sets `flags` to `["--no-shell"]` when `mode` is "full", otherwise `mode === "shell" ? ["--only-shell"] : []`.
       - Awaits `run(cwd, process.execPath, [cli, "install", "chromium", ...flags])`.
     - Awaits `installDeps(cwd, cli)`.
     - Awaits `probeChromium(mode, cwd, playwright)`.
@@ -246,19 +246,19 @@ Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` 
 
 *Source: [chromium.ts:229–235](../../../../packages/vibestack/src/chromium.ts#L229-L235)*
 
-### `findPlaywrightBrowsersJson(cwd, pwDir)`
+### `findPlaywrightBrowsersJson(cwd?, pwDir?)`
 
-*Takes `pwDir: string | undefined`; returns `string | undefined`.*
+*Takes optional `cwd` and optional `pwDir` (`string | undefined`); returns `string | undefined`.*
 
 - **Tries the following:**
-  - Computes `coreEntry` as `undefined`.
+  - Sets `coreEntry` to `undefined`.
   - **If** `pwDir`:
     - Tries to updates `coreEntry = createRequire(path.join(pwDir, "package.json")).resolve("pl…`; if that fails, handles it with ``.
   - **If** `coreEntry` is missing or false:
-    - **For const base of [path.join(path.resolve(cwd), "package.json"), im…:**
+    - **For each `base` in `[path.join(path.resolve(cwd), "package.json"), import.meta.…`:**
       - **Tries the following:**
         - Updates `coreEntry = createRequire(base).resolve("playwright-core")`.
-        - Reads `break;`.
+        - Exits the loop.
         **On failure:** handles it with ``.
   - Returns `undefined` if `coreEntry` is missing or false.
   - **For let dir = path.dirname(coreEn…; ; dir = path.dirname(dir):**
@@ -271,16 +271,16 @@ Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` 
 
 *Source: [chromium.ts:237–263](../../../../packages/vibestack/src/chromium.ts#L237-L263)*
 
-### `chromiumPath(cwd, resolvePlaywright)`
+### `chromiumPath(cwd?, resolvePlaywright?)`
 
-*Takes `resolvePlaywright: (dir: string) => string | undefined`; asynchronously returns `Promise<string | undefined>`.*
+*Takes optional `cwd` and optional `resolvePlaywright` (`(dir: string) => string | undefined`); asynchronously returns `Promise<string | undefined>`.*
 
 - Calls `resolvePlaywright(cwd)` (as `pwDir`).
 - Returns `undefined` if `pwDir` is missing or false.
 - Calls `findPlaywrightBrowsersJson(cwd, pwDir)` (as `browsersJson`).
 - **If** `browsersJson`:
-  - Computes `rawBrowsersPath` as `process.env.PLAYWRIGHT_BROWSERS_PATH ?? ""`.
-  - Computes `resolvedBrowsersPath` as `rawBrowsersPath && rawBrowsersPath !== "0" ? path.resolve(cwd, rawBrowsersPath) : r…`.
+  - Sets `rawBrowsersPath` to `process.env.PLAYWRIGHT_BROWSERS_PATH ?? ""`.
+  - Sets `resolvedBrowsersPath` to `path.resolve(cwd, rawBrowsersPath)` when `rawBrowsersPath` and `rawBrowsersPath` is not "0", otherwise `r…`.
   - Calls `JSON.stringify([ stamp([browsersJson]), resolvedBrowsersPath, os.homedir(), process.env…` (as `keyStamp`).
   - Calls `lasting(`playwright-chromium ${browsersJson}`, [browsersJson], keyStamp)` (as `{ value, keep }`).
   - Returns `value` if `value`.
@@ -291,9 +291,9 @@ Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` 
 
 *Source: [chromium.ts:265–293](../../../../packages/vibestack/src/chromium.ts#L265-L293)*
 
-### `resolveChromiumPath(cwd, options?)`
+### `resolveChromiumPath(cwd?, options?)`
 
-*Takes `options: { resolvePlaywright?: (dir: string) => string |…`; asynchronously returns `Promise<string | undefined>`.*
+*Takes optional `cwd` and optional `options` (`{ resolvePlaywright?: (dir: string) => string | undefined }`); asynchronously returns `Promise<string | undefined>`.*
 
 - Tries to returns the result of `chromiumPath(cwd, options?.resolvePlaywright ?? resolvePlaywrightDir)`; if that fails, returns `undefined`.
 
@@ -301,7 +301,7 @@ Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` 
 
 ### `readinessPath(directory, executable)`
 
-*Takes `directory: string`, `executable: string`; returns `string`.*
+*Takes `directory` (`string`) and `executable` (`string`); returns `string`.*
 
 Calls `createHash("sha256").update(executable).digest("hex")` (as `registry`), then returns the result of `path.join(directory, `full-ready-${registry}`)`.
 
@@ -309,7 +309,7 @@ Calls `createHash("sha256").update(executable).digest("hex")` (as `registry`), t
 
 ### `fullReady(ready, executable)`
 
-*Takes `ready: string`, `executable: string`; returns `boolean`.*
+*Takes `ready` (`string`) and `executable` (`string`); returns `boolean`.*
 
 Returns `fs.existsSync(executable) && fs.lstatSync(ready, { throwIfNoEntry: false })?.isDirectory(…`.
 

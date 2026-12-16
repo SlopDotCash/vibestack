@@ -16,13 +16,13 @@
 
 *Returns `readonly ["background", "foreground", "card", "card-foreground", "popover", "popover-foreground", "primary", "primary-foreground", "secondary", "secondary-foreground", "muted", "m…`.*
 
-Computes `colorNames` as `[ "background", "foreground", "card", "card-foreground", "popover", "popover-foregr…`.
+Sets `colorNames` to `[ "background", "foreground", "card", "card-foreground", "popover", "popover-foregr…`.
 
 *Source: [tokens.ts:1–5](../../../../../packages/vibestack/src/design/tokens.ts#L1-L5)*
 
 ### `tokenPath(pattern)`
 
-*Takes `pattern: string`; returns `RegExp`.*
+*Takes `pattern` (`string`); returns `RegExp`.*
 
 Returns `new RegExp(`^${pattern.replaceAll(".", "\\.").replace("*", "[a-z][a-z0-9-]*").replace("#"…`.
 
@@ -38,7 +38,7 @@ Calls `kinds.map(([pattern, kind]) => ({ path: tokenPath(pattern), kind }))` (as
 
 ### `kindOf(path)`
 
-*Takes `path: string`; returns `[RegExp, string] | undefined`.*
+*Takes `path` (`string`); returns `[RegExp, string] | undefined`.*
 
 Returns `tokenKinds.find((entry) => entry.path.test(path))?.kind`.
 
@@ -66,21 +66,21 @@ Tailwind v4's default palette (tailwindcss 4.3 theme.css): the colors of `bg-red
 
 *Returns `"slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|mauve|olive|mist|taupe"`.*
 
-Computes `palette` as `"slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan…`.
+Sets `palette` to `"slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan…`.
 
 *Source: [tokens.ts:77](../../../../../packages/vibestack/src/design/tokens.ts#L77)*
 
 ### `isRecord(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Source: [tokens.ts:96](../../../../../packages/vibestack/src/design/tokens.ts#L96)*
 
-### `leaves(value, path)`
+### `leaves(value, path?)`
 
-*Takes `path: string`; returns `[string, unknown][]`.*
+*Takes `value` and optional `path` (`string`); returns `[string, unknown][]`.*
 
 Returns `isRecord(value) ? Object.entries(value).flatMap(([key, each]) => leaves(each, path ? `${p…`.
 
@@ -90,12 +90,12 @@ Returns `isRecord(value) ? Object.entries(value).flatMap(([key, each]) => leaves
 
 `input` as tokens: every leaf a known path holding a valid value, nothing missing. Throws with every problem.
 
-*Returns `Tokens`.*
+*Takes `input`; returns `Tokens`.*
 
 - Calls `leaves(input)` (as `found`).
-- Computes `holes` as `(value: unknown, path: string): [string, unknown][] => !isRecord(value) ? [] : Obje…`.
-- Computes `group` as `(path: string) => { const value = path.split(".").reduce<unknown>((at, key) => isRe…`.
-- Computes `names` as `(path: string) => Object.keys(group(path))`.
+- Sets `holes` to `[]` when `(value: unknown, path: string): [string, unknown][] => !isRecord(value)`, otherwise `Obje…`.
+- Sets `group` to `(path: string) => { const value = path.split(".").reduce<unknown>((at, key) => isRe…`.
+- Sets `names` to `(path: string) => Object.keys(group(path))`.
 - Calls `found.concat(holes(input, "").filter(([path]) => path && !(tokenGroups.some((pattern) =…` (as `problems`).
 - Throws `Error` (`problems.join("\n")`) if `problems.length`.
 - Calls `structuredClone(input)` (as `given`).
@@ -105,21 +105,21 @@ Returns `isRecord(value) ? Object.entries(value).flatMap(([key, each]) => leaves
 
 ### `linear(color)`
 
-*Takes `color: string`; returns `[number, number, number]`.*
+*Takes `color` (`string`); returns `[number, number, number]`.*
 
 - Calls `color.slice(6, -1).split(" ").map(Number)` (as `[L, C, H]`).
-- Computes `a` as `C * Math.cos((H * Math.PI) / 180)`.
-- Computes `b` as `C * Math.sin((H * Math.PI) / 180)`.
-- Computes `l` as `(L + 0.3963377774 * a + 0.2158037573 * b) ** 3`.
-- Computes `m` as `(L - 0.1055613458 * a - 0.0638541728 * b) ** 3`.
-- Computes `s` as `(L - 0.0894841775 * a - 1.291485548 * b) ** 3`.
+- Sets `a` to `C * Math.cos((H * Math.PI) / 180)`.
+- Sets `b` to `C * Math.sin((H * Math.PI) / 180)`.
+- Sets `l` to `(L + 0.3963377774 * a + 0.2158037573 * b) ** 3`.
+- Sets `m` to `(L - 0.1055613458 * a - 0.0638541728 * b) ** 3`.
+- Sets `s` to `(L - 0.0894841775 * a - 1.291485548 * b) ** 3`.
 - Returns the result of `[ 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574…`.
 
 *Source: [tokens.ts:131–142](../../../../../packages/vibestack/src/design/tokens.ts#L131-L142)*
 
 ### `luminance(color)`
 
-*Takes `color: string`; returns `number`.*
+*Takes `color` (`string`); returns `number`.*
 
 Calls `linear(color)` (as `[r, g, b]`), then returns `0.2126 * r + 0.7152 * g + 0.0722 * b`.
 
@@ -129,7 +129,7 @@ Calls `linear(color)` (as `[r, g, b]`), then returns `0.2126 * r + 0.7152 * g + 
 
 WCAG 2 contrast ratio of two oklch colors.
 
-*Takes `one: string`, `other: string`; returns `number`.*
+*Takes `one` (`string`) and `other` (`string`); returns `number`.*
 
 Calls `[luminance(one), luminance(other)].sort((x, y) => x - y)` (as `[dark, light]`), then returns `(light + 0.05) / (dark + 0.05)`.
 
@@ -149,7 +149,7 @@ Calls `(["input", "ring"] as const).flatMap((name): [ColorName, ColorName][] => 
 
 Every pair below WCAG AA, in both themes: 4.5:1 for text, 3:1 for a boundary.
 
-*Takes `tokens: Tokens`; returns `string[]`.*
+*Takes `tokens` (`Tokens`); returns `string[]`.*
 
 Returns the result of `(["light", "dark"] as const).flatMap((theme) => ([[contrastPairs, 4.5], [boundaryPairs,…`.
 
@@ -159,11 +159,11 @@ Returns the result of `(["light", "dark"] as const).flatMap((theme) => ([[contra
 
 Validates changes (shape, existing path, value, AA contrast); returns the new tokens and a before/after diff, or throws.
 
-*Takes `tokens: Tokens`; returns `{ tokens: Tokens; diff: string; }`.*
+*Takes `tokens` (`Tokens`) and `input`; returns `{ tokens: Tokens; diff: string; }`.*
 
 - Throws `Error` if `!Array.isArray(input)`.
 - Calls `structuredClone(tokens)` (as `next`).
-- Computes `current` as `new Map(leaves(tokens))`.
+- Sets `current` to `new Map(leaves(tokens))`.
 - Calls `input.map((change: unknown, index) => { const fields = isRecord(change) ? Object.keys(c…` (as `diff`).
 - Calls `parseTokens(next)` — `input` as tokens: every leaf a known path holding a valid value, nothing missing. Throws with every problem. (as `result`).
 - Calls `contrastIssues(result)` — Every pair below WCAG AA, in both themes: 4.5:1 for text, 3:1 for a boundary. (as `issues`).

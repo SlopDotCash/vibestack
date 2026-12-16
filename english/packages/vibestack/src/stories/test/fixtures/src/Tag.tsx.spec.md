@@ -14,10 +14,10 @@ Calls `cva("tag", { variants: { size: { sm: "s", md: "m", lg: "l" }, tone: { qui
 
 *Source: [Tag.tsx:4–7](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L4-L7)*
 
-### `Tag({ translate, size, tone, classN…)`
+### `Tag(translate, size, tone, className, props)`
 
-*Takes `{ translate, size, tone, classN…: TagProps`.*
+*Accepts props `translate`, `size`, `tone`, `className`, and `props`.*
 
-Returns `<span translate={translate} className={tagVariants({ size, tone, className })} {...props}…`.
+Renders a `<span>` view.
 
 *Source: [Tag.tsx:11–13](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L11-L13)*

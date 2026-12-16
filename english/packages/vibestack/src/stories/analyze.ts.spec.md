@@ -29,7 +29,7 @@ Calls `Symbol("dynamic")` (as `dynamic`).
 
 The package a directory belongs to: the nearest `package.json` above it.
 
-*Takes `dir: string`, `observe: (file: string) => void`; returns `{ name: string; dir: string; }`.*
+*Takes `dir` (`string`) and optional `observe` (`(file: string) => void`); returns `{ name: string; dir: string; }`.*
 
 Builds path from `dir` / `"package.json"` (as `file`), calls `observe?.(file)`, returns `{ name: JSON.parse(readFileSync(file, "utf8")).name ?? basename(dir), dir }` if `existsSync(file)`, and returns `dirname(dir) === dir ? { name: basename(dir), dir } : packageOf(dirname(dir), observe)`.
 
@@ -37,15 +37,15 @@ Builds path from `dir` / `"package.json"` (as `file`), calls `observe?.(file)`, 
 
 ### `componentSpec(own, observe?)`
 
-*Takes `own: string`, `observe: (file: string) => void`; returns `{ root?: string; specDir: string; }`.*
+*Takes `own` (`string`) and optional `observe` (`(file: string) => void`); returns `{ root?: string; specDir: string; }`.*
 
-- **For const dir of ancestors(own):**
+- **For each `dir` in `ancestors(own)`:**
   - Builds path from `dir` / `"package.json"` (as `manifest`).
   - Builds path from `dir` / `"vibestack.json"` (as `config`).
-  - If `!existsSync(manifest)` and `!existsSync(config)` and `!existsSync(join(dir, "spec"))`, reads `continue;`.
+  - If `!existsSync(manifest)` and `!existsSync(config)` and `!existsSync(join(dir, "spec"))`, skips to the next iteration.
   - Calls `observe?.(manifest)`.
   - Calls `observe?.(config)`.
-  - Computes `specDir` as `loadConfig(dir).spec.dir`.
+  - Sets `specDir` to `loadConfig(dir).spec.dir`.
   - Returns `{ root: dir, specDir }` if `existsSync(join(dir, specDir))` or `existsSync(config)`.
 - Returns `{ specDir: "spec" }`.
 
@@ -55,27 +55,27 @@ Builds path from `dir` / `"package.json"` (as `file`), calls `observe?.(file)`, 
 
 The generated module of `spec`: in the component's own package, or, for a shared package such as a component library, in the spec's owner, else the root's (SPEC.md, "One spec tree").
 
-*Takes `abs: string`, `spec: string`, `observe: (file: string) => void`, `ownDir: string`; returns `string | undefined`.*
+*Takes `abs` (`string`), `spec` (`string`), optional `observe` (`(file: string) => void`), and optional `ownDir` (`string`); returns `string | undefined`.*
 
-- Computes `own` as `ownDir ?? packageOf(dirname(abs)).dir`.
+- Sets `own` to `ownDir ?? packageOf(dirname(abs)).dir`.
 - Calls `componentSpec(own, observe)` (as `{ root, specDir }`).
 - Updates `spec = spec.replace(/^\.\//, "")`.
-- Returns `undefined` if `!spec.startsWith(specDir + "/")` or `!spec.endsWith(".md")`.
-- Computes `name` as `undefined`.
+- Returns `undefined` if `spec` does not start with `specDir + "/"` or `spec` does not end with `".md"`.
+- Sets `name` to `undefined`.
 - Tries to updates `name = specName(spec, specDir) + ".ts"`; if that fails, returns `undefined`.
 - **If** `root`:
   - Builds path from `root` / `spec` (as `source`).
   - Calls `observe?.(source)`.
   - Returns `undefined` if `!statSync(source, { throwIfNoEntry: false })?.isFile()` or `isExcludedSpecPath(spec, loadConfig(root).spec)`.
-- Computes `dir` as `root && owner(root, spec, observe)`.
-- Computes `candidates` as `[join(own, "gen", name), ...(root && dir ? [join(root, dir, "gen", name)] : []), ..…`.
-- Returns the result of `candidates.find((file) => { observe?.(file); return existsSync(file); })`.
+- Sets `dir` to `root && owner(root, spec, observe)`.
+- Sets `candidates` to `[join(own, "gen", name), ...(root && dir ? [join(root, dir, "gen", name)] : []), ..…`.
+- Finds the matching item in `candidates` ((file) => { observe?.(file); return existsSync(file); }).
 
 *Source: [analyze.ts:92–110](../../../../../packages/vibestack/src/stories/analyze.ts#L92-L110)*
 
 ### `ancestors(dir)`
 
-*Takes `dir: string`; returns `string[]`.*
+*Takes `dir` (`string`); returns `string[]`.*
 
 Returns `dirname(dir) === dir ? [dir] : [dir, ...ancestors(dirname(dir))]`.
 
@@ -83,7 +83,7 @@ Returns `dirname(dir) === dir ? [dir] : [dir, ...ancestors(dirname(dir))]`.
 
 ### `modelTags(text)`
 
-*Takes `text: string`; returns `string[]`.*
+*Takes `text` (`string`); returns `string[]`.*
 
 Returns `[...new Set([...text.matchAll(/@model\s+(\S+)/g)].map((m) => m[1]))]`.
 
@@ -91,7 +91,7 @@ Returns `[...new Set([...text.matchAll(/@model\s+(\S+)/g)].map((m) => m[1]))]`.
 
 ### `isComponentSource(file)`
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
 Returns `file.endsWith(".tsx") && !skippedSource.test(file)`.
 
@@ -101,7 +101,7 @@ Returns `file.endsWith(".tsx") && !skippedSource.test(file)`.
 
 The component files the globs name, sorted: never tests, stories, metadata or anything installed.
 
-*Takes `root: string`, `globs: string[]`; returns `string[]`.*
+*Takes `root` (`string`) and `globs` (`string[]`); returns `string[]`.*
 
 Returns the result of `globSync(globs, { cwd: root, exclude: EXCLUDED_DIRS }).map((file) => file.replaceAll("\…`.
 
@@ -111,7 +111,7 @@ Returns the result of `globSync(globs, { cwd: root, exclude: EXCLUDED_DIRS }).ma
 
 Plain order of text, the same on every machine.
 
-*Takes `a: string`, `b: string`; returns `number`.*
+*Takes `a` (`string`) and `b` (`string`); returns `number`.*
 
 Returns `Number(a > b) - Number(a < b)`.
 
@@ -121,7 +121,7 @@ Returns `Number(a > b) - Number(a < b)`.
 
 Where `<name>.meta.ts(x)` or `<name>.stories.ts(x)` would stand beside a component.
 
-*Takes `abs: string`, `name: string`, `kind: "meta" | "stories"`; returns `any[]`.*
+*Takes `abs` (`string`), `name` (`string`), and `kind` (`"meta" | "stories"`); returns `any[]`.*
 
 Returns the result of `["tsx", "ts"].map((ext) => join(dirname(abs), `${name}.${kind}.${ext}`))`.
 
@@ -131,34 +131,34 @@ Returns the result of `["tsx", "ts"].map((ext) => join(dirname(abs), `${name}.${
 
 The files beside a component that change its stories, present or not: metadata, hand-written stories, its model.
 
-*Takes `abs: string`, `names: string[]`, `sourceText: string`; returns `string[]`.*
+*Takes `abs` (`string`), `names` (`string[]`), and optional `sourceText` (`string`); returns `string[]`.*
 
-Computes `content` as `sourceText ?? (existsSync(abs) ? readFileSync(abs, "utf8") : undefined)`, computes `models` as `content ? [...new Set(modelTags(content).flatMap((spec) => { const file = modelFile…`, and returns `[...names.flatMap((name) => [...sibling(abs, name, "meta"), ...sibling(abs, name, "storie…`.
+Sets `content` to `sourceText ?? (existsSync(abs) ? readFileSync(abs, "utf8") : undefined)`, sets `models` to `content ? [...new Set(modelTags(content).flatMap((spec) => { const file = modelFile…`, and returns `[...names.flatMap((name) => [...sibling(abs, name, "meta"), ...sibling(abs, name, "storie…`.
 
 *Source: [analyze.ts:131–138](../../../../../packages/vibestack/src/stories/analyze.ts#L131-L138)*
 
 ### `programs(root, configs, configLookups)`
 
-*Takes `root: string`, `configs: Map<string, string | undefined>`, `configLookups: Lookup[]`; returns `(files: string[], reset: boolean, readSource?: (file: string) => string | undefined, valid?: (lookup: Lookup) => boolean) => { program: any; imports: Map<string, Imports>; }`.*
+*Takes `root` (`string`), `configs` (`Map<string, string | undefined>`), and `configLookups` (`Lookup[]`); returns `(files: string[], reset: boolean, readSource?: (file: string) => string | undefined, valid?: (lookup: Lookup) => boolean) => { program: any; imports: Map<string, Imports>; }`.*
 
 - Calls `tsApi()` (as `ts`).
-- Computes `rel` as `(file: string) => relative(root, file).replaceAll("\\", "/")`.
-- Computes `fail` as `(problem: TS.Diagnostic) => { throw new Error(ts.flattenDiagnosticMessageText(probl…`.
-- Computes `given` as `ts.getParsedCommandLineOfConfigFile(join(root, "tsconfig.json"), {}, { ...ts.sys, o…`.
-- Computes `options` as `{ ...given, jsx: given.jsx ?? ts.JsxEmit.ReactJSX, noEmit: true, skipLibCheck: true…`.
+- Sets `rel` to `(file: string) => relative(root, file).replaceAll("\\", "/")`.
+- Sets `fail` to `(problem: TS.Diagnostic) => { throw new Error(ts.flattenDiagnosticMessageText(probl…`.
+- Sets `given` to `ts.getParsedCommandLineOfConfigFile(join(root, "tsconfig.json"), {}, { ...ts.sys, o…`.
+- Sets `options` to `{ ...given, jsx: given.jsx ?? ts.JsxEmit.ReactJSX, noEmit: true, skipLibCheck: true…`.
 - Calls `ts.createCompilerHost(options, true)` (as `host`).
-- Computes `parse` as `host.getSourceFile`.
-- Computes `parsed` as `new Map<string, { stamp: string; file: TS.SourceFile | undefined }>()`.
+- Sets `parse` to `host.getSourceFile`.
+- Sets `parsed` to `new Map<string, { stamp: string; file: TS.SourceFile | undefined }>()`.
 - Updates `host.getSourceFile = (name, ...rest) => { const stat = statSync(name, { bigint: …`.
-- Computes `imports` as `new Map<string, Imports>()`.
-- Computes `installed` as `(file: string) => /(^|[\\/])node_modules([\\/]|$)/.test(file)`.
-- Computes `links` as `new Map<string, string | undefined>()`.
+- Sets `imports` to `new Map<string, Imports>()`.
+- Sets `installed` to `(file: string) => /(^|[\\/])node_modules([\\/]|$)/.test(file)`.
+- Sets `links` to `new Map<string, string | undefined>()`.
 - Calls `ts.createModuleResolutionCache(host.getCurrentDirectory(), host.getCanonicalFileName, o…` (as `moduleCache`).
-- Computes `projectModuleCache` as `new Map<string, { result: TS.ResolvedModuleWithFailedLookupLocations; deps: string[…`.
-- Computes `activeValid` as `undefined`.
-- Computes `activeRead` as `undefined`.
+- Sets `projectModuleCache` to `new Map<string, { result: TS.ResolvedModuleWithFailedLookupLocations; deps: string[…`.
+- Sets `activeValid` to `undefined`.
+- Sets `activeRead` to `undefined`.
 - Updates `host.resolveModuleNameLiterals = (literals, from, redirected, options, source) => { const de…`.
-- Computes `last` as `undefined`.
+- Sets `last` to `undefined`.
 - Updates `activeRead = readSource`.
 - Updates `activeValid = valid`.
 - **If** `reset` or `valid` is missing or false:
@@ -175,7 +175,7 @@ Computes `content` as `sourceText ?? (existsSync(abs) ? readFileSync(abs, "utf8"
 
 ### `key(ts, name)`
 
-*Takes `ts: typeof TS`, `name: TS.PropertyName`.*
+*Takes `ts` (`typeof TS`) and `name` (`TS.PropertyName`).*
 
 Returns `ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name) ? name…`.
 
@@ -183,15 +183,15 @@ Returns `ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLi
 
 ### `declared(ts, file, name)`
 
-*Takes `ts: typeof TS`, `file: TS.SourceFile`, `name: string`.*
+*Takes `ts` (`typeof TS`), `file` (`TS.SourceFile`), and `name` (`string`).*
 
-Returns the result of `file.statements.flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.decla…`.
+Finds the matching item in `file.statements.flatMap((s) => (ts.isVariableStatement(s) ? [...s.declarationList.declarations] : []))` ((d) => d.name.getText() === name).
 
 *Source: [analyze.ts:301–302](../../../../../packages/vibestack/src/stories/analyze.ts#L301-L302)*
 
 ### `exported(ts, s)`
 
-*Takes `ts: typeof TS`, `s: TS.Statement`.*
+*Takes `ts` (`typeof TS`) and `s` (`TS.Statement`).*
 
 Returns `ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts.SyntaxKind.Export…`.
 
@@ -199,7 +199,7 @@ Returns `ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts
 
 ### `bare(ts, node)`
 
-*Takes `ts: typeof TS`, `node: TS.Expression`; returns `TS.Expression`.*
+*Takes `ts` (`typeof TS`) and `node` (`TS.Expression`); returns `TS.Expression`.*
 
 - **For ts.isParenthesizedExpression(node) || ts.isAsExpression(nod…:**
   - Updates `node = node.expression`.
@@ -207,9 +207,9 @@ Returns `ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts
 
 *Source: [analyze.ts:305–308](../../../../../packages/vibestack/src/stories/analyze.ts#L305-L308)*
 
-### `literal(ts, given, seen)`
+### `literal(ts, given, seen?)`
 
-*Takes `ts: typeof TS`, `given: TS.Expression | undefined`, `seen: Set<TS.Node>`.*
+*Takes `ts` (`typeof TS`), `given` (`TS.Expression | undefined`), and optional `seen` (`Set<TS.Node>`).*
 
 - Returns `undefined` if `given` is missing or false.
 - Calls `bare(ts, given)` (as `node`).
@@ -234,7 +234,7 @@ Returns `ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts
   - Removes `node` from `seen`.
   - Returns `result`.
 - Returns `dynamic` if `!ts.isIdentifier(node)`.
-- Computes `named` as `declared(ts, node.getSourceFile(), node.text)?.initializer`.
+- Sets `named` to `declared(ts, node.getSourceFile(), node.text)?.initializer`.
 - Returns `node.text === "undefined" ? undefined : dynamic` if `named` is missing or false.
 - Calls `seen.add(node)`.
 - Calls `literal(ts, named, seen)` (as `resolved`).
@@ -245,7 +245,7 @@ Returns `ts.canHaveModifiers(s) && ts.getModifiers(s)?.some((m) => m.kind === ts
 
 ### `record(value)`
 
-*Returns `Values`.*
+*Takes `value`; returns `Values`.*
 
 Returns `value && typeof value === "object" && !Array.isArray(value) ? (value as Values) : {}`.
 
@@ -253,7 +253,7 @@ Returns `value && typeof value === "object" && !Array.isArray(value) ? (value as
 
 ### `records(value)`
 
-*Returns `{ [k: string]: Values; }`.*
+*Takes `value`; returns `{ [k: string]: Values; }`.*
 
 Returns the result of `Object.fromEntries(Object.entries(record(value)).map(([name, v]) => [name, record(v)]))`.
 
@@ -261,38 +261,38 @@ Returns the result of `Object.fromEntries(Object.entries(record(value)).map(([na
 
 ### `readMeta(ts, checker, file)`
 
-*Takes `ts: typeof TS`, `checker: TS.TypeChecker`, `file: TS.SourceFile`; returns `Meta | undefined`.*
+*Takes `ts` (`typeof TS`), `checker` (`TS.TypeChecker`), and `file` (`TS.SourceFile`); returns `Meta | undefined`.*
 
-- Computes `node` as `declared(ts, file, "meta")?.initializer`.
-- Computes `object` as `node && bare(ts, node)`.
+- Sets `node` to `declared(ts, file, "meta")?.initializer`.
+- Sets `object` to `node && bare(ts, node)`.
 - Returns `undefined` if `object` is missing or false or `!ts.isObjectLiteralExpression(object)`.
 - Calls `record(literal(ts, object))` (as `meta`).
-- Calls `object.properties.find((p) => p.name && key(ts, p.name) === "schema")` (as `schema`).
-- Computes `covered` as `schema && checker.getTypeAtLocation(schema).getProperty("Type")`.
+- Finds the matching item in `object.properties` ((p) => p.name && key(ts, p.name) === "schema") (as `schema`).
+- Sets `covered` to `schema && checker.getTypeAtLocation(schema).getProperty("Type")`.
 - Returns `{ file: file.fileName, args: record(meta.args), examples: records(meta.examples), states:…`.
 
 *Source: [analyze.ts:355–374](../../../../../packages/vibestack/src/stories/analyze.ts#L355-L374)*
 
 ### `readManual(ts, built, file)`
 
-*Takes `ts: typeof TS`, `built: TS.Program`, `file: string`; returns `Manual`.*
+*Takes `ts` (`typeof TS`), `built` (`TS.Program`), and `file` (`string`); returns `Manual`.*
 
-Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, readFileSync(file, "utf8"), …`, calls `record(literal(ts, source.statements.find(ts.isExportAssignment)?.expression))` (as `main`), calls `source.statements.flatMap((s) => (!exported(ts, s) ? [] : ts.isVariableStatement(s) ? s…` (as `names`), and returns `{ file, id: typeof main.id === "string" ? main.id : undefined, title: typeof main.title =…`.
+Sets `source` to `built.getSourceFile(file) ?? ts.createSourceFile(file, readFileSync(file, "utf8"), …`, calls `record(literal(ts, source.statements.find(ts.isExportAssignment)?.expression))` (as `main`), calls `source.statements.flatMap((s) => (!exported(ts, s) ? [] : ts.isVariableStatement(s) ? s…` (as `names`), and returns `{ file, id: typeof main.id === "string" ? main.id : undefined, title: typeof main.title =…`.
 
 *Source: [analyze.ts:376–381](../../../../../packages/vibestack/src/stories/analyze.ts#L376-L381)*
 
 ### `readModel(ts, checker, file, spec)`
 
-*Takes `ts: typeof TS`, `checker: TS.TypeChecker`, `file: TS.SourceFile`, `spec: string`; returns `{ model: Model; state: TS.Type; } | undefined`.*
+*Takes `ts` (`typeof TS`), `checker` (`TS.TypeChecker`), `file` (`TS.SourceFile`), and `spec` (`string`); returns `{ model: Model; state: TS.Type; } | undefined`.*
 
 - Calls `checker.getSymbolAtLocation(file)` (as `namespace`).
 - Returns if `namespace` is missing or false.
-- Computes `exports` as `new Map(checker.getExportsOfModule(namespace).map((s) => [s.name, s]))`.
+- Sets `exports` to `new Map(checker.getExportsOfModule(namespace).map((s) => [s.name, s]))`.
 - Calls `exports.get("initial")` (as `initial`).
 - Calls `exports.get("Event")` (as `event`).
 - Returns `undefined` if `initial` is missing or false.
 - Calls `checker.getTypeOfSymbol(initial)` (as `state`).
-- Computes `events` as `event ? checker.getDeclaredTypeOfSymbol(event) : undefined`.
+- Sets `events` to `checker.getDeclaredTypeOfSymbol(event)` when `event`, otherwise `undefined`.
 - Calls `(events?.isUnion() ? events.types : events ? [events] : []).flatMap((t) => { const tag …` (as `names`).
 - Returns `{ model: { spec, module: basename(file.fileName, ".ts"), state: checker.typeToString(stat…`.
 
@@ -300,11 +300,11 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 
 ### `shape(ts, checker, type, text)`
 
-*Takes `ts: typeof TS`, `checker: TS.TypeChecker`, `type: TS.Type`, `text: string`; returns `Pick<Prop, "kind" | "options">`.*
+*Takes `ts` (`typeof TS`), `checker` (`TS.TypeChecker`), `type` (`TS.Type`), and `text` (`string`); returns `Pick<Prop, "kind" | "options">`.*
 
 - Calls `checker.getNonNullableType(type)` (as `whole`).
-- Computes `parts` as `whole.isUnion() ? whole.types : [whole]`.
-- Computes `all` as `(flags: TS.TypeFlags) => parts.every((t) => t.flags & flags)`.
+- Sets `parts` to `whole.types` when `whole.isUnion()`, otherwise `[whole]`.
+- Sets `all` to `(flags: TS.TypeFlags) => parts.every((t) => t.flags & flags)`.
 - Returns `{ kind: "unknown" }` if `type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)`.
 - Returns `{ kind: "function" }` if `whole.getCallSignatures().length`.
 - Returns `{ kind: "array" }` if `checker.isArrayType(whole)` or `checker.isTupleType(whole)`.
@@ -312,7 +312,7 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 - Returns `{ kind: "boolean" }` if `all(ts.TypeFlags.BooleanLike)` and `(parts.some((t) => Boolean(t.flags & ts.TypeFlags.Boolean)) || (parts.some((t) => checker.typeToString(t) …`.
 - **If** `all(ts.TypeFlags.StringLiteral | ts.TypeFlags.NumberLiteral | ts.TypeFlags.BooleanLiteral)`:
   - Calls `parts.map((t) => (t.isLiteral() ? (t.value as string | number) : checker.typeToString(t…` (as `options`).
-  - Computes `at` as `(option: unknown) => { const found = new RegExp(`(?<![\\w-])${String(option).replac…`.
+  - Sets `at` to `(option: unknown) => { const found = new RegExp(`(?<![\\w-])${String(option).replac…`.
   - Returns `{ kind: "union", options: options.sort((a, b) => at(a) - at(b) || (typeof a === "number" …`.
 - Returns `{ kind: "number" }` if `all(ts.TypeFlags.NumberLike)`.
 - Returns `{ kind: "string" }` if `all(ts.TypeFlags.StringLike | ts.TypeFlags.NumberLike)`.
@@ -322,14 +322,14 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 
 ### `body(ts, decl)`
 
-*Takes `ts: typeof TS`, `decl: TS.Declaration`.*
+*Takes `ts` (`typeof TS`) and `decl` (`TS.Declaration`).*
 
-- Computes `node` as `ts.isVariableDeclaration(decl) ? decl.initializer : decl`.
+- Sets `node` to `decl.initializer` when `ts.isVariableDeclaration(decl)`, otherwise `decl`.
 - **For node && ts.isExpression(node):**
   - Calls `bare(ts, node)` (as `unwrapped`).
   - **If** `!ts.isCallExpression(unwrapped)`:
     - Updates `node = unwrapped`.
-    - Reads `break;`.
+    - Exits the loop.
   - Updates `node = unwrapped.arguments[0]`.
 - Returns `node && (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFun…`.
 
@@ -337,14 +337,14 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 
 ### `readCitations(ts, file, specDir)`
 
-*Takes `ts: typeof TS`, `file: TS.SourceFile`, `specDir: string`; returns `(decl: TS.Declaration) => { spec: string; heading: string; }[]`.*
+*Takes `ts` (`typeof TS`), `file` (`TS.SourceFile`), and `specDir` (`string`); returns `(decl: TS.Declaration) => { spec: string; heading: string; }[]`.*
 
 - Calls `fileCitationSpans(file.fileName, file.text, specDir)` (as `spans`).
-- Computes `header` as `file.statements[0]?.getStart(file) ?? 0`.
-- Computes `statement` as `ts.findAncestor(decl, ts.isStatement) ?? decl`.
-- Computes `citations` as `new Map<string, { spec: string; heading: string }>()`.
-- **For const { start, citation: { spec, he… of spans:**
-  - If `start` is at least `header` and `start` is below `statement.pos` or `start` is at least `statement.end`, reads `continue;`.
+- Sets `header` to `file.statements[0]?.getStart(file) ?? 0`.
+- Sets `statement` to `ts.findAncestor(decl, ts.isStatement) ?? decl`.
+- Sets `citations` to `new Map<string, { spec: string; heading: string }>()`.
+- **For each `{ start, citation: { spec, he…` in `spans`:**
+  - If `start` is at least `header` and `start` is below `statement.pos` or `start` is at least `statement.end`, skips to the next iteration.
   - Updates `Stores ``${spec}\0${heading}`` → `{ spec, heading }` in `citations``.
 - Returns `[...citations.values()]`.
 
@@ -352,21 +352,21 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 
 ### `genUses(ts, file)`
 
-*Takes `ts: typeof TS`, `file: TS.SourceFile`; returns `string[]`.*
+*Takes `ts` (`typeof TS`) and `file` (`TS.SourceFile`); returns `string[]`.*
 
-- Computes `names` as `new Set<string>()`.
-- **For const statement of file.statements:**
-  - If `!ts.isImportDeclaration(statement)` or `!ts.isStringLiteral(statement.moduleSpecifier)`, reads `continue;`.
-  - If `!GEN_MODULE.test(statement.moduleSpecifier.text)`, reads `continue;`.
-  - Computes `clause` as `statement.importClause`.
-  - If `clause` is missing or false or `clause.isTypeOnly`, reads `continue;`.
+- Sets `names` to `new Set<string>()`.
+- **For each `statement` in `file.statements`:**
+  - If `!ts.isImportDeclaration(statement)` or `!ts.isStringLiteral(statement.moduleSpecifier)`, skips to the next iteration.
+  - If `!GEN_MODULE.test(statement.moduleSpecifier.text)`, skips to the next iteration.
+  - Sets `clause` to `statement.importClause`.
+  - If `clause` is missing or false or `clause.isTypeOnly`, skips to the next iteration.
   - If `clause.name`, calls `names.add(clause.name.text)`.
-  - Computes `bindings` as `clause.namedBindings`.
-  - If `bindings` is missing or false, reads `continue;`.
+  - Sets `bindings` to `clause.namedBindings`.
+  - If `bindings` is missing or false, skips to the next iteration.
   - **If** `ts.isNamespaceImport(bindings)`:
     - Calls `names.add(bindings.name.text)`.
   - **Otherwise:**
-    - **For const element of bindings.elements:**
+    - **For each `element` in `bindings.elements`:**
       - If `element.isTypeOnly` is missing or false, calls `names.add(element.propertyName?.text ?? element.name.text)`.
 - Returns the result of `[...names].sort(compare)`.
 
@@ -374,12 +374,12 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 
 ### `jsxChildren(ts, decl, self, specDir, citations)`
 
-*Takes `ts: typeof TS`, `decl: TS.Declaration`, `self: string`, `specDir: string`, `citations: NonNullable<Found["citations"]>`; returns `string[]`.*
+*Takes `ts` (`typeof TS`), `decl` (`TS.Declaration`), `self` (`string`), `specDir` (`string`), and `citations` (`NonNullable<Found["citations"]>`); returns `string[]`.*
 
-- Computes `root` as `body(ts, decl)?.body`.
+- Sets `root` to `body(ts, decl)?.body`.
 - Returns `[]` if `root` is missing or false.
-- Computes `names` as `new Set<string>()`.
-- Computes `visit` as `(node: TS.Node) => { if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement…`.
+- Sets `names` to `new Set<string>()`.
+- Sets `visit` to `(node: TS.Node) => { if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement…`.
 - Calls `visit(root)`.
 - Returns the result of `[...names].sort(compare)`.
 
@@ -387,9 +387,9 @@ Computes `source` as `built.getSourceFile(file) ?? ts.createSourceFile(file, rea
 
 ### `variantDefaults(ts, decl)`
 
-*Takes `ts: typeof TS`, `decl: TS.Node | undefined`; returns `Values`.*
+*Takes `ts` (`typeof TS`) and `decl` (`TS.Node | undefined`); returns `Values`.*
 
-Computes `call` as `decl && ts.findAncestor(decl, (n): n is TS.CallExpression => ts.isCallExpression(n)…`, then returns the result of `record(record(literal(ts, call?.arguments[1])).defaultVariants)`.
+Sets `call` to `decl && ts.findAncestor(decl, (n): n is TS.CallExpression => ts.isCallExpression(n)…`, then returns the result of `record(record(literal(ts, call?.arguments[1])).defaultVariants)`.
 
 *Source: [analyze.ts:493–496](../../../../../packages/vibestack/src/stories/analyze.ts#L493-L496)*
 
@@ -397,24 +397,24 @@ Computes `call` as `decl && ts.findAncestor(decl, (n): n is TS.CallExpression =>
 
 *Returns `RegExp`.*
 
-Computes `STATE` as `/^(disabled|loading|error|invalid)$/`.
+Sets `STATE` to `/^(disabled|loading|error|invalid)$/`.
 
 *Source: [analyze.ts:498](../../../../../packages/vibestack/src/stories/analyze.ts#L498)*
 
 ### `analyze(built, abs)`
 
-*Takes `built: TS.Program`, `abs: string`; returns `Found[]`.*
+*Takes `built` (`TS.Program`) and `abs` (`string`); returns `Found[]`.*
 
 - Calls `tsApi()` (as `ts`).
 - Calls `built.getTypeChecker()` (as `checker`).
 - Calls `built.getSourceFile(abs)` (as `file`).
-- Computes `module` as `file && checker.getSymbolAtLocation(file)`.
+- Sets `module` to `file && checker.getSymbolAtLocation(file)`.
 - Returns `[]` if `file` is missing or false or `module` is missing or false.
-- Computes `own` as `(d: TS.Declaration) => !built.isSourceFileFromExternalLibrary(d.getSourceFile()) &&…`.
+- Sets `own` to `(d: TS.Declaration) => !built.isSourceFileFromExternalLibrary(d.getSourceFile()) &&…`.
 - Calls `packageOf(dirname(abs))` — The package a directory belongs to: the nearest `package.json` above it. (as `pkg`).
 - Calls `componentSpec(pkg.dir)` (as `{ specDir }`).
-- Computes `gens` as `new Map<string, TS.SourceFile | undefined>()`.
-- Computes `genFor` as `(spec: string) => { if (!gens.has(spec)) { const model = modelFile(abs, spec, undef…`.
+- Sets `gens` to `new Map<string, TS.SourceFile | undefined>()`.
+- Sets `genFor` to `(spec: string) => { if (!gens.has(spec)) { const model = modelFile(abs, spec, undef…`.
 - Calls `readCitations(ts, file, specDir)` (as `citationsOf`).
 - Calls `genUses(ts, file)` (as `uses`).
 - Calls `checker.getExportsOfModule(module).flatMap((exportOf): Found[] => { const symbol = expo…` (as `found`).

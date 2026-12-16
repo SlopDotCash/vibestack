@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<TodoListProps>`.*
 
-Computes `meta` as `{ args: { client: synced }, examples: { Offline: { client: offline } }, }`.
+Sets `meta` to `{ args: { client: synced }, examples: { Offline: { client: offline } }, }`.
 
 *Source: [TodoList.meta.tsx:5–8](../../../../../../examples/fullstack/src/web/components/TodoList.meta.tsx#L5-L8)*

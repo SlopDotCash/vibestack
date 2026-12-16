@@ -30,7 +30,7 @@ Calls `link()` (as `loadingLink`).
 
 ### `refusesChild(anchor, onClick)`
 
-*Takes `anchor: HTMLElement`, `onClick: ReturnType<typeof fn>`.*
+*Takes `anchor` (`HTMLElement`) and `onClick` (`ReturnType<typeof fn>`).*
 
 Awaits `userEvent.click(anchor, { pointerEventsCheck: 0 })`, calls `anchor.focus()`, awaits `userEvent.keyboard("{Enter} ")`, and awaits `expect(onClick).not.toHaveBeenCalled()`.
 
@@ -40,6 +40,6 @@ Awaits `userEvent.click(anchor, { pointerEventsCheck: 0 })`, calls `anchor.focus
 
 *Returns `ComponentMeta<any>`.*
 
-Computes `meta` as `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
+Sets `meta` to `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
 
 *Source: [Button.meta.tsx:19–49](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L19-L49)*

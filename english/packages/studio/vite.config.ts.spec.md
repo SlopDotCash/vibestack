@@ -32,13 +32,13 @@ Calls `path.join(here, "src/page/theme.css")` (as `THEME`).
 
 *Returns `{ theme: string; tokens: string; }`.*
 
-Calls `parseTokens(JSON.parse(fs.readFileSync(tokensPath, "utf8")))` (as `parsed`), computes `theme` as ``${themeCss(parsed).replace('@import "./tokens.css";', '@import "@repo/ui/styles.cs…`, and returns `{ theme, tokens: tokensCss(parsed) }`.
+Calls `parseTokens(JSON.parse(fs.readFileSync(tokensPath, "utf8")))` (as `parsed`), sets `theme` to ``${themeCss(parsed).replace('@import "./tokens.css";', '@import "@repo/ui/styles.cs…`, and returns `{ theme, tokens: tokensCss(parsed) }`.
 
 *Source: [vite.config.ts:22–26](../../../packages/studio/vite.config.ts#L22-L26)*
 
 ### `tokensHmrClientSource(initialCss)`
 
-*Takes `initialCss: string`; returns `string`.*
+*Takes `initialCss` (`string`); returns `string`.*
 
 Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `function applyStudioTokens(css…`.
 
@@ -46,16 +46,16 @@ Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `
 
 ### `watchTokenFile(file, onChange)`
 
-*Takes `file: string`, `onChange: () => void`; returns `() => void`.*
+*Takes `file` (`string`) and `onChange` (`() => void`); returns `() => void`.*
 
 - Calls `path.dirname(file)` (as `dir`).
 - Calls `path.basename(file)` (as `baseName`).
-- Computes `dirWatch` as `undefined`.
-- Computes `fileWatch` as `undefined`.
-- Computes `retry` as `undefined`.
-- Computes `active` as `true`.
-- Computes `scheduleOpen` as `(attempt: number, delay: number) => { if (retry) clearTimeout(retry); retry = setTi…`.
-- Computes `openFile` as `(attempt = 0) => { fileWatch?.close(); fileWatch = undefined; if (!active || attemp…`.
+- Sets `dirWatch` to `undefined`.
+- Sets `fileWatch` to `undefined`.
+- Sets `retry` to `undefined`.
+- Sets `active` to `true`.
+- Sets `scheduleOpen` to `(attempt: number, delay: number) => { if (retry) clearTimeout(retry); retry = setTi…`.
+- Sets `openFile` to `(attempt = 0) => { fileWatch?.close(); fileWatch = undefined; if (!active || attemp…`.
 - **Tries the following:**
   - Updates `dirWatch = fs.watch(dir, { persistent: false }, (_ev, name) => { if (!…`.
   - Calls `dirWatch.on("error", () => { dirWatch?.close(); dirWatch = undefined; })`.
@@ -75,10 +75,10 @@ Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `
 
 *Returns `Plugin`.*
 
-- Computes `lastTheme` as `undefined`.
-- Computes `lastTokens` as `undefined`.
-- Computes `fastPathCss` as `""`.
-- Computes `detach` as `undefined`.
+- Sets `lastTheme` to `undefined`.
+- Sets `lastTokens` to `undefined`.
+- Sets `fastPathCss` to `""`.
+- Sets `detach` to `undefined`.
 - **`resolveId(id)`:**
   - Returns `THEME` if `id` is "virtual:studio-theme.css".
   - Returns `RESOLVED_TOKENS_HMR` if `id` is `VIRTUAL_TOKENS_HMR`.
@@ -94,10 +94,10 @@ Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `
 - **`configureServer(server)`:**
   - Calls `detach?.()`.
   - Updates `detach = undefined`.
-  - Computes `canonical` as `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
+  - Sets `canonical` to `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
   - Calls `canonical(tokensPath)` (as `resolvedTokens`).
   - Calls `server.watcher.add(resolvedTokens)`.
-  - Computes `onTokens` as `(file: string) => { if (canonical(file) !== resolvedTokens) return; let parts: { th…`.
+  - Sets `onTokens` to `(file: string) => { if (canonical(file) !== resolvedTokens) return; let parts: { th…`.
   - Calls `server.watcher.on("change", onTokens)`.
   - Calls `server.watcher.on("add", onTokens)`.
   - Calls `watchTokenFile(resolvedTokens, () => onTokens(resolvedTokens))` (as `stopDirect`).
@@ -111,7 +111,7 @@ Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `
 
 Reuses the VibeLang JS already compiled by `scripts/build.mjs`, skipping a duplicate compiler run during `pnpm build`.
 
-*Takes `outDir: string`; returns `Plugin`.*
+*Takes `outDir` (`string`); returns `Plugin`.*
 
 Returns `{ name: "studio-precompiled-vibe", enforce: "pre", resolveId(source, importer) { if (!imp…`.
 

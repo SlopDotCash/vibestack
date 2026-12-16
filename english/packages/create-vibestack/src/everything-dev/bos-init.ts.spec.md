@@ -17,7 +17,7 @@ The everything-dev release whose `bos init` scaffolds the shell, and the one the
 
 *Returns `"2.0.0-rc.48"`.*
 
-Computes `EVERYTHING_DEV_CLI_PIN` as `"2.0.0-rc.48"`.
+Sets `EVERYTHING_DEV_CLI_PIN` to `"2.0.0-rc.48"`.
 
 *Source: [bos-init.ts:17](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L17)*
 
@@ -27,7 +27,7 @@ A path to a `bos` executable (or a .js/.mjs script, run with this Node) to run i
 
 *Returns `"CREATE_VIBESTACK_BOS"`.*
 
-Computes `BOS_ENV` as `"CREATE_VIBESTACK_BOS"`.
+Sets `BOS_ENV` to `"CREATE_VIBESTACK_BOS"`.
 
 *Source: [bos-init.ts:19](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L19)*
 
@@ -37,7 +37,7 @@ How long `bos init` may take, in milliseconds; a cold `pnpm dlx` fetch plus the 
 
 *Returns `"CREATE_VIBESTACK_BOS_TIMEOUT_MS"`.*
 
-Computes `BOS_TIMEOUT_ENV` as `"CREATE_VIBESTACK_BOS_TIMEOUT_MS"`.
+Sets `BOS_TIMEOUT_ENV` to `"CREATE_VIBESTACK_BOS_TIMEOUT_MS"`.
 
 *Source: [bos-init.ts:21](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L21)*
 
@@ -47,7 +47,7 @@ The account the shell is scaffolded under: a placeholder the user replaces in bo
 
 *Returns `"dev.everything.near"`.*
 
-Computes `PLACEHOLDER_ACCOUNT` as `"dev.everything.near"`.
+Sets `PLACEHOLDER_ACCOUNT` to `"dev.everything.near"`.
 
 *Source: [bos-init.ts:26](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L26)*
 
@@ -57,20 +57,20 @@ The files of the shell the overlay builds on; `bos init` exiting 0 without one o
 
 *Returns `readonly ["bos.app.ts", "package.json", "pnpm-workspace.yaml", "api/package.json", "api/tsconfig.json", "api/vitest.config.ts", "api/src/index.ts", "api/src/contract.ts", "ui/pack…`.*
 
-Computes `SHELL_FILES` as `[ "bos.app.ts", "package.json", "pnpm-workspace.yaml", "api/package.json", "api/tsc…`.
+Sets `SHELL_FILES` to `[ "bos.app.ts", "package.json", "pnpm-workspace.yaml", "api/package.json", "api/tsc…`.
 
 *Source: [bos-init.ts:29–41](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L29-L41)*
 
-### `resolveBosInvocation(env, cwd)`
+### `resolveBosInvocation(env?, cwd?)`
 
-*Takes `env: NodeJS.ProcessEnv`; returns `BosInvocation | undefined`.*
+*Takes optional `env` (`NodeJS.ProcessEnv`) and optional `cwd`; returns `BosInvocation | undefined`.*
 
 - Calls `env[BOS_ENV]?.trim()` (as `named`).
 - **If** `named`:
-  - Computes `override` as `/[\\/]/.test(named) ? path.resolve(cwd, named) : named`.
+  - Sets `override` to `path.resolve(cwd, named)` when `/[\\/]/.test(named)`, otherwise `named`.
   - Returns `/\.[cm]?js$/.test(override) ? { bin: process.execPath, prefixArgs: [override], label: nam…`.
 - Returns `undefined` if `!commandExists("pnpm")`.
-- Computes `prefixArgs` as `[`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@…`.
+- Sets `prefixArgs` to `[`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@…`.
 - Returns `{ bin: "pnpm", prefixArgs, label: `pnpm ${prefixArgs.join(" ")}`, shell: THROUGH_SHELL }`.
 
 *Source: [bos-init.ts:61–73](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L61-L73)*
@@ -79,7 +79,7 @@ Computes `SHELL_FILES` as `[ "bos.app.ts", "package.json", "pnpm-workspace.yaml"
 
 `bos init`'s arguments: non-interactive (with stdin closed it otherwise cancels silently), no install, the simple starter, and the app's own ui and api workspaces.
 
-*Takes `projectName: string`; returns `readonly string[]`.*
+*Takes `projectName` (`string`); returns `readonly string[]`.*
 
 Returns `[ "init", "--directory", SHELL_DIR, "--account", PLACEHOLDER_ACCOUNT, "--domain", project…`.
 
@@ -87,7 +87,7 @@ Returns `[ "init", "--directory", SHELL_DIR, "--account", PLACEHOLDER_ACCOUNT, "
 
 ### `tail(text, lines)`
 
-*Takes `text: string`, `lines: number`; returns `string`.*
+*Takes `text` (`string`) and `lines` (`number`); returns `string`.*
 
 Returns the result of `text.trimEnd().split("\n").slice(-lines).join("\n")`.
 
@@ -95,7 +95,7 @@ Returns the result of `text.trimEnd().split("\n").slice(-lines).join("\n")`.
 
 ### `hint(output)`
 
-*Takes `output: string`; returns `string`.*
+*Takes `output` (`string`); returns `string`.*
 
 Returns `"bos init needs the network: registry.npmjs.org, FastKV and api.github.com. It has no off…` if `/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|getaddrinfo/i.test(output)`, returns `"GitHub's unauthenticated API limit (60 requests an hour per address) was hit while downl…` if `/rate limit|\b403 Forbidden\b|\bstatus(?: code)?:? 403\b/i.test(output)`, and returns `""`.
 
@@ -103,7 +103,7 @@ Returns `"bos init needs the network: registry.npmjs.org, FastKV and api.github.
 
 ### `timeoutMs(env)`
 
-*Takes `env: NodeJS.ProcessEnv`; returns `number`.*
+*Takes `env` (`NodeJS.ProcessEnv`); returns `number`.*
 
 Calls `Number(env[BOS_TIMEOUT_ENV])` (as `asked`), then returns `asked > 0 ? Math.min(asked, MAX_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS`.
 
@@ -111,7 +111,7 @@ Calls `Number(env[BOS_TIMEOUT_ENV])` (as `asked`), then returns `asked > 0 ? Mat
 
 ### `duration(ms)`
 
-*Takes `ms: number`; returns `string`.*
+*Takes `ms` (`number`); returns `string`.*
 
 Returns `ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)} s``.
 
@@ -121,7 +121,7 @@ Returns `ms < 1000 ? `${ms} ms` : `${Math.round(ms / 1000)} s``.
 
 Sends `signal` to `child` and everything it started: its process group on POSIX, its tree on Windows.
 
-*Takes `child: ChildProcess`, `signal: NodeJS.Signals`.*
+*Takes `child` (`ChildProcess`) and `signal` (`NodeJS.Signals`).*
 
 - Returns if `child.pid` is missing.
 - **If** `process.platform` is "win32":
@@ -136,13 +136,13 @@ Sends `signal` to `child` and everything it started: its process group on POSIX,
 
 The default runner: spawns `bos init` with stdin closed and its output kept, shown only when it fails. `bos` runs in a process group of its own (under pnpm dlx it is a grandchild), so a timeout, or this process ending, stops all of it.
 
-*Takes `args: readonly string[]`, `cwd: string`.*
+*Takes `args` (`readonly string[]`) and `cwd` (`string`).*
 
-- Computes `env` as `process.env`.
+- Sets `env` to `process.env`.
 - Calls `resolveBosInvocation(env)` (as `invocation`).
 - If `invocation` is missing or false, returns the result of `Promise.reject(new EverythingDevError( `--target everything-dev scaffolds its app shell…`.
 - Calls `timeoutMs(env)` (as `limit`).
-- Computes `what` as ``bos init (${env[BOS_ENV]?.trim() ? invocation.label : `everything-dev@${EVERYTHING…`.
+- Sets `what` to ``bos init (${env[BOS_ENV]?.trim() ? invocation.label : `everything-dev@${EVERYTHING…`.
 - Calls `process.stdout.write(`Scaffolding the everything.dev shell: ${what} (needs the network)…`.
 - Returns `new Promise((resolve, reject) => { const argv = [...invocation.prefixArgs, ...args]; cons…`.
 
@@ -152,27 +152,27 @@ The default runner: spawns `bos init` with stdin closed and its output kept, sho
 
 The release `bos.app.ts` targets, from its `release: "…"` field.
 
-*Takes `bosApp: string`; returns `string | undefined`.*
+*Takes `bosApp` (`string`); returns `string | undefined`.*
 
 Returns `/\brelease:\s*["']([^"']+)["']/.exec(bosApp)?.[1]`.
 
 *Source: [bos-init.ts:213–215](../../../../../packages/create-vibestack/src/everything-dev/bos-init.ts#L213-L215)*
 
-### `stageEverythingDevShell(projectName, runner)`
+### `stageEverythingDevShell(projectName, runner?)`
 
 Runs `bos init` into a fresh staging directory and checks the shell it wrote: every file the overlay builds on, and a release of the 2.0.0-rc line. Throws an EverythingDevError (after removing the staging directory) when it cannot.
 
-*Takes `projectName: string`, `runner: BosInitRunner`; asynchronously returns `Promise<StagedShell>`.*
+*Takes `projectName` (`string`) and optional `runner` (`BosInitRunner`); asynchronously returns `Promise<StagedShell>`.*
 
 - Calls `fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-bos-"))` (as `stage`).
-- Computes `dispose` as `() => fs.rmSync(stage, { recursive: true, force: true })`.
+- Sets `dispose` to `() => fs.rmSync(stage, { recursive: true, force: true })`.
 - **Tries the following:**
   - Awaits `runner(bosInitArgs(projectName), stage)`.
   - Calls `path.join(stage, SHELL_DIR)` (as `dir`).
-  - Calls `SHELL_FILES.find((file) => !fs.existsSync(path.join(dir, file)))` (as `missing`).
+  - Finds the matching item in `SHELL_FILES` ((file) => !fs.existsSync(path.join(dir, file))) (as `missing`).
   - Throws `EverythingDevError` if `missing` is present.
   - Calls `shellRelease(fs.readFileSync(path.join(dir, "bos.app.ts"), "utf8"))` — The release `bos.app.ts` targets, from its `release: "…"` field. (as `release`).
-  - Throws `EverythingDevError` if `release` is missing or `!release.startsWith("2.0.0-rc.")`.
+  - Throws `EverythingDevError` if `release` is missing or `release` does not start with `"2.0.0-rc."`.
   - If `release` is not `EVERYTHING_DEV_CLI_PIN`, calls `process.stderr.write( `Warning: bos init scaffolded everything.dev ${release} (the pare…`.
   - Returns `{ dir, release, dispose }`.
   **If `error (error)` occurs:**

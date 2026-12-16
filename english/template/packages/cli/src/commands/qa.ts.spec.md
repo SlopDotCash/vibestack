@@ -8,9 +8,9 @@
 
 ## Behavior
 
-### `runQa({ flags, positionals }, ctx)`
+### `runQa(flags, positionals, ctx)`
 
-*Takes `{ flags, positionals }: { readonly flags: QaFlags; readonly positionals…`, `ctx: CliContext`; asynchronously returns `Promise<CommandResult>`.*
+*Accepts props `flags` (`QaFlags`), `positionals` (`readonly string[]`), and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
 
 Awaits `import("vibestack/qa")` (as `{ runQaCommand }`), calls `buildDelegatedArgs({ positionals, strings: [ ["--base", flags.base], ["--story", flags.…` (as `args`), and returns the result of `runDelegatedTool("qa", positionals, args, ctx, runQaCommand)`.
 

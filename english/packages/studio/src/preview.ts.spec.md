@@ -20,15 +20,15 @@
 
 ### `firstHeader(headers, name)`
 
-*Takes `headers: Record<string, string | string[] | undefined> |…`, `name: string`; returns `string | undefined`.*
+*Takes `headers` (`Record<string, string | string[] | undefined> | undefined`) and `name` (`string`); returns `string | undefined`.*
 
-Computes `value` as `headers?.[name]`, then returns `Array.isArray(value) ? value[0] : value`.
+Sets `value` to `headers?.[name]`, then returns `Array.isArray(value) ? value[0] : value`.
 
 *Source: [preview.ts:90–93](../../../../packages/studio/src/preview.ts#L90-L93)*
 
 ### `isAllowedOrigin(origin, allowedOrigins)`
 
-*Takes `origin: string | undefined`, `allowedOrigins: Set<string>`; returns `boolean`.*
+*Takes `origin` (`string | undefined`) and `allowedOrigins` (`Set<string>`); returns `boolean`.*
 
 Returns `false` if `origin` is missing or false, then returns `allowedOrigins.size > 0 ? allowedOrigins.has(origin) : LOCAL_ORIGIN_RE.test(origin)`.
 
@@ -36,30 +36,30 @@ Returns `false` if `origin` is missing or false, then returns `allowedOrigins.si
 
 ### `siblingMetaFile(root, relFile)`
 
-*Takes `root: string`, `relFile: string`; returns `string | null`.*
+*Takes `root` (`string`) and `relFile` (`string`); returns `string | null`.*
 
 - Returns `null` if `relFile` is missing or false or `relFile.includes("\0")` or `relFile.includes("\\")`.
-- Computes `realRoot` as `undefined`.
+- Sets `realRoot` to `undefined`.
 - Tries to updates `realRoot = fs.realpathSync(root)`; if that fails, returns `null`.
 - Calls `relFile.replace(/^\/+/, "")` (as `clean`).
 - Calls `clean.replace(/\.[jt]sx?$/, "")` (as `stem`).
-- **For const ext of [".meta.tsx", ".meta.ts"]:**
+- **For each `ext` in `[".meta.tsx", ".meta.ts"]`:**
   - Calls `path.resolve(realRoot, `${stem}${ext}`)` (as `resolved`).
-  - If `!resolved.startsWith(realRoot + path.sep)`, reads `continue;`.
-  - If `!fs.existsSync(resolved)`, reads `continue;`.
+  - If `resolved` does not start with `realRoot + path.sep`, skips to the next iteration.
+  - If `!fs.existsSync(resolved)`, skips to the next iteration.
   - **Tries the following:**
     - Calls `fs.realpathSync(resolved)` (as `realCandidate`).
-    - If `!realCandidate.startsWith(realRoot + path.sep)`, reads `continue;`.
+    - If `realCandidate` does not start with `realRoot + path.sep`, skips to the next iteration.
     - Returns the result of `path.relative(realRoot, realCandidate).split(path.sep).join("/")`.
     **On failure:**
-      - Reads `continue;`.
+      - Skips to the next iteration.
 - Returns `null`.
 
 *Source: [preview.ts:100–123](../../../../packages/studio/src/preview.ts#L100-L123)*
 
 ### `hasRunnableComponents(root, components?)`
 
-*Takes `root: string`, `components: ComponentIndex`; returns `boolean`.*
+*Takes `root` (`string`) and optional `components` (`ComponentIndex`); returns `boolean`.*
 
 Returns `false` if `!components?.components.length`, then returns the result of `components.components.some((c) => /\.[jt]sx$/.test(c.source.file) && fs.existsSync(path…`.
 
@@ -67,19 +67,19 @@ Returns `false` if `!components?.components.length`, then returns the result of 
 
 ### `configuredTokenPaths(root)`
 
-*Takes `root: string`; returns `string[]`.*
+*Takes `root` (`string`); returns `string[]`.*
 
 - Calls `path.join(root, "vibestack.json")` (as `configFile`).
 - Returns `[]` if `!fs.existsSync(configFile)`.
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(configFile, "utf8"))` (as `raw`).
   - Returns `[]` if `raw` is missing or false or `raw` is not an object.
-  - Computes `record` as `raw`.
-  - Computes `found` as `[]`.
-  - If `record.tokens` is a string, calls `found.push(path.resolve(root, record.tokens))`.
+  - Sets `record` to `raw`.
+  - Sets `found` to `[]`.
+  - If `record.tokens` is a string, appends `path.resolve(root, record.tokens)` to `found`.
   - **If** `record.design` and `record.design` is an object:
-    - Computes `design` as `record.design`.
-    - If `design.tokens` is a string, calls `found.push(path.resolve(root, design.tokens))`.
+    - Sets `design` to `record.design`.
+    - If `design.tokens` is a string, appends `path.resolve(root, design.tokens)` to `found`.
   - Returns `found`.
   **On failure:**
     - Returns `[]`.
@@ -88,18 +88,18 @@ Returns `false` if `!components?.components.length`, then returns the result of 
 
 ### `findProjectTokensFile(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
-Computes `candidates` as `[ ...configuredTokenPaths(root), path.join(root, "tokens.json"), path.join(root, "p…`, then returns the result of `candidates.find((file) => fs.existsSync(file))`.
+Sets `candidates` to `[ ...configuredTokenPaths(root), path.join(root, "tokens.json"), path.join(root, "p…`, then finds the matching item in `candidates` ((file) => fs.existsSync(file)).
 
 *Source: [preview.ts:162–170](../../../../packages/studio/src/preview.ts#L162-L170)*
 
 ### `readProjectTokensCached(root)`
 
-*Takes `root: string`; returns `CachedTokens | undefined`.*
+*Takes `root` (`string`); returns `CachedTokens | undefined`.*
 
 - Calls `tokensCache.get(root)` (as `cached`).
-- Computes `tokenFile` as `cached && fs.existsSync(cached.file) ? cached.file : findProjectTokensFile(root)`.
+- Sets `tokenFile` to `cached.file` when `cached` and `fs.existsSync(cached.file)`, otherwise `findProjectTokensFile(root)`.
 - **If** `tokenFile` is missing or false:
   - Removes `root` from `tokensCache`.
   - Returns `undefined`.
@@ -110,7 +110,7 @@ Computes `candidates` as `[ ...configuredTokenPaths(root), path.join(root, "toke
 - Returns `cached` if `cached` and `cached.file` is `tokenFile` and `cached.mtimeMs` is `stat.mtimeMs` and `cached.size` is `stat.size`.
 - **Tries the following:**
   - Calls `parseTokens(JSON.parse(fs.readFileSync(tokenFile, "utf8")))` (as `tokens`).
-  - Computes `entry` as `{ file: tokenFile, mtimeMs: stat.mtimeMs, size: stat.size, tokens, tokensCssText: t…`.
+  - Sets `entry` to `{ file: tokenFile, mtimeMs: stat.mtimeMs, size: stat.size, tokens, tokensCssText: t…`.
   - Saves `root` in `tokensCache`.
   - Returns `entry`.
   **On failure:**
@@ -120,18 +120,18 @@ Computes `candidates` as `[ ...configuredTokenPaths(root), path.join(root, "toke
 
 ### `ownerDirsFor(root)`
 
-*Takes `root: string`; returns `string[]`.*
+*Takes `root` (`string`); returns `string[]`.*
 
-- Computes `dirs` as `new Set<string>()`.
-- **For const group of ["apps", "packages"]:**
+- Sets `dirs` to `new Set<string>()`.
+- **For each `group` in `["apps", "packages"]`:**
   - Calls `path.join(root, group)` (as `dir`).
-  - If `!fs.existsSync(dir)`, reads `continue;`.
+  - If `!fs.existsSync(dir)`, skips to the next iteration.
   - **Tries the following:**
-    - **For const entry of fs.readdirSync(dir, { withFileTypes: true }):**
+    - **For each `entry` in `fs.readdirSync(dir, { withFileTypes: true })`:**
       - If `entry.isDirectory()`, calls `dirs.add(path.join(dir, entry.name))`.
     **On failure:** handles it with ``.
 - **Tries the following:**
-  - **For const rel of Object.values(loadConfig(root).spec.owners):**
+  - **For each `rel` in `Object.values(loadConfig(root).spec.owners)`:**
     - Calls `path.join(root, rel)` (as `full`).
     - If `fs.existsSync(full)`, calls `dirs.add(full)`.
   **On failure:** handles it with ``.
@@ -143,10 +143,10 @@ Computes `candidates` as `[ ...configuredTokenPaths(root), path.join(root, "toke
 
 Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @throws {never}
 
-*Takes `root: string`; returns `StudioOverrides`.*
+*Takes `root` (`string`); returns `StudioOverrides`.*
 
-- Computes `readFileJson` as `(file: string): unknown => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, …`.
-- Computes `pick` as `(raw: unknown): StudioOverrides | undefined => { if (!raw || typeof raw !== "object…`.
+- Sets `readFileJson` to `(file: string): unknown => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, …`.
+- Sets `pick` to `(raw: unknown): StudioOverrides | undefined => { if (!raw || typeof raw !== "object…`.
 - **Tries the following:**
   - Calls `pick(readFileJson(path.join(root, "vibestack.json")))` (as `fromVs`).
   - Returns `fromVs` if `fromVs`.
@@ -164,7 +164,7 @@ Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @th
 
 Whether `root` should expose React/UI Components and embedded preview in Studio. @throws {never}
 
-*Takes `root: string`; returns `boolean`.*
+*Takes `root` (`string`); returns `boolean`.*
 
 - Calls `readStudioConfig(root)` — Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @throws {never} (as `studio`).
 - Returns `false` if `studio.components` is `false`.
@@ -174,7 +174,7 @@ Whether `root` should expose React/UI Components and embedded preview in Studio.
   - Calls `Object.values(config.spec.ownerConfigs)` (as `owners`).
   - If `owners` is non-empty, returns the result of `owners.some((owner) => (owner.lang === "vibelang" || owner.lang === "ts" || owner.targe…`.
   - Returns `false` if `config.rootOwner.faces.react` is `false`.
-  - Computes `isTsLike` as `config.rootOwner.lang === "vibelang" || config.rootOwner.lang === "ts" || config.ro…`.
+  - Sets `isTsLike` to `config.rootOwner.lang === "vibelang" || config.rootOwner.lang === "ts" || config.ro…`.
   - Returns `false` if `isTsLike` is missing or false.
   - Returns `false` if `!fs.existsSync(path.join(root, "package.json"))` and `detectOwnerLang(root)` is not `undefined`.
   - Returns `true`.
@@ -185,7 +185,7 @@ Whether `root` should expose React/UI Components and embedded preview in Studio.
 
 ### `searchDirs(root, studioRoot)`
 
-*Takes `root: string`, `studioRoot: string`; returns `string[]`.*
+*Takes `root` (`string`) and `studioRoot` (`string`); returns `string[]`.*
 
 Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioRoot, "..", "..")` (as `repoRoot`), and returns `[...new Set([root, ...workspaceChildren, studioRoot, repoRoot])]`.
 
@@ -193,13 +193,13 @@ Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioR
 
 ### `esmEntryFromExports(exp)`
 
-*Returns `string | undefined`.*
+*Takes `exp`; returns `string | undefined`.*
 
 - Returns `exp` if `exp` is a string.
 - Returns `undefined` if `exp` is missing or false or `exp` is not an object.
-- Computes `record` as `exp`.
+- Sets `record` to `exp`.
 - If `"." in record`, returns the result of `esmEntryFromExports(record["."])`.
-- **For const key of ["import", "node", "default"]:**
+- **For each `key` in `["import", "node", "default"]`:**
   - **If** `key in record`:
     - Calls `esmEntryFromExports(record[key])` (as `found`).
     - Returns `found` if `found`.
@@ -209,7 +209,7 @@ Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioR
 
 ### `resolvePackageFromDir(dir, specifier)`
 
-*Takes `dir: string`, `specifier: string`; returns `string | undefined`.*
+*Takes `dir` (`string`) and `specifier` (`string`); returns `string | undefined`.*
 
 - Calls `path.join(dir, "package.json")` (as `pkgJson`).
 - **If** `fs.existsSync(pkgJson)`:
@@ -219,7 +219,7 @@ Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioR
 - Returns `undefined` if `!fs.existsSync(depPkgFile)`.
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(depPkgFile, "utf8"))` (as `depPkg`).
-  - Computes `entry` as `esmEntryFromExports(depPkg.exports) ?? (typeof depPkg.module === "string" ? depPkg.…`.
+  - Sets `entry` to `esmEntryFromExports(depPkg.exports) ?? (typeof depPkg.module === "string" ? depPkg.…`.
   - Calls `path.resolve(depDir, entry)` (as `resolved`).
   - Returns `fs.existsSync(resolved) ? resolved : undefined`.
   **On failure:**
@@ -229,22 +229,22 @@ Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioR
 
 ### `loadFromDirs(dirs, specifier)`
 
-*Takes `dirs: string[]`, `specifier: string`; asynchronously returns `Promise<unknown>`.*
+*Takes `dirs` (`string[]`) and `specifier` (`string`); asynchronously returns `Promise<unknown>`.*
 
-- **For const dir of dirs:**
+- **For each `dir` in `dirs`:**
   - Calls `resolvePackageFromDir(dir, specifier)` (as `resolved`).
-  - If `resolved` is missing or false, reads `continue;`.
-  - Tries to returns the result of `import(pathToFileURL(resolved).href)`; if that fails, reads `continue;`.
+  - If `resolved` is missing or false, skips to the next iteration.
+  - Tries to returns the result of `import(pathToFileURL(resolved).href)`; if that fails, skips to the next iteration.
 - Returns `undefined`.
 
 *Source: [preview.ts:341–352](../../../../packages/studio/src/preview.ts#L341-L352)*
 
 ### `extractCreateServer(mod)`
 
-*Returns `CreateViteServer | undefined`.*
+*Takes `mod`; returns `CreateViteServer | undefined`.*
 
 - **If** `mod` and `mod` is an object and `"createServer" in mod`:
-  - Computes `fn` as `(mod as { createServer: unknown }).createServer`.
+  - Sets `fn` to `(mod as { createServer: unknown }).createServer`.
   - Returns `fn` if `fn` is a function.
 - Returns `undefined`.
 
@@ -252,14 +252,14 @@ Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioR
 
 ### `extractPluginFactory(mod)`
 
-*Returns `PluginFactory | undefined`.*
+*Takes `mod`; returns `PluginFactory | undefined`.*
 
 - Returns `mod` if `mod` is a function.
 - **If** `mod` and `mod` is an object and `"default" in mod`:
-  - Computes `def` as `(mod as { default: unknown }).default`.
+  - Sets `def` to `(mod as { default: unknown }).default`.
   - Returns `def` if `def` is a function.
   - **If** `def` and `def` is an object and `"default" in def`:
-    - Computes `inner` as `(def as { default: unknown }).default`.
+    - Sets `inner` to `(def as { default: unknown }).default`.
     - Returns `inner` if `inner` is a function.
 - Returns `undefined`.
 
@@ -267,21 +267,21 @@ Calls `ownerDirsFor(root)` (as `workspaceChildren`), calls `path.resolve(studioR
 
 ### `resolveDepBase(dirs, dep)`
 
-*Takes `dirs: string[]`, `dep: string`; returns `string | undefined`.*
+*Takes `dirs` (`string[]`) and `dep` (`string`); returns `string | undefined`.*
 
-Returns the result of `dirs.find((dir) => fs.existsSync(path.join(dir, "node_modules", dep)))`.
+Finds the matching item in `dirs` ((dir) => fs.existsSync(path.join(dir, "node_modules", dep))).
 
 *Source: [preview.ts:375–377](../../../../packages/studio/src/preview.ts#L375-L377)*
 
 ### `loadThemeCss(root, dirs, useTailwind)`
 
-*Takes `root: string`, `dirs: string[]`, `useTailwind: boolean`; returns `string`.*
+*Takes `root` (`string`), `dirs` (`string[]`), and `useTailwind` (`boolean`); returns `string`.*
 
 - Calls `readProjectTokensCached(root)` (as `cached`).
 - Returns `cached ? `${cached.tokensCssText}\n` : ""` if `useTailwind` is missing or false.
 - Calls `["src", "packages", "apps"] .filter((dir) => fs.existsSync(path.join(root, dir))) .map(…` (as `sources`).
 - Calls `resolveDepBase(dirs, "tailwindcss")` (as `twBase`).
-- Computes `twImport` as `twBase ? `@import "${path.join(twBase, "node_modules", "tailwindcss", "index.css").…`.
+- Sets `twImport` to `twBase ? `@import "${path.join(twBase, "node_modules", "tailwindcss", "index.css").…`.
 - Returns ``${twImport}\n${sources}\n`` if `cached` is missing or false.
 - Calls `cached.themeCssText .replace(/@import "tailwindcss"(?:\s+source\([^)]*\))?;/, twImport)…` (as `body`).
 - Returns ``${body}\n${cached.tokensCssText}\n``.
@@ -290,7 +290,7 @@ Returns the result of `dirs.find((dir) => fs.existsSync(path.join(dir, "node_mod
 
 ### `inlinePreviewTokensCss(tokensCssText)`
 
-*Takes `tokensCssText: string`; returns `string`.*
+*Takes `tokensCssText` (`string`); returns `string`.*
 
 Returns the result of ``${tokensCssText}html,body{background:var(--background);color:var(--foreground);}`.repl…`.
 
@@ -298,19 +298,19 @@ Returns the result of ``${tokensCssText}html,body{background:var(--background);c
 
 ### `previewHtml(root, reqUrl)`
 
-*Takes `root: string`, `reqUrl: string`; returns `string`.*
+*Takes `root` (`string`) and `reqUrl` (`string`); returns `string`.*
 
 - Calls `new URL(reqUrl, "http://127.0.0.1").searchParams.get("theme")` (as `theme`).
-- Computes `htmlClass` as `theme === "dark" || theme === "light" ? ` class="${theme}"` : ""`.
+- Sets `htmlClass` to `` class="${theme}"`` when `theme` is "dark" or `theme` is "light", otherwise `""`.
 - Calls `readProjectTokensCached(root)` (as `cached`).
-- Computes `inlineCss` as `cached ? inlinePreviewTokensCss(cached.tokensCssText) : ""`.
+- Sets `inlineCss` to `inlinePreviewTokensCss(cached.tokensCssText)` when `cached`, otherwise `""`.
 - Returns the result of `[ "<!doctype html>", `<html lang="en"${htmlClass}>`, "<head>", ' <meta charset="utf-8" …`.
 
 *Source: [preview.ts:403–423](../../../../packages/studio/src/preview.ts#L403-L423)*
 
 ### `previewEntryCode(allowedOrigins)`
 
-*Takes `allowedOrigins: Set<string>`; returns `string`.*
+*Takes `allowedOrigins` (`Set<string>`); returns `string`.*
 
 Calls `JSON.stringify([...allowedOrigins])` (as `originsLiteral`), then returns `` import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from "re…`.
 
@@ -318,21 +318,21 @@ Calls `JSON.stringify([...allowedOrigins])` (as `originsLiteral`), then returns 
 
 ### `previewPlugin(root, dirs, useTailwind, allowedOrigins)`
 
-*Takes `root: string`, `dirs: string[]`, `useTailwind: boolean`, `allowedOrigins: Set<string>`; returns `PreviewPlugin`.*
+*Takes `root` (`string`), `dirs` (`string[]`), `useTailwind` (`boolean`), and `allowedOrigins` (`Set<string>`); returns `PreviewPlugin`.*
 
 - Calls `path.join(root, "__studio_preview_theme.css")` (as `themeFile`).
-- Computes `entryId` as ``\0${VIRTUAL_ENTRY}``.
-- Computes `lastThemeCss` as `readProjectTokensCached(root)?.themeCssText`.
-- Computes `detachWatcher` as `undefined`.
+- Sets `entryId` to ``\0${VIRTUAL_ENTRY}``.
+- Sets `lastThemeCss` to `readProjectTokensCached(root)?.themeCssText`.
+- Sets `detachWatcher` to `undefined`.
 - **`configureServer(server)`:**
   - Calls `detachWatcher?.()`.
   - Updates `detachWatcher = undefined`.
-  - Computes `canonical` as `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
+  - Sets `canonical` to `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
   - Calls `findProjectTokensFile(root)` (as `tokensFile`).
   - **If** `tokensFile` and `server.watcher`:
     - Calls `canonical(tokensFile)` (as `resolvedTokens`).
     - Calls `server.watcher.add(resolvedTokens)`.
-    - Computes `onTokenChange` as `(file: string) => { if (canonical(file) !== resolvedTokens) return; const next = re…`.
+    - Sets `onTokenChange` to `(file: string) => { if (canonical(file) !== resolvedTokens) return; const next = re…`.
     - Calls `server.watcher.on("change", onTokenChange)`.
     - Calls `server.watcher.on("add", onTokenChange)`.
     - Updates `detachWatcher = () => { server.watcher?.off?.("change", onTokenChange); ser…`.
@@ -357,7 +357,7 @@ Calls `JSON.stringify([...allowedOrigins])` (as `originsLiteral`), then returns 
 
 ### `reactAliases(root, dirs)`
 
-*Takes `root: string`, `dirs: string[]`; returns `Record<string, string> | undefined`.*
+*Takes `root` (`string`) and `dirs` (`string[]`); returns `Record<string, string> | undefined`.*
 
 Returns `undefined` if `fs.existsSync(path.join(root, "node_modules", "react"))`, calls `resolveDepBase(dirs, "react-dom")` (as `base`), returns `undefined` if `base` is missing or false or `!fs.existsSync(path.join(base, "node_modules", "react"))`, and returns `{ "react/jsx-dev-runtime": path.join(base, "node_modules", "react", "jsx-dev-runtime.js")…`.
 
@@ -365,7 +365,7 @@ Returns `undefined` if `fs.existsSync(path.join(root, "node_modules", "react"))`
 
 ### `startEmbeddedPreview(root, entry)`
 
-*Takes `root: string`, `entry: PreviewEntry`; asynchronously returns `Promise<PreviewInfo>`.*
+*Takes `root` (`string`) and `entry` (`PreviewEntry`); asynchronously returns `Promise<PreviewInfo>`.*
 
 - Calls `path.resolve(import.meta.dirname, "..")` (as `studioRoot`).
 - Calls `searchDirs(root, studioRoot)` (as `dirs`).
@@ -377,15 +377,15 @@ Returns `undefined` if `fs.existsSync(path.join(root, "node_modules", "react"))`
   - Returns `{ url: null, mode: "none", error: "vite or @vitejs/plugin-react could not be resolved for…`.
 - Calls `extractPluginFactory(tailwindMod)` (as `tailwindPlugin`).
 - Calls `extractPluginFactory(vibelangMod)` (as `vibelangPlugin`).
-- Computes `plugins` as `[previewPlugin(root, dirs, Boolean(tailwindPlugin), entry.allowedOrigins)]`.
-- If `vibelangPlugin`, calls `plugins.push(vibelangPlugin(), vibelangHmrGuard())`.
-- Calls `plugins.push(reactPlugin())`.
-- If `tailwindPlugin`, calls `plugins.push(tailwindPlugin())`.
-- Computes `optimizeDepsInclude` as `[ "react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-run…`.
-- **For const dep of ["effect", "effect/Effect", "effect/Layer", "effe…:**
-  - If `dirs.some((dir) => resolvePackageFromDir(dir, dep) !== undefined)`, calls `optimizeDepsInclude.push(dep)`.
+- Sets `plugins` to `[previewPlugin(root, dirs, Boolean(tailwindPlugin), entry.allowedOrigins)]`.
+- If `vibelangPlugin`, appends `vibelangPlugin()` to `plugins`.
+- Appends `reactPlugin()` to `plugins`.
+- If `tailwindPlugin`, appends `tailwindPlugin()` to `plugins`.
+- Sets `optimizeDepsInclude` to `[ "react", "react-dom", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-run…`.
+- **For each `dep` in `["effect", "effect/Effect", "effect/Layer", "effect/Managed…`:**
+  - If `dirs.some((dir) => resolvePackageFromDir(dir, dep) !== undefined)`, appends `dep` to `optimizeDepsInclude`.
 - Calls `reactAliases(root, dirs)` (as `alias`).
-- Computes `allow` as `[...new Set(dirs.filter((dir) => fs.existsSync(dir)))]`.
+- Sets `allow` to `[...new Set(dirs.filter((dir) => fs.existsSync(dir)))]`.
 - **Tries the following:**
   - Awaits `createViteServer({ root, configFile: false, cacheDir: path.join(os.tmpdir(), "vibestack…` (as `server`).
   - Updates `entry.server = server`.
@@ -403,26 +403,26 @@ Returns `undefined` if `fs.existsSync(path.join(root, "node_modules", "react"))`
 
 *Source: [preview.ts:815–886](../../../../packages/studio/src/preview.ts#L815-L886)*
 
-### `ensurePreview(root, components?, allowedOrigins)`
+### `ensurePreview(root, components?, allowedOrigins?)`
 
 Lazily start an embedded Vite/React preview server for `root`, or return `{ url: null, mode: "none" }`.
 
-*Takes `root: string`, `components: ComponentIndex`, `allowedOrigins: readonly string[]`; returns `Promise<PreviewInfo>`.*
+*Takes `root` (`string`), optional `components` (`ComponentIndex`), and optional `allowedOrigins` (`readonly string[]`); returns `Promise<PreviewInfo>`.*
 
 - If `!hasReactOwner(root)` or `!hasRunnableComponents(root, components)`, returns the result of `Promise.resolve({ url: null, mode: "none" })`.
 - Calls `servers.get(root)` (as `existing`).
 - **If** `existing`:
-  - Computes `added` as `false`.
-  - **For const origin of allowedOrigins:**
+  - Sets `added` to `false`.
+  - **For each `origin` in `allowedOrigins`:**
     - **If** `existing.allowedOrigins` does not contain `origin`:
       - Calls `existing.allowedOrigins.add(origin)`.
       - Updates `added = true`.
   - **If** `added` and `existing.server`:
-    - Computes `graph` as `existing.server.environments?.client?.moduleGraph ?? existing.server.moduleGraph`.
+    - Sets `graph` to `existing.server.environments?.client?.moduleGraph ?? existing.server.moduleGraph`.
     - Calls `graph?.getModuleById(`\0${VIRTUAL_ENTRY}`)` (as `mod`).
     - If `mod`, calls `graph?.invalidateModule(mod, undefined, Date.now(), true)`.
   - Returns `existing.ready`.
-- Computes `entry` as `{ ready: Promise.resolve({ url: null, mode: "none" }), allowedOrigins: new Set(allo…`.
+- Sets `entry` to `{ ready: Promise.resolve({ url: null, mode: "none" }), allowedOrigins: new Set(allo…`.
 - Updates `entry.ready = startEmbeddedPreview(root, entry)`.
 - Saves `root` in `servers`.
 - Returns `entry.ready`.
@@ -433,7 +433,7 @@ Lazily start an embedded Vite/React preview server for `root`, or return `{ url:
 
 Shut down the embedded preview Vite server for `root`, if one was started.
 
-*Takes `root: string`.*
+*Takes `root` (`string`).*
 
 - Removes `root` from `tokensCache`.
 - Calls `servers.get(root)` (as `entry`).

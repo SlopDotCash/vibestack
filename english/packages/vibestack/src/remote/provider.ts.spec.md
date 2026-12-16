@@ -10,19 +10,19 @@
 
 ### `poolProvider(name, config)`
 
-*Takes `name: string`, `config: Extract<ProviderConfig, { kind: "ssh" }>`; returns `Provider`.*
+*Takes `name` (`string`) and `config` (`Extract<ProviderConfig, { kind: "ssh" }>`); returns `Provider`.*
 
-- Computes `targetOf` as `(box: PoolBox): Box => ({ name: box.name, ssh: { host: box.host, port: box.port ?? …`.
-- Computes `byName` as `(boxName: string) => { const box = config.boxes.find((candidate) => candidate.name …`.
-- Computes `freeMemory` as `async (box: Box) => { const { code, stdout } = await sshRun(box.ssh, "awk '/MemAvai…`.
+- Sets `targetOf` to `(box: PoolBox): Box => ({ name: box.name, ssh: { host: box.host, port: box.port ?? …`.
+- Sets `byName` to `(boxName: string) => { const box = config.boxes.find((candidate) => candidate.name …`.
+- Sets `freeMemory` to `async (box: Box) => { const { code, stdout } = await sshRun(box.ssh, "awk '/MemAvai…`.
 - **`acquire(want)`:**
   - Throws `Error` if `config.boxes` is empty.
   - If `want.pinned`, returns the result of `byName(want.pinned)`.
   - Calls `readState<Assignment>("assign", want.worktree.key)` (as `assigned`).
   - If `assigned` and `config.boxes.some((box) => box.name === assigned.box)`, returns the result of `byName(assigned.box)`.
   - Calls `config.boxes.map(targetOf)` (as `boxes`).
-  - Computes `free` as `boxes.length === 1 ? [0] : await Promise.all(boxes.map(freeMemory))`.
-  - Computes `best` as `boxes[free.indexOf(Math.max(...free))] ?? boxes[0]!`.
+  - Sets `free` to `[0]` when `boxes.length` is `1`, otherwise `await Promise.all(boxes.map(freeMemory))`.
+  - Sets `best` to `boxes[free.indexOf(Math.max(...free))] ?? boxes[0]!`.
   - Calls `writeState("assign", want.worktree.key, { box: best.name } satisfies Assignment)`.
   - Returns `best`.
 - **`existing(want)`** — Returns `{ kind: "box", box: await this.acquire(want) }`.
@@ -37,8 +37,8 @@
 
 ### `providerFor(machine, marker)`
 
-*Takes `machine: MachineConfig`, `marker: RepoMarker | null`; returns `Provider`.*
+*Takes `machine` (`MachineConfig`) and `marker` (`RepoMarker | null`); returns `Provider`.*
 
-Computes `name` as `marker?.provider || machine.defaultProvider || Object.keys(machine.providers)[0]`, computes `config` as `name ? machine.providers[name] : undefined`, throws `Error` if `name` is missing or false or `config` is missing or false, and returns `config.kind === "boat" ? boatProvider(name, config) : poolProvider(name, config)`.
+Sets `name` to `marker?.provider || machine.defaultProvider || Object.keys(machine.providers)[0]`, sets `config` to `machine.providers[name]` when `name`, otherwise `undefined`, throws `Error` if `name` is missing or false or `config` is missing or false, and returns `config.kind === "boat" ? boatProvider(name, config) : poolProvider(name, config)`.
 
 *Source: [provider.ts:58–63](../../../../../packages/vibestack/src/remote/provider.ts#L58-L63)*

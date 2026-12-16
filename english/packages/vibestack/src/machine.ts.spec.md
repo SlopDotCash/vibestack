@@ -23,7 +23,7 @@
 
 ### `cloneProven(state)`
 
-*Takes `state: object`; returns `object`.*
+*Takes `state` (`object`); returns `object`.*
 
 - Returns `[...state]` if `Array.isArray(state)`.
 - Returns `new Map(state)` if `state instanceof Map`.
@@ -40,9 +40,9 @@
 
 For generated code alone: records that `event` led `spec` to `state`, and returns the state as that proof. The state is not changed or copied, unless another event already led to the same object, as a transition that returns its state unchanged does; then the proof is a copy of it, so that the earlier proof keeps its own event.
 
-*Takes `spec: Spec`, `state: S`, `event: E`; returns `Proven<S, Spec, E>`.*
+*Takes `spec` (`Spec`), `state` (`S`), and `event` (`E`); returns `Proven<S, Spec, E>`.*
 
-Returns `state` if `state` is not an object or `state` is null, computes `proven` as `!proofs.has(state) ? state : cloneProven(state)`, saves `proven` in `proofs`, and returns `proven`.
+Returns `state` if `state` is not an object or `state` is null, sets `proven` to `state` when `proofs` does not contain `state`, otherwise `cloneProven(state)`, saves `proven` in `proofs`, and returns `proven`.
 
 *Source: [machine.ts:111–116](../../../../packages/vibestack/src/machine.ts#L111-L116)*
 
@@ -50,7 +50,7 @@ Returns `state` if `state` is not an object or `state` is null, computes `proven
 
 The receipt of `effect` for the event `proof` was accepted with. Its type names that event's transition, so a receipt for one step cannot be filed from the proof of another, nor from another machine's. A value that `send` or `apply` did not return, which only a cast can pass off as one, is a defect.
 
-*Takes `spec: Spec`, `effect: Effect`, `proof: Accepted<NoInfer<Spec>, E>`; returns `Receipt<Spec, Effect, E["type"]>`.*
+*Takes `spec` (`Spec`), `effect` (`Effect`), and `proof` (`Accepted<NoInfer<Spec>, E>`); returns `Receipt<Spec, Effect, E["type"]>`.*
 
 Calls `proofs.get(proof)` (as `found`), throws `TypeError` if `found?.spec` is not `spec`, and returns `{ spec, effect, step: found.event.type, event: found.event }`.
 
@@ -60,7 +60,7 @@ Calls `proofs.get(proof)` (as `found`), throws `TypeError` if `found?.spec` is n
 
 The receipt of an effect the spec does not model: no transition stands behind it, and its type says so.
 
-*Takes `spec: Spec`, `effect: Effect`; returns `Receipt<Spec, Effect, null>`.*
+*Takes `spec` (`Spec`) and `effect` (`Effect`); returns `Receipt<Spec, Effect, null>`.*
 
 Returns `{ spec, effect, step: null, event: null }`.
 
@@ -70,7 +70,7 @@ Returns `{ spec, effect, step: null, event: null }`.
 
 For the host's sign-in alone, in a `*.auth.ts` or `*.auth.vibe` module: `by` is who the program established the caller to be, from a session, a token or the service an event came through, never from what the caller sent.
 
-*Takes `by: By`; returns `Sender<By>`.*
+*Takes `by` (`By`); returns `Sender<By>`.*
 
 Returns `by`.
 

@@ -11,10 +11,10 @@
 
 ### `authFromHeaders(req)`
 
-*Takes `req: IncomingMessage`; returns `PluginAuthContext`.*
+*Takes `req` (`IncomingMessage`); returns `PluginAuthContext`.*
 
-- Computes `roleHeader` as `req.headers["x-demo-role"]`.
-- Computes `rawRole` as `Array.isArray(roleHeader) ? roleHeader[0] : roleHeader`.
+- Sets `roleHeader` to `req.headers["x-demo-role"]`.
+- Sets `rawRole` to `roleHeader[0]` when `Array.isArray(roleHeader)`, otherwise `roleHeader`.
 - Returns `{ session: { user: { id: "demo-admin" }, activeOrganizationRole: "admin" } }` if `rawRole` is "admin" or `rawRole` is "owner".
 - Returns `{ session: { user: { id: "demo-member" }, activeOrganizationRole: "member" } }` if `rawRole` is "member".
 - Returns `{ session: null }`.
@@ -23,7 +23,7 @@
 
 ### `readJsonBody(req)`
 
-*Takes `req: IncomingMessage`; returns `Promise<unknown>`.*
+*Takes `req` (`IncomingMessage`); returns `Promise<unknown>`.*
 
 Returns `new Promise((resolve, reject) => { const chunks: Buffer[] = []; let size = 0; req.on("dat…`.
 
@@ -31,7 +31,7 @@ Returns `new Promise((resolve, reject) => { const chunks: Buffer[] = []; let siz
 
 ### `sendJson(res, status, body)`
 
-*Takes `res: ServerResponse`, `status: number`.*
+*Takes `res` (`ServerResponse`), `status` (`number`), and `body`.*
 
 Calls `JSON.stringify(body)` (as `payload`), calls `res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-len…`, and calls `res.end(payload)`.
 
@@ -39,7 +39,7 @@ Calls `JSON.stringify(body)` (as `payload`), calls `res.writeHead(status, { "con
 
 ### `describeRefusal(error)`
 
-*Returns `{ readonly code: string; readonly message: string; }`.*
+*Takes `error`; returns `{ readonly code: string; readonly message: string; }`.*
 
 - Returns `{ code: error.code, message: error.message }` if `error instanceof AuthorizationError`.
 - Returns `{ code: error.code, message: error.message }` if `error instanceof CounterRefusalError`.
@@ -51,14 +51,14 @@ Calls `JSON.stringify(body)` (as `payload`), calls `res.writeHead(status, { "con
 
 ### `serveStaticUi(uiDistDir, pathname, res)`
 
-*Takes `uiDistDir: string`, `pathname: string`, `res: ServerResponse`; returns `boolean`.*
+*Takes `uiDistDir` (`string`), `pathname` (`string`), and `res` (`ServerResponse`); returns `boolean`.*
 
-- Computes `target` as `pathname === "/" || pathname === counter.counterMount.route || pathname === `${coun…`.
+- Sets `target` to `pathname === "/" || pathname === counter.counterMount.route || pathname === `${coun…`.
 - Calls `path.relative(uiDistDir, target)` (as `rel`).
-- Returns `false` if `rel.startsWith("..")` or `path.isAbsolute(rel)`.
+- Returns `false` if `rel` starts with `".."` or `path.isAbsolute(rel)`.
 - Returns `false` if `!fs.existsSync(target)` or `!fs.statSync(target).isFile()`.
 - Calls `path.extname(target).toLowerCase()` (as `ext`).
-- Computes `contentType` as `CONTENT_TYPES[ext] ?? "application/octet-stream"`.
+- Sets `contentType` to `CONTENT_TYPES[ext] ?? "application/octet-stream"`.
 - Calls `fs.readFileSync(target)` (as `data`).
 - Calls `res.writeHead(200, { "content-type": contentType, "content-length": String(data.length)…`.
 - Calls `res.end(data)`.
@@ -68,32 +68,32 @@ Calls `JSON.stringify(body)` (as `payload`), calls `res.writeHead(status, { "con
 
 ### `isLocalAddress(address)`
 
-*Takes `address: string | undefined`; returns `boolean`.*
+*Takes `address` (`string | undefined`); returns `boolean`.*
 
-Calls `(address ?? "").replace(/^::ffff:/, "")` (as `normalized`), returns `true` if `normalized` is "::1" or `normalized.startsWith("127.")`, and returns the result of `Object.values(os.networkInterfaces()).some((entries) => (entries ?? []).some((entry) =>…`.
+Calls `(address ?? "").replace(/^::ffff:/, "")` (as `normalized`), returns `true` if `normalized` is "::1" or `normalized` starts with `"127."`, and returns the result of `Object.values(os.networkInterfaces()).some((entries) => (entries ?? []).some((entry) =>…`.
 
 *Source: [server.ts:123–129](../../../../../../../examples/everything-dev/apps/app/api/src/server.ts#L123-L129)*
 
 ### `isAllowedAppDirRequest(req)`
 
-*Takes `req: IncomingMessage`; returns `boolean`.*
+*Takes `req` (`IncomingMessage`); returns `boolean`.*
 
 - Returns `false` if `req.method` is not "GET".
 - Returns `false` if `req.headers.origin` is present.
-- Computes `secFetch` as `req.headers["sec-fetch-site"]`.
+- Sets `secFetch` to `req.headers["sec-fetch-site"]`.
 - Returns `false` if `secFetch` is present and `secFetch` is not "none".
-- Computes `hostName` as `URL.parse(`http://${req.headers.host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1")…`.
+- Sets `hostName` to `URL.parse(`http://${req.headers.host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1")…`.
 - Returns `false` if `hostName` is not "localhost" and `net.isIP(hostName)` is `0`.
 - Returns the result of `isLocalAddress(req.socket.remoteAddress)`.
 
 *Source: [server.ts:131–139](../../../../../../../examples/everything-dev/apps/app/api/src/server.ts#L131-L139)*
 
-### `startCounterServer(options)`
+### `startCounterServer(options?)`
 
-*Takes `options: CounterServerOptions`; asynchronously returns `Promise<RunningCounterServer>`.*
+*Takes optional `options` (`CounterServerOptions`); asynchronously returns `Promise<RunningCounterServer>`.*
 
-- Computes `ownedStore` as `undefined`.
-- Computes `store` as `undefined`.
+- Sets `ownedStore` to `undefined`.
+- Sets `store` to `undefined`.
 - **If** `options.store`:
   - Updates `store = options.store`.
 - **Otherwise:**
@@ -102,25 +102,25 @@ Calls `(address ?? "").replace(/^::ffff:/, "")` (as `normalized`), returns `true
 - Calls `createCounterService({ store, webhook: options.webhookBaseUrl ? { baseUrl: options.webh…` (as `service`).
 - Calls `path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")` (as `apiRoot`).
 - Calls `path.resolve(apiRoot, "../ui/dist")` (as `defaultUiDist`).
-- Computes `uiDistDir` as `options.uiDistDir ?? defaultUiDist`.
-- Computes `readCurrentState` as `async (): Promise<State | undefined> => { try { return await service.rpc.get({ sess…`.
+- Sets `uiDistDir` to `options.uiDistDir ?? defaultUiDist`.
+- Sets `readCurrentState` to `async (): Promise<State | undefined> => { try { return await service.rpc.get({ sess…`.
 - Calls `http.createServer((req, res) => { void (async () => { const parsed = new URL(req.url ??…` (as `server`).
-- Computes `host` as `options.host ?? "127.0.0.1"`.
-- Computes `requestedPort` as `options.port ?? 5173`.
+- Sets `host` to `options.host ?? "127.0.0.1"`.
+- Sets `requestedPort` to `options.port ?? 5173`.
 - Reads `new Promise<void>((resolve, reject) => { server.once("error", reject); server.liste…`.
 - Calls `server.address()` (as `address`).
-- Computes `actualPort` as `typeof address === "object" && address !== null ? address.port : requestedPort`.
-- Computes `url` as ``http://${host}:${actualPort}``.
+- Sets `actualPort` to `address.port` when `address` is an object and `address` is not null, otherwise `requestedPort`.
+- Sets `url` to ``http://${host}:${actualPort}``.
 - **`close()`** — Reads `new Promise<void>((resolve, reject) => { server.close((err) => (err ? reject(err) :…`, then if `ownedStore`, Closes `ownedStore`.
 
 *Source: [server.ts:141–260](../../../../../../../examples/everything-dev/apps/app/api/src/server.ts#L141-L260)*
 
 ### `parseHostArg(argv)`
 
-*Takes `argv: readonly string[]`; returns `string`.*
+*Takes `argv` (`readonly string[]`); returns `string`.*
 
 - Calls `argv.indexOf("--host")` (as `flagIndex`).
-- Computes `flagHost` as `flagIndex >= 0 ? argv[flagIndex + 1] : undefined`.
+- Sets `flagHost` to `argv[flagIndex + 1]` when `flagIndex` is at least `0`, otherwise `undefined`.
 - Returns `flagHost` if `flagHost`.
 - Calls `process.env.HOST?.trim()` (as `envHost`).
 - Returns `envHost && envHost.length > 0 ? envHost : "127.0.0.1"`.
@@ -129,13 +129,13 @@ Calls `(address ?? "").replace(/^::ffff:/, "")` (as `normalized`), returns `true
 
 ### `parsePortArg(argv)`
 
-*Takes `argv: readonly string[]`; returns `number`.*
+*Takes `argv` (`readonly string[]`); returns `number`.*
 
 - Calls `argv.indexOf("--port")` (as `flagIndex`).
 - **If** `flagIndex` is at least `0` and `argv[flagIndex + 1]` is not `undefined`:
   - Calls `Number(argv[flagIndex + 1])` (as `parsed`).
   - Returns `parsed` if `Number.isInteger(parsed)` and `parsed` is at least `0`.
-- Computes `envPort` as `process.env.PORT`.
+- Sets `envPort` to `process.env.PORT`.
 - **If** `envPort` is present:
   - Calls `Number(envPort)` (as `parsed`).
   - Returns `parsed` if `Number.isInteger(parsed)` and `parsed` is at least `0`.

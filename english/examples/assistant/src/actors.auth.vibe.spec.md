@@ -8,7 +8,7 @@
 
 Who an event is from: the one place this package makes a sender. The program knows it from the service the event came through, the person's interface, the model or the outside world, and never from what was said.
 
-*Takes `actor: By`; returns `Sender<By>`.*
+*Takes `actor` (`By`); returns `Sender<By>`.*
 
 Returns the result of `authenticated(actor)`.
 

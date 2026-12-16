@@ -30,7 +30,7 @@ Calls `start()` (as `app`).
 
 ### `driver`
 
-Computes `driver` as `{ reset: async () => { await app.dispose(); runs++; app = start(); }, dispatch: (_k…`.
+Sets `driver` to `{ reset: async () => { await app.dispose(); runs++; app = start(); }, dispatch: (_k…`.
 
 *Source: [server.ts:18–31](../../../../../examples/fullstack/test/drivers/server.ts#L18-L31)*
 
@@ -40,6 +40,6 @@ One server, so one key; a write to disk per request keeps the walks few.
 
 *Returns `Options`.*
 
-Computes `options` as `{ keys: ["server"], walks: 20, steps: 12 }`.
+Sets `options` to `{ keys: ["server"], walks: 20, steps: 12 }`.
 
 *Source: [server.ts:34](../../../../../examples/fullstack/test/drivers/server.ts#L34)*

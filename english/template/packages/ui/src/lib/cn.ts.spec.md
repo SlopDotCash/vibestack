@@ -6,9 +6,9 @@
 
 ### `cnFor(groups)`
 
-*Takes `groups: Record<string, unknown>`; returns `(...inputs: ClassValue[]) => any`.*
+*Takes `groups` (`Record<string, unknown>`); returns `(...inputs: ClassValue[]) => any`.*
 
-- Computes `names` as `(group: string) => Object.keys(groups[group] ?? {})`.
+- Sets `names` to `(group: string) => Object.keys(groups[group] ?? {})`.
 - Calls `names("text")` (as `text`).
 - Calls `names("rounded")` (as `radius`).
 - Calls `names("shadow").filter((name) => !DEFAULT_SHADOWS.has(name))` (as `shadow`).
@@ -40,6 +40,6 @@ The ring every control shows under keyboard focus.
 
 *Returns `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.*
 
-Computes `focusRing` as `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.
+Sets `focusRing` to `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.
 
 *Source: [cn.ts:40](../../../../../../template/packages/ui/src/lib/cn.ts#L40)*

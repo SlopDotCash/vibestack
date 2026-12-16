@@ -6,7 +6,7 @@
 
 ### `scaffoldSpecsOnly(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
 Calls `writeFiles(plan.targetDir, { ".gitignore": DEFAULT_GITIGNORE, ".nvmrc": "26.13.0\n", ".…`.
 
@@ -14,7 +14,7 @@ Calls `writeFiles(plan.targetDir, { ".gitignore": DEFAULT_GITIGNORE, ".nvmrc": "
 
 ### `buildTsShellSources(isPlain)`
 
-*Takes `isPlain: boolean`; returns `{ readonly shellCode: string; readonly driverCode: string; readonly testCode: string; }`.*
+*Takes `isPlain` (`boolean`); returns `{ readonly shellCode: string; readonly driverCode: string; readonly testCode: string; }`.*
 
 Returns `{ shellCode: `// spec/counter/index.md, "Story: Count up" import { createMachine, type Pl…` if `isPlain`, then returns `{ shellCode: `// spec/counter/index.md, "Story: Count up" import { Effect } from "effect"…`.
 
@@ -22,7 +22,7 @@ Returns `{ shellCode: `// spec/counter/index.md, "Story: Count up" import { crea
 
 ### `buildTsWebFiles(projectName, isPlain)`
 
-*Takes `projectName: string`, `isPlain: boolean`; returns `Record<string, string>`.*
+*Takes `projectName` (`string`) and `isPlain` (`boolean`); returns `Record<string, string>`.*
 
 Returns `{ "apps/app/index.html": `<!doctype html> <html lang="en"> <head> <meta charset="UTF-8" /…`.
 
@@ -30,26 +30,26 @@ Returns `{ "apps/app/index.html": `<!doctype html> <html lang="en"> <head> <meta
 
 ### `scaffoldTypeScript(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
-- Computes `appPackage` as ``${workspacePackagePrefix(plan)}app``.
-- Computes `isApi` as `plan.target.kind === "builtin" && plan.target.name === "ts-api"`.
-- Computes `isPlain` as `plan.runtime === "plain"`.
-- Computes `hasReact` as `!isApi`.
+- Sets `appPackage` to ``${workspacePackagePrefix(plan)}app``.
+- Sets `isApi` to `plan.target.kind === "builtin" && plan.target.name === "ts-api"`.
+- Sets `isPlain` to `plan.runtime === "plain"`.
+- Sets `hasReact` to `!isApi`.
 - Calls `buildTsShellSources(isPlain)` (as `{ shellCode, driverCode, testCode }`).
-- Computes `appDeps` as `{}`.
+- Sets `appDeps` to `{}`.
 - If `isPlain` is missing or false, updates `appDeps.effect = "4.1.6"`.
 - **If** `hasReact`:
   - Updates `appDeps.react = "^19.3.1"`.
   - Updates `appDeps["react-dom"] = "^19.3.1"`.
-- Computes `appDevDeps` as `{ "@types/node": "^26.6.6", typescript: "^6.0.3", vibestack: plan.vibestackVersion,…`.
+- Sets `appDevDeps` to `{ "@types/node": "^26.6.6", typescript: "^6.0.3", vibestack: plan.vibestackVersion,…`.
 - If `isPlain` is missing or false, updates `appDevDeps["@effect/vitest"] = "4.1.6"`.
 - **If** `hasReact`:
   - Updates `appDevDeps["@types/react"] = "^19.3.0"`.
   - Updates `appDevDeps["@types/react-dom"] = "^19.3.0"`.
   - Updates `appDevDeps["@vitejs/plugin-react"] = "^6.3.0"`.
   - Updates `appDevDeps.vite = "8.3.5"`.
-- Computes `rootDevDeps` as `{ "@eslint/js": "^10.0.1", eslint: "^10.14.0", typescript: "^6.0.3", "typescript-es…`.
+- Sets `rootDevDeps` to `{ "@eslint/js": "^10.0.1", eslint: "^10.14.0", typescript: "^6.0.3", "typescript-es…`.
 - Calls `writeFiles(plan.targetDir, { ".gitignore": DEFAULT_GITIGNORE, ".nvmrc": "26.13.0\n", ".…`.
 
 *Source: [ts.ts:291–395](../../../../../packages/create-vibestack/src/skeletons/ts.ts#L291-L395)*

@@ -11,7 +11,7 @@
 
 ### `isAppUrl(candidate)`
 
-*Takes `candidate: string`; returns `boolean`.*
+*Takes `candidate` (`string`); returns `boolean`.*
 
 Returns `!candidate.includes("alchemy.run") && !candidate.includes("cloudflare.com/client/v4") && …`.
 
@@ -19,20 +19,20 @@ Returns `!candidate.includes("alchemy.run") && !candidate.includes("cloudflare.c
 
 ### `extractDeployedUrl(output)`
 
-*Takes `output: string`; returns `string | undefined`.*
+*Takes `output` (`string`); returns `string | undefined`.*
 
 - Calls `stripVTControlCharacters(output)` (as `clean`).
-- **For const line of clean.split(/\r?\n/).toReversed():**
+- **For each `line` in `clean.split(/\r?\n/).toReversed()`:**
   - Calls `line.trim()` (as `trimmed`).
-  - If `!trimmed.startsWith("{")`, reads `continue;`.
+  - If `trimmed` does not start with `"{"`, skips to the next iteration.
   - **Tries the following:**
     - Calls `JSON.parse(trimmed)` (as `parsed`).
     - Returns `parsed.url` if `parsed` is an object and `parsed` is not null and `"url" in parsed` and `parsed.url` is a string and `/^https?:\/\//.test(parsed.url)` and `is…`.
     **On failure:**
-      - Reads `continue;`.
+      - Skips to the next iteration.
 - Calls `clean.match(/https?:\/\/[^\s"'<>]+/g)` (as `matches`).
 - Returns `undefined` if `matches` is missing or false.
-- **For const candidate of matches.toReversed():**
+- **For each `candidate` in `matches.toReversed()`:**
   - Calls `candidate.replace(/[.,);\]}]+$/, "")` (as `cleaned`).
   - Returns `cleaned` if `isAppUrl(cleaned)`.
 - Returns `undefined`.
@@ -41,7 +41,7 @@ Returns `!candidate.includes("alchemy.run") && !candidate.includes("cloudflare.c
 
 ### `summarizeOutput(output)`
 
-*Takes `output: string`; returns `string | undefined`.*
+*Takes `output` (`string`); returns `string | undefined`.*
 
 Calls `stripVTControlCharacters(output).trim()` (as `clean`), returns `undefined` if `clean` is empty, and returns `clean.length > MAX_SUMMARY_OUTPUT ? clean.slice(-MAX_SUMMARY_OUTPUT) : clean`.
 
@@ -49,15 +49,15 @@ Calls `stripVTControlCharacters(output).trim()` (as `clean`), returns `undefined
 
 ### `runAlchemy(bin, args, cwd, options)`
 
-*Takes `bin: ResolvedBin`, `args: readonly string[]`, `cwd: string`, `options: { readonly capture: boolean; readonly tee: bool…`; asynchronously returns `Promise<{ readonly exitCode: number; readonly output: string; readonly error?: Error; }>`.*
+*Takes `bin` (`ResolvedBin`), `args` (`readonly string[]`), `cwd` (`string`), and `options` (`{ readonly capture: boolean; readonly tee: boolean }`); asynchronously returns `Promise<{ readonly exitCode: number; readonly output: string; readonly error?: Error; }>`.*
 
 Returns `new Promise((resolve) => { const child = spawn(bin.command, [...bin.prefixArgs, ...args],…`.
 
 *Source: [deploy.ts:65–98](../../../../../../template/packages/cli/src/commands/deploy.ts#L65-L98)*
 
-### `runDeploy({ flags }, ctx)`
+### `runDeploy(flags, ctx)`
 
-*Takes `{ flags }: { readonly flags: DeployFlags; readonly positio…`, `ctx: CliContext`; asynchronously returns `Promise<CommandResult>`.*
+*Accepts props `flags` (`DeployFlags`) and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
 
 - Returns `{ ok: false, message: "Cannot combine --dry-run and --destroy.", exitCode: 2 }` if `flags["dry-run"]` and `flags.destroy`.
 - Returns `{ ok: false, message: "Cannot combine --verify with --dry-run or --destroy.", exitCode: 2…` if `flags.verify` and `flags["dry-run"]` or `flags.destroy`.
@@ -68,29 +68,29 @@ Returns `new Promise((resolve) => { const child = spawn(bin.command, [...bin.pre
 - Calls `resolveStage({ stage: flags.stage, cwd: ctx.rootDir })` (as `target`).
 - **If** `flags.verify` and `flags.url` and `flags.destroy` is missing or false and `!flags["dry-run"]`:
   - Awaits `verifyDeploymentEndpoints( flags.url, [{ path: "/", expectedStatus: 200 }], { throwOnFa…` (as `receipt`).
-  - Computes `data` as `{ action: "deploy", stage: target.stage, stageKind: target.kind, config: path.relat…`.
+  - Sets `data` to `{ action: "deploy", stage: target.stage, stageKind: target.kind, config: path.relat…`.
   - Returns `receipt.ok ? { ok: true, data, lines: [`verified ${flags.url} (${String(receipt.probes.le…`.
 - Returns `{ ok: false, message: `No alchemy.run.ts found in ${ctx.rootDir}.`, exitCode: 1 }` if `!fs.existsSync(configPath)`.
 - Calls `resolveBinCommand(ctx.rootDir, "alchemy", "alchemy")` (as `alchemyBin`).
 - Returns `{ ok: false, message: "alchemy binary not found in node_modules/.bin. Run pnpm install.",…` if `alchemyBin` is missing or false.
-- Computes `action` as `flags["dry-run"] ? "plan" : flags.destroy ? "destroy" : "deploy"`.
-- Computes `args` as `["--fast-distilled", action, "--stage", target.stage, "--config", configPath]`.
-- If `action` is not "plan", calls `args.push("--yes", "--no-input")`.
-- If `ctx.json`, calls `args.push("--log-format", "json")`.
-- Computes `capture` as `ctx.json || (flags.verify && !flags.url && action === "deploy")`.
+- Sets `action` to `"plan"` when `flags["dry-run"]`, otherwise `flags.destroy ? "destroy" : "deploy"`.
+- Sets `args` to `["--fast-distilled", action, "--stage", target.stage, "--config", configPath]`.
+- If `action` is not "plan", appends `"--yes"` to `args`.
+- If `ctx.json`, appends `"--log-format"` to `args`.
+- Sets `capture` to `ctx.json || (flags.verify && !flags.url && action === "deploy")`.
 - Awaits `runAlchemy(alchemyBin, args, ctx.rootDir, { capture, tee: capture && !ctx.json })` (as `result`).
 - Returns `{ ok: false, message: result.error.message, exitCode: 1 }` if `result.error`.
-- Computes `exitCode` as `result.exitCode`.
-- Computes `detectedUrl` as `flags.url ?? extractDeployedUrl(result.output)`.
-- Computes `output` as `capture ? summarizeOutput(result.output) : undefined`.
+- Sets `exitCode` to `result.exitCode`.
+- Sets `detectedUrl` to `flags.url ?? extractDeployedUrl(result.output)`.
+- Sets `output` to `summarizeOutput(result.output)` when `capture`, otherwise `undefined`.
 - **If** `exitCode` is not `0`:
-  - Computes `data` as `{ action, stage: target.stage, stageKind: target.kind, config: path.relative(ctx.ro…`.
+  - Sets `data` to `{ action, stage: target.stage, stageKind: target.kind, config: path.relative(ctx.ro…`.
   - Returns `{ ok: false, message: `alchemy ${action} for stage "${target.stage}" exited with code ${S…`.
-- Computes `receipt` as `undefined`.
+- Sets `receipt` to `undefined`.
 - **If** `flags.verify` and `action` is "deploy":
   - Returns `{ ok: false, message: "Post-deploy verification requested (--verify), but no deployed URL…` if `detectedUrl` is missing or false.
   - Updates `receipt = await verifyDeploymentEndpoints( detectedUrl, [{ path: "/",…`.
-- Computes `data` as `{ action, stage: target.stage, stageKind: target.kind, config: path.relative(ctx.ro…`.
+- Sets `data` to `{ action, stage: target.stage, stageKind: target.kind, config: path.relative(ctx.ro…`.
 - Returns `{ ok: false, message: `Post-deploy verification failed for ${detectedUrl}.`, exitCode: 1,…` if `receipt` and `receipt.ok` is missing or false.
 - Returns `{ ok: true, data, lines: [`alchemy ${action} succeeded for stage ${target.stage}${detecte…`.
 

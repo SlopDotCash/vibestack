@@ -6,15 +6,15 @@
 
 ### `scaffoldHybrid(plan, backend)`
 
-*Takes `plan: ScaffoldPlan`, `backend: "rust" | "python"`.*
+*Takes `plan` (`ScaffoldPlan`) and `backend` (`"rust" | "python"`).*
 
 - Calls `toIdent(plan.projectName)` (as `apiIdent`).
-- Computes `apiPkg` as ``${apiIdent}_api``.
-- Computes `apiOwner` as `backend === "rust" ? { dir: "apps/api", lang: "rust" as const, targets: ["rust" as …`.
-- Computes `backendIgnore` as `backend === "rust" ? "target/\n" : PYTHON_GITIGNORE`.
-- Computes `files` as `{ ".gitignore": `${DEFAULT_GITIGNORE}${backendIgnore}`, ".nvmrc": "26.13.0\n", ".gi…`.
+- Sets `apiPkg` to ``${apiIdent}_api``.
+- Sets `apiOwner` to `backend === "rust" ? { dir: "apps/api", lang: "rust" as const, targets: ["rust" as …`.
+- Sets `backendIgnore` to `"target/\n"` when `backend` is "rust", otherwise `PYTHON_GITIGNORE`.
+- Sets `files` to `{ ".gitignore": `${DEFAULT_GITIGNORE}${backendIgnore}`, ".nvmrc": "26.13.0\n", ".gi…`.
 - **If** `backend` is "rust":
-  - Computes `genCrateName` as `"apps_api_gen"`.
+  - Sets `genCrateName` to `"apps_api_gen"`.
   - Updates `files["rust-toolchain.toml"] = RUST_TOOLCHAIN_TOML`.
   - Updates `files["apps/api/deny.toml"] = RUST_DENY_TOML`.
   - Updates `files["apps/api/Cargo.toml"] = buildRustCounterCargoToml({ packageName: apiPkg, genCrateNa…`.

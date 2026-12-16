@@ -30,7 +30,7 @@ Calls `createRoot(container)` (as `root`).
 
 ### `runtimeOf(layer)`
 
-*Takes `layer: typeof greeter`.*
+*Takes `layer` (`typeof greeter`).*
 
 Returns the result of `ManagedRuntime.make(Layer.provide(layer, KeyValueStore.layerStorage(() => localStorage)…`.
 
@@ -52,13 +52,13 @@ Calls `nameIn(location.search)` (as `carried`).
 
 ### `show(runtime)`
 
-*Takes `runtime: Greeter`.*
+*Takes `runtime` (`Greeter`).*
 
-- Computes `greeted` as `opened`.
+- Sets `greeted` to `opened`.
 - Awaits `ready(runtime)`.
 - If `runtime` is not `latest`, returns the result of `runtime.dispose()`.
 - Calls `flushSync(() => root.render(<StrictMode><App runtime={runtime} greeted={greeted} /></St…`.
-- Computes `previous` as `showing`.
+- Sets `previous` to `showing`.
 - Updates `showing = runtime`.
 - Returns the result of `previous?.dispose()`.
 

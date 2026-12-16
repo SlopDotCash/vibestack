@@ -5,14 +5,14 @@
 ## Types & Contracts
 
 - **`DashboardState`** *(interface)* — readonly `tracker: TrackerModel.Tracker`, readonly `projects: Projects.Registry` · [worker.ts:22–25](../../../../examples/dashboard/deploy/worker.ts#L22-L25)
-- **`EventResult`** *(type)* — | { readonly ok: true; readonly target: "tracker"; readonly tracker: TrackerModel.Tracker; readonly out: readonly Track… · [worker.ts:27–43](../../../../examples/dashboard/deploy/worker.ts#L27-L43)
+- **`EventResult`** *(type)* — { readonly ok: true; readonly target: "tracker"; readonly tracker: TrackerModel.Tracker… | { readonly ok: true; readonly target: "projects"; readonly projects: Projects.Registry;… | { readonly ok: false; readonly status: 400 | 403 | 409; readonly error: string; } · [worker.ts:27–43](../../../../examples/dashboard/deploy/worker.ts#L27-L43)
 - **`TrackerDO`** *(class)* — extends DurableObject · [worker.ts:136–337](../../../../examples/dashboard/deploy/worker.ts#L136-L337)
 
 ## Behavior
 
-### `jsonResponse(body, status)`
+### `jsonResponse(body, status?)`
 
-*Takes `status: number`; returns `Response`.*
+*Takes `body` and optional `status` (`number`); returns `Response`.*
 
 Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
@@ -20,7 +20,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 ### `readJsonBounded(request, maxBytes)`
 
-*Takes `request: Request`, `maxBytes: number`; asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
+*Takes `request` (`Request`) and `maxBytes` (`number`); asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
 
 - Calls `request.headers.get("content-length")` (as `contentLength`).
 - **If** `contentLength` is not null:
@@ -28,22 +28,22 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
   - Returns `{ ok: false, status: 413, error: "request body too large" }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
 - Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if `request.body` is missing or false.
 - Calls `request.body.getReader()` (as `reader`).
-- Computes `chunks` as `[]`.
-- Computes `total` as `0`.
+- Sets `chunks` to `[]`.
+- Sets `total` to `0`.
 - **Tries the following:**
   - **For ; ; :**
     - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, reads `break;`.
+    - If `done`, exits the loop.
     - Updates `total += value.byteLength`.
     - **If** `total` exceeds `maxBytes`:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Returns `{ ok: false, status: 413, error: "request body too large" }`.
-    - Calls `chunks.push(value)`.
+    - Appends `value` to `chunks`.
   **On failure:**
     - Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-- Computes `merged` as `new Uint8Array(total)`.
-- Computes `offset` as `0`.
-- **For const chunk of chunks:**
+- Sets `merged` to `new Uint8Array(total)`.
+- Sets `offset` to `0`.
+- **For each `chunk` in `chunks`:**
   - Saves `chunk` in `merged`.
   - Updates `offset += chunk.byteLength`.
 - Tries to returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`; if that fails, returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
@@ -77,7 +77,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 spec/kernel.md, "Story: An ID is never issued twice"
 
-*Takes `tracker: TrackerModel.Tracker`.*
+*Takes `tracker` (`TrackerModel.Tracker`).*
 
 Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO tracker_meta (id, tasks, owners, las…`.
 
@@ -85,7 +85,7 @@ Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO tracker_meta (id, task
 
 ### `TrackerDO.writeProjectsMeta(projects)`
 
-*Takes `projects: Projects.Registry`.*
+*Takes `projects` (`Projects.Registry`).*
 
 Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO projects_meta (id, state) VALUES (1,…`.
 
@@ -93,22 +93,22 @@ Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO projects_meta (id, sta
 
 ### `TrackerDO.ensureLoaded(createIfMissing)`
 
-*Takes `createIfMissing: boolean`; returns `DashboardState`.*
+*Takes `createIfMissing` (`boolean`); returns `DashboardState`.*
 
 - Returns `this.cache` if `this.cache`.
 - Calls `this.hasTables()` (as `tablesExist`).
 - Calls `this.ctx.storage.kv.get<unknown>("tracker")` (as `rawLegacyTracker`).
 - Calls `this.ctx.storage.kv.get<unknown>("projects")` (as `rawLegacyProjects`).
-- Computes `hasLegacy` as `rawLegacyTracker !== undefined || rawLegacyProjects !== undefined`.
+- Sets `hasLegacy` to `rawLegacyTracker !== undefined || rawLegacyProjects !== undefined`.
 - **If** `tablesExist` is missing or false and `hasLegacy` is missing or false:
   - Returns `{ tracker: TrackerModel.initial, projects: Projects.initial }` if `createIfMissing` is missing or false.
   - Calls `this.ensureTables()`.
   - Updates `this.cache = { tracker: TrackerModel.initial, projects: Projects.initial…`.
   - Returns `this.cache`.
 - If `createIfMissing` or `hasLegacy`, calls `this.ensureTables()`.
-- Computes `metaRow` as `tablesExist ? this.ctx.storage.sql .exec<TrackerMetaRow>("SELECT tasks, owners, las…`.
-- Computes `sentRows` as `tablesExist ? this.ctx.storage.sql .exec<{ note: string }>("SELECT note FROM tracke…`.
-- Computes `projectsRow` as `tablesExist ? this.ctx.storage.sql .exec<{ state: string }>("SELECT state FROM proj…`.
+- Sets `metaRow` to `tablesExist ? this.ctx.storage.sql .exec<TrackerMetaRow>("SELECT tasks, owners, las…`.
+- Sets `sentRows` to `tablesExist ? this.ctx.storage.sql .exec<{ note: string }>("SELECT note FROM tracke…`.
+- Sets `projectsRow` to `tablesExist ? this.ctx.storage.sql .exec<{ state: string }>("SELECT state FROM proj…`.
 - Calls `parseTrackerSqlStrict(metaRow, sentRows)` (as `tracker`).
 - Calls `parseProjectsSqlStrict(projectsRow)` (as `projects`).
 - **If** `hasLegacy`:
@@ -131,7 +131,7 @@ Returns the result of `this.ensureLoaded(false)`.
 
 spec/kernel.md, "Story: A list page never comes up empty"
 
-*Takes `by: string`, `page: number`; asynchronously returns `Promise<{ readonly ok: false; readonly status: 403; readonly error: "only project members can list tasks"; readonly page?: undefined; readonly hasNext?: undefined; readonly tasks?…`.*
+*Takes `by` (`string`) and `page` (`number`); asynchronously returns `Promise<{ readonly ok: false; readonly status: 403; readonly error: "only project members can list tasks"; readonly page?: undefined; readonly hasNext?: undefined; readonly tasks?…`.*
 
 Returns the result of `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
@@ -151,10 +151,10 @@ Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits
 
 ### `TrackerDO.applyEvent(room, payload, by)`
 
-*Takes `room: string`, `by: string`; asynchronously returns `Promise<EventResult>`.*
+*Takes `room` (`string`), `payload`, and `by` (`string`); asynchronously returns `Promise<EventResult>`.*
 
 - Returns `{ ok: false, status: 400, error: "body must be a JSON object" }` if `!isRecord(payload)`.
-- Computes `target` as `payload.target === undefined ? "tracker" : payload.target`.
+- Sets `target` to `"tracker"` when `payload.target` is missing, otherwise `payload.target`.
 - Calls `this.ensureLoaded(true)` (as `current`).
 - **If** `target` is "projects":
   - Calls `Projects.parseEvent(payload.event)` (as `event`).
@@ -165,7 +165,7 @@ Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits
   - Calls `Projects.step(current.projects, event)` (as `next`).
   - **Tries the following:**
     - Calls `this.ctx.storage.transactionSync(() => { this.writeProjectsMeta(next); })`.
-    - If `room.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+    - If `room` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
     **If `error (error)` occurs:**
       - Updates `this.cache = undefined`.
       - Throws `error`.
@@ -180,7 +180,7 @@ Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits
 - Calls `TrackerModel.step(current.tracker, event, by)` (as `notified`).
 - **Tries the following:**
   - Calls `this.ctx.storage.transactionSync(() => { this.writeTrackerMeta(notified.state); for (co…`.
-  - If `room.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+  - If `room` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
   **If `error (error)` occurs:**
     - Updates `this.cache = undefined`.
     - Throws `error`.

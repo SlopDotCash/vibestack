@@ -18,7 +18,7 @@
 
 A rule's own heading, without its story.
 
-*Takes `rule: Rule`; returns `string`.*
+*Takes `rule` (`Rule`); returns `string`.*
 
 Returns the result of `rule.key.slice(rule.story.length + 3)`.
 
@@ -28,7 +28,7 @@ Returns the result of `rule.key.slice(rule.story.length + 3)`.
 
 Whether a spec is a kind: a library of record types and the rules their instances must meet, under kinds/ in the project or in std/, or std/machine.md, which says what a machine is to them. Quint evaluates a kind's rules on each instance (gen/kinds.ts); nothing translates one, so it may use Quint a spec may not: tuples, sets of records.
 
-*Takes `spec: Pick<Spec, "name" | "file">`; returns `boolean`.*
+*Takes `spec` (`Pick<Spec, "name" | "file">`); returns `boolean`.*
 
 Returns `spec.name.startsWith("kinds__") || (isStd(spec.file) && (spec.name === "machine" || spec.…`.
 
@@ -36,7 +36,7 @@ Returns `spec.name.startsWith("kinds__") || (isStd(spec.file) && (spec.name === 
 
 ### `specIndex(specs)`
 
-*Takes `specs: Spec[]`; returns `Map<string, Spec>`.*
+*Takes `specs` (`Spec[]`); returns `Map<string, Spec>`.*
 
 - Calls `specIndexCache.get(specs)` (as `index`).
 - **If** `index` is missing or false:
@@ -46,19 +46,19 @@ Returns `spec.name.startsWith("kinds__") || (isStd(spec.file) && (spec.name === 
 
 *Source: [parse.ts:45–52](../../../../packages/vibestack/src/parse.ts#L45-L52)*
 
-### `modules(spec, specs, into)`
+### `modules(spec, specs, into?)`
 
 The Quint a spec's module reads, its own and that of each module it imports, by the name each has in gen/.
 
-*Takes `spec: Spec`, `specs: Spec[]`, `into: Record<string, Input>`; returns `Record<string, Input>`.*
+*Takes `spec` (`Spec`), `specs` (`Spec[]`), and optional `into` (`Record<string, Input>`); returns `Record<string, Input>`.*
 
-Calls `specIndex(specs)` (as `byName`), computes `add` as `(s: Spec) => { const file = `${s.name}.qnt`; if (Object.hasOwn(into, file)) return;…`, calls `add(spec)`, and returns `into`.
+Calls `specIndex(specs)` (as `byName`), sets `add` to `(s: Spec) => { const file = `${s.name}.qnt`; if (Object.hasOwn(into, file)) return;…`, calls `add(spec)`, and returns `into`.
 
 *Source: [parse.ts:54–64](../../../../packages/vibestack/src/parse.ts#L54-L64)*
 
 ### `isStd(file)`
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
 Returns the result of `file.startsWith("std/")`.
 
@@ -68,7 +68,7 @@ Returns the result of `file.startsWith("std/")`.
 
 Where a spec's file, or its proof file, is: in the project, or in the package for a spec from std/.
 
-*Takes `root: string`, `file: string`.*
+*Takes `root` (`string`) and `file` (`string`).*
 
 Returns the result of `path.join(isStd(file) ? PACKAGE : root, file)`.
 
@@ -78,22 +78,22 @@ Returns the result of `path.join(isStd(file) ? PACKAGE : root, file)`.
 
 Why a name cannot name a spec, or undefined if it can.
 
-*Takes `name: string`; returns `string | undefined`.*
+*Takes `name` (`string`); returns `string | undefined`.*
 
 Returns ``a spec's file name becomes a module name, so it must look like \`order.md\` or \`orderBo…` if `!/^[a-z][A-Za-z0-9]*$/.test(name)`.
 
 *Source: [parse.ts:73–75](../../../../packages/vibestack/src/parse.ts#L73-L75)*
 
-### `specName(file, specDir)`
+### `specName(file, specDir?)`
 
 The relative path gives a unique module name; a nested index names its directory.
 
-*Takes `file: string`, `specDir: string`; returns `string`.*
+*Takes `file` (`string`) and optional `specDir` (`string`); returns `string`.*
 
 - Calls `file.replaceAll(path.sep, "/")` (as `normalized`).
-- Computes `stripped` as `normalized.startsWith("std/") ? normalized.slice(4) : normalized.startsWith(`${spec…`.
+- Sets `stripped` to `normalized.slice(4)` when `normalized` starts with `"std/"`, otherwise `normalized.startsWith(`${spec…`.
 - Calls `stripped.replace(/\.md$/, "").split("/")` (as `parts`).
-- **For const part of parts:**
+- **For each `part` in `parts`:**
   - Calls `badSpecName(part)` — Why a name cannot name a spec, or undefined if it can. (as `bad`).
   - Throws `Error` (``${file}: ${bad}``) if `bad`.
 - If `parts.length` exceeds `1` and `parts.at(-1)` is "index", calls `parts.pop()`.
@@ -101,35 +101,35 @@ The relative path gives a unique module name; a nested index names its directory
 
 *Source: [parse.ts:78–90](../../../../packages/vibestack/src/parse.ts#L78-L90)*
 
-### `parseSpec(root, file, text, specDir)`
+### `parseSpec(root, file, text?, specDir?)`
 
 A spec is Markdown. `##` starts a story (or any grouping), `###` starts a rule, and the ```quint blocks under a rule are its formal half. Tangling keeps every line on its own line number, so Quint errors point into the Markdown file. A fence of any other kind is prose; scan.ts reads the fences.
 
-*Takes `root: string`, `file: string`, `specDir: string`; returns `Spec`.*
+*Takes `root` (`string`), `file` (`string`), optional `text`, and optional `specDir` (`string`); returns `Spec`.*
 
 Returns the result of `parseSpecInternal(root, file, text, specDir, false)`.
 
 *Source: [parse.ts:98–100](../../../../packages/vibestack/src/parse.ts#L98-L100)*
 
-### `parseSpecInternal(root, file, text, specDir, deferFinish)`
+### `parseSpecInternal(root, file, text?, specDir?, deferFinish?)`
 
-*Takes `root: string`, `file: string`, `specDir: string`, `deferFinish: boolean`; returns `Spec`.*
+*Takes `root` (`string`), `file` (`string`), optional `text`, optional `specDir` (`string`), and optional `deferFinish` (`boolean`); returns `Spec`.*
 
 - Calls `specName(file, specDir)` — The relative path gives a unique module name; a nested index names its directory. (as `name`).
-- Computes `rules` as `[]`.
-- Computes `stories` as `[]`.
-- Computes `storyByTitle` as `new Map<string, Story>()`.
-- Computes `ruleKeys` as `new Set<string>()`.
-- Computes `qnt` as `[]`.
-- Computes `written` as `[]`.
-- Computes `references` as `[]`.
-- Computes `preamble` as `""`.
-- Computes `story` as `undefined`.
-- Computes `rule` as `undefined`.
-- Computes `quint` as `false`.
-- Computes `block` as `""`.
-- Computes `depth` as `0`.
-- Computes `declare` as `(text: string, r: Rule, mask: Uint8Array) => { let at = 0; let top: number | undefi…`.
+- Sets `rules` to `[]`.
+- Sets `stories` to `[]`.
+- Sets `storyByTitle` to `new Map<string, Story>()`.
+- Sets `ruleKeys` to `new Set<string>()`.
+- Sets `qnt` to `[]`.
+- Sets `written` to `[]`.
+- Sets `references` to `[]`.
+- Sets `preamble` to `""`.
+- Sets `story` to `undefined`.
+- Sets `rule` to `undefined`.
+- Sets `quint` to `false`.
+- Sets `block` to `""`.
+- Sets `depth` to `0`.
+- Sets `declare` to `(text: string, r: Rule, mask: Uint8Array) => { let at = 0; let top: number | undefi…`.
 - Calls `scanSpec(plainText(file, text)).forEach(({ text, kind }, i) => { if (!story && !rule &&…`.
 - **If** `quint`:
   - Calls `scan(block)` — Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes. (as `scanned`).
@@ -137,15 +137,15 @@ Returns the result of `parseSpecInternal(root, file, text, specDir, false)`.
   - Calls `declare(block, rule!, scanned.mask)`.
 - Calls `qnt.join("\n")` (as `tangled`).
 - Calls `scan(tangled)` — Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes. (as `scannedTangled`).
-- **For const m of tangled.matchAll(/\bstd_/g):**
+- **For each `m` in `tangled.matchAll(/\bstd_/g)`:**
   - **If** `scannedTangled.mask[m.index] & SCAN_CODE`:
-    - Computes `line` as `1`.
+    - Sets `line` to `1`.
     - **For let j = tangled.indexOf("\n"); j >= 0 && j < m.index; j = tangled.indexOf("\n", j +…:**
       - Increments `line`.
     - Throws `Error`.
 - **Tries the following:**
   - Calls `importsOf(tangled, scannedTangled)` — Imports keep their positions even when whitespace or comments split the declaration. (as `sources`).
-  - Computes `spec` as `{ name, file, preamble, references, links: [], rules, stories, imports: sources.map…`.
+  - Sets `spec` to `{ name, file, preamble, references, links: [], rules, stories, imports: sources.map…`.
   - If `deferFinish` is missing or false, calls `finish(spec, tangled)` — Set what follows from a spec's final Quint: the text Quint reads, the definitions added for builtins, and its code..
   - Saves `spec` in `importSources`.
   - Saves `spec` in `quintLines`.
@@ -159,7 +159,7 @@ Returns the result of `parseSpecInternal(root, file, text, specDir, false)`.
 
 Set what follows from a spec's final Quint: the text Quint reads, the definitions added for builtins, and its code.
 
-*Takes `spec: Spec`, `text: string`.*
+*Takes `spec` (`Spec`) and `text` (`string`).*
 
 Calls `expandBuiltins(expandListHelpers(text), spec.name)` — Expand total collection operations without moving the source lines. (as `expanded`), updates `spec.qnt = expanded.text + "\n}\n"`, updates `spec.builtins = expanded.names`, and updates `spec.code = codeOf(spec.qnt)`.
 
@@ -169,13 +169,13 @@ Calls `expandBuiltins(expandListHelpers(text), spec.name)` — Expand total coll
 
 Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes.
 
-*Takes `text: string`; returns `{ mask: Uint8Array; strings: Set<number>; mode: "" | "\"" | "//" | "/*"; }`.*
+*Takes `text` (`string`); returns `{ mask: Uint8Array; strings: Set<number>; mode: "" | "\"" | "//" | "/*"; }`.*
 
-- Computes `mask` as `new Uint8Array(text.length)`.
-- Computes `strings` as `new Set<number>()`.
-- Computes `mode` as `""`.
+- Sets `mask` to `new Uint8Array(text.length)`.
+- Sets `strings` to `new Set<number>()`.
+- Sets `mode` to `""`.
 - **For let i = 0; i < text.length; i++:**
-  - Computes `ch` as `text[i]`.
+  - Sets `ch` to `text[i]`.
   - **If** `mode` is "" and `ch` is '"':
     - Calls `strings.add(i)`.
     - Updates `mask[i] = SCAN_QUOTED`.
@@ -218,14 +218,14 @@ Which characters of Quint are code, as opposed to part of a string or a comment,
 
 Quint as Quint reads it: every comment it skips, prose included, and every run of space outside a string, as one space, so that prose, comments and layout leave it the same; strings whole, and a `///` doc comment, which Quint reads.
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
-- Computes `parts` as `[]`.
-- Computes `runStart` as `-1`.
-- Computes `gap` as `false`.
-- Computes `mode` as `""`.
-- Computes `doc` as `false`.
-- Computes `emit` as `(i: number, keep: boolean) => { if (keep) { if (runStart < 0) { if (gap && parts.le…`.
+- Sets `parts` to `[]`.
+- Sets `runStart` to `-1`.
+- Sets `gap` to `false`.
+- Sets `mode` to `""`.
+- Sets `doc` to `false`.
+- Sets `emit` to `(i: number, keep: boolean) => { if (keep) { if (runStart < 0) { if (gap && parts.le…`.
 - **For let i = 0; i < text.length; i++:**
   - Calls `text.charCodeAt(i)` (as `c`).
   - **If** `mode` is "":
@@ -247,7 +247,7 @@ Quint as Quint reads it: every comment it skips, prose included, and every run o
           - Calls `emit(i + 1, false)`.
           - Increments `i`.
         - **Otherwise:**
-          - Computes `space` as `c === 32 || (c >= 9 && c <= 13) || (c > 127 && /\s/.test(text[i]))`.
+          - Sets `space` to `c === 32 || (c >= 9 && c <= 13) || (c > 127 && /\s/.test(text[i]))`.
           - Calls `emit(i, !space)`.
   - **Otherwise:**
     - **If** `mode` is '"':
@@ -268,38 +268,38 @@ Quint as Quint reads it: every comment it skips, prose included, and every run o
           - Increments `i`.
         - **Otherwise:**
           - Calls `emit(i, false)`.
-- If `runStart` is at least `0`, calls `parts.push(text.slice(runStart))`.
+- If `runStart` is at least `0`, appends `text.slice(runStart)` to `parts`.
 - Returns the result of `parts.join("")`.
 
 *Source: [parse.ts:253–317](../../../../packages/vibestack/src/parse.ts#L253-L317)*
 
-### `importsOf(text, scanned)`
+### `importsOf(text, scanned?)`
 
 Imports keep their positions even when whitespace or comments split the declaration.
 
-*Takes `text: string`, `scanned: { mask: Uint8Array; strings: Set<number>; mode: "" | "\"" | "//" | "/*"; }`; returns `SpecImport[]`.*
+*Takes `text` (`string`) and optional `scanned` (`{ mask: Uint8Array; strings: Set<number>; mode: "" | "\"" | "//" | "/*"; }`); returns `SpecImport[]`.*
 
-- Computes `{ mask, strings }` as `scanned`.
-- Computes `tokens` as `[]`.
-- Computes `word` as `/[A-Za-z_]\w*|[.*]/y`.
+- Sets `{ mask, strings }` to `scanned`.
+- Sets `tokens` to `[]`.
+- Sets `word` to `/[A-Za-z_]\w*|[.*]/y`.
 - **For let i = 0; i < text.length; i++:**
   - **If** `strings` already contains `i`:
-    - Computes `end` as `i + 1`.
+    - Sets `end` to `i + 1`.
     - **For end < text.length && (mask[end] & SCAN_QUOTED):**
       - Increments `end`.
-    - Calls `tokens.push({ text: text.slice(i, end), index: i })`.
+    - Appends `{ text: text.slice(i, end), index: i }` to `tokens`.
     - Updates `i = end - 1`.
   - **Otherwise:**
     - **If** `mask[i] & SCAN_CODE`:
       - Updates `word.lastIndex = i`.
       - Calls `word.exec(text)` (as `token`).
       - **If** `token`:
-        - Calls `tokens.push({ text: token[0], index: i })`.
+        - Appends `{ text: token[0], index: i }` to `tokens`.
         - Updates `i += token[0].length - 1`.
-- Computes `posLine` as `1`.
-- Computes `posOffset` as `0`.
-- Computes `lineStart` as `0`.
-- Computes `position` as `(offset: number) => { if (offset < posOffset) { posLine = 1; posOffset = 0; lineSta…`.
+- Sets `posLine` to `1`.
+- Sets `posOffset` to `0`.
+- Sets `lineStart` to `0`.
+- Sets `position` to `(offset: number) => { if (offset < posOffset) { posLine = 1; posOffset = 0; lineSta…`.
 - Returns the result of `tokens.flatMap((token, i): SpecImport[] => { if (token.text !== "import" || !(mask[toke…`.
 
 *Source: [parse.ts:320–367](../../../../packages/vibestack/src/parse.ts#L320-L367)*
@@ -316,13 +316,13 @@ Calls `Object.keys(LIST_HELPERS).join("|")` (as `LIST_HELPER_NAMES`).
 
 Rewrite `xs.every(x => e)`, `.some`, `.listMap` and `.includes(v)` into Quint's built-in `foldl`, in place and without moving a line (see LIST_HELPERS in gen/print.ts for why). Strings and comments are left alone.
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 - Returns `text` if `!HAS_LIST_HELPER.test(text)`.
 - Calls `scan(text)` — Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes. (as `{ mask }`).
-- Computes `count` as `0`.
-- Computes `breaks` as `(s: string) => s.replace(/[^\n]/g, "")`.
-- Computes `expand` as `(from: number, to: number): string => { let out = ""; let at = from; let pos = from…`.
+- Sets `count` to `0`.
+- Sets `breaks` to `(s: string) => s.replace(/[^\n]/g, "")`.
+- Sets `expand` to `(from: number, to: number): string => { let out = ""; let at = from; let pos = from…`.
 - Returns the result of `expand(0, text.length)`.
 
 *Source: [parse.ts:379–415](../../../../packages/vibestack/src/parse.ts#L379-L415)*
@@ -331,16 +331,16 @@ Rewrite `xs.every(x => e)`, `.some`, `.listMap` and `.includes(v)` into Quint's 
 
 Where a column Quint reports on an expanded line of `qnt` lies on the line as tangled: the same column before the first rewrite, shifted after the last, and undefined inside a rewrite, where no column of the original matches.
 
-*Takes `tangled: string`, `qnt: string`, `line: number`, `col: number`; returns `number | undefined`.*
+*Takes `tangled` (`string`), `qnt` (`string`), `line` (`number`), and `col` (`number`); returns `number | undefined`.*
 
-- Computes `was` as `tangled.split("\n")[line] ?? ""`.
-- Computes `is` as `qnt.split("\n")[line] ?? ""`.
+- Sets `was` to `tangled.split("\n")[line] ?? ""`.
+- Sets `is` to `qnt.split("\n")[line] ?? ""`.
 - Returns `col` if `was` is `is`.
-- Computes `head` as `0`.
+- Sets `head` to `0`.
 - **For head < was.length && head < is.length && was[head] === is[h…:**
   - Increments `head`.
 - Returns `col` if `col` is below `head`.
-- Computes `tail` as `0`.
+- Sets `tail` to `0`.
 - **For tail < was.length - head && tail < is.length - head && was[…:**
   - Increments `tail`.
 - Returns `col >= is.length - tail ? col - (is.length - was.length) : undefined`.
@@ -351,19 +351,19 @@ Where a column Quint reports on an expanded line of `qnt` lies on the line as ta
 
 Quint with every string and comment blanked out, line breaks kept.
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 - Calls `scan(text)` — Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes. (as `{ mask }`).
-- Computes `out` as `[]`.
-- Computes `start` as `0`.
-- Computes `inCode` as `false`.
+- Sets `out` to `[]`.
+- Sets `start` to `0`.
+- Sets `inCode` to `false`.
 - **For let i = 0; i < text.length; i++:**
-  - Computes `keep` as `(mask[i] & SCAN_CODE) !== 0 || text.charCodeAt(i) === 10`.
+  - Sets `keep` to `(mask[i] & SCAN_CODE) !== 0 || text.charCodeAt(i) === 10`.
   - **If** `keep` is not `inCode`:
-    - If `i` exceeds `start`, calls `out.push(inCode ? text.slice(start, i) : " ".repeat(i - start))`.
+    - If `i` exceeds `start`, appends `inCode ? text.slice(start, i) : " ".repeat(i - start)` to `out`.
     - Updates `start = i`.
     - Updates `inCode = keep`.
-- If `text.length` exceeds `start`, calls `out.push(inCode ? text.slice(start) : " ".repeat(text.length - start))`.
+- If `text.length` exceeds `start`, appends `inCode ? text.slice(start) : " ".repeat(text.length - start)` to `out`.
 - Returns the result of `out.join("")`.
 
 *Source: [parse.ts:434–449](../../../../packages/vibestack/src/parse.ts#L434-L449)*
@@ -372,11 +372,11 @@ Quint with every string and comment blanked out, line breaks kept.
 
 Expand total collection operations without moving the source lines.
 
-*Takes `text: string`, `module: string`; returns `{ text: string; names: string[]; }`.*
+*Takes `text` (`string`) and `module` (`string`); returns `{ text: string; names: string[]; }`.*
 
 - Returns `{ text, names: [] }` if `!HAS_BUILTIN.test(text)`.
 - Calls `scan(text)` — Which characters of Quint are code, as opposed to part of a string or a comment, which are comments, which are in a string, its quotes included, and what is still open at the end. A string ends at its next quote: Quint's have no escapes. (as `{ mask }`).
-- Computes `used` as `new Set<string>()`.
+- Sets `used` to `new Set<string>()`.
 - Calls `text.replace(/\.(\w+)\s*\(/g, (call, name: string, at: number) => ((mask[at] & SCAN_COD…` (as `renamed`).
 - Returns `{ text: renamed + [...used].map((n) => `\npure def std_${n}_${module}${BUILTINS[n]}`).joi…`.
 
@@ -386,12 +386,12 @@ Expand total collection operations without moving the source lines.
 
 All Markdown sources under spec/, without reading unfinished contents.
 
-*Takes `root: string`; returns `string[]`.*
+*Takes `root` (`string`); returns `string[]`.*
 
 - Calls `loadConfig(root)` (as `{ spec: specConfig }`).
 - Calls `path.join(root, specConfig.dir)` (as `dir`).
-- Computes `files` as `[]`.
-- Computes `walk` as `(folder: string) => { for (const entry of fs.readdirSync(folder, { withFileTypes: t…`.
+- Sets `files` to `[]`.
+- Sets `walk` to `(folder: string) => { for (const entry of fs.readdirSync(folder, { withFileTypes: t…`.
 - **If** `fs.existsSync(dir)`:
   - Throws `Error` if `fs.lstatSync(dir).isSymbolicLink()`.
   - Calls `walk(dir)`.
@@ -403,45 +403,45 @@ All Markdown sources under spec/, without reading unfinished contents.
 
 Every spec after its imports; text snapshots also support Studio's unpublished changes.
 
-*Takes `root: string`, `texts: Record<string, string>`, `ownerName: string`; returns `Spec[]`.*
+*Takes `root` (`string`), optional `texts` (`Record<string, string>`), and optional `ownerName` (`string`); returns `Spec[]`.*
 
 - Calls `loadConfig(root)` (as `{ spec: specConfig }`).
-- Computes `specDir` as `specConfig.dir`.
-- Computes `files` as `texts ? Object.keys(texts).filter((file) => !isExcludedSpecPath(file, specConfig)).…`.
-- Computes `available` as `new Set(files)`.
+- Sets `specDir` to `specConfig.dir`.
+- Sets `files` to `texts ? Object.keys(texts).filter((file) => !isExcludedSpecPath(file, specConfig)).…`.
+- Sets `available` to `new Set(files)`.
 - Throws `Error` if `files.length` is missing or false.
-- Computes `all` as `[]`.
-- Computes `byFile` as `new Map<string, Spec>()`.
-- Computes `byName` as `new Map<string, Spec>()`.
-- Computes `add` as `(spec: Spec) => { if (spec.name === "machine" && !isStd(spec.file)) throw new Error…`.
-- **For const file of files:**
-  - If `ownerName` is missing or `file.startsWith(`${specDir}/${ownerName}/`)`, calls `add(parseSpecInternal(root, file, texts?.[file], specDir, true))`.
+- Sets `all` to `[]`.
+- Sets `byFile` to `new Map<string, Spec>()`.
+- Sets `byName` to `new Map<string, Spec>()`.
+- Sets `add` to `(spec: Spec) => { if (spec.name === "machine" && !isStd(spec.file)) throw new Error…`.
+- **For each `file` in `files`:**
+  - If `ownerName` is missing or `file` starts with ``${specDir}/${ownerName}/``, calls `add(parseSpecInternal(root, file, texts?.[file], specDir, true))`.
 - Throws `Error` if `all.length` is missing or false.
 - Calls `all.slice()` (as `roots`).
-- Computes `resolveTarget` as `(spec: Spec, target: string, line: number, library: boolean, allowExcluded: boolean…`.
-- **For const spec of all:**
-  - Computes `replacements` as `[]`.
-  - Computes `imports` as `importSources.get(spec) ?? []`.
+- Sets `resolveTarget` to `(spec: Spec, target: string, line: number, library: boolean, allowExcluded: boolean…`.
+- **For each `spec` in `all`:**
+  - Sets `replacements` to `[]`.
+  - Sets `imports` to `importSources.get(spec) ?? []`.
   - Updates `spec.uses = imports.map((imported) => { if (!imported.target) throw new…`.
   - Calls `spec.tangled.split("\n")` (as `lines`).
-  - **For const { line, column, length, value… of replacements.sort((a, b) => b.line - a.line || b.…:**
+  - **For each `{ line, column, length, value…` in `replacements.sort((a, b) => b.line - a.line || b.column - a…`:**
     - Updates `lines[line - 1] = lines[line - 1].slice(0, column) + value + lines[line - 1].…`.
   - Calls `lines.map(() => "")` (as `held`).
-  - Computes `hold` as `(from: number, to: number) => { for (let i = from; i <= to; i++) { held[i] = lines[…`.
+  - Sets `hold` to `(from: number, to: number) => { for (let i = from; i <= to; i++) { held[i] = lines[…`.
   - **If** `!isKind(spec)`:
     - Calls `spec.uses.filter((use) => isKind(byName.get(use.module)!))` (as `kinds`).
-    - Computes `typed` as `new Map(kinds.flatMap((use) => [...bareQuint(byName.get(use.module)!.tangled).match…`.
-    - **For const [at, use] of spec.uses.entries():**
+    - Sets `typed` to `new Map(kinds.flatMap((use) => [...bareQuint(byName.get(use.module)!.tangled).match…`.
+    - **For each `[at, use]` in `spec.uses.entries()`:**
       - If `kinds.includes(use)`, calls `hold(imports[at].line - 1, (imports[at].pathLine ?? imports[at].line) - 1)`.
-    - Computes `quint` as `quintLines.get(spec) ?? []`.
-    - Computes `starts` as `(i: number) => (quint[i] ? lines[i].match(/^(\s*)(?:pure\s+)?(?:def|val|type|const|…`.
+    - Sets `quint` to `quintLines.get(spec) ?? []`.
+    - Sets `starts` to `(i: number) => (quint[i] ? lines[i].match(/^(\s*)(?:pure\s+)?(?:def|val|type|const|…`.
     - **For let i = 0; i < lines.length; i++:**
       - Calls `starts(i)` (as `start`).
-      - If `start` is missing or false or `!/^\s*pure\s+val\s/.test(lines[i])` or `typed` does not contain `start[3]`, reads `continue;`.
-      - Computes `end` as `i`.
+      - If `start` is missing or false or `!/^\s*pure\s+val\s/.test(lines[i])` or `typed` does not contain `start[3]`, skips to the next iteration.
+      - Sets `end` to `i`.
       - **For quint[end + 1] && !((starts(end + 1)?.[1].length ?? Infinit…:**
         - Increments `end`.
-      - Calls `spec.instances.push({ name: start[2], type: start[3], line: i + 1 })`.
+      - Appends `{ name: start[2], type: start[3], line: i + 1 }` to `spec.instances`.
       - Calls `hold(i, end)`.
       - Updates `i = end`.
     - Updates `spec.kinds = kinds`.
@@ -450,13 +450,13 @@ Every spec after its imports; text snapshots also support Studio's unpublished c
   - Updates `spec.imports = spec.uses.map((i) => i.module)`.
   - Tries to call `finish(spec, replacements.length || spec.kinds.length ? lines.join("\n") : spec.tangled)` — Set what follows from a spec's final Quint: the text Quint reads, the definitions added for builtins, and its code.; if that fails, throws `Error`.
   - Updates `spec.links = [...new Set(spec.references.flatMap(({ target, line }) => {…`.
-- Computes `ordered` as `[]`.
-- Computes `visited` as `new Set<Spec>()`.
-- Computes `trail` as `[]`.
-- Computes `inTrail` as `new Set<string>()`.
-- Computes `visit` as `(spec: Spec) => { if (visited.has(spec)) return; if (inTrail.has(spec.name)) throw …`.
+- Sets `ordered` to `[]`.
+- Sets `visited` to `new Set<Spec>()`.
+- Sets `trail` to `[]`.
+- Sets `inTrail` to `new Set<string>()`.
+- Sets `visit` to `(spec: Spec) => { if (visited.has(spec)) return; if (inTrail.has(spec.name)) throw …`.
 - Calls `roots.forEach(visit)`.
-- Computes `ownersAndImports` as `ordered.length`.
+- Sets `ownersAndImports` to `ordered.length`.
 - Calls `all.slice(roots.length).forEach(visit)`.
 - Returns `ownerName === undefined ? ordered : ordered.slice(0, ownersAndImports)`.
 

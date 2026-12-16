@@ -48,32 +48,32 @@ Returns `{ failed: true }`.
 
 ### `ChunkErrorBoundary.render()`
 
-Returns `this.props.children` if `this.state.failed` is missing or false, then returns `<div className="mx-auto flex w-full max-w-160 flex-col gap-3 p-6"> <Alert variant="destru…`.
+Returns `this.props.children` if `this.state.failed` is missing or false, then renders a `<div>` view, composed of `<Alert>`, `<Button>`.
 
 *Source: [App.tsx:21–32](../../../../../packages/studio/src/page/App.tsx#L21-L32)*
 
 ### `ViewFallback()`
 
-Returns `<div className="mx-auto flex w-full max-w-220 flex-col gap-4 px-8 pt-6"> <Skeleton classN…`.
+Renders a `<div>` view, composed of `<Skeleton>`.
 
 *Source: [App.tsx:35–40](../../../../../packages/studio/src/page/App.tsx#L35-L40)*
 
 ### `ToastBar()`
 
-Calls `useStudioSelector(() => S.toast)` (as `activeToast`), then returns `<div role="status" aria-live="polite" className={cn("fixed bottom-6 left-1/2 z-40 flex ma…`.
+Calls `useStudioSelector(() => S.toast)` (as `activeToast`), then renders a `<div>` view, with conditional content.
 
 *Source: [App.tsx:42–52](../../../../../packages/studio/src/page/App.tsx#L42-L52)*
 
 ### `App()`
 
 - Calls `useStudio()`.
-- Calls `useState(false)` (as `[publishing, setPublishing]`).
-- Calls `useState(false)` (as `[discarding, setDiscarding]`).
-- Computes `openPublish` as `() => { if (!S.publishing && can({ type: "publish", changes: 0 })) setPublishing(tr…`.
-- Computes `hasOverlay` as `S.drawer || S.cmdOpen || publishing || discarding || S.reviewOpen || S.overwrite.le…`.
+- Tracks UI state `publishing` (initially `false`).
+- Tracks UI state `discarding` (initially `false`).
+- Sets `openPublish` to `() => { if (!S.publishing && can({ type: "publish", changes: 0 })) setPublishing(tr…`.
+- Sets `hasOverlay` to `S.drawer || S.cmdOpen || publishing || discarding || S.reviewOpen || S.overwrite.le…`.
 - Calls `useEffect(() => { const disconnect = connect(); const keys = (e: KeyboardEvent) => { co…`.
 - Calls `current()` (as `spec`).
-- Computes `graph` as `spec ? graphOf(spec.file) : undefined`.
-- Returns `<> <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground m…`.
+- Sets `graph` to `graphOf(spec.file)` when `spec`, otherwise `undefined`.
+- Renders a UI fragment, composed of `<TopBar>`, `<Rail>`, `<Alert>`, `<ChunkErrorBoundary>`, `<Suspense>`, `<Prototypes>`.
 
 *Source: [App.tsx:54–143](../../../../../packages/studio/src/page/App.tsx#L54-L143)*

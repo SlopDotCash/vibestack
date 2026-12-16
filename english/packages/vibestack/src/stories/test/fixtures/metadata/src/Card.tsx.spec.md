@@ -4,26 +4,26 @@
 
 ## Behavior
 
-### `Card({ title, status })`
+### `Card(title, status?)`
 
-*Takes `{ title, status }: { title: string; order?: Order; status?: Status…`.*
+*Accepts props `title` (`string`) and optional `status` (`Status`).*
 
-Returns `<Fragment> <React.Fragment> <div> <CardTitle text={title} /> <Badge status={status} /> <B…`.
+Renders a `<Fragment>` component, composed of `<React.Fragment>`, `<CardTitle>`, `<Badge>`, `<Card>`.
 
 *Source: [Card.tsx:10–24](../../../../../../../../../packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx#L10-L24)*
 
-### `CardTitle({ text })`
+### `CardTitle(text)`
 
-*Takes `{ text }: { text: string }`.*
+*Accepts props `text` (`string`).*
 
-Returns `<h3>{text}</h3>`.
+Renders a `<h3>` view.
 
 *Source: [Card.tsx:26–28](../../../../../../../../../packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx#L26-L28)*
 
-### `CardFooter({ label })`
+### `CardFooter(label)`
 
-*Takes `{ label }: { label: string }`.*
+*Accepts props `label` (`string`).*
 
-Returns `<footer><Badge />{label}</footer>`.
+Renders a `<footer>` view, composed of `<Badge>`.
 
 *Source: [Card.tsx:30](../../../../../../../../../packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx#L30)*

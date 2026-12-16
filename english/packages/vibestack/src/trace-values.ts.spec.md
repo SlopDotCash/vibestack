@@ -6,6 +6,8 @@
 
 ### `encodeCachedValue(value)`
 
+*Takes `value`.*
+
 - Returns `{ [BIGINT_TAG]: value.toString() }` if `value` is a bigint.
 - If `Array.isArray(value)`, returns the result of `value.map(encodeCachedValue)`.
 - Returns `{ [MAP_TAG]: [...value.entries()].map(([k, v]) => [encodeCachedValue(k), encodeCachedValu…` if `value instanceof Map`.
@@ -21,12 +23,14 @@
 
 ### `decodeCachedValue(value)`
 
+*Takes `value`.*
+
 - If `Array.isArray(value)`, returns the result of `value.map(decodeCachedValue)`.
 - **If** `value` is not null and `value` is an object:
-  - Computes `rec` as `value`.
+  - Sets `rec` to `value`.
   - Calls `Object.keys(rec)` (as `keys`).
   - **If** `keys.length` is `1`:
-    - Computes `only` as `keys[0]`.
+    - Sets `only` to `keys[0]`.
     - If `only` is `BIGINT_TAG` and `typeof rec[only]` is "string", returns the result of `BigInt(rec[only])`.
     - Returns `new Map((rec[only] as [unknown, unknown][]).map(([k, v]) => [decodeCachedValue(k), decode…` if `only` is `MAP_TAG` and `Array.isArray(rec[only])`.
     - Returns `new Set((rec[only] as unknown[]).map(decodeCachedValue))` if `only` is `SET_TAG` and `Array.isArray(rec[only])`.
@@ -37,6 +41,8 @@
 *Source: [trace-values.ts:28–49](../../../../packages/vibestack/src/trace-values.ts#L28-L49)*
 
 ### `traceDigest(value)`
+
+*Takes `value`.*
 
 Returns the result of `digest(JSON.stringify(encodeCachedValue(value)))`.
 

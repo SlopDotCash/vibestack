@@ -12,7 +12,7 @@
 
 *Returns `readonly ["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin"]`.*
 
-Computes `REGISTERED_TARGET_LANGS` as `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
+Sets `REGISTERED_TARGET_LANGS` to `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
 
 *Source: [index.ts:7–16](../../../../../packages/vibestack/src/targets/index.ts#L7-L16)*
 
@@ -20,13 +20,13 @@ Computes `REGISTERED_TARGET_LANGS` as `[ "vibelang", "ts", "rust", "python", "so
 
 *Returns `Readonly<Record<"vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin", string>>`.*
 
-Computes `TARGET_LABELS` as `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust", python: "Python", solidity:…`.
+Sets `TARGET_LABELS` to `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust", python: "Python", solidity:…`.
 
 *Source: [index.ts:20–29](../../../../../packages/vibestack/src/targets/index.ts#L20-L29)*
 
 ### `isBuiltinTargetLang(id)`
 
-*Takes `id: TargetLang`; returns `boolean`.*
+*Takes `id` (`TargetLang`); returns `boolean`.*
 
 Returns the result of `Object.hasOwn(TARGET_LOADERS, id)`.
 
@@ -34,7 +34,7 @@ Returns the result of `Object.hasOwn(TARGET_LOADERS, id)`.
 
 ### `hasTarget(id)`
 
-*Takes `id: TargetLang`; returns `boolean`.*
+*Takes `id` (`TargetLang`); returns `boolean`.*
 
 Returns `registry.has(id) || isBuiltinTargetLang(id)`.
 
@@ -42,7 +42,7 @@ Returns `registry.has(id) || isBuiltinTargetLang(id)`.
 
 ### `registerTarget(backend)`
 
-*Takes `backend: TargetBackend`.*
+*Takes `backend` (`TargetBackend`).*
 
 Saves `backend.id` in `registry`.
 
@@ -50,7 +50,7 @@ Saves `backend.id` in `registry`.
 
 ### `unregisterTarget(id)`
 
-*Takes `id: TargetLang`.*
+*Takes `id` (`TargetLang`).*
 
 Removes `id` from `registry`.
 
@@ -58,7 +58,7 @@ Removes `id` from `registry`.
 
 ### `getTarget(id)`
 
-*Takes `id: TargetLang`; returns `TargetBackend | undefined`.*
+*Takes `id` (`TargetLang`); returns `TargetBackend | undefined`.*
 
 Returns the result of `registry.get(id)`.
 
@@ -66,7 +66,7 @@ Returns the result of `registry.get(id)`.
 
 ### `requireTarget(id)`
 
-*Takes `id: TargetLang`; returns `TargetBackend`.*
+*Takes `id` (`TargetLang`); returns `TargetBackend`.*
 
 Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error` if `isBuiltinTargetLang(id)`, and throws `Error`.
 
@@ -74,7 +74,7 @@ Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error
 
 ### `loadTarget(id)`
 
-*Takes `id: TargetLang`; asynchronously returns `Promise<TargetBackend | undefined>`.*
+*Takes `id` (`TargetLang`); asynchronously returns `Promise<TargetBackend | undefined>`.*
 
 - Calls `registry.get(id)` (as `cached`).
 - Returns `cached` if `cached`.
@@ -89,10 +89,10 @@ Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error
 
 ### `ensureTargetsLoaded(langs)`
 
-*Takes `langs: Iterable<TargetLang>`.*
+*Takes `langs` (`Iterable<TargetLang>`).*
 
-- Computes `needed` as `new Set<TargetLang>()`.
-- **For const lang of langs:**
+- Sets `needed` to `new Set<TargetLang>()`.
+- **For each `lang` in `langs`:**
   - If `registry` does not contain `lang` and `isBuiltinTargetLang(lang)`, calls `needed.add(lang)`.
 - Returns if `needed.size` is missing or false.
 - Runs `[...needed].map((lang) => loadTarget(lang))` concurrently.
@@ -119,9 +119,9 @@ Returns the result of `listTargets()`.
 
 *Returns `ReadonlySet<string>`.*
 
-- Computes `exts` as `new Set<string>(BASE_CODE_EXTENSIONS)`.
-- **For const backend of registry.values():**
-  - **For const ext of backend.extensions:**
+- Sets `exts` to `new Set<string>(BASE_CODE_EXTENSIONS)`.
+- **For each `backend` in `registry.values()`:**
+  - **For each `ext` in `backend.extensions`:**
     - Calls `exts.add(ext)`.
 - Returns `exts`.
 
@@ -131,9 +131,9 @@ Returns the result of `listTargets()`.
 
 *Returns `ReadonlySet<string>`.*
 
-- Computes `dirs` as `new Set<string>(BASE_IGNORE_DIRS)`.
-- **For const backend of registry.values():**
-  - **For const dir of backend.ignoreDirs:**
+- Sets `dirs` to `new Set<string>(BASE_IGNORE_DIRS)`.
+- **For each `backend` in `registry.values()`:**
+  - **For each `dir` in `backend.ignoreDirs`:**
     - Calls `dirs.add(dir)`.
 - Returns `dirs`.
 

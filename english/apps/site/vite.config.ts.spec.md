@@ -17,7 +17,7 @@ Calls `path.resolve(SITE, "../..")` (as `REPOSITORY`).
 
 ### `isRecord(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
@@ -25,7 +25,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `readJson(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `JSON.parse(readFileSync(file, "utf8"))`.
 
@@ -36,9 +36,9 @@ Returns the result of `JSON.parse(readFileSync(file, "utf8"))`.
 *Returns `readonly string[]`.*
 
 - Calls `readJson(path.join(REPOSITORY, "turbo.json"))` (as `turbo`).
-- Computes `tasks` as `isRecord(turbo) ? turbo.tasks : undefined`.
-- Computes `task` as `isRecord(tasks) ? tasks[REPOSITORY_TASK] : undefined`.
-- Computes `inputs` as `isRecord(task) && Array.isArray(task.inputs) ? task.inputs : []`.
+- Sets `tasks` to `turbo.tasks` when `isRecord(turbo)`, otherwise `undefined`.
+- Sets `task` to `tasks[REPOSITORY_TASK]` when `isRecord(tasks)`, otherwise `undefined`.
+- Sets `inputs` to `task.inputs` when `isRecord(task)` and `Array.isArray(task.inputs)`, otherwise `[]`.
 - Calls `inputs.filter((input): input is string => typeof input === "string" && input.startsWith…` (as `rooted`).
 - Throws `Error` if `rooted` is empty or `rooted.length` is not `inputs.length`.
 - Returns the result of `rooted.map((input) => input.slice(TURBO_ROOT.length))`.
@@ -49,13 +49,13 @@ Returns the result of `JSON.parse(readFileSync(file, "utf8"))`.
 
 *Returns `readonly string[]`.*
 
-Calls `readJson(path.join(SITE, "package.json"))` (as `manifest`), computes `dependencies` as `isRecord(manifest) && isRecord(manifest.dependencies) ? manifest.dependencies : {}`, and returns the result of `Object.entries(dependencies).flatMap(([name, version]) => typeof version === "string" &…`.
+Calls `readJson(path.join(SITE, "package.json"))` (as `manifest`), sets `dependencies` to `manifest.dependencies` when `isRecord(manifest)` and `isRecord(manifest.dependencies)`, otherwise `{}`, and returns the result of `Object.entries(dependencies).flatMap(([name, version]) => typeof version === "string" &…`.
 
 *Source: [vite.config.ts:31–37](../../../apps/site/vite.config.ts#L31-L37)*
 
 ### `isBundledChunk(item)`
 
-*Returns `boolean`.*
+*Takes `item`; returns `boolean`.*
 
 Returns `typeof item === "object" && item !== null && "type" in item && item.type === "chunk" && "…`.
 
@@ -63,22 +63,22 @@ Returns `typeof item === "object" && item !== null && "type" in item && item.typ
 
 ### `extractRoutePreloads(clientOutput)`
 
-*Returns `RoutePreloads`.*
+*Takes `clientOutput`; returns `RoutePreloads`.*
 
-- Computes `bundles` as `Array.isArray(clientOutput) ? clientOutput : [clientOutput]`.
-- Computes `chunks` as `[]`.
-- **For const bundle of bundles:**
+- Sets `bundles` to `clientOutput` when `Array.isArray(clientOutput)`, otherwise `[clientOutput]`.
+- Sets `chunks` to `[]`.
+- **For each `bundle` in `bundles`:**
   - **If** `isRecord(bundle)` and `Array.isArray(bundle.output)`:
-    - **For const item of bundle.output:**
-      - If `isBundledChunk(item)`, calls `chunks.push(item)`.
-- Computes `collect` as `(predicate: (id: string) => boolean): string[] => { const target = chunks.find((chu…`.
+    - **For each `item` in `bundle.output`:**
+      - If `isBundledChunk(item)`, appends `item` to `chunks`.
+- Sets `collect` to `(predicate: (id: string) => boolean): string[] => { const target = chunks.find((chu…`.
 - Returns `{ home: collect((id) => id.endsWith("/src/App.tsx")), docs: collect((id) => id.endsWith("…`.
 
 *Source: [vite.config.ts:63–96](../../../apps/site/vite.config.ts#L63-L96)*
 
 ### `isPrerender(module)`
 
-*Returns `boolean`.*
+*Takes `module`; returns `boolean`.*
 
 Returns `typeof module === "object" && module !== null && "prerenderSite" in module && typeof modu…`.
 

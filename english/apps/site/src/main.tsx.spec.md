@@ -20,7 +20,7 @@ Calls `document.getElementById("root")` (as `container`).
 
 - Returns if `container` is missing or false.
 - Awaits `loadSiteRoute(pathname)` (as `route`).
-- Computes `page` as `<StrictMode>{route.element}</StrictMode>`.
+- Renders a `<StrictMode>` component (as `page`).
 - **If** `root`:
   - Calls `root.render(page)`.
 - **Otherwise:**

@@ -19,7 +19,7 @@ Runs `{ ana: Alchemy.makeRandom("AnaToken"), clock: Alchemy.makeR…` concurrent
 
 ### `DashboardWorker(tokens)`
 
-*Takes `tokens: SenderTokens`.*
+*Takes `tokens` (`SenderTokens`).*
 
 Returns the result of `Workers.Worker("DashboardWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
 
@@ -27,11 +27,11 @@ Returns the result of `Workers.Worker("DashboardWorker", { main: "./deploy/worke
 
 ### `requestJson(url, options?)`
 
-*Takes `url: string`, `options: { readonly method?: "GET" | "POST" | "DELETE"; …`; returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (`string`) and optional `options` (`{ readonly method?: "GET" | "POST" | "DELETE"; readonly tok…`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-- Computes `method` as `options?.method ?? (options?.body !== undefined ? "POST" : "GET")`.
-- Computes `headers` as `options?.token === undefined ? {} : { authorization: `Bearer ${Redacted.value(optio…`.
-- Computes `response` as `method === "GET" ? yield* HttpClient.get(url, { headers }) : method === "DELETE" ? …`.
+- Sets `method` to `options?.method ?? (options?.body !== undefined ? "POST" : "GET")`.
+- Sets `headers` to `{}` when `options?.token` is `undefined`, otherwise `{ authorization: `Bearer ${Redacted.value(optio…`.
+- Sets `response` to `yield* HttpClient.get(url, { headers })` when `method` is "GET", otherwise `method === "DELETE" ? …`.
 - Runs `response.json` (as `data`).
 - Returns `{ status: response.status, data }`.
 

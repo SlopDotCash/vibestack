@@ -4,16 +4,16 @@
 
 ## Types & Contracts
 
-- **`TextareaProps`** *(type)* — Omit<ComponentProps<"textarea">, "children"> & { /** Marks the value as refused, visibly and through `aria-invalid`. */… · [Textarea.tsx:4–7](../../../../../../template/packages/ui/src/components/Textarea.tsx#L4-L7)
+- **`TextareaProps`** *(type)* — Omit<ComponentProps<"textarea">, "children"> & { /** Marks the value as refused, visibly and through `aria-invalid`. */ invalid?: boolean; } · [Textarea.tsx:4–7](../../../../../../template/packages/ui/src/components/Textarea.tsx#L4-L7)
 
 ## Behavior
 
-### `Textarea({ invalid = false, className, .…)`
+### `Textarea(invalid?, className, props)`
 
 A text field of several lines that grows with what it holds. Name it with a `Label` or `aria-label`.
 
-*Takes `{ invalid = false, className, .…: TextareaProps`.*
+*Accepts props optional `invalid`, `className`, and `props`.*
 
-Returns `<textarea aria-invalid={invalid || undefined} className={cn( focusRing, "field-sizing-con…`.
+Renders a `<textarea>` view.
 
 *Source: [Textarea.tsx:10–22](../../../../../../template/packages/ui/src/components/Textarea.tsx#L10-L22)*

@@ -8,10 +8,10 @@
 
 ## Behavior
 
-### `Meter({ value, unit, loading, error })`
+### `Meter(value, unit, loading, error)`
 
-*Takes `{ value, unit, loading, error }: MeterProps`.*
+*Accepts props `value`, `unit`, `loading`, and `error`.*
 
-Returns `<output aria-busy={loading}>{error ?? `${value} ${unit}`}</output>`.
+Renders a `<output>` view.
 
 *Source: [Meter.tsx:8](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx#L8)*

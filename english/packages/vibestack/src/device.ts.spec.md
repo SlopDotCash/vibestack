@@ -14,7 +14,7 @@ Where an app's development server answers with the folder it serves, so a tool t
 
 *Returns `"__vibestack/app-dir"`.*
 
-Computes `APP_DIR_PATH` as `"__vibestack/app-dir"`.
+Sets `APP_DIR_PATH` to `"__vibestack/app-dir"`.
 
 *Source: [device.ts:9](../../../../packages/vibestack/src/device.ts#L9)*
 
@@ -32,7 +32,7 @@ Returns the result of `Object.entries(os.networkInterfaces()) .flatMap(([name, e
 
 Whether a server accepts a connection at `host` and `port`.
 
-*Takes `host: string`, `port: number`; returns `Promise<boolean>`.*
+*Takes `host` (`string`) and `port` (`number`); returns `Promise<boolean>`.*
 
 Returns `new Promise((resolve) => { const socket = net.connect({ host, port, timeout: TCP_PROBE_MS…`.
 
@@ -42,11 +42,11 @@ Returns `new Promise((resolve) => { const socket = net.connect({ host, port, tim
 
 Parse a `/__vibestack/app-dir` body, accepting either a plain-text root path or JSON `{ root, name?, lang? }`.
 
-*Takes `raw: string`; returns `AppDirInfo | undefined`.*
+*Takes `raw` (`string`); returns `AppDirInfo | undefined`.*
 
 - Calls `raw.trim()` (as `trimmed`).
 - Returns `undefined` if `trimmed` is missing or false.
-- **If** `trimmed.startsWith("{")`:
+- **If** `trimmed` starts with `"{"`:
   - **Tries the following:**
     - Calls `JSON.parse(trimmed)` (as `parsed`).
     - Returns `{ root: parsed.root.trim(), ...(typeof parsed.name === "string" && parsed.name.trim() ? {…` if `parsed.root` is a string and `parsed.root.trim()`.
@@ -61,23 +61,23 @@ Parse a `/__vibestack/app-dir` body, accepting either a plain-text root path or 
 
 The folder the development server at `baseUrl` serves, when it is an app's that `answerAppDir` answers for.
 
-*Takes `baseUrl: string`; returns `Promise<string | undefined>`.*
+*Takes `baseUrl` (`string`); returns `Promise<string | undefined>`.*
 
-Computes `url` as `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((resolve) => { const read = (response: http.IncomingMessage) => { if (respons…`.
+Sets `url` to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((resolve) => { const read = (response: http.IncomingMessage) => { if (respons…`.
 
 *Source: [device.ts:70–104](../../../../packages/vibestack/src/device.ts#L70-L104)*
 
 ### `namesAnAddress(host)`
 
-*Takes `host: string | undefined`; returns `boolean`.*
+*Takes `host` (`string | undefined`); returns `boolean`.*
 
-Computes `name` as `URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? ""`, then returns `name === "localhost" || net.isIP(name) !== 0`.
+Sets `name` to `URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? ""`, then returns `name === "localhost" || net.isIP(name) !== 0`.
 
 *Source: [device.ts:106–109](../../../../packages/vibestack/src/device.ts#L106-L109)*
 
 ### `fromThisComputer(address)`
 
-*Takes `address: string | undefined`; returns `boolean`.*
+*Takes `address` (`string | undefined`); returns `boolean`.*
 
 Calls `(address ?? "").replace(/^::ffff:/, "")` (as `own`), then returns `own === "::1" || own.startsWith("127.") || Object.values(os.networkInterfaces()).some((en…`.
 
@@ -85,9 +85,9 @@ Calls `(address ?? "").replace(/^::ffff:/, "")` (as `own`), then returns `own ==
 
 ### `askedByABrowser(req)`
 
-*Takes `req: http.IncomingMessage`; returns `boolean`.*
+*Takes `req` (`http.IncomingMessage`); returns `boolean`.*
 
-Computes `site` as `req.headers["sec-fetch-site"]`, then returns `req.headers.origin !== undefined || (site !== undefined && site !== "none")`.
+Sets `site` to `req.headers["sec-fetch-site"]`, then returns `req.headers.origin !== undefined || (site !== undefined && site !== "none")`.
 
 *Source: [device.ts:116–119](../../../../packages/vibestack/src/device.ts#L116-L119)*
 
@@ -99,7 +99,7 @@ A development server's answer at `APP_DIR_PATH`, under its base or at its root: 
 
 - **`configureServer(server)`:**
   - Calls `fs.realpathSync(server.config.root)` (as `root`).
-  - Computes `paths` as `new Set([`/${APP_DIR_PATH}`, `${server.config.base}${APP_DIR_PATH}`])`.
+  - Sets `paths` to `new Set([`/${APP_DIR_PATH}`, `${server.config.base}${APP_DIR_PATH}`])`.
   - Calls `server.middlewares.use((req, res, next) => { if (!paths.has(req.url ?? "")) return next…`.
 
 *Source: [device.ts:126–140](../../../../packages/vibestack/src/device.ts#L126-L140)*

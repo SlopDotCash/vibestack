@@ -15,11 +15,11 @@
 
 The route of one endpoint. `send` is given only that endpoint's event and a sender of the endpoint's own, and must return the proof that its step was taken: a route cannot answer with the proof of another step, nor send as another.
 
-*Takes `bound: Bound<I, In, Ev>`, `decode: (input: unknown) => Effect.Effect<Ev, Undecoded…`, `send: (id: string, event: Sends<I, Ev>, by: Sender<I[…`; returns `Route<I, Proof, Undecoded | Refused, Needs>`.*
+*Takes `bound` (`Bound<I, In, Ev>`), `decode` (`(input: unknown) => Effect.Effect<Ev, Undecoded, never>`), and `send` (`(id: string, event: Sends<I, Ev>, by: Sender<I["as"]>) => E…`); returns `Route<I, Proof, Undecoded | Refused, Needs>`.*
 
-- Computes `endpoint` as `bound.instance`.
-- Computes `sends` as `(event: Ev): event is Sends<I, Ev> => event.type === endpoint.does`.
-- Computes `sentAs` as `(by: Sender<string>): by is Sender<I["as"]> => by === endpoint.as`.
+- Sets `endpoint` to `bound.instance`.
+- Sets `sends` to `(event: Ev): event is Sends<I, Ev> => event.type === endpoint.does`.
+- Sets `sentAs` to `(by: Sender<string>): by is Sender<I["as"]> => by === endpoint.as`.
 - **`answer(id, body, by)`:**
   - Fails with `NotThisSender` (`{ path: endpoint.path, as: endpoint.as }`) if `!sentAs(by)`.
   - **If** `body` is present and `body` is not an object or `body` is null or `Array.isArray(body)`:
@@ -32,12 +32,12 @@ The route of one endpoint. `send` is given only that endpoint's event and a send
 
 ### `idOn(endpoint, pathname)`
 
-*Takes `endpoint: Endpoint`, `pathname: string`; returns `string | undefined`.*
+*Takes `endpoint` (`Endpoint`) and `pathname` (`string`); returns `string | undefined`.*
 
 - Calls `endpoint.path.split(":id")` (as `parts`).
 - Returns `undefined` if `parts.length` is not `2`.
-- Computes `[before, after]` as `parts`.
-- Returns `undefined` if `!pathname.startsWith(before)` or `!pathname.endsWith(after)` or `pathname.length` is at most `before.length + after.length`.
+- Sets `[before, after]` to `parts`.
+- Returns `undefined` if `pathname` does not start with `before` or `pathname` does not end with `after` or `pathname.length` is at most `before.length + after.length`.
 - Calls `pathname.slice(before.length, pathname.length - after.length)` (as `id`).
 - Returns `id && !id.includes("/") ? id : undefined`.
 

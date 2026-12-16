@@ -6,7 +6,7 @@
 
 ### `buildRevmDriverMainRs(contractName)`
 
-*Takes `contractName: string`; returns `string`.*
+*Takes `contractName` (`string`); returns `string`.*
 
 Returns ``#![forbid(unsafe_code)] // spec/vault/index.md, "Story: Deposit and withdraw" use revm::…`.
 
@@ -14,7 +14,7 @@ Returns ``#![forbid(unsafe_code)] // spec/vault/index.md, "Story: Deposit and wi
 
 ### `applyWeb3Addons(targetDir, plan)`
 
-*Takes `targetDir: string`, `plan: ScaffoldPlan`.*
+*Takes `targetDir` (`string`) and `plan` (`ScaffoldPlan`).*
 
 - Calls `toPascal(plan.projectName)` (as `contractName`).
 - If `plan.modules.includes("halmos")`, calls `writeFiles(targetDir, { [`contracts/test/${contractName}.halmos.t.sol`]: `// SPDX-Licen…`.

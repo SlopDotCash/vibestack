@@ -26,37 +26,37 @@ Self-contained browser JS snippet detecting horizontal viewport overflow and cli
 
 *Returns `"(() => {\n const findings = [];\n const vw = window.innerWidth || document.documentElement.clientWidth || 0;\n const docOverflow = document.documentElement.scrollWidth - vw;\n if…`.*
 
-Computes `OVERFLOW_CHECK_SCRIPT` as ``(() => { const findings = []; const vw = window.innerWidth || document.documentEle…`.
+Sets `OVERFLOW_CHECK_SCRIPT` to ``(() => { const findings = []; const vw = window.innerWidth || document.documentEle…`.
 
 *Source: [evidence.ts:121–213](../../../../../packages/vibestack/src/qa/evidence.ts#L121-L213)*
 
 ### `matchesAny(value, patterns)`
 
-*Takes `value: string`, `patterns: readonly (string | RegExp)[] | undefined`; returns `boolean`.*
+*Takes `value` (`string`) and `patterns` (`readonly (string | RegExp)[] | undefined`); returns `boolean`.*
 
 Returns `false` if `!patterns?.length`, then returns the result of `patterns.some((pattern) => { if (typeof pattern === "string") return value.includes(pat…`.
 
 *Source: [evidence.ts:215–222](../../../../../packages/vibestack/src/qa/evidence.ts#L215-L222)*
 
-### `attachQaProbes(page, options)`
+### `attachQaProbes(page, options?)`
 
 Attach `pageerror`, `console` (`error`), and `response` (`status >= 400`) probes to any Playwright-compatible page and expose `collect(...)` and `detach()`.
 
-*Takes `page: QaPageLike`, `options: QaProbeOptions`; returns `QaProbeHandle`.*
+*Takes `page` (`QaPageLike`) and optional `options` (`QaProbeOptions`); returns `QaProbeHandle`.*
 
-- Computes `minStatus` as `options.minErrorStatus ?? 400`.
-- Computes `fetchImpl` as `options.fetchImpl ?? globalThis.fetch`.
-- Computes `consoleErrors` as `[]`.
-- Computes `pageErrors` as `[]`.
-- Computes `failedRequests` as `[]`.
-- Computes `onPageError` as `(error: Error) => { const message = error instanceof Error ? (error.stack || error.…`.
-- Computes `onConsole` as `(message: QaConsoleMessageLike) => { if (message.type() !== "error") return; const …`.
-- Computes `onResponse` as `(response: QaResponseLike) => { const status = response.status(); if (status < minS…`.
+- Sets `minStatus` to `options.minErrorStatus ?? 400`.
+- Sets `fetchImpl` to `options.fetchImpl ?? globalThis.fetch`.
+- Sets `consoleErrors` to `[]`.
+- Sets `pageErrors` to `[]`.
+- Sets `failedRequests` to `[]`.
+- Sets `onPageError` to `(error: Error) => { const message = error instanceof Error ? (error.stack || error.…`.
+- Sets `onConsole` to `(message: QaConsoleMessageLike) => { if (message.type() !== "error") return; const …`.
+- Sets `onResponse` to `(response: QaResponseLike) => { const status = response.status(); if (status < minS…`.
 - Calls `page.on("pageerror", onPageError)`.
 - Calls `page.on("console", onConsole)`.
 - Calls `page.on("response", onResponse)`.
-- Computes `detach` as `() => { const remove = page.off?.bind(page) ?? page.removeListener?.bind(page); if …`.
-- Computes `collect` as `async (collectOptions: QaCollectOptions = {}): Promise<QaEvidenceBundle> => { const…`.
+- Sets `detach` to `() => { const remove = page.off?.bind(page) ?? page.removeListener?.bind(page); if …`.
+- Sets `collect` to `async (collectOptions: QaCollectOptions = {}): Promise<QaEvidenceBundle> => { const…`.
 - **`reset()`:**
   - Updates `consoleErrors.length = 0`.
   - Updates `pageErrors.length = 0`.
@@ -66,7 +66,7 @@ Attach `pageerror`, `console` (`error`), and `response` (`status >= 400`) probes
 
 ### `sanitizeSlug(slug)`
 
-*Takes `slug: string`; returns `string`.*
+*Takes `slug` (`string`); returns `string`.*
 
 - Calls `slug .replaceAll("\\", "/") .replace(/[^a-zA-Z0-9_-]+/g, "-") .replace(/^-+|-+$/g, "")` (as `cleaned`).
 - Returns `"story"` if `cleaned` is missing or false.
@@ -81,13 +81,13 @@ Attach `pageerror`, `console` (`error`), and `response` (`status >= 400`) probes
 
 Redact any sensitive tokens/headers/query params from `bundle` and write `.cache/qa/evidence/<storySlug>/summary.json`.
 
-*Takes `root: string`, `storySlug: string`, `bundle: QaEvidenceBundle`; returns `WrittenEvidenceBundle`.*
+*Takes `root` (`string`), `storySlug` (`string`), and `bundle` (`QaEvidenceBundle`); returns `WrittenEvidenceBundle`.*
 
 - Calls `sanitizeSlug(storySlug)` (as `safeSlug`).
 - Calls `path.join(path.resolve(root), ".cache", "qa", "evidence")` (as `evidenceRoot`).
 - Calls `path.resolve(evidenceRoot, safeSlug)` (as `evidenceDir`).
 - Calls `path.relative(evidenceRoot, evidenceDir)` (as `rel`).
-- Throws `Error` if `rel` is missing or false or `rel` is "." or `rel.startsWith("..")` or `path.isAbsolute(rel)`.
+- Throws `Error` if `rel` is missing or false or `rel` is "." or `rel` starts with `".."` or `path.isAbsolute(rel)`.
 - Calls `path.join(evidenceDir, "summary.json")` (as `summaryPath`).
 - Calls `redactPayload(bundle)` (as `redacted`).
 - Calls `assertNoSecrets(redacted, `evidence bundle for ${storySlug}`)`.
@@ -100,7 +100,7 @@ Redact any sensitive tokens/headers/query params from `bundle` and write `.cache
 
 Declare a typed story-linked QA flow bound to one or more canonical spec stories.
 
-*Takes `flow: StoryFlow<TContext>`; returns `StoryFlow<TContext>`.*
+*Takes `flow` (`StoryFlow<TContext>`); returns `StoryFlow<TContext>`.*
 
 - Throws `Error` if `!flow.id.trim()`.
 - Throws `Error` if `!flow.title.trim()`.

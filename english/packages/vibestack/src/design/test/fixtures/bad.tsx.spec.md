@@ -6,6 +6,6 @@
 
 ### `Bad()`
 
-Returns `<div className="bg-red-500" style={outside}> <p className="text-[#fff]">a</p> <p style={{…`.
+Renders a `<div>` view.
 
 *Source: [bad.tsx:2–23](../../../../../../../packages/vibestack/src/design/test/fixtures/bad.tsx#L2-L23)*

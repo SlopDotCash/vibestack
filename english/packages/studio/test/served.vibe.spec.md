@@ -8,7 +8,7 @@
 
 A stand-in for an agent's command line, at its boundary: it runs `script` in the project with the prompt on standard input.
 
-*Takes `label: string`, `script: string`; returns `Agent`.*
+*Takes `label` (`string`) and `script` (`string`); returns `Agent`.*
 
 Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
@@ -18,7 +18,7 @@ Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
 *Returns `{ fake: Agent; ledgerEdit: Agent; invalidState: Agent; }`.*
 
-Computes `agents` as `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
+Sets `agents` to `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
 
 *Source: [served.vibe:11–17](../../../../packages/studio/test/served.vibe#L11-L17)*
 
@@ -26,24 +26,24 @@ Computes `agents` as `{ // It keeps the prompt it was given and answers as Claud
 
 A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.
 
-*Takes `files: Record<string, string>`.*
+*Takes `files` (`Record<string, string>`).*
 
 - Gets the `FileSystem.FileSystem` service (as `fs`).
 - Gets the `Path.Path` service (as `path`).
 - Runs `fs.realPath( try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))` (as `root`).
-- Computes `configured` as `"vibestack.json" in files || "package.json" in files ? files : { "vibestack.json": …`.
-- **For const [file, text] of (yield* $each(Object.entries(configured))):**
+- Sets `configured` to `files` when `"vibestack.json" in files` or `"package.json" in files`, otherwise `{ "vibestack.json": …`.
+- **For each `[file, text]` in `(yield* $each(Object.entries(configured)))`:**
   - Runs `fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })`.
   - Runs `fs.writeFileString(path.join(root, file), text)`.
 - Returns `root`.
 
 *Source: [served.vibe:20–30](../../../../packages/studio/test/served.vibe#L20-L30)*
 
-### `scratchDoor(files)`
+### `scratchDoor(files?)`
 
 The door, from the fixtures, as a scratch project's only spec.
 
-*Takes `files: Record<string, string>`.*
+*Takes optional `files` (`Record<string, string>`).*
 
 Runs `scratch({ "spec/door.md": (yield* $run($try((try FileSystem.FileSystem).readFileString(…`.
 

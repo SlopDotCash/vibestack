@@ -10,7 +10,7 @@
 
 ### `send(id, event, by)`
 
-*Takes `id: string`, `event: E`, `by: Sender<(typeof admits)[E["type"]][number]>`.*
+*Takes `id` (`string`), `event` (`E`), and `by` (`Sender<(typeof admits)[E["type"]][number]>`).*
 
 Calls `OrderBook.send(id, event, by)` on the `OrderBook` service.
 
@@ -22,7 +22,7 @@ One route for each thing that can be done to an order, each sent as the spec say
 
 *Returns `any[]`.*
 
-Computes `routes` as `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
+Sets `routes` to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
 
 *Source: [routes.vibe:15–23](../../../../examples/order/src/routes.vibe#L15-L23)*
 
@@ -30,9 +30,9 @@ Computes `routes` as `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, 
 
 What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
 
-*Takes `pathname: string`, `by: Sender<Role>`; can fail with `NoRoute`.*
+*Takes `pathname` (`string`), `body`, and `by` (`Sender<Role>`); can fail with `NoRoute`.*
 
-- **For const { endpoint, answer } of (yield* $each(routes)):**
+- **For each `{ endpoint, answer }` in `(yield* $each(routes))`:**
   - Calls `idOn(endpoint, pathname)` (as `id`).
   - If `id` is present, runs `answer(id, body, by)`.
 - Fails with `NoRoute` (`{ path: pathname }`).

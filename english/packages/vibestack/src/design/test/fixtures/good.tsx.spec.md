@@ -6,6 +6,6 @@
 
 ### `Good()`
 
-Returns `<div className="rounded-md bg-primary text-primary-foreground shadow-sm" style={outside}>…`.
+Renders a `<div>` view.
 
 *Source: [good.tsx:2–9](../../../../../../../packages/vibestack/src/design/test/fixtures/good.tsx#L2-L9)*

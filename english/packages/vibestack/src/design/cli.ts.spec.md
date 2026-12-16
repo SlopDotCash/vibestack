@@ -6,7 +6,7 @@
 
 ### `read(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `readFileSync(file, "utf8")`.
 
@@ -20,7 +20,7 @@ Calls `process.cwd()` (as `directory`).
 
 ### `file`
 
-Calls `rest.find((word) => !word.startsWith("--"))` (as `file`).
+Finds the matching item in `rest` ((word) => !word.startsWith("--")) (as `file`).
 
 *Source: [cli.ts:11](../../../../../packages/vibestack/src/design/cli.ts#L11)*
 

@@ -11,15 +11,15 @@
 
 ### `websiteRequest(req, res)`
 
-*Takes `req: IncomingMessage`, `res: ServerResponse`; returns `URL | undefined`.*
+*Takes `req` (`IncomingMessage`) and `res` (`ServerResponse`); returns `URL | undefined`.*
 
-- Computes `{ host, origin, referer }` as `req.headers`.
-- Computes `port` as `req.socket.localPort === 80 ? "" : `:${req.socket.localPort}``.
+- Sets `{ host, origin, referer }` to `req.headers`.
+- Sets `port` to `""` when `req.socket.localPort` is `80`, otherwise ``:${req.socket.localPort}``.
 - Returns if `host` is not `127.0.0.1${port}` and `host` is not `localhost${port}`.
-- Computes `base` as ``http://${host}``.
+- Sets `base` to ``http://${host}``.
 - Calls `URL.parse(req.url ?? "/", base)` (as `url`).
-- Computes `source` as `req.headers["sec-fetch-site"]`.
-- Returns if `url` is missing or false or `url.origin` is not `base` or `!req.url?.startsWith("/")` or `req.url.startsWith("//")` or `origin` is present and `origin` is not `base` or `(refer…`.
+- Sets `source` to `req.headers["sec-fetch-site"]`.
+- Returns if `url` is missing or false or `url.origin` is not `base` or `!req.url?.startsWith("/")` or `req.url` starts with `"//"` or `origin` is present and `origin` is not `base` or `(refer…`.
 - Calls `res.setHeader("cache-control", "no-store")`.
 - Calls `res.setHeader("cross-origin-resource-policy", "same-origin")`.
 - Calls `res.setHeader("referrer-policy", "same-origin")`.
@@ -31,7 +31,7 @@
 
 ### `shell(title, body)`
 
-*Takes `title: string`, `body: string`; returns `string`.*
+*Takes `title` (`string`) and `body` (`string`); returns `string`.*
 
 Returns ``<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content…`.
 
@@ -39,21 +39,21 @@ Returns ``<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name=
 
 ### `createWebsiteTwinServer(config)`
 
-*Takes `config: WebsiteTwinServerConfig<S>`; asynchronously returns `Promise<RunningEmulator<S>>`.*
+*Takes `config` (`WebsiteTwinServerConfig<S>`); asynchronously returns `Promise<RunningEmulator<S>>`.*
 
 - Calls `parseWebsiteTwinCatalog({ version: 1, sites: config.sites.map((site) => ({ ...site, pat…` (as `catalog`).
-- Computes `byId` as `new Map(catalog.sites.map((site) => [site.id, site]))`.
-- Computes `defaultNamespace` as ``${catalog.sites[0]!.id}:default``.
-- Computes `routes` as `new Map<string, WebsiteTwin>()`.
-- **For const site of catalog.sites:**
+- Sets `byId` to `new Map(catalog.sites.map((site) => [site.id, site]))`.
+- Sets `defaultNamespace` to ``${catalog.sites[0]!.id}:default``.
+- Sets `routes` to `new Map<string, WebsiteTwin>()`.
+- **For each `site` in `catalog.sites`:**
   - Saves `site.path` in `routes`.
-  - **For const suffix of ["/state", "/actions", "/reset"]:**
+  - **For each `suffix` in `["/state", "/actions", "/reset"]`:**
     - Saves `site.apiPath + suffix` in `routes`.
-- Computes `assets` as `new Map<string, { body: Uint8Array; contentType: string }>()`.
-- Computes `types` as `new Map([ ["css", "text/css"], ["js", "text/javascript"], ["webp", "image/webp"], […`.
-- **For const [name, body] of Object.entries(config.assets ?? {}):**
-  - Computes `extension` as `/^\/assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.([a-z]+)$/.exec(name)?.[1]`.
-  - Computes `contentType` as `extension && types.get(extension)`.
+- Sets `assets` to `new Map<string, { body: Uint8Array; contentType: string }>()`.
+- Sets `types` to `new Map([ ["css", "text/css"], ["js", "text/javascript"], ["webp", "image/webp"], […`.
+- **For each `[name, body]` in `Object.entries(config.assets ?? {})`:**
+  - Sets `extension` to `/^\/assets\/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.([a-z]+)$/.exec(name)?.[1]`.
+  - Sets `contentType` to `extension && types.get(extension)`.
   - Throws `Error` if `contentType` is missing or false.
   - Saves `name` in `assets`.
 - Helper **`pageFor(namespace)`:**

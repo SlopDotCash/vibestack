@@ -8,6 +8,6 @@
 
 *Returns `readonly EndpointCheck[]`.*
 
-Computes `SITE_PROBES` as `[ { path: "/", expectedStatus: 200, expectedHeaders: { "x-content-type-options": "n…`.
+Sets `SITE_PROBES` to `[ { path: "/", expectedStatus: 200, expectedHeaders: { "x-content-type-options": "n…`.
 
 *Source: [probes.ts:3–20](../../../../apps/site/deploy/probes.ts#L3-L20)*

@@ -31,7 +31,7 @@ A spec result nobody used for this long leaves the pool, and is not taken back f
 
 *Returns `number`.*
 
-Computes `SPEC_KEEP_MS` as `30 * DAY_MS`.
+Sets `SPEC_KEEP_MS` to `30 * DAY_MS`.
 
 *Source: [depot.ts:23](../../../../../packages/vibestack/src/remote/depot.ts#L23)*
 
@@ -39,7 +39,7 @@ Computes `SPEC_KEEP_MS` as `30 * DAY_MS`.
 
 The paths of one repository's share of the depot.
 
-*Takes `depot: Depot`, `repoKey: string`; returns `{ store: any; turbo: any; pool: any; ledger: any; provisioned: any; cache: any; storeLock: any; }`.*
+*Takes `depot` (`Depot`) and `repoKey` (`string`); returns `{ store: any; turbo: any; pool: any; ledger: any; provisioned: any; cache: any; storeLock: any; }`.*
 
 Returns `{ store: path.join(depot.root, "pnpm-store"), turbo: path.join(depot.root, "turbo", repoK…`.
 
@@ -49,7 +49,7 @@ Returns `{ store: path.join(depot.root, "pnpm-store"), turbo: path.join(depot.ro
 
 A spec cache directory's name in the pool: its worktree-relative path with "/" as "~".
 
-*Takes `dir: string`; returns `string`.*
+*Takes `dir` (`string`); returns `string`.*
 
 Returns the result of `dir.split("/").join("~")`.
 
@@ -59,7 +59,7 @@ Returns the result of `dir.split("/").join("~")`.
 
 The worktree-relative directory a pool slug names; null for one that could leave the worktree, lies under node_modules or a hidden directory, or is not a spec cache.
 
-*Takes `slug: string`; returns `string | null`.*
+*Takes `slug` (`string`); returns `string | null`.*
 
 Calls `slug.split("~")` (as `parts`), calls `parts.every((part) => part !== "" && !part.includes("/") && specPathPart(part))` (as `safe`), and returns `safe && parts.includes(".spec-cache") ? parts.join("/") : null`.
 
@@ -67,7 +67,7 @@ Calls `slug.split("~")` (as `parts`), calls `parts.every((part) => part !== "" &
 
 ### `unlink(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 - Tries to call `fs.unlinkSync(file)`; if that fails, handles it with ``.
 
@@ -75,7 +75,7 @@ Calls `slug.split("~")` (as `parts`), calls `parts.every((part) => part !== "" &
 
 ### `links(from, toDir)`
 
-*Takes `from: string`, `toDir: string`; returns `boolean`.*
+*Takes `from` (`string`) and `toDir` (`string`); returns `boolean`.*
 
 - Calls `path.join(from, `.probe-${process.pid}`)` (as `source`).
 - Calls `path.join(toDir, `.vibestack-depot-probe-${process.pid}`)` (as `target`).
@@ -94,7 +94,7 @@ Calls `slug.split("~")` (as `parts`), calls `parts.every((part) => part !== "" &
 
 ### `readProbe(file)`
 
-*Takes `file: string`; returns `Probe | null`.*
+*Takes `file` (`string`); returns `Probe | null`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `value`).
@@ -104,21 +104,21 @@ Calls `slug.split("~")` (as `parts`), calls `parts.every((part) => part !== "" &
 
 *Source: [depot.ts:86–94](../../../../../packages/vibestack/src/remote/depot.ts#L86-L94)*
 
-### `openDepot(home, worktree, state)`
+### `openDepot(home, worktree, state?)`
 
 The depot for a worktree: `<home>/.vibestack-depot` (the laptop's home, which boxes mirror) when a hard link from it reaches the worktree's directory, else `<state>/depot`. A probe that reached it is kept in `<state>/depot.json` per laptop home and device; one that did not is asked again by the next run, so a passing failure never leaves a box copying for good.
 
-*Takes `home: string`, `worktree: string`; returns `Depot`.*
+*Takes `home` (`string`), `worktree` (`string`), and optional `state`; returns `Depot`.*
 
 - Calls `path.dirname(worktree)` (as `parent`).
-- Computes `device` as `fs.statSync(parent).dev`.
+- Sets `device` to `fs.statSync(parent).dev`.
 - Calls `path.join(state, "depot.json")` (as `file`).
 - Calls `readProbe(file)` (as `known`).
 - Returns `{ root: known.root, store: known.store }` if `known` and `known.home` is `home` and `known.device` is `device` and `fs.existsSync(known.root)`.
-- Computes `wanted` as `SAFE_HOME.test(home) && path.resolve(home) === home && home !== "/" ? path.join(hom…`.
+- Sets `wanted` to `SAFE_HOME.test(home) && path.resolve(home) === home && home !== "/" ? path.join(hom…`.
 - Calls `path.join(state, "depot")` (as `fallback`).
-- Computes `root` as `wanted && links(wanted, parent) ? wanted : fallback`.
-- Computes `store` as `root === wanted || links(fallback, parent) ? "linked" : "copied"`.
+- Sets `root` to `wanted` when `wanted` and `links(wanted, parent)`, otherwise `fallback`.
+- Sets `store` to `"linked"` when `root` is `wanted` or `links(fallback, parent)`, otherwise `"copied"`.
 - **If** `root` is `wanted`:
   - Calls `fs.mkdirSync(state, { recursive: true })`.
   - Calls `fs.writeFileSync(file, JSON.stringify({ home, device, root, store } satisfies Probe))`.
@@ -126,33 +126,33 @@ The depot for a worktree: `<home>/.vibestack-depot` (the laptop's home, which bo
 
 *Source: [depot.ts:103–118](../../../../../packages/vibestack/src/remote/depot.ts#L103-L118)*
 
-### `depotRoots(state)`
+### `depotRoots(state?)`
 
 The depots this box has: the one a probe placed under a laptop's home, and its own fallback.
 
-*Returns `string[]`.*
+*Takes optional `state`; returns `string[]`.*
 
-Computes `probed` as `readProbe(path.join(state, "depot.json"))?.root`, then returns the result of `[...new Set([...(probed ? [probed] : []), path.join(state, "depot")])].filter((root) =>…`.
+Sets `probed` to `readProbe(path.join(state, "depot.json"))?.root`, then returns the result of `[...new Set([...(probed ? [probed] : []), path.join(state, "depot")])].filter((root) =>…`.
 
 *Source: [depot.ts:121–124](../../../../../packages/vibestack/src/remote/depot.ts#L121-L124)*
 
-### `dirsUnder(root, depth, enters)`
+### `dirsUnder(root, depth, enters?)`
 
 Worktree-relative directories down to `depth` levels below `root` ("" for itself), entering only those `enters` accepts: by default all outside node_modules and .git.
 
-*Takes `root: string`, `depth: number`, `enters: (name: string) => boolean`; returns `string[]`.*
+*Takes `root` (`string`), `depth` (`number`), and optional `enters` (`(name: string) => boolean`); returns `string[]`.*
 
-Computes `out` as `[]`, computes `walk` as `(rel: string, left: number) => { out.push(rel); if (left === 0) return; let entries…`, calls `walk("", depth)`, and returns `out`.
+Sets `out` to `[]`, sets `walk` to `(rel: string, left: number) => { out.push(rel); if (left === 0) return; let entries…`, calls `walk("", depth)`, and returns `out`.
 
 *Source: [depot.ts:127–140](../../../../../packages/vibestack/src/remote/depot.ts#L127-L140)*
 
-### `turboCache(worktree, home)`
+### `turboCache(worktree, home?)`
 
 The machine's shared Turbo remote cache, when any turbo.json in the worktree (three levels deep, outside node_modules) names it: thenetwork's lives in tools/vibestack, not at the root. With the box token when the machine has one, so what a box writes stays in the box namespace.
 
-*Takes `worktree: string`; returns `BoxCache | null`.*
+*Takes `worktree` (`string`) and optional `home`; returns `BoxCache | null`.*
 
-Calls `boxCache(home)` (as `cache`), returns `null` if `cache` is missing or false, computes `names` as `(dir: string) => { try { return (JSON.parse(fs.readFileSync(path.join(worktree, dir…`, and returns `dirsUnder(worktree, 3).some(names) ? cache : null`.
+Calls `boxCache(home)` (as `cache`), returns `null` if `cache` is missing or false, sets `names` to `(dir: string) => { try { return (JSON.parse(fs.readFileSync(path.join(worktree, dir…`, and returns `dirsUnder(worktree, 3).some(names) ? cache : null`.
 
 *Source: [depot.ts:148–157](../../../../../packages/vibestack/src/remote/depot.ts#L148-L157)*
 
@@ -160,11 +160,11 @@ Calls `boxCache(home)` (as `cache`), returns `null` if `cache` is missing or fal
 
 Makes the worktree's .turbo/cache, where Turbo keeps its local cache unless told otherwise, the depot's for the repository, so every worktree of the box shares it and it outlives the worktree, when git ignores it there. A directory, not TURBO_CACHE_DIR: a variable reaches every turbo the commands start, scratch projects in tests included. False where git would see the link as a new file to bring back: TURBO_CACHE_DIR does it there.
 
-*Takes `worktree: string`, `target: string`; returns `boolean`.*
+*Takes `worktree` (`string`) and `target` (`string`); returns `boolean`.*
 
 - Calls `path.join(worktree, ".turbo", "cache")` (as `link`).
 - Tries to returns `true` if `fs.readlinkSync(link)` is `target`; if that fails, handles it with ``.
-- Computes `ignored` as `spawnSync("git", ["-C", worktree, "check-ignore", "-q", ".turbo/cache"]).status ===…`.
+- Sets `ignored` to `spawnSync("git", ["-C", worktree, "check-ignore", "-q", ".turbo/cache"]).status ===…`.
 - Returns `false` if `ignored` is missing or false.
 - Calls `fs.mkdirSync(target, { recursive: true })`.
 - Calls `fs.rmSync(link, { recursive: true, force: true })`.
@@ -178,7 +178,7 @@ Makes the worktree's .turbo/cache, where Turbo keeps its local cache unless told
 
 The environment every setup, provision and command of the worktree runs with: the depot's stores and cache home, and the pinned Node first on PATH.
 
-*Takes `want: { readonly depot: Depot; readonly repoKey: stri…`; returns `Record<string, string> & { PATH: string; }`.*
+*Takes `want` (`{ readonly depot: Depot; readonly repoKey: string; readonly…`); returns `Record<string, string> & { PATH: string; }`.*
 
 Calls `depotPaths(want.depot, want.repoKey)` — The paths of one repository's share of the depot. (as `paths`), then returns `{ npm_config_store_dir: paths.store, ...(want.turboLinked ? {} : { TURBO_CACHE_DIR: paths…`.
 
@@ -186,9 +186,9 @@ Calls `depotPaths(want.depot, want.repoKey)` — The paths of one repository's s
 
 ### `filesIn(dir)`
 
-*Takes `dir: string`; asynchronously returns `Promise<Aged[]>`.*
+*Takes `dir` (`string`); asynchronously returns `Promise<Aged[]>`.*
 
-- Computes `entries` as `undefined`.
+- Sets `entries` to `undefined`.
 - Tries to updates `entries = await fs.promises.readdir(dir, { withFileTypes: true })`; if that fails, returns `[]`.
 - Runs `entries.map(async (entry): Promise<Aged[]> => { const file …` concurrently (as `nested`).
 - Returns the result of `nested.flat()`.
@@ -199,7 +199,7 @@ Calls `depotPaths(want.depot, want.repoKey)` — The paths of one repository's s
 
 A Turbo artifact is three files named by its hash; a hit rewrites only its manifest, so the newest of the three says when it was last used.
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `path.join(path.dirname(file), /^[0-9a-f]+/.exec(path.basename(file))?.[0] ?? path.basen…`.
 
@@ -209,26 +209,26 @@ Returns the result of `path.join(path.dirname(file), /^[0-9a-f]+/.exec(path.base
 
 Removes the groups of files `owned` accepts whose newest file was untouched for `keepMs`, then the oldest groups until the rest fit in `capBytes`. False when `until` passed first.
 
-*Takes `share: Share`, `now: number`, `until: number`, `startedWall: number`; asynchronously returns `Promise<{ freed: number; finished: boolean; }>`.*
+*Takes `share` (`Share`), `now` (`number`), `until` (`number`), and `startedWall` (`number`); asynchronously returns `Promise<{ freed: number; finished: boolean; }>`.*
 
-- Computes `groups` as `new Map<string, { files: string[]; bytes: number; mtimeMs: number }>()`.
-- **For const f of (await filesIn(share.dir)).filter((aged) => share…:**
+- Sets `groups` to `new Map<string, { files: string[]; bytes: number; mtimeMs: number }>()`.
+- **For each `f` in `(await filesIn(share.dir)).filter((aged) => share.owned(age…`:**
   - Calls `share.groupOf(f.file)` (as `key`).
   - Calls `groups.get(key)` (as `group`).
   - **If** `group` is missing or false:
     - Updates `group = { files: [], bytes: 0, mtimeMs: 0 }`.
     - Saves `key` in `groups`.
-  - Calls `group.files.push(f.file)`.
+  - Appends `f.file` to `group.files`.
   - Updates `group.bytes += f.bytes`.
   - If `f.mtimeMs` exceeds `group.mtimeMs`, updates `group.mtimeMs = f.mtimeMs`.
-- Computes `kept` as `0`.
-- Computes `freed` as `0`.
-- **For const group of [...groups.values()].sort((a, b) => b.mtimeMs - a…:**
+- Sets `kept` to `0`.
+- Sets `freed` to `0`.
+- **For each `group` in `[...groups.values()].sort((a, b) => b.mtimeMs - a.mtimeMs)`:**
   - **If** `now - group.mtimeMs` is at most `share.keepMs` and `kept + group.bytes` is at most `share.capBytes`:
     - Updates `kept += group.bytes`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Returns `{ freed, finished: false }` if `now + (Date.now() - startedWall)` exceeds `until`.
-  - **For const file of group.files:**
+  - **For each `file` in `group.files`:**
     - Tries to await `fs.promises.rm(file, { force: true })`; if that fails, handles it with ``.
   - Updates `freed += group.bytes`.
 - Returns `{ freed, finished: true }`.
@@ -237,7 +237,7 @@ Removes the groups of files `owned` accepts whose newest file was untouched for 
 
 ### `younger(file, now, ms)`
 
-*Takes `file: string`, `now: number`, `ms: number`; returns `boolean`.*
+*Takes `file` (`string`), `now` (`number`), and `ms` (`number`); returns `boolean`.*
 
 - Tries to returns `now - fs.statSync(file).mtimeMs < ms`; if that fails, returns `false`.
 
@@ -245,7 +245,7 @@ Removes the groups of files `owned` accepts whose newest file was untouched for 
 
 ### `acquireGcClaim(claim, now)`
 
-*Takes `claim: string`, `now: number`; returns `boolean`.*
+*Takes `claim` (`string`) and `now` (`number`); returns `boolean`.*
 
 - **For let tries = 0; tries < 2; tries++:**
   - **Tries the following:**
@@ -260,11 +260,11 @@ Removes the groups of files `owned` accepts whose newest file was untouched for 
 
 *Source: [depot.ts:247–260](../../../../../packages/vibestack/src/remote/depot.ts#L247-L260)*
 
-### `gcDepot(root, now, until)`
+### `gcDepot(root, now, until?)`
 
 At most once a day, by one process at a time: spec pool entries untouched for 30 days and Turbo artifacts not hit for 14 days go, then the oldest of each repository's share until it fits its cap. Stops at `until`; the day counts from a pass that finished, so one cut short is taken up by the next run. Null when a pass finished within the last day or another is under way.
 
-*Takes `root: string`, `now: number`, `until: number`; asynchronously returns `Promise<{ freedBytes: number; finished: boolean; } | null>`.*
+*Takes `root` (`string`), `now` (`number`), and optional `until` (`number`); asynchronously returns `Promise<{ freedBytes: number; finished: boolean; } | null>`.*
 
 - Calls `path.join(root, "gc-at")` (as `stamp`).
 - Calls `path.join(root, "gc-claim")` (as `claim`).
@@ -273,10 +273,10 @@ At most once a day, by one process at a time: spec pool entries untouched for 30
 - Returns `null` if `!acquireGcClaim(claim, now)`.
 - Calls `Date.now()` (as `startedWall`).
 - **Runs with guaranteed cleanup:**
-  - Computes `repos` as `async (kind: string) => { try { return await fs.promises.readdir(path.join(root, ki…`.
-  - Computes `shares` as `[ ...(await repos("spec")).map((repo) => { const pool = path.join(root, "spec", rep…`.
-  - Computes `freedBytes` as `0`.
-  - **For const share of shares:**
+  - Sets `repos` to `async (kind: string) => { try { return await fs.promises.readdir(path.join(root, ki…`.
+  - Sets `shares` to `[ ...(await repos("spec")).map((repo) => { const pool = path.join(root, "spec", rep…`.
+  - Sets `freedBytes` to `0`.
+  - **For each `share` in `shares`:**
     - Awaits `trim(share, now, until, startedWall)` — Removes the groups of files `owned` accepts whose newest file was untouched for `keepMs`, then the oldest groups until the rest fit in `capBytes`. False when `until` passed first. (as `{ freed, finished }`).
     - Updates `freedBytes += freed`.
     - Returns `{ freedBytes, finished }` if `finished` is missing or false.
@@ -290,21 +290,21 @@ At most once a day, by one process at a time: spec pool entries untouched for 30
 
 Whether any install under a worktree (its own, or one a tool keeps up to INSTALL_DEPTH below) was made from the pnpm store under `store`.
 
-*Takes `worktree: string`, `store: string`; returns `boolean`.*
+*Takes `worktree` (`string`) and `store` (`string`); returns `boolean`.*
 
 Returns the result of `dirsUnder(worktree, INSTALL_DEPTH).some((dir) => { try { const from = /^storeDir: ["']?…`.
 
 *Source: [depot.ts:300–307](../../../../../packages/vibestack/src/remote/depot.ts#L300-L307)*
 
-### `forgetOldState(home, state, ownHome)`
+### `forgetOldState(home, state, ownHome?)`
 
 Removes what a box upgraded from before the depot still holds and nothing reads, under the box user's `home` and the agent's `state` directory (~/.vibestack): each worktree's `setup` digest, the `provisioned` markers, and, on a sandbox the runner made (`ownHome`), the pnpm store under ~/.local/share/pnpm once no worktree's node_modules was installed from it. A VM reached over ssh may be one its user works on: that store may be theirs.
 
-*Takes `home: string`, `state: string`, `ownHome: boolean`.*
+*Takes `home` (`string`), `state` (`string`), and optional `ownHome` (`boolean`).*
 
-- Computes `keys` as `undefined`.
+- Sets `keys` to `undefined`.
 - Tries to updates `keys = fs.readdirSync(path.join(state, "state"))`; if that fails, updates `keys = []`.
-- **For const key of keys:**
+- **For each `key` in `keys`:**
   - Calls `fs.rmSync(path.join(state, "state", key, "setup"), { force: true })`.
 - Calls `fs.rmSync(path.join(state, "provisioned"), { recursive: true, force: true })`.
 - Calls `path.join(home, ".local", "share", "pnpm", "store")` (as `store`).
@@ -318,7 +318,7 @@ Removes what a box upgraded from before the depot still holds and nothing reads,
 
 `pnpm store prune` on the depot's store, once a week counted from the store's first sight: packages no node_modules links to any more go. Only where node_modules hard-links the store (a copied store has no links to tell by), only while `alone` says no other job is live on the box, and under the lock every install passes through first, so a job that starts meanwhile waits rather than losing a package it just fetched.
 
-*Takes `depot: Depot`, `repoKey: string`, `now: number`, `alone: () => boolean`, `env: NodeJS.ProcessEnv`.*
+*Takes `depot` (`Depot`), `repoKey` (`string`), `now` (`number`), `alone` (`() => boolean`), and `env` (`NodeJS.ProcessEnv`).*
 
 - Calls `depotPaths(depot, repoKey)` — The paths of one repository's share of the depot. (as `paths`).
 - Calls `path.join(depot.root, "pnpm-store-pruned")` (as `stamp`).
@@ -330,11 +330,11 @@ Removes what a box upgraded from before the depot still holds and nothing reads,
 
 *Source: [depot.ts:332–342](../../../../../packages/vibestack/src/remote/depot.ts#L332-L342)*
 
-### `upkeep(want, now)`
+### `upkeep(want, now?)`
 
 After a run, for the next ones: the depot's daily trim, with it what an upgraded box no longer reads while no other job runs, and the pnpm store's weekly prune.
 
-*Takes `want: Upkeep`, `now: number`.*
+*Takes `want` (`Upkeep`) and optional `now` (`number`).*
 
 If `(await gcDepot(want.depot.root, now))?.finished` and `want.alone()`, calls `forgetOldState(want.home, want.state)` — Removes what a box upgraded from before the depot still holds and nothing reads, under the box user's `home` and the agent's `state` directory (~/.vibestack): each worktree's `setup` digest, the `provisioned` markers, and, on a sandbox the runner made (`ownHome`), the pnpm store under ~/.local/share/pnpm once no worktree's node_modules was installed from it. A VM reached over ssh may be one its user works on: that store may be theirs, then awaits `pruneStore(want.depot, want.repoKey, now, want.alone, want.env)` — `pnpm store prune` on the depot's store, once a week counted from the store's first sight: packages no node_modules links to any more go. Only where node_modules hard-links the store (a copied store has no links to tell by), only while `alone` says no other job is live on the box, and under the lock every install passes through first, so a job that starts meanwhile waits rather than losing a package it just fetched.
 

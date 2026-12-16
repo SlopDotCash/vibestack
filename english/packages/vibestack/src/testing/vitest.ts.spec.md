@@ -10,17 +10,17 @@
 
 ### `wantsBrowserProject(argv)`
 
-*Takes `argv: readonly string[]`; returns `boolean`.*
+*Takes `argv` (`readonly string[]`); returns `boolean`.*
 
 - Returns `true` if `!argv.some((arg) => /vitest/i.test(arg))`.
 - **For let i = 0; i < argv.length; i++:**
-  - Computes `arg` as `argv[i]`.
-  - Returns `true` if `arg` is "--browser" or `arg.startsWith("--browser=")` or `arg.startsWith("--browser.")`.
+  - Sets `arg` to `argv[i]`.
+  - Returns `true` if `arg` is "--browser" or `arg` starts with `"--browser="` or `arg` starts with `"--browser."`.
   - **If** `arg` is "--project" or `arg` is "-p":
-    - Computes `value` as `argv[++i]`.
+    - Sets `value` to `argv[++i]`.
     - Returns `true` if `value` and `value` is not "node" and `value !== "!browser"`.
   - **Otherwise:**
-    - **If** `arg.startsWith("--project=")` or `arg.startsWith("-p=")`:
+    - **If** `arg` starts with `"--project="` or `arg` starts with `"-p="`:
       - Calls `arg.slice(arg.indexOf("=") + 1)` (as `value`).
       - Returns `true` if `value` and `value` is not "node" and `value !== "!browser"`.
 - Returns `false`.
@@ -31,7 +31,7 @@
 
 The files a package's `exports`, or its `main` and `module`, name under the conditions Node and Vite resolve a test's imports by.
 
-*Returns `string[]`.*
+*Takes `route`; returns `string[]`.*
 
 Returns `typeof route === "string" ? [route] : Object.entries(route ?? {}).flatMap(([key, target])…`.
 
@@ -41,7 +41,7 @@ Returns `typeof route === "string" ? [route] : Object.entries(route ?? {}).flatM
 
 Whether every entry of a workspace package, but its static assets, is JavaScript built into its `dist/`.
 
-*Takes `directory: string`; returns `boolean`.*
+*Takes `directory` (`string`); returns `boolean`.*
 
 Calls `manifest(directory)` (as `pkg`), calls `entries(pkg.exports ?? [pkg.main ?? "index.js", pkg.module])` — The files a package's `exports`, or its `main` and `module`, name under the conditions Node and Vite resolve a test's imports by. (as `files`), and returns `files.length > 0 && files.every((file) => /^(?:\.\/)?dist\/.*\.[cm]?js$|\.(?!(?:[cm]?[jt]…`.
 
@@ -51,7 +51,7 @@ Calls `manifest(directory)` (as `pkg`), calls `entries(pkg.exports ?? [pkg.main 
 
 The built JavaScript of each workspace package `root` depends on, for Node to load as it does an installed package's. None of a package that reaches, by the dependencies its built code may import, a workspace package not `built`: Node would load that one's source beside the copy Vite loads for the tests.
 
-*Takes `root: string`; returns `RegExp[]`.*
+*Takes `root` (`string`); returns `RegExp[]`.*
 
 Returns the result of `workspacePackages(root).slice(1) .filter(({ directory }) => workspacePackages(directory…`.
 
@@ -59,10 +59,10 @@ Returns the result of `workspacePackages(root).slice(1) .filter(({ directory }) 
 
 ### `usesVibe(root)`
 
-*Takes `root: string`; returns `boolean`.*
+*Takes `root` (`string`); returns `boolean`.*
 
-- Computes `isVibe` as `(file: string) => /\.vibex?$/.test(file)`.
-- **For const { directory } of workspacePackages(root):**
+- Sets `isVibe` to `(file: string) => /\.vibex?$/.test(file)`.
+- **For each `{ directory }` in `workspacePackages(root)`:**
   - Returns `true` if `packageFiles(directory, isVibe).length` exceeds `0`.
   - Calls `path.join(directory, "gen")` (as `genDir`).
   - Returns `true` if `fs.existsSync(genDir)` and `fs.readdirSync(genDir).some(isVibe)`.
@@ -70,9 +70,9 @@ Returns the result of `workspacePackages(root).slice(1) .filter(({ directory }) 
 
 *Source: [vitest.ts:58–66](../../../../../packages/vibestack/src/testing/vitest.ts#L58-L66)*
 
-### `project({ root, tests = TESTS, plugins …)`
+### `project(root, tests?, plugins?)`
 
-*Takes `{ root, tests = TESTS, plugins …: Project`.*
+*Accepts props `root`, optional `tests`, and optional `plugins`.*
 
 Returns the result of `defineConfig(async ({ mode }) => { const browser = wantsBrowserProject(process.argv) &&…`.
 

@@ -42,13 +42,13 @@ Calls `generator({ root })` (as `run`).
 
 Brings the output up to date and says what changed, if anything did; false when a component could not be given stories.
 
-*Takes `observe: (file: string) => void`; returns `boolean`.*
+*Takes optional `observe` (`(file: string) => void`); returns `boolean`.*
 
 - Calls `performance.now()` (as `start`).
 - Calls `run(observe)` (as `{ index, written, removed, analyzed, di…`).
 - Calls `index.components.reduce((sum, c) => sum + c.stories.length, 0)` (as `stories`).
 - If `analyzed` or `written.length` or `removed.length`, calls `console.log(`${index.components.length} components, ${stories} stories: ${analyzed} fil…`.
-- **For const line of diagnostics:**
+- **For each `line` in `diagnostics`:**
   - Calls `console.error(`✗ ${line}`)`.
 - Returns `diagnostics.length === 0`.
 

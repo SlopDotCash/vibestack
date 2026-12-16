@@ -10,10 +10,10 @@
 
 ### `node.makeControl(eventsPath)`
 
-*Takes `eventsPath: string`; returns `ControlHandle`.*
+*Takes `eventsPath` (`string`); returns `ControlHandle`.*
 
-- Computes `instance` as `undefined`.
-- Computes `stallEvent` as `false`.
+- Sets `instance` to `undefined`.
+- Sets `stallEvent` to `false`.
 - **`create()`:**
   - Updates `stallEvent = false`.
   - Updates `instance = createServer()`.
@@ -39,7 +39,7 @@ Calls `ServerControl.dropConnections()` on the `ServerControl` service.
 
 ### `served(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () { const handle = makeControl(e…`.
 
@@ -52,9 +52,9 @@ Returns the result of `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () 
 
 *Source: [served.vibe:67–70](../../../../examples/fullstack/test/served.vibe#L67-L70)*
 
-### `send(body, type)`
+### `send(body, type?)`
 
-*Takes `body: string`, `type: string`.*
+*Takes `body` (`string`) and optional `type` (`string`).*
 
 Runs `HttpClient.execute(HttpClientRequest.bodyText(HttpClientRequest.post(eventsRoute.instan…`.
 
@@ -62,7 +62,7 @@ Runs `HttpClient.execute(HttpClientRequest.bodyText(HttpClientRequest.post(event
 
 ### `post(body)`
 
-*Returns `{ status: any; body: Answer; }`.*
+*Takes `body`; returns `{ status: any; body: Answer; }`.*
 
 Runs `send( (yield* $run($try(Effect.try(() => JSON.stringify(body))))))` (as `response`), then returns `{ status: response.status, body: (try response.json) as unknown as Answer }`.
 
@@ -70,7 +70,7 @@ Runs `send( (yield* $run($try(Effect.try(() => JSON.stringify(body))))))` (as `r
 
 ### `savedIn(file)`
 
-*Takes `file: string`; returns `Server`.*
+*Takes `file` (`string`); returns `Server`.*
 
 Gets the `FileSystem.FileSystem` service (as `fs`), returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`, runs `fs.readFileString(file)` (as `text`), and runs `Effect.try(() => JSON.parse(text))`.
 
@@ -78,10 +78,10 @@ Gets the `FileSystem.FileSystem` service (as `fs`), returns `{ todos: [], versio
 
 ### `outcome(file, raw)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`) and `raw`.*
 
 - Runs `Effect.try(() => JSON.stringify(raw))` (as `body`).
-- Computes `before` as `( try savedIn(file)).log.length`.
+- Sets `before` to `( try savedIn(file)).log.length`.
 - Runs `send(body)` (as `response`).
 - Returns `"refused"` if `response.status` is `400`.
 - If `response.status` is not `200`, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ${response.status}`))`.

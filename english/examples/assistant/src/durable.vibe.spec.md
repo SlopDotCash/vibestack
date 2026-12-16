@@ -8,30 +8,30 @@
 
 - Runs `Effect.serviceOption(SecureRandom.SecureRandom)` (as `secure`).
 - If `Option.isSome(secure)`, runs `secure.value.uuidV4()`.
-- Computes `parts` as `[]`.
+- Sets `parts` to `[]`.
 - **For let i = 0; i < 4; i += 1:**
-  - Calls `parts.push(( try Random.nextIntBetween(0, 0x100000000)).toString(16).padStart(8, "0"))`.
+  - Appends `( try Random.nextIntBetween(0, 0x100000000)).toString(16).p…` to `parts`.
 - Returns the result of `parts.join("")`.
 
 *Source: [durable.vibe:23–31](../../../../examples/assistant/src/durable.vibe#L23-L31)*
 
 ### `opened(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 - Gets the `FileSystem.FileSystem` service (as `fs`).
 - Gets the `Path.Path` service (as `path`).
 - Calls `path.dirname(file)` (as `dir`).
 - Calls `path.basename(file)` (as `base`).
-- Computes `cached` as `undefined`.
+- Sets `cached` to `undefined`.
 - Helper **`save(state)`:**
   - Runs `Effect.try(() => JSON.stringify(state))` (as `raw`).
   - Returns if `cached` is present and `cached.raw` is `raw`.
   - Calls `encoder.encode(raw)` (as `encoded`).
   - **For let attempt = 0; attempt < 8; attempt += 1:**
     - Calls `path.join(dir, `.${base}.${ try randomHex16()}.tmp`)` (as `temporary`).
-    - Computes `created` as `false`.
-    - Computes `renamed` as `false`.
+    - Sets `created` to `false`.
+    - Sets `renamed` to `false`.
     - **Tries the following:**
       - **Within a managed resource scope** (scoped resource lifetime):
         - Runs `Effect.addFinalizer(() => created && !renamed ? Effect.ignore(fs.remove(temporary)) : E…`.
@@ -69,7 +69,7 @@
 
 `opened(file)` as the Machine service.
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Returns the result of `Layer.effect(Machine, opened(file))`.
 

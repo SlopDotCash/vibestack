@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<CheckboxProps>`.*
 
-Computes `meta` as `{ args: { "aria-label": "Gift wrap" }, }`.
+Sets `meta` to `{ args: { "aria-label": "Gift wrap" }, }`.
 
 *Source: [Checkbox.meta.tsx:4–6](../../../../../../template/packages/ui/src/components/Checkbox.meta.tsx#L4-L6)*

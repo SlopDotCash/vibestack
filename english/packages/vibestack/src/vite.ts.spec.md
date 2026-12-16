@@ -19,7 +19,7 @@
 
 ### `slash(filePath)`
 
-*Takes `filePath: string`; returns `string`.*
+*Takes `filePath` (`string`); returns `string`.*
 
 Returns the result of `filePath.replaceAll("\\", "/")`.
 
@@ -27,7 +27,7 @@ Returns the result of `filePath.replaceAll("\\", "/")`.
 
 ### `cleanId(id)`
 
-*Takes `id: string`; returns `string`.*
+*Takes `id` (`string`); returns `string`.*
 
 Calls `id.indexOf("?")` (as `idx`), then returns `idx < 0 ? id : id.slice(0, idx)`.
 
@@ -35,7 +35,7 @@ Calls `id.indexOf("?")` (as `idx`), then returns `idx < 0 ? id : id.slice(0, idx
 
 ### `canonicalPaths(filePath)`
 
-*Takes `filePath: string`; returns `string[]`.*
+*Takes `filePath` (`string`); returns `string[]`.*
 
 - Calls `slash(path.resolve(filePath))` (as `resolved`).
 - **Tries the following:**
@@ -48,7 +48,7 @@ Calls `id.indexOf("?")` (as `idx`), then returns `idx < 0 ? id : id.slice(0, idx
 
 ### `isVibeFile(filePath)`
 
-*Takes `filePath: string`; returns `boolean`.*
+*Takes `filePath` (`string`); returns `boolean`.*
 
 Calls `slash(filePath)` (as `normalized`), then returns `VIBE_EXT.test(normalized) || VIBE_MODULE_OUTPUT.test(normalized)`.
 
@@ -56,33 +56,33 @@ Calls `slash(filePath)` (as `normalized`), then returns `VIBE_EXT.test(normalize
 
 ### `vibeCacheKey(idOrFile)`
 
-*Takes `idOrFile: string`; returns `string`.*
+*Takes `idOrFile` (`string`); returns `string`.*
 
-Calls `cleanId(idOrFile)` (as `cleaned`), computes `source` as `cleaned.endsWith(".vibex.jsx") && !fs.existsSync(cleaned) && fs.existsSync(cleaned.…`, and returns the result of `slash(path.resolve(source))`.
+Calls `cleanId(idOrFile)` (as `cleaned`), sets `source` to `cleaned.endsWith(".vibex.jsx") && !fs.existsSync(cleaned) && fs.existsSync(cleaned.…`, and returns the result of `slash(path.resolve(source))`.
 
 *Source: [vite.ts:147–153](../../../../packages/vibestack/src/vite.ts#L147-L153)*
 
 ### `isNativeVibeDecl(filePath, specifier)`
 
-*Takes `filePath: string`, `specifier: string`; returns `boolean`.*
+*Takes `filePath` (`string`) and `specifier` (`string`); returns `boolean`.*
 
-- Computes `text` as `undefined`.
+- Sets `text` to `undefined`.
 - Tries to updates `text = fs.readFileSync(filePath, "utf8")`; if that fails, returns `false`.
-- Computes `quoted` as ``"${specifier}"``.
+- Sets `quoted` to ``"${specifier}"``.
 - Returns `text === `export * from ${quoted};\n` || text === `export * from ${quoted};\nexport { def…`.
 
 *Source: [vite.ts:155–166](../../../../packages/vibestack/src/vite.ts#L155-L166)*
 
 ### `isGeneratedVibeDecl(filePath)`
 
-*Takes `filePath: string`; returns `boolean`.*
+*Takes `filePath` (`string`); returns `boolean`.*
 
 - Calls `slash(filePath)` (as `normalized`).
 - Returns `true` if `VIBE_DECL_DIR.test(normalized)` or `VIBE_SIDECAR_TMP.test(normalized)`.
-- Returns `true` if `normalized.endsWith(".d.vibe.ts")` or `normalized.endsWith(".d.vibex.ts")`.
-- **If** `normalized.endsWith(".d.ts")` and `!/\.d\.[^./\\]+\.ts$/.test(normalized)`:
+- Returns `true` if `normalized` ends with `".d.vibe.ts"` or `normalized` ends with `".d.vibex.ts"`.
+- **If** `normalized` ends with `".d.ts"` and `!/\.d\.[^./\\]+\.ts$/.test(normalized)`:
   - Calls `filePath.slice(0, -".d.ts".length)` (as `stem`).
-  - **For const ext of [".vibe", ".vibex"]:**
+  - **For each `ext` in `[".vibe", ".vibex"]`:**
     - Returns `true` if `fs.existsSync(stem + ext)` and `isNativeVibeDecl(filePath, `./${path.basename(stem)}${ext}`)`.
 - Returns `false`.
 
@@ -90,44 +90,44 @@ Calls `cleanId(idOrFile)` (as `cleaned`), computes `source` as `cleaned.endsWith
 
 ### `isCompilerCacheFile(filePath)`
 
-*Takes `filePath: string`; returns `boolean`.*
+*Takes `filePath` (`string`); returns `boolean`.*
 
-Computes `dir` as `process.env.VIBELANG_CACHE_DIR`, then returns `Boolean(dir) && path.dirname(path.resolve(filePath)) === path.resolve(dir!) && /^[A-Za-z0…`.
+Sets `dir` to `process.env.VIBELANG_CACHE_DIR`, then returns `Boolean(dir) && path.dirname(path.resolve(filePath)) === path.resolve(dir!) && /^[A-Za-z0…`.
 
 *Source: [vite.ts:183–186](../../../../packages/vibestack/src/vite.ts#L183-L186)*
 
 ### `resolveRelativeImport(fromFile, specifier)`
 
-*Takes `fromFile: string`, `specifier: string`; returns `string | undefined`.*
+*Takes `fromFile` (`string`) and `specifier` (`string`); returns `string | undefined`.*
 
-- Returns `undefined` if `!specifier.startsWith(".")`.
+- Returns `undefined` if `specifier` does not start with `"."`.
 - Calls `path.resolve(path.dirname(fromFile), specifier)` (as `base`).
-- Computes `candidates` as `[]`.
+- Sets `candidates` to `[]`.
 - **If** `/\.[cm]?jsx?$/.test(base)`:
   - Calls `base.replace(/\.[cm]?jsx?$/, "")` (as `stem`).
-  - **For const ext of [".ts", ".tsx", ".vibe", ".vibex", ".mts", ".cts"]:**
-    - Calls `candidates.push(stem + ext)`.
-- **For const ext of RESOLVE_EXTS:**
-  - Calls `candidates.push(base + ext)`.
-- **For const index of INDEX_FILES:**
-  - Calls `candidates.push(path.join(base, index))`.
-- **For const candidate of candidates:**
-  - Tries to returns `candidate` if `fs.statSync(candidate).isFile()`; if that fails, reads `continue;`.
+  - **For each `ext` in `[".ts", ".tsx", ".vibe", ".vibex", ".mts", ".cts"]`:**
+    - Appends `stem + ext` to `candidates`.
+- **For each `ext` in `RESOLVE_EXTS`:**
+  - Appends `base + ext` to `candidates`.
+- **For each `index` in `INDEX_FILES`:**
+  - Appends `path.join(base, index)` to `candidates`.
+- **For each `candidate` in `candidates`:**
+  - Tries to returns `candidate` if `fs.statSync(candidate).isFile()`; if that fails, skips to the next iteration.
 - Returns `undefined`.
 
 *Source: [vite.ts:188–206](../../../../packages/vibestack/src/vite.ts#L188-L206)*
 
 ### `extractRelativeSpecifiers(text)`
 
-*Takes `text: string`; returns `string[]`.*
+*Takes `text` (`string`); returns `string[]`.*
 
-- Computes `specs` as `new Set<string>()`.
-- **For const re of [SIDE_EFFECT_IMPORT, FROM_IMPORT, DYNAMIC_IMPORT]:**
+- Sets `specs` to `new Set<string>()`.
+- **For each `re` in `[SIDE_EFFECT_IMPORT, FROM_IMPORT, DYNAMIC_IMPORT]`:**
   - Updates `re.lastIndex = 0`.
-  - Computes `match` as `undefined`.
+  - Sets `match` to `undefined`.
   - **For (match = re.exec(text)) !== null:**
-    - Computes `spec` as `match[1]`.
-    - If `spec` and `spec.startsWith(".")`, calls `specs.add(spec)`.
+    - Sets `spec` to `match[1]`.
+    - If `spec` and `spec` starts with `"."`, calls `specs.add(spec)`.
 - Returns `[...specs]`.
 
 *Source: [vite.ts:220–231](../../../../packages/vibestack/src/vite.ts#L220-L231)*
@@ -136,9 +136,9 @@ Computes `dir` as `process.env.VIBELANG_CACHE_DIR`, then returns `Boolean(dir) &
 
 *Returns `{ isTransitiveDep: (vibeFiles: Iterable<string>, targetPaths: ReadonlySet<string>) => boolean; }`.*
 
-- Computes `cache` as `new Map<string, DepCacheEntry>()`.
+- Sets `cache` to `new Map<string, DepCacheEntry>()`.
 - Helper **`directDeps(filePath)`:**
-  - Computes `stamp` as `undefined`.
+  - Sets `stamp` to `undefined`.
   - **Tries the following:**
     - Calls `fs.statSync(filePath)` (as `stat`).
     - Updates `stamp = `${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}``.
@@ -147,29 +147,29 @@ Computes `dir` as `process.env.VIBELANG_CACHE_DIR`, then returns `Boolean(dir) &
       - Returns `[]`.
   - Calls `cache.get(filePath)` (as `hit`).
   - Returns `hit.deps` if `hit` and `hit.stamp` is `stamp`.
-  - Computes `text` as `undefined`.
+  - Sets `text` to `undefined`.
   - Tries to updates `text = fs.readFileSync(filePath, "utf8")`; if that fails, returns `[]`.
-  - Computes `deps` as `[]`.
-  - **For const spec of extractRelativeSpecifiers(text):**
+  - Sets `deps` to `[]`.
+  - **For each `spec` in `extractRelativeSpecifiers(text)`:**
     - Calls `resolveRelativeImport(filePath, spec)` (as `resolved`).
-    - If `resolved`, calls `deps.push({ file: resolved, paths: canonicalPaths(resolved) })`.
+    - If `resolved`, appends `{ file: resolved, paths: canonicalPaths(resolved) }` to `deps`.
   - If `cache.size` is at least `DEP_CACHE_LIMIT`, calls `cache.clear()`.
   - Saves `filePath` in `cache`.
   - Returns `deps`.
 - Helper **`isTransitiveDep(vibeFiles, targetPaths)`:**
-  - Computes `visited` as `new Set<string>()`.
-  - Computes `queue` as `[]`.
-  - **For const file of vibeFiles:**
-    - Calls `queue.push(file)`.
+  - Sets `visited` to `new Set<string>()`.
+  - Sets `queue` to `[]`.
+  - **For each `file` in `vibeFiles`:**
+    - Appends `file` to `queue`.
   - **For queue.length > 0:**
     - Calls `queue.pop()` (as `current`).
-    - **For const dep of directDeps(current):**
-      - **For const p of dep.paths:**
+    - **For each `dep` in `directDeps(current)`:**
+      - **For each `p` in `dep.paths`:**
         - Returns `true` if `targetPaths` already contains `p`.
-      - Computes `key` as `dep.paths[0]`.
+      - Sets `key` to `dep.paths[0]`.
       - **If** `visited` does not contain `key`:
         - Calls `visited.add(key)`.
-        - Calls `queue.push(dep.file)`.
+        - Appends `dep.file` to `queue`.
   - Returns `false`.
 - Returns `{ isTransitiveDep }`.
 
@@ -177,28 +177,28 @@ Computes `dir` as `process.env.VIBELANG_CACHE_DIR`, then returns `Boolean(dir) &
 
 ### `hasVibeImporter(modules)`
 
-*Takes `modules: readonly AnyModuleNode[]`; returns `boolean`.*
+*Takes `modules` (`readonly AnyModuleNode[]`); returns `boolean`.*
 
-- Computes `visited` as `new Set<AnyModuleNode>()`.
-- Computes `stack` as `[...modules]`.
+- Sets `visited` to `new Set<AnyModuleNode>()`.
+- Sets `stack` to `[...modules]`.
 - **For stack.length > 0:**
   - Calls `stack.pop()` (as `mod`).
-  - If `visited` already contains `mod`, reads `continue;`.
+  - If `visited` already contains `mod`, skips to the next iteration.
   - Calls `visited.add(mod)`.
-  - **For const importer of mod.importers:**
+  - **For each `importer` in `mod.importers`:**
     - Returns `true` if `importer.file` and `isVibeFile(importer.file)`.
-    - Calls `stack.push(importer)`.
+    - Appends `importer` to `stack`.
 - Returns `false`.
 
 *Source: [vite.ts:286–299](../../../../packages/vibestack/src/vite.ts#L286-L299)*
 
 ### `loadedVibeFiles(graph)`
 
-*Takes `graph: { idToModuleMap: Map<string, AnyModuleNode> } |…`; returns `string[]`.*
+*Takes `graph` (`{ idToModuleMap: Map<string, AnyModuleNode> } | undefined`); returns `string[]`.*
 
 - Returns `[]` if `graph` is missing or false.
-- Computes `files` as `new Set<string>()`.
-- **For const mod of graph.idToModuleMap.values():**
+- Sets `files` to `new Set<string>()`.
+- **For each `mod` in `graph.idToModuleMap.values()`:**
   - If `mod.file` and `isVibeFile(mod.file)`, calls `files.add(mod.file)`.
 - Returns `[...files]`.
 
@@ -206,7 +206,7 @@ Computes `dir` as `process.env.VIBELANG_CACHE_DIR`, then returns `Boolean(dir) &
 
 ### `extractHook(hook)`
 
-*Takes `hook: Fn | { handler: Fn } | undefined`; returns `Fn | undefined`.*
+*Takes `hook` (`Fn | { handler: Fn } | undefined`); returns `Fn | undefined`.*
 
 Returns `undefined` if `hook` is missing or false, then returns `typeof hook === "function" ? hook : hook.handler`.
 
@@ -214,9 +214,9 @@ Returns `undefined` if `hook` is missing or false, then returns `typeof hook ===
 
 ### `replaceHook(target, key, wrapped)`
 
-*Takes `target: Record<string, unknown>`, `key: string`, `wrapped: Fn`.*
+*Takes `target` (`Record<string, unknown>`), `key` (`string`), and `wrapped` (`Fn`).*
 
-- Computes `existing` as `target[key]`.
+- Sets `existing` to `target[key]`.
 - **If** `existing` is an object and `existing` is not null and `"handler" in existing`:
   - Updates `(existing as { handler: Fn }).handler = wrapped`.
 - **Otherwise:**
@@ -226,18 +226,18 @@ Returns `undefined` if `hook` is missing or false, then returns `typeof hook ===
 
 ### `runWithVibeErrorSpy(channel, work, onError)`
 
-*Takes `channel: { send?: (payload: unknown) => void } | undefin…`, `work: () => Promise<T>`, `onError: () => void`; asynchronously returns `Promise<{ result: T; sentVibeError: boolean; }>`.*
+*Takes `channel` (`{ send?: (payload: unknown) => void } | undefined`), `work` (`() => Promise<T>`), and `onError` (`() => void`); asynchronously returns `Promise<{ result: T; sentVibeError: boolean; }>`.*
 
-- Computes `sentVibeError` as `false`.
-- Computes `listeners` as `undefined`.
-- Computes `onSend` as `undefined`.
+- Sets `sentVibeError` to `false`.
+- Sets `listeners` to `undefined`.
+- Sets `onSend` to `undefined`.
 - **If** `channel` and `channel.send` is a function:
   - Updates `listeners = channelListeners.get(channel)`.
   - **If** `listeners` is missing or false:
     - Updates `listeners = new Set()`.
     - Saves `channel` in `channelListeners`.
-    - Computes `rawSend` as `channel.send`.
-    - Computes `active` as `listeners`.
+    - Sets `rawSend` to `channel.send`.
+    - Sets `active` to `listeners`.
     - Updates `channel.send = function spiedSend(this: unknown, payload: unknown) { for (…`.
   - Updates `onSend = (payload: unknown) => { if ( typeof payload === "object" &&…`.
   - Calls `listeners.add(onSend)`.
@@ -253,16 +253,16 @@ Returns `undefined` if `hook` is missing or false, then returns `typeof hook ===
 
 ### `hasCustomVibeQuery(id)`
 
-*Takes `id: string`; returns `boolean`.*
+*Takes `id` (`string`); returns `boolean`.*
 
 - Calls `id.indexOf("?")` (as `queryIndex`).
 - Returns `false` if `queryIndex` is below `0`.
 - Calls `id.slice(queryIndex + 1)` (as `rawQuery`).
 - Returns `false` if `rawQuery` is missing or false.
-- **For const part of rawQuery.split("&"):**
-  - If `part` is missing or false, reads `continue;`.
+- **For each `part` in `rawQuery.split("&")`:**
+  - If `part` is missing or false, skips to the next iteration.
   - Calls `part.indexOf("=")` (as `eq`).
-  - Computes `key` as `eq >= 0 ? part.slice(0, eq) : part`.
+  - Sets `key` to `part.slice(0, eq)` when `eq` is at least `0`, otherwise `part`.
   - Returns `true` if `ALLOWED_VIBE_QUERY_PARAMS` does not contain `key`.
 - Returns `false`.
 
@@ -270,43 +270,43 @@ Returns `undefined` if `hook` is missing or false, then returns `typeof hook ===
 
 ### `cloneVibeLoadResult(result)`
 
-*Takes `result: VibeLoadResult`; returns `VibeLoadResult`.*
+*Takes `result` (`VibeLoadResult`); returns `VibeLoadResult`.*
 
-Returns `result` if `result` is a string or `result` is missing or false, computes `map` as `result.map && typeof result.map === "object" ? { ...result.map } : result.map`, and returns `{ ...result, ...(map !== undefined ? { map } : {}) }`.
+Returns `result` if `result` is a string or `result` is missing or false, sets `map` to `{ ...result.map }` when `result.map` and `result.map` is an object, otherwise `result.map`, and returns `{ ...result, ...(map !== undefined ? { map } : {}) }`.
 
 *Source: [vite.ts:396–400](../../../../packages/vibestack/src/vite.ts#L396-L400)*
 
-### `vibelangHmrGuard(options)`
+### `vibelangHmrGuard(options?)`
 
 Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` files (or to `.ts` files whose `.vibe` dependents compile to identical JavaScript) do not trigger redundant VibeLang project compiles or unnecessary full reloads; unchanged `.vibe` outputs fall through to React Fast Refresh.
 
-*Takes `options: VibelangHmrGuardOptions`; returns `Plugin`.*
+*Takes optional `options` (`VibelangHmrGuardOptions`); returns `Plugin`.*
 
-- Computes `enabled` as `options.enabled ?? true`.
+- Sets `enabled` to `options.enabled ?? true`.
 - Calls `createVibeDepTracker()` (as `depTracker`).
-- Computes `envStates` as `new Map<string, EnvVibeState>()`.
-- Computes `getEnvState` as `(name?: string): EnvVibeState => { const key = name ?? "client"; let state = envSta…`.
-- Computes `anyEnvFailed` as `() => { for (const state of envStates.values()) if (state.lastVibeFailed) return tr…`.
-- Computes `bumpAllEnvs` as `() => { for (const state of envStates.values()) { state.compileRev++; state.prefetc…`.
-- Computes `lastGraph` as `undefined`.
+- Sets `envStates` to `new Map<string, EnvVibeState>()`.
+- Sets `getEnvState` to `(name?: string): EnvVibeState => { const key = name ?? "client"; let state = envSta…`.
+- Sets `anyEnvFailed` to `() => { for (const state of envStates.values()) if (state.lastVibeFailed) return tr…`.
+- Sets `bumpAllEnvs` to `() => { for (const state of envStates.values()) { state.compileRev++; state.prefetc…`.
+- Sets `lastGraph` to `undefined`.
 - Helper **`isRelevantToVibe(file, modules, graph, failed)`:**
   - Calls `slash(file)` (as `normalized`).
   - Returns `false` if `NON_VIBE_FILE.test(normalized)` or `IGNORED_JSON.test(normalized)`.
   - Returns `true` if `failed`.
   - Returns `true` if `isVibeFile(normalized)` or `CONFIG_JSON.test(normalized)`.
-  - Returns `false` if `!WATCHED_SCRIPT.test(normalized)` and `!normalized.endsWith(".json")`.
+  - Returns `false` if `!WATCHED_SCRIPT.test(normalized)` and `normalized` does not end with `".json"`.
   - Returns `true` if `modules` is non-empty and `hasVibeImporter(modules)`.
   - Calls `loadedVibeFiles(graph)` (as `vibes`).
   - Returns `false` if `vibes` is empty.
-  - Computes `targetPaths` as `new Set(canonicalPaths(file))`.
+  - Sets `targetPaths` to `new Set(canonicalPaths(file))`.
   - Returns the result of `depTracker.isTransitiveDep(vibes, targetPaths)`.
 - **`configureServer(server)`** — Updates `lastGraph = server.environments?.client?.moduleGraph ?? server.moduleGr…`.
 - **`configResolved(config)`:**
   - Returns if `enabled` is missing or false.
-  - Calls `config.plugins.find((plugin) => plugin.name === "vibelang")` (as `vibePlugin`).
+  - Finds the matching item in `config.plugins` ((plugin) => plugin.name === "vibelang") (as `vibePlugin`).
   - Returns if `vibePlugin` is missing or false or `wrappedVibelangPlugins` already contains `vibePlugin`.
   - Calls `wrappedVibelangPlugins.add(vibePlugin)`.
-  - Computes `mutable` as `vibePlugin`.
+  - Sets `mutable` to `vibePlugin`.
   - Calls `extractHook<(this: unknown, id: string) => Promise<VibeLoadResult>>(vibePlugin.load as …` (as `origLoad`).
   - Calls `extractHook< (this: { environment?: { moduleGraph: { idToModuleMap: Map<string, AnyModu…` (as `origHotUpdate`).
   - Calls `extractHook< (this: unknown, ctx: HmrContext) => Promise<ModuleNode[] | void> >(vibePlu…` (as `origHandleHotUpdate`).
@@ -318,11 +318,11 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
     - **If** `customQuery` is missing or false:
       - Calls `env.prefetchedLoad.get(modKey)` (as `existing`).
       - Returns `typeof existing.result === "string" ? existing.result : existing.result?.code` if `existing` and `existing.rev` is `rev`.
-    - Computes `watchFiles` as `[]`.
-    - Computes `baseCtx` as `pluginCtx && typeof pluginCtx === "object" ? pluginCtx : Object.prototype`.
+    - Sets `watchFiles` to `[]`.
+    - Sets `baseCtx` to `pluginCtx` when `pluginCtx` and `pluginCtx` is an object, otherwise `Object.prototype`.
     - Calls `Object.assign(Object.create(baseCtx), { addWatchFile(file: string) { watchFiles.push(fi…` (as `probeCtx`).
     - Awaits `origLoad!.call(probeCtx, modId)` (as `next`).
-    - Computes `nextCode` as `typeof next === "string" ? next : next?.code`.
+    - Sets `nextCode` to `next` when `next` is a string, otherwise `next?.code`.
     - If `customQuery` is missing or false and `nextCode` is a string and `rev` is `env.compileRev`, saves `modKey` in `env.prefetchedLoad`.
     - Returns `nextCode`.
   - Helper **`filterUnchangedVibeOutputs(env, file, contextModules, returned, sentVibeError, rev, pluginCtx)`:**
@@ -332,31 +332,31 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
       - Returns `returned`.
     - If `rev` is `env.compileRev`, updates `env.lastVibeFailed = false`.
     - Returns `returned` if `origLoad` is missing or false.
-    - Computes `editedCanonical` as `new Set(canonicalPaths(file))`.
+    - Sets `editedCanonical` to `new Set(canonicalPaths(file))`.
     - Calls `isVibeFile(file)` (as `editedIsVibe`).
-    - Computes `kept` as `[]`.
-    - Computes `changedVibeCount` as `0`.
-    - **For const mod of returned:**
+    - Sets `kept` to `[]`.
+    - Sets `changedVibeCount` to `0`.
+    - **For each `mod` in `returned`:**
       - **If** `mod.file` is missing or false or `!isVibeFile(mod.file)`:
-        - Calls `kept.push(mod)`.
-        - Reads `continue;`.
-      - Computes `modId` as `mod.id ?? mod.file`.
+        - Appends `mod` to `kept`.
+        - Skips to the next iteration.
+      - Sets `modId` to `mod.id ?? mod.file`.
       - Calls `vibeCacheKey(modId)` (as `modKey`).
-      - Computes `isEdited` as `editedIsVibe && (editedCanonical.has(modKey) || editedCanonical.has(slash(path.reso…`.
-      - Computes `previous` as `isEdited ? undefined : env.compiledCode.get(modKey)`.
+      - Sets `isEdited` to `editedIsVibe && (editedCanonical.has(modKey) || editedCanonical.has(slash(path.reso…`.
+      - Sets `previous` to `undefined` when `isEdited`, otherwise `env.compiledCode.get(modKey)`.
       - **If** `isEdited` is missing or false and `previous` is missing:
-        - Calls `kept.push(mod)`.
+        - Appends `mod` to `kept`.
         - Increments `changedVibeCount`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
       - **Tries the following:**
         - Awaits `probeVibeLoad(env, modId, modKey, rev, pluginCtx)` (as `nextCode`).
         - **If** `isEdited` is missing or false and `nextCode` is a string and `nextCode` is `previous`:
           - If `rev` is `env.compileRev`, removes `modKey` from `env.prefetchedLoad`.
-          - Reads `continue;`.
+          - Skips to the next iteration.
         - If `nextCode` is a string and `rev` is `env.compileRev`, saves `modKey` in `env.compiledCode`.
         **On failure:**
           - If `rev` is `env.compileRev`, updates `env.lastVibeFailed = true`.
-      - Calls `kept.push(mod)`.
+      - Appends `mod` to `kept`.
       - Increments `changedVibeCount`.
     - Returns `contextModules.length > 0 ? undefined : kept` if `editedIsVibe` is missing or false and `changedVibeCount` is `0`.
     - Returns `kept`.
@@ -366,7 +366,7 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
     - If `graph`, updates `lastGraph = graph`.
     - Calls `getEnvState(envName)` (as `env`).
     - Returns `undefined` if `!isRelevantToVibe(file, contextModules, graph ?? lastGraph, env.lastVibeFailed)`.
-    - Computes `rev` as `++env.compileRev`.
+    - Sets `rev` to `++env.compileRev`.
     - Calls `env.prefetchedLoad.clear()`.
     - Awaits `runWithVibeErrorSpy(channel, invokeOrig, () => { if (rev === env.compileRev) env.lastVi…` (as `{ result, sentVibeError }`).
     - Returns the result of `filterUnchangedVibeOutputs(env, file, contextModules, result, sentVibeError, rev, plugi…`.
@@ -377,7 +377,7 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `discoverTokensFile(root, configured?)`
 
-*Takes `root: string`, `configured: string`; returns `string | undefined`.*
+*Takes `root` (`string`) and optional `configured` (`string`); returns `string | undefined`.*
 
 - **If** `configured`:
   - Calls `path.resolve(root, configured)` (as `resolved`).
@@ -387,10 +387,10 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
   - Returns `fs.existsSync(resolved) ? resolved : undefined`.
 - Calls `path.resolve(root)` (as `dir`).
 - **For let depth = 0; depth < 4; depth++:**
-  - **For const candidate of [ path.join(dir, "tokens.json"), path.join(dir, "…:**
+  - **For each `candidate` in `[ path.join(dir, "tokens.json"), path.join(dir, "packages",…`:**
     - Returns `candidate` if `fs.existsSync(candidate)`.
   - Calls `path.dirname(dir)` (as `parent`).
-  - If `parent` is `dir`, reads `break;`.
+  - If `parent` is `dir`, exits the loop.
   - Updates `dir = parent`.
 - Returns `undefined`.
 
@@ -398,7 +398,7 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `readTextOrUndefined(file)`
 
-*Takes `file: string`; returns `string | undefined`.*
+*Takes `file` (`string`); returns `string | undefined`.*
 
 - Tries to returns the result of `fs.readFileSync(file, "utf8")`; if that fails, returns `undefined`.
 
@@ -406,13 +406,13 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `writeFileAtomicIfChanged(file, text, shouldCommit, beforeRename?)`
 
-*Takes `file: string`, `text: string`, `shouldCommit: () => boolean`, `beforeRename: () => void`.*
+*Takes `file` (`string`), `text` (`string`), `shouldCommit` (`() => boolean`), and optional `beforeRename` (`() => void`).*
 
 - Returns if `!shouldCommit()`.
 - Awaits `fsp.readFile(file, "utf8").catch(() => undefined)` (as `existing`).
 - Returns if `existing` is `text`.
 - Awaits `fsp.mkdir(path.dirname(file), { recursive: true })`.
-- Computes `tmp` as ``${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp``.
+- Sets `tmp` to ``${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp``.
 - **Tries the following:**
   - Writes `tmp` (text) to `fsp`.
   - **If** `!shouldCommit()`:
@@ -428,29 +428,29 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `designTokensClientSource(initialCss)`
 
-*Takes `initialCss: string`; returns `string`.*
+*Takes `initialCss` (`string`); returns `string`.*
 
 Returns the result of `[ `const INITIAL_TOKENS_CSS = ${JSON.stringify(initialCss)};`, `let pendingObserver = n…`.
 
 *Source: [vite.ts:710–756](../../../../packages/vibestack/src/vite.ts#L710-L756)*
 
-### `invalidateGeneratedCss(server, targetFiles, broadcast)`
+### `invalidateGeneratedCss(server, targetFiles, broadcast?)`
 
-*Takes `server: ViteDevServer`, `targetFiles: ReadonlySet<string>`, `broadcast: boolean`.*
+*Takes `server` (`ViteDevServer`), `targetFiles` (`ReadonlySet<string>`), and optional `broadcast` (`boolean`).*
 
-- Computes `graph` as `server.environments?.client?.moduleGraph ?? server.moduleGraph`.
+- Sets `graph` to `server.environments?.client?.moduleGraph ?? server.moduleGraph`.
 - Calls `Date.now()` (as `now`).
-- Computes `toUpdate` as `new Set<AnyModuleNode>()`.
-- Computes `visitCssImporters` as `(mod: AnyModuleNode) => { if (toUpdate.has(mod)) return; toUpdate.add(mod); for (co…`.
-- **For const target of targetFiles:**
+- Sets `toUpdate` to `new Set<AnyModuleNode>()`.
+- Sets `visitCssImporters` to `(mod: AnyModuleNode) => { if (toUpdate.has(mod)) return; toUpdate.add(mod); for (co…`.
+- **For each `target` in `targetFiles`:**
   - Calls `graph.getModulesByFile(target)` (as `mods`).
-  - If `mods` is missing or false, reads `continue;`.
-  - **For const mod of mods:**
+  - If `mods` is missing or false, skips to the next iteration.
+  - **For each `mod` in `mods`:**
     - Calls `visitCssImporters(mod)`.
 - **If** `toUpdate.size` is `0`:
-  - **For const mod of graph.idToModuleMap.values():**
+  - **For each `mod` in `graph.idToModuleMap.values()`:**
     - If `mod.file` and `/\.css$/i.test(mod.file)` and `!slash(mod.file).includes("/node_modules/")`, calls `visitCssImporters(mod)`.
-- **For const mod of toUpdate:**
+- **For each `mod` in `toUpdate`:**
   - **If** `server.environments?.client?.moduleGraph`:
     - Calls `server.environments.client.moduleGraph.invalidateModule(mod as EnvironmentModuleNode, u…`.
   - **Otherwise:**
@@ -458,23 +458,23 @@ Returns the result of `[ `const INITIAL_TOKENS_CSS = ${JSON.stringify(initialCss
 - Returns if `broadcast` is missing or false.
 - Calls `[...toUpdate] .filter((mod) => { if (!mod.url || !/\.css(?:\?|$)/i.test(mod.url) || mod…` (as `updates`).
 - **If** `updates` is non-empty:
-  - Computes `channel` as `server.environments?.client?.hot ?? server.ws`.
+  - Sets `channel` to `server.environments?.client?.hot ?? server.ws`.
   - Calls `channel.send({ type: "update", updates })`.
 
 *Source: [vite.ts:758–807](../../../../packages/vibestack/src/vite.ts#L758-L807)*
 
 ### `watchTokensPath(file, onTrigger)`
 
-*Takes `file: string`, `onTrigger: () => void`; returns `() => void`.*
+*Takes `file` (`string`) and `onTrigger` (`() => void`); returns `() => void`.*
 
 - Calls `path.dirname(file)` (as `dir`).
 - Calls `path.basename(file)` (as `baseName`).
-- Computes `dirWatcher` as `undefined`.
-- Computes `fileWatcher` as `undefined`.
-- Computes `retryTimer` as `undefined`.
-- Computes `closed` as `false`.
-- Computes `scheduleReattach` as `(attempt = 0) => { if (closed || attempt > 4) return; if (retryTimer) clearTimeout(…`.
-- Computes `attachFile` as `(attempt = 0) => { if (closed) return; fileWatcher?.close(); fileWatcher = undefine…`.
+- Sets `dirWatcher` to `undefined`.
+- Sets `fileWatcher` to `undefined`.
+- Sets `retryTimer` to `undefined`.
+- Sets `closed` to `false`.
+- Sets `scheduleReattach` to `(attempt = 0) => { if (closed || attempt > 4) return; if (retryTimer) clearTimeout(…`.
+- Sets `attachFile` to `(attempt = 0) => { if (closed) return; fileWatcher?.close(); fileWatcher = undefine…`.
 - **Tries the following:**
   - Updates `dirWatcher = fs.watch(dir, { persistent: false }, (_eventType, filename)…`.
   - Calls `dirWatcher.on("error", () => { dirWatcher?.close(); dirWatcher = undefined; })`.
@@ -492,34 +492,34 @@ Returns the result of `[ `const INITIAL_TOKENS_CSS = ${JSON.stringify(initialCss
 
 *Source: [vite.ts:809–880](../../../../packages/vibestack/src/vite.ts#L809-L880)*
 
-### `designTokens(options)`
+### `designTokens(options?)`
 
 Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme}.css` via two-tier HMR: value-only edits swap `<style data-vibestack-tokens>` in milliseconds without rebuilding Tailwind, while structural edits trigger a targeted `js-update`/`css-update`.
 
-*Takes `options: DesignTokensOptions`; returns `Plugin`.*
+*Takes optional `options` (`DesignTokensOptions`); returns `Plugin`.*
 
 - Calls `process.cwd()` (as `root`).
-- Computes `base` as `""`.
-- Computes `tokensFile` as `undefined`.
-- Computes `tokensDir` as `undefined`.
-- Computes `generatedTokensFile` as `undefined`.
-- Computes `generatedThemeFile` as `undefined`.
-- Computes `tokensCanonical` as `new Set<string>()`.
-- Computes `generatedTokensCanonical` as `new Set<string>()`.
-- Computes `generatedThemeCanonical` as `new Set<string>()`.
-- Computes `generatedCssCanonical` as `new Set<string>()`.
-- Computes `errorShown` as `false`.
-- Computes `lastErrorStamp` as `undefined`.
-- Computes `lastBuiltContent` as `undefined`.
-- Computes `lastBuiltStamp` as `undefined`.
-- Computes `lastThemeCss` as `undefined`.
-- Computes `lastTokensCss` as `undefined`.
-- Computes `fastPathCss` as `""`.
-- Computes `generatedWrites` as `new Map<string, string>()`.
-- Computes `persistGen` as `0`.
+- Sets `base` to `""`.
+- Sets `tokensFile` to `undefined`.
+- Sets `tokensDir` to `undefined`.
+- Sets `generatedTokensFile` to `undefined`.
+- Sets `generatedThemeFile` to `undefined`.
+- Sets `tokensCanonical` to `new Set<string>()`.
+- Sets `generatedTokensCanonical` to `new Set<string>()`.
+- Sets `generatedThemeCanonical` to `new Set<string>()`.
+- Sets `generatedCssCanonical` to `new Set<string>()`.
+- Sets `errorShown` to `false`.
+- Sets `lastErrorStamp` to `undefined`.
+- Sets `lastBuiltContent` to `undefined`.
+- Sets `lastBuiltStamp` to `undefined`.
+- Sets `lastThemeCss` to `undefined`.
+- Sets `lastTokensCss` to `undefined`.
+- Sets `fastPathCss` to `""`.
+- Sets `generatedWrites` to `new Map<string, string>()`.
+- Sets `persistGen` to `0`.
 - Calls `Promise.resolve()` (as `persistQueue`).
-- Computes `enoentRetry` as `undefined`.
-- Computes `detachWatcher` as `undefined`.
+- Sets `enoentRetry` to `undefined`.
+- Sets `detachWatcher` to `undefined`.
 - Helper **`resolveTokens(baseRoot)`:**
   - Updates `root = baseRoot`.
   - Calls `generatedWrites.clear()`.
@@ -544,7 +544,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
   - If `lastThemeCss` is missing, updates `lastThemeCss = readTextOrUndefined(generatedThemeFile)`.
   - If `lastTokensCss` is missing, updates `lastTokensCss = readTextOrUndefined(generatedTokensFile)`.
 - Helper **`invalidateVirtualTokensModule(server)`:**
-  - Computes `envGraph` as `server.environments?.client?.moduleGraph`.
+  - Sets `envGraph` to `server.environments?.client?.moduleGraph`.
   - **If** `envGraph`:
     - Calls `envGraph.getModuleById(RESOLVED_TOKENS_HMR)` (as `mod`).
     - If `mod`, calls `envGraph.invalidateModule(mod, undefined, Date.now(), true)`.
@@ -554,14 +554,14 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
 - Helper **`persistFastPath(server, dir, tokensCssText, tokens, gen)`:**
   - Calls `path.join(dir, "generated", "tokens.css")` (as `tokensOut`).
   - Calls `path.join(dir, "design.md")` (as `designFile`).
-  - Computes `stillCurrent` as `() => gen === persistGen`.
+  - Sets `stillCurrent` to `() => gen === persistGen`.
   - Updates `persistQueue = persistQueue.then(async () => { if (!stillCurrent()) return…`.
 - Helper **`rebuildTokens(server, allowTransientRetry)`:**
   - Returns `false` if `tokensFile` is missing or false or `tokensDir` is missing or false.
-  - Computes `currentStamp` as `undefined`.
+  - Sets `currentStamp` to `undefined`.
   - **Tries the following:**
     - Calls `fs.statSync(tokensFile)` (as `stat`).
-    - Computes `stamp` as ``${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}``.
+    - Sets `stamp` to ``${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}``.
     - Updates `currentStamp = stamp`.
     - Returns `false` if `stamp` is `lastBuiltStamp`.
     - Calls `fs.readFileSync(tokensFile, "utf8")` (as `text`).
@@ -570,8 +570,8 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
     - Calls `parseTokens(JSON.parse(text))` (as `tokens`).
     - Calls `tokensCss(tokens)` (as `nextTokensCss`).
     - Calls `themeCss(tokens)` (as `nextThemeCss`).
-    - Computes `channel` as `server.environments?.client?.hot ?? server.ws`.
-    - Computes `gen` as `++persistGen`.
+    - Sets `channel` to `server.environments?.client?.hot ?? server.ws`.
+    - Sets `gen` to `++persistGen`.
     - Updates `lastErrorStamp = undefined`.
     - **If** `errorShown` is missing or false and `lastThemeCss` is present and `nextThemeCss` is `lastThemeCss`:
       - Updates `lastBuiltContent = text`.
@@ -595,7 +595,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
     - Calls `invalidateGeneratedCss(server, generatedCssCanonical)`.
     - Returns `true`.
     **If `error (error)` occurs:**
-      - Computes `code` as `(error as NodeJS.ErrnoException | undefined)?.code`.
+      - Sets `code` to `(error as NodeJS.ErrnoException | undefined)?.code`.
       - **If** `code` is "ENOENT" and `allowTransientRetry`:
         - If `enoentRetry`, calls `clearTimeout(enoentRetry)`.
         - Updates `enoentRetry = setTimeout(() => { enoentRetry = undefined; if (tokensFile …`.
@@ -606,9 +606,9 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
       - Updates `lastBuiltStamp = undefined`.
       - Returns `false` if `currentStamp` is present and `currentStamp` is `lastErrorStamp`.
       - Updates `lastErrorStamp = currentStamp`.
-      - Computes `message` as `error instanceof Error ? error.message : String(error)`.
+      - Sets `message` to `error.message` when `error instanceof Error`, otherwise `String(error)`.
       - Calls `server.config.logger.error(`[vibestack:design-tokens] ${message}`)`.
-      - Computes `channel` as `server.environments?.client?.hot ?? server.ws`.
+      - Sets `channel` to `server.environments?.client?.hot ?? server.ws`.
       - Calls `channel.send({ type: "error", err: { message: `Design tokens error: ${message}`, stack:…`.
       - Returns `false`.
 - **`configResolved(config)`** — Updates `base = normalizeBasePrefix(config.base || "/")`, then calls `resolveTokens(config.root)`.
@@ -618,7 +618,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
   - Calls `resolveTokens(server.config.root)`.
   - Returns if `tokensFile` is missing or false.
   - Calls `server.watcher.add(tokensFile)`.
-  - Computes `onChange` as `(file: string) => { if (canonicalPaths(file).some((p) => tokensCanonical.has(p))) r…`.
+  - Sets `onChange` to `(file: string) => { if (canonicalPaths(file).some((p) => tokensCanonical.has(p))) r…`.
   - Calls `server.watcher.on("change", onChange)`.
   - Calls `server.watcher.on("add", onChange)`.
   - Calls `watchTokensPath(tokensFile, () => rebuildTokens(server))` (as `stopDirect`).
@@ -635,7 +635,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
     - Returns `undefined` if `this?.environment` and `this.environment.name` is not "client".
     - Calls `rebuildTokens(context.server)`.
     - Returns `context.modules.length === 0 ? [] : undefined`.
-  - Computes `file` as `paths.some((p) => generatedTokensCanonical.has(p)) ? generatedTokensFile : paths.so…`.
+  - Sets `file` to `generatedTokensFile` when `paths.some((p) => generatedTokensCanonical.has(p))`, otherwise `paths.so…`.
   - Returns `undefined` if `file` is missing or false.
   - Calls `generatedWrites.get(file)` (as `expected`).
   - Returns `undefined` if `expected` is missing.
@@ -647,28 +647,28 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
 
 ### `normalizeBasePrefix(rawBase)`
 
-*Takes `rawBase: string`; returns `string`.*
+*Takes `rawBase` (`string`); returns `string`.*
 
-Returns `""` if `rawBase` is missing or false or `rawBase` is "/" or `rawBase.startsWith(".")`, then returns the result of `rawBase.replace(/\/$/, "")`.
+Returns `""` if `rawBase` is missing or false or `rawBase` is "/" or `rawBase` starts with `"."`, then returns the result of `rawBase.replace(/\/$/, "")`.
 
 *Source: [vite.ts:1126–1129](../../../../packages/vibestack/src/vite.ts#L1126-L1129)*
 
 ### `mobileHmrClientSource(epoch, safeAreaOverlay, wakeReconnect, basePrefix)`
 
-*Takes `epoch: string`, `safeAreaOverlay: boolean`, `wakeReconnect: boolean`, `basePrefix: string`; returns `string`.*
+*Takes `epoch` (`string`), `safeAreaOverlay` (`boolean`), `wakeReconnect` (`boolean`), and `basePrefix` (`string`); returns `string`.*
 
-- Computes `epochUrl` as ``${basePrefix}${HMR_EPOCH_PATH}``.
-- Computes `lines` as `[]`.
-- If `safeAreaOverlay`, calls `lines.push( `const OVERLAY_CSS = \`.backdrop { padding: max(env(safe-area-inset-top, 0p…`.
-- If `wakeReconnect`, calls `lines.push( `const INITIAL_EPOCH = ${JSON.stringify(epoch)};`, `const EPOCH_URL = ${JSO…`.
-- If `safeAreaOverlay` or `wakeReconnect`, calls `lines.push( `if (import.meta.hot) {`, ` import.meta.hot.dispose(() => {`, ...(safeAreaO…`.
+- Sets `epochUrl` to ``${basePrefix}${HMR_EPOCH_PATH}``.
+- Sets `lines` to `[]`.
+- If `safeAreaOverlay`, appends ``const OVERLAY_CSS = \`.backdrop { padding: max(env(safe-ar…` to `lines`.
+- If `wakeReconnect`, appends ``const INITIAL_EPOCH = ${JSON.stringify(epoch)};`` to `lines`.
+- If `safeAreaOverlay` or `wakeReconnect`, appends ``if (import.meta.hot) {`` to `lines`.
 - Returns ``${lines.join("\n")}\n``.
 
 *Source: [vite.ts:1131–1248](../../../../packages/vibestack/src/vite.ts#L1131-L1248)*
 
 ### `packageNameOf(spec)`
 
-*Takes `spec: string`; returns `string`.*
+*Takes `spec` (`string`); returns `string`.*
 
 Calls `spec.split("/")` (as `parts`), then returns `spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]`.
 
@@ -676,7 +676,7 @@ Calls `spec.split("/")` (as `parts`), then returns `spec.startsWith("@") ? parts
 
 ### `readDeclaredDeps(pkgJsonPath)`
 
-*Takes `pkgJsonPath: string`; returns `Record<string, string>`.*
+*Takes `pkgJsonPath` (`string`); returns `Record<string, string>`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"))` (as `raw`).
@@ -688,7 +688,7 @@ Calls `spec.split("/")` (as `parts`), then returns `spec.startsWith("@") ? parts
 
 ### `findWorkspacePackageJson(root, name)`
 
-*Takes `root: string`, `name: string`; returns `string | undefined`.*
+*Takes `root` (`string`) and `name` (`string`); returns `string | undefined`.*
 
 - Calls `path.resolve(root)` (as `dir`).
 - **For ; ; :**
@@ -703,84 +703,84 @@ Calls `spec.split("/")` (as `parts`), then returns `spec.startsWith("@") ? parts
 
 ### `resolvableDeps(root, candidates)`
 
-*Takes `root: string`, `candidates: readonly string[]`; returns `string[]`.*
+*Takes `root` (`string`) and `candidates` (`readonly string[]`); returns `string[]`.*
 
 - Calls `path.join(root, "package.json")` (as `pkgJsonPath`).
 - Calls `createRequire(pkgJsonPath)` (as `req`).
 - Calls `readDeclaredDeps(pkgJsonPath)` (as `declared`).
-- Computes `hasPkgJson` as `Object.keys(declared).length > 0`.
-- Computes `workspaceReqs` as `[]`.
-- **For const [name, version] of Object.entries(declared):**
-  - If `version` is not a string or `!version.startsWith("workspace:")`, reads `continue;`.
+- Sets `hasPkgJson` to `Object.keys(declared).length > 0`.
+- Sets `workspaceReqs` to `[]`.
+- **For each `[name, version]` in `Object.entries(declared)`:**
+  - If `version` is not a string or `version` does not start with `"workspace:"`, skips to the next iteration.
   - Calls `findWorkspacePackageJson(root, name)` (as `wsPkgPath`).
-  - If `wsPkgPath` is missing or false, reads `continue;`.
-  - Calls `workspaceReqs.push({ name, req: createRequire(wsPkgPath), deps: readDeclaredDeps(wsPkgP…`.
-- Computes `found` as `[]`.
-- **For const dep of candidates:**
+  - If `wsPkgPath` is missing or false, skips to the next iteration.
+  - Appends `{ name, req: createRequire(wsPkgPath), deps: readDeclaredDe…` to `workspaceReqs`.
+- Sets `found` to `[]`.
+- **For each `dep` in `candidates`:**
   - Calls `packageNameOf(dep)` (as `pkgName`).
   - **If** `hasPkgJson` is missing or false or `pkgName in declared`:
     - **Tries the following:**
       - Calls `req.resolve(dep)`.
-      - Calls `found.push(dep)`.
-      - Reads `continue;`.
+      - Appends `dep` to `found`.
+      - Skips to the next iteration.
       **On failure:** handles it with ``.
   - **If** `UI_NESTED_DEPS` already contains `pkgName`:
-    - **For const ws of workspaceReqs:**
-      - If `!(pkgName in ws.deps)`, reads `continue;`.
+    - **For each `ws` in `workspaceReqs`:**
+      - If `!(pkgName in ws.deps)`, skips to the next iteration.
       - **Tries the following:**
         - Calls `ws.req.resolve(dep)`.
-        - Calls `found.push(`${ws.name} > ${dep}`)`.
-        - Reads `break;`.
+        - Appends ``${ws.name} > ${dep}`` to `found`.
+        - Exits the loop.
         **On failure:**
-          - Reads `continue;`.
+          - Skips to the next iteration.
 - Returns `found`.
 
 *Source: [vite.ts:1286–1324](../../../../packages/vibestack/src/vite.ts#L1286-L1324)*
 
 ### `existingWarmupFiles(root, candidates)`
 
-*Takes `root: string`, `candidates: readonly string[]`; returns `string[]`.*
+*Takes `root` (`string`) and `candidates` (`readonly string[]`); returns `string[]`.*
 
 Returns the result of `candidates.filter((rel) => fs.existsSync(path.resolve(root, rel)))`.
 
 *Source: [vite.ts:1326–1328](../../../../packages/vibestack/src/vite.ts#L1326-L1328)*
 
-### `mobileHmr(options)`
+### `mobileHmr(options?)`
 
 Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `server.allowedHosts` and local/LAN/Capacitor origins into `server.cors` - Patches `<vite-error-overlay>` Shadow DOM styles with safe-area insets - Serves `/@vibestack-hmr-epoch` and checks liveness on phone wake/online without spurious reloads - Pre-includes resolvable core deps in `optimizeDeps.include` and configures `server.warmup`
 
-*Takes `options: MobileHmrOptions`; returns `Plugin`.*
+*Takes optional `options` (`MobileHmrOptions`); returns `Plugin`.*
 
-- Computes `safeAreaOverlay` as `options.safeAreaOverlay ?? true`.
-- Computes `wakeReconnect` as `options.wakeReconnect ?? true`.
-- Computes `extraHosts` as `options.allowedHosts ?? [".local"]`.
+- Sets `safeAreaOverlay` to `options.safeAreaOverlay ?? true`.
+- Sets `wakeReconnect` to `options.wakeReconnect ?? true`.
+- Sets `extraHosts` to `options.allowedHosts ?? [".local"]`.
 - Calls `crypto.randomUUID()` (as `epoch`).
-- Computes `base` as `""`.
+- Sets `base` to `""`.
 - **`config(userConfig)`:**
   - Calls `path.resolve(userConfig.root ?? process.cwd())` (as `root`).
-  - Computes `out` as `{}`.
-  - Computes `server` as `{}`.
+  - Sets `out` to `{}`.
+  - Sets `server` to `{}`.
   - **If** `userConfig.server?.allowedHosts` is not `true`:
-    - Computes `existing` as `Array.isArray(userConfig.server?.allowedHosts) ? userConfig.server.allowedHosts : []`.
+    - Sets `existing` to `userConfig.server.allowedHosts` when `Array.isArray(userConfig.server?.allowedHosts)`, otherwise `[]`.
     - Calls `extraHosts.filter((host) => !existing.includes(host))` (as `missing`).
     - If `missing` is non-empty, updates `server.allowedHosts = missing`.
   - If `userConfig.server?.cors` is `undefined`, updates `server.cors = { origin: [LOCAL_AND_LAN_ORIGIN, CAPACITOR_ORIGIN] }`.
   - **If** `options.warmup` is not `false`:
-    - Computes `warmupCandidates` as `options.warmup ?? existingWarmupFiles(root, DEFAULT_WARMUP_FILES)`.
-    - Computes `existingWarmup` as `userConfig.server?.warmup?.clientFiles ?? []`.
+    - Sets `warmupCandidates` to `options.warmup ?? existingWarmupFiles(root, DEFAULT_WARMUP_FILES)`.
+    - Sets `existingWarmup` to `userConfig.server?.warmup?.clientFiles ?? []`.
     - Calls `warmupCandidates.filter((file) => !existingWarmup.includes(file))` (as `missingWarmup`).
     - If `missingWarmup` is non-empty, updates `server.warmup = { clientFiles: missingWarmup }`.
   - If `Object.keys(server).length` exceeds `0`, updates `out.server = server`.
   - **If** `options.optimizeDeps` is not `false`:
-    - Computes `depCandidates` as `options.optimizeDeps ?? resolvableDeps(root, CORE_OPTIMIZE_DEPS)`.
-    - Computes `existingInclude` as `userConfig.optimizeDeps?.include ?? []`.
+    - Sets `depCandidates` to `options.optimizeDeps ?? resolvableDeps(root, CORE_OPTIMIZE_DEPS)`.
+    - Sets `existingInclude` to `userConfig.optimizeDeps?.include ?? []`.
     - Calls `depCandidates.filter((dep) => !existingInclude.includes(dep))` (as `missingInclude`).
     - If `missingInclude` is non-empty, updates `out.optimizeDeps = { include: missingInclude }`.
   - Returns `out`.
 - **`configResolved(config)`** — Updates `base = normalizeBasePrefix(config.base || "/")`.
 - **`configureServer(server)`:**
   - Returns if `wakeReconnect` is missing or false.
-  - Computes `endpoint` as ``${base}${HMR_EPOCH_PATH}``.
+  - Sets `endpoint` to ``${base}${HMR_EPOCH_PATH}``.
   - Calls `server.middlewares.use((req, res, next) => { const reqPath = (req.url ?? "/").split("?"…`.
 - **`resolveId(id)`** — Returns `RESOLVED_MOBILE_HMR` if `id` is `VIRTUAL_MOBILE_HMR` or `id` is `${base}${VIRTUAL_MOBILE_HMR}`, then returns `undefined`.
 - **`load(id)`** — Returns `undefined` if `id` is not `RESOLVED_MOBILE_HMR`, then returns the result of `mobileHmrClientSource(epoch, safeAreaOverlay, wakeReconnect, base)`.
@@ -792,8 +792,8 @@ Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `
 
 *Returns `Plugin`.*
 
-- Computes `root` as `undefined`.
-- Computes `inputs` as `undefined`.
+- Sets `root` to `undefined`.
+- Sets `inputs` to `undefined`.
 - **`configResolved(config)`** — If `config.mode` is "production" and `config.build.write` and `config.build.ssr` is missing or false and `config.build.lib` is missing or false and `config.server.proxy` is missing or false and `path.resolve(config…`, updates `root = config.root`.
 - **`buildStart()`:**
   - Returns if `root` is missing or false.
@@ -804,16 +804,16 @@ Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `
 
 *Source: [vite.ts:1418–1439](../../../../packages/vibestack/src/vite.ts#L1418-L1439)*
 
-### `vibestackVite(options)`
+### `vibestackVite(options?)`
 
 Composable Vibestack Vite dev preset combining `vibelangHmrGuard`, `designTokens`, and `mobileHmr`, with `answerAppDir` so Studio and `pnpm cli device` find the server.
 
-*Takes `options: VibestackViteOptions`; returns `Plugin[]`.*
+*Takes optional `options` (`VibestackViteOptions`); returns `Plugin[]`.*
 
-- Computes `plugins` as `[answerAppDir(), previewBuild()]`.
-- If `options.vibelangHmr` is not `false`, calls `plugins.push(vibelangHmrGuard(options.vibelangHmr))`.
-- If `options.tokens` is not `false`, calls `plugins.push(designTokens(options.tokens))`.
-- If `options.mobile` is not `false`, calls `plugins.push(mobileHmr(options.mobile))`.
+- Sets `plugins` to `[answerAppDir(), previewBuild()]`.
+- If `options.vibelangHmr` is not `false`, appends `vibelangHmrGuard(options.vibelangHmr)` to `plugins`.
+- If `options.tokens` is not `false`, appends `designTokens(options.tokens)` to `plugins`.
+- If `options.mobile` is not `false`, appends `mobileHmr(options.mobile)` to `plugins`.
 - Returns `plugins`.
 
 *Source: [vite.ts:1445–1451](../../../../packages/vibestack/src/vite.ts#L1445-L1451)*

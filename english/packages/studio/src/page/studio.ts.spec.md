@@ -20,7 +20,7 @@
 
 A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title.
 
-*Takes `file: string`, `id: number | "head"`; returns `string`.*
+*Takes `file` (`string`) and `id` (`number | "head"`); returns `string`.*
 
 Returns ``${file}#${id}``.
 
@@ -30,7 +30,7 @@ Returns ``${file}#${id}``.
 
 *Returns `readonly ["specs", "states", "components", "split", "prototypes"]`.*
 
-Computes `STUDIO_VIEWS` as `["specs", "states", "components", "split", "prototypes"]`.
+Sets `STUDIO_VIEWS` to `["specs", "states", "components", "split", "prototypes"]`.
 
 *Source: [studio.ts:31](../../../../../packages/studio/src/page/studio.ts#L31)*
 
@@ -44,7 +44,7 @@ Calls `startupParams.get("view")` (as `raw`), returns `raw` if `raw` and `(STUDI
 
 ### `makeEditableItem(quint, text)`
 
-*Takes `quint: boolean`, `text: string`; returns `EditableItem`.*
+*Takes `quint` (`boolean`) and `text` (`string`); returns `EditableItem`.*
 
 Returns `{ quint, text, key: ++nextItemKey }`.
 
@@ -52,7 +52,7 @@ Returns `{ quint, text, key: ++nextItemKey }`.
 
 ### `cssEscape(value)`
 
-*Takes `value: string`; returns `string`.*
+*Takes `value` (`string`); returns `string`.*
 
 Returns `typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(value) : valu…`.
 
@@ -62,7 +62,7 @@ Returns `typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.es
 
 *Returns `{ projects: { id: string; name: string; }[]; project: string; snap: Snapshot | undefined; offline: boolean; specs: Working[]; sel: string; open: Set<string>; collapsedRules: Set<s…`.*
 
-Computes `S` as `{ projects: [] as { id: string; name: string }[], project: startupParams.get("proje…`.
+Sets `S` to `{ projects: [] as { id: string; name: string }[], project: startupParams.get("proje…`.
 
 *Source: [studio.ts:61–107](../../../../../packages/studio/src/page/studio.ts#L61-L107)*
 
@@ -90,13 +90,13 @@ Returns `structureVer`.
 
 *Returns `DragItem | null`.*
 
-Computes `dragging` as `null`.
+Sets `dragging` to `null`.
 
 *Source: [studio.ts:120](../../../../../packages/studio/src/page/studio.ts#L120)*
 
 ### `setDragging(next)`
 
-*Takes `next: DragItem | null`.*
+*Takes `next` (`DragItem | null`).*
 
 Updates `dragging = next`.
 
@@ -105,7 +105,7 @@ Updates `dragging = next`.
 ### `syncDirtyState()`
 
 - Returns if `S.snap` is missing or false or `S.publishing` or `S.offline`.
-- Computes `dirty` as `dirtySpecs().length > 0`.
+- Sets `dirty` to `dirtySpecs().length > 0`.
 - Returns if `dirty` is `lastReportedDirty`.
 - Updates `lastReportedDirty = dirty`.
 - Calls `api("dirty", { unpublished: dirty }).then((res) => { if (S.snap && res?.session) S.snap…`.
@@ -122,7 +122,7 @@ Increments `version`, calls `syncDirtyState()`, calls `syncProtoBridge()`, and c
 
 ### `subscribe(l)`
 
-*Takes `l: () => void`; returns `() => boolean`.*
+*Takes `l` (`() => void`); returns `() => boolean`.*
 
 Calls `listeners.add(l)`, then returns `() => listeners.delete(l)`.
 
@@ -138,11 +138,11 @@ Calls `useSyncExternalStore(subscribe, () => version)`, then returns `S`.
 
 *Source: [studio.ts:139–142](../../../../../packages/studio/src/page/studio.ts#L139-L142)*
 
-### `useStudioSelector(selector, equals)`
+### `useStudioSelector(selector, equals?)`
 
 Subscribe to a derived slice of `S`, re-rendering only when `equals(prev, next)` is false.
 
-*Takes `selector: () => T`, `equals: (a: T, b: T) => boolean`; returns `T`.*
+*Takes `selector` (`() => T`) and optional `equals` (`(a: T, b: T) => boolean`); returns `T`.*
 
 Calls `useRef<{ has: boolean; value: T }>({ has: false, value: undefined as T })` (as `ref`), then returns the result of `useSyncExternalStore(subscribe, () => { const next = selector(); if (ref.current.has &&…`.
 
@@ -150,7 +150,7 @@ Calls `useRef<{ has: boolean; value: T }>({ has: false, value: undefined as T })
 
 ### `toast(text, action?)`
 
-*Takes `text: string`, `action: { label: string; run: () => void }`.*
+*Takes `text` (`string`) and optional `action` (`{ label: string; run: () => void }`).*
 
 Updates `S.toast = { text, action }`, calls `clearTimeout(toastTimer)`, updates `toastTimer = setTimeout(() => { S.toast = undefined; redraw(); }, action…`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -160,7 +160,7 @@ Updates `S.toast = { text, action }`, calls `clearTimeout(toastTimer)`, updates 
 
 --- view, theme and navigation helpers ------------------------------------------------------------------------
 
-*Takes `v: StudioView`.*
+*Takes `v` (`StudioView`).*
 
 - Returns if `v` is "components" or `v` is "split" and `S.components` is missing or false.
 - Updates `S.view = v`.
@@ -172,7 +172,7 @@ Updates `S.toast = { text, action }`, calls `clearTimeout(toastTimer)`, updates 
 
 ### `setDensity(density)`
 
-*Takes `density: "prose" | "quint"`.*
+*Takes `density` (`"prose" | "quint"`).*
 
 Updates `S.density = density`, calls `S.collapsedRules.clear()`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -186,7 +186,7 @@ Updates `S.railCollapsed = !S.railCollapsed`, then calls `redraw()` — Redraw e
 
 ### `ruleBodyVisible(id)`
 
-*Takes `id: string`; returns `boolean`.*
+*Takes `id` (`string`); returns `boolean`.*
 
 Returns `S.density === "quint" ? !S.collapsedRules.has(id) : S.open.has(id)`.
 
@@ -194,7 +194,7 @@ Returns `S.density === "quint" ? !S.collapsedRules.has(id) : S.open.has(id)`.
 
 ### `toggleRuleBody(id)`
 
-*Takes `id: string`.*
+*Takes `id` (`string`).*
 
 - **If** `S.density` is "quint":
   - If `!S.collapsedRules.delete(id)`, calls `S.collapsedRules.add(id)`.
@@ -206,9 +206,9 @@ Returns `S.density === "quint" ? !S.collapsedRules.has(id) : S.open.has(id)`.
 
 ### `setAllStoriesOpen(spec, open)`
 
-*Takes `spec: Working`, `open: boolean`.*
+*Takes `spec` (`Working`) and `open` (`boolean`).*
 
-- **For const story of spec.outline.stories:**
+- **For each `story` in `spec.outline.stories`:**
   - Calls `ui(spec.file, story.id)` — A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title. (as `id`).
   - **If** `open`:
     - Calls `S.open.add(id)`.
@@ -220,7 +220,7 @@ Returns `S.density === "quint" ? !S.collapsedRules.has(id) : S.open.has(id)`.
 
 ### `setDrawer(open)`
 
-*Takes `open: boolean`.*
+*Takes `open` (`boolean`).*
 
 - Updates `S.drawer = open`.
 - **If** `open`:
@@ -235,13 +235,13 @@ Returns `S.density === "quint" ? !S.collapsedRules.has(id) : S.open.has(id)`.
 
 Ask the server where a device opens the app now, showing nothing of an earlier answer and keeping only the latest one.
 
-Computes `asked` as `++deviceAsked`, updates `S.device = undefined`, calls `redraw()` — Redraw every component that reads the page's state, and calls `(api("device") as Promise<DeviceView>).then((device) => { if (asked !== deviceAsked) re…`.
+Sets `asked` to `++deviceAsked`, updates `S.device = undefined`, calls `redraw()` — Redraw every component that reads the page's state, and calls `(api("device") as Promise<DeviceView>).then((device) => { if (asked !== deviceAsked) re…`.
 
 *Source: [studio.ts:215–227](../../../../../packages/studio/src/page/studio.ts#L215-L227)*
 
 ### `setCmdOpen(open)`
 
-*Takes `open: boolean`.*
+*Takes `open` (`boolean`).*
 
 Updates `S.cmdOpen = open`, then calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -249,7 +249,7 @@ Updates `S.cmdOpen = open`, then calls `redraw()` — Redraw every component tha
 
 ### `setReviewOpen(open)`
 
-*Takes `open: boolean`.*
+*Takes `open` (`boolean`).*
 
 Updates `S.reviewOpen = open`, then calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -257,7 +257,7 @@ Updates `S.reviewOpen = open`, then calls `redraw()` — Redraw every component 
 
 ### `openStateFocus(file, opts?)`
 
-*Takes `file: string`, `opts: { node?: string; edge?: string }`.*
+*Takes `file` (`string`) and optional `opts` (`{ node?: string; edge?: string }`).*
 
 - Updates `S.sel = file`.
 - Updates `S.view = "states"`.
@@ -270,11 +270,11 @@ Updates `S.reviewOpen = open`, then calls `redraw()` — Redraw every component 
 
 ### `openComponent(idOrName?)`
 
-*Takes `idOrName: string`.*
+*Takes optional `idOrName` (`string`).*
 
 - Returns if `S.components` is missing or false.
 - **If** `idOrName`:
-  - Calls `S.components.components.find((c) => c.id === idOrName || c.name === idOrName)` (as `match`).
+  - Finds the matching item in `S.components.components` ((c) => c.id === idOrName || c.name === idOrName) (as `match`).
   - Updates `S.selectedComponentId = match?.id ?? idOrName`.
 - Updates `S.view = "components"`.
 - Updates `S.peekComponent = undefined`.
@@ -284,7 +284,7 @@ Updates `S.reviewOpen = open`, then calls `redraw()` — Redraw every component 
 
 ### `prototypeUrl(slot, token, file, filesStamp)`
 
-*Takes `slot: number`, `token: string`, `file: string`, `filesStamp: string`; returns `string`.*
+*Takes `slot` (`number`), `token` (`string`), `file` (`string`), and `filesStamp` (`string`); returns `string`.*
 
 Calls `file.split("/").map(encodeURIComponent).join("/")` (as `encoded`), then returns ``/prototypes/${encodeURIComponent(token)}/${slot}/${encoded}?h=${encodeURIComponent(files…`.
 
@@ -292,7 +292,7 @@ Calls `file.split("/").map(encodeURIComponent).join("/")` (as `encoded`), then r
 
 ### `isPctPoint(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `Array.isArray(value) && value.length === 2 && typeof value[0] === "number" && Number.isFi…`.
 
@@ -300,10 +300,10 @@ Returns `Array.isArray(value) && value.length === 2 && typeof value[0] === "numb
 
 ### `parseProtoMessage(data)`
 
-*Returns `ProtoToParentMessage | undefined`.*
+*Takes `data`; returns `ProtoToParentMessage | undefined`.*
 
 - Returns `undefined` if `data` is missing or false or `data` is not an object.
-- Computes `raw` as `data`.
+- Sets `raw` to `data`.
 - Returns `{ type: "vs-proto:ready", file: raw.file, title: raw.title }` if `raw.type` is "vs-proto:ready" and `raw.file` is a string and `raw.title` is a string.
 - Returns `{ type: "vs-proto:pick", token: raw.token, file: raw.file, xy: raw.xy, ...(typeof raw.sel…` if `raw.type` is "vs-proto:pick" and `raw.token` is a string and `raw.file` is a string and `isPctPoint(raw.xy)`.
 - Returns `{ type: "vs-proto:selectPin", token: raw.token, id: raw.id }` if `raw.type` is "vs-proto:selectPin" and `raw.token` is a string and `raw.id` is a string.
@@ -313,31 +313,31 @@ Returns `Array.isArray(value) && value.length === 2 && typeof value[0] === "numb
 
 ### `currentProtoPins(file)`
 
-*Takes `file: string`; returns `ProtoPin[]`.*
+*Takes `file` (`string`); returns `ProtoPin[]`.*
 
-- Computes `notes` as `S.prototypes?.notes ?? []`.
-- Computes `pins` as `[]`.
-- **For const n of notes:**
-  - If `n.file` is not `file`, reads `continue;`.
-  - Calls `pins.push({ id: n.id, num: pins.length + 1, xy: n.xy, ...(n.sel ? { sel: n.sel } : {}),…`.
+- Sets `notes` to `S.prototypes?.notes ?? []`.
+- Sets `pins` to `[]`.
+- **For each `n` in `notes`:**
+  - If `n.file` is not `file`, skips to the next iteration.
+  - Appends `{ id: n.id, num: pins.length + 1, xy: n.xy, ...(n.sel ? { s…` to `pins`.
 - Returns `pins`.
 
 *Source: [studio.ts:303–318](../../../../../packages/studio/src/page/studio.ts#L303-L318)*
 
 ### `postToProto(msg)`
 
-*Takes `msg: ParentToProtoMessage`.*
+*Takes `msg` (`ParentToProtoMessage`).*
 
-Computes `win` as `protoFrame?.contentWindow`, returns if `win` is missing or false, and calls `win.postMessage(msg, "*")`.
+Sets `win` to `protoFrame?.contentWindow`, returns if `win` is missing or false, and calls `win.postMessage(msg, "*")`.
 
 *Source: [studio.ts:320–324](../../../../../packages/studio/src/page/studio.ts#L320-L324)*
 
 ### `syncProtoBridge()`
 
 - Returns if `S.view` is not "prototypes" or `protoReady` is missing or false or `protoToken` is missing or false or `!protoFrame?.contentWindow`.
-- Computes `file` as `S.selectedProto ?? S.prototypes?.files[0]?.file`.
+- Sets `file` to `S.selectedProto ?? S.prototypes?.files[0]?.file`.
 - Returns if `file` is missing or false.
-- Computes `msg` as `{ type: "vs-proto:sync", token: protoToken, mode: S.protoMode, pins: currentProtoPi…`.
+- Sets `msg` to `{ type: "vs-proto:sync", token: protoToken, mode: S.protoMode, pins: currentProtoPi…`.
 - Calls `JSON.stringify(msg)` (as `key`).
 - Returns if `key` is `lastProtoSyncKey`.
 - Updates `lastProtoSyncKey = key`.
@@ -347,7 +347,7 @@ Computes `win` as `protoFrame?.contentWindow`, returns if `win` is missing or fa
 
 ### `sendProtoFocus(note)`
 
-*Takes `note: PrototypeNote`.*
+*Takes `note` (`PrototypeNote`).*
 
 Returns if `protoReady` is missing or false or `protoToken` is missing or false, then calls `postToProto({ type: "vs-proto:focus", token: protoToken, id: note.id, ...(note.sel ? { …`.
 
@@ -355,14 +355,14 @@ Returns if `protoReady` is missing or false or `protoToken` is missing or false,
 
 ### `attachProtoFrame(el)`
 
-*Takes `el: HTMLIFrameElement | null`; returns `(() => void) | undefined`.*
+*Takes `el` (`HTMLIFrameElement | null`); returns `(() => void) | undefined`.*
 
 - Returns if `el` is missing or false.
 - Updates `protoFrame = el`.
 - Updates `protoReady = false`.
 - Updates `protoToken = undefined`.
 - Updates `lastProtoSyncKey = ""`.
-- Computes `onMessage` as `(ev: MessageEvent) => { const win = protoFrame?.contentWindow; if (!win || ev.sourc…`.
+- Sets `onMessage` to `(ev: MessageEvent) => { const win = protoFrame?.contentWindow; if (!win || ev.sourc…`.
 - Calls `window.addEventListener("message", onMessage)`.
 - Calls `window.removeEventListener("message", onMessage)`.
 - **If** `protoFrame` is `el`:
@@ -376,10 +376,10 @@ Returns if `protoReady` is missing or false or `protoToken` is missing or false,
 
 ### `openPrototype(file?, noteId?)`
 
-*Takes `file: string`, `noteId: string`.*
+*Takes optional `file` (`string`) and optional `noteId` (`string`).*
 
-- Computes `wasPrototypes` as `S.view === "prototypes"`.
-- Computes `target` as `file ?? S.selectedProto ?? S.prototypes?.files[0]?.file`.
+- Sets `wasPrototypes` to `S.view === "prototypes"`.
+- Sets `target` to `file ?? S.selectedProto ?? S.prototypes?.files[0]?.file`.
 - Calls `Boolean(target && target !== S.selectedProto)` (as `switching`).
 - **If** `target`:
   - Updates `S.selectedProto = target`.
@@ -387,7 +387,7 @@ Returns if `protoReady` is missing or false or `protoToken` is missing or false,
     - Updates `S.protoFrameFile = target`.
     - If `switching`, increments `S.protoReloadNonce`.
   - If `S.protoPick` and `S.protoPick.file` is not `target`, updates `S.protoPick = undefined`.
-- Computes `note` as `noteId ? S.prototypes?.notes.find((n) => n.id === noteId) : undefined`.
+- Sets `note` to `S.prototypes?.notes.find((n) => n.id === noteId)` when `noteId`, otherwise `undefined`.
 - **If** `noteId` is present:
   - Updates `S.activeProtoNoteId = noteId`.
   - Updates `S.protoNotesOpen = true`.
@@ -406,7 +406,7 @@ Returns if `protoReady` is missing or false or `protoToken` is missing or false,
 
 ### `focusProtoNote(note)`
 
-*Takes `note: PrototypeNote`.*
+*Takes `note` (`PrototypeNote`).*
 
 Calls `openPrototype(note.file, note.id)`.
 
@@ -414,7 +414,7 @@ Calls `openPrototype(note.file, note.id)`.
 
 ### `setProtoMode(mode)`
 
-*Takes `mode: ProtoMode`.*
+*Takes `mode` (`ProtoMode`).*
 
 Returns if `S.protoMode` is `mode`, updates `S.protoMode = mode`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -428,7 +428,7 @@ Updates `S.protoMode = S.protoMode === "comment" ? "interact" : "comment"`, then
 
 ### `setProtoViewport(viewport)`
 
-*Takes `viewport: "desktop" | "mobile"`.*
+*Takes `viewport` (`"desktop" | "mobile"`).*
 
 Returns if `S.protoViewport` is `viewport`, updates `S.protoViewport = viewport`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -436,7 +436,7 @@ Returns if `S.protoViewport` is `viewport`, updates `S.protoViewport = viewport`
 
 ### `setProtoNotesOpen(open)`
 
-*Takes `open: boolean`.*
+*Takes `open` (`boolean`).*
 
 Returns if `S.protoNotesOpen` is `open`, updates `S.protoNotesOpen = open`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -444,7 +444,7 @@ Returns if `S.protoNotesOpen` is `open`, updates `S.protoNotesOpen = open`, and 
 
 ### `startProtoPageNote(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 Updates `S.protoPick = { file, xy: [50, 8], ...(S.protoViewport === "mobile" ? { v…`, updates `S.protoNotesOpen = true`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -458,7 +458,7 @@ Returns if `S.protoPick` is missing or false, updates `S.protoPick = undefined`,
 
 ### `reloadPrototype()`
 
-- Computes `active` as `S.selectedProto ?? S.prototypes?.files[0]?.file`.
+- Sets `active` to `S.selectedProto ?? S.prototypes?.files[0]?.file`.
 - Returns if `active` is missing or false.
 - Updates `S.protoFrameFile = active`.
 - Increments `S.protoReloadNonce`.
@@ -468,10 +468,10 @@ Returns if `S.protoPick` is missing or false, updates `S.protoPick = undefined`,
 
 ### `applyPrototypesSnapshot(snap)`
 
-*Takes `snap: PrototypesSnapshot`.*
+*Takes `snap` (`PrototypesSnapshot`).*
 
-- Computes `prev` as `S.prototypes`.
-- Computes `filesChanged` as `prev?.filesStamp !== snap.filesStamp || prev?.slot !== snap.slot`.
+- Sets `prev` to `S.prototypes`.
+- Sets `filesChanged` to `prev?.filesStamp !== snap.filesStamp || prev?.slot !== snap.slot`.
 - Updates `S.prototypes = snap`.
 - **If** `S.selectedProto` is missing or false or `!snap.files.some((f) => f.file === S.selectedProto)`:
   - Updates `S.selectedProto = snap.files[0]?.file`.
@@ -488,7 +488,7 @@ Returns if `S.protoPick` is missing or false, updates `S.protoPick = undefined`,
 
 *Asynchronously returns `Promise<PrototypesSnapshot | undefined>`.*
 
-- Computes `seq` as `++protoReqSeq`.
+- Sets `seq` to `++protoReqSeq`.
 - Awaits `api("prototypes")` (as `snap`).
 - Returns `undefined` if `seq` is not `protoReqSeq`.
 - Calls `applyPrototypesSnapshot(snap)`.
@@ -498,9 +498,9 @@ Returns if `S.protoPick` is missing or false, updates `S.protoPick = undefined`,
 
 ### `mutatePrototypeNote(op)`
 
-*Takes `op: ProtoNoteOp`; asynchronously returns `Promise<ProtoNoteMutationResult | undefined>`.*
+*Takes `op` (`ProtoNoteOp`); asynchronously returns `Promise<ProtoNoteMutationResult | undefined>`.*
 
-- Computes `deletedNote` as `op.op === "delete" ? S.prototypes?.notes.find((n) => n.id === op.id) : undefined`.
+- Sets `deletedNote` to `S.prototypes?.notes.find((n) => n.id === op.id)` when `op.op` is "delete", otherwise `undefined`.
 - **Tries the following:**
   - Awaits `api("prototypes/notes", op)` (as `res`).
   - Increments `protoReqSeq`.
@@ -509,7 +509,7 @@ Returns if `S.protoPick` is missing or false, updates `S.protoPick = undefined`,
     - Updates `S.protoNotesOpen = true`.
   - Calls `applyPrototypesSnapshot(res.snapshot)`.
   - **If** `op.op` is "delete" and `deletedNote`:
-    - Computes `undone` as `false`.
+    - Sets `undone` to `false`.
     - Calls `toast("Note resolved", { label: "Undo", run: () => { if (undone) return; undone = true;…`.
   - Returns `res`.
   **If `error (e)` occurs:**
@@ -520,7 +520,7 @@ Returns if `S.protoPick` is missing or false, updates `S.protoPick = undefined`,
 
 ### `peekComponent(name?)`
 
-*Takes `name: string`.*
+*Takes optional `name` (`string`).*
 
 Updates `S.peekComponent = !name || S.peekComponent === name ? undefined : name`, then calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -544,7 +544,7 @@ Updates `S.theme = isDarkTheme() ? "light" : "dark"`, calls `document.documentEl
 
 Strip leading Markdown blockquote `> ` markers from a story narrative for clean inline editing.
 
-*Takes `body: string`; returns `string`.*
+*Takes `body` (`string`); returns `string`.*
 
 - Calls `body.trim()` (as `trimmed`).
 - Returns `""` if `trimmed` is missing or false.
@@ -558,7 +558,7 @@ Strip leading Markdown blockquote `> ` markers from a story narrative for clean 
 
 Format a story narrative as a Markdown blockquote; empty text becomes a blank line.
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Calls `text.trim()` (as `trimmed`), returns `"\n"` if `trimmed` is missing or false, calls `trimmed.split("\n").map((l) => (l.trim() ? (l.trimStart().startsWith(">") ? l.trimStart…` (as `quoted`), and returns ``\n${quoted}\n\n``.
 
@@ -568,7 +568,7 @@ Calls `text.trim()` (as `trimmed`), returns `"\n"` if `trimmed` is missing or fa
 
 --- the working copy ------------------------------------------------------------------------------------------
 
-*Takes `spec: SpecView`; returns `Working`.*
+*Takes `spec` (`SpecView`); returns `Working`.*
 
 Returns `{ file: spec.file, base: spec.hash, orig: spec.text, was: spec.outline, outline: spec.out…`.
 
@@ -578,10 +578,10 @@ Returns `{ file: spec.file, base: spec.hash, orig: spec.text, was: spec.outline,
 
 `work()`, done again only when `key()` is another value.
 
-*Takes `key: () => unknown`, `work: () => T`; returns `() => T`.*
+*Takes `key` (`() => unknown`) and `work` (`() => T`); returns `() => T`.*
 
-- Computes `at` as `once`.
-- Computes `value` as `undefined`.
+- Sets `at` to `once`.
+- Sets `value` to `undefined`.
 - Calls `key()` (as `k`).
 - **If** `k` is not `at`:
   - Updates `at = k`.
@@ -594,15 +594,15 @@ Returns `{ file: spec.file, base: spec.hash, orig: spec.text, was: spec.outline,
 
 The text a spec would be published as: as it was if nothing changed, tidied if something did.
 
-*Takes `spec: Working`; returns `string | null`.*
+*Takes `spec` (`Working`); returns `string | null`.*
 
-Returns `null` if `spec.deleted`, computes `text` as `written.get(spec.outline) ?? { raw: textOf(spec.outline) }`, saves `spec.outline` in `written`, and returns `text.raw === spec.orig ? text.raw : (text.tidy ??= textOf(spec.outline, true))`.
+Returns `null` if `spec.deleted`, sets `text` to `written.get(spec.outline) ?? { raw: textOf(spec.outline) }`, saves `spec.outline` in `written`, and returns `text.raw === spec.orig ? text.raw : (text.tidy ??= textOf(spec.outline, true))`.
 
 *Source: [studio.ts:610–615](../../../../../packages/studio/src/page/studio.ts#L610-L615)*
 
 ### `isDirty(spec)`
 
-*Takes `spec: Working`; returns `boolean`.*
+*Takes `spec` (`Working`); returns `boolean`.*
 
 Returns `spec.deleted || spec.orig === null || publishedText(spec) !== spec.orig`.
 
@@ -628,7 +628,7 @@ Returns `{ ...S.snap!.session, unpublished: dirtySpecs().length > 0 }`.
 
 ### `can(event)`
 
-*Takes `event: SessionEvent`.*
+*Takes `event` (`SessionEvent`).*
 
 Returns `!!S.snap && allowed(session(), event)`.
 
@@ -638,7 +638,7 @@ Returns `!!S.snap && allowed(session(), event)`.
 
 *Returns `Working | undefined`.*
 
-Returns the result of `S.specs.find((s) => s.file === S.sel)`.
+Finds the matching item in `S.specs` ((s) => s.file === S.sel).
 
 *Source: [studio.ts:621](../../../../../packages/studio/src/page/studio.ts#L621)*
 
@@ -654,9 +654,9 @@ Returns `S.snap?.specDir ?? "spec"`.
 
 A spec's name in the rail: its path below specDir/, and its directory for an index.
 
-*Takes `file: string`; returns `string`.*
+*Takes `file` (`string`); returns `string`.*
 
-Computes `prefix` as ``${specDir()}/``, computes `rel` as `file.startsWith(prefix) ? file.slice(prefix.length) : file`, and returns `rel.replace(/\.md$/, "").replace(/(^|\/)index$/, "") || "index"`.
+Sets `prefix` to ``${specDir()}/``, sets `rel` to `file.slice(prefix.length)` when `file` starts with `prefix`, otherwise `file`, and returns `rel.replace(/\.md$/, "").replace(/(^|\/)index$/, "") || "index"`.
 
 *Source: [studio.ts:624–628](../../../../../packages/studio/src/page/studio.ts#L624-L628)*
 
@@ -664,7 +664,7 @@ Computes `prefix` as ``${specDir()}/``, computes `rel` as `file.startsWith(prefi
 
 `text` cut to at most `max` characters, the last an ellipsis, and never between the halves of a surrogate pair.
 
-*Takes `text: string`, `max: number`; returns `string`.*
+*Takes `text` (`string`) and `max` (`number`); returns `string`.*
 
 Calls `Array.from(text)` (as `chars`), then returns `chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : text`.
 
@@ -674,9 +674,9 @@ Calls `Array.from(text)` (as `chars`), then returns `chars.length > max ? `${cha
 
 The state-machine and story-link graph of one spec, preferring a live draft graph for dirty specs.
 
-*Takes `file: string`; returns `SpecModelGraph | undefined`.*
+*Takes `file` (`string`); returns `SpecModelGraph | undefined`.*
 
-Calls `S.specs.find((s) => s.file === file)` (as `spec`), then returns `(spec && isDirty(spec) ? S.draftGraphs.get(file) : undefined) ?? S.snap?.graphs?.[file]`.
+Finds the matching item in `S.specs` ((s) => s.file === file) (as `spec`), then returns `(spec && isDirty(spec) ? S.draftGraphs.get(file) : undefined) ?? S.snap?.graphs?.[file]`.
 
 *Source: [studio.ts:636–639](../../../../../packages/studio/src/page/studio.ts#L636-L639)*
 
@@ -684,17 +684,17 @@ Calls `S.specs.find((s) => s.file === file)` (as `spec`), then returns `(spec &&
 
 Whether a story or rule differs from what was loaded: new, edited, or somewhere else.
 
-*Takes `spec: Working`, `s: Story`, `i: number`; returns `boolean`.*
+*Takes `spec` (`Working`), `s` (`Story`), and `i` (`number`); returns `boolean`.*
 
-Calls `spec.was.stories.findIndex((x) => x.id === s.id)` (as `was`), then returns `was < 0 || was !== i || spec.was.stories[was].title !== s.title || spec.was.stories[was].…`.
+Finds the index in `spec.was.stories` ((x) => x.id === s.id) (as `was`), then returns `was < 0 || was !== i || spec.was.stories[was].title !== s.title || spec.was.stories[was].…`.
 
 *Source: [studio.ts:642–645](../../../../../packages/studio/src/page/studio.ts#L642-L645)*
 
 ### `ruleChanged(spec, s, r, j)`
 
-*Takes `spec: Working`, `s: Story`, `r: Rule`, `j: number`; returns `boolean`.*
+*Takes `spec` (`Working`), `s` (`Story`), `r` (`Rule`), and `j` (`number`); returns `boolean`.*
 
-Calls `spec.was.stories.find((x) => x.rules.some((y) => y.id === r.id))` (as `home`), computes `was` as `home?.rules.findIndex((y) => y.id === r.id) ?? -1`, and returns `!home || home.id !== s.id || was !== j || home.rules[was].title !== r.title || home.rules…`.
+Finds the matching item in `spec.was.stories` ((x) => x.rules.some((y) => y.id === r.id)) (as `home`), sets `was` to `home?.rules.findIndex((y) => y.id === r.id) ?? -1`, and returns `!home || home.id !== s.id || was !== j || home.rules[was].title !== r.title || home.rules…`.
 
 *Source: [studio.ts:646–650](../../../../../packages/studio/src/page/studio.ts#L646-L650)*
 
@@ -702,7 +702,7 @@ Calls `spec.was.stories.find((x) => x.rules.some((y) => y.id === r.id))` (as `ho
 
 Whether `title` is non-empty and appears once among `titles` (spec/outline.md, "Every story and rule needs a heading, unique where it is").
 
-*Takes `titles: string[]`, `title: string`; returns `boolean`.*
+*Takes `titles` (`string[]`) and `title` (`string`); returns `boolean`.*
 
 Returns `!!title && titles.filter((t) => t === title).length === 1`.
 
@@ -712,24 +712,24 @@ Returns `!!title && titles.filter((t) => t === title).length === 1`.
 
 The specs on disk, with the ones this page changed kept, and those that changed on disk underneath them noted.
 
-*Takes `snap: Snapshot`, `mine: Working[]`; returns `Working[]`.*
+*Takes `snap` (`Snapshot`) and `mine` (`Working[]`); returns `Working[]`.*
 
-- Computes `keys` as `(specs: Working[]) => new Map(specs.flatMap((w) => nodesOfOutline(w.file, w.outline…`.
+- Sets `keys` to `(specs: Working[]) => new Map(specs.flatMap((w) => nodesOfOutline(w.file, w.outline…`.
 - Calls `keys(mine)` (as `before`).
-- Computes `out` as `[]`.
+- Sets `out` to `[]`.
 - Updates `S.conflicts = []`.
-- **For const d of mine:**
-  - If `!isDirty(d)`, reads `continue;`.
-  - If `(snap.specs.find((x) => x.file === d.file)?.hash ?? null) !== d.base`, calls `S.conflicts.push(d.file)`.
-  - Calls `out.push(d)`.
-- **For const f of snap.specs:**
-  - If `!out.some((o) => o.file === f.file)`, calls `out.push(working(f))`.
+- **For each `d` in `mine`:**
+  - If `!isDirty(d)`, skips to the next iteration.
+  - If `(snap.specs.find((x) => x.file === d.file)?.hash ?? null) !== d.base`, appends `d.file` to `S.conflicts`.
+  - Appends `d` to `out`.
+- **For each `f` in `snap.specs`:**
+  - If `!out.some((o) => o.file === f.file)`, appends `working(f)` to `out`.
 - Calls `out.sort((a, b) => specOrder(a.file, b.file, snap.specDir))`.
 - Calls `keys(out)` (as `after`).
-- Computes `idToKey` as `new Map<string, string>()`.
-- **For const [k, v] of before:**
+- Sets `idToKey` to `new Map<string, string>()`.
+- **For each `[k, v]` in `before`:**
   - Saves `v` in `idToKey`.
-- Computes `remap` as `(id: string) => { const key = idToKey.get(id); return key ? after.get(key) : id; }`.
+- Sets `remap` to `(id: string) => { const key = idToKey.get(id); return key ? after.get(key) : id; }`.
 - Updates `S.open = new Set([...S.open].flatMap((id) => remap(id) ?? []))`.
 - Updates `S.collapsedRules = new Set([...S.collapsedRules].flatMap((id) => remap(id) ?? …`.
 - Updates `S.editing = new Set([...S.editing].flatMap((id) => remap(id) ?? []))`.
@@ -752,7 +752,7 @@ Returns `S.project ? `?project=${encodeURIComponent(S.project)}` : ""`.
 
 ### `api(route, body?)`
 
-*Takes `route: string`; asynchronously returns `Promise<any>`.*
+*Takes `route` (`string`) and optional `body`; asynchronously returns `Promise<any>`.*
 
 Awaits `fetch(`/api/${route}${query()}`, body === undefined ? {} : { method: "POST", headers: {…` (as `res`), awaits `res.json().catch(() => ({}))` (as `json`), throws `Object.assign(new Error(json.error ?? res.statusText), { status: res.status, bo…` if `res.ok` is missing or false, and returns `json`.
 
@@ -760,7 +760,7 @@ Awaits `fetch(`/api/${route}${query()}`, body === undefined ? {} : { method: "PO
 
 ### `postSim(body)`
 
-*Takes `body: { module: string; state?: unknown; event?: unkn…`; returns `Promise<SimResult>`.*
+*Takes `body` (`{ module: string; state?: unknown; event?: unknown; by?: un…`); returns `Promise<SimResult>`.*
 
 Returns the result of `api("sim", body)`.
 
@@ -784,9 +784,9 @@ Returns `previewCache && previewCache.project === S.project ? previewCache.value
 
 *Returns `Promise<PreviewHostInfo>`.*
 
-- Computes `project` as `S.project`.
+- Sets `project` to `S.project`.
 - Returns `previewCache.promise` if `previewCache` and `previewCache.project` is `project`.
-- Computes `entry` as `{ project, promise: (api("preview") as Promise<PreviewHostInfo>).then( (res) => { i…`.
+- Sets `entry` to `{ project, promise: (api("preview") as Promise<PreviewHostInfo>).then( (res) => { i…`.
 - Updates `previewCache = entry`.
 - Returns `entry.promise`.
 
@@ -794,7 +794,7 @@ Returns `previewCache && previewCache.project === S.project ? previewCache.value
 
 ### `postGraph(file, text)`
 
-*Takes `file: string`, `text: string`; returns `Promise<SpecModelGraph>`.*
+*Takes `file` (`string`) and `text` (`string`); returns `Promise<SpecModelGraph>`.*
 
 Returns the result of `api("graph", { file, text })`.
 
@@ -802,13 +802,13 @@ Returns the result of `api("graph", { file, text })`.
 
 ### `refresh(published?)`
 
-*Takes `published: { specs: Map<string, { text: string | null; out…`.*
+*Takes optional `published` (`{ specs: Map<string, { text: string | null; outline: Outlin…`).*
 
 - Returns if `S.publishing` and `published` is missing or false.
 - Awaits `api("project")` (as `snap`).
-- Computes `components` as `shouldFetchComponents(snap) ? await api("components").catch((err: { status?: number…`.
+- Sets `components` to `shouldFetchComponents(snap) ? await api("components").catch((err: { status?: number…`.
 - Returns if `S.publishing` and `published` is missing or false.
-- Computes `acknowledge` as `(specs: Working[]) => specs.filter((spec) => { const sent = published?.specs.get(sp…`.
+- Sets `acknowledge` to `(specs: Working[]) => specs.filter((spec) => { const sent = published?.specs.get(sp…`.
 - **If** `published`:
   - Updates `S.specs = acknowledge(S.specs)`.
   - Updates `S.history = S.history.slice(published.history).map(acknowledge)`.
@@ -824,11 +824,11 @@ Returns the result of `api("graph", { file, text })`.
 
 *Source: [studio.ts:735–768](../../../../../packages/studio/src/page/studio.ts#L735-L768)*
 
-### `start(route, body)`
+### `start(route, body?)`
 
 Ask the server to act; what it refuses, the page says.
 
-*Takes `route: string`.*
+*Takes `route` (`string`) and optional `body`.*
 
 Calls `api(route, body).catch((e: Error) => toast(e.message))`.
 
@@ -840,8 +840,8 @@ Follow what the server says of the project, loading it all again whenever the co
 
 *Returns `() => void`.*
 
-- Computes `events` as `new EventSource(`/api/events${query()}`)`.
-- Computes `load` as `async () => { const { projects, open } = await api("projects") as { projects: { id:…`.
+- Sets `events` to `new EventSource(`/api/events${query()}`)`.
+- Sets `load` to `async () => { const { projects, open } = await api("projects") as { projects: { id:…`.
 - Updates `events.onopen = () => { S.offline = false; clearPreviewCache(); load().catc…`.
 - Updates `events.onerror = () => { S.offline = true; redraw(); }`.
 - Calls `events.addEventListener("files", () => { refresh().catch((e: Error) => toast(e.message)…`.
@@ -855,7 +855,7 @@ Follow what the server says of the project, loading it all again whenever the co
 
 The spec a result is about, if it is about one.
 
-*Takes `r: Result`; returns `string | undefined`.*
+*Takes `r` (`Result`); returns `string | undefined`.*
 
 Returns `r.where?.startsWith(`${specDir()}/`) ? r.where : S.snap?.specs.find((s) => `${s.module}.t…`.
 
@@ -865,17 +865,17 @@ Returns `r.where?.startsWith(`${specDir()}/`) ? r.where : S.snap?.specs.find((s)
 
 Where on the page a result belongs: the rules it concerns, or else its spec.
 
-*Takes `r: Result`; returns `{ file: string; key?: string; } | undefined`.*
+*Takes `r` (`Result`); returns `{ file: string; key?: string; } | undefined`.*
 
 Calls `specOf(r)` — The spec a result is about, if it is about one. (as `file`), then returns `r.rules?.[0] ?? (file ? { file } : undefined)`.
 
 *Source: [studio.ts:806–809](../../../../../packages/studio/src/page/studio.ts#L806-L809)*
 
-### `failing(results)`
+### `failing(results?)`
 
 A check's failing results that stop the work: all but review's, which wait on them or on a sign-off. Where the project needs no sign-off, review's are what stop it once nothing else fails.
 
-*Takes `results: Result[]`; returns `Result[]`.*
+*Takes optional `results` (`Result[]`); returns `Result[]`.*
 
 Calls `results.filter((r) => !r.ok && r.stage !== "review" && r.stage !== "skipped")` (as `stopped`), then returns `stopped.length || S.snap?.signOff !== false ? stopped : results.filter((r) => !r.ok && r.…`.
 
@@ -895,11 +895,11 @@ Calls `once(() => S.snap?.check, () => { const byKey = new Map<string, Result[]>
 
 Show the spec a result is about and open the rule it names.
 
-*Takes `file: string`, `key: string`.*
+*Takes `file` (`string`) and optional `key` (`string`).*
 
 - Calls `select(file)`.
-- Calls `S.specs.find((s) => s.file === file)` (as `spec`).
-- Computes `node` as `spec && key ? nodesOfOutline(file, spec.outline).find((n) => n.key === key) : undef…`.
+- Finds the matching item in `S.specs` ((s) => s.file === file) (as `spec`).
+- Sets `node` to `nodesOfOutline(file, spec.outline).find((n) => n.key === key)` when `spec` and `key`, otherwise `undef…`.
 - Returns if `node` is missing or false.
 - Calls `ui(file, (node.rule ?? node.story).id)` — A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title. (as `id`).
 - Calls `S.open.add(ui(file, node.story.id))`.
@@ -915,9 +915,9 @@ Show the spec a result is about and open the rule it names.
 
 Where each stage stands in a check, running or done: failed, passed, skipped (a skipped result names its stages before its reason), or, while it runs, the first stage that has not reported yet. `simulated` counts the proof obligations accepted as simulated only.
 
-*Takes `results: Result[]`, `running: boolean`; returns `{ stage: "always" | "sometimes" | "review" | "model" | "replay" | "types" | "proof" | "tests" | "traces" | "verify" | "explore" | "prototype"; mark: StageMark; simulated: number; …`.*
+*Takes `results` (`Result[]`) and `running` (`boolean`); returns `{ stage: "always" | "sometimes" | "review" | "model" | "replay" | "types" | "proof" | "tests" | "traces" | "verify" | "explore" | "prototype"; mark: StageMark; simulated: number; …`.*
 
-Computes `skipped` as `(r: Result) => (r.stage === "skipped" ? r.summary.split(/ of |: /)[0].split(/, | an…`, computes `waiting` as `running`, and returns the result of `STAGES.map((stage) => { const own = results.filter((r) => r.stage === stage); const mar…`.
+Sets `skipped` to `(r: Result) => (r.stage === "skipped" ? r.summary.split(/ of |: /)[0].split(/, | an…`, sets `waiting` to `running`, and returns the result of `STAGES.map((stage) => { const own = results.filter((r) => r.stage === stage); const mar…`.
 
 *Source: [studio.ts:859–870](../../../../../packages/studio/src/page/studio.ts#L859-L870)*
 
@@ -925,7 +925,7 @@ Computes `skipped` as `(r: Result) => (r.stage === "skipped" ? r.summary.split(/
 
 What review asks of a story or rule, if anything.
 
-*Takes `spec: Working`, `key: string`; returns `string | undefined`.*
+*Takes `spec` (`Working`) and `key` (`string`); returns `string | undefined`.*
 
 Returns `S.snap?.review.find((r) => r.file === spec.file && r.key === key)?.status`.
 
@@ -935,7 +935,7 @@ Returns `S.snap?.review.find((r) => r.file === spec.file && r.key === key)?.stat
 
 How much waits for sign-off in one spec.
 
-*Takes `file: string`; returns `number`.*
+*Takes `file` (`string`); returns `number`.*
 
 Returns `S.snap?.review.filter((r) => r.file === file).length ?? 0`.
 
@@ -945,12 +945,12 @@ Returns `S.snap?.review.filter((r) => r.file === file).length ?? 0`.
 
 Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").
 
-*Takes `id: string`; returns `{ spec: Working; s: any; story: any; r?: undefined; rule?: undefined; } | { spec: Working; s: any; story: any; r: any; rule: any; } | undefined`.*
+*Takes `id` (`string`); returns `{ spec: Working; s: any; story: any; r?: undefined; rule?: undefined; } | { spec: Working; s: any; story: any; r: any; rule: any; } | undefined`.*
 
-- **For const spec of S.specs:**
-  - **For const [s, story] of spec.outline.stories.entries():**
+- **For each `spec` in `S.specs`:**
+  - **For each `[s, story]` in `spec.outline.stories.entries()`:**
     - Returns `{ spec, s, story }` if `ui(spec.file, story.id)` is `id`.
-    - Calls `story.rules.findIndex((x) => ui(spec.file, x.id) === id)` (as `r`).
+    - Finds the index in `story.rules` ((x) => ui(spec.file, x.id) === id) (as `r`).
     - Returns `{ spec, s, story, r, rule: story.rules[r] }` if `r` is at least `0`.
 
 *Source: [studio.ts:879–885](../../../../../packages/studio/src/page/studio.ts#L879-L885)*
@@ -959,10 +959,10 @@ Where a story or rule is now: its spec, and its position (spec/outline.md, "Posi
 
 Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.
 
-*Takes `spec: Working`, `events: Edit[]`; returns `boolean`.*
+*Takes `spec` (`Working`) and `events` (`Edit[]`); returns `boolean`.*
 
-- Computes `o` as `spec.outline`.
-- **For const e of events:**
+- Sets `o` to `spec.outline`.
+- **For each `e` in `events`:**
   - Returns `false` if `!enabled(o, e)`.
   - Updates `o = step(o, e)`.
 - Updates `spec.outline = o`.
@@ -976,13 +976,13 @@ Apply events to a spec's outline, all or none: false, and nothing changed, if th
 
 Every change but typing is undoable; typing is undone a whole edit at a time. A copy shares its outlines and texts, which no edit changes.
 
-Calls `S.history.push(S.specs.map((s) => ({ ...s })))`, then if `S.history.length` exceeds `50`, calls `S.history.shift()`.
+Appends `S.specs.map((s) => ({ ...s }))` to `S.history`, then if `S.history.length` exceeds `50`, calls `S.history.shift()`.
 
 *Source: [studio.ts:899–902](../../../../../packages/studio/src/page/studio.ts#L899-L902)*
 
 ### `change(fn, message?)`
 
-*Takes `fn: () => boolean | void`, `message: string`.*
+*Takes `fn` (`() => boolean | void`) and optional `message` (`string`).*
 
 - Calls `remember()` — Every change but typing is undoable; typing is undone a whole edit at a time. A copy shares its outlines and texts, which no edit changes..
 - **If** `fn()` is `false`:
@@ -1011,7 +1011,7 @@ Calls `S.history.push(S.specs.map((s) => ({ ...s })))`, then if `S.history.lengt
 
 Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed").
 
-*Takes `selector: string`.*
+*Takes `selector` (`string`).*
 
 If `pendingFocusRaf`, calls `cancelAnimationFrame(pendingFocusRaf)`, then updates `pendingFocusRaf = requestAnimationFrame(() => { pendingFocusRaf = 0; const el…`.
 
@@ -1021,17 +1021,17 @@ If `pendingFocusRaf`, calls `cancelAnimationFrame(pendingFocusRaf)`, then update
 
 Focus the line of a story or rule (./Spec.tsx, `Row`).
 
-*Takes `id: string`.*
+*Takes `id` (`string`).*
 
 Returns the result of `focusLater(`[data-uid="${cssEscape(id)}"] [data-row]`)` — Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed").
 
 *Source: [studio.ts:934](../../../../../packages/studio/src/page/studio.ts#L934)*
 
-### `editNode(id, undoable)`
+### `editNode(id, undoable?)`
 
 Open a story or rule for editing, as one undoable change.
 
-*Takes `id: string`, `undoable: boolean`.*
+*Takes `id` (`string`) and optional `undoable` (`boolean`).*
 
 - If `undoable` and `S.editing` does not contain `id`, calls `remember()` — Every change but typing is undoable; typing is undone a whole edit at a time. A copy shares its outlines and texts, which no edit changes..
 - Calls `find(id)` — Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions"). (as `found`).
@@ -1049,7 +1049,7 @@ Open a story or rule for editing, as one undoable change.
 
 Stop editing a story or rule; its edits stay in the working copy.
 
-*Takes `id: string`.*
+*Takes `id` (`string`).*
 
 Removes `id` from `S.editing`, removes `id` from `S.items`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -1057,15 +1057,15 @@ Removes `id` from `S.editing`, removes `id` from `S.items`, and calls `redraw()`
 
 ### `toggle(id)`
 
-*Takes `id: string`.*
+*Takes `id` (`string`).*
 
 If `!S.open.delete(id)`, calls `S.open.add(id)`, then calls `redraw()` — Redraw every component that reads the page's state.
 
 *Source: [studio.ts:955–958](../../../../../packages/studio/src/page/studio.ts#L955-L958)*
 
-### `select(file, keepView)`
+### `select(file, keepView?)`
 
-*Takes `file: string`, `keepView: boolean`.*
+*Takes `file` (`string`) and optional `keepView` (`boolean`).*
 
 Updates `S.sel = file`, if `keepView` is missing or false or `S.view` is "components" or `S.view` is "prototypes", updates `S.view = "specs"`, updates `S.peekComponent = undefined`, and calls `redraw()` — Redraw every component that reads the page's state.
 
@@ -1075,32 +1075,32 @@ Updates `S.sel = file`, if `keepView` is missing or false or `S.view` is "compon
 
 spec/outline.md, "Story: Shape the outline"
 
-*Takes `spec: Working`.*
+*Takes `spec` (`Working`).*
 
-Computes `id` as `spec.outline.counter`, then calls `change(() => apply(spec, { type: "addStory", at: spec.outline.stories.length, title: "S…`.
+Sets `id` to `spec.outline.counter`, then calls `change(() => apply(spec, { type: "addStory", at: spec.outline.stories.length, title: "S…`.
 
 *Source: [studio.ts:967–970](../../../../../packages/studio/src/page/studio.ts#L967-L970)*
 
 ### `addRule(spec, s)`
 
-*Takes `spec: Working`, `s: number`.*
+*Takes `spec` (`Working`) and `s` (`number`).*
 
-Computes `id` as `spec.outline.counter`, calls `S.open.add(ui(spec.file, spec.outline.stories[s].id))`, and calls `change(() => apply(spec, { type: "addRule", s, at: spec.outline.stories[s].rules.length…`.
+Sets `id` to `spec.outline.counter`, calls `S.open.add(ui(spec.file, spec.outline.stories[s].id))`, and calls `change(() => apply(spec, { type: "addRule", s, at: spec.outline.stories[s].rules.length…`.
 
 *Source: [studio.ts:971–975](../../../../../packages/studio/src/page/studio.ts#L971-L975)*
 
-### `addRuleFromGraph(spec, storyTitle, heading, quint, prose)`
+### `addRuleFromGraph(spec, storyTitle, heading, quint, prose?)`
 
 Add a rule (and its story if missing) from the visual StateGraph editor, as real outline events.
 
-*Takes `spec: Working`, `storyTitle: string`, `heading: string`, `quint: string`, `prose: string`; returns `boolean`.*
+*Takes `spec` (`Working`), `storyTitle` (`string`), `heading` (`string`), `quint` (`string`), and optional `prose` (`string`); returns `boolean`.*
 
-- Computes `title` as `storyTitle.trim() || "Story: Transitions"`.
+- Sets `title` to `storyTitle.trim() || "Story: Transitions"`.
 - Calls `heading.trim()` (as `ruleTitle`).
 - Returns `false` if `ruleTitle` is missing or false.
-- Computes `items` as `[ ...(prose.trim() ? [{ quint: false, text: prose.trim() }] : []), ...(quint.trim()…`.
-- Computes `body` as `items.length ? bodyOf(items) : "\n"`.
-- Computes `ok` as `false`.
+- Sets `items` to `[ ...(prose.trim() ? [{ quint: false, text: prose.trim() }] : []), ...(quint.trim()…`.
+- Sets `body` to `bodyOf(items)` when `items.length`, otherwise `"\n"`.
+- Sets `ok` to `false`.
 - Calls `change(() => { const existing = spec.outline.stories.findIndex((s) => s.title.trim() ==…`.
 - **If** `ok`:
   - Calls `publishedText(spec)` — The text a spec would be published as: as it was if nothing changed, tidied if something did. (as `text`).
@@ -1111,7 +1111,7 @@ Add a rule (and its story if missing) from the visual StateGraph editor, as real
 
 ### `removeNode(id)`
 
-*Takes `id: string`.*
+*Takes `id` (`string`).*
 
 Calls `find(id)` — Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions"). (as `f`), returns if `f` is missing or false, and calls `change(() => apply(f.spec, f.rule ? { type: "removeRule", s: f.s, r: f.r! } : { type: "…`.
 
@@ -1121,15 +1121,15 @@ Calls `find(id)` — Where a story or rule is now: its spec, and its position (s
 
 A story's heading and text, or a rule's heading and blocks, as one outline event (spec/outline.md).
 
-*Takes `id: string`, `title: string`, `body: string`.*
+*Takes `id` (`string`), `title` (`string`), and `body` (`string`).*
 
 Calls `find(id)` — Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions"). (as `f`), then if `f`, calls `apply(f.spec, { type: "editStory", s: f.s, title, body })` — Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.
 
 *Source: [studio.ts:1013–1016](../../../../../packages/studio/src/page/studio.ts#L1013-L1016)*
 
-### `editRule(id, title, items)`
+### `editRule(id, title, items?)`
 
-*Takes `id: string`, `title: string`, `items: EditableItem[]`.*
+*Takes `id` (`string`), `title` (`string`), and optional `items` (`EditableItem[]`).*
 
 Calls `find(id)` — Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions"). (as `f`), then if `f?.rule`, calls `apply(f.spec, { type: "editRule", s: f.s, r: f.r!, title, body: bodyOf(items) })` — Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.
 
@@ -1137,7 +1137,7 @@ Calls `find(id)` — Where a story or rule is now: its spec, and its position (s
 
 ### `retitle(spec, title, body)`
 
-*Takes `spec: Working`, `title: string`, `body: string`.*
+*Takes `spec` (`Working`), `title` (`string`), and `body` (`string`).*
 
 Calls `apply(spec, { type: "retitle", title, body: textBody(body) })` — Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.
 
@@ -1147,7 +1147,7 @@ Calls `apply(spec, { type: "retitle", title, body: textBody(body) })` — Apply 
 
 The events that put a story, and its rules after it, into another spec at position `at`.
 
-*Takes `at: number`, `story: Story`; returns `Edit[]`.*
+*Takes `at` (`number`) and `story` (`Story`); returns `Edit[]`.*
 
 Returns `[ { type: "addStory", at, title: story.title, body: story.body, origin: story.origin }, .…`.
 
@@ -1155,14 +1155,14 @@ Returns `[ { type: "addStory", at, title: story.title, body: story.body, origin:
 
 ### `applyPair(firstSpec, firstEvents, secondSpec, secondEvents)`
 
-*Takes `firstSpec: Working`, `firstEvents: Edit[]`, `secondSpec: Working`, `secondEvents: Edit[]`; returns `boolean`.*
+*Takes `firstSpec` (`Working`), `firstEvents` (`Edit[]`), `secondSpec` (`Working`), and `secondEvents` (`Edit[]`); returns `boolean`.*
 
-- Computes `first` as `firstSpec.outline`.
-- **For const e of firstEvents:**
+- Sets `first` to `firstSpec.outline`.
+- **For each `e` in `firstEvents`:**
   - Returns `false` if `!enabled(first, e)`.
   - Updates `first = step(first, e)`.
-- Computes `second` as `secondSpec.outline`.
-- **For const e of secondEvents:**
+- Sets `second` to `secondSpec.outline`.
+- **For each `e` in `secondEvents`:**
   - Returns `false` if `!enabled(second, e)`.
   - Updates `second = step(second, e)`.
 - Updates `firstSpec.outline = first`.
@@ -1177,7 +1177,7 @@ Returns `[ { type: "addStory", at, title: story.title, body: story.body, origin:
 
 Move a story or rule before or after another, into a story, or to the end of another spec: one outline event for a move within a spec, and a removal and additions, keeping each one's key, for a move between specs.
 
-*Takes `dragged: string`, `target: { uid?: string; where?: "before" | "after"; spe…`.*
+*Takes `dragged` (`string`) and `target` (`{ uid?: string; where?: "before" | "after"; spec?: string }`).*
 
 Calls `find(dragged)` — Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions"). (as `from`), returns if `from` is missing or false or `dragged` is `target.uid`, and calls `change(() => { if (target.spec) { const into = S.specs.find((s) => s.file === target.sp…`.
 
@@ -1185,7 +1185,7 @@ Calls `find(dragged)` — Where a story or rule is now: its spec, and its positi
 
 ### `nudge(id, by)`
 
-*Takes `id: string`, `by: number`.*
+*Takes `id` (`string`) and `by` (`number`).*
 
 Calls `find(id)` — Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions"). (as `f`), returns if `f` is missing or false, calls `change(() => apply(f.spec, f.rule ? { type: "moveRule", s: f.s, r: f.r!, dest: f.s, at:…`, and calls `focusRow(id)` — Focus the line of a story or rule (./Spec.tsx, `Row`).
 
@@ -1195,21 +1195,21 @@ Calls `find(id)` — Where a story or rule is now: its spec, and its position (s
 
 A new spec at `spec/<path>/index.md`, empty and unpublished, linked from the nearest spec above it, so publishing hands both to the agent (spec/index.md, "Story: Edit, then publish").
 
-*Takes `path: string`.*
+*Takes `path` (`string`).*
 
 - Calls `specDir()` (as `dir`).
-- Computes `file` as ``${dir}/${path}/index.md``.
+- Sets `file` to ``${dir}/${path}/index.md``.
 - If `!/^([a-z][A-Za-z0-9]*\/)*[a-z][A-Za-z0-9]*$/.test(path)`, returns the result of `toast("A spec's path is names like billing or billing/payments")`.
 - If `S.specs.some((s) => s.file === file || s.file === `${dir}/${path}.md`)`, returns the result of `toast(`${file} already exists`)`.
 - Calls `path.split("/").pop()` (as `name`).
-- Computes `empty` as `{ title: name[0].toUpperCase() + name.slice(1), body: "\n", stories: [], counter: 1…`.
+- Sets `empty` to `{ title: name[0].toUpperCase() + name.slice(1), body: "\n", stories: [], counter: 1…`.
 - Calls `change(() => { S.specs.push({ file, base: null, orig: null, was: empty, outline: empty,…`.
 
 *Source: [studio.ts:1094–1112](../../../../../packages/studio/src/page/studio.ts#L1094-L1112)*
 
 ### `deleteSpec(spec, deleted)`
 
-*Takes `spec: Working`, `deleted: boolean`.*
+*Takes `spec` (`Working`) and `deleted` (`boolean`).*
 
 Returns the result of `change(() => { spec.deleted = deleted; }, deleted ? `${spec.file} will be deleted on pu…`.
 
@@ -1219,10 +1219,10 @@ Returns the result of `change(() => { spec.deleted = deleted; }, deleted ? `${sp
 
 A spec changed on disk while this page edits it: keep these edits over it, or take what is on disk.
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
-- Calls `S.snap!.specs.find((s) => s.file === file)` (as `fresh`).
-- Calls `S.specs.find((s) => s.file === file)` (as `mine`).
+- Finds the matching item in `S.snap!.specs` ((s) => s.file === file) (as `fresh`).
+- Finds the matching item in `S.specs` ((s) => s.file === file) (as `mine`).
 - Updates `mine.base = fresh?.hash ?? null`.
 - Updates `mine.orig = fresh?.text ?? null`.
 - Updates `S.conflicts = S.conflicts.filter((f) => f !== file)`.
@@ -1232,14 +1232,14 @@ A spec changed on disk while this page edits it: keep these edits over it, or ta
 
 ### `takeTheirs(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
-- Calls `S.snap!.specs.find((s) => s.file === file)` (as `fresh`).
+- Finds the matching item in `S.snap!.specs` ((s) => s.file === file) (as `fresh`).
 - Updates `S.specs = S.specs.flatMap((s) => (s.file !== file ? [s] : fresh ? [wo…`.
 - Updates `S.conflicts = S.conflicts.filter((f) => f !== file)`.
-- Computes `prefix` as ``${file}#``.
-- Removes any entries from `S.editing` where `id.startsWith(prefix)`.
-- Removes any entries from `S.items` where `id.startsWith(prefix)`.
+- Sets `prefix` to ``${file}#``.
+- Removes any entries from `S.editing` where `id` starts with `prefix`.
+- Removes any entries from `S.items` where `id` starts with `prefix`.
 - Removes `file` from `S.draftGraphs`.
 - Calls `redraw()` — Redraw every component that reads the page's state..
 
@@ -1257,33 +1257,33 @@ Returns the result of `change(() => { S.specs = S.snap!.specs.map(working); S.co
 
 *Returns `PipelineStep[]`.*
 
-- Computes `snap` as `S.snap`.
-- Computes `dirty` as `dirtySpecs().length`.
+- Sets `snap` to `S.snap`.
+- Sets `dirty` to `dirtySpecs().length`.
 - Returns `[]` if `snap` is missing or false.
-- Computes `{ job: running, verdict, waiting }` as `snap.session`.
-- Computes `blocking` as `failing(snap.check?.results).length`.
-- Computes `review` as `snap.review.length`.
+- Sets `{ job: running, verdict, waiting }` to `snap.session`.
+- Sets `blocking` to `failing(snap.check?.results).length`.
+- Sets `review` to `snap.review.length`.
 - Returns `[ { name: "Edit", state: dirty ? "active" : "idle", count: dirty, label: dirty ? `${dirty…`.
 
 *Source: [studio.ts:1140–1159](../../../../../packages/studio/src/page/studio.ts#L1140-L1159)*
 
-### `publish(force)`
+### `publish(force?)`
 
 --- publishing ------------------------------------------------------------------------------------------------------
 
-*Takes `force: boolean`.*
+*Takes optional `force` (`boolean`).*
 
 - Returns if `S.publishing`.
 - Calls `dirtySpecs()` (as `dirty`).
-- Computes `submitted` as `new Map(dirty.map((spec) => [spec.file, { text: publishedText(spec), outline: spec.…`.
-- Computes `history` as `S.history.length`.
+- Sets `submitted` to `new Map(dirty.map((spec) => [spec.file, { text: publishedText(spec), outline: spec.…`.
+- Sets `history` to `S.history.length`.
 - Calls `dirty.filter((s) => !s.deleted).flatMap((spec) => nodesOfOutline(spec.file, spec.outlin…` (as `origins`).
 - Updates `S.publishing = true`.
 - **Tries the following:**
   - Awaits `api("publish", { files: dirty.map((s) => ({ file: s.file, base: s.base, text: submitted…`.
   **If `error (e)` occurs:**
     - Updates `S.publishing = false`.
-    - Computes `err` as `e`.
+    - Sets `err` to `e`.
     - If `err.status` is not `409` or `!err.body?.conflicts`, returns the result of `toast(err.message)`.
     - Updates `S.overwrite = err.body.conflicts`.
     - Returns the result of `redraw()` — Redraw every component that reads the page's state..

@@ -5,7 +5,7 @@
 ## Types & Contracts
 
 - **`DialogProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Root> · [Dialog.tsx:5](../../../../../../template/packages/ui/src/components/Dialog.tsx#L5)
-- **`DialogContentProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Content> & { /** The accessible name of the close button. */ closeLabel?: string;… · [Dialog.tsx:6–9](../../../../../../template/packages/ui/src/components/Dialog.tsx#L6-L9)
+- **`DialogContentProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Content> & { /** The accessible name of the close button. */ closeLabel?: string; } · [Dialog.tsx:6–9](../../../../../../template/packages/ui/src/components/Dialog.tsx#L6-L9)
 - **`DialogTitleProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Title> · [Dialog.tsx:10](../../../../../../template/packages/ui/src/components/Dialog.tsx#L10)
 
 ## Behavior
@@ -14,9 +14,9 @@
 
 A modal task: holds a `DialogTrigger` and a `DialogContent`.
 
-*Takes `props: DialogProps`.*
+*Takes `props` (`DialogProps`).*
 
-Returns `<DialogPrimitive.Root {...props} />`.
+Renders a `<DialogPrimitive.Root>` component.
 
 *Source: [Dialog.tsx:13–15](../../../../../../template/packages/ui/src/components/Dialog.tsx#L13-L15)*
 
@@ -24,7 +24,7 @@ Returns `<DialogPrimitive.Root {...props} />`.
 
 Opens the dialog; pass `asChild` to use a `Button`.
 
-Computes `DialogTrigger` as `DialogPrimitive.Trigger`.
+Sets `DialogTrigger` to `DialogPrimitive.Trigger`.
 
 *Source: [Dialog.tsx:18](../../../../../../template/packages/ui/src/components/Dialog.tsx#L18)*
 
@@ -32,26 +32,26 @@ Computes `DialogTrigger` as `DialogPrimitive.Trigger`.
 
 Closes the dialog; pass `asChild` to use a `Button`.
 
-Computes `DialogClose` as `DialogPrimitive.Close`.
+Sets `DialogClose` to `DialogPrimitive.Close`.
 
 *Source: [Dialog.tsx:21](../../../../../../template/packages/ui/src/components/Dialog.tsx#L21)*
 
-### `DialogContent({ closeLabel = "Close", classNa…)`
+### `DialogContent(closeLabel?, className, children, props)`
 
 The panel over a dimmed page. Needs a `DialogTitle`; Escape and the close button dismiss it.
 
-*Takes `{ closeLabel = "Close", classNa…: DialogContentProps`.*
+*Accepts props optional `closeLabel`, `className`, `children`, and `props`.*
 
-Returns `<DialogPrimitive.Portal> <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-foregr…`.
+Renders a `<DialogPrimitive.Portal>` component, composed of `<DialogPrimitive.Overlay>`, `<DialogPrimitive.Content>`, `<DialogPrimitive.Close>`.
 
 *Source: [Dialog.tsx:24–42](../../../../../../template/packages/ui/src/components/Dialog.tsx#L24-L42)*
 
-### `DialogTitle({ className, ...props })`
+### `DialogTitle(className, props)`
 
 The dialog's heading and accessible name.
 
-*Takes `{ className, ...props }: DialogTitleProps`.*
+*Accepts props `className` and `props`.*
 
-Returns `<DialogPrimitive.Title className={cn("pr-10 text-base leading-none font-semibold", classN…`.
+Renders a `<DialogPrimitive.Title>` component.
 
 *Source: [Dialog.tsx:45–47](../../../../../../template/packages/ui/src/components/Dialog.tsx#L45-L47)*

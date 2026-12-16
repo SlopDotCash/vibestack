@@ -8,12 +8,12 @@
 
 ## Behavior
 
-### `SyncStatus({ client, onOnline })`
+### `SyncStatus(client, onOnline)`
 
 The tab's connection, a dot that is filled while online and switches it, beside the number of edits the server refused.
 
-*Takes `{ client, onOnline }: SyncStatusProps`.*
+*Accepts props `client` and `onOnline`.*
 
-Computes `{ online, refusals }` as `client`, computes `toggle` as `{ type: "button", title: online ? "Online" : "Offline", "aria-label": "Online", "ar…`, and returns `<div className="flex items-center gap-2"> {refusals > 0 && ( <span data-story='spec/clien…`.
+Sets `{ online, refusals }` to `client`, sets `toggle` to `{ type: "button", title: online ? "Online" : "Offline", "aria-label": "Online", "ar…`, and renders a `<div>` view, with conditional content.
 
 *Source: [SyncStatus.tsx:15–44](../../../../../../examples/fullstack/src/web/components/SyncStatus.tsx#L15-L44)*

@@ -4,11 +4,11 @@
 
 ## Behavior
 
-### `absoluteEntries(value, delimiter, isAbsolute)`
+### `absoluteEntries(value, delimiter?, isAbsolute?)`
 
 A PATH value with only its absolute entries, or `value` itself when it has no relative one, or no absolute one to keep. `pnpm exec` puts `./node_modules/.bin` first, and an empty entry is the working directory: a relative entry names another directory in each directory a tool runs in, so the `node` a tool's launcher runs could not be told apart, and none of its runs would be remembered (cache.ts, `shimNode`). pnpm puts the absolute `<root>/node_modules/.bin` there too, so no program is lost.
 
-*Takes `value: string | undefined`; returns `string | undefined`.*
+*Takes `value` (`string | undefined`), optional `delimiter`, and optional `isAbsolute`; returns `string | undefined`.*
 
 Returns `undefined` if `value` is missing, calls `value.split(delimiter)` (as `entries`), calls `entries.filter((entry) => isAbsolute(entry))` (as `absolute`), and returns `absolute.length === entries.length || absolute.length === 0 ? value : absolute.join(delim…`.
 

@@ -10,9 +10,9 @@ Calls `cn(focusRing, "rounded-sm text-primary underline underline-offset-4 decor
 
 *Source: [Markdown.tsx:6](../../../../../apps/site/src/docs/Markdown.tsx#L6)*
 
-### `Inlines({ inlines })`
+### `Inlines(inlines)`
 
-*Takes `{ inlines }: { readonly inlines: readonly Inline[] }`; returns `any[]`.*
+*Accepts props `inlines` (`readonly Inline[]`); returns `any[]`.*
 
 Returns the result of `inlines.map((inline, index) => { switch (inline.kind) { case "text": return inline.text…`.
 
@@ -20,45 +20,45 @@ Returns the result of `inlines.map((inline, index) => { switch (inline.kind) { c
 
 ### `alignClass(align)`
 
-*Takes `align: Align`; returns `"text-center" | "text-right" | "text-left"`.*
+*Takes `align` (`Align`); returns `"text-center" | "text-right" | "text-left"`.*
 
 Returns `align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left"`.
 
 *Source: [Markdown.tsx:71–72](../../../../../apps/site/src/docs/Markdown.tsx#L71-L72)*
 
-### `CodeBlock({ text })`
+### `CodeBlock(text)`
 
-*Takes `{ text }: { readonly text: string }`.*
+*Accepts props `text` (`string`).*
 
-Returns `<pre className="overflow-x-auto rounded-lg border border-border bg-muted px-4 py-3 font-m…`.
+Renders a `<pre>` view.
 
 *Source: [Markdown.tsx:74–82](../../../../../apps/site/src/docs/Markdown.tsx#L74-L82)*
 
-### `MarkdownBlock({ block })`
+### `MarkdownBlock(block)`
 
-*Takes `{ block }: { readonly block: Block }`.*
+*Accepts props `block` (`Block`).*
 
 - **Branches on `block.kind`:**
   **When `"heading"`:**
-    - Computes `Tag` as `block.depth <= 3 ? "h2" : "h3"`.
-    - Returns `<Tag id={block.slug} className={cn( "group scroll-mt-6 font-semibold tracking-tight text-…`.
+    - Sets `Tag` to `"h2"` when `block.depth` is at most `3`, otherwise `"h3"`.
+    - Renders a `<Tag>` component, composed of `<Inlines>`.
   **When `"paragraph"`:**
-    - Returns `<p className="leading-7 text-foreground"> <Inlines inlines={block.children} /> </p>`.
+    - Renders a `<p>` view, composed of `<Inlines>`.
   **When `"code"`:**
-    - Returns `<CodeBlock text={block.text} />`.
+    - Renders a `<CodeBlock>` component.
   **When `"quote"`:**
-    - Returns `<blockquote className="flex flex-col gap-4 border-l-2 border-primary pl-4 text-muted-fore…`.
+    - Renders a `<blockquote>` view, composed of `<MarkdownBlock>`, iterating over `block.blocks`.
   **When `"list"`:**
-    - Computes `Tag` as `block.ordered ? "ol" : "ul"`.
-    - Returns `<Tag start={block.ordered ? block.start : undefined} className={cn("flex flex-col gap-2 p…`.
+    - Sets `Tag` to `"ol"` when `block.ordered`, otherwise `"ul"`.
+    - Renders a `<Tag>` component, composed of `<MarkdownBlock>`, iterating over `block.items` and `item`.
   **When `"table"`:**
-    - Returns `<div className="overflow-x-auto rounded-lg border border-border"> <table className="w-ful…`.
+    - Renders a `<div>` view, composed of `<Inlines>`, iterating over `block.header`, `block.rows`, and `row`.
   **When `"rule"`:**
-    - Returns `<hr className="border-border" />`.
+    - Renders a `<hr>` view.
   **When `"explainer"`:**
-    - Returns `<ExplainerVideo />`.
+    - Renders a `<ExplainerVideo>` component.
   **Default:**
-    - Computes `_exhaustive` as `block`.
+    - Sets `_exhaustive` to `block`.
     - Returns `_exhaustive`.
 
 *Source: [Markdown.tsx:84–171](../../../../../apps/site/src/docs/Markdown.tsx#L84-L171)*

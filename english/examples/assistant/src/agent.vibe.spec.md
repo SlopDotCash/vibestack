@@ -21,12 +21,12 @@ spec/assistant.md, "Story: Deliver promised effects after a restart"
 - Gets the `World` service (as `world`).
 - **For true:**
   - Runs `machine.get()` (as `state`).
-  - Computes `first` as `state.pending[0]`.
+  - Sets `first` to `state.pending[0]`.
   - Returns if `first` is missing.
   - If `first.tag` is not "Said", updates `state = ( (yield* $run($try(machine.send({ type: "load", page: try …`.
-  - Computes `carried` as `state.pending[0]`.
+  - Sets `carried` to `state.pending[0]`.
   - Returns if `carried` is missing.
-  - Computes `delivery` as `state.delivered + 1`.
+  - Sets `delivery` to `state.delivered + 1`.
   - Returns if `!canAcknowledge(state, delivery, "World")`.
   - Runs `world.perform(delivery, carried)`.
   - Tries to call `machine.send({ type: "acknowledge", delivery }, sentBy("World"))`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
@@ -39,7 +39,7 @@ Offers the rules the page showing now and, for a request still waiting, the bill
 
 - Gets the `Machine` service (as `machine`).
 - Gets the `World` service (as `world`).
-- Computes `loaded` as `( (yield* $run($try(machine.send({ type: "load", page: try world.page() }, sentBy("…`.
+- Sets `loaded` to `( (yield* $run($try(machine.send({ type: "load", page: try world.page() }, sentBy("…`.
 - Returns `loaded` if `loaded.waiting` is missing or false.
 - Tries to returns `( (yield* $run($try(machine.receive({ type: "reply", request: loaded.request, amount: try…`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
 
@@ -49,7 +49,7 @@ Offers the rules the page showing now and, for a request still waiting, the bill
 
 The card the person saves, sent as the Person (spec/assistant.md, "Only the person saves a card").
 
-*Takes `card: T.SecretCard`; can fail with `Rejected`; requires `Machine`.*
+*Takes `card` (`T.SecretCard`); can fail with `Rejected`; requires `Machine`.*
 
 Calls `Machine.send({ type: "saveCard", card }, sentBy("Person"))` on the `Machine` service.
 
@@ -59,11 +59,11 @@ Calls `Machine.send({ type: "saveCard", card }, sentBy("Person"))` on the `Machi
 
 What the person said, then the agent's actions until the turn ends or asks the person. `Rejected` refuses what the person said; `NoAnswer` leaves an unconfirmed delivery queued for the next attempt.
 
-*Takes `said: Said`; returns `Turn`.*
+*Takes `said` (`Said`); returns `Turn`.*
 
 - Gets the `Machine` service (as `machine`).
 - Gets the `Model` service (as `model`).
-- Computes `refused` as `[]`.
+- Sets `refused` to `[]`.
 - Runs `deliver()`.
 - Runs `observe()`.
 - Runs `machine.send({ type: said }, sentBy("Person"))`.

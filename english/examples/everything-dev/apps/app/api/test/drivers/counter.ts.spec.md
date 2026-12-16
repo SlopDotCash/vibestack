@@ -27,7 +27,7 @@ Calls `Layer.sync(TraceScope, () => { const prefix = `t${++traceSeq}`; const ser
 
 ### `authForRole(by)`
 
-*Returns `PluginAuthContext`.*
+*Takes `by`; returns `PluginAuthContext`.*
 
 Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" } }` if `by` is "Admin", returns `{ session: { user: { id: "u-member" }, activeOrganizationRole: "member" } }` if `by` is "Member", and returns `{ session: null }`.
 
@@ -35,19 +35,19 @@ Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" }
 
 ### `receive(key, input, by?)`
 
-*Takes `key: string`; returns `"accepted" | "refused"`; requires `TraceScope`.*
+*Takes `key` (`string`), `input`, and optional `by`; returns `"accepted" | "refused"`; requires `TraceScope`.*
 
 - Gets the `TraceScope` service (as `scope`).
 - Calls `scope.serviceFor(key)` (as `service`).
 - Calls `authForRole(by)` (as `context`).
-- Computes `kind` as `typeof input === "object" && input !== null ? (input as { readonly type?: unknown }…`.
+- Sets `kind` to `typeof input === "object" && input !== null ? (input as { readonly type?: unknown }…`.
 - Runs `Effect.promise(async () => { try { if (kind === "increment") { await service.rpc.increm…`.
 
 *Source: [counter.ts:47–71](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L47-L71)*
 
 ### `observe(key)`
 
-*Takes `key: string`; returns `State`; requires `TraceScope`.*
+*Takes `key` (`string`); returns `State`; requires `TraceScope`.*
 
 - Gets the `TraceScope` service (as `scope`).
 - Runs `Effect.promise(() => scope.serviceFor(key).rpc.get())` (as `state`).

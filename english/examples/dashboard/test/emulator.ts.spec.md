@@ -20,39 +20,39 @@ Returns the result of `createEmulatorServer<ChatEmulatorState>({ createInitial: 
 
 ### `postChatWebhook(origin, handle, text, namespace?)`
 
-*Takes `origin: string`, `handle: string`, `text: string`, `namespace: string`; asynchronously returns `Promise<ChatHttpResponse>`.*
+*Takes `origin` (`string`), `handle` (`string`), `text` (`string`), and optional `namespace` (`string`); asynchronously returns `Promise<ChatHttpResponse>`.*
 
-Awaits `fetch(`${origin}/v1/chat/messages`, { method: "POST", headers: { "content-type": "appli…` (as `res`), calls `res.headers.get("retry-after")` (as `retryAfterHeader`), computes `retryAfter` as `retryAfterHeader ? Number(retryAfterHeader) : undefined`, and returns `{ status: res.status, ...(retryAfter !== undefined && Number.isFinite(retryAfter) ? { ret…`.
+Awaits `fetch(`${origin}/v1/chat/messages`, { method: "POST", headers: { "content-type": "appli…` (as `res`), calls `res.headers.get("retry-after")` (as `retryAfterHeader`), sets `retryAfter` to `Number(retryAfterHeader)` when `retryAfterHeader`, otherwise `undefined`, and returns `{ status: res.status, ...(retryAfter !== undefined && Number.isFinite(retryAfter) ? { ret…`.
 
 *Source: [emulator.ts:69–90](../../../../examples/dashboard/test/emulator.ts#L69-L90)*
 
 ### `armChatFault(origin, fault)`
 
-*Takes `origin: string`, `fault: FaultRuleInput`.*
+*Takes `origin` (`string`) and `fault` (`FaultRuleInput`).*
 
 Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 
 *Source: [emulator.ts:92–94](../../../../examples/dashboard/test/emulator.ts#L92-L94)*
 
-### `listChatControlRequests(origin, query)`
+### `listChatControlRequests(origin, query?)`
 
-*Takes `origin: string`, `query: string`; asynchronously returns `Promise<readonly RecordedRequest[]>`.*
+*Takes `origin` (`string`) and optional `query` (`string`); asynchronously returns `Promise<readonly RecordedRequest[]>`.*
 
-- Computes `search` as `new URLSearchParams(query)`.
-- Computes `namespace` as `search.get("namespace") ?? undefined`.
-- Computes `pathFilter` as `search.get("path") ?? undefined`.
-- Computes `methodFilter` as `search.get("method") ?? undefined`.
+- Sets `search` to `new URLSearchParams(query)`.
+- Sets `namespace` to `search.get("namespace") ?? undefined`.
+- Sets `pathFilter` to `search.get("path") ?? undefined`.
+- Sets `methodFilter` to `search.get("method") ?? undefined`.
 - Returns the result of `createEmulatorControlClient(origin).requests({ ...(pathFilter ? { path: pathFilter } : …`.
 
 *Source: [emulator.ts:96–109](../../../../examples/dashboard/test/emulator.ts#L96-L109)*
 
 ### `listPostedChatMessages(origin, namespace?)`
 
-*Takes `origin: string`, `namespace: string`; asynchronously returns `Promise<readonly PostedChatMessage[]>`.*
+*Takes `origin` (`string`) and optional `namespace` (`string`); asynchronously returns `Promise<readonly PostedChatMessage[]>`.*
 
 - Awaits `fetch(`${origin}/v1/chat/messages`, { headers: namespace ? { "x-vibestack-namespace": n…` (as `res`).
 - Awaits `res.json()` (as `payload`).
-- Computes `messages` as `asRecord(payload)?.messages`.
+- Sets `messages` to `asRecord(payload)?.messages`.
 - Throws `Error` if `res.status` is not `200` or `!Array.isArray(messages)`.
 - Returns `messages`.
 

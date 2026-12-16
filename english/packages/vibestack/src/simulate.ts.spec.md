@@ -15,20 +15,20 @@
 
 ### `lookupFor(model)`
 
-*Takes `model: Model`; returns `ModelLookup`.*
+*Takes `model` (`Model`); returns `ModelLookup`.*
 
 - Calls `modelLookups.get(model)` (as `found`).
 - **If** `found` is missing or false:
-  - Computes `transitions` as `new Map(model.transitions.map((t) => [t.name, t]))`.
-  - Computes `evals` as `new Map<string, Model["evals"][number]>()`.
-  - Computes `evalsByName` as `new Map<string, Model["evals"][number]>()`.
-  - Computes `refusalEvals` as `new Map<string, Model["evals"][number]>()`.
-  - **For const v of model.evals:**
+  - Sets `transitions` to `new Map(model.transitions.map((t) => [t.name, t]))`.
+  - Sets `evals` to `new Map<string, Model["evals"][number]>()`.
+  - Sets `evalsByName` to `new Map<string, Model["evals"][number]>()`.
+  - Sets `refusalEvals` to `new Map<string, Model["evals"][number]>()`.
+  - **For each `v` in `model.evals`:**
     - Updates `Stores ``eval_${v.name}`` → `v` in `evals``.
     - Saves `positiveGuardEvaluation(v.name)` in `evals`.
     - Saves `v.name` in `evalsByName`.
     - Saves `refusalEvaluation(v.name)` in `refusalEvals`.
-  - Computes `laws` as `new Map(model.laws.map((l) => [l.name, l]))`.
+  - Sets `laws` to `new Map(model.laws.map((l) => [l.name, l]))`.
   - Saves `model` in `modelLookups`.
 - Returns `found`.
 
@@ -36,7 +36,7 @@
 
 ### `stringify(value)`
 
-*Returns `string`.*
+*Takes `value`; returns `string`.*
 
 Returns the result of `JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v))`.
 
@@ -46,19 +46,19 @@ Returns the result of `JSON.stringify(value, (_k, v) => (typeof v === "bigint" ?
 
 A simulated trace; with opaque functions, from the step that settled their tables (gen/harness.ts), and empty if none did.
 
-*Takes `parsed: { states: any[] }`, `model: Model`, `witness: boolean`, `refusal: boolean`; returns `Step[]`.*
+*Takes `parsed` (`{ states: any[] }`), `model` (`Model`), `witness` (`boolean`), and `refusal` (`boolean`); returns `Step[]`.*
 
 - Calls `parsed.states.filter((st: any) => !model.opaques.length || st.settled)` (as `states`).
 - Calls `lookupFor(model)` (as `{ transitions, evals, refusalEvals, law…`).
-- Computes `read` as `(type: any, raw: any) => { const decoded = model.decode(type, raw); return model.ho…`.
-- Computes `picked` as `(st: any, ps: { name: string; type: any }[]) => { const out: Record<string, unknown…`.
+- Sets `read` to `(type: any, raw: any) => { const decoded = model.decode(type, raw); return model.ho…`.
+- Sets `picked` to `(st: any, ps: { name: string; type: any }[]) => { const out: Record<string, unknown…`.
 - Returns the result of `states.map((st: any, i: number): Step => { const action: string = st["mbt::actionTaken"…`.
 
 *Source: [simulate.ts:76–111](../../../../packages/vibestack/src/simulate.ts#L76-L111)*
 
 ### `readTrace(itf, model, witness, refusal)`
 
-*Takes `itf: string`, `model: Model`, `witness: boolean`, `refusal: boolean`; returns `Step[]`.*
+*Takes `itf` (`string`), `model` (`Model`), `witness` (`boolean`), and `refusal` (`boolean`); returns `Step[]`.*
 
 Returns the result of `readTraceObject(JSON.parse(itf), model, witness, refusal)` — A simulated trace; with opaque functions, from the step that settled their tables (gen/harness.ts), and empty if none did.
 
@@ -68,14 +68,14 @@ Returns the result of `readTraceObject(JSON.parse(itf), model, witness, refusal)
 
 Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain.
 
-*Takes `trace: Step[]`.*
+*Takes `domain` and `trace` (`Step[]`).*
 
-- Computes `tables` as `trace[0]?.tables`.
+- Sets `tables` to `trace[0]?.tables`.
 - Returns `domain` if `tables` is missing or false.
-- **For const [name, { rows, otherwise }] of Object.entries(tables):**
+- **For each `[name, { rows, otherwise }]` in `Object.entries(tables)`:**
   - **If** `rows` is non-empty and `rows.every(([k]) => k.length === 1 && (k[0] === null || typeof k[0] !== "object"))`:
-    - Computes `lookup` as `new Map<unknown, unknown>()`.
-    - **For const [k, v] of rows:**
+    - Sets `lookup` to `new Map<unknown, unknown>()`.
+    - **For each `[k, v]` in `rows`:**
       - If `lookup` does not contain `k[0]`, saves `k[0]` in `lookup`.
     - Updates `domain.opaque[name] = (arg: unknown) => (lookup.has(arg) ? lookup.get(arg) : othe…`.
   - **Otherwise:**
@@ -88,7 +88,7 @@ Make the generated code's opaque functions answer as the trace's tables do (`opa
 
 The simulator's seed, derived from what is simulated, so that the same harness always gives the same traces and a counterexample can be had again; the fixed test profile gives nightly runs another seed.
 
-*Takes `seed: number`, `what: string[]`; returns `string`.*
+*Takes `seed` (`number`) and `what` (`string[]`); returns `string`.*
 
 Returns the result of `String(parseInt(digest([String(seed), ...what].join("\0")).slice(0, 12), 16))`.
 
@@ -96,7 +96,7 @@ Returns the result of `String(parseInt(digest([String(seed), ...what].join("\0")
 
 ### `simulating(root, go)`
 
-*Takes `root: string`, `go: () => Promise<T>`; asynchronously returns `Promise<T>`.*
+*Takes `root` (`string`) and `go` (`() => Promise<T>`); asynchronously returns `Promise<T>`.*
 
 - If `evaluatorForCheck(root)`, returns the result of `go()`.
 - **If** `firstRun`:
@@ -112,17 +112,17 @@ Returns the result of `String(parseInt(digest([String(seed), ...what].join("\0")
 
 What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions.
 
-*Takes `spec: Spec`, `specs: Spec[]`, `model: Model`, `witness: { harness: string }`; returns `Record<string, Input>`.*
+*Takes `spec` (`Spec`), `specs` (`Spec[]`), `model` (`Model`), and optional `witness` (`{ harness: string }`); returns `Record<string, Input>`.*
 
-Computes `sim` as `model.opaques.length ? simulated(spec.qnt, model.opaques) : undefined`, computes `file` as `witness ? witnessFile(model.name) : `${model.name}.run.qnt``, computes `text` as `witness?.harness ?? model.harness`, and returns `{ ...modules(spec, specs), [file]: { text, key: text }, ...(sim ? { [`${model.name}.sim.q…`.
+Sets `sim` to `simulated(spec.qnt, model.opaques)` when `model.opaques.length`, otherwise `undefined`, sets `file` to `witnessFile(model.name)` when `witness`, otherwise ``${model.name}.run.qnt``, sets `text` to `witness?.harness ?? model.harness`, and returns `{ ...modules(spec, specs), [file]: { text, key: text }, ...(sim ? { [`${model.name}.sim.q…`.
 
 *Source: [simulate.ts:159–164](../../../../packages/vibestack/src/simulate.ts#L159-L164)*
 
 ### `ordinaryModelInput(spec, model)`
 
-*Takes `spec: Spec`, `model: Model`; asynchronously returns `Promise<Input | undefined>`.*
+*Takes `spec` (`Spec`) and `model` (`Model`); asynchronously returns `Promise<Input | undefined>`.*
 
-- Computes `guides` as `model.guideNames`.
+- Sets `guides` to `model.guideNames`.
 - Returns if `guides.length` is missing or false or `model.opaques.length`.
 - Returns if `guides.some((name) => model.harness.includes(name) || model.guardHarness.includes(name))`.
 - Awaits `import("./witness-source.ts")` (as `{ ordinarySource }`).
@@ -133,55 +133,55 @@ Computes `sim` as `model.opaques.length ? simulated(spec.qnt, model.opaques) : u
 
 ### `compiled(harness)`
 
-*Takes `harness: Harness`; returns `Promise<CompiledParts | undefined>`.*
+*Takes `harness` (`Harness`); returns `Promise<CompiledParts | undefined>`.*
 
-- Computes `{ memory, model, files, main = `${model…` as `harness`.
-- Computes `key` as `harness.compileKey ?? harness`.
+- Sets `{ memory, model, files, main = `${model…` to `harness`.
+- Sets `key` to `harness.compileKey ?? harness`.
 - Calls `compilations.get(key)` (as `parts`).
 - If `parts` is missing or false, saves `key` in `compilations`.
 - Returns `parts`.
 
 *Source: [simulate.ts:181–203](../../../../packages/vibestack/src/simulate.ts#L181-L203)*
 
-### `simulate(harness, invariant, traces, samples, step, split, steps, seed, sampleLimit)`
+### `simulate(harness, invariant, traces, samples, step?, split?, steps?, seed?, sampleLimit?)`
 
 Simulate the harness until `invariant` breaks; returns the traces Quint wrote, and the command that runs the same simulation again. Each run gives Quint's evaluator the compiled harness and writes the traces `quint run` writes for the same arguments; a run that ends with no answer that way is run by `quint run` itself, which says why. One run uses one core, so with `split` a large budget is split among up to four runs of a single thread, each with a seed of its own; how it is split depends only on the budget, so the same harness always gives the same traces. When a run breaks the invariant, the command is the one for that run. A run that ran is in gen/traces until the next check; one remembered (action.ts) is not.
 
-*Takes `harness: Harness`, `invariant: string`, `traces: number`, `samples: number`, `step: string`, `split: boolean`, `steps: number`, `seed: number`, `sampleLimit: number`; asynchronously returns `Promise<{ broken: boolean; traces: Step[][]; again: string; }>`.*
+*Takes `harness` (`Harness`), `invariant` (`string`), `traces` (`number`), `samples` (`number`), optional `step` (`string`), optional `split` (`boolean`), optional `steps` (`number`), optional `seed` (`number`), and optional `sampleLimit` (`number`); asynchronously returns `Promise<{ broken: boolean; traces: Step[][]; again: string; }>`.*
 
-- Computes `{ memory, model, files, main = `${model…` as `harness`.
-- Computes `dir` as ``${SIMULATIONS}/${model.name}.${invariant}.${step}``.
-- Computes `witness` as `main === witnessFile(model.name)`.
-- Computes `refusal` as `main === refusalFile(model.name)`.
+- Sets `{ memory, model, files, main = `${model…` to `harness`.
+- Sets `dir` to ``${SIMULATIONS}/${model.name}.${invariant}.${step}``.
+- Sets `witness` to `main === witnessFile(model.name)`.
+- Sets `refusal` to `main === refusalFile(model.name)`.
 - Awaits `compiled(harness)` (as `parts`).
-- Computes `needed` as `[TABLE, ...["init", step, invariant].map(compiledAs)]`.
-- Computes `resolved` as `parts && needed.map((f) => [f, parts.get(f)] as const)`.
-- Computes `direct` as `resolved && resolved.every(([, input]) => input !== undefined) ? Object.fromEntries…`.
-- Computes `shards` as `!split ? 1 : Math.max(1, Math.min(MAX_SHARDS, Math.floor(samples / SHARD_SAMPLES)))`.
-- Computes `found` as `shards > 1 && traces === 1 ? new AbortController() : undefined`.
-- Computes `shardMemory` as `found ? { ...memory, actionSignal: memory.actionSignal ? AbortSignal.any([memory.ac…`.
+- Sets `needed` to `[TABLE, ...["init", step, invariant].map(compiledAs)]`.
+- Sets `resolved` to `parts && needed.map((f) => [f, parts.get(f)] as const)`.
+- Sets `direct` to `resolved && resolved.every(([, input]) => input !== undefined) ? Object.fromEntries…`.
+- Sets `shards` to `1` when `split` is missing or false, otherwise `Math.max(1, Math.min(MAX_SHARDS, Math.floor(samples / SHARD_SAMPLES)))`.
+- Sets `found` to `new AbortController()` when `shards` exceeds `1` and `traces` is `1`, otherwise `undefined`.
+- Sets `shardMemory` to `found ? { ...memory, actionSignal: memory.actionSignal ? AbortSignal.any([memory.ac…`.
 - Calls `Array.from({ length: shards }, async (_, k) => { const derivedSeed = seedFor(seed, file…` (as `runs`).
 - Awaits `allDone(runs)` (as `done`).
 - Returns `{ broken: done.some((d) => d.broken), traces: done.flatMap((d) => d.traces), again: (done…`.
 
 *Source: [simulate.ts:214–266](../../../../packages/vibestack/src/simulate.ts#L214-L266)*
 
-### `search(harness, invariant, step, depths, samples, seed)`
+### `search(harness, invariant, step?, depths?, samples?, seed?)`
 
 Look for a state that breaks `invariant`, which is how a goal is shown reachable: in longer traces while none is found, fewer of them as they lengthen, so each depth costs about as many events as `samples` traces of the first.
 
-*Takes `harness: Harness`, `invariant: string`, `step: string`, `depths: number[]`, `samples: number`, `seed: number`; asynchronously returns `Promise<{ broken: boolean; traces: Step[][]; again: string; }>`.*
+*Takes `harness` (`Harness`), `invariant` (`string`), optional `step` (`string`), optional `depths` (`number[]`), optional `samples` (`number`), and optional `seed` (`number`); asynchronously returns `Promise<{ broken: boolean; traces: Step[][]; again: string; }>`.*
 
 - Calls `depths.map((steps) => ({ steps, budget: Math.ceil(samples * STEPS / steps) }))` (as `searches`).
 - **If** `searches.length` exceeds `1`:
-  - **For const { steps, budget } of searches:**
-    - If `budget` is at most `WITNESS_PREFLIGHT_SAMPLES`, reads `continue;`.
+  - **For each `{ steps, budget }` in `searches`:**
+    - If `budget` is at most `WITNESS_PREFLIGHT_SAMPLES`, skips to the next iteration.
     - Awaits `simulate(harness, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAM…` — Simulate the harness until `invariant` breaks; returns the traces Quint wrote, and the command that runs the same simulation again. Each run gives Quint's evaluator the compiled harness and writes the traces `quint run` writes for the same arguments; a run that ends with no answer that way is run by `quint run` itself, which says why. One run uses one core, so with `split` a large budget is split among up to four runs of a single thread, each with a seed of its own; how it is split depends only on the budget, so the same harness always gives the same traces. When a run breaks the invariant, the command is the one for that run. A run that ran is in gen/traces until the next check; one remembered (action.ts) is not. (as `run`).
     - Returns `run` if `run.broken`.
-- Computes `splitSearch` as `process.env.VIBESTACK_SPLIT_SEARCH === "1"`.
-- Computes `run` as `undefined`.
-- **For const { steps, budget } of searches:**
-  - If `(run = await simulate(harness, invariant, 1, budget, step, splitSearch, steps, seed)).broken`, reads `break;`.
+- Sets `splitSearch` to `process.env.VIBESTACK_SPLIT_SEARCH === "1"`.
+- Sets `run` to `undefined`.
+- **For each `{ steps, budget }` in `searches`:**
+  - If `(run = await simulate(harness, invariant, 1, budget, step, splitSearch, steps, seed)).broken`, exits the loop.
 - Returns `run`.
 
 *Source: [simulate.ts:272–285](../../../../packages/vibestack/src/simulate.ts#L272-L285)*
@@ -190,18 +190,18 @@ Look for a state that breaks `invariant`, which is how a goal is shown reachable
 
 Replay one Quint trace through the TypeScript domain; throws at the first difference. With the model, sets are compared whatever their order and every definition the simulator evaluated is evaluated here too.
 
-*Takes `trace: Step[]`, `model: Model`.*
+*Takes `domain`, `trace` (`Step[]`), and optional `model` (`Model`).*
 
-- Computes `differ` as `(what: string) => new Error(`TypeScript and Quint disagree ${what}`)`.
-- Computes `canon` as `(type: any, value: unknown) => (model ? model.canon(type, value) : value)`.
-- Computes `evalsByName` as `model ? lookupFor(model).evalsByName : undefined`.
+- Sets `differ` to `(what: string) => new Error(`TypeScript and Quint disagree ${what}`)`.
+- Sets `canon` to `(type: any, value: unknown) => (model ? model.canon(type, value) : value)`.
+- Sets `evalsByName` to `lookupFor(model).evalsByName` when `model`, otherwise `undefined`.
 - Calls `standIn(domain, trace)` — Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain..
-- Computes `s` as `domain.initial`.
-- Computes `before` as `s`.
-- Computes `emitted` as `[]`.
-- **For const { event, evaluated, law, stat… of trace:**
+- Sets `s` to `domain.initial`.
+- Sets `before` to `s`.
+- Sets `emitted` to `[]`.
+- **For each `{ event, evaluated, law, stat…` in `trace`:**
   - **If** `event`:
-    - Computes `{ [SENDER]: by, ...carried }` as `event`.
+    - Sets `{ [SENDER]: by, ...carried }` to `event`.
     - Throws `differ(`on whether ${stringify(event)} is allowed in ${stringify(s)}`)` if `!domain.enabled(s, carried, by)`.
     - Calls `domain.step(s, carried, by)` (as `next`).
     - Updates `[before, s, emitted] = model?.output ? [s, next.state, next.out] : [s, next, []]`.
@@ -222,21 +222,21 @@ Replay one Quint trace through the TypeScript domain; throws at the first differ
 
 The first rule a trace breaks, in the spec's words, and how many steps it took; undefined if it breaks none.
 
-*Takes `model: Model`, `trace: Step[]`, `cite: (def: string) => string`; returns `{ why: string; steps: number; } | undefined`.*
+*Takes `domain`, `model` (`Model`), `trace` (`Step[]`), and `cite` (`(def: string) => string`); returns `{ why: string; steps: number; } | undefined`.*
 
 - Calls `standIn(domain, trace)` — Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain..
-- Computes `before` as `undefined`.
-- **For const [i, { event, law, evaluated, … of trace.entries():**
-  - Computes `found` as `(why: string) => ({ why, steps: i + 1 })`.
+- Sets `before` to `undefined`.
+- **For each `[i, { event, law, evaluated, …` in `trace.entries()`:**
+  - Sets `found` to `(why: string) => ({ why, steps: i + 1 })`.
   - If `law` and `lawsHold` is `false`, returns the result of `found(`the law ${cite(law.name)} is false for ${stringify(law.args)}`)`.
   - If `evaluated?.result` is `false` and `lawsHold` is `false` and `model.laws.some((l) => l.name === evaluated.name)`, returns the result of `found(`the law ${cite(evaluated.name)} is false in state ${stringify(state)} with sampl…`.
   - Calls `model.always.filter((a) => !domain[a](state)).map(cite)` (as `always`).
   - If `always.length`, returns the result of `found(`a reachable state breaks ${always.join(", ")}`)`.
   - **If** `refined` is `false`:
-    - Computes `{ fn, of }` as `model.refines`.
-    - Computes `u` as `event && of.transitions.find((u) => u.name === event.type)`.
+    - Sets `{ fn, of }` to `model.refines`.
+    - Sets `u` to `event && of.transitions.find((u) => u.name === event.type)`.
     - Returns the result of `found(!event ? `${cite(fn)} does not map the initial state onto ${of.alias}::initial` :…`.
-  - Computes `steps` as `event ? model.steps.filter((r) => !domain[r.name](before, ...(r.via ? [event.type] …`.
+  - Sets `steps` to `event ? model.steps.filter((r) => !domain[r.name](before, ...(r.via ? [event.type] …`.
   - If `steps.length`, returns the result of `found(`a step breaks ${steps.join(", ")}`)`.
   - Updates `before = state`.
 
@@ -246,67 +246,67 @@ The first rule a trace breaks, in the spec's words, and how many steps it took; 
 
 The shortest fair run in a trace that breaks a `leadsTo` rule, and how many loops the trace holds. A run is a lasso: the trace up to state `end`, then for ever either nothing (`loop === end`), which is fair if that state allows no fair event, or the states from `loop` to `end`, equal at both ends, again and again, which is fair if it takes every weakly fair event that each of its states allows and every strongly fair one that any allows. It breaks the rule if some state `from` on it is followed by none, itself included, that the rule relates it to. A rule with a bound (`within_<rule>`) is also broken by a trace in which that many events follow `from` and neither it nor any state they reach is related to it; then `loop === end` is the state the last of them reaches, and `within` the bound.
 
-*Takes `model: Model`, `trace: Step[]`; returns `{ broken?: { rule: string; from: number; loop: number; end: number; within?: number; }; loops: number; }`.*
+*Takes `domain`, `model` (`Model`), and `trace` (`Step[]`); returns `{ broken?: { rule: string; from: number; loop: number; end: number; within?: number; }; loops: number; }`.*
 
 - Calls `standIn(domain, trace)` — Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain..
 - Calls `trace.map((s) => stringify(s.state))` (as `keys`).
-- Computes `byRule` as `new Map(model.leadsTo.map((rule) => [rule, new Map<number, boolean>()]))`.
-- Computes `relates` as `(rule: string, i: number, j: number) => { const memo = byRule.get(rule)!; const at …`.
+- Sets `byRule` to `new Map(model.leadsTo.map((rule) => [rule, new Map<number, boolean>()]))`.
+- Sets `relates` to `(rule: string, i: number, j: number) => { const memo = byRule.get(rule)!; const at …`.
 - Calls `trace.map((s) => new Set(s.fair ?? []))` (as `allowedSets`).
-- Computes `fairEntries` as `[...model.fair]`.
-- Computes `fair` as `(loop: number, end: number) => { if (!fairEntries.length) return true; const taken …`.
-- **For const [rule, within] of model.within:**
+- Sets `fairEntries` to `[...model.fair]`.
+- Sets `fair` to `(loop: number, end: number) => { if (!fairEntries.length) return true; const taken …`.
+- **For each `[rule, within]` in `model.within`:**
   - **For let from = 0; from < trace.length; from++:**
     - **For let end = from, taken = 0; end < trace.length && !relate…; end++:**
       - Returns `{ broken: { rule, from, loop: end, end, within }, loops: 0 }` if `end` exceeds `from` and `trace[end].event` and `++taken` is `within`.
-- Computes `loops` as `0`.
-- Computes `seenStates` as `new Map<string, number[]>()`.
+- Sets `loops` to `0`.
+- Sets `seenStates` to `new Map<string, number[]>()`.
 - Calls `model.leadsTo.map(() => new Int32Array(trace.length).fill(-1))` (as `lastRelates`).
 - Calls `model.leadsTo.map(() => new Int32Array(trace.length).fill(-1))` (as `scannedTo`).
 - **For let end = 0; end < trace.length; end++:**
   - Calls `seenStates.get(keys[end])` (as `prior`).
-  - Computes `candidates` as `prior ? [...prior, end] : [end]`.
+  - Sets `candidates` to `[...prior, end]` when `prior`, otherwise `[end]`.
   - **If** `prior`:
-    - Calls `prior.push(end)`.
+    - Appends `end` to `prior`.
   - **Otherwise:**
     - Saves `keys[end]` in `seenStates`.
-  - **For const loop of candidates:**
+  - **For each `loop` in `candidates`:**
     - If `loop` is below `end`, increments `loops`.
-    - If `!fair(loop, end)`, reads `continue;`.
+    - If `!fair(loop, end)`, skips to the next iteration.
     - **For let r = 0; r < model.leadsTo.length; r++:**
-      - Computes `rule` as `model.leadsTo[r]`.
-      - Computes `last` as `lastRelates[r]`.
-      - Computes `scanned` as `scannedTo[r]`.
+      - Sets `rule` to `model.leadsTo[r]`.
+      - Sets `last` to `lastRelates[r]`.
+      - Sets `scanned` to `scannedTo[r]`.
       - **For let from = 0; from <= end; from++:**
-        - Computes `minJ` as `from < loop ? from : loop`.
-        - If `last[from]` is at least `minJ`, reads `continue;`.
-        - Computes `prevScanned` as `scanned[from]`.
+        - Sets `minJ` to `from` when `from` is below `loop`, otherwise `loop`.
+        - If `last[from]` is at least `minJ`, skips to the next iteration.
+        - Sets `prevScanned` to `scanned[from]`.
         - **If** `prevScanned` is below `end`:
           - **For let j = end; j > prevScanned; j--:**
             - **If** `relates(rule, from, j)`:
               - Updates `last[from] = j`.
-              - Reads `break;`.
+              - Exits the loop.
           - Updates `scanned[from] = end`.
         - Returns `{ broken: { rule, from, loop, end }, loops }` if `last[from]` is below `minJ`.
 - Returns `{ loops }`.
 
 *Source: [simulate.ts:353–421](../../../../packages/vibestack/src/simulate.ts#L353-L421)*
 
-### `changes(a, b, at)`
+### `changes(a, b, at?)`
 
 What differs between two values, as `path = value` for each part that changed. Records and maps are compared entry by entry; a variant whose tag changed, a list or a scalar is shown whole.
 
-*Takes `at: string`; returns `string[]`.*
+*Takes `a`, `b`, and optional `at` (`string`); returns `string[]`.*
 
 Returns `isDeepStrictEqual(a, b) ? [] : b === undefined ? [`${at} removed`] : [a, b].every((x) => …`.
 
 *Source: [simulate.ts:427–432](../../../../packages/vibestack/src/simulate.ts#L427-L432)*
 
-### `showTrace(trace, marks)`
+### `showTrace(trace, marks?)`
 
 A trace as the initial state, then each event with only what it changed, and what it output if anything, with `marks` on the steps they name. A step not shown leaves the state as it was, so its mark goes on the last one shown before it.
 
-*Takes `trace: Step[]`, `marks: [number, string][]`; returns `string`.*
+*Takes `trace` (`Step[]`) and optional `marks` (`[number, string][]`); returns `string`.*
 
 Returns the result of `trace.map((s, at) => ({ ...s, at })).filter((s) => s.at === 0 || s.event || s.lawsHold …`.
 
@@ -314,28 +314,28 @@ Returns the result of `trace.map((s, at) => ({ ...s, at })).filter((s) => s.at =
 
 ### `opaqueTraceKey(value)`
 
-*Returns `string`.*
+*Takes `value`; returns `string`.*
 
 Returns the result of `JSON.stringify(encodeCachedValue(value))`.
 
 *Source: [simulate.ts:463](../../../../packages/vibestack/src/simulate.ts#L463)*
 
-### `selectOpaqueReplayTraces(traces, maxTraces)`
+### `selectOpaqueReplayTraces(traces, maxTraces?)`
 
-*Takes `traces: readonly Step[][]`, `maxTraces: number`; returns `OpaqueReplayTrace[]`.*
+*Takes `traces` (`readonly Step[][]`) and optional `maxTraces` (`number`); returns `OpaqueReplayTrace[]`.*
 
 - Calls `traces .filter((trace) => Boolean(trace[0]?.tables)) .map((trace) => ({ tables: trace[0…` (as `candidates`).
 - Calls `candidates.filter((c) => c.events.length > 0)` (as `nonEmpty`).
-- Computes `chosen` as `nonEmpty.length > 0 ? nonEmpty : candidates.slice(0, 1)`.
-- Computes `byTransition` as `new Map<string, OpaqueReplayTrace>()`.
-- **For const candidate of chosen:**
+- Sets `chosen` to `nonEmpty` when `nonEmpty` is non-empty, otherwise `candidates.slice(0, 1)`.
+- Sets `byTransition` to `new Map<string, OpaqueReplayTrace>()`.
+- **For each `candidate` in `chosen`:**
   - **For let i = 0; i < candidate.events.length; i++:**
-    - Computes `type` as `candidate.events[i]!.type`.
+    - Sets `type` to `candidate.events[i]!.type`.
     - Calls `byTransition.get(type)` (as `existing`).
     - If `existing` is missing or false or `i + 1` is below `existing.events.length`, saves `type` in `byTransition`.
-- Computes `kept` as `new Map<string, OpaqueReplayTrace>()`.
-- **For const item of [...byTransition.values(), ...chosen]:**
-  - If `kept.size` is at least `maxTraces`, reads `break;`.
+- Sets `kept` to `new Map<string, OpaqueReplayTrace>()`.
+- **For each `item` in `[...byTransition.values(), ...chosen]`:**
+  - If `kept.size` is at least `maxTraces`, exits the loop.
   - Saves `opaqueTraceKey(item)` in `kept`.
 - Returns `[...kept.values()]`.
 
@@ -343,14 +343,14 @@ Returns the result of `JSON.stringify(encodeCachedValue(value))`.
 
 ### `witnessedIn(traces, goals)`
 
-*Takes `traces: Step[][]`, `goals: string[]`; returns `Map<string, Step[]>`.*
+*Takes `traces` (`Step[][]`) and `goals` (`string[]`); returns `Map<string, Step[]>`.*
 
-- Computes `pending` as `new Set(goals)`.
-- Computes `found` as `new Map<string, Step[]>()`.
+- Sets `pending` to `new Set(goals)`.
+- Sets `found` to `new Map<string, Step[]>()`.
 - Returns `found` if `pending.size` is missing or false.
-- **For const trace of traces:**
-  - **For const [index, { evaluated }] of trace.entries():**
-    - If `evaluated?.result` is not `true` or `pending` does not contain `evaluated.name`, reads `continue;`.
+- **For each `trace` in `traces`:**
+  - **For each `[index, { evaluated }]` in `trace.entries()`:**
+    - If `evaluated?.result` is not `true` or `pending` does not contain `evaluated.name`, skips to the next iteration.
     - Calls `found.get(evaluated.name)` (as `earlier`).
     - If `earlier` is missing or false or `earlier.length` exceeds `index + 1`, saves `evaluated.name` in `found`.
 - Returns `found`.
@@ -359,9 +359,9 @@ Returns the result of `JSON.stringify(encodeCachedValue(value))`.
 
 ### `inTurn(go)`
 
-*Takes `go: (waited: boolean) => Promise<T>`; asynchronously returns `Promise<T>`.*
+*Takes `go` (`(waited: boolean) => Promise<T>`); asynchronously returns `Promise<T>`.*
 
-- Computes `waited` as `specsSimulating >= SPECS_AT_ONCE`.
+- Sets `waited` to `specsSimulating >= SPECS_AT_ONCE`.
 - **If** `waited` is missing or false:
   - Increments `specsSimulating`.
 - **Otherwise:**
@@ -381,26 +381,26 @@ Returns the result of `JSON.stringify(encodeCachedValue(value))`.
 
 Simulate one spec and replay its traces through `domain`, its generated module. A spec is not simulated again while what Quint reads is unchanged, and its results are not said again while its rules keep their names and the definitions they held: the seed is part of what is simulated, so a failure comes back the same. A result cites a rule at the line it is on now, so prose that moves the rules simulates nothing again. Only a simulator that could not run is tried again.
 
-*Takes `memory: Memory`, `harness: Harness`, `guided: Harness | undefined`, `runMain: () => ReturnType<typeof simulate>`, `startAux: (targetHarness: Harness, targetGuided: Harness …`, `isBroken: (run: Awaited<ReturnType<typeof simulate>>) => …`; asynchronously returns `Promise<{ sim: Awaited<ReturnType<typeof simulate>>; probe?: Awaited<ReturnType<typeof simulate>>; searches?: Awaited<ReturnType<typeof simulate>>[]; }>`.*
+*Takes `memory` (`Memory`), `harness` (`Harness`), `guided` (`Harness | undefined`), `runMain` (`() => ReturnType<typeof simulate>`), `startAux` (`(targetHarness: Harness, targetGuided: Harness | undefined)…`), and `isBroken` (`(run: Awaited<ReturnType<typeof simulate>>) => boolean`); asynchronously returns `Promise<{ sim: Awaited<ReturnType<typeof simulate>>; probe?: Awaited<ReturnType<typeof simulate>>; searches?: Awaited<ReturnType<typeof simulate>>[]; }>`.*
 
-- Computes `overlapAux` as `process.env.VIBESTACK_OVERLAP_AUX === "1" || memory.fresh`.
+- Sets `overlapAux` to `process.env.VIBESTACK_OVERLAP_AUX === "1" || memory.fresh`.
 - **If** `overlapAux` is missing or false or `!evaluatorForCheck(memory.root)`:
   - Awaits `runMain()` (as `sim`).
   - Returns `{ sim }` if `isBroken(sim)`.
   - Awaits `allDone(startAux(harness, guided))` (as `[probe, ...searches]`).
   - Returns `{ sim, probe, searches }`.
-- Computes `auxAbort` as `new AbortController()`.
-- Computes `auxSignal` as `memory.actionSignal ? AbortSignal.any([memory.actionSignal, auxAbort.signal]) : aux…`.
-- Computes `auxMemory` as `{ ...memory, actionSignal: auxSignal }`.
-- Computes `compileKey` as `harness.compileKey ?? harness`.
-- Computes `guidedKey` as `guided ? (guided.compileKey ?? guided) : undefined`.
+- Sets `auxAbort` to `new AbortController()`.
+- Sets `auxSignal` to `AbortSignal.any([memory.actionSignal, auxAbort.signal])` when `memory.actionSignal`, otherwise `aux…`.
+- Sets `auxMemory` to `{ ...memory, actionSignal: auxSignal }`.
+- Sets `compileKey` to `harness.compileKey ?? harness`.
+- Sets `guidedKey` to `(guided.compileKey ?? guided)` when `guided`, otherwise `undefined`.
 - Reads `void compiled(harness).catch(() => {})`.
 - Calls `runMain()` (as `simPromise`).
 - Calls `startAux( { ...harness, compileKey, memory: auxMemory }, guided ? { ...guided, compileK…` (as `auxPromises`).
-- **For const p of auxPromises:**
+- **For each `p` in `auxPromises`:**
   - Reads `void p.catch(() => {})`.
 - **Tries the following:**
-  - Computes `sim` as `simPromise`.
+  - Sets `sim` to `simPromise`.
   - **If** `isBroken(sim)`:
     - Calls `auxAbort.abort()`.
     - Runs `auxPromises` concurrently and collects every outcome.
@@ -414,28 +414,28 @@ Simulate one spec and replay its traces through `domain`, its generated module. 
 
 *Source: [simulate.ts:527–568](../../../../packages/vibestack/src/simulate.ts#L527-L568)*
 
-### `simulation(memory, spec, specs, model, domainOrLoad, seed, retainQuint)`
+### `simulation(memory, spec, specs, model, domainOrLoad, seed, retainQuint?)`
 
-*Takes `memory: Memory`, `spec: Spec`, `specs: Spec[]`, `model: Model`, `seed: number`, `retainQuint: boolean`; returns `Promise<Simulation>`.*
+*Takes `memory` (`Memory`), `spec` (`Spec`), `specs` (`Spec[]`), `model` (`Model`), `domainOrLoad`, `seed` (`number`), and optional `retainQuint` (`boolean`); returns `Promise<Simulation>`.*
 
-- Computes `citation` as `(rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)``.
-- Computes `ruleByDef` as `new Map<string, Rule>()`.
-- **For const r of spec.rules:**
-  - **For const d of r.defs:**
+- Sets `citation` to `(rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)``.
+- Sets `ruleByDef` to `new Map<string, Rule>()`.
+- **For each `r` in `spec.rules`:**
+  - **For each `d` in `r.defs`:**
     - If `ruleByDef` does not contain `d`, saves `d` in `ruleByDef`.
-- Computes `cite` as `(def: string) => { const rule = ruleByDef.get(def); return rule ? citation(rule) : …`.
-- Computes `simulationSteps` as `STEPS + Math.max(0, ...model.within.values())`.
+- Sets `cite` to `(def: string) => { const rule = ruleByDef.get(def); return rule ? citation(rule) : …`.
+- Sets `simulationSteps` to `STEPS + Math.max(0, ...model.within.values())`.
 - Calls `harnessFiles(spec, specs, model)` — What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions. (as `files`).
-- Computes `modelFile` as ``${model.name}.qnt``.
-- Computes `guardMain` as ``${model.name}.guard.run.qnt``.
-- Computes `guardInput` as `{ text: model.guardHarness, key: model.guardHarness }`.
-- Computes `reproduceIn` as ``${SIMULATIONS}/${model.name}.ordinary``.
-- Computes `replayCommand` as ``quint run ${reproduceIn}/``.
-- Computes `reusable` as `true`.
-- Computes `ordinary` as `undefined`.
-- Computes `project` as `() => ordinary ??= ordinaryModelInput(spec, model).catch(() => { reusable = false; …`.
-- Computes `key` as `{ ...Object.fromEntries(Object.keys(files).sort().map((f) => [`input ${f}`, files[f…`.
-- Computes `originalTraces` as `undefined`.
+- Sets `modelFile` to ``${model.name}.qnt``.
+- Sets `guardMain` to ``${model.name}.guard.run.qnt``.
+- Sets `guardInput` to `{ text: model.guardHarness, key: model.guardHarness }`.
+- Sets `reproduceIn` to ``${SIMULATIONS}/${model.name}.ordinary``.
+- Sets `replayCommand` to ``quint run ${reproduceIn}/``.
+- Sets `reusable` to `true`.
+- Sets `ordinary` to `undefined`.
+- Sets `project` to `() => ordinary ??= ordinaryModelInput(spec, model).catch(() => { reusable = false; …`.
+- Sets `key` to `{ ...Object.fromEntries(Object.keys(files).sort().map((f) => [`input ${f}`, files[f…`.
+- Sets `originalTraces` to `undefined`.
 - Returns the result of `remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (m…`.
 
 *Source: [simulate.ts:570–833](../../../../packages/vibestack/src/simulate.ts#L570-L833)*

@@ -4,20 +4,20 @@
 
 ## Types & Contracts
 
-- **`ProgressProps`** *(type)* — Omit<ComponentProps<typeof ProgressPrimitive.Root>, "children"> & { /** How much is done, from 0 to `max`; leave out wh… · [Progress.tsx:5–10](../../../../../../template/packages/ui/src/components/Progress.tsx#L5-L10)
+- **`ProgressProps`** *(type)* — Omit<ComponentProps<typeof ProgressPrimitive.Root>, "children"> & { /** How much is done, from 0 to `max`; leave out while the amount is unknown. */ value?: nu… · [Progress.tsx:5–10](../../../../../../template/packages/ui/src/components/Progress.tsx#L5-L10)
 
 ## Behavior
 
-### `Progress({ value, max = 100, className, …)`
+### `Progress(value, max?, className, props)`
 
 A bar for work whose length is known. Name it with `aria-label`.
 
-*Takes `{ value, max = 100, className, …: ProgressProps`.*
+*Accepts props `value`, optional `max`, `className`, and `props`.*
 
-- Computes `validMax` as `Number.isFinite(max) && max > 0`.
-- Computes `safeMax` as `validMax ? max : 100`.
-- Computes `done` as `value == null || !Number.isFinite(value) ? null : validMax ? Math.min(Math.max(valu…`.
-- Computes `ratio` as `done === null || !validMax ? 0 : done / max`.
-- Returns `<ProgressPrimitive.Root value={done} max={safeMax} className={cn("h-2 w-full overflow-hid…`.
+- Sets `validMax` to `Number.isFinite(max) && max > 0`.
+- Sets `safeMax` to `max` when `validMax`, otherwise `100`.
+- Sets `done` to `null` when `value` is null or `value` is not finite, otherwise `validMax ? Math.min(Math.max(valu…`.
+- Sets `ratio` to `0` when `done` is null or `validMax` is missing or false, otherwise `done / max`.
+- Renders a `<ProgressPrimitive.Root>` component, composed of `<ProgressPrimitive.Indicator>`.
 
 *Source: [Progress.tsx:13–27](../../../../../../template/packages/ui/src/components/Progress.tsx#L13-L27)*

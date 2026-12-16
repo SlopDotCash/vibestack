@@ -6,13 +6,13 @@
 
 ### `fingerprint(root, inputs)`
 
-*Takes `root: string`, `inputs: string[]`.*
+*Takes `root` (`string`) and `inputs` (`string[]`).*
 
 - Calls `Object.keys(process.env).filter((name) => /^(VITE_|NODE_|API_URL$|CI$)/.test(name)) .so…` (as `env`).
 - Calls `createHash("sha256").update(JSON.stringify([process.version, process.platform, process.…` (as `hash`).
-- **For const file of fs.globSync([ "package.json", "pnpm-lock.yaml", "…:**
+- **For each `file` in `fs.globSync([ "package.json", "pnpm-lock.yaml", "pnpm-works…`:**
   - Calls `path.join(root, file)` (as `target`).
-  - Computes `digest` as `fs.statSync(target).isDirectory() ? hashAssetDirectory(target).hash : createHash("s…`.
+  - Sets `digest` to `hashAssetDirectory(target).hash` when `fs.statSync(target).isDirectory()`, otherwise `createHash("s…`.
   - Calls `hash.update(JSON.stringify([file, digest]))`.
 - Returns the result of `hash.digest("hex")`.
 
@@ -20,11 +20,11 @@
 
 ### `build(root, name, inputs, outputs, args)`
 
-*Takes `root: string`, `name: string`, `inputs: string[]`, `outputs: string[]`, `args: string[]`.*
+*Takes `root` (`string`), `name` (`string`), `inputs` (`string[]`), `outputs` (`string[]`), and `args` (`string[]`).*
 
 - Calls `path.join(root, ".cache", "build", name)` (as `receipt`).
 - Calls `fingerprint(root, inputs)` (as `before`).
-- Computes `result` as `() => JSON.stringify([before, ...outputs.map((dir) => hashAssetDirectory(path.join(…`.
+- Sets `result` to `() => JSON.stringify([before, ...outputs.map((dir) => hashAssetDirectory(path.join(…`.
 - **If** `fs.existsSync(receipt)`:
   - Tries to returns if `fs.readFileSync(receipt, "utf8")` is `result()`; if that fails, calls `fs.rmSync(receipt, { force: true })`.
 - If `name` is "server", calls `fs.rmSync(path.join(root, ".cache/tsbuildinfo/tsconfig.tsbuildinfo"), { force: true })`.
@@ -38,14 +38,14 @@
 
 ### `prepare(root, mode)`
 
-*Takes `root: string`, `mode: string`.*
+*Takes `root` (`string`) and `mode` (`string`).*
 
 - Calls `buildTokenProject(root)`.
-- Computes `source` as `["src", "gen/*.{ts,vibe,json}"]`.
+- Sets `source` to `["src", "gen/*.{ts,vibe,json}"]`.
 - If `mode` is "test", calls `build(root, "stories", ["src/web"], ["generated/stories"], ["run", "stories"])`.
 - If `mode` is "dev" or `mode` is "start" or `mode` is "build", calls `build(root, "server", [...source, "test"], ["dist/src", "dist/gen", "dist/test"], ["exe…`.
 - **If** `mode` is not "dev":
-  - Computes `dir` as `mode === "test" ? "test-web" : "web"`.
+  - Sets `dir` to `"test-web"` when `mode` is "test", otherwise `"web"`.
   - Calls `build(root, dir, [...source, "tokens.json", "generated/*.css", "vite.config.ts", ".env*…`.
 
 *Source: [assets.ts:46–60](../../../../examples/fullstack/scripts/assets.ts#L46-L60)*

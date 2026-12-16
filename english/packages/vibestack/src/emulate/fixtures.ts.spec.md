@@ -21,21 +21,21 @@
 
 ### `collectTextParts(value, out)`
 
-*Takes `out: string[]`.*
+*Takes `value` and `out` (`string[]`).*
 
 - **If** `value` is a string:
-  - If `value`, calls `out.push(value)`.
+  - If `value`, appends `value` to `out`.
   - Returns.
 - **If** `Array.isArray(value)`:
-  - **For const item of value:**
+  - **For each `item` in `value`:**
     - Calls `collectTextParts(item, out)`.
   - Returns.
 - Calls `asRecord(value)` (as `obj`).
 - Returns if `obj` is missing or false.
-- **For const field of ["text", "content", "prompt", "input", "query", "…:**
+- **For each `field` in `["text", "content", "prompt", "input", "query", "message", …`:**
   - If `field in obj`, calls `collectTextParts(obj[field], out)`.
 - **If** `Array.isArray(obj.messages)`:
-  - **For const msg of obj.messages:**
+  - **For each `msg` in `obj.messages`:**
     - Calls `collectTextParts(msg, out)`.
 - If `obj.body` is present, calls `collectTextParts(obj.body, out)`.
 
@@ -43,15 +43,15 @@
 
 ### `extractRequestText(req)`
 
-*Returns `string`.*
+*Takes `req`; returns `string`.*
 
-Computes `parts` as `[]`, calls `collectTextParts(req, parts)`, and returns the result of `parts.join("\n")`.
+Sets `parts` to `[]`, calls `collectTextParts(req, parts)`, and returns the result of `parts.join("\n")`.
 
 *Source: [fixtures.ts:113–117](../../../../../packages/vibestack/src/emulate/fixtures.ts#L113-L117)*
 
 ### `extractModel(req)`
 
-*Returns `string | undefined`.*
+*Takes `req`; returns `string | undefined`.*
 
 - Calls `asRecord(req)` (as `obj`).
 - Returns `undefined` if `obj` is missing or false.
@@ -63,7 +63,7 @@ Computes `parts` as `[]`, calls `collectTextParts(req, parts)`, and returns the 
 
 ### `extractPath(req)`
 
-*Returns `string | undefined`.*
+*Takes `req`; returns `string | undefined`.*
 
 - Calls `asRecord(req)` (as `obj`).
 - Returns `undefined` if `obj` is missing or false.
@@ -76,10 +76,10 @@ Computes `parts` as `[]`, calls `collectTextParts(req, parts)`, and returns the 
 
 ### `extractTools(req)`
 
-*Returns `readonly string[]`.*
+*Takes `req`; returns `readonly string[]`.*
 
-- Computes `names` as `new Set<string>()`.
-- Computes `inspect` as `(obj: Record<string, unknown> | undefined): void => { if (!obj) return; if (typeof …`.
+- Sets `names` to `new Set<string>()`.
+- Sets `inspect` to `(obj: Record<string, unknown> | undefined): void => { if (!obj) return; if (typeof …`.
 - Calls `asRecord(req)` (as `top`).
 - Calls `inspect(top)`.
 - Calls `inspect(asRecord(top?.body))`.
@@ -89,7 +89,7 @@ Computes `parts` as `[]`, calls `collectTextParts(req, parts)`, and returns the 
 
 ### `extractTurn(req, callCount)`
 
-*Takes `callCount: number`; returns `number`.*
+*Takes `req` and `callCount` (`number`); returns `number`.*
 
 Calls `asRecord(req)` (as `obj`), returns `obj.turn` if `typeof obj?.turn` is "number" and `obj.turn` is a finite number, and returns `callCount`.
 
@@ -97,45 +97,45 @@ Calls `asRecord(req)` (as `obj`), returns `obj.turn` if `typeof obj?.turn` is "n
 
 ### `describeRule(rule, index)`
 
-*Takes `rule: CannedRule<TReq, TRes>`, `index: number`; returns `string`.*
+*Takes `rule` (`CannedRule<TReq, TRes>`) and `index` (`number`); returns `string`.*
 
 - Returns `rule.id` if `rule.id`.
-- Computes `parts` as `[]`.
-- If `rule.path` is present, calls `parts.push(`path=${String(rule.path)}`)`.
-- If `rule.model` is present, calls `parts.push(`model=${String(rule.model)}`)`.
-- If `rule.tool` is present, calls `parts.push(`tool=${rule.tool}`)`.
+- Sets `parts` to `[]`.
+- If `rule.path` is present, appends ``path=${String(rule.path)}`` to `parts`.
+- If `rule.model` is present, appends ``model=${String(rule.model)}`` to `parts`.
+- If `rule.tool` is present, appends ``tool=${rule.tool}`` to `parts`.
 - **If** `rule.textContains` is present:
-  - Computes `needles` as `Array.isArray(rule.textContains) ? rule.textContains : [rule.textContains]`.
-  - Calls `parts.push(`textContains=${JSON.stringify(needles)}`)`.
-- If `rule.turn` is present, calls `parts.push(`turn=${typeof rule.turn === "function" ? "<fn>" : String(rule.turn)}`)`.
-- If `rule.callCount` is present, calls `parts.push(`callCount=${typeof rule.callCount === "function" ? "<fn>" : String(rule.cal…`.
-- If `rule.match`, calls `parts.push("match=<fn>")`.
+  - Sets `needles` to `rule.textContains` when `Array.isArray(rule.textContains)`, otherwise `[rule.textContains]`.
+  - Appends ``textContains=${JSON.stringify(needles)}`` to `parts`.
+- If `rule.turn` is present, appends ``turn=${typeof rule.turn === "function" ? "<fn>" : String(r…` to `parts`.
+- If `rule.callCount` is present, appends ``callCount=${typeof rule.callCount === "function" ? "<fn>" …` to `parts`.
+- If `rule.match`, appends `"match=<fn>"` to `parts`.
 - Returns `parts.length > 0 ? `rule[${index}](${parts.join(", ")})` : `rule[${index}]``.
 
 *Source: [fixtures.ts:179–195](../../../../../packages/vibestack/src/emulate/fixtures.ts#L179-L195)*
 
 ### `summarizeRequest(req, callCount, turn)`
 
-*Takes `callCount: number`, `turn: number`; returns `string`.*
+*Takes `req`, `callCount` (`number`), and `turn` (`number`); returns `string`.*
 
-- Computes `parts` as `[`callCount=${callCount}`, `turn=${turn}`]`.
+- Sets `parts` to `[`callCount=${callCount}`, `turn=${turn}`]`.
 - Calls `extractPath(req)` (as `reqPath`).
-- If `reqPath`, calls `parts.push(`path=${JSON.stringify(reqPath)}`)`.
+- If `reqPath`, appends ``path=${JSON.stringify(reqPath)}`` to `parts`.
 - Calls `extractModel(req)` (as `model`).
-- If `model`, calls `parts.push(`model=${JSON.stringify(model)}`)`.
+- If `model`, appends ``model=${JSON.stringify(model)}`` to `parts`.
 - Calls `extractTools(req)` (as `tools`).
-- If `tools` is non-empty, calls `parts.push(`tools=${JSON.stringify(tools)}`)`.
+- If `tools` is non-empty, appends ``tools=${JSON.stringify(tools)}`` to `parts`.
 - Calls `extractRequestText(req).trim()` (as `text`).
 - **If** `text`:
-  - Computes `preview` as `text.length > 120 ? `${text.slice(0, 120)}...` : text`.
-  - Calls `parts.push(`text=${JSON.stringify(preview)}`)`.
+  - Sets `preview` to ``${text.slice(0, 120)}...`` when `text.length` exceeds `120`, otherwise `text`.
+  - Appends ``text=${JSON.stringify(preview)}`` to `parts`.
 - Returns the result of `parts.join(", ")`.
 
 *Source: [fixtures.ts:197–211](../../../../../packages/vibestack/src/emulate/fixtures.ts#L197-L211)*
 
 ### `matchesStringOrRegExp(pattern, value)`
 
-*Takes `pattern: string | RegExp`, `value: string | undefined`; returns `boolean`.*
+*Takes `pattern` (`string | RegExp`) and `value` (`string | undefined`); returns `boolean`.*
 
 Returns `false` if `value` is missing, returns `value === pattern` if `pattern` is a string, updates `pattern.lastIndex = 0`, and returns the result of `pattern.test(value)`.
 
@@ -145,48 +145,48 @@ Returns `false` if `value` is missing, returns `value === pattern` if `pattern` 
 
 Create a deterministic rule-table matcher for LLM/tool/API QA fixtures.
 
-*Takes `options: CannedMatcherOptions<TReq, TRes>`; returns `CannedMatcher<TReq, TRes>`.*
+*Takes `options` (`CannedMatcherOptions<TReq, TRes>`); returns `CannedMatcher<TReq, TRes>`.*
 
-- Computes `strict` as `options.strict ?? true`.
-- Computes `matcherName` as `options.name ?? "canned"`.
-- Computes `totalCalls` as `0`.
-- Computes `ruleHits` as `new Map<number, number>()`.
-- Computes `callHistory` as `[]`.
-- Computes `evalResponder` as `( responder: TRes | ((req: TReq, ctx: CannedMatchContext) => TRes), req: TReq, ctx:…`.
+- Sets `strict` to `options.strict ?? true`.
+- Sets `matcherName` to `options.name ?? "canned"`.
+- Sets `totalCalls` to `0`.
+- Sets `ruleHits` to `new Map<number, number>()`.
+- Sets `callHistory` to `[]`.
+- Sets `evalResponder` to `( responder: TRes | ((req: TReq, ctx: CannedMatchContext) => TRes), req: TReq, ctx:…`.
 - **`reset()`:**
   - Updates `totalCalls = 0`.
   - Calls `ruleHits.clear()`.
   - Updates `callHistory.length = 0`.
 - **`match(req)`:**
-  - Computes `nextCall` as `totalCalls + 1`.
+  - Sets `nextCall` to `totalCalls + 1`.
   - Calls `extractTurn(req, nextCall)` (as `turn`).
   - Calls `extractRequestText(req)` (as `reqText`).
   - Calls `extractModel(req)` (as `reqModel`).
   - Calls `extractPath(req)` (as `reqPath`).
   - Calls `extractTools(req)` (as `reqTools`).
   - **For let i = 0; i < options.rules.length; i += 1:**
-    - Computes `rule` as `options.rules[i]`.
-    - Computes `priorHits` as `ruleHits.get(i) ?? 0`.
-    - Computes `ctx` as `{ callCount: nextCall, turn, ruleCallCount: priorHits + 1, }`.
-    - If `rule.path` is present and `!matchesStringOrRegExp(rule.path, reqPath)`, reads `continue;`.
-    - If `rule.model` is present and `!matchesStringOrRegExp(rule.model, reqModel)`, reads `continue;`.
-    - If `rule.tool` is present and `!reqTools.includes(rule.tool)`, reads `continue;`.
+    - Sets `rule` to `options.rules[i]`.
+    - Sets `priorHits` to `ruleHits.get(i) ?? 0`.
+    - Sets `ctx` to `{ callCount: nextCall, turn, ruleCallCount: priorHits + 1, }`.
+    - If `rule.path` is present and `!matchesStringOrRegExp(rule.path, reqPath)`, skips to the next iteration.
+    - If `rule.model` is present and `!matchesStringOrRegExp(rule.model, reqModel)`, skips to the next iteration.
+    - If `rule.tool` is present and `!reqTools.includes(rule.tool)`, skips to the next iteration.
     - **If** `rule.turn` is present:
-      - Computes `ok` as `typeof rule.turn === "function" ? rule.turn(turn) : rule.turn === turn`.
-      - If `ok` is missing or false, reads `continue;`.
+      - Sets `ok` to `rule.turn(turn)` when `rule.turn` is a function, otherwise `rule.turn === turn`.
+      - If `ok` is missing or false, skips to the next iteration.
     - **If** `rule.callCount` is present:
-      - Computes `ok` as `typeof rule.callCount === "function" ? rule.callCount(nextCall) : rule.callCount ==…`.
-      - If `ok` is missing or false, reads `continue;`.
+      - Sets `ok` to `rule.callCount(nextCall)` when `rule.callCount` is a function, otherwise `rule.callCount ==…`.
+      - If `ok` is missing or false, skips to the next iteration.
     - **If** `rule.textContains` is present:
-      - Computes `needles` as `Array.isArray(rule.textContains) ? rule.textContains : [rule.textContains]`.
-      - Computes `haystack` as `rule.caseSensitive ? reqText : reqText.toLowerCase()`.
+      - Sets `needles` to `rule.textContains` when `Array.isArray(rule.textContains)`, otherwise `[rule.textContains]`.
+      - Sets `haystack` to `reqText` when `rule.caseSensitive`, otherwise `reqText.toLowerCase()`.
       - Calls `needles.every((needle) => haystack.includes(rule.caseSensitive ? needle : needle.toLowe…` (as `allFound`).
-      - If `allFound` is missing or false, reads `continue;`.
-    - If `rule.match` and `!rule.match(req, ctx)`, reads `continue;`.
+      - If `allFound` is missing or false, skips to the next iteration.
+    - If `rule.match` and `!rule.match(req, ctx)`, skips to the next iteration.
     - Updates `totalCalls = nextCall`.
     - Saves `i` in `ruleHits`.
     - Calls `describeRule(rule, i)` (as `ruleId`).
-    - Calls `callHistory.push({ callCount: nextCall, turn, ruleId, req })`.
+    - Appends `{ callCount: nextCall, turn, ruleId, req }` to `callHistory`.
     - If `rule.respond` is present, returns the result of `evalResponder(rule.respond, req, ctx)`.
     - **If** `rule.sequence` and `rule.sequence` is non-empty:
       - Calls `Math.min(priorHits, rule.sequence.length - 1)` (as `idx`).
@@ -196,8 +196,8 @@ Create a deterministic rule-table matcher for LLM/tool/API QA fixtures.
     - Calls `options.rules.map((rule, idx) => describeRule(rule, idx))` (as `available`).
     - Throws `UnmatchedCannedRequestError`.
   - Updates `totalCalls = nextCall`.
-  - Computes `ctx` as `{ callCount: nextCall, turn, ruleCallCount: 1 }`.
-  - Calls `callHistory.push({ callCount: nextCall, turn, ruleId: "<fallback>", req })`.
+  - Sets `ctx` to `{ callCount: nextCall, turn, ruleCallCount: 1 }`.
+  - Appends `{ callCount: nextCall, turn, ruleId: "<fallback>", req }` to `callHistory`.
   - If `options.fallback`, returns the result of `options.fallback(req, ctx)`.
   - Returns `undefined`.
 
@@ -207,10 +207,10 @@ Create a deterministic rule-table matcher for LLM/tool/API QA fixtures.
 
 Serialize an ordered sequence of SSE chunks into an `text/event-stream` wire payload (optionally terminated with `[DONE]`).
 
-*Takes `chunks: readonly CannedSseChunk[]`, `options: { readonly doneSentinel?: boolean }`; returns `string`.*
+*Takes `chunks` (`readonly CannedSseChunk[]`) and optional `options` (`{ readonly doneSentinel?: boolean }`); returns `string`.*
 
-- Computes `out` as `""`.
-- **For const chunk of chunks:**
+- Sets `out` to `""`.
+- **For each `chunk` in `chunks`:**
   - Updates `out += formatSseFrame(chunk)`.
 - If `options?.doneSentinel`, updates `out += formatSseFrame({ data: "[DONE]" })`.
 - Returns `out`.
@@ -237,10 +237,10 @@ Calls `(() => { const table = new Uint32Array(256); for (let n = 0; n < 256; n +
 
 Compute standard IEEE 802.3 CRC-32 checksum over one or more buffers.
 
-*Takes `buffers: readonly Uint8Array[]`; returns `number`.*
+*Takes `buffers` (`readonly Uint8Array[]`); returns `number`.*
 
-- Computes `crc` as `0xffffffff`.
-- **For const buf of buffers:**
+- Sets `crc` to `0xffffffff`.
+- **For each `buf` in `buffers`:**
   - **For let i = 0; i < buf.length; i += 1:**
     - Updates `crc = CRC32_TABLE[(crc ^ buf[i]!) & 0xff]! ^ (crc >>> 8)`.
 - Returns `(crc ^ 0xffffffff) >>> 0`.
@@ -249,7 +249,7 @@ Compute standard IEEE 802.3 CRC-32 checksum over one or more buffers.
 
 ### `makePngChunk(type, data)`
 
-*Takes `type: string`, `data: Uint8Array`; returns `Buffer`.*
+*Takes `type` (`string`) and `data` (`Uint8Array`); returns `Buffer`.*
 
 - Calls `Buffer.from(type, "ascii")` (as `typeBuf`).
 - Throws `Error` if `typeBuf.byteLength` is not `4`.
@@ -265,18 +265,18 @@ Compute standard IEEE 802.3 CRC-32 checksum over one or more buffers.
 
 Generate a 100% spec-compliant valid PNG image buffer using `node:zlib` `deflateSync` + CRC-32.
 
-*Takes `options: PngFixtureOptions`; returns `Buffer`.*
+*Takes optional `options` (`PngFixtureOptions`); returns `Buffer`.*
 
-- Computes `width` as `options?.width ?? 16`.
-- Computes `height` as `options?.height ?? 16`.
+- Sets `width` to `options?.width ?? 16`.
+- Sets `height` to `options?.height ?? 16`.
 - Throws `Error` if `!Number.isInteger(width)` or `width` is below `1` or `width` exceeds `4096`.
 - Throws `Error` if `!Number.isInteger(height)` or `height` is below `1` or `height` exceeds `4096`.
-- Computes `rgba` as `options?.rgba ?? [64, 128, 224, 255]`.
+- Sets `rgba` to `options?.rgba ?? [64, 128, 224, 255]`.
 - Calls `Math.max(0, Math.min(255, Math.round(rgba[0])))` (as `r`).
 - Calls `Math.max(0, Math.min(255, Math.round(rgba[1])))` (as `g`).
 - Calls `Math.max(0, Math.min(255, Math.round(rgba[2])))` (as `b`).
 - Calls `Math.max(0, Math.min(255, Math.round(rgba[3])))` (as `a`).
-- Computes `grid` as `options?.grid ?? false`.
+- Sets `grid` to `options?.grid ?? false`.
 - Calls `Buffer.alloc(13)` (as `ihdr`).
 - Calls `ihdr.writeUInt32BE(width, 0)`.
 - Calls `ihdr.writeUInt32BE(height, 4)`.
@@ -285,14 +285,14 @@ Generate a 100% spec-compliant valid PNG image buffer using `node:zlib` `deflate
 - Updates `ihdr[10] = 0`.
 - Updates `ihdr[11] = 0`.
 - Updates `ihdr[12] = 0`.
-- Computes `stride` as `1 + width * 4`.
+- Sets `stride` to `1 + width * 4`.
 - Calls `Buffer.alloc(stride * height)` (as `raw`).
 - **For let y = 0; y < height; y += 1:**
-  - Computes `rowStart` as `y * stride`.
+  - Sets `rowStart` to `y * stride`.
   - Updates `raw[rowStart] = 0`.
   - **For let x = 0; x < width; x += 1:**
-    - Computes `px` as `rowStart + 1 + x * 4`.
-    - Computes `onGrid` as `grid && (x === 0 || y === 0 || x % 16 === 0 || y % 16 === 0)`.
+    - Sets `px` to `rowStart + 1 + x * 4`.
+    - Sets `onGrid` to `grid && (x === 0 || y === 0 || x % 16 === 0 || y % 16 === 0)`.
     - Updates `raw[px] = onGrid ? Math.max(0, r - 28) : r`.
     - Updates `raw[px + 1] = onGrid ? Math.max(0, g - 28) : g`.
     - Updates `raw[px + 2] = onGrid ? Math.max(0, b - 28) : b`.
@@ -306,19 +306,19 @@ Generate a 100% spec-compliant valid PNG image buffer using `node:zlib` `deflate
 
 Generate mono signed 16-bit little-endian PCM audio bytes for a deterministic sine tone.
 
-*Takes `options: Pcm16ToneOptions`; returns `Buffer`.*
+*Takes optional `options` (`Pcm16ToneOptions`); returns `Buffer`.*
 
-- Computes `durationMs` as `options?.durationMs ?? 250`.
-- Computes `sampleRate` as `options?.sampleRate ?? 16_000`.
-- Computes `frequencyHz` as `options?.frequencyHz ?? 440`.
+- Sets `durationMs` to `options?.durationMs ?? 250`.
+- Sets `sampleRate` to `options?.sampleRate ?? 16_000`.
+- Sets `frequencyHz` to `options?.frequencyHz ?? 440`.
 - Calls `Math.max(0, Math.min(1, options?.amplitude ?? 0.25))` (as `amplitude`).
 - Throws `Error` if `durationMs` is not finite or `durationMs` is at most `0`.
 - Throws `Error` if `!Number.isInteger(sampleRate)` or `sampleRate` is below `1_000` or `sampleRate` exceeds `192_000`.
 - Calls `Math.max(1, Math.round((sampleRate * durationMs) / 1000))` (as `totalSamples`).
 - Calls `Buffer.alloc(totalSamples * 2)` (as `pcm`).
-- Computes `scale` as `amplitude * 32_767`.
+- Sets `scale` to `amplitude * 32_767`.
 - **For let i = 0; i < totalSamples; i += 1:**
-  - Computes `sample` as `frequencyHz <= 0 ? 0 : Math.round(Math.sin((2 * Math.PI * frequencyHz * i) / sample…`.
+  - Sets `sample` to `0` when `frequencyHz` is at most `0`, otherwise `Math.round(Math.sin((2 * Math.PI * frequencyHz * i) / sample…`.
   - Calls `pcm.writeInt16LE(Math.max(-32_768, Math.min(32_767, sample)), i * 2)`.
 - Returns `pcm`.
 
@@ -326,10 +326,10 @@ Generate mono signed 16-bit little-endian PCM audio bytes for a deterministic si
 
 ### `buildInfoListChunk(transcriptTag)`
 
-*Takes `transcriptTag: string`; returns `Buffer`.*
+*Takes `transcriptTag` (`string`); returns `Buffer`.*
 
 - Calls `Buffer.from(`${transcriptTag}\0`, "utf8")` (as `textBytes`).
-- Computes `pad` as `textBytes.byteLength % 2 === 1 ? 1 : 0`.
+- Sets `pad` to `1` when `textBytes.byteLength % 2` is `1`, otherwise `0`.
 - Calls `Buffer.alloc(8 + textBytes.byteLength + pad)` (as `icmt`).
 - Calls `icmt.write("ICMT", 0, "ascii")`.
 - Calls `icmt.writeUInt32LE(textBytes.byteLength, 4)`.
@@ -344,24 +344,24 @@ Generate mono signed 16-bit little-endian PCM audio bytes for a deterministic si
 
 ### `buildWavFromMonoPcm(monoPcm, options?)`
 
-*Takes `monoPcm: Buffer`, `options: WavFixtureOptions`; returns `Buffer`.*
+*Takes `monoPcm` (`Buffer`) and optional `options` (`WavFixtureOptions`); returns `Buffer`.*
 
-- Computes `sampleRate` as `options?.sampleRate ?? 16_000`.
-- Computes `channels` as `options?.channels ?? 1`.
+- Sets `sampleRate` to `options?.sampleRate ?? 16_000`.
+- Sets `channels` to `options?.channels ?? 1`.
 - Throws `Error` (``channels must be 1 or 2, got ${channels}``) if `!Number.isInteger(channels)` or `channels` is below `1` or `channels` exceeds `2`.
-- Computes `pcm` as `monoPcm`.
+- Sets `pcm` to `monoPcm`.
 - **If** `channels` is `2`:
-  - Computes `sampleCount` as `monoPcm.byteLength / 2`.
+  - Sets `sampleCount` to `monoPcm.byteLength / 2`.
   - Updates `pcm = Buffer.alloc(sampleCount * 4)`.
   - **For let i = 0; i < sampleCount; i += 1:**
     - Calls `monoPcm.readInt16LE(i * 2)` (as `sample`).
     - Calls `pcm.writeInt16LE(sample, i * 4)`.
     - Calls `pcm.writeInt16LE(sample, i * 4 + 2)`.
-- Computes `bitsPerSample` as `16`.
-- Computes `blockAlign` as `channels * (bitsPerSample / 8)`.
-- Computes `byteRate` as `sampleRate * blockAlign`.
-- Computes `dataPad` as `pcm.byteLength % 2 === 1 ? Buffer.alloc(1) : Buffer.alloc(0)`.
-- Computes `infoChunk` as `options?.transcriptTag !== undefined ? buildInfoListChunk(options.transcriptTag) : …`.
+- Sets `bitsPerSample` to `16`.
+- Sets `blockAlign` to `channels * (bitsPerSample / 8)`.
+- Sets `byteRate` to `sampleRate * blockAlign`.
+- Sets `dataPad` to `Buffer.alloc(1)` when `pcm.byteLength % 2` is `1`, otherwise `Buffer.alloc(0)`.
+- Sets `infoChunk` to `buildInfoListChunk(options.transcriptTag)` when `options?.transcriptTag` is not `undefined`, otherwise `…`.
 - Calls `Buffer.alloc(24)` (as `fmtChunk`).
 - Calls `fmtChunk.write("fmt ", 0, "ascii")`.
 - Calls `fmtChunk.writeUInt32LE(16, 4)`.
@@ -374,7 +374,7 @@ Generate mono signed 16-bit little-endian PCM audio bytes for a deterministic si
 - Calls `Buffer.alloc(8)` (as `dataHeader`).
 - Calls `dataHeader.write("data", 0, "ascii")`.
 - Calls `dataHeader.writeUInt32LE(pcm.byteLength, 4)`.
-- Computes `bodySize` as `4 + fmtChunk.byteLength + dataHeader.byteLength + pcm.byteLength + dataPad.byteLeng…`.
+- Sets `bodySize` to `4 + fmtChunk.byteLength + dataHeader.byteLength + pcm.byteLength + dataPad.byteLeng…`.
 - Calls `Buffer.alloc(12)` (as `riffHeader`).
 - Calls `riffHeader.write("RIFF", 0, "ascii")`.
 - Calls `riffHeader.writeUInt32LE(bodySize, 4)`.
@@ -387,9 +387,9 @@ Generate mono signed 16-bit little-endian PCM audio bytes for a deterministic si
 
 Generate a valid RIFF/WAVE PCM16 audio buffer with optional RIFF `INFO/ICMT` transcript tag.
 
-*Takes `options: WavFixtureOptions`; returns `Buffer`.*
+*Takes optional `options` (`WavFixtureOptions`); returns `Buffer`.*
 
-Computes `channels` as `options?.channels ?? 1`, throws `Error` (``channels must be 1 or 2, got ${channels}``) if `!Number.isInteger(channels)` or `channels` is below `1` or `channels` exceeds `2`, and returns the result of `buildWavFromMonoPcm(pcm16Tone(options), options)`.
+Sets `channels` to `options?.channels ?? 1`, throws `Error` (``channels must be 1 or 2, got ${channels}``) if `!Number.isInteger(channels)` or `channels` is below `1` or `channels` exceeds `2`, and returns the result of `buildWavFromMonoPcm(pcm16Tone(options), options)`.
 
 *Source: [fixtures.ts:531–537](../../../../../packages/vibestack/src/emulate/fixtures.ts#L531-L537)*
 
@@ -397,23 +397,23 @@ Computes `channels` as `options?.channels ?? 1`, throws `Error` (``channels must
 
 Extract an embedded RIFF `LIST`/`INFO`/`ICMT` transcript tag from a WAV buffer, if present.
 
-*Takes `wav: Uint8Array`; returns `string | undefined`.*
+*Takes `wav` (`Uint8Array`); returns `string | undefined`.*
 
-- Computes `buf` as `Buffer.isBuffer(wav) ? wav : Buffer.from(wav.buffer, wav.byteOffset, wav.byteLength)`.
+- Sets `buf` to `wav` when `Buffer.isBuffer(wav)`, otherwise `Buffer.from(wav.buffer, wav.byteOffset, wav.byteLength)`.
 - Returns `undefined` if `buf.byteLength` is below `12`.
 - Returns `undefined` if `buf.toString("ascii", 0, 4)` is not "RIFF" or `buf.toString("ascii", 8, 12)` is not "WAVE".
-- Computes `offset` as `12`.
+- Sets `offset` to `12`.
 - **For offset + 8 <= buf.byteLength:**
   - Calls `buf.toString("ascii", offset, offset + 4)` (as `id`).
   - Calls `buf.readUInt32LE(offset + 4)` (as `size`).
-  - Computes `dataStart` as `offset + 8`.
+  - Sets `dataStart` to `offset + 8`.
   - Calls `Math.min(buf.byteLength, dataStart + size)` (as `dataEnd`).
   - **If** `id` is "LIST" and `dataEnd - dataStart` is at least `4` and `buf.toString("ascii", dataStart, dataStart + 4)` is "INFO":
-    - Computes `inner` as `dataStart + 4`.
+    - Sets `inner` to `dataStart + 4`.
     - **For inner + 8 <= dataEnd:**
       - Calls `buf.toString("ascii", inner, inner + 4)` (as `subId`).
       - Calls `buf.readUInt32LE(inner + 4)` (as `subSize`).
-      - Computes `subStart` as `inner + 8`.
+      - Sets `subStart` to `inner + 8`.
       - Calls `Math.min(dataEnd, subStart + subSize)` (as `subEnd`).
       - If `subId` is "ICMT", returns the result of `buf.toString("utf8", subStart, subEnd).replace(/\0+$/, "")`.
       - Updates `inner = subStart + subSize + (subSize % 2)`.
@@ -424,7 +424,7 @@ Extract an embedded RIFF `LIST`/`INFO`/`ICMT` transcript tag from a WAV buffer, 
 
 ### `sha256Hex(bytes)`
 
-*Takes `bytes: Uint8Array`; returns `string`.*
+*Takes `bytes` (`Uint8Array`); returns `string`.*
 
 Returns the result of `createHash("sha256").update(bytes).digest("hex")`.
 
@@ -432,7 +432,7 @@ Returns the result of `createHash("sha256").update(bytes).digest("hex")`.
 
 ### `deterministicFrequency(transcript)`
 
-*Takes `transcript: string`; returns `number`.*
+*Takes `transcript` (`string`); returns `number`.*
 
 Calls `createHash("sha256").update(transcript, "utf8").digest()` (as `hash`), then returns `260 + (hash.readUInt16BE(0) % 601)`.
 
@@ -442,13 +442,13 @@ Calls `createHash("sha256").update(transcript, "utf8").digest()` (as `hash`), th
 
 Create a deterministic STT/TTS voice transcript map backed by WAV/PCM16 hashes and RIFF `ICMT` tags.
 
-*Takes `initialTranscripts: readonly string[]`; returns `VoiceTranscriptMap`.*
+*Takes optional `initialTranscripts` (`readonly string[]`); returns `VoiceTranscriptMap`.*
 
-- Computes `byTranscript` as `new Map<string, VoiceTranscriptEntry>()`.
-- Computes `byHash` as `new Map<string, string>()`.
-- Computes `register` as `(transcript: string, options?: Omit<WavFixtureOptions, "transcriptTag">): VoiceTran…`.
+- Sets `byTranscript` to `new Map<string, VoiceTranscriptEntry>()`.
+- Sets `byHash` to `new Map<string, string>()`.
+- Sets `register` to `(transcript: string, options?: Omit<WavFixtureOptions, "transcriptTag">): VoiceTran…`.
 - **If** `initialTranscripts`:
-  - **For const transcript of initialTranscripts:**
+  - **For each `transcript` in `initialTranscripts`:**
     - Calls `register(transcript)`.
 - **`synthesize(transcript, options)`:**
   - Calls `byTranscript.get(transcript)` (as `existing`).

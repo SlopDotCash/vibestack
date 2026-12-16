@@ -24,7 +24,7 @@
 - **`AgentPromptOption`** *(interface)* — readonly `id: PromptModeId`, readonly `label: string`, readonly `suffix: string`, readonly `prompt: string` · [studioData.ts:79–84](../../../../apps/site/src/studioData.ts#L79-L84)
 - **`AgentLauncher`** *(interface)* — readonly `id: AgentLauncherId`, readonly `label: string`, readonly `external: boolean`, readonly `buildUrl: (prompt: string) => string` · [studioData.ts:86–91](../../../../apps/site/src/studioData.ts#L86-L91)
 - **`SpecRegistry`** *(interface)* — readonly `projectName: string`, readonly `specFile: string`, readonly `genFile: string`, readonly `stateType: string`, readonly `initial: ModelSnapshot`, readonly `stateOrder: readonly StateId[]`, readonly `states: Readonly<Record<StateId, StateSpec>>`, readonly `transitionOrder: readonly TransitionId[]`, readonly `transitions: Readonly<Record<TransitionId, TransitionSpec>>`, readonly `storyOrder: readonly StoryId[]`, readonly `stories: Readonly<Record<StoryId, StorySpec>>`, readonly `ruleOrder: readonly RuleId[]`, readonly `rules: Readonly<Record<RuleId, RuleSpec>>`, readonly `partOrder: readonly LayoutPartId[]`, readonly `parts: Readonly<Record<LayoutPartId, LayoutPartSpec>>`, readonly `controlOrder: readonly ControlId[]`, readonly `controls: Readonly<Record<ControlId, PreviewControlSpec>>` · [studioData.ts:93–111](../../../../apps/site/src/studioData.ts#L93-L111)
-- **`StudioFocus`** *(type)* — | { readonly kind: "none" } | { readonly kind: "state"; readonly stateId: StateId } | { readonly kind: "transition"; re… · [studioData.ts:113–119](../../../../apps/site/src/studioData.ts#L113-L119)
+- **`StudioFocus`** *(type)* — { readonly kind: "none" } | { readonly kind: "state"; readonly stateId: StateId } | { readonly kind: "transition"; readonly transitionId: TransitionId } | { readonly kind: "part"; readonly partId: LayoutPartId } | { readonly kind: "control"; readonly controlId: ControlId } | { readonly kind: "rule"; readonly ruleId: RuleId } · [studioData.ts:113–119](../../../../apps/site/src/studioData.ts#L113-L119)
 - **`StudioCursor`** *(interface)* — readonly `snapshot: ModelSnapshot`, readonly `focus: StudioFocus`, readonly `density: DensityMode`, readonly `inspect: boolean` · [studioData.ts:121–126](../../../../apps/site/src/studioData.ts#L121-L126)
 - **`TransitionAvailability`** *(interface)* — readonly `spec: TransitionSpec`, readonly `enabled: boolean` · [studioData.ts:128–131](../../../../apps/site/src/studioData.ts#L128-L131)
 - **`InvariantStatus`** *(interface)* — readonly `rule: RuleSpec`, readonly `holds: boolean` · [studioData.ts:133–136](../../../../apps/site/src/studioData.ts#L133-L136)
@@ -36,7 +36,7 @@
 
 *Returns `5`.*
 
-Computes `UNIT_PRICE` as `5`.
+Sets `UNIT_PRICE` to `5`.
 
 *Source: [studioData.ts:4](../../../../apps/site/src/studioData.ts#L4)*
 
@@ -44,7 +44,7 @@ Computes `UNIT_PRICE` as `5`.
 
 *Returns `60`.*
 
-Computes `MAX_UNITS` as `60`.
+Sets `MAX_UNITS` to `60`.
 
 *Source: [studioData.ts:5](../../../../apps/site/src/studioData.ts#L5)*
 
@@ -52,7 +52,7 @@ Computes `MAX_UNITS` as `60`.
 
 *Returns `readonly AgentPromptOption[]`.*
 
-Computes `AGENT_PROMPTS` as `[ { id: "new", label: "New Project", suffix: "and create a new project.", prompt: `…`.
+Sets `AGENT_PROMPTS` to `[ { id: "new", label: "New Project", suffix: "and create a new project.", prompt: `…`.
 
 *Source: [studioData.ts:151–164](../../../../apps/site/src/studioData.ts#L151-L164)*
 
@@ -60,7 +60,7 @@ Computes `AGENT_PROMPTS` as `[ { id: "new", label: "New Project", suffix: "and c
 
 *Returns `readonly AgentLauncher[]`.*
 
-Computes `AGENT_LAUNCHERS` as `[ { id: "chatgpt", label: "ChatGPT (Codex)", external: false, buildUrl: (prompt) =>…`.
+Sets `AGENT_LAUNCHERS` to `[ { id: "chatgpt", label: "ChatGPT (Codex)", external: false, buildUrl: (prompt) =>…`.
 
 *Source: [studioData.ts:166–198](../../../../apps/site/src/studioData.ts#L166-L198)*
 
@@ -68,7 +68,7 @@ Computes `AGENT_LAUNCHERS` as `[ { id: "chatgpt", label: "ChatGPT (Codex)", exte
 
 *Returns `readonly ["Edit", "Publish", "Sync", "Check", "Sign off"]`.*
 
-Computes `PIPELINE_STEPS` as `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
+Sets `PIPELINE_STEPS` to `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
 
 *Source: [studioData.ts:200](../../../../apps/site/src/studioData.ts#L200)*
 
@@ -76,13 +76,13 @@ Computes `PIPELINE_STEPS` as `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
 
 *Returns `readonly ["model", "replay", "proof", "tests"]`.*
 
-Computes `CHECK_STAGES` as `["model", "replay", "proof", "tests"]`.
+Sets `CHECK_STAGES` to `["model", "replay", "proof", "tests"]`.
 
 *Source: [studioData.ts:201](../../../../apps/site/src/studioData.ts#L201)*
 
 ### `story(id, rules)`
 
-*Takes `id: StoryId`, `rules: readonly RuleId[]`; returns `StorySpec`.*
+*Takes `id` (`StoryId`) and `rules` (`readonly RuleId[]`); returns `StorySpec`.*
 
 Returns `{ id, title: STORY_TITLES[id], rules }`.
 
@@ -90,9 +90,9 @@ Returns `{ id, title: STORY_TITLES[id], rules }`.
 
 ### `rule(id, storyId, heading, shown)`
 
-*Takes `id: RuleId`, `storyId: StoryId`, `heading: string`, `shown: Pick<RuleSpec, "states" | "transitions" | "chec…`; returns `RuleSpec`.*
+*Takes `id` (`RuleId`), `storyId` (`StoryId`), `heading` (`string`), and `shown` (`Pick<RuleSpec, "states" | "transitions" | "check">`); returns `RuleSpec`.*
 
-Computes `extracted` as `ORDER_QUINT_RULES[id]`, throws `Error` (``Missing extracted Quint rule "${id}"``) if `extracted` is missing or false, and returns `{ id, storyId, kind: extracted.kind, heading, quint: extracted.quint, ...shown }`.
+Sets `extracted` to `ORDER_QUINT_RULES[id]`, throws `Error` (``Missing extracted Quint rule "${id}"``) if `extracted` is missing or false, and returns `{ id, storyId, kind: extracted.kind, heading, quint: extracted.quint, ...shown }`.
 
 *Source: [studioData.ts:213–217](../../../../apps/site/src/studioData.ts#L213-L217)*
 
@@ -100,13 +100,13 @@ Computes `extracted` as `ORDER_QUINT_RULES[id]`, throws `Error` (``Missing extra
 
 *Returns `SpecRegistry`.*
 
-Computes `ORDER_SPEC` as `{ projectName: "order", specFile: "spec/index.md", genFile: "gen/index.ts", stateTy…`.
+Sets `ORDER_SPEC` to `{ projectName: "order", specFile: "spec/index.md", genFile: "gen/index.ts", stateTy…`.
 
 *Source: [studioData.ts:228–431](../../../../apps/site/src/studioData.ts#L228-L431)*
 
 ### `initialCursor(spec)`
 
-*Takes `spec: SpecRegistry`; returns `StudioCursor`.*
+*Takes `spec` (`SpecRegistry`); returns `StudioCursor`.*
 
 Returns `{ snapshot: spec.initial, focus: { kind: "none" }, density: "prose", inspect: true, }`.
 
@@ -114,15 +114,15 @@ Returns `{ snapshot: spec.initial, focus: { kind: "none" }, density: "prose", in
 
 ### `stepCursor(spec, cursor, id)`
 
-*Takes `spec: SpecRegistry`, `cursor: StudioCursor`, `id: TransitionId`; returns `StudioCursor`.*
+*Takes `spec` (`SpecRegistry`), `cursor` (`StudioCursor`), and `id` (`TransitionId`); returns `StudioCursor`.*
 
-Computes `transition` as `spec.transitions[id]`, returns `{ ...cursor, focus: { kind: "transition", transitionId: id } }` if `!transition.canFire(cursor.snapshot)`, and returns `{ ...cursor, snapshot: transition.apply(cursor.snapshot), focus: { kind: "transition", tr…`.
+Sets `transition` to `spec.transitions[id]`, returns `{ ...cursor, focus: { kind: "transition", transitionId: id } }` if `!transition.canFire(cursor.snapshot)`, and returns `{ ...cursor, snapshot: transition.apply(cursor.snapshot), focus: { kind: "transition", tr…`.
 
 *Source: [studioData.ts:442–452](../../../../apps/site/src/studioData.ts#L442-L452)*
 
 ### `resetCursor(spec, cursor)`
 
-*Takes `spec: SpecRegistry`, `cursor: StudioCursor`; returns `StudioCursor`.*
+*Takes `spec` (`SpecRegistry`) and `cursor` (`StudioCursor`); returns `StudioCursor`.*
 
 Returns `{ ...cursor, snapshot: spec.initial, focus: { kind: "none" }, }`.
 
@@ -130,7 +130,7 @@ Returns `{ ...cursor, snapshot: spec.initial, focus: { kind: "none" }, }`.
 
 ### `formatCents(cents)`
 
-*Takes `cents: number`; returns `string`.*
+*Takes `cents` (`number`); returns `string`.*
 
 Returns ``${cents}¢``.
 
@@ -138,11 +138,11 @@ Returns ``${cents}¢``.
 
 ### `resolveControlTransition(spec, controlId, snapshot)`
 
-*Takes `spec: SpecRegistry`, `controlId: ControlId`, `snapshot: ModelSnapshot`; returns `TransitionSpec`.*
+*Takes `spec` (`SpecRegistry`), `controlId` (`ControlId`), and `snapshot` (`ModelSnapshot`); returns `TransitionSpec`.*
 
-- Computes `control` as `spec.controls[controlId]`.
-- **For const tid of control.transitions:**
-  - Computes `candidate` as `spec.transitions[tid]`.
+- Sets `control` to `spec.controls[controlId]`.
+- **For each `tid` in `control.transitions`:**
+  - Sets `candidate` to `spec.transitions[tid]`.
   - Returns `candidate` if `candidate.canFire(snapshot)`.
 - Returns `spec.transitions[control.transitions[0]]`.
 
@@ -150,69 +150,69 @@ Returns ``${cents}¢``.
 
 ### `projectStudio(spec, cursor)`
 
-*Takes `spec: SpecRegistry`, `cursor: StudioCursor`; returns `StudioProjection`.*
+*Takes `spec` (`SpecRegistry`) and `cursor` (`StudioCursor`); returns `StudioProjection`.*
 
-- Computes `{ snapshot, focus }` as `cursor`.
-- Computes `highlightedStates` as `new Set<StateId>()`.
-- Computes `highlightedTransitions` as `new Set<TransitionId>()`.
-- Computes `highlightedControls` as `new Set<ControlId>()`.
-- Computes `highlightedRules` as `new Set<RuleId>()`.
-- Computes `highlightedPart` as `null`.
+- Sets `{ snapshot, focus }` to `cursor`.
+- Sets `highlightedStates` to `new Set<StateId>()`.
+- Sets `highlightedTransitions` to `new Set<TransitionId>()`.
+- Sets `highlightedControls` to `new Set<ControlId>()`.
+- Sets `highlightedRules` to `new Set<RuleId>()`.
+- Sets `highlightedPart` to `null`.
 - **Branches on `focus.kind`:**
   **When `"none"`:**
   **When `"state"`:**
-    - Computes `state` as `spec.states[focus.stateId]`.
+    - Sets `state` to `spec.states[focus.stateId]`.
     - Calls `highlightedStates.add(state.id)`.
-    - **For const r of state.rules:**
+    - **For each `r` in `state.rules`:**
       - Calls `highlightedRules.add(r)`.
-    - **For const tid of spec.transitionOrder:**
-      - Computes `t` as `spec.transitions[tid]`.
+    - **For each `tid` in `spec.transitionOrder`:**
+      - Sets `t` to `spec.transitions[tid]`.
       - **If** `t.from` is `state.id` or `t.to` is `state.id`:
         - Calls `highlightedTransitions.add(t.id)`.
         - Calls `highlightedControls.add(t.controlId)`.
-    - Reads `break;`.
+    - Exits the loop.
   **When `"transition"`:**
-    - Computes `t` as `spec.transitions[focus.transitionId]`.
+    - Sets `t` to `spec.transitions[focus.transitionId]`.
     - Calls `highlightedTransitions.add(t.id)`.
     - Calls `highlightedStates.add(t.from)`.
     - Calls `highlightedStates.add(t.to)`.
     - Calls `highlightedControls.add(t.controlId)`.
     - Calls `highlightedRules.add(t.ruleId)`.
-    - Reads `break;`.
+    - Exits the loop.
   **When `"part"`:**
     - Updates `highlightedPart = focus.partId`.
-    - Computes `part` as `spec.parts[focus.partId]`.
-    - **For const tid of part.transitions:**
-      - Computes `t` as `spec.transitions[tid]`.
+    - Sets `part` to `spec.parts[focus.partId]`.
+    - **For each `tid` in `part.transitions`:**
+      - Sets `t` to `spec.transitions[tid]`.
       - Calls `highlightedTransitions.add(tid)`.
       - Calls `highlightedControls.add(t.controlId)`.
       - Calls `highlightedRules.add(t.ruleId)`.
-    - Reads `break;`.
+    - Exits the loop.
   **When `"control"`:**
     - Calls `highlightedControls.add(focus.controlId)`.
-    - Computes `control` as `spec.controls[focus.controlId]`.
-    - **For const tid of control.transitions:**
-      - Computes `t` as `spec.transitions[tid]`.
+    - Sets `control` to `spec.controls[focus.controlId]`.
+    - **For each `tid` in `control.transitions`:**
+      - Sets `t` to `spec.transitions[tid]`.
       - Calls `highlightedTransitions.add(tid)`.
       - Calls `highlightedStates.add(t.from)`.
       - Calls `highlightedStates.add(t.to)`.
       - Calls `highlightedRules.add(t.ruleId)`.
-    - Reads `break;`.
+    - Exits the loop.
   **When `"rule"`:**
-    - Computes `rule` as `spec.rules[focus.ruleId]`.
+    - Sets `rule` to `spec.rules[focus.ruleId]`.
     - Calls `highlightedRules.add(rule.id)`.
-    - **For const s of rule.states:**
+    - **For each `s` in `rule.states`:**
       - Calls `highlightedStates.add(s)`.
-    - **For const tid of rule.transitions:**
+    - **For each `tid` in `rule.transitions`:**
       - Calls `highlightedTransitions.add(tid)`.
       - Calls `highlightedControls.add(spec.transitions[tid].controlId)`.
-    - Reads `break;`.
+    - Exits the loop.
   **Default:**
-    - Computes `_exhaustive` as `focus`.
+    - Sets `_exhaustive` to `focus`.
 - Calls `spec.transitionOrder.map((tid) => { const t = spec.transitions[tid]; return { spec: t, …` (as `transitions`).
 - Calls `spec.ruleOrder.flatMap((rid) => { const rule = spec.rules[rid]; return rule.check ? [{ …` (as `invariants`).
-- Computes `paidRatio` as `snapshot.due > 0 ? Math.round((snapshot.paid / snapshot.due) * 100) : 0`.
-- Computes `isInitial` as `snapshot.status === spec.initial.status && snapshot.units === spec.initial.units &&…`.
+- Sets `paidRatio` to `Math.round((snapshot.paid / snapshot.due) * 100)` when `snapshot.due` exceeds `0`, otherwise `0`.
+- Sets `isInitial` to `snapshot.status === spec.initial.status && snapshot.units === spec.initial.units &&…`.
 - Returns `{ activeState: snapshot.status, paidRatio, highlightedStates, highlightedTransitions, hig…`.
 
 *Source: [studioData.ts:479–580](../../../../apps/site/src/studioData.ts#L479-L580)*

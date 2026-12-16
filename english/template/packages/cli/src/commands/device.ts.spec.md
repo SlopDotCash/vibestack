@@ -13,9 +13,9 @@
 - **`DeviceServer`** *(interface)* — readonly `app: string`, readonly `reused: boolean`, readonly `port: number`, readonly `urls: NonEmpty<string>`, readonly `capacitor?: boolean`, readonly `bonjour?: string`, readonly `warning?: string`, readonly `forwarded?: NonEmpty<Forwarded>`, readonly `usb?: UsbForward`, readonly `opened?: NonEmpty<Opened>` · [device.ts:49–60](../../../../../../template/packages/cli/src/commands/device.ts#L49-L60)
 - **`Simulator`** *(interface)* — readonly `udid: string`, readonly `name: string`, readonly `booted: boolean` · [device.ts:62–66](../../../../../../template/packages/cli/src/commands/device.ts#L62-L66)
 - **`AndroidSdk`** *(interface)* — readonly `adb: string`, readonly `emulator: string` · [device.ts:68–71](../../../../../../template/packages/cli/src/commands/device.ts#L68-L71)
-- **`AndroidChoice`** *(type)* — | { readonly kind: "attached"; readonly serial: string; readonly name: string } | { readonly kind: "avd"; readonly name… · [device.ts:73–75](../../../../../../template/packages/cli/src/commands/device.ts#L73-L75)
-- **`Choice`** *(type)* — | { readonly platform: "ios"; readonly simulator: Simulator } | { readonly platform: "android"; readonly sdk: AndroidSd… · [device.ts:77–79](../../../../../../template/packages/cli/src/commands/device.ts#L77-L79)
-- **`Booted`** *(type)* — | { readonly platform: "ios"; readonly device: string; readonly name: string; readonly booted: boolean } | { readonly p… · [device.ts:81–83](../../../../../../template/packages/cli/src/commands/device.ts#L81-L83)
+- **`AndroidChoice`** *(type)* — { readonly kind: "attached"; readonly serial: string; readonly name: string } | { readonly kind: "avd"; readonly name: string } · [device.ts:73–75](../../../../../../template/packages/cli/src/commands/device.ts#L73-L75)
+- **`Choice`** *(type)* — { readonly platform: "ios"; readonly simulator: Simulator } | { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: AndroidChoic… · [device.ts:77–79](../../../../../../template/packages/cli/src/commands/device.ts#L77-L79)
+- **`Booted`** *(type)* — { readonly platform: "ios"; readonly device: string; readonly name: string; readonly bo… | { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: string; read… · [device.ts:81–83](../../../../../../template/packages/cli/src/commands/device.ts#L81-L83)
 - **`Forwarding`** *(interface)* — readonly `sdk: AndroidSdk`, readonly `ports: NonEmpty<number>`, readonly `present: ReadonlySet<string>` · [device.ts:85–89](../../../../../../template/packages/cli/src/commands/device.ts#L85-L89)
 - **`Certificate`** *(interface)* — readonly `key: Buffer`, readonly `cert: Buffer` · [device.ts:91–94](../../../../../../template/packages/cli/src/commands/device.ts#L91-L94)
 - **`Shown`** *(interface)* — readonly `qr: string`, readonly `again: string`, readonly `hints: boolean`, readonly `watched: string | undefined` · [device.ts:96–101](../../../../../../template/packages/cli/src/commands/device.ts#L96-L101)
@@ -23,13 +23,13 @@
 - **`Ran`** *(interface)* — readonly `ok: boolean`, readonly `out: string`, readonly `err: string` · [device.ts:109–113](../../../../../../template/packages/cli/src/commands/device.ts#L109-L113)
 - **`Refusal`** *(class)* — extends Error · [device.ts:115–121](../../../../../../template/packages/cli/src/commands/device.ts#L115-L121)
 - **`PortState`** *(type)* — "ours" | "exposed" | "taken" | "free" · [device.ts:123](../../../../../../template/packages/cli/src/commands/device.ts#L123)
-- **`Picked`** *(type)* — | { readonly kind: "chosen"; readonly port: number; readonly reused: boolean } | { readonly kind: "none"; readonly stat… · [device.ts:125–127](../../../../../../template/packages/cli/src/commands/device.ts#L125-L127)
+- **`Picked`** *(type)* — { readonly kind: "chosen"; readonly port: number; readonly reused: boolean } | { readonly kind: "none"; readonly states: readonly PortState[] } · [device.ts:125–127](../../../../../../template/packages/cli/src/commands/device.ts#L125-L127)
 
 ## Behavior
 
 ### `answersLoopback(host)`
 
-*Takes `host: string`; returns `boolean`.*
+*Takes `host` (`string`); returns `boolean`.*
 
 Returns `host.startsWith("127.") || host === "0.0.0.0"`.
 
@@ -37,7 +37,7 @@ Returns `host.startsWith("127.") || host === "0.0.0.0"`.
 
 ### `loopbackOnly(host)`
 
-*Takes `host: string`; returns `string`.*
+*Takes `host` (`string`); returns `string`.*
 
 Returns ``--ios and --android open the app at localhost, which a server on --host ${host} does not…`.
 
@@ -45,7 +45,7 @@ Returns ``--ios and --android open the app at localhost, which a server on --hos
 
 ### `executable(binary)`
 
-*Takes `binary: string`; returns `string`.*
+*Takes `binary` (`string`); returns `string`.*
 
 Returns `process.platform === "win32" ? `${binary}.exe` : binary`.
 
@@ -53,7 +53,7 @@ Returns `process.platform === "win32" ? `${binary}.exe` : binary`.
 
 ### `onPath(binary)`
 
-*Takes `binary: string`; returns `boolean`.*
+*Takes `binary` (`string`); returns `boolean`.*
 
 Returns the result of `(process.env.PATH ?? "").split(path.delimiter).some((dir) => dir !== "" && fs.existsSyn…`.
 
@@ -63,13 +63,13 @@ Returns the result of `(process.env.PATH ?? "").split(path.delimiter).some((dir)
 
 *Returns `AndroidSdk`.*
 
-Computes `sdk` as `process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(),…`, computes `tool` as `(dir: string, binary: string) => { const inSdk = path.join(sdk, dir, executable(bin…`, and returns `{ adb: tool("platform-tools", "adb"), emulator: tool("emulator", "emulator") }`.
+Sets `sdk` to `process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || path.join(os.homedir(),…`, sets `tool` to `(dir: string, binary: string) => { const inSdk = path.join(sdk, dir, executable(bin…`, and returns `{ adb: tool("platform-tools", "adb"), emulator: tool("emulator", "emulator") }`.
 
 *Source: [device.ts:162–169](../../../../../../template/packages/cli/src/commands/device.ts#L162-L169)*
 
-### `execute(file, args, options)`
+### `execute(file, args, options?)`
 
-*Takes `file: string`, `args: readonly string[]`, `options: { readonly cwd?: string; readonly maxBuffer?: n…`; returns `Promise<Ran>`.*
+*Takes `file` (`string`), `args` (`readonly string[]`), and optional `options` (`{ readonly cwd?: string; readonly maxBuffer?: number; reado…`); returns `Promise<Ran>`.*
 
 Returns `new Promise((resolve) => { execFile(file, args, { encoding: "utf8", ...options, timeout: …`.
 
@@ -77,7 +77,7 @@ Returns `new Promise((resolve) => { execFile(file, args, { encoding: "utf8", ...
 
 ### `must(file, args, timeout?)`
 
-*Takes `file: string`, `args: readonly string[]`, `timeout: number`; asynchronously returns `Promise<string>`.*
+*Takes `file` (`string`), `args` (`readonly string[]`), and optional `timeout` (`number`); asynchronously returns `Promise<string>`.*
 
 Awaits `execute(file, args, timeout === undefined ? {} : { timeout })` (as `ran`), throws `Refusal` if `ran.ok` is missing or false, and returns `ran.out`.
 
@@ -85,7 +85,7 @@ Awaits `execute(file, args, timeout === undefined ? {} : { timeout })` (as `ran`
 
 ### `lines(content)`
 
-*Takes `content: string`; returns `string[]`.*
+*Takes `content` (`string`); returns `string[]`.*
 
 Returns the result of `content.split("\n").map((line) => line.trim()).filter((line) => line !== "")`.
 
@@ -93,7 +93,7 @@ Returns the result of `content.split("\n").map((line) => line.trim()).filter((li
 
 ### `serialsIn(listing, states)`
 
-*Takes `listing: string`, `states: readonly string[]`; returns `string[]`.*
+*Takes `listing` (`string`) and `states` (`readonly string[]`); returns `string[]`.*
 
 Returns the result of `lines(listing).map((line) => line.split(/\s+/)).filter(([, state = ""]) => states.inclu…`.
 
@@ -101,7 +101,7 @@ Returns the result of `lines(listing).map((line) => line.split(/\s+/)).filter(([
 
 ### `reverseArgs(serial, port)`
 
-*Takes `serial: string`, `port: number`; returns `string[]`.*
+*Takes `serial` (`string`) and `port` (`number`); returns `string[]`.*
 
 Returns `["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]`.
 
@@ -109,11 +109,11 @@ Returns `["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]
 
 ### `forwardAttached(sdk, ports, serials, already, complain)`
 
-*Takes `sdk: AndroidSdk`, `ports: NonEmpty<number>`, `serials: readonly string[]`, `already: ReadonlySet<string>`, `complain: (msg: string) => void`; asynchronously returns `Promise<Set<string>>`.*
+*Takes `sdk` (`AndroidSdk`), `ports` (`NonEmpty<number>`), `serials` (`readonly string[]`), `already` (`ReadonlySet<string>`), and `complain` (`(msg: string) => void`); asynchronously returns `Promise<Set<string>>`.*
 
-- Computes `forwarded` as `new Set<string>()`.
-- **For const serial of serials:**
-  - Computes `failed` as `already.has(serial) ? undefined : (await Promise.all(ports.map((port) => execute(sd…`.
+- Sets `forwarded` to `new Set<string>()`.
+- **For each `serial` in `serials`:**
+  - Sets `failed` to `undefined` when `already` already contains `serial`, otherwise `(await Promise.all(ports.map((port) => execute(sd…`.
   - **If** `failed` is missing:
     - Calls `forwarded.add(serial)`.
   - **Otherwise:**
@@ -124,7 +124,7 @@ Returns `["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]
 
 ### `quoteShellArg(value)`
 
-*Takes `value: string`; returns `string`.*
+*Takes `value` (`string`); returns `string`.*
 
 Returns `SAFE_ADB_SHELL_WORD.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'``.
 
@@ -134,19 +134,19 @@ Returns `SAFE_ADB_SHELL_WORD.test(value) ? value : `'${value.replaceAll("'", "'\
 
 *Returns `(chunk: string) => string[]`.*
 
-- Computes `pending` as `""`.
+- Sets `pending` to `""`.
 - Updates `pending += chunk`.
-- Computes `whole` as `[]`.
+- Sets `whole` to `[]`.
 - **For pending.length >= 4:**
   - Calls `pending.slice(0, 4)` (as `header`).
   - **If** `!HEX_LENGTH.test(header)`:
     - Calls `pending.indexOf("\n")` (as `newline`).
-    - If `newline` is below `0`, reads `break;`.
+    - If `newline` is below `0`, exits the loop.
     - Updates `pending = pending.slice(newline + 1)`.
-    - Reads `continue;`.
-  - Computes `end` as `4 + Number.parseInt(header, 16)`.
-  - If `pending.length` is below `end`, reads `break;`.
-  - Calls `whole.push(pending.slice(4, end))`.
+    - Skips to the next iteration.
+  - Sets `end` to `4 + Number.parseInt(header, 16)`.
+  - If `pending.length` is below `end`, exits the loop.
+  - Appends `pending.slice(4, end)` to `whole`.
   - Updates `pending = pending.slice(end)`.
 - Returns `whole`.
 
@@ -154,7 +154,7 @@ Returns `SAFE_ADB_SHELL_WORD.test(value) ? value : `'${value.replaceAll("'", "'\
 
 ### `proxyPorts(proxy)`
 
-*Takes `proxy: ViteDevServer["config"]["server"]["proxy"]`; returns `number[]`.*
+*Takes `proxy` (`ViteDevServer["config"]["server"]["proxy"]`); returns `number[]`.*
 
 Returns `[...new Set(Object.values(proxy ?? {}).flatMap((entry) => { const target = typeof entry =…`.
 
@@ -162,25 +162,25 @@ Returns `[...new Set(Object.values(proxy ?? {}).flatMap((entry) => { const targe
 
 ### `simulators(listed)`
 
-*Returns `readonly Simulator[]`.*
+*Takes `listed`; returns `readonly Simulator[]`.*
 
-Computes `devices` as `typeof listed === "object" && listed !== null && "devices" in listed && typeof list…`, then returns the result of `Object.entries(devices) .flatMap(([runtime, entries]: [string, unknown]) => { const ver…`.
+Sets `devices` to `typeof listed === "object" && listed !== null && "devices" in listed && typeof list…`, then returns the result of `Object.entries(devices) .flatMap(([runtime, entries]: [string, unknown]) => { const ver…`.
 
 *Source: [device.ts:246–259](../../../../../../template/packages/cli/src/commands/device.ts#L246-L259)*
 
 ### `chooseSimulator(available, current, target)`
 
-*Takes `available: readonly Simulator[]`, `current: string | undefined`, `target: string | undefined`; returns `Simulator`.*
+*Takes `available` (`readonly Simulator[]`), `current` (`string | undefined`), and `target` (`string | undefined`); returns `Simulator`.*
 
-- Computes `named` as `(list: readonly Simulator[]) => list.map((simulator) => `${simulator.name} (${simul…`.
+- Sets `named` to `(list: readonly Simulator[]) => list.map((simulator) => `${simulator.name} (${simul…`.
 - **If** `target` is present:
   - Calls `available.filter((simulator) => simulator.udid === target || simulator.name === target)` (as `matches`).
-  - Computes `found` as `matches.find((simulator) => simulator.booted) ?? matches[0]`.
+  - Sets `found` to `matches.find((simulator) => simulator.booted) ?? matches[0]`.
   - Throws `Refusal` if `found` is missing.
   - Returns `found`.
 - Calls `available.filter((simulator) => simulator.booted)` (as `booted`).
 - Throws `Refusal` if `booted.length` exceeds `1`.
-- Computes `found` as `booted[0] ?? available.find((simulator) => simulator.udid === current) ?? available…`.
+- Sets `found` to `booted[0] ?? available.find((simulator) => simulator.udid === current) ?? available…`.
 - Throws `Refusal` if `found` is missing.
 - Returns `found`.
 
@@ -188,24 +188,24 @@ Computes `devices` as `typeof listed === "object" && listed !== null && "devices
 
 ### `chooseIos(target)`
 
-*Takes `target: string | undefined`; asynchronously returns `Promise<Choice>`.*
+*Takes `target` (`string | undefined`); asynchronously returns `Promise<Choice>`.*
 
 - Awaits `execute("xcrun", ["simctl", "list", "devices", "available", "--json"])` (as `listed`).
 - Throws `Refusal` if `listed.ok` is missing or false.
-- Computes `parsed` as `undefined`.
+- Sets `parsed` to `undefined`.
 - **Tries the following:**
   - Updates `parsed = JSON.parse(listed.out) as unknown`.
   **If `error (error)` occurs:**
-    - Computes `detail` as `error instanceof Error ? error.message : String(error)`.
+    - Sets `detail` to `error.message` when `error instanceof Error`, otherwise `String(error)`.
     - Throws `Refusal`.
-- Computes `current` as `target === undefined ? (await execute("defaults", ["read", "com.apple.iphonesimulat…`.
+- Sets `current` to `target === undefined ? (await execute("defaults", ["read", "com.apple.iphonesimulat…`.
 - Returns `{ platform: "ios", simulator: chooseSimulator(simulators(parsed), current || undefined, t…`.
 
 *Source: [device.ts:276–288](../../../../../../template/packages/cli/src/commands/device.ts#L276-L288)*
 
 ### `chooseAndroid(target)`
 
-*Takes `target: string | undefined`; asynchronously returns `Promise<Choice>`.*
+*Takes `target` (`string | undefined`); asynchronously returns `Promise<Choice>`.*
 
 - Calls `androidSdk()` (as `sdk`).
 - Awaits `execute(sdk.adb, ["devices"])` (as `listed`).
@@ -213,17 +213,17 @@ Computes `devices` as `typeof listed === "object" && listed !== null && "devices
 - Calls `serialsIn(listed.out, ["device", "offline"])` (as `serials`).
 - Runs `serials.map(async (serial) => { if (!serial.startsWith("emu…` concurrently (as `attached`).
 - Calls `lines((await execute(sdk.emulator, ["-list-avds"])).out).filter((line) => /^[\w.-]+$/.t…` (as `avds`).
-- Computes `choose` as `(device: AndroidChoice): Choice => ({ platform: "android", sdk, device })`.
-- Calls `attached.find((device) => device.serial === target || device.name === target)` (as `running`).
+- Sets `choose` to `(device: AndroidChoice): Choice => ({ platform: "android", sdk, device })`.
+- Finds the matching item in `attached` ((device) => device.serial === target || device.name === tar…) (as `running`).
 - If `running` is present, returns the result of `choose({ kind: "attached", serial: running.serial, name: running.name ?? running.serial…`.
-- Calls `attached.find((device) => device.name === undefined)` (as `unnamed`).
+- Finds the matching item in `attached` ((device) => device.name === undefined) (as `unnamed`).
 - Throws `Refusal` if `target` is present and `avds.includes(target)` and `unnamed` is present.
 - If `target` is present and `avds.includes(target)`, returns the result of `choose({ kind: "avd", name: target })`.
-- Computes `listing` as ``attached: ${attached.map((device) => device.serial).join(", ") || "none"}; AVDs: $…`.
+- Sets `listing` to ``attached: ${attached.map((device) => device.serial).join(", ") || "none"}; AVDs: $…`.
 - Throws `Refusal` if `target` is present.
-- Computes `[only, ...more]` as `attached`.
+- Sets `[only, ...more]` to `attached`.
 - If `only` is present and `more` is empty, returns the result of `choose({ kind: "attached", serial: only.serial, name: only.name ?? only.serial })`.
-- Computes `[avd, ...moreAvds]` as `avds`.
+- Sets `[avd, ...moreAvds]` to `avds`.
 - If `only` is missing and `avd` is present and `moreAvds` is empty, returns the result of `choose({ kind: "avd", name: avd })`.
 - Throws `Refusal` if `only` is missing and `avd` is missing.
 - Throws `Refusal`.
@@ -242,21 +242,21 @@ Computes `devices` as `typeof listed === "object" && listed !== null && "devices
 
 ### `bootAvd(sdk, name)`
 
-*Takes `sdk: AndroidSdk`, `name: string`; asynchronously returns `Promise<string>`.*
+*Takes `sdk` (`AndroidSdk`) and `name` (`string`); asynchronously returns `Promise<string>`.*
 
 - Awaits `freeConsolePort()` (as `port`).
-- Computes `serial` as ``emulator-${String(port)}``.
+- Sets `serial` to ``emulator-${String(port)}``.
 - Calls `path.join(fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-emulator-")), `${name}.log`)` (as `log`).
 - Calls `fs.openSync(log, "wx")` (as `output`).
 - Calls `spawn(sdk.emulator, ["-avd", name, "-port", String(port)], { detached: true, stdio: ["i…` (as `emulator`).
 - Calls `fs.closeSync(output)`.
 - Calls `emulator.unref()`.
-- Computes `stop` as `() => undefined`.
-- Computes `failSpawn` as `() => undefined`.
-- Computes `ended` as `new Promise<{ readonly kind: "stopped" } | { readonly kind: "error"; readonly error…`.
+- Sets `stop` to `() => undefined`.
+- Sets `failSpawn` to `() => undefined`.
+- Sets `ended` to `new Promise<{ readonly kind: "stopped" } | { readonly kind: "error"; readonly error…`.
 - Calls `emulator.once("exit", stop)`.
 - Calls `emulator.once("error", failSpawn)`.
-- Computes `waiting` as `new AbortController()`.
+- Sets `waiting` to `new AbortController()`.
 - Races `[execute(sdk.adb, ["-s", serial, "wait-for-device", "shell"…` and takes the first to finish (as `booted`).
 - Calls `emulator.off("exit", stop)`.
 - Calls `emulator.off("error", failSpawn)`.
@@ -271,7 +271,7 @@ Computes `devices` as `typeof listed === "object" && listed !== null && "devices
 
 ### `unlockByLaunching(udid, app)`
 
-*Takes `udid: string`, `app: string`; returns `Promise<string>`.*
+*Takes `udid` (`string`) and `app` (`string`); returns `Promise<string>`.*
 
 Returns the result of `must("xcrun", ["simctl", "launch", udid, app])`.
 
@@ -279,14 +279,14 @@ Returns the result of `must("xcrun", ["simctl", "launch", udid, app])`.
 
 ### `boot(choice)`
 
-*Takes `choice: Choice`; asynchronously returns `Promise<Booted>`.*
+*Takes `choice` (`Choice`); asynchronously returns `Promise<Booted>`.*
 
 - **If** `choice.platform` is "ios":
-  - Computes `{ udid, name, booted }` as `choice.simulator`.
+  - Sets `{ udid, name, booted }` to `choice.simulator`.
   - Awaits `must("xcrun", ["simctl", "bootstatus", udid, "-b"], BOOT_MS)`.
   - Awaits `must("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid])`.
   - Returns `{ platform: "ios", device: udid, name, booted: !booted }`.
-- Computes `{ sdk, device }` as `choice`.
+- Sets `{ sdk, device }` to `choice`.
 - Returns `{ platform: "android", sdk, device: await bootAvd(sdk, device.name), name: device.name, b…` if `device.kind` is "avd".
 - Awaits `must(sdk.adb, ["-s", device.serial, "wait-for-device", "shell", ANDROID_BOOTED], BOOT_M…`.
 - Returns `{ platform: "android", sdk, device: device.serial, name: device.name, booted: false }`.
@@ -295,13 +295,13 @@ Returns the result of `must("xcrun", ["simctl", "launch", udid, app])`.
 
 ### `show(booted, ports, url)`
 
-*Takes `booted: Booted`, `ports: NonEmpty<number>`, `url: string`; asynchronously returns `Promise<Opened>`.*
+*Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), and `url` (`string`); asynchronously returns `Promise<Opened>`.*
 
 - **If** `booted.platform` is "ios":
   - Awaits `unlockByLaunching(booted.device, IOS_BROWSER)`.
   - Awaits `must("xcrun", ["simctl", "openurl", booted.device, url])`.
 - **Otherwise:**
-  - **For const port of ports:**
+  - **For each `port` in `ports`:**
     - Awaits `must(booted.sdk.adb, reverseArgs(booted.device, port))`.
   - Awaits `must(booted.sdk.adb, ["-s", booted.device, "shell", "am", "start", "-a", "android.inten…` (as `started`).
   - Throws `Refusal` if `started.includes("Error")`.
@@ -311,7 +311,7 @@ Returns the result of `must("xcrun", ["simctl", "launch", udid, app])`.
 
 ### `validateCapacitor(flags, app, appDir, platforms)`
 
-*Takes `flags: DeviceFlags`, `app: string`, `appDir: string`, `platforms: readonly Platform[]`; returns `CommandResult | undefined`.*
+*Takes `flags` (`DeviceFlags`), `app` (`string`), `appDir` (`string`), and `platforms` (`readonly Platform[]`); returns `CommandResult | undefined`.*
 
 - Returns `undefined` if `flags.capacitor` is missing or false.
 - Returns `{ ok: false, message: "--capacitor requires --ios or --android.", exitCode: 2 }` if `platforms` is empty.
@@ -323,10 +323,10 @@ Returns the result of `must("xcrun", ["simctl", "launch", udid, app])`.
 
 ### `showCapacitor(booted, ports, url, appDir, rootDir, host)`
 
-*Takes `booted: Booted`, `ports: NonEmpty<number>`, `url: string`, `appDir: string`, `rootDir: string`, `host: string | undefined`; asynchronously returns `Promise<Opened>`.*
+*Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), `url` (`string`), `appDir` (`string`), `rootDir` (`string`), and `host` (`string | undefined`); asynchronously returns `Promise<Opened>`.*
 
 - **If** `booted.platform` is "android":
-  - **For const port of ports:**
+  - **For each `port` in `ports`:**
     - Awaits `must(booted.sdk.adb, reverseArgs(booted.device, port))`.
 - **Tries the following:**
   - Awaits `runNativeDevice({ appDir, mode: "capacitor", platform: booted.platform, serverUrl: url,…`.
@@ -339,20 +339,20 @@ Returns the result of `must("xcrun", ["simctl", "launch", udid, app])`.
 
 ### `portState(baseUrl, host, port, root)`
 
-*Takes `baseUrl: string`, `host: string`, `port: number`, `root: string`; asynchronously returns `Promise<PortState>`.*
+*Takes `baseUrl` (`string`), `host` (`string`), `port` (`number`), and `root` (`string`); asynchronously returns `Promise<PortState>`.*
 
-Returns `(await accepts("localhost", port)) ? "taken" : "free"` if `!(await accepts(host, port))`, returns `"taken"` if `(await appDirAt(baseUrl))` is not `root`, returns `"ours"` if `!host.startsWith("127.")`, and returns `(await Promise.all(lanAddresses().map((address) => accepts(address, port)))).some(Boolean…`.
+Returns `(await accepts("localhost", port)) ? "taken" : "free"` if `!(await accepts(host, port))`, returns `"taken"` if `(await appDirAt(baseUrl))` is not `root`, returns `"ours"` if `host` does not start with `"127."`, and returns `(await Promise.all(lanAddresses().map((address) => accepts(address, port)))).some(Boolean…`.
 
 *Source: [device.ts:422–427](../../../../../../template/packages/cli/src/commands/device.ts#L422-L427)*
 
 ### `choosePort(candidates, state)`
 
-*Takes `candidates: readonly number[]`, `state: (port: number) => Promise<PortState>`; asynchronously returns `Promise<Picked>`.*
+*Takes `candidates` (`readonly number[]`) and `state` (`(port: number) => Promise<PortState>`); asynchronously returns `Promise<Picked>`.*
 
 - Runs `candidates.map(state)` concurrently (as `settled`).
-- Computes `ours` as `candidates[settled.indexOf("ours")]`.
+- Sets `ours` to `candidates[settled.indexOf("ours")]`.
 - Returns `{ kind: "chosen", port: ours, reused: true }` if `ours` is present.
-- Computes `free` as `candidates[settled.indexOf("free")]`.
+- Sets `free` to `candidates[settled.indexOf("free")]`.
 - Returns `free === undefined ? { kind: "none", states: settled } : { kind: "chosen", port: free, re…`.
 
 *Source: [device.ts:429–435](../../../../../../template/packages/cli/src/commands/device.ts#L429-L435)*
@@ -361,21 +361,21 @@ Returns `(await accepts("localhost", port)) ? "taken" : "free"` if `!(await acce
 
 *Asynchronously returns `Promise<string | undefined>`.*
 
-Computes `named` as `process.platform === "darwin" ? (await execute("scutil", ["--get", "LocalHostName"]…`, then returns `SAFE_BONJOUR_LABEL.test(named) ? `${named}.local` : undefined`.
+Sets `named` to `process.platform === "darwin" ? (await execute("scutil", ["--get", "LocalHostName"]…`, then returns `SAFE_BONJOUR_LABEL.test(named) ? `${named}.local` : undefined`.
 
 *Source: [device.ts:437–440](../../../../../../template/packages/cli/src/commands/device.ts#L437-L440)*
 
 ### `certificate(rootDir, names)`
 
-*Takes `rootDir: string`, `names: readonly string[]`; asynchronously returns `Promise<Certificate>`.*
+*Takes `rootDir` (`string`) and `names` (`readonly string[]`); asynchronously returns `Promise<Certificate>`.*
 
 - Calls `path.join(rootDir, ".cache", "device-tls")` (as `dir`).
 - Calls `path.join(dir, "key.pem")` (as `keyFile`).
 - Calls `path.join(dir, "cert.pem")` (as `certFile`).
-- Computes `read` as `(): Certificate => ({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile…`.
-- Computes `covers` as `(made: X509Certificate) => made.ca && made.validToDate.getTime() > Date.now() + CER…`.
+- Sets `read` to `(): Certificate => ({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile…`.
+- Sets `covers` to `(made: X509Certificate) => made.ca && made.validToDate.getTime() > Date.now() + CER…`.
 - **If** `fs.existsSync(keyFile)` and `fs.existsSync(certFile)`:
-  - Computes `reusable` as `undefined`.
+  - Sets `reusable` to `undefined`.
   - Tries to updates `reusable = covers(new X509Certificate(fs.readFileSync(certFile)))`; if that fails, updates `reusable = false`.
   - **If** `reusable`:
     - If `process.platform` is not "win32", calls `fs.chmodSync(keyFile, 0o600)`.
@@ -391,11 +391,11 @@ Computes `named` as `process.platform === "darwin" ? (await execute("scutil", ["
 
 ### `buildDependencies(rootDir, name)`
 
-*Takes `rootDir: string`, `name: string`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `rootDir` (`string`) and `name` (`string`); asynchronously returns `Promise<string | undefined>`.*
 
 - Calls `createRequire(path.join(rootDir, "package.json")).resolve("turbo/bin/turbo")` (as `turbo`).
-- Computes `tasks` as `readJsonRecord(path.join(rootDir, "turbo.json"))?.tasks`.
-- Computes `generated` as `typeof tasks === "object" && tasks !== null && "//#gen" in tasks ? ["//#gen"] : []`.
+- Sets `tasks` to `readJsonRecord(path.join(rootDir, "turbo.json"))?.tasks`.
+- Sets `generated` to `["//#gen"]` when `tasks` is an object and `tasks` is not null and `"//#gen" in tasks`, otherwise `[]`.
 - Awaits `execute(process.execPath, [turbo, "run", ...generated, "build", `--filter=${name}^...`,…` (as `built`).
 - Returns `built.ok ? undefined : `${built.out}${built.err}`.trim()`.
 
@@ -403,7 +403,7 @@ Computes `named` as `process.platform === "darwin" ? (await execute("scutil", ["
 
 ### `fileDigest(file)`
 
-*Takes `file: string`; returns `string | undefined`.*
+*Takes `file` (`string`); returns `string | undefined`.*
 
 - **Tries the following:**
   - Returns `undefined` if `!fs.statSync(file).isFile()`.
@@ -415,7 +415,7 @@ Computes `named` as `process.platform === "darwin" ? (await execute("scutil", ["
 
 ### `isWatchedSpecRelative(relative)`
 
-*Takes `relative: string`; returns `boolean`.*
+*Takes `relative` (`string`); returns `boolean`.*
 
 Returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative) && relative !…`.
 
@@ -423,12 +423,12 @@ Returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relat
 
 ### `snapshotSpecDigests(specs)`
 
-*Takes `specs: string`; returns `Map<string, string>`.*
+*Takes `specs` (`string`); returns `Map<string, string>`.*
 
-- Computes `digests` as `new Map<string, string>()`.
-- **For const rel of fs.globSync("**/*", { cwd: specs }):**
+- Sets `digests` to `new Map<string, string>()`.
+- **For each `rel` in `fs.globSync("**/*", { cwd: specs })`:**
   - Calls `rel.split(path.sep).join("/")` (as `normalized`).
-  - If `!isWatchedSpecRelative(normalized)`, reads `continue;`.
+  - If `!isWatchedSpecRelative(normalized)`, skips to the next iteration.
   - Calls `fileDigest(path.join(specs, rel))` (as `digest`).
   - If `digest` is present, saves `normalized` in `digests`.
 - Returns `digests`.
@@ -437,17 +437,17 @@ Returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relat
 
 ### `regenerateOnSave(rootDir, dir, complain)`
 
-*Takes `rootDir: string`, `dir: string`, `complain: (msg: string) => void`; returns `{ readonly dir: string; readonly stop: () => void; } | undefined`.*
+*Takes `rootDir` (`string`), `dir` (`string`), and `complain` (`(msg: string) => void`); returns `{ readonly dir: string; readonly stop: () => void; } | undefined`.*
 
 - Calls `path.join(rootDir, dir)` (as `specs`).
 - Calls `resolveBinCommand(rootDir, "spec", "vibestack")` (as `spec`).
 - Returns `undefined` if `spec` is missing or `!fs.existsSync(specs)`.
-- Computes `running` as `undefined`.
-- Computes `queued` as `false`.
-- Computes `generate` as `() => { if (running !== undefined) { queued = true; return; } const generating = sp…`.
+- Sets `running` to `undefined`.
+- Sets `queued` to `false`.
+- Sets `generate` to `() => { if (running !== undefined) { queued = true; return; } const generating = sp…`.
 - Calls `snapshotSpecDigests(specs)` (as `known`).
-- Computes `pending` as `new Set<string | undefined>()`.
-- Computes `cancel` as `undefined`.
+- Sets `pending` to `new Set<string | undefined>()`.
+- Sets `cancel` to `undefined`.
 - Calls `Effect.sync(() => { const [relative] = pending.size === 1 ? pending : []; pending.clear…` (as `settle`).
 - Calls `fs.watch(specs, { recursive: true, persistent: false }, (event, file) => { const relati…` (as `watcher`).
 - Calls `watcher.on("error", (error) => { complain(`spec watch: ${error.message}\n`); })`.
@@ -461,21 +461,21 @@ Returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relat
 
 ### `unforward(sdk, ports, serials)`
 
-*Takes `sdk: AndroidSdk`, `ports: NonEmpty<number>`, `serials: Iterable<string>`.*
+*Takes `sdk` (`AndroidSdk`), `ports` (`NonEmpty<number>`), and `serials` (`Iterable<string>`).*
 
-- **For const serial of serials:**
-  - **For const port of ports:**
+- **For each `serial` in `serials`:**
+  - **For each `port` in `ports`:**
     - Calls `spawnSync(sdk.adb, ["-s", serial, "reverse", "--remove", `tcp:${String(port)}`], { stdi…`.
 
 *Source: [device.ts:592–596](../../../../../../template/packages/cli/src/commands/device.ts#L592-L596)*
 
-### `keepForwarding({ sdk, ports, present }, complain)`
+### `keepForwarding(sdk, ports, present, complain)`
 
-*Takes `{ sdk, ports, present }: Forwarding`, `complain: (msg: string) => void`; returns `() => Promise<void>`.*
+*Accepts props `sdk`, `ports`, `present`, and `complain` (`(msg: string) => void`); returns `() => Promise<void>`.*
 
 - Calls `Promise.resolve(present)` (as `forwards`).
-- Computes `stopped` as `false`.
-- Computes `why` as `""`.
+- Sets `stopped` to `false`.
+- Sets `why` to `""`.
 - Calls `trackedListings()` (as `listings`).
 - Calls `spawn(sdk.adb, ["track-devices"], { stdio: ["ignore", "pipe", "ignore"] })` (as `tracker`).
 - Calls `tracker.once("error", (error) => { why = `: ${error.message}`; })`.
@@ -489,21 +489,21 @@ Returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relat
 
 ### `own(ctx, inline, specDir, forwarding)`
 
-*Takes `ctx: CliContext`, `inline: InlineConfig`, `specDir: string`, `forwarding: Forwarding`; asynchronously returns `Promise<Owned>`.*
+*Takes `ctx` (`CliContext`), `inline` (`InlineConfig`), `specDir` (`string`), and `forwarding` (`Forwarding`); asynchronously returns `Promise<Owned>`.*
 
 - Awaits `import("vite")` (as `{ createServer }`).
 - Awaits `createServer(inline)` (as `server`).
-- Computes `generating` as `undefined`.
-- Computes `forget` as `() => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); }`.
-- Computes `stop` as `async () => { for (const signal of SIGNALS) process.off(signal, stopAndExit); gener…`.
-- Computes `stopAndExit` as `() => { void stop().finally(() => { process.exit(0); }); }`.
+- Sets `generating` to `undefined`.
+- Sets `forget` to `() => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); }`.
+- Sets `stop` to `async () => { for (const signal of SIGNALS) process.off(signal, stopAndExit); gener…`.
+- Sets `stopAndExit` to `() => { void stop().finally(() => { process.exit(0); }); }`.
 - **Tries the following:**
   - Updates `generating = regenerateOnSave(ctx.rootDir, specDir, ctx.io.writeErr)`.
   - Awaits `server.listen()`.
   **If `error (error)` occurs:**
     - Awaits `stop()`.
     - Throws `error`.
-- **For const signal of SIGNALS:**
+- **For each `signal` in `SIGNALS`:**
   - Calls `process.once(signal, stopAndExit)`.
 - **`track(complain)`** — Updates `forget = keepForwarding(forwarding, complain)`.
 
@@ -511,22 +511,22 @@ Returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relat
 
 ### `formatDevice(server, shown)`
 
-*Takes `server: DeviceServer`, `shown: Shown`; returns `readonly string[]`.*
+*Takes `server` (`DeviceServer`) and `shown` (`Shown`); returns `readonly string[]`.*
 
-Computes `hinted` as `shown.hints ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platfor…`, then returns `[ shown.qr, "", ...server.urls, ...(server.bonjour === undefined ? [] : [`By this compute…`.
+Sets `hinted` to `shown.hints ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platfor…`, then returns `[ shown.qr, "", ...server.urls, ...(server.bonjour === undefined ? [] : [`By this compute…`.
 
 *Source: [device.ts:650–666](../../../../../../template/packages/cli/src/commands/device.ts#L650-L666)*
 
 ### `serve(flags, ctx)`
 
-*Takes `flags: DeviceFlags`, `ctx: CliContext`; asynchronously returns `Promise<CommandResult>`.*
+*Takes `flags` (`DeviceFlags`) and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
 
-- Computes `app` as `flags.app ?? "apps/app"`.
+- Sets `app` to `flags.app ?? "apps/app"`.
 - Calls `path.resolve(ctx.rootDir, app)` (as `appDir`).
-- Computes `port` as `flags.port === undefined ? undefined : Number(flags.port)`.
+- Sets `port` to `undefined` when `flags.port` is missing, otherwise `Number(flags.port)`.
 - Returns `{ ok: false, message: `--port takes a port number, not "${String(flags.port)}".`, exitCod…` if `port` is present and `!(Number.isInteger(port) && port > 0 && port < 65536)`.
 - Returns `{ ok: false, message: `--host takes an IPv4 address, not "${flags.host}".`, exitCode: 2 }` if `flags.host` is present and `!net.isIPv4(flags.host)`.
-- Computes `name` as `readJsonRecord(path.join(appDir, "package.json"))?.name`.
+- Sets `name` to `readJsonRecord(path.join(appDir, "package.json"))?.name`.
 - Returns `{ ok: false, message: `No app package at ${app}.`, exitCode: 2 }` if `name` is not a string.
 - Calls `PLATFORMS.filter((platform) => flags[platform])` (as `platforms`).
 - Returns `{ ok: false, message: "--target names one device: pass it with --ios or with --android.",…` if `flags.target` is present and `platforms.length` is not `1`.
@@ -534,61 +534,61 @@ Computes `hinted` as `shown.hints ? PLATFORMS.filter((platform) => (platform !==
 - Returns `{ ok: false, message: "--ios and --android open localhost, which a browser already treats…` if `platforms` is non-empty and `flags.https`.
 - Calls `validateCapacitor(flags, app, appDir, platforms)` (as `capError`).
 - Returns `capError` if `capError` is present.
-- Computes `specDir` as `(await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir`.
+- Sets `specDir` to `(await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir`.
 - Awaits `import("uqr")` (as `{ renderUnicodeCompact }`).
-- Computes `choices` as `[]`.
-- **For const platform of platforms:**
-  - Calls `choices.push(platform === "ios" ? await chooseIos(flags.target) : await chooseAndroid(f…`.
-- Computes `everywhere` as `flags.host === undefined || flags.host === EVERY_ADDRESS`.
-- Computes `hosts` as `everywhere ? lanAddresses() : [flags.host]`.
-- Computes `[firstHost = "127.0.0.1", ...otherHosts]` as `hosts`.
-- Computes `bindHost` as `flags.host ?? (hosts.length === 0 ? "127.0.0.1" : EVERY_ADDRESS)`.
-- Computes `exposed` as `!bindHost.startsWith("127.")`.
+- Sets `choices` to `[]`.
+- **For each `platform` in `platforms`:**
+  - Appends `platform === "ios" ? await chooseIos(flags.target) : await …` to `choices`.
+- Sets `everywhere` to `flags.host === undefined || flags.host === EVERY_ADDRESS`.
+- Sets `hosts` to `lanAddresses()` when `everywhere`, otherwise `[flags.host]`.
+- Sets `[firstHost = "127.0.0.1", ...otherHosts]` to `hosts`.
+- Sets `bindHost` to `flags.host ?? (hosts.length === 0 ? "127.0.0.1" : EVERY_ADDRESS)`.
+- Sets `exposed` to `!bindHost.startsWith("127.")`.
 - Calls `fs.realpathSync(appDir)` (as `root`).
-- Computes `logLevel` as `ctx.json ? "warn" : "info"`.
+- Sets `logLevel` to `"warn"` when `ctx.json`, otherwise `"info"`.
 - Awaits `(await import("vite")).resolveConfig({ root, logLevel }, "serve")` (as `config`).
 - Calls `answerAppDir()` (as `answering`).
-- Computes `protocol` as `flags.https || config.server.https ? "https" : "http"`.
-- Computes `url` as `(host: string, at: number) => `${protocol}://${host}:${String(at)}${config.base}``.
+- Sets `protocol` to `"https"` when `flags.https` or `config.server.https`, otherwise `"http"`.
+- Sets `url` to `(host: string, at: number) => `${protocol}://${host}:${String(at)}${config.base}``.
 - Calls `Math.min(config.server.port + PORTS_TRIED - 1, LAST_PORT)` (as `lastTried`).
-- Computes `candidates` as `port === undefined ? Array.from({ length: lastTried - config.server.port + 1 }, (_,…`.
+- Sets `candidates` to `port === undefined ? Array.from({ length: lastTried - config.server.port + 1 }, (_,…`.
 - Awaits `choosePort(candidates, (at) => portState(url(firstHost, at), firstHost, at, root))` (as `chosen`).
 - **If** `chosen.kind` is "none":
   - Returns `{ ok: false, message: `The server on port ${String(port)} serves this app on every networ…` if `port` is present and `chosen.states[0]` is "exposed".
-  - Computes `tried` as `port === undefined ? `ports ${String(config.server.port)} to ${String(lastTried)} a…`.
+  - Sets `tried` to `port === undefined ? `ports ${String(config.server.port)} to ${String(lastTried)} a…`.
   - Returns `{ ok: false, message: `${tried} in use by another server: pass a free --port.`, exitCode:…`.
-- Computes `loopback` as `chosen.reused ? await accepts("127.0.0.1", chosen.port) : flags.host === undefined …`.
+- Sets `loopback` to `await accepts("127.0.0.1", chosen.port)` when `chosen.reused`, otherwise `flags.host === undefined …`.
 - Returns `{ ok: false, message: `The server already on port ${String(chosen.port)} answers only ${f…` if `choices` is non-empty and `loopback` is missing or false.
 - Calls `url("localhost", chosen.port)` (as `local`).
-- Computes `ports` as `[chosen.port, ...proxyPorts(config.server.proxy).filter((proxied) => proxied !== ch…`.
+- Sets `ports` to `[chosen.port, ...proxyPorts(config.server.proxy).filter((proxied) => proxied !== ch…`.
 - Calls `androidSdk()` (as `sdk`).
-- Computes `usb` as `loopback && (path.isAbsolute(sdk.adb) || onPath(sdk.adb))`.
-- Computes `bonjour` as `everywhere && exposed ? await bonjourName() : undefined`.
-- Computes `secured` as `undefined`.
+- Sets `usb` to `loopback && (path.isAbsolute(sdk.adb) || onPath(sdk.adb))`.
+- Sets `bonjour` to `await bonjourName()` when `everywhere` and `exposed`, otherwise `undefined`.
+- Sets `secured` to `undefined`.
 - **If** `chosen.reused` is missing or false:
   - Updates `secured = flags.https ? await certificate(ctx.rootDir, [...new Set(["…`.
   - If `ctx.json` is missing or false, calls `ctx.io.writeErr(`Building what ${app} uses...\n`)`.
   - Awaits `buildDependencies(ctx.rootDir, name)` (as `failed`).
   - Returns `{ ok: false, message: `Building what ${app} uses failed:\n${failed}`, exitCode: 1 }` if `failed` is present.
-- Computes `devices` as `[]`.
-- **For const choice of choices:**
-  - Calls `devices.push(await boot(choice))`.
-- Computes `made` as `new Set(devices.flatMap((device) => (device.platform === "android" ? [device.device…`.
-- Computes `owned` as `undefined`.
+- Sets `devices` to `[]`.
+- **For each `choice` in `choices`:**
+  - Appends `await boot(choice)` to `devices`.
+- Sets `made` to `new Set(devices.flatMap((device) => (device.platform === "android" ? [device.device…`.
+- Sets `owned` to `undefined`.
 - If `chosen.reused` is missing or false, updates `owned = await own(ctx, { root, clearScreen: false, logLevel, plugin…`.
 - **Tries the following:**
-  - Computes `opened` as `[]`.
-  - **For const device of devices:**
-    - Calls `opened.push(await (flags.capacitor ? showCapacitor(device, ports, local, root, ctx.root…`.
-  - Computes `found` as `usb ? await forwardAttached(sdk, ports, serialsIn((await execute(sdk.adb, ["devices…`.
-  - **For const serial of found:**
+  - Sets `opened` to `[]`.
+  - **For each `device` in `devices`:**
+    - Appends `await (flags.capacitor ? showCapacitor(device, ports, local…` to `opened`.
+  - Sets `found` to `usb ? await forwardAttached(sdk, ports, serialsIn((await execute(sdk.adb, ["devices…`.
+  - **For each `serial` in `found`:**
     - Calls `made.add(serial)`.
   - If `usb`, calls `owned?.track(ctx.io.writeErr)`.
-  - Computes `[first, ...moreOpened]` as `opened`.
+  - Sets `[first, ...moreOpened]` to `opened`.
   - Calls `[...made].map((serial): Forwarded => ({ serial, ports, url: local }))` (as `[forwarded, ...moreForwarded]`).
   - Calls `quoteShellArg(sdk.adb)` (as `adbCmd`).
   - Calls `ports.map((p) => `${adbCmd} reverse tcp:${String(p)} tcp:${String(p)}`).join(" && ")` (as `usbCommand`).
-  - Computes `data` as `{ app, reused: chosen.reused, port: chosen.port, urls: [url(firstHost, chosen.port)…`.
+  - Sets `data` to `{ app, reused: chosen.reused, port: chosen.port, urls: [url(firstHost, chosen.port)…`.
   - Calls `[...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.po…` (as `again`).
   - Returns `{ ok: true, data, lines: formatDevice(data, { qr: renderUnicodeCompact(data.urls[0]), aga…`.
   **If `error (error)` occurs:**
@@ -597,9 +597,9 @@ Computes `hinted` as `shown.hints ? PLATFORMS.filter((platform) => (platform !==
 
 *Source: [device.ts:668–781](../../../../../../template/packages/cli/src/commands/device.ts#L668-L781)*
 
-### `runDevice({ flags }, ctx)`
+### `runDevice(flags, ctx)`
 
-*Takes `{ flags }: { readonly flags: DeviceFlags; readonly positio…`, `ctx: CliContext`; returns `Promise<CommandResult>`.*
+*Accepts props `flags` (`DeviceFlags`) and `ctx` (`CliContext`); returns `Promise<CommandResult>`.*
 
 Returns the result of `serve(flags, ctx).catch((error: unknown) => { if (error instanceof Refusal) return { ok…`.
 

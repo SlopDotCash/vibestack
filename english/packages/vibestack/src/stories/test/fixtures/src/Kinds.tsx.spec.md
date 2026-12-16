@@ -8,13 +8,13 @@
 
 ## Behavior
 
-### `Kinds({ label, flag, count = 2, tone …)`
+### `Kinds(label, flag, count?, tone?, onPick, icon, items?)`
 
 One prop of every kind.
 
-*Takes `{ label, flag, count = 2, tone …: KindsProps`.*
+*Accepts props `label`, `flag`, optional `count`, optional `tone`, `onPick`, `icon`, and optional `items`.*
 
-Returns `<button data-tone={tone} data-flag={flag} onClick={() => onPick?.(label)}> {icon} {label}…`.
+Renders a `<button>` view.
 
 *Source: [Kinds.tsx:17–24](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L17-L24)*
 
@@ -22,7 +22,7 @@ Returns `<button data-tone={tone} data-flag={flag} onClick={() => onPick?.(label
 
 *Returns `1`.*
 
-Computes `helper` as `1`.
+Sets `helper` to `1`.
 
 *Source: [Kinds.tsx:26](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L26)*
 

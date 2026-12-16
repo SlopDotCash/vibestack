@@ -14,12 +14,12 @@ Calls `cva([focusRing, "inline-flex size-9 shrink-0 items-center justify-center 
 
 *Source: [Button.tsx:5–13](../../../../../../examples/fullstack/src/web/components/Button.tsx#L5-L13)*
 
-### `Button({ variant, type = "button", cla…)`
+### `Button(variant, type?, className, props)`
 
 A square action showing one sign, named by its `aria-label`.
 
-*Takes `{ variant, type = "button", cla…: ButtonProps`.*
+*Accepts props `variant`, optional `type`, `className`, and `props`.*
 
-Returns `<button type={type} className={cn(buttonVariants({ variant }), className)} {...props} />`.
+Renders a `<button>` view.
 
 *Source: [Button.tsx:18–20](../../../../../../examples/fullstack/src/web/components/Button.tsx#L18-L20)*

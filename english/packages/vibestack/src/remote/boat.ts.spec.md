@@ -11,19 +11,19 @@
 
 ### `rank(type)`
 
-*Takes `type: BoatType`; returns `number`.*
+*Takes `type` (`BoatType`); returns `number`.*
 
-Returns the result of `BOAT_TYPES.findIndex((t) => t.type === type)`.
+Finds the index in `BOAT_TYPES` ((t) => t.type === type).
 
 *Source: [boat.ts:18](../../../../../packages/vibestack/src/remote/boat.ts#L18)*
 
-### `boatTypeFor(memoryBytes, cpus, maxType)`
+### `boatTypeFor(memoryBytes, cpus, maxType?)`
 
 The smallest type whose runs' share of its RAM holds the run limit, capped by `maxType`.
 
-*Takes `memoryBytes: number`, `cpus: number`, `maxType: BoatType`; returns `BoatType`.*
+*Takes `memoryBytes` (`number`), `cpus` (`number`), and optional `maxType` (`BoatType`); returns `BoatType`.*
 
-Calls `BOAT_TYPES.slice(0, rank(maxType) + 1).find((t) => t.memoryGb * 1024 ** 3 * BOX_SHARE >…` (as `fits`), then returns `fits?.type ?? maxType`.
+Finds the matching item in `BOAT_TYPES.slice(0, rank(maxType) + 1)` ((t) => t.memoryGb * 1024 ** 3 * BOX_SHARE >= memoryBytes &&…) (as `fits`), then returns `fits?.type ?? maxType`.
 
 *Source: [boat.ts:21–24](../../../../../packages/vibestack/src/remote/boat.ts#L21-L24)*
 
@@ -31,9 +31,9 @@ Calls `BOAT_TYPES.slice(0, rank(maxType) + 1).find((t) => t.memoryGb * 1024 ** 3
 
 The types `boat new` tries, largest first: `preferred` capped at the largest type the plan makes available, then each smaller available one down to `default`. An empty `available` means the plan did not say: try them all.
 
-*Takes `preferred: BoatType`, `available: readonly BoatType[]`; returns `BoatType[]`.*
+*Takes `preferred` (`BoatType`) and `available` (`readonly BoatType[]`); returns `BoatType[]`.*
 
-Calls `BOAT_TYPES.map((t) => t.type).filter((type) => !available.length || available.includes(…` (as `types`), computes `top` as `types.findLast((type) => rank(type) <= rank(preferred)) ?? types[0]!`, and returns the result of `types.filter((type) => type === top || (rank(type) < rank(top) && rank(type) >= rank("d…`.
+Calls `BOAT_TYPES.map((t) => t.type).filter((type) => !available.length || available.includes(…` (as `types`), sets `top` to `types.findLast((type) => rank(type) <= rank(preferred)) ?? types[0]!`, and returns the result of `types.filter((type) => type === top || (rank(type) < rank(top) && rank(type) >= rank("d…`.
 
 *Source: [boat.ts:31–35](../../../../../packages/vibestack/src/remote/boat.ts#L31-L35)*
 
@@ -41,9 +41,9 @@ Calls `BOAT_TYPES.map((t) => t.type).filter((type) => !available.length || avail
 
 The account's plan in `boat limits --json` output; every type counts as available when it lists none.
 
-*Returns `BoatPlan`.*
+*Takes `value`; returns `BoatPlan`.*
 
-Computes `top` as `typeof value === "object" && value !== null ? value : {}`, computes `numberOf` as `(...values: unknown[]) => values.find((v): v is number => typeof v === "number") ??…`, computes `machineTypes` as `Array.isArray(top.machineTypes) ? (top.machineTypes as unknown[]) : null`, and returns `{ plan: [top.sandboxPlanKey, top.planName, top.plan].find((v): v is string => typeof v ==…`.
+Sets `top` to `value` when `value` is an object and `value` is not null, otherwise `{}`, sets `numberOf` to `(...values: unknown[]) => values.find((v): v is number => typeof v === "number") ??…`, sets `machineTypes` to `(top.machineTypes as unknown[])` when `Array.isArray(top.machineTypes)`, otherwise `null`, and returns `{ plan: [top.sandboxPlanKey, top.planName, top.plan].find((v): v is string => typeof v ==…`.
 
 *Source: [boat.ts:40–51](../../../../../packages/vibestack/src/remote/boat.ts#L40-L51)*
 
@@ -55,8 +55,8 @@ Computes `top` as `typeof value === "object" && value !== null ? value : {}`, co
 
 - Returns `planMemo.plan` if `planMemo` and `Date.now() - planMemo.at` is below `PLAN_TTL_MS`.
 - Calls `path.join(cacheDir(), "boat-limits.json")` (as `file`).
-- Computes `entry` as `{ at: Date.now() }`.
-- Computes `load` as `async (): Promise<BoatPlan> => { try { const cached = JSON.parse(fs.readFileSync(fi…`.
+- Sets `entry` to `{ at: Date.now() }`.
+- Sets `load` to `async (): Promise<BoatPlan> => { try { const cached = JSON.parse(fs.readFileSync(fi…`.
 - Calls `load()` (as `pending`).
 - Updates `entry.plan = pending`.
 - Updates `planMemo = entry as { at: number; plan: Promise<BoatPlan> }`.
@@ -67,7 +67,7 @@ Computes `top` as `typeof value === "object" && value !== null ? value : {}`, co
 
 ### `note(text)`
 
-*Takes `text: string`.*
+*Takes `text` (`string`).*
 
 Returns the result of `process.stderr.write(`\u001b[2m[remote] ${text}\u001b[0m\n`)`.
 
@@ -83,15 +83,15 @@ Calls `path.join(os.homedir(), ".ssh", "ascii_box_ed25519")` (as `KEY`).
 
 How long a boat command may take before it is given up: creating, resuming or saving a sandbox moves a disk; the rest only ask.
 
-*Takes `command: string | undefined`; returns `number`.*
+*Takes `command` (`string | undefined`); returns `number`.*
 
 Returns `command === "new" || command === "resume" || command === "snapshot" ? 30 * 60_000 : 3 * 6…`.
 
 *Source: [boat.ts:102](../../../../../packages/vibestack/src/remote/boat.ts#L102)*
 
-### `runBoat(args, options)`
+### `runBoat(args, options?)`
 
-*Takes `args: readonly string[]`, `options: { quiet?: boolean }`; returns `Promise<{ code: number; stdout: string; stderr: string; }>`.*
+*Takes `args` (`readonly string[]`) and optional `options` (`{ quiet?: boolean }`); returns `Promise<{ code: number; stdout: string; stderr: string; }>`.*
 
 Returns `new Promise((resolve) => { const child = spawn("boat", [...args], { stdio: ["ignore", "pi…`.
 
@@ -101,32 +101,32 @@ Returns `new Promise((resolve) => { const child = spawn("boat", [...args], { std
 
 Why a boat command failed: its JSON error on stdout, else the last stderr line.
 
-*Takes `result: { code: number; stdout: string; stderr: string }`; returns `string`.*
+*Takes `result` (`{ code: number; stdout: string; stderr: string }`); returns `string`.*
 
-Calls `jsonValues(result.stdout).map((value) => findKey(value, "error") ?? findKey(value, "mes…` (as `error`), then returns `(error as string | undefined) ?? (result.stderr.trim().split("\n").at(-1) || `exit ${resu…`.
+Finds the matching item in `jsonValues(result.stdout).map((value) => findKey(value, "error") ?? findKey(value, "message"))` ((value) => typeof value === "string") (as `error`), then returns `(error as string | undefined) ?? (result.stderr.trim().split("\n").at(-1) || `exit ${resu…`.
 
 *Source: [boat.ts:126–129](../../../../../packages/vibestack/src/remote/boat.ts#L126-L129)*
 
-### `boat(args, options)`
+### `boat(args, options?)`
 
-*Takes `args: readonly string[]`, `options: { quiet?: boolean }`; asynchronously returns `Promise<string>`.*
+*Takes `args` (`readonly string[]`) and optional `options` (`{ quiet?: boolean }`); asynchronously returns `Promise<string>`.*
 
 Awaits `runBoat(args, options)` (as `result`), throws `Error` (``boat ${args[0]}: ${failure(result)}``) if `result.code` is not `0`, and returns `result.stdout`.
 
 *Source: [boat.ts:131–135](../../../../../packages/vibestack/src/remote/boat.ts#L131-L135)*
 
-### `whileUnreachable(work, limitMs)`
+### `whileUnreachable(work, limitMs?)`
 
 `work`, tried again for up to UNREACHABLE_MS while it fails for want of a network; any other failure is thrown at once.
 
-*Takes `work: () => Promise<T>`, `limitMs: number`; asynchronously returns `Promise<T>`.*
+*Takes `work` (`() => Promise<T>`) and optional `limitMs` (`number`); asynchronously returns `Promise<T>`.*
 
 - Calls `Date.now()` (as `started`).
 - **For let pollMs = 1000, told = fal…; ; pollMs = Math.min(UNREACHABLE…:**
   - **Tries the following:**
     - Returns the result of `work()`.
     **If `error (error)` occurs:**
-      - Computes `message` as `(error as Error).message`.
+      - Sets `message` to `(error as Error).message`.
       - Throws `error` if `!UNREACHABLE.test(message)` or `Date.now() - started + pollMs` exceeds `limitMs`.
       - If `told` is missing or false, calls `note(`cannot reach boat (${message.split("\n")[0]}); trying again for a minute`)`.
       - Updates `told = true`.
@@ -138,7 +138,7 @@ Awaits `runBoat(args, options)` (as `result`), throws `Error` (``boat ${args[0]}
 
 Every JSON value in `--json` output, whether one object or JSON lines.
 
-*Takes `stdout: string`; returns `unknown[]`.*
+*Takes `stdout` (`string`); returns `unknown[]`.*
 
 - Calls `stdout.trim()` (as `trimmed`).
 - Returns `[]` if `trimmed` is missing or false.
@@ -151,11 +151,11 @@ Every JSON value in `--json` output, whether one object or JSON lines.
 
 The first value under `key` anywhere in `value`, depth first.
 
-*Takes `key: string`.*
+*Takes `value` and `key` (`string`).*
 
 - Returns `undefined` if `value` is not an object or `value` is null.
 - Returns `(value as Record<string, unknown>)[key]` if `key in value` and `(value as Record<string, unknown>)[key] !== null`.
-- **For const child of Object.values(value):**
+- **For each `child` in `Object.values(value)`:**
   - Calls `findKey(child, key)` — The first value under `key` anywhere in `value`, depth first. (as `found`).
   - Returns `found` if `found` is present.
 - Returns `undefined`.
@@ -166,7 +166,7 @@ The first value under `key` anywhere in `value`, depth first.
 
 The SSH address in `boat info` output: `sshEndpoint` (host:port) when set, else `ip`.
 
-*Returns `{ host: string; port: number | null; } | null`.*
+*Takes `info`; returns `{ host: string; port: number | null; } | null`.*
 
 - Calls `findKey(info, "sshEndpoint")` — The first value under `key` anywhere in `value`, depth first. (as `endpoint`).
 - **If** `endpoint` is a string and `endpoint`:
@@ -180,42 +180,42 @@ The SSH address in `boat info` output: `sshEndpoint` (host:port) when set, else 
 
 ### `boatProvider(name, config)`
 
-*Takes `name: string`, `config: Extract<ProviderConfig, { kind: "boat" }>`; returns `Provider`.*
+*Takes `name` (`string`) and `config` (`Extract<ProviderConfig, { kind: "boat" }>`); returns `Provider`.*
 
 - Calls `Math.round((config.idleMinutes ?? 30) * 60)` (as `ttlSeconds`).
 - Calls `path.join(ensureDir(cacheDir()), "boat_known_hosts")` (as `knownHosts`).
-- Computes `targetOf` as `(sandbox: Sandbox): SshTarget => ({ host: sandbox.host ?? "", port: sandbox.port, u…`.
-- Computes `boxOf` as `(sandbox: Sandbox): Box => ({ name: sandbox.id, ssh: targetOf(sandbox) })`.
-- Computes `ttlMs` as `ttlSeconds * 1000`.
-- Computes `sleep` as `(ms: number) => new Promise((resolve) => setTimeout(resolve, ms))`.
-- Computes `info` as `async (id: string) => jsonValues(await boat(["info", id, "--json"], { quiet: true }…`.
-- Computes `stateOf` as `(value: unknown) => String(findKey(value, "state") ?? "")`.
-- Computes `on` as `async (sandbox: Sandbox) => Date.now() - sandbox.extendedAt < ttlMs || BOAT_ON.test…`.
-- Computes `typeOf` as `(value: unknown) => BOAT_TYPES.find((t) => t.type === findKey(value, "type"))?.type…`.
-- Computes `wantedType` as `async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(co…`.
+- Sets `targetOf` to `(sandbox: Sandbox): SshTarget => ({ host: sandbox.host ?? "", port: sandbox.port, u…`.
+- Sets `boxOf` to `(sandbox: Sandbox): Box => ({ name: sandbox.id, ssh: targetOf(sandbox) })`.
+- Sets `ttlMs` to `ttlSeconds * 1000`.
+- Sets `sleep` to `(ms: number) => new Promise((resolve) => setTimeout(resolve, ms))`.
+- Sets `info` to `async (id: string) => jsonValues(await boat(["info", id, "--json"], { quiet: true }…`.
+- Sets `stateOf` to `(value: unknown) => String(findKey(value, "state") ?? "")`.
+- Sets `on` to `async (sandbox: Sandbox) => Date.now() - sandbox.extendedAt < ttlMs || BOAT_ON.test…`.
+- Sets `typeOf` to `(value: unknown) => BOAT_TYPES.find((t) => t.type === findKey(value, "type"))?.type…`.
+- Sets `wantedType` to `async (want: BoxWant) => boatTypeFor(want.memoryBytes, want.cpus, boatTypesToTry(co…`.
 - Helper **`infoOfNew(id)`:**
   - **For let waited = 0; ; waited += NEW_INFO_POLL_MS:**
     - Tries to returns the result of `info(id)`; if that fails, throws `error` if `waited` is at least `NEW_INFO_MS`.
     - Awaits `sleep(NEW_INFO_POLL_MS)`.
 - Helper **`gone(id)`:**
   - Awaits `runBoat(["info", id, "--json"], { quiet: true })` (as `result`).
-  - Computes `value` as `jsonValues(result.stdout)[0]`.
+  - Sets `value` to `jsonValues(result.stdout)[0]`.
   - Returns `findKey(value, "code") === "not_found" || findKey(value, "status") === 404` if `result.code` is not `0`.
   - Returns `/delet|destroy|error|fail|expired/i.test(stateOf(value)) || typeof findKey(value, "dataEx…`.
 - Helper **`wake(want, id, justCreated)`:**
   - Runs `justCreated ? infoOfNew(id) : info(id)` and `wantedType(want)` concurrently (as `[initial, wanted]`).
-  - Computes `current` as `initial`.
-  - Computes `pollMs` as `500`.
+  - Sets `current` to `initial`.
+  - Sets `pollMs` to `500`.
   - **For let waited = 0; /ing$/i.test(stateOf(current)…; :**
     - Awaits `sleep(pollMs)`.
     - Updates `waited += pollMs`.
     - Updates `pollMs = Math.min(2000, pollMs * 2)`.
     - Updates `current = await info(id)`.
   - Calls `typeOf(current)` (as `have`).
-  - Computes `grow` as `have !== null && rank(have) < rank(wanted)`.
+  - Sets `grow` to `have !== null && rank(have) < rank(wanted)`.
   - **If** `!BOAT_ON.test(stateOf(current))`:
     - Calls `note(`resuming boat sandbox ${id} (${stateOf(current) || "unknown state"}${grow ? `, ${…`.
-    - Computes `resized` as `grow ? await runBoat(["resume", id, "--type", wanted, "--json"], { quiet: true }) :…`.
+    - Sets `resized` to `await runBoat(["resume", id, "--type", wanted, "--json"], { quiet: true })` when `grow`, otherwise `…`.
     - If `resized` and `resized.code` is not `0`, calls `note(`boat refused to resume ${id} as ${wanted}: ${failure(resized)}`)`.
     - If `resized?.code` is not `0`, awaits `boat(["resume", id, "--json"], { quiet: true })`.
     - Updates `current = await info(id)`.
@@ -226,7 +226,7 @@ The SSH address in `boat info` output: `sshEndpoint` (host:port) when set, else 
   - Calls `addressOf(current)` — The SSH address in `boat info` output: `sshEndpoint` (host:port) when set, else `ip`. (as `address`).
   - Throws `Error` (``boat info ${id} has no ip or sshEndpoint``) if `address` is missing or false.
   - Awaits `removeHostKey(`boat-${id}`)`.
-  - Computes `sandbox` as `{ id, worktree: want.worktree.path, ...address, extendedAt: Date.now(), type: typeO…`.
+  - Sets `sandbox` to `{ id, worktree: want.worktree.path, ...address, extendedAt: Date.now(), type: typeO…`.
   - Calls `writeState("boat", want.worktree.key, sandbox)`.
   - Returns `sandbox`.
 - Helper **`removeHostKey(alias)`** — Returns the result of `withLocalLock("boat-known-hosts", () => { if (!fs.existsSync(knownHosts)) return; const…`.
@@ -242,37 +242,37 @@ The SSH address in `boat info` output: `sshEndpoint` (host:port) when set, else 
 - Helper **`labelled(label)`:**
   - Calls `jsonValues(await boat(["list", "--all", "--json"], { quiet: true }))` — Every JSON value in `--json` output, whether one object or JSON lines. (as `values`).
   - Calls `values.flatMap((value) => (Array.isArray(value) ? value : Array.isArray(findKey(value, …` (as `items`).
-  - Calls `items.find((item) => findKey(item, "name") === label && !/delet|destroy|error|fail|expi…` (as `found`).
+  - Finds the matching item in `items` ((item) => findKey(item, "name") === label && !/delet|destro…) (as `found`).
   - Calls `findKey(found, "id")` — The first value under `key` anywhere in `value`, depth first. (as `id`).
   - Returns `typeof id === "string" ? id : null`.
-- Computes `adopt` as `(want: BoxWant, id: string, type: BoatType) => writeState("boat", want.worktree.key…`.
+- Sets `adopt` to `(want: BoxWant, id: string, type: BoatType) => writeState("boat", want.worktree.key…`.
 - Helper **`create(want)`:**
-  - Computes `image` as `imageOf(loadMachine(), name, want.worktree.repoKey)?.name`.
-  - Computes `label` as ``vs ${path.basename(want.worktree.path)} ${want.worktree.key.slice(-10)}``.
+  - Sets `image` to `imageOf(loadMachine(), name, want.worktree.repoKey)?.name`.
+  - Sets `label` to ``vs ${path.basename(want.worktree.path)} ${want.worktree.key.slice(-10)}``.
   - Awaits `labelled(label).catch(() => null)` (as `earlier`).
   - **If** `earlier`:
     - Calls `note(`adopting boat sandbox ${earlier}, which an earlier command made for this worktree…`.
     - Calls `adopt(want, earlier, "default")`.
     - Returns the result of `wake(want, earlier)`.
   - Calls `boatTypesToTry(boatTypeFor(want.memoryBytes, want.cpus, config.maxType), (await boatPla…` — The types `boat new` tries, largest first: `preferred` capped at the largest type the plan makes available, then each smaller available one down to `default`. An empty `available` means the plan did not say: try them all. (as `types`).
-  - **For const type of types:**
-    - Computes `spec` as `BOAT_TYPES[rank(type)]`.
-    - Computes `make` as `(from: string | undefined) => { note(`creating boat sandbox (${type}: ${spec.cpus} …`.
+  - **For each `type` in `types`:**
+    - Sets `spec` to `BOAT_TYPES[rank(type)]`.
+    - Sets `make` to `(from: string | undefined) => { note(`creating boat sandbox (${type}: ${spec.cpus} …`.
     - Awaits `make(image)` (as `result`).
     - **If** `result.code` is not `0` and `image` and `!(await savedSnapshots().catch(() => new Map([[image, ""]]))).has(image)`:
       - Calls `note(`the image ${image} no longer exists (${failure(result)}); starting without one`)`.
       - Awaits `recordImage(name, want.worktree.repoKey, null, image)`.
       - Updates `image = undefined`.
       - Updates `result = await make(image)`.
-    - Computes `late` as `result.code === 124 ? await labelled(label).catch(() => null) : null`.
+    - Sets `late` to `await labelled(label).catch(() => null)` when `result.code` is `124`, otherwise `null`.
     - Throws `Error` if `result.code` is `124` and `late` is missing or false.
     - **If** `result.code` is not `0` and `late` is missing or false:
       - **If** `type` is not `types.at(-1)` and `!UNREACHABLE.test(failure(result))`:
         - Calls `note(`boat refused ${type}: ${failure(result)}`)`.
-        - Reads `continue;`.
+        - Skips to the next iteration.
       - Throws `Error` (``boat new: ${failure(result)}``).
     - Calls `jsonValues(result.stdout)` — Every JSON value in `--json` output, whether one object or JSON lines. (as `events`).
-    - Computes `id` as `late ?? findKey(events.find((event) => findKey(event, "event") === "ready") ?? even…`.
+    - Sets `id` to `late ?? findKey(events.find((event) => findKey(event, "event") === "ready") ?? even…`.
     - Throws `Error` if `id` is not a string.
     - Calls `adopt(want, id, type)`.
     - If `spec.memoryGb * 1024 ** 3 * BOX_SHARE` is below `want.memoryBytes`, calls `note(`this project's largest command reserves ${Math.round(want.memoryBytes / 1024 ** 3…`.

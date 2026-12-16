@@ -4,14 +4,14 @@
 
 ## Types & Contracts
 
-- **`HearResult`** *(type)* — | { readonly ok: true; readonly state: PublicAssistantState; readonly refused: readonly string[]; } | { readonly ok: fa… · [worker.ts:18–28](../../../../examples/assistant/deploy/worker.ts#L18-L28)
+- **`HearResult`** *(type)* — { readonly ok: true; readonly state: PublicAssistantState; readonly refused: readonly s… | { readonly ok: false; readonly status: 400 | 403 | 409; readonly error: string; } · [worker.ts:18–28](../../../../examples/assistant/deploy/worker.ts#L18-L28)
 - **`AssistantDO`** *(class)* — extends DurableObject · [worker.ts:126–307](../../../../examples/assistant/deploy/worker.ts#L126-L307)
 
 ## Behavior
 
-### `jsonResponse(body, status)`
+### `jsonResponse(body, status?)`
 
-*Takes `status: number`; returns `Response`.*
+*Takes `body` and optional `status` (`number`); returns `Response`.*
 
 Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
@@ -19,7 +19,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 ### `refusal(state, type, by)`
 
-*Takes `state: Model.Assistant`, `type: Model.Event["type"]`, `by: Model.Actor`; returns `HearResult`.*
+*Takes `state` (`Model.Assistant`), `type` (`Model.Event["type"]`), and `by` (`Model.Actor`); returns `HearResult`.*
 
 Returns `{ ok: false, status: 409, error: `${by} may not ${type} in phase ${state.phase}`, }`.
 
@@ -27,7 +27,7 @@ Returns `{ ok: false, status: 409, error: `${by} may not ${type} in phase ${stat
 
 ### `readJsonBounded(request, maxBytes)`
 
-*Takes `request: Request`, `maxBytes: number`; asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
+*Takes `request` (`Request`) and `maxBytes` (`number`); asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
 
 - Calls `request.headers.get("content-length")` (as `contentLength`).
 - **If** `contentLength` is not null:
@@ -35,22 +35,22 @@ Returns `{ ok: false, status: 409, error: `${by} may not ${type} in phase ${stat
   - Returns `{ ok: false, status: 413, error: "request body too large" }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
 - Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if `request.body` is missing or false.
 - Calls `request.body.getReader()` (as `reader`).
-- Computes `chunks` as `[]`.
-- Computes `total` as `0`.
+- Sets `chunks` to `[]`.
+- Sets `total` to `0`.
 - **Tries the following:**
   - **For ; ; :**
     - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, reads `break;`.
+    - If `done`, exits the loop.
     - Updates `total += value.byteLength`.
     - **If** `total` exceeds `maxBytes`:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Returns `{ ok: false, status: 413, error: "request body too large" }`.
-    - Calls `chunks.push(value)`.
+    - Appends `value` to `chunks`.
   **On failure:**
     - Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-- Computes `merged` as `new Uint8Array(total)`.
-- Computes `offset` as `0`.
-- **For const chunk of chunks:**
+- Sets `merged` to `new Uint8Array(total)`.
+- Sets `offset` to `0`.
+- **For each `chunk` in `chunks`:**
   - Saves `chunk` in `merged`.
   - Updates `offset += chunk.byteLength`.
 - Tries to returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`; if that fails, returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
@@ -78,28 +78,28 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 ### `AssistantDO.ensureLoaded(createIfMissing)`
 
-*Takes `createIfMissing: boolean`; returns `{ state: Model.Assistant; done: RedactedEffect[]; receipts: Set<number>; }`.*
+*Takes `createIfMissing` (`boolean`); returns `{ state: Model.Assistant; done: RedactedEffect[]; receipts: Set<number>; }`.*
 
 - Returns `this.cache` if `this.cache`.
 - Calls `this.hasTables()` (as `tablesExist`).
 - Calls `this.ctx.storage.kv.get<unknown>("state")` (as `rawState`).
 - Calls `this.ctx.storage.kv.get<unknown>("done")` (as `legacyDone`).
 - Calls `this.ctx.storage.kv.get<unknown>("receipts")` (as `legacyReceipts`).
-- Computes `hasLegacy` as `legacyDone !== undefined || legacyReceipts !== undefined`.
+- Sets `hasLegacy` to `legacyDone !== undefined || legacyReceipts !== undefined`.
 - **If** `tablesExist` is missing or false and `rawState` is missing and `hasLegacy` is missing or false:
   - Returns `{ state: Model.initial, done: [], receipts: new Set() }` if `createIfMissing` is missing or false.
   - Calls `this.ensureTables()`.
   - Updates `this.cache = { state: Model.initial, done: [], receipts: new Set() }`.
   - Returns `this.cache`.
 - If `createIfMissing` or `hasLegacy`, calls `this.ensureTables()`.
-- Computes `doneRows` as `tablesExist ? this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM assis…`.
-- Computes `receiptRows` as `tablesExist ? this.ctx.storage.sql.exec<{ delivery: number }>("SELECT delivery FROM…`.
+- Sets `doneRows` to `tablesExist ? this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM assis…`.
+- Sets `receiptRows` to `tablesExist ? this.ctx.storage.sql.exec<{ delivery: number }>("SELECT delivery FROM…`.
 - Calls `loadAssistantColdStateStrict(rawState, doneRows, receiptRows, legacyDone, legacyReceipt…` (as `loaded`).
 - **If** `hasLegacy` or `loaded.restarted`:
   - Calls `this.ensureTables()`.
   - Calls `this.ctx.storage.transactionSync(() => { if (loaded.restarted) { this.ctx.storage.kv.pu…`.
-  - Calls `loaded.done.push(...loaded.migratedDone)`.
-  - **For const delivery of loaded.migratedReceipts:**
+  - Appends `...loaded.migratedDone` to `loaded.done`.
+  - **For each `delivery` in `loaded.migratedReceipts`:**
     - Calls `loaded.receipts.add(delivery)`.
 - Updates `this.cache = { state: loaded.state, done: loaded.done, receipts: loaded.…`.
 - Returns `this.cache`.
@@ -108,7 +108,7 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
 
 ### `AssistantDO.commit(nextState, addedDone, addedReceipts)`
 
-*Takes `nextState: Model.Assistant`, `addedDone: readonly RedactedEffect[]`, `addedReceipts: readonly number[]`.*
+*Takes `nextState` (`Model.Assistant`), `addedDone` (`readonly RedactedEffect[]`), and `addedReceipts` (`readonly number[]`).*
 
 - Calls `this.ensureLoaded(true)` (as `current`).
 - **Tries the following:**
@@ -116,9 +116,9 @@ Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE I
   **If `error (error)` occurs:**
     - Updates `this.cache = undefined`.
     - Throws `error`.
-- Computes `nextDone` as `addedDone.length > 0 ? [...current.done, ...addedDone] : current.done`.
-- Computes `nextReceipts` as `new Set(current.receipts)`.
-- **For const delivery of addedReceipts:**
+- Sets `nextDone` to `[...current.done, ...addedDone]` when `addedDone` is non-empty, otherwise `current.done`.
+- Sets `nextReceipts` to `new Set(current.receipts)`.
+- **For each `delivery` in `addedReceipts`:**
   - Calls `nextReceipts.add(delivery)`.
 - Updates `this.cache = { state: nextState, done: nextDone, receipts: nextReceipts }`.
 
@@ -146,27 +146,27 @@ Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits
 
 ### `AssistantDO.hear(session, payload, by)`
 
-*Takes `session: string`, `by: Model.Actor`; asynchronously returns `Promise<HearResult>`.*
+*Takes `session` (`string`), `payload`, and `by` (`Model.Actor`); asynchronously returns `Promise<HearResult>`.*
 
 - Calls `validateHearPayload(payload)` (as `validated`).
 - Returns `{ ok: false, status: validated.status, error: validated.error }` if `validated.ok` is missing or false.
-- Computes `{ event, saveCard, said }` as `validated.input`.
+- Sets `{ event, saveCard, said }` to `validated.input`.
 - Calls `this.ensureLoaded(true)` (as `loaded`).
-- Computes `state` as `loaded.state`.
-- Computes `seenReceipts` as `new Set(loaded.receipts)`.
-- Computes `addedDone` as `[]`.
-- Computes `addedReceipts` as `[]`.
+- Sets `state` to `loaded.state`.
+- Sets `seenReceipts` to `new Set(loaded.receipts)`.
+- Sets `addedDone` to `[]`.
+- Sets `addedReceipts` to `[]`.
 - **If** `event` is present:
   - If `!Model.enabled(state, event, by)`, returns the result of `refusal(state, event.type, by)`.
   - **If** `event.type` is "acknowledge":
-    - Computes `carried` as `state.pending[0]`.
+    - Sets `carried` to `state.pending[0]`.
     - **If** `carried` and `seenReceipts` does not contain `event.delivery`:
-      - Calls `addedDone.push(redactEffect(carried))`.
+      - Appends `redactEffect(carried)` to `addedDone`.
       - Calls `seenReceipts.add(event.delivery)`.
-      - Calls `addedReceipts.push(event.delivery)`.
+      - Appends `event.delivery` to `addedReceipts`.
   - Updates `state = Model.step(state, event, by).state`.
   - Calls `this.commit(state, addedDone, addedReceipts)`.
-  - If `session.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+  - If `session` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
   - Calls `this.ensureLoaded(true)` (as `committed`).
   - Returns `{ ok: true, state: toPublicState(committed.state, committed.done), refused: [] }`.
 - **If** `saveCard` is present:
@@ -175,11 +175,11 @@ Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits
   - If `!Model.enabled(state, saveEvent, by)`, returns the result of `refusal(state, saveEvent.type, by)`.
   - Updates `state = Model.step(state, saveEvent, by).state`.
 - **If** `said` is present:
-  - Computes `saidEvent` as `{ type: said }`.
+  - Sets `saidEvent` to `{ type: said }`.
   - If `!Model.enabled(state, saidEvent, by)`, returns the result of `refusal(state, saidEvent.type, by)`.
   - Updates `state = Model.step(state, saidEvent, by).state`.
 - Calls `this.commit(state, addedDone, addedReceipts)`.
-- If `session.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+- If `session` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
 - Calls `this.ensureLoaded(true)` (as `committed`).
 - Returns `{ ok: true, state: toPublicState(committed.state, committed.done), refused: [] }`.
 

@@ -24,7 +24,7 @@ Calls `path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache")
 
 ### `isKnown(k)`
 
-*Returns `boolean`.*
+*Takes `k`; returns `boolean`.*
 
 Returns `typeof k === "object" && k !== null && "files" in k && Array.isArray(k.files) && k.files.…`.
 
@@ -32,15 +32,15 @@ Returns `typeof k === "object" && k !== null && "files" in k && Array.isArray(k.
 
 ### `isLegacyBlottedKey(key)`
 
-*Takes `key: string`; returns `boolean`.*
+*Takes `key` (`string`); returns `boolean`.*
 
 Returns the result of `key.startsWith("package contents ")`.
 
 *Source: [installed.ts:27](../../../../packages/vibestack/src/installed.ts#L27)*
 
-### `readSaid(inspect)`
+### `readSaid(inspect?)`
 
-*Takes `inspect: boolean`; returns `Said`.*
+*Takes optional `inspect` (`boolean`); returns `Said`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(LASTING, "utf8"))` (as `parsed`).
@@ -55,13 +55,13 @@ Returns the result of `key.startsWith("package contents ")`.
 
 ### `pruneStaleLastingTemps(now)`
 
-*Takes `now: number`.*
+*Takes `now` (`number`).*
 
 - Calls `path.dirname(LASTING)` (as `dir`).
-- Computes `prefix` as ``${path.basename(LASTING)}.``.
+- Sets `prefix` to ``${path.basename(LASTING)}.``.
 - **Tries the following:**
-  - **For const name of fs.readdirSync(dir):**
-    - If `!name.startsWith(prefix)` or `!name.endsWith(".tmp")` and `!name.endsWith(".stale")`, reads `continue;`.
+  - **For each `name` in `fs.readdirSync(dir)`:**
+    - If `name` does not start with `prefix` or `name` does not end with `".tmp"` and `name` does not end with `".stale"`, skips to the next iteration.
     - Calls `path.join(dir, name)` (as `full`).
     - Calls `fs.lstatSync(full, { throwIfNoEntry: false })` (as `stat`).
     - If `stat` and `now - stat.mtimeMs` exceeds `STALE_TMP_MS`, calls `fs.rmSync(full, { force: true })`.
@@ -71,7 +71,7 @@ Returns the result of `key.startsWith("package contents ")`.
 
 ### `sleepBrief(ms)`
 
-*Takes `ms: number`; returns `"ok" | "not-equal" | "timed-out"`.*
+*Takes `ms` (`number`); returns `"ok" | "not-equal" | "timed-out"`.*
 
 Returns the result of `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`.
 
@@ -81,8 +81,8 @@ Returns the result of `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0,
 
 *Returns `(() => void) | undefined`.*
 
-- Computes `lockFile` as ``${LASTING}.lock``.
-- **For const delay of [0, 5, 10, 20, 40, 60]:**
+- Sets `lockFile` to ``${LASTING}.lock``.
+- **For each `delay` in `[0, 5, 10, 20, 40, 60]`:**
   - If `delay` exceeds `0`, calls `sleepBrief(delay)`.
   - Calls `tryLock(lockFile)` (as `held`).
   - Returns `held` if `held` is a function.
@@ -95,7 +95,7 @@ Returns the result of `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0,
 *Returns `boolean`.*
 
 - Returns `true` if `!Object.keys(learned).length` and `needsCompact` is missing or false.
-- Computes `release` as `undefined`.
+- Sets `release` to `undefined`.
 - **Tries the following:**
   - Calls `fs.mkdirSync(path.dirname(LASTING), { recursive: true })`.
   - Updates `release = acquireLastingLock()`.
@@ -105,7 +105,7 @@ Returns the result of `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0,
   - If `merged.length` exceeds `PRUNE_EXISTENCE_THRESHOLD`, updates `merged = merged.filter(([key, k]) => touched.has(key) || !k.files.le…`.
   - Calls `merged.filter(([key]) => touched.has(key))` (as `pinned`).
   - Calls `merged.filter(([key]) => !touched.has(key)).sort(([, a], [, b]) => (b.at ?? 0) - (a.at …` (as `others`).
-  - Computes `retained` as `[...pinned, ...others.slice(0, Math.max(0, MAX_TOOLCHAIN_ENTRIES - pinned.length))]`.
+  - Sets `retained` to `[...pinned, ...others.slice(0, Math.max(0, MAX_TOOLCHAIN_ENTRIES - pinned.length))]`.
   - Calls `writeWhole(LASTING, JSON.stringify(Object.fromEntries(retained)))`.
   - Calls `pruneStaleLastingTemps(now)`.
   - Updates `needsCompact = false`.
@@ -134,7 +134,7 @@ Returns `process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true"`.
 
 ### `stampsMatchRestored(recorded, current)`
 
-*Takes `recorded: string`, `current: string`; returns `boolean`.*
+*Takes `recorded` (`string`) and `current` (`string`); returns `boolean`.*
 
 - Returns `true` if `recorded` is `current`.
 - Returns `false` if `!isRestoredCiCache()`.
@@ -142,7 +142,7 @@ Returns `process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true"`.
 - Calls `current.split(/[\n ]/)` (as `curLines`).
 - Returns `false` if `recLines.length` is not `curLines.length`.
 - **For let i = 0; i < recLines.length; i++:**
-  - If `recLines[i]` is `curLines[i]`, reads `continue;`.
+  - If `recLines[i]` is `curLines[i]`, skips to the next iteration.
   - Calls `recLines[i].split(":")` (as `r`).
   - Calls `curLines[i].split(":")` (as `c`).
   - Returns `false` if `r.length` is not `6` or `c.length` is not `6`.
@@ -152,7 +152,7 @@ Returns `process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true"`.
     - **Tries the following:**
       - Calls `BigInt(r[3])` (as `rm`).
       - Calls `BigInt(c[3])` (as `cm`).
-      - Computes `secMatch` as `(cm % 1_000_000_000n === 0n && cm === (rm / 1_000_000_000n) * 1_000_000_000n) || (r…`.
+      - Sets `secMatch` to `(cm % 1_000_000_000n === 0n && cm === (rm / 1_000_000_000n) * 1_000_000_000n) || (r…`.
       - Returns `false` if `secMatch` is missing or false.
       **On failure:**
         - Returns `false`.
@@ -160,17 +160,17 @@ Returns `process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true"`.
 
 *Source: [installed.ts:103–129](../../../../packages/vibestack/src/installed.ts#L103-L129)*
 
-### `lasting(key, files, now)`
+### `lasting(key, files, now?)`
 
-*Takes `key: string`, `files: string[]`, `now: string`; returns `{ value: string | undefined; keep: (value: string) => string; }`.*
+*Takes `key` (`string`), `files` (`string[]`), and optional `now` (`string`); returns `{ value: string | undefined; keep: (value: string) => string; }`.*
 
 - **If** `said` is missing or false:
   - Updates `said = readSaid(true)`.
   - If `needsCompact`, calls `hookExit()`.
-- Computes `known` as `said[key]`.
-- Computes `exact` as `known?.stamp === now`.
-- Computes `restored` as `!exact && known !== undefined && stampsMatchRestored(known.stamp, now)`.
-- Computes `hit` as `exact || restored`.
+- Sets `known` to `said[key]`.
+- Sets `exact` to `known?.stamp === now`.
+- Sets `restored` to `!exact && known !== undefined && stampsMatchRestored(known.stamp, now)`.
+- Sets `hit` to `exact || restored`.
 - **If** `hit`:
   - Calls `Date.now()` (as `ts`).
   - **If** `restored`:
@@ -193,14 +193,14 @@ Returns `process.env.CI === "true" || process.env.GITHUB_ACTIONS === "true"`.
 
 ### `lastingFile(prefix, read)`
 
-*Takes `prefix: string`, `read: (bytes: Buffer) => string | undefined`; returns `(file: string, knownStamp?: string) => string | undefined`.*
+*Takes `prefix` (`string`) and `read` (`(bytes: Buffer) => string | undefined`); returns `(file: string, knownStamp?: string) => string | undefined`.*
 
-- Computes `known` as `new Map<string, { at: string; value: string | undefined }>()`.
-- Computes `at` as `knownStamp ?? stamp([file])`.
+- Sets `known` to `new Map<string, { at: string; value: string | undefined }>()`.
+- Sets `at` to `knownStamp ?? stamp([file])`.
 - Calls `known.get(file)` (as `old`).
 - Returns `old.value` if `old?.at` is `at`.
 - Calls `lasting(`${prefix} ${file}`, [file], at)` (as `{ value, keep }`).
-- Computes `resolved` as `value ?? read(fs.readFileSync(file))`.
+- Sets `resolved` to `value ?? read(fs.readFileSync(file))`.
 - If `value` is missing and `resolved` is present, calls `keep(resolved)`.
 - Saves `file` in `known`.
 - Returns `resolved`.
@@ -219,15 +219,15 @@ Calls `lastingFile("sha256", (bytes) => createHash("sha256").update(bytes).diges
 
 The executable's bytes, independent of the directory its installation lives in.
 
-*Takes `file: string`, `knownStamp: string`; returns `string`.*
+*Takes `file` (`string`) and optional `knownStamp` (`string`); returns `string`.*
 
 Returns the result of `digestFile(file, knownStamp)`.
 
 *Source: [installed.ts:181](../../../../packages/vibestack/src/installed.ts#L181)*
 
-### `packageLocation(name, from, exists)`
+### `packageLocation(name, from, exists?)`
 
-*Takes `name: string`, `from: string`, `exists: (file: string) => boolean`; returns `string | undefined`.*
+*Takes `name` (`string`), `from` (`string`), and optional `exists` (`(file: string) => boolean`); returns `string | undefined`.*
 
 - **For let dir = from; ; dir = path.dirname(dir):**
   - Calls `path.join(dir, "node_modules", name)` (as `candidate`).
@@ -238,9 +238,9 @@ Returns the result of `digestFile(file, knownStamp)`.
 
 *Source: [installed.ts:183–192](../../../../packages/vibestack/src/installed.ts#L183-L192)*
 
-### `packageRoots(exe, name, exists)`
+### `packageRoots(exe, name, exists?)`
 
-*Takes `exe: string`, `name: string`, `exists: (file: string) => boolean`; returns `readonly [string | undefined, string | undefined]`.*
+*Takes `exe` (`string`), `name` (`string`), and optional `exists` (`(file: string) => boolean`); returns `readonly [string | undefined, string | undefined]`.*
 
 Calls `packageLocation(name, import.meta.dirname, exists)` (as `loaded`), then returns `[packageLocation(name, path.resolve(exe, "../../.."), exists) ?? loaded, loaded]`.
 
@@ -258,33 +258,33 @@ Calls `lastingFile("quint-eval-ver", (bytes) => bytes.toString("utf8").match(/QU
 
 The evaluators each Quint that `root` runs looks for; undefined when one of them cannot say which.
 
-*Takes `root: string`; returns `{ exe: string; home: string; pinned: PinnedEvaluator[]; } | undefined`.*
+*Takes `root` (`string`); returns `{ exe: string; home: string; pinned: PinnedEvaluator[]; } | undefined`.*
 
 - Calls `findBin("quint", root)` (as `exe`).
-- Computes `home` as `process.env.QUINT_HOME ?? path.join(os.homedir(), ".quint")`.
+- Sets `home` to `process.env.QUINT_HOME ?? path.join(os.homedir(), ".quint")`.
 - Returns `undefined` if `exe` is missing or false or `!path.isAbsolute(home)`.
-- Computes `binary` as `process.platform === "win32" ? "quint_evaluator.exe" : "quint_evaluator"`.
-- Computes `pinned` as `[]`.
-- **For const location of new Set(packageRoots(exe, "@informalsystems/quint…:**
+- Sets `binary` to `"quint_evaluator.exe"` when `process.platform` is "win32", otherwise `"quint_evaluator"`.
+- Sets `pinned` to `[]`.
+- **For each `location` in `new Set(packageRoots(exe, "@informalsystems/quint"))`:**
   - Returns `undefined` if `location` is missing or false.
   - Calls `path.join(location, "dist/src/rust/binaryManager.js")` (as `manager`).
-  - Computes `version` as `undefined`.
+  - Sets `version` to `undefined`.
   - Tries to updates `version = evaluatorVersion(manager)`; if that fails, returns `undefined`.
   - Returns `undefined` if `version` is missing or false.
-  - Calls `pinned.push({ manager, version, file: path.join(home, `rust-evaluator-${version}`, bina…`.
+  - Appends `{ manager, version, file: path.join(home, `rust-evaluator-$…` to `pinned`.
 - Returns `{ exe, home, pinned }`.
 
 *Source: [installed.ts:205–220](../../../../packages/vibestack/src/installed.ts#L205-L220)*
 
 ### `readEvaluator(root, observed?, managers?)`
 
-*Takes `root: string`, `observed: string[]`, `managers: ObservedManager[]`; returns `string | undefined`.*
+*Takes `root` (`string`), optional `observed` (`string[]`), and optional `managers` (`ObservedManager[]`); returns `string | undefined`.*
 
 - Calls `pinnedEvaluators(root)` — The evaluators each Quint that `root` runs looks for; undefined when one of them cannot say which. (as `found`).
 - Returns `undefined` if `found` is missing or false.
-- Computes `{ exe, home }` as `found`.
-- Computes `digests` as `new Set<string>()`.
-- **For const { manager, file } of found.pinned:**
+- Sets `{ exe, home }` to `found`.
+- Sets `digests` to `new Set<string>()`.
+- **For each `{ manager, file }` in `found.pinned`:**
   - **Tries the following:**
     - Calls `fs.accessSync(file, fs.constants.X_OK)`.
     - Calls `fs.statSync(file, { bigint: true })` (as `stat`).
@@ -293,11 +293,11 @@ The evaluators each Quint that `root` runs looks for; undefined when one of them
     - **If** `observed`:
       - Calls `path.dirname(file)` (as `directory`).
       - Calls `fs.lstatSync(home, { bigint: true })` (as `homeStat`).
-      - Calls `observed.push(exe, manager, file, fs.realpathSync(file), at, `${homeStat.dev}:${homeSta…`.
+      - Appends `exe` to `observed`.
     - **If** `managers`:
       - Calls `fs.statSync(manager, { bigint: true })` (as `mStat`).
       - Returns `undefined` if `!mStat.isFile()`.
-      - Calls `managers.push({ file: manager, dev: mStat.dev, ino: mStat.ino, size: mStat.size, mtimeN…`.
+      - Appends `{ file: manager, dev: mStat.dev, ino: mStat.ino, size: mSta…` to `managers`.
     - Calls `digests.add(executableDigest(file, at))`.
     **On failure:**
       - Returns `undefined`.
@@ -307,9 +307,9 @@ The evaluators each Quint that `root` runs looks for; undefined when one of them
 
 ### `withCheckMemo(run)`
 
-*Takes `run: () => T`; returns `T`.*
+*Takes `run` (`() => T`); returns `T`.*
 
-Computes `memo` as `{ evaluators: new Map(), packageManagers: new Map(), gitIgnored: new Map(), gitRepo…`, then returns the result of `checkMemoStore.run(memo, run)`.
+Sets `memo` to `{ evaluators: new Map(), packageManagers: new Map(), gitIgnored: new Map(), gitRepo…`, then returns the result of `checkMemoStore.run(memo, run)`.
 
 *Source: [installed.ts:283–293](../../../../packages/vibestack/src/installed.ts#L283-L293)*
 
@@ -323,7 +323,7 @@ Returns the result of `checkMemoStore.getStore()`.
 
 ### `invalidateCheckInputs(root?)`
 
-*Takes `root: string`.*
+*Takes optional `root` (`string`).*
 
 - Calls `checkMemoStore.getStore()` (as `memo`).
 - Returns if `memo` is missing or false.
@@ -336,7 +336,7 @@ Returns the result of `checkMemoStore.getStore()`.
   - Returns.
 - Calls `path.resolve(root)` (as `resolved`).
 - Calls `(() => { try { return fs.realpathSync(resolved); } catch { return resolved; } })()` (as `real`).
-- Computes `isRelatedPath` as `(key: string) => key === resolved || key === real || key.startsWith(`${resolved}\0`…`.
+- Sets `isRelatedPath` to `(key: string) => key === resolved || key === real || key.startsWith(`${resolved}\0`…`.
 - Removes any entries from `memo.gitIgnored` where `isRelatedPath(key)`.
 - Removes any entries from `memo.gitRepoIgnored` where `isRelatedPath(key)`.
 - Calls `memo.testInputs.clear()`.
@@ -347,7 +347,7 @@ Returns the result of `checkMemoStore.getStore()`.
 
 ### `checkEvaluator(root)`
 
-*Takes `root: string`; returns `Evaluator | undefined`.*
+*Takes `root` (`string`); returns `Evaluator | undefined`.*
 
 - Calls `checkMemoStore.getStore()` (as `memo`).
 - Calls `memo?.evaluators.get(root)` (as `known`).
@@ -360,7 +360,7 @@ Returns the result of `checkMemoStore.getStore()`.
 
 ### `evaluatorIdentity(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
 Calls `checkMemoStore.getStore()` (as `memo`), returns `checkEvaluator(root)?.id` if `memo`, and returns the result of `readEvaluator(root)`.
 
@@ -368,8 +368,8 @@ Calls `checkMemoStore.getStore()` (as `memo`), returns `checkEvaluator(root)?.id
 
 ### `installedEvaluator(root)`
 
-*Takes `root: string`; returns `Evaluator | undefined`.*
+*Takes `root` (`string`); returns `Evaluator | undefined`.*
 
-Computes `observed` as `[]`, computes `managers` as `[]`, calls `readEvaluator(root, observed, managers)` (as `id`), and returns `id ? { id, unchanged: () => { const current: string[] = []; if (readEvaluator(root, curre…`.
+Sets `observed` to `[]`, sets `managers` to `[]`, calls `readEvaluator(root, observed, managers)` (as `id`), and returns `id ? { id, unchanged: () => { const current: string[] = []; if (readEvaluator(root, curre…`.
 
 *Source: [installed.ts:338–360](../../../../packages/vibestack/src/installed.ts#L338-L360)*

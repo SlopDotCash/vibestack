@@ -6,7 +6,7 @@
 
 ### `isRecord(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
@@ -14,9 +14,9 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `findWebAppDir(targetDir)`
 
-*Takes `targetDir: string`; returns `string`.*
+*Takes `targetDir` (`string`); returns `string`.*
 
-- **For const rel of ["apps/app", "apps/web"]:**
+- **For each `rel` in `["apps/app", "apps/web"]`:**
   - Returns `rel` if `fs.existsSync(path.join(targetDir, rel, "package.json"))`.
 - Returns `"apps/app"`.
 
@@ -24,20 +24,20 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `applyCapacitorModule(targetDir, plan)`
 
-*Takes `targetDir: string`, `plan: ScaffoldPlan`.*
+*Takes `targetDir` (`string`) and `plan` (`ScaffoldPlan`).*
 
 - Returns if `!plan.modules.includes("capacitor")`.
 - Calls `findWebAppDir(targetDir)` (as `appRel`).
 - Calls `path.join(targetDir, appRel)` (as `appDir`).
 - Calls `path.join(appDir, "package.json")` (as `pkgPath`).
-- Computes `appPkgName` as `undefined`.
+- Sets `appPkgName` to `undefined`.
 - **If** `fs.existsSync(pkgPath)`:
   - Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))` (as `parsed`).
   - **If** `isRecord(parsed)`:
     - If `parsed.name` is a string and `parsed.name` is non-empty, updates `appPkgName = parsed.name`.
-    - Computes `scripts` as `isRecord(parsed.scripts) ? parsed.scripts : {}`.
-    - Computes `deps` as `isRecord(parsed.dependencies) ? parsed.dependencies : {}`.
-    - Computes `devDeps` as `isRecord(parsed.devDependencies) ? parsed.devDependencies : {}`.
+    - Sets `scripts` to `parsed.scripts` when `isRecord(parsed.scripts)`, otherwise `{}`.
+    - Sets `deps` to `parsed.dependencies` when `isRecord(parsed.dependencies)`, otherwise `{}`.
+    - Sets `devDeps` to `parsed.devDependencies` when `isRecord(parsed.devDependencies)`, otherwise `{}`.
     - Updates `scripts["cap:sync"] = "NODE_ENV=production npx cap sync"`.
     - Updates `scripts["cap:release"] = "node scripts/capacitor-release.mjs"`.
     - Updates `scripts["package:mobile"] = "node scripts/capacitor-release.mjs"`.
@@ -53,7 +53,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 - **If** `appPkgName` and `fs.existsSync(rootPkgPath)`:
   - Calls `JSON.parse(fs.readFileSync(rootPkgPath, "utf8"))` (as `parsedRoot`).
   - **If** `isRecord(parsedRoot)`:
-    - Computes `rootScripts` as `isRecord(parsedRoot.scripts) ? parsedRoot.scripts : {}`.
+    - Sets `rootScripts` to `parsedRoot.scripts` when `isRecord(parsedRoot.scripts)`, otherwise `{}`.
     - Updates `rootScripts["cap:sync"] = `pnpm --filter ${appPkgName} run cap:sync``.
     - Updates `rootScripts["cap:release"] = `pnpm --filter ${appPkgName} run cap:release``.
     - Updates `rootScripts["package:mobile"] = `pnpm --filter ${appPkgName} run package:mobile``.
@@ -62,8 +62,8 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 - Calls `path.join(appDir, "scripts", "capacitor-release.mjs")` (as `releaseScriptPath`).
 - Calls `fs.mkdirSync(path.dirname(releaseScriptPath), { recursive: true })`.
 - Calls `fs.writeFileSync(releaseScriptPath, CAPACITOR_RELEASE_SCRIPT)`.
-- Computes `appId` as ``dev.vibestack.${toIdent(plan.projectName)}``.
-- Computes `capConfig` as ``import type { CapacitorConfig } from "@capacitor/cli"; const isProd = process.env.…`.
+- Sets `appId` to ``dev.vibestack.${toIdent(plan.projectName)}``.
+- Sets `capConfig` to ``import type { CapacitorConfig } from "@capacitor/cli"; const isProd = process.env.…`.
 - Calls `fs.mkdirSync(appDir, { recursive: true })`.
 - Calls `fs.writeFileSync(path.join(appDir, "capacitor.config.ts"), capConfig)`.
 - Calls `path.join(targetDir, ".gitignore")` (as `gitignorePath`).

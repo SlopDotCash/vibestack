@@ -6,7 +6,7 @@
 
 ### `buildPackageNativeSh(coreName, appPascal)`
 
-*Takes `coreName: string`, `appPascal: string`; returns `string`.*
+*Takes `coreName` (`string`) and `appPascal` (`string`); returns `string`.*
 
 Returns ``#!/usr/bin/env bash set -euo pipefail MODE="all" DRY_RUN=0 for arg in "$@"; do case "$ar…`.
 
@@ -14,7 +14,7 @@ Returns ``#!/usr/bin/env bash set -euo pipefail MODE="all" DRY_RUN=0 for arg in 
 
 ### `buildUniffiReleaseWorkflow(coreName)`
 
-*Takes `coreName: string`; returns `string`.*
+*Takes `coreName` (`string`); returns `string`.*
 
 Returns ``name: Release Native Artifacts on: push: tags: ["v*"] workflow_dispatch: jobs: ios-xcfra…`.
 
@@ -22,12 +22,12 @@ Returns ``name: Release Native Artifacts on: push: tags: ["v*"] workflow_dispatc
 
 ### `scaffoldNativeUniffi(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
 - Calls `toIdent(plan.projectName)` (as `ident`).
-- Computes `coreName` as ``${ident}_core``.
+- Sets `coreName` to ``${ident}_core``.
 - Calls `toPascal(plan.projectName)` (as `appPascal`).
-- Computes `genCrateName` as `"crates_core_gen"`.
+- Sets `genCrateName` to `"crates_core_gen"`.
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\nios/.build/\ni…`.
 - Calls `fs.chmodSync(path.join(plan.targetDir, "scripts/package-native.sh"), 0o755)`.
 - Calls `fs.chmodSync(path.join(plan.targetDir, "android/gradlew"), 0o755)`.

@@ -18,7 +18,7 @@ Calls `fresh()` (as `tab`).
 
 ### `driver`
 
-Computes `driver` as `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
+Sets `driver` to `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
 
 *Source: [client.ts:11–20](../../../../../examples/fullstack/test/drivers/client.ts#L11-L20)*
 
@@ -28,6 +28,6 @@ One tab, so one key.
 
 *Returns `Options`.*
 
-Computes `options` as `{ keys: ["tab"] }`.
+Sets `options` to `{ keys: ["tab"] }`.
 
 *Source: [client.ts:23](../../../../../examples/fullstack/test/drivers/client.ts#L23)*

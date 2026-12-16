@@ -4,9 +4,9 @@
 
 ## Behavior
 
-### `buildPythonPyproject(projectName, pkgName)`
+### `buildPythonPyproject(projectName, pkgName?)`
 
-*Takes `projectName: string`, `pkgName: string`; returns `string`.*
+*Takes `projectName` (`string`) and optional `pkgName` (`string`); returns `string`.*
 
 Returns ``[project] name = "${projectName}" version = "0.1.0" requires-python = ">=3.12" dependenc…`.
 
@@ -30,7 +30,7 @@ Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import anno
 
 ### `buildPythonCounterTest(pkgName)`
 
-*Takes `pkgName: string`; returns `string`.*
+*Takes `pkgName` (`string`); returns `string`.*
 
 Returns ``from __future__ import annotations ${["from gen.counter_machine import Err, Ok", `from $…`.
 
@@ -38,7 +38,7 @@ Returns ``from __future__ import annotations ${["from gen.counter_machine import
 
 ### `buildPythonCounterDriver(pkgName)`
 
-*Takes `pkgName: string`; returns `string`.*
+*Takes `pkgName` (`string`); returns `string`.*
 
 Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
 
@@ -46,7 +46,7 @@ Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import anno
 
 ### `scaffoldPython(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
 Calls `toIdent(plan.projectName)` (as `pkgName`), then calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}${PYTHON_GITIGNORE}`, "…`.
 

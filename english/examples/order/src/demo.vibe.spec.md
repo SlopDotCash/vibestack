@@ -6,7 +6,7 @@
 
 ### `repeatText(s, n)`
 
-*Takes `s: string`, `n: number`; returns `string`.*
+*Takes `s` (`string`) and `n` (`number`); returns `string`.*
 
 - Tries to returns the result of `s.repeat(n)`; if that fails, returns `""`.
 
@@ -14,9 +14,9 @@
 
 ### `paidBar(o)`
 
-*Takes `o: Order`; returns `string`.*
+*Takes `o` (`Order`); returns `string`.*
 
-Computes `filled` as `o.due ? Math.round((10 * o.paid) / o.due) : 0`, then returns ``${repeatText("█", filled)}${repeatText("░", 10 - filled)} ${o.paid}/${o.due}``.
+Sets `filled` to `Math.round((10 * o.paid) / o.due)` when `o.due`, otherwise `0`, then returns ``${repeatText("█", filled)}${repeatText("░", 10 - filled)} ${o.paid}/${o.due}``.
 
 *Source: [demo.vibe:20–23](../../../../examples/order/src/demo.vibe#L20-L23)*
 

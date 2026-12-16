@@ -6,7 +6,7 @@
 
 ### `toJson(value)`
 
-*Returns `string`.*
+*Takes `value`; returns `string`.*
 
 - Tries to returns the result of `JSON.stringify(value)`; if that fails, returns `"null"`.
 
@@ -14,7 +14,7 @@
 
 ### `why(refusal)`
 
-*Takes `refusal: Refusal`.*
+*Takes `refusal` (`Refusal`).*
 
 - **When `refusal` is `Rejected`**, returns ``the rules refuse ${toJson(refusal.event)} from the ${refusal.by}``.
 - **When `refusal` is `NotAnEvent`**, returns ``${toJson(refusal.input)} is not an event``.
@@ -24,7 +24,7 @@
 
 ### `shown(carried)`
 
-*Takes `carried: T.Effect`.*
+*Takes `carried` (`T.Effect`).*
 
 Reads `void carried.tag`, returns ``said "${carried.text}"`` if `carried.tag` is "Said", returns ``typed the card into the ${carried.page} page`` if `carried.tag` is "Filled", and returns ``paid ${carried.amount} on the ${carried.page} page`` if `carried.tag` is "Submitted".
 
@@ -32,7 +32,7 @@ Reads `void carried.tag`, returns ``said "${carried.text}"`` if `carried.tag` is
 
 ### `say(said)`
 
-*Takes `said: Said`.*
+*Takes `said` (`Said`).*
 
 - **Tries the following:**
   - Runs `hear(said)` (as `{ state, refused }`).
@@ -44,7 +44,7 @@ Reads `void carried.tag`, returns ``said "${carried.text}"`` if `carried.tag` is
 
 ### `main()`
 
-Computes `scene` as `{ page: "Genuine", bills: [5], done: [], receipts: new Set() }`, runs `Effect.provide([machine(), scriptedWorld(scene), scriptedModel(["Lookup", "Review", "Fi…`, and logs ``the program ${scene.done.map(shown).jo…`.
+Sets `scene` to `{ page: "Genuine", bills: [5], done: [], receipts: new Set() }`, runs `Effect.provide([machine(), scriptedWorld(scene), scriptedModel(["Lookup", "Review", "Fi…`, and logs ``the program ${scene.done.map(shown).jo…`.
 
 *Source: [demo.vibe:34–43](../../../../examples/assistant/src/demo.vibe#L34-L43)*
 

@@ -6,7 +6,7 @@
 
 ### `excludedEntry(name)`
 
-*Takes `name: string`; returns `boolean`.*
+*Takes `name` (`string`); returns `boolean`.*
 
 Returns `EXCLUDED_ENTRIES.has(name) || name.startsWith(".coverage.") || name.endsWith(".egg-info")…`.
 

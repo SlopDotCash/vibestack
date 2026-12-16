@@ -19,9 +19,9 @@ Calls `profile(mode)` (as `fuzz`).
 
 ### `holds(source, property, options?)`
 
-*Takes `source: Source<A>`, `property: (value: A) => boolean`, `options: Arbitrary.CheckOptions`.*
+*Takes `source` (`Source<A>`), `property` (`(value: A) => boolean`), and optional `options` (`Arbitrary.CheckOptions`).*
 
-Computes `used` as `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( Arbitrary.isArbitrary(sour…` through `Effect.flatMap((result) => { const failure = Arbitrary.formatCh…`.
+Sets `used` to `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( Arbitrary.isArbitrary(sour…` through `Effect.flatMap((result) => { const failure = Arbitrary.formatCh…`.
 
 *Source: [properties.ts:12–32](../../../../../packages/vibestack/src/testing/properties.ts#L12-L32)*
 
@@ -29,7 +29,7 @@ Computes `used` as `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( 
 
 Decoding what was encoded gives the value back.
 
-*Takes `schema: Schema.Codec<A, I>`; returns `(value: A) => boolean`.*
+*Takes `schema` (`Schema.Codec<A, I>`); returns `(value: A) => boolean`.*
 
 Calls `Schema.toEquivalence(schema)` (as `same`), calls `Schema.encodeSync(schema)` (as `encode`), calls `Schema.decodeUnknownSync(schema)` (as `decode`), and returns `(value: A) => same(decode(encode(value)), value)`.
 
@@ -39,7 +39,7 @@ Calls `Schema.toEquivalence(schema)` (as `same`), calls `Schema.encodeSync(schem
 
 Encoding is stable: a value that went through its encoding and back encodes as it did before.
 
-*Takes `schema: Schema.Codec<A, I>`; returns `(value: A) => boolean`.*
+*Takes `schema` (`Schema.Codec<A, I>`); returns `(value: A) => boolean`.*
 
 Calls `Schema.encodeSync(schema)` (as `encode`), calls `Schema.decodeUnknownSync(schema)` (as `decode`), calls `encode(value)` (as `once`), and returns the result of `Equal.equals(encode(decode(once)), once)`.
 
@@ -49,7 +49,7 @@ Calls `Schema.encodeSync(schema)` (as `encode`), calls `Schema.decodeUnknownSync
 
 Applying `f` twice is applying it once.
 
-*Takes `f: (input: A) => A`; returns `(input: A) => boolean`.*
+*Takes `f` (`(input: A) => A`); returns `(input: A) => boolean`.*
 
 Calls `f(input)` (as `once`), then returns the result of `Equal.equals(f(once), once)`.
 
@@ -59,7 +59,7 @@ Calls `f(input)` (as `once`), then returns the result of `Equal.equals(f(once), 
 
 `f` gives equal outputs for the same input.
 
-*Takes `f: (input: A) => B`; returns `(input: A) => boolean`.*
+*Takes `f` (`(input: A) => B`); returns `(input: A) => boolean`.*
 
 Returns `(input: A) => Equal.equals(f(input), f(input))`.
 
@@ -69,7 +69,7 @@ Returns `(input: A) => Equal.equals(f(input), f(input))`.
 
 `rule` holds of every input and what `f` makes of it.
 
-*Takes `f: (input: A) => B`, `rule: (input: A, output: B) => boolean`; returns `(input: A) => boolean`.*
+*Takes `f` (`(input: A) => B`) and `rule` (`(input: A, output: B) => boolean`); returns `(input: A) => boolean`.*
 
 Returns `(input: A) => rule(input, f(input))`.
 
@@ -79,7 +79,7 @@ Returns `(input: A) => rule(input, f(input))`.
 
 `back` undoes `f`.
 
-*Takes `f: (input: A) => B`, `back: (output: B) => A`; returns `(input: A) => boolean`.*
+*Takes `f` (`(input: A) => B`) and `back` (`(output: B) => A`); returns `(input: A) => boolean`.*
 
 Returns `(input: A) => Equal.equals(back(f(input)), input)`.
 
@@ -87,7 +87,7 @@ Returns `(input: A) => Equal.equals(back(f(input)), input)`.
 
 ### `contract(declared)`
 
-*Takes `declared: Contract<A, B>`; returns `Contract<A, B>`.*
+*Takes `declared` (`Contract<A, B>`); returns `Contract<A, B>`.*
 
 Returns `{ ...declared, [CONTRACT]: true }`.
 
@@ -95,7 +95,7 @@ Returns `{ ...declared, [CONTRACT]: true }`.
 
 ### `isContract(u)`
 
-*Returns `boolean`.*
+*Takes `u`; returns `boolean`.*
 
 Returns `typeof u === "object" && u !== null && CONTRACT in u`.
 
@@ -105,7 +105,7 @@ Returns `typeof u === "object" && u !== null && CONTRACT in u`.
 
 The properties `c` declares, by name: generate.ts writes one `contractTest` for each.
 
-*Takes `c: Contract<A, B>`; returns `Record<string, ((input: A) => boolean) | undefined>`.*
+*Takes `c` (`Contract<A, B>`); returns `Record<string, ((input: A) => boolean) | undefined>`.*
 
 Returns `{ deterministic: c.deterministic ? deterministic(c.run) : undefined, idempotent: c.idempo…`.
 
@@ -113,7 +113,7 @@ Returns `{ deterministic: c.deterministic ? deterministic(c.run) : undefined, id
 
 ### `contractTest(name, c, property)`
 
-*Takes `name: string`, `c: Contract<A, B>`, `property: string`.*
+*Takes `name` (`string`), `c` (`Contract<A, B>`), and `property` (`string`).*
 
 Calls `it.effect(`${name} is ${property}`, () => holds(c.input, declared(c)[property] ?? (() =…`.
 
@@ -121,7 +121,7 @@ Calls `it.effect(`${name} is ${property}`, () => holds(c.input, declared(c)[prop
 
 ### `schemaTests(name, schema)`
 
-*Takes `name: string`, `schema: Schema.Codec<A, I>`.*
+*Takes `name` (`string`) and `schema` (`Schema.Codec<A, I>`).*
 
 Calls `Arbitrary.schema(schema)` (as `arbitrary`), calls `it.effect(`${name}: decoding what was encoded gives the value back`, () => holds(arbitr…`, and calls `it.effect(`${name}: encoding is stable`, () => holds(arbitrary, encodesStably(schema)))`.
 

@@ -6,7 +6,7 @@
 
 ### `emitAndPrepareRustRoot(root, specs, models, needed, namespace)`
 
-*Takes `root: string`, `specs: Spec[]`, `models: Map<string, Model>`, `needed: readonly string[]`, `namespace: string`; returns `string`.*
+*Takes `root` (`string`), `specs` (`Spec[]`), `models` (`Map<string, Model>`), `needed` (`readonly string[]`), and `namespace` (`string`); returns `string`.*
 
 Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("rust", "ca…` (as `emitted`), calls `path.join(root, "gen")` (as `genDir`), calls `writeEmittedFiles(genDir, emitted.files)`, and returns `genDir`.
 
@@ -14,7 +14,7 @@ Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConf
 
 ### `emitAndRunPythonScript(root, specs, models, needed, namespace, script, extraArgs, errorLabel)`
 
-*Takes `root: string`, `specs: Spec[]`, `models: Map<string, Model>`, `needed: readonly string[]`, `namespace: string`, `script: string`, `extraArgs: string[]`, `errorLabel: string`; returns `string`.*
+*Takes `root` (`string`), `specs` (`Spec[]`), `models` (`Map<string, Model>`), `needed` (`readonly string[]`), `namespace` (`string`), `script` (`string`), `extraArgs` (`string[]`), and `errorLabel` (`string`); returns `string`.*
 
 - Calls `emitPythonOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("python",…` (as `emitted`).
 - Calls `writeEmittedFiles(path.join(root, "gen"), emitted.files)`.

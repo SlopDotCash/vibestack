@@ -6,48 +6,48 @@
 
 ### `pickLayoutRoot(spec, index, hierarchy)`
 
-*Takes `spec: Working | undefined`, `index: ComponentIndex`, `hierarchy: Hierarchy`; returns `Component | undefined`.*
+*Takes `spec` (`Working | undefined`), `index` (`ComponentIndex`), and `hierarchy` (`Hierarchy`); returns `Component | undefined`.*
 
-- Computes `isRoot` as `(c: Component) => !c.part && !hierarchy.parentOf.has(c.name)`.
+- Sets `isRoot` to `(c: Component) => !c.part && !hierarchy.parentOf.has(c.name)`.
 - **If** `spec`:
-  - Calls `index.components.find((c) => c.model?.spec === spec.file && isRoot(c) && Boolean(c.chil…` (as `exactRootWithChildren`).
+  - Finds the matching item in `index.components` ((c) => c.model?.spec === spec.file && isRoot(c) && Boolean(…) (as `exactRootWithChildren`).
   - Returns `exactRootWithChildren` if `exactRootWithChildren`.
-  - Calls `index.components.find((c) => c.model?.spec === spec.file && isRoot(c))` (as `exactRoot`).
+  - Finds the matching item in `index.components` ((c) => c.model?.spec === spec.file && isRoot(c)) (as `exactRoot`).
   - Returns `exactRoot` if `exactRoot`.
-  - Calls `index.components.find((c) => c.model?.spec === spec.file)` (as `exactAny`).
+  - Finds the matching item in `index.components` ((c) => c.model?.spec === spec.file) (as `exactAny`).
   - Returns `exactAny` if `exactAny`.
 - Returns `index.components.find((c) => isRoot(c) && Boolean(c.children?.length) && Boolean(c.model)…`.
 
 *Source: [SplitView.tsx:15–29](../../../../../packages/studio/src/page/SplitView.tsx#L15-L29)*
 
-### `SplitView({ spec, graph, index, })`
+### `SplitView(spec, graph, index)`
 
-*Takes `{ spec, graph, index, }: { spec: Working | undefined; graph: SpecModelGr…`.*
+*Accepts props `spec` (`Working | undefined`), `graph` (`SpecModelGraph | undefined`), and `index` (`ComponentIndex | undefined`).*
 
 - Calls `usePreviewHost()` (as `preview`).
 - Calls `useMemo(() => (index ? buildHierarchy(index) : undefined), [index])` (as `hierarchy`).
 - Calls `useMemo( () => (index && hierarchy ? pickLayoutRoot(spec, index, hierarchy) : undefined…` (as `layoutRoot`).
 - Calls `useMemo( () => (layoutRoot && hierarchy ? descendantsOf(layoutRoot, hierarchy) : []), […` (as `descendants`).
 - Calls `useMemo( () => descendants.find((c) => Boolean(c.uses?.length)) ?? layoutRoot, [descend…` (as `defaultInspected`).
-- Calls `useState<{ rootId: string; name: string }>()` (as `[selectedByRoot, setSelectedByRoot]`).
-- Calls `useState<{ rootId: string; at: number }>()` (as `[presetByRoot, setPresetByRoot]`).
-- Calls `useState(true)` (as `[inspect, setInspect]`).
-- Calls `useState<string>()` (as `[selectedNode, setSelectedNode]`).
-- Calls `useState<string>()` (as `[selectedEdge, setSelectedEdge]`).
-- Calls `useState<string>()` (as `[lastAction, setLastAction]`).
-- Computes `inspectedName` as `layoutRoot && selectedByRoot?.rootId === layoutRoot.id ? selectedByRoot.name : defa…`.
-- Computes `inspected` as `(inspectedName && hierarchy?.byName.get(inspectedName)) ?? layoutRoot`.
+- Tracks UI state `selectedByRoot` (initially `undefined`).
+- Tracks UI state `presetByRoot` (initially `undefined`).
+- Tracks UI state `inspect` (initially `true`).
+- Tracks UI state `selectedNode` (initially `undefined`).
+- Tracks UI state `selectedEdge` (initially `undefined`).
+- Tracks UI state `lastAction` (initially `undefined`).
+- Sets `inspectedName` to `selectedByRoot.name` when `layoutRoot` and `selectedByRoot?.rootId` is `layoutRoot.id`, otherwise `defa…`.
+- Sets `inspected` to `(inspectedName && hierarchy?.byName.get(inspectedName)) ?? layoutRoot`.
 - Calls `useMemo(() => { if (graph && graph.nodes.length > 0) return graph; if (layoutRoot?.mode…` (as `activeGraph`).
-- Computes `activeModule` as `activeGraph?.module ?? layoutRoot?.model?.module`.
+- Sets `activeModule` to `activeGraph?.module ?? layoutRoot?.model?.module`.
 - Calls `useModelSim(activeModule)` (as `{ sim, busy, step, reset }`).
-- Computes `presetIndex` as `layoutRoot && presetByRoot?.rootId === layoutRoot.id ? presetByRoot.at : 0`.
-- Computes `activeStory` as `layoutRoot?.stories[presetIndex] ?? layoutRoot?.stories[0]`.
+- Sets `presetIndex` to `presetByRoot.at` when `layoutRoot` and `presetByRoot?.rootId` is `layoutRoot.id`, otherwise `0`.
+- Sets `activeStory` to `layoutRoot?.stories[presetIndex] ?? layoutRoot?.stories[0]`.
 - Calls `useMemo( () => (layoutRoot ? buildStageArgs(layoutRoot, activeStory, sim?.state) : {}),…` (as `stageArgs`).
 - Calls `useMemo(() => { if (!inspected) return []; if (inspected.uses?.length) return inspected…` (as `highlightTransitions`).
-- Returns `<div className="flex h-full items-center justify-center p-8"> <EmptyState title="No layou…` if `index` is missing or false or `hierarchy` is missing or false or `layoutRoot` is missing or false or `inspected` is missing or false.
-- Computes `handleSelectComponent` as `(name: string) => { if (hierarchy.byName.has(name)) { setSelectedByRoot({ rootId: l…`.
-- Computes `handleAction` as `(prop: string, actionArgs: unknown[]) => { setLastAction(dispatchPreviewAction(prop…`.
-- Computes `bridgeLabel` as `activeModule ? `gen/${activeModule}.ts · ${inspected.name}` : inspected.name`.
-- Returns `<div className="flex h-full min-h-0 flex-col overflow-hidden"> <div className="grid min-h…`.
+- If `index` is missing or false or `hierarchy` is missing or false or `layoutRoot` is missing or false or `inspected` is missing or false, renders a `<div>` view, composed of `<EmptyState>`.
+- Sets `handleSelectComponent` to `(name: string) => { if (hierarchy.byName.has(name)) { setSelectedByRoot({ rootId: l…`.
+- Sets `handleAction` to `(prop: string, actionArgs: unknown[]) => { setLastAction(dispatchPreviewAction(prop…`.
+- Sets `bridgeLabel` to ``gen/${activeModule}.ts · ${inspected.name}`` when `activeModule`, otherwise `inspected.name`.
+- Renders a "Layout preview pane" `<div>` view, composed of `<IconButton>`, `<CompositionStrip>`, `<LivePreviewStage>`, `<StateGraphCanvas>`, `<EmptyState>`, `<SimStateBar>`, iterating over `layoutRoot.stories`.
 
 *Source: [SplitView.tsx:31–225](../../../../../packages/studio/src/page/SplitView.tsx#L31-L225)*

@@ -8,17 +8,17 @@
 
 ## Behavior
 
-### `AddTodo({ client, todos: providedTodos,…)`
+### `AddTodo(client, providedTodos, id, onEdit)`
 
 Adds a to-do with the title typed.
 
-*Takes `{ client, todos: providedTodos,…: AddTodoProps`.*
+*Accepts props `client`, `providedTodos`, `id`, and `onEdit`.*
 
-- Calls `useState("")` (as `[draft, setDraft]`).
+- Tracks UI state `draft` (initially `""`).
 - Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])` (as `todos`).
 - Calls `draft.trim()` (as `title`).
-- Computes `create` as `{ tag: "Create", id, title }`.
+- Sets `create` to `{ tag: "Create", id, title }`.
 - Calls `opAllowed(todos, create)` (as `allowed`).
-- Returns `<form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (!allowed)…`.
+- Renders a "New to-do" `<form>` view, composed of `<Input>`, `<Button>`.
 
 *Source: [AddTodo.tsx:18–40](../../../../../../examples/fullstack/src/web/components/AddTodo.tsx#L18-L40)*

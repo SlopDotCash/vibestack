@@ -14,12 +14,12 @@ Calls `cva("rounded-md border-l-4 bg-muted px-4 py-3 text-sm text-foreground", {
 
 *Source: [Alert.tsx:5–8](../../../../../../template/packages/ui/src/components/Alert.tsx#L5-L8)*
 
-### `Alert({ variant, className, ...props })`
+### `Alert(variant, className, props)`
 
 A message about what just happened. `warn` and `destructive` interrupt a screen reader; the others wait their turn.
 
-*Takes `{ variant, className, ...props }: AlertProps`.*
+*Accepts props `variant`, `className`, and `props`.*
 
-Computes `urgent` as `variant === "warn" || variant === "destructive"`, then returns `<div role={urgent ? "alert" : "status"} className={cn(alertVariants({ variant }), classNa…`.
+Sets `urgent` to `variant === "warn" || variant === "destructive"`, then renders a `<div>` view.
 
 *Source: [Alert.tsx:13–16](../../../../../../template/packages/ui/src/components/Alert.tsx#L13-L16)*

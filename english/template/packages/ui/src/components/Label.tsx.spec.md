@@ -8,12 +8,12 @@
 
 ## Behavior
 
-### `Label({ className, ...props })`
+### `Label(className, props)`
 
 The name of a control: point `htmlFor` at the control's id, or wrap the control.
 
-*Takes `{ className, ...props }: LabelProps`.*
+*Accepts props `className` and `props`.*
 
-Returns `<LabelPrimitive.Root className={cn("flex items-center gap-2 text-sm font-medium text-fore…`.
+Renders a `<LabelPrimitive.Root>` component.
 
 *Source: [Label.tsx:8–15](../../../../../../template/packages/ui/src/components/Label.tsx#L8-L15)*

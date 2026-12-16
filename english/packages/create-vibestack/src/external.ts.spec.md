@@ -14,7 +14,7 @@
 
 ### `isRecord(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
@@ -22,7 +22,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 ### `isOfficialVibestackKit(specifier)`
 
-*Takes `specifier: string`; returns `boolean`.*
+*Takes `specifier` (`string`); returns `boolean`.*
 
 Returns the result of `specifier.startsWith("@vibestack/")`.
 
@@ -30,7 +30,7 @@ Returns the result of `specifier.startsWith("@vibestack/")`.
 
 ### `assertExternalAllowed(specifier, allowExternal)`
 
-*Takes `specifier: string`, `allowExternal: boolean`.*
+*Takes `specifier` (`string`) and `allowExternal` (`boolean`).*
 
 Throws `Error` if `!isValidNpmSpecifier(specifier)`, then throws `Error` if `!isOfficialVibestackKit(specifier)` and `allowExternal` is missing or false.
 
@@ -38,7 +38,7 @@ Throws `Error` if `!isValidNpmSpecifier(specifier)`, then throws `Error` if `!is
 
 ### `assertCleanRelativePath(relPath, label)`
 
-*Takes `relPath: string`, `label: string`; returns `string`.*
+*Takes `relPath` (`string`) and `label` (`string`); returns `string`.*
 
 - Throws `Error` if `relPath` is missing or false or `relPath.includes("\0")` or `relPath.includes("\\")` or `path.isAbsolute(relPath)`.
 - Calls `relPath.replace(/^(?:\.\/)+/, "")` (as `normalized`).
@@ -50,73 +50,73 @@ Throws `Error` if `!isValidNpmSpecifier(specifier)`, then throws `Error` if `!is
 
 ### `assertNoSymlinksAlongPath(rootReal, relPath, mustExist)`
 
-*Takes `rootReal: string`, `relPath: string`, `mustExist: boolean`; returns `string`.*
+*Takes `rootReal` (`string`), `relPath` (`string`), and `mustExist` (`boolean`); returns `string`.*
 
 - Calls `relPath.split("/")` (as `segments`).
-- Computes `current` as `rootReal`.
+- Sets `current` to `rootReal`.
 - **For let i = 0; i < segments.length; i += 1:**
-  - Computes `seg` as `segments[i]`.
-  - If `seg` is missing or false, reads `continue;`.
+  - Sets `seg` to `segments[i]`.
+  - If `seg` is missing or false, skips to the next iteration.
   - Updates `current = path.join(current, seg)`.
   - Calls `fs.lstatSync(current, { throwIfNoEntry: false })` (as `stat`).
   - **If** `stat` is missing or false:
     - Throws `Error` if `mustExist`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Throws `Error` (``External kit refuses symlink: ${relPath}``) if `stat.isSymbolicLink()`.
   - Calls `fs.realpathSync(current)` (as `real`).
-  - Computes `prefix` as `rootReal.endsWith(path.sep) ? rootReal : `${rootReal}${path.sep}``.
-  - Throws `Error` if `real` is not `rootReal` and `!real.startsWith(prefix)`.
+  - Sets `prefix` to `rootReal` when `rootReal` ends with `path.sep`, otherwise ``${rootReal}${path.sep}``.
+  - Throws `Error` if `real` is not `rootReal` and `real` does not start with `prefix`.
 - Calls `path.resolve(rootReal, relPath)` (as `resolved`).
-- Computes `prefix` as `rootReal.endsWith(path.sep) ? rootReal : `${rootReal}${path.sep}``.
-- Throws `Error` if `resolved` is not `rootReal` and `!resolved.startsWith(prefix)`.
+- Sets `prefix` to `rootReal` when `rootReal` ends with `path.sep`, otherwise ``${rootReal}${path.sep}``.
+- Throws `Error` if `resolved` is not `rootReal` and `resolved` does not start with `prefix`.
 - Returns `resolved`.
 
 *Source: [external.ts:79–108](../../../../packages/create-vibestack/src/external.ts#L79-L108)*
 
 ### `parseManifest(kitDir)`
 
-*Takes `kitDir: string`; returns `ExternalTargetManifest`.*
+*Takes `kitDir` (`string`); returns `ExternalTargetManifest`.*
 
 - Calls `fs.realpathSync(kitDir)` (as `kitReal`).
 - Calls `assertNoSymlinksAlongPath(kitReal, "vibestack-target.json", true)` (as `manifestPath`).
 - Calls `fs.lstatSync(manifestPath)` (as `manifestStat`).
 - Throws `Error` if `!manifestStat.isFile()`.
-- Computes `parsed` as `undefined`.
+- Sets `parsed` to `undefined`.
 - **Tries the following:**
   - Updates `parsed = JSON.parse(fs.readFileSync(manifestPath, "utf8"))`.
   **If `error (error)` occurs:**
-    - Computes `detail` as `error instanceof Error ? error.message : String(error)`.
+    - Sets `detail` to `error.message` when `error instanceof Error`, otherwise `String(error)`.
     - Throws `Error`.
 - Throws `Error` if `!isRecord(parsed)`.
-- **For const key of Object.keys(parsed):**
+- **For each `key` in `Object.keys(parsed)`:**
   - Throws `Error` if `FORBIDDEN_MANIFEST_KEYS.has(key.toLowerCase())`.
 - Throws `Error` if `parsed.name` is not a string or `parsed.name.trim().length` is `0`.
-- Computes `manifest` as `{ name: parsed.name, ...(typeof parsed.version === "string" ? { version: parsed.ver…`.
+- Sets `manifest` to `{ name: parsed.name, ...(typeof parsed.version === "string" ? { version: parsed.ver…`.
 - Returns `manifest`.
 
 *Source: [external.ts:110–142](../../../../packages/create-vibestack/src/external.ts#L110-L142)*
 
 ### `collectMappings(manifest)`
 
-*Takes `manifest: ExternalTargetManifest`; returns `ExternalKitFileMapping[]`.*
+*Takes `manifest` (`ExternalTargetManifest`); returns `ExternalKitFileMapping[]`.*
 
-- Computes `out` as `[]`.
+- Sets `out` to `[]`.
 - **If** `Array.isArray(manifest.files)`:
-  - **For const entry of manifest.files:**
+  - **For each `entry` in `manifest.files`:**
     - Throws `Error` if `!isRecord(entry)` or `entry.from` is not a string or `entry.to` is not a string.
-    - Calls `out.push({ from: entry.from, to: entry.to })`.
+    - Appends `{ from: entry.from, to: entry.to }` to `out`.
 - **Otherwise:**
   - **If** `isRecord(manifest.files)`:
-    - **For const [to, from] of Object.entries(manifest.files):**
+    - **For each `[to, from]` in `Object.entries(manifest.files)`:**
       - Throws `Error` if `from` is not a string.
-      - Calls `out.push({ from, to })`.
+      - Appends `{ from, to }` to `out`.
 - Returns `out`.
 
 *Source: [external.ts:144–162](../../../../packages/create-vibestack/src/external.ts#L144-L162)*
 
 ### `writeValidatedTargetFile(targetReal, cleanTo, bytes)`
 
-*Takes `targetReal: string`, `cleanTo: string`, `bytes: Buffer`.*
+*Takes `targetReal` (`string`), `cleanTo` (`string`), and `bytes` (`Buffer`).*
 
 Calls `assertNoSymlinksAlongPath(targetReal, cleanTo, false)` (as `destAbs`), calls `fs.mkdirSync(path.dirname(destAbs), { recursive: true })`, calls `assertNoSymlinksAlongPath(targetReal, path.dirname(cleanTo) === "." ? cleanTo : path.di…`, and calls `fs.writeFileSync(destAbs, bytes)`.
 
@@ -124,13 +124,13 @@ Calls `assertNoSymlinksAlongPath(targetReal, cleanTo, false)` (as `destAbs`), ca
 
 ### `prepareExternalKitDirectory(kitDir, specifier, projectName)`
 
-*Takes `kitDir: string`, `specifier: string`, `projectName: string`; returns `PreparedExternalKit`.*
+*Takes `kitDir` (`string`), `specifier` (`string`), and `projectName` (`string`); returns `PreparedExternalKit`.*
 
 - Calls `fs.realpathSync(kitDir)` (as `kitReal`).
 - Calls `parseManifest(kitReal)` (as `manifest`).
 - Calls `collectMappings(manifest)` (as `mappings`).
-- Computes `staged` as `new Map<string, Buffer>()`.
-- **For const mapping of mappings:**
+- Sets `staged` to `new Map<string, Buffer>()`.
+- **For each `mapping` in `mappings`:**
   - Calls `assertCleanRelativePath(mapping.from, "source")` (as `cleanFrom`).
   - Calls `assertCleanRelativePath(mapping.to, "destination")` (as `cleanTo`).
   - Calls `assertNoSymlinksAlongPath(kitReal, cleanFrom, true)` (as `srcAbs`).
@@ -139,16 +139,16 @@ Calls `assertNoSymlinksAlongPath(targetReal, cleanTo, false)` (as `destAbs`), ca
   - Saves `cleanTo` in `staged`.
 - **If** `manifest.inlineFiles` is present:
   - Throws `Error` if `!isRecord(manifest.inlineFiles)`.
-  - **For const [to, content] of Object.entries(manifest.inlineFiles):**
+  - **For each `[to, content]` in `Object.entries(manifest.inlineFiles)`:**
     - Throws `Error` if `content` is not a string.
     - Calls `assertCleanRelativePath(to, "destination")` (as `cleanTo`).
     - Calls `content.replaceAll("{{projectName}}", projectName)` (as `rendered`).
     - Saves `cleanTo` in `staged`.
 - Calls `createHash("sha256")` (as `hash`).
 - Calls `[...staged.keys()].sort()` (as `sortedFiles`).
-- **For const rel of sortedFiles:**
+- **For each `rel` in `sortedFiles`:**
   - Calls `staged.get(rel)` (as `bytes`).
-  - If `bytes` is missing or false, reads `continue;`.
+  - If `bytes` is missing or false, skips to the next iteration.
   - Calls `hash.update(rel)`.
   - Calls `hash.update("\0")`.
   - Calls `hash.update(bytes)`.
@@ -159,18 +159,18 @@ Calls `assertNoSymlinksAlongPath(targetReal, cleanTo, false)` (as `destAbs`), ca
 
 ### `commitStagedExternalKit(staged, targetDir)`
 
-*Takes `staged: ReadonlyMap<string, Buffer>`, `targetDir: string`.*
+*Takes `staged` (`ReadonlyMap<string, Buffer>`) and `targetDir` (`string`).*
 
 - Calls `fs.mkdirSync(targetDir, { recursive: true })`.
 - Calls `fs.realpathSync(targetDir)` (as `targetReal`).
-- **For const [cleanTo, bytes] of staged:**
+- **For each `[cleanTo, bytes]` in `staged`:**
   - Calls `writeValidatedTargetFile(targetReal, cleanTo, bytes)`.
 
 *Source: [external.ts:237–243](../../../../packages/create-vibestack/src/external.ts#L237-L243)*
 
 ### `applyExternalKitDirectory(kitDir, targetDir, specifier, projectName, validateStaged?)`
 
-*Takes `kitDir: string`, `targetDir: string`, `specifier: string`, `projectName: string`, `validateStaged: (staged: ReadonlyMap<string, Buffer>) => void`; returns `ExternalKitResult`.*
+*Takes `kitDir` (`string`), `targetDir` (`string`), `specifier` (`string`), `projectName` (`string`), and optional `validateStaged` (`(staged: ReadonlyMap<string, Buffer>) => void`); returns `ExternalKitResult`.*
 
 Calls `prepareExternalKitDirectory(kitDir, specifier, projectName)` (as `prepared`), calls `validateStaged?.(prepared.staged)`, calls `commitStagedExternalKit(prepared.staged, targetDir)`, and returns `prepared.result`.
 
@@ -178,13 +178,13 @@ Calls `prepareExternalKitDirectory(kitDir, specifier, projectName)` (as `prepare
 
 ### `defaultUnpackNpmPackage(specifier, stageDir)`
 
-*Takes `specifier: string`, `stageDir: string`.*
+*Takes `specifier` (`string`) and `stageDir` (`string`).*
 
 - Calls `spawnSync("npm", ["pack", "--ignore-scripts", "--pack-destination", stageDir, "--", spe…` (as `packResult`).
 - **If** `packResult.status` is not `0`:
   - Calls `(packResult.stderr || packResult.stdout || "").trim()` (as `detail`).
   - Throws `Error`.
-- Calls `fs.readdirSync(stageDir).find((entry) => entry.endsWith(".tgz"))` (as `tarball`).
+- Finds the matching item in `fs.readdirSync(stageDir)` ((entry) => entry.endsWith(".tgz")) (as `tarball`).
 - Throws `Error` if `tarball` is missing or false.
 - Calls `path.join(stageDir, "unpacked")` (as `extractDir`).
 - Calls `fs.mkdirSync(extractDir, { recursive: true })`.
@@ -195,15 +195,15 @@ Calls `prepareExternalKitDirectory(kitDir, specifier, projectName)` (as `prepare
 
 ### `loadExternalTarget(specifier, targetDir, options)`
 
-*Takes `specifier: string`, `targetDir: string`, `options: LoadExternalTargetOptions`; returns `ExternalKitResult`.*
+*Takes `specifier` (`string`), `targetDir` (`string`), and `options` (`LoadExternalTargetOptions`); returns `ExternalKitResult`.*
 
 - Calls `assertExternalAllowed(specifier, options.allowExternal)`.
 - Calls `fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-ext-kit-")))` (as `stageDir`).
 - **Runs with guaranteed cleanup:**
-  - Computes `unpack` as `options.unpacker ?? defaultUnpackNpmPackage`.
+  - Sets `unpack` to `options.unpacker ?? defaultUnpackNpmPackage`.
   - Calls `unpack(specifier, stageDir)`.
   - Calls `path.join(stageDir, "unpacked")` (as `unpackedDir`).
-  - Computes `kitRoot` as `fs.existsSync(path.join(unpackedDir, "vibestack-target.json")) ? unpackedDir : stag…`.
+  - Sets `kitRoot` to `unpackedDir` when `fs.existsSync(path.join(unpackedDir, "vibestack-target.json"))`, otherwise `stag…`.
   - Returns the result of `applyExternalKitDirectory(kitRoot, targetDir, specifier, options.projectName, options.v…`.
   **Always afterwards:** calls `fs.rmSync(stageDir, { recursive: true, force: true })`.
 

@@ -27,10 +27,10 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
 *Returns `boolean`.*
 
 - Returns `false` if `Number(process.versions.node.split(".")[0])` is at least `26`.
-- Computes `error` as ``spec needs Node 26 or later; this is Node ${process.versions.node}``.
-- Computes `next` as `"switch to Node 26 or later and rerun the same command"`.
+- Sets `error` to ``spec needs Node 26 or later; this is Node ${process.versions.node}``.
+- Sets `next` to `"switch to Node 26 or later and rerun the same command"`.
 - **If** `rest.includes("--json")` and `command` is "check":
-  - Computes `failure` as `{ ok: false, stage: "check", summary: error, detail: "" }`.
+  - Sets `failure` to `{ ok: false, stage: "check", summary: error, detail: "" }`.
   - Calls `console.log(JSON.stringify(failure))`.
   - Calls `console.log(JSON.stringify({ ok: false, results: [failure], next, wrote: {} }))`.
 - **Otherwise:**
@@ -48,7 +48,7 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
 
 ### `fastDir(args, allowed)`
 
-*Takes `args: string[]`, `allowed: readonly string[]`; returns `{ root: string; flags: string[]; } | undefined`.*
+*Takes `args` (`string[]`) and `allowed` (`readonly string[]`); returns `{ root: string; flags: string[]; } | undefined`.*
 
 - Calls `args.slice()` (as `cleaned`).
 - Calls `cleaned.indexOf("--")` (as `sep`).
@@ -67,47 +67,47 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
 
 ### `parseDeviceArgs(argv)`
 
-*Takes `argv: readonly string[]`; returns `ParsedDeviceArgs`.*
+*Takes `argv` (`readonly string[]`); returns `ParsedDeviceArgs`.*
 
-- Computes `help` as `argv.includes("-h") || argv.includes("--help")`.
+- Sets `help` to `argv.includes("-h") || argv.includes("--help")`.
 - Calls `argv.includes("--json")` (as `json`).
-- Computes `allowExposure` as `false`.
-- Computes `mode` as `undefined`.
-- Computes `platform` as `undefined`.
-- Computes `target` as `undefined`.
-- Computes `simulator` as `undefined`.
-- Computes `scheme` as `undefined`.
-- Computes `bundleId` as `undefined`.
-- Computes `activity` as `undefined`.
-- Computes `crateDir` as `undefined`.
-- Computes `library` as `undefined`.
-- Computes `port` as `undefined`.
-- Computes `host` as `undefined`.
-- Computes `url` as `undefined`.
-- Computes `appDir` as `undefined`.
+- Sets `allowExposure` to `false`.
+- Sets `mode` to `undefined`.
+- Sets `platform` to `undefined`.
+- Sets `target` to `undefined`.
+- Sets `simulator` to `undefined`.
+- Sets `scheme` to `undefined`.
+- Sets `bundleId` to `undefined`.
+- Sets `activity` to `undefined`.
+- Sets `crateDir` to `undefined`.
+- Sets `library` to `undefined`.
+- Sets `port` to `undefined`.
+- Sets `host` to `undefined`.
+- Sets `url` to `undefined`.
+- Sets `appDir` to `undefined`.
 - Returns `{ help, json, allowExposure }` if `help`.
-- Computes `fail` as `(error: string): ParsedDeviceArgs => ({ help, json, allowExposure, error })`.
-- Computes `takeValue` as `(flag: string, inline: string | undefined, next: string | undefined): { value?: str…`.
-- Computes `valueFlags` as `new Set([ "--target", "--simulator", "--scheme", "--bundle-id", "--activity", "--cr…`.
+- Sets `fail` to `(error: string): ParsedDeviceArgs => ({ help, json, allowExposure, error })`.
+- Sets `takeValue` to `(flag: string, inline: string | undefined, next: string | undefined): { value?: str…`.
+- Sets `valueFlags` to `new Set([ "--target", "--simulator", "--scheme", "--bundle-id", "--activity", "--cr…`.
 - **For let i = 0; i < argv.length; i++:**
-  - Computes `raw` as `argv[i]`.
-  - If `raw` is "--" or `raw` is "--json", reads `continue;`.
+  - Sets `raw` to `argv[i]`.
+  - If `raw` is "--" or `raw` is "--json", skips to the next iteration.
   - **If** `raw` is "--allow-exposure":
     - Updates `allowExposure = true`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - **If** `raw` is "--capacitor" or `raw` is "--tauri" or `raw` is "--uniffi":
     - Calls `raw.slice(2)` (as `nextMode`).
     - If `mode` and `mode` is not `nextMode`, returns the result of `fail("pass at most one of --capacitor, --tauri, or --uniffi")`.
     - Updates `mode = nextMode`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - **If** `raw` is "--ios" or `raw` is "--android":
     - Calls `raw.slice(2)` (as `nextPlatform`).
     - If `platform` and `platform` is not `nextPlatform`, returns the result of `fail("pass either --ios or --android, not both")`.
     - Updates `platform = nextPlatform`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Calls `raw.indexOf("=")` (as `eq`).
-  - Computes `flag` as `eq >= 0 ? raw.slice(0, eq) : raw`.
-  - Computes `inline` as `eq >= 0 ? raw.slice(eq + 1) : undefined`.
+  - Sets `flag` to `raw.slice(0, eq)` when `eq` is at least `0`, otherwise `raw`.
+  - Sets `inline` to `raw.slice(eq + 1)` when `eq` is at least `0`, otherwise `undefined`.
   - **If** `valueFlags` already contains `flag`:
     - Calls `takeValue(flag, inline, argv[i + 1])` (as `taken`).
     - If `taken.error` or `taken.value` is missing, returns the result of `fail(taken.error ?? `${flag} requires a value`)`.
@@ -145,8 +145,8 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
                         - Updates `url = taken.value`.
                       - **Otherwise:**
                         - Updates `appDir = taken.value`.
-    - Reads `continue;`.
-  - If `raw.startsWith("-")`, returns the result of `fail(`unknown option: ${raw}`)`.
+    - Skips to the next iteration.
+  - If `raw` starts with `"-"`, returns the result of `fail(`unknown option: ${raw}`)`.
   - If `appDir` is present, returns the result of `fail(`unexpected argument: ${raw}`)`.
   - Updates `appDir = raw`.
 - If `target` and `simulator` and `target` is not `simulator`, returns the result of `fail("pass either --target or --simulator, not conflicting values")`.
@@ -156,9 +156,9 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
 
 ### `findLocalCapBin(startDir)`
 
-*Takes `startDir: string`; returns `string | undefined`.*
+*Takes `startDir` (`string`); returns `string | undefined`.*
 
-- Computes `name` as `process.platform === "win32" ? "cap.cmd" : "cap"`.
+- Sets `name` to `"cap.cmd"` when `process.platform` is "win32", otherwise `"cap"`.
 - Calls `path.resolve(startDir)` (as `current`).
 - **For ; ; :**
   - Calls `path.join(current, "node_modules", ".bin", name)` (as `candidate`).
@@ -171,24 +171,24 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
 
 ### `runDeviceCommand(argv, cwd)`
 
-*Takes `argv: readonly string[]`, `cwd: string`; asynchronously returns `Promise<number>`.*
+*Takes `argv` (`readonly string[]`) and `cwd` (`string`); asynchronously returns `Promise<number>`.*
 
 - Calls `parseDeviceArgs(argv)` (as `parsed`).
 - **If** `parsed.help`:
   - Calls `console.log(DEVICE_USAGE)`.
   - Returns `0`.
-- Computes `emitError` as `(code: string, message: string, exitCode: number): number => { if (parsed.json) con…`.
+- Sets `emitError` to `(code: string, message: string, exitCode: number): number => { if (parsed.json) con…`.
 - If `parsed.error`, returns the result of `emitError("INVALID_OPTION", parsed.error, 2)`.
 - Calls `path.resolve(cwd, parsed.appDir ?? ".")` (as `appDir`).
 - If `!fs.existsSync(appDir)` or `!fs.statSync(appDir).isDirectory()`, returns the result of `emitError("INVALID_OPTION", `not an existing project directory: ${appDir}`, 2)`.
 - Awaits `import("./device-native.ts")` (as `native`).
-- Computes `mode` as `parsed.mode ?? native.detectNativeMode(appDir)`.
-- Computes `hostForUrl` as `parsed.host ?? "127.0.0.1"`.
-- Computes `bracketedHost` as `hostForUrl.includes(":") && !hostForUrl.startsWith("[") ? `[${hostForUrl}]` : hostF…`.
-- Computes `serverUrl` as `mode === "capacitor" ? (parsed.url ?? `http://${bracketedHost}:${String(parsed.port…`.
-- Computes `capBin` as `mode === "capacitor" ? (findLocalCapBin(appDir) ?? findLocalCapBin(cwd)) : undefined`.
+- Sets `mode` to `parsed.mode ?? native.detectNativeMode(appDir)`.
+- Sets `hostForUrl` to `parsed.host ?? "127.0.0.1"`.
+- Sets `bracketedHost` to ``[${hostForUrl}]`` when `hostForUrl.includes(":")` and `hostForUrl` does not start with `"["`, otherwise `hostF…`.
+- Sets `serverUrl` to `mode === "capacitor" ? (parsed.url ?? `http://${bracketedHost}:${String(parsed.port…`.
+- Sets `capBin` to `(findLocalCapBin(appDir) ?? findLocalCapBin(cwd))` when `mode` is "capacitor", otherwise `undefined`.
 - **Tries the following:**
-  - Computes `resolvedTarget` as `parsed.target ?? parsed.simulator`.
+  - Sets `resolvedTarget` to `parsed.target ?? parsed.simulator`.
   - **If** `mode` is "web":
     - Awaits `import("./device-web.ts")` (as `web`).
     - Awaits `web.runWebDevice({ appDir, ...(parsed.platform ? { platform: parsed.platform } : {}), .…` (as `webResult`).
@@ -198,10 +198,10 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
     - **Otherwise:**
       - If `webResult.warning`, calls `console.warn(webResult.warning)`.
       - Calls `console.log(`Local: ${webResult.localUrl}`)`.
-      - **For const netUrl of webResult.networkUrls:**
+      - **For each `netUrl` in `webResult.networkUrls`:**
         - Calls `console.log(`Network: ${netUrl}`)`.
       - If `webResult.qr`, calls `console.log(`\n${webResult.qr}\n`)`.
-      - **For const stepResult of webResult.steps:**
+      - **For each `stepResult` in `webResult.steps`:**
         - Calls `console.log(`✓ ${stepResult.step.label}`)`.
         - If `stepResult.stdout.trim()`, calls `console.log(stepResult.stdout.trimEnd())`.
       - If `webResult.child` and `parsed.platform` is missing or false, reads `new Promise<void>((resolve) => { const stop = () => { webResult.child?.kill("SIGTER…`.
@@ -211,7 +211,7 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
     - Calls `console.log(JSON.stringify({ ok: true, mode: result.mode, platform: result.platform, ap…`.
   - **Otherwise:**
     - If `result.plan.warning`, calls `console.warn(result.plan.warning)`.
-    - **For const stepResult of result.results:**
+    - **For each `stepResult` in `result.results`:**
       - Calls `console.log(`✓ ${stepResult.step.label}`)`.
       - If `stepResult.stdout.trim()`, calls `console.log(stepResult.stdout.trimEnd())`.
   - Returns `0`.
@@ -223,7 +223,7 @@ Reads `if (!process.env.NODE_COMPILE_CACHE) { const compiled = module.enableComp
 
 ### `stripDoubleDash(args)`
 
-*Takes `args: readonly string[]`; returns `string[]`.*
+*Takes `args` (`readonly string[]`); returns `string[]`.*
 
 Calls `args.slice()` (as `out`), calls `out.indexOf("--")` (as `sep`), if `sep` is at least `0`, calls `out.splice(sep, 1)`, and returns `out`.
 
@@ -231,11 +231,11 @@ Calls `args.slice()` (as `out`), calls `out.indexOf("--")` (as `sep`), if `sep` 
 
 ### `extractSingleDir(args, allowedFlags)`
 
-*Takes `args: string[]`, `allowedFlags: readonly string[]`; returns `string | undefined`.*
+*Takes `args` (`string[]`) and `allowedFlags` (`readonly string[]`); returns `string | undefined`.*
 
 - Calls `args.filter((arg) => !allowedFlags.includes(arg))` (as `dirs`).
 - **If** `dirs.length` is `1` and `!dirs[0].startsWith("-")`:
-  - Computes `dir` as `dirs[0]`.
+  - Sets `dir` to `dirs[0]`.
   - Calls `args.splice(args.indexOf(dir), 1)`.
   - Returns `dir`.
 - Returns `undefined`.
@@ -244,7 +244,7 @@ Calls `args.slice()` (as `out`), calls `out.indexOf("--")` (as `sep`), if `sep` 
 
 ### `fitsPattern(given, allowed)`
 
-*Takes `given: readonly string[]`, `allowed: readonly (readonly string[])[]`; returns `boolean`.*
+*Takes `given` (`readonly string[]`) and `allowed` (`readonly (readonly string[])[]`); returns `boolean`.*
 
 Returns the result of `allowed.some((pattern) => pattern.length === given.length && pattern.every((x, i) => x …`.
 

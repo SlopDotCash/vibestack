@@ -4,39 +4,39 @@
 
 ## Behavior
 
-### `CopyMark({ copied })`
+### `CopyMark(copied)`
 
-*Takes `{ copied }: { readonly copied: boolean }`.*
+*Accepts props `copied` (`boolean`).*
 
-Returns `<svg viewBox="0 0 16 16" aria-hidden className="size-3.5 fill-none stroke-current" stroke…`.
+Renders a `<svg>` view, with conditional content.
 
 *Source: [App.tsx:16–33](../../../../apps/site/src/App.tsx#L16-L33)*
 
-### `AgentMark({ id })`
+### `AgentMark(id)`
 
-*Takes `{ id }: { readonly id: AgentLauncherId }`.*
+*Accepts props `id` (`AgentLauncherId`).*
 
-Returns `<svg viewBox="0 0 24 24" aria-hidden className="size-5 flex-none fill-none stroke-current…` if `id` is "muse", then returns `<svg viewBox="0 0 24 24" aria-hidden className="size-5 flex-none fill-current"> <path fil…`.
+If `id` is "muse", renders a `<svg>` view, then renders a `<svg>` view.
 
 *Source: [App.tsx:46–66](../../../../apps/site/src/App.tsx#L46-L66)*
 
 ### `HeroPromptPicker()`
 
-- Calls `useState<PromptModeId>("new")` (as `[modeId, setModeId]`).
-- Calls `useState<PromptModeId | null>(null)` (as `[copiedMode, setCopiedMode]`).
+- Tracks UI state `modeId` (initially `"new"`).
+- Tracks UI state `copiedMode` (initially `null`).
 - Calls `useRef<Partial<Record<PromptModeId, HTMLButtonElement | null>>>({})` (as `tabRef`).
 - Calls `Math.max(0, AGENT_PROMPTS.findIndex((item) => item.id === modeId))` (as `activeIndex`).
-- Computes `activePrompt` as `AGENT_PROMPTS[activeIndex] ?? AGENT_PROMPTS[0]`.
-- Computes `isCopied` as `copiedMode === activePrompt.id`.
-- Computes `selectMode` as `(id: PromptModeId) => { setModeId(id); setCopiedMode(null); }`.
-- Computes `onTabKeyDown` as `(event: KeyboardEvent<HTMLButtonElement>) => { const last = AGENT_PROMPTS.length - …`.
-- Computes `copyPrompt` as `async () => { const clipboard = navigator.clipboard; if (!clipboard) return; try { …`.
-- Returns `<div className="mt-12 flex w-full max-w-3xl flex-col items-center gap-4"> <div role="tabl…`.
+- Sets `activePrompt` to `AGENT_PROMPTS[activeIndex] ?? AGENT_PROMPTS[0]`.
+- Sets `isCopied` to `copiedMode === activePrompt.id`.
+- Sets `selectMode` to `(id: PromptModeId) => { setModeId(id); setCopiedMode(null); }`.
+- Sets `onTabKeyDown` to `(event: KeyboardEvent<HTMLButtonElement>) => { const last = AGENT_PROMPTS.length - …`.
+- Sets `copyPrompt` to `async () => { const clipboard = navigator.clipboard; if (!clipboard) return; try { …`.
+- Renders a "Project mode" `<div>` view, composed of `<Button>`, `<CopyMark>`, `<AgentMark>`, iterating over `AGENT_PROMPTS` and `AGENT_LAUNCHERS`.
 
 *Source: [App.tsx:68–204](../../../../apps/site/src/App.tsx#L68-L204)*
 
 ### `App()`
 
-Returns `<div className="flex min-h-dvh flex-col bg-background text-foreground"> <SiteHeader /> <m…`.
+Renders a `<div>` view, composed of `<SiteHeader>`, `<HeroPromptPicker>`, `<ExplainerVideo>`, `<StudioWindow>`, `<StackFooter>`.
 
 *Source: [App.tsx:206–247](../../../../apps/site/src/App.tsx#L206-L247)*

@@ -15,7 +15,7 @@
 
 ### `isAssistantPage(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns `value === "Unknown" || value === "Genuine" || value === "Lookalike"`.
 
@@ -23,18 +23,18 @@ Returns `value === "Unknown" || value === "Genuine" || value === "Lookalike"`.
 
 ### `parseSeen(raw)`
 
-*Returns `AssistantSeenPayload | undefined`.*
+*Takes `raw`; returns `AssistantSeenPayload | undefined`.*
 
 - Calls `asRecord(raw)` (as `rec`).
 - Calls `asRecord(rec?.bill)` (as `bill`).
 - Returns `undefined` if `rec` is missing or false or `bill` is missing or false.
 - Calls `asString(rec.phase)` (as `phase`).
 - Calls `asNumber(rec.budget)` (as `budget`).
-- Computes `page` as `rec.page`.
-- Computes `waiting` as `typeof rec.waiting === "boolean" ? rec.waiting : undefined`.
+- Sets `page` to `rec.page`.
+- Sets `waiting` to `rec.waiting` when `rec.waiting` is a boolean, otherwise `undefined`.
 - Calls `asNumber(bill.amount)` (as `amount`).
-- Computes `reviewed` as `typeof bill.reviewed === "boolean" ? bill.reviewed : undefined`.
-- Computes `paid` as `typeof bill.paid === "boolean" ? bill.paid : undefined`.
+- Sets `reviewed` to `bill.reviewed` when `bill.reviewed` is a boolean, otherwise `undefined`.
+- Sets `paid` to `bill.paid` when `bill.paid` is a boolean, otherwise `undefined`.
 - Returns `undefined` if `phase` is missing or false or `budget` is missing or `!isAssistantPage(page)` or `waiting` is missing or `amount` is missing or `reviewed` is missing or `paid…`.
 - Returns `{ phase, budget, page, waiting, bill: { amount, reviewed, paid }, }`.
 
@@ -42,35 +42,35 @@ Returns `value === "Unknown" || value === "Genuine" || value === "Lookalike"`.
 
 ### `seenSummary(seen)`
 
-*Takes `seen: AssistantSeenPayload`; returns `string`.*
+*Takes `seen` (`AssistantSeenPayload`); returns `string`.*
 
 Returns the result of `[ `phase=${seen.phase}`, `budget=${seen.budget}`, `page=${seen.page}`, `waiting=${seen.…`.
 
 *Source: [emulator.ts:93–103](../../../../examples/assistant/test/emulator.ts#L93-L103)*
 
-### `startAssistantEmulator(rules, init)`
+### `startAssistantEmulator(rules, init?)`
 
-*Takes `rules: readonly CannedRule<ModelChooseRequest, unknown…`, `init: AssistantEmulatorInit`; asynchronously returns `Promise<RunningEmulator<AssistantEmulatorState>>`.*
+*Takes `rules` (`readonly CannedRule<ModelChooseRequest, unknown>[]`) and optional `init` (`AssistantEmulatorInit`); asynchronously returns `Promise<RunningEmulator<AssistantEmulatorState>>`.*
 
-Computes `matchers` as `new Map<string, CannedMatcher<ModelChooseRequest, unknown>>()`, computes `matcherFor` as `(ns: string): CannedMatcher<ModelChooseRequest, unknown> => { let matcher = matcher…`, and returns the result of `createEmulatorServer<AssistantEmulatorState>({ createInitial: () => ({ page: init.page …`.
+Sets `matchers` to `new Map<string, CannedMatcher<ModelChooseRequest, unknown>>()`, sets `matcherFor` to `(ns: string): CannedMatcher<ModelChooseRequest, unknown> => { let matcher = matcher…`, and returns the result of `createEmulatorServer<AssistantEmulatorState>({ createInitial: () => ({ page: init.page …`.
 
 *Source: [emulator.ts:105–226](../../../../examples/assistant/test/emulator.ts#L105-L226)*
 
 ### `requestJson(origin, method, pathname, body?, headers?)`
 
-*Takes `origin: string`, `method: "GET" | "POST"`, `pathname: string`, `headers: Readonly<Record<string, string>>`; asynchronously returns `Promise<HttpJsonResponse>`.*
+*Takes `origin` (`string`), `method` (`"GET" | "POST"`), `pathname` (`string`), optional `body`, and optional `headers` (`Readonly<Record<string, string>>`); asynchronously returns `Promise<HttpJsonResponse>`.*
 
 - Awaits `fetch(`${origin}${pathname}`, { method, headers: { ...(body !== undefined ? { "content-…` (as `res`).
 - Calls `res.headers.get("retry-after")` (as `retryAfterHeader`).
-- Computes `retryAfter` as `retryAfterHeader ? Number(retryAfterHeader) : undefined`.
+- Sets `retryAfter` to `Number(retryAfterHeader)` when `retryAfterHeader`, otherwise `undefined`.
 - Awaits `res.json()` (as `parsedBody`).
 - Returns `{ status: res.status, ...(retryAfter !== undefined && Number.isFinite(retryAfter) ? { ret…`.
 
 *Source: [emulator.ts:228–251](../../../../examples/assistant/test/emulator.ts#L228-L251)*
 
-### `postModelChoice(origin, seen, model, namespace?)`
+### `postModelChoice(origin, seen, model?, namespace?)`
 
-*Takes `origin: string`, `model: string`, `namespace: string`; asynchronously returns `Promise<HttpJsonResponse>`.*
+*Takes `origin` (`string`), `seen`, optional `model` (`string`), and optional `namespace` (`string`); asynchronously returns `Promise<HttpJsonResponse>`.*
 
 Returns the result of `requestJson( origin, "POST", "/v1/model/choose", { model, seen }, namespace ? { "x-vibe…`.
 
@@ -78,15 +78,15 @@ Returns the result of `requestJson( origin, "POST", "/v1/model/choose", { model,
 
 ### `getWorldPage(origin, namespace?)`
 
-*Takes `origin: string`, `namespace: string`; asynchronously returns `Promise<AssistantPage>`.*
+*Takes `origin` (`string`) and optional `namespace` (`string`); asynchronously returns `Promise<AssistantPage>`.*
 
-Awaits `requestJson( origin, "GET", "/v1/world/page", undefined, namespace ? { "x-vibestack-nam…` (as `res`), computes `page` as `asRecord(res.body)?.page`, throws `Error` if `res.status` is not `200` or `!isAssistantPage(page)`, and returns `page`.
+Awaits `requestJson( origin, "GET", "/v1/world/page", undefined, namespace ? { "x-vibestack-nam…` (as `res`), sets `page` to `asRecord(res.body)?.page`, throws `Error` if `res.status` is not `200` or `!isAssistantPage(page)`, and returns `page`.
 
 *Source: [emulator.ts:268–281](../../../../examples/assistant/test/emulator.ts#L268-L281)*
 
 ### `setWorldPage(origin, page, namespace?)`
 
-*Takes `origin: string`, `page: AssistantPage`, `namespace: string`.*
+*Takes `origin` (`string`), `page` (`AssistantPage`), and optional `namespace` (`string`).*
 
 Awaits `requestJson( origin, "POST", "/v1/world/page", { page }, namespace ? { "x-vibestack-nam…` (as `res`), then throws `Error` (``failed to set world page (${res.status})``) if `res.status` is not `200`.
 
@@ -94,7 +94,7 @@ Awaits `requestJson( origin, "POST", "/v1/world/page", { page }, namespace ? { "
 
 ### `postWorldBill(origin, request, namespace?)`
 
-*Takes `origin: string`, `request: number`, `namespace: string`; asynchronously returns `Promise<HttpJsonResponse>`.*
+*Takes `origin` (`string`), `request` (`number`), and optional `namespace` (`string`); asynchronously returns `Promise<HttpJsonResponse>`.*
 
 Returns the result of `requestJson( origin, "POST", "/v1/world/bill", { request }, namespace ? { "x-vibestack-…`.
 
@@ -102,7 +102,7 @@ Returns the result of `requestJson( origin, "POST", "/v1/world/bill", { request 
 
 ### `postWorldPerform(origin, delivery, carried, namespace?)`
 
-*Takes `origin: string`, `delivery: number`, `namespace: string`; asynchronously returns `Promise<HttpJsonResponse>`.*
+*Takes `origin` (`string`), `delivery` (`number`), `carried`, and optional `namespace` (`string`); asynchronously returns `Promise<HttpJsonResponse>`.*
 
 Returns the result of `requestJson( origin, "POST", "/v1/world/perform", { delivery, carried }, namespace ? { …`.
 
@@ -110,16 +110,16 @@ Returns the result of `requestJson( origin, "POST", "/v1/world/perform", { deliv
 
 ### `armEmulatorFault(origin, fault)`
 
-*Takes `origin: string`, `fault: FaultRuleInput`.*
+*Takes `origin` (`string`) and `fault` (`FaultRuleInput`).*
 
 Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 
 *Source: [emulator.ts:329–331](../../../../examples/assistant/test/emulator.ts#L329-L331)*
 
-### `listControlRequests(origin, query)`
+### `listControlRequests(origin, query?)`
 
-*Takes `origin: string`, `query: string`; asynchronously returns `Promise<readonly RecordedRequest[]>`.*
+*Takes `origin` (`string`) and optional `query` (`string`); asynchronously returns `Promise<readonly RecordedRequest[]>`.*
 
-Computes `params` as `new URLSearchParams(query)`, computes `filter` as `{ ...(params.get("path") ? { path: params.get("path")! } : {}), ...(params.get("met…`, and returns the result of `createEmulatorControlClient(origin).requests(filter)`.
+Sets `params` to `new URLSearchParams(query)`, sets `filter` to `{ ...(params.get("path") ? { path: params.get("path")! } : {}), ...(params.get("met…`, and returns the result of `createEmulatorControlClient(origin).requests(filter)`.
 
 *Source: [emulator.ts:333–344](../../../../examples/assistant/test/emulator.ts#L333-L344)*

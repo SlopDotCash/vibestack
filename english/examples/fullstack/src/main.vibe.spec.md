@@ -8,7 +8,7 @@
 
 *Returns `number | undefined`.*
 
-Computes `raw` as `process.env.PORT`, returns `undefined` if `raw` is missing or `raw` is "", calls `Number(raw)` (as `parsed`), and returns `Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : undefined`.
+Sets `raw` to `process.env.PORT`, returns `undefined` if `raw` is missing or `raw` is "", calls `Number(raw)` (as `parsed`), and returns `Number.isInteger(parsed) && parsed >= 0 && parsed <= 65535 ? parsed : undefined`.
 
 *Source: [main.vibe:8–13](../../../../examples/fullstack/src/main.vibe#L8-L13)*
 
@@ -18,7 +18,7 @@ Computes `raw` as `process.env.PORT`, returns `undefined` if `raw` is missing or
 - Runs `path.fromFileUrl(new URL("../web", import.meta.url))` (as `web`).
 - Runs `path.fromFileUrl(new URL("../todos.json", import.meta.url))` (as `list`).
 - Calls `requestedPort()` (as `port`).
-- Computes `listener` as `port !== undefined ? listening(port) : Layer.catchTag(listening(3000), "ServeError"…`.
+- Sets `listener` to `listening(port)` when `port` is present, otherwise `Layer.catchTag(listening(3000), "ServeError"…`.
 - Runs `Effect.provide(server(web, listener, list))($gen(function* () { const { address } = try…`.
 
 *Source: [main.vibe:17–28](../../../../examples/fullstack/src/main.vibe#L17-L28)*

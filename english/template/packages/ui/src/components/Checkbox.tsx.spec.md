@@ -4,16 +4,16 @@
 
 ## Types & Contracts
 
-- **`CheckboxProps`** *(type)* — Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> & { /** Marks the choice as refused, visibly and throug… · [Checkbox.tsx:5–8](../../../../../../template/packages/ui/src/components/Checkbox.tsx#L5-L8)
+- **`CheckboxProps`** *(type)* — Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> & { /** Marks the choice as refused, visibly and through `aria-invalid`. */ invalid?: boolean; } · [Checkbox.tsx:5–8](../../../../../../template/packages/ui/src/components/Checkbox.tsx#L5-L8)
 
 ## Behavior
 
-### `Checkbox({ invalid = false, className, .…)`
+### `Checkbox(invalid?, className, props)`
 
 A yes-or-no choice. Name it with a `Label` or `aria-label`.
 
-*Takes `{ invalid = false, className, .…: CheckboxProps`.*
+*Accepts props optional `invalid`, `className`, and `props`.*
 
-Returns `<CheckboxPrimitive.Root aria-invalid={invalid || undefined} className={cn( focusRing, "gr…`.
+Renders a `<CheckboxPrimitive.Root>` component, composed of `<CheckboxPrimitive.Indicator>`.
 
 *Source: [Checkbox.tsx:11–30](../../../../../../template/packages/ui/src/components/Checkbox.tsx#L11-L30)*

@@ -21,13 +21,13 @@ What a program no run has measured yet is expected to take at its peak.
 
 *Returns `number`.*
 
-Computes `PRIOR_BYTES` as `2.5 * GB`.
+Sets `PRIOR_BYTES` to `2.5 * GB`.
 
 *Source: [memory.ts:18](../../../../packages/vibestack/src/memory.ts#L18)*
 
 ### `read(file)`
 
-*Takes `file: string`; returns `string | undefined`.*
+*Takes `file` (`string`); returns `string | undefined`.*
 
 - Tries to returns the result of `fs.readFileSync(file, "utf8")`; if that fails, returns `undefined`.
 
@@ -37,10 +37,10 @@ Computes `PRIOR_BYTES` as `2.5 * GB`.
 
 Write a file whole or not at all: to a file of its own beside it, then renamed into place.
 
-*Takes `file: string`, `text: string | Uint8Array`, `options: { mode?: number }`.*
+*Takes `file` (`string`), `text` (`string | Uint8Array`), and optional `options` (`{ mode?: number }`).*
 
 - Calls `fs.mkdirSync(path.dirname(file), { recursive: true })`.
-- Computes `temporary` as ``${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp``.
+- Sets `temporary` to ``${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp``.
 - **Runs with guaranteed cleanup:**
   - Calls `fs.writeFileSync(temporary, text, options?.mode !== undefined ? { mode: options.mode } …`.
   - **If** `options?.mode` is not `undefined`:
@@ -54,7 +54,7 @@ Write a file whole or not at all: to a file of its own beside it, then renamed i
 
 Whether a process with id `pid` is still running (`EPERM` counts as alive: another user's live process).
 
-*Takes `pid: number`; returns `boolean`.*
+*Takes `pid` (`number`); returns `boolean`.*
 
 - Returns `false` if `!Number.isSafeInteger(pid)` or `pid` is at most `0`.
 - **Tries the following:**
@@ -69,30 +69,30 @@ Whether a process with id `pid` is still running (`EPERM` counts as alive: anoth
 
 Take `file` as a lock held by this process, taking over one whose holder has ended; returns what releases it, or the holder's process id when a running process holds it.
 
-*Takes `file: string`; returns `number | (() => void)`.*
+*Takes `file` (`string`); returns `number | (() => void)`.*
 
-- Computes `holderOf` as `(lock: string) => { try { return parseInt(fs.readFileSync(lock, "utf8"), 10); } cat…`.
-- Computes `releaseOwned` as `(ino?: bigint) => () => { try { if (ino !== undefined) { const cur = fs.lstatSync(f…`.
-- Computes `useOpenExcl` as `false`.
+- Sets `holderOf` to `(lock: string) => { try { return parseInt(fs.readFileSync(lock, "utf8"), 10); } cat…`.
+- Sets `releaseOwned` to `(ino?: bigint) => () => { try { if (ino !== undefined) { const cur = fs.lstatSync(f…`.
+- Sets `useOpenExcl` to `false`.
 - **For let attempt = 0; attempt < 8; attempt++:**
   - **If** `useOpenExcl` is missing or false:
-    - Computes `tmp` as ``${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp``.
+    - Sets `tmp` to ``${file}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp``.
     - **Tries the following:**
       - Calls `fs.writeFileSync(tmp, `${process.pid}\n`)`.
-      - Computes `ino` as `fs.lstatSync(tmp, { bigint: true }).ino`.
+      - Sets `ino` to `fs.lstatSync(tmp, { bigint: true }).ino`.
       - Calls `fs.linkSync(tmp, file)`.
       - Returns the result of `releaseOwned(ino)`.
       **If `error (e)` occurs:**
-        - Computes `code` as `(e as NodeJS.ErrnoException).code`.
+        - Sets `code` to `(e as NodeJS.ErrnoException).code`.
         - **If** `code` is "EPERM" or `code` is "ENOTSUP" or `code` is "EXDEV":
           - Updates `useOpenExcl = true`.
-          - Reads `continue;`.
+          - Skips to the next iteration.
         - Throws `e` if `code` is not "EEXIST".
       **Always afterwards:** calls `fs.rmSync(tmp, { force: true })`.
   - **Otherwise:**
     - **Tries the following:**
       - Calls `fs.openSync(file, fs.constants.O_CREAT | fs.constants.O_EXCL | fs.constants.O_WRONLY, 0…` (as `fd`).
-      - Computes `ino` as `undefined`.
+      - Sets `ino` to `undefined`.
       - **Runs with guaranteed cleanup:**
         - Calls `fs.writeSync(fd, `${process.pid}\n`)`.
         - Updates `ino = fs.fstatSync(fd, { bigint: true }).ino`.
@@ -104,10 +104,10 @@ Take `file` as a lock held by this process, taking over one whose holder has end
   - Returns `holder` if `isPidAlive(holder)`.
   - **If** `Number.isNaN(holder)`:
     - Calls `fs.lstatSync(file, { throwIfNoEntry: false })` (as `stat`).
-    - If `stat` is missing or false, reads `continue;`.
+    - If `stat` is missing or false, skips to the next iteration.
     - Returns `process.pid` if `Date.now() - stat.mtimeMs` is below `2000`.
-  - Computes `stale` as ``${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.stale``.
-  - Tries to call `fs.renameSync(file, stale)`; if that fails, reads `continue;`.
+  - Sets `stale` to ``${file}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.stale``.
+  - Tries to call `fs.renameSync(file, stale)`; if that fails, skips to the next iteration.
   - Calls `holderOf(stale)` (as `moved`).
   - **If** `isPidAlive(moved)`:
     - Tries to call `fs.linkSync(stale, file)`; if that fails, handles it with ``.
@@ -121,27 +121,27 @@ Take `file` as a lock held by this process, taking over one whose holder has end
 
 ### `stripTrailingSlash(dir)`
 
-*Takes `dir: string`; returns `string`.*
+*Takes `dir` (`string`); returns `string`.*
 
 Returns `dir.length > 1 ? dir.replace(/\/+$/, "") : dir`.
 
 *Source: [memory.ts:126](../../../../packages/vibestack/src/memory.ts#L126)*
 
-### `limitedLevels(selfCgroup, readFile, root)`
+### `limitedLevels(selfCgroup, readFile, root?)`
 
 Pure. The levels of the cgroup `/proc/self/cgroup` names that limit memory, innermost first; none outside cgroup v2.
 
-*Takes `selfCgroup: string`, `readFile: (file: string) => string | undefined`, `root: string`; returns `Level[]`.*
+*Takes `selfCgroup` (`string`), `readFile` (`(file: string) => string | undefined`), and optional `root` (`string`); returns `Level[]`.*
 
-- Computes `relative` as `/^0::(\/.*)$/m.exec(selfCgroup)?.[1]`.
+- Sets `relative` to `/^0::(\/.*)$/m.exec(selfCgroup)?.[1]`.
 - Returns `[]` if `relative` is missing.
 - Calls `stripTrailingSlash(root)` (as `normRoot`).
 - Calls `stripTrailingSlash(path.join(normRoot, relative))` (as `start`).
-- Computes `levels` as `[]`.
+- Sets `levels` to `[]`.
 - **For let dir = start; dir === normRoot || dir.start…; dir = path.dirname(dir):**
   - Calls `limitOf(dir, readFile)` — Pure. The smaller of a cgroup's memory.max and memory.high, or none where both are "max" or missing. (as `limit`).
-  - If `limit` is present, calls `levels.push({ dir, limit })`.
-  - If `dir` is `normRoot`, reads `break;`.
+  - If `limit` is present, appends `{ dir, limit }` to `levels`.
+  - If `dir` is `normRoot`, exits the loop.
 - Returns `levels`.
 
 *Source: [memory.ts:129–141](../../../../packages/vibestack/src/memory.ts#L129-L141)*
@@ -150,7 +150,7 @@ Pure. The levels of the cgroup `/proc/self/cgroup` names that limit memory, inne
 
 Pure. The smaller of a cgroup's memory.max and memory.high, or none where both are "max" or missing.
 
-*Takes `dir: string`, `readFile: (file: string) => string | undefined`; returns `number | undefined`.*
+*Takes `dir` (`string`) and `readFile` (`(file: string) => string | undefined`); returns `number | undefined`.*
 
 Calls `["memory.max", "memory.high"].map((name) => Number(readFile(path.join(dir, name))?.trim…` (as `limits`), then returns `limits.length ? Math.min(...limits) : undefined`.
 
@@ -160,7 +160,7 @@ Calls `["memory.max", "memory.high"].map((name) => Number(readFile(path.join(dir
 
 Pure. What a program that peaked at `peaks` before is expected to take: a fifth more, never past the limit; the prior when it never ran.
 
-*Takes `learned: number | undefined`, `limit: number`; returns `number`.*
+*Takes `learned` (`number | undefined`) and `limit` (`number`); returns `number`.*
 
 Returns the result of `Math.min(limit, learned === undefined ? PRIOR_BYTES : learned * 1.2)`.
 
@@ -170,7 +170,7 @@ Returns the result of `Math.min(limit, learned === undefined ? PRIOR_BYTES : lea
 
 Pure. A program's learned peak after a run that peaked at `peak`: up at once, down a little at a time.
 
-*Takes `previous: number | undefined`, `peak: number`; returns `number`.*
+*Takes `previous` (`number | undefined`) and `peak` (`number`); returns `number`.*
 
 Returns the result of `Math.round(Math.max(peak, (previous ?? 0) * 0.85))`.
 
@@ -180,12 +180,12 @@ Returns the result of `Math.round(Math.max(peak, (previous ?? 0) * 0.85))`.
 
 Pure. Parse the parent PID, resident bytes and swapped bytes from `/proc/<pid>/status`.
 
-*Takes `status: string`; returns `ProcStatus | undefined`.*
+*Takes `status` (`string`); returns `ProcStatus | undefined`.*
 
 - Calls `/^PPid:\s+(\d+)/m.exec(status)` (as `ppidMatch`).
 - Returns `undefined` if `ppidMatch` is missing or false.
-- Computes `rss` as `Number(/^VmRSS:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024`.
-- Computes `swap` as `Number(/^VmSwap:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024`.
+- Sets `rss` to `Number(/^VmRSS:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024`.
+- Sets `swap` to `Number(/^VmSwap:\s+(\d+)\s+kB/m.exec(status)?.[1] ?? 0) * 1024`.
 - Returns `{ ppid: Number(ppidMatch[1]), rss, swap }`.
 
 *Source: [memory.ts:163–169](../../../../packages/vibestack/src/memory.ts#L163-L169)*
@@ -196,11 +196,11 @@ Every process's parent and memory, from /proc.
 
 *Returns `Map<number, ProcStatus>`.*
 
-- Computes `table` as `new Map<number, ProcStatus>()`.
-- Computes `names` as `undefined`.
+- Sets `table` to `new Map<number, ProcStatus>()`.
+- Sets `names` to `undefined`.
 - Tries to updates `names = fs.readdirSync("/proc")`; if that fails, returns `table`.
-- **For const name of names:**
-  - If `!/^\d+$/.test(name)`, reads `continue;`.
+- **For each `name` in `names`:**
+  - If `!/^\d+$/.test(name)`, skips to the next iteration.
   - Calls `parseProcStatus(read(`/proc/${name}/status`) ?? "")` — Pure. Parse the parent PID, resident bytes and swapped bytes from `/proc/<pid>/status`. (as `parsed`).
   - If `parsed`, saves `Number(name)` in `table`.
 - Returns `table`.
@@ -211,20 +211,20 @@ Every process's parent and memory, from /proc.
 
 Pure. Resident bytes for admission, and the task's resident and swapped bytes for peak learning, from one sample.
 
-*Takes `pid: number`, `leased: ReadonlySet<number>`, `visit: (pid: number) => { rss: number; swap: number; c…`; returns `{ resident: number; own: number; }`.*
+*Takes `pid` (`number`), `leased` (`ReadonlySet<number>`), and `visit` (`(pid: number) => { rss: number; swap: number; children: rea…`); returns `{ resident: number; own: number; }`.*
 
-- Computes `resident` as `0`.
-- Computes `own` as `0`.
-- Computes `visited` as `new Set<number>()`.
-- Computes `pending` as `[{ pid, own: true }]`.
+- Sets `resident` to `0`.
+- Sets `own` to `0`.
+- Sets `visited` to `new Set<number>()`.
+- Sets `pending` to `[{ pid, own: true }]`.
 - **For let next = pending.pop(); next !== undefined; next = pending.pop():**
-  - If `visited` already contains `next.pid`, reads `continue;`.
+  - If `visited` already contains `next.pid`, skips to the next iteration.
   - Calls `visited.add(next.pid)`.
   - Calls `visit(next.pid)` (as `{ rss, swap, children }`).
   - Updates `resident += rss`.
   - If `next.own`, updates `own += rss + swap`.
-  - **For const child of children:**
-    - Calls `pending.push({ pid: child, own: next.own && !leased.has(child) })`.
+  - **For each `child` in `children`:**
+    - Appends `{ pid: child, own: next.own && !leased.has(child) }` to `pending`.
 - Returns `{ resident, own }`.
 
 *Source: [memory.ts:185–199](../../../../packages/vibestack/src/memory.ts#L185-L199)*
@@ -233,13 +233,13 @@ Pure. Resident bytes for admission, and the task's resident and swapped bytes fo
 
 Pure. The memory of `pid` and everything under it.
 
-*Takes `pid: number`, `table: ReadonlyMap<number, ProcStatus>`, `leased: ReadonlySet<number>`; returns `{ resident: number; own: number; }`.*
+*Takes `pid` (`number`), `table` (`ReadonlyMap<number, ProcStatus>`), and `leased` (`ReadonlySet<number>`); returns `{ resident: number; own: number; }`.*
 
-- Computes `children` as `new Map<number, number[]>()`.
-- **For const [child, info] of table:**
+- Sets `children` to `new Map<number, number[]>()`.
+- **For each `[child, info]` in `table`:**
   - Calls `children.get(info.ppid)` (as `list`).
   - **If** `list`:
-    - Calls `list.push(child)`.
+    - Appends `child` to `list`.
   - **Otherwise:**
     - Saves `info.ppid` in `children`.
 - Returns the result of `sumTree(pid, leased, (next) => { const status = table.get(next); return { rss: status?.…` — Pure. Resident bytes for admission, and the task's resident and swapped bytes for peak learning, from one sample..
@@ -250,7 +250,7 @@ Pure. The memory of `pid` and everything under it.
 
 Pure. The memory of `pid` and everything under it, read only along its tree: each process's children from `/proc/<pid>/task/<tid>/children`.
 
-*Takes `pid: number`, `readFile: (file: string) => string | undefined`, `list: (dir: string) => string[] | undefined`, `leased: ReadonlySet<number>`; returns `{ resident: number; own: number; }`.*
+*Takes `pid` (`number`), `readFile` (`(file: string) => string | undefined`), `list` (`(dir: string) => string[] | undefined`), and `leased` (`ReadonlySet<number>`); returns `{ resident: number; own: number; }`.*
 
 Returns the result of `sumTree(pid, leased, (next) => { const status = parseProcStatus(readFile(`/proc/${next}…` — Pure. Resident bytes for admission, and the task's resident and swapped bytes for peak learning, from one sample.
 
@@ -258,7 +258,7 @@ Returns the result of `sumTree(pid, leased, (next) => { const status = parseProc
 
 ### `listDir(dir)`
 
-*Takes `dir: string`; returns `string[] | undefined`.*
+*Takes `dir` (`string`); returns `string[] | undefined`.*
 
 - Tries to returns the result of `fs.readdirSync(dir)`; if that fails, returns `undefined`.
 
@@ -268,7 +268,7 @@ Returns the result of `sumTree(pid, leased, (next) => { const status = parseProc
 
 What `pid`'s tree holds now.
 
-*Takes `pid: number`, `leased: ReadonlySet<number>`; returns `{ resident: number; own: number; }`.*
+*Takes `pid` (`number`) and `leased` (`ReadonlySet<number>`); returns `{ resident: number; own: number; }`.*
 
 Returns `LISTS_CHILDREN ? subtreeMemory(pid, read, listDir, leased) : treeMemory(pid, processTable…`.
 
@@ -278,7 +278,7 @@ Returns `LISTS_CHILDREN ? subtreeMemory(pid, read, listDir, leased) : treeMemory
 
 Pure. A process's start time, in clock ticks since boot, from its `/proc/<pid>/stat`; with the boot, it names one process for good.
 
-*Takes `stat: string | undefined`; returns `string | undefined`.*
+*Takes `stat` (`string | undefined`); returns `string | undefined`.*
 
 Returns `undefined` if `stat` is missing or false, then returns `stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]`.
 
@@ -288,13 +288,13 @@ Returns `undefined` if `stat` is missing or false, then returns `stat.slice(stat
 
 The process and every process above it.
 
-*Takes `pid: number`; returns `number[]`.*
+*Takes `pid` (`number`); returns `number[]`.*
 
-- Computes `chain` as `[]`.
+- Sets `chain` to `[]`.
 - **For let at = pid, hops = 0; at > 0 && hops < 512; hops++:**
-  - Calls `chain.push(at)`.
-  - Computes `parent` as `parseProcStatus(read(`/proc/${at}/status`) ?? "")?.ppid`.
-  - If `parent` is missing or false, reads `break;`.
+  - Appends `at` to `chain`.
+  - Sets `parent` to `parseProcStatus(read(`/proc/${at}/status`) ?? "")?.ppid`.
+  - If `parent` is missing or false, exits the loop.
   - Updates `at = parent`.
 - Returns `chain`.
 
@@ -314,7 +314,7 @@ A waiting lease that has not asked again for this long has stopped asking: its o
 
 *Returns `10000`.*
 
-Computes `STALE_WAITER_MS` as `10_000`.
+Sets `STALE_WAITER_MS` to `10_000`.
 
 *Source: [memory.ts:285](../../../../packages/vibestack/src/memory.ts#L285)*
 
@@ -322,7 +322,7 @@ Computes `STALE_WAITER_MS` as `10_000`.
 
 Pure. The margin kept free at a level: a twentieth of its limit, at least half a gigabyte.
 
-*Takes `limit: number`; returns `number`.*
+*Takes `limit` (`number`); returns `number`.*
 
 Returns the result of `Math.max(512 * 1024 ** 2, limit * 0.05)`.
 
@@ -332,16 +332,16 @@ Returns the result of `Math.max(512 * 1024 ** 2, limit * 0.05)`.
 
 Pure. Whether `me` may start now, beside `leases` (mine among them or not), given what each of my limiting cgroup levels has left (`room`, innermost first). A lease whose program holds another lease within its tree (a turbo task whose `vibestack check` asks for each program) is accounted by those leases, the finer ones, and one whose only leases within wait is not growing. A lease above me is mine to be within. Every other admitted lease is expected to grow by what it was estimated beyond what its tree holds. Programs ask in turn, level by level. A program inside admitted ones (a test's own run inside a turbo task) asks before every program that is not, since what is admitted cannot finish without it; among each kind the one that asked first goes first. At a level where nothing admitted runs and no one is ahead of me, I fit, whatever I am expected to take, so a program that never fits still runs once it is alone. At every other level the room left must cover me, what the leases there may still grow by, the first program ahead of me there inside admitted ones and the first that is not (so a large program is not passed over forever), and the margin. Another run's leases count only at the levels it shares with mine, such as the slice every run on a box sits in.
 
-*Takes `me: Asking`, `leases: readonly (LeaseRecord & { file: string })[]`, `levels: readonly (Level & { room: number })[]`, `now: number`; returns `boolean`.*
+*Takes `me` (`Asking`), `leases` (`readonly (LeaseRecord & { file: string })[]`), `levels` (`readonly (Level & { room: number })[]`), and `now` (`number`); returns `boolean`.*
 
 - Calls `leases.filter((lease) => lease.file !== me.file && !(lease.pid !== undefined && me.chai…` (as `others`).
-- Computes `within` as `(outer: LeaseRecord & { file: string }) => outer.pid !== undefined && leases.some((…`.
+- Sets `within` to `(outer: LeaseRecord & { file: string }) => outer.pid !== undefined && leases.some((…`.
 - Calls `others.filter((lease) => !lease.waiting && !within(lease))` (as `running`).
-- Computes `admitted` as `new Set(leases.flatMap((lease) => (!lease.waiting && lease.pid !== undefined ? [lea…`.
-- Computes `inside` as `(asking: Asking) => asking.chain.some((pid) => admitted.has(pid))`.
-- Computes `turn` as `(a: Asking, b: Asking) => Number(inside(b)) - Number(inside(a)) || a.since - b.sinc…`.
+- Sets `admitted` to `new Set(leases.flatMap((lease) => (!lease.waiting && lease.pid !== undefined ? [lea…`.
+- Sets `inside` to `(asking: Asking) => asking.chain.some((pid) => admitted.has(pid))`.
+- Sets `turn` to `(a: Asking, b: Asking) => Number(inside(b)) - Number(inside(a)) || a.since - b.sinc…`.
 - Calls `others .filter((lease) => lease.waiting && now - (lease.seen ?? lease.since) < STALE_WA…` (as `ahead`).
-- Computes `under` as `(lease: LeaseRecord, level: Level) => lease.cgroup === level.dir || lease.cgroup.st…`.
+- Sets `under` to `(lease: LeaseRecord, level: Level) => lease.cgroup === level.dir || lease.cgroup.st…`.
 - Returns the result of `levels.every((level) => { const there = running.filter((lease) => under(lease, level));…`.
 
 *Source: [memory.ts:306–326](../../../../packages/vibestack/src/memory.ts#L306-L326)*
@@ -350,7 +350,7 @@ Pure. Whether `me` may start now, beside `leases` (mine among them or not), give
 
 Pure. How long a waiting lease sleeps before asking again: longer the more wait, so many waiters do not crowd /proc and the lease files.
 
-*Takes `waiting: number`; returns `number`.*
+*Takes `waiting` (`number`); returns `number`.*
 
 Returns the result of `Math.min(5_000, 500 + 50 * waiting)`.
 
@@ -362,7 +362,7 @@ The variable that says where learned peaks and leases are kept, which a turbo ta
 
 *Returns `"VIBESTACK_MEMORY_DIR"`.*
 
-Computes `MEMORY_DIR` as `"VIBESTACK_MEMORY_DIR"`.
+Sets `MEMORY_DIR` to `"VIBESTACK_MEMORY_DIR"`.
 
 *Source: [memory.ts:334](../../../../packages/vibestack/src/memory.ts#L334)*
 
@@ -381,14 +381,14 @@ Returns `process.env[MEMORY_DIR] || path.join(process.env.XDG_CACHE_HOME || path
 *Returns `Domain | null`.*
 
 - Returns `cachedDomain` if `cachedDomain` is present.
-- Computes `levels` as `process.platform === "linux" ? limitedLevels(read("/proc/self/cgroup") ?? "", read)…`.
+- Sets `levels` to `process.platform === "linux" ? limitedLevels(read("/proc/self/cgroup") ?? "", read)…`.
 - Returns `cachedDomain = null` if `levels.length` is missing or false.
 - Calls `memoryDir()` — Where learned peaks and leases are kept: `VIBESTACK_MEMORY_DIR`, or vibestack's part of the cache. (as `base`).
-- Computes `boot` as ``boot-${createHash("sha256").update(BOOT).digest("hex").slice(0, 12)}``.
-- **For const name of listDir(path.join(base, "leases")) ?? []:**
+- Sets `boot` to ``boot-${createHash("sha256").update(BOOT).digest("hex").slice(0, 12)}``.
+- **For each `name` in `listDir(path.join(base, "leases")) ?? []`:**
   - Calls `path.join(base, "leases", name)` (as `dir`).
   - If `name` is not `boot` and `Date.now() - (fs.statSync(dir, { throwIfNoEntry: false })?.mtimeMs ?? 0)` exceeds `86_400_000`, calls `fs.rmSync(dir, { recursive: true, force: true })`.
-- Computes `namespace` as `""`.
+- Sets `namespace` to `""`.
 - Tries to updates `namespace = fs.readlinkSync("/proc/self/ns/pid")`; if that fails, handles it with ``.
 - Calls `createHash("sha256").update(`${levels.at(-1)!.dir}\0${namespace}`).digest("hex").slice(…` (as `outermost`).
 - Returns `cachedDomain = { levels, leases: path.join(base, "leases", boot, outermost), peaks: path.…`.
@@ -399,9 +399,9 @@ Returns `process.env[MEMORY_DIR] || path.join(process.env.XDG_CACHE_HOME || path
 
 A level as it is now: its limit, which a box raises as other runs end, and what it has left below it.
 
-*Takes `level: Level`; returns `Level & { room: number; }`.*
+*Takes `level` (`Level`); returns `Level & { room: number; }`.*
 
-Computes `limit` as `limitOf(level.dir, read) ?? level.limit`, calls `Number(read(path.join(level.dir, "memory.current"))?.trim())` (as `current`), and returns `{ dir: level.dir, limit, room: Number.isFinite(current) ? limit - workingSet(current, rea…`.
+Sets `limit` to `limitOf(level.dir, read) ?? level.limit`, calls `Number(read(path.join(level.dir, "memory.current"))?.trim())` (as `current`), and returns `{ dir: level.dir, limit, room: Number.isFinite(current) ? limit - workingSet(current, rea…`.
 
 *Source: [memory.ts:361–365](../../../../packages/vibestack/src/memory.ts#L361-L365)*
 
@@ -409,7 +409,7 @@ Computes `limit` as `limitOf(level.dir, read) ?? level.limit`, calls `Number(rea
 
 Whether the process a lease names is the one that took it.
 
-*Takes `record: LeaseRecord`; returns `boolean`.*
+*Takes `record` (`LeaseRecord`); returns `boolean`.*
 
 Returns `record.boot === BOOT && record.started !== undefined && startTimeOf(read(`/proc/${record.…`.
 
@@ -419,7 +419,7 @@ Returns `record.boot === BOOT && record.started !== undefined && startTimeOf(rea
 
 The leases whose owners still run; those of ended owners are removed, and the peak their program reached is learned.
 
-*Takes `where: Domain`; returns `(LeaseRecord & { file: string; })[]`.*
+*Takes `where` (`Domain`); returns `(LeaseRecord & { file: string; })[]`.*
 
 Returns the result of `(listDir(where.leases) ?? []).filter((name) => name.endsWith(".json")).flatMap((name) =…`.
 
@@ -439,7 +439,7 @@ Returns `domain() !== null`.
 
 Pure. The environment a turbo run's tasks start with where memory is limited: `preload` imported into each task's first Node process.
 
-*Takes `env: NodeJS.ProcessEnv`, `preload: string`; returns `NodeJS.ProcessEnv`.*
+*Takes `env` (`NodeJS.ProcessEnv`) and `preload` (`string`); returns `NodeJS.ProcessEnv`.*
 
 Returns `{ ...env, NODE_OPTIONS: [env.NODE_OPTIONS, `--import=${preload}`].filter(Boolean).join(" …`.
 
@@ -449,9 +449,9 @@ Returns `{ ...env, NODE_OPTIONS: [env.NODE_OPTIONS, `--import=${preload}`].filte
 
 Pure. `NODE_OPTIONS` without the import of the module at `url`, so the processes a task starts do not load it again.
 
-*Takes `options: string | undefined`, `url: string`; returns `string | undefined`.*
+*Takes `options` (`string | undefined`) and `url` (`string`); returns `string | undefined`.*
 
-Computes `path` as `(specifier: string) => { try { return new URL(specifier).pathname; } catch { return…`, calls `(options ?? "").replace(/(^|\s+)--import=(\S+)(?=\s|$)/g, (whole, _space: string, speci…` (as `kept`), and returns `kept || undefined`.
+Sets `path` to `(specifier: string) => { try { return new URL(specifier).pathname; } catch { return…`, calls `(options ?? "").replace(/(^|\s+)--import=(\S+)(?=\s|$)/g, (whole, _space: string, speci…` (as `kept`), and returns `kept || undefined`.
 
 *Source: [memory.ts:394–399](../../../../packages/vibestack/src/memory.ts#L394-L399)*
 
@@ -459,7 +459,7 @@ Computes `path` as `(specifier: string) => { try { return new URL(specifier).pat
 
 Pure. A word of a key: a script, subcommand or file name, and nothing else (inline code, a message), which would make every run's key new.
 
-*Takes `word: string`; returns `string`.*
+*Takes `word` (`string`); returns `string`.*
 
 Returns `/^[\w@.:+/-]{1,80}$/.test(word) ? word : ""`.
 
@@ -469,15 +469,15 @@ Returns `/^[\w@.:+/-]{1,80}$/.test(word) ? word : ""`.
 
 Pure. Where `dir` is: the repository it belongs to, named by its main checkout so that every worktree of it is the same repository, and its path within its own checkout. Directories in no repository are one place.
 
-*Takes `dir: string`, `readFile: (file: string) => string | undefined`, `exists: (file: string) => boolean`; returns `{ repo: string; within: string; }`.*
+*Takes `dir` (`string`), `readFile` (`(file: string) => string | undefined`), and `exists` (`(file: string) => boolean`); returns `{ repo: string; within: string; }`.*
 
 - **For let at = dir; ; at = path.dirname(at):**
   - Calls `path.join(at, ".git")` (as `dotGit`).
   - **If** `exists(dotGit)`:
     - Calls `/^gitdir:\s*(.+)$/m.exec(readFile(dotGit) ?? "")?.[1]?.trim()` (as `gitdir`).
-    - Computes `linked` as `gitdir ? path.resolve(at, gitdir) : undefined`.
-    - Computes `common` as `linked ? path.resolve(linked, readFile(path.join(linked, "commondir"))?.trim() || "…`.
-    - Computes `repo` as `common ? (path.basename(common) === ".git" ? path.dirname(common) : common) : at`.
+    - Sets `linked` to `path.resolve(at, gitdir)` when `gitdir`, otherwise `undefined`.
+    - Sets `common` to `linked ? path.resolve(linked, readFile(path.join(linked, "commondir"))?.trim() || "…`.
+    - Sets `repo` to `(path.basename(common) === ".git" ? path.dirname(common) : common)` when `common`, otherwise `at`.
     - Returns `{ repo, within: path.relative(at, dir) || "." }`.
   - Returns `{ repo: LOOSE, within: "." }` if `path.dirname(at)` is `at`.
 
@@ -485,7 +485,7 @@ Pure. Where `dir` is: the repository it belongs to, named by its main checkout s
 
 ### `placeHere(dir)`
 
-*Takes `dir: string`; returns `{ repo: string; within: string; }`.*
+*Takes `dir` (`string`); returns `{ repo: string; within: string; }`.*
 
 Returns `places.get(dir) ?? places.set(dir, placeOf(dir, read, fs.existsSync)).get(dir)!`.
 
@@ -495,9 +495,9 @@ Returns `places.get(dir) ?? places.set(dir, placeOf(dir, read, fs.existsSync)).g
 
 Pure. The name a turbo task's memory is learned under: its place and its script, as `pnpm run <script>` there runs it.
 
-*Takes `place: { repo: string; within: string }`, `argv: readonly string[]`; returns `string`.*
+*Takes `place` (`{ repo: string; within: string }`) and `argv` (`readonly string[]`); returns `string`.*
 
-Calls `argv.indexOf("run")` (as `run`), computes `script` as `argv.slice(run < 0 ? 2 : run + 1).find((arg) => !arg.startsWith("-")) ?? ""`, and returns ``${place.repo}:${place.within}#${keyWord(script)}``.
+Calls `argv.indexOf("run")` (as `run`), sets `script` to `argv.slice(run < 0 ? 2 : run + 1).find((arg) => !arg.startsWith("-")) ?? ""`, and returns ``${place.repo}:${place.within}#${keyWord(script)}``.
 
 *Source: [memory.ts:429–433](../../../../packages/vibestack/src/memory.ts#L429-L433)*
 
@@ -505,17 +505,17 @@ Calls `argv.indexOf("run")` (as `run`), computes `script` as `argv.slice(run < 0
 
 The name a turbo task running in `cwd` is learned under.
 
-*Takes `cwd: string`, `argv: readonly string[]`; returns `string`.*
+*Takes `cwd` (`string`) and `argv` (`readonly string[]`); returns `string`.*
 
 Returns the result of `taskKey(placeHere(cwd), argv)` — Pure. The name a turbo task's memory is learned under: its place and its script, as `pnpm run <script>` there runs it.
 
 *Source: [memory.ts:436](../../../../packages/vibestack/src/memory.ts#L436)*
 
-### `programKey(tool, sub, dir)`
+### `programKey(tool, sub, dir?)`
 
 The name a program is learned under: the place it is run for (the check's own directory by default), the program and what it is asked to do.
 
-*Takes `tool: string`, `sub: string`; returns `string`.*
+*Takes `tool` (`string`), `sub` (`string`), and optional `dir`; returns `string`.*
 
 Calls `placeHere(dir)` (as `place`), then returns the result of `[`${place.repo}:${place.within}`, keyWord(tool), keyWord(sub)].filter(Boolean).join(" ")`.
 
@@ -525,11 +525,11 @@ Calls `placeHere(dir)` (as `place`), then returns the result of `[`${place.repo}
 
 The programs admitted and tracked under leases in `dir`.
 
-*Takes `dir: string`; returns `ReadonlySet<number>`.*
+*Takes `dir` (`string`); returns `ReadonlySet<number>`.*
 
-- Computes `programs` as `new Set<number>()`.
-- **For const name of listDir(dir) ?? []:**
-  - If `!name.endsWith(".json")`, reads `continue;`.
+- Sets `programs` to `new Set<number>()`.
+- **For each `name` in `listDir(dir) ?? []`:**
+  - If `name` does not end with `".json"`, skips to the next iteration.
   - **Tries the following:**
     - Calls `JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"))` (as `record`).
     - If `!record?.waiting` and `record?.pid` is not `undefined` and `holds(record)`, calls `programs.add(record.pid)`.
@@ -542,7 +542,7 @@ The programs admitted and tracked under leases in `dir`.
 
 Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. Its peak includes swap and excludes programs admitted under their own leases.
 
-*Takes `holding: Holding`, `leased: ReadonlySet<number>`.*
+*Takes `holding` (`Holding`) and `leased` (`ReadonlySet<number>`).*
 
 - Returns if `holding.record.pid` is missing.
 - Calls `measureTree(holding.record.pid, leased)` — What `pid`'s tree holds now. (as `{ resident: rss, own }`).
@@ -550,7 +550,7 @@ Measures one program's tree, and writes what it holds where the others read it w
 - Calls `Date.now()` (as `now`).
 - Calls `Math.max(Math.abs(rss - (holding.record.rss ?? 0)), holding.peak - (holding.record.peak…` (as `change`).
 - Returns if `change` is below `64 * 1024 ** 2` and `now - holding.written` is below `5_000`.
-- Computes `record` as `{ ...holding.record, rss, peak: holding.peak }`.
+- Sets `record` to `{ ...holding.record, rss, peak: holding.peak }`.
 - **Tries the following:**
   - Calls `writeWhole(holding.file, JSON.stringify(record))` — Write a file whole or not at all: to a file of its own beside it, then renamed into place..
   - Updates `holding.record = record`.
@@ -563,10 +563,10 @@ Measures one program's tree, and writes what it holds where the others read it w
 
 Samples every lease this process holds, reading the lease files at most once.
 
-*Takes `dir: string`.*
+*Takes `dir` (`string`).*
 
 - Calls `leasedPrograms(dir)` — The programs admitted and tracked under leases in `dir`. (as `leased`).
-- **For const held of holdings:**
+- **For each `held` in `holdings`:**
   - Calls `sample(held, leased)` — Measures one program's tree, and writes what it holds where the others read it when that moved or a while passed. Its peak includes swap and excludes programs admitted under their own leases..
 
 *Source: [memory.ts:491–494](../../../../packages/vibestack/src/memory.ts#L491-L494)*
@@ -575,7 +575,7 @@ Samples every lease this process holds, reading the lease files at most once.
 
 Waits until a program known as `key` may start where memory is limited, then holds its place until `release`. Resolves at once where nothing limits memory, or when `signal` aborts.
 
-*Takes `key: string`, `signal: AbortSignal`; asynchronously returns `Promise<Lease>`.*
+*Takes `key` (`string`) and optional `signal` (`AbortSignal`); asynchronously returns `Promise<Lease>`.*
 
 - Calls `requestMemory(key)` — One place in memory admission order, advertised only while the program can start. (as `request`).
 - **Runs with guaranteed cleanup:**
@@ -592,17 +592,17 @@ Waits until a program known as `key` may start where memory is limited, then hol
 
 One place in memory admission order, advertised only while the program can start.
 
-*Takes `key: string`; returns `MemoryRequest`.*
+*Takes `key` (`string`); returns `MemoryRequest`.*
 
 - Calls `domain()` (as `where`).
 - Returns `UNLIMITED` if `where` is missing or false.
-- Computes `learned` as `readPeaks(where.peaks)[key]`.
+- Sets `learned` to `readPeaks(where.peaks)[key]`.
 - Calls `path.join(where.leases, `${process.pid}-${Math.random().toString(36).slice(2, 10)}.json…` (as `file`).
 - Calls `Date.now()` (as `since`).
 - Calls `chainOf(process.pid)` — The process and every process above it. (as `chain`).
-- Computes `record` as `{ owner: process.pid, started: startTimeOf(read(`/proc/${process.pid}/stat`)) ?? ""…`.
-- Computes `advertised` as `false`.
-- Computes `retryMs` as `ADMIT_LOCK_WAIT_MS`.
+- Sets `record` to `{ owner: process.pid, started: startTimeOf(read(`/proc/${process.pid}/stat`)) ?? ""…`.
+- Sets `advertised` to `false`.
+- Sets `retryMs` to `ADMIT_LOCK_WAIT_MS`.
 - **`tryAcquire()`:**
   - Calls `tryAdmitLock(where.leases)` (as `unlock`).
   - **If** `unlock` is missing or false:
@@ -619,8 +619,8 @@ One place in memory admission order, advertised only while the program can start
       - Updates `advertised = true`.
       - Updates `retryMs = pollDelay(leases.filter((other) => other.waiting).length)`.
       - Returns `undefined`.
-    - Computes `{ waiting: _, seen: __, ...admitted }` as `record`.
-    - Computes `granted` as `{ ...admitted, estimate }`.
+    - Sets `{ waiting: _, seen: __, ...admitted }` to `record`.
+    - Sets `granted` to `{ ...admitted, estimate }`.
     - Calls `writeWhole(file, JSON.stringify(granted))` — Write a file whole or not at all: to a file of its own beside it, then renamed into place..
     - Updates `advertised = false`.
     - Returns the result of `holdLease(where, file, granted)`.
@@ -632,10 +632,10 @@ One place in memory admission order, advertised only while the program can start
 
 ### `holdLease(where, file, record)`
 
-*Takes `where: Domain`, `file: string`, `record: LeaseRecord`; returns `Lease`.*
+*Takes `where` (`Domain`), `file` (`string`), and `record` (`LeaseRecord`); returns `Lease`.*
 
-- Computes `holding` as `{ file, record, peak: 0, written: Date.now() }`.
-- Computes `released` as `false`.
+- Sets `holding` to `{ file, record, peak: 0, written: Date.now() }`.
+- Sets `released` to `false`.
 - **`track(pid)`:**
   - Returns if `pid` is missing or false or `released`.
   - Updates `holding.record = { ...holding.record, pid }`.
@@ -658,13 +658,13 @@ One place in memory admission order, advertised only while the program can start
 
 ### `readPeaks(file)`
 
-*Takes `file: string`; returns `Record<string, number>`.*
+*Takes `file` (`string`); returns `Record<string, number>`.*
 
 - **Tries the following:**
   - Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `parsed`).
   - Returns `{}` if `parsed` is missing or false or `parsed` is not an object or `Array.isArray(parsed)`.
   - Calls `Object.create(null)` (as `out`).
-  - **For const [k, v] of Object.entries(parsed):**
+  - **For each `[k, v]` in `Object.entries(parsed)`:**
     - If `v` is a number and `v` is a finite number and `v` exceeds `0`, updates `out[k] = v`.
   - Returns `out`.
   **On failure:**
@@ -674,7 +674,7 @@ One place in memory admission order, advertised only while the program can start
 
 ### `sleepAbortable(ms, signal?)`
 
-*Takes `ms: number`, `signal: AbortSignal`.*
+*Takes `ms` (`number`) and optional `signal` (`AbortSignal`).*
 
 If `signal?.aborted`, returns the result of `Promise.resolve()`, then returns `new Promise((resolve) => { const timer = setTimeout(() => { sub?.[Symbol.dispose](); reso…`.
 
@@ -682,7 +682,7 @@ If `signal?.aborted`, returns the result of `Promise.resolve()`, then returns `n
 
 ### `tryAdmitLock(dir)`
 
-*Takes `dir: string`; returns `(() => void) | undefined`.*
+*Takes `dir` (`string`); returns `(() => void) | undefined`.*
 
 - Calls `fs.mkdirSync(dir, { recursive: true })`.
 - Calls `path.join(dir, ".admit.lock")` (as `lockFile`).
@@ -695,7 +695,7 @@ If `signal?.aborted`, returns the result of `Promise.resolve()`, then returns `n
 
 ### `sleepBrief(ms)`
 
-*Takes `ms: number`.*
+*Takes `ms` (`number`).*
 
 Calls `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`.
 
@@ -703,26 +703,26 @@ Calls `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)`.
 
 ### `writePeakLocked(peaksFile, key, peak)`
 
-*Takes `peaksFile: string`, `key: string`, `peak: number`.*
+*Takes `peaksFile` (`string`), `key` (`string`), and `peak` (`number`).*
 
 - Calls `fs.mkdirSync(path.dirname(peaksFile), { recursive: true })`.
-- Computes `lockFile` as ``${peaksFile}.lock``.
-- Computes `release` as `undefined`.
-- **For const delay of [0, 5, 10, 20, 40]:**
+- Sets `lockFile` to ``${peaksFile}.lock``.
+- Sets `release` to `undefined`.
+- **For each `delay` in `[0, 5, 10, 20, 40]`:**
   - If `delay` exceeds `0`, calls `sleepBrief(delay)`.
   - Calls `tryLock(lockFile)` — Take `file` as a lock held by this process, taking over one whose holder has ended; returns what releases it, or the holder's process id when a running process holds it. (as `taken`).
   - **If** `taken` is a function:
     - Updates `release = taken`.
-    - Reads `break;`.
+    - Exits the loop.
 - Returns if `release` is missing or false.
 - **Runs with guaranteed cleanup:**
   - Calls `readPeaks(peaksFile)` (as `peaks`).
   - Calls `learnedAfter(peaks[key], peak)` — Pure. A program's learned peak after a run that peaked at `peak`: up at once, down a little at a time. (as `learned`).
   - Reads `delete peaks[key]`.
-  - Computes `updated` as `{ ...peaks, [key]: learned }`.
+  - Sets `updated` to `{ ...peaks, [key]: learned }`.
   - Calls `Object.keys(updated)` (as `keys`).
   - **If** `keys.length` exceeds `MAX_PEAK_ENTRIES`:
-    - **For const staleKey of keys.slice(0, keys.length - MAX_PEAK_ENTRIES):**
+    - **For each `staleKey` in `keys.slice(0, keys.length - MAX_PEAK_ENTRIES)`:**
       - If `staleKey` is not `key`, reads `delete updated[staleKey]`.
   - Calls `writeWhole(peaksFile, JSON.stringify(updated))` — Write a file whole or not at all: to a file of its own beside it, then renamed into place..
   **Always afterwards:** calls `release()`.

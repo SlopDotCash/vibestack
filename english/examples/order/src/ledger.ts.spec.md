@@ -12,10 +12,10 @@
 
 Rebuild an order from its log. Events the rules reject are skipped.
 
-*Takes `log: Sent[]`; returns `Order`.*
+*Takes `log` (`Sent[]`); returns `Order`.*
 
-- Computes `order` as `initial`.
-- Computes `i` as `0`.
+- Sets `order` to `initial`.
+- Sets `i` to `0`.
 - **For i < log.length:**
   - Updates `order = step(order, log[i].event, log[i].by)`.
   - Updates `i = i + 1`.
@@ -27,7 +27,7 @@ Rebuild an order from its log. Events the rules reject are skipped.
 
 @ pure
 
-*Takes `order: Order`; returns `number`.*
+*Takes `order` (`Order`); returns `number`.*
 
 Returns `order.due - order.paid`.
 

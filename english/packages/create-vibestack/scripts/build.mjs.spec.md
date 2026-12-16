@@ -4,15 +4,15 @@
 
 ## Behavior
 
-### `syncDirectory(srcDir, destDir, options)`
+### `syncDirectory(srcDir, destDir, options?)`
 
-*Takes `options: {}`; returns `boolean`.*
+*Takes `srcDir`, `destDir`, and optional `options` (`{}`); returns `boolean`.*
 
-- Computes `{ mapName = (name) => name }` as `options`.
-- Computes `keep` as `new Set()`.
-- Computes `ensuredDir` as `false`.
-- **For const entry of fs.readdirSync(srcDir, { withFileTypes: true }):**
-  - If `excludedEntry(entry.name)`, reads `continue;`.
+- Sets `{ mapName = (name) => name }` to `options`.
+- Sets `keep` to `new Set()`.
+- Sets `ensuredDir` to `false`.
+- **For each `entry` in `fs.readdirSync(srcDir, { withFileTypes: true })`:**
+  - If `excludedEntry(entry.name)`, skips to the next iteration.
   - Calls `path.join(srcDir, entry.name)` (as `srcPath`).
   - Calls `mapName(entry.name)` (as `destName`).
   - Calls `path.join(destDir, destName)` (as `destPath`).
@@ -28,13 +28,13 @@
       - Calls `keep.add(destName)`.
       - Calls `fs.statSync(destPath, { throwIfNoEntry: false })` (as `destStat`).
       - Calls `fs.statSync(srcPath)` (as `srcStat`).
-      - Computes `same` as `destStat !== undefined && destStat.isFile() && destStat.size === srcStat.size && fs…`.
+      - Sets `same` to `destStat !== undefined && destStat.isFile() && destStat.size === srcStat.size && fs…`.
       - If `same` is missing or false, calls `fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE)`.
 - **If** `keep.size` is `0`:
   - Calls `fs.rmSync(destDir, { recursive: true, force: true })`.
   - Returns `false`.
 - **If** `fs.existsSync(destDir)`:
-  - **For const existing of fs.readdirSync(destDir, { withFileTypes: true }):**
+  - **For each `existing` in `fs.readdirSync(destDir, { withFileTypes: true })`:**
     - If `keep` does not contain `existing.name`, calls `fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true })`.
 - Returns `true`.
 
@@ -102,13 +102,15 @@ Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")` (as `tscBin
 
 ### `removeOrphanedOutputs(dir, rootDir)`
 
-- **For const item of fs.readdirSync(dir, { withFileTypes: true }):**
+*Takes `dir` and `rootDir`.*
+
+- **For each `item` in `fs.readdirSync(dir, { withFileTypes: true })`:**
   - Calls `path.join(dir, item.name)` (as `abs`).
   - **If** `item.isDirectory()`:
     - Calls `removeOrphanedOutputs(abs, rootDir)`.
     - If `fs.readdirSync(abs).length` is `0`, calls `fs.rmdirSync(abs)`.
-    - Reads `continue;`.
-  - If `!/\.(?:js|d\.ts)$/.test(item.name)`, reads `continue;`.
+    - Skips to the next iteration.
+  - If `!/\.(?:js|d\.ts)$/.test(item.name)`, skips to the next iteration.
   - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts")` (as `sourceRel`).
   - If `!fs.existsSync(path.join(srcDir, sourceRel))`, calls `fs.rmSync(abs, { force: true })`.
 

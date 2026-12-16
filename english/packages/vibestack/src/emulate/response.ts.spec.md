@@ -6,7 +6,7 @@
 
 ### `readBoundedBytes(res, maxBodyBytes)`
 
-*Takes `res: Response`, `maxBodyBytes: number`; asynchronously returns `Promise<Uint8Array<ArrayBuffer>>`.*
+*Takes `res` (`Response`) and `maxBodyBytes` (`number`); asynchronously returns `Promise<Uint8Array<ArrayBuffer>>`.*
 
 - Calls `res.headers.get("content-length")` (as `declaredHeader`).
 - **If** `declaredHeader` is not null and `declaredHeader.trim()` is not "":
@@ -15,26 +15,26 @@
     - Reads `void res.body?.cancel().catch(() => undefined)`.
     - Throws `Error`.
 - **If** `res.body` is missing or false:
-  - Computes `bytes` as `new Uint8Array(await res.arrayBuffer())`.
+  - Sets `bytes` to `new Uint8Array(await res.arrayBuffer())`.
   - Throws `Error` if `bytes.byteLength` exceeds `maxBodyBytes`.
   - Returns `bytes`.
 - Calls `res.body.getReader()` (as `reader`).
-- Computes `chunks` as `[]`.
-- Computes `total` as `0`.
+- Sets `chunks` to `[]`.
+- Sets `total` to `0`.
 - **Runs with guaranteed cleanup:**
   - **For true:**
     - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, reads `break;`.
-    - If `value` is missing or false or `value.byteLength` is `0`, reads `continue;`.
+    - If `done`, exits the loop.
+    - If `value` is missing or false or `value.byteLength` is `0`, skips to the next iteration.
     - Updates `total += value.byteLength`.
     - **If** `total` exceeds `maxBodyBytes`:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Throws `Error`.
-    - Calls `chunks.push(value)`.
+    - Appends `value` to `chunks`.
   **Always afterwards:** calls `reader.releaseLock()`.
-- Computes `bytes` as `new Uint8Array(total)`.
-- Computes `offset` as `0`.
-- **For const chunk of chunks:**
+- Sets `bytes` to `new Uint8Array(total)`.
+- Sets `offset` to `0`.
+- **For each `chunk` in `chunks`:**
   - Saves `chunk` in `bytes`.
   - Updates `offset += chunk.byteLength`.
 - Returns `bytes`.

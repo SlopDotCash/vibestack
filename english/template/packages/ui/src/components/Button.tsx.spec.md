@@ -4,7 +4,7 @@
 
 ## Types & Contracts
 
-- **`ButtonProps`** *(type)* — ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { /** Shows a spinner and refuses clicks while work is… · [Button.tsx:24–30](../../../../../../template/packages/ui/src/components/Button.tsx#L24-L30)
+- **`ButtonProps`** *(type)* — ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { /** Shows a spinner and refuses clicks while work is in flight. */ loading?: boolean; /** Re… · [Button.tsx:24–30](../../../../../../template/packages/ui/src/components/Button.tsx#L24-L30)
 
 ## Behavior
 
@@ -14,12 +14,12 @@ Calls `cva( [focusRing, "inline-flex items-center justify-center gap-2 rounded-m
 
 *Source: [Button.tsx:7–22](../../../../../../template/packages/ui/src/components/Button.tsx#L7-L22)*
 
-### `Button({ variant, size, loading = fals…)`
+### `Button(variant, size, loading?, asChild?, type?, disabled, className, children, onClickCapture, onKeyDownCapture, props)`
 
 An action a person can take. Give one without text, such as an icon, an `aria-label`.
 
-*Takes `{ variant, size, loading = fals…: ButtonProps`.*
+*Accepts props `variant`, `size`, optional `loading`, optional `asChild`, optional `type`, `disabled`, `className`, `children`, `onClickCapture`, `onKeyDownCapture`, and `props`.*
 
-Computes `Comp` as `asChild ? Slot : "button"`, computes `off` as `disabled || loading`, computes `state` as `asChild ? off ? { "aria-disabled": true, tabIndex: -1, onClickCapture: (event: Mous…`, and returns `<Comp aria-busy={loading || undefined} className={cn(buttonVariants({ variant, size }), c…`.
+Sets `Comp` to `Slot` when `asChild`, otherwise `"button"`, sets `off` to `disabled || loading`, sets `state` to `asChild ? off ? { "aria-disabled": true, tabIndex: -1, onClickCapture: (event: Mous…`, and renders a `<Comp>` component, composed of `<Spinner>`, `<Slottable>`.
 
 *Source: [Button.tsx:33–61](../../../../../../template/packages/ui/src/components/Button.tsx#L33-L61)*

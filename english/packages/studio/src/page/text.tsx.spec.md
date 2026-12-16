@@ -10,39 +10,39 @@
 
 ## Behavior
 
-### `Icon({ name, className })`
+### `Icon(name, className?)`
 
-*Takes `{ name, className }: { name: IconName; className?: string }`.*
+*Accepts props `name` (`IconName`) and optional `className` (`string`).*
 
-Returns `<svg viewBox="0 0 16 16" aria-hidden className={cn("size-4 flex-none", className)}> <path…`.
+Renders a `<svg>` view.
 
 *Source: [text.tsx:45–49](../../../../../packages/studio/src/page/text.tsx#L45-L49)*
 
-### `Tooltip({ label, shortcut, side = "bott…)`
+### `Tooltip(label, shortcut?, side?, align?, children)`
 
 Instant token-styled tooltip mounted on hover or keyboard focus.
 
-*Takes `{ label, shortcut, side = "bott…: { label: string; shortcut?: string; side?: "top…`.*
+*Accepts props `label` (`string`), optional `shortcut` (`string`), optional `side` (`"top" | "bottom"`), optional `align` (`"left" | "center" | "right"`), and `children` (`ReactNode`).*
 
-Calls `useState(false)` (as `[shown, setShown]`), calls `useId()` (as `tipId`), and returns `<span className="relative inline-flex" onMouseEnter={() => setShown(true)} onMouseLeave={…`.
+Tracks UI state `shown` (initially `false`), calls `useId()` (as `tipId`), and renders a `<span>` view, with conditional content.
 
 *Source: [text.tsx:55–97](../../../../../packages/studio/src/page/text.tsx#L55-L97)*
 
-### `IconButton({ name, label, shortcut, onClic…)`
+### `IconButton(name, label, shortcut, onClick, danger?, active?, disabled?, side?, align?, className, binding)`
 
 A small button that is only an icon, named by `label` with an instant tooltip.
 
-*Takes `{ name, label, shortcut, onClic…: StoryBinding & { name: IconName; label: string;…`.*
+*Accepts props `name`, `label`, `shortcut`, `onClick`, optional `danger`, optional `active`, optional `disabled`, optional `side`, optional `align`, `className`, and `binding`.*
 
-Returns `<Tooltip label={label} shortcut={shortcut} side={side} align={align}> <Button {...binding…`.
+Renders a `<Tooltip>` component, composed of `<Button>`, `<Icon>`.
 
 *Source: [text.tsx:102–145](../../../../../packages/studio/src/page/text.tsx#L102-L145)*
 
-### `Dot({ mark, label })`
+### `Dot(mark, label)`
 
-*Takes `{ mark, label }: { mark: Mark; label: string }`.*
+*Accepts props `mark` (`Mark`) and `label` (`string`).*
 
-Returns `<span role="img" aria-label={label || "in step"} title={label} className={cn("size-2 flex…`.
+Renders a `<span>` view.
 
 *Source: [text.tsx:150–152](../../../../../packages/studio/src/page/text.tsx#L150-L152)*
 
@@ -50,76 +50,76 @@ Returns `<span role="img" aria-label={label || "in step"} title={label} classNam
 
 Inline Markdown: code, links (to another spec, or out), strong and emphasis.
 
-*Takes `s: string`, `file: string`; returns `ReactNode[]`.*
+*Takes `s` (`string`) and `file` (`string`); returns `ReactNode[]`.*
 
-- Computes `out` as `[]`.
-- Computes `end` as `0`.
-- **For const m of s.matchAll(/`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\…:**
-  - Calls `out.push(s.slice(end, m.index))`.
-  - Computes `k` as `m.index`.
+- Sets `out` to `[]`.
+- Sets `end` to `0`.
+- **For each `m` in `s.matchAll(/`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*…`:**
+  - Appends `s.slice(end, m.index)` to `out`.
+  - Sets `k` to `m.index`.
   - **If** `m[1]`:
-    - Calls `out.push(<code key={k} className="rounded-sm bg-muted px-1 font-mono">{m[1]}</code>)`.
+    - Appends `<code key={k} className="rounded-sm bg-muted px-1 font-mono…` to `out`.
   - **Otherwise:**
     - **If** `m[2]`:
-      - Computes `link` as `undefined`.
+      - Sets `link` to `undefined`.
       - Tries to updates `link = new URL(m[3], new URL(file, "https://spec.invalid/"))`; if that fails, updates `link = undefined`.
-      - Computes `local` as `link?.origin === "https://spec.invalid"`.
-      - Computes `name` as `local ? decodeURIComponent(link!.pathname).slice(1).replace(/\/$/, "") : ""`.
-      - Computes `target` as `local && S.specs.find((spec) => !spec.deleted && [name, `${name}.md`, `${name}/inde…`.
-      - Calls `out.push(target ? <a key={k} href={`#${encodeURIComponent(target.file)}`} className="te…`.
+      - Sets `local` to `link?.origin === "https://spec.invalid"`.
+      - Sets `name` to `decodeURIComponent(link!.pathname).slice(1).replace(/\/$/, "")` when `local`, otherwise `""`.
+      - Sets `target` to `local && S.specs.find((spec) => !spec.deleted && [name, `${name}.md`, `${name}/inde…`.
+      - Appends `target ? <a key={k} href={`#${encodeURIComponent(target.fil…` to `out`.
     - **Otherwise:**
       - **If** `m[4]`:
-        - Calls `out.push(<strong key={k}>{m[4]}</strong>)`.
+        - Appends `<strong key={k}>{m[4]}</strong>` to `out`.
       - **Otherwise:**
-        - Calls `out.push(<em key={k}>{m[5]}</em>)`.
+        - Appends `<em key={k}>{m[5]}</em>` to `out`.
   - Updates `end = m.index + m[0].length`.
 - Returns `[...out, s.slice(end)]`.
 
 *Source: [text.tsx:155–175](../../../../../packages/studio/src/page/text.tsx#L155-L175)*
 
-### `InlineMarkdown({ text, file = "", className })`
+### `InlineMarkdown(text, file?, className?)`
 
 Inline Markdown rendered as a span, for descriptions and labels outside full Markdown blocks.
 
-*Takes `{ text, file = "", className }: { text: string; file?: string; className?: stri…`.*
+*Accepts props `text` (`string`), optional `file` (`string`), and optional `className` (`string`).*
 
-Calls `useStudioSelector(structureVersion)`, then returns `<span className={className}>{inline(text, file)}</span>`.
+Calls `useStudioSelector(structureVersion)`, then renders a `<span>` view.
 
 *Source: [text.tsx:178–181](../../../../../packages/studio/src/page/text.tsx#L178-L181)*
 
 ### `splitMarkdownBlocks(text)`
 
-*Takes `text: string`; returns `{ at: number; block: string; }[]`.*
+*Takes `text` (`string`); returns `{ at: number; block: string; }[]`.*
 
 - Calls `text.trim().split("\n")` (as `lines`).
-- Computes `blocks` as `[]`.
-- Computes `current` as `[]`.
-- Computes `startLine` as `0`.
-- Computes `fenceChar` as `""`.
-- Computes `fenceLen` as `0`.
-- Computes `flush` as `() => { if (!current.length) return; blocks.push({ at: startLine, block: current.jo…`.
+- Sets `blocks` to `[]`.
+- Sets `current` to `[]`.
+- Sets `startLine` to `0`.
+- Sets `fenceChar` to `""`.
+- Sets `fenceLen` to `0`.
+- Sets `flush` to `() => { if (!current.length) return; blocks.push({ at: startLine, block: current.jo…`.
 - **For let i = 0; i < lines.length; i++:**
-  - Computes `line` as `lines[i]`.
+  - Sets `line` to `lines[i]`.
   - **If** `fenceChar`:
-    - Calls `current.push(line)`.
-    - Computes `close` as `new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`)`.
+    - Appends `line` to `current`.
+    - Sets `close` to `new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`)`.
     - **If** `close.test(line)`:
       - Updates `fenceChar = ""`.
       - Updates `fenceLen = 0`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - **If** `!line.trim()`:
     - Calls `flush()`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Calls `/^\s*(`{3,}|~{3,})/.exec(line)` (as `open`).
   - **If** `open`:
     - If `current.length`, calls `flush()`.
     - Updates `startLine = i`.
     - Updates `fenceChar = open[1][0]`.
     - Updates `fenceLen = open[1].length`.
-    - Calls `current.push(line)`.
-    - Reads `continue;`.
+    - Appends `line` to `current`.
+    - Skips to the next iteration.
   - If `current.length` is missing or false, updates `startLine = i`.
-  - Calls `current.push(line)`.
+  - Appends `line` to `current`.
 - Calls `flush()`.
 - Returns `blocks`.
 
@@ -141,36 +141,36 @@ Calls `memo(function Quint({ code }: { code: string }) { const out: ReactNode[] 
 
 *Source: [text.tsx:246–258](../../../../../packages/studio/src/page/text.tsx#L246-L258)*
 
-### `Code({ children, className })`
+### `Code(children, className?)`
 
-*Takes `{ children, className }: { children: ReactNode; className?: string }`.*
+*Accepts props `children` (`ReactNode`) and optional `className` (`string`).*
 
-Returns `<pre className={cn("m-0 overflow-x-auto rounded-md border border-border bg-muted px-3 py-…`.
+Renders a `<pre>` view.
 
 *Source: [text.tsx:260–262](../../../../../packages/studio/src/page/text.tsx#L260-L262)*
 
-### `CollapsibleSection({ label, meta, defaultOpen = tr…)`
+### `CollapsibleSection(label, meta?, defaultOpen?, gap?, children)`
 
 Collapsible inspector section with chevron, title, optional count/meta, and persistent toggle state.
 
-*Takes `{ label, meta, defaultOpen = tr…: { label: ReactNode; meta?: ReactNode; defaultOp…`.*
+*Accepts props `label` (`ReactNode`), optional `meta` (`ReactNode`), optional `defaultOpen` (`boolean`), optional `gap` (`string`), and `children` (`ReactNode`).*
 
-Calls `useState(defaultOpen)` (as `[open, setOpen]`), then returns `<section className={cn("flex flex-col", gap)}> <button type="button" aria-expanded={open}…`.
+Tracks UI state `open` (initially `defaultOpen`), then renders a `<section>` view, composed of `<Icon>`.
 
 *Source: [text.tsx:265–296](../../../../../packages/studio/src/page/text.tsx#L265-L296)*
 
-### `ViewportToggle({ viewport, onChange, })`
+### `ViewportToggle(viewport, onChange)`
 
-*Takes `{ viewport, onChange, }: { viewport: "desktop" | "mobile"; onChange: (vp…`.*
+*Accepts props `viewport` (`"desktop" | "mobile"`) and `onChange` (`(vp: "desktop" | "mobile") => void`).*
 
-Returns `<div role="group" aria-label="Viewport" className="flex items-center rounded-md border bo…`.
+Renders a "Viewport" `<div>` view, composed of `<Tooltip>`, `<Icon>`, iterating over `(["desktop", "mobile"] as const)`.
 
 *Source: [text.tsx:298–326](../../../../../packages/studio/src/page/text.tsx#L298-L326)*
 
-### `InspectorToggle({ open, onToggle, label, count,…)`
+### `InspectorToggle(open, onToggle, label?, count?)`
 
-*Takes `{ open, onToggle, label, count,…: { open: boolean; onToggle: () => void; label?: …`.*
+*Accepts props `open` (`boolean`), `onToggle` (`() => void`), optional `label` (`string`), and optional `count` (`number`).*
 
-Computes `tip` as `label ?? (open ? "Hide inspector" : "Show inspector")`, returns `<Tooltip label={tip} align="right"> <Button variant={open ? "secondary" : "ghost"} size="…` if `count` is present and `count` exceeds `0`, and returns `<IconButton name="panelRight" label={tip} active={open} align="right" onClick={onToggle} …`.
+Sets `tip` to `label ?? (open ? "Hide inspector" : "Show inspector")`, if `count` is present and `count` exceeds `0`, renders a `<Tooltip>` component, composed of `<Button>`, `<Icon>`, and renders a `<IconButton>` component.
 
 *Source: [text.tsx:328–358](../../../../../packages/studio/src/page/text.tsx#L328-L358)*

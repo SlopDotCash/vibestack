@@ -10,9 +10,9 @@
 
 ### `findBin(rootDir, name)`
 
-*Takes `rootDir: string`, `name: string`; returns `string | undefined`.*
+*Takes `rootDir` (`string`) and `name` (`string`); returns `string | undefined`.*
 
-- Computes `file` as `process.platform === "win32" ? `${name}.cmd` : name`.
+- Sets `file` to ``${name}.cmd`` when `process.platform` is "win32", otherwise `name`.
 - **For let dir = path.resolve(rootDi…; ; :**
   - Calls `path.join(dir, "node_modules", ".bin", file)` (as `candidate`).
   - Returns `candidate` if `fs.existsSync(candidate)`.
@@ -24,14 +24,14 @@
 
 ### `readPackageBin(manifestPath, pkgName, binName)`
 
-*Takes `manifestPath: string`, `pkgName: string`, `binName: string`; returns `string | undefined`.*
+*Takes `manifestPath` (`string`), `pkgName` (`string`), and `binName` (`string`); returns `string | undefined`.*
 
 - **Tries the following:**
   - Calls `createRequire(manifestPath)` (as `req`).
   - Calls `req.resolve(`${pkgName}/package.json`)` (as `pkgJsonPath`).
   - Calls `readJsonRecord(pkgJsonPath)` (as `pkg`).
-  - Computes `bin` as `pkg?.bin`.
-  - Computes `rel` as `typeof bin === "string" ? bin : typeof bin === "object" && bin !== null && !Array.i…`.
+  - Sets `bin` to `pkg?.bin`.
+  - Sets `rel` to `bin` when `bin` is a string, otherwise `typeof bin === "object" && bin !== null && !Array.i…`.
   - **If** `rel` is a string and `rel` is non-empty:
     - Calls `path.resolve(path.dirname(pkgJsonPath), rel)` (as `entry`).
     - Returns `entry` if `fs.existsSync(entry)`.
@@ -43,7 +43,7 @@
 
 ### `resolvePackageBin(rootDir, pkgName, binName)`
 
-*Takes `rootDir: string`, `pkgName: string`, `binName: string`; returns `string | undefined`.*
+*Takes `rootDir` (`string`), `pkgName` (`string`), and `binName` (`string`); returns `string | undefined`.*
 
 - **For let dir = path.resolve(rootDi…; ; :**
   - Calls `path.join(dir, "package.json")` (as `manifestPath`).
@@ -58,7 +58,7 @@
 
 ### `resolveBinCommand(rootDir, name, pkgName?)`
 
-*Takes `rootDir: string`, `name: string`, `pkgName: string`; returns `ResolvedBin | undefined`.*
+*Takes `rootDir` (`string`), `name` (`string`), and optional `pkgName` (`string`); returns `ResolvedBin | undefined`.*
 
 - Calls `findBin(rootDir, name)` (as `bin`).
 - **If** `bin` is present and `!WIN_SHIM_EXT.test(bin)`:
@@ -78,7 +78,7 @@
 
 ### `readJsonRecord(filePath)`
 
-*Takes `filePath: string`; returns `Record<string, unknown> | undefined`.*
+*Takes `filePath` (`string`); returns `Record<string, unknown> | undefined`.*
 
 - Returns `undefined` if `!fs.existsSync(filePath)`.
 - **Tries the following:**

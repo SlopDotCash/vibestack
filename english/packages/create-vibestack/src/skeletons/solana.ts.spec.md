@@ -6,7 +6,7 @@
 
 ### `buildLiteSvmDriverTs(programName)`
 
-*Takes `programName: string`; returns `string`.*
+*Takes `programName` (`string`); returns `string`.*
 
 Returns ``// spec/vault/index.md, "Story: Deposit and withdraw lamports" import { createHash } fro…`.
 
@@ -14,7 +14,7 @@ Returns ``// spec/vault/index.md, "Story: Deposit and withdraw lamports" import 
 
 ### `buildCodamaIdl(programName)`
 
-*Takes `programName: string`; returns `string`.*
+*Takes `programName` (`string`); returns `string`.*
 
 Returns the result of `json({ kind: "rootNode", standard: "codama", version: "1.0.0", program: { kind: "progra…`.
 
@@ -22,7 +22,7 @@ Returns the result of `json({ kind: "rootNode", standard: "codama", version: "1.
 
 ### `buildProgramFiles(programName, programDir, genCrateName)`
 
-*Takes `programName: string`, `programDir: string`, `genCrateName: string`; returns `Record<string, string>`.*
+*Takes `programName` (`string`), `programDir` (`string`), and `genCrateName` (`string`); returns `Record<string, string>`.*
 
 Returns `{ [`${programDir}/Cargo.toml`]: `[package] name = "${programName}" version = "0.1.0" edit…`.
 
@@ -30,12 +30,12 @@ Returns `{ [`${programDir}/Cargo.toml`]: `[package] name = "${programName}" vers
 
 ### `scaffoldSolana(plan)`
 
-*Takes `plan: ScaffoldPlan`.*
+*Takes `plan` (`ScaffoldPlan`).*
 
 - Calls `toIdent(plan.projectName)` (as `programName`).
-- Computes `programDir` as ``programs/${programName}``.
+- Sets `programDir` to ``programs/${programName}``.
 - Calls `plan.modules.includes("trident")` (as `hasTrident`).
-- Computes `genCrateName` as ``programs_${programName}_gen``.
+- Sets `genCrateName` to ``programs_${programName}_gen``.
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\n.anchor/\ntest…`.
 
 *Source: [solana.ts:457–517](../../../../../packages/create-vibestack/src/skeletons/solana.ts#L457-L517)*

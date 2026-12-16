@@ -74,7 +74,7 @@ Calls `createRequire(path.join(studioDir, "package.json"))` (as `requireFromStud
 
 - Calls `requireFromStudio.resolve("vibelang/package.json")` (as `pkgPath`).
 - Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))` (as `pkg`).
-- Computes `rel` as `typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.vibelang`.
+- Sets `rel` to `pkg.bin` when `pkg.bin` is a string, otherwise `pkg.bin?.vibelang`.
 - Throws `Error` if `rel` is missing or false.
 - Returns the result of `path.resolve(path.dirname(pkgPath), rel)`.
 
@@ -94,20 +94,24 @@ Calls `fs.mkdirSync(scratchDir, { recursive: true })`.
 
 ### `pruneStaleCompiled(dir, rootDir, sourceExts)`
 
+*Takes `dir`, `rootDir`, and `sourceExts`.*
+
 - Returns if `!fs.existsSync(dir)`.
-- **For const entry of fs.readdirSync(dir, { withFileTypes: true }):**
+- **For each `entry` in `fs.readdirSync(dir, { withFileTypes: true })`:**
   - Calls `path.join(dir, entry.name)` (as `abs`).
   - **If** `entry.isDirectory()`:
     - Calls `pruneStaleCompiled(abs, rootDir, sourceExts)`.
     - If `fs.readdirSync(abs).length` is `0`, calls `fs.rmdirSync(abs)`.
-    - Reads `continue;`.
-  - If `!/\.(?:js|d\.ts|js\.map|d\.ts\.map)$/.test(entry.name)`, reads `continue;`.
+    - Skips to the next iteration.
+  - If `!/\.(?:js|d\.ts|js\.map|d\.ts\.map)$/.test(entry.name)`, skips to the next iteration.
   - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts(?:\.map)?|\.js(?:\.map)?)$/, "")` (as `rel`).
   - If `!sourceExts.some((ext) => fs.existsSync(path.join(packagesDir, rel + ext)))`, calls `fs.rmSync(abs, { force: true })`.
 
 *Source: [build.mjs:35–50](../../../../packages/studio/scripts/build.mjs#L35-L50)*
 
 ### `copyStdSpecs(srcDir, destDir)`
+
+*Takes `srcDir` and `destDir`.*
 
 Calls `fs.rmSync(destDir, { recursive: true, force: true })`, then calls `fs.cpSync(srcDir, destDir, { recursive: true })`.
 

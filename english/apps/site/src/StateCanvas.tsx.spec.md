@@ -10,26 +10,26 @@
 
 ## Behavior
 
-### `GraphStateNode({ box, stateSpec, isActive, isH…)`
+### `GraphStateNode(box, stateSpec, isActive, isHighlighted, onSelect)`
 
-*Takes `{ box, stateSpec, isActive, isH…: { readonly box: NodeBox; readonly stateSpec: St…`.*
+*Accepts props `box` (`NodeBox`), `stateSpec` (`StateSpec`), `isActive` (`boolean`), `isHighlighted` (`boolean`), and `onSelect` (`(id: StateId) => void`).*
 
-Calls `Boolean(stateSpec.goal)` (as `isGoal`), computes `frameClass` as `isActive || isHighlighted ? "fill-card stroke-primary" : isGoal ? "fill-card stroke…`, and returns `<g role="button" tabIndex={0} aria-label={`State ${stateSpec.label}`} className="cursor-p…`.
+Calls `Boolean(stateSpec.goal)` (as `isGoal`), sets `frameClass` to `"fill-card stroke-primary"` when `isActive` or `isHighlighted`, otherwise `isGoal ? "fill-card stroke…`, and renders a `<g>` view, iterating over `stateSpec.invariantLines`.
 
 *Source: [StateCanvas.tsx:76–183](../../../../apps/site/src/StateCanvas.tsx#L76-L183)*
 
-### `GraphEdgePill({ route, edge, highlighted, ena…)`
+### `GraphEdgePill(route, edge, highlighted, enabled, onTrigger)`
 
-*Takes `{ route, edge, highlighted, ena…: { readonly route: EdgeRoute; readonly edge: Tra…`.*
+*Accepts props `route` (`EdgeRoute`), `edge` (`TransitionSpec`), `highlighted` (`boolean`), `enabled` (`boolean`), and `onTrigger` (`(id: TransitionId) => void`).*
 
-Calls `Boolean(edge.liveness)` (as `isGoalEdge`), computes `pillBg` as `highlighted ? "fill-accent stroke-primary" : enabled ? isGoalEdge ? "fill-card stro…`, computes `pillText` as `highlighted ? "fill-primary font-semibold" : enabled ? isGoalEdge ? "fill-ok font-s…`, and returns `<g role="button" tabIndex={0} aria-label={`${edge.label} (${edge.sender})`} className="cu…`.
+Calls `Boolean(edge.liveness)` (as `isGoalEdge`), sets `pillBg` to `"fill-accent stroke-primary"` when `highlighted`, otherwise `enabled ? isGoalEdge ? "fill-card stro…`, sets `pillText` to `"fill-primary font-semibold"` when `highlighted`, otherwise `enabled ? isGoalEdge ? "fill-ok font-s…`, and renders a `<g>` view.
 
 *Source: [StateCanvas.tsx:185–248](../../../../apps/site/src/StateCanvas.tsx#L185-L248)*
 
-### `StateCanvas({ spec, view, onSelectState, on…)`
+### `StateCanvas(spec, view, onSelectState, onTriggerTransition)`
 
-*Takes `{ spec, view, onSelectState, on…: StateCanvasProps`.*
+*Accepts props `spec`, `view`, `onSelectState`, and `onTriggerTransition`.*
 
-Calls `useId().replace(/:/g, "")` (as `uid`), calls `useMemo( () => new Set(view.transitions.filter((item) => item.enabled).map((item) => it…` (as `enabledSet`), and returns `<svg viewBox="0 0 800 314" role="group" aria-label={`${spec.stateType} state graph`} clas…`.
+Calls `useId().replace(/:/g, "")` (as `uid`), calls `useMemo( () => new Set(view.transitions.filter((item) => item.enabled).map((item) => it…` (as `enabledSet`), and renders a "Initial state" `<svg>` view, composed of `<GraphStateNode>`, `<GraphEdgePill>`, iterating over `EDGE_ROUTES` and `spec.stateOrder`.
 
 *Source: [StateCanvas.tsx:257–384](../../../../apps/site/src/StateCanvas.tsx#L257-L384)*

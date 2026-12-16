@@ -10,7 +10,7 @@ box.ts from source, box.js from the published dist.
 
 *Returns `"box.ts" | "box.js"`.*
 
-Computes `AGENT_ENTRY` as `fs.existsSync(path.join(HERE, "box.ts")) ? "box.ts" : "box.js"`.
+Sets `AGENT_ENTRY` to `"box.ts"` when `fs.existsSync(path.join(HERE, "box.ts"))`, otherwise `"box.js"`.
 
 *Source: [agent.ts:10](../../../../../packages/vibestack/src/remote/agent.ts#L10)*
 
@@ -26,10 +26,10 @@ Returns the result of `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.
 
 ### `agentDigest(files)`
 
-*Takes `files: readonly string[]`; returns `string`.*
+*Takes `files` (`readonly string[]`); returns `string`.*
 
 - Calls `createHash("sha256")` (as `hash`).
-- **For const file of files:**
+- **For each `file` in `files`:**
   - Calls `hash.update(path.basename(file)).update("\0").update(fs.readFileSync(file)).update("\0")`.
 - Returns the result of `hash.digest("hex").slice(0, 16)`.
 
@@ -37,8 +37,8 @@ Returns the result of `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.
 
 ### `bootstrapDigest(files)`
 
-*Takes `files: readonly string[]`; returns `string`.*
+*Takes `files` (`readonly string[]`); returns `string`.*
 
-Calls `files.find((file) => path.basename(file) === "bootstrap.sh")` (as `bootstrap`), then returns `bootstrap ? createHash("sha256").update(fs.readFileSync(bootstrap)).digest("hex").slice(0…`.
+Finds the matching item in `files` ((file) => path.basename(file) === "bootstrap.sh") (as `bootstrap`), then returns `bootstrap ? createHash("sha256").update(fs.readFileSync(bootstrap)).digest("hex").slice(0…`.
 
 *Source: [agent.ts:26–29](../../../../../packages/vibestack/src/remote/agent.ts#L26-L29)*

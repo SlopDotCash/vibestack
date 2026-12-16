@@ -11,7 +11,7 @@
 
 ### `decodeWebhookToken(raw)`
 
-*Takes `raw: string`; returns `SecretWebhookToken`.*
+*Takes `raw` (`string`); returns `SecretWebhookToken`.*
 
 Returns the result of `Schema.decodeUnknownSync(Schemas.SecretWebhookToken)(raw)`.
 
@@ -19,21 +19,21 @@ Returns the result of `Schema.decodeUnknownSync(Schemas.SecretWebhookToken)(raw)
 
 ### `resolveWebhookBaseUrl(override?)`
 
-*Takes `override: string`; returns `string | undefined`.*
+*Takes optional `override` (`string`); returns `string | undefined`.*
 
-Computes `candidate` as `override ?? process.env.AUDIT_WEBHOOK_BASE_URL ?? process.env.VIBESTACK_EMULATE_AUD…`, then returns `candidate && candidate.trim().length > 0 ? candidate.replace(/\/+$/, "") : undefined`.
+Sets `candidate` to `override ?? process.env.AUDIT_WEBHOOK_BASE_URL ?? process.env.VIBESTACK_EMULATE_AUD…`, then returns `candidate && candidate.trim().length > 0 ? candidate.replace(/\/+$/, "") : undefined`.
 
 *Source: [audit.egress.ts:19–22](../../../../../../../examples/everything-dev/apps/app/api/src/audit.egress.ts#L19-L22)*
 
 ### `sendAuditWebhook(eventType, state, config?)`
 
-*Takes `eventType: "increment" | "decrement" | "reset"`, `state: State`, `config: AuditWebhookConfig`; returns `AuditWebhookDelivery`.*
+*Takes `eventType` (`"increment" | "decrement" | "reset"`), `state` (`State`), and optional `config` (`AuditWebhookConfig`); returns `AuditWebhookDelivery`.*
 
 - Calls `resolveWebhookBaseUrl(config?.baseUrl)` (as `baseUrl`).
 - If `baseUrl` is missing or false, returns the result of `Effect.succeed({ delivered: false })`.
-- Computes `rawToken` as `process.env.AUDIT_WEBHOOK_TOKEN ?? "local-dev-webhook-token"`.
-- Computes `token` as `config?.token ?? decodeWebhookToken(rawToken)`.
-- Computes `endpoint` as ``${baseUrl}/webhooks/counter-audit``.
+- Sets `rawToken` to `process.env.AUDIT_WEBHOOK_TOKEN ?? "local-dev-webhook-token"`.
+- Sets `token` to `config?.token ?? decodeWebhookToken(rawToken)`.
+- Sets `endpoint` to ``${baseUrl}/webhooks/counter-audit``.
 - Runs `Effect.tryPromise(async () => { const response = …` through `Effect.catch(() => Effect.succeed({ delivered: false }))`.
 
 *Source: [audit.egress.ts:24–52](../../../../../../../examples/everything-dev/apps/app/api/src/audit.egress.ts#L24-L52)*

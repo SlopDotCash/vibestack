@@ -6,7 +6,7 @@
 
 ### `decimalInt(_key, value)`
 
-*Takes `_key: string`.*
+*Takes `_key` (`string`) and `value`.*
 
 Returns `typeof value === "bigint" ? value.toString() : value`.
 
@@ -14,7 +14,7 @@ Returns `typeof value === "bigint" ? value.toString() : value`.
 
 ### `problemText(text)`
 
-*Takes `text: string`; returns `string`.*
+*Takes `text` (`string`); returns `string`.*
 
 Returns `text.trim() ? text : "the driver failed without an error message"`.
 
@@ -22,7 +22,7 @@ Returns `text.trim() ? text : "the driver failed without an error message"`.
 
 ### `errorDetail(value)`
 
-*Returns `string`.*
+*Takes `value`; returns `string`.*
 
 - Returns `value` if `value` is a string.
 - If `value` is a number or `value` is a boolean, returns the result of `String(value)`.
@@ -36,12 +36,12 @@ Returns `text.trim() ? text : "the driver failed without an error message"`.
 
 ### `errorText(error)`
 
-*Returns `string`.*
+*Takes `error`; returns `string`.*
 
 - **If** `error instanceof Error`:
   - Returns `error.message` if `error.message.trim()`.
-  - Computes `tag` as `"_tag" in error && typeof error._tag === "string" && error._tag.trim() ? error._tag…`.
-  - Computes `label` as `tag || (error.name && error.name !== "Error" ? error.name : "")`.
+  - Sets `tag` to `"_tag" in error && typeof error._tag === "string" && error._tag.trim() ? error._tag…`.
+  - Sets `label` to `tag || (error.name && error.name !== "Error" ? error.name : "")`.
   - Returns `""` if `label` is missing or false.
   - Calls `Object.entries(error) .filter(([key, value]) => key !== "_tag" && key !== "message" && …` (as `details`).
   - Returns `details ? `${label}: ${details}` : label`.
@@ -51,11 +51,11 @@ Returns `text.trim() ? text : "the driver failed without an error message"`.
 
 ### `main(name, foundInput, mode)`
 
-*Takes `name: string`, `foundInput: string`, `mode: TestProfile`; asynchronously returns `Promise<string>`.*
+*Takes `name` (`string`), `foundInput` (`string`), and `mode` (`TestProfile`); asynchronously returns `Promise<string>`.*
 
 - Calls `process.cwd()` (as `root`).
-- Computes `saved` as ``${COUNTEREXAMPLES}/${name}``.
-- Computes `found` as `foundInput === "-" ? deserialize(fs.readFileSync(0)) : JSON.parse(fs.readFileSync(f…`.
+- Sets `saved` to ``${COUNTEREXAMPLES}/${name}``.
+- Sets `found` to `deserialize(fs.readFileSync(0))` when `foundInput` is "-", otherwise `JSON.parse(fs.readFileSync(f…`.
 - Awaits `import(pathToFileURL(path.join(root, "gen", `${name}.ts`)).href)` (as `oracle`).
 - Awaits `import(pathToFileURL(path.join(root, DRIVERS, `${name}.ts`)).href)` (as `{ driver, options = {} }`).
 - Throws `Error` if `driver` is missing or false.
@@ -63,16 +63,16 @@ Returns `text.trim() ? text : "the driver failed without an error message"`.
 - Calls `Math.min(options.walks ?? Infinity, runs)` (as `walks`).
 - **Tries the following:**
   - Calls `path.join(root, saved)` (as `savedDir`).
-  - Computes `files` as `fs.existsSync(savedDir) ? fs.readdirSync(savedDir).filter((f) => f.endsWith(".json"…`.
-  - **For const file of files:**
+  - Sets `files` to `fs.existsSync(savedDir) ? fs.readdirSync(savedDir).filter((f) => f.endsWith(".json"…`.
+  - **For each `file` in `files`:**
     - Awaits `replay(oracle, found, driver, JSON.parse(fs.readFileSync(path.join(savedDir, file), "ut…`.
   - Awaits `check(oracle, found, driver, { ...options, seed, walks })` (as `{ plans, journeys, probes, coverage, re…`).
   - Calls `[ [files.length, "saved counterexamples"], [plans, plans === 1 ? "model path" : "model …` (as `parts`).
-  - Computes `cov` as `coverage.total ? `(${coverage.accepted.length}/${coverage.total} transitions accept…`.
+  - Sets `cov` to `coverage.total ? `(${coverage.accepted.length}/${coverage.total} transitions accept…`.
   - Returns `[parts.join(", "), cov].filter(Boolean).join(" ") || "driver comparisons"`.
   **If `error (error)` occurs:**
     - Throws `error` if `!(error instanceof ConformanceError)` or `error.origin` is "replay".
-    - Computes `file` as ``${saved}/${createHash("sha256").update(JSON.stringify(error.trace, decimalInt)).di…`.
+    - Sets `file` to ``${saved}/${createHash("sha256").update(JSON.stringify(error.trace, decimalInt)).di…`.
     - Calls `fs.mkdirSync(path.join(root, saved), { recursive: true })`.
     - Calls `fs.writeFileSync(path.join(root, file), `${JSON.stringify({ origin: error.origin, seed,…`.
     - Throws `Error`.

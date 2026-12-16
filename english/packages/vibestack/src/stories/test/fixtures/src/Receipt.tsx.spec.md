@@ -4,12 +4,12 @@
 
 ## Behavior
 
-### `Receipt({ order, compact })`
+### `Receipt(order, compact?)`
 
 What an order came to.
 
-*Takes `{ order, compact }: { order: Order; compact?: boolean }`.*
+*Accepts props `order` (`Order`) and optional `compact` (`boolean`).*
 
-Returns `<p data-compact={compact}>{order.status}: {order.units}</p>`.
+Renders a `<p>` view.
 
 *Source: [Receipt.tsx:8–10](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Receipt.tsx#L8-L10)*

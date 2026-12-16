@@ -17,13 +17,13 @@
 
 *Returns `"https://github.com/lalalune/vibestack/releases"`.*
 
-Computes `GITHUB_RELEASES_BASE` as `"https://github.com/lalalune/vibestack/releases"`.
+Sets `GITHUB_RELEASES_BASE` to `"https://github.com/lalalune/vibestack/releases"`.
 
 *Source: [version-check.ts:7](../../../../packages/vibestack/src/version-check.ts#L7)*
 
 ### `parseSemver(version)`
 
-*Takes `version: string`; returns `ParsedSemver | undefined`.*
+*Takes `version` (`string`); returns `ParsedSemver | undefined`.*
 
 - Calls `SEMVER_RE.exec(version.trim())` (as `match`).
 - Returns `undefined` if `match` is missing or false.
@@ -31,15 +31,15 @@ Computes `GITHUB_RELEASES_BASE` as `"https://github.com/lalalune/vibestack/relea
 - Calls `Number(match[2])` (as `minor`).
 - Calls `Number(match[3])` (as `patch`).
 - Returns `undefined` if `!Number.isSafeInteger(major)` or `!Number.isSafeInteger(minor)` or `!Number.isSafeInteger(patch)`.
-- Computes `prerelease` as `match[4]`.
-- Computes `bare` as ``${major}.${minor}.${patch}${prerelease ? `-${prerelease}` : ""}``.
+- Sets `prerelease` to `match[4]`.
+- Sets `bare` to ``${major}.${minor}.${patch}${prerelease ? `-${prerelease}` : ""}``.
 - Returns `{ major, minor, patch, ...(prerelease ? { prerelease } : {}), raw: bare }`.
 
 *Source: [version-check.ts:55–65](../../../../packages/vibestack/src/version-check.ts#L55-L65)*
 
 ### `comparePrerelease(a, b)`
 
-*Takes `a: string | undefined`, `b: string | undefined`; returns `0 | 1 | -1`.*
+*Takes `a` (`string | undefined`) and `b` (`string | undefined`); returns `0 | 1 | -1`.*
 
 - Returns `0` if `a` is `b`.
 - Returns `1` if `a` is missing.
@@ -48,13 +48,13 @@ Computes `GITHUB_RELEASES_BASE` as `"https://github.com/lalalune/vibestack/relea
 - Calls `b.split(".")` (as `pb`).
 - Calls `Math.max(pa.length, pb.length)` (as `len`).
 - **For let i = 0; i < len; i++:**
-  - Computes `ia` as `pa[i]`.
-  - Computes `ib` as `pb[i]`.
+  - Sets `ia` to `pa[i]`.
+  - Sets `ib` to `pb[i]`.
   - Returns `-1` if `ia` is missing.
   - Returns `1` if `ib` is missing.
-  - If `ia` is `ib`, reads `continue;`.
-  - Computes `na` as `/^\d+$/.test(ia) ? Number(ia) : undefined`.
-  - Computes `nb` as `/^\d+$/.test(ib) ? Number(ib) : undefined`.
+  - If `ia` is `ib`, skips to the next iteration.
+  - Sets `na` to `Number(ia)` when `/^\d+$/.test(ia)`, otherwise `undefined`.
+  - Sets `nb` to `Number(ib)` when `/^\d+$/.test(ib)`, otherwise `undefined`.
   - Returns `na < nb ? -1 : 1` if `na` is present and `nb` is present.
   - Returns `-1` if `na` is present.
   - Returns `1` if `nb` is present.
@@ -65,7 +65,7 @@ Computes `GITHUB_RELEASES_BASE` as `"https://github.com/lalalune/vibestack/relea
 
 ### `compareSemver(a, b)`
 
-*Takes `a: ParsedSemver`, `b: ParsedSemver`; returns `0 | 1 | -1`.*
+*Takes `a` (`ParsedSemver`) and `b` (`ParsedSemver`); returns `0 | 1 | -1`.*
 
 Returns `a.major < b.major ? -1 : 1` if `a.major` is not `b.major`, returns `a.minor < b.minor ? -1 : 1` if `a.minor` is not `b.minor`, returns `a.patch < b.patch ? -1 : 1` if `a.patch` is not `b.patch`, and returns the result of `comparePrerelease(a.prerelease, b.prerelease)`.
 
@@ -73,22 +73,22 @@ Returns `a.major < b.major ? -1 : 1` if `a.major` is not `b.major`, returns `a.m
 
 ### `isMovingLatestTarballUrl(specifier)`
 
-*Takes `specifier: string | undefined`; returns `boolean`.*
+*Takes `specifier` (`string | undefined`); returns `boolean`.*
 
 Returns `typeof specifier === "string" && MOVING_LATEST_URL_RE.test(specifier.trim())`.
 
 *Source: [version-check.ts:97–99](../../../../packages/vibestack/src/version-check.ts#L97-L99)*
 
-### `classifyVersionDrift(current, latest, options)`
+### `classifyVersionDrift(current, latest, options?)`
 
-*Takes `current: string`, `latest: string`, `options: VersionDriftOptions`; returns `VersionDriftKind`.*
+*Takes `current` (`string`), `latest` (`string`), and optional `options` (`VersionDriftOptions`); returns `VersionDriftKind`.*
 
 - Calls `parseSemver(current)` (as `cur`).
 - Calls `parseSemver(latest)` (as `lat`).
 - Returns `"ok"` if `cur` is missing or false or `lat` is missing or false.
 - Returns `"moving-latest-url"` if `options.movingLatestUrl`.
 - Returns `"ok"` if `compareSemver(cur, lat)` is at least `0`.
-- Computes `isMajorBehind` as `options.zeroVerMajor ? (cur.major === 0 ? lat.major > 0 || lat.minor > cur.minor : …`.
+- Sets `isMajorBehind` to `options.zeroVerMajor ? (cur.major === 0 ? lat.major > 0 || lat.minor > cur.minor : …`.
 - **If** `isMajorBehind`:
   - Returns `"ok"` if `options.allowMajor` is present and `cur.major` is `options.allowMajor`.
   - Returns `"major"`.
@@ -98,7 +98,7 @@ Returns `typeof specifier === "string" && MOVING_LATEST_URL_RE.test(specifier.tr
 
 ### `readJsonRecord(filePath)`
 
-*Takes `filePath: string`; returns `Record<string, unknown> | undefined`.*
+*Takes `filePath` (`string`); returns `Record<string, unknown> | undefined`.*
 
 - Returns `undefined` if `!fs.existsSync(filePath)`.
 - **Tries the following:**
@@ -111,19 +111,19 @@ Returns `typeof specifier === "string" && MOVING_LATEST_URL_RE.test(specifier.tr
 
 ### `readWorkspaceCatalogVibestack(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
 - Calls `path.join(root, "pnpm-workspace.yaml")` (as `wsFile`).
 - Returns `undefined` if `!fs.existsSync(wsFile)`.
 - **Tries the following:**
   - Calls `fs.readFileSync(wsFile, "utf8").split(/\r?\n/)` (as `lines`).
-  - Computes `inCatalog` as `false`.
-  - **For const raw of lines:**
+  - Sets `inCatalog` to `false`.
+  - **For each `raw` in `lines`:**
     - Calls `raw.replace(/\s+#.*$/, "")` (as `line`).
     - **If** `/^[^\s#]/.test(line)`:
       - Updates `inCatalog = /^catalog:\s*$/.test(line)`.
-      - Reads `continue;`.
-    - If `inCatalog` is missing or false, reads `continue;`.
+      - Skips to the next iteration.
+    - If `inCatalog` is missing or false, skips to the next iteration.
     - Calls `/^\s+["']?vibestack["']?:\s*["']?([^"'\s]+)["']?\s*$/.exec(line)` (as `match`).
     - Returns `match[1]` if `match?.[1]`.
   **On failure:** handles it with ``.
@@ -133,13 +133,13 @@ Returns `typeof specifier === "string" && MOVING_LATEST_URL_RE.test(specifier.tr
 
 ### `readPackageVibestackSpecifier(root, pkg)`
 
-*Takes `root: string`, `pkg: Record<string, unknown> | undefined`; returns `string | undefined`.*
+*Takes `root` (`string`) and `pkg` (`Record<string, unknown> | undefined`); returns `string | undefined`.*
 
 - Returns `undefined` if `pkg` is missing or false.
-- **For const field of ["devDependencies", "dependencies"] as const:**
-  - Computes `group` as `pkg[field]`.
+- **For each `field` in `["devDependencies", "dependencies"] as const`:**
+  - Sets `group` to `pkg[field]`.
   - **If** `group` and `group` is an object and `!Array.isArray(group)`:
-    - Computes `value` as `(group as Record<string, unknown>).vibestack`.
+    - Sets `value` to `(group as Record<string, unknown>).vibestack`.
     - **If** `value` is a string and `value.trim()`:
       - Calls `value.trim()` (as `trimmed`).
       - Returns `readWorkspaceCatalogVibestack(root) ?? trimmed` if `trimmed` is "catalog:".
@@ -150,14 +150,14 @@ Returns `typeof specifier === "string" && MOVING_LATEST_URL_RE.test(specifier.tr
 
 ### `resolveInstalledVibestackVersion(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
 - Calls `path.join(root, "package.json")` (as `pkgJsonPath`).
-- Computes `candidates` as `[]`.
+- Sets `candidates` to `[]`.
 - **If** `fs.existsSync(pkgJsonPath)`:
-  - Tries to call `candidates.push(createRequire(pkgJsonPath).resolve("vibestack/package.json"))`; if that fails, handles it with ``.
-- Calls `candidates.push(path.join(root, "node_modules", "vibestack", "package.json"))`.
-- **For const candidate of candidates:**
+  - Tries to appends `createRequire(pkgJsonPath).resolve("vibestack/package.json")` to `candidates`; if that fails, handles it with ``.
+- Appends `path.join(root, "node_modules", "vibestack", "package.json")` to `candidates`.
+- **For each `candidate` in `candidates`:**
   - Calls `readJsonRecord(candidate)` (as `installed`).
   - Returns `parseSemver(installed.version)!.raw` if `installed?.name` is "vibestack" and `installed.version` is a string and `parseSemver(installed.version)`.
 - Returns `undefined`.
@@ -166,7 +166,7 @@ Returns `typeof specifier === "string" && MOVING_LATEST_URL_RE.test(specifier.tr
 
 ### `readManifestVersion(root)`
 
-*Takes `root: string`; returns `string | undefined`.*
+*Takes `root` (`string`); returns `string | undefined`.*
 
 Calls `readJsonRecord(path.join(root, ".agents", ".vibestack-manifest.json"))` (as `manifest`), returns `parseSemver(manifest.version)?.raw` if `typeof manifest?.version` is "string", and returns `undefined`.
 
@@ -174,24 +174,24 @@ Calls `readJsonRecord(path.join(root, ".agents", ".vibestack-manifest.json"))` (
 
 ### `detectProjectVibestack(root)`
 
-*Takes `root: string`; returns `ProjectVibestackInfo`.*
+*Takes `root` (`string`); returns `ProjectVibestackInfo`.*
 
 - Calls `path.resolve(root)` (as `resolvedRoot`).
 - Calls `readJsonRecord(path.join(resolvedRoot, "packages", "vibestack", "package.json"))` (as `authoringPkg`).
 - Returns `{ mode: "authoring", isLocalLink: true, movingLatestUrl: false }` if `authoringPkg?.name` is "vibestack".
 - Calls `readJsonRecord(path.join(resolvedRoot, "package.json"))` (as `rootPkg`).
 - Calls `readPackageVibestackSpecifier(resolvedRoot, rootPkg)` (as `specifier`).
-- Computes `isLocalLink` as `typeof specifier === "string" && /^(?:file:|link:|workspace:)/i.test(specifier)`.
+- Sets `isLocalLink` to `typeof specifier === "string" && /^(?:file:|link:|workspace:)/i.test(specifier)`.
 - Calls `isMovingLatestTarballUrl(specifier)` (as `movingLatestUrl`).
 - Calls `resolveInstalledVibestackVersion(resolvedRoot)` (as `installedVersion`).
 - Returns `{ mode: "installed", version: installedVersion, ...(specifier ? { specifier } : {}), isLo…` if `installedVersion`.
 - **If** `fs.existsSync(path.join(resolvedRoot, "vibestack", "spec.ts"))`:
   - Calls `readJsonRecord(path.join(resolvedRoot, "vibestack.json"))` (as `config`).
   - Calls `path.join(resolvedRoot, "vibestack", "VERSION")` (as `versionFile`).
-  - Computes `fileVersion` as `fs.existsSync(versionFile) ? parseSemver(fs.readFileSync(versionFile, "utf8"))?.raw…`.
-  - Computes `configVersion` as `typeof config?.vibestackVersion === "string" ? parseSemver(config.vibestackVersion)…`.
-  - Computes `rootVersion` as `rootPkg?.name === "vibestack" && typeof rootPkg.version === "string" ? parseSemver(…`.
-  - Computes `version` as `readManifestVersion(resolvedRoot) ?? configVersion ?? fileVersion ?? rootVersion`.
+  - Sets `fileVersion` to `fs.existsSync(versionFile) ? parseSemver(fs.readFileSync(versionFile, "utf8"))?.raw…`.
+  - Sets `configVersion` to `typeof config?.vibestackVersion === "string" ? parseSemver(config.vibestackVersion)…`.
+  - Sets `rootVersion` to `rootPkg?.name === "vibestack" && typeof rootPkg.version === "string" ? parseSemver(…`.
+  - Sets `version` to `readManifestVersion(resolvedRoot) ?? configVersion ?? fileVersion ?? rootVersion`.
   - Returns `{ mode: "vendored", ...(version ? { version } : {}), ...(specifier ? { specifier } : {}),…`.
 - Calls `readManifestVersion(resolvedRoot)` (as `manifestVersion`).
 - Returns `{ mode: "installed", version: manifestVersion, ...(specifier ? { specifier } : {}), isLoc…` if `manifestVersion`.
@@ -199,23 +199,23 @@ Calls `readJsonRecord(path.join(root, ".agents", ".vibestack-manifest.json"))` (
 
 *Source: [version-check.ts:199–234](../../../../packages/vibestack/src/version-check.ts#L199-L234)*
 
-### `defaultVersionCachePath(env)`
+### `defaultVersionCachePath(env?)`
 
-*Takes `env: Readonly<Record<string, string | undefined>>`; returns `string`.*
+*Takes optional `env` (`Readonly<Record<string, string | undefined>>`); returns `string`.*
 
-Computes `base` as `env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache")`, then returns the result of `path.join(base, "vibestack", "latest-release.json")`.
+Sets `base` to `env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache")`, then returns the result of `path.join(base, "vibestack", "latest-release.json")`.
 
 *Source: [version-check.ts:236–239](../../../../packages/vibestack/src/version-check.ts#L236-L239)*
 
-### `readVersionCache(cacheFile)`
+### `readVersionCache(cacheFile?)`
 
-*Takes `cacheFile: string`; returns `VersionCacheEntry | undefined`.*
+*Takes optional `cacheFile` (`string`); returns `VersionCacheEntry | undefined`.*
 
 - Calls `readJsonRecord(cacheFile)` (as `parsed`).
 - Returns `undefined` if `parsed` is missing or false.
-- Computes `latest` as `typeof parsed.latest === "string" ? parseSemver(parsed.latest)?.raw : undefined`.
-- Computes `checkedAt` as `typeof parsed.checkedAt === "number" && Number.isFinite(parsed.checkedAt) ? parsed.…`.
-- Computes `failedAt` as `typeof parsed.failedAt === "number" && Number.isFinite(parsed.failedAt) ? parsed.fa…`.
+- Sets `latest` to `parseSemver(parsed.latest)?.raw` when `parsed.latest` is a string, otherwise `undefined`.
+- Sets `checkedAt` to `typeof parsed.checkedAt === "number" && Number.isFinite(parsed.checkedAt) ? parsed.…`.
+- Sets `failedAt` to `typeof parsed.failedAt === "number" && Number.isFinite(parsed.failedAt) ? parsed.fa…`.
 - Returns `undefined` if `latest` is missing or false and `checkedAt` is missing and `failedAt` is missing.
 - Returns `{ ...(latest ? { latest } : {}), ...(checkedAt !== undefined ? { checkedAt } : {}), ...(f…`.
 
@@ -223,11 +223,11 @@ Computes `base` as `env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache")`, th
 
 ### `writeVersionCache(cacheFile, entry)`
 
-*Takes `cacheFile: string`, `entry: VersionCacheEntry`.*
+*Takes `cacheFile` (`string`) and `entry` (`VersionCacheEntry`).*
 
 - **Tries the following:**
   - Calls `fs.mkdirSync(path.dirname(cacheFile), { recursive: true })`.
-  - Computes `temp` as ``${cacheFile}.${process.pid}.${Date.now()}.tmp``.
+  - Sets `temp` to ``${cacheFile}.${process.pid}.${Date.now()}.tmp``.
   - Calls `fs.writeFileSync(temp, `${JSON.stringify(entry, null, 2)}\n`, "utf8")`.
   - Calls `fs.renameSync(temp, cacheFile)`.
   **On failure:** handles it with ``.
@@ -236,15 +236,15 @@ Computes `base` as `env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache")`, th
 
 ### `parseTagFromUrl(url)`
 
-*Takes `url: string`; returns `string | undefined`.*
+*Takes `url` (`string`); returns `string | undefined`.*
 
-Computes `tag` as `RELEASE_TAG_PATH_RE.exec(url)?.[1]`, then returns `tag ? parseSemver(tag)?.raw : undefined`.
+Sets `tag` to `RELEASE_TAG_PATH_RE.exec(url)?.[1]`, then returns `tag ? parseSemver(tag)?.raw : undefined`.
 
 *Source: [version-check.ts:266–269](../../../../packages/vibestack/src/version-check.ts#L266-L269)*
 
-### `fetchLatestReleaseVersion(timeoutMs)`
+### `fetchLatestReleaseVersion(timeoutMs?)`
 
-*Takes `timeoutMs: number`; asynchronously returns `Promise<string>`.*
+*Takes optional `timeoutMs` (`number`); asynchronously returns `Promise<string>`.*
 
 - Awaits `fetch(LATEST_RELEASE_URL, { method: "HEAD", redirect: "manual", signal: AbortSignal.tim…` (as `response`).
 - Calls `response.headers.get("location")` (as `location`).
@@ -258,9 +258,9 @@ Computes `tag` as `RELEASE_TAG_PATH_RE.exec(url)?.[1]`, then returns `tag ? pars
 
 *Source: [version-check.ts:271–290](../../../../packages/vibestack/src/version-check.ts#L271-L290)*
 
-### `refreshVersionCache(cacheFile, timeoutMs)`
+### `refreshVersionCache(cacheFile?, timeoutMs?)`
 
-*Takes `cacheFile: string`, `timeoutMs: number`; asynchronously returns `Promise<string | undefined>`.*
+*Takes optional `cacheFile` (`string`) and optional `timeoutMs` (`number`); asynchronously returns `Promise<string | undefined>`.*
 
 - Calls `readVersionCache(cacheFile)` (as `existing`).
 - **Tries the following:**
@@ -273,28 +273,28 @@ Computes `tag` as `RELEASE_TAG_PATH_RE.exec(url)?.[1]`, then returns `tag ? pars
 
 *Source: [version-check.ts:292–309](../../../../packages/vibestack/src/version-check.ts#L292-L309)*
 
-### `shouldSkipVersionCheck(env)`
+### `shouldSkipVersionCheck(env?)`
 
-*Takes `env: Readonly<Record<string, string | undefined>>`; returns `boolean`.*
+*Takes optional `env` (`Readonly<Record<string, string | undefined>>`); returns `boolean`.*
 
 - Returns `true` if `env.VIBESTACK_SKIP_VERSION_CHECK` is "1" or `env.VIBESTACK_OFFLINE` is "1".
 - Returns `false` if `env.VIBESTACK_LATEST_VERSION`.
-- Computes `inCi` as `env.CI === "true" || env.CI === "1" || env.GITHUB_ACTIONS === "true"`.
+- Sets `inCi` to `env.CI === "true" || env.CI === "1" || env.GITHUB_ACTIONS === "true"`.
 - Returns `true` if `inCi` and `env.VIBESTACK_CHECK_VERSION` is not "1".
 - Returns `false`.
 
 *Source: [version-check.ts:311–317](../../../../packages/vibestack/src/version-check.ts#L311-L317)*
 
-### `resolveLatestVersionSync(options)`
+### `resolveLatestVersionSync(options?)`
 
-*Takes `options: ResolveLatestVersionOptions`; returns `string | undefined`.*
+*Takes optional `options` (`ResolveLatestVersionOptions`); returns `string | undefined`.*
 
-- Computes `env` as `options.env ?? process.env`.
+- Sets `env` to `options.env ?? process.env`.
 - Returns `undefined` if `shouldSkipVersionCheck(env)`.
-- Computes `override` as `env.VIBESTACK_LATEST_VERSION`.
+- Sets `override` to `env.VIBESTACK_LATEST_VERSION`.
 - Returns `parseSemver(override)?.raw` if `override`.
-- Computes `cacheFile` as `options.cacheFile ?? defaultVersionCachePath(env)`.
-- Computes `now` as `options.now ?? Date.now()`.
+- Sets `cacheFile` to `options.cacheFile ?? defaultVersionCachePath(env)`.
+- Sets `now` to `options.now ?? Date.now()`.
 - Calls `readVersionCache(cacheFile)` (as `cached`).
 - Returns `cached.latest` if `cached?.latest` and `cached.checkedAt` is present and `now - cached.checkedAt` is below `POSITIVE_TTL_MS`.
 - Returns `cached.latest` if `cached?.failedAt` is not `undefined` and `now - cached.failedAt` is below `NEGATIVE_TTL_MS`.
@@ -316,14 +316,14 @@ Computes `tag` as `RELEASE_TAG_PATH_RE.exec(url)?.[1]`, then returns `tag ? pars
 
 ### `formatVersionDiagnostic(drift, info, latest)`
 
-*Takes `drift: Exclude<VersionDriftKind, "ok">`, `info: ProjectVibestackInfo`, `latest: string`; returns `string`.*
+*Takes `drift` (`Exclude<VersionDriftKind, "ok">`), `info` (`ProjectVibestackInfo`), and `latest` (`string`); returns `string`.*
 
-- Computes `current` as `info.version ?? "unknown"`.
+- Sets `current` to `info.version ?? "unknown"`.
 - Returns ``Vibestack ${current} is pinned via the moving \`releases/latest/download/vibestack.tgz\`…` if `drift` is "moving-latest-url".
 - **If** `drift` is "minor-or-patch":
   - Returns ``Vendored Vibestack ${current} is behind the latest release ${latest} (minor/point update…` if `info.mode` is "vendored".
   - Returns ``Vibestack ${current} is behind the latest release ${latest} (minor/point update required…`.
-- Computes `curMajor` as `parseSemver(current)?.major ?? 0`.
+- Sets `curMajor` to `parseSemver(current)?.major ?? 0`.
 - Returns ``Vibestack ${current} is behind major release ${latest}. Review breaking changes at ${GIT…`.
 
 *Source: [version-check.ts:397–414](../../../../packages/vibestack/src/version-check.ts#L397-L414)*

@@ -24,7 +24,7 @@
 
 ### `isAgent(value)`
 
-*Returns `boolean`.*
+*Takes `value`; returns `boolean`.*
 
 Returns the result of `AGENTS.some((agent) => agent === value)`.
 
@@ -34,7 +34,7 @@ Returns the result of `AGENTS.some((agent) => agent === value)`.
 
 One class per worktree, protections first.
 
-*Takes `w: Facts`, `now: number`, `idleDays: number`; returns `{ class: Class; detail?: string; }`.*
+*Takes `w` (`Facts`), `now` (`number`), and `idleDays` (`number`); returns `{ class: Class; detail?: string; }`.*
 
 - Returns `{ class: "main" }` if `w.main`.
 - Returns `{ class: "current" }` if `w.current`.
@@ -57,9 +57,9 @@ One class per worktree, protections first.
 
 ### `fate(w, idle)`
 
-*Takes `w: Worktree`, `idle: boolean`; returns `Fate`.*
+*Takes `w` (`Worktree`) and `idle` (`boolean`); returns `Fate`.*
 
-Computes `does` as `CLASSES[w.class].does`, then returns `does === "idle" ? (idle ? "remove" : "keep") : does`.
+Sets `does` to `CLASSES[w.class].does`, then returns `does === "idle" ? (idle ? "remove" : "keep") : does`.
 
 *Source: [worktrees.ts:133–136](../../../../packages/vibestack/src/worktrees.ts#L133-L136)*
 
@@ -71,7 +71,7 @@ Calls `promisify(execFile)` (as `run`).
 
 ### `git(cwd, args, input?)`
 
-*Takes `cwd: string`, `args: string[]`, `input: string`; asynchronously returns `Promise<{ ok: boolean; out: string; }>`.*
+*Takes `cwd` (`string`), `args` (`string[]`), and optional `input` (`string`); asynchronously returns `Promise<{ ok: boolean; out: string; }>`.*
 
 - **Tries the following:**
   - **If** `input` is present:
@@ -81,7 +81,7 @@ Calls `promisify(execFile)` (as `run`).
   - Awaits `run("git", args, { cwd, maxBuffer: 1 << 26, env: { ...process.env, GIT_OPTIONAL_LOCKS: …` (as `{ stdout }`).
   - Returns `{ ok: true, out: stdout }`.
   **If `error (e)` occurs:**
-    - Computes `failed` as `e`.
+    - Sets `failed` to `e`.
     - Returns `{ ok: false, out: failed.stderr || failed.stdout || failed.message }`.
 
 *Source: [worktrees.ts:140–153](../../../../packages/vibestack/src/worktrees.ts#L140-L153)*
@@ -106,7 +106,7 @@ Returns the result of `path.join(process.env.XDG_CACHE_HOME || path.join(os.home
 
 Bytes a directory takes on disk, as `du` counts them; clones and hard links count in full.
 
-*Takes `dir: string`; asynchronously returns `Promise<number>`.*
+*Takes `dir` (`string`); asynchronously returns `Promise<number>`.*
 
 - Returns `0` if `!fs.existsSync(dir)`.
 - **Tries the following:**
@@ -119,7 +119,7 @@ Bytes a directory takes on disk, as `du` counts them; clones and hard links coun
 
 ### `free(dir)`
 
-*Takes `dir: string`; returns `number`.*
+*Takes `dir` (`string`); returns `number`.*
 
 Calls `fs.statfsSync(dir)` (as `s`), then returns `s.bavail * s.bsize`.
 
@@ -127,7 +127,7 @@ Calls `fs.statfsSync(dir)` (as `s`), then returns `s.bavail * s.bsize`.
 
 ### `real(p)`
 
-*Takes `p: string`.*
+*Takes `p` (`string`).*
 
 - Tries to returns the result of `fs.realpathSync(p)`; if that fails, returns the result of `path.resolve(p)`.
 
@@ -137,13 +137,13 @@ Calls `fs.statfsSync(dir)` (as `s`), then returns `s.bavail * s.bsize`.
 
 A path that is missing for certain: its nearest existing ancestor is a readable, non-empty directory that is not a mount root, so neither an unplugged disk, an unmounted share nor a directory this user cannot enter hides it.
 
-*Takes `target: string`; returns `boolean`.*
+*Takes `target` (`string`); returns `boolean`.*
 
 - **For let dir = target; ; dir = path.dirname(dir):**
   - **Tries the following:**
     - Calls `fs.statSync(dir)`.
     **If `error (e)` occurs:**
-      - If `(e as NodeJS.ErrnoException).code` is "ENOENT" and `path.dirname(dir)` is not `dir`, reads `continue;`.
+      - If `(e as NodeJS.ErrnoException).code` is "ENOENT" and `path.dirname(dir)` is not `dir`, skips to the next iteration.
       - Returns `false`.
   - Returns `false` if `dir` is `target` or `MOUNT_ROOTS.includes(dir)`.
   - Tries to returns `fs.readdirSync(dir).length > 0`; if that fails, returns `false`.
@@ -154,7 +154,7 @@ A path that is missing for certain: its nearest existing ancestor is a readable,
 
 Where a `.git` file points, resolved as git resolves it.
 
-*Takes `dir: string`; returns `string | undefined`.*
+*Takes `dir` (`string`); returns `string | undefined`.*
 
 - **Tries the following:**
   - Calls `/^gitdir: (.+)$/m.exec(fs.readFileSync(path.join(dir, ".git"), "utf8"))?.[1]?.trim()` (as `line`).
@@ -166,21 +166,21 @@ Where a `.git` file points, resolved as git resolves it.
 
 ### `parseList(out)`
 
-*Takes `out: string`; returns `Listed[]`.*
+*Takes `out` (`string`); returns `Listed[]`.*
 
-- Computes `records` as `[]`.
-- Computes `current` as `undefined`.
-- **For const line of out.split("\0"):**
+- Sets `records` to `[]`.
+- Sets `current` to `undefined`.
+- **For each `line` in `out.split("\0")`:**
   - **If** `line` is missing or false:
     - Updates `current = undefined`.
-    - Reads `continue;`.
+    - Skips to the next iteration.
   - Calls `line.split(" ")` (as `[key, ...rest]`).
   - Calls `rest.join(" ")` (as `value`).
   - **If** `key` is "worktree":
-    - Calls `records.push(current = { path: value, prunable: false, bare: false })`.
+    - Appends `current = { path: value, prunable: false, bare: false }` to `records`.
   - **Otherwise:**
     - **If** `current` is missing or false:
-      - Reads `continue;`.
+      - Skips to the next iteration.
     - **Otherwise:**
       - **If** `key` is "HEAD":
         - Updates `current.head = value`.
@@ -201,7 +201,7 @@ Where a `.git` file points, resolved as git resolves it.
 
 ### `list(cwd)`
 
-*Takes `cwd: string`; asynchronously returns `Promise<Listed[]>`.*
+*Takes `cwd` (`string`); asynchronously returns `Promise<Listed[]>`.*
 
 Calls `parseList((await git(cwd, ["worktree", "list", "--porcelain", "-z"])).out)` (as `listed`), throws `Error` (``git lists no worktrees for ${cwd}``) if `listed.length` is missing or false, and returns `listed`.
 
@@ -211,11 +211,11 @@ Calls `parseList((await git(cwd, ["worktree", "list", "--porcelain", "-z"])).out
 
 Each linked worktree's administrative directory, by the worktree's path.
 
-*Takes `common: string`; returns `Map<string, string>`.*
+*Takes `common` (`string`); returns `Map<string, string>`.*
 
 - Calls `path.join(common, "worktrees")` (as `root`).
-- Computes `found` as `new Map<string, string>()`.
-- **For const name of fs.existsSync(root) ? fs.readdirSync(root) : []:**
+- Sets `found` to `new Map<string, string>()`.
+- **For each `name` in `fs.existsSync(root) ? fs.readdirSync(root) : []`:**
   - Calls `path.join(root, name)` (as `admin`).
   - Tries to saves `real(path.dirname(path.resolve(admin, fs.readFileSync(path.…` in `found`; if that fails, handles it with ``.
 - Returns `found`.
@@ -224,19 +224,19 @@ Each linked worktree's administrative directory, by the worktree's path.
 
 ### `times(admin)`
 
-*Takes `admin: string | undefined`; returns `{ createdAt: any; lastUsed: number; }`.*
+*Takes `admin` (`string | undefined`); returns `{ createdAt: any; lastUsed: number; }`.*
 
-Computes `stat` as `admin && fs.statSync(admin, { throwIfNoEntry: false })`, returns `{ createdAt: 0, lastUsed: Date.now() }` if `admin` is missing or false or `stat` is missing or false, calls `["HEAD", "index", "logs/HEAD"].map((f) => fs.statSync(path.join(admin, f), { throwIfNoE…` (as `used`), and returns `{ createdAt: stat.birthtimeMs || stat.ctimeMs, lastUsed: Math.max(...used) }`.
+Sets `stat` to `admin && fs.statSync(admin, { throwIfNoEntry: false })`, returns `{ createdAt: 0, lastUsed: Date.now() }` if `admin` is missing or false or `stat` is missing or false, calls `["HEAD", "index", "logs/HEAD"].map((f) => fs.statSync(path.join(admin, f), { throwIfNoE…` (as `used`), and returns `{ createdAt: stat.birthtimeMs || stat.ctimeMs, lastUsed: Math.max(...used) }`.
 
 *Source: [worktrees.ts:246–251](../../../../packages/vibestack/src/worktrees.ts#L246-L251)*
 
 ### `baseRef(main)`
 
-*Takes `main: string`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `main` (`string`); asynchronously returns `Promise<string | undefined>`.*
 
 - Awaits `git(main, ["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"])` (as `origin`).
 - If `origin.ok` and `origin.out.trim()`, returns the result of `origin.out.trim()`.
-- **For const ref of ["origin/main", "origin/master", "origin/develop"…:**
+- **For each `ref` in `["origin/main", "origin/master", "origin/develop", "main", …`:**
   - Returns `ref` if `(await git(main, ["rev-parse", "--verify", "-q", `${ref}^{commit}`])).ok`.
 - Returns `undefined`.
 
@@ -246,7 +246,7 @@ Computes `stat` as `admin && fs.statSync(admin, { throwIfNoEntry: false })`, ret
 
 The head commits of pull requests GitHub merged into the base branch, when `gh` can say; nothing offline.
 
-*Takes `main: string`, `baseBranch: string`; asynchronously returns `Promise<Set<string>>`.*
+*Takes `main` (`string`) and `baseBranch` (`string`); asynchronously returns `Promise<Set<string>>`.*
 
 - Awaits `git(main, ["remote", "get-url", "origin"])` (as `url`).
 - Calls `onPath("gh")` (as `gh`).
@@ -263,7 +263,7 @@ The head commits of pull requests GitHub merged into the base branch, when `gh` 
 
 Whether a commit was ever made in this worktree or on its branch, so a fresh checkout of the base never counts as merged work.
 
-*Takes `main: string`, `worktree: string`, `branch: string | undefined`; asynchronously returns `Promise<boolean>`.*
+*Takes `main` (`string`), `worktree` (`string`), and `branch` (`string | undefined`); asynchronously returns `Promise<boolean>`.*
 
 Runs `...(fs.existsSync(worktree) ? [git(worktree, ["log", "-g", …` and `...(branch ? [git(main, ["log", "-g", "--format=%gs", `refs…` concurrently (as `logs`), then returns the result of `logs.some(({ ok, out }) => ok && out.split("\n").some((line) => MADE_HERE.test(line)))`.
 
@@ -271,7 +271,7 @@ Runs `...(fs.existsSync(worktree) ? [git(worktree, ["log", "-g", …` and `...(b
 
 ### `integration(main, head, base, baseTree, getMerged)`
 
-*Takes `main: string`, `head: string`, `base: string`, `baseTree: string`, `getMerged: () => Promise<Set<string>>`; asynchronously returns `Promise<Integration | undefined>`.*
+*Takes `main` (`string`), `head` (`string`), `base` (`string`), `baseTree` (`string`), and `getMerged` (`() => Promise<Set<string>>`); asynchronously returns `Promise<Integration | undefined>`.*
 
 - Returns `"ancestor"` if `(await git(main, ["merge-base", "--is-ancestor", head, base])).ok`.
 - Awaits `git(main, ["cherry", base, head])` (as `cherry`).
@@ -288,7 +288,7 @@ Runs `...(fs.existsSync(worktree) ? [git(worktree, ["log", "-g", …` and `...(b
 
 The git repositories in or under `dir`, its symbolic links not followed.
 
-*Takes `dir: string`; asynchronously returns `Promise<string[]>`.*
+*Takes `dir` (`string`); asynchronously returns `Promise<string[]>`.*
 
 Awaits `fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])` (as `entries`), runs `entries.filter((e) => e.isDirectory() && e.name !== ".git")…` concurrently (as `below`), and returns `[...(entries.some((e) => e.name === ".git") ? [dir] : []), ...below.flat()]`.
 
@@ -298,16 +298,16 @@ Awaits `fs.promises.readdir(dir, { withFileTypes: true }).catch(() => [])` (as `
 
 Whether a repository holds work found nowhere else: changes, a stash, or a commit no remote holds that nothing records as received (a clone, a fast-forward or rebase onto a fetched commit, the last fetch, a shallow boundary), so a pinned checkout of someone's commit holds none and a commit whose reflog is gone still counts; one git cannot read counts.
 
-*Takes `repo: string`; asynchronously returns `Promise<boolean>`.*
+*Takes `repo` (`string`); asynchronously returns `Promise<boolean>`.*
 
 - Runs `git(repo, ["status", "--porcelain", "--untracked-files=norm…` and `git(repo, ["stash", "list"])` and `git(repo, ["log", "-g", "--format=%H %gs", "--all"])` and `git(repo, ["rev-parse", "--git-path", "FETCH_HEAD", "--git-…` concurrently (as `[status, stashes, reflog, records]`).
 - Returns `true` if `status.ok` is missing or false or `stashes.ok` is missing or false or `reflog.ok` is missing or false or `records.ok` is missing or false or `status.out.trim()` is not "" or `stashes.out.trim()` is not "".
 - Calls `reflog.out.split("\n").filter(Boolean).map((line) => ({ commit: line.slice(0, line.inde…` (as `entries`).
-- Computes `made` as `new Set(entries.filter(({ subject }) => MADE_IN_NESTED.test(subject) && !RECEIVED.t…`.
+- Sets `made` to `new Set(entries.filter(({ subject }) => MADE_IN_NESTED.test(subject) && !RECEIVED.t…`.
 - Runs `records.out.split("\n").filter(Boolean).map((file) => fs.pr…` concurrently (as `recorded`).
-- Computes `received` as `new Set([...entries.filter(({ subject }) => RECEIVED.test(subject)).map(({ commit }…`.
-- Computes `receivedList` as `[...received]`.
-- Computes `unaccounted` as `receivedList.length > 500 ? await git(repo, ["rev-list", "--max-count=1", "--ignore…`.
+- Sets `received` to `new Set([...entries.filter(({ subject }) => RECEIVED.test(subject)).map(({ commit }…`.
+- Sets `receivedList` to `[...received]`.
+- Sets `unaccounted` to `receivedList.length > 500 ? await git(repo, ["rev-list", "--max-count=1", "--ignore…`.
 - Returns `!unaccounted.ok || unaccounted.out.trim() !== ""`.
 
 *Source: [worktrees.ts:303–320](../../../../packages/vibestack/src/worktrees.ts#L303-L320)*
@@ -316,9 +316,9 @@ Whether a repository holds work found nowhere else: changes, a stash, or a commi
 
 The first git repository among a worktree's ignored files that holds work found nowhere else, which removing the worktree would delete.
 
-*Takes `worktree: string`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `worktree` (`string`); asynchronously returns `Promise<string | undefined>`.*
 
-Awaits `git(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"…` (as `ignored`), computes `dirs` as `ignored.ok ? ignored.out.split("\0").filter((entry) => entry.endsWith("/")).map((en…`, calls `(await Promise.all(dirs.map(repositoriesUnder))).flat()` (as `repos`), and returns the result of `(await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENT…`.
+Awaits `git(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory"…` (as `ignored`), sets `dirs` to `ignored.ok ? ignored.out.split("\0").filter((entry) => entry.endsWith("/")).map((en…`, calls `(await Promise.all(dirs.map(repositoriesUnder))).flat()` (as `repos`), and finds the matching item in `(await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENTORY_CONCURRENCY))` (Boolean).
 
 *Source: [worktrees.ts:323–328](../../../../packages/vibestack/src/worktrees.ts#L323-L328)*
 
@@ -326,19 +326,19 @@ Awaits `git(worktree, ["ls-files", "--others", "--ignored", "--exclude-standard"
 
 The first repository in an orphan holding work found nowhere else; a checkout of a repository that is gone, as the orphan's own are, holds none.
 
-*Takes `orphan: string`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `orphan` (`string`); asynchronously returns `Promise<string | undefined>`.*
 
-Calls `(await repositoriesUnder(orphan)).filter((repo) => { const gitdir = gitdirOf(repo); ret…` (as `repos`), then returns the result of `(await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENT…`.
+Calls `(await repositoriesUnder(orphan)).filter((repo) => { const gitdir = gitdirOf(repo); ret…` (as `repos`), then finds the matching item in `(await pool(repos, async (repo) => await holdsWork(repo) ? repo : undefined, GIT_INVENTORY_CONCURRENCY))` (Boolean).
 
 *Source: [worktrees.ts:331–337](../../../../packages/vibestack/src/worktrees.ts#L331-L337)*
 
 ### `repository(cwd)`
 
-*Takes `cwd: string`; asynchronously returns `Promise<Place>`.*
+*Takes `cwd` (`string`); asynchronously returns `Promise<Place>`.*
 
 - Awaits `git(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel"])` (as `both`).
-- Computes `commonOut` as `undefined`.
-- Computes `current` as `undefined`.
+- Sets `commonOut` to `undefined`.
+- Sets `current` to `undefined`.
 - **If** `both.ok`:
   - Calls `both.out.trim().split("\n")` (as `lines`).
   - Updates `commonOut = lines[0]?.trim() ?? ""`.
@@ -355,7 +355,7 @@ Calls `(await repositoriesUnder(orphan)).filter((repo) => { const gitdir = gitdi
 
 Where agents keep worktrees: this machine's agent homes, and this repository's own places.
 
-*Takes `main: string`; returns `any[]`.*
+*Takes `main` (`string`); returns `any[]`.*
 
 Returns `[ path.join(os.homedir(), ".codex", "worktrees"), path.join(os.homedir(), ".gemini", "ant…`.
 
@@ -363,7 +363,7 @@ Returns `[ path.join(os.homedir(), ".codex", "worktrees"), path.join(os.homedir(
 
 ### `within(parent, dir)`
 
-*Takes `parent: string`, `dir: string`; returns `boolean`.*
+*Takes `parent` (`string`) and `dir` (`string`); returns `boolean`.*
 
 Calls `path.relative(parent, dir)` (as `relative`), then returns `relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)`.
 
@@ -373,7 +373,7 @@ Calls `path.relative(parent, dir)` (as `relative`), then returns `relative !== "
 
 The repository a `.git` file names: a linked worktree's administrative directory sits in its `worktrees/`.
 
-*Takes `gitdir: string`.*
+*Takes `gitdir` (`string`).*
 
 Returns `path.basename(path.dirname(gitdir)) === "worktrees" ? path.dirname(path.dirname(gitdir)) …`.
 
@@ -383,45 +383,45 @@ Returns `path.basename(path.dirname(gitdir)) === "worktrees" ? path.dirname(path
 
 Every checkout one level or two under the agent roots; symlinks and directories holding non-git siblings are never wiped as a whole.
 
-*Takes `main: string`; returns `Link[]`.*
+*Takes `main` (`string`); returns `Link[]`.*
 
-- Computes `links` as `[]`.
-- **For const root of agentRoots(main):**
-  - Computes `names` as `undefined`.
-  - Tries to updates `names = fs.readdirSync(root)`; if that fails, reads `continue;`.
-  - **For const name of names:**
+- Sets `links` to `[]`.
+- **For each `root` in `agentRoots(main)`:**
+  - Sets `names` to `undefined`.
+  - Tries to updates `names = fs.readdirSync(root)`; if that fails, skips to the next iteration.
+  - **For each `name` in `names`:**
     - Calls `path.join(root, name)` (as `top`).
     - Calls `fs.lstatSync(top, { throwIfNoEntry: false })` (as `topStat`).
-    - If `topStat` is missing or false or `!topStat.isDirectory()` or `topStat.isSymbolicLink()`, reads `continue;`.
+    - If `topStat` is missing or false or `!topStat.isDirectory()` or `topStat.isSymbolicLink()`, skips to the next iteration.
     - **Tries the following:**
       - Calls `fs.lstatSync(path.join(top, ".git"), { throwIfNoEntry: false })` (as `topDotGit`).
       - **If** `topDotGit?.isDirectory()`:
-        - Calls `links.push({ top, dir: top })`.
-        - Reads `continue;`.
+        - Appends `{ top, dir: top }` to `links`.
+        - Skips to the next iteration.
       - **If** `topDotGit?.isFile()`:
-        - Calls `links.push({ top, dir: top, gitdir: gitdirOf(top) })`.
-        - Reads `continue;`.
+        - Appends `{ top, dir: top, gitdir: gitdirOf(top) }` to `links`.
+        - Skips to the next iteration.
       - Calls `fs.readdirSync(top, { withFileTypes: true })` (as `entries`).
-      - Computes `topHasOther` as `false`.
-      - Computes `childLinks` as `[]`.
-      - **For const entry of entries:**
-        - If `entry.name` is ".DS_Store", reads `continue;`.
+      - Sets `topHasOther` to `false`.
+      - Sets `childLinks` to `[]`.
+      - **For each `entry` in `entries`:**
+        - If `entry.name` is ".DS_Store", skips to the next iteration.
         - **If** `!entry.isDirectory()` or `entry.isSymbolicLink()`:
           - Updates `topHasOther = true`.
-          - Reads `continue;`.
+          - Skips to the next iteration.
         - Calls `path.join(top, entry.name)` (as `dir`).
         - Calls `fs.lstatSync(path.join(dir, ".git"), { throwIfNoEntry: false })` (as `dotgit`).
         - **If** `dotgit?.isDirectory()`:
-          - Calls `childLinks.push({ top, dir })`.
+          - Appends `{ top, dir }` to `childLinks`.
         - **Otherwise:**
           - **If** `dotgit?.isFile()`:
-            - Calls `childLinks.push({ top, dir, gitdir: gitdirOf(dir) })`.
+            - Appends `{ top, dir, gitdir: gitdirOf(dir) }` to `childLinks`.
           - **Otherwise:**
             - Updates `topHasOther = true`.
-      - **For const link of childLinks:**
-        - Calls `links.push(topHasOther ? { ...link, topHasOther: true } : link)`.
+      - **For each `link` in `childLinks`:**
+        - Appends `topHasOther ? { ...link, topHasOther: true } : link` to `links`.
       **On failure:**
-        - Calls `links.push({ top, dir: top })`.
+        - Appends `{ top, dir: top }` to `links`.
 - Returns `links`.
 
 *Source: [worktrees.ts:380–423](../../../../packages/vibestack/src/worktrees.ts#L380-L423)*
@@ -430,7 +430,7 @@ Every checkout one level or two under the agent roots; symlinks and directories 
 
 Where a worktree git lists at a missing path went when its repository moved with it: a checkout under an agent root whose `.git` names this worktree's administrative directory under the old repository, at the same place relative to it.
 
-*Takes `listedPath: string`, `admin: string | undefined`, `main: string`, `links: Link[]`; returns `string | undefined`.*
+*Takes `listedPath` (`string`), `admin` (`string | undefined`), `main` (`string`), and `links` (`Link[]`); returns `string | undefined`.*
 
 Returns `undefined` if `admin` is missing or false, calls `path.basename(admin)` (as `id`), and returns `links.find(({ dir, gitdir }) => { if (!gitdir || path.basename(gitdir) !== id || path.bas…`.
 
@@ -440,36 +440,36 @@ Returns `undefined` if `admin` is missing or false, calls `path.basename(admin)`
 
 Every worktree of the repository holding `cwd`, with what git says of it and its class; the registry is reconciled with git on the way.
 
-*Takes `cwd: string`, `options: { network: boolean; idleDays: number; sized: (w…`; asynchronously returns `Promise<Repo>`.*
+*Takes `cwd` (`string`) and `options` (`{ network: boolean; idleDays: number; sized: (w: Worktree) …`); asynchronously returns `Promise<Repo>`.*
 
 - Awaits `repository(cwd)` (as `place`).
-- Computes `{ main, current }` as `place`.
+- Sets `{ main, current }` to `place`.
 - Awaits `reconcile(place)` — Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed. (as `{ registry, listed, admins }`).
 - Awaits `baseRef(main)` (as `base`).
 - Calls `base?.replace(/^[^/]+\//, "")` (as `baseBranch`).
 - Runs `git(main, ["for-each-ref", "--format=%(refname:short)%00%(u…` and `base ? git(main, ["rev-parse", `${base}^{tree}`]).then(({ o…` concurrently (as `[gone, baseTree]`).
-- Computes `mergedPromise` as `undefined`.
-- Computes `getMerged` as `() => { if (!options.network || !baseBranch) return Promise.resolve(new Set<string>…`.
+- Sets `mergedPromise` to `undefined`.
+- Sets `getMerged` to `() => { if (!options.network || !baseBranch) return Promise.resolve(new Set<string>…`.
 - Calls `Date.now()` (as `now`).
 - Calls `listed.map((w) => real(w.path))` (as `realPaths`).
 - Calls `listed.map((w) => w.path !== main && (w.prunable || !fs.existsSync(w.path)))` (as `missingFlags`).
-- Computes `links` as `options.orphans || missingFlags.some(Boolean) ? agentLinks(main) : []`.
+- Sets `links` to `agentLinks(main)` when `options.orphans` or `missingFlags.some(Boolean)`, otherwise `[]`.
 - Calls `listed.flatMap((_, idx) => missingFlags[idx] || !fs.existsSync(listed[idx].path) ? [] :…` (as `present`).
 - Awaits `pool(listed.map((w, idx) => ({ w, realPath: realPaths[idx], missing: missingFlags[idx] …` (as `unsizedWorktrees`).
 - Awaits `pool(unsizedWorktrees, async (worktree): Promise<Worktree> => options.sized(worktree) &…` (as `worktrees`).
-- Computes `orphans` as `[]`.
+- Sets `orphans` to `[]`.
 - **If** `options.orphans` and `links.length`:
-  - Computes `claimed` as `new Set([...realPaths, ...worktrees.flatMap((w) => w.relink ? [real(w.relink)] : []…`.
-  - Computes `isOrphanLink` as `({ dir, gitdir }: Link) => gitdir !== undefined && confirmedMissing(repositoryOf(gi…`.
+  - Sets `claimed` to `new Set([...realPaths, ...worktrees.flatMap((w) => w.relink ? [real(w.relink)] : []…`.
+  - Sets `isOrphanLink` to `({ dir, gitdir }: Link) => gitdir !== undefined && confirmedMissing(repositoryOf(gi…`.
   - Calls `[...new Set(links.map((link) => link.top))].filter((top) => !within(main, top))` (as `tops`).
-  - Computes `gone` as `[]`.
-  - **For const top of tops:**
+  - Sets `gone` to `[]`.
+  - **For each `top` in `tops`:**
     - Calls `links.filter((link) => link.top === top)` (as `ofTop`).
     - **If** `!ofTop.some((link) => link.topHasOther)` and `ofTop.every(isOrphanLink)`:
-      - Calls `gone.push(top)`.
+      - Appends `top` to `gone`.
     - **Otherwise:**
-      - **For const link of ofTop:**
-        - If `link.dir` is not `top` and `isOrphanLink(link)`, calls `gone.push(link.dir)`.
+      - **For each `link` in `ofTop`:**
+        - If `link.dir` is not `top` and `isOrphanLink(link)`, appends `link.dir` to `gone`.
   - Updates `orphans = await pool(gone, async (target) => ({ path: target, nested:…`.
 - Returns `{ main, base, worktrees, orphans }`.
 
@@ -477,12 +477,12 @@ Every worktree of the repository holding `cwd`, with what git says of it and its
 
 ### `agentOfPath(worktree)`
 
-*Takes `worktree: string`; returns `"unknown" | "claude" | "codex" | "cursor" | "gemini" | "droid" | "muse" | "grok" | "human"`.*
+*Takes `worktree` (`string`); returns `"unknown" | "claude" | "codex" | "cursor" | "gemini" | "droid" | "muse" | "grok" | "human"`.*
 
 - Calls `os.homedir()` (as `home`).
-- **For const [dir, agent] of [[".codex", "codex"], [".gemini", "gemini"], [".g…:**
+- **For each `[dir, agent]` in `[[".codex", "codex"], [".gemini", "gemini"], [".grok", "gro…`:**
   - Returns `agent` if `worktree.startsWith(path.join(home, dir) + path.sep)`.
-- **For const [agent, dir] of Object.entries(IN_REPO_WORKTREES):**
+- **For each `[agent, dir]` in `Object.entries(IN_REPO_WORKTREES)`:**
   - Returns `agent` if `worktree.includes(`${path.sep}${path.join(dir)}${path.sep}`)` and `isAgent(agent)`.
 - Returns `"unknown"`.
 
@@ -490,17 +490,17 @@ Every worktree of the repository holding `cwd`, with what git says of it and its
 
 ### `madeIn(agent, session)`
 
-*Takes `agent: Agent`, `session: string | undefined`; returns `{ agent: Agent; session?: string; }`.*
+*Takes `agent` (`Agent`) and `session` (`string | undefined`); returns `{ agent: Agent; session?: string; }`.*
 
 Returns `{ agent, ...(session ? { session } : {}) }`.
 
 *Source: [worktrees.ts:525](../../../../packages/vibestack/src/worktrees.ts#L525)*
 
-### `agentOfEnvironment(env)`
+### `agentOfEnvironment(env?)`
 
 The agent running this command, as its environment says; Grok first, since it also runs Claude Code's and Cursor's hooks.
 
-*Returns `{ agent: Agent; session?: string; } | undefined`.*
+*Takes optional `env`; returns `{ agent: Agent; session?: string; } | undefined`.*
 
 - Calls `(env.AI_AGENT ?? "").toLowerCase()` (as `named`).
 - If `env.GROK_SESSION_ID` or `named.includes("grok")`, returns the result of `madeIn("grok", env.GROK_SESSION_ID)`.
@@ -517,7 +517,7 @@ The agent running this command, as its environment says; Grok first, since it al
 
 Who made the worktree at `where`: the environment says, else the directory it is in, else a person at a terminal.
 
-*Takes `where: string`, `terminal: boolean`; returns `{ agent: Agent; session?: string; }`.*
+*Takes `where` (`string`) and `terminal` (`boolean`); returns `{ agent: Agent; session?: string; }`.*
 
 Calls `agentOfPath(where)` (as `byPath`), then returns `agentOfEnvironment() ?? { agent: byPath !== "unknown" ? byPath : terminal ? "human" : "un…`.
 
@@ -525,48 +525,48 @@ Calls `agentOfPath(where)` (as `byPath`), then returns `agentOfEnvironment() ?? 
 
 ### `parseRegistry(file)`
 
-*Takes `file: string`; returns `Registry`.*
+*Takes `file` (`string`); returns `Registry`.*
 
 - Returns `{ version: 1, worktrees: {} }` if `!fs.existsSync(file)`.
-- Computes `raw` as `undefined`.
+- Sets `raw` to `undefined`.
 - Tries to updates `raw = JSON.parse(fs.readFileSync(file, "utf8"))`; if that fails, throws `Error`.
 - Throws `Error` if `!isRecord(raw)` or `raw.version` is not `1` or `!isRecord(raw.worktrees)`.
-- Computes `worktrees` as `{}`.
-- **For const [where, value] of Object.entries(raw.worktrees):**
+- Sets `worktrees` to `{}`.
+- **For each `[where, value]` in `Object.entries(raw.worktrees)`:**
   - Throws `Error` if `!isRecord(value)` or `value.createdAt` is not a string or `!isRecord(value.createdBy)`.
-  - Computes `text` as `(v: unknown) => (typeof v === "string" && v ? v : undefined)`.
-  - Computes `agent` as `value.createdBy.agent`.
+  - Sets `text` to `(v: unknown) => (typeof v === "string" && v ? v : undefined)`.
+  - Sets `agent` to `value.createdBy.agent`.
   - Updates `worktrees[where] = { ...(text(value.branch) ? { branch: text(value.branch) } :…`.
 - Returns `{ version: 1, worktrees }`.
 
 *Source: [worktrees.ts:545–567](../../../../packages/vibestack/src/worktrees.ts#L545-L567)*
 
-### `ensureIgnored({ main, common })`
+### `ensureIgnored(main, common)`
 
 Make git ignore the registry and `.worktrees/` in this clone when the project does not already.
 
-*Takes `{ main, common }: Place`.*
+*Accepts props `main` and `common`.*
 
-- Computes `missing` as `[]`.
-- **For const [probe, line] of [[REGISTRY, `/${REGISTRY}*`], [`${WORKTREE_DIR}/p…:**
-  - If `!(await git(main, ["check-ignore", "-q", "--no-index", probe])).ok`, calls `missing.push(line)`.
+- Sets `missing` to `[]`.
+- **For each `[probe, line]` in `[[REGISTRY, `/${REGISTRY}*`], [`${WORKTREE_DIR}/probe`, `/$…`:**
+  - If `!(await git(main, ["check-ignore", "-q", "--no-index", probe])).ok`, appends `line` to `missing`.
 - Returns if `missing.length` is missing or false.
 - Calls `fs.mkdirSync(path.join(common, "info"), { recursive: true })`.
 - Calls `fs.appendFileSync(path.join(common, "info", "exclude"), `\n${missing.join("\n")}\n`)`.
 
 *Source: [worktrees.ts:570–578](../../../../packages/vibestack/src/worktrees.ts#L570-L578)*
 
-### `reconcile(place, change, waits)`
+### `reconcile(place, change?, waits?)`
 
 Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed.
 
-*Takes `place: Place`, `change: (registry: Registry, listed: Listed[], adopted:…`, `waits: number`; asynchronously returns `Promise<{ registry: Registry; listed: Listed[]; admins: Map<string, string>; }>`.*
+*Takes `place` (`Place`), optional `change` (`(registry: Registry, listed: Listed[], adopted: ReadonlySet…`), and optional `waits` (`number`); asynchronously returns `Promise<{ registry: Registry; listed: Listed[]; admins: Map<string, string>; }>`.*
 
 - Calls `path.join(place.main, REGISTRY)` (as `file`).
 - Calls `path.join(place.common, "vibestack-worktrees.lock")` (as `lock`).
 - Calls `tryLock(lock)` (as `release`).
-- Computes `deadline` as `Date.now() + waits * 25`.
-- Computes `backoff` as `25`.
+- Sets `deadline` to `Date.now() + waits * 25`.
+- Sets `backoff` to `25`.
 - **For typeof release === "number" && Date.now() < deadline:**
   - Calls `Math.round(backoff * (0.75 + Math.random() * 0.5))` (as `jitter`).
   - Reads `new Promise((resolve) => setTimeout(resolve, Math.min(jitter, Math.max(1, deadline …`.
@@ -579,14 +579,14 @@ Make the registry name exactly the linked worktrees git lists, from a listing ta
   - Awaits `list(place.main)` (as `listed`).
   - Calls `adminDirs(place.common)` — Each linked worktree's administrative directory, by the worktree's path. (as `admins`).
   - Calls `listed.filter((w) => w.path !== place.main && !w.bare)` (as `linked`).
-  - Computes `adopted` as `new Set(linked.map((w) => w.path).filter((where) => !registry.worktrees[where]))`.
-  - **For const w of linked:**
+  - Sets `adopted` to `new Set(linked.map((w) => w.path).filter((where) => !registry.worktrees[where]))`.
+  - **For each `w` in `linked`:**
     - Updates `registry.worktrees[w.path] ??= { ...(w.branch ? { branch: w.branch } : {}), createdAt: new…`.
   - Calls `change(registry, listed, adopted)`.
-  - Computes `known` as `new Set(linked.map((w) => w.path))`.
-  - **For const where of Object.keys(registry.worktrees):**
+  - Sets `known` to `new Set(linked.map((w) => w.path))`.
+  - **For each `where` in `Object.keys(registry.worktrees)`:**
     - If `known` does not contain `where`, reads `delete registry.worktrees[where]`.
-  - Computes `sorted` as `{ version: 1, worktrees: Object.fromEntries(Object.entries(registry.worktrees).sort…`.
+  - Sets `sorted` to `{ version: 1, worktrees: Object.fromEntries(Object.entries(registry.worktrees).sort…`.
   - **If** `JSON.stringify(sorted)` is not `before`:
     - Awaits `ensureIgnored(place)` — Make git ignore the registry and `.worktrees/` in this clone when the project does not already..
     - Calls `writeWhole(file, JSON.stringify(sorted, null, 2) + "\n")`.
@@ -595,22 +595,22 @@ Make the registry name exactly the linked worktrees git lists, from a listing ta
 
 *Source: [worktrees.ts:585–624](../../../../packages/vibestack/src/worktrees.ts#L585-L624)*
 
-### `staleVibestackCache(staleDays)`
+### `staleVibestackCache(staleDays?)`
 
-*Takes `staleDays: number`; asynchronously returns `Promise<CacheCleanupItem[]>`.*
+*Takes optional `staleDays` (`number`); asynchronously returns `Promise<CacheCleanupItem[]>`.*
 
 - Calls `vibestackCacheRoot()` (as `root`).
 - Returns `[]` if `!fs.existsSync(root)`.
-- Computes `cutoff` as `Date.now() - staleDays * DAY`.
-- Computes `candidates` as `[]`.
-- **For const entry of fs.readdirSync(root, { withFileTypes: true }):**
+- Sets `cutoff` to `Date.now() - staleDays * DAY`.
+- Sets `candidates` to `[]`.
+- **For each `entry` in `fs.readdirSync(root, { withFileTypes: true })`:**
   - Calls `path.join(root, entry.name)` (as `full`).
   - Calls `fs.lstatSync(full, { throwIfNoEntry: false })` (as `stat`).
-  - If `stat` is missing or false, reads `continue;`.
-  - If `entry.isDirectory()` and `entry.name.startsWith("e2e-")` or `entry.isFile()` and `/^(?:e2e-|real-).*\.log$/.test(entry.name)`, if `stat.mtimeMs` is below `cutoff`, calls `candidates.push({ label: entry.name, path: full, reason: `stale >${staleDays}d` })`.
+  - If `stat` is missing or false, skips to the next iteration.
+  - If `entry.isDirectory()` and `entry.name` starts with `"e2e-"` or `entry.isFile()` and `/^(?:e2e-|real-).*\.log$/.test(entry.name)`, if `stat.mtimeMs` is below `cutoff`, appends `{ label: entry.name, path: full, reason: `stale >${staleDay…` to `candidates`.
 - Calls `path.join(root, "programs")` (as `programsParent`).
 - **If** `fs.existsSync(programsParent)`:
-  - Computes `scanProgramsDir` as `(dir: string, labelPrefix: string) => { for (const entry of fs.readdirSync(dir, { w…`.
+  - Sets `scanProgramsDir` to `(dir: string, labelPrefix: string) => { for (const entry of fs.readdirSync(dir, { w…`.
   - Calls `scanProgramsDir(programsParent, "programs")`.
 - Returns the result of `pool(candidates, async (item) => ({ ...item, bytes: await size(item.path) }), DU_CONCUR…`.
 
@@ -623,7 +623,7 @@ Make the registry name exactly the linked worktrees git lists, from a listing ta
 - Calls `os.homedir()` (as `home`).
 - Calls `vibestackCacheRoot()` (as `vsCache`).
 - Calls `onPath("pnpm")` (as `pnpm`).
-- Computes `store` as `pnpm ? await run(pnpm, ["store", "path"], { cwd: home, timeout: 30_000 }).then(({ s…`.
+- Sets `store` to `pnpm ? await run(pnpm, ["store", "path"], { cwd: home, timeout: 30_000 }).then(({ s…`.
 - Calls `[ { label: "Vibestack cache", path: vsCache, free: `${vibestackCommand("clean --machine…` (as `items`).
 - Returns the result of `pool(items, async (item) => ({ ...item, bytes: await size(item.path) }), DU_CONCURRENCY)`.
 
@@ -633,7 +633,7 @@ Make the registry name exactly the linked worktrees git lists, from a listing ta
 
 The stale worktrees `vibestack doctor` mentions: what `vibestack clean` removes by default, offline, sizing only those.
 
-*Takes `cwd: string`; asynchronously returns `Promise<{ count: number; bytes: number; } | undefined>`.*
+*Takes `cwd` (`string`); asynchronously returns `Promise<{ count: number; bytes: number; } | undefined>`.*
 
 Returns `undefined` if `!(await git(cwd, ["rev-parse", "--git-dir"])).ok`, calls `(await inventory(cwd, { network: false, idleDays: IDLE_DAYS, sized: (w) => fate(w, fals…` (as `stale`), and returns `{ count: stale.length, bytes: stale.reduce((sum, w) => sum + (w.bytes ?? 0), 0) }`.
 
@@ -641,11 +641,11 @@ Returns `undefined` if `!(await git(cwd, ["rev-parse", "--git-dir"])).ok`, calls
 
 ### `formatBytes(bytes)`
 
-*Takes `bytes: number`; returns `string`.*
+*Takes `bytes` (`number`); returns `string`.*
 
-- Computes `units` as `["B", "KB", "MB", "GB", "TB"]`.
-- Computes `i` as `0`.
-- Computes `n` as `bytes`.
+- Sets `units` to `["B", "KB", "MB", "GB", "TB"]`.
+- Sets `i` to `0`.
+- Sets `n` to `bytes`.
 - **For n >= 1024 && i < units.length - 1:**
   - Updates `n /= 1024`.
   - Increments `i`.
@@ -655,7 +655,7 @@ Returns `undefined` if `!(await git(cwd, ["rev-parse", "--git-dir"])).ok`, calls
 
 ### `tilde(p)`
 
-*Takes `p: string`; returns `string`.*
+*Takes `p` (`string`); returns `string`.*
 
 Returns `p.startsWith(os.homedir() + path.sep) ? `~${p.slice(os.homedir().length)}` : p`.
 
@@ -663,7 +663,7 @@ Returns `p.startsWith(os.homedir() + path.sep) ? `~${p.slice(os.homedir().length
 
 ### `age(ms)`
 
-*Takes `ms: number`; returns `string`.*
+*Takes `ms` (`number`); returns `string`.*
 
 Returns `ms < DAY ? `${Math.floor(ms / HOUR)}h` : `${Math.floor(ms / DAY)}d``.
 
@@ -671,7 +671,7 @@ Returns `ms < DAY ? `${Math.floor(ms / HOUR)}h` : `${Math.floor(ms / DAY)}d``.
 
 ### `row(w)`
 
-*Takes `w: Worktree`; returns `{ createdAt: string | undefined; lastUsed: string | undefined; bytes: number | undefined; purpose: string | undefined; agent: "unknown" | "claude" | "codex" | "cursor" | "gemini" …`.*
+*Takes `w` (`Worktree`); returns `{ createdAt: string | undefined; lastUsed: string | undefined; bytes: number | undefined; purpose: string | undefined; agent: "unknown" | "claude" | "codex" | "cursor" | "gemini" …`.*
 
 Returns `{ path: w.path, branch: w.branch, head: w.head, class: w.class, ...(w.detail ? { detail: …`.
 
@@ -679,7 +679,7 @@ Returns `{ path: w.path, branch: w.branch, head: w.head, class: w.class, ...(w.d
 
 ### `table(rows)`
 
-*Takes `rows: string[][]`; returns `string`.*
+*Takes `rows` (`string[][]`); returns `string`.*
 
 Calls `rows.reduce<number[]>((w, r) => r.map((cell, i) => Math.max(w[i] ?? 0, cell.length)), […` (as `widths`), then returns the result of `rows.map((r) => r.map((cell, i) => i === r.length - 1 ? cell : cell.padEnd(widths[i])).…`.
 
@@ -687,7 +687,7 @@ Calls `rows.reduce<number[]>((w, r) => r.map((cell, i) => Math.max(w[i] ?? 0, ce
 
 ### `worktreeRow(w, now)`
 
-*Takes `w: Worktree`, `now: number`; returns `string[]`.*
+*Takes `w` (`Worktree`) and `now` (`number`); returns `string[]`.*
 
 Returns `[ w.class, w.createdAt ? age(now - w.createdAt) : "-", w.main || w.missing ? "-" : age(no…`.
 
@@ -695,7 +695,7 @@ Returns `[ w.class, w.createdAt ? age(now - w.createdAt) : "-", w.main || w.miss
 
 ### `worktreeTable(worktrees, now)`
 
-*Takes `worktrees: Worktree[]`, `now: number`; returns `string`.*
+*Takes `worktrees` (`Worktree[]`) and `now` (`number`); returns `string`.*
 
 Returns the result of `table([WORKTREE_HEADER, ...worktrees.map((w) => worktreeRow(w, now))])`.
 
@@ -703,20 +703,20 @@ Returns the result of `table([WORKTREE_HEADER, ...worktrees.map((w) => worktreeR
 
 ### `readFlags(args, known)`
 
-*Takes `args: string[]`, `known: Record<string, "flag" | "value">`; returns `{ flags: Record<string, string | true>; rest: string[]; }`.*
+*Takes `args` (`string[]`) and `known` (`Record<string, "flag" | "value">`); returns `{ flags: Record<string, string | true>; rest: string[]; }`.*
 
-- Computes `flags` as `{}`.
-- Computes `rest` as `[]`.
+- Sets `flags` to `{}`.
+- Sets `rest` to `[]`.
 - **For let i = 0; i < args.length; i++:**
   - Calls `args[i].split(/=(.*)/s, 2)` (as `[name, inline]`).
   - **If** `!Object.hasOwn(known, name)`:
-    - Throws `Error` (``unknown option ${name}``) if `name.startsWith("--")`.
-    - Calls `rest.push(args[i])`.
+    - Throws `Error` (``unknown option ${name}``) if `name` starts with `"--"`.
+    - Appends `args[i]` to `rest`.
   - **Otherwise:**
     - **If** `known[name]` is "flag":
       - Updates `flags[name] = true`.
     - **Otherwise:**
-      - Computes `value` as `inline ?? args[++i]`.
+      - Sets `value` to `inline ?? args[++i]`.
       - Throws `Error` (``${name} needs a value``) if `value` is missing.
       - Updates `flags[name] = value`.
 - Returns `{ flags, rest }`.
@@ -727,13 +727,13 @@ Returns the result of `table([WORKTREE_HEADER, ...worktrees.map((w) => worktreeR
 
 The linked worktree of a repository that `cwd` is in, with its own git directory, or nothing in a main worktree, a clone or outside git.
 
-*Takes `cwd: string`; asynchronously returns `Promise<{ place: Place; gitDir: string; where: (listed: Listed[]) => Listed | undefined; } | undefined>`.*
+*Takes `cwd` (`string`); asynchronously returns `Promise<{ place: Place; gitDir: string; where: (listed: Listed[]) => Listed | undefined; } | undefined>`.*
 
 - Awaits `git(cwd, ["rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-common-di…` (as `dirs`).
 - Calls `dirs.out.trim().split("\n")` (as `[gitDir, common]`).
 - Returns `undefined` if `dirs.ok` is missing or false or `gitDir` is `common`.
 - Awaits `repository(cwd)` (as `place`).
-- **`where(listed)`** — Returns the result of `listed.find((w) => w.path !== place.main && real(w.path) === place.current)`.
+- **`where(listed)`** — Finds the matching item in `listed` ((w) => w.path !== place.main && real(w.path) === place.curr…).
 
 *Source: [worktrees.ts:773–779](../../../../packages/vibestack/src/worktrees.ts#L773-L779)*
 
@@ -741,11 +741,11 @@ The linked worktree of a repository that `cwd` is in, with its own git directory
 
 `post-checkout <old> <new> <flag> [--tty]`: register a worktree `git worktree add` just made, with who made it. It is the first word on a new worktree, so its entry replaces one adopted just now and whatever a worktree that was at the path before this one's git directory was made left. Git sends the same all-zero `<old>` on a checkout out of an unborn branch, so an entry made since stays as it is; `worktrees add` writes its own entry after.
 
-*Takes `cwd: string`, `[old = "", , flag, ...rest]: string[]`.*
+*Takes `cwd` (`string`) and `[old = "", , flag, ...rest]` (`string[]`).*
 
-- Computes `linked` as `/^0+$/.test(old) && flag === "1" ? await linkedWorktree(cwd) : undefined`.
+- Sets `linked` to `await linkedWorktree(cwd)` when `/^0+$/.test(old)` and `flag` is "1", otherwise `undefined`.
 - Returns if `linked` is missing or false.
-- Computes `terminal` as `rest.includes("--tty") || process.stderr.isTTY`.
+- Sets `terminal` to `rest.includes("--tty") || process.stderr.isTTY`.
 - Calls `fs.statSync(linked.gitDir)` (as `gitDirStat`).
 - Calls `Math.floor(gitDirStat.birthtimeMs || gitDirStat.ctimeMs)` (as `born`).
 - Awaits `reconcile(linked.place, (registry, listed, adopted) => { const made = linked.where(list…` — Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed..
@@ -771,22 +771,22 @@ What the agent host sends a hook on stdin; nothing when it sends no JSON object,
 
 `session-start --host <host>`: record the session an agent starts in a linked worktree, and ask it for the worktree's purpose when none is recorded. Grok Build runs both Claude Code's and Cursor's project hooks and reads no SessionStart output, so only Cursor's, whose file is committed, records its session, and neither asks.
 
-*Takes `host: AgentHost`; asynchronously returns `Promise<string | undefined>`.*
+*Takes `host` (`AgentHost`); asynchronously returns `Promise<string | undefined>`.*
 
 - Calls `agentOfEnvironment()` — The agent running this command, as its environment says; Grok first, since it also runs Claude Code's and Cursor's hooks. (as `environment`).
-- Computes `grok` as `environment?.agent === "grok"`.
+- Sets `grok` to `environment?.agent === "grok"`.
 - Returns `undefined` if `grok` and `host` is not "cursor".
 - Calls `hookInput()` — What the agent host sends a hook on stdin; nothing when it sends no JSON object, as the environment and the working directory still say enough. (as `input`).
-- Computes `first` as `(...values: unknown[]) => values.map((v) => Array.isArray(v) ? v[0] : v).find((v): …`.
-- Computes `cwd` as `first(input.cwd, input.workspacePaths, input.workspace_roots) ?? process.cwd()`.
-- Computes `agent` as `grok ? "grok" : HOSTS[host].agent`.
-- Computes `session` as `(grok ? environment.session : undefined) ?? first(input.session_id, input.sessionId…`.
-- Computes `notes` as `grok ? undefined : notesLineAbove(cwd)`.
+- Sets `first` to `(...values: unknown[]) => values.map((v) => Array.isArray(v) ? v[0] : v).find((v): …`.
+- Sets `cwd` to `first(input.cwd, input.workspacePaths, input.workspace_roots) ?? process.cwd()`.
+- Sets `agent` to `"grok"` when `grok`, otherwise `HOSTS[host].agent`.
+- Sets `session` to `(grok ? environment.session : undefined) ?? first(input.session_id, input.sessionId…`.
+- Sets `notes` to `undefined` when `grok`, otherwise `notesLineAbove(cwd)`.
 - Awaits `linkedWorktree(cwd)` — The linked worktree of a repository that `cwd` is in, with its own git directory, or nothing in a main worktree, a clone or outside git. (as `linked`).
 - Returns `notes` if `linked` is missing or false.
-- Computes `missing` as `undefined`.
+- Sets `missing` to `undefined`.
 - Awaits `reconcile(linked.place, (registry, listed) => { const here = linked.where(listed); cons…` — Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed..
-- Computes `purpose` as `!grok && missing ? `This worktree, ${missing.path} on ${missing.branch ? `branch ${…`.
+- Sets `purpose` to `!grok && missing ? `This worktree, ${missing.path} on ${missing.branch ? `branch ${…`.
 - Returns `[purpose, notes].filter((said) => said !== undefined).join("\n\n") || undefined`.
 
 *Source: [worktrees.ts:816–839](../../../../packages/vibestack/src/worktrees.ts#L816-L839)*
@@ -795,13 +795,13 @@ What the agent host sends a hook on stdin; nothing when it sends no JSON object,
 
 `vibestack worktrees hook <post-checkout|session-start|uninstall>`: what git's and the agents' hooks run, through the launcher `vibestack link` writes. A hook never fails its command.
 
-*Takes `cwd: string`, `[sub, ...rest]: string[]`; asynchronously returns `Promise<number>`.*
+*Takes `cwd` (`string`) and `[sub, ...rest]` (`string[]`); asynchronously returns `Promise<number>`.*
 
 - **If** `sub` is "post-checkout":
   - Awaits `postCheckout(cwd, rest).catch(() => undefined)`.
   - Returns `0`.
 - **If** `sub` is "session-start":
-  - Calls `AGENT_HOSTS.find((name) => rest.join(" ") === `--host ${name}`)` (as `host`).
+  - Finds the matching item in `AGENT_HOSTS` ((name) => rest.join(" ") === `--host ${name}`) (as `host`).
   - Throws `Error` if `host` is missing or false.
   - Calls `process.stdout.write(HOSTS[host].say(await sessionStart(host).catch(() => undefined)))`.
   - Returns `0`.
@@ -817,13 +817,13 @@ What the agent host sends a hook on stdin; nothing when it sends no JSON object,
 
 `vibestack worktrees [--json]`, `vibestack worktrees add <name> --purpose <text> [--base <ref>]`, `vibestack worktrees note <path> <purpose>` and `vibestack worktrees hook …`.
 
-*Takes `cwd: string`, `args: string[]`; asynchronously returns `Promise<number>`.*
+*Takes `cwd` (`string`) and `args` (`string[]`); asynchronously returns `Promise<number>`.*
 
-- Computes `[sub, ...rest]` as `args`.
+- Sets `[sub, ...rest]` to `args`.
 - If `sub` is "hook", returns the result of `hookCommand(cwd, rest)` — `vibestack worktrees hook <post-checkout|session-start|uninstall>`: what git's and the agents' hooks run, through the launcher `vibestack link` writes. A hook never fails its command..
 - **If** `sub` is "add":
   - Calls `readFlags(rest, { "--purpose": "value", "--base": "value" })` (as `{ flags, rest: names }`).
-  - Computes `[name]` as `names`.
+  - Sets `[name]` to `names`.
   - Throws `Error` if `names.length` is not `1` or `typeof flags["--purpose"]` is not "string".
   - Calls `console.log(await addWorktree(cwd, name, flags["--purpose"], typeof flags["--base"] ===…`.
   - Returns `0`.
@@ -848,15 +848,15 @@ What the agent host sends a hook on stdin; nothing when it sends no JSON object,
 
 ### `seedBuildCaches(main, target)`
 
-*Takes `main: string`, `target: string`.*
+*Takes `main` (`string`) and `target` (`string`).*
 
-- Computes `candidates` as `[".cache/eslint", ".cache/vitest/modules", "node_modules/.vite"]`.
-- **For const rel of candidates:**
+- Sets `candidates` to `[".cache/eslint", ".cache/vitest/modules", "node_modules/.vite"]`.
+- **For each `rel` in `candidates`:**
   - Calls `path.join(main, rel)` (as `src`).
   - Calls `path.join(target, rel)` (as `dst`).
-  - If `!fs.existsSync(src)` or `fs.existsSync(dst)`, reads `continue;`.
-  - If `rel.startsWith("node_modules/")` and `!fs.existsSync(path.join(target, "node_modules"))`, reads `continue;`.
-  - If `!rel.startsWith("node_modules/")` and `!(await git(target, ["check-ignore", "-q", "--no-index", rel])).ok`, reads `continue;`.
+  - If `!fs.existsSync(src)` or `fs.existsSync(dst)`, skips to the next iteration.
+  - If `rel` starts with `"node_modules/"` and `!fs.existsSync(path.join(target, "node_modules"))`, skips to the next iteration.
+  - If `rel` does not start with `"node_modules/"` and `!(await git(target, ["check-ignore", "-q", "--no-index", rel])).ok`, skips to the next iteration.
   - Calls `path.dirname(dst)` (as `parent`).
   - Calls `path.join(parent, `.seed-${path.basename(dst)}-${process.pid}-${Math.random().toString(…` (as `stage`).
   - **Tries the following:**
@@ -872,20 +872,20 @@ What the agent host sends a hook on stdin; nothing when it sends no JSON object,
 
 A worktree at `.worktrees/<name>` on a new branch `<name>` from the freshly fetched base, with no upstream until it is pushed.
 
-*Takes `cwd: string`, `name: string`, `purpose: string`, `base: string`; asynchronously returns `Promise<string>`.*
+*Takes `cwd` (`string`), `name` (`string`), `purpose` (`string`), and optional `base` (`string`); asynchronously returns `Promise<string>`.*
 
 - Awaits `repository(cwd)` (as `place`).
-- Computes `{ main }` as `place`.
+- Sets `{ main }` to `place`.
 - Calls `name.replaceAll("/", "-")` (as `dir`).
-- Throws `Error` if `!(await git(main, ["check-ref-format", "--branch", name])).ok` or `dir.startsWith(".")`.
-- Computes `from` as `base ?? await baseRef(main) ?? "HEAD"`.
-- Throws `Error` (``${from} cannot name a base revision``) if `from.startsWith("-")`.
-- If `base` is missing or false and `from.startsWith("origin/")`, awaits `git(main, ["fetch", "--quiet", "origin", from.slice("origin/".length)])`.
+- Throws `Error` if `!(await git(main, ["check-ref-format", "--branch", name])).ok` or `dir` starts with `"."`.
+- Sets `from` to `base ?? await baseRef(main) ?? "HEAD"`.
+- Throws `Error` (``${from} cannot name a base revision``) if `from` starts with `"-"`.
+- If `base` is missing or false and `from` starts with `"origin/"`, awaits `git(main, ["fetch", "--quiet", "origin", from.slice("origin/".length)])`.
 - Awaits `ensureIgnored(place)` — Make git ignore the registry and `.worktrees/` in this clone when the project does not already..
 - Calls `path.join(main, WORKTREE_DIR, dir)` (as `target`).
 - Awaits `git(main, ["worktree", "add", "--no-track", "-b", name, "--", target, from])` (as `added`).
 - Throws `Error` (`added.out.trim()`) if `added.ok` is missing or false.
-- Computes `made` as `target`.
+- Sets `made` to `target`.
 - Awaits `reconcile(place, (registry, listed) => { made = listed.find((w) => real(w.path) === rea…` — Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed..
 - Awaits `seedBuildCaches(main, made)`.
 - Returns `made`.
@@ -896,11 +896,11 @@ A worktree at `.worktrees/<name>` on a new branch `<name>` from the freshly fetc
 
 `vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days N]`: what stale worktrees and agent leftovers take, and with `--apply` their removal.
 
-*Takes `cwd: string`, `args: string[]`; asynchronously returns `Promise<number>`.*
+*Takes `cwd` (`string`) and `args` (`string[]`); asynchronously returns `Promise<number>`.*
 
 - Calls `readFlags(args, { "--json": "flag", "--apply": "flag", "--idle": "flag", "--orphans": "…` (as `{ flags, rest }`).
 - Throws `Error` if `rest.length`.
-- Computes `days` as `flags["--days"] === undefined ? IDLE_DAYS : Number(flags["--days"])`.
+- Sets `days` to `IDLE_DAYS` when `flags["--days"]` is `undefined`, otherwise `Number(flags["--days"])`.
 - Throws `Error` if `!Number.isInteger(days)` or `days` is below `1`.
 - Calls `Boolean(flags["--idle"])` (as `idle`).
 - Calls `Boolean(flags["--orphans"])` (as `withOrphans`).
@@ -908,10 +908,10 @@ A worktree at `.worktrees/<name>` on a new branch `<name>` from the freshly fetc
 - Awaits `inventory(cwd, { network: true, idleDays: days, sized: (w) => fate(w, idle) === "remove…` — Every worktree of the repository holding `cwd`, with what git says of it and its class; the registry is reconciled with git on the way. (as `repo`).
 - Runs `withOrphans || withMachine ? pool(repo.orphans, async (o) =…` and `withMachine ? machine() : []` and `withMachine ? staleVibestackCache() : []` concurrently (as `[left, other, staleCache]`).
 - Calls `repo.worktrees.filter((w) => fate(w, idle) === "remove")` (as `doomed`).
-- Computes `loose` as `withOrphans ? left.filter((o) => !o.nested) : []`.
+- Sets `loose` to `left.filter((o) => !o.nested)` when `withOrphans`, otherwise `[]`.
 - Calls `repo.worktrees.flatMap((w) => w.class === "moved" && w.relink ? [w.relink] : [])` (as `relinks`).
-- Computes `reclaimable` as `doomed.reduce((sum, w) => sum + (w.bytes ?? 0), 0) + loose.reduce((sum, o) => sum +…`.
-- Computes `report` as `{ repo: repo.main, base: repo.base, applied: Boolean(flags["--apply"]), worktrees: …`.
+- Sets `reclaimable` to `doomed.reduce((sum, w) => sum + (w.bytes ?? 0), 0) + loose.reduce((sum, o) => sum +…`.
+- Sets `report` to `{ repo: repo.main, base: repo.base, applied: Boolean(flags["--apply"]), worktrees: …`.
 - **If** `!flags["--apply"]`:
   - **If** `flags["--json"]`:
     - Calls `console.log(JSON.stringify(report))`.
@@ -919,46 +919,46 @@ A worktree at `.worktrees/<name>` on a new branch `<name>` from the freshly fetc
     - Calls `console.log(describe(repo, doomed, left, other, staleCache, { idle, withOrphans, withMa…`.
   - Returns `0`.
 - Calls `free(repo.main)` (as `freeBefore`).
-- Computes `failed` as `[]`.
-- Computes `removed` as `[]`.
-- Computes `repaired` as `[]`.
+- Sets `failed` to `[]`.
+- Sets `removed` to `[]`.
+- Sets `repaired` to `[]`.
 - **If** `relinks.length`:
   - Awaits `git(repo.main, ["worktree", "repair", "--", ...relinks])` (as `fixed`).
   - **If** `fixed.ok`:
-    - Calls `repaired.push(...relinks)`.
+    - Appends `...relinks` to `repaired`.
   - **Otherwise:**
-    - Calls `failed.push({ path: repo.main, error: fixed.out.trim() })`.
-- **For const w of doomed:**
+    - Appends `{ path: repo.main, error: fixed.out.trim() }` to `failed`.
+- **For each `w` in `doomed`:**
   - Awaits `git(repo.main, ["-c", "status.showUntrackedFiles=normal", "worktree", "remove", "--", w…` (as `gone`).
   - **If** `gone.ok` is missing or false:
-    - Calls `failed.push({ path: w.path, error: gone.out.trim() })`.
-    - Reads `continue;`.
-  - Calls `removed.push(w.path)`.
-  - If `w.integrated` is missing or false or `w.branch` is missing or false or `w.head` is missing or false, reads `continue;`.
+    - Appends `{ path: w.path, error: gone.out.trim() }` to `failed`.
+    - Skips to the next iteration.
+  - Appends `w.path` to `removed`.
+  - If `w.integrated` is missing or false or `w.branch` is missing or false or `w.head` is missing or false, skips to the next iteration.
   - Awaits `git(repo.main, ["rev-parse", "--verify", "-q", `refs/heads/${w.branch}`])` (as `tip`).
   - If `tip.ok` and `tip.out.trim()` is `w.head`, awaits `git(repo.main, ["branch", "-D", "--", w.branch])`.
-- **For const o of loose:**
+- **For each `o` in `loose`:**
   - **Tries the following:**
     - Calls `fs.rmSync(o.path, { recursive: true, force: true })`.
-    - Calls `removed.push(o.path)`.
+    - Appends `o.path` to `removed`.
     **If `error (e)` occurs:**
-      - Calls `failed.push({ path: o.path, error: (e as Error).message })`.
-- **For const c of withMachine ? staleCache : []:**
+      - Appends `{ path: o.path, error: (e as Error).message }` to `failed`.
+- **For each `c` in `withMachine ? staleCache : []`:**
   - **Tries the following:**
     - Calls `fs.rmSync(c.path, { recursive: true, force: true })`.
-    - Calls `removed.push(c.path)`.
+    - Appends `c.path` to `removed`.
     **If `error (e)` occurs:**
-      - Calls `failed.push({ path: c.path, error: (e as Error).message })`.
+      - Appends `{ path: c.path, error: (e as Error).message }` to `failed`.
 - Awaits `reconcile(await repository(repo.main), (registry, listed) => { for (const { path: was, …` — Make the registry name exactly the linked worktrees git lists, from a listing taken under the registry's lock so a worktree added meanwhile is never dropped: adopt the ones it lacks, apply `change`, which is told the paths just adopted, then drop the ones git no longer lists. The file is written whole, and only when it changed..
 - Calls `free(repo.main)` (as `freeAfter`).
 - **If** `flags["--json"]`:
   - Calls `console.log(JSON.stringify({ ...report, removed, repaired, failed, freeBefore, freeAfte…`.
 - **Otherwise:**
-  - **For const where of repaired:**
+  - **For each `where` in `repaired`:**
     - Calls `console.log(`repaired ${tilde(where)}`)`.
-  - **For const where of removed:**
+  - **For each `where` in `removed`:**
     - Calls `console.log(`removed ${tilde(where)}`)`.
-  - **For const { path: where, error } of failed:**
+  - **For each `{ path: where, error }` in `failed`:**
     - Calls `console.log(`✗ ${tilde(where)}: ${error}`)`.
   - Calls `console.log(`free space ${formatBytes(freeBefore)} → ${formatBytes(freeAfter)} (estimat…`.
 - Returns `failed.length ? 1 : 0`.
@@ -967,35 +967,35 @@ A worktree at `.worktrees/<name>` on a new branch `<name>` from the freshly fetc
 
 ### `describe(repo, doomed, left, other, staleCache, options)`
 
-*Takes `repo: Repo`, `doomed: Worktree[]`, `left: Orphan[]`, `other: MachineItem[]`, `staleCache: CacheCleanupItem[]`, `options: { idle: boolean; withOrphans: boolean; withMach…`; returns `string`.*
+*Takes `repo` (`Repo`), `doomed` (`Worktree[]`), `left` (`Orphan[]`), `other` (`MachineItem[]`), `staleCache` (`CacheCleanupItem[]`), and `options` (`{ idle: boolean; withOrphans: boolean; withMachine: boolean…`); returns `string`.*
 
 - Calls `Date.now()` (as `now`).
-- Computes `lines` as `[`${tilde(repo.main)}, base ${repo.base ?? "(none found)"}`]`.
-- Computes `section` as `(title: string, worktrees: Worktree[]) => { if (worktrees.length) lines.push("", ti…`.
-- Computes `named` as `["moved", "stranded", "nested", "gone", "offline"]`.
+- Sets `lines` to `[`${tilde(repo.main)}, base ${repo.base ?? "(none found)"}`]`.
+- Sets `section` to `(title: string, worktrees: Worktree[]) => { if (worktrees.length) lines.push("", ti…`.
+- Sets `named` to `["moved", "stranded", "nested", "gone", "offline"]`.
 - Calls `section("removes:", doomed)`.
 - Calls `section("review (`--apply` relinks moved ones with `git worktree repair`):", repo.workt…`.
-- Computes `kept` as `new Map<Class, number>()`.
-- **For const w of repo.worktrees:**
+- Sets `kept` to `new Map<Class, number>()`.
+- **For each `w` in `repo.worktrees`:**
   - If `!doomed.includes(w)` and `!named.includes(w.class)` and `w.class` is not "main", saves `w.class` in `kept`.
-- If `kept.size`, calls `lines.push("", `keeps: ${[...kept].map(([c, n]) => `${n} ${c}${c === "idle" ? " (--idle…`.
+- If `kept.size`, appends `""` to `lines`.
 - Calls `left.filter((o) => !o.nested)` (as `loose`).
 - Calls `left.flatMap((o) => o.nested ? [[tilde(o.path), tilde(o.nested)]] : [])` (as `held`).
 - **If** `loose.length` and `loose.every((o) => o.bytes !== undefined)`:
   - Calls `loose.reduce((sum, o) => sum + (o.bytes ?? 0), 0)` (as `total`).
-  - Calls `lines.push("", `orphans, ${formatBytes(total)}${options.withOrphans ? "" : " (--orphans…`.
+  - Appends `""` to `lines`.
 - **Otherwise:**
-  - If `loose.length`, calls `lines.push("", `${loose.length} orphan checkouts under the agents' worktree directories…`.
-- If `held.length`, calls `lines.push("", "orphans kept, a repository inside holds changes or commits no remote ha…`.
+  - If `loose.length`, appends `""` to `lines`.
+- If `held.length`, appends `""` to `lines`.
 - **If** `staleCache.length`:
   - Calls `staleCache.reduce((sum, c) => sum + c.bytes, 0)` (as `total`).
-  - Calls `lines.push("", `stale Vibestack cache entries, ${formatBytes(total)} (--machine --apply…`.
+  - Appends `""` to `lines`.
 - **If** `other.length`:
-  - Calls `lines.push("", "elsewhere on this machine (not removed):", table([["what", "size", "pat…`.
+  - Appends `""` to `lines`.
 - **Otherwise:**
-  - If `options.withMachine` is missing or false, calls `lines.push("", "--machine also sizes transcripts, agent sessions, emulator and simulato…`.
-- Computes `removable` as `doomed.length || (options.withOrphans && loose.length) || (options.withMachine && s…`.
-- Calls `lines.push("", removable ? `reclaimable ${formatBytes(options.reclaimable)}: run \`${vi…`.
+  - If `options.withMachine` is missing or false, appends `""` to `lines`.
+- Sets `removable` to `doomed.length || (options.withOrphans && loose.length) || (options.withMachine && s…`.
+- Appends `""` to `lines`.
 - Returns the result of `lines.join("\n")`.
 
 *Source: [worktrees.ts:1012–1038](../../../../packages/vibestack/src/worktrees.ts#L1012-L1038)*

@@ -6,7 +6,7 @@
 
 ### `stripDesignSystemFromPackageJson(pkgPath)`
 
-*Takes `pkgPath: string`.*
+*Takes `pkgPath` (`string`).*
 
 Calls `stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"])`.
 
@@ -14,7 +14,7 @@ Calls `stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"])`.
 
 ### `applyDesignSystemModule(targetDir, plan)`
 
-*Takes `targetDir: string`, `plan: ScaffoldPlan`.*
+*Takes `targetDir` (`string`) and `plan` (`ScaffoldPlan`).*
 
 - **If** `plan.withoutModules.includes("design-system")`:
   - Calls `fs.rmSync(path.join(targetDir, "packages", "design-system"), { recursive: true, force: …`.

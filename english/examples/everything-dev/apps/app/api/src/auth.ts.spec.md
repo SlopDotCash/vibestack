@@ -12,11 +12,11 @@
 
 ### `resolveSender(context)`
 
-*Takes `context: PluginAuthContext`; returns `Sender<Role>`.*
+*Takes `context` (`PluginAuthContext`); returns `Sender<Role>`.*
 
-- Computes `session` as `context.session`.
+- Sets `session` to `context.session`.
 - If `session` is missing or false, returns the result of `authenticated("Anonymous")`.
-- Computes `role` as `session.activeOrganizationRole ?? session.user.role`.
+- Sets `role` to `session.activeOrganizationRole ?? session.user.role`.
 - If `role` is "admin" or `role` is "owner", returns the result of `authenticated("Admin")`.
 - Returns the result of `authenticated("Member")`.
 
@@ -24,19 +24,19 @@
 
 ### `requireMember(context)`
 
-*Takes `context: PluginAuthContext`; returns `Sender<"Member" | "Admin">`.*
+*Takes `context` (`PluginAuthContext`); returns `Sender<"Member" | "Admin">`.*
 
-Computes `session` as `context.session`, throws `AuthorizationError` if `session` is missing or false, computes `role` as `session.activeOrganizationRole ?? session.user.role`, and returns `role === "admin" || role === "owner" ? authenticated("Admin") : authenticated("Member")`.
+Sets `session` to `context.session`, throws `AuthorizationError` if `session` is missing or false, sets `role` to `session.activeOrganizationRole ?? session.user.role`, and returns `role === "admin" || role === "owner" ? authenticated("Admin") : authenticated("Member")`.
 
 *Source: [auth.ts:39–46](../../../../../../../examples/everything-dev/apps/app/api/src/auth.ts#L39-L46)*
 
 ### `requireAdmin(context)`
 
-*Takes `context: PluginAuthContext`; returns `Sender<"Admin">`.*
+*Takes `context` (`PluginAuthContext`); returns `Sender<"Admin">`.*
 
-- Computes `session` as `context.session`.
+- Sets `session` to `context.session`.
 - Throws `AuthorizationError` if `session` is missing or false.
-- Computes `role` as `session.activeOrganizationRole ?? session.user.role`.
+- Sets `role` to `session.activeOrganizationRole ?? session.user.role`.
 - Throws `AuthorizationError` if `role` is not "admin" and `role` is not "owner".
 - Returns the result of `authenticated("Admin")`.
 

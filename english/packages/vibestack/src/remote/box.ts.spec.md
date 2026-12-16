@@ -53,7 +53,7 @@ Calls `Promise.resolve()` (as `lingering`).
 
 ### `send(frame)`
 
-*Takes `frame: FromBox`.*
+*Takes `frame` (`FromBox`).*
 
 Calls `active?.send(frame)`.
 
@@ -61,7 +61,7 @@ Calls `active?.send(frame)`.
 
 ### `say(text)`
 
-*Takes `text: string`.*
+*Takes `text` (`string`).*
 
 Calls `active?.say(text)`.
 
@@ -69,7 +69,7 @@ Calls `active?.say(text)`.
 
 ### `sleep(ms)`
 
-*Takes `ms: number`; returns `Promise<unknown>`.*
+*Takes `ms` (`number`); returns `Promise<unknown>`.*
 
 Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
@@ -77,22 +77,22 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 ### `readTrimmed(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 - Tries to returns the result of `fs.readFileSync(file, "utf8").trim()`; if that fails, returns `""`.
 
 *Source: [box.ts:56](../../../../../packages/vibestack/src/remote/box.ts#L56)*
 
-### `members(sid, table)`
+### `members(sid, table?)`
 
 Everything a command started, by the session the box gave it: its session, which spans the process groups task runners such as turbo give each task, plus descendants that started sessions of their own (detached servers).
 
-*Takes `sid: number`, `table: Map<number, ProcessInfo>`; returns `Map<number, ProcessInfo>`.*
+*Takes `sid` (`number`) and optional `table` (`Map<number, ProcessInfo>`); returns `Map<number, ProcessInfo>`.*
 
-- Computes `out` as `new Map([...table].filter(([pid, p]) => p.sid === sid || pid === sid))`.
+- Sets `out` to `new Map([...table].filter(([pid, p]) => p.sid === sid || pid === sid))`.
 - **For let grew = true; grew; :**
   - Updates `grew = false`.
-  - **For const [pid, p] of table:**
+  - **For each `[pid, p]` in `table`:**
     - **If** `out` does not contain `pid` and `out` already contains `p.ppid`:
       - Saves `pid` in `out`.
       - Updates `grew = true`.
@@ -102,10 +102,10 @@ Everything a command started, by the session the box gave it: its session, which
 
 ### `killGroup(sid, signal)`
 
-*Takes `sid: number`, `signal: NodeJS.Signals`.*
+*Takes `sid` (`number`) and `signal` (`NodeJS.Signals`).*
 
-- Computes `groups` as `new Set([sid, ...[...members(sid).values()].map((p) => p.pgrp)])`.
-- **For const pgid of groups:**
+- Sets `groups` to `new Set([sid, ...[...members(sid).values()].map((p) => p.pgrp)])`.
+- **For each `pgid` in `groups`:**
   - Tries to call `process.kill(-pgid, signal)`; if that fails, handles it with ``.
 
 *Source: [box.ts:71–74](../../../../../packages/vibestack/src/remote/box.ts#L71-L74)*
@@ -122,7 +122,7 @@ Calls `Math.min(5000, Math.max(50, LEASE_MS / 4))` (as `CHECK_MS`).
 
 ### `minutes(ms)`
 
-*Takes `ms: number`; returns `number`.*
+*Takes `ms` (`number`); returns `number`.*
 
 Returns the result of `Math.round(ms / 60_000)`.
 
@@ -132,7 +132,7 @@ Returns the result of `Math.round(ms / 60_000)`.
 
 The vibestack.json key that sets `name` for this run's command, and the one for every command.
 
-*Takes `run: RunRequest | null`, `name: "timeoutMinutes" | "stallMinutes" | "memoryGb"`; returns `string`.*
+*Takes `run` (`RunRequest | null`) and `name` (`"timeoutMinutes" | "stallMinutes" | "memoryGb"`); returns `string`.*
 
 Returns `run?.script ? `remote.commands.${run.script}.${name}, or remote.${name} for every command…`.
 
@@ -142,7 +142,7 @@ Returns `run?.script ? `remote.commands.${run.script}.${name}, or remote.${name}
 
 What to say when the kernel killed a process of `run` for memory, at its own `limit` or because the slice filled.
 
-*Takes `run: RunRequest`, `cause: "limit" | "slice"`, `limit: number`; returns `string`.*
+*Takes `run` (`RunRequest`), `cause` (`"limit" | "slice"`), and `limit` (`number`); returns `string`.*
 
 Returns the result of `oomAdvice({ command: `\`${run.argv.join(" ")}\``, cause, limitBytes: limit, requestedBy…`.
 
@@ -152,10 +152,10 @@ Returns the result of `oomAdvice({ command: `\`${run.argv.join(" ")}\``, cause, 
 
 The line a stopped run prints, for each reason the box stops one.
 
-*Takes `reason: StopReason | Exclude<StopWhy, "moved">`, `run: RunRequest | null`; returns `string`.*
+*Takes `reason` (`StopReason | Exclude<StopWhy, "moved">`) and `run` (`RunRequest | null`); returns `string`.*
 
-- Computes `lifetime` as `run?.needs.lifetime ?? STARTING`.
-- Computes `stallMs` as `lifetime.kind === "result" ? lifetime.stallMs : Infinity`.
+- Sets `lifetime` to `run?.needs.lifetime ?? STARTING`.
+- Sets `stallMs` to `lifetime.stallMs` when `lifetime.kind` is "result", otherwise `Infinity`.
 - **When `reason` is `"orphaned"`**, returns `lifetime.kind === "service" ? `no client for ${Math.round(lifetime.orphanMs / 3_600_000)}…`.
 - **When `reason` is `"unclaimed"`**, returns ``stopped before anything ran: it waited ${Math.round(LEASE_MS / 1000)}s for this worktree…`.
 - **When `reason` is `"preparing"`**, returns ``stopped: the box was still preparing after ${minutes(PREPARE_MS)} minutes (setup, provis…`.
@@ -169,14 +169,14 @@ The line a stopped run prints, for each reason the box stops one.
 
 ### `Session.send(frame)`
 
-*Takes `frame: FromBox`.*
+*Takes `frame` (`FromBox`).*
 
 - Returns if `this.closed`.
 - Calls `this.journal.append(frame)` (as `n`).
 - **If** `frame.t` is "exit":
   - Updates `this.exitCode = frame.record.exitCode`.
   - Updates `this.exitN = n`.
-- **For const follower of this.followers.values():**
+- **For each `follower` in `this.followers.values()`:**
   - Calls `this.pump(follower)`.
 
 *Source: [box.ts:241–249](../../../../../packages/vibestack/src/remote/box.ts#L241-L249)*
@@ -185,7 +185,7 @@ The line a stopped run prints, for each reason the box stops one.
 
 A line of the runner's own: never the job's progress.
 
-*Takes `text: string`.*
+*Takes `text` (`string`).*
 
 Calls `this.send({ t: "err", data: Buffer.from(text).toString("base64") })`.
 
@@ -195,7 +195,7 @@ Calls `this.send({ t: "err", data: Buffer.from(text).toString("base64") })`.
 
 What the job's own processes wrote, on either stream: with CPU time, its only progress.
 
-*Takes `stream: "out" | "err"`, `chunk: Buffer`.*
+*Takes `stream` (`"out" | "err"`) and `chunk` (`Buffer`).*
 
 Calls `this.progressed()`, then calls `this.send({ t: stream, data: chunk.toString("base64") })`.
 
@@ -205,9 +205,9 @@ Calls `this.progressed()`, then calls `this.send({ t: stream, data: chunk.toStri
 
 Takes a new connection from a relay; it carries the job for the client that says hello on it.
 
-*Takes `socket: net.Socket`.*
+*Takes `socket` (`net.Socket`).*
 
-- Computes `follower` as `null`.
+- Sets `follower` to `null`.
 - Calls `socket.on("error", () => undefined)`.
 - Calls `socket.on("end", () => socket.destroy())`.
 - Calls `socket.on("close", () => { if (follower?.link?.socket === socket) this.unlink(follower)…`.
@@ -221,7 +221,7 @@ Asks the client for a token to fetch origin with; null when it has none, or says
 
 *Returns `Promise<string | null>`.*
 
-Computes `answered` as `new Promise<string | null>((resolve) => { this.onToken = resolve; })`, calls `this.send({ t: "ask-token" })`, and races `[answered, this.whenCancelled.then(() => null), sleep(TOKEN…` and takes the first to finish.
+Sets `answered` to `new Promise<string | null>((resolve) => { this.onToken = resolve; })`, calls `this.send({ t: "ask-token" })`, and races `[answered, this.whenCancelled.then(() => null), sleep(TOKEN…` and takes the first to finish.
 
 *Source: [box.ts:299–303](../../../../../packages/vibestack/src/remote/box.ts#L299-L303)*
 
@@ -237,7 +237,7 @@ If `this.run` or `this.cancelled`, returns the result of `Promise.resolve(this.r
 
 Stops the job by its Lifetime, a cancel or a newer start, saying why. A check stopped for what it did itself (too long, nothing, a server nobody reaches) is kept for the next client: that explains why there is no result. Any other is forgotten, and its line left for a client that comes back for it.
 
-*Takes `reason: StopReason | Exclude<StopWhy, "moved">`.*
+*Takes `reason` (`StopReason | Exclude<StopWhy, "moved">`).*
 
 - Returns if `this.cancelled` or `this.servedAt` is not null.
 - Calls `stopLine(reason, this.run)` — The line a stopped run prints, for each reason the box stops one. (as `line`).
@@ -261,11 +261,11 @@ Returns if `this.movedTold` or `this.cancelled` or `this.servedAt` is not null, 
 
 The box is shutting down under the job: every client is told so, in place of a result, and nothing is kept.
 
-*Takes `detail: string`.*
+*Takes `detail` (`string`).*
 
 - Updates `this.discard = true`.
 - Calls `this.cancel()`.
-- **For const follower of this.followers.values():**
+- **For each `follower` in `this.followers.values()`:**
   - Calls `follower.link?.socket.end(encode({ t: "down", detail }))`.
 
 *Source: [box.ts:334–338](../../../../../packages/vibestack/src/remote/box.ts#L334-L338)*
@@ -278,8 +278,8 @@ Stops whatever runs for this session; later steps see `cancelled` and do not sta
 - Updates `this.cancelled = true`.
 - Calls `this.markCancelled()`.
 - Calls `this.startWaiter?.(null)`.
-- Computes `groups` as `[...this.children]`.
-- **For const pgid of groups:**
+- Sets `groups` to `[...this.children]`.
+- **For each `pgid` in `groups`:**
   - Calls `killGroup(pgid, "SIGTERM")`.
 - Calls `setTimeout(() => { for (const pgid of groups) killGroup(pgid, "SIGKILL"); }, 5000).unre…`.
 
@@ -287,13 +287,13 @@ Stops whatever runs for this session; later steps see `cancelled` and do not sta
 
 ### `Session.signal(name)`
 
-*Takes `name: NodeJS.Signals`.*
+*Takes `name` (`NodeJS.Signals`).*
 
 - **If** `this.children.size` is `0`:
-  - Calls `this.pendingSignals.push(name)`.
+  - Appends `name` to `this.pendingSignals`.
   - Calls `this.cancel()`.
   - Returns.
-- **For const pgid of this.children:**
+- **For each `pgid` in `this.children`:**
   - Calls `killGroup(pgid, name)`.
 
 *Source: [box.ts:352–355](../../../../../packages/vibestack/src/remote/box.ts#L352-L355)*
@@ -326,41 +326,41 @@ Calls `clearInterval(this.tick)`, updates `this.closed = true`, calls `[...this.
 
 Spawns in its own process group, tracked so cancel reaches it.
 
-*Takes `command: string`, `args: readonly string[]`, `options: { cwd: string; env: NodeJS.ProcessEnv; stdin: b…`; returns `ChildProcess`.*
+*Takes `command` (`string`), `args` (`readonly string[]`), and `options` (`{ cwd: string; env: NodeJS.ProcessEnv; stdin: boolean }`); returns `ChildProcess`.*
 
 - Calls `spawn(command, args, { cwd: options.cwd, env: options.env, detached: true, stdio: [opti…` (as `child`).
 - Calls `child.on("error", () => undefined)`.
-- Computes `pgid` as `child.pid`.
+- Sets `pgid` to `child.pid`.
 - **If** `pgid`:
   - Calls `this.children.add(pgid)`.
   - Calls `child.on("exit", () => this.children.delete(pgid))`.
 - **If** `options.stdin`:
   - Calls `child.stdin!.on("error", () => undefined)`.
   - Updates `this.child = child`.
-  - **For const chunk of this.stdin.splice(0):**
+  - **For each `chunk` in `this.stdin.splice(0)`:**
     - Calls `child.stdin!.write(chunk)`.
   - If `this.stdinEnded`, calls `child.stdin!.end()`.
 - Returns `child`.
 
 *Source: [box.ts:385–401](../../../../../packages/vibestack/src/remote/box.ts#L385-L401)*
 
-### `Session.hello(socket, { seen, client, tail })`
+### `Session.hello(socket, seen, client, tail)`
 
 A client opens a link: its newer link retires its older one, and a client that did not start the job joins it beside the others, from the frame it saw last, or from the newest `tail` lines of what was written before it came.
 
-*Takes `socket: net.Socket`, `{ seen, client, tail }: Extract<Link, { t: "hello" }>`; returns `Follower`.*
+*Accepts props `socket` (`net.Socket`), `seen`, `client`, and `tail`; returns `Follower`.*
 
 - Updates `this.starter ??= client`.
-- Computes `follower` as `this.followers.get(client) ?? { client, heard: 0, acked: 0, confirmed: false, done:…`.
+- Sets `follower` to `this.followers.get(client) ?? { client, heard: 0, acked: 0, confirmed: false, done:…`.
 - Saves `client` in `this.followers`.
 - If `follower.link` and `follower.link.socket` is not `socket`, calls `follower.link.socket.destroy()`.
-- Computes `joined` as `client !== this.starter`.
-- Computes `cut` as `joined ? tail : undefined`.
+- Sets `joined` to `client !== this.starter`.
+- Sets `cut` to `tail` when `joined`, otherwise `undefined`.
 - Updates `follower.link = { socket, cursor: seen, tail: cut, draining: false, lastDra…`.
 - Updates `follower.lastSeenAt = Date.now()`.
 - If `follower.done` is "detach", updates `follower.done = null`.
 - **If** `joined`:
-  - Computes `phase` as `this.servedAt === null ? this.phase : "finished"`.
+  - Sets `phase` to `this.phase` when `this.servedAt` is null, otherwise `"finished"`.
   - Calls `socket.write(encode({ t: "attached", run: this.runId, startedAt: this.startedAt, phase,…`.
 - Updates `follower.acked = follower.heard`.
 - Calls `socket.write(encode({ t: "ack", n: follower.heard, run: this.runId }))`.
@@ -372,11 +372,11 @@ A client opens a link: its newer link retires its older one, and a client that d
 
 ### `Session.apply(follower, frame)`
 
-*Takes `follower: Follower`, `frame: ToBox`.*
+*Takes `follower` (`Follower`) and `frame` (`ToBox`).*
 
 - **Branches on `frame.t`:**
   **When `"start"`:**
-    - If `this.run`, reads `break;`.
+    - If `this.run`, exits the loop.
     - Updates `this.run = frame.run`.
     - Calls `this.save()`.
     - **If** `frame.run.stayOn`:
@@ -387,7 +387,7 @@ A client opens a link: its newer link retires its older one, and a client that d
   **When `"pushed"`:**
     - Calls `this.onPushed(frame.state, frame.ref)`.
   **When `"signal"`:**
-    - If `follower.confirmed` is missing or false, reads `break;`.
+    - If `follower.confirmed` is missing or false, exits the loop.
     - **If** `this.followedBeside(follower)`:
       - Calls `this.leave(follower)`.
     - **Otherwise:**
@@ -403,7 +403,7 @@ A client opens a link: its newer link retires its older one, and a client that d
     - Updates `follower.done = "detach"`.
     - Calls `follower.link?.socket.end()`.
   **When `"bye"`:**
-    - If `follower.confirmed` is missing or false, reads `break;`.
+    - If `follower.confirmed` is missing or false, exits the loop.
     - **If** `this.servedAt` is not null:
       - Updates `follower.done = "bye"`.
       - Updates `this.collectedAt ??= Date.now()`.
@@ -424,7 +424,7 @@ A client opens a link: its newer link retires its older one, and a client that d
 
 How many other clients are linked to the job and mean to stay.
 
-*Takes `follower: Follower`; returns `number`.*
+*Takes `follower` (`Follower`); returns `number`.*
 
 Returns `[...this.followers.values()].filter((other) => other !== follower && other.link && other.…`.
 
@@ -434,7 +434,7 @@ Returns `[...this.followers.values()].filter((other) => other !== follower && ot
 
 A client that cancels a job others follow only leaves it.
 
-*Takes `follower: Follower`.*
+*Takes `follower` (`Follower`).*
 
 Updates `follower.done = "cancel"`, then calls `follower.link?.socket.end(encode({ t: "left", followers: this.followedBeside(follower) …`.
 
@@ -443,17 +443,17 @@ Updates `follower.done = "cancel"`, then calls `follower.link?.socket.end(encode
 ### `Session.check()`
 
 - Calls `Date.now()` (as `now`).
-- Computes `late` as `now - this.lastCheckAt - CHECK_MS`.
+- Sets `late` to `now - this.lastCheckAt - CHECK_MS`.
 - Updates `this.lastCheckAt = now`.
 - If `late` exceeds `SUSPENDED_MS`, calls `this.resumed(late)`.
-- **For const { link, lastSeenAt } of this.followers.values():**
+- **For each `{ link, lastSeenAt }` in `this.followers.values()`:**
   - If `link` and `link.draining` and `performance.now() - link.lastDrain` exceeds `STALL_MS` or `now - lastSeenAt` exceeds `SILENT_MS`, calls `link.socket.destroy()`.
 - **If** `this.servedAt` is not null:
   - If `now - this.servedAt` exceeds `LINGER_MS`, calls `this.markReleased()`.
   - Returns.
 - Returns if `this.cancelled`.
 - Calls `this.sampleProgress()`.
-- Computes `lifetime` as `this.run?.needs.lifetime ?? STARTING`.
+- Sets `lifetime` to `this.run?.needs.lifetime ?? STARTING`.
 - Calls `judge({ startedAt: this.startedAt + this.suspendedMs, commandAt: this.commandAt, lastPr…` (as `verdict`).
 - If `verdict.kind` is "stop", calls `this.stop(verdict.reason)`.
 
@@ -463,12 +463,12 @@ Updates `follower.done = "cancel"`, then calls `follower.link?.socket.end(encode
 
 The box was suspended for `ms`: the job's clocks skip that time, so the first check after a resume finds it neither idle, stalled nor over its ceiling for it.
 
-*Takes `ms: number`.*
+*Takes `ms` (`number`).*
 
 - Updates `this.suspendedMs += ms`.
 - If `this.commandAt` is not null, updates `this.commandAt += ms`.
 - Updates `this.lastProgressAt += ms`.
-- **For const follower of this.followers.values():**
+- **For each `follower` in `this.followers.values()`:**
   - Updates `follower.lastSeenAt += ms`.
 
 *Source: [box.ts:513–518](../../../../../packages/vibestack/src/remote/box.ts#L513-L518)*
@@ -483,11 +483,11 @@ Updates `this.lastProgressAt = Date.now()`, then updates `this.cpuGained = 0`.
 
 Progress is what the job's own processes write (see output) and the CPU time they use, once it adds up to `stallCpuMs` of the stall window: a hung process still ticks. A job with no process of its own waits on the box or on its client, which is not a stall.
 
-- Computes `lifetime` as `this.run?.needs.lifetime ?? STARTING`.
+- Sets `lifetime` to `this.run?.needs.lifetime ?? STARTING`.
 - Calls `processes()` — Every process by pid. (as `table`).
-- Computes `cpu` as `0`.
-- **For const sid of this.children:**
-  - **For const p of members(sid, table).values():**
+- Sets `cpu` to `0`.
+- **For each `sid` in `this.children`:**
+  - **For each `p` in `members(sid, table).values()`:**
     - Updates `cpu += p.cpu`.
 - Updates `this.cpuGained += Math.max(0, cpu - this.cpu)`.
 - Updates `this.cpu = cpu`.
@@ -497,7 +497,7 @@ Progress is what the job's own processes write (see output) and the CPU time the
 
 ### `Session.unlink(follower)`
 
-*Takes `follower: Follower`.*
+*Takes `follower` (`Follower`).*
 
 - Updates `follower.link = null`.
 - Updates `follower.lastSeenAt = Date.now()`.
@@ -514,7 +514,7 @@ Progress is what the job's own processes write (see output) and the CPU time the
 The owner leaves a finished job once no linked client still waits for its exit. The job is forgotten when a client took the exit and no other is owed it: one whose link dropped, or that detached, less than OWED_MS ago comes back for it by its id and finds it on disk; the same command run again runs anew.
 
 - Returns if `this.servedAt` is null.
-- Computes `followers` as `[...this.followers.values()]`.
+- Sets `followers` to `[...this.followers.values()]`.
 - Returns if `followers.some((follower) => follower.link && follower.done !== "bye")`.
 - Updates `this.owed = followers.filter((follower) => follower.confirmed && (follo…`.
 - Updates `this.discard ||= this.collectedAt !== null && this.owed === 0`.
@@ -527,7 +527,7 @@ The owner leaves a finished job once no linked client still waits for its exit. 
 
 Records the job for other processes, unless one of them has forgotten it (`vibestack-remote cancel` of a finished job).
 
-Returns if `this.closed` or `!fs.existsSync(jobDir(this.runId))`, computes `run` as `this.run`, computes `info` as `run && this.starter ? { job: run.job, key: run.key, cwd: run.cwd, script: run.scrip…`, and calls `writeJob(this.runId, this.servedAt === null ? { s: "live", startedAt: this.startedAt, p…`.
+Returns if `this.closed` or `!fs.existsSync(jobDir(this.runId))`, sets `run` to `this.run`, sets `info` to `run && this.starter ? { job: run.job, key: run.key, cwd: run.cwd, script: run.scrip…`, and calls `writeJob(this.runId, this.servedAt === null ? { s: "live", startedAt: this.startedAt, p…`.
 
 *Source: [box.ts:567–576](../../../../../packages/vibestack/src/remote/box.ts#L567-L576)*
 
@@ -535,13 +535,13 @@ Returns if `this.closed` or `!fs.existsSync(jobDir(this.runId))`, computes `run`
 
 Hands a client's link the journal frames after its cursor, as fast as it takes them.
 
-*Takes `follower: Follower`.*
+*Takes `follower` (`Follower`).*
 
-- Computes `link` as `follower.link`.
+- Sets `link` to `follower.link`.
 - Returns if `link` is missing or false or `link.draining`.
 - Calls `this.journal.read(link.cursor, link.tail)` (as `entries`).
 - Updates `link.tail = undefined`.
-- **For const entry of entries:**
+- **For each `entry` in `entries`:**
   - Updates `link.cursor = entry.n`.
   - **If** `!link.socket.write(entry.line)`:
     - Updates `link.draining = true`.
@@ -553,12 +553,12 @@ Hands a client's link the journal frames after its cursor, as fast as it takes t
 
 ### `Session.toChild(data)`
 
-*Takes `data: Buffer`.*
+*Takes `data` (`Buffer`).*
 
 - **If** `this.child?.stdin` and `this.child.stdin.destroyed` is missing or false:
   - Calls `this.child.stdin.write(data)`.
 - **Otherwise:**
-  - Calls `this.stdin.push(data)`.
+  - Appends `data` to `this.stdin`.
 
 *Source: [box.ts:601–604](../../../../../packages/vibestack/src/remote/box.ts#L601-L604)*
 
@@ -572,7 +572,7 @@ Updates `this.stdinEnded = true`, then if `this.child?.stdin` and `this.child.st
 
 Locks `<dir>/lock` for one machine's processes.
 
-*Takes `dir: string`, `body: () => T | Promise<T>`; returns `Promise<T>`.*
+*Takes `dir` (`string`) and `body` (`() => T | Promise<T>`); returns `Promise<T>`.*
 
 Returns the result of `lockAt(path.join(dir, "lock"), body)`.
 
@@ -582,7 +582,7 @@ Returns the result of `lockAt(path.join(dir, "lock"), body)`.
 
 ------------------------------------------------------------- repository
 
-*Takes `bare: string`, `sha: Sha`; returns `boolean`.*
+*Takes `bare` (`string`) and `sha` (`Sha`); returns `boolean`.*
 
 Returns `spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: bare }).status === 0`.
 
@@ -590,7 +590,7 @@ Returns `spawnSync("git", ["cat-file", "-e", `${sha}^{commit}`], { cwd: bare }).
 
 ### `refValue(cwd, ref)`
 
-*Takes `cwd: string`, `ref: string`.*
+*Takes `cwd` (`string`) and `ref` (`string`).*
 
 Calls `spawnSync("git", ["rev-parse", "--verify", "-q", ref], { cwd, encoding: "utf8" })` (as `out`), then returns `out.status === 0 ? out.stdout.trim() : null`.
 
@@ -600,11 +600,11 @@ Calls `spawnSync("git", ["rev-parse", "--verify", "-q", ref], { cwd, encoding: "
 
 Makes the box's repository for `run` when it has none; true when this process did. It is made aside and renamed into place, so two first runs at once never both write its config, and none sees it half made.
 
-*Takes `bare: string`; asynchronously returns `Promise<boolean>`.*
+*Takes `bare` (`string`); asynchronously returns `Promise<boolean>`.*
 
 - Returns `false` if `fs.existsSync(path.join(bare, "HEAD"))`.
-- Computes `init` as `async (dir: string) => { await git(dir, ["init", "-q", "--bare"]); await git(dir, […`.
-- Computes `aside` as ``${bare}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.new``.
+- Sets `init` to `async (dir: string) => { await git(dir, ["init", "-q", "--bare"]); await git(dir, […`.
+- Sets `aside` to ``${bare}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.new``.
 - Calls `fs.mkdirSync(aside, { recursive: true })`.
 - **Tries the following:**
   - Awaits `init(aside)`.
@@ -622,12 +622,12 @@ Makes the box's repository for `run` when it has none; true when this process di
 
 Fetches origin's branches into the box's repository with a token the client sends for it, so history that origin has reaches the box from origin and never over the laptop's link.
 
-*Takes `session: Session`, `run: RunRequest`, `bare: string`.*
+*Takes `session` (`Session`), `run` (`RunRequest`), and `bare` (`string`).*
 
 - Returns if `run.origin` is missing or false or `!/^https:\/\/[A-Za-z0-9.-]+\/[A-Za-z0-9._/-]+$/.test(run.origin)`.
 - Calls `send({ t: "phase", phase: "seeding", detail: `fetching history from ${run.origin}` })`.
 - Awaits `session.askToken()` (as `token`).
-- Computes `cancel` as `new AbortController()`.
+- Sets `cancel` to `new AbortController()`.
 - Reads `void session.whenCancelled.then(() => cancel.abort())`.
 - Calls `Date.now()` (as `started`).
 - **Tries the following:**
@@ -635,7 +635,7 @@ Fetches origin's branches into the box's repository with a token the client send
   - Awaits `git(bare, [...auth.args, "fetch", "-q", "--no-tags", run.origin, "+refs/heads/*:refs/re…`.
   **If `error (error)` occurs:**
     - Returns if `session.cancelled`.
-    - Computes `why` as `Date.now() - started >= FETCH_ORIGIN_MS ? `no end in ${FETCH_ORIGIN_MS / 60_000} mi…`.
+    - Sets `why` to `Date.now() - started >= FETCH_ORIGIN_MS ? `no end in ${FETCH_ORIGIN_MS / 60_000} mi…`.
     - Calls `say(`[remote] could not fetch ${run.origin} (${why}); this machine uploads what the box…`.
 
 *Source: [box.ts:659–677](../../../../../packages/vibestack/src/remote/box.ts#L659-L677)*
@@ -644,14 +644,14 @@ Fetches origin's branches into the box's repository with a token the client send
 
 The laptop's path when the box can host it, so error output names real local files. A directory the agent did not create is never taken over.
 
-*Takes `run: RunRequest`, `stateDir: string`; returns `string`.*
+*Takes `run` (`RunRequest`) and `stateDir` (`string`); returns `string`.*
 
 - Calls `path.join(HOME, "vs", run.key)` (as `fallback`).
 - Calls `path.resolve(run.worktree)` (as `wanted`).
 - Calls `path.join(stateDir, "owned")` (as `ownedFile`).
-- Computes `owned` as `fs.existsSync(ownedFile) ? fs.readFileSync(ownedFile, "utf8") : null`.
+- Sets `owned` to `fs.readFileSync(ownedFile, "utf8")` when `fs.existsSync(ownedFile)`, otherwise `null`.
 - Returns `owned` if `owned`.
-- Computes `chosen` as `fallback`.
+- Sets `chosen` to `fallback`.
 - **If** `wanted` is `run.worktree` and `wanted` is not "/" and `wanted` is not `HOME`:
   - **Tries the following:**
     - Calls `fs.mkdirSync(path.dirname(wanted), { recursive: true })`.
@@ -676,9 +676,9 @@ Returns `Number(/^btime (\d+)$/m.exec(readText("/proc/stat"))?.[1] ?? 0) * 1000`
 
 Whether a process has `file` open; false where there is no /proc to ask.
 
-*Takes `file: string`; returns `boolean`.*
+*Takes `file` (`string`); returns `boolean`.*
 
-- Computes `pids` as `undefined`.
+- Sets `pids` to `undefined`.
 - Tries to updates `pids = fs.readdirSync("/proc").filter((name) => /^\d+$/.test(name))`; if that fails, returns `false`.
 - Returns the result of `pids.some((pid) => { try { return fs.readdirSync(`/proc/${pid}/fd`).some((fd) => fs.rea…`.
 
@@ -688,21 +688,21 @@ Whether a process has `file` open; false where there is no /proc to ask.
 
 Removes the git locks a run of this worktree could trip on, when they are stale: the box worktree's index.lock, and the ref locks of its refs and packed-refs in the repository. A lock from before this boot is stale; a newer one only when it is old and no process has it open, as a git that a stop and resume kept alive still has. Called under the worktree's lock, so no git of the runner's for this worktree holds one.
 
-*Takes `bare: string`, `wt: string`, `key: string`.*
+*Takes `bare` (`string`), `wt` (`string`), and `key` (`string`).*
 
-- Computes `locks` as `[path.join(bare, "packed-refs.lock")]`.
+- Sets `locks` to `[path.join(bare, "packed-refs.lock")]`.
 - **Tries the following:**
   - Calls `path.join(wt, ".git")` (as `dotGit`).
-  - Calls `locks.push(path.join(fs.statSync(dotGit).isFile() ? path.resolve(wt, fs.readFileSync(do…`.
+  - Appends `path.join(fs.statSync(dotGit).isFile() ? path.resolve(wt, f…` to `locks`.
   **On failure:** handles it with ``.
 - **Tries the following:**
   - Calls `path.join(bare, "refs", "vs", key)` (as `refs`).
-  - **For const name of fs.readdirSync(refs, { recursive: true, encoding:…:**
-    - If `name.endsWith(".lock")`, calls `locks.push(path.join(refs, name))`.
+  - **For each `name` in `fs.readdirSync(refs, { recursive: true, encoding: "utf8" })`:**
+    - If `name` ends with `".lock"`, appends `path.join(refs, name)` to `locks`.
   **On failure:** handles it with ``.
 - Calls `bootedAt()` — When this boot of the box began (epoch ms); 0 where the kernel does not say. (as `booted`).
-- **For const lock of locks:**
-  - Computes `mtimeMs` as `fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs`.
+- **For each `lock` in `locks`:**
+  - Sets `mtimeMs` to `fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs`.
   - If `mtimeMs` is present and `mtimeMs` is below `booted` or `Date.now() - mtimeMs` exceeds `STALE_GIT_LOCK_MS` and `!heldOpen(lock)`, calls `fs.rmSync(lock, { force: true })`.
 
 *Source: [box.ts:721–736](../../../../../packages/vibestack/src/remote/box.ts#L721-L736)*
@@ -711,9 +711,9 @@ Removes the git locks a run of this worktree could trip on, when they are stale:
 
 Moves the box worktree to `state`, rewriting only the laptop's news.
 
-*Takes `run: RunRequest`, `bare: string`, `wt: string`, `state: Sha`.*
+*Takes `run` (`RunRequest`), `bare` (`string`), `wt` (`string`), and `state` (`Sha`).*
 
-- Computes `inRef` as ``refs/vs/${run.key}/in``.
+- Sets `inRef` to ``refs/vs/${run.key}/in``.
 - Calls `clearStaleGitLocks(bare, wt, run.key)` — Removes the git locks a run of this worktree could trip on, when they are stale: the box worktree's index.lock, and the ref locks of its refs and packed-refs in the repository. A lock from before this boot is stale; a newer one only when it is old and no process has it open, as a git that a stop and resume kept alive still has. Called under the worktree's lock, so no git of the runner's for this worktree holds one..
 - **If** `!fs.existsSync(path.join(wt, ".git"))`:
   - Calls `send({ t: "phase", phase: "worktree", detail: `checking out ${wt}` })`.
@@ -734,7 +734,7 @@ Moves the box worktree to `state`, rewriting only the laptop's news.
   - **If** `fs.existsSync(path.join(wt, ".gitmodules"))`:
     - Calls `send({ t: "phase", phase: "worktree", detail: "updating submodules" })`.
     - Calls `githubCredConfig(active?.originToken ?? null)` — Scopes the client's GitHub token strictly to https://github.com via an atomically-installed credential helper. (as `auth`).
-    - Computes `update` as `(depth: string[]) => git(wt, [...auth.args, "submodule", "update", "--init", "--rec…`.
+    - Sets `update` to `(depth: string[]) => git(wt, [...auth.args, "submodule", "update", "--init", "--rec…`.
     - Awaits `update(["--depth", "1"]).then(() => null, () => update([]).then(() => null, (error: unk…` (as `failure`).
     - **If** `failure`:
       - Calls `failure.message.split("\n").filter((line) => line.trim())` (as `lines`).
@@ -744,17 +744,17 @@ Moves the box worktree to `state`, rewriting only the laptop's news.
 
 *Source: [box.ts:739–772](../../../../../packages/vibestack/src/remote/box.ts#L739-L772)*
 
-### `githubCredConfig(token, rootDir)`
+### `githubCredConfig(token, rootDir?)`
 
 Scopes the client's GitHub token strictly to https://github.com via an atomically-installed credential helper.
 
-*Takes `token: string | null`; returns `{ readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>; }`.*
+*Takes `token` (`string | null`) and optional `rootDir`; returns `{ readonly args: readonly string[]; readonly env: Readonly<Record<string, string>>; }`.*
 
 - Returns `{ args: [], env: {} }` if `token` is missing or false.
 - Calls `path.join(rootDir, "github-cred.sh")` (as `helper`).
 - Calls `(() => { try { return fs.readFileSync(helper, "utf8"); } catch { return ""; } })()` (as `existing`).
 - If `existing` is not `GITHUB_CRED_SCRIPT`, calls `writeAtomically(helper, GITHUB_CRED_SCRIPT, { mode: 0o700 })`.
-- Computes `quoted` as ``'${helper.replaceAll("'", `'\\''`)}'``.
+- Sets `quoted` to ``'${helper.replaceAll("'", `'\\''`)}'``.
 - Returns `{ args: ["-c", `credential.https://github.com.helper=!${quoted}`], env: { VS_GIT_TOKEN: t…`.
 
 *Source: [box.ts:777–784](../../../../../packages/vibestack/src/remote/box.ts#L777-L784)*
@@ -763,7 +763,7 @@ Scopes the client's GitHub token strictly to https://github.com via an atomicall
 
 Setup, provision and start commands get the run's limit, so an install cannot take the box down either.
 
-*Takes `session: Session`, `command: string`, `cwd: string`, `env: NodeJS.ProcessEnv`, `limit: number`; returns `Promise<number>`.*
+*Takes `session` (`Session`), `command` (`string`), `cwd` (`string`), `env` (`NodeJS.ProcessEnv`), and `limit` (`number`); returns `Promise<number>`.*
 
 Returns `new Promise((resolve) => { if (session.cancelled) { resolve(130); return; } const argv = …`.
 
@@ -773,7 +773,7 @@ Returns `new Promise((resolve) => { if (session.cancelled) { resolve(130); retur
 
 ------------------------------------------------------------- memory
 
-*Takes `file: string`; returns `number | null`.*
+*Takes `file` (`string`); returns `number | null`.*
 
 - **Tries the following:**
   - Calls `fs.readFileSync(file, "utf8").trim()` (as `value`).
@@ -827,7 +827,7 @@ Calls `fs.mkdirSync(reservations(), { recursive: true })`, then returns the resu
 
 ### `gb(bytes)`
 
-*Takes `bytes: number`; returns `string`.*
+*Takes `bytes` (`number`); returns `string`.*
 
 Returns the result of `(bytes / 1024 ** 3).toFixed(1)`.
 
@@ -843,7 +843,7 @@ Calls `os.userInfo()` (as `user`), then returns the result of `path.join("/sys/f
 
 ### `scopeDirOf(runId)`
 
-*Takes `runId: string`.*
+*Takes `runId` (`string`).*
 
 Returns the result of `path.join(sliceDir(), `vs-${runId}.scope`)`.
 
@@ -853,9 +853,9 @@ Returns the result of `path.join(sliceDir(), `vs-${runId}.scope`)`.
 
 Whether anything but the cgroup at `own` has processes in the slice the runs share: another run, a setup, a test's agent.
 
-*Takes `own: string`; returns `boolean`.*
+*Takes `own` (`string`); returns `boolean`.*
 
-Calls `path.join("/sys/fs/cgroup/user.slice", `user-${os.userInfo().uid}.slice`, `user@${os.us…` (as `shared`), computes `inside` as `(dir: string): boolean => { let names: string[]; try { names = fs.readdirSync(dir, …`, and returns the result of `inside(shared)`.
+Calls `path.join("/sys/fs/cgroup/user.slice", `user-${os.userInfo().uid}.slice`, `user@${os.us…` (as `shared`), sets `inside` to `(dir: string): boolean => { let names: string[]; try { names = fs.readdirSync(dir, …`, and returns the result of `inside(shared)`.
 
 *Source: [box.ts:863–876](../../../../../packages/vibestack/src/remote/box.ts#L863-L876)*
 
@@ -863,7 +863,7 @@ Calls `path.join("/sys/fs/cgroup/user.slice", `user-${os.userInfo().uid}.slice`,
 
 What a cgroup holds that the kernel cannot take back; 0 where there is no such cgroup.
 
-*Takes `dir: string`; returns `number`.*
+*Takes `dir` (`string`); returns `number`.*
 
 Calls `readNumber(path.join(dir, "memory.current"))` — ------------------------------------------------------------- memory (as `current`), then returns `current === null || !Number.isFinite(current) ? 0 : workingSet(current, readText(path.joi…`.
 
@@ -873,7 +873,7 @@ Calls `readNumber(path.join(dir, "memory.current"))` — -----------------------
 
 What `live` runs take of the share runs have, each its reservation or what its scope holds, with the slice's holding when `slice`.
 
-*Takes `live: readonly (Reservation & { runId: string })[]`, `slice: boolean`; returns `number`.*
+*Takes `live` (`readonly (Reservation & { runId: string })[]`) and `slice` (`boolean`); returns `number`.*
 
 Returns the result of `heldByRuns(live.map((r) => ({ reserved: r.bytes, holds: holdsIn(scopeDirOf(r.runId)) })…`.
 
@@ -891,12 +891,12 @@ Returns if `!canScope()`, then awaits `withLock(ROOT, () => { const live = liveR
 
 Waits its turn, until what the live runs take (each its reservation or what it holds, whichever is more) plus this reservation, and that of the run that has waited longest, fits. A run alone with none ahead of it always starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left (at least 1 GB), so it cannot push the runs already going out of memory. Resolves with the time waited and the limit the run starts with.
 
-*Takes `session: Session`, `runId: string`, `reservation: Reservation`, `limit: number`; asynchronously returns `Promise<{ waitedMs: number; limit: number; }>`.*
+*Takes `session` (`Session`), `runId` (`string`), `reservation` (`Reservation`), and `limit` (`number`); asynchronously returns `Promise<{ waitedMs: number; limit: number; }>`.*
 
 - Calls `Date.now()` (as `started`).
 - Calls `ceiling()` — Most a single run may use, and all runs together: the rest stays for sshd and the agent. (as `total`).
-- Computes `granted` as `limit`.
-- Computes `told` as `""`.
+- Sets `granted` to `limit`.
+- Sets `told` to `""`.
 - Calls `path.join(waitingRuns(), `${runId}.json`)` (as `waiting`).
 - **Runs with guaranteed cleanup:**
   - **For ; ; :**
@@ -922,15 +922,15 @@ Every process by pid.
 
 *Returns `Map<number, ProcessInfo>`.*
 
-- Computes `out` as `new Map<number, ProcessInfo>()`.
-- Computes `names` as `undefined`.
+- Sets `out` to `new Map<number, ProcessInfo>()`.
+- Sets `names` to `undefined`.
 - Tries to updates `names = fs.readdirSync("/proc")`; if that fails, returns `out`.
-- **For const name of names:**
-  - If `!/^\d+$/.test(name)`, reads `continue;`.
+- **For each `name` in `names`:**
+  - If `!/^\d+$/.test(name)`, skips to the next iteration.
   - **Tries the following:**
     - Calls `fs.readFileSync(`/proc/${name}/stat`, "utf8")` (as `stat`).
     - Calls `stat.slice(stat.lastIndexOf(")") + 2).split(" ")` (as `fields`).
-    - Computes `cpu` as `Number(fields[11]) + Number(fields[12]) + Number(fields[13]) + Number(fields[14])`.
+    - Sets `cpu` to `Number(fields[11]) + Number(fields[12]) + Number(fields[13]) + Number(fields[14])`.
     - Saves `Number(name)` in `out`.
     **On failure:** handles it with ``.
 - Returns `out`.
@@ -941,23 +941,23 @@ Every process by pid.
 
 TCP ports in LISTEN state owned by processes of the group.
 
-*Takes `pids: readonly number[]`; returns `Set<number>`.*
+*Takes `pids` (`readonly number[]`); returns `Set<number>`.*
 
-- Computes `inodes` as `new Map<string, number>()`.
-- **For const file of ["/proc/net/tcp", "/proc/net/tcp6"]:**
-  - Computes `table` as `undefined`.
-  - Tries to updates `table = fs.readFileSync(file, "utf8")`; if that fails, reads `continue;`.
-  - **For const line of table.split("\n").slice(1):**
+- Sets `inodes` to `new Map<string, number>()`.
+- **For each `file` in `["/proc/net/tcp", "/proc/net/tcp6"]`:**
+  - Sets `table` to `undefined`.
+  - Tries to updates `table = fs.readFileSync(file, "utf8")`; if that fails, skips to the next iteration.
+  - **For each `line` in `table.split("\n").slice(1)`:**
     - Calls `line.trim().split(/\s+/)` (as `cols`).
-    - If `cols[3]` is not "0A", reads `continue;`.
+    - If `cols[3]` is not "0A", skips to the next iteration.
     - Saves `cols[9]!` in `inodes`.
-- Computes `ports` as `new Set<number>()`.
-- **For const pid of pids:**
-  - Computes `fds` as `undefined`.
-  - Tries to updates `fds = fs.readdirSync(`/proc/${pid}/fd`)`; if that fails, reads `continue;`.
-  - **For const fd of fds:**
+- Sets `ports` to `new Set<number>()`.
+- **For each `pid` in `pids`:**
+  - Sets `fds` to `undefined`.
+  - Tries to updates `fds = fs.readdirSync(`/proc/${pid}/fd`)`; if that fails, skips to the next iteration.
+  - **For each `fd` in `fds`:**
     - **Tries the following:**
-      - Computes `inode` as `fs.readlinkSync(`/proc/${pid}/fd/${fd}`).match(/^socket:\[(\d+)\]$/)?.[1]`.
+      - Sets `inode` to `fs.readlinkSync(`/proc/${pid}/fd/${fd}`).match(/^socket:\[(\d+)\]$/)?.[1]`.
       - If `inode` and `inodes` already contains `inode`, calls `ports.add(inodes.get(inode)!)`.
       **On failure:** handles it with ``.
 - Returns `ports`.
@@ -966,7 +966,7 @@ TCP ports in LISTEN state owned by processes of the group.
 
 ### `readProcRss(pid)`
 
-*Takes `pid: number`; returns `number`.*
+*Takes `pid` (`number`); returns `number`.*
 
 - **Tries the following:**
   - Calls `fs.readFileSync(`/proc/${pid}/stat`, "utf8")` (as `stat`).
@@ -979,13 +979,13 @@ TCP ports in LISTEN state owned by processes of the group.
 
 ### `cgroupSample(cgDir)`
 
-*Takes `cgDir: string`; returns `{ pids: number[]; rss: number; } | null`.*
+*Takes `cgDir` (`string`); returns `{ pids: number[]; rss: number; } | null`.*
 
-- Computes `raw` as `undefined`.
+- Sets `raw` to `undefined`.
 - Tries to updates `raw = fs.readFileSync(path.join(cgDir, "cgroup.procs"), "utf8")`; if that fails, returns `null`.
 - Calls `raw.trim().split("\n").map(Number).filter((pid) => Number.isSafeInteger(pid) && pid > 0)` (as `pids`).
-- Computes `rss` as `0`.
-- **For const pid of pids:**
+- Sets `rss` to `0`.
+- **For each `pid` in `pids`:**
   - Updates `rss += readProcRss(pid)`.
 - Returns `{ pids, rss }`.
 
@@ -995,7 +995,7 @@ TCP ports in LISTEN state owned by processes of the group.
 
 Each count at the most any of `seen` read.
 
-*Takes `seen: readonly ScopeMemory[]`; returns `ScopeMemory`.*
+*Takes `seen` (`readonly ScopeMemory[]`); returns `ScopeMemory`.*
 
 Returns `{ peak: Math.max(...seen.map((m) => m.peak)), swapped: Math.max(...seen.map((m) => m.swap…`.
 
@@ -1003,25 +1003,25 @@ Returns `{ peak: Math.max(...seen.map((m) => m.peak)), swapped: Math.max(...seen
 
 ### `readText(file)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`).*
 
 - Tries to returns the result of `fs.readFileSync(file, "utf8")`; if that fails, returns `""`.
 
 *Source: [box.ts:1039](../../../../../packages/vibestack/src/remote/box.ts#L1039)*
 
-### `scopeMemory(peak, events, swapPeak)`
+### `scopeMemory(peak, events, swapPeak?)`
 
 Pure. A cgroup's memory.peak, memory.events and memory.swap.peak as numbers (ScopeMemory).
 
-*Takes `peak: string`, `events: string`, `swapPeak: string`; returns `ScopeMemory`.*
+*Takes `peak` (`string`), `events` (`string`), and optional `swapPeak` (`string`); returns `ScopeMemory`.*
 
-Computes `swapped` as `Number(swapPeak.trim()) || 0`, then returns `{ peak: (Number(peak.trim()) || 0) + swapped, swapped, oomKills: Number(events.match(/^oo…`.
+Sets `swapped` to `Number(swapPeak.trim()) || 0`, then returns `{ peak: (Number(peak.trim()) || 0) + swapped, swapped, oomKills: Number(events.match(/^oo…`.
 
 *Source: [box.ts:1042–1045](../../../../../packages/vibestack/src/remote/box.ts#L1042-L1045)*
 
 ### `readScopeMemory(dir)`
 
-*Takes `dir: string`; returns `ScopeMemory`.*
+*Takes `dir` (`string`); returns `ScopeMemory`.*
 
 Returns the result of `scopeMemory(readText(path.join(dir, "memory.peak")), readText(path.join(dir, "memory.ev…` — Pure. A cgroup's memory.peak, memory.events and memory.swap.peak as numbers (ScopeMemory).
 
@@ -1029,7 +1029,7 @@ Returns the result of `scopeMemory(readText(path.join(dir, "memory.peak")), read
 
 ### `readAccounting(prefix)`
 
-*Takes `prefix: string`; returns `ScopeMemory`.*
+*Takes `prefix` (`string`); returns `ScopeMemory`.*
 
 - Calls `scopeMemory(readText(`${prefix}.peak`), readText(`${prefix}.events`), readText(`${prefi…` — Pure. A cgroup's memory.peak, memory.events and memory.swap.peak as numbers (ScopeMemory). (as `measured`).
 - Calls `fs.rmSync(`${prefix}.peak`, { force: true })`.
@@ -1058,12 +1058,12 @@ Returns `selfInfo && Date.now() - selfInfo.at < SELF_INFO_MS ? selfInfo.stdout :
   - Calls `spawnSync("boat", ["info", "self", "--json"], { encoding: "utf8", timeout: 10_000, env:…` (as `asked`).
   - Updates `stdout = asked.status === 0 ? asked.stdout : ""`.
   - If `stdout`, updates `selfInfo = { at: Date.now(), stdout }`.
-- Computes `state` as `""`.
+- Sets `state` to `""`.
 - Tries to updates `state = String((JSON.parse(stdout) as { sandbox?: { state?: unknown…`; if that fails, handles it with ``.
 - Returns ``the box is shutting down: boat reports it ${state}`` if `state` and `!BOAT_ON.test(state)`.
 - Calls `os.userInfo()` (as `user`).
 - Returns `null` if `!fs.existsSync(path.join(LINGER_DIR, user.username))`.
-- Computes `runtime` as `process.env.XDG_RUNTIME_DIR || `/run/user/${user.uid}``.
+- Sets `runtime` to `process.env.XDG_RUNTIME_DIR || `/run/user/${user.uid}``.
 - Returns `fs.existsSync(path.join(runtime, "systemd", "private")) || fs.existsSync(path.join(runtim…`.
 
 *Source: [box.ts:1074–1089](../../../../../packages/vibestack/src/remote/box.ts#L1074-L1089)*
@@ -1072,9 +1072,9 @@ Returns `selfInfo && Date.now() - selfInfo.at < SELF_INFO_MS ? selfInfo.stdout :
 
 Pure. The sandbox a stay-on command renews by name (`boat extend <id>`), if it names one.
 
-*Takes `stayOn: StayOn`; returns `string | undefined`.*
+*Takes `stayOn` (`StayOn`); returns `string | undefined`.*
 
-Computes `[command, verb, sandbox]` as `stayOn.argv`, then returns `sandbox` if `command` and `path.basename(command)` is "boat" and `verb` is "extend" and `sandbox` and `sandbox` is not "self" and `/^\w[\w-]*$/.test(sandbox)`.
+Sets `[command, verb, sandbox]` to `stayOn.argv`, then returns `sandbox` if `command` and `path.basename(command)` is "boat" and `verb` is "extend" and `sandbox` and `sandbox` is not "self" and `/^\w[\w-]*$/.test(sandbox)`.
 
 *Source: [box.ts:1099–1102](../../../../../packages/vibestack/src/remote/box.ts#L1099-L1102)*
 
@@ -1105,7 +1105,7 @@ Returns the result of `Math.floor(capacity() * BOX_SHARE)`.
 - Returns `scopes` if `scopes` is not null.
 - Calls `bootId()` (as `boot`).
 - Calls `ceiling()` — Most a single run may use, and all runs together: the rest stays for sshd and the agent. (as `limit`).
-- Computes `cacheFile` as `boot ? path.join(ROOT, `scoped-${boot}-${limit}`) : ""`.
+- Sets `cacheFile` to `path.join(ROOT, `scoped-${boot}-${limit}`)` when `boot`, otherwise `""`.
 - **If** `cacheFile`:
   - **Tries the following:**
     - Calls `fs.readFileSync(cacheFile, "utf8").trim()` (as `cached`).
@@ -1117,8 +1117,8 @@ Returns the result of `Math.floor(capacity() * BOX_SHARE)`.
 - **If** `cacheFile`:
   - **Tries the following:**
     - Calls `fs.mkdirSync(ROOT, { recursive: true })`.
-    - **For const name of fs.readdirSync(ROOT):**
-      - If `name.startsWith("scoped-")` and `path.join(ROOT, name)` is not `cacheFile`, calls `fs.rmSync(path.join(ROOT, name), { force: true })`.
+    - **For each `name` in `fs.readdirSync(ROOT)`:**
+      - If `name` starts with `"scoped-"` and `path.join(ROOT, name)` is not `cacheFile`, calls `fs.rmSync(path.join(ROOT, name), { force: true })`.
     - Calls `fs.writeFileSync(cacheFile, scopes ? "1\n" : lingers ? `0:${Date.now()}\n` : "0\n")`.
     **On failure:** handles it with ``.
 - Returns `scopes`.
@@ -1127,7 +1127,7 @@ Returns the result of `Math.floor(capacity() * BOX_SHARE)`.
 
 ### `appendRunsLog(file, entry)`
 
-*Takes `file: string`.*
+*Takes `file` (`string`) and `entry`.*
 
 Returns the result of `appendJsonlRotated(file, entry, path.join(path.dirname(file), "runs-log.lock"))`.
 
@@ -1135,13 +1135,13 @@ Returns the result of `appendJsonlRotated(file, entry, path.join(path.dirname(fi
 
 ### `runBoxMaintenance(bare, currentRunId)`
 
-*Takes `bare: string`, `currentRunId: string`.*
+*Takes `bare` (`string`) and `currentRunId` (`string`).*
 
 - Calls `Date.now()` (as `now`).
 - **Tries the following:**
   - Calls `path.join(bare, ".vs-last-gc")` (as `gcStamp`).
   - Calls `fs.statSync(gcStamp, { throwIfNoEntry: false })` (as `gcStat`).
-  - Computes `refStat` as `gcStat ?? fs.statSync(path.join(bare, "config"), { throwIfNoEntry: false })`.
+  - Sets `refStat` to `gcStat ?? fs.statSync(path.join(bare, "config"), { throwIfNoEntry: false })`.
   - **If** `refStat` and `now - refStat.mtimeMs` exceeds `MAINTENANCE_INTERVAL_MS`:
     - Calls `fs.writeFileSync(gcStamp, `${now}\n`)`.
     - Calls `spawn("git", ["gc", "--prune=7.days.ago", "--quiet"], { cwd: bare, detached: true, stdi…`.
@@ -1156,19 +1156,19 @@ Returns the result of `appendJsonlRotated(file, entry, path.join(path.dirname(fi
   - Calls `path.join(ROOT, "agent")` (as `agentsDir`).
   - **If** `fs.existsSync(agentsDir)`:
     - Calls `path.basename(import.meta.dirname)` (as `currentAgent`).
-    - **For const entry of fs.readdirSync(agentsDir, { withFileTypes: true }):**
-      - If `entry.name` is `currentAgent`, reads `continue;`.
+    - **For each `entry` in `fs.readdirSync(agentsDir, { withFileTypes: true })`:**
+      - If `entry.name` is `currentAgent`, skips to the next iteration.
       - Calls `path.join(agentsDir, entry.name)` (as `full`).
       - Calls `fs.lstatSync(full, { throwIfNoEntry: false })` (as `stat`).
       - If `stat` and `now - stat.mtimeMs` exceeds `AGENT_RETENTION_MS`, calls `fs.rmSync(full, { recursive: true, force: true })`.
   - Calls `runsDir()` (as `rDir`).
-  - Computes `liveRuns` as `new Set<string>([currentRunId])`.
+  - Sets `liveRuns` to `new Set<string>([currentRunId])`.
   - **If** `fs.existsSync(rDir)`:
     - Calls `fs.readdirSync(rDir)` (as `entries`).
-    - **For const name of entries:**
-      - If `!name.endsWith(".sock")`, reads `continue;`.
+    - **For each `name` in `entries`:**
+      - If `name` does not end with `".sock"`, skips to the next iteration.
       - Calls `name.slice(0, -5)` (as `id`).
-      - If `id` is `currentRunId`, reads `continue;`.
+      - If `id` is `currentRunId`, skips to the next iteration.
       - Calls `path.join(rDir, name)` (as `full`).
       - Awaits `connectTo(full)` (as `probe`).
       - **If** `probe`:
@@ -1177,21 +1177,21 @@ Returns the result of `appendJsonlRotated(file, entry, path.join(path.dirname(fi
       - **Otherwise:**
         - Calls `fs.lstatSync(full, { throwIfNoEntry: false })` (as `stat`).
         - If `stat` and `now - stat.mtimeMs` exceeds `ORPHAN_RUN_AGE_MS`, calls `fs.rmSync(full, { force: true })`.
-    - **For const name of entries:**
-      - If `!name.endsWith(".log")`, reads `continue;`.
+    - **For each `name` in `entries`:**
+      - If `name` does not end with `".log"`, skips to the next iteration.
       - Calls `name.slice(0, -4)` (as `id`).
-      - If `liveRuns` already contains `id`, reads `continue;`.
+      - If `liveRuns` already contains `id`, skips to the next iteration.
       - Calls `path.join(rDir, name)` (as `full`).
       - Calls `fs.lstatSync(full, { throwIfNoEntry: false })` (as `stat`).
       - If `stat` and `now - stat.mtimeMs` exceeds `ORPHAN_RUN_AGE_MS`, calls `fs.rmSync(full, { force: true })`.
   - Calls `path.join(ROOT, "state")` (as `statesDir`).
   - **If** `fs.existsSync(statesDir)`:
-    - **For const wtEntry of fs.readdirSync(statesDir, { withFileTypes: true }):**
-      - If `!wtEntry.isDirectory()`, reads `continue;`.
+    - **For each `wtEntry` in `fs.readdirSync(statesDir, { withFileTypes: true })`:**
+      - If `!wtEntry.isDirectory()`, skips to the next iteration.
       - Calls `path.join(statesDir, wtEntry.name)` (as `wtState`).
-      - **For const name of fs.readdirSync(wtState):**
+      - **For each `name` in `fs.readdirSync(wtState)`:**
         - Calls `name.match(/^run-(.+)\.(?:peak|swap|events|cg)$/)` (as `match`).
-        - If `match` is missing or false or `liveRuns` already contains `match[1]!`, reads `continue;`.
+        - If `match` is missing or false or `liveRuns` already contains `match[1]!`, skips to the next iteration.
         - Calls `path.join(wtState, name)` (as `full`).
         - Calls `fs.lstatSync(full, { throwIfNoEntry: false })` (as `stat`).
         - If `stat` and `now - stat.mtimeMs` exceeds `ORPHAN_RUN_AGE_MS`, calls `fs.rmSync(full, { force: true })`.
@@ -1211,7 +1211,7 @@ Returns if `readTrimmed("/sys/module/zswap/parameters/enabled")` is "Y" or `!fs.
 
 OOMPolicy=continue keeps systemd from SIGTERMing the rest of the scope when the kernel kills a process.
 
-*Takes `limit: number`, `argv: readonly string[]`, `unit: string`; returns `string[]`.*
+*Takes `limit` (`number`), `argv` (`readonly string[]`), and optional `unit` (`string`); returns `string[]`.*
 
 Calls `keepZswap()` — Turns zswap on again where bootstrap set it up and the box came up without it. Boat boxes resumed from a stop came up with zswap off though systemd-tmpfiles-setup had run, and their runs past a limit were killed rather than compressed, calls `spawnSync("systemctl", ["--user", "set-property", "--runtime", SLICE, `MemoryMax=${ceil…`, updates `supportsLiteralScopeArgs ??= spawnSync("systemd-run", ["--help"], { encoding: "utf8", ti…`, and returns `[ "systemd-run", "--user", "--scope", "--quiet", "--collect", `--slice=${SLICE}`, ...(sup…`.
 
@@ -1221,7 +1221,7 @@ Calls `keepZswap()` — Turns zswap on again where bootstrap set it up and the b
 
 Keeps `current` and the newest refs under a prefix, `keep` in all: ref names lead with their run's time, and snapshot commits all share one date.
 
-*Takes `bare: string`, `prefix: string`, `keep: number`, `current: string`.*
+*Takes `bare` (`string`), `prefix` (`string`), `keep` (`number`), and `current` (`string`).*
 
 Calls `(await git(bare, ["for-each-ref", "--sort=-refname", "--format=%(refname)", prefix])).t…` (as `refs`), calls `refs.slice(keep - 1)` (as `obsolete`), returns if `obsolete.length` is missing or false, and awaits `git(bare, ["update-ref", "--stdin"], { input: obsolete.map((ref) => `delete ${ref}\n`).…`.
 
@@ -1231,11 +1231,11 @@ Calls `(await git(bare, ["for-each-ref", "--sort=-refname", "--format=%(refname)
 
 What a run uses of the machine's shared cache. `turbo`: the credentials for every turbo run on the box, not only the ones vibestack's task runner wraps (`turbo run dev` directly), when any turbo.json in the worktree names the same cache; the box token, when the machine has one, so box artifacts stay in the box namespace. `packs`: the shared spec results the client granted. A box token the cache worker turns away (asked once per run) is one line and neither, so nothing fails against it all run long.
 
-*Takes `run: RunRequest`, `wt: string`; asynchronously returns `Promise<{ turbo: NodeJS.ProcessEnv; packs: PackRemote | null; }>`.*
+*Takes `run` (`RunRequest`) and `wt` (`string`); asynchronously returns `Promise<{ turbo: NodeJS.ProcessEnv; packs: PackRemote | null; }>`.*
 
 - Calls `turboCache(wt, HOME)` (as `turbo`).
-- Computes `box` as `run.packs ?? (turbo?.role === "box" ? turbo : null)`.
-- Computes `off` as `box !== null && await refused(box)`.
+- Sets `box` to `run.packs ?? (turbo?.role === "box" ? turbo : null)`.
+- Sets `off` to `box !== null && await refused(box)`.
 - If `off`, calls `say(`[remote] the shared cache at ${box.apiUrl} does not accept this machine's boxToken…`.
 - Returns `{ turbo: turbo && !(off && turbo.role === "box") ? { TURBO_API: turbo.apiUrl, TURBO_TOKEN…`.
 
@@ -1245,12 +1245,12 @@ What a run uses of the machine's shared cache. `turbo`: the credentials for ever
 
 Why a command cannot start (missing directory or program), checked before spawning, so a scope wrapper's shell cannot turn it into an ordinary exit.
 
-*Takes `program: string`, `cwd: string`, `searchPath: string`.*
+*Takes `program` (`string`), `cwd` (`string`), and `searchPath` (`string`).*
 
-- Computes `missing` as `(message: string) => Object.assign(new Error(message), { code: "ENOENT" })`.
+- Sets `missing` to `(message: string) => Object.assign(new Error(message), { code: "ENOENT" })`.
 - If `!fs.statSync(cwd, { throwIfNoEntry: false })?.isDirectory()`, returns the result of `missing(`no directory ${cwd}`)`.
-- Computes `candidates` as `program.includes("/") ? [path.resolve(cwd, program)] : searchPath.split(":").filter…`.
-- Computes `runnable` as `(file: string) => { try { fs.accessSync(file, fs.constants.X_OK); return fs.statSyn…`.
+- Sets `candidates` to `[path.resolve(cwd, program)]` when `program.includes("/")`, otherwise `searchPath.split(":").filter…`.
+- Sets `runnable` to `(file: string) => { try { fs.accessSync(file, fs.constants.X_OK); return fs.statSyn…`.
 - Returns `candidates.some(runnable) ? null : missing(`${program}: command not found`)`.
 
 *Source: [box.ts:1290–1298](../../../../../packages/vibestack/src/remote/box.ts#L1290-L1298)*
@@ -1261,7 +1261,7 @@ The box's own Chrome for Bombadil (CHROME), when the box ships one: on boat sand
 
 *Returns `NodeJS.ProcessEnv`.*
 
-Returns `{}` if `process.env.CHROME`, calls `["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => fs.existsSyn…` (as `chrome`), and returns `chrome ? { CHROME: chrome } : {}`.
+Returns `{}` if `process.env.CHROME`, finds the matching item in `["/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"]` ((file) => fs.existsSync(file)) (as `chrome`), and returns `chrome ? { CHROME: chrome } : {}`.
 
 *Source: [box.ts:1305–1309](../../../../../packages/vibestack/src/remote/box.ts#L1305-L1309)*
 
@@ -1269,7 +1269,7 @@ Returns `{}` if `process.env.CHROME`, calls `["/usr/bin/google-chrome", "/usr/bi
 
 ------------------------------------------------------------- lazy outputs
 
-*Takes `bytes: number`; returns `string`.*
+*Takes `bytes` (`number`); returns `string`.*
 
 Returns `bytes >= 1024 ** 3 ? `${gb(bytes)} GB` : bytes >= 1024 ** 2 ? `${(bytes / 1024 ** 2).toFi…`.
 
@@ -1277,7 +1277,7 @@ Returns `bytes >= 1024 ** 3 ? `${gb(bytes)} GB` : bytes >= 1024 ** 2 ? `${(bytes
 
 ### `bytesOf(wt, files)`
 
-*Takes `wt: string`, `files: readonly PathDelta[]`; returns `number`.*
+*Takes `wt` (`string`) and `files` (`readonly PathDelta[]`); returns `number`.*
 
 Returns the result of `files.reduce((sum, file) => sum + (fs.lstatSync(path.join(wt, file.path), { throwIfNoEn…`.
 
@@ -1287,15 +1287,15 @@ Returns the result of `files.reduce((sum, file) => sum + (fs.lstatSync(path.join
 
 Says in one line what a run left on the box (`left`: the lazy outputs that differ from what the laptop holds) and how to get it, when that changed since the worktree's last run said so.
 
-*Takes `needs: Requirements`, `bare: string`, `wt: string`, `stateDir: string`, `left: readonly PathDelta[]`.*
+*Takes `needs` (`Requirements`), `bare` (`string`), `wt` (`string`), `stateDir` (`string`), and `left` (`readonly PathDelta[]`).*
 
 - Calls `left.filter((file) => file.target !== null)` (as `stayed`).
 - Calls `path.join(stateDir, "stayed")` (as `mark`).
-- Computes `now` as `stayed.length ? (await git(bare, ["hash-object", "--stdin"], { input: stayed.map((f…`.
+- Sets `now` to `stayed.length ? (await git(bare, ["hash-object", "--stdin"], { input: stayed.map((f…`.
 - Returns if `now` is `fs.readFileSync(mark, { encoding: "utf8", flag: "a+" })`.
 - Calls `fs.writeFileSync(mark, now)`.
 - Returns if `stayed.length` is missing or false.
-- Computes `globs` as `new Set(stayed.map((file) => needs.lazyOutputs.find((glob) => path.matchesGlob(file…`.
+- Sets `globs` to `new Set(stayed.map((file) => needs.lazyOutputs.find((glob) => path.matchesGlob(file…`.
 - Calls `say(`[remote] ${stayed.length} file${stayed.length === 1 ? "" : "s"} (${size(bytesOf(wt…`.
 
 *Source: [box.ts:1320–1329](../../../../../packages/vibestack/src/remote/box.ts#L1320-L1329)*
@@ -1304,13 +1304,13 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 
 `box.ts pull <repoKey> <worktreeKey>`, with `{ globs, needs }` on stdin: commits the lazy outputs the worktree holds now (those matching `globs`, when there are any) on an empty commit and prints the pair for the client to fetch.
 
-*Takes `repoKey: string`, `key: string`.*
+*Takes `repoKey` (`string`) and `key` (`string`).*
 
 - Calls `JSON.parse(fs.readFileSync(0, "utf8"))` (as `{ globs, needs }`).
 - Calls `path.join(ROOT, "repos", `${repoKey}.git`)` (as `bare`).
 - Calls `path.join(ROOT, "state", key)` (as `stateDir`).
 - Calls `path.join(stateDir, "owned")` (as `owned`).
-- Computes `wt` as `fs.existsSync(owned) ? fs.readFileSync(owned, "utf8") : ""`.
+- Sets `wt` to `fs.readFileSync(owned, "utf8")` when `fs.existsSync(owned)`, otherwise `""`.
 - **If** `wt` is missing or false or `!fs.existsSync(path.join(wt, ".git"))`:
   - Calls `process.stdout.write(JSON.stringify({ files: 0 }) + "\n")`.
   - Returns.
@@ -1320,14 +1320,14 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 
 ### `attachStreamCoalescer(session, child)`
 
-*Takes `session: Session`, `child: ChildProcess`; returns `() => void`.*
+*Takes `session` (`Session`) and `child` (`ChildProcess`); returns `() => void`.*
 
-- Computes `closed` as `false`.
-- Computes `pendingOut` as `{ out: { chunks: [], bytes: 0, timer: null }, err: { chunks: [], bytes: 0, timer: n…`.
-- Computes `flushStream` as `(stream: "out" | "err") => { const buf = pendingOut[stream]; if (buf.timer) { clear…`.
-- Computes `enqueueStream` as `(stream: "out" | "err", chunk: Buffer) => { if (closed) return; const buf = pending…`.
-- Computes `onOut` as `(chunk: Buffer) => enqueueStream("out", chunk)`.
-- Computes `onErr` as `(chunk: Buffer) => enqueueStream("err", chunk)`.
+- Sets `closed` to `false`.
+- Sets `pendingOut` to `{ out: { chunks: [], bytes: 0, timer: null }, err: { chunks: [], bytes: 0, timer: n…`.
+- Sets `flushStream` to `(stream: "out" | "err") => { const buf = pendingOut[stream]; if (buf.timer) { clear…`.
+- Sets `enqueueStream` to `(stream: "out" | "err", chunk: Buffer) => { if (closed) return; const buf = pending…`.
+- Sets `onOut` to `(chunk: Buffer) => enqueueStream("out", chunk)`.
+- Sets `onErr` to `(chunk: Buffer) => enqueueStream("err", chunk)`.
 - Calls `child.stdout!.on("data", onOut)`.
 - Calls `child.stderr!.on("data", onErr)`.
 - Calls `child.stdout!.off("data", onOut)`.
@@ -1342,24 +1342,24 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 
 ------------------------------------------------------------- serve
 
-*Takes `session: Session`.*
+*Takes `session` (`Session`).*
 
 - Awaits `session.firstRun()` (as `run`).
 - Returns if `run` is missing or false.
 - Throws `Error` (`"invalid repository key"`) if `!NAME.test(run.repoKey)` or `!NAME.test(run.key)`.
-- Computes `{ runId }` as `session`.
+- Sets `{ runId }` to `session`.
 - Calls `path.join(ROOT, "repos", `${run.repoKey}.git`)` (as `bare`).
 - Calls `path.join(ROOT, "state", run.key)` (as `stateDir`).
 - Calls `fs.mkdirSync(stateDir, { recursive: true })`.
 - Calls `Date.now()` (as `began`).
 - Calls `Math.min(run.needs.memoryBytes, ceiling())` (as `limit`).
-- Computes `record` as `(outcome: Outcome, exitCode: number, extra: Partial<RunRecord> = {}): RunRecord => …`.
-- Computes `stop` as `() => send({ t: "exit", record: record("cancelled", 130) })`.
-- Computes `down` as `() => { const why = shuttingDown(); if (why) session.down(why); return why !== null…`.
+- Sets `record` to `(outcome: Outcome, exitCode: number, extra: Partial<RunRecord> = {}): RunRecord => …`.
+- Sets `stop` to `() => send({ t: "exit", record: record("cancelled", 130) })`.
+- Sets `down` to `() => { const why = shuttingDown(); if (why) session.down(why); return why !== null…`.
 - Returns if `down()`.
-- Computes `awaited` as `null`.
-- Computes `live` as `null`.
-- Computes `applyLive` as `() => undefined`.
+- Sets `awaited` to `null`.
+- Sets `live` to `null`.
+- Sets `applyLive` to `() => undefined`.
 - Updates `session.onPushed = (state, ref) => { if (awaited?.state === state) { awaited.r…`.
 - If `run.stayOn`, awaits `restored({ cli: run.stayOn.argv[0]!, say, stop: session.whenCancelled, known: freshSelf…`.
 - If `session.cancelled`, returns the result of `stop()`.
@@ -1368,7 +1368,7 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 - If `session.cancelled`, returns the result of `stop()`.
 - If `run.upstream` is not null and `hasCommit(bare, run.upstream)`, awaits `git(bare, ["update-ref", `refs/vs/${run.key}/upstream`, run.upstream])`.
 - **If** `!hasCommit(bare, run.state)`:
-  - Computes `arrived` as `new Promise<void>((resolve) => { awaited = { state: run.state, resolve }; })`.
+  - Sets `arrived` to `new Promise<void>((resolve) => { awaited = { state: run.state, resolve }; })`.
   - Updates `session.needsClient = true`.
   - Calls `send({ t: "need", state: run.state, repo: `~/.vibestack/repos/${run.repoKey}.git` })`.
   - Races `[arrived, session.whenCancelled]` and takes the first to finish.
@@ -1376,16 +1376,16 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
   - If `session.cancelled`, returns the result of `stop()`.
   - Throws `Error` if `!hasCommit(bare, run.state)`.
 - Calls `worktreeDir(run, stateDir)` — The laptop's path when the box can host it, so error output names real local files. A directory the agent did not create is never taken over. (as `wt`).
-- Computes `current` as `run.state`.
-- Computes `starting` as `{ key: run.key, cwd: run.cwd, script: run.script, argv: run.argv, tree: run.tree, k…`.
-- Computes `startedAgo` as `(older: { readonly startedAt: number }) => `started ${minutes(Date.now() - older.st…`.
-- Computes `moveTo` as `(state: Sha) => withLock(stateDir, async () => { await materialize(run, bare, wt, s…`.
+- Sets `current` to `run.state`.
+- Sets `starting` to `{ key: run.key, cwd: run.cwd, script: run.script, argv: run.argv, tree: run.tree, k…`.
+- Sets `startedAgo` to `(older: { readonly startedAt: number }) => `started ${minutes(Date.now() - older.st…`.
+- Sets `moveTo` to `(state: Sha) => withLock(stateDir, async () => { await materialize(run, bare, wt, s…`.
 - Awaits `moveTo(current)`.
 - Calls `send({ t: "synced", state: current })`.
 - Races `[session.confirmed, session.whenCancelled]` and takes the first to finish.
 - If `session.cancelled`, returns the result of `stop()`.
 - Calls `superseded(runId, starting).filter((older) => stopJob(older.runId, "superseded"))` (as `replaced`).
-- **For const older of replaced:**
+- **For each `older` in `replaced`:**
   - Calls `say(`[remote] replaced run ${older.runId} (${startedAgo(older)})\n`)`.
 - **For const deadline = Date.now() +…; Date.now() < deadline && !ses…; :**
   - Awaits `sleep(200)`.
@@ -1397,27 +1397,27 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 - Runs `sharedCache(run, wt)` and `ensureNode(run.needs.node)` concurrently (as `[shared, nodeBin]`).
 - If `session.cancelled`, returns the result of `stop()`.
 - Calls `depotEnv({ depot, repoKey: run.repoKey, nodeBin, path: PATH, turboLinked })` (as `tools`).
-- Computes `compileCache` as `process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache")`.
-- Computes `env` as `{ ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...shared.turbo, ...s…`.
+- Sets `compileCache` to `process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache")`.
+- Sets `env` to `{ ...process.env, NODE_COMPILE_CACHE: compileCache, ...tools, ...shared.turbo, ...s…`.
 - Awaits `pullPool({ depot, repoKey: run.repoKey, node: run.needs.node, packs: shared.packs }, se…` (as `initial`).
 - If `session.cancelled`, returns the result of `stop()`.
 - Calls `seedPool(depotPaths(depot, run.repoKey).pool, wt, depot.store)` (as `seeded`).
-- Computes `setupEnv` as `{ ...env, CI: env.CI ?? "true" }`.
+- Sets `setupEnv` to `{ ...env, CI: env.CI ?? "true" }`.
 - Calls `Math.max(limit, Math.min(ceiling(), run.needs.setupMemoryBytes ?? limit))` (as `setupLimit`).
 - Calls `sliceOomKills()` — Processes the kernel has killed for memory in the slice every run's scope sits in; 0 where there is no slice. (as `killedBefore`).
 - Awaits `prepare({ run, worktree: wt, stateDir, depot, boot: bootId(), say, stopped: () => sessi…` (as `unprepared`).
 - If `session.cancelled`, returns the result of `stop()`.
 - **If** `unprepared`:
   - Returns if `down()`.
-  - Computes `outOfMemory` as `sliceOomKills() > killedBefore`.
-  - Computes `crowded` as `heldBy(liveReservations().filter((r) => r.runId !== runId), false) + setupLimit > c…`.
+  - Sets `outOfMemory` to `sliceOomKills() > killedBefore`.
+  - Sets `crowded` to `heldBy(liveReservations().filter((r) => r.runId !== runId), false) + setupLimit > c…`.
   - Calls `say(outOfMemory ? crowded ? `[remote] ${unprepared.phase} ran out of memory (exit ${unp…`.
   - Calls `send({ t: "exit", record: record("failed", unprepared.code) })`.
   - Returns.
-- Computes `setupMs` as `Date.now() - began`.
+- Sets `setupMs` to `Date.now() - began`.
 - Calls `Math.min(limit, run.needs.watch ? WATCH_RESERVATION : run.needs.reserveBytes)` (as `wanted`).
 - Awaits `admit(session, runId, { pid: process.pid, boot: bootId(), bytes: wanted, worktree: run.…` — Waits its turn, until what the live runs take (each its reservation or what it holds, whichever is more) plus this reservation, and that of the run that has waited longest, fits. A run alone with none ahead of it always starts. After MEMORY_WAIT_MS a run starts anyway, limited to the room left (at least 1 GB), so it cannot push the runs already going out of memory. Resolves with the time waited and the limit the run starts with. (as `admission`).
-- Computes `{ waitedMs }` as `admission`.
+- Sets `{ waitedMs }` to `admission`.
 - Calls `Math.min(wanted, admission.limit)` (as `reserve`).
 - Updates `limit = Math.floor(spareLimit(admission.limit, ceiling(), heldBy(li…`.
 - Calls `path.join(reservations(), `${runId}.json`)` (as `reservationFile`).
@@ -1427,18 +1427,18 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 - **If** `down()`:
   - Calls `fs.rmSync(reservationFile, { force: true })`.
   - Returns.
-- Computes `scopeUnit` as `canScope() ? `vs-${runId}.scope` : null`.
-- Computes `scoped` as `scopeUnit !== null`.
+- Sets `scopeUnit` to ``vs-${runId}.scope`` when `canScope()`, otherwise `null`.
+- Sets `scoped` to `scopeUnit !== null`.
 - Calls `path.join(stateDir, `run-${runId}`)` (as `accounting`).
-- Computes `argv` as `scopeUnit ? inScope(limit, ["/bin/sh", "-c", SCOPE_WRAPPER, "vs-run", accounting, .…`.
+- Sets `argv` to `scopeUnit ? inScope(limit, ["/bin/sh", "-c", SCOPE_WRAPPER, "vs-run", accounting, .…`.
 - Calls `Date.now()` (as `startedRun`).
 - Throws `Error` if `run.cwd` is not "" and `!safePath(run.cwd)`.
 - Calls `path.resolve(wt, run.cwd)` (as `runCwd`).
 - Calls `path.resolve(wt)` (as `resolvedWt`).
-- Throws `Error` if `runCwd` is not `resolvedWt` and `!runCwd.startsWith(resolvedWt + path.sep)`.
+- Throws `Error` if `runCwd` is not `resolvedWt` and `runCwd` does not start with `resolvedWt + path.sep`.
 - Calls `cannotStart(run.argv[0]!, runCwd, env.PATH ?? "")` — Why a command cannot start (missing directory or program), checked before spawning, so a scope wrapper's shell cannot turn it into an ordinary exit. (as `missing`).
-- Computes `child` as `missing ? null : session.spawnTracked(argv[0]!, argv.slice(1), { cwd: runCwd, env, …`.
-- Computes `spawnError` as `missing ?? (child && await new Promise<NodeJS.ErrnoException | null>((resolve) => {…`.
+- Sets `child` to `null` when `missing`, otherwise `session.spawnTracked(argv[0]!, argv.slice(1), { cwd: runCwd, env, …`.
+- Sets `spawnError` to `missing ?? (child && await new Promise<NodeJS.ErrnoException | null>((resolve) => {…`.
 - **If** `child` is missing or false or `spawnError` or `child.pid` is missing or false:
   - Calls `fs.rmSync(reservationFile, { force: true })`.
   - Calls `say(`[remote] cannot run ${run.argv[0]} in ${run.cwd || "."}: ${spawnError?.message ?? …`.
@@ -1446,39 +1446,39 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
   - Awaits `appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...failed, scoped })`.
   - Calls `send({ t: "exit", record: failed })`.
   - Returns.
-- Computes `pgid` as `child.pid`.
+- Sets `pgid` to `child.pid`.
 - Calls `session.running()`.
 - Calls `writeAtomically(reservationFile, JSON.stringify({ pid: process.pid, group: pgid, boot: …`.
-- **For const name of session.pendingSignals.splice(0):**
+- **For each `name` in `session.pendingSignals.splice(0)`:**
   - Calls `killGroup(pgid, name)`.
 - Calls `attachStreamCoalescer(session, child)` (as `closeStreams`).
 - Calls `Promise.resolve()` (as `syncing`).
 - Updates `applyLive = () => { syncing = syncing.then(async () => { const next = l…`.
 - Calls `applyLive()`.
-- Computes `peak` as `0`.
-- Computes `open` as `new Set<number>()`.
-- Computes `cachedCgDir` as `""`.
-- Computes `polled` as `{ peak: 0, swapped: 0, oomKills: 0, limitHits: 0, maxHits: 0 }`.
-- Computes `crowded` as `false`.
-- Computes `swapNoted` as `false`.
-- Computes `sharesSlice` as `() => liveReservations().some((r) => r.runId !== runId && r.group !== undefined) ||…`.
-- Computes `noteSwap` as `(m: ScopeMemory) => { if (swapNoted || m.swapped === 0 || m.maxHits === 0) return; …`.
-- Computes `watchPorts` as `run.needs.watch`.
-- Computes `pollMs` as `watchPorts || !scoped ? 1000 : 3000`.
+- Sets `peak` to `0`.
+- Sets `open` to `new Set<number>()`.
+- Sets `cachedCgDir` to `""`.
+- Sets `polled` to `{ peak: 0, swapped: 0, oomKills: 0, limitHits: 0, maxHits: 0 }`.
+- Sets `crowded` to `false`.
+- Sets `swapNoted` to `false`.
+- Sets `sharesSlice` to `() => liveReservations().some((r) => r.runId !== runId && r.group !== undefined) ||…`.
+- Sets `noteSwap` to `(m: ScopeMemory) => { if (swapNoted || m.swapped === 0 || m.maxHits === 0) return; …`.
+- Sets `watchPorts` to `run.needs.watch`.
+- Sets `pollMs` to `1000` when `watchPorts` or `scoped` is missing or false, otherwise `3000`.
 - Calls `setInterval(() => { if (scoped && !cachedCgDir) cachedCgDir = readTrimmed(`${accounting…` (as `monitor`).
-- Computes `settled` as `() => undefined`.
+- Sets `settled` to `() => undefined`.
 - Calls `around({ depot, repoKey: run.repoKey, worktree: wt, node: run.needs.node, packs: shared…` (as `warming`).
-- Computes `[code, signal]` as `new Promise<[number | null, NodeJS.Signals | null]>((resolve) => { child.on("exit",…`.
+- Sets `[code, signal]` to `new Promise<[number | null, NodeJS.Signals | null]>((resolve) => { child.on("exit",…`.
 - Calls `closeStreams()`.
 - Calls `clearInterval(monitor)`.
-- Computes `cgDir` as `cachedCgDir || (scoped ? readTrimmed(`${accounting}.cg`) : "")`.
-- Computes `atExit` as `cgDir ? readScopeMemory(cgDir) : polled`.
+- Sets `cgDir` to `cachedCgDir || (scoped ? readTrimmed(`${accounting}.cg`) : "")`.
+- Sets `atExit` to `readScopeMemory(cgDir)` when `cgDir`, otherwise `polled`.
 - Calls `readAccounting(accounting)` (as `written`).
 - Calls `mostOf(written, polled, atExit)` — Each count at the most any of `seen` read. (as `measured`).
 - If `measured.oomKills` exceeds `polled.oomKills` and `measured.limitHits` is `0` and `sharesSlice()`, updates `crowded = true`.
 - Calls `noteSwap(measured)`.
 - **If** `scopeUnit`:
-  - Computes `failure` as `new Promise<Error | null>((resolve) => { execFile("systemctl", ["--user", "stop", s…`.
+  - Sets `failure` to `new Promise<Error | null>((resolve) => { execFile("systemctl", ["--user", "stop", s…`.
   - If `failure` and `cgDir` and `/^populated 1$/m.test(readText(path.join(cgDir, "cgroup.events")))`, calls `say(`[remote] could not stop ${scopeUnit}: ${failure.message.trim()}\n`)`.
 - **For let tries = 0; tries < 30 && members(pgid).s…; tries++:**
   - Awaits `sleep(100)`.
@@ -1487,16 +1487,16 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 - Awaits `raiseLimits().catch(() => undefined)`.
 - Calls `settled()`.
 - Reads `syncing`.
-- Computes `warm` as `warming.report`.
-- Computes `exitCode` as `code ?? 128 + (signal ? os.constants.signals[signal] : 0)`.
+- Sets `warm` to `warming.report`.
+- Sets `exitCode` to `code ?? 128 + (signal ? os.constants.signals[signal] : 0)`.
 - Returns if `scoped` and `exitCode` is not `0` and `session.cancelled` is missing or false and `Date.now() - startedRun` is below `SCOPE_FAILS_MS` and `down()`.
-- Computes `outcome` as `session.cancelled ? "cancelled" : measured.oomKills > 0 || (!scoped && exitCode ===…`.
+- Sets `outcome` to `"cancelled"` when `session.cancelled`, otherwise `measured.oomKills > 0 || (!scoped && exitCode ===…`.
 - Awaits `withLock(stateDir, async () => { const result = await snapshot({ worktree: wt, indexFil…` — Locks `<dir>/lock` for one machine's processes..
 - Calls `record(outcome, outcome === "cancelled" ? 130 : exitCode, { waitedMs, setupMs, duration…` (as `final`).
 - Awaits `appendRunsLog(path.join(ROOT, "runs.jsonl"), { ...final, scoped })`.
 - Awaits `runBoxMaintenance(bare, runId)`.
 - Calls `send({ t: "exit", record: final })`.
-- Computes `alone` as `() => fs.readdirSync(runsDir()).every((name) => name === runId || !isLive(name, rea…`.
+- Sets `alone` to `() => fs.readdirSync(runsDir()).every((name) => name === runId || !isLive(name, rea…`.
 - Updates `lingering = Promise.allSettled([warming.shared, upkeep({ depot, repoKey…`.
 
 *Source: [box.ts:1397–1677](../../../../../packages/vibestack/src/remote/box.ts#L1397-L1677)*
@@ -1507,8 +1507,8 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 
 - Calls `processes()` — Every process by pid. (as `table`).
 - Calls `liveReservations().map((r) => ({ worktree: r.worktree, argv: r.argv, reservedBytes: r.b…` (as `runs`).
-- Computes `available` as `Number(fs.readFileSync("/proc/meminfo", "utf8").match(/MemAvailable:\s+(\d+)/)?.[1]…`.
-- Computes `diskFree` as `0`.
+- Sets `available` to `Number(fs.readFileSync("/proc/meminfo", "utf8").match(/MemAvailable:\s+(\d+)/)?.[1]…`.
+- Sets `diskFree` to `0`.
 - **Tries the following:**
   - Calls `fs.statfsSync(HOME)` (as `s`).
   - Updates `diskFree = s.bavail * s.bsize`.
@@ -1519,7 +1519,7 @@ Says in one line what a run left on the box (`left`: the lazy outputs that diffe
 
 ### `socketOf(runId)`
 
-*Takes `runId: string`.*
+*Takes `runId` (`string`).*
 
 Returns the result of `path.join(runsDir(), `${runId}.sock`)`.
 
@@ -1527,7 +1527,7 @@ Returns the result of `path.join(runsDir(), `${runId}.sock`)`.
 
 ### `logOf(runId)`
 
-*Takes `runId: string`.*
+*Takes `runId` (`string`).*
 
 Returns the result of `path.join(runsDir(), `${runId}.log`)`.
 
@@ -1535,7 +1535,7 @@ Returns the result of `path.join(runsDir(), `${runId}.log`)`.
 
 ### `connectTo(file)`
 
-*Takes `file: string`; returns `Promise<any>`.*
+*Takes `file` (`string`); returns `Promise<any>`.*
 
 Returns `new Promise<net.Socket | null>((resolve) => { const socket = net.connect(file); socket.on…`.
 
@@ -1545,10 +1545,10 @@ Returns `new Promise<net.Socket | null>((resolve) => { const socket = net.connec
 
 Listens on the run's socket; false when a live owner already holds it.
 
-*Takes `server: net.Server`, `file: string`; asynchronously returns `Promise<boolean>`.*
+*Takes `server` (`net.Server`) and `file` (`string`); asynchronously returns `Promise<boolean>`.*
 
 - **For let tries = 0; tries < 2; tries++:**
-  - Computes `error` as `new Promise<NodeJS.ErrnoException | null>((resolve) => { server.once("error", resol…`.
+  - Sets `error` to `new Promise<NodeJS.ErrnoException | null>((resolve) => { server.once("error", resol…`.
   - Returns `true` if `error` is missing or false.
   - Throws `error` if `error.code` is not "EADDRINUSE".
   - Awaits `connectTo(file)` (as `probe`).
@@ -1564,17 +1564,17 @@ Listens on the run's socket; false when a live owner already holds it.
 
 `box.ts own <runId>`: owns one job from start to release, detached from every ssh link and client.
 
-*Takes `runId: string`.*
+*Takes `runId` (`string`).*
 
 - Calls `fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 })`.
-- Computes `session` as `null`.
+- Sets `session` to `null`.
 - Calls `net.createServer({ allowHalfOpen: true }, (socket) => { if (session) session.attach(soc…` (as `server`).
 - **If** `!await listen(server, socketOf(runId))`:
   - Calls `flushCompileCache()`.
   - Calls `process.exit(0)`.
-- Computes `job` as `new Session(runId)`.
+- Sets `job` to `new Session(runId)`.
 - Updates `session = active = job`.
-- Computes `crashing` as `false`.
+- Sets `crashing` to `false`.
 - Calls `process.on("uncaughtException", (error) => { if (crashing) return; crashing = true; job…`.
 - Calls `process.on("SIGUSR2", () => { const why = stopWhy(runId); if (why === "moved") job.move…`.
 - Calls `sweepJobs()`.
@@ -1605,10 +1605,10 @@ Listens on the run's socket; false when a live owner already holds it.
 
 The job a fresh start runs as: the live or uncollected job with the same key when there is one, else `runId`, claimed for the key so that two starts at once make one job. Null: start `runId`'s owner.
 
-*Takes `runId: string`, `job: JobKey | null`; returns `string | null`.*
+*Takes `runId` (`string`) and `job` (`JobKey | null`); returns `string | null`.*
 
 - **For ; ; :**
-  - Computes `found` as `job && findJob(job)`.
+  - Sets `found` to `job && findJob(job)`.
   - Returns `found.runId` if `found`.
   - Calls `writeJob(runId, { s: "live", startedAt: Date.now(), pid: process.pid, boot: bootId(), p…`.
   - Returns `null` if `job` is missing or false or `claimJob(job, runId)`.
@@ -1620,12 +1620,12 @@ The job a fresh start runs as: the live or uncollected job with the same key whe
 
 Serves a finished job whose owner has left, from its journal: the client gets what it missed, then says bye (the job is forgotten once no other client that followed it may come back for it) or leaves.
 
-*Takes `runId: string`, `startedAt: number`, `info: JobInfo`.*
+*Takes `runId` (`string`), `startedAt` (`number`), and `info` (`JobInfo`).*
 
 - Calls `openJournal(jobDir(runId))` (as `journal`).
-- Computes `heard` as `0`.
-- Computes `finishing` as `false`.
-- Computes `out` as `(line: string) => process.stdout.write(line)`.
+- Sets `heard` to `0`.
+- Sets `finishing` to `false`.
+- Sets `out` to `(line: string) => process.stdout.write(line)`.
 - Calls `process.stdout.on("error", () => process.exit(0))`.
 - Calls `process.stdin.on("end", () => { if (!finishing) process.exit(0); })`.
 - Calls `process.stdin.on("data", lineReader((line) => { let message: ReturnType<typeof decodeTo…`.
@@ -1636,21 +1636,21 @@ Serves a finished job whose owner has left, from its journal: the client gets wh
 
 `box.ts run <runId> [new [jobKey]]`: what each ssh link runs. Relays bytes between its stdio and the job's owner. `new` starts the job, or joins the live or uncollected job with the same key; a finished job whose owner has left is served from its journal.
 
-*Takes `requested: string`, `fresh: boolean`, `key: JobKey | null`.*
+*Takes `requested` (`string`), `fresh` (`boolean`), and `key` (`JobKey | null`).*
 
 - Calls `shuttingDown()` (as `down`).
 - **If** `down`:
   - Calls `process.stdout.write(encode({ t: "down", detail: down }), () => process.exit(0))`.
   - Returns.
-- Computes `found` as `fresh ? join(requested, key) : requested`.
-- Computes `runId` as `found ?? requested`.
+- Sets `found` to `join(requested, key)` when `fresh`, otherwise `requested`.
+- Sets `runId` to `found ?? requested`.
 - Awaits `connectTo(socketOf(runId))` (as `socket`).
-- Computes `exited` as `false`.
+- Sets `exited` to `false`.
 - **If** `socket` is missing or false and `found` is null:
   - Calls `fs.mkdirSync(runsDir(), { recursive: true, mode: 0o700 })`.
   - Calls `fs.openSync(logOf(runId), "a")` (as `log`).
-  - Computes `compileCache` as `process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache")`.
-  - Computes `owner` as `undefined`.
+  - Sets `compileCache` to `process.env.NODE_COMPILE_CACHE || path.join(ROOT, "node-compile-cache")`.
+  - Sets `owner` to `undefined`.
   - **Runs with guaranteed cleanup:**
     - Updates `owner = spawn(process.execPath, [import.meta.filename, "own", runId…`.
     **Always afterwards:** calls `fs.closeSync(log)`.
@@ -1682,7 +1682,7 @@ Serves a finished job whose owner has left, from its journal: the client gets wh
 
 Prints what a one-shot command found as one JSON line; a failure is its message and exit 1.
 
-*Takes `result: Promise<unknown>`.*
+*Takes `result` (`Promise<unknown>`).*
 
 Returns the result of `result.then( (value) => { process.stdout.write(JSON.stringify(value) + "\n"); }, (error…`.
 
@@ -1692,7 +1692,7 @@ Returns the result of `result.then( (value) => { process.stdout.write(JSON.strin
 
 A one-shot command that writes what a snapshot or the next run keeps (adopt, seal): refused on a box that is shutting down, where it would be lost at the next resume, so the client wakes the box (or saves later) instead.
 
-*Takes `work: () => Promise<unknown>`.*
+*Takes `work` (`() => Promise<unknown>`).*
 
 Calls `shuttingDown()` (as `down`), then returns the result of `answer(down ? Promise.reject(new Error(down)) : work())` — Prints what a one-shot command found as one JSON line; a failure is its message and exit 1.
 

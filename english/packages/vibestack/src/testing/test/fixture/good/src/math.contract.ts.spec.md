@@ -6,7 +6,7 @@
 
 ### `clamp(n)`
 
-*Takes `n: number`; returns `number`.*
+*Takes `n` (`number`); returns `number`.*
 
 Returns the result of `Math.min(10, Math.max(0, n))`.
 
