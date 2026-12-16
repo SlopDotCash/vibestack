@@ -926,9 +926,9 @@ describe("emulate/bindings", () => {
       { ...maps, startCommand: "not executed", extra: "private" },
       { ...maps, service: "4over", port: 4341, baseUrlEnv: "DISCOVERY_URL" },
     ],
-    baseUrlAliases: { maps: ["PLACES_URL"] },
+    baseUrlAliases: { maps: ["PLACES_URL", "MAPS_ENDPOINT"] },
     baseUrlPaths: {
-      maps: { MAP_TILES_URL: "/tiles/{z}/{x}/{y}.png", MAP_STYLE_URL: "/style/" },
+      maps: { MAP_TILES_URL: "/tiles/{z}/{x}/{y}.png", MAP_STYLE_URL: "/style/", MAP_DATA_URL: "/data/atlas@latest/meta.json" },
       "4over": { PLACES_URL: "/venues", ROOT_API_BASE: "" },
     },
   } as const;
@@ -955,6 +955,7 @@ describe("emulate/bindings", () => {
       service: "maps", origin: "http://127.0.0.1:4340", healthUrl: "http://127.0.0.1:4340/health",
       environment: {
         MAPS_BASE_URL: "http://127.0.0.1:4340", PLACES_URL: "http://127.0.0.1:4340",
+        MAPS_ENDPOINT: "http://127.0.0.1:4340", MAP_DATA_URL: "http://127.0.0.1:4340/data/atlas@latest/meta.json",
         MAP_TILES_URL: "http://127.0.0.1:4340/tiles/{z}/{x}/{y}.png", MAP_STYLE_URL: "http://127.0.0.1:4340/style/",
       },
     });
@@ -994,12 +995,16 @@ describe("emulate/bindings", () => {
       { ...valid, baseUrlAliases: { maps: "PLACES_URL" } }, { ...valid, baseUrlAliases: { other: [] } },
       { ...valid, baseUrlPaths: { maps: [] } }, { ...valid, baseUrlPaths: { other: {} } },
       { ...valid, baseUrlAliases: { maps: ["MAPS_BASE_URL"] } },
+      { ...valid, baseUrlAliases: { maps: ["MAPS_ENDPOINT_TOKEN"] } },
+      { ...valid, baseUrlAliases: { maps: ["MAPS_ENDPOINT"] }, baseUrlPaths: { maps: { MAPS_ENDPOINT: "/v2" } } },
+      { ...valid, services: [{ ...maps, healthPath: "/health@latest" }] },
       { ...valid, baseUrlAliases: { maps: ["PLACES_URL", "PLACES_URL"] } },
       { ...catalog, baseUrlPaths: { maps: { PLACES_URL: "/changed" } } },
       ...[0, -1, 3.5, "8080", 65536].map((port) => ({ ...valid, services: [{ ...maps, port }] })),
       ...["PATH", "NODE_OPTIONS", "API_KEY", "API_URL\nINJECT_URL"].map((baseUrlEnv) => ({ ...valid, services: [{ ...maps, baseUrlEnv }] })),
     ]) expect(() => parseEmulatorLaunchCatalog(bad)).toThrow();
-    for (const path of ["//outside.invalid", "/../path", "/a/./health", "/a/../../path", "/%2f%2f", "/\\evil", "/?query", "/#hash", "/x\n", "http://outside.invalid"]) {
+    for (const path of ["//outside.invalid", "//user@outside.invalid", "/@outside.invalid", "/data/a@latest/../other",
+      "/../path", "/a/./health", "/a/../../path", "/%2f%2f", "/\\evil", "/?query", "/#hash", "/x\n", "http://outside.invalid"]) {
       expect(() => parseEmulatorLaunchCatalog({ ...valid, services: [{ ...maps, healthPath: path }] })).toThrow(/path/);
       expect(() => parseEmulatorLaunchCatalog({ ...valid, baseUrlPaths: { maps: { MAP_URL: path } } })).toThrow(/path/);
     }

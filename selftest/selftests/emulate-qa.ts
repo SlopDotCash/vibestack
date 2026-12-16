@@ -30,8 +30,8 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
         sendJson(res, 200, {
           version: 1,
           services: [{ service: "assistant", kind: "llm", port: 4371, baseUrlEnv: "ASSISTANT_ORIGIN", healthPath: "/health" }],
-          baseUrlAliases: { assistant: ["ASSISTANT_URL"] },
-          baseUrlPaths: { assistant: { CHAT_API_URL: "/v1" } },
+          baseUrlAliases: { assistant: ["ASSISTANT_URL", "HF_ENDPOINT"] },
+          baseUrlPaths: { assistant: { CHAT_API_URL: "/v1", MODEL_DATA_URL: "/models/demo@latest/index.json" } },
         });
         return;
       }
@@ -230,7 +230,10 @@ export async function verifyEmulateAndQaCli() {
     assert.equal(bindings.status, 0, bindings.stdout + bindings.stderr);
     assert.deepEqual(JSON.parse(bindings.stdout), {
       ok: true, service: "assistant", origin: liveStub.origin, healthUrl: liveStub.origin + "/health",
-      environment: { ASSISTANT_ORIGIN: liveStub.origin, ASSISTANT_URL: liveStub.origin, CHAT_API_URL: liveStub.origin + "/v1" },
+      environment: {
+        ASSISTANT_ORIGIN: liveStub.origin, ASSISTANT_URL: liveStub.origin, CHAT_API_URL: liveStub.origin + "/v1",
+        HF_ENDPOINT: liveStub.origin, MODEL_DATA_URL: liveStub.origin + "/models/demo@latest/index.json",
+      },
     });
     const remote = await runCli(root, ...bind, "--emulator-url", "https://outside.invalid");
     assert.equal(remote.status, 1, remote.stdout + remote.stderr);
