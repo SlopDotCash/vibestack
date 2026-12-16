@@ -173,7 +173,8 @@ export async function verifyEmulateAndQaCli() {
     const stopped = await runCli(root, "emulate", "stop", "openai", "--timeout", "3000", "--json");
     assert.equal(stopped.status, 0, stopped.stdout + stopped.stderr);
     assert.equal(JSON.parse(stopped.stdout).stopped[0].wasRunning, false);
-    const twins = await runCli(root, "emulate", "twins", "assistant", "--url", localEmulator.origin, "--run", "qa-1", "--json");
+    const options = { baseUrl: localEmulator.origin, site: "assistant" };
+    const twins = await runCli(root, "emulate", "twins", options.site, "--url", options.baseUrl, "--run", "qa-1", "--json");
     assert.equal(twins.status, 0, twins.stdout + twins.stderr);
     const discovery = JSON.parse(twins.stdout) as {
       sites: { url: string; actionsUrl: string; readOnly?: boolean; actions: string[]; search?: unknown }[];
@@ -183,7 +184,7 @@ export async function verifyEmulateAndQaCli() {
     assert.deepEqual(discovery.sites[0]?.actions, ["read"]);
     assert.equal(discovery.sites[0]?.url, `${localEmulator.origin}/assistant/?run=qa-1`);
     assert.equal(discovery.sites[0]?.actionsUrl, `${localEmulator.origin}/api/assistant/actions?run=qa-1`);
-    const tasks = (run: string) => runCli(root, "emulate", "twins", "--tasks", "--url", localEmulator.origin, "--run", run, "--json");
+    const tasks = (run: string) => runCli(root, "emulate", "twins", "--tasks", "--url", options.baseUrl, "--run", run, "--json");
     const practice = await tasks("qa-1");
     assert.equal(practice.status, 0, practice.stdout + practice.stderr);
     assert.deepEqual(JSON.parse(practice.stdout).tasks, [{
@@ -203,7 +204,6 @@ export async function verifyEmulateAndQaCli() {
     assert.equal(badRun.status, 1, badRun.stdout + badRun.stderr);
     assert.match(badRun.stdout, /Twin run/);
 
-    const options = { baseUrl: localEmulator.origin, site: "assistant" };
     const { routes } = await discoverWebsiteProviders({ ...options, run: "qa-1" });
     assert.deepEqual(routes[0]?.methods, ["GET /{id}"]);
     assert.equal(routes[0]?.readOnly, true);
