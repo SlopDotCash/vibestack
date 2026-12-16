@@ -23,13 +23,13 @@ Returns ``${name}-${c.made + 1}``.
 
 *Takes `frame` (`string`); returns `string | undefined`.*
 
-- Sets `dataLines` to `[]`.
-- **For each `line` in `frame.split(/\r?\n/)`:**
-  - If `line` starts with `":"`, skips to the next iteration.
-  - **If** `line` starts with `"data:"`:
-    - Calls `line.slice("data:".length)` (as `value`).
-    - Appends `value.startsWith(" ") ? value.slice(1) : value` to `dataLines`.
-- Returns `dataLines.length > 0 ? dataLines.join("\n") : undefined`.
+- Sets the data lines to an empty list.
+- Walks through each line in `frame.split(/\r?\n/)`:
+  - When `!(line.startsWith(":"))`:
+    - When the line starts with "data:":
+      - Calls `line.slice("data:".length)`.
+      - Appends `value.startsWith(" ") ? value.slice(1) : value` to the data lines.
+- Returns whether the data lines' length exceeds `0 ? dataLines.join("\n") : undefined`.
 
 *Source: [sync.vibe:35–45](../../../../../examples/fullstack/src/web/sync.vibe#L35-L45)*
 
@@ -37,57 +37,57 @@ Returns ``${name}-${c.made + 1}``.
 
 *Takes `base` (`string`), `name` (`string`), and optional `options` (`SyncOptions`); returns `Effect<{ changes: any; get: () => any; dispatch: (event: Event) => Effect<boolean, never, never>; edit(op: Op): Effect<void, never, never>; enqueue(op: Op): Effect<void, never, ne…`.*
 
-- Sets `retry` to `options?.retry ?? RETRY`.
-- Sets `responseTimeout` to `options?.responseTimeout ?? RESPONSE_TIMEOUT`.
-- Calls `HttpClient.mapRequest(HttpClient.filterStatusOk(try HttpClient.HttpClient), HttpClientR…` (as `client`).
-- Gets the `Machine` service (as `held`).
-- Runs `Semaphore.make(1)` (as `sending`).
-- Sets `needsFlush` to `false`.
-- Sets `get` to `() => held.get()`.
-- Sets `asked` to `<A, E>(answer: Effect.Effect<A, E, never>) => mapError(timeout(answer, responseTime…`.
+- Sets the retry to `options?.retry ?? RETRY`.
+- Sets the response timeout to `options?.responseTimeout ?? RESPONSE_TIMEOUT`.
+- Calls `HttpClient.mapRequest(HttpClient.filterStatusOk(try HttpClient.HttpClient), HttpClientR…`.
+- Obtains the `Machine` service.
+- Runs `Semaphore.make(1)`.
+- Sets the needs flush to false.
+- Sets the get to `() => held.get()`.
+- Sets the asked to `<A, E>(answer: Effect.Effect<A, E, never>) => mapError(timeout(answer, responseTime…`.
 - Helper **`dispatch(event)`:**
-  - Tries to call `held.send(event)` (as `sent`); if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
-  - Returns `sent !== undefined`.
+  - Tries to call `held.send(event)`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+  - Returns whether the sent is present.
 - Helper **`hear(type, said)`:**
-  - Fails with `NotAnEvent` (`{ input: said }`) if `said` is not an object or `said` is null.
+  - Fails with `NotAnEvent` (`{ input: said }`) if the said is not an object or the said is not set.
   - Tries to call `held.receive({ ...said, type })`; if that fails, runs `$gen(function* () { void error; { if (error is Rejected) { return undefined; } } return…`.
 - Helper **`send(p)`:**
-  - Sets `request` to `{ type: "request", client: name, seq: p.seq, op: p.op }`.
-  - Runs `( (yield* $run($try(client.execute( (yield* $run($try(HttpClientRequest.bodyJso…` (as `said`).
-  - Runs `Schema.decodeUnknownEffect(Verdict)(said)` (as `{ ok, seq }`).
-  - Fails with `NotAnEvent` (`{ input: said }`) if `seq` is not `request.seq`.
+  - Sets the request to `{ type: "request", client: name, seq: p.seq, op: p.op }`.
+  - Runs `( (yield* $run($try(client.execute( (yield* $run($try(HttpClientRequest.bodyJso…`.
+  - Runs `Schema.decodeUnknownEffect(Verdict)(said)`.
+  - Fails with `NotAnEvent` (`{ input: said }`) if the seq is not the request's seq.
   - Runs `hear(ok ? "receiveAck" : "receiveRefusal", said)`.
 - Helper **`refresh()`** — Runs `hear("receiveSnapshot", (yield* $run($try(( try client.get(snapshotRoute.path)).json))))`.
-- Sets `drain` to `()=> { return $gen(function* () { do { needsFlush = false while (true) { const { on…`.
-- Calls `Semaphore.withPermit(sending, drain)` (as `flush`).
-- Sets `flushIfIdle` to `()=> { return $gen(function* () { needsFlush = true ;(yield* $run($try(Semaphore.wi…`.
+- Sets the drain to `()=> { return $gen(function* () { do { needsFlush = false while (true) { const { on…`.
+- Calls `Semaphore.withPermit(sending, drain)`.
+- Sets the flush if idle to `()=> { return $gen(function* () { needsFlush = true ;(yield* $run($try(Semaphore.wi…`.
 - Helper **`pushes()`:**
-  - Runs `client.get(streamRoute.path)` (as `response`).
-  - Sets `buffered` to `""`.
-  - **For each `read` in `(yield* $eachStream(Stream.decodeText(response.stream)))`:**
-    - Sets `combined` to `buffered + read`.
-    - Fails with `Unanswered` (`{ cause: "SSE frame exceeded limit" }`) if `combined.length` exceeds `MAX_SSE_BUFFER`.
-    - Calls `combined.split(/\r?\n\r?\n/)` (as `frames`).
-    - Updates `buffered = frames.pop() ?? ""`.
-    - **For each `frame` in `(yield* $each(frames))`:**
-      - Calls `parseSseFrameData(frame)` (as `payload`).
-      - If `payload` is missing, skips to the next iteration.
-      - Tries to run `hear("receiveSnapshot", (yield* $run($try(Effect.try(() => JSON.parse(payload))))))`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
-- Calls `Stream.runHead(Stream.filter(held.changes, (c) => !c.online))` (as `waitOffline`).
+  - Runs `client.get(streamRoute.path)`.
+  - Sets the buffered to "".
+  - Walks through each read in `(yield* $eachStream(Stream.decodeText(response.stream)))`:
+    - Sets the combined to `buffered + read`.
+    - Fails with `Unanswered` if the combined's length exceeds the maximum sse buffer (`MAX_SSE_BUFFER`).
+    - Calls `combined.split(/\r?\n\r?\n/)`.
+    - Updates the buffered to frames.pop() ?? ".
+    - Walks through each frame in `(yield* $each(frames))`:
+      - Calls `parseSseFrameData(frame)`.
+      - When the payload is present:
+        - Tries to run `hear("receiveSnapshot", (yield* $run($try(Effect.try(() => JSON.parse(payload))))))`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+- Calls `Stream.runHead(Stream.filter(held.changes, (c) => !c.online))`.
 - **`edit(op)`** — Runs `dispatch({ type: "queue", op })`, then runs `flush`.
 - **`enqueue(op)`** — Runs `dispatch({ type: "queue", op })`, then runs `flushIfIdle`.
-- **`send(p)`** — Returns the result of `asked(send(p))`.
-- **`refresh()`** — Returns the result of `asked(refresh())`.
+- **`send(p)`** — Delegates to `asked(send(p))`.
+- **`refresh()`** — Delegates to `asked(refresh())`.
 - **`goOnline()`:**
   - Runs `dispatch({ type: "goOnline" })`.
   - Tries to call `asked(refresh())`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
   - Runs `flush`.
 - **`listen()`:**
-  - **For true:**
-    - **If** `!( try get()).online`:
+  - While true exists:
+    - When `!( try get()).online`:
       - Runs `Stream.runHead(Stream.filter(held.changes, (c) => c.online))`.
       - Skips to the next iteration.
-    - Races `()=> { return $gen(function* () { ;(yield* $run($catch(push…` and `waitOffline` and takes the first to finish.
+    - Races `()=> { return $gen(function* () { ;(yield* $run($catch(push…` and `waitOffline` and takes whichever finishes first.
     - If `( try get()).online`, waits retry.
 
 *Source: [sync.vibe:49–152](../../../../../examples/fullstack/src/web/sync.vibe#L49-L152)*
@@ -96,7 +96,7 @@ Returns ``${name}-${c.made + 1}``.
 
 *Takes `base` (`string`) and `name` (`string`).*
 
-- **Provides `FetchHttpClient.layer` to:**
+- Provides `FetchHttpClient.layer` to:
   - Calls `Layer.provideMerge(Layer.effect(Tab, open(base, name)), machine())`.
 
 *Source: [sync.vibe:154–156](../../../../../examples/fullstack/src/web/sync.vibe#L154-L156)*

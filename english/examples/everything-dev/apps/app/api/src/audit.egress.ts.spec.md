@@ -13,7 +13,7 @@
 
 *Takes `raw` (`string`); returns `SecretWebhookToken`.*
 
-Returns the result of `Schema.decodeUnknownSync(Schemas.SecretWebhookToken)(raw)`.
+Delegates to `Schema.decodeUnknownSync(Schemas.SecretWebhookToken)(raw)`.
 
 *Source: [audit.egress.ts:15–17](../../../../../../../examples/everything-dev/apps/app/api/src/audit.egress.ts#L15-L17)*
 
@@ -21,7 +21,7 @@ Returns the result of `Schema.decodeUnknownSync(Schemas.SecretWebhookToken)(raw)
 
 *Takes optional `override` (`string`); returns `string | undefined`.*
 
-Sets `candidate` to `override ?? process.env.AUDIT_WEBHOOK_BASE_URL ?? process.env.VIBESTACK_EMULATE_AUD…`, then returns `candidate && candidate.trim().length > 0 ? candidate.replace(/\/+$/, "") : undefined`.
+Sets the candidate to `override ?? process.env.AUDIT_WEBHOOK_BASE_URL ?? process.env.VIBESTACK_EMULATE_AUD…`, then returns whether the candidate exists and `candidate.trim().length` exceeds `0 ? candidate.replace(/\/+$/, "") : undefined`.
 
 *Source: [audit.egress.ts:19–22](../../../../../../../examples/everything-dev/apps/app/api/src/audit.egress.ts#L19-L22)*
 
@@ -29,11 +29,11 @@ Sets `candidate` to `override ?? process.env.AUDIT_WEBHOOK_BASE_URL ?? process.e
 
 *Takes `eventType` (`"increment" | "decrement" | "reset"`), `state` (`State`), and optional `config` (`AuditWebhookConfig`); returns `AuditWebhookDelivery`.*
 
-- Calls `resolveWebhookBaseUrl(config?.baseUrl)` (as `baseUrl`).
-- If `baseUrl` is missing or false, returns the result of `Effect.succeed({ delivered: false })`.
-- Sets `rawToken` to `process.env.AUDIT_WEBHOOK_TOKEN ?? "local-dev-webhook-token"`.
-- Sets `token` to `config?.token ?? decodeWebhookToken(rawToken)`.
-- Sets `endpoint` to ``${baseUrl}/webhooks/counter-audit``.
+- Calls `resolveWebhookBaseUrl(config?.baseUrl)`.
+- If the base URL is missing, delegates to `Effect.succeed({ delivered: false })`.
+- Sets the raw token to process.env.AUDIT_WEBHOOK_TOKEN ?? "local-dev-webhook-token.
+- Sets the token to `config?.token ?? decodeWebhookToken(rawToken)`.
+- Sets the endpoint to ``${baseUrl}/webhooks/counter-audit``.
 - Runs `Effect.tryPromise(async () => { const response = …` through `Effect.catch(() => Effect.succeed({ delivered: false }))`.
 
 *Source: [audit.egress.ts:24–52](../../../../../../../examples/everything-dev/apps/app/api/src/audit.egress.ts#L24-L52)*

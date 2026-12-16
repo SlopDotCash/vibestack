@@ -8,6 +8,6 @@
 
 *Returns `Contract<number, number>`.*
 
-Calls `contract({ input: Schema.Int, run: (n) => n, invariant: (_, out) => out >= 0 })` (as `absolute`).
+Calls `contract({ input: Schema.Int, run: (n) => n, invariant: (_, out) => out >= 0 })`.
 
 *Source: [abs.contract.ts:5](../../../../../../../../../packages/vibestack/src/testing/test/fixture/broken/src/abs.contract.ts#L5)*

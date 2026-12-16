@@ -15,7 +15,7 @@ A surface that groups what belongs to one thing.
 
 *Accepts props optional `asChild`, `className`, and `props`.*
 
-Sets `Comp` to `Slot` when `asChild`, otherwise `"div"`, then renders a `<Comp>` component.
+Sets `Comp` to `Slot` when the as child exists, otherwise "div", then renders a `Comp` component.
 
 *Source: [Card.tsx:12–15](../../../../../../template/packages/ui/src/components/Card.tsx#L12-L15)*
 
@@ -25,7 +25,7 @@ The name of what a `Card` holds.
 
 *Accepts props `className` and `props`.*
 
-Renders a `<h3>` view.
+Renders a layout.
 
 *Source: [Card.tsx:18–20](../../../../../../template/packages/ui/src/components/Card.tsx#L18-L20)*
 
@@ -35,6 +35,6 @@ The actions of a `Card`, in a row at its end.
 
 *Accepts props `className` and `props`.*
 
-Renders a `<div>` view.
+Renders a layout.
 
 *Source: [Card.tsx:23–25](../../../../../../template/packages/ui/src/components/Card.tsx#L23-L25)*

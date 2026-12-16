@@ -12,6 +12,6 @@
 
 *Accepts props `rows` (`Row[]`) and `sort` (`{ by: string }`).*
 
-Renders a `<table>` view, iterating over `rows`.
+Renders a layout, iterating over `rows`.
 
 *Source: [Table.tsx:3–5](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Table.tsx#L3-L5)*

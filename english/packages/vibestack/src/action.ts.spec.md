@@ -13,13 +13,13 @@
 
 ### `SIMULATOR`
 
-Calls `path.join(import.meta.dirname, `simulator${path.extname(import.meta.filename)}`)` (as `SIMULATOR`).
+Calls `path.join(import.meta.dirname, `simulator${path.extname(import.meta.filename)}`)`.
 
 *Source: [action.ts:10](../../../../packages/vibestack/src/action.ts#L10)*
 
 ### `LSC_WORKER`
 
-Calls `path.join(import.meta.dirname, `lsc-worker${path.extname(import.meta.filename)}`)` (as `LSC_WORKER`).
+Calls `path.join(import.meta.dirname, `lsc-worker${path.extname(import.meta.filename)}`)`.
 
 *Source: [action.ts:11](../../../../packages/vibestack/src/action.ts#L11)*
 
@@ -27,7 +27,7 @@ Calls `path.join(import.meta.dirname, `lsc-worker${path.extname(import.meta.file
 
 *Returns `() => any`.*
 
-Calls `(() => { let baseKeys: string[] = []; let baseVals: (string | undefined)[] = []; let ca…` (as `isolatedEnv`).
+Calls `(() => { let baseKeys: string[] = []; let baseVals: (string | undefined)[] = []; let ca…`.
 
 *Source: [action.ts:24–43](../../../../packages/vibestack/src/action.ts#L24-L43)*
 
@@ -37,17 +37,17 @@ Give a run `input` at `target` as a hard link to the blob of its text in `shared
 
 *Takes `sharedDir` (`string`), `target` (`string`), and `input` (`Input`).*
 
-- Sets `rawKey` to `input.sharedKey`.
-- Sets `safeKey` to `rawKey !== undefined && /^[A-Za-z0-9._-]+$/.test(rawKey) && !rawKey.includes("..") …`.
-- Calls `path.join(sharedDir, `${safeKey}.blob`)` (as `blob`).
-- Calls `Buffer.from(input.text)` (as `bytes`).
-- Sets `link` to `() => { try { fs.linkSync(blob, target); return true; } catch { return false; } }`.
-- Sets `matches` to `() => { const stat = fs.statSync(target, { throwIfNoEntry: false }); return stat?.s…`.
-- **If** `link()`:
+- Sets the raw key to the input's shared key.
+- Sets the safe key to whether the raw key is present and `/^[A-Za-z0-9._-]+$/.test(rawKey)` and `!rawKey.includes("..") …`.
+- Calls `path.join(sharedDir, `${safeKey}.blob`)`.
+- Calls `Buffer.from(input.text)`.
+- Sets the link to `() => { try { fs.linkSync(blob, target); return true; } catch { return false; } }`.
+- Sets the matches to `() => { const stat = fs.statSync(target, { throwIfNoEntry: false }); return stat?.s…`.
+- When `link()`:
   - Returns if `matches()`.
   - Calls `fs.rmSync(target, { force: true })`.
-- Tries to call `writeWhole(blob, bytes)`; if that fails, returns the result of `fs.writeFileSync(target, bytes)`.
-- **If** `link()`:
+- Tries to call `writeWhole(blob, bytes)`; if that fails, delegates to `fs.writeFileSync(target, bytes)`.
+- When `link()`:
   - Returns if `matches()`.
   - Calls `fs.rmSync(target, { force: true })`.
 - Calls `fs.writeFileSync(target, bytes)`.
@@ -60,7 +60,7 @@ Whether Quint ended a simulation by finding a state that breaks the invariant: i
 
 *Takes `r` (`Pick<Ran, "status" | "stderr">`); returns `boolean`.*
 
-Returns `r.status === 1 && /(?:^|\n)error: Invariant violated$/.test(r.stderr.trimEnd())`.
+Returns whether the r's status is 1 and `/(?:^|\n)error: Invariant violated$/.test(r.stderr.trimEnd())`.
 
 *Source: [action.ts:79](../../../../packages/vibestack/src/action.ts#L79)*
 
@@ -80,7 +80,7 @@ Whether every JSON file a run wrote parses. One that does not was damaged where 
 
 *Takes `r` (`Ran`); returns `boolean`.*
 
-Returns the result of `Object.entries(r.files).every(([f, text]) => { if (!f.endsWith(".json")) return true; t…`.
+Delegates to `Object.entries(r.files).every(([f, text]) => { if (!f.endsWith(".json")) return true; t…`.
 
 *Source: [action.ts:88–91](../../../../packages/vibestack/src/action.ts#L88-L91)*
 
@@ -90,7 +90,7 @@ Whether a typecheck found no error and wrote the IR.
 
 *Takes `r` (`Ran`); returns `boolean`.*
 
-Returns `r.ok && Object.keys(r.files).length > 0`.
+Returns whether `r.ok` and `Object.keys(r.files).length` exceeds 0.
 
 *Source: [action.ts:94](../../../../packages/vibestack/src/action.ts#L94)*
 
@@ -100,7 +100,7 @@ Whether Dafny refused a file it could not parse or resolve, which it does again 
 
 *Takes `r` (`Ran`); returns `boolean`.*
 
-Returns `r.status === 2 && /^\d+ (?:resolution\/type|parse) errors? detected in /m.test(r.out)`.
+Returns whether the r's status is 2 and `/^\d+ (?:resolution\/type|parse) errors? detected in /m.test(r.out)`.
 
 *Source: [action.ts:100](../../../../packages/vibestack/src/action.ts#L100)*
 
@@ -110,7 +110,7 @@ Whether LemmaScript refused its input, as it does again for the same input: an e
 
 *Takes `r` (`Ran`); returns `boolean`.*
 
-Returns `r.status === 1 && /^(?:ERROR|WARNING): /m.test(r.stderr) && !/\bE[A-Z]{2,}: |could not ru…`.
+Returns whether the r's status is 1 and `/^(?:ERROR|WARNING): /m.test(r.stderr)` and `!/\bE[A-Z]{2,}: |could not ru…`.
 
 *Source: [action.ts:103](../../../../packages/vibestack/src/action.ts#L103)*
 
@@ -120,7 +120,7 @@ The version of what a kept run of a tool holds: the `Ran` it is kept as, what of
 
 *Returns `2`.*
 
-Sets `ANSWERS` to `2`.
+Sets the answers (`ANSWERS`) to 2.
 
 *Source: [action.ts:147](../../../../packages/vibestack/src/action.ts#L147)*
 
@@ -130,71 +130,71 @@ Run a tool with `args` in `dir`, a directory of the project or an absolute one, 
 
 *Takes `memory` (`Memory`), `tool` (`keyof typeof TOOLS`), `args` (`string[]`), `dir` (`string | { tempPrefix: string }`), `files` (`Record<string, Input>`), and optional `options` (`ActOptions`); asynchronously returns `Promise<Ran>`.*
 
-- If `tool` is "dafny" and `!inSteadyCheck()`, returns the result of `steady(() => act(memory, tool, args, dir, files, options))`.
-- Sets `{ launcher, script, answered }` to `TOOLS[tool]`.
-- Sets `installed` to `launcher && installedProgram(memory.root, launcher)`.
-- **If** `installed` and `!verifyIsolatedProgram(installed)`:
-  - Updates `installed = recoverIsolatedProgram(memory.root, launcher!, installed)`.
-  - **If** `installed` and `!verifyIsolatedProgram(installed)`:
+- If the tool is "dafny" and `!inSteadyCheck()`, delegates to `steady(() => act(memory, tool, args, dir, files, options))`.
+- Sets `{ launcher, script, answered }` to the entry for the tool in TOOLS.
+- Sets the installed to whether the launcher exists and `installedProgram(memory.root, launcher)`.
+- When the installed exists and `!verifyIsolatedProgram(installed)`:
+  - Updates the installed to `recoverIsolatedProgram(memory.root, launcher!, installed)`.
+  - When the installed exists and `!verifyIsolatedProgram(installed)`:
     - Calls `stableInstallation(false)`.
     - Throws `InstallationChanged`.
-- Throws `Error` if `launcher` and `installed` is missing or false.
-- Sets `exe` to `installed?.exe ?? dafnyLauncher()`.
-- Sets `activeScript` to `script && (tool === "lsc" ? installed?.isolated?.script : (installed?.isolated?.scr…`.
-- Sets `since` to `activeScript && stamp([activeScript])`.
-- Sets `id` to `installed ? installed.id && installed.id + (activeScript ? ` ${executableDigest(act…`.
-- Sets `evaluates` to `(tool === "quint" || tool === "simulator") && args[0] === "run"`.
-- Calls `Object.keys(files).sort()` (as `inputs`).
-- Calls `[tool, args[0], ...inputs].join(" ")` (as `subject`).
-- Sets `key` to `{ answers: String(ANSWERS), args: JSON.stringify(args), ...Object.fromEntries(input…`.
-- Awaits `entry(memory.root, "action", subject, { program: id, ...key }, evaluates)` (as `at`).
-- Sets `known` to `undefined` when `options?.again`, otherwise `recall<Ran>(memory, at)`.
-- Returns `known` if `known`.
-- Sets `temporary` to `typeof dir !== "string"`.
-- Sets `where` to `fs.mkdtempSync(path.join(os.tmpdir(), dir.tempPrefix))` when `temporary`, otherwise `path.resolve(m…`.
-- **Runs with guaranteed cleanup:**
-  - Sets `sharedDir` to `undefined`.
-  - **If** `temporary` is missing or false:
+- Throws an error (`${launcher} is not installed; run pnpm install`) if the launcher exists and the installed is missing.
+- Sets the exe to `installed?.exe ?? dafnyLauncher()`.
+- Sets the active script to whether the script exists and `(tool` is `"lsc" ? installed?.isolated?.script : (installed?.isolated?.scr…`.
+- Sets the since to whether the active script exists and `stamp([activeScript])`.
+- Sets the ID to whether `installed ? installed.id` and `installed.id + (activeScript ? ` ${executableDigest(act…`.
+- Sets the evaluates to (tool === "quint" || tool === "simulator") && args[0] === "run.
+- Calls `Object.keys(files).sort()`.
+- Calls `[tool, args[0], ...inputs].join(" ")`.
+- Sets the key to `{ answers: String(ANSWERS), args: JSON.stringify(args), ...Object.fromEntries(input…`.
+- Awaits `entry(memory.root, "action", subject, { program: id, ...key }, evaluates)`.
+- Sets the known to nothing (`undefined`) when `options?.again`, otherwise whether `recall<Ran>(memory, at)`.
+- Returns the known if the known exists.
+- Sets the temporary to typeof dir !== "string.
+- Sets the where to `fs.mkdtempSync(path.join(os.tmpdir(), dir.tempPrefix))` when the temporary exists, otherwise `path.resolve(m…`.
+- Runs with guaranteed cleanup:
+  - Sets the shared directory to nothing (`undefined`).
+  - When the temporary is missing:
     - Calls `fs.rmSync(where, { recursive: true, force: true })`.
     - Calls `fs.mkdirSync(where, { recursive: true })`.
-    - Calls `path.resolve(memory.root, "gen", "traces")` (as `simRoot`).
-    - Calls `path.resolve(memory.root, "gen", "proof")` (as `proofRoot`).
-    - **If** `where` starts with `simRoot + path.sep`:
-      - Updates `sharedDir = path.join(simRoot, ".shared")`.
-    - **Otherwise:**
-      - If `where` starts with `proofRoot + path.sep`, updates `sharedDir = path.join(proofRoot, ".shared")`.
-  - **For each `[f, input]` in `Object.entries(files)`:**
-    - Calls `path.join(where, f)` (as `target`).
-    - **If** `input.binaryFrom`:
-      - **Tries the following:**
+    - Calls `path.resolve(memory.root, "gen", "traces")`.
+    - Calls `path.resolve(memory.root, "gen", "proof")`.
+    - When the where starts with simRoot + path.sep:
+      - Updates the shared directory to `path.join(simRoot, ".shared")`.
+    - Otherwise:
+      - If the where starts with proofRoot + path.sep, updates the shared directory to `path.join(proofRoot, ".shared")`.
+  - For each `[f, input]` in `Object.entries(files)`:
+    - Calls `path.join(where, f)`.
+    - When `input.binaryFrom`:
+      - Tries the following:
         - Calls `fs.linkSync(input.binaryFrom, target)`.
-        **On failure:**
+        On failure:
           - Tries to call `fs.copyFileSync(input.binaryFrom, target, fs.constants.COPYFILE_FICLONE)`; if that fails, calls `fs.copyFileSync(input.binaryFrom, target)`.
-    - **Otherwise:**
-      - **If** `sharedDir` and `input.sharedKey` is present or `f` is `TABLE` or `f` ends with `".dfy"` or `input.text.length` is at least `SHARED_THRESHOLD`:
-        - Calls `writeSharedInput(sharedDir, target, input)` — Give a run `input` at `target` as a hard link to the blob of its text in `sharedDir`, so that runs reading the same text share one file. A blob's name vouches for nothing: anyone can leave a file of that name, and an edit to a run's copy edits the blob. So a link to a blob found there is read back and kept only if it holds the text; otherwise the blob is written anew, and where no link can be made, the run gets a file of its own..
-      - **Otherwise:**
+    - Otherwise:
+      - When the shared directory exists and the input's shared key is present or the f is the table (`TABLE`) or the f ends with ".dfy" or the input's text length is at least the shared threshold (`SHARED_THRESHOLD`):
+        - Calls `writeSharedInput(sharedDir, target, input)` (Give a run `input` at `target` as a hard link to the blob of its text in `sharedDir`, so that runs reading the same text share one file. A blob's name vouches for nothing: anyone can leave a file of that name, and an edit to a run's copy edits the blob. So a link to a blob found there is read back and kept only if it holds the text; otherwise the blob is written anew, and where no link can be made, the run gets a file of its own.).
+      - Otherwise:
         - Calls `fs.writeFileSync(target, input.text)`.
-  - Calls `performance.now()` (as `began`).
-  - Sets `isolated` to `installed?.isolated`.
-  - Sets `selected` to `activeScript ?? isolated?.entry`.
-  - Sets `env` to `isolatedEnv()` when `isolated`, otherwise `undefined`.
-  - Sets `priority` to `0` when `tool` is "quint" or `tool` is "simulator", otherwise `2`.
-  - Sets `flags` to `["--no-global-search-paths"]` when `isolated`, otherwise `[]`.
-  - Sets `maxCores` to `Math.max(1, options?.maxCores ?? 1)` when `tool` is "dafny" and `args[0]` is "verify", otherwise `1`.
-  - Sets `coresIdx` to `args.indexOf("--cores")` when `maxCores` exceeds `1`, otherwise `-1`.
-  - Sets `execArgs` to `[...flags, selected, ...args]` when `selected`, otherwise `coresIdx >= 0 ? (granted: number) => gra…`.
-  - Calls `programKey(tool, args[0] ?? "", memory.root)` (as `memKey`).
-  - Awaits `(activeScript ? serve(isolated ?? installed!, activeScript, flags, env, { cwd: where, a…` (as `r`).
-  - Calls `fs.readdirSync(where, { withFileTypes: true }).filter((f) => f.isFile() && !Object.hasO…` (as `written`).
-  - Sets `said` to `(text: string) => relativeTo(memory.root, text)`.
-  - Sets `ran` to `{ ok: r.status === 0 && !r.stopped, status: r.status, out: said(`${r.stdout}${r.std…`.
-  - **If** `ran.stopped` is missing or false and `answered(args, ran)` and `readable(ran)`:
-    - **If** `installed`:
+  - Calls `performance.now()`.
+  - Sets the isolated to `installed?.isolated`.
+  - Sets the selected to `activeScript ?? isolated?.entry`.
+  - Sets the environment to `isolatedEnv()` when the isolated exists, otherwise nothing (`undefined`).
+  - Sets the priority to 0 when the tool is "quint" or the tool is "simulator", otherwise 2.
+  - Sets the flags to `["--no-global-search-paths"]` when the isolated exists, otherwise an empty list.
+  - Sets the maximum cores to `Math.max(1, options?.maxCores ?? 1)` when the tool is "dafny" and the first item in the arguments is "verify", otherwise 1.
+  - Sets the cores index to `args.indexOf("--cores")` when the maximum cores exceeds 1, otherwise -1.
+  - Sets the exec arguments to `[...flags, selected, ...args]` when the selected exists, otherwise `coresIdx >= 0 ? (granted: number) => gra…`.
+  - Calls `programKey(tool, args[0] ?? "", memory.root)`.
+  - Awaits `(activeScript ? serve(isolated ?? installed!, activeScript, flags, env, { cwd: where, a…`.
+  - Calls `fs.readdirSync(where, { withFileTypes: true }).filter((f) => f.isFile() && !Object.hasO…`.
+  - Sets the said to `(text: string) => relativeTo(memory.root, text)`.
+  - Sets the ran to whether `{ ok: r.status === 0 && !r.stopped, status: r.status, out: said(`${r.stdout}${r.std…`.
+  - When the ran's stopped is missing and `answered(args, ran)` and `readable(ran)`:
+    - When the installed exists:
       - If `stableInstallation(!activeScript || stamp([activeScript]) === since)`, calls `store(memory, at, ran, { program: installed, began })`.
-    - **Otherwise:**
+    - Otherwise:
       - Calls `store(memory, at, ran, "dafny")`.
-  - Returns `ran`.
-  **Always afterwards:** if `temporary`, calls `fs.rmSync(where, { recursive: true, force: true })`.
+  - Returns the ran.
+  Always afterwards: if the temporary exists, calls `fs.rmSync(where, { recursive: true, force: true })`.
 
 *Source: [action.ts:157–240](../../../../packages/vibestack/src/action.ts#L157-L240)*

@@ -14,7 +14,7 @@ Where an app's development server answers with the folder it serves, so a tool t
 
 *Returns `"__vibestack/app-dir"`.*
 
-Sets `APP_DIR_PATH` to `"__vibestack/app-dir"`.
+Sets the app directory path (`APP_DIR_PATH`) to "__vibestack/app-dir".
 
 *Source: [device.ts:9](../../../../packages/vibestack/src/device.ts#L9)*
 
@@ -24,7 +24,7 @@ This computer's IPv4 addresses on its networks, Wi-Fi first and virtual interfac
 
 *Returns `string[]`.*
 
-Returns the result of `Object.entries(os.networkInterfaces()) .flatMap(([name, entries]) => (entries ?? []).ma…`.
+Delegates to `Object.entries(os.networkInterfaces()) .flatMap(([name, entries]) => (entries ?? []).ma…`.
 
 *Source: [device.ts:18–24](../../../../packages/vibestack/src/device.ts#L18-L24)*
 
@@ -44,15 +44,14 @@ Parse a `/__vibestack/app-dir` body, accepting either a plain-text root path or 
 
 *Takes `raw` (`string`); returns `AppDirInfo | undefined`.*
 
-- Calls `raw.trim()` (as `trimmed`).
-- Returns `undefined` if `trimmed` is missing or false.
-- **If** `trimmed` starts with `"{"`:
-  - **Tries the following:**
-    - Calls `JSON.parse(trimmed)` (as `parsed`).
-    - Returns `{ root: parsed.root.trim(), ...(typeof parsed.name === "string" && parsed.name.trim() ? {…` if `parsed.root` is a string and `parsed.root.trim()`.
-    - Returns `undefined`.
-    **On failure:**
-      - Returns `undefined`.
+- Calls `raw.trim()`.
+- Returns nothing (`undefined`) if the trimmed is missing.
+- When the trimmed starts with "{":
+  - Tries the following:
+    - Calls `JSON.parse(trimmed)`.
+    - Returns whether `{ root: parsed.root.trim(), ...(typeof parsed.name` is `"string" && parsed.name.trim() ? {…` when the parsed's root is a string and `parsed.root.trim()`, otherwise returns nothing (`undefined`).
+    On failure:
+      - Returns nothing (`undefined`).
 - Returns `{ root: trimmed }`.
 
 *Source: [device.ts:48–67](../../../../packages/vibestack/src/device.ts#L48-L67)*
@@ -63,7 +62,7 @@ The folder the development server at `baseUrl` serves, when it is an app's that 
 
 *Takes `baseUrl` (`string`); returns `Promise<string | undefined>`.*
 
-Sets `url` to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((resolve) => { const read = (response: http.IncomingMessage) => { if (respons…`.
+Sets the URL to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((resolve) => { const read = (response: http.IncomingMessage) => { if (respons…`.
 
 *Source: [device.ts:70–104](../../../../packages/vibestack/src/device.ts#L70-L104)*
 
@@ -71,7 +70,7 @@ Sets `url` to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((resol
 
 *Takes `host` (`string | undefined`); returns `boolean`.*
 
-Sets `name` to `URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? ""`, then returns `name === "localhost" || net.isIP(name) !== 0`.
+Sets the name to URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? ", then returns whether the name is "localhost" or `net.isIP(name)` is not 0.
 
 *Source: [device.ts:106–109](../../../../packages/vibestack/src/device.ts#L106-L109)*
 
@@ -79,7 +78,7 @@ Sets `name` to `URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/
 
 *Takes `address` (`string | undefined`); returns `boolean`.*
 
-Calls `(address ?? "").replace(/^::ffff:/, "")` (as `own`), then returns `own === "::1" || own.startsWith("127.") || Object.values(os.networkInterfaces()).some((en…`.
+Calls `(address ?? "").replace(/^::ffff:/, "")`, then returns whether the own is "::1" or the own starts with "127." or `Object.values(os.networkInterfaces()).some((en…`.
 
 *Source: [device.ts:111–114](../../../../packages/vibestack/src/device.ts#L111-L114)*
 
@@ -87,7 +86,7 @@ Calls `(address ?? "").replace(/^::ffff:/, "")` (as `own`), then returns `own ==
 
 *Takes `req` (`http.IncomingMessage`); returns `boolean`.*
 
-Sets `site` to `req.headers["sec-fetch-site"]`, then returns `req.headers.origin !== undefined || (site !== undefined && site !== "none")`.
+Sets the site to `req.headers["sec-fetch-site"]`, then returns whether the `origin` header is present or the site is set and the site is not "none".
 
 *Source: [device.ts:116–119](../../../../packages/vibestack/src/device.ts#L116-L119)*
 
@@ -98,8 +97,8 @@ A development server's answer at `APP_DIR_PATH`, under its base or at its root: 
 *Returns `Plugin`.*
 
 - **`configureServer(server)`:**
-  - Calls `fs.realpathSync(server.config.root)` (as `root`).
-  - Sets `paths` to `new Set([`/${APP_DIR_PATH}`, `${server.config.base}${APP_DIR_PATH}`])`.
+  - Calls `fs.realpathSync(server.config.root)`.
+  - Sets the paths to `new Set([`/${APP_DIR_PATH}`, `${server.config.base}${APP_DIR_PATH}`])`.
   - Calls `server.middlewares.use((req, res, next) => { if (!paths.has(req.url ?? "")) return next…`.
 
 *Source: [device.ts:126–140](../../../../packages/vibestack/src/device.ts#L126-L140)*

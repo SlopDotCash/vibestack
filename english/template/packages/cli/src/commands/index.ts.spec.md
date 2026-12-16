@@ -8,7 +8,7 @@
 
 *Returns `RegisteredCommand`.*
 
-Calls `defineLazyCommand({ name: "deploy", summary: "Plan, deploy, verify, or destroy Cloudfla…` (as `deployCommand`).
+Calls `defineLazyCommand({ name: "deploy", summary: "Plan, deploy, verify, or destroy Cloudfla…`.
 
 *Source: [index.ts:4–32](../../../../../../template/packages/cli/src/commands/index.ts#L4-L32)*
 
@@ -16,7 +16,7 @@ Calls `defineLazyCommand({ name: "deploy", summary: "Plan, deploy, verify, or de
 
 *Returns `RegisteredCommand`.*
 
-Calls `defineLazyCommand({ name: "device", summary: "Serve the app on the local network with h…` (as `deviceCommand`).
+Calls `defineLazyCommand({ name: "device", summary: "Serve the app on the local network with h…`.
 
 *Source: [index.ts:34–75](../../../../../../template/packages/cli/src/commands/index.ts#L34-L75)*
 
@@ -24,7 +24,7 @@ Calls `defineLazyCommand({ name: "device", summary: "Serve the app on the local 
 
 *Returns `RegisteredCommand`.*
 
-Calls `defineLazyCommand({ name: "emulate", summary: "Audit and manage emulators, discover web…` (as `emulateCommand`).
+Calls `defineLazyCommand({ name: "emulate", summary: "Audit and manage emulators, discover web…`.
 
 *Source: [index.ts:77–142](../../../../../../template/packages/cli/src/commands/index.ts#L77-L142)*
 
@@ -32,7 +32,7 @@ Calls `defineLazyCommand({ name: "emulate", summary: "Audit and manage emulators
 
 *Returns `RegisteredCommand`.*
 
-Calls `defineLazyCommand({ name: "qa", summary: "Plan, run, record, or inspect cached story-dr…` (as `qaCommand`).
+Calls `defineLazyCommand({ name: "qa", summary: "Plan, run, record, or inspect cached story-dr…`.
 
 *Source: [index.ts:144–191](../../../../../../template/packages/cli/src/commands/index.ts#L144-L191)*
 
@@ -40,6 +40,6 @@ Calls `defineLazyCommand({ name: "qa", summary: "Plan, run, record, or inspect c
 
 *Returns `readonly RegisteredCommand[]`.*
 
-Sets `commands` to `[ statusCommand, deployCommand, deviceCommand, emulateCommand, qaCommand, ]`.
+Sets the commands to `[ statusCommand, deployCommand, deviceCommand, emulateCommand, qaCommand, ]`.
 
 *Source: [index.ts:193–199](../../../../../../template/packages/cli/src/commands/index.ts#L193-L199)*

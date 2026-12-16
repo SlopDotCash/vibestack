@@ -6,7 +6,7 @@
 
 ### `controlsRespectModelPhase`
 
-Calls `extract(({ document }) => { const badge = document.querySelector<HTMLElement>("#model-p…` (as `controlsRespectModelPhase`).
+Calls `extract(({ document }) => { const badge = document.querySelector<HTMLElement>("#model-p…`.
 
 *Source: [bombadil.ts:10–25](../../../../examples/python-llm/tests/bombadil.ts#L10-L25)*
 
@@ -14,6 +14,6 @@ Calls `extract(({ document }) => { const badge = document.querySelector<HTMLElem
 
 Checkpoint save and chat send stay disabled until the model is Ready (and prompt is non-blank).
 
-Calls `always(() => controlsRespectModelPhase.current)` (as `controlsAlwaysRespectPhase`).
+Calls `always(() => controlsRespectModelPhase.current)`.
 
 *Source: [bombadil.ts:28](../../../../examples/python-llm/tests/bombadil.ts#L28)*

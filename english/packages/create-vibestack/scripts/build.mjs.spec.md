@@ -8,95 +8,95 @@
 
 *Takes `srcDir`, `destDir`, and optional `options` (`{}`); returns `boolean`.*
 
-- Sets `{ mapName = (name) => name }` to `options`.
-- Sets `keep` to `new Set()`.
-- Sets `ensuredDir` to `false`.
-- **For each `entry` in `fs.readdirSync(srcDir, { withFileTypes: true })`:**
-  - If `excludedEntry(entry.name)`, skips to the next iteration.
-  - Calls `path.join(srcDir, entry.name)` (as `srcPath`).
-  - Calls `mapName(entry.name)` (as `destName`).
-  - Calls `path.join(destDir, destName)` (as `destPath`).
-  - **If** `entry.isDirectory()`:
-    - **If** `syncDirectory(srcPath, destPath, options)`:
-      - Calls `keep.add(destName)`.
-      - Updates `ensuredDir = true`.
-  - **Otherwise:**
-    - **If** `entry.isFile()`:
-      - **If** `ensuredDir` is missing or false:
-        - Calls `fs.mkdirSync(destDir, { recursive: true })`.
-        - Updates `ensuredDir = true`.
-      - Calls `keep.add(destName)`.
-      - Calls `fs.statSync(destPath, { throwIfNoEntry: false })` (as `destStat`).
-      - Calls `fs.statSync(srcPath)` (as `srcStat`).
-      - Sets `same` to `destStat !== undefined && destStat.isFile() && destStat.size === srcStat.size && fs…`.
-      - If `same` is missing or false, calls `fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE)`.
-- **If** `keep.size` is `0`:
+- Sets `{ mapName = (name) => name }` to the options.
+- Sets the keep to `new Set()`.
+- Sets the ensured directory to false.
+- Walks through each entry in `fs.readdirSync(srcDir, { withFileTypes: true })`:
+  - When `!(excludedEntry(entry.name))`:
+    - Calls `path.join(srcDir, entry.name)`.
+    - Calls `mapName(entry.name)`.
+    - Calls `path.join(destDir, destName)`.
+    - When `entry.isDirectory()`:
+      - When `syncDirectory(srcPath, destPath, options)`:
+        - Adds the dest name to the keep.
+        - Updates the ensured directory to true.
+    - Otherwise:
+      - When `entry.isFile()`:
+        - When the ensured directory is missing:
+          - Calls `fs.mkdirSync(destDir, { recursive: true })`.
+          - Updates the ensured directory to true.
+        - Adds the dest name to the keep.
+        - Calls `fs.statSync(destPath, { throwIfNoEntry: false })`.
+        - Calls `fs.statSync(srcPath)`.
+        - Sets the same to whether the dest stat is present and `destStat.isFile()` and the dest stat's size is the source stat's size and `fs…`.
+        - If the same is missing, calls `fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE)`.
+- When the keep's size is 0:
   - Calls `fs.rmSync(destDir, { recursive: true, force: true })`.
-  - Returns `false`.
-- **If** `fs.existsSync(destDir)`:
-  - **For each `existing` in `fs.readdirSync(destDir, { withFileTypes: true })`:**
-    - If `keep` does not contain `existing.name`, calls `fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true })`.
-- Returns `true`.
+  - Returns false.
+- When `fs.existsSync(destDir)`:
+  - Walks through each existing in `fs.readdirSync(destDir, { withFileTypes: true })`:
+    - If the keep does not contain its name, calls `fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true })`.
+- Returns true.
 
 *Source: [build.mjs:8–49](../../../../packages/create-vibestack/scripts/build.mjs#L8-L49)*
 
 ### `pkgDir`
 
-Calls `path.resolve(import.meta.dirname, "..")` (as `pkgDir`).
+Calls `path.resolve(import.meta.dirname, "..")`.
 
 *Source: [build.mjs:51](../../../../packages/create-vibestack/scripts/build.mjs#L51)*
 
 ### `srcDir`
 
-Calls `path.join(pkgDir, "src")` (as `srcDir`).
+Calls `path.join(pkgDir, "src")`.
 
 *Source: [build.mjs:52](../../../../packages/create-vibestack/scripts/build.mjs#L52)*
 
 ### `distDir`
 
-Calls `path.join(pkgDir, "dist")` (as `distDir`).
+Calls `path.join(pkgDir, "dist")`.
 
 *Source: [build.mjs:53](../../../../packages/create-vibestack/scripts/build.mjs#L53)*
 
 ### `cacheDir`
 
-Calls `path.join(pkgDir, ".cache")` (as `cacheDir`).
+Calls `path.join(pkgDir, ".cache")`.
 
 *Source: [build.mjs:54](../../../../packages/create-vibestack/scripts/build.mjs#L54)*
 
 ### `buildInfo`
 
-Calls `path.join(cacheDir, "build.tsbuildinfo")` (as `buildInfo`).
+Calls `path.join(cacheDir, "build.tsbuildinfo")`.
 
 *Source: [build.mjs:55](../../../../packages/create-vibestack/scripts/build.mjs#L55)*
 
 ### `bundledTemplateDir`
 
-Calls `path.join(pkgDir, "template")` (as `bundledTemplateDir`).
+Calls `path.join(pkgDir, "template")`.
 
 *Source: [build.mjs:56](../../../../packages/create-vibestack/scripts/build.mjs#L56)*
 
 ### `sourceTemplateDir`
 
-Calls `path.resolve(pkgDir, "..", "..", "template")` (as `sourceTemplateDir`).
+Calls `path.resolve(pkgDir, "..", "..", "template")`.
 
 *Source: [build.mjs:57](../../../../packages/create-vibestack/scripts/build.mjs#L57)*
 
 ### `bundledTargetsDir`
 
-Calls `path.join(pkgDir, "targets")` (as `bundledTargetsDir`).
+Calls `path.join(pkgDir, "targets")`.
 
 *Source: [build.mjs:58](../../../../packages/create-vibestack/scripts/build.mjs#L58)*
 
 ### `sourceTargetsDir`
 
-Calls `path.resolve(pkgDir, "..", "..", "targets")` (as `sourceTargetsDir`).
+Calls `path.resolve(pkgDir, "..", "..", "targets")`.
 
 *Source: [build.mjs:59](../../../../packages/create-vibestack/scripts/build.mjs#L59)*
 
 ### `tscBin`
 
-Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")` (as `tscBin`).
+Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
 
 *Source: [build.mjs:60](../../../../packages/create-vibestack/scripts/build.mjs#L60)*
 
@@ -104,15 +104,15 @@ Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")` (as `tscBin
 
 *Takes `dir` and `rootDir`.*
 
-- **For each `item` in `fs.readdirSync(dir, { withFileTypes: true })`:**
-  - Calls `path.join(dir, item.name)` (as `abs`).
-  - **If** `item.isDirectory()`:
+- Walks through each item in `fs.readdirSync(dir, { withFileTypes: true })`:
+  - Calls `path.join(dir, item.name)`.
+  - When `item.isDirectory()`:
     - Calls `removeOrphanedOutputs(abs, rootDir)`.
-    - If `fs.readdirSync(abs).length` is `0`, calls `fs.rmdirSync(abs)`.
+    - If `fs.readdirSync(abs).length` is 0, calls `fs.rmdirSync(abs)`.
     - Skips to the next iteration.
-  - If `!/\.(?:js|d\.ts)$/.test(item.name)`, skips to the next iteration.
-  - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts")` (as `sourceRel`).
-  - If `!fs.existsSync(path.join(srcDir, sourceRel))`, calls `fs.rmSync(abs, { force: true })`.
+  - When `/\.(?:js|d\.ts)$/.test(item.name)`:
+    - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts")`.
+    - If `!fs.existsSync(path.join(srcDir, sourceRel))`, calls `fs.rmSync(abs, { force: true })`.
 
 *Source: [build.mjs:62–74](../../../../packages/create-vibestack/scripts/build.mjs#L62-L74)*
 

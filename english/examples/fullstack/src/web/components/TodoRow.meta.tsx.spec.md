@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<TodoRowProps>`.*
 
-Sets `meta` to `{ args: { client: synced, todo: synced.confirmed[1] }, examples: { Done: { todo: sy…`.
+Sets the metadata to `{ args: { client: synced, todo: synced.confirmed[1] }, examples: { Done: { todo: sy…`.
 
 *Source: [TodoRow.meta.tsx:6–14](../../../../../../examples/fullstack/src/web/components/TodoRow.meta.tsx#L6-L14)*

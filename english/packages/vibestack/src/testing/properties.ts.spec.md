@@ -13,7 +13,7 @@
 
 *Returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.*
 
-Calls `profile(mode)` (as `fuzz`).
+Calls `profile(mode)`.
 
 *Source: [properties.ts:8](../../../../../packages/vibestack/src/testing/properties.ts#L8)*
 
@@ -21,7 +21,7 @@ Calls `profile(mode)` (as `fuzz`).
 
 *Takes `source` (`Source<A>`), `property` (`(value: A) => boolean`), and optional `options` (`Arbitrary.CheckOptions`).*
 
-Sets `used` to `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( Arbitrary.isArbitrary(sour…` through `Effect.flatMap((result) => { const failure = Arbitrary.formatCh…`.
+Sets the used to `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( Arbitrary.isArbitrary(sour…` through `Effect.flatMap((result) => { const failure = Arbitrary.formatCh…`.
 
 *Source: [properties.ts:12–32](../../../../../packages/vibestack/src/testing/properties.ts#L12-L32)*
 
@@ -31,7 +31,7 @@ Decoding what was encoded gives the value back.
 
 *Takes `schema` (`Schema.Codec<A, I>`); returns `(value: A) => boolean`.*
 
-Calls `Schema.toEquivalence(schema)` (as `same`), calls `Schema.encodeSync(schema)` (as `encode`), calls `Schema.decodeUnknownSync(schema)` (as `decode`), and returns `(value: A) => same(decode(encode(value)), value)`.
+Calls `Schema.toEquivalence(schema)`, calls `Schema.encodeSync(schema)`, calls `Schema.decodeUnknownSync(schema)`, and returns `(value: A) => same(decode(encode(value)), value)`.
 
 *Source: [properties.ts:35–38](../../../../../packages/vibestack/src/testing/properties.ts#L35-L38)*
 
@@ -41,7 +41,7 @@ Encoding is stable: a value that went through its encoding and back encodes as i
 
 *Takes `schema` (`Schema.Codec<A, I>`); returns `(value: A) => boolean`.*
 
-Calls `Schema.encodeSync(schema)` (as `encode`), calls `Schema.decodeUnknownSync(schema)` (as `decode`), calls `encode(value)` (as `once`), and returns the result of `Equal.equals(encode(decode(once)), once)`.
+Calls `Schema.encodeSync(schema)`, calls `Schema.decodeUnknownSync(schema)`, calls `encode(value)`, and delegates to `Equal.equals(encode(decode(once)), once)`.
 
 *Source: [properties.ts:41–44](../../../../../packages/vibestack/src/testing/properties.ts#L41-L44)*
 
@@ -51,7 +51,7 @@ Applying `f` twice is applying it once.
 
 *Takes `f` (`(input: A) => A`); returns `(input: A) => boolean`.*
 
-Calls `f(input)` (as `once`), then returns the result of `Equal.equals(f(once), once)`.
+Calls `f(input)`, then delegates to `Equal.equals(f(once), once)`.
 
 *Source: [properties.ts:47](../../../../../packages/vibestack/src/testing/properties.ts#L47)*
 
@@ -97,7 +97,7 @@ Returns `{ ...declared, [CONTRACT]: true }`.
 
 *Takes `u`; returns `boolean`.*
 
-Returns `typeof u === "object" && u !== null && CONTRACT in u`.
+Returns whether the u is an object and the u is set and `CONTRACT in u`.
 
 *Source: [properties.ts:71](../../../../../packages/vibestack/src/testing/properties.ts#L71)*
 
@@ -123,6 +123,6 @@ Calls `it.effect(`${name} is ${property}`, () => holds(c.input, declared(c)[prop
 
 *Takes `name` (`string`) and `schema` (`Schema.Codec<A, I>`).*
 
-Calls `Arbitrary.schema(schema)` (as `arbitrary`), calls `it.effect(`${name}: decoding what was encoded gives the value back`, () => holds(arbitr…`, and calls `it.effect(`${name}: encoding is stable`, () => holds(arbitrary, encodesStably(schema)))`.
+Calls `Arbitrary.schema(schema)`, calls `it.effect(`${name}: decoding what was encoded gives the value back`, () => holds(arbitr…`, and calls `it.effect(`${name}: encoding is stable`, () => holds(arbitrary, encodesStably(schema)))`.
 
 *Source: [properties.ts:85–89](../../../../../packages/vibestack/src/testing/properties.ts#L85-L89)*

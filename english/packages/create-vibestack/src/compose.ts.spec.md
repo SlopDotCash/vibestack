@@ -11,7 +11,7 @@
 
 ### `execFileAsync`
 
-Calls `promisify(execFile)` (as `execFileAsync`).
+Calls `promisify(execFile)`.
 
 *Source: [compose.ts:37](../../../../packages/create-vibestack/src/compose.ts#L37)*
 
@@ -19,7 +19,7 @@ Calls `promisify(execFile)` (as `execFileAsync`).
 
 *Takes `value`; returns `boolean`.*
 
-Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
+Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
 
 *Source: [compose.ts:41–43](../../../../packages/create-vibestack/src/compose.ts#L41-L43)*
 
@@ -27,11 +27,11 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `label` (`string`) and `text` (`string`).*
 
-- **Tries the following:**
-  - Returns the result of `JSON.parse(text)`.
-  **If `error (error)` occurs:**
-    - Sets `detail` to `error.message` when `error instanceof Error`, otherwise `String(error)`.
-    - Throws `Error`.
+- Tries the following:
+  - Delegates to `JSON.parse(text)`.
+  If `error (error)` occurs:
+    - Sets the detail to the error's message when `error instanceof Error`, otherwise `String(error)`.
+    - Throws an error.
 
 *Source: [compose.ts:45–52](../../../../packages/create-vibestack/src/compose.ts#L45-L52)*
 
@@ -39,7 +39,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `filePath` (`string`).*
 
-Returns the result of `parseJsonText(filePath, fs.readFileSync(filePath, "utf8"))`.
+Delegates to `parseJsonText(filePath, fs.readFileSync(filePath, "utf8"))`.
 
 *Source: [compose.ts:54–56](../../../../packages/create-vibestack/src/compose.ts#L54-L56)*
 
@@ -47,7 +47,7 @@ Returns the result of `parseJsonText(filePath, fs.readFileSync(filePath, "utf8")
 
 *Takes `filePath` (`string`); returns `Record<string, unknown>`.*
 
-Calls `parseJsonFile(filePath)` (as `parsed`), throws `Error` if `!isRecord(parsed)`, and returns `parsed`.
+Calls `parseJsonFile(filePath)`, throws an error (`Invalid JSON in ${filePath}: expected a JSON object.`) if `!isRecord(parsed)`, and returns the parsed.
 
 *Source: [compose.ts:58–64](../../../../packages/create-vibestack/src/compose.ts#L58-L64)*
 
@@ -55,7 +55,7 @@ Calls `parseJsonFile(filePath)` (as `parsed`), throws `Error` if `!isRecord(pars
 
 *Takes `label` (`string`) and `text` (`string`); returns `Record<string, unknown>`.*
 
-Calls `parseJsonText(label, text)` (as `parsed`), throws `Error` if `!isRecord(parsed)`, and returns `parsed`.
+Calls `parseJsonText(label, text)`, throws an error (`Invalid JSON in ${label}: expected a JSON object.`) if `!isRecord(parsed)`, and returns the parsed.
 
 *Source: [compose.ts:66–72](../../../../packages/create-vibestack/src/compose.ts#L66-L72)*
 
@@ -63,7 +63,7 @@ Calls `parseJsonText(label, text)` (as `parsed`), throws `Error` if `!isRecord(p
 
 *Takes `spec` (`string`); returns `boolean`.*
 
-Calls `spec.trim()` (as `trimmed`), then returns `/^(?:file|link|workspace):/i.test(trimmed) || trimmed.startsWith(".") || trimmed.startsWi…`.
+Calls `spec.trim()`, then returns whether `/^(?:file|link|workspace):/i.test(trimmed)` or the trimmed starts with "." or `trimmed.startsWi…`.
 
 *Source: [compose.ts:74–77](../../../../packages/create-vibestack/src/compose.ts#L74-L77)*
 
@@ -71,7 +71,7 @@ Calls `spec.trim()` (as `trimmed`), then returns `/^(?:file|link|workspace):/i.t
 
 *Takes `value` (`string`); returns `string`.*
 
-If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, returns the result of `JSON.stringify(value)`, then returns `value`.
+If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, delegates to `JSON.stringify(value)`, then returns the value.
 
 *Source: [compose.ts:79–84](../../../../packages/create-vibestack/src/compose.ts#L79-L84)*
 
@@ -79,22 +79,22 @@ If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, returns the result of `JSON.stringif
 
 *Takes `raw` (`string`); returns `string | undefined`.*
 
-- Calls `raw.trim()` (as `trimmed`).
-- Returns `undefined` if `trimmed` is missing or false.
-- **If** `trimmed` starts with `'"'`:
-  - Calls `/^"((?:\\.|[^"\\])*)"(?:\s*#.*)?$/.exec(trimmed)` (as `match`).
-  - Returns `undefined` if `match` is missing or false.
-  - **Tries the following:**
-    - Calls `JSON.parse(`"${match[1] ?? ""}"`)` (as `parsed`).
-    - Returns `typeof parsed === "string" ? parsed : undefined`.
-    **On failure:**
-      - Returns `undefined`.
-- **If** `trimmed` starts with `"'"`:
-  - Calls `/^'((?:''|[^'])*)'(?:\s*#.*)?$/.exec(trimmed)` (as `match`).
-  - Returns `undefined` if `match` is missing or false.
-  - Returns the result of `(match[1] ?? "").replaceAll("''", "'")`.
-- Calls `trimmed.replace(/\s+#.*$/, "").trim()` (as `unquoted`).
-- Returns `unquoted.length > 0 ? unquoted : undefined`.
+- Calls `raw.trim()`.
+- Returns nothing (`undefined`) if the trimmed is missing.
+- When the trimmed starts with '"':
+  - Calls `/^"((?:\\.|[^"\\])*)"(?:\s*#.*)?$/.exec(trimmed)`.
+  - Returns nothing (`undefined`) if the match is missing.
+  - Tries the following:
+    - Calls `JSON.parse(`"${match[1] ?? ""}"`)`.
+    - Returns whether `typeof parsed` is `"string" ? parsed : undefined`.
+    On failure:
+      - Returns nothing (`undefined`).
+- When the trimmed starts with "'":
+  - Calls `/^'((?:''|[^'])*)'(?:\s*#.*)?$/.exec(trimmed)`.
+  - Returns nothing (`undefined`) if the match is missing.
+  - Delegates to `(match[1] ?? "").replaceAll("''", "'")`.
+- Calls `trimmed.replace(/\s+#.*$/, "").trim()`.
+- Returns whether the unquoted's length exceeds `0 ? unquoted : undefined`.
 
 *Source: [compose.ts:86–106](../../../../packages/create-vibestack/src/compose.ts#L86-L106)*
 
@@ -102,17 +102,17 @@ If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, returns the result of `JSON.stringif
 
 *Takes `yamlText` (`string`); returns `string | undefined`.*
 
-- Sets `inCatalog` to `false`.
-- **For each `line` in `yamlText.split(/\r?\n/)`:**
-  - **If** `inCatalog` is missing or false:
-    - If `/^catalog\s*:\s*(?:#.*)?$/.test(line)`, updates `inCatalog = true`.
+- Sets the in catalog to false.
+- Walks through each line in `yamlText.split(/\r?\n/)`:
+  - When the in catalog is missing:
+    - If `/^catalog\s*:\s*(?:#.*)?$/.test(line)`, updates the in catalog to true.
     - Skips to the next iteration.
-  - Calls `line.trim()` (as `trimmed`).
-  - If `trimmed` is missing or false or `trimmed` starts with `"#"`, skips to the next iteration.
-  - If `/^\S/.test(line)`, exits the loop.
-  - Calls `/^\s+(?:vibestack|"vibestack"|'vibestack')\s*:\s*(.+)$/.exec(line)` (as `match`).
-  - If `match?.[1]` is not `undefined`, returns the result of `unquoteYamlScalar(match[1])`.
-- Returns `undefined`.
+  - Calls `line.trim()`.
+  - When the trimmed exists or the trimmed starts with "#":
+    - If `/^\S/.test(line)`, exits the loop.
+    - Calls `/^\s+(?:vibestack|"vibestack"|'vibestack')\s*:\s*(.+)$/.exec(line)`.
+    - If `match?.[1]` is not undefined, delegates to `unquoteYamlScalar(match[1])`.
+- Returns nothing (`undefined`).
 
 *Source: [compose.ts:108–126](../../../../packages/create-vibestack/src/compose.ts#L108-L126)*
 
@@ -120,34 +120,34 @@ If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, returns the result of `JSON.stringif
 
 *Takes `yamlText` (`string`), `vibestackVersion` (`string`), and `useCatalog` (`boolean`); returns `string`.*
 
-- Calls `yamlText.split(/\r?\n/)` (as `lines`).
-- Calls `/\r?\n$/.test(yamlText)` (as `hasTrailingNewline`).
-- Sets `eol` to `"\r\n"` when `yamlText.includes("\r\n")`, otherwise `"\n"`.
-- If `hasTrailingNewline` and `lines[lines.length - 1]` is "", calls `lines.pop()`.
-- Sets `inCatalog` to `false`.
-- Sets `out` to `[]`.
-- **For each `line` in `lines`:**
-  - **If** `inCatalog` is missing or false:
-    - If `/^catalog\s*:\s*(?:#.*)?$/.test(line)`, updates `inCatalog = true`.
-    - Appends `line` to `out`.
+- Calls `yamlText.split(/\r?\n/)`.
+- Calls `/\r?\n$/.test(yamlText)`.
+- Sets the eol to "\r\n" when `yamlText.includes("\r\n")`, otherwise "\n".
+- If the has trailing newline exists and `lines[lines.length - 1]` is "", calls `lines.pop()`.
+- Sets the in catalog to false.
+- Sets the out to an empty list.
+- Walks through each line in the lines:
+  - When the in catalog is missing:
+    - If `/^catalog\s*:\s*(?:#.*)?$/.test(line)`, updates the in catalog to true.
+    - Appends the line to the out.
     - Skips to the next iteration.
-  - Calls `line.trim()` (as `trimmed`).
-  - **If** `trimmed` is missing or false or `trimmed` starts with `"#"`:
-    - Appends `line` to `out`.
+  - Calls `line.trim()`.
+  - When the trimmed is missing or the trimmed starts with "#":
+    - Appends the line to the out.
     - Skips to the next iteration.
-  - **If** `/^\S/.test(line)`:
-    - Updates `inCatalog = false`.
-    - Appends `line` to `out`.
+  - When `/^\S/.test(line)`:
+    - Updates the in catalog to false.
+    - Appends the line to the out.
     - Skips to the next iteration.
-  - Calls `/^(\s+(?:vibestack|"vibestack"|'vibestack')\s*:\s*)(.+)$/.exec(line)` (as `match`).
-  - **If** `match?.[1]` is not `undefined` and `match[2]` is not `undefined`:
-    - If `useCatalog` is missing or false, skips to the next iteration.
-    - **If** `unquoteYamlScalar(match[2])` is `vibestackVersion`:
-      - Appends `line` to `out`.
-    - **Otherwise:**
-      - Appends ``${match[1]}${formatYamlScalar(vibestackVersion)}`` to `out`.
-    - Skips to the next iteration.
-  - Appends `line` to `out`.
+  - Calls `/^(\s+(?:vibestack|"vibestack"|'vibestack')\s*:\s*)(.+)$/.exec(line)`.
+  - When `match?.[1]` is not undefined and `match[2]` is not undefined:
+    - When the use catalog exists:
+      - When `unquoteYamlScalar(match[2])` is the vibestack version:
+        - Appends the line to the out.
+      - Otherwise:
+        - Appends ``${match[1]}${formatYamlScalar(vibestackVersion)}`` to the out.
+      - Skips to the next iteration.
+  - Appends the line to the out.
 - Returns `out.join(eol) + (hasTrailingNewline ? eol : "")`.
 
 *Source: [compose.ts:128–174](../../../../packages/create-vibestack/src/compose.ts#L128-L174)*
@@ -156,23 +156,22 @@ If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, returns the result of `JSON.stringif
 
 *Takes `targetLabel` (`string`), `pkgJson` (`Record<string, unknown> | undefined`), and `workspaceYaml` (`string | undefined`); returns `string | undefined`.*
 
-- Returns `undefined` if `pkgJson` is missing or false.
-- Sets `rawSpecs` to `[]`.
-- **For each `field` in `["dependencies", "devDependencies"] as const`:**
-  - Sets `group` to `pkgJson[field]`.
-  - If `isRecord(group)` and `group.vibestack` is a string, appends `group.vibestack.trim()` to `rawSpecs`.
-- Returns `undefined` if `rawSpecs` is empty.
-- Sets `resolved` to `undefined`.
-- **For each `spec` in `rawSpecs`:**
-  - Sets `effective` to `spec`.
-  - **If** `effective` is "catalog:":
-    - If `workspaceYaml` is missing, skips to the next iteration.
-    - Calls `readCatalogVibestackVersion(workspaceYaml)` (as `catalogSpec`).
-    - If `catalogSpec` is missing, skips to the next iteration.
-    - Updates `effective = catalogSpec`.
-  - Throws `Error` if `isAuthoringRepoPin(effective)`.
-  - If `resolved` is missing and `effective` is non-empty, updates `resolved = effective`.
-- Returns `resolved`.
+- Returns nothing (`undefined`) if the package JSON is missing.
+- Sets the raw specs to an empty list.
+- Walks through each field in `["dependencies", "devDependencies"] as const`:
+  - Sets the group to the entry for the field in pkgJson.
+  - If `isRecord(group)` and the group's vibestack is a string, appends `group.vibestack.trim()` to the raw specs.
+- Returns nothing (`undefined`) if the raw specs is empty.
+- Sets the resolved to nothing (`undefined`).
+- Walks through each spec in the raw specs:
+  - Sets the effective to the spec.
+  - When the effective is "catalog:":
+    - When the workspace yaml is present:
+      - Calls `readCatalogVibestackVersion(workspaceYaml)`.
+      - If the catalog spec is present, updates the effective to the catalog spec.
+  - Throws an error if `isAuthoringRepoPin(effective)`.
+  - If the resolved is missing and the effective is non-empty, updates the resolved to the effective.
+- Returns the resolved.
 
 *Source: [compose.ts:176–210](../../../../packages/create-vibestack/src/compose.ts#L176-L210)*
 
@@ -180,7 +179,7 @@ If `/[:\s#"'{}[\],&*?|>!%@`]/.test(value)`, returns the result of `JSON.stringif
 
 *Takes `targetLabel` (`string`), `explicitVibestackVersion` (`string | undefined`), `defaultVersion` (`string`), `pkgJson` (`Record<string, unknown> | undefined`), and `workspaceYaml` (`string | undefined`); returns `string`.*
 
-Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, calls `extractTargetVibestackPin(targetLabel, pkgJson, workspaceYaml)` (as `targetPin`), and returns `targetPin ?? releaseTarball("vibestack", defaultVersion)`.
+Returns the explicit vibestack version if the explicit vibestack version is present, calls `extractTargetVibestackPin(targetLabel, pkgJson, workspaceYaml)`, and returns `targetPin ?? releaseTarball("vibestack", defaultVersion)`.
 
 *Source: [compose.ts:212–224](../../../../packages/create-vibestack/src/compose.ts#L212-L224)*
 
@@ -188,19 +187,19 @@ Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, cal
 
 *Takes `srcDir` (`string`), `destDir` (`string`), and `options` (`{ readonly skipLockfile: boolean }`).*
 
-- Sets `files` to `[]`.
-- Sets `collect` to `(fromDir: string, toDir: string): void => { for (const entry of fs.readdirSync(from…`.
+- Sets the files to an empty list.
+- Sets the collect to `(fromDir: string, toDir: string): void => { for (const entry of fs.readdirSync(from…`.
 - Calls `collect(srcDir, destDir)`.
 - Calls `fs.mkdirSync(destDir, { recursive: true })`.
-- Sets `createdDirs` to `new Set<string>([destDir])`.
-- **For each `item` in `files`:**
-  - Calls `path.dirname(item.destPath)` (as `dir`).
-  - **If** `createdDirs` does not contain `dir`:
+- Sets the created dirs to whether `new Set<string>([destDir])`.
+- Walks through each item in the files:
+  - Calls `path.dirname(item.destPath)`.
+  - When the created dirs does not contain the directory:
     - Calls `fs.mkdirSync(dir, { recursive: true })`.
-    - Calls `createdDirs.add(dir)`.
-- Sets `concurrency` to `16`.
-- Sets `nextIndex` to `0`.
-- Sets `worker` to `async (): Promise<void> => { while (nextIndex < files.length) { const item = files[…`.
+    - Adds the directory to the created dirs.
+- Sets the concurrency to 16.
+- Sets the next index to 0.
+- Sets the worker to `async (): Promise<void> => { while (nextIndex < files.length) { const item = files[…`.
 - Runs `Array.from({ length: Math.min(concurrency, files.length) },…` concurrently.
 
 *Source: [compose.ts:226–272](../../../../packages/create-vibestack/src/compose.ts#L226-L272)*
@@ -209,10 +208,10 @@ Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, cal
 
 *Takes `packageRoot` (`string`); returns `string`.*
 
-- Sets `candidates` to `[ path.join(packageRoot, "template"), path.resolve(packageRoot, "..", "..", "templa…`.
-- **For each `candidate` in `candidates`:**
-  - Returns `candidate` if `fs.existsSync(path.join(candidate, "package.json"))`.
-- Throws `Error`.
+- Sets the candidates to `[ path.join(packageRoot, "template"), path.resolve(packageRoot, "..", "..", "templa…`.
+- Walks through each candidate in the candidates:
+  - Returns the candidate if `fs.existsSync(path.join(candidate, "package.json"))`.
+- Throws an error ("Bundled template directory could not be found.").
 
 *Source: [compose.ts:274–285](../../../../packages/create-vibestack/src/compose.ts#L274-L285)*
 
@@ -220,14 +219,14 @@ Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, cal
 
 *Asynchronously returns `Promise<"bsd" | "gnu" | "other">`.*
 
-- **Tries the following:**
-  - Awaits `execFileAsync("tar", ["--version"], { encoding: "utf8" })` (as `{ stdout, stderr }`).
-  - Sets `text` to ``${stdout}\n${stderr}``.
-  - Returns `"bsd"` if `/bsdtar/i.test(text)`.
-  - Returns `"gnu"` if `/GNU tar/i.test(text)`.
-  **On failure:**
-    - Returns `"other"`.
-- Returns `"other"`.
+- Tries the following:
+  - Awaits `execFileAsync("tar", ["--version"], { encoding: "utf8" })`.
+  - Sets the text to ``${stdout}\n${stderr}``.
+  - Returns "bsd" if `/bsdtar/i.test(text)`.
+  - Returns "gnu" if `/GNU tar/i.test(text)`.
+  On failure:
+    - Returns "other".
+- Returns "other".
 
 *Source: [compose.ts:287–297](../../../../packages/create-vibestack/src/compose.ts#L287-L297)*
 
@@ -235,15 +234,15 @@ Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, cal
 
 *Takes `body` (`ReadableStream<Uint8Array>`), `name` (`ExampleName`), `targetDir` (`string`), and `flavor` (`"bsd" | "gnu"`).*
 
-- Sets `args` to `flavor === "bsd" ? ["-xzf", "-", "--strip-components=3", "-C", targetDir, `--includ…`.
-- Calls `spawn("tar", args, { stdio: ["pipe", "ignore", "pipe"] })` (as `child`).
-- Sets `stderr` to `""`.
+- Sets the arguments to whether `flavor === "bsd" ? ["-xzf", "-", "--strip-components=3", "-C", targetDir, `--includ…`.
+- Calls `spawn("tar", args, { stdio: ["pipe", "ignore", "pipe"] })`.
+- Sets the stderr to "".
 - Calls `child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); })`.
-- Sets `exitPromise` to `new Promise<number>((resolve, reject) => { child.once("error", reject); child.once(…`.
-- Calls `pipeline( Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]), child.stdin…` (as `streamPromise`).
-- Runs `exitPromise` and `streamPromise` concurrently (as `[status]`).
-- Throws `Error` if `status` is not `0`.
-- Throws `Error` if `fs.readdirSync(targetDir).length` is `0`.
+- Sets the exit promise to `new Promise<number>((resolve, reject) => { child.once("error", reject); child.once(…`.
+- Calls `pipeline( Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]), child.stdin…`.
+- Runs `exitPromise` and `streamPromise` concurrently.
+- Throws an error (`Failed to extract example "${name}": ${stderr.trim()}`) if the status is not 0.
+- Throws an error (`Example "${name}" was not found in the downloaded archive.`) if `fs.readdirSync(targetDir).length` is 0.
 
 *Source: [compose.ts:299–326](../../../../packages/create-vibestack/src/compose.ts#L299-L326)*
 
@@ -251,37 +250,37 @@ Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, cal
 
 *Takes `name` (`ExampleName`), `version` (`string`), and `targetDir` (`string`).*
 
-- Sets `urls` to `[ `https://github.com/lalalune/vibestack/archive/refs/tags/v${version}.tar.gz`, "ht…`.
-- Calls `detectTarFlavor()` (as `flavorPromise`).
-- Sets `response` to `undefined`.
-- **For each `url` in `urls`:**
-  - Awaits `fetch(url, { redirect: "follow", signal: AbortSignal.timeout(60_000) })` (as `attempt`).
-  - **If** `attempt.ok`:
-    - Updates `response = attempt`.
+- Sets the urls to `[ `https://github.com/lalalune/vibestack/archive/refs/tags/v${version}.tar.gz`, "ht…`.
+- Calls `detectTarFlavor()`.
+- Sets the response to nothing (`undefined`).
+- Walks through each URL in the urls:
+  - Awaits `fetch(url, { redirect: "follow", signal: AbortSignal.timeout(60_000) })`.
+  - When `attempt.ok`:
+    - Updates the response to the attempt.
     - Exits the loop.
   - Awaits `attempt.body?.cancel().catch(() => {})`.
-- Throws `Error` if `response` is missing or false.
-- Sets `flavor` to `flavorPromise`.
-- **If** `flavor` is not "other" and `response.body`:
+- Throws an error (`Failed to download example "${name}" from GitHub.`) if the response is missing.
+- Sets the flavor to the flavor promise.
+- When the flavor is not "other" and `response.body`:
   - Awaits `extractExampleStream(response.body, name, targetDir, flavor)`.
   - Calls `fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true })`.
   - Returns.
-- Calls `Buffer.from(await response.arrayBuffer())` (as `archiveBytes`).
-- Calls `fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-"))` (as `tmpDir`).
-- Calls `path.join(tmpDir, "vibestack.tar.gz")` (as `tarballPath`).
-- **Runs with guaranteed cleanup:**
+- Calls `Buffer.from(await response.arrayBuffer())`.
+- Calls `fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-"))`.
+- Calls `path.join(tmpDir, "vibestack.tar.gz")`.
+- Runs with guaranteed cleanup:
   - Calls `fs.writeFileSync(tarballPath, archiveBytes)`.
-  - Calls `spawnSync("tar", ["-tzf", tarballPath], { encoding: "utf8" })` (as `listed`).
-  - Throws `Error` if `listed.status` is not `0`.
-  - Finds the matching item in `listed.stdout.split("\n")` ((line) => line.includes(`/examples/${name}/`)) (as `firstEntry`).
-  - Throws `Error` if `firstEntry` is missing or false.
-  - Sets `archiveRoot` to `firstEntry.split("/", 1)[0]`.
-  - Throws `Error` if `archiveRoot` is missing or false.
-  - Sets `member` to ``${archiveRoot}/examples/${name}``.
-  - Calls `spawnSync("tar", ["-xzf", tarballPath, "--strip-components=3", "-C", targetDir, member]…` (as `extracted`).
-  - Throws `Error` if `extracted.status` is not `0`.
+  - Calls `spawnSync("tar", ["-tzf", tarballPath], { encoding: "utf8" })`.
+  - Throws an error (`Failed to read downloaded archive: ${listed.stderr.trim()}`) if the listed's status is not 0.
+  - Finds the entry in `listed.stdout.split("\n")` where `line.includes(`/examples/${name}/`)`.
+  - Throws an error (`Example "${name}" was not found in the downloaded archive.`) if the first entry is missing.
+  - Sets the archive root to `firstEntry.split("/", 1)[0]`.
+  - Throws an error (`Unexpected archive layout for example "${name}".`) if the archive root is missing.
+  - Sets the member to ``${archiveRoot}/examples/${name}``.
+  - Calls `spawnSync("tar", ["-xzf", tarballPath, "--strip-components=3", "-C", targetDir, member]…`.
+  - Throws an error (`Failed to extract example "${name}": ${extracted.stderr.trim()}`) if the extracted's status is not 0.
   - Calls `fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true })`.
-  **Always afterwards:** calls `fs.rmSync(tmpDir, { recursive: true, force: true })`.
+  Always afterwards: calls `fs.rmSync(tmpDir, { recursive: true, force: true })`.
 
 *Source: [compose.ts:328–381](../../../../packages/create-vibestack/src/compose.ts#L328-L381)*
 
@@ -289,18 +288,18 @@ Returns `explicitVibestackVersion` if `explicitVibestackVersion` is present, cal
 
 *Takes `source` (`ProjectSource`), `packageRoot` (`string`), `pkgVersion` (`string`), and `targetDir` (`string`).*
 
-- Calls `resolveTemplateDir(packageRoot)` (as `templateDir`).
-- **If** `source.kind` is "template":
+- Calls `resolveTemplateDir(packageRoot)`.
+- When the source is a template:
   - Awaits `copyDirectory(templateDir, targetDir, { skipLockfile: false })`.
   - Returns.
-- Calls `path.resolve(packageRoot, "..", "..", "examples", source.name)` (as `localExampleDir`).
-- Calls `TARGET_MANIFEST_FILES.some((file) => fs.existsSync(path.join(localExampleDir, file)))` (as `hasLocalManifest`).
-- **If** `hasLocalManifest`:
+- Calls `path.resolve(packageRoot, "..", "..", "examples", source.name)`.
+- Calls `TARGET_MANIFEST_FILES.some((file) => fs.existsSync(path.join(localExampleDir, file)))`.
+- When the has local manifest exists:
   - Awaits `copyDirectory(localExampleDir, targetDir, { skipLockfile: true })`.
-- **Otherwise:**
+- Otherwise:
   - Awaits `downloadExampleFromGitHub(source.name, pkgVersion, targetDir)`.
-- **If** `fs.existsSync(path.join(targetDir, "package.json"))`:
-  - **For each `file` in `EVERY_PROJECT_FROM_TEMPLATE`:**
+- When `fs.existsSync(path.join(targetDir, "package.json"))`:
+  - Walks through each file in the every project from template (`EVERY_PROJECT_FROM_TEMPLATE`):
     - Calls `fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true })`.
     - Calls `fs.copyFileSync(path.join(templateDir, file), path.join(targetDir, file))`.
 
@@ -318,7 +317,7 @@ Returns `!/^(?:file:|link:|workspace:|https?:|git\+|git:|github:)/i.test(spec)`.
 
 *Takes `relative` (`string`) and `field` (`string`); returns `string`.*
 
-Calls `relative.replaceAll("\\", "/")` (as `normalized`), throws `Error` if `normalized.includes("\0")` or `normalized` starts with `"/"` or `/^[A-Za-z]:/.test(normalized)` or `normalized.split("/").includes("..")`, and returns `relative`.
+Calls `relative.replaceAll("\\", "/")`, throws an error if `normalized.includes("\0")` or the normalized starts with "/" or `/^[A-Za-z]:/.test(normalized)` or `normalized.split("/").includes("..")`, and returns the relative.
 
 *Source: [compose.ts:413–419](../../../../packages/create-vibestack/src/compose.ts#L413-L419)*
 
@@ -326,7 +325,7 @@ Calls `relative.replaceAll("\\", "/")` (as `normalized`), throws `Error` if `nor
 
 *Takes `config` (`Record<string, unknown>`); returns `string[]`.*
 
-Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, then returns the result of `Object.values(config.spec.owners).flatMap((owner) => { const dir = typeof owner === "st…`.
+Returns an empty list if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, then delegates to `Object.values(config.spec.owners).flatMap((owner) => { const dir = typeof owner === "st…`.
 
 *Source: [compose.ts:421–427](../../../../packages/create-vibestack/src/compose.ts#L421-L427)*
 
@@ -334,28 +333,28 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `yamlText` (`string`); returns `string[]`.*
 
-- Sets `patterns` to `[]`.
-- Sets `inPackages` to `false`.
-- **For each `rawLine` in `yamlText.split(/\r?\n/)`:**
-  - Calls `rawLine.replace(/#.*$/, "")` (as `line`).
-  - **If** `inPackages` is missing or false:
-    - Calls `/^packages\s*:(.*)$/.exec(line)` (as `match`).
-    - If `match` is missing or false, skips to the next iteration.
-    - Updates `inPackages = true`.
-    - Sets `rest` to `match[1]?.trim() ?? ""`.
-    - **If** `rest` starts with `"["` and `rest` ends with `"]"`:
-      - **For each `item` in `rest.slice(1, -1).split(",")`:**
-        - Calls `item.trim().replace(/^['"]|['"]$/g, "")` (as `clean`).
-        - If `clean` and `clean` does not start with `"!"`, appends `clean` to `patterns`.
-      - Exits the loop.
-    - Skips to the next iteration.
-  - If `!line.trim()`, skips to the next iteration.
-  - If `/^\S/.test(line)`, exits the loop.
-  - Calls `/^\s*-\s*(.+)$/.exec(line)` (as `item`).
-  - **If** `item?.[1]`:
-    - Calls `item[1].trim().replace(/^['"]|['"]$/g, "")` (as `clean`).
-    - If `clean` and `clean` does not start with `"!"`, appends `clean` to `patterns`.
-- Returns the result of `patterns.map((pattern) => requireProjectPackagePath(pattern, "Workspace package pattern…`.
+- Sets the patterns to an empty list.
+- Sets the in packages to false.
+- Walks through each raw line in `yamlText.split(/\r?\n/)`:
+  - Calls `rawLine.replace(/#.*$/, "")`.
+  - When the in packages is missing:
+    - Calls `/^packages\s*:(.*)$/.exec(line)`.
+    - When the match exists:
+      - Updates the in packages to true.
+      - Sets the rest to match[1]?.trim() ?? ".
+      - When the rest starts with "[" and the rest ends with "]":
+        - Walks through each item in `rest.slice(1, -1).split(",")`:
+          - Calls `item.trim().replace(/^['"]|['"]$/g, "")`.
+          - If the clean exists and the clean does not start with "!", appends the clean to the patterns.
+        - Exits the loop.
+      - Skips to the next iteration.
+  - When `line.trim()`:
+    - If `/^\S/.test(line)`, exits the loop.
+    - Calls `/^\s*-\s*(.+)$/.exec(line)`.
+    - When `item?.[1]`:
+      - Calls `item[1].trim().replace(/^['"]|['"]$/g, "")`.
+      - If the clean exists and the clean does not start with "!", appends the clean to the patterns.
+- Delegates to `patterns.map((pattern) => requireProjectPackagePath(pattern, "Workspace package pattern…`.
 
 *Source: [compose.ts:429–457](../../../../packages/create-vibestack/src/compose.ts#L429-L457)*
 
@@ -363,22 +362,22 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `targetDir` (`string`); returns `string[]`.*
 
-- Calls `fs.realpathSync(targetDir)` (as `root`).
-- Sets `dirs` to `new Set<string>()`.
-- Sets `addManifest` to `(relative: string) => { const manifest = path.resolve(root, relative); if (!fs.exis…`.
-- Calls `path.join(root, "pnpm-workspace.yaml")` (as `workspacePath`).
-- **If** `fs.existsSync(workspacePath)`:
-  - Calls `parseWorkspacePatterns(fs.readFileSync(workspacePath, "utf8"))` (as `patterns`).
-  - **For each `pattern` in `patterns`:**
-    - Calls `pattern.replace(/\/+$/, "")` (as `normalized`).
-    - Calls `fs.globSync(`${normalized}/package.json`, { cwd: root, exclude: ["**/node_modules/**", …` (as `matched`).
-    - **For each `relManifest` in `matched`:**
+- Calls `fs.realpathSync(targetDir)`.
+- Sets the dirs to whether `new Set<string>()`.
+- Sets the add manifest to `(relative: string) => { const manifest = path.resolve(root, relative); if (!fs.exis…`.
+- Calls `path.join(root, "pnpm-workspace.yaml")`.
+- When `fs.existsSync(workspacePath)`:
+  - Calls `parseWorkspacePatterns(fs.readFileSync(workspacePath, "utf8"))`.
+  - Walks through each pattern in the patterns:
+    - Strips trailing slashes from the pattern.
+    - Calls `fs.globSync(`${normalized}/package.json`, { cwd: root, exclude: ["**/node_modules/**", …`.
+    - Walks through each direction manifest in the matched:
       - Calls `addManifest(relManifest)`.
-- Calls `path.join(root, "vibestack.json")` (as `configPath`).
-- **If** `fs.existsSync(configPath)`:
-  - **For each `dir` in `configuredOwnerPackageDirs(parseJsonObjectFile(configPath))`:**
+- Calls `path.join(root, "vibestack.json")`.
+- When `fs.existsSync(configPath)`:
+  - Walks through each directory in `configuredOwnerPackageDirs(parseJsonObjectFile(configPath))`:
     - Calls `addManifest(path.join(dir, "package.json"))`.
-- Returns the result of `[...dirs].sort()`.
+- Delegates to `[...dirs].sort()`.
 
 *Source: [compose.ts:459–491](../../../../packages/create-vibestack/src/compose.ts#L459-L491)*
 
@@ -386,14 +385,14 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `sourceDir` (`string`), `targetName` (`string`), `explicitVibestackVersion` (`string | undefined`), and `pkgVersion` (`string`); returns `string`.*
 
-- Calls `path.join(sourceDir, "package.json")` (as `pkgPath`).
-- Sets `rootPkg` to `parseJsonObjectFile(pkgPath)` when `fs.existsSync(pkgPath)`, otherwise `undefined`.
-- **For each `relDir` in `discoverWorkspacePackageDirs(sourceDir)`:**
-  - Calls `path.join(sourceDir, relDir, "package.json")` (as `memberPkgPath`).
+- Calls `path.join(sourceDir, "package.json")`.
+- Sets the root package to `parseJsonObjectFile(pkgPath)` when `fs.existsSync(pkgPath)`, otherwise nothing (`undefined`).
+- Walks through each direction directory in `discoverWorkspacePackageDirs(sourceDir)`:
+  - Calls `path.join(sourceDir, relDir, "package.json")`.
   - If `fs.existsSync(memberPkgPath)`, calls `parseJsonObjectFile(memberPkgPath)`.
-- Calls `path.join(sourceDir, "pnpm-workspace.yaml")` (as `workspacePath`).
-- Sets `workspaceYaml` to `fs.readFileSync(workspacePath, "utf8")` when `fs.existsSync(workspacePath)`, otherwise `undefined`.
-- Returns the result of `resolveTargetVibestackVersion(targetName, explicitVibestackVersion, pkgVersion, rootPkg…`.
+- Calls `path.join(sourceDir, "pnpm-workspace.yaml")`.
+- Sets the workspace yaml to `fs.readFileSync(workspacePath, "utf8")` when `fs.existsSync(workspacePath)`, otherwise nothing (`undefined`).
+- Delegates to `resolveTargetVibestackVersion(targetName, explicitVibestackVersion, pkgVersion, rootPkg…`.
 
 *Source: [compose.ts:493–510](../../../../packages/create-vibestack/src/compose.ts#L493-L510)*
 
@@ -401,14 +400,14 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `staged` (`ReadonlyMap<string, Buffer>`), `specifier` (`string`), `explicitVibestackVersion` (`string | undefined`), and `pkgVersion` (`string`); returns `string`.*
 
-- Calls `staged.get("package.json")` (as `pkgBytes`).
-- Sets `rootPkg` to `pkgBytes !== undefined ? parseJsonObjectText(`${specifier}:package.json`, pkgBytes.…`.
-- Calls `staged.get("vibestack.json")` (as `configBytes`).
-- If `configBytes` is present, calls `configuredOwnerPackageDirs(parseJsonObjectText(`${specifier}:vibestack.json`, configByt…`.
-- Calls `staged.get("pnpm-workspace.yaml")` (as `workspaceBytes`).
-- Calls `workspaceBytes?.toString("utf8")` (as `workspaceYaml`).
-- If `workspaceYaml` is present, calls `parseWorkspacePatterns(workspaceYaml)`.
-- Returns the result of `resolveTargetVibestackVersion(specifier, explicitVibestackVersion, pkgVersion, rootPkg,…`.
+- Looks up "package.json" in the staged.
+- Sets the root package to whether the package bytes is not `undefined ? parseJsonObjectText(`${specifier}:package.json`, pkgBytes.…`.
+- Looks up "vibestack.json" in the staged.
+- If the config bytes is present, calls `configuredOwnerPackageDirs(parseJsonObjectText(`${specifier}:vibestack.json`, configByt…`.
+- Looks up "pnpm-workspace.yaml" in the staged.
+- Calls `workspaceBytes?.toString("utf8")`.
+- If the workspace yaml is present, calls `parseWorkspacePatterns(workspaceYaml)`.
+- Delegates to `resolveTargetVibestackVersion(specifier, explicitVibestackVersion, pkgVersion, rootPkg,…`.
 
 *Source: [compose.ts:512–528](../../../../packages/create-vibestack/src/compose.ts#L512-L528)*
 
@@ -417,17 +416,17 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 *Takes `pkgPath` (`string`), `vibestackVersion` (`string`), `replaceCatalog` (`boolean`), and optional `projectName` (`string`).*
 
 - Returns if `!fs.existsSync(pkgPath)`.
-- Calls `parseJsonObjectFile(pkgPath)` (as `parsed`).
-- Sets `changed` to `false`.
-- **If** `projectName` is present and `parsed.name` is not `projectName`:
+- Calls `parseJsonObjectFile(pkgPath)`.
+- Sets the changed to false.
+- When the project name is set and the parsed's name is not the project name:
   - Updates `parsed.name = projectName`.
-  - Updates `changed = true`.
-- **For each `field` in `["dependencies", "devDependencies"] as const`:**
-  - Sets `group` to `parsed[field]`.
-  - **If** `isRecord(group)` and `group.vibestack` is a string and `replaceCatalog` or `group.vibestack` is not "catalog:" and `group.vibestack` is not `vibesta…`:
+  - Updates the changed to true.
+- Walks through each field in `["dependencies", "devDependencies"] as const`:
+  - Sets the group to the entry for the field in parsed.
+  - When `isRecord(group)` and the group's vibestack is a string and the replace catalog exists or the group's vibestack is not "catalog:" and the group's vibestack is not `vibesta…`:
     - Updates `group.vibestack = vibestackVersion`.
-    - Updates `changed = true`.
-- If `changed`, calls `fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`)`.
+    - Updates the changed to true.
+- If the changed exists, calls `fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`)`.
 
 *Source: [compose.ts:530–558](../../../../packages/create-vibestack/src/compose.ts#L530-L558)*
 
@@ -435,27 +434,27 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `targetDir` (`string`), `projectName` (`string`), `vibestackVersion` (`string`), and `mode` (`ProjectMode | undefined`).*
 
-- Calls `isCatalogAllowedVersion(vibestackVersion)` (as `useCatalog`).
-- Calls `path.join(targetDir, "package.json")` (as `rootPkgPath`).
+- Calls `isCatalogAllowedVersion(vibestackVersion)`.
+- Calls `path.join(targetDir, "package.json")`.
 - If `fs.existsSync(rootPkgPath)`, calls `rewriteManifest(rootPkgPath, vibestackVersion, !useCatalog, projectName)`.
-- **For each `relDir` in `discoverWorkspacePackageDirs(targetDir)`:**
+- Walks through each direction directory in `discoverWorkspacePackageDirs(targetDir)`:
   - Calls `rewriteManifest(path.join(targetDir, relDir, "package.json"), vibestackVersion, !useCat…`.
-- Calls `path.join(targetDir, "pnpm-workspace.yaml")` (as `workspacePath`).
-- **If** `fs.existsSync(workspacePath)`:
-  - Calls `fs.readFileSync(workspacePath, "utf8")` (as `current`).
-  - Calls `updateWorkspaceCatalogVibestack(current, vibestackVersion, useCatalog)` (as `updated`).
-  - If `updated` is not `current`, calls `fs.writeFileSync(workspacePath, updated)`.
-- Calls `path.join(targetDir, "README.md")` (as `readmePath`).
-- **If** `fs.existsSync(readmePath)`:
-  - Calls `fs.readFileSync(readmePath, "utf8")` (as `current`).
-  - Calls `current.replaceAll("my-vibestack-app", projectName)` (as `updated`).
-  - If `updated` is not `current`, calls `fs.writeFileSync(readmePath, updated)`.
-- **If** `mode` is present:
-  - Calls `path.join(targetDir, "vibestack.json")` (as `configPath`).
-  - **If** `fs.existsSync(configPath)`:
-    - Calls `parseJsonObjectFile(configPath)` (as `existing`).
+- Calls `path.join(targetDir, "pnpm-workspace.yaml")`.
+- When `fs.existsSync(workspacePath)`:
+  - Calls `fs.readFileSync(workspacePath, "utf8")`.
+  - Calls `updateWorkspaceCatalogVibestack(current, vibestackVersion, useCatalog)`.
+  - If the updated is not the current, calls `fs.writeFileSync(workspacePath, updated)`.
+- Calls `path.join(targetDir, "README.md")`.
+- When `fs.existsSync(readmePath)`:
+  - Calls `fs.readFileSync(readmePath, "utf8")`.
+  - Calls `current.replaceAll("my-vibestack-app", projectName)`.
+  - If the updated is not the current, calls `fs.writeFileSync(readmePath, updated)`.
+- When the mode is present:
+  - Calls `path.join(targetDir, "vibestack.json")`.
+  - When `fs.existsSync(configPath)`:
+    - Calls `parseJsonObjectFile(configPath)`.
     - Calls `fs.writeFileSync(configPath, `${JSON.stringify({ ...existing, mode }, null, 2)}\n`)`.
-  - **Otherwise:**
+  - Otherwise:
     - Calls `fs.writeFileSync(configPath, `${JSON.stringify({ mode }, null, 2)}\n`)`.
 
 *Source: [compose.ts:560–603](../../../../packages/create-vibestack/src/compose.ts#L560-L603)*
@@ -464,15 +463,15 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `dir` (`string`) and `packagePrefix` (`string`).*
 
-- **For each `entry` in `fs.readdirSync(dir, { withFileTypes: true })`:**
-  - If `excludedEntry(entry.name)`, skips to the next iteration.
-  - Calls `path.join(dir, entry.name)` (as `file`).
-  - **If** `entry.isDirectory()`:
-    - Calls `renderWorkspaceScope(file, packagePrefix)`.
-  - **Otherwise:**
-    - **If** `entry.isFile()`:
-      - Calls `fs.readFileSync(file)` (as `bytes`).
-      - If `bytes.includes(TEMPLATE_PACKAGE_PREFIX)` and `!bytes.includes(0)` and `isUtf8(bytes)`, calls `fs.writeFileSync(file, bytes.toString("utf8").replaceAll(TEMPLATE_PACKAGE_PREFIX, packa…`.
+- Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
+  - When `!(excludedEntry(entry.name))`:
+    - Calls `path.join(dir, entry.name)`.
+    - When `entry.isDirectory()`:
+      - Calls `renderWorkspaceScope(file, packagePrefix)`.
+    - Otherwise:
+      - When `entry.isFile()`:
+        - Calls `fs.readFileSync(file)`.
+        - If `bytes.includes(TEMPLATE_PACKAGE_PREFIX)` and `!bytes.includes(0)` and `isUtf8(bytes)`, calls `fs.writeFileSync(file, bytes.toString("utf8").replaceAll(TEMPLATE_PACKAGE_PREFIX, packa…`.
 
 *Source: [compose.ts:616–629](../../../../packages/create-vibestack/src/compose.ts#L616-L629)*
 
@@ -480,7 +479,7 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
 
 *Takes `plan` (`ScaffoldPlan`), `packageRoot` (`string`), `pkgVersion` (`string`), and optional `options` (`ComposeProjectOptions`); asynchronously returns `Promise<ComposeResult>`.*
 
-- **If** `plan.source.kind` is "example":
+- When the plan's source kind is "example":
   - Calls `fs.mkdirSync(plan.targetDir, { recursive: true })`.
   - Awaits `populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir)`.
   - If `!fs.existsSync(path.join(plan.targetDir, "package.json"))`, calls `writeFiles(plan.targetDir, { ".github/workflows/check.yml": baseCheckWorkflow({ node: f…`.
@@ -489,59 +488,59 @@ Returns `[]` if `!isRecord(config.spec)` or `!isRecord(config.spec.owners)`, the
   - Calls `applyDesignSystemModule(plan.targetDir, plan)`.
   - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, pla…`.
   - Returns `{ resolvedVibestackVersion: plan.vibestackVersion }`.
-- **If** `plan.target.kind` is "directory":
-  - Calls `preflightDirectoryTarget( plan.target.dir, plan.target.name, plan.explicitVibestackVers…` (as `resolvedVersion`).
+- When the plan's target kind is "directory":
+  - Calls `preflightDirectoryTarget( plan.target.dir, plan.target.name, plan.explicitVibestackVers…`.
   - Calls `fs.mkdirSync(plan.targetDir, { recursive: true })`.
   - Awaits `copyDirectory(plan.target.dir, plan.targetDir, { skipLockfile: true })`.
-  - Sets `effectivePlan` to `plan` when `resolvedVersion` is `plan.vibestackVersion`, otherwise `{ ...plan, vibestackVersion: res…`.
+  - Sets the effective plan to the plan when the resolved version is the plan's vibestack version, otherwise `{ ...plan, vibestackVersion: res…`.
   - Calls `applyCapacitorModule(plan.targetDir, effectivePlan)`.
   - Calls `applyAlchemyModule(plan.targetDir, effectivePlan)`.
   - Calls `applyDesignSystemModule(plan.targetDir, effectivePlan)`.
   - Calls `applyWeb3Addons(plan.targetDir, effectivePlan)`.
   - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode)`.
   - Returns `{ resolvedVibestackVersion: resolvedVersion }`.
-- **If** `plan.target.kind` is "external":
-  - Sets `resolvedVersion` to `plan.vibestackVersion`.
-  - Calls `loadExternalTarget(plan.target.specifier, plan.targetDir, { allowExternal: plan.allowEx…` (as `externalKit`).
+- When the plan's target kind is "external":
+  - Sets the resolved version to the plan's vibestack version.
+  - Calls `loadExternalTarget(plan.target.specifier, plan.targetDir, { allowExternal: plan.allowEx…`.
   - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode)`.
   - Returns `{ externalKit, resolvedVibestackVersion: resolvedVersion }`.
 - Calls `fs.mkdirSync(plan.targetDir, { recursive: true })`.
-- Sets `targetName` to `plan.target.name`.
-- **Branches on `targetName`:**
-  **When `"standard"`:**
+- Sets the target name to the plan's target name.
+- Branches on the target name:
+  When `"standard"`:
     - Awaits `populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir)`.
-  **When `"specs-only"`:**
+  When `"specs-only"`:
     - Calls `scaffoldSpecsOnly(plan)`.
-  **When `"ts-web"`:**
-  **When `"ts-api"`:**
+  When `"ts-web"`:
+  When `"ts-api"`:
     - Calls `scaffoldTypeScript(plan)`.
-  **When `"everything-dev"`:**
+  When `"everything-dev"`:
     - Awaits `scaffoldEverythingDev(plan, options?.bosInit ? { bosInit: options.bosInit } : {})`.
-  **When `"rust"`:**
+  When `"rust"`:
     - Calls `scaffoldRust(plan)`.
-  **When `"python"`:**
+  When `"python"`:
     - Calls `scaffoldPython(plan)`.
-  **When `"hybrid-rust-ts"`:**
+  When `"hybrid-rust-ts"`:
     - Calls `scaffoldHybrid(plan, "rust")`.
-  **When `"hybrid-python-ts"`:**
+  When `"hybrid-python-ts"`:
     - Calls `scaffoldHybrid(plan, "python")`.
-  **When `"evm"`:**
+  When `"evm"`:
     - Calls `scaffoldEvm(plan)`.
-  **When `"solana"`:**
+  When `"solana"`:
     - Calls `scaffoldSolana(plan)`.
-  **When `"tauri"`:**
+  When `"tauri"`:
     - Calls `scaffoldTauri(plan)`.
-  **When `"native-uniffi"`:**
+  When `"native-uniffi"`:
     - Calls `scaffoldNativeUniffi(plan)`.
-  **Default:**
-    - Sets `_exhaustive` to `targetName`.
-    - Throws `Error` (``Unhandled target: ${String(_exhaustive)}``).
+  Default:
+    - Sets the exhaustive to the target name.
+    - Throws an error (`Unhandled target: ${String(_exhaustive)}`).
 - Calls `applyCapacitorModule(plan.targetDir, plan)`.
 - Calls `applyAlchemyModule(plan.targetDir, plan)`.
 - Calls `applyDesignSystemModule(plan.targetDir, plan)`.
 - Calls `applyWeb3Addons(plan.targetDir, plan)`.
-- Calls `workspacePackagePrefix(plan)` (as `packagePrefix`).
-- If `targetName` is "standard" and `packagePrefix` is not `TEMPLATE_PACKAGE_PREFIX`, calls `renderWorkspaceScope(plan.targetDir, packagePrefix)`.
+- Calls `workspacePackagePrefix(plan)`.
+- If the target name is "standard" and the package prefix is not the template package prefix (`TEMPLATE_PACKAGE_PREFIX`), calls `renderWorkspaceScope(plan.targetDir, packagePrefix)`.
 - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, pla…`.
 - Returns `{ resolvedVibestackVersion: plan.vibestackVersion }`.
 

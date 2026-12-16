@@ -8,6 +8,6 @@
 
 *Accepts props `shade` (`Shade`), optional `hue` (`Hue`), and optional `dense` (`boolean`).*
 
-Renders a `<i>` view.
+Renders a layout.
 
 *Source: [Many.tsx:3–5](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Many.tsx#L3-L5)*

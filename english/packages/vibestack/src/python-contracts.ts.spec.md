@@ -12,7 +12,7 @@
 
 *Takes `bytes` (`Buffer`); returns `boolean`.*
 
-Returns `bytes.includes("#@") || bytes.includes("# @")`.
+Returns whether `bytes.includes("#@")` or `bytes.includes("# @")`.
 
 *Source: [python-contracts.ts:14–16](../../../../packages/vibestack/src/python-contracts.ts#L14-L16)*
 
@@ -20,15 +20,15 @@ Returns `bytes.includes("#@") || bytes.includes("# @")`.
 
 *Takes `root` (`string`), `owner` (`string`), `file` (`string`), and `code` (`string`); returns `PythonContract | undefined`.*
 
-- Sets `win` to `process.platform === "win32"`.
-- Calls `[owner, root].flatMap((dir) => ["python3", "python"].map((name) => path.join(dir, ".ven…` (as `local`).
-- Sets `python` to `local.find((exe) => fs.existsSync(exe)) ?? onPath("python3") ?? onPath("python")`.
-- Throws `Error` if `python` is missing or false.
-- Calls `spawnSync(python, ["-I", "-B", "-S", "-c", lower, path.resolve(root, file)], { cwd: own…` (as `run`).
-- Throws `Error` if `run.status` is not `0`.
-- Calls `JSON.parse(run.stdout)` (as `data`).
-- Returns `undefined` if `data` is null.
-- Throws `Error` if `data` is missing or false or `data.dfy` is not a string or `data.dfy` is missing or false or `!Array.isArray(data.lines)` or `!data.lines.every((line) => typeof line === "string") |…`.
+- Sets the win to process.platform === "win32.
+- Calls `[owner, root].flatMap((dir) => ["python3", "python"].map((name) => path.join(dir, ".ven…`.
+- Sets the python to `local.find((exe) => fs.existsSync(exe)) ?? onPath("python3") ?? onPath("python")`.
+- Throws an error (`${file}: Python 3 is required to parse #@ contracts`) if the python is missing.
+- Calls `spawnSync(python, ["-I", "-B", "-S", "-c", lower, path.resolve(root, file)], { cwd: own…`.
+- Throws an error (`${file}:${run.error?.message ?? run.stderr.trim()}`) if the run's status is not 0.
+- Calls `JSON.parse(run.stdout)`.
+- Returns nothing (`undefined`) if the data is not set.
+- Throws an error (`${file}: invalid Python contract translation`) if the data is missing or the data's dfy is not a string or the data's dfy is missing or `!Array.isArray(data.lines)` or `!data.lines.every((line) => typeof line === "string") |…`.
 - Returns `{ dfy: data.dfy, lines: data.lines, requires: data.requires, crosshair: data.crosshair, c…`.
 
 *Source: [python-contracts.ts:186–205](../../../../packages/vibestack/src/python-contracts.ts#L186-L205)*

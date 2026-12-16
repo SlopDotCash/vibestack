@@ -6,6 +6,6 @@
 
 ### `ExplainerVideo()`
 
-Renders a "Vibestack explained in three minutes" `<video>` view.
+Renders a "Vibestack explained in three minutes" layout.
 
 *Source: [ExplainerVideo.tsx:3–17](../../../../apps/site/src/ExplainerVideo.tsx#L3-L17)*

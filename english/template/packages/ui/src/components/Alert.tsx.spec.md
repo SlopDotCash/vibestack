@@ -10,7 +10,7 @@
 
 ### `alertVariants`
 
-Calls `cva("rounded-md border-l-4 bg-muted px-4 py-3 text-sm text-foreground", { variants: { v…` (as `alertVariants`).
+Calls `cva("rounded-md border-l-4 bg-muted px-4 py-3 text-sm text-foreground", { variants: { v…`.
 
 *Source: [Alert.tsx:5–8](../../../../../../template/packages/ui/src/components/Alert.tsx#L5-L8)*
 
@@ -20,6 +20,6 @@ A message about what just happened. `warn` and `destructive` interrupt a screen 
 
 *Accepts props `variant`, `className`, and `props`.*
 
-Sets `urgent` to `variant === "warn" || variant === "destructive"`, then renders a `<div>` view.
+Sets the urgent to variant === "warn" || variant === "destructive, then renders a layout.
 
 *Source: [Alert.tsx:13–16](../../../../../../template/packages/ui/src/components/Alert.tsx#L13-L16)*

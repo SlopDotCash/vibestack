@@ -12,15 +12,15 @@
 
 *Takes `eventsPath` (`string`); returns `ControlHandle`.*
 
-- Sets `instance` to `undefined`.
-- Sets `stallEvent` to `false`.
+- Sets the instance to nothing (`undefined`).
+- Sets the stall event to false.
 - **`create()`:**
-  - Updates `stallEvent = false`.
-  - Updates `instance = createServer()`.
-  - Calls `instance.emit.bind(instance)` (as `emit`).
+  - Updates the stall event to false.
+  - Updates the instance to `createServer()`.
+  - Calls `instance.emit.bind(instance)`.
   - Updates `instance.emit = ((event: string, ...args: unknown[]) => { if (event === "re…`.
-  - Returns `instance`.
-- **`stallNextEvent()`** — Updates `stallEvent = true`.
+  - Returns the instance.
+- **`stallNextEvent()`** — Updates the stall event to true.
 - **`dropConnections()`** — Calls `instance?.closeAllConnections()`.
 
 *Source: [served.vibe:15–35](../../../../examples/fullstack/test/served.vibe#L15-L35)*
@@ -41,13 +41,13 @@ Calls `ServerControl.dropConnections()` on the `ServerControl` service.
 
 *Takes `file` (`string`).*
 
-Returns the result of `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () { const handle = makeControl(e…`.
+Delegates to `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () { const handle = makeControl(e…`.
 
 *Source: [served.vibe:52–65](../../../../examples/fullstack/test/served.vibe#L52-L65)*
 
 ### `Served`
 
-- **Provides `NodeServices.layer` to:**
+- Provides `NodeServices.layer` to:
   - Calls `Layer.unwrap(()=> { return $gen(function* () { const dir = (yield* $run($try((try FileS…`.
 
 *Source: [served.vibe:67–70](../../../../examples/fullstack/test/served.vibe#L67-L70)*
@@ -64,7 +64,7 @@ Runs `HttpClient.execute(HttpClientRequest.bodyText(HttpClientRequest.post(event
 
 *Takes `body`; returns `{ status: any; body: Answer; }`.*
 
-Runs `send( (yield* $run($try(Effect.try(() => JSON.stringify(body))))))` (as `response`), then returns `{ status: response.status, body: (try response.json) as unknown as Answer }`.
+Runs `send( (yield* $run($try(Effect.try(() => JSON.stringify(body))))))`, then returns `{ status: response.status, body: (try response.json) as unknown as Answer }`.
 
 *Source: [served.vibe:76–79](../../../../examples/fullstack/test/served.vibe#L76-L79)*
 
@@ -72,7 +72,7 @@ Runs `send( (yield* $run($try(Effect.try(() => JSON.stringify(body))))))` (as `r
 
 *Takes `file` (`string`); returns `Server`.*
 
-Gets the `FileSystem.FileSystem` service (as `fs`), returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`, runs `fs.readFileString(file)` (as `text`), and runs `Effect.try(() => JSON.parse(text))`.
+Obtains the `FileSystem.FileSystem` service, returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`, runs `fs.readFileString(file)`, and runs `Effect.try(() => JSON.parse(text))`.
 
 *Source: [served.vibe:81–86](../../../../examples/fullstack/test/served.vibe#L81-L86)*
 
@@ -80,16 +80,16 @@ Gets the `FileSystem.FileSystem` service (as `fs`), returns `{ todos: [], versio
 
 *Takes `file` (`string`) and `raw`.*
 
-- Runs `Effect.try(() => JSON.stringify(raw))` (as `body`).
-- Sets `before` to `( try savedIn(file)).log.length`.
-- Runs `send(body)` (as `response`).
-- Returns `"refused"` if `response.status` is `400`.
-- If `response.status` is not `200`, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ${response.status}`))`.
-- Runs `response.json` (as `{ ok }`).
-- Runs `orDie(decodeEvent( (yield* $run($try(Effect.try(() => JSON.parse(body)))))))` (as `{ client, seq, op }`).
-- Runs `savedIn(file)` (as `saved`).
-- Calls `acceptedAs(saved, client, seq, op)` (as `logged`).
-- If `ok` is not `logged`, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ok: ${ok}, but the log says $…`.
-- Returns `saved.log.length > before ? "accepted" as const : "refused" as const`.
+- Runs `Effect.try(() => JSON.stringify(raw))`.
+- Sets the before to `( try savedIn(file)).log.length`.
+- Runs `send(body)`.
+- Returns "refused" if the response's status is 400.
+- If the response's status is not 200, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ${response.status}`))`.
+- Runs `response.json`.
+- Runs `orDie(decodeEvent( (yield* $run($try(Effect.try(() => JSON.parse(body)))))))`.
+- Runs `savedIn(file)`.
+- Calls `acceptedAs(saved, client, seq, op)`.
+- If the ok is not the logged, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ok: ${ok}, but the log says $…`.
+- Returns whether the saved's log length exceeds `before ? "accepted" as const : "refused" as const`.
 
 *Source: [served.vibe:88–100](../../../../examples/fullstack/test/served.vibe#L88-L100)*

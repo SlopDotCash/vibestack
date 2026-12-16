@@ -6,18 +6,18 @@
 
 ### `appDir`
 
-Calls `path.resolve(import.meta.dirname, "apps/app")` (as `appDir`).
+Calls `path.resolve(import.meta.dirname, "apps/app")`.
 
 *Source: [alchemy.run.ts:17](../../template/alchemy.run.ts#L17)*
 
 ### `distDir`
 
-Calls `path.join(appDir, "dist")` (as `distDir`).
+Calls `path.join(appDir, "dist")`.
 
 *Source: [alchemy.run.ts:18](../../template/alchemy.run.ts#L18)*
 
 ### `VerifyApp`
 
-Calls `Alchemy.Action( "VerifyApp", (input: { readonly url: string | undefined; readonly asset…` (as `VerifyApp`).
+Calls `Alchemy.Action( "VerifyApp", (input: { readonly url: string | undefined; readonly asset…`.
 
 *Source: [alchemy.run.ts:20–31](../../template/alchemy.run.ts#L20-L31)*

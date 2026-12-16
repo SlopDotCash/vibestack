@@ -14,6 +14,6 @@ The name of a control: point `htmlFor` at the control's id, or wrap the control.
 
 *Accepts props `className` and `props`.*
 
-Renders a `<LabelPrimitive.Root>` component.
+Renders a `LabelPrimitive.Root` component.
 
 *Source: [Label.tsx:8–15](../../../../../../template/packages/ui/src/components/Label.tsx#L8-L15)*

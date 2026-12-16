@@ -6,13 +6,13 @@
 
 ### `root`
 
-Calls `path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")` (as `root`).
+Calls `path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")`.
 
 *Source: [pack-plugin.mjs:6](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L6)*
 
 ### `uiIndex`
 
-Calls `path.join(root, "apps", "app", "ui", "dist", "index.html")` (as `uiIndex`).
+Calls `path.join(root, "apps", "app", "ui", "dist", "index.html")`.
 
 *Source: [pack-plugin.mjs:7](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L7)*
 
@@ -24,7 +24,7 @@ Reads `if (!fs.existsSync(uiIndex)) { throw new Error(`Missing built UI bundle a
 
 ### `manifestPath`
 
-Calls `path.join(root, "apps", "app", "bos.app.ts")` (as `manifestPath`).
+Calls `path.join(root, "apps", "app", "bos.app.ts")`.
 
 *Source: [pack-plugin.mjs:12](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L12)*
 

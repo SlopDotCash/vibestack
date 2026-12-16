@@ -25,12 +25,12 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 *Takes `file` (`string`), `content` (`string | Buffer`), and optional `options` (`{ mode?: number; dirMode?: number }`).*
 
 - Calls `fs.mkdirSync(path.dirname(file), { recursive: true, ...(options.dirMode !== undefined ?…`.
-- Sets `scratch` to ``${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp``.
-- **Tries the following:**
+- Sets the scratch to ``${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp``.
+- Tries the following:
   - Calls `fs.writeFileSync(scratch, content, options.mode !== undefined ? { mode: options.mode } …`.
-  - If `options.mode` is present, calls `fs.chmodSync(scratch, options.mode)`.
+  - If the options' mode is present, calls `fs.chmodSync(scratch, options.mode)`.
   - Calls `fs.renameSync(scratch, file)`.
-  **If `error (error)` occurs:**
+  If `error (error)` occurs:
     - Calls `fs.rmSync(scratch, { force: true })`.
     - Throws `error`.
 
@@ -42,10 +42,10 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 - Calls `fs.mkdirSync(path.dirname(file), { recursive: true })`.
 - Calls `fs.appendFileSync(file, JSON.stringify(entry) + "\n")`.
-- **Tries the following:**
-  - Returns if `fs.statSync(file).size` is at most `maxBytes`.
+- Tries the following:
+  - Returns if `fs.statSync(file).size` is at most the maximum bytes.
   - Awaits `withLock(lockPath, () => { if (fs.statSync(file).size <= maxBytes) return; const lines …`.
-  **On failure:** handles it with ``.
+  On failure: handles it with ``.
 
 *Source: [lock.ts:34–46](../../../../../packages/vibestack/src/remote/lock.ts#L34-L46)*
 
@@ -53,7 +53,7 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 *Takes `file` (`string`).*
 
-- Tries to returns the result of `fs.readFileSync(file, "utf8").trim()`; if that fails, returns `null`.
+- Tries to delegates to `fs.readFileSync(file, "utf8").trim()`; if that fails, returns nothing (`null`).
 
 *Source: [lock.ts:47](../../../../../packages/vibestack/src/remote/lock.ts#L47)*
 
@@ -63,7 +63,7 @@ Marks a lock as held now: a waiter takes its lock with the time it last waited, 
 
 *Takes `dir` (`string`).*
 
-- Sets `at` to `new Date()`.
+- Sets the at to `new Date()`.
 - Tries to call `fs.utimesSync(dir, at, at)`; if that fails, handles it with ``.
 
 *Source: [lock.ts:52](../../../../../packages/vibestack/src/remote/lock.ts#L52)*
@@ -72,12 +72,12 @@ Marks a lock as held now: a waiter takes its lock with the time it last waited, 
 
 *Takes `pid` (`number`); returns `boolean`.*
 
-- Returns `false` if `!Number.isSafeInteger(pid)` or `pid` is at most `0`.
-- **Tries the following:**
+- Returns false if `!Number.isSafeInteger(pid)` or the pid is at most 0.
+- Tries the following:
   - Calls `process.kill(pid, 0)`.
-  - Returns `true`.
-  **If `error (error)` occurs:**
-    - Returns `(error as NodeJS.ErrnoException).code === "EPERM"`.
+  - Returns true.
+  If `error (error)` occurs:
+    - Returns (error as NodeJS.ErrnoException).code === "EPERM.
 
 *Source: [lock.ts:54–62](../../../../../packages/vibestack/src/remote/lock.ts#L54-L62)*
 
@@ -85,7 +85,7 @@ Marks a lock as held now: a waiter takes its lock with the time it last waited, 
 
 *Takes `error`; returns `boolean`.*
 
-Sets `code` to `(error as NodeJS.ErrnoException | undefined)?.code`, returns `false` if `code` is missing or false, returns `true` if `CONTENTION_CODES` already contains `code`, and returns `process.platform === "win32" && (code === "EPERM" || code === "EACCES")`.
+Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`, returns false if the code is missing, and returns true when the contention codes (`CONTENTION_CODES`) already contains the code, otherwise returns whether the process' platform is "win32" and the code is "EPERM" or the code is "EACCES".
 
 *Source: [lock.ts:64–69](../../../../../packages/vibestack/src/remote/lock.ts#L64-L69)*
 
@@ -93,7 +93,7 @@ Sets `code` to `(error as NodeJS.ErrnoException | undefined)?.code`, returns `fa
 
 *Takes `lock` (`string`).*
 
-- Sets `aside` to ``${unique(lock)}.gone``.
+- Sets the aside to ``${unique(lock)}.gone``.
 - Tries to call `fs.renameSync(lock, aside)`; if that fails, returns.
 - Calls `fs.rmSync(aside, { recursive: true, force: true })`.
 
@@ -103,7 +103,7 @@ Sets `code` to `(error as NodeJS.ErrnoException | undefined)?.code`, returns `fa
 
 *Takes `lock` (`string`); returns `string | undefined`.*
 
-- Tries to returns the result of `fs.readFileSync(path.join(lock, "owner"), "utf8")`; if that fails, returns `undefined`.
+- Tries to delegates to `fs.readFileSync(path.join(lock, "owner"), "utf8")`; if that fails, returns nothing (`undefined`).
 
 *Source: [lock.ts:77–79](../../../../../packages/vibestack/src/remote/lock.ts#L77-L79)*
 
@@ -111,25 +111,25 @@ Sets `code` to `(error as NodeJS.ErrnoException | undefined)?.code`, returns `fa
 
 *Takes `lock` (`string`) and `body` (`() => void`).*
 
-- Sets `breaker` to ``${lock}.break``.
-- Sets `untouched` to `null`.
-- **For ; ; :**
-  - **Tries the following:**
+- Sets the breaker to ``${lock}.break``.
+- Sets the untouched to nothing (`null`).
+- For ; ; :
+  - Tries the following:
     - Calls `fs.mkdirSync(breaker)`.
     - Exits the loop.
-    **If `error (error)` occurs:**
-      - Sets `code` to `(error as NodeJS.ErrnoException | undefined)?.code`.
-      - Throws `error` if `code` is not "EEXIST".
-      - **Tries the following:**
-        - Calls `fs.statSync(breaker)` (as `{ mtimeMs }`).
-        - If `untouched` is missing or false or `untouched.mtimeMs` is not `mtimeMs`, updates `untouched = { mtimeMs, since: performance.now() }`.
-        - If `Date.now() - mtimeMs` exceeds `BREAKER_STALE_MS` and `performance.now() - untouched.since` exceeds `BREAKER_GRACE_MS`, calls `fs.rmdirSync(breaker)`.
-        **On failure:**
-          - Updates `untouched = null`.
+    If `error (error)` occurs:
+      - Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`.
+      - Throws `error` if the code is not "EEXIST".
+      - Tries the following:
+        - Calls `fs.statSync(breaker)`.
+        - If the untouched is missing or the untouched's mtime milliseconds is not the mtime milliseconds, updates the untouched to `{ mtimeMs, since: performance.now() }`.
+        - If the current time minus the mtime milliseconds exceeds the breaker stale milliseconds (`BREAKER_STALE_MS`) and `performance.now()` minus the untouched's since exceeds the breaker grace milliseconds (`BREAKER_GRACE_MS`), calls `fs.rmdirSync(breaker)`.
+        On failure:
+          - Clears the untouched.
       - Awaits `sleep(20)`.
-- **Runs with guaranteed cleanup:**
+- Runs with guaranteed cleanup:
   - Calls `body()`.
-  **Always afterwards:** calls `fs.rmSync(breaker, { recursive: true, force: true })`.
+  Always afterwards: calls `fs.rmSync(breaker, { recursive: true, force: true })`.
 
 *Source: [lock.ts:81–106](../../../../../packages/vibestack/src/remote/lock.ts#L81-L106)*
 
@@ -139,7 +139,7 @@ How often a holder touches its lock.
 
 *Takes `staleMs` (`number`); returns `number`.*
 
-Returns the result of `Math.min(60_000, Math.max(10, Math.floor(staleMs / 4)))`.
+Delegates to `Math.min(60_000, Math.max(10, Math.floor(staleMs / 4)))`.
 
 *Source: [lock.ts:109](../../../../../packages/vibestack/src/remote/lock.ts#L109)*
 
@@ -149,19 +149,19 @@ One waiter's view of a lock: true when it may take it over, false while its hold
 
 *Takes `lock` (`string`) and `staleMs` (`number`); returns `() => boolean | null`.*
 
-- Sets `untouched` to `null`.
-- **Tries the following:**
-  - Calls `fs.readFileSync(path.join(lock, "pid"), "utf8").trim()` (as `rawPid`).
-  - Sets `holder` to `Number(rawPid)` when `/^\d+$/.test(rawPid)`, otherwise `NaN`.
-  - Returns `true` if `(read(path.join(lock, "boot")) ?? BOOT)` is not `BOOT` or `!holderAlive(holder)`.
-  - Calls `fs.statSync(lock)` (as `{ mtimeMs }`).
-  - **If** `Date.now() - mtimeMs` is at most `staleMs`:
-    - Updates `untouched = null`.
-    - Returns `false`.
-  - If `untouched?.mtimeMs` is not `mtimeMs`, updates `untouched = { mtimeMs, since: performance.now() }`.
-  - Returns `performance.now() - untouched.since > 2 * refreshMsOf(staleMs)`.
-  **On failure:**
-    - Returns `null`.
+- Sets the untouched to nothing (`null`).
+- Tries the following:
+  - Calls `fs.readFileSync(path.join(lock, "pid"), "utf8").trim()`.
+  - Sets the holder to `Number(rawPid)` when `/^\d+$/.test(rawPid)`, otherwise `NaN`.
+  - Returns true if `(read(path.join(lock, "boot")) ?? BOOT)` is not the boot (`BOOT`) or `!holderAlive(holder)`.
+  - Calls `fs.statSync(lock)`.
+  - When the current time minus the mtime milliseconds is at most the stale milliseconds:
+    - Clears the untouched.
+    - Returns false.
+  - If the untouched's mtime milliseconds is not the mtime milliseconds, updates the untouched to `{ mtimeMs, since: performance.now() }`.
+  - Returns whether `performance.now()` minus the untouched's since exceeds `2 * refreshMsOf(staleMs)`.
+  On failure:
+    - Returns nothing (`null`).
 
 *Source: [lock.ts:117–130](../../../../../packages/vibestack/src/remote/lock.ts#L117-L130)*
 
@@ -172,37 +172,37 @@ Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns
 *Takes `lock` (`string`), `staleMs` (`number`), and `deadline` (`number`); asynchronously returns `Promise<string | null>`.*
 
 - Calls `fs.mkdirSync(path.dirname(lock), { recursive: true })`.
-- Calls `unique(lock)` (as `scratch`).
-- Sets `owner` to ``${process.pid}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}``.
+- Calls `unique(lock)`.
+- Sets the owner to ``${process.pid}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}``.
 - Calls `fs.mkdirSync(scratch)`.
 - Calls `fs.writeFileSync(path.join(scratch, "pid"), String(process.pid))`.
 - Calls `fs.writeFileSync(path.join(scratch, "owner"), owner)`.
 - Calls `fs.writeFileSync(path.join(scratch, "boot"), BOOT)`.
-- Sets `acquired` to `false`.
-- Sets `waitMs` to `25`.
-- Calls `staleness(lock, staleMs)` — One waiter's view of a lock: true when it may take it over, false while its holder lives, null when it vanished. A live holder's lock older than `staleMs` is taken over only once it stayed untouched for two of the holder's touches by this waiter's awake clock: after a machine resumes from a suspend every lock looks old until its holder, resumed too, touches it again. (as `isStale`).
-- **Runs with guaranteed cleanup:**
-  - **For ; ; :**
-    - **Tries the following:**
-      - Calls `touch(scratch)` — Marks a lock as held now: a waiter takes its lock with the time it last waited, not the time it began to..
+- Sets the acquired to false.
+- Sets the wait milliseconds to 25.
+- Calls `staleness(lock, staleMs)` (One waiter's view of a lock: true when it may take it over, false while its holder lives, null when it vanished. A live holder's lock older than `staleMs` is taken over only once it stayed untouched for two of the holder's touches by this waiter's awake clock: after a machine resumes from a suspend every lock looks old until its holder, resumed too, touches it again.).
+- Runs with guaranteed cleanup:
+  - For ; ; :
+    - Tries the following:
+      - Calls `touch(scratch)` (Marks a lock as held now: a waiter takes its lock with the time it last waited, not the time it began to.).
       - Calls `fs.renameSync(scratch, lock)`.
-      - Updates `acquired = true`.
-      - Returns `owner`.
-      **If `error (error)` occurs:**
+      - Updates the acquired to true.
+      - Returns the owner.
+      If `error (error)` occurs:
         - Throws `error` if `!isContentionError(error)`.
-    - Returns `null` if `Date.now()` is at least `deadline`.
-    - Calls `isStale()` (as `stale`).
-    - **If** `stale` is null:
+    - Returns nothing (`null`) if the current time is at least the deadline.
+    - Calls `isStale()`.
+    - When the stale is not set:
       - Awaits `sleep(VANISHED_MS)`.
-      - Updates `waitMs = 25`.
+      - Updates the wait milliseconds to 25.
       - Skips to the next iteration.
-    - **If** `stale` is missing or false:
+    - When the stale is missing:
       - Awaits `sleep(Math.min(waitMs, Math.max(1, deadline - Date.now())))`.
-      - Updates `waitMs = Math.min(250, waitMs * 2)`.
+      - Updates the wait milliseconds to `Math.min(250, waitMs * 2)`.
       - Skips to the next iteration.
     - Awaits `withBreakerLock(lock, () => { if (isStale()) removeUnchecked(lock); })`.
-    - Updates `waitMs = 25`.
-  **Always afterwards:** if `acquired` is missing or false, calls `fs.rmSync(scratch, { recursive: true, force: true })`.
+    - Updates the wait milliseconds to 25.
+  Always afterwards: if the acquired is missing, calls `fs.rmSync(scratch, { recursive: true, force: true })`.
 
 *Source: [lock.ts:138–179](../../../../../packages/vibestack/src/remote/lock.ts#L138-L179)*
 
@@ -210,12 +210,12 @@ Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns
 
 *Takes `lock` (`string`), `owner` (`string`), `staleMs` (`number`), and `body` (`() => T | Promise<T>`); asynchronously returns `Promise<T>`.*
 
-- Calls `refreshMsOf(staleMs)` — How often a holder touches its lock. (as `refreshMs`).
-- Calls `setInterval(() => { try { if (readOwner(lock) === owner) touch(lock); } catch { /* lock…` (as `heartbeat`).
+- Calls `refreshMsOf(staleMs)` (How often a holder touches its lock.).
+- Calls `setInterval(() => { try { if (readOwner(lock) === owner) touch(lock); } catch { /* lock…`.
 - Calls `heartbeat.unref()`.
-- **Runs with guaranteed cleanup:**
-  - Returns the result of `body()`.
-  **Always afterwards:**
+- Runs with guaranteed cleanup:
+  - Delegates to `body()`.
+  Always afterwards:
     - Calls `clearInterval(heartbeat)`.
     - Tries to await `withBreakerLock(lock, () => { if (readOwner(lock) === owner) removeUnchecked(lock); })`; if that fails, handles it with ``.
 
@@ -225,7 +225,7 @@ Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns
 
 *Takes `lock` (`string`), `body` (`() => T | Promise<T>`), and optional `staleMs` (`number`); asynchronously returns `Promise<T>`.*
 
-Awaits `acquire(lock, staleMs, Infinity)` — Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock. (as `owner`), then returns the result of `holding(lock, owner!, staleMs, body)`.
+Awaits `acquire(lock, staleMs, Infinity)` (Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock.), then delegates to `holding(lock, owner!, staleMs, body)`.
 
 *Source: [lock.ts:199–202](../../../../../packages/vibestack/src/remote/lock.ts#L199-L202)*
 
@@ -235,6 +235,6 @@ withLock for a caller with a deadline (epoch ms): `missed` when a live holder ke
 
 *Takes `lock` (`string`), `deadline` (`number`), `body` (`() => T | Promise<T>`), `missed` (`M`), and optional `staleMs` (`number`); asynchronously returns `Promise<T | M>`.*
 
-Awaits `acquire(lock, staleMs, deadline)` — Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock. (as `owner`), then returns `owner === null ? missed : holding(lock, owner, staleMs, body)`.
+Awaits `acquire(lock, staleMs, deadline)` (Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock.), then returns whether the owner is `null ? missed : holding(lock, owner, staleMs, body)`.
 
 *Source: [lock.ts:205–208](../../../../../packages/vibestack/src/remote/lock.ts#L205-L208)*

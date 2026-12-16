@@ -14,6 +14,6 @@ A text field of several lines that grows with what it holds. Name it with a `Lab
 
 *Accepts props optional `invalid`, `className`, and `props`.*
 
-Renders a `<textarea>` view.
+Renders a layout.
 
 *Source: [Textarea.tsx:10–22](../../../../../../template/packages/ui/src/components/Textarea.tsx#L10-L22)*

@@ -15,7 +15,7 @@
 
 *Returns `1`.*
 
-Sets `VERSION` to `1`.
+Sets the version (`VERSION`) to 1.
 
 *Source: [generate.ts:12](../../../../../packages/vibestack/src/testing/generate.ts#L12)*
 
@@ -23,7 +23,7 @@ Sets `VERSION` to `1`.
 
 *Takes `file` (`string`); returns `string`.*
 
-Returns the result of `file.split(path.sep).join("/")`.
+Delegates to `file.split(path.sep).join("/")`.
 
 *Source: [generate.ts:21](../../../../../packages/vibestack/src/testing/generate.ts#L21)*
 
@@ -31,7 +31,7 @@ Returns the result of `file.split(path.sep).join("/")`.
 
 *Takes `file` (`string`); returns `boolean`.*
 
-Returns the result of `/(?:^|\/)test\/fixtures?\//.test(file)`.
+Delegates to `/(?:^|\/)test\/fixtures?\//.test(file)`.
 
 *Source: [generate.ts:22](../../../../../packages/vibestack/src/testing/generate.ts#L22)*
 
@@ -39,10 +39,10 @@ Returns the result of `/(?:^|\/)test\/fixtures?\//.test(file)`.
 
 *Takes `url` (`string`); asynchronously returns `Promise<Record<string, unknown>>`.*
 
-- **If** `nativeImporter` is missing or false:
-  - Sets `loader` to `"data:text/javascript,export default (target) => import(target)"`.
-  - Updates `nativeImporter = ((await import(loader)) as { default: (target: string) => P…`.
-- Returns the result of `nativeImporter(url)`.
+- When the native importer is missing:
+  - Sets the loader to "data:text/javascript,export default (target) => import(target)".
+  - Updates the native importer to `((await import(loader)) as { default: (target: string) => P…`.
+- Delegates to `nativeImporter(url)`.
 
 *Source: [generate.ts:30–36](../../../../../packages/vibestack/src/testing/generate.ts#L30-L36)*
 
@@ -50,16 +50,16 @@ Returns the result of `/(?:^|\/)test\/fixtures?\//.test(file)`.
 
 *Takes `roots` (`readonly string[]`) and `file` (`string`); returns `boolean`.*
 
-- **For each `dir` in `roots`:**
-  - Calls `path.relative(dir, file)` (as `rel`).
-  - Returns `true` if `rel` is not "" and `rel` does not start with `".."` and `!path.isAbsolute(rel)` and `!/(?:^|[/\\])node_modules(?:[/\\]|$)/.test(rel)`.
-- Returns `false`.
+- Walks through each directory in the roots:
+  - Calls `path.relative(dir, file)`.
+  - Returns true if the direction is not "" and the direction does not start with ".." and `!path.isAbsolute(rel)` and `!/(?:^|[/\\])node_modules(?:[/\\]|$)/.test(rel)`.
+- Returns false.
 
 *Source: [generate.ts:38–44](../../../../../packages/vibestack/src/testing/generate.ts#L38-L44)*
 
 ### `ensureBustHook()`
 
-Returns if `bustHookRegistered`, updates `bustHookRegistered = true`, and calls `registerHooks({ resolve(specifier, context, nextResolve) { const resolved = nextResolve…`.
+Returns if the bust hook registered exists, updates the bust hook registered to true, and calls `registerHooks({ resolve(specifier, context, nextResolve) { const resolved = nextResolve…`.
 
 *Source: [generate.ts:46–64](../../../../../packages/vibestack/src/testing/generate.ts#L46-L64)*
 
@@ -67,11 +67,11 @@ Returns if `bustHookRegistered`, updates `bustHookRegistered = true`, and calls 
 
 *Takes `root` (`string`); returns `string | undefined`.*
 
-- **Tries the following:**
+- Tries the following:
   - Calls `createRequire(path.join(root, "package.json")).resolve("vibestack/testing")`.
-  - Returns `"vibestack/testing"`.
-  **On failure:**
-    - Returns `undefined`.
+  - Returns "vibestack/testing".
+  On failure:
+    - Returns nothing (`undefined`).
 
 *Source: [generate.ts:66–73](../../../../../packages/vibestack/src/testing/generate.ts#L66-L73)*
 
@@ -81,9 +81,9 @@ The spec tree a package's gen/ is generated from: its own, or else the nearest a
 
 *Takes `dir` (`string`); returns `string | undefined`.*
 
-- **For let at = dir; ; at = path.dirname(at):**
-  - Returns `at` if `fs.existsSync(path.join(at, loadConfig(at).spec.dir))`.
-  - Returns `undefined` if `["pnpm-workspace.yaml", ".git"].some((f) => fs.existsSync(path.join(at, f)))` or `at` is `path.dirname(at)`.
+- For let at = dir; ; at = path.dirname(at):
+  - Returns the at if `fs.existsSync(path.join(at, loadConfig(at).spec.dir))`.
+  - Returns nothing (`undefined`) if `["pnpm-workspace.yaml", ".git"].some((f) => fs.existsSync(path.join(at, f)))` or the at is `path.dirname(at)`.
 
 *Source: [generate.ts:79–84](../../../../../packages/vibestack/src/testing/generate.ts#L79-L84)*
 
@@ -93,7 +93,7 @@ Whether the package in `root` tests the adapter generated from `source`: the pac
 
 *Takes `root` (`string`); returns `(source: string) => boolean`.*
 
-Calls `specTree(root)` — The spec tree a package's gen/ is generated from: its own, or else the nearest above it in its workspace or repository, whose generation mirrors into it the modules of the areas it owns (units.ts, `mirrorGen`). (as `tree`), returns `() => true` if `tree` is missing or false, calls `posix(path.relative(tree, root))` (as `at`), and returns `(source) => (owner(tree, source) ?? "") === at`.
+Calls `specTree(root)` (The spec tree a package's gen/ is generated from: its own, or else the nearest above it in its workspace or repository, whose generation mirrors into it the modules of the areas it owns (units.ts, `mirrorGen`).), returns `() => true` if the tree is missing, calls `posix(path.relative(tree, root))`, and returns `(source) => (owner(tree, source) ?? "") === at`.
 
 *Source: [generate.ts:91–96](../../../../../packages/vibestack/src/testing/generate.ts#L91-L96)*
 
@@ -101,26 +101,26 @@ Calls `specTree(root)` — The spec tree a package's gen/ is generated from: its
 
 *Takes `root` (`string`), `testingPackage` (`string | undefined`), `testingEntry` (`string`), and `adapters` (`readonly string[]`); returns `{ hash?: string; hasVibe: boolean; }`.*
 
-- Calls `createHash("sha256").update(JSON.stringify([ "gen-tests-v3", VERSION, process.versions.…` (as `hash`).
-- Sets `hasVibe` to `false`.
-- Sets `linkFound` to `false`.
-- Sets `updateFile` to `(abs: string, label: string) => { hash.update(`${label}\0${fileDigest(abs)}\0`); }`.
-- Sets `scanFiles` to `(from: string, list: readonly string[]): boolean => { for (const file of list) { if…`.
-- Calls `workspacePackages(root)` (as `workspaces`).
-- **For each `{ directory: from, name }` in `workspaces`:**
-  - Calls `readManifest(from)` (as `pkg`).
-  - If `[pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some((deps) => Object.values(deps ?? {}).some((vers…`, updates `linkFound = true`.
+- Calls `createHash("sha256").update(JSON.stringify([ "gen-tests-v3", VERSION, process.versions.…`.
+- Sets the has vibe to false.
+- Sets the link found to false.
+- Sets the update file to `(abs: string, label: string) => { hash.update(`${label}\0${fileDigest(abs)}\0`); }`.
+- Sets the scan files to `(from: string, list: readonly string[]): boolean => { for (const file of list) { if…`.
+- Calls `workspacePackages(root)`.
+- For each `{ directory: from, name }` in `workspaces`:
+  - Calls `readManifest(from)`.
+  - If `[pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some((deps) => Object.values(deps ?? {}).some((vers…`, updates the link found to true.
   - Calls `hash.update(JSON.stringify(name))`.
-  - Sets `own` to `name === "."`.
-  - Sets `keep` to `(file: string) => /\.(?:[cm]?[jt]sx?|vibex?|json)$/.test(file) && !/(?:^|\/)\.|\.d(…`.
+  - Sets the own to name === "..
+  - Sets the keep to `(file: string) => /\.(?:[cm]?[jt]sx?|vibex?|json)$/.test(file) && !/(?:^|\/)\.|\.d(…`.
   - Returns `{ hash: undefined, hasVibe: true }` if `scanFiles(from, own ? packageFiles(from, keep) : dependencyFiles(from, keep))`.
-  - Calls `path.join(from, "gen")` (as `genDir`).
-  - **If** `fs.existsSync(genDir)`:
-    - Calls `fs.readdirSync(genDir, { withFileTypes: true }) .filter((e) => e.isFile() && !e.name.en…` (as `top`).
+  - Calls `path.join(from, "gen")`.
+  - When `fs.existsSync(genDir)`:
+    - Calls `fs.readdirSync(genDir, { withFileTypes: true }) .filter((e) => e.isFile() && !e.name.en…`.
     - Returns `{ hash: undefined, hasVibe: true }` if `scanFiles(from, top)`.
-- **If** `linkFound` is missing or false:
-  - Calls `packageManager(root)` (as `{ lock }`).
-  - If `lock`, calls `hash.update(`__lock__\0${lockSliceDigest(lock, workspaces.map((w) => w.directory))}\0`)`.
+- When the link found is missing:
+  - Calls `packageManager(root)`.
+  - If the lock exists, calls `hash.update(`__lock__\0${lockSliceDigest(lock, workspaces.map((w) => w.directory))}\0`)`.
 - Returns `{ hash: linkFound ? undefined : hash.digest("hex"), hasVibe }`.
 
 *Source: [generate.ts:98–142](../../../../../packages/vibestack/src/testing/generate.ts#L98-L142)*
@@ -129,18 +129,18 @@ Calls `specTree(root)` — The spec tree a package's gen/ is generated from: its
 
 *Takes `out` (`string`), `manifestFile` (`string`), and `inputHash` (`string | undefined`); returns `Generated | undefined`.*
 
-- Returns `undefined` if `inputHash` is missing or false or `!fs.existsSync(manifestFile)`.
-- Sets `saved` to `undefined`.
-- Tries to updates `saved = JSON.parse(fs.readFileSync(manifestFile, "utf8")) as Manife…`; if that fails, returns `undefined`.
-- Returns `undefined` if `saved.generator` is not `VERSION` or `saved.inputHash` is not `inputHash` or `saved.files` is missing or false or `!Array.isArray(saved.skipped)`.
-- Returns `undefined` if `saved.skipped.some((entry) => entry.export === "*")`.
-- Calls `Object.keys(saved.files).sort()` (as `expected`).
-- Calls `fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()` (as `actual`).
-- Returns `undefined` if `actual.length` is not `expected.length` or `actual.some((file, index) => file !== expected[index])`.
-- **For each `file` in `expected`:**
-  - Calls `fs.statSync(path.join(out, file), { throwIfNoEntry: false })` (as `stat`).
-  - Sets `entry` to `saved.files[file]`.
-  - Returns `undefined` if `!stat?.isFile()` or `entry.size` is present and `stat.size` is not `entry.size`.
+- Returns nothing (`undefined`) if the input hash is missing or `!fs.existsSync(manifestFile)`.
+- Sets the saved to nothing (`undefined`).
+- Tries to updates the saved to `JSON.parse(fs.readFileSync(manifestFile, "utf8")) as Manife…`; if that fails, returns nothing (`undefined`).
+- Returns nothing (`undefined`) if the saved's generator is not the version (`VERSION`) or the saved's input hash is not the input hash or the saved's files is missing or `!Array.isArray(saved.skipped)`.
+- Returns nothing (`undefined`) if `saved.skipped.some((entry) => entry.export === "*")`.
+- Calls `Object.keys(saved.files).sort()`.
+- Calls `fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()`.
+- Returns nothing (`undefined`) if the actual's length is not the expected's length or `actual.some((file, index) => file !== expected[index])`.
+- Walks through each file in the expected:
+  - Calls `fs.statSync(path.join(out, file), { throwIfNoEntry: false })`.
+  - Sets the entry to `saved.files[file]`.
+  - Returns nothing (`undefined`) if `!stat?.isFile()` or the entry's size is present and the stat's size is not the entry's size.
 - Returns `{ written: [], unchanged: expected, removed: [], skipped: saved.skipped }`.
 
 *Source: [generate.ts:144–163](../../../../../packages/vibestack/src/testing/generate.ts#L144-L163)*
@@ -149,11 +149,11 @@ Calls `specTree(root)` — The spec tree a package's gen/ is generated from: its
 
 *Takes `rootDir` (`string`) and `current` (`string`).*
 
-- **For let dir = current; dir !== rootDir && dir.starts…; dir = path.dirname(dir):**
-  - **Tries the following:**
-    - If `fs.readdirSync(dir).length` exceeds `0`, exits the loop.
+- For let dir = current; dir !== rootDir && dir.starts…; dir = path.dirname(dir):
+  - Tries the following:
+    - If `fs.readdirSync(dir).length` exceeds 0, exits the loop.
     - Calls `fs.rmdirSync(dir)`.
-    **On failure:**
+    On failure:
       - Exits the loop.
 
 *Source: [generate.ts:165–174](../../../../../packages/vibestack/src/testing/generate.ts#L165-L174)*
@@ -162,95 +162,95 @@ Calls `specTree(root)` — The spec tree a package's gen/ is generated from: its
 
 *Takes `packageDir` (`string`) and optional `preGlobbedSources` (`readonly string[]`); asynchronously returns `Promise<Generated>`.*
 
-- Calls `path.resolve(packageDir)` (as `root`).
-- Calls `path.join(root, OUT)` (as `out`).
-- Calls `path.join(out, "manifest.json")` (as `manifestFile`).
-- Sets `glob` to `(pattern: string) => fs.globSync(pattern, { cwd: root }).map(posix).filter((file) =…`.
-- Sets `sources` to `[...preGlobbedSources]` when `preGlobbedSources`, otherwise `glob("src/**/*.{schema,contract}.{ts,v…`.
-- Calls `ownsAdapter(root)` — Whether the package in `root` tests the adapter generated from `source`: the package that owns its spec's area does (util.ts, `owner`), and the spec tree's root tests those of no owner. A copy in any other gen/, as the root's of each owner's area, is that package's to test. (as `owns`).
-- Calls `(() => { const byModule = new Map<string, string>(); for (const file of glob("gen/*.eff…` (as `adapterFiles`).
-- Calls `adapterFiles.flatMap((file) => { const text = fs.readFileSync(path.join(root, file), "u…` (as `adapters`).
-- Calls `glob("gen/*.store.ts").filter((file) => { const text = fs.readFileSync(path.join(root, …` (as `storeFiles`).
-- **If** `sources.length` is missing or false and `adapters.length` is missing or false and `storeFiles.length` is missing or false:
-  - Sets `result` to `{ written: [], unchanged: [], removed: [], skipped: [] }`.
-  - **If** `fs.existsSync(out)`:
-    - **For each `file` in `fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()`:**
-      - Calls `path.join(out, file)` (as `full`).
+- Calls `path.resolve(packageDir)`.
+- Calls `path.join(root, OUT)`.
+- Calls `path.join(out, "manifest.json")`.
+- Sets the glob to `(pattern: string) => fs.globSync(pattern, { cwd: root }).map(posix).filter((file) =…`.
+- Sets the sources to `[...preGlobbedSources]` when the pre globbed sources exists, otherwise `glob("src/**/*.{schema,contract}.{ts,v…`.
+- Calls `ownsAdapter(root)` (Whether the package in `root` tests the adapter generated from `source`: the package that owns its spec's area does (util.ts, `owner`), and the spec tree's root tests those of no owner. A copy in any other gen/, as the root's of each owner's area, is that package's to test.).
+- Calls `(() => { const byModule = new Map<string, string>(); for (const file of glob("gen/*.eff…`.
+- Calls `adapterFiles.flatMap((file) => { const text = fs.readFileSync(path.join(root, file), "u…`.
+- Calls `glob("gen/*.store.ts").filter((file) => { const text = fs.readFileSync(path.join(root, …`.
+- When the sources' length is missing and the adapters' length is missing and the store files' length is missing:
+  - Sets the result to `{ written: [], unchanged: [], removed: [], skipped: [] }`.
+  - When `fs.existsSync(out)`:
+    - Walks through each file in `fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()`:
+      - Calls `path.join(out, file)`.
       - Calls `fs.rmSync(full)`.
       - Calls `pruneEmptySubdirs(out, path.dirname(full))`.
-      - Appends `file` to `result.removed`.
-    - Sets `emptyManifest` to ``${JSON.stringify({ generator: VERSION, files: {}, skipped: [] }, null, 2)}\n``.
-    - If `!fs.existsSync(manifestFile)` or `fs.readFileSync(manifestFile, "utf8")` is not `emptyManifest`, calls `writeWhole(manifestFile, emptyManifest)`.
-  - Returns `result`.
-- Calls `resolveTestingSpecifier(root)` (as `testingPackage`).
-- Calls `path.join(import.meta.dirname, `index${path.extname(import.meta.filename)}`)` (as `testingEntry`).
-- Calls `path.join(import.meta.dirname, `plain-properties${path.extname(import.meta.filename)}`)` (as `plainPropertiesEntry`).
-- Sets `owned` to `[...adapters.map((adapter) => adapter.file), ...storeFiles]`.
+      - Appends the file to the result's removed.
+    - Sets the empty manifest to ``${JSON.stringify({ generator: VERSION, files: {}, skipped: [] }, null, 2)}\n``.
+    - If `!fs.existsSync(manifestFile)` or `fs.readFileSync(manifestFile, "utf8")` is not the empty manifest, calls `writeWhole(manifestFile, emptyManifest)`.
+  - Returns the result.
+- Calls `resolveTestingSpecifier(root)`.
+- Calls `path.join(import.meta.dirname, `index${path.extname(import.meta.filename)}`)`.
+- Calls `path.join(import.meta.dirname, `plain-properties${path.extname(import.meta.filename)}`)`.
+- Sets the owned to `[...adapters.map((adapter) => adapter.file), ...storeFiles]`.
 - Sets `{ hash: inputHash, hasVibe }` to `currentCheckMemo() ? generationFingerprint(root, testingPackage, testingEntry, owne…`.
-- Calls `readCachedResult(out, manifestFile, inputHash)` (as `cached`).
-- Returns `cached` if `cached`.
-- Sets `result` to `{ written: [], unchanged: [], removed: [], skipped: [] }`.
-- Sets `files` to `new Map<string, ManifestFileEntry>()`.
-- Sets `emit` to `(file: string, source: string, hash: string, tests: number, lines: (from: From) => …`.
+- Calls `readCachedResult(out, manifestFile, inputHash)`.
+- Returns the cached if the cached exists.
+- Sets the result to `{ written: [], unchanged: [], removed: [], skipped: [] }`.
+- Sets the files to whether `new Map<string, ManifestFileEntry>()`.
+- Sets the emit to `(file: string, source: string, hash: string, tests: number, lines: (from: From) => …`.
 - Reads `type From = (file: string) => string;`.
-- Sets `importing` to `(from: From, what: string, file: string) => `import ${what} from ${JSON.stringify(f…`.
-- Sets `importingTesting` to `(from: From, what: string) => testingPackage ? `import ${what} from ${JSON.stringif…`.
-- **If** `sources.length`:
-  - **If** `hasVibe`:
-    - Sets `register` to `undefined`.
-    - Tries to updates `register = createRequire(path.join(root, "package.json")).resolve("vib…`; if that fails, throws `error` if `!(error instanceof Error && "code" in error && error.code === "MODULE_NOT_FOUND")`.
-    - If `register`, awaits `import(pathToFileURL(register).href)`.
-  - Awaits `import("effect")` (as `{ Arbitrary, Effect, Schema: EffectSche…`).
-  - Sets `propertiesModule` to `undefined`.
-  - Sets `arbitraryOf` to `(schema: Schema.Schema<unknown>, skip: (reason: string) => void) => { try { Effect.…`.
+- Sets the importing to `(from: From, what: string, file: string) => `import ${what} from ${JSON.stringify(f…`.
+- Sets the importing testing to `(from: From, what: string) => testingPackage ? `import ${what} from ${JSON.stringif…`.
+- When `sources.length`:
+  - When the has vibe exists:
+    - Sets the register to nothing (`undefined`).
+    - Tries to updates the register to `createRequire(path.join(root, "package.json")).resolve("vib…`; if that fails, throws `error` if `!(error instanceof Error && "code" in error && error.code === "MODULE_NOT_FOUND")`.
+    - If the register exists, awaits `import(pathToFileURL(register).href)`.
+  - Awaits `import("effect")`.
+  - Sets the properties module to nothing (`undefined`).
+  - Sets the arbitrary of to `(schema: Schema.Schema<unknown>, skip: (reason: string) => void) => { try { Effect.…`.
   - Calls `ensureBustHook()`.
-  - Sets `cacheBust` to ``${inputHash ?? Date.now()}-${++bustSeq}``.
-  - Calls `(() => { try { return fs.realpathSync(root); } catch { return root; } })()` (as `realRoot`).
-  - Sets `roots` to `[root, ...(realRoot !== root ? [realRoot] : [])]`.
-  - Saves `cacheBust` in `bustRoots`.
-  - Sets `loadedSources` to `undefined`.
-  - **Runs with guaranteed cleanup:**
-    - Updates `loadedSources = await Promise.all(sources.map(async (source) => { const has…`.
-    **Always afterwards:** removes `cacheBust` from `bustRoots`.
-  - **For each `{ source, hash, module, error…` in `loadedSources`:**
-    - Sets `skip` to `(name: string, reason: string) => void result.skipped.push({ file: source, export: …`.
-    - **If** `module` is missing or false:
+  - Sets the cache bust to ``${inputHash ?? Date.now()}-${++bustSeq}``.
+  - Calls `(() => { try { return fs.realpathSync(root); } catch { return root; } })()`.
+  - Sets the roots to whether `[root, ...(realRoot` is not `root ? [realRoot] : [])]`.
+  - Saves the cache bust in the bust roots.
+  - Sets the loaded sources to nothing (`undefined`).
+  - Runs with guaranteed cleanup:
+    - Updates the loaded sources to `await Promise.all(sources.map(async (source) => { const has…`.
+    Always afterwards: removes the cache bust from the bust roots.
+  - For each `{ source, hash, module, error…` in `loadedSources`:
+    - Sets the skip to `(name: string, reason: string) => void result.skipped.push({ file: source, export: …`.
+    - When the module is missing:
       - Calls `skip("*", `the module does not load: ${error instanceof Error ? error.message : String(…`.
       - Skips to the next iteration.
-    - Calls `Object.keys(module).sort()` (as `names`).
-    - Sets `testFile` to ``${source.replace(/\.\w+$/, "")}.test.ts``.
-    - Sets `subject` to `(from: From) => importing(from, "* as subject", path.join(root, source))`.
-    - **If** `/\.schema\.\w+$/.test(source)`:
-      - Calls `names.filter((name) => EffectSchema.isSchema(module[name]) && arbitraryOf(module[name] …` (as `schemas`).
-      - **If** `schemas.length` is missing or false:
+    - Calls `Object.keys(module).sort()`.
+    - Sets the test file to ``${source.replace(/\.\w+$/, "")}.test.ts``.
+    - Sets the subject to `(from: From) => importing(from, "* as subject", path.join(root, source))`.
+    - When `/\.schema\.\w+$/.test(source)`:
+      - Calls `names.filter((name) => EffectSchema.isSchema(module[name]) && arbitraryOf(module[name] …`.
+      - When the schemas' length is missing:
         - Calls `skip("*", names.some((name) => EffectSchema.isSchema(module[name])) ? "no value can be …`.
-      - **Otherwise:**
+      - Otherwise:
         - Calls `emit(testFile, source, hash, schemas.length * 2, (from) => [ `import { describe } from …`.
-    - **Otherwise:**
+    - Otherwise:
       - Updates `propertiesModule ??= await import("./properties.ts")`.
-      - Sets `{ declared, isContract }` to `propertiesModule`.
-      - Calls `names.filter((name) => isContract(module[name]))` (as `contracts`).
-      - Calls `contracts.flatMap((name) => { const properties = Object.entries(declared(module[name] a…` (as `tests`).
-      - **If** `tests.length` is missing or false:
+      - Sets `{ declared, isContract }` to the properties module.
+      - Calls `names.filter((name) => isContract(module[name]))`.
+      - Calls `contracts.flatMap((name) => { const properties = Object.entries(declared(module[name] a…`.
+      - When the tests' length is missing:
         - Calls `skip("*", contracts.length ? "no contract it exports declares a property" : "the module…`.
-      - **Otherwise:**
+      - Otherwise:
         - Calls `emit(testFile, source, hash, tests.length, (from) => [ `import { describe } from "vites…`.
-- **For each `{ file, schemas }` in `adapters`:**
+- For each `{ file, schemas }` in `adapters`:
   - Calls `emit(`${file.replace(/\.(?:ts|vibe)$/, "")}.test.ts`, file, fileDigest(path.join(root, …`.
-- **For each `file` in `storeFiles`:**
+- Walks through each file in the store files:
   - Calls `emit(`${file.replace(/\.ts$/, "")}.test.ts`, file, fileDigest(path.join(root, file)).sl…`.
-- **If** `fs.existsSync(out)`:
-  - **For each `file` in `fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()`:**
-    - If `files` already contains `file`, skips to the next iteration.
-    - Calls `path.join(out, file)` (as `full`).
-    - Calls `fs.rmSync(full)`.
-    - Calls `pruneEmptySubdirs(out, path.dirname(full))`.
-    - Appends `file` to `result.removed`.
-- **For each `list` in `[result.written, result.unchanged]`:**
+- When `fs.existsSync(out)`:
+  - Walks through each file in `fs.globSync("**/*.test.ts", { cwd: out }).map(posix).sort()`:
+    - When `!(files.has(file))`:
+      - Calls `path.join(out, file)`.
+      - Calls `fs.rmSync(full)`.
+      - Calls `pruneEmptySubdirs(out, path.dirname(full))`.
+      - Appends the file to the result's removed.
+- Walks through each list in `[result.written, result.unchanged]`:
   - Calls `list.sort()`.
-- Sets `manifest` to ``${JSON.stringify({ generator: VERSION, ...(inputHash ? { inputHash } : {}), files:…`.
-- If `!fs.existsSync(manifestFile)` or `fs.readFileSync(manifestFile, "utf8")` is not `manifest`, calls `writeWhole(manifestFile, manifest)`.
-- Returns `result`.
+- Sets the manifest to ``${JSON.stringify({ generator: VERSION, ...(inputHash ? { inputHash } : {}), files:…`.
+- If `!fs.existsSync(manifestFile)` or `fs.readFileSync(manifestFile, "utf8")` is not the manifest, calls `writeWhole(manifestFile, manifest)`.
+- Returns the result.
 
 *Source: [generate.ts:176–342](../../../../../packages/vibestack/src/testing/generate.ts#L176-L342)*
 
@@ -258,13 +258,13 @@ Calls `specTree(root)` — The spec tree a package's gen/ is generated from: its
 
 *Takes optional `packageDir` (`string`) and optional `preGlobbedSources` (`readonly string[]`).*
 
-- Awaits `generateTests(packageDir, preGlobbedSources)` (as `{ written, unchanged, removed, skipped }`).
-- Sets `said` to `(s: Skipped) => ` ${s.file}${s.export === "*" ? "" : `, ${s.export}`}: ${s.reason}``.
-- Calls `skipped.filter((s) => s.export === "*")` (as `modules`).
-- Calls `skipped.filter((s) => s.export !== "*")` (as `exports`).
-- Throws `Error` if `modules.length`.
+- Awaits `generateTests(packageDir, preGlobbedSources)`.
+- Sets the said to `(s: Skipped) => ` ${s.file}${s.export === "*" ? "" : `, ${s.export}`}: ${s.reason}``.
+- Calls `skipped.filter((s) => s.export === "*")`.
+- Calls `skipped.filter((s) => s.export !== "*")`.
+- Throws an error if `modules.length`.
 - Calls `console.log(`generated tests: ${written.length} written, ${unchanged.length} unchanged,…`.
-- **For each `s` in `exports`:**
+- Walks through each s in the exports:
   - Calls `console.log(said(s))`.
 
 *Source: [generate.ts:344–351](../../../../../packages/vibestack/src/testing/generate.ts#L344-L351)*

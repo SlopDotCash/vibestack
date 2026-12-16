@@ -15,19 +15,19 @@
 
 ### `HOME`
 
-Calls `os.homedir()` (as `HOME`).
+Calls `os.homedir()`.
 
 *Source: [prepare.ts:22](../../../../../packages/vibestack/src/remote/prepare.ts#L22)*
 
 ### `ROOT`
 
-Calls `path.join(HOME, ".vibestack")` (as `ROOT`).
+Calls `path.join(HOME, ".vibestack")`.
 
 *Source: [prepare.ts:23](../../../../../packages/vibestack/src/remote/prepare.ts#L23)*
 
 ### `BOOTSTRAP`
 
-Calls `path.join(import.meta.dirname, "bootstrap.sh")` (as `BOOTSTRAP`).
+Calls `path.join(import.meta.dirname, "bootstrap.sh")`.
 
 *Source: [prepare.ts:33](../../../../../packages/vibestack/src/remote/prepare.ts#L33)*
 
@@ -35,7 +35,7 @@ Calls `path.join(import.meta.dirname, "bootstrap.sh")` (as `BOOTSTRAP`).
 
 *Takes `parts` (`readonly string[]`).*
 
-Returns the result of `createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24)`.
+Delegates to `createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24)`.
 
 *Source: [prepare.ts:41](../../../../../packages/vibestack/src/remote/prepare.ts#L41)*
 
@@ -51,7 +51,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 *Takes `name` (`string`) and `fallback` (`number`); returns `number`.*
 
-Sets `raw` to `process.env[name]`, returns `fallback` if `raw` is missing or `raw` is "", calls `Number(raw)` (as `parsed`), and returns `Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback`.
+Sets the raw to `process.env[name]`, returns the fallback if the raw is missing or the raw is "", parses the raw as a number, and returns whether the parsed is a valid number and the parsed is at least `0 ? parsed : fallback`.
 
 *Source: [prepare.ts:43–48](../../../../../packages/vibestack/src/remote/prepare.ts#L43-L48)*
 
@@ -69,11 +69,11 @@ Pure. Keeps the longest prefix of `recorded` that equals `wanted` step for step,
 
 *Takes `recorded` (`SetupRecord | null`), `wanted` (`SetupRecord`), and `installed` (`boolean`); returns `{ readonly keep: number; readonly run: readonly SetupStep[]; }`.*
 
-- Sets `keep` to `0`.
-- **If** `recorded` and `installed` and `recorded.epoch` is `wanted.epoch`:
-  - Sets `same` to `(i: number) => recorded.steps[i]?.command === wanted.steps[i]!.command && recorded.…`.
-  - **For keep < wanted.steps.length && same(keep):**
-    - Increments `keep`.
+- Sets the keep to 0.
+- When the recorded exists and the installed exists and the recorded's epoch is the wanted's epoch:
+  - Sets the same to `(i: number) => recorded.steps[i]?.command === wanted.steps[i]!.command && recorded.…`.
+  - While the keep is below the wanted's steps length and `same(keep)`:
+    - Increments the keep.
 - Returns `{ keep, run: wanted.steps.slice(keep) }`.
 
 *Source: [prepare.ts:69–76](../../../../../packages/vibestack/src/remote/prepare.ts#L69-L76)*
@@ -84,7 +84,7 @@ A tool directory a provision record keeps: not a hidden one a tool makes and pru
 
 *Takes `tool` (`string`); returns `boolean`.*
 
-Returns `!tool.startsWith("dpkg ") && !path.basename(tool).startsWith(".")`.
+Returns whether the tool does not start with "dpkg " and `!path.basename(tool).startsWith(".")`.
 
 *Source: [prepare.ts:79](../../../../../packages/vibestack/src/remote/prepare.ts#L79)*
 
@@ -94,7 +94,7 @@ Pure. Provision runs when its commands changed, when it never ran against these 
 
 *Takes `record` (`ProvisionRecord | null`), `commands` (`string`), `locks` (`string`), and `tools` (`readonly string[]`); returns `boolean`.*
 
-Returns `true` if `record` is missing or false or `record.commands` is not `commands` or `!record.locks.includes(locks)`, sets `now` to `new Set(tools)`, and returns the result of `record.tools.some((tool) => isToolDir(tool) && !now.has(tool))`.
+Returns true if the record is missing or the record's commands is not the commands or `!record.locks.includes(locks)`, sets the now to `new Set(tools)`, and delegates to `record.tools.some((tool) => isToolDir(tool) && !now.has(tool))`.
 
 *Source: [prepare.ts:88–92](../../../../../packages/vibestack/src/remote/prepare.ts#L88-L92)*
 
@@ -104,7 +104,7 @@ The directories, two levels deep, of ms-playwright and vibestack in the commands
 
 *Takes `cache` (`string`) and optional `home`; returns `string[]`.*
 
-Sets `dirs` to `(dir: string) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter…`, sets `homes` to `[path.join(cache, "ms-playwright"), path.join(cache, "vibestack"), path.join(home, …`, and returns the result of `homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)])).sort()`.
+Sets the dirs to `(dir: string) => { try { return fs.readdirSync(dir, { withFileTypes: true }).filter…`, sets the homes to `[path.join(cache, "ms-playwright"), path.join(cache, "vibestack"), path.join(home, …`, and delegates to `homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)])).sort()`.
 
 *Source: [prepare.ts:100–106](../../../../../packages/vibestack/src/remote/prepare.ts#L100-L106)*
 
@@ -112,11 +112,11 @@ Sets `dirs` to `(dir: string) => { try { return fs.readdirSync(dir, { withFileTy
 
 *Takes `file` (`string`) and `parse` (`(value: Record<string, unknown>) => T | null`); returns `T | null`.*
 
-- **Tries the following:**
-  - Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `value`).
-  - Returns `typeof value === "object" && value !== null && !Array.isArray(value) ? parse(value as Rec…`.
-  **On failure:**
-    - Returns `null`.
+- Tries the following:
+  - Calls `JSON.parse(fs.readFileSync(file, "utf8"))`.
+  - Returns whether the value is an object and the value is set and `!Array.isArray(value) ? parse(value as Rec…`.
+  On failure:
+    - Returns nothing (`null`).
 
 *Source: [prepare.ts:108–113](../../../../../packages/vibestack/src/remote/prepare.ts#L108-L113)*
 
@@ -124,7 +124,7 @@ Sets `dirs` to `(dir: string) => { try { return fs.readdirSync(dir, { withFileTy
 
 *Takes `value` (`Record<string, unknown>`); returns `SetupRecord | null`.*
 
-Returns `typeof value.epoch === "string" && Array.isArray(value.steps) && value.steps.every((step:…`.
+Returns whether the value's epoch is a string and `Array.isArray(value.steps)` and `value.steps.every((step:…`.
 
 *Source: [prepare.ts:115–117](../../../../../packages/vibestack/src/remote/prepare.ts#L115-L117)*
 
@@ -132,7 +132,7 @@ Returns `typeof value.epoch === "string" && Array.isArray(value.steps) && value.
 
 *Takes `value` (`Record<string, unknown>`); returns `ProvisionRecord | null`.*
 
-Returns `typeof value.commands === "string" && isStrings(value.locks) && isStrings(value.tools) &&…`.
+Returns whether the value's commands is a string and `isStrings(value.locks)` and `isStrings(value.tools)` and `…`.
 
 *Source: [prepare.ts:119–121](../../../../../packages/vibestack/src/remote/prepare.ts#L119-L121)*
 
@@ -140,7 +140,7 @@ Returns `typeof value.commands === "string" && isStrings(value.locks) && isStrin
 
 *Takes `file` (`string`) and `value`.*
 
-Returns the result of `writeAtomically(file, JSON.stringify(value))`.
+Delegates to `writeAtomically(file, JSON.stringify(value))`.
 
 *Source: [prepare.ts:123](../../../../../packages/vibestack/src/remote/prepare.ts#L123)*
 
@@ -148,7 +148,7 @@ Returns the result of `writeAtomically(file, JSON.stringify(value))`.
 
 *Takes `command` (`string`), `args` (`readonly string[]`), optional `env` (`NodeJS.ProcessEnv`), and optional `timeout` (`number`); returns `Promise<{ ok: boolean; stdout: string; stderr: string; missing: boolean; }>`.*
 
-Returns `new Promise<{ ok: boolean; stdout: string; stderr: string; missing: boolean }>((resolve) …`.
+Returns whether `new Promise<{ ok: boolean; stdout: string; stderr: string; missing: boolean }>((resolve) …`.
 
 *Source: [prepare.ts:125–130](../../../../../packages/vibestack/src/remote/prepare.ts#L125-L130)*
 
@@ -158,14 +158,14 @@ The bin directory of the exact Node `version`: ~/.vibestack/node-<version>, inst
 
 *Takes `version` (`string`); asynchronously returns `Promise<string>`.*
 
-- Throws `Error` (``invalid node version ${version}``) if `!NODE_VERSION.test(version)`.
-- Calls `path.join(ROOT, `node-${version}`)` (as `dir`).
-- Calls `path.join(dir, "bin")` (as `bin`).
-- Sets `installed` to `() => ["node", "pnpm"].every((tool) => fs.existsSync(path.join(bin, tool)))`.
-- Returns `bin` if `installed()`.
-- If `process.versions.node` is `version`, returns the result of `path.dirname(process.execPath)`.
+- Throws an error (`invalid node version ${version}`) if `!NODE_VERSION.test(version)`.
+- Calls `path.join(ROOT, `node-${version}`)`.
+- Calls `path.join(dir, "bin")`.
+- Sets the installed to `() => ["node", "pnpm"].every((tool) => fs.existsSync(path.join(bin, tool)))`.
+- Returns the bin if `installed()`.
+- If the process's versions node is the version, delegates to `path.dirname(process.execPath)`.
 - Awaits `withLock(path.join(ROOT, `node-${version}.lock`), async () => { if (installed()) return…`.
-- Returns `bin`.
+- Returns the bin.
 
 *Source: [prepare.ts:138–151](../../../../../packages/vibestack/src/remote/prepare.ts#L138-L151)*
 
@@ -173,7 +173,7 @@ The bin directory of the exact Node `version`: ~/.vibestack/node-<version>, inst
 
 *Returns `number | null`.*
 
-- Tries to returns the result of `Number(fs.readFileSync("/proc/uptime", "utf8").split(" ")[0])`; if that fails, returns `null`.
+- Tries to parses `fs.readFileSync("/proc/uptime", "utf8").split(" ")[0]` as a number; if that fails, returns nothing (`null`).
 
 *Source: [prepare.ts:153–155](../../../../../packages/vibestack/src/remote/prepare.ts#L153-L155)*
 
@@ -183,13 +183,12 @@ What `<cli> info self --json` says of this box's disk: whether boat is still cop
 
 *Takes optional `cli` (`string`) and optional `known` (`string | null`); asynchronously returns `Promise<{ readonly done: boolean; readonly percent: number | null; } | null>`.*
 
-- Sets `info` to `{ ok: true, stdout: known, missing: false }` when `known` is not null, otherwise `await run(cli, ["inf…`.
-- Returns `info.missing ? { done: true, percent: null } : null` if `info.ok` is missing or false.
-- **Tries the following:**
-  - Calls `JSON.parse(info.stdout)` (as `{ sandbox }`).
-  - Returns `{ done: true, percent: null }` if `typeof sandbox?.hydrated` is not "boolean".
-  - Returns `{ done: sandbox.hydrated, percent: typeof sandbox.hydration?.percent === "number" ? Math.…`.
-  **On failure:**
+- Sets the info to `{ ok: true, stdout: known, missing: false }` when the known is set, otherwise `await run(cli, ["inf…`.
+- Returns `info.missing ? { done: true, percent: null } : null` if the info's ok is missing.
+- Tries the following:
+  - Calls `JSON.parse(info.stdout)`.
+  - Returns `{ done: true, percent: null }` when `typeof sandbox?.hydrated` is not "boolean", otherwise returns whether `{ done: sandbox.hydrated, percent: typeof sandbox.hydration?.percent` is `"number" ? Math.…`.
+  On failure:
     - Returns `{ done: true, percent: null }`.
 
 *Source: [prepare.ts:162–170](../../../../../packages/vibestack/src/remote/prepare.ts#L162-L170)*
@@ -200,25 +199,25 @@ Waits until boat has finished copying a resumed box's disk in. Until then tool h
 
 *Takes `want` (`{ readonly cli: string; readonly say: (text: string) => voi…`), optional `waitMs` (`number`), and optional `pollMs` (`number`).*
 
-- Sets `stopped` to `false`.
+- Sets the stopped to false.
 - Reads `void want.stop.then(() => { stopped = true; })`.
-- Calls `Date.now()` (as `began`).
-- Sets `known` to `want.known ?? null`.
-- Sets `unanswered` to `0`.
-- **For let saidAt = -Infinity; !stopped; await Promise.race([sleep(una…:**
-  - Awaits `restoring(want.cli, known)` — What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is, done when its answer says nothing of that (a box not made from a snapshot, an older boat) or it cannot ask (no such command), and null when it did not answer. `known`: the answer this process got from boat moments ago, if any, asked instead. (as `disk`).
-  - Updates `known = null`.
-  - **If** `disk` is missing or false:
-    - Returns if `++unanswered` is at least `RESTORE_UNANSWERED`.
+- Calls `Date.now()`.
+- Sets the known to `want.known ?? null`.
+- Sets the unanswered to 0.
+- For let saidAt = -Infinity; !stopped; await Promise.race([sleep(una…:
+  - Awaits `restoring(want.cli, known)` (What `<cli> info self --json` says of this box's disk: whether boat is still copying it in and how far it is, done when its answer says nothing of that (a box not made from a snapshot, an older boat) or it cannot ask (no such command), and null when it did not answer. `known`: the answer this process got from boat moments ago, if any, asked instead.).
+  - Clears the known.
+  - When the disk is missing:
+    - Returns if `++unanswered` is at least the restore unanswered (`RESTORE_UNANSWERED`).
     - Skips to the next iteration.
-  - Updates `unanswered = 0`.
+  - Updates the unanswered to 0.
   - Returns if `disk.done`.
-  - **If** `Date.now() - began` is at least `waitMs`:
+  - When the current time minus the began is at least the wait milliseconds:
     - Calls `want.say(`[remote] the box's disk is still restoring after ${Math.round(waitMs / 60_000…`.
     - Returns.
-  - **If** `Date.now() - saidAt` is at least `RESTORE_SAY_MS`:
+  - When the current time minus the said at is at least the restore say milliseconds (`RESTORE_SAY_MS`):
     - Calls `want.say(`[remote] the box's disk is still restoring${disk.percent === null ? "" : ` ($…`.
-    - Updates `saidAt = Date.now()`.
+    - Updates the said at to `Date.now()`.
 
 *Source: [prepare.ts:181–205](../../../../../packages/vibestack/src/remote/prepare.ts#L181-L205)*
 
@@ -228,13 +227,13 @@ Digests of names and contents, files inside submodules included: `setup` of the 
 
 *Takes `worktree` (`string`), `setupInputs` (`readonly string[]`), and `provisionInputs` (`readonly string[]`); returns `{ readonly setup: string; readonly install: string; readonly provision: string; }`.*
 
-- Calls `createHash("sha256")` (as `setup`).
-- Calls `createHash("sha256")` (as `install`).
-- Calls `createHash("sha256")` (as `provision`).
-- Sets `add` to `(hash: ReturnType<typeof createHash>, file: string, body: Buffer) => hash.update(fi…`.
-- Sets `among` to `(file: string, globs: readonly string[]) => globs.some((glob) => path.matchesGlob(f…`.
-- **For each `file` in `expandInclude(worktree, [...setupInputs, ...provisionInputs…`:**
-  - Calls `fs.readFileSync(path.join(worktree, file))` (as `body`).
+- Calls `createHash("sha256")`.
+- Calls `createHash("sha256")`.
+- Calls `createHash("sha256")`.
+- Sets the add to `(hash: ReturnType<typeof createHash>, file: string, body: Buffer) => hash.update(fi…`.
+- Sets the among to `(file: string, globs: readonly string[]) => globs.some((glob) => path.matchesGlob(f…`.
+- Walks through each file in `expandInclude(worktree, [...setupInputs, ...provisionInputs…`:
+  - Calls `fs.readFileSync(path.join(worktree, file))`.
   - If `among(file, setupInputs)`, calls `add(setup, file, body)`.
   - If `LOCKFILE.test(file)` or `INSTALL_INPUT.test(file)` and `among(file, setupInputs)`, calls `add(install, file, body)`.
   - If `LOCKFILE.test(file)` and `among(file, setupInputs)` or `among(file, provisionInputs)`, calls `add(provision, file, body)`.
@@ -248,7 +247,7 @@ A setup step that only installs packages (`pnpm --dir tools install --frozen-loc
 
 *Takes `command` (`string`); returns `boolean`.*
 
-Returns `false` if `/[;&|<>`$()]/.test(command)`, calls `command.trim().split(/\s+/)` (as `[tool, ...args]`), if `tool` is "pnpm", returns the result of `["install", "i"].includes(pnpmSubcommand(args).name ?? "")`, and returns `(tool === "npm" && ["ci", "install", "i"].includes(args[0] ?? "")) || (tool === "yarn" &&…`.
+Returns false if `/[;&|<>`$()]/.test(command)`, calls `command.trim().split(/\s+/)`, if the tool is "pnpm", delegates to `["install", "i"].includes(pnpmSubcommand(args).name ?? "")`, and returns whether the tool is "npm" and `["ci", "install", "i"].includes(args[0] ?? "")` or `(tool` is `"yarn" &&…`.
 
 *Source: [prepare.ts:232–237](../../../../../packages/vibestack/src/remote/prepare.ts#L232-L237)*
 
@@ -256,7 +255,7 @@ Returns `false` if `/[;&|<>`$()]/.test(command)`, calls `command.trim().split(/\
 
 *Takes `argv` (`readonly string[]`); returns `boolean`.*
 
-Returns `/^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "") && ["install", "i", "add", "remove", "rm", "upd…`.
+Returns whether `/^(?:pnpm|npm|yarn)$/.test(argv[0] ?? "")` and `["install", "i", "add", "remove", "rm", "upd…`.
 
 *Source: [prepare.ts:239](../../../../../packages/vibestack/src/remote/prepare.ts#L239)*
 
@@ -266,11 +265,11 @@ The setup steps not yet done, then provision, then the start commands, under the
 
 *Takes `want` (`PrepareWant`); asynchronously returns `Promise<PrepareFailure | null>`.*
 
-- Sets `{ run: request, worktree, stateDir, dep…` to `want`.
-- Sets `{ needs }` to `request`.
-- Calls `path.join(stateDir, "setup.json")` (as `file`).
-- Calls `depotPaths(depot, request.repoKey)` (as `paths`).
-- Returns the result of `withLock(path.join(stateDir, "lock"), async () => { await withLock(paths.storeLock, () …`.
+- Sets `{ run: request, worktree, stateDir, dep…` to the want.
+- Sets `{ needs }` to the request.
+- Calls `path.join(stateDir, "setup.json")`.
+- Calls `depotPaths(depot, request.repoKey)`.
+- Delegates to `withLock(path.join(stateDir, "lock"), async () => { await withLock(paths.storeLock, () …`.
 
 *Source: [prepare.ts:276–303](../../../../../packages/vibestack/src/remote/prepare.ts#L276-L303)*
 
@@ -280,13 +279,13 @@ Provision when it is due. When it is not, the worktree's first run on each boot 
 
 *Takes `want` (`PrepareWant`) and `inputs` (`string`); asynchronously returns `Promise<PrepareFailure | null>`.*
 
-- Sets `{ provision, start }` to `want.run.needs`.
-- Returns `null` if `provision.length` is missing or false.
-- Calls `depotPaths(want.depot, want.run.repoKey)` (as `{ provisioned: file, cache }`).
-- Calls `digest(...provision)` (as `commands`).
-- Calls `path.join(want.stateDir, "provisioned")` (as `heard`).
-- Sets `mark` to ``boot ${want.boot}``.
-- Returns the result of `withLock(path.join(path.dirname(file), "lock"), async () => { const recorded = readJson…`.
+- Sets `{ provision, start }` to the want's run needs.
+- Returns nothing (`null`) if the provision's length is missing.
+- Calls `depotPaths(want.depot, want.run.repoKey)`.
+- Calls `digest(...provision)`.
+- Calls `path.join(want.stateDir, "provisioned")`.
+- Sets the mark to ``boot ${want.boot}``.
+- Delegates to `withLock(path.join(path.dirname(file), "lock"), async () => { const recorded = readJson…`.
 
 *Source: [prepare.ts:310–333](../../../../../packages/vibestack/src/remote/prepare.ts#L310-L333)*
 
@@ -296,17 +295,17 @@ The start commands, when this worktree has not run exactly them since the box bo
 
 *Takes `want` (`PrepareWant`); asynchronously returns `Promise<PrepareFailure | null>`.*
 
-- Sets `{ start }` to `want.run.needs`.
-- Returns `null` if `start.length` is missing or false.
-- Calls `path.join(want.stateDir, "started")` (as `file`).
-- Calls `digest(want.boot, ...start)` (as `mark`).
-- Returns `null` if `fs.readFileSync(file, { encoding: "utf8", flag: "a+" })` is `mark`.
-- **For each `command` in `start`:**
+- Sets `{ start }` to the want's run needs.
+- Returns nothing (`null`) if the start's length is missing.
+- Calls `path.join(want.stateDir, "started")`.
+- Calls `digest(want.boot, ...start)`.
+- Returns nothing (`null`) if `fs.readFileSync(file, { encoding: "utf8", flag: "a+" })` is the mark.
+- Walks through each command in the start:
   - Calls `want.phase("start", command)`.
-  - Awaits `patiently(want, "start", command)` — A provision or start command that fails on a box up for under 15 minutes is retried up to 3 times 20 s apart: that disk is slow, not broken. (as `code`).
-  - Returns `{ phase: "start", command, code }` if `code` is not `0`.
+  - Awaits `patiently(want, "start", command)` (A provision or start command that fails on a box up for under 15 minutes is retried up to 3 times 20 s apart: that disk is slow, not broken.).
+  - Returns `{ phase: "start", command, code }` if the code is not 0.
 - Calls `fs.writeFileSync(file, mark)`.
-- Returns `null`.
+- Returns nothing (`null`).
 
 *Source: [prepare.ts:336–349](../../../../../packages/vibestack/src/remote/prepare.ts#L336-L349)*
 
@@ -316,16 +315,16 @@ A provision or start command that fails on a box up for under 15 minutes is retr
 
 *Takes `want` (`PrepareWant`), `what` (`"provision" | "start"`), and `command` (`string`); asynchronously returns `Promise<number>`.*
 
-- Calls `envNonNeg("VS_YOUNG_S", YOUNG_S)` (as `youngS`).
-- Calls `envNonNeg("VS_PREPARE_RETRY_MS", RETRY_MS)` (as `retryMs`).
-- **For let retry = 0; ; retry++:**
-  - Awaits `want.shell(command)` (as `code`).
-  - Returns `code` if `code` is `0` or `retry` is `RETRIES` or `want.stopped()`.
-  - Sets `uptime` to `want.uptime()` when `want.uptime`, otherwise `uptimeSeconds()`.
-  - Returns `code` if `uptime` is null or `uptime` is at least `youngS`.
+- Calls `envNonNeg("VS_YOUNG_S", YOUNG_S)`.
+- Calls `envNonNeg("VS_PREPARE_RETRY_MS", RETRY_MS)`.
+- For let retry = 0; ; retry++:
+  - Awaits `want.shell(command)`.
+  - Returns the code if the code is 0 or the retry is the retries (`RETRIES`) or `want.stopped()`.
+  - Sets the uptime to `want.uptime()` when `want.uptime`, otherwise `uptimeSeconds()`.
+  - Returns the code if the uptime is not set or the uptime is at least the young s.
   - Calls `want.say(`[remote] ${what} step failed with exit ${code} while the box started minutes …`.
-  - Runs `want.restored?.()` and `sleep(retryMs)` concurrently (as `wait`).
+  - Runs `want.restored?.()` and `sleep(retryMs)` concurrently.
   - Reads `want.whenStopped ? Promise.race([wait, want.whenStopped]) : wait`.
-  - Returns `code` if `want.stopped()`.
+  - Returns the code if `want.stopped()`.
 
 *Source: [prepare.ts:352–365](../../../../../packages/vibestack/src/remote/prepare.ts#L352-L365)*

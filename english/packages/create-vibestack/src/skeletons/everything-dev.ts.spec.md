@@ -97,7 +97,7 @@ Returns `new EverythingDevError( `everything.dev ${release} changed ${file}, so 
 
 *Takes `source` (`string`), `anchor` (`string`), `edit` (`{ readonly insert: string } | { readonly replace: string }`), and `fail` (`() => Error`); returns `string`.*
 
-Calls `source.indexOf(anchor)` (as `at`), throws `fail()` if `at` is below `0` or `source.indexOf(anchor, at + 1)` is at least `0`, sets `end` to `at + anchor.length`, and returns `"insert" in edit ? source.slice(0, end) + edit.insert + source.slice(end) : source.slice(…`.
+Calls `source.indexOf(anchor)`, throws `fail()` if the at is below 0 or `source.indexOf(anchor, at + 1)` is at least 0, sets the end to `at + anchor.length`, and returns insert" in edit ? source.slice(0, end) + edit.insert + source.slice(end) : source.slice(….
 
 *Source: [everything-dev.ts:471–476](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L471-L476)*
 
@@ -107,10 +107,10 @@ Calls `source.indexOf(anchor)` (as `at`), throws `fail()` if `at` is below `0` o
 
 *Takes `source` (`string`), `line` (`string`), and `fail` (`() => Error`); returns `string`.*
 
-- Sets `imports` to `[...source.matchAll(/^import\b[^;]*?(?:from\s+)?["'][^"']+["'];[ \t]*$/gms)]`.
-- Calls `imports.at(-1)` (as `last`).
-- Throws `fail()` if `last` is missing.
-- Sets `end` to `last.index + last[0].length`.
+- Sets the imports to `[...source.matchAll(/^import\b[^;]*?(?:from\s+)?["'][^"']+["'];[ \t]*$/gms)]`.
+- Calls `imports.at(-1)`.
+- Throws `fail()` if the last is missing.
+- Sets the end to `last.index + last[0].length`.
 - Returns ``${source.slice(0, end)}\n${line}${source.slice(end)}``.
 
 *Source: [everything-dev.ts:479–485](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L479-L485)*
@@ -121,7 +121,7 @@ api/src/contract.ts with the counter's routes spread into the app's router. Alre
 
 *Takes `source` (`string`) and optional `release` (`string`); returns `string`.*
 
-Returns `source` if `source.includes("./counter/contract")`, sets `fail` to `(anchor: string) => () => anchorMissing(release, "api/src/contract.ts", anchor)`, calls `atAnchor(source, CONTRACT_ROUTER, { insert: " ...counterContract,\n" }, fail(CONTRACT_R…` — `source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place. (as `routed`), and returns the result of `afterImports(routed, 'import { counterContract } from "./counter/contract";', fail("imp…` — `source` with `line` added after its last top-level import declaration.
+Returns the source if `source.includes("./counter/contract")`, sets the fail to `(anchor: string) => () => anchorMissing(release, "api/src/contract.ts", anchor)`, calls `atAnchor(source, CONTRACT_ROUTER, { insert: " ...counterContract,\n" }, fail(CONTRACT_R…` (`source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place.), and delegates to `afterImports(routed, 'import { counterContract } from "./counter/contract";', fail("imp…` (`source` with `line` added after its last top-level import declaration.).
 
 *Source: [everything-dev.ts:490–495](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L490-L495)*
 
@@ -131,13 +131,13 @@ api/src/index.ts with the counter's secret, layer and handlers. Already patched:
 
 *Takes `source` (`string`) and optional `release` (`string`); returns `string`.*
 
-- Returns `source` if `source.includes("./counter/service")`.
-- Sets `fail` to `(anchor: string) => () => anchorMissing(release, "api/src/index.ts", anchor)`.
-- Calls `atAnchor(source, INDEX_EFFECT_IMPORT, { replace: 'import { Effect, Layer } from "effect…` — `source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place. (as `out`).
-- Updates `out = atAnchor(out, INDEX_SECRETS, { insert: COUNTER_SECRET }, fa…`.
-- Updates `out = atAnchor(out, INDEX_LAYER, { replace: "return Layer.merge(D…`.
-- Updates `out = atAnchor(out, INDEX_ROUTER, { insert: COUNTER_HANDLERS }, f…`.
-- Returns the result of `atAnchor(out, INDEX_CONTRACT_IMPORT, { insert: 'import { CounterLive } from "./counter/…` — `source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place..
+- Returns the source if `source.includes("./counter/service")`.
+- Sets the fail to `(anchor: string) => () => anchorMissing(release, "api/src/index.ts", anchor)`.
+- Calls `atAnchor(source, INDEX_EFFECT_IMPORT, { replace: 'import { Effect, Layer } from "effect…` (`source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place.).
+- Updates the out to `atAnchor(out, INDEX_SECRETS, { insert: COUNTER_SECRET }, fa…`.
+- Updates the out to `atAnchor(out, INDEX_LAYER, { replace: "return Layer.merge(D…`.
+- Updates the out to `atAnchor(out, INDEX_ROUTER, { insert: COUNTER_HANDLERS }, f…`.
+- Delegates to `atAnchor(out, INDEX_CONTRACT_IMPORT, { insert: 'import { CounterLive } from "./counter/…` (`source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place.).
 
 *Source: [everything-dev.ts:532–545](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L532-L545)*
 
@@ -147,20 +147,20 @@ bos.app.ts with the app's own api and ui workspaces mounted. `bos init --overrid
 
 *Takes `source` (`string`) and optional `release` (`string`); returns `string`.*
 
-- Sets `fail` to `(anchor: string) => () => anchorMissing(release, "bos.app.ts", anchor)`.
-- Calls `source.indexOf(BOS_APP_API)` (as `api`).
-- Sets `apiBlock` to `""` when `api` is below `0`, otherwise `source.slice(api, source.indexOf("\n },", api))`.
-- Sets `out` to `/^\s*path:\s*["']api["']/m.test(apiBlock) ? source : atAnchor(source, BOS_APP_API, …`.
-- **If** `!/^ {2}ui:\s*(?:UI\()?\{/m.test(out)`:
-  - Calls `out.indexOf(BOS_APP_PLUGINS)` (as `at`).
-  - Throws `fail(BOS_APP_PLUGINS)()` if `at` is below `0` or `out.indexOf(BOS_APP_PLUGINS, at + 1)` is at least `0`.
-  - Calls `out.slice(0, at).split("\n")` (as `lines`).
-  - Sets `head` to `lines.length - 1`.
-  - **For head > 0 && /^ {2}\/\//.test(lines[head - 1] ?? ""):**
+- Sets the fail to `(anchor: string) => () => anchorMissing(release, "bos.app.ts", anchor)`.
+- Calls `source.indexOf(BOS_APP_API)`.
+- Sets the API block to "" when the API is below 0, otherwise `source.slice(api, source.indexOf("\n },", api))`.
+- Sets the out to `/^\s*path:\s*["']api["']/m.test(apiBlock) ? source : atAnchor(source, BOS_APP_API, …`.
+- When `!/^ {2}ui:\s*(?:UI\()?\{/m.test(out)`:
+  - Calls `out.indexOf(BOS_APP_PLUGINS)`.
+  - Throws `fail(BOS_APP_PLUGINS)()` if the at is below 0 or `out.indexOf(BOS_APP_PLUGINS, at + 1)` is at least 0.
+  - Calls `out.slice(0, at).split("\n")`.
+  - Sets the head to `lines.length - 1`.
+  - While the head exceeds 0 and `/^ {2}\/\//.test(lines[head - 1] ?? "")`:
     - Updates `head -= 1`.
-  - Calls `lines.slice(0, head).join("\n")` (as `before`).
-  - Updates `out = `${before}\n // The app's own UI workspace.\n ui: {\n path:…`.
-- Returns `out`.
+  - Calls `lines.slice(0, head).join("\n")`.
+  - Updates the out to ``${before}\n // The app's own UI workspace.\n ui: {\n path:…`.
+- Returns the out.
 
 *Source: [everything-dev.ts:556–572](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L556-L572)*
 
@@ -170,7 +170,7 @@ api/vitest.config.ts running vibestack's test/ beside the shell's tests/. Alread
 
 *Takes `source` (`string`) and optional `release` (`string`); returns `string`.*
 
-Returns `source` if `source.includes('"test/**/*.test.ts"')`, then returns the result of `atAnchor(source, VITEST_INCLUDE, { replace: 'include: ["tests/**/*.test.ts", "test/**/*…` — `source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place.
+Returns the source if `source.includes('"test/**/*.test.ts"')`, then delegates to `atAnchor(source, VITEST_INCLUDE, { replace: 'include: ["tests/**/*.test.ts", "test/**/*…` (`source` with `insert` put right after the one occurrence of `anchor`, or `replace` put in its place.).
 
 *Source: [everything-dev.ts:577–581](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L577-L581)*
 
@@ -178,7 +178,7 @@ Returns `source` if `source.includes('"test/**/*.test.ts"')`, then returns the r
 
 *Takes `value`; returns `boolean`.*
 
-Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
+Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
 
 *Source: [everything-dev.ts:585](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L585)*
 
@@ -186,7 +186,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `file` (`string`), `rel` (`string`), and `release` (`string`); returns `JsonObject`.*
 
-Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `parsed`), throws `EverythingDevError` if `!isObject(parsed)`, and returns `parsed`.
+Calls `JSON.parse(fs.readFileSync(file, "utf8"))`, throws `EverythingDevError` if `!isObject(parsed)`, and returns the parsed.
 
 *Source: [everything-dev.ts:587–591](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L587-L591)*
 
@@ -196,7 +196,7 @@ JSON as the shell's Biome formats it: two-space indent, an array of plain values
 
 *Takes `value`; returns `string`.*
 
-Returns the result of `json(value).replace(/^( *)("[^"]*": )?\[\n((?:\1 {2}(?:"(?:[^"\\]|\\.)*"|-?[\d.eE+-]+|t…`.
+Delegates to `json(value).replace(/^( *)("[^"]*": )?\[\n((?:\1 {2}(?:"(?:[^"\\]|\\.)*"|-?[\d.eE+-]+|t…`.
 
 *Source: [everything-dev.ts:594–599](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L594-L599)*
 
@@ -206,7 +206,7 @@ api/tsconfig.json with test/ and gen/ type-checked, and the .ts-suffixed imports
 
 *Takes `config` (`JsonObject`); returns `JsonObject`.*
 
-Sets `include` to `Array.isArray(config.include) ? config.include.filter((entry): entry is string => t…`, sets `compilerOptions` to `config.compilerOptions` when `isObject(config.compilerOptions)`, otherwise `{}`, and returns `{ ...config, compilerOptions: { ...compilerOptions, allowImportingTsExtensions: true }, i…`.
+Sets the include to `Array.isArray(config.include) ? config.include.filter((entry): entry is string => t…`, sets the compiler options to the config's compiler options when `isObject(config.compilerOptions)`, otherwise an empty object, and returns `{ ...config, compilerOptions: { ...compilerOptions, allowImportingTsExtensions: true }, i…`.
 
 *Source: [everything-dev.ts:602–610](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L602-L610)*
 
@@ -216,18 +216,18 @@ Root scripts that wrap the shell's: `spec gen` before its dev, build and deploy;
 
 *Takes `template` (`Readonly<Record<string, string>>`) and optional `release` (`string`); returns `Record<string, string>`.*
 
-- Sets `scripts` to `{ ...template }`.
-- **For each `key` in `["dev", "build", "deploy"] as const`:**
-  - Throws `EverythingDevError` if `template[key]` is `undefined`.
-- **For each `[key, command]` in `Object.entries(template)`:**
-  - If `/^(?:dev|dev:.+|build|deploy|start)$/.test(key)` and `command` does not start with `"spec gen && "`, updates `scripts[key] = `spec gen && ${command}``.
-- Sets `own` to `{ check: "spec check", gen: "spec gen", accept: "spec accept", new: "spec new", stu…`.
-- Sets `kept` to `{ typecheck: "typecheck:bos" }`.
-- **For each `[key, command]` in `Object.entries(own)`:**
-  - Sets `previous` to `template[key]`.
-  - If `previous` is present and `previous` is not `command`, updates `scripts[kept[key] ?? `${key}:bos`] = previous`.
+- Sets the scripts to `{ ...template }`.
+- Walks through each key in `["dev", "build", "deploy"] as const`:
+  - Throws `EverythingDevError` if the entry for the key in template is undefined.
+- For each `[key, command]` in `Object.entries(template)`:
+  - If `/^(?:dev|dev:.+|build|deploy|start)$/.test(key)` and the command does not start with "spec gen && ", updates `scripts[key] = `spec gen && ${command}``.
+- Sets the own to `{ check: "spec check", gen: "spec gen", accept: "spec accept", new: "spec new", stu…`.
+- Sets the kept to `{ typecheck: "typecheck:bos" }`.
+- For each `[key, command]` in `Object.entries(own)`:
+  - Sets the previous to the entry for the key in template.
+  - If the previous is set and the previous is not the command, updates `scripts[kept[key] ?? `${key}:bos`] = previous`.
   - Updates `scripts[key] = command`.
-- Returns `scripts`.
+- Returns the scripts.
 
 *Source: [everything-dev.ts:613–644](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L613-L644)*
 
@@ -237,26 +237,26 @@ Lays the vibestack overlay over the `bos init` shell in `shellDir`.
 
 *Takes `shellDir` (`string`), `plan` (`ScaffoldPlan`), and `release` (`string`).*
 
-- Calls `overlayFiles(plan)` — The files the overlay adds; a shell that already has one of them is refused rather than overwritten. (as `files`).
-- Finds the matching item in `Object.keys(files)` ((rel) => fs.existsSync(path.join(shellDir, rel))) (as `shipped`).
-- Throws `EverythingDevError` if `shipped` is present.
-- Sets `edit` to `(rel: string, change: (source: string) => string) => { const file = path.join(shell…`.
+- Calls `overlayFiles(plan)` (The files the overlay adds; a shell that already has one of them is refused rather than overwritten.).
+- Finds the entry in `Object.keys(files)` where `fs.existsSync(path.join(shellDir, rel))`.
+- Throws `EverythingDevError` if the shipped is present.
+- Sets the edit to `(rel: string, change: (source: string) => string) => { const file = path.join(shell…`.
 - Calls `edit("bos.app.ts", (source) => patchBosApp(source, release))`.
 - Calls `edit("api/src/contract.ts", (source) => patchApiContract(source, release))`.
 - Calls `edit("api/src/index.ts", (source) => patchApiIndex(source, release))`.
 - Calls `edit("api/vitest.config.ts", (source) => patchVitestConfig(source, release))`.
-- Calls `path.join(shellDir, "api/tsconfig.json")` (as `tsconfigPath`).
+- Calls `path.join(shellDir, "api/tsconfig.json")`.
 - Calls `fs.writeFileSync(tsconfigPath, biomeJson(patchApiTsconfig(readJsonObject(tsconfigPath, …`.
-- Calls `path.join(shellDir, "package.json")` (as `manifestPath`).
-- Calls `readJsonObject(manifestPath, "package.json", release)` (as `manifest`).
-- Sets `scripts` to `isObject(manifest.scripts) ? Object.fromEntries(Object.entries(manifest.scripts).fi…`.
-- Sets `dependencies` to `manifest.dependencies` when `isObject(manifest.dependencies)`, otherwise `{}`.
+- Calls `path.join(shellDir, "package.json")`.
+- Calls `readJsonObject(manifestPath, "package.json", release)`.
+- Sets the scripts to `isObject(manifest.scripts) ? Object.fromEntries(Object.entries(manifest.scripts).fi…`.
+- Sets the dependencies to the manifest's dependencies when `isObject(manifest.dependencies)`, otherwise an empty object.
 - Calls `fs.writeFileSync(manifestPath, json({ ...manifest, scripts: composeRootScripts(scripts,…`.
-- **For each `[rel, content]` in `Object.entries(files)`:**
-  - Calls `path.join(shellDir, rel)` (as `file`).
+- For each `[rel, content]` in `Object.entries(files)`:
+  - Calls `path.join(shellDir, rel)`.
   - Calls `fs.mkdirSync(path.dirname(file), { recursive: true })`.
   - Calls `fs.writeFileSync(file, content)`.
-- Calls `path.join(shellDir, ".nvmrc")` (as `nvmrc`).
+- Calls `path.join(shellDir, ".nvmrc")`.
 - If `!fs.existsSync(nvmrc)`, calls `fs.writeFileSync(nvmrc, "26.13.0\n")`.
 
 *Source: [everything-dev.ts:647–685](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L647-L685)*
@@ -267,15 +267,15 @@ Scaffolds plan.targetDir (empty) from `bos init` plus the vibestack overlay. Bot
 
 *Takes `plan` (`ScaffoldPlan`) and optional `options` (`ScaffoldEverythingDevOptions`).*
 
-- Sets `nothingWritten` to `(error: unknown): never => { if (error instanceof EverythingDevError) throw new Eve…`.
-- Awaits `stageEverythingDevShell(plan.projectName, options.bosInit ?? runBosInit).catch(nothingW…` (as `staged`).
-- **Tries the following:**
-  - Calls `applyEverythingDevOverlay(staged.dir, plan, staged.release)` — Lays the vibestack overlay over the `bos init` shell in `shellDir`..
-  **If `error (error)` occurs:**
+- Sets the nothing written to `(error: unknown): never => { if (error instanceof EverythingDevError) throw new Eve…`.
+- Awaits `stageEverythingDevShell(plan.projectName, options.bosInit ?? runBosInit).catch(nothingW…`.
+- Tries the following:
+  - Calls `applyEverythingDevOverlay(staged.dir, plan, staged.release)` (Lays the vibestack overlay over the `bos init` shell in `shellDir`.).
+  If `error (error)` occurs:
     - Calls `staged.dispose()`.
     - Calls `nothingWritten(error)`.
-- **Runs with guaranteed cleanup:**
+- Runs with guaranteed cleanup:
   - Calls `fs.cpSync(staged.dir, plan.targetDir, { recursive: true })`.
-  **Always afterwards:** calls `staged.dispose()`.
+  Always afterwards: calls `staged.dispose()`.
 
 *Source: [everything-dev.ts:696–713](../../../../../packages/create-vibestack/src/skeletons/everything-dev.ts#L696-L713)*

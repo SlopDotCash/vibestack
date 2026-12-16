@@ -10,6 +10,6 @@ Who a caller of the order book is: the one place this package makes a sender. Th
 
 *Takes `by` (`By`); returns `Sender<By>`.*
 
-Returns the result of `authenticated(by)`.
+Delegates to `authenticated(by)`.
 
 *Source: [sign-in.auth.vibe:9](../../../../examples/order/src/sign-in.auth.vibe#L9)*

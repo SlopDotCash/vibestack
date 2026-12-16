@@ -8,12 +8,12 @@
 
 *Returns `Arbitrary.Arbitrary<string>`.*
 
-Runs `Arbitrary.schema(Schema.String)` through `Arbitrary.map((s) => s.toWellFormed())` (as `typable`).
+Runs `Arbitrary.schema(Schema.String)` through `Arbitrary.map((s) => s.toWellFormed())`.
 
 *Source: [link.contract.ts:7](../../../../../template/apps/app/src/link.contract.ts#L7)*
 
 ### `aLinkCarriesItsName`
 
-Calls `contract({ input: typable, run: linkTo, inverse: nameIn, deterministic: true })` (as `aLinkCarriesItsName`).
+Calls `contract({ input: typable, run: linkTo, inverse: nameIn, deterministic: true })`.
 
 *Source: [link.contract.ts:9](../../../../../template/apps/app/src/link.contract.ts#L9)*

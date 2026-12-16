@@ -6,6 +6,6 @@
 
 ### `Scales()`
 
-Renders a `<div>` view, iterating over `["z-overlay", "z-10", "z-auto", "text-b…`.
+Renders a layout, iterating over `["z-overlay", "z-10", "z-auto", "text-b…`.
 
 *Source: [scales.tsx:1–16](../../../../../../../packages/vibestack/src/design/test/fixtures/scales.tsx#L1-L16)*

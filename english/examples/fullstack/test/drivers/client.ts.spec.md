@@ -6,19 +6,19 @@
 
 ### `fresh()`
 
-Returns the result of `ManagedRuntime.make(browser("http://localhost", "ann"))`.
+Delegates to `ManagedRuntime.make(browser("http://localhost", "ann"))`.
 
 *Source: [client.ts:8](../../../../../examples/fullstack/test/drivers/client.ts#L8)*
 
 ### `tab`
 
-Calls `fresh()` (as `tab`).
+Calls `fresh()`.
 
 *Source: [client.ts:9](../../../../../examples/fullstack/test/drivers/client.ts#L9)*
 
 ### `driver`
 
-Sets `driver` to `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
+Sets the driver to `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
 
 *Source: [client.ts:11–20](../../../../../examples/fullstack/test/drivers/client.ts#L11-L20)*
 
@@ -28,6 +28,6 @@ One tab, so one key.
 
 *Returns `Options`.*
 
-Sets `options` to `{ keys: ["tab"] }`.
+Sets the options to `{ keys: ["tab"] }`.
 
 *Source: [client.ts:23](../../../../../examples/fullstack/test/drivers/client.ts#L23)*

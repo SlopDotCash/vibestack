@@ -8,19 +8,19 @@
 
 *Takes `file` (`string`).*
 
-Returns the result of `readFileSync(file, "utf8")`.
+Delegates to `readFileSync(file, "utf8")`.
 
 *Source: [cli.ts:8](../../../../../packages/vibestack/src/design/cli.ts#L8)*
 
 ### `directory`
 
-Calls `process.cwd()` (as `directory`).
+Calls `process.cwd()`.
 
 *Source: [cli.ts:9](../../../../../packages/vibestack/src/design/cli.ts#L9)*
 
 ### `file`
 
-Finds the matching item in `rest` ((word) => !word.startsWith("--")) (as `file`).
+Finds the entry in the rest where the word does not start with "--".
 
 *Source: [cli.ts:11](../../../../../packages/vibestack/src/design/cli.ts#L11)*
 

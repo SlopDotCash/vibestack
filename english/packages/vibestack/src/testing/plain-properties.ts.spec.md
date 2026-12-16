@@ -16,7 +16,7 @@
 
 *Returns `number`.*
 
-Sets `t` to `this.state += 0x6d2b79f5`, updates `t = Math.imul(t ^ (t >>> 15), t | 1)`, updates `t ^= t + Math.imul(t ^ (t >>> 7), t | 61)`, and returns `(t ^ (t >>> 14)) >>> 0`.
+Sets the t to `this.state += 0x6d2b79f5`, updates the t to whether `Math.imul(t ^ (t >>> 15), t | 1)`, updates `t ^= t + Math.imul(t ^ (t >>> 7), t | 61)`, and returns whether `(t ^ (t >>> 14)) >>> 0`.
 
 *Source: [plain-properties.ts:52–57](../../../../../packages/vibestack/src/testing/plain-properties.ts#L52-L57)*
 
@@ -24,7 +24,7 @@ Sets `t` to `this.state += 0x6d2b79f5`, updates `t = Math.imul(t ^ (t >>> 15), t
 
 *Takes `min` (`number`) and `max` (`number`); returns `number`.*
 
-Returns `min` if `max` is at most `min`, then returns `min + (this.nextUint32() % (max - min + 1))`.
+Returns the minimum when the maximum is at most the minimum, otherwise returns `min + (this.nextUint32() % (max - min + 1))`.
 
 *Source: [plain-properties.ts:59–62](../../../../../packages/vibestack/src/testing/plain-properties.ts#L59-L62)*
 
@@ -40,19 +40,19 @@ Returns `items[this.int(0, items.length - 1)]`.
 
 *Takes `value`.*
 
-- If `value` is a bigint, returns the result of `value.toString()`.
-- Returns `value` if `value` is null or `value` is not an object.
-- If `value instanceof Set`, returns the result of `[...value].map(wireValue)`.
-- **If** `value instanceof Map`:
-  - Sets `out` to `{}`.
-  - **For each `[k, v]` in `value.entries()`:**
+- If the value is a bigint, delegates to `value.toString()`.
+- Returns the value if the value is not an object.
+- If `value instanceof Set`, delegates to `[...value].map(wireValue)`.
+- When `value instanceof Map`:
+  - Sets the out to an empty object.
+  - For each `[k, v]` in `value.entries()`:
     - Updates `out[String(k)] = wireValue(v)`.
-  - Returns `out`.
-- If `Array.isArray(value)`, returns the result of `value.map(wireValue)`.
-- Sets `out` to `{}`.
-- **For each `[k, v]` in `Object.entries(value)`:**
+  - Returns the out.
+- If `Array.isArray(value)`, delegates to `value.map(wireValue)`.
+- Sets the out to an empty object.
+- For each `[k, v]` in `Object.entries(value)`:
   - Updates `out[k] = wireValue(v)`.
-- Returns `out`.
+- Returns the out.
 
 *Source: [plain-properties.ts:69–82](../../../../../packages/vibestack/src/testing/plain-properties.ts#L69-L82)*
 
@@ -60,25 +60,25 @@ Returns `items[this.int(0, items.length - 1)]`.
 
 *Takes `a` and `b`; returns `boolean`.*
 
-- Returns `true` if `Object.is(a, b)`.
-- Returns `false` if `typeof a` is not `typeof b` or `a` is null or `b` is null or `a` is not an object or `b` is not an object.
-- **If** `Array.isArray(a)` or `Array.isArray(b)`:
-  - Returns `false` if `!Array.isArray(a)` or `!Array.isArray(b)` or `a.length` is not `b.length`.
-  - Returns the result of `a.every((item, idx) => deepEqual(item, b[idx]))`.
-- **If** `a instanceof Set` or `b instanceof Set`:
-  - Returns `false` if `!(a instanceof Set)` or `!(b instanceof Set)` or `a.size` is not `b.size`.
-  - Sets `arrA` to `[...a]`.
-  - Sets `arrB` to `[...b]`.
-  - Returns the result of `arrA.every((item) => arrB.some((other) => deepEqual(item, other)))`.
-- **If** `a instanceof Map` or `b instanceof Map`:
-  - Returns `false` if `!(a instanceof Map)` or `!(b instanceof Map)` or `a.size` is not `b.size`.
-  - **For each `[k, v]` in `a.entries()`:**
-    - Returns `false` if `b` does not contain `k` or `!deepEqual(v, b.get(k))`.
-  - Returns `true`.
-- Calls `Object.keys(a).sort()` (as `keysA`).
-- Calls `Object.keys(b).sort()` (as `keysB`).
-- Returns `false` if `keysA.length` is not `keysB.length`.
-- Returns the result of `keysA.every((k, i) => k === keysB[i] && deepEqual((a as Record<string, unknown>)[k], (b…`.
+- Returns true if `Object.is(a, b)`.
+- Returns false if `typeof a` is not `typeof b` or the a is not set or the b is not set or the a is not an object or the b is not an object.
+- When `Array.isArray(a)` or `Array.isArray(b)`:
+  - Returns false if `!Array.isArray(a)` or `!Array.isArray(b)` or the a's length is not the b's length.
+  - Delegates to `a.every((item, idx) => deepEqual(item, b[idx]))`.
+- When `a instanceof Set` or `b instanceof Set`:
+  - Returns false if `!(a instanceof Set)` or `!(b instanceof Set)` or the a's size is not the b's size.
+  - Sets the array a to `[...a]`.
+  - Sets the array b to `[...b]`.
+  - Delegates to `arrA.every((item) => arrB.some((other) => deepEqual(item, other)))`.
+- When `a instanceof Map` or `b instanceof Map`:
+  - Returns false if `!(a instanceof Map)` or `!(b instanceof Map)` or the a's size is not the b's size.
+  - For each `[k, v]` in `a.entries()`:
+    - Returns false if the b does not contain the k or `!deepEqual(v, b.get(k))`.
+  - Returns true.
+- Calls `Object.keys(a).sort()`.
+- Calls `Object.keys(b).sort()`.
+- Returns false if the keys a's length is not the keys b's length.
+- Delegates to `keysA.every((k, i) => k === keysB[i] && deepEqual((a as Record<string, unknown>)[k], (b…`.
 
 *Source: [plain-properties.ts:84–108](../../../../../packages/vibestack/src/testing/plain-properties.ts#L84-L108)*
 
@@ -86,7 +86,7 @@ Returns `items[this.int(0, items.length - 1)]`.
 
 *Takes `schema` (`StandardSchemaLike`) and `input`; returns `{ ok: true; value: unknown; } | { ok: false; }`.*
 
-Calls `schema["~standard"].validate(input)` (as `res`), returns `{ ok: false }` if `"issues" in res`, and returns `{ ok: true, value: res.value }`.
+Calls `schema["~standard"].validate(input)`, then returns `{ ok: false }` when `"issues" in res`, otherwise returns `{ ok: true, value: res.value }`.
 
 *Source: [plain-properties.ts:110–114](../../../../../packages/vibestack/src/testing/plain-properties.ts#L110-L114)*
 
@@ -94,36 +94,36 @@ Calls `schema["~standard"].validate(input)` (as `res`), returns `{ ok: false }` 
 
 *Takes `rng` (`SeededRng`), `template`, and `count` (`number`); returns `unknown[]`.*
 
-- Sets `base` to `[ undefined, null, true, false, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATI…`.
-- Sets `out` to `[...base]`.
-- Sets `wrongValues` to `[null, undefined, true, "bad", -1, 3.14159, {}, [null, "bad"]]`.
-- Calls `wireValue(template)` (as `wired`).
-- **For let i = 0; i < count; i += 1:**
-  - **If** `wired` and `wired` is an object and `!Array.isArray(wired)`:
-    - Sets `obj` to `wired`.
-    - Calls `Object.keys(obj)` (as `keys`).
-    - **If** `keys` is non-empty:
-      - Calls `rng.int(0, 3)` (as `modePick`).
-      - Sets `copy` to `{ ...obj }`.
-      - **If** `modePick` is `0`:
+- Sets the base to `[ undefined, null, true, false, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATI…`.
+- Sets the out to `[...base]`.
+- Sets the wrong values to `[null, undefined, true, "bad", -1, 3.14159, {}, [null, "bad"]]`.
+- Calls `wireValue(template)`.
+- For let i = 0; i < count; i += 1:
+  - When the wired exists and the wired is an object and `!Array.isArray(wired)`:
+    - Sets the object to the wired.
+    - Calls `Object.keys(obj)`.
+    - When the keys is non-empty:
+      - Calls `rng.int(0, 3)`.
+      - Sets the copy to `{ ...obj }`.
+      - When the mode pick is 0:
         - Reads `delete copy[rng.pick(keys)]`.
-        - Appends `copy` to `out`.
-      - **Otherwise:**
-        - **If** `modePick` is `1`:
-          - Calls `rng.pick(keys)` (as `targetKey`).
-          - Sets `original` to `copy[targetKey]`.
-          - Calls `rng.pick(wrongValues.filter((v) => typeof v !== typeof original))` (as `replacement`).
+        - Appends the copy to the out.
+      - Otherwise:
+        - When the mode pick is 1:
+          - Calls `rng.pick(keys)`.
+          - Sets the original to the entry for the target key in copy.
+          - Calls `rng.pick(wrongValues.filter((v) => typeof v !== typeof original))`.
           - Updates `copy[targetKey] = replacement`.
-          - Appends `copy` to `out`.
-        - **Otherwise:**
-          - **If** `modePick` is `2` and `"type" in copy`:
+          - Appends the copy to the out.
+        - Otherwise:
+          - When the mode pick is 2 and `"type" in copy`:
             - Updates `copy.type = `__invalid_${rng.int(1, 9999)}``.
-            - Appends `copy` to `out`.
-          - **Otherwise:**
-            - Appends `{ [`__unexpected_${rng.int(1, 999)}`]: rng.pick(wrongValues…` to `out`.
+            - Appends the copy to the out.
+          - Otherwise:
+            - Appends `{ [`__unexpected_${rng.int(1, 999)}`]: rng.pick(wrongValues…` to the out.
       - Skips to the next iteration.
-  - Appends `{ [`__malformed_${i}`]: rng.pick(wrongValues) }` to `out`.
-- Returns `out`.
+  - Appends `{ [`__malformed_${i}`]: rng.pick(wrongValues) }` to the out.
+- Returns the out.
 
 *Source: [plain-properties.ts:116–166](../../../../../packages/vibestack/src/testing/plain-properties.ts#L116-L166)*
 
@@ -131,16 +131,16 @@ Calls `schema["~standard"].validate(input)` (as `res`), returns `{ ok: false }` 
 
 *Takes `candidates` (`readonly unknown[]`) and `parse` (`(input: unknown) => unknown`); returns `unknown[]`.*
 
-- Sets `found` to `[]`.
-- Sets `seen` to `new Set<string>()`.
-- **For each `candidate` in `candidates`:**
-  - Calls `parse(candidate)` (as `parsed`).
-  - If `parsed` is missing, skips to the next iteration.
-  - Calls `JSON.stringify(wireValue(parsed))` (as `key`).
-  - If `seen` already contains `key`, skips to the next iteration.
-  - Calls `seen.add(key)`.
-  - Appends `parsed` to `found`.
-- Returns `found`.
+- Sets the found to an empty list.
+- Sets the seen to whether `new Set<string>()`.
+- Walks through each candidate in the candidates:
+  - Calls `parse(candidate)`.
+  - When the parsed is present:
+    - Calls `JSON.stringify(wireValue(parsed))`.
+    - When `!(seen.has(key))`:
+      - Adds the key to the seen.
+      - Appends the parsed to the found.
+- Returns the found.
 
 *Source: [plain-properties.ts:168–180](../../../../../packages/vibestack/src/testing/plain-properties.ts#L168-L180)*
 
@@ -148,13 +148,13 @@ Calls `schema["~standard"].validate(input)` (as `res`), returns `{ ok: false }` 
 
 *Takes `store` (`PlainStoreModule`) and optional `sampleEvents` (`readonly unknown[]`); returns `unknown[]`.*
 
-- Sets `candidates` to `[...(sampleEvents ?? [])]`.
-- **If** `store.admits`:
-  - **For each `eventType` in `Object.keys(store.admits)`:**
-    - Appends `{ type: eventType }` to `candidates`.
-    - **For each `n` in `[0, 1, 2, 5]`:**
-      - Appends `{ type: eventType, amount: n }` to `candidates`.
-- Returns the result of `collectParsedUnique(candidates, (c) => store.parseEvent(c))`.
+- Sets the candidates to `[...(sampleEvents ?? [])]`.
+- When `store.admits`:
+  - Walks through each event type in `Object.keys(store.admits)`:
+    - Appends `{ type: eventType }` to the candidates.
+    - Walks through each n in `[0, 1, 2, 5]`:
+      - Appends `{ type: eventType, amount: n }` to the candidates.
+- Delegates to `collectParsedUnique(candidates, (c) => store.parseEvent(c))`.
 
 *Source: [plain-properties.ts:182–193](../../../../../packages/vibestack/src/testing/plain-properties.ts#L182-L193)*
 
@@ -162,13 +162,13 @@ Calls `schema["~standard"].validate(input)` (as `res`), returns `{ ok: false }` 
 
 *Takes `store` (`PlainStoreModule`) and optional `sampleSenders` (`readonly unknown[]`); returns `unknown[]`.*
 
-- Returns `[]` if `store.parseSender` is missing or false.
-- Sets `candidates` to `[...(sampleSenders ?? [])]`.
-- **If** `store.admits`:
-  - **For each `roles` in `Object.values(store.admits)`:**
-    - **For each `role` in `roles`:**
-      - Appends `role` to `candidates`.
-- Returns the result of `collectParsedUnique(candidates, (c) => store.parseSender!(c))`.
+- Returns an empty list if the store's parse sender is missing.
+- Sets the candidates to `[...(sampleSenders ?? [])]`.
+- When `store.admits`:
+  - Walks through each roles in `Object.values(store.admits)`:
+    - Walks through each role in the roles:
+      - Appends the role to the candidates.
+- Delegates to `collectParsedUnique(candidates, (c) => store.parseSender!(c))`.
 
 *Source: [plain-properties.ts:195–204](../../../../../packages/vibestack/src/testing/plain-properties.ts#L195-L204)*
 
@@ -176,10 +176,10 @@ Calls `schema["~standard"].validate(input)` (as `res`), returns `{ ok: false }` 
 
 *Takes `store` (`PlainStoreModule`) and `stepped`.*
 
-- **If** `stepped` and `stepped` is an object and `"state" in stepped` and `"out" in stepped`:
-  - Sets `candidate` to `(stepped as { state: unknown }).state`.
-  - Returns `candidate` if `store.parseState(wireValue(candidate))` is not `undefined`.
-- Returns `stepped`.
+- When the stepped exists and the stepped is an object and `"state" in stepped` and `"out" in stepped`:
+  - Sets the candidate to `(stepped as { state: unknown }).state`.
+  - Returns the candidate if `store.parseState(wireValue(candidate))` is not undefined.
+- Returns the stepped.
 
 *Source: [plain-properties.ts:206–212](../../../../../packages/vibestack/src/testing/plain-properties.ts#L206-L212)*
 
@@ -189,10 +189,10 @@ Zero-Effect property-based test suite for generated plain TypeScript stores (`ge
 
 *Takes `name` (`string`), `store` (`PlainStoreModule`), and optional `options` (`StorePropertyOptions`).*
 
-- Calls `profile(mode)` (as `fuzz`).
-- Sets `runs` to `options.runs ?? Math.min(fuzz.runs, 200)`.
-- Sets `seed` to `options.seed ?? fuzz.seed`.
-- Sets `maxTraceLength` to `options.maxTraceLength ?? 25`.
+- Calls `profile(mode)`.
+- Sets the runs to `options.runs ?? Math.min(fuzz.runs, 200)`.
+- Sets the seed to `options.seed ?? fuzz.seed`.
+- Sets the maximum trace length to `options.maxTraceLength ?? 25`.
 - Calls `describe(name, () => { it("parseState / decodeState / StandardSchemas.State roundtrip i…`.
 
 *Source: [plain-properties.ts:219–380](../../../../../packages/vibestack/src/testing/plain-properties.ts#L219-L380)*

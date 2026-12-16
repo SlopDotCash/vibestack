@@ -14,7 +14,7 @@ Says each of `answers` once, in order, then stops answering.
 
 *Takes `answers` (`ReadonlyArray<unknown>`).*
 
-Sets `left` to `[...answers]`, then returns the result of `Layer.succeed(Model, { choose() { return $gen(function* () { if (left.length === 0) ret…`.
+Sets the left to `[...answers]`, then delegates to `Layer.succeed(Model, { choose() { return $gen(function* () { if (left.length === 0) ret…`.
 
 *Source: [scripted.vibe:6–14](../../../../examples/assistant/src/scripted.vibe#L6-L14)*
 
@@ -22,6 +22,6 @@ Sets `left` to `[...answers]`, then returns the result of `Layer.succeed(Model, 
 
 *Takes `scene` (`Scene`).*
 
-Returns the result of `Layer.succeed(World, { page: () => sync(() => scene.page), bill() { return $gen(functio…`.
+Delegates to `Layer.succeed(World, { page: () => sync(() => scene.page), bill() { return $gen(functio…`.
 
 *Source: [scripted.vibe:24–40](../../../../examples/assistant/src/scripted.vibe#L24-L40)*

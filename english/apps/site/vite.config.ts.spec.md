@@ -11,7 +11,7 @@
 
 ### `REPOSITORY`
 
-Calls `path.resolve(SITE, "../..")` (as `REPOSITORY`).
+Calls `path.resolve(SITE, "../..")`.
 
 *Source: [vite.config.ts:13](../../../apps/site/vite.config.ts#L13)*
 
@@ -19,7 +19,7 @@ Calls `path.resolve(SITE, "../..")` (as `REPOSITORY`).
 
 *Takes `value`; returns `boolean`.*
 
-Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
+Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
 
 *Source: [vite.config.ts:17–18](../../../apps/site/vite.config.ts#L17-L18)*
 
@@ -27,7 +27,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `file` (`string`).*
 
-Returns the result of `JSON.parse(readFileSync(file, "utf8"))`.
+Delegates to `JSON.parse(readFileSync(file, "utf8"))`.
 
 *Source: [vite.config.ts:19](../../../apps/site/vite.config.ts#L19)*
 
@@ -35,13 +35,13 @@ Returns the result of `JSON.parse(readFileSync(file, "utf8"))`.
 
 *Returns `readonly string[]`.*
 
-- Calls `readJson(path.join(REPOSITORY, "turbo.json"))` (as `turbo`).
-- Sets `tasks` to `turbo.tasks` when `isRecord(turbo)`, otherwise `undefined`.
-- Sets `task` to `tasks[REPOSITORY_TASK]` when `isRecord(tasks)`, otherwise `undefined`.
-- Sets `inputs` to `task.inputs` when `isRecord(task)` and `Array.isArray(task.inputs)`, otherwise `[]`.
-- Calls `inputs.filter((input): input is string => typeof input === "string" && input.startsWith…` (as `rooted`).
-- Throws `Error` if `rooted` is empty or `rooted.length` is not `inputs.length`.
-- Returns the result of `rooted.map((input) => input.slice(TURBO_ROOT.length))`.
+- Calls `readJson(path.join(REPOSITORY, "turbo.json"))`.
+- Sets the tasks to the turbo's tasks when `isRecord(turbo)`, otherwise nothing (`undefined`).
+- Sets the task to the entry for the repository task (`REPOSITORY_TASK`) in tasks when `isRecord(tasks)`, otherwise nothing (`undefined`).
+- Sets the inputs to the task's inputs when `isRecord(task)` and `Array.isArray(task.inputs)`, otherwise an empty list.
+- Calls `inputs.filter((input): input is string => typeof input === "string" && input.startsWith…`.
+- Throws an error if the rooted is empty or the rooted's length is not the inputs' length.
+- Delegates to `rooted.map((input) => input.slice(TURBO_ROOT.length))`.
 
 *Source: [vite.config.ts:21–29](../../../apps/site/vite.config.ts#L21-L29)*
 
@@ -49,7 +49,7 @@ Returns the result of `JSON.parse(readFileSync(file, "utf8"))`.
 
 *Returns `readonly string[]`.*
 
-Calls `readJson(path.join(SITE, "package.json"))` (as `manifest`), sets `dependencies` to `manifest.dependencies` when `isRecord(manifest)` and `isRecord(manifest.dependencies)`, otherwise `{}`, and returns the result of `Object.entries(dependencies).flatMap(([name, version]) => typeof version === "string" &…`.
+Calls `readJson(path.join(SITE, "package.json"))`, sets the dependencies to the manifest's dependencies when `isRecord(manifest)` and `isRecord(manifest.dependencies)`, otherwise an empty object, and delegates to `Object.entries(dependencies).flatMap(([name, version]) => typeof version === "string" &…`.
 
 *Source: [vite.config.ts:31–37](../../../apps/site/vite.config.ts#L31-L37)*
 
@@ -57,7 +57,7 @@ Calls `readJson(path.join(SITE, "package.json"))` (as `manifest`), sets `depende
 
 *Takes `item`; returns `boolean`.*
 
-Returns `typeof item === "object" && item !== null && "type" in item && item.type === "chunk" && "…`.
+Returns whether the item is an object and the item is set and `"type" in item` and the item is a chunk and `"…`.
 
 *Source: [vite.config.ts:50–61](../../../apps/site/vite.config.ts#L50-L61)*
 
@@ -65,13 +65,13 @@ Returns `typeof item === "object" && item !== null && "type" in item && item.typ
 
 *Takes `clientOutput`; returns `RoutePreloads`.*
 
-- Sets `bundles` to `clientOutput` when `Array.isArray(clientOutput)`, otherwise `[clientOutput]`.
-- Sets `chunks` to `[]`.
-- **For each `bundle` in `bundles`:**
-  - **If** `isRecord(bundle)` and `Array.isArray(bundle.output)`:
-    - **For each `item` in `bundle.output`:**
-      - If `isBundledChunk(item)`, appends `item` to `chunks`.
-- Sets `collect` to `(predicate: (id: string) => boolean): string[] => { const target = chunks.find((chu…`.
+- Sets the bundles to the client output when `Array.isArray(clientOutput)`, otherwise `[clientOutput]`.
+- Sets the chunks to an empty list.
+- Walks through each bundle in the bundles:
+  - When `isRecord(bundle)` and `Array.isArray(bundle.output)`:
+    - Walks through each item in its output:
+      - If `isBundledChunk(item)`, appends the item to the chunks.
+- Sets the collect to `(predicate: (id: string) => boolean): string[] => { const target = chunks.find((chu…`.
 - Returns `{ home: collect((id) => id.endsWith("/src/App.tsx")), docs: collect((id) => id.endsWith("…`.
 
 *Source: [vite.config.ts:63–96](../../../apps/site/vite.config.ts#L63-L96)*
@@ -80,6 +80,6 @@ Returns `typeof item === "object" && item !== null && "type" in item && item.typ
 
 *Takes `module`; returns `boolean`.*
 
-Returns `typeof module === "object" && module !== null && "prerenderSite" in module && typeof modu…`.
+Returns whether the module is an object and the module is set and `"prerenderSite" in module` and `typeof modu…`.
 
 *Source: [vite.config.ts:118–119](../../../apps/site/vite.config.ts#L118-L119)*

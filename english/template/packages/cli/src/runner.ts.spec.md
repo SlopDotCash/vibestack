@@ -22,10 +22,10 @@
 
 *Takes `flags` (`FlagSpecs`); returns `ParseArgsOptionsConfig`.*
 
-- Sets `config` to `{ json: { type: "boolean" }, help: { type: "boolean", short: "h" }, }`.
-- **For each `[name, spec]` in `Object.entries(flags)`:**
+- Sets the config to `{ json: { type: "boolean" }, help: { type: "boolean", short: "h" }, }`.
+- For each `[name, spec]` in `Object.entries(flags)`:
   - Updates `config[name] = { type: spec.kind, ...(spec.short !== undefined ? { short: …`.
-- Returns `config`.
+- Returns the config.
 
 *Source: [runner.ts:78–91](../../../../../template/packages/cli/src/runner.ts#L78-L91)*
 
@@ -33,12 +33,12 @@
 
 *Takes `flags` (`FlagSpecs`).*
 
-- Sets `shorts` to `new Set<string>(["h"])`.
-- **For each `[name, spec]` in `Object.entries(flags)`:**
-  - Throws `Error` if `name` is "help" or `name` is "json".
-  - **If** `spec.short` is present:
-    - Throws `Error` if `shorts` already contains `spec.short`.
-    - Calls `shorts.add(spec.short)`.
+- Sets the shorts to whether `new Set<string>(["h"])`.
+- For each `[name, spec]` in `Object.entries(flags)`:
+  - Throws an error (`Flag "--${name}" is reserved by the CLI runner.`) if the name is "help" or the name is "json".
+  - When the spec's short is present:
+    - Throws an error (`Short flag "-${spec.short}" is duplicated or reserved.`) if the shorts already contains the spec's short.
+    - Adds the spec's short to the shorts.
 
 *Source: [runner.ts:93–106](../../../../../template/packages/cli/src/runner.ts#L93-L106)*
 
@@ -46,20 +46,20 @@
 
 *Takes `specs` (`F`) and `values` (`Record<string, string | boolean | (string | boolean)[] | un…`); returns `FlagValues<F>`.*
 
-- Sets `parsed` to `{}`.
-- **For each `[name, spec]` in `Object.entries(specs)`:**
-  - Sets `raw` to `values[name]`.
-  - **If** `spec.multiple` is `true`:
-    - **If** `spec.kind` is "boolean":
+- Sets the parsed to an empty object.
+- For each `[name, spec]` in `Object.entries(specs)`:
+  - Sets the raw to the entry for the name in values.
+  - When the spec's multiple is true:
+    - When the spec is a boolean:
       - Updates `parsed[name] = Array.isArray(raw) ? raw.filter((item): item is boolean => …`.
-    - **Otherwise:**
+    - Otherwise:
       - Updates `parsed[name] = Array.isArray(raw) ? raw.filter((item): item is string => t…`.
-  - **Otherwise:**
-    - **If** `spec.kind` is "boolean":
+  - Otherwise:
+    - When the spec is a boolean:
       - Updates `parsed[name] = raw === true`.
-    - **Otherwise:**
+    - Otherwise:
       - Updates `parsed[name] = typeof raw === "string" ? raw : undefined`.
-- Returns `parsed`.
+- Returns the parsed.
 
 *Source: [runner.ts:108–128](../../../../../template/packages/cli/src/runner.ts#L108-L128)*
 
@@ -67,27 +67,27 @@
 
 *Takes `meta` (`{ readonly name: string; readonly summary: string; readonly…`) and `invoke` (`(args: { readonly flags: FlagValues<F>; readonly positional…`); returns `RegisteredCommand`.*
 
-- Throws `Error` (`'Command name "help" is reserved.'`) if `meta.name` is "help".
-- Sets `flags` to `meta.flags ?? {}`.
+- Throws an error ('Command name "help" is reserved.') if the metadata's name is "help".
+- Sets the flags to `meta.flags ?? {}`.
 - Calls `validateFlagSpecs(flags)`.
-- Calls `buildParseConfig(flags)` (as `parseConfig`).
-- Sets `runParsed` to `async ( parsed: ReturnType<typeof parseArgs>, ctx: CliContext, ): Promise<CommandRe…`.
+- Calls `buildParseConfig(flags)`.
+- Sets the run parsed to whether `async ( parsed: ReturnType<typeof parseArgs>, ctx: CliContext, ): Promise<CommandRe…`.
 - **`parse(argv)`:**
-  - **Tries the following:**
-    - Calls `parseArgs({ args: [...argv], options: parseConfig, allowPositionals: true, strict: true…` (as `parsed`).
-    - **`run(ctx)`** — Returns the result of `runParsed(parsed, ctx)`.
-    **If `error (error)` occurs:**
-      - Calls `parseArgs({ args: [...argv], options: parseConfig, allowPositionals: true, strict: fals…` (as `loose`).
-      - Sets `message` to `error.message` when `error instanceof Error`, otherwise `String(error)`.
-      - Returns `{ kind: "error", json: loose.values.json === true, help: loose.values.help === true, mess…`.
+  - Tries the following:
+    - Calls `parseArgs({ args: [...argv], options: parseConfig, allowPositionals: true, strict: true…`.
+    - **`run(ctx)`** — Delegates to `runParsed(parsed, ctx)`.
+    If `error (error)` occurs:
+      - Calls `parseArgs({ args: [...argv], options: parseConfig, allowPositionals: true, strict: fals…`.
+      - Sets the message to the error's message when `error instanceof Error`, otherwise `String(error)`.
+      - Returns whether `{ kind: "error", json: loose.values.json === true, help: loose.values.help === true, mess…`.
 - **`execute(argv, ctx)`:**
-  - Sets `parsed` to `undefined`.
-  - **Tries the following:**
-    - Updates `parsed = parseArgs({ args: [...argv], options: parseConfig, allowPos…`.
-    **If `error (error)` occurs:**
-      - Sets `message` to `error.message` when `error instanceof Error`, otherwise `String(error)`.
+  - Sets the parsed to nothing (`undefined`).
+  - Tries the following:
+    - Updates the parsed to `parseArgs({ args: [...argv], options: parseConfig, allowPos…`.
+    If `error (error)` occurs:
+      - Sets the message to the error's message when `error instanceof Error`, otherwise `String(error)`.
       - Returns `{ ok: false, message, exitCode: 2 }`.
-  - Returns the result of `runParsed(parsed, ctx)`.
+  - Delegates to `runParsed(parsed, ctx)`.
 
 *Source: [runner.ts:130–210](../../../../../template/packages/cli/src/runner.ts#L130-L210)*
 
@@ -95,7 +95,7 @@
 
 *Takes `spec` (`CommandSpec<F>`); returns `RegisteredCommand`.*
 
-Returns the result of `registerCommand(spec, spec.run)`.
+Delegates to `registerCommand(spec, spec.run)`.
 
 *Source: [runner.ts:212–216](../../../../../template/packages/cli/src/runner.ts#L212-L216)*
 
@@ -103,7 +103,7 @@ Returns the result of `registerCommand(spec, spec.run)`.
 
 *Takes `spec` (`LazyCommandSpec<F>`); returns `RegisteredCommand`.*
 
-Returns the result of `registerCommand(spec, async (args, ctx) => { const run = await spec.load(); return run(…`.
+Delegates to `registerCommand(spec, async (args, ctx) => { const run = await spec.load(); return run(…`.
 
 *Source: [runner.ts:218–225](../../../../../template/packages/cli/src/runner.ts#L218-L225)*
 
@@ -111,7 +111,7 @@ Returns the result of `registerCommand(spec, async (args, ctx) => { const run = 
 
 *Takes `name` (`string`) and `spec` (`FlagSpec`); returns `string`.*
 
-Sets `shortPrefix` to ``-${spec.short}, `` when `spec.short`, otherwise `" "`, sets `valueSuffix` to `" <value>"` when `spec.kind` is "string", otherwise `""`, and returns `` ${shortPrefix}--${name}${valueSuffix}``.
+Sets the short prefix to ``-${spec.short}, `` when `spec.short`, otherwise " ", sets the value suffix to " <value>" when the spec is a string, otherwise "", and returns `` ${shortPrefix}--${name}${valueSuffix}``.
 
 *Source: [runner.ts:227–231](../../../../../template/packages/cli/src/runner.ts#L227-L231)*
 
@@ -119,7 +119,7 @@ Sets `shortPrefix` to ``-${spec.short}, `` when `spec.short`, otherwise `" "`, s
 
 *Takes `commands` (`readonly RegisteredCommand[]`); returns `string`.*
 
-Sets `width` to `Math.max(4, ...commands.map((cmd) => cmd.name.length)) + 2`, sets `lines` to `[ "Usage: pnpm cli <command> [options]", "", "Commands:", ` ${"help".padEnd(width)}…`, and returns the result of `lines.join("\n")`.
+Sets the width to `Math.max(4, ...commands.map((cmd) => cmd.name.length)) + 2`, sets the lines to whether `[ "Usage: pnpm cli <command> [options]", "", "Commands:", ` ${"help".padEnd(width)}…`, and delegates to `lines.join("\n")`.
 
 *Source: [runner.ts:233–248](../../../../../template/packages/cli/src/runner.ts#L233-L248)*
 
@@ -127,11 +127,11 @@ Sets `width` to `Math.max(4, ...commands.map((cmd) => cmd.name.length)) + 2`, se
 
 *Takes `command` (`RegisteredCommand`); returns `string`.*
 
-- Calls `Object.entries(command.flags)` (as `flagEntries`).
-- Sets `flagRows` to `[ ...flagEntries.map(([name, spec]): [string, string] => [describeFlag(name, spec),…`.
-- Sets `width` to `Math.max(...flagRows.map(([label]) => label.length)) + 2`.
-- Sets `lines` to `[ `Usage: ${command.usage ?? `pnpm cli ${command.name} [options]`}`, "", command.su…`.
-- Returns the result of `lines.join("\n")`.
+- Calls `Object.entries(command.flags)`.
+- Sets the flag rows to `[ ...flagEntries.map(([name, spec]): [string, string] => [describeFlag(name, spec),…`.
+- Sets the width to `Math.max(...flagRows.map(([label]) => label.length)) + 2`.
+- Sets the lines to `[ `Usage: ${command.usage ?? `pnpm cli ${command.name} [options]`}`, "", command.su…`.
+- Delegates to `lines.join("\n")`.
 
 *Source: [runner.ts:250–268](../../../../../template/packages/cli/src/runner.ts#L250-L268)*
 
@@ -155,7 +155,7 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 *Takes `io` (`CliIo`), `json` (`boolean`), `commands` (`readonly RegisteredCommand[]`), and optional `target` (`RegisteredCommand`).*
 
-- **If** `json`:
+- When the JSON exists:
   - Calls `emitJson(io, { ok: true, command: "help", data: target ? commandManifest(target) : { co…`.
   - Returns.
 - Calls `io.writeOut(target ? formatCommandHelp(target) : formatGlobalHelp(commands))`.
@@ -166,7 +166,7 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 *Takes `io` (`CliIo`), `json` (`boolean`), `command` (`string | undefined`), `message` (`string`), and optional `data`.*
 
-- **If** `json`:
+- When the JSON exists:
   - Calls `emitJson(io, { ok: false, ...(command !== undefined ? { command } : {}), error: message…`.
   - Returns.
 - Calls `io.writeErr(`error: ${message}\n`)`.
@@ -177,12 +177,12 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 *Takes `commands` (`readonly RegisteredCommand[]`); returns `ReadonlyMap<string, RegisteredCommand>`.*
 
-- Sets `byName` to `new Map<string, RegisteredCommand>()`.
-- **For each `cmd` in `commands`:**
-  - Throws `Error` (`'Command name "help" is reserved.'`) if `cmd.name` is "help".
-  - Throws `Error` (``Duplicate CLI command "${cmd.name}".``) if `byName` already contains `cmd.name`.
-  - Saves `cmd.name` in `byName`.
-- Returns `byName`.
+- Sets the by name to whether `new Map<string, RegisteredCommand>()`.
+- Walks through each cmd in the commands:
+  - Throws an error ('Command name "help" is reserved.') if its name is "help".
+  - Throws an error (`Duplicate CLI command "${cmd.name}".`) if the by name already contains its name.
+  - Saves its name in the by name.
+- Returns the by name.
 
 *Source: [runner.ts:313–325](../../../../../template/packages/cli/src/runner.ts#L313-L325)*
 
@@ -190,17 +190,17 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 *Takes `argv` (`readonly string[]`); returns `{ readonly json: boolean; readonly help: boolean; readonly rest: readonly string[]; }`.*
 
-- Sets `json` to `false`.
-- Sets `help` to `false`.
-- Sets `index` to `0`.
-- **For index < argv.length:**
-  - Sets `token` to `argv[index]`.
-  - **If** `token` is "--json":
-    - Updates `json = true`.
+- Sets the JSON to false.
+- Sets the help to false.
+- Sets the index to 0.
+- While the index is below the argv's length:
+  - Sets the token to the entry for the index in argv.
+  - When the token is "--json":
+    - Updates the JSON to true.
     - Updates `index += 1`.
     - Skips to the next iteration.
-  - **If** `token` is "-h" or `token` is "--help":
-    - Updates `help = true`.
+  - When the token is "-h" or the token is "--help":
+    - Updates the help to true.
     - Updates `index += 1`.
     - Skips to the next iteration.
   - Exits the loop.
@@ -212,7 +212,7 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 *Takes `flags` (`FlagSpecs`) and `argv` (`readonly string[]`); returns `{ readonly json: boolean; readonly help: boolean; readonly positionals: readonly string[]; }`.*
 
-Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPositionals: true, …` (as `parsed`), then returns `{ json: parsed.values.json === true, help: parsed.values.help === true, positionals: pars…`.
+Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPositionals: true, …`, then returns whether `{ json: parsed.values.json === true, help: parsed.values.help === true, positionals: pars…`.
 
 *Source: [runner.ts:352–367](../../../../../template/packages/cli/src/runner.ts#L352-L367)*
 
@@ -220,59 +220,59 @@ Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPosit
 
 *Takes `options` (`RunCliOptions`); asynchronously returns `Promise<number>`.*
 
-- Calls `indexCommands(options.commands)` (as `byName`).
-- Calls `extractLeadingGlobalFlags(options.argv)` (as `leading`).
-- Sets `[first, ...tail]` to `leading.rest`.
-- **If** `first` is missing:
+- Calls `indexCommands(options.commands)`.
+- Calls `extractLeadingGlobalFlags(options.argv)`.
+- Sets `[first, ...tail]` to the leading's rest.
+- When the first is missing:
   - Calls `emitHelp(options.io, leading.json, options.commands)`.
-  - Returns `0`.
-- **If** `first` is "help":
-  - Calls `detectCommandGlobalFlags({}, tail)` (as `helpArgs`).
-  - Sets `json` to `leading.json || helpArgs.json`.
-  - Sets `targetName` to `helpArgs.positionals[0]`.
-  - **If** `leading.help` or `helpArgs.help` or `targetName` is missing:
+  - Returns 0.
+- When the first is "help":
+  - Calls `detectCommandGlobalFlags({}, tail)`.
+  - Sets the JSON to whether `leading.json` or `helpArgs.json`.
+  - Sets the target name to `helpArgs.positionals[0]`.
+  - When `leading.help` or `helpArgs.help` or the target name is missing:
     - Calls `emitHelp(options.io, json, options.commands)`.
-    - Returns `0`.
-  - Calls `byName.get(targetName)` (as `target`).
-  - **If** `target` is missing or false:
+    - Returns 0.
+  - Looks up the target name in the by name.
+  - When the target is missing:
     - Calls `emitFailure(options.io, json, "help", `Unknown command "${targetName}". Run "pnpm cli -…`.
-    - Returns `2`.
+    - Returns 2.
   - Calls `emitHelp(options.io, json, options.commands, target)`.
-  - Returns `0`.
-- Calls `byName.get(first)` (as `command`).
-- **If** `command` is missing or false:
-  - Calls `detectCommandGlobalFlags({}, tail)` (as `tailFlags`).
+  - Returns 0.
+- Looks up the first in the by name.
+- When the command is missing:
+  - Calls `detectCommandGlobalFlags({}, tail)`.
   - Calls `emitFailure( options.io, leading.json || tailFlags.json, undefined, `Unknown command "$…`.
-  - Returns `2`.
-- Sets `json` to `undefined`.
-- Sets `result` to `undefined`.
-- **If** `command.parse`:
-  - Calls `command.parse(tail)` (as `parsed`).
-  - Updates `json = leading.json || parsed.json`.
-  - **If** `parsed.kind` is "error":
-    - **If** `leading.help` or `parsed.help`:
+  - Returns 2.
+- Sets the JSON to nothing (`undefined`).
+- Sets the result to nothing (`undefined`).
+- When `command.parse`:
+  - Calls `command.parse(tail)`.
+  - Updates the JSON to whether `leading.json` or `parsed.json`.
+  - When the parsed is an error:
+    - When `leading.help` or `parsed.help`:
       - Calls `emitHelp(options.io, json, options.commands, command)`.
-      - Returns `0`.
+      - Returns 0.
     - Calls `emitFailure(options.io, json, command.name, parsed.message)`.
-    - Returns `2`.
-  - **If** `leading.help` or `parsed.help`:
+    - Returns 2.
+  - When `leading.help` or `parsed.help`:
     - Calls `emitHelp(options.io, json, options.commands, command)`.
-    - Returns `0`.
-  - Updates `result = await parsed.run({ rootDir: options.rootDir, cwd: options.c…`.
-- **Otherwise:**
-  - Calls `detectCommandGlobalFlags(command.flags, tail)` (as `cmdFlags`).
-  - Updates `json = leading.json || cmdFlags.json`.
-  - **If** `leading.help` or `cmdFlags.help`:
+    - Returns 0.
+  - Updates the result to `await parsed.run({ rootDir: options.rootDir, cwd: options.c…`.
+- Otherwise:
+  - Calls `detectCommandGlobalFlags(command.flags, tail)`.
+  - Updates the JSON to whether `leading.json` or `cmdFlags.json`.
+  - When `leading.help` or `cmdFlags.help`:
     - Calls `emitHelp(options.io, json, options.commands, command)`.
-    - Returns `0`.
-  - Updates `result = await command.execute(tail, { rootDir: options.rootDir, cwd…`.
-- **If** `result.ok` is missing or false:
+    - Returns 0.
+  - Updates the result to `await command.execute(tail, { rootDir: options.rootDir, cwd…`.
+- When the result's ok is missing:
   - Calls `emitFailure(options.io, json, command.name, result.message, result.data)`.
   - Returns `result.exitCode ?? 1`.
-- **If** `json`:
+- When the JSON exists:
   - Calls `emitJson(options.io, { ok: true, command: command.name, data: result.data })`.
-- **Otherwise:**
+- Otherwise:
   - If `result.lines`, calls `options.io.writeOut(`${result.lines.join("\n")}\n`)`.
-- Returns `0`.
+- Returns 0.
 
 *Source: [runner.ts:369–445](../../../../../template/packages/cli/src/runner.ts#L369-L445)*

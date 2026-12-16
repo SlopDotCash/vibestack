@@ -6,6 +6,6 @@
 
 ### `base`
 
-Calls `project({ root: import.meta.dirname, tests: [ "src/testing/test/*.test.ts", "src/storie…` (as `base`).
+Calls `project({ root: import.meta.dirname, tests: [ "src/testing/test/*.test.ts", "src/storie…`.
 
 *Source: [vitest.config.ts:6–16](../../../packages/vibestack/vitest.config.ts#L6-L16)*

@@ -8,17 +8,16 @@
 
 *Takes `steps` (`PipelineStep[]`); returns `{ text: string; state: StageState; }`.*
 
-- Finds the matching item in `steps` ((s) => s.state === "running") (as `running`).
-- Returns `{ text: `${running.name}…`, state: "running" }` if `running`.
-- Finds the matching item in `steps` ((s) => s.state === "bad") (as `bad`).
-- Returns `{ text: bad.label, state: "bad" }` if `bad`.
-- Finds the matching item in `steps` ((s) => s.state === "active") (as `active`).
-- Returns `{ text: active.label, state: "active" }` if `active`.
-- Finds the matching item in `steps` ((s) => s.state === "todo" && s.count > 0) (as `todo`).
-- Returns `{ text: todo.label, state: "todo" }` if `todo`.
-- Finds the matching item in `steps` ((s) => s.name === "Check") (as `check`).
-- Returns `{ text: "All green", state: "ok" }` if `check?.state` is "ok".
-- Returns `{ text: "In step", state: "idle" }`.
+- Finds the entry in the steps whose state matches "running".
+- Returns `{ text: `${running.name}…`, state: "running" }` if the running exists.
+- Finds the entry in the steps whose state matches "bad".
+- Returns `{ text: bad.label, state: "bad" }` if the bad exists.
+- Finds the entry in the steps whose state matches "active".
+- Returns `{ text: active.label, state: "active" }` if the active exists.
+- Finds the entry in the steps whose state matches `"todo" && s.count > 0`.
+- Returns `{ text: todo.label, state: "todo" }` if the todo exists.
+- Finds the entry in the steps whose name matches "Check".
+- Returns `{ text: "All green", state: "ok" }` when the check's state is "ok", otherwise returns `{ text: "In step", state: "idle" }`.
 
 *Source: [TopBar.tsx:25–37](../../../../../packages/studio/src/page/TopBar.tsx#L25-L37)*
 
@@ -28,19 +27,19 @@ The 48px Top Bar: sidebar toggle, project switcher, active lens switcher, compac
 
 *Accepts props `onPublish` (`() => void`) and `onDiscard` (`() => void`).*
 
-- Sets `snap` to `S.snap`.
-- Calls `dirtySpecs()` (as `dirty`).
-- Calls `pipelineSteps()` (as `steps`).
-- Sets `review` to `snap?.review.length ?? 0`.
-- Sets `running` to `snap?.session.job && snap.session.job !== "Idle"`.
-- Sets `hasComponents` to `!!S.components`.
-- Calls `isDarkTheme()` (as `dark`).
-- Sets `activeProject` to `S.projects.find((p) => p.id === S.project)?.name ?? snap?.project.name ?? "Vibestac…`.
-- Sets `blocking` to `failing(snap?.check?.results).length`.
-- Calls `MODES.filter((m) => !m.needsComponents || hasComponents)` (as `visibleModes`).
-- Sets `openProtoNotes` to `S.prototypes?.notes.length ?? 0`.
-- Sets `headline` to `pipelineHeadline(steps)` when `steps.length`, otherwise `undefined`.
-- Sets `statusMark` to `"bad"` when `blocking`, otherwise `snap?.session.waiting ? "review" : snap?.session.previewing ? "o…`.
-- Renders a "Project" `<header>` view, composed of `<IconButton>`, `<Icon>`, `<Tooltip>`, `<Spinner>`, `<Button>`, iterating over `S.projects`, `visibleModes`, and `steps`.
+- Sets the snap to the s' snap.
+- Calls `dirtySpecs()`.
+- Calls `pipelineSteps()`.
+- Sets the review to `snap?.review.length ?? 0`.
+- Sets the running to snap?.session.job && snap.session.job !== "Idle.
+- Sets the has components to `!!S.components`.
+- Calls `isDarkTheme()`.
+- Sets the active project to `S.projects.find((p) => p.id === S.project)?.name ?? snap?.project.name ?? "Vibestac…`.
+- Sets the blocking to `failing(snap?.check?.results).length`.
+- Calls `MODES.filter((m) => !m.needsComponents || hasComponents)`.
+- Sets the open prototype notes to `S.prototypes?.notes.length ?? 0`.
+- Sets the headline to `pipelineHeadline(steps)` when `steps.length`, otherwise nothing (`undefined`).
+- Sets the status mark to "bad" when the blocking exists, otherwise `snap?.session.waiting ? "review" : snap?.session.previewing ? "o…`.
+- Renders a "Project" layout, composed of `IconButton`, `Icon`, `Tooltip`, `Spinner`, `Button`, iterating over `S.projects`, `visibleModes`, and `steps`.
 
 *Source: [TopBar.tsx:40–160](../../../../../packages/studio/src/page/TopBar.tsx#L40-L160)*

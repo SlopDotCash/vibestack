@@ -12,6 +12,6 @@
 
 *Returns `EverythingDevShellFixture`.*
 
-Returns the result of `JSON.parse( fs.readFileSync(path.join(import.meta.dirname, "fixtures/everything-dev-she…`.
+Delegates to `JSON.parse( fs.readFileSync(path.join(import.meta.dirname, "fixtures/everything-dev-she…`.
 
 *Source: [everything-dev-fixture.ts:9–13](../../../../packages/create-vibestack/test/everything-dev-fixture.ts#L9-L13)*

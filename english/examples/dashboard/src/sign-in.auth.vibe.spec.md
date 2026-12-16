@@ -10,6 +10,6 @@ spec/tracker.md, "Story: Edit the spreadsheet directly"
 
 *Takes `name` (`string`); returns `Sender<string>`.*
 
-Returns the result of `authenticated(name)`.
+Delegates to `authenticated(name)`.
 
 *Source: [sign-in.auth.vibe:9](../../../../examples/dashboard/src/sign-in.auth.vibe#L9)*

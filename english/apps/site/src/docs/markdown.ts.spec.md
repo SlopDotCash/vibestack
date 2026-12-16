@@ -13,7 +13,7 @@
 
 *Takes `text` (`string`); returns `string`.*
 
-Returns the result of `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .trim() .replace(/\s/g, "-")`.
+Delegates to `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .trim() .replace(/\s/g, "-")`.
 
 *Source: [markdown.ts:15–21](../../../../../apps/site/src/docs/markdown.ts#L15-L21)*
 
@@ -21,6 +21,6 @@ Returns the result of `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .
 
 *Takes `inlines` (`readonly Inline[]`); returns `string`.*
 
-Returns the result of `inlines .map((inline) => { switch (inline.kind) { case "text": case "code": return inli…`.
+Delegates to `inlines .map((inline) => { switch (inline.kind) { case "text": case "code": return inli…`.
 
 *Source: [markdown.ts:23–42](../../../../../apps/site/src/docs/markdown.ts#L23-L42)*

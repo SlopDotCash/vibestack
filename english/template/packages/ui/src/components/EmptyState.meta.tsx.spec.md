@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<EmptyStateProps>`.*
 
-Sets `meta` to `{ args: { title: "No orders", children: <Button>New order</Button> }, }`.
+Sets the metadata to whether `{ args: { title: "No orders", children: <Button>New order</Button> }, }`.
 
 *Source: [EmptyState.meta.tsx:5–7](../../../../../../template/packages/ui/src/components/EmptyState.meta.tsx#L5-L7)*

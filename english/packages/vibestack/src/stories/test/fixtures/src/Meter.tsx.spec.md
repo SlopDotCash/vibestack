@@ -12,6 +12,6 @@
 
 *Accepts props `value`, `unit`, `loading`, and `error`.*
 
-Renders a `<output>` view.
+Renders a layout.
 
 *Source: [Meter.tsx:8](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx#L8)*

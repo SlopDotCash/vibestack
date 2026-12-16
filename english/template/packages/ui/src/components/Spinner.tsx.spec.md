@@ -10,7 +10,7 @@
 
 ### `spinnerVariants`
 
-Calls `cva("animate-spin motion-reduce:animate-none", { variants: { size: { sm: "size-4", md: …` (as `spinnerVariants`).
+Calls `cva("animate-spin motion-reduce:animate-none", { variants: { size: { sm: "size-4", md: …`.
 
 *Source: [Spinner.tsx:5–8](../../../../../../template/packages/ui/src/components/Spinner.tsx#L5-L8)*
 
@@ -20,6 +20,6 @@ A turning ring for work whose length is unknown.
 
 *Accepts props `size`, optional `label`, `className`, and `props`.*
 
-Sets `hidden` to `props["aria-hidden"] === true || props["aria-hidden"] === "true"`, then renders a `<svg>` view.
+Sets the hidden to props["aria-hidden"] === true || props["aria-hidden"] === "true, then renders a layout.
 
 *Source: [Spinner.tsx:17–35](../../../../../../template/packages/ui/src/components/Spinner.tsx#L17-L35)*

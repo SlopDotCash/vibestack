@@ -22,6 +22,6 @@ The name a link carries, or "" where it carries none.
 
 *Takes `search` (`string`); returns `string`.*
 
-Returns `new URLSearchParams(search).get("name") ?? ""`.
+Returns new URLSearchParams(search).get("name") ?? ".
 
 *Source: [link.ts:8](../../../../../template/apps/app/src/link.ts#L8)*

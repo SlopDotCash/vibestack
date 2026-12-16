@@ -14,7 +14,7 @@
 
 *Returns `65536`.*
 
-Sets `MAX_EVENT_BODY_BYTES` to `65_536`.
+Sets the maximum event body bytes (`MAX_EVENT_BODY_BYTES`) to `65_536`.
 
 *Source: [lib.ts:3](../../../../examples/fullstack/deploy/lib.ts#L3)*
 
@@ -22,7 +22,7 @@ Sets `MAX_EVENT_BODY_BYTES` to `65_536`.
 
 *Returns `128`.*
 
-Sets `MAX_SUBSCRIBERS` to `128`.
+Sets the maximum subscribers (`MAX_SUBSCRIBERS`) to 128.
 
 *Source: [lib.ts:4](../../../../examples/fullstack/deploy/lib.ts#L4)*
 
@@ -30,7 +30,7 @@ Sets `MAX_SUBSCRIBERS` to `128`.
 
 *Returns `RegExp`.*
 
-Sets `SAFE_ROOM` to `/^[a-zA-Z0-9._-]{1,64}$/`.
+Sets the safe room (`SAFE_ROOM`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 *Source: [lib.ts:5](../../../../examples/fullstack/deploy/lib.ts#L5)*
 
@@ -38,7 +38,7 @@ Sets `SAFE_ROOM` to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 *Takes `header` (`string | null`); returns `boolean`.*
 
-Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `normalized === "application/json" || normalized.startsWith("application/json;")`.
+Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized is "application/json" or the normalized starts with "application/json;".
 
 *Source: [lib.ts:14–17](../../../../examples/fullstack/deploy/lib.ts#L14-L17)*
 
@@ -46,14 +46,14 @@ Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `nor
 
 *Takes `meta` (`TodoMetaRow | undefined`) and `logRows` (`readonly TodoLogRow[]`).*
 
-- **If** `meta` is missing or false:
-  - Throws `CorruptStateError` ("persisted todo_log rows exist without todo_meta") if `logRows` is non-empty.
-  - Returns `undefined`.
-- Sets `raw` to `undefined`.
-- Tries to updates `raw = { version: meta.version, todos: JSON.parse(meta.todos) as u…`; if that fails, throws `CorruptStateError` ("persisted todo SQLite row contains invalid JSON").
-- Calls `parseState(raw)` (as `parsed`).
-- Throws `CorruptStateError` ("persisted todo SQLite state failed validation") if `parsed` is missing.
-- Returns `parsed`.
+- When the metadata is missing:
+  - Throws an error ("persisted todo_log rows exist without todo_meta") if the log rows is non-empty.
+  - Returns nothing (`undefined`).
+- Sets the raw to nothing (`undefined`).
+- Tries to updates the raw to `{ version: meta.version, todos: JSON.parse(meta.todos) as u…`; if that fails, throws an error ("persisted todo SQLite row contains invalid JSON").
+- Calls `parseState(raw)`.
+- Throws an error ("persisted todo SQLite state failed validation") if the parsed is missing.
+- Returns the parsed.
 
 *Source: [lib.ts:31–61](../../../../examples/fullstack/deploy/lib.ts#L31-L61)*
 
@@ -61,6 +61,6 @@ Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `nor
 
 *Takes `rawLegacy`.*
 
-Returns `undefined` if `rawLegacy` is missing, calls `parseState(rawLegacy)` (as `parsed`), throws `CorruptStateError` ("persisted legacy todo KV state failed validation") if `parsed` is missing, and returns `parsed`.
+Returns nothing (`undefined`) if the raw legacy is missing, calls `parseState(rawLegacy)`, throws an error ("persisted legacy todo KV state failed validation") if the parsed is missing, and returns the parsed.
 
 *Source: [lib.ts:63–70](../../../../examples/fullstack/deploy/lib.ts#L63-L70)*

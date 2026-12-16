@@ -18,7 +18,7 @@ Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
 *Returns `{ fake: Agent; ledgerEdit: Agent; invalidState: Agent; }`.*
 
-Sets `agents` to `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
+Sets the agents to `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
 
 *Source: [served.vibe:11–17](../../../../packages/studio/test/served.vibe#L11-L17)*
 
@@ -28,14 +28,14 @@ A scratch project holding the given files, removed with the scope; one without a
 
 *Takes `files` (`Record<string, string>`).*
 
-- Gets the `FileSystem.FileSystem` service (as `fs`).
-- Gets the `Path.Path` service (as `path`).
-- Runs `fs.realPath( try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))` (as `root`).
-- Sets `configured` to `files` when `"vibestack.json" in files` or `"package.json" in files`, otherwise `{ "vibestack.json": …`.
-- **For each `[file, text]` in `(yield* $each(Object.entries(configured)))`:**
+- Obtains the `FileSystem.FileSystem` service.
+- Obtains the `Path.Path` service.
+- Runs `fs.realPath( try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))`.
+- Sets the configured to the files when `"vibestack.json" in files` or `"package.json" in files`, otherwise `{ "vibestack.json": …`.
+- For each `[file, text]` in `(yield* $each(Object.entries(configured)))`:
   - Runs `fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })`.
   - Runs `fs.writeFileString(path.join(root, file), text)`.
-- Returns `root`.
+- Returns the root.
 
 *Source: [served.vibe:20–30](../../../../packages/studio/test/served.vibe#L20-L30)*
 

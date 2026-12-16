@@ -6,7 +6,7 @@
 
 ### `rootDir`
 
-Calls `path.resolve(import.meta.dirname, "../../..")` (as `rootDir`).
+Calls `path.resolve(import.meta.dirname, "../../..")`.
 
 *Source: [main.ts:4](../../../../../template/packages/cli/src/main.ts#L4)*
 

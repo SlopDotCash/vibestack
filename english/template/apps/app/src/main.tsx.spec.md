@@ -12,7 +12,7 @@
 
 *Returns `HTMLElement | null`.*
 
-Calls `document.getElementById("root")` (as `container`).
+Calls `document.getElementById("root")`.
 
 *Source: [main.tsx:13](../../../../../template/apps/app/src/main.tsx#L13)*
 
@@ -24,7 +24,7 @@ Reads `if (!container) throw new Error("index.html has no #root");`.
 
 ### `root`
 
-Calls `createRoot(container)` (as `root`).
+Calls `createRoot(container)`.
 
 *Source: [main.tsx:15](../../../../../template/apps/app/src/main.tsx#L15)*
 
@@ -32,13 +32,13 @@ Calls `createRoot(container)` (as `root`).
 
 *Takes `layer` (`typeof greeter`).*
 
-Returns the result of `ManagedRuntime.make(Layer.provide(layer, KeyValueStore.layerStorage(() => localStorage)…`.
+Delegates to `ManagedRuntime.make(Layer.provide(layer, KeyValueStore.layerStorage(() => localStorage)…`.
 
 *Source: [main.tsx:16](../../../../../template/apps/app/src/main.tsx#L16)*
 
 ### `latest`
 
-Calls `runtimeOf(greeter)` (as `latest`).
+Calls `runtimeOf(greeter)`.
 
 *Source: [main.tsx:19](../../../../../template/apps/app/src/main.tsx#L19)*
 
@@ -46,7 +46,7 @@ Calls `runtimeOf(greeter)` (as `latest`).
 
 *Returns `string`.*
 
-Calls `nameIn(location.search)` (as `carried`).
+Calls `nameIn(location.search)`.
 
 *Source: [main.tsx:21](../../../../../template/apps/app/src/main.tsx#L21)*
 
@@ -54,13 +54,13 @@ Calls `nameIn(location.search)` (as `carried`).
 
 *Takes `runtime` (`Greeter`).*
 
-- Sets `greeted` to `opened`.
+- Sets the greeted to the opened.
 - Awaits `ready(runtime)`.
-- If `runtime` is not `latest`, returns the result of `runtime.dispose()`.
+- If the runtime is not the latest, delegates to `runtime.dispose()`.
 - Calls `flushSync(() => root.render(<StrictMode><App runtime={runtime} greeted={greeted} /></St…`.
-- Sets `previous` to `showing`.
-- Updates `showing = runtime`.
-- Returns the result of `previous?.dispose()`.
+- Sets the previous to the showing.
+- Updates the showing to the runtime.
+- Delegates to `previous?.dispose()`.
 
 *Source: [main.tsx:24–33](../../../../../template/apps/app/src/main.tsx#L24-L33)*
 

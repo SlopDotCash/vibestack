@@ -14,6 +14,6 @@
 
 *Provides `Lamps`.*
 
-Calls `Layer.sync(Lamps, () => { const all = new Map<string, Lamp>(); const get = (key: string…` (as `lamps`).
+Calls `Layer.sync(Lamps, () => { const all = new Map<string, Lamp>(); const get = (key: string…`.
 
 *Source: [lamps.ts:12–26](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L12-L26)*

@@ -16,9 +16,9 @@ spec/app/echo.md, "Story: Hear back"
 
 - Tracks UI state `echo` (initially `undefined`).
 - Tracks UI state `sending` (initially `false`).
-- Sets `ask` to `async () => { setSending(true); try { setEcho(await Effect.runPromise(hearBack(name…`.
-- If `echo` and `!canResend(echo)`, renders a "Reply" `<output>` view.
-- Renders a `<section>` view, composed of `<Button>`.
+- Sets the ask to `async () => { setSending(true); try { setEcho(await Effect.runPromise(hearBack(name…`.
+- If the echo exists and `!canResend(echo)`, renders a "Reply" layout.
+- Renders a layout, composed of `Button`.
 
 *Source: [App.tsx:14–34](../../../../../template/apps/app/src/App.tsx#L14-L34)*
 
@@ -28,16 +28,16 @@ The greeter: Greet is offered exactly when the rules allow greeting the name typ
 
 *Accepts props `runtime` and `greeted`.*
 
-- Calls `useMachine(runtime)` (as `{ state, cause, can }`).
+- Calls `useMachine(runtime)`.
 - Tracks UI state `name` (initially `""`).
 - Tracks UI state `last` (initially `greeted`).
 - Tracks UI state `announcementId` (initially `0`).
 - Tracks UI state `submitting` (initially `false`).
-- Calls `useRef(false)` (as `submittingRef`).
-- Calls `useRef<HTMLInputElement>(null)` (as `nameRef`).
-- If `cause`, renders a `<Alert>` component.
-- Returns `null` if `state` is missing or false.
-- Sets `submit` to `async () => { if (submittingRef.current) return; submittingRef.current = true; setS…`.
-- Renders a "Greetings" `<main>` view, composed of `<Input>`, `<Button>`, `<Reply>`, `<Alert>`.
+- Calls `useRef(false)`.
+- Calls `useRef<HTMLInputElement>(null)`.
+- If the cause exists, renders a `Alert` component.
+- Returns nothing (`null`) if the state is missing.
+- Sets the submit to `async () => { if (submittingRef.current) return; submittingRef.current = true; setS…`.
+- Renders a "Greetings" layout, composed of `Input`, `Button`, `Reply`, `Alert`.
 
 *Source: [App.tsx:48–94](../../../../../template/apps/app/src/App.tsx#L48-L94)*

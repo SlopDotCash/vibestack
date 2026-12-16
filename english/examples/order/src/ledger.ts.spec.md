@@ -14,12 +14,12 @@ Rebuild an order from its log. Events the rules reject are skipped.
 
 *Takes `log` (`Sent[]`); returns `Order`.*
 
-- Sets `order` to `initial`.
-- Sets `i` to `0`.
-- **For i < log.length:**
-  - Updates `order = step(order, log[i].event, log[i].by)`.
-  - Updates `i = i + 1`.
-- Returns `order`.
+- Sets the order to the initial.
+- Sets the i to 0.
+- While the i is below the log's length:
+  - Updates the order to `step(order, log[i].event, log[i].by)`.
+  - Updates the i to `i + 1`.
+- Returns the order.
 
 *Source: [ledger.ts:9–20](../../../../examples/order/src/ledger.ts#L9-L20)*
 
@@ -29,6 +29,6 @@ Rebuild an order from its log. Events the rules reject are skipped.
 
 *Takes `order` (`Order`); returns `number`.*
 
-Returns `order.due - order.paid`.
+Returns the order's due minus the order's paid.
 
 *Source: [ledger.ts:24–30](../../../../examples/order/src/ledger.ts#L24-L30)*

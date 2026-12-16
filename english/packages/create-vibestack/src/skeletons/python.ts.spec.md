@@ -8,7 +8,7 @@
 
 *Takes `projectName` (`string`) and optional `pkgName` (`string`); returns `string`.*
 
-Returns ``[project] name = "${projectName}" version = "0.1.0" requires-python = ">=3.12" dependenc…`.
+Returns whether ``[project] name = "${projectName}" version = "0.1.0" requires-python = ">=3.12" dependenc…`.
 
 *Source: [python.ts:4–55](../../../../../packages/create-vibestack/src/skeletons/python.ts#L4-L55)*
 
@@ -48,6 +48,6 @@ Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import anno
 
 *Takes `plan` (`ScaffoldPlan`).*
 
-Calls `toIdent(plan.projectName)` (as `pkgName`), then calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}${PYTHON_GITIGNORE}`, "…`.
+Calls `toIdent(plan.projectName)`, then calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}${PYTHON_GITIGNORE}`, "…`.
 
 *Source: [python.ts:188–246](../../../../../packages/create-vibestack/src/skeletons/python.ts#L188-L246)*

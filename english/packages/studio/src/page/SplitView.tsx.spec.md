@@ -8,14 +8,14 @@
 
 *Takes `spec` (`Working | undefined`), `index` (`ComponentIndex`), and `hierarchy` (`Hierarchy`); returns `Component | undefined`.*
 
-- Sets `isRoot` to `(c: Component) => !c.part && !hierarchy.parentOf.has(c.name)`.
-- **If** `spec`:
-  - Finds the matching item in `index.components` ((c) => c.model?.spec === spec.file && isRoot(c) && Boolean(…) (as `exactRootWithChildren`).
-  - Returns `exactRootWithChildren` if `exactRootWithChildren`.
-  - Finds the matching item in `index.components` ((c) => c.model?.spec === spec.file && isRoot(c)) (as `exactRoot`).
-  - Returns `exactRoot` if `exactRoot`.
-  - Finds the matching item in `index.components` ((c) => c.model?.spec === spec.file) (as `exactAny`).
-  - Returns `exactAny` if `exactAny`.
+- Sets the is root to `(c: Component) => !c.part && !hierarchy.parentOf.has(c.name)`.
+- When the spec exists:
+  - Finds the entry in the index's components where its model spec is the spec's file and `isRoot(c)` and `Boolean(…`.
+  - Returns the exact root with children if the exact root with children exists.
+  - Finds the entry in the index's components where its model spec is the spec's file and `isRoot(c)`.
+  - Returns the exact root if the exact root exists.
+  - Finds the entry in the index's components where its model spec is the spec's file.
+  - Returns the exact any if the exact any exists.
 - Returns `index.components.find((c) => isRoot(c) && Boolean(c.children?.length) && Boolean(c.model)…`.
 
 *Source: [SplitView.tsx:15–29](../../../../../packages/studio/src/page/SplitView.tsx#L15-L29)*
@@ -24,30 +24,30 @@
 
 *Accepts props `spec` (`Working | undefined`), `graph` (`SpecModelGraph | undefined`), and `index` (`ComponentIndex | undefined`).*
 
-- Calls `usePreviewHost()` (as `preview`).
-- Calls `useMemo(() => (index ? buildHierarchy(index) : undefined), [index])` (as `hierarchy`).
-- Calls `useMemo( () => (index && hierarchy ? pickLayoutRoot(spec, index, hierarchy) : undefined…` (as `layoutRoot`).
-- Calls `useMemo( () => (layoutRoot && hierarchy ? descendantsOf(layoutRoot, hierarchy) : []), […` (as `descendants`).
-- Calls `useMemo( () => descendants.find((c) => Boolean(c.uses?.length)) ?? layoutRoot, [descend…` (as `defaultInspected`).
+- Calls `usePreviewHost()`.
+- Calls `useMemo(() => (index ? buildHierarchy(index) : undefined), [index])`.
+- Calls `useMemo( () => (index && hierarchy ? pickLayoutRoot(spec, index, hierarchy) : undefined…`.
+- Calls `useMemo( () => (layoutRoot && hierarchy ? descendantsOf(layoutRoot, hierarchy) : []), […`.
+- Calls `useMemo( () => descendants.find((c) => Boolean(c.uses?.length)) ?? layoutRoot, [descend…`.
 - Tracks UI state `selectedByRoot` (initially `undefined`).
 - Tracks UI state `presetByRoot` (initially `undefined`).
 - Tracks UI state `inspect` (initially `true`).
 - Tracks UI state `selectedNode` (initially `undefined`).
 - Tracks UI state `selectedEdge` (initially `undefined`).
 - Tracks UI state `lastAction` (initially `undefined`).
-- Sets `inspectedName` to `selectedByRoot.name` when `layoutRoot` and `selectedByRoot?.rootId` is `layoutRoot.id`, otherwise `defa…`.
-- Sets `inspected` to `(inspectedName && hierarchy?.byName.get(inspectedName)) ?? layoutRoot`.
-- Calls `useMemo(() => { if (graph && graph.nodes.length > 0) return graph; if (layoutRoot?.mode…` (as `activeGraph`).
-- Sets `activeModule` to `activeGraph?.module ?? layoutRoot?.model?.module`.
-- Calls `useModelSim(activeModule)` (as `{ sim, busy, step, reset }`).
-- Sets `presetIndex` to `presetByRoot.at` when `layoutRoot` and `presetByRoot?.rootId` is `layoutRoot.id`, otherwise `0`.
-- Sets `activeStory` to `layoutRoot?.stories[presetIndex] ?? layoutRoot?.stories[0]`.
-- Calls `useMemo( () => (layoutRoot ? buildStageArgs(layoutRoot, activeStory, sim?.state) : {}),…` (as `stageArgs`).
-- Calls `useMemo(() => { if (!inspected) return []; if (inspected.uses?.length) return inspected…` (as `highlightTransitions`).
-- If `index` is missing or false or `hierarchy` is missing or false or `layoutRoot` is missing or false or `inspected` is missing or false, renders a `<div>` view, composed of `<EmptyState>`.
-- Sets `handleSelectComponent` to `(name: string) => { if (hierarchy.byName.has(name)) { setSelectedByRoot({ rootId: l…`.
-- Sets `handleAction` to `(prop: string, actionArgs: unknown[]) => { setLastAction(dispatchPreviewAction(prop…`.
-- Sets `bridgeLabel` to ``gen/${activeModule}.ts · ${inspected.name}`` when `activeModule`, otherwise `inspected.name`.
-- Renders a "Layout preview pane" `<div>` view, composed of `<IconButton>`, `<CompositionStrip>`, `<LivePreviewStage>`, `<StateGraphCanvas>`, `<EmptyState>`, `<SimStateBar>`, iterating over `layoutRoot.stories`.
+- Sets the inspected name to the selected by root's name when the layout root exists and the selected by root's root ID is the layout root's ID, otherwise `defa…`.
+- Sets the inspected to whether `(inspectedName && hierarchy?.byName.get(inspectedName)) ?? layoutRoot`.
+- Calls `useMemo(() => { if (graph && graph.nodes.length > 0) return graph; if (layoutRoot?.mode…`.
+- Sets the active module to `activeGraph?.module ?? layoutRoot?.model?.module`.
+- Calls `useModelSim(activeModule)`.
+- Sets the preset index to the preset by root's at when the layout root exists and the preset by root's root ID is the layout root's ID, otherwise 0.
+- Sets the active story to `layoutRoot?.stories[presetIndex] ?? layoutRoot?.stories[0]`.
+- Calls `useMemo( () => (layoutRoot ? buildStageArgs(layoutRoot, activeStory, sim?.state) : {}),…`.
+- Calls `useMemo(() => { if (!inspected) return []; if (inspected.uses?.length) return inspected…`.
+- If the index is missing or the hierarchy is missing or the layout root is missing or the inspected is missing, renders a layout, composed of `EmptyState`.
+- Sets the handle select component to `(name: string) => { if (hierarchy.byName.has(name)) { setSelectedByRoot({ rootId: l…`.
+- Sets the handle action to `(prop: string, actionArgs: unknown[]) => { setLastAction(dispatchPreviewAction(prop…`.
+- Sets the bridge label to ``gen/${activeModule}.ts · ${inspected.name}`` when the active module exists, otherwise the inspected's name.
+- Renders a "Layout preview pane" layout, composed of `IconButton`, `CompositionStrip`, `LivePreviewStage`, `StateGraphCanvas`, `EmptyState`, `SimStateBar`, iterating over `layoutRoot.stories`.
 
 *Source: [SplitView.tsx:31–225](../../../../../packages/studio/src/page/SplitView.tsx#L31-L225)*

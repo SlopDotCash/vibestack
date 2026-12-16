@@ -8,7 +8,7 @@
 
 *Takes `name` (`string`); returns `string`.*
 
-Calls `name.replace(/[^A-Za-z0-9_]/g, "_")` (as `clean`), sets `safe` to ``_${clean}`` when `/^[0-9]/.test(clean)`, otherwise `clean || "_item"`, and returns `KOTLIN_KEYWORDS.has(safe) ? `\`${safe}\`` : safe`.
+Calls `name.replace(/[^A-Za-z0-9_]/g, "_")`, sets the safe to ``_${clean}`` when `/^[0-9]/.test(clean)`, otherwise clean || "_item, and returns `KOTLIN_KEYWORDS.has(safe) ? `\`${safe}\`` : safe`.
 
 *Source: [kotlin.ts:57–61](../../../../../packages/vibestack/src/targets/kotlin.ts#L57-L61)*
 
@@ -16,13 +16,13 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")` (as `clean`), sets `safe` to ``_${cl
 
 *Takes `t` (`NativeType`); returns `string`.*
 
-- **When `t.kind` is `"bool"`**, returns `"Boolean"`.
-- **When `t.kind` is `"int64"`**, returns `"Long"`.
-- **When `t.kind` is `"string"`**, returns `"String"`.
-- **When `t.kind` is `"list"`**, returns ``List<${ktTypeStr(t.elem)}>``.
-- **When `t.kind` is `"set"`**, returns ``Set<${ktTypeStr(t.elem)}>``.
-- **When `t.kind` is `"map"`**, returns ``Map<${ktTypeStr(t.key)}, ${ktTypeStr(t.value)}>``.
-- **When `t.kind` is `"named"`**, returns `t.name`.
+- When the t's kind is `"bool"`, returns "Boolean".
+- When the t's kind is `"int64"`, returns "Long".
+- When the t's kind is `"string"`, returns "String".
+- When the t's kind is `"list"`, returns whether ``List<${ktTypeStr(t.elem)}>``.
+- When the t's kind is `"set"`, returns whether ``Set<${ktTypeStr(t.elem)}>``.
+- When the t's kind is `"map"`, returns whether ``Map<${ktTypeStr(t.key)}, ${ktTypeStr(t.value)}>``.
+- When the t's kind is `"named"`, returns the t's name.
 
 *Source: [kotlin.ts:63–73](../../../../../packages/vibestack/src/targets/kotlin.ts#L63-L73)*
 
@@ -30,16 +30,16 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")` (as `clean`), sets `safe` to ``_${cl
 
 *Returns `NativeExprDialect`.*
 
-- **`boolLit(v)`** — Returns `v ? "true" : "false"`.
+- **`boolLit(v)`** — Returns v ? "true" : "false.
 - **`intLit(v)`** — Returns ``${v}L``.
-- **`strLit(v)`** — Returns the result of `JSON.stringify(v)`.
+- **`strLit(v)`** — Delegates to `JSON.stringify(v)`.
 - **`enumRef(enumName, variant)`** — Returns ``${enumName}.${toNativePascal(variant)}``.
-- **`taggedCtor(unionName, variant, fields)`** — Calls `toNativePascal(variant)` (as `v`), then returns `fields.length ? `${unionName}.${v}(${fields.map((f) => `${ktIdent(f.name)} = ${f.expr}`).…`.
+- **`taggedCtor(unionName, variant, fields)`** — Calls `toNativePascal(variant)`, then returns `fields.length ? `${unionName}.${v}(${fields.map((f) => `${ktIdent(f.name)} = ${f.expr}`).…`.
 - **`recordCtor(recordName, fields)`** — Returns ``${recordName}(${fields.map((f) => `${ktIdent(f.name)} = ${f.expr}`).join(", ")})``.
 - **`recordUpdate(baseExpr, updates)`** — Returns ``(${baseExpr}).copy(${updates.map((u) => `${ktIdent(u.name)} = ${u.expr}`).join(", ")})``.
 - **`fieldAccess(baseExpr, fieldName)`** — Returns ``(${baseExpr}).${ktIdent(fieldName)}``.
-- **`listLit(elems)`** — Returns `elems.length ? `listOf(${elems.join(", ")})` : "emptyList()"`.
-- **`setLit(elems)`** — Returns `elems.length ? `setOf(${elems.join(", ")})` : "emptySet()"`.
+- **`listLit(elems)`** — Returns elems.length ? `listOf(${elems.join(", ")})` : "emptyList().
+- **`setLit(elems)`** — Returns elems.length ? `setOf(${elems.join(", ")})` : "emptySet().
 - **`mapLit(entries)`** — Returns `entries.length ? `mapOf(${entries.map(([k, v]) => `(${k}) to (${v})`).join(", ")})` : "em…`.
 - **`letExpr(name, valExpr, bodyExpr)`** — Returns ``run { val ${ktIdent(name)} = ${valExpr}; ${bodyExpr} }``.
 - **`iteExpr(c, t, f)`** — Returns ``(if (${c}) (${t}) else (${f}))``.
@@ -63,21 +63,20 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")` (as `clean`), sets `safe` to ``_${cl
 
 *Takes `t` (`NativeType`) and `expr` (`string`); returns `string`.*
 
-- **Branches on `t.kind`:**
-  **When `"bool"`:**
+- Branches on the t's kind:
+  When `"bool"`:
     - Returns ``(${expr}).toString()``.
-  **When `"int64"`:**
+  When `"int64"`:
     - Returns ``(${expr}).toString()``.
-  **When `"string"`:**
+  When `"string"`:
     - Returns ``_jsonStr(${expr})``.
-  **When `"list"`:**
-  **When `"set"`:**
-    - Returns ``(${expr}).joinToString(",", "[", "]") { _it -> ${ktEncodeExpr(t.elem, "_it")} }``.
-  **When `"map"`:**
-    - Returns ``(${expr}).entries.joinToString(",", "{", "}") { (_k, _v) -> "\${_jsonStr(_k.toString())}…`.
-  **When `"named"`:**
-    - Returns ``_jsonStr((${expr}).wireName)`` if `t.target` is "enum".
-    - Returns ``_encode_${t.name}(${expr})``.
+  When `"list"`:
+  When `"set"`:
+    - Returns whether ``(${expr}).joinToString(",", "[", "]") { _it -` exceeds `${ktEncodeExpr(t.elem, "_it")} }``.
+  When `"map"`:
+    - Returns whether ``(${expr}).entries.joinToString(",", "{", "}") { (_k, _v) -` exceeds `"\${_jsonStr(_k.toString())}…`.
+  When `"named"`:
+    - Returns ``_jsonStr((${expr}).wireName)`` when the t's target is "enum", otherwise returns ``_encode_${t.name}(${expr})``.
 
 *Source: [kotlin.ts:114–128](../../../../../packages/vibestack/src/targets/kotlin.ts#L114-L128)*
 
@@ -85,27 +84,26 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")` (as `clean`), sets `safe` to ``_${cl
 
 *Takes `t` (`NativeType`) and `expr` (`string`); returns `string`.*
 
-- **Branches on `t.kind`:**
-  **When `"bool"`:**
+- Branches on the t's kind:
+  When `"bool"`:
     - Returns ``(${expr} as? Boolean ?: return null)``.
-  **When `"int64"`:**
-    - Calls `nativeIntBounds(t.numericKind)` (as `bounds`).
-    - **If** `bounds`:
-      - Sets `minLit` to `"Long.MIN_VALUE"` when `bounds[0] === -(1n << 63n)`, otherwise ``${bounds[0]}L``.
-      - Sets `maxLit` to `"Long.MAX_VALUE"` when `bounds[1] === (1n << 63n) - 1n`, otherwise ``${bounds[1]}L``.
+  When `"int64"`:
+    - Calls `nativeIntBounds(t.numericKind)`.
+    - When the bounds exists:
+      - Sets the minimum lit to "Long.MIN_VALUE" when `bounds[0] === -(1n << 63n)`, otherwise ``${bounds[0]}L``.
+      - Sets the maximum lit to "Long.MAX_VALUE" when `bounds[1] === (1n << 63n) - 1n`, otherwise ``${bounds[1]}L``.
       - Returns ``(_asLong(${expr})?.takeIf { it in ${minLit}..${maxLit} } ?: return null)``.
     - Returns ``(_asLong(${expr}) ?: return null)``.
-  **When `"string"`:**
+  When `"string"`:
     - Returns ``(${expr} as? String ?: return null)``.
-  **When `"list"`:**
-    - Returns ``((${expr} as? List<*>)?.map { _it -> ${ktDecodeExpr(t.elem, "_it")} } ?: return null)``.
-  **When `"set"`:**
-    - Returns ``((${expr} as? List<*>)?.map { _it -> ${ktDecodeExpr(t.elem, "_it")} }?.toSet() ?: return…`.
-  **When `"map"`:**
-    - Returns ``((${expr} as? Map<*, *>)?.entries?.associate { (_k, _v) -> (${ktDecodeExpr(t.key, "_k")}…`.
-  **When `"named"`:**
-    - Returns ``((${expr} as? String)?.let { _s -> ${t.name}.entries.firstOrNull { it.wireName == _s || …` if `t.target` is "enum".
-    - Returns ``(_decode_${t.name}(${expr}) ?: return null)``.
+  When `"list"`:
+    - Returns whether ``((${expr} as? List<*>)?.map { _it -> ${ktDecodeExpr(t.elem, "_it")} } ?: return null)``.
+  When `"set"`:
+    - Returns whether ``((${expr} as? List<*>)?.map { _it -> ${ktDecodeExpr(t.elem, "_it")} }?.toSet() ?: return…`.
+  When `"map"`:
+    - Returns whether ``((${expr} as? Map<*, *>)?.entries?.associate { (_k, _v) -> (${ktDecodeExpr(t.key, "_k")}…`.
+  When `"named"`:
+    - Returns whether ``((${expr} as? String)?.let { _s -> ${t.name}.entries.firstOrNull { it.wireName == _s || …` when the t's target is "enum", otherwise returns ``(_decode_${t.name}(${expr}) ?: return null)``.
 
 *Source: [kotlin.ts:130–153](../../../../../packages/vibestack/src/targets/kotlin.ts#L130-L153)*
 
@@ -113,7 +111,7 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")` (as `clean`), sets `safe` to ``_${cl
 
 *Takes `r` (`NativeRecordDef`); returns `string[]`.*
 
-Calls `r.fields.map((f) => `${JSON.stringify(f.name)} to ${ktEncodeExpr(f.type, `v.${ktIdent(f…` (as `encFields`), calls `r.fields.map((f) => ` ${ktIdent(f.name)} = ${ktDecodeExpr(f.type, `obj[${JSON.stringify…` (as `decFields`), and returns `[ ` private fun _encode_${r.name}(v: ${r.name}): String = listOf(${encFields.join(", ")})…`.
+Calls `r.fields.map((f) => `${JSON.stringify(f.name)} to ${ktEncodeExpr(f.type, `v.${ktIdent(f…`, calls `r.fields.map((f) => ` ${ktIdent(f.name)} = ${ktDecodeExpr(f.type, `obj[${JSON.stringify…`, and returns `[ ` private fun _encode_${r.name}(v: ${r.name}): String = listOf(${encFields.join(", ")})…`.
 
 *Source: [kotlin.ts:157–170](../../../../../packages/vibestack/src/targets/kotlin.ts#L157-L170)*
 
@@ -129,25 +127,25 @@ Returns `[ " private fun _jsonStr(s: String): String {", ' val sb = StringBuilde
 
 *Takes `spec` (`NativeModuleSpec`) and `eventTy` (`string`); returns `string[]`.*
 
-- Sets `lines` to `[ ` fun encodeEvent(event: ${eventTy}): String = when (event) {`, ]`.
-- **For each `t` in `spec.transitions`:**
-  - Sets `vName` to `t.pascalName`.
-  - **If** `t.params.length`:
-    - Sets `pairs` to `[ `"type" to _jsonStr(${JSON.stringify(t.name)})`, ...t.params.map((p) => `${JSON.s…`.
-    - Appends `` is ${eventTy}.${vName} -> listOf(${pairs.join(", ")}).${K…` to `lines`.
-  - **Otherwise:**
-    - Appends `` ${eventTy}.${vName} -> "{\\"type\\":\${_jsonStr(${JSON.st…` to `lines`.
-- If `spec.transitions.length` is missing or false, appends `` ${eventTy}.Noop -> "{\\"type\\":\\"noop\\"}"`` to `lines`.
-- Appends `" }"` to `lines`.
-- **For each `t` in `spec.transitions`:**
-  - Sets `vName` to `t.pascalName`.
-  - **If** `t.params.length`:
-    - Calls `t.params.map((p: NativeField) => `${ktIdent(p.name)} = ${ktDecodeExpr(p.type, `obj[${JS…` (as `args`).
-    - Appends `` ${JSON.stringify(t.name)} -> ${eventTy}.${vName}(${args})`` to `lines`.
-  - **Otherwise:**
-    - Appends `` ${JSON.stringify(t.name)} -> ${eventTy}.${vName}`` to `lines`.
-- Appends `" else -> null"` to `lines`.
-- Returns `lines`.
+- Sets the lines to `[ ` fun encodeEvent(event: ${eventTy}): String = when (event) {`, ]`.
+- Walks through each t in the spec's transitions:
+  - Sets the v name to its pascal name.
+  - When `t.params.length`:
+    - Sets the pairs to `[ `"type" to _jsonStr(${JSON.stringify(t.name)})`, ...t.params.map((p) => `${JSON.s…`.
+    - Appends whether `` is ${eventTy}.${vName} -` exceeds `listOf(${pairs.join(", ")}).${K…` to the lines.
+  - Otherwise:
+    - Appends whether `` ${eventTy}.${vName} -` exceeds `"{\\"type\\":\${_jsonStr(${JSON.st…` to the lines.
+- If the spec's transitions length is missing, appends whether `` ${eventTy}.Noop -` exceeds "{\\"type\\":\\"noop\\"}"` to the lines.
+- Appends " }" to the lines.
+- Walks through each t in the spec's transitions:
+  - Sets the v name to its pascal name.
+  - When `t.params.length`:
+    - Calls `t.params.map((p: NativeField) => `${ktIdent(p.name)} = ${ktDecodeExpr(p.type, `obj[${JS…`.
+    - Appends whether `` ${JSON.stringify(t.name)} -` exceeds `${eventTy}.${vName}(${args})`` to the lines.
+  - Otherwise:
+    - Appends whether `` ${JSON.stringify(t.name)} -` exceeds `${eventTy}.${vName}`` to the lines.
+- Appends " else -> null" to the lines.
+- Returns the lines.
 
 *Source: [kotlin.ts:308–353](../../../../../packages/vibestack/src/targets/kotlin.ts#L308-L353)*
 
@@ -155,100 +153,100 @@ Returns `[ " private fun _jsonStr(s: String): String {", ' val sb = StringBuilde
 
 *Takes `ir` (`ModuleIR`); returns `{ readonly bridgePath: string; readonly bridgeContent: string; readonly testPath: string; readonly testContent: string; readonly files: readonly EmittedFile[]; }`.*
 
-- Calls `extractNativeModuleSpec(ir)` (as `spec`).
-- Calls `kotlinExprDialect()` (as `dialect`).
-- Calls `deriveNativeNames(spec, ktTypeStr, "Long")` (as `{ stateTy, eventTy, errorTy, specTy, br…`).
-- Sets `senderDecl` to ``, by: ${ktTypeStr(spec.senderType)}`` when `spec.senderType`, otherwise `""`.
-- Sets `senderCall` to `", by"` when `spec.senderType`, otherwise `""`.
-- Sets `lines` to `[ `// GENERATED from ${spec.source}; do not edit.`, "package vibestack.gen", "", "i…`.
-- **For each `e` in `spec.enums`:**
-  - Appends `"@Serializable"` to `lines`.
-- **For each `u` in `spec.taggedUnions`:**
-  - Appends `"@Serializable"` to `lines`.
-  - **For each `v` in `u.variants`:**
-    - Calls `toNativePascal(v.name)` (as `vn`).
-    - **If** `v.fields.length`:
-      - Appends `` @Serializable data class ${vn}(${v.fields.map((f) => `val…` to `lines`.
-    - **Otherwise:**
-      - Appends `` @Serializable data object ${vn} : ${u.name}`` to `lines`.
-  - Appends `"}"` to `lines`.
-- **For each `r` in `spec.records`:**
-  - Appends `"@Serializable"` to `lines`.
-- Appends `"@Serializable"` to `lines`.
-- **If** `spec.transitions.length` is missing or false:
-  - Appends `` @Serializable data object Noop : ${eventTy}`` to `lines`.
-- **Otherwise:**
-  - **For each `t` in `spec.transitions`:**
-    - **If** `t.params.length`:
-      - Appends `` @Serializable data class ${t.pascalName}(${t.params.map((…` to `lines`.
-    - **Otherwise:**
-      - Appends `` @Serializable data object ${t.pascalName} : ${eventTy}`` to `lines`.
-- Appends `"}"` to `lines`.
-- Appends ``object ${specTy} {`` to `lines`.
-- Appends `...emitKtStdlibJsonCodec()` to `lines`.
-- **For each `u` in `spec.taggedUnions`:**
-  - Appends `` private fun _encode_${u.name}(v: ${u.name}): String = whe…` to `lines`.
-  - **For each `v` in `u.variants`:**
-    - Calls `toNativePascal(v.name)` (as `vn`).
-    - **If** `v.fields.length`:
-      - Sets `pairs` to `[ `"tag" to _jsonStr(${JSON.stringify(v.name)})`, ...v.fields.map((f) => `${JSON.st…`.
-      - Appends `` is ${u.name}.${vn} -> listOf(${pairs.join(", ")}).${KT_JO…` to `lines`.
-    - **Otherwise:**
-      - Appends `` ${u.name}.${vn} -> "{\\"tag\\":\${_jsonStr(${JSON.stringi…` to `lines`.
-  - Appends `" }"` to `lines`.
-  - **For each `v` in `u.variants`:**
-    - Calls `toNativePascal(v.name)` (as `vn`).
-    - **If** `v.fields.length`:
-      - Calls `v.fields.map((f) => `${ktIdent(f.name)} = ${ktDecodeExpr(f.type, `obj[${JSON.stringify(…` (as `args`).
-      - Appends `` ${JSON.stringify(v.name)} -> ${u.name}.${vn}(${args})`` to `lines`.
-    - **Otherwise:**
-      - Appends `` ${JSON.stringify(v.name)} -> ${u.name}.${vn}`` to `lines`.
-  - Appends `" else -> null"` to `lines`.
-- **For each `r` in `spec.records`:**
-  - Appends `...emitKtRecordJsonHelpers(r)` to `lines`.
-- **For each `h` in `spec.helpers`:**
-  - Sets `locals` to `new Map(h.params.map((p) => [p.name, ktIdent(p.name)]))`.
-  - Calls `h.params.map((p) => `${ktIdent(p.name)}: ${ktTypeStr(p.type)}`).join(", ")` (as `paramsStr`).
-  - Appends `` fun ${ktIdent(h.name)}(${paramsStr}): ${ktTypeStr(h.resul…` to `lines`.
-- If `spec.initialExpr`, appends `` fun initial(): ${stateTy} = ${translateNativeExpr(spec.in…` to `lines`.
-- Calls `formatRuleChecks(spec.invariants, ["state"], spec, dialect)` (as `invChecks`).
-- Appends `` fun inv(state: ${stateTy}): Boolean = ${invChecks.length …` to `lines`.
-- Calls `formatRuleChecks(spec.stepInvariants, ["prev", "next"], spec, dialect)` (as `stepInvChecks`).
-- Appends `` fun stepInv(prev: ${stateTy}, next: ${stateTy}): Boolean …` to `lines`.
-- Appends `` fun enabled(state: ${stateTy}, event: ${eventTy}${senderD…` to `lines`.
-- **For each `t` in `spec.transitions`:**
-  - Sets `pattern` to ``is ${eventTy}.${t.pascalName}`` when `t.params.length`, otherwise ``${eventTy}.${t.pascalName}``.
-  - **If** `t.guardExpr`:
-    - Sets `locals` to `new Map<string, string>()`.
-    - Saves `t.guardParams[0] ?? t.stateParam` in `locals`.
-    - **For each `p` in `t.params`:**
+- Calls `extractNativeModuleSpec(ir)`.
+- Calls `kotlinExprDialect()`.
+- Calls `deriveNativeNames(spec, ktTypeStr, "Long")`.
+- Sets the sender decl to ``, by: ${ktTypeStr(spec.senderType)}`` when `spec.senderType`, otherwise "".
+- Sets the sender call to ", by" when `spec.senderType`, otherwise "".
+- Sets the lines to `[ `// GENERATED from ${spec.source}; do not edit.`, "package vibestack.gen", "", "i…`.
+- Walks through each e in the spec's enums:
+  - Appends "@Serializable" to the lines.
+- Walks through each u in the spec's tagged unions:
+  - Appends "@Serializable" to the lines.
+  - Walks through each v in its variants:
+    - Calls `toNativePascal(v.name)`.
+    - When `v.fields.length`:
+      - Appends `` @Serializable data class ${vn}(${v.fields.map((f) => `val…` to the lines.
+    - Otherwise:
+      - Appends `` @Serializable data object ${vn} : ${u.name}`` to the lines.
+  - Appends "}" to the lines.
+- Walks through each r in the spec's records:
+  - Appends "@Serializable" to the lines.
+- Appends "@Serializable" to the lines.
+- When the spec's transitions length is missing:
+  - Appends `` @Serializable data object Noop : ${eventTy}`` to the lines.
+- Otherwise:
+  - Walks through each t in the spec's transitions:
+    - When `t.params.length`:
+      - Appends `` @Serializable data class ${t.pascalName}(${t.params.map((…` to the lines.
+    - Otherwise:
+      - Appends `` @Serializable data object ${t.pascalName} : ${eventTy}`` to the lines.
+- Appends "}" to the lines.
+- Appends ``object ${specTy} {`` to the lines.
+- Appends `...emitKtStdlibJsonCodec()` to the lines.
+- Walks through each u in the spec's tagged unions:
+  - Appends `` private fun _encode_${u.name}(v: ${u.name}): String = whe…` to the lines.
+  - Walks through each v in its variants:
+    - Calls `toNativePascal(v.name)`.
+    - When `v.fields.length`:
+      - Sets the pairs to `[ `"tag" to _jsonStr(${JSON.stringify(v.name)})`, ...v.fields.map((f) => `${JSON.st…`.
+      - Appends whether `` is ${u.name}.${vn} -` exceeds `listOf(${pairs.join(", ")}).${KT_JO…` to the lines.
+    - Otherwise:
+      - Appends whether `` ${u.name}.${vn} -` exceeds `"{\\"tag\\":\${_jsonStr(${JSON.stringi…` to the lines.
+  - Appends " }" to the lines.
+  - Walks through each v in its variants:
+    - Calls `toNativePascal(v.name)`.
+    - When `v.fields.length`:
+      - Calls `v.fields.map((f) => `${ktIdent(f.name)} = ${ktDecodeExpr(f.type, `obj[${JSON.stringify(…`.
+      - Appends whether `` ${JSON.stringify(v.name)} -` exceeds `${u.name}.${vn}(${args})`` to the lines.
+    - Otherwise:
+      - Appends whether `` ${JSON.stringify(v.name)} -` exceeds `${u.name}.${vn}`` to the lines.
+  - Appends " else -> null" to the lines.
+- Walks through each r in the spec's records:
+  - Appends `...emitKtRecordJsonHelpers(r)` to the lines.
+- Walks through each h in the spec's helpers:
+  - Sets the locals to `new Map(h.params.map((p) => [p.name, ktIdent(p.name)]))`.
+  - Calls `h.params.map((p) => `${ktIdent(p.name)}: ${ktTypeStr(p.type)}`).join(", ")`.
+  - Appends `` fun ${ktIdent(h.name)}(${paramsStr}): ${ktTypeStr(h.resul…` to the lines.
+- If `spec.initialExpr`, appends `` fun initial(): ${stateTy} = ${translateNativeExpr(spec.in…` to the lines.
+- Calls `formatRuleChecks(spec.invariants, ["state"], spec, dialect)`.
+- Appends `` fun inv(state: ${stateTy}): Boolean = ${invChecks.length …` to the lines.
+- Calls `formatRuleChecks(spec.stepInvariants, ["prev", "next"], spec, dialect)`.
+- Appends `` fun stepInv(prev: ${stateTy}, next: ${stateTy}): Boolean …` to the lines.
+- Appends `` fun enabled(state: ${stateTy}, event: ${eventTy}${senderD…` to the lines.
+- Walks through each t in the spec's transitions:
+  - Sets the pattern to ``is ${eventTy}.${t.pascalName}`` when `t.params.length`, otherwise ``${eventTy}.${t.pascalName}``.
+  - When `t.guardExpr`:
+    - Sets the locals to whether `new Map<string, string>()`.
+    - Saves `t.guardParams[0] ?? t.stateParam` in the locals.
+    - Walks through each p in its parameters:
       - Updates `Stores `p.name` → ``event.${ktIdent(p.name)}`` in `locals``.
-    - If `t.hasSender`, saves `SENDER` in `locals`.
-    - Appends `` ${pattern} -> ${translateNativeExpr(t.guardExpr, spec, di…` to `lines`.
-  - **Otherwise:**
-    - Appends `` ${pattern} -> true`` to `lines`.
-- If `spec.transitions.length` is missing or false, appends `` ${eventTy}.Noop -> false`` to `lines`.
-- Appends `" }"` to `lines`.
-- Appends `` fun step(state: ${stateTy}, event: ${eventTy}${senderDecl…` to `lines`.
-- **For each `t` in `spec.transitions`:**
-  - Sets `pattern` to ``is ${eventTy}.${t.pascalName}`` when `t.params.length`, otherwise ``${eventTy}.${t.pascalName}``.
-  - **If** `t.bodyExpr`:
-    - Sets `locals` to `new Map<string, string>([[t.stateParam, "state"]])`.
-    - **For each `p` in `t.params`:**
+    - If `t.hasSender`, saves the sender (`SENDER`) in the locals.
+    - Appends whether `` ${pattern} -` exceeds `${translateNativeExpr(t.guardExpr, spec, di…` to the lines.
+  - Otherwise:
+    - Appends whether `` ${pattern} -` exceeds `true`` to the lines.
+- If the spec's transitions length is missing, appends whether `` ${eventTy}.Noop -` exceeds `false`` to the lines.
+- Appends " }" to the lines.
+- Appends `` fun step(state: ${stateTy}, event: ${eventTy}${senderDecl…` to the lines.
+- Walks through each t in the spec's transitions:
+  - Sets the pattern to ``is ${eventTy}.${t.pascalName}`` when `t.params.length`, otherwise ``${eventTy}.${t.pascalName}``.
+  - When `t.bodyExpr`:
+    - Sets the locals to whether `new Map<string, string>([[t.stateParam, "state"]])`.
+    - Walks through each p in its parameters:
       - Updates `Stores `p.name` → ``event.${ktIdent(p.name)}`` in `locals``.
-    - If `t.hasSender`, saves `SENDER` in `locals`.
-    - Appends `` ${pattern} -> ${translateNativeExpr(t.bodyExpr, spec, dia…` to `lines`.
-  - **Otherwise:**
-    - Appends `` ${pattern} -> ${spec.hasOutput && spec.stepOutTypeName ? …` to `lines`.
-- If `spec.transitions.length` is missing or false, appends `` ${eventTy}.Noop -> ${spec.hasOutput && spec.stepOutTypeNa…` to `lines`.
-- Appends `" }"` to `lines`.
-- Sets `stateTypeNode` to `spec.stateType ?? { kind: "named", name: stateTy, target: "record" }`.
-- Appends `` fun encodeState(state: ${stateTy}): String = ${ktEncodeEx…` to `lines`.
-- Sets `testLines` to `[ `// GENERATED from ${spec.source}; do not edit.`, "package vibestack.gen", "", `c…`.
-- Sets `bridgePath` to ``${spec.pascalName}Bridge.kt``.
-- Sets `testPath` to ``test/${spec.pascalName}Test.kt``.
-- Calls `lines.join("\n")` (as `bridgeContent`).
-- Calls `testLines.join("\n")` (as `testContent`).
+    - If `t.hasSender`, saves the sender (`SENDER`) in the locals.
+    - Appends whether `` ${pattern} -` exceeds `${translateNativeExpr(t.bodyExpr, spec, dia…` to the lines.
+  - Otherwise:
+    - Appends whether `` ${pattern} -` exceeds `${spec.hasOutput && spec.stepOutTypeName ? …` to the lines.
+- If the spec's transitions length is missing, appends whether `` ${eventTy}.Noop -` exceeds `${spec.hasOutput && spec.stepOutTypeNa…` to the lines.
+- Appends " }" to the lines.
+- Sets the state type node to `spec.stateType ?? { kind: "named", name: stateTy, target: "record" }`.
+- Appends `` fun encodeState(state: ${stateTy}): String = ${ktEncodeEx…` to the lines.
+- Sets the test lines to `[ `// GENERATED from ${spec.source}; do not edit.`, "package vibestack.gen", "", `c…`.
+- Sets the bridge path to ``${spec.pascalName}Bridge.kt``.
+- Sets the test path to ``test/${spec.pascalName}Test.kt``.
+- Calls `lines.join("\n")`.
+- Calls `testLines.join("\n")`.
 - Returns `{ bridgePath, bridgeContent, testPath, testContent, files: [ { path: bridgePath, content:…`.
 
 *Source: [kotlin.ts:355–597](../../../../../packages/vibestack/src/targets/kotlin.ts#L355-L597)*
@@ -265,7 +263,7 @@ Returns `{ files: selectEmittableNativeModels(ctx).flatMap(({ model }) => emitKo
 
 *Takes `name` (`string`); returns `boolean`.*
 
-Returns `name.endsWith(".kt") || name.endsWith(".kts") || name === "build.gradle" || name === "set…`.
+Returns whether the name ends with ".kt" or the name ends with ".kts" or the name is "build.gradle" or the name is `"set…`.
 
 *Source: [kotlin.ts:609–614](../../../../../packages/vibestack/src/targets/kotlin.ts#L609-L614)*
 
@@ -273,7 +271,7 @@ Returns `name.endsWith(".kt") || name.endsWith(".kts") || name === "build.gradle
 
 *Takes `dir` (`string`); returns `string[]`.*
 
-Returns the result of `collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile)`.
+Delegates to `collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile)`.
 
 *Source: [kotlin.ts:616–618](../../../../../packages/vibestack/src/targets/kotlin.ts#L616-L618)*
 
@@ -281,13 +279,13 @@ Returns the result of `collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile)`.
 
 *Takes `ownerDir` (`string`); returns `string | undefined`.*
 
-- Calls `path.join(ownerDir, process.platform === "win32" ? "gradlew.bat" : "gradlew")` (as `wrapper`).
-- **If** `fs.existsSync(wrapper)`:
-  - **Tries the following:**
+- Calls `path.join(ownerDir, process.platform === "win32" ? "gradlew.bat" : "gradlew")`.
+- When `fs.existsSync(wrapper)`:
+  - Tries the following:
     - Calls `fs.accessSync(wrapper, fs.constants.X_OK)`.
-    - Returns `wrapper`.
-    **On failure:** handles it with ``.
-- Returns the result of `findBinaryIn("gradle")`.
+    - Returns the wrapper.
+    On failure: handles it with ``.
+- Delegates to `findBinaryIn("gradle")`.
 
 *Source: [kotlin.ts:620–631](../../../../../packages/vibestack/src/targets/kotlin.ts#L620-L631)*
 
@@ -295,7 +293,7 @@ Returns the result of `collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile)`.
 
 *Takes `root` (`string`), `ownerDir` (`string`), and optional `clock` (`{ maxCtimeMs: number }`); returns `readonly [string, string][]`.*
 
-Returns the result of `computeOwnerFastStamps( root, collectKotlinFiles(ownerDir), clock, [ { name: "gradle", …`.
+Delegates to `computeOwnerFastStamps( root, collectKotlinFiles(ownerDir), clock, [ { name: "gradle", …`.
 
 *Source: [kotlin.ts:633–644](../../../../../packages/vibestack/src/targets/kotlin.ts#L633-L644)*
 
@@ -303,7 +301,7 @@ Returns the result of `computeOwnerFastStamps( root, collectKotlinFiles(ownerDir
 
 *Takes `ownerDir` (`string`), `kind` (`"types" | "tests" | "driver"`), and `mode` (`TestProfile`); returns `string | undefined`.*
 
-Returns the result of `computeOwnerFingerprint(ownerDir, collectKotlinFiles(ownerDir), "kotlin-v1", kind, mode)`.
+Delegates to `computeOwnerFingerprint(ownerDir, collectKotlinFiles(ownerDir), "kotlin-v1", kind, mode)`.
 
 *Source: [kotlin.ts:646–648](../../../../../packages/vibestack/src/targets/kotlin.ts#L646-L648)*
 
@@ -311,14 +309,14 @@ Returns the result of `computeOwnerFingerprint(ownerDir, collectKotlinFiles(owne
 
 *Takes `ownerDir` (`string`); asynchronously returns `Promise<TargetFingerprint>`.*
 
-- Sets `cwd` to `ownerDir` when `fs.existsSync(ownerDir)`, otherwise `process.cwd()`.
-- Calls `findGradleExecutable(ownerDir)` (as `gradleExe`).
-- Runs `probeToolVersion(gradleExe, ["--version"], cwd)` and `probeToolVersion(findBinaryIn("kotlinc"), ["-version"], cwd)` and `probeToolVersion(findBinaryIn("java"), ["-version"], cwd)` concurrently (as `[gradleVer, kotlincVer, javaVer]`).
-- Sets `extra` to `{}`.
-- If `kotlincVer`, updates `extra.kotlinc = kotlincVer`.
-- If `javaVer`, updates `extra.java = javaVer`.
-- **For each `m` in `[...KOTLIN_MANIFESTS, ...KOTLIN_LOCKFILES]`:**
-  - Calls `path.join(ownerDir, m)` (as `full`).
+- Sets the working directory to the owner directory when `fs.existsSync(ownerDir)`, otherwise `process.cwd()`.
+- Calls `findGradleExecutable(ownerDir)`.
+- Runs `probeToolVersion(gradleExe, ["--version"], cwd)` and `probeToolVersion(findBinaryIn("kotlinc"), ["-version"], cwd)` and `probeToolVersion(findBinaryIn("java"), ["-version"], cwd)` concurrently.
+- Sets the extra to an empty object.
+- If the kotlinc ver exists, updates `extra.kotlinc = kotlincVer`.
+- If the java ver exists, updates `extra.java = javaVer`.
+- Walks through each m in `[...KOTLIN_MANIFESTS, ...KOTLIN_LOCKFILES]`:
+  - Calls `path.join(ownerDir, m)`.
   - If `fs.existsSync(full)`, updates `extra[m] = fileDigestIfExists(full)`.
 - Returns `{ id: "kotlin", version: kotlincVer ?? gradleVer ?? "unknown", extra }`.
 
@@ -328,7 +326,7 @@ Returns the result of `computeOwnerFingerprint(ownerDir, collectKotlinFiles(owne
 
 *Takes `root` (`string`); returns `string`.*
 
-Calls `path.join(cacheDirectory(root), "kotlin-stubs", "Serializable.kt")` (as `stubFile`), sets `content` to `"package kotlinx.serialization\n@Target(AnnotationTarget.CLASS)\nannotation class S…`, if `!fs.existsSync(stubFile)`, calls `writeWhole(stubFile, content)`, and returns `stubFile`.
+Calls `path.join(cacheDirectory(root), "kotlin-stubs", "Serializable.kt")`, sets the content to package kotlinx.serialization\n@Target(AnnotationTarget.CLASS)\nannotation class S…, if `!fs.existsSync(stubFile)`, calls `writeWhole(stubFile, content)`, and returns the stub file.
 
 *Source: [kotlin.ts:668–673](../../../../../packages/vibestack/src/targets/kotlin.ts#L668-L673)*
 
@@ -336,7 +334,7 @@ Calls `path.join(cacheDirectory(root), "kotlin-stubs", "Serializable.kt")` (as `
 
 *Takes `relPosixPath` (`string`); returns `boolean`.*
 
-Returns `/(?:^|\/)(?:test|androidTest)\/.*\.kt$/.test(relPosixPath) || /Test\.kt$/.test(relPosixPa…`.
+Returns whether `/(?:^|\/)(?:test|androidTest)\/.*\.kt$/.test(relPosixPath)` or `/Test\.kt$/.test(relPosixPa…`.
 
 *Source: [kotlin.ts:675–677](../../../../../packages/vibestack/src/targets/kotlin.ts#L675-L677)*
 
@@ -344,18 +342,17 @@ Returns `/(?:^|\/)(?:test|androidTest)\/.*\.kt$/.test(relPosixPath) || /Test\.kt
 
 *Takes `ownerDir` (`string`).*
 
-- Sets `dirsToCheck` to `[path.join(ownerDir, "build", "test-results", "test")]`.
-- **Tries the following:**
-  - **For each `item` in `fs.readdirSync(ownerDir, { withFileTypes: true })`:**
-    - If `!item.isDirectory()` or `item.name` starts with `"."` or `item.name` is "build", skips to the next iteration.
-    - Appends `path.join(ownerDir, item.name, "build", "test-results", "te…` to `dirsToCheck`.
-  **On failure:** handles it with ``.
-- **For each `dir` in `dirsToCheck`:**
-  - If `!fs.existsSync(dir)`, skips to the next iteration.
-  - **Tries the following:**
-    - **For each `item` in `fs.readdirSync(dir, { withFileTypes: true })`:**
-      - If `item.isFile()` and `/^TEST-.*\.xml$/.test(item.name)`, calls `fs.rmSync(path.join(dir, item.name), { force: true })`.
-    **On failure:** handles it with ``.
+- Sets the dirs to check to `[path.join(ownerDir, "build", "test-results", "test")]`.
+- Tries the following:
+  - Walks through each item in `fs.readdirSync(ownerDir, { withFileTypes: true })`:
+    - If `item.isDirectory()` or its name starts with "." or its name is "build", appends `path.join(ownerDir, item.name, "build", "test-results", "te…` to the dirs to check.
+  On failure: handles it with ``.
+- Walks through each directory in the dirs to check:
+  - When `fs.existsSync(dir)`:
+    - Tries the following:
+      - Walks through each item in `fs.readdirSync(dir, { withFileTypes: true })`:
+        - If `item.isFile()` and `/^TEST-.*\.xml$/.test(item.name)`, calls `fs.rmSync(path.join(dir, item.name), { force: true })`.
+      On failure: handles it with ``.
 
 *Source: [kotlin.ts:679–697](../../../../../packages/vibestack/src/targets/kotlin.ts#L679-L697)*
 
@@ -363,32 +360,32 @@ Returns `/(?:^|\/)(?:test|androidTest)\/.*\.kt$/.test(relPosixPath) || /Test\.kt
 
 *Takes `req` (`TypecheckRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- Calls `KOTLIN_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)))` (as `hasGradleManifest`).
-- Calls `path.join(req.ownerDir, "gen")` (as `genDir`).
-- Sets `bridgeFiles` to `fs.existsSync(genDir) ? fs.readdirSync(genDir).filter((f) => f.endsWith("Bridge.kt"…`.
-- Calls `collectKotlinFiles(req.ownerDir)` (as `allKotlinFiles`).
-- Calls `collectUserNativeFiles(req.ownerDir, allKotlinFiles, ".kt", isKotlinTestPath)` (as `userKtFiles`).
-- Returns `undefined` if `hasGradleManifest` is missing or false and `bridgeFiles.length` is missing or false and `userKtFiles.length` is missing or false.
-- Awaits `policyLintStageFailure(req.ownerDir, "kotlin")` (as `policyFailure`).
-- Returns `policyFailure` if `policyFailure`.
-- Sets `gradleExe` to `findGradleExecutable(req.ownerDir)` when `hasGradleManifest`, otherwise `undefined`.
-- Calls `findBinaryIn("kotlinc")` (as `kotlincExe`).
-- If `gradleExe` is missing or false and `kotlincExe` is missing or false, returns the result of `nativeMissingToolOutcome("Kotlin", "Install Gradle/kotlinc or add an executable ./gradl…`.
-- Awaits `fingerprintKotlin(req.ownerDir)` (as `fp`).
-- Calls `kotlinInputFingerprint(req.ownerDir, "types", "normal")` (as `inputs`).
-- Sets `kept` to `inputs ? await entry(req.root, "types", req.dirPrefix, { format: "kotlin-types-v2",…`.
-- Returns `{ ok: true, summary: "Kotlin targets pass policy lint and typecheck (cached)", detail: ""…` if `kept` and `recall<boolean>(req.memory, kept)`.
-- **If** `gradleExe`:
-  - Awaits `runNativeExecOutcome({ exe: gradleExe, args: ["compileKotlin"], cwd: req.ownerDir, okSu…` (as `res`).
-  - Returns `res` if `res.ok` is missing or false.
-- **Otherwise:**
-  - **If** `kotlincExe` and `bridgeFiles.length` or `userKtFiles.length`:
-    - Calls `ensureKotlinSerializableStub(req.root)` (as `stubFile`).
-    - Calls `path.join(cacheDirectory(req.root), `kotlin-types-${digest(req.ownerDir).slice(0, 8)}.j…` (as `outJar`).
+- Calls `KOTLIN_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)))`.
+- Calls `path.join(req.ownerDir, "gen")`.
+- Sets the bridge files to `fs.existsSync(genDir) ? fs.readdirSync(genDir).filter((f) => f.endsWith("Bridge.kt"…`.
+- Calls `collectKotlinFiles(req.ownerDir)`.
+- Calls `collectUserNativeFiles(req.ownerDir, allKotlinFiles, ".kt", isKotlinTestPath)`.
+- Returns nothing (`undefined`) if the has gradle manifest is missing and the bridge files' length is missing and the user kt files' length is missing.
+- Awaits `policyLintStageFailure(req.ownerDir, "kotlin")`.
+- Returns the policy failure if the policy failure exists.
+- Sets the gradle exe to `findGradleExecutable(req.ownerDir)` when the has gradle manifest exists, otherwise nothing (`undefined`).
+- Calls `findBinaryIn("kotlinc")`.
+- If the gradle exe is missing and the kotlinc exe is missing, delegates to `nativeMissingToolOutcome("Kotlin", "Install Gradle/kotlinc or add an executable ./gradl…`.
+- Awaits `fingerprintKotlin(req.ownerDir)`.
+- Calls `kotlinInputFingerprint(req.ownerDir, "types", "normal")`.
+- Sets the kept to `inputs ? await entry(req.root, "types", req.dirPrefix, { format: "kotlin-types-v2",…`.
+- Returns `{ ok: true, summary: "Kotlin targets pass policy lint and typecheck (cached)", detail: ""…` if the kept exists and `recall<boolean>(req.memory, kept)`.
+- When the gradle exe exists:
+  - Awaits `runNativeExecOutcome({ exe: gradleExe, args: ["compileKotlin"], cwd: req.ownerDir, okSu…`.
+  - Returns the response if the response's ok is missing.
+- Otherwise:
+  - When the kotlinc exe exists and `bridgeFiles.length` or `userKtFiles.length`:
+    - Calls `ensureKotlinSerializableStub(req.root)`.
+    - Calls `path.join(cacheDirectory(req.root), `kotlin-types-${digest(req.ownerDir).slice(0, 8)}.j…`.
     - Calls `fs.mkdirSync(path.dirname(outJar), { recursive: true })`.
-    - Awaits `runNativeExecOutcome({ exe: kotlincExe, args: [stubFile, ...bridgeFiles, ...userKtFiles…` (as `res`).
-    - Returns `res` if `res.ok` is missing or false.
-- If `kept`, calls `store(req.memory, kept, true)`.
+    - Awaits `runNativeExecOutcome({ exe: kotlincExe, args: [stubFile, ...bridgeFiles, ...userKtFiles…`.
+    - Returns the response if the response's ok is missing.
+- If the kept exists, calls `store(req.memory, kept, true)`.
 - Returns `{ ok: true, summary: "Kotlin targets pass policy lint and typecheck", detail: "", cacheab…`.
 
 *Source: [kotlin.ts:699–754](../../../../../packages/vibestack/src/targets/kotlin.ts#L699-L754)*
@@ -397,7 +394,7 @@ Returns `/(?:^|\/)(?:test|androidTest)\/.*\.kt$/.test(relPosixPath) || /Test\.kt
 
 *Takes `spec` (`NativeModuleSpec`); returns `string`.*
 
-Sets `specTy` to ``${spec.pascalName}Spec``, sets `byCall` to `", by"` when `spec.senderType`, otherwise `""`, sets `nextState` to `"nextRes.state"` when `spec.hasOutput`, otherwise `"nextRes"`, and returns the result of `[ "package vibestack.gen", "", "import java.io.File", "", "fun main() {", ' val tracePa…`.
+Sets the spec ty to ``${spec.pascalName}Spec``, sets the by call to ", by" when `spec.senderType`, otherwise "", sets the next state to "nextRes.state" when `spec.hasOutput`, otherwise "nextRes", and delegates to `[ "package vibestack.gen", "", "import java.io.File", "", "fun main() {", ' val tracePa…`.
 
 *Source: [kotlin.ts:756–807](../../../../../packages/vibestack/src/targets/kotlin.ts#L756-L807)*
 
@@ -405,18 +402,18 @@ Sets `specTy` to ``${spec.pascalName}Spec``, sets `byCall` to `", by"` when `spe
 
 *Takes `req` (`ReplayRequest`); asynchronously returns `Promise<StageOutcome>`.*
 
-- Calls `findBinaryIn("kotlinc")` (as `kotlincExe`).
-- Calls `findBinaryIn("java")` (as `javaExe`).
-- If `kotlincExe` is missing or false or `javaExe` is missing or false, returns the result of `nativeMissingToolOutcome("Kotlin", "Install kotlinc and Java (JDK 17+) to run Kotlin tr…`.
-- Awaits `prepareNativeReplayContext({ req, langLabel: "Kotlin", cacheTag: "kotlin-replay", bridg…` (as `prep`).
-- Returns `prep.immediate` if `"immediate" in prep`.
-- Calls `path.join(prep.workDir, "ReplayMain.kt")` (as `mainPath`).
-- Calls `path.join(prep.workDir, "replay.jar")` (as `jarPath`).
-- Calls `ensureKotlinSerializableStub(req.root)` (as `stubFile`).
+- Calls `findBinaryIn("kotlinc")`.
+- Calls `findBinaryIn("java")`.
+- If the kotlinc exe is missing or the java exe is missing, delegates to `nativeMissingToolOutcome("Kotlin", "Install kotlinc and Java (JDK 17+) to run Kotlin tr…`.
+- Awaits `prepareNativeReplayContext({ req, langLabel: "Kotlin", cacheTag: "kotlin-replay", bridg…`.
+- Returns the prep's immediate if `"immediate" in prep`.
+- Calls `path.join(prep.workDir, "ReplayMain.kt")`.
+- Calls `path.join(prep.workDir, "replay.jar")`.
+- Calls `ensureKotlinSerializableStub(req.root)`.
 - Calls `writeWhole(mainPath, buildKotlinReplayMain(prep.spec))`.
-- Awaits `runNativeExecOutcome({ exe: kotlincExe, args: [stubFile, prep.bridgeFile, mainPath, "-i…` (as `comp`).
-- Returns `comp` if `comp.ok` is missing or false.
-- Returns the result of `executeNativeReplayBinary({ req, exe: javaExe, args: ["-jar", jarPath], cwd: prep.workD…`.
+- Awaits `runNativeExecOutcome({ exe: kotlincExe, args: [stubFile, prep.bridgeFile, mainPath, "-i…`.
+- Returns the comp if the comp's ok is missing.
+- Delegates to `executeNativeReplayBinary({ req, exe: javaExe, args: ["-jar", jarPath], cwd: prep.workD…`.
 
 *Source: [kotlin.ts:809–850](../../../../../packages/vibestack/src/targets/kotlin.ts#L809-L850)*
 
@@ -424,30 +421,30 @@ Sets `specTy` to ``${spec.pascalName}Spec``, sets `byCall` to `", by"` when `spe
 
 *Takes `req` (`TestRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- If `req.owner.testCommand`, returns the result of `runOwnerCustomTestCommand(req, "Kotlin")`.
-- Calls `KOTLIN_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)))` (as `hasGradleManifest`).
-- Calls `path.join(req.ownerDir, "gen", "test")` (as `genTestsDir`).
-- Sets `genTests` to `fs.existsSync(genTestsDir) ? fs.readdirSync(genTestsDir).filter((f) => f.endsWith("…`.
-- Returns `undefined` if `hasGradleManifest` is missing or false and `genTests.length` is missing or false.
-- Sets `gradleExe` to `findGradleExecutable(req.ownerDir)` when `hasGradleManifest`, otherwise `undefined`.
-- Calls `findBinaryIn("kotlinc")` (as `kotlincExe`).
-- Calls `findBinaryIn("java")` (as `javaExe`).
-- If `gradleExe` is missing or false and `kotlincExe` is missing or false or `javaExe` is missing or false, returns the result of `nativeMissingToolOutcome("Kotlin", "Install Gradle or kotlinc + JDK, or set owner testC…`.
-- Awaits `fingerprintKotlin(req.ownerDir)` (as `fp`).
-- Calls `kotlinInputFingerprint(req.ownerDir, "tests", req.mode)` (as `inputs`).
-- Sets `kept` to `!req.fresh && inputs ? await entry(req.root, "tests", req.dirPrefix, { format: "kot…`.
-- Returns `{ ok: true, summary: "Kotlin tests pass (cached)", detail: "", cacheable: true }` if `kept` and `recall<boolean>(req.memory, kept)`.
-- **If** `gradleExe`:
+- If `req.owner.testCommand`, delegates to `runOwnerCustomTestCommand(req, "Kotlin")`.
+- Calls `KOTLIN_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)))`.
+- Calls `path.join(req.ownerDir, "gen", "test")`.
+- Sets the gen tests to `fs.existsSync(genTestsDir) ? fs.readdirSync(genTestsDir).filter((f) => f.endsWith("…`.
+- Returns nothing (`undefined`) if the has gradle manifest is missing and the gen tests' length is missing.
+- Sets the gradle exe to `findGradleExecutable(req.ownerDir)` when the has gradle manifest exists, otherwise nothing (`undefined`).
+- Calls `findBinaryIn("kotlinc")`.
+- Calls `findBinaryIn("java")`.
+- If the gradle exe is missing and the kotlinc exe is missing or the java exe is missing, delegates to `nativeMissingToolOutcome("Kotlin", "Install Gradle or kotlinc + JDK, or set owner testC…`.
+- Awaits `fingerprintKotlin(req.ownerDir)`.
+- Calls `kotlinInputFingerprint(req.ownerDir, "tests", req.mode)`.
+- Sets the kept to whether the request's fresh is missing and `inputs ? await entry(req.root, "tests", req.dirPrefix, { format: "kot…`.
+- Returns `{ ok: true, summary: "Kotlin tests pass (cached)", detail: "", cacheable: true }` if the kept exists and `recall<boolean>(req.memory, kept)`.
+- When the gradle exe exists:
   - Calls `cleanStaleGradleJunitXml(req.ownerDir)`.
-  - Awaits `runNativeExecOutcome({ exe: gradleExe, args: ["test"], cwd: req.ownerDir, okSummary: "K…` (as `res`).
-  - If `res.ok` and `kept`, calls `store(req.memory, kept, true)`.
-  - Returns `res`.
-- **If** `kotlincExe` and `javaExe` and `genTests.length`:
-  - Calls `ensureKotlinSerializableStub(req.root)` (as `stubFile`).
-  - Calls `path.join(cacheDirectory(req.root), `kotlin-selftests-${digest(req.ownerDir).slice(0, 8…` (as `workDir`).
+  - Awaits `runNativeExecOutcome({ exe: gradleExe, args: ["test"], cwd: req.ownerDir, okSummary: "K…`.
+  - If `res.ok` and the kept exists, calls `store(req.memory, kept, true)`.
+  - Returns the response.
+- When the kotlinc exe exists and the java exe exists and `genTests.length`:
+  - Calls `ensureKotlinSerializableStub(req.root)`.
+  - Calls `path.join(cacheDirectory(req.root), `kotlin-selftests-${digest(req.ownerDir).slice(0, 8…`.
   - Calls `fs.mkdirSync(workDir, { recursive: true })`.
-  - Returns the result of `runNativeSelfTestBatch(genTests, async (testFile): Promise<StageOutcome | undefined> =>…`.
-- Returns the result of `nativeMissingToolOutcome("Kotlin", "Install Gradle or kotlinc + JDK, or set owner testC…`.
+  - Delegates to `runNativeSelfTestBatch(genTests, async (testFile): Promise<StageOutcome | undefined> =>…`.
+- Delegates to `nativeMissingToolOutcome("Kotlin", "Install Gradle or kotlinc + JDK, or set owner testC…`.
 
 *Source: [kotlin.ts:852–923](../../../../../packages/vibestack/src/targets/kotlin.ts#L852-L923)*
 
@@ -455,6 +452,6 @@ Sets `specTy` to ``${spec.pascalName}Spec``, sets `byCall` to `", by"` when `spe
 
 *Returns `TargetBackend`.*
 
-Sets `kotlinTarget` to `{ id: "kotlin", label: "Kotlin", mode: "native-core", extensions: KOTLIN_EXTENSIONS…`.
+Sets the kotlin target to `{ id: "kotlin", label: "Kotlin", mode: "native-core", extensions: KOTLIN_EXTENSIONS…`.
 
 *Source: [kotlin.ts:925–941](../../../../../packages/vibestack/src/targets/kotlin.ts#L925-L941)*

@@ -12,7 +12,7 @@
 
 *Returns `"https://github.com/lalalune/vibestack"`.*
 
-Sets `GITHUB_URL` to `"https://github.com/lalalune/vibestack"`.
+Sets the github URL (`GITHUB_URL`) to "https://github.com/lalalune/vibestack".
 
 *Source: [links.ts:1](../../../../apps/site/src/links.ts#L1)*
 
@@ -20,7 +20,7 @@ Sets `GITHUB_URL` to `"https://github.com/lalalune/vibestack"`.
 
 *Returns `"https://vibestack.fun/SKILL.md"`.*
 
-Sets `SKILL_URL` to `"https://vibestack.fun/SKILL.md"`.
+Sets the skill URL (`SKILL_URL`) to "https://vibestack.fun/SKILL.md".
 
 *Source: [links.ts:2](../../../../apps/site/src/links.ts#L2)*
 
@@ -28,7 +28,7 @@ Sets `SKILL_URL` to `"https://vibestack.fun/SKILL.md"`.
 
 *Returns `"https://x.com/shawmakesmagic"`.*
 
-Sets `SHAW_URL` to `"https://x.com/shawmakesmagic"`.
+Sets the shaw URL (`SHAW_URL`) to "https://x.com/shawmakesmagic".
 
 *Source: [links.ts:3](../../../../apps/site/src/links.ts#L3)*
 
@@ -36,7 +36,7 @@ Sets `SHAW_URL` to `"https://x.com/shawmakesmagic"`.
 
 *Returns `"explainer"`.*
 
-Sets `EXPLAINER_ID` to `"explainer"`.
+Sets the explainer ID (`EXPLAINER_ID`) to "explainer".
 
 *Source: [links.ts:4](../../../../apps/site/src/links.ts#L4)*
 
@@ -44,7 +44,7 @@ Sets `EXPLAINER_ID` to `"explainer"`.
 
 *Returns `"https://vibestack.fun/#explainer"`.*
 
-Sets `EXPLAINER_URL` to ``https://vibestack.fun/#${EXPLAINER_ID}``.
+Sets the explainer URL (`EXPLAINER_URL`) to ``https://vibestack.fun/#${EXPLAINER_ID}``.
 
 *Source: [links.ts:5](../../../../apps/site/src/links.ts#L5)*
 

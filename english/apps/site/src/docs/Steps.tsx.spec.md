@@ -12,7 +12,7 @@
 
 *Accepts props optional `flip` (`boolean`).*
 
-Renders a `<svg>` view.
+Renders a layout.
 
 *Source: [Steps.tsx:10–16](../../../../../apps/site/src/docs/Steps.tsx#L10-L16)*
 
@@ -21,9 +21,9 @@ Renders a `<svg>` view.
 *Accepts props `label` (`string`) and `steps` (`readonly Step[]`).*
 
 - Tracks UI state `at` (initially `0`).
-- Sets `current` to `steps[at]`.
-- Sets `last` to `steps.length - 1`.
-- Returns `null` if `current` is missing or false.
-- Renders a "Previous step" `<figure>` view, composed of `<Button>`, `<Arrow>`, iterating over `steps`.
+- Sets the current to the entry for the at in steps.
+- Sets the last to `steps.length - 1`.
+- Returns nothing (`null`) if the current is missing.
+- Renders a "Previous step" layout, composed of `Button`, `Arrow`, iterating over `steps`.
 
 *Source: [Steps.tsx:18–64](../../../../../apps/site/src/docs/Steps.tsx#L18-L64)*

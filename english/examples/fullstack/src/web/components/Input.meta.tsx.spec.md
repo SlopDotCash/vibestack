@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<InputProps>`.*
 
-Sets `meta` to `{ args: { "aria-label": "New to-do" }, }`.
+Sets the metadata to `{ args: { "aria-label": "New to-do" }, }`.
 
 *Source: [Input.meta.tsx:4–6](../../../../../../examples/fullstack/src/web/components/Input.meta.tsx#L4-L6)*

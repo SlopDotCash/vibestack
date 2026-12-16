@@ -43,7 +43,7 @@ The mark of each kind of change in the manifest (./doc.ts), in the prompt and on
 
 *Returns `{ readonly added: "+"; readonly deleted: "-"; readonly changed: "~"; }`.*
 
-Sets `SIGN` to `{ added: "+", deleted: "-", changed: "~" }`.
+Sets the sign (`SIGN`) to `{ added: "+", deleted: "-", changed: "~" }`.
 
 *Source: [markdown.ts:15](../../../../packages/studio/src/markdown.ts#L15)*
 
@@ -51,7 +51,7 @@ Sets `SIGN` to `{ added: "+", deleted: "-", changed: "~" }`.
 
 *Takes `file` (`string`) and `o` (`Outline`); returns `OutlineNode[]`.*
 
-Returns the result of `o.stories.flatMap((story) => { const parent = nodeId(file, storyKey(story.title)); retu…`.
+Delegates to `o.stories.flatMap((story) => { const parent = nodeId(file, storyKey(story.title)); retu…`.
 
 *Source: [markdown.ts:19–25](../../../../packages/studio/src/markdown.ts#L19-L25)*
 
@@ -61,25 +61,25 @@ How list `a` becomes `b`, by their longest common subsequence: each item kept ("
 
 *Takes `a` (`T[]`) and `b` (`T[]`); returns `{ op: " " | "+" | "-"; item: T; at: string; }[]`.*
 
-- Sets `n` to `a.length`.
-- Sets `m` to `b.length`.
-- Calls `Array.from({ length: n + 1 }, () => new Int32Array(m + 1))` (as `t`).
-- **For let i = n - 1; i >= 0; i--:**
-  - **For let j = m - 1; j >= 0; j--:**
+- Sets the n to the a's length.
+- Sets the m to the b's length.
+- Calls `Array.from({ length: n + 1 }, () => new Int32Array(m + 1))`.
+- For let i = n - 1; i >= 0; i--:
+  - For let j = m - 1; j >= 0; j--:
     - Updates `t[i][j] = a[i] === b[j] ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j],…`.
-- Sets `out` to `[]`.
-- **For let i = 0, j = 0; i < n || j < m; :**
-  - Sets `at` to ``${i}:${j}``.
-  - **If** `i` is below `n` and `j` is below `m` and `a[i]` is `b[j]`:
-    - Appends `{ op: " ", item: a[i], at }` to `out`.
-    - Increments `i`.
-    - Increments `j`.
-  - **Otherwise:**
-    - **If** `i` is below `n` and `j` is at least `m` or `t[i + 1][j]` is at least `t[i][j + 1]`:
-      - Appends `{ op: "-", item: a[i++], at }` to `out`.
-    - **Otherwise:**
-      - Appends `{ op: "+", item: b[j++], at }` to `out`.
-- Returns `out`.
+- Sets the out to an empty list.
+- For let i = 0, j = 0; i < n || j < m; :
+  - Sets the at to ``${i}:${j}``.
+  - When the i is below the n and the j is below the m and the entry for the i in a is the entry for the j in b:
+    - Appends `{ op: " ", item: a[i], at }` to the out.
+    - Increments the i.
+    - Increments the j.
+  - Otherwise:
+    - When the i is below the n and the j is at least the m or `t[i + 1][j]` is at least `t[i][j + 1]`:
+      - Appends `{ op: "-", item: a[i++], at }` to the out.
+    - Otherwise:
+      - Appends `{ op: "+", item: b[j++], at }` to the out.
+- Returns the out.
 
 *Source: [markdown.ts:28–40](../../../../packages/studio/src/markdown.ts#L28-L40)*
 
@@ -89,7 +89,7 @@ Specs in the order the rail lists them: a directory's index.md before the specs 
 
 *Takes `file` (`string`) and optional `specDir` (`string`); returns `string`.*
 
-Sets `rootIndex` to ``${specDir}/index.md``, returns `"/"` if `file` is `rootIndex`, and returns the result of `file.replace(/\/index\.md$/, "/")`.
+Sets the root index to ``${specDir}/index.md``, returns "/" if the file is the root index, and delegates to `file.replace(/\/index\.md$/, "/")`.
 
 *Source: [markdown.ts:43–47](../../../../packages/studio/src/markdown.ts#L43-L47)*
 
@@ -97,7 +97,7 @@ Sets `rootIndex` to ``${specDir}/index.md``, returns `"/"` if `file` is `rootInd
 
 *Takes `a` (`string`), `b` (`string`), and optional `specDir` (`string`); returns `number`.*
 
-Returns the result of `orderKey(a, specDir).localeCompare(orderKey(b, specDir))`.
+Delegates to `orderKey(a, specDir).localeCompare(orderKey(b, specDir))`.
 
 *Source: [markdown.ts:48](../../../../packages/studio/src/markdown.ts#L48)*
 
@@ -107,12 +107,12 @@ The outline of a spec's text. Numbers run from 1 in the order of the text, and e
 
 *Takes `file` (`string`) and `text` (`string`); returns `Outline`.*
 
-- Sets `o` to `{ title: "", body: "", stories: [], counter: 1 }`.
-- Sets `story` to `undefined`.
-- Sets `rule` to `undefined`.
-- Calls `scanSpec(text)` (as `lines`).
+- Sets the o to `{ title: "", body: "", stories: [], counter: 1 }`.
+- Sets the story to nothing (`undefined`).
+- Sets the rule to nothing (`undefined`).
+- Calls `scanSpec(text)`.
 - Calls `lines.forEach(({ text: line, kind }, i) => { const end = i < lines.length - 1 ? "\n" : …`.
-- Returns `o`.
+- Returns the o.
 
 *Source: [markdown.ts:55–78](../../../../packages/studio/src/markdown.ts#L55-L78)*
 
@@ -122,13 +122,13 @@ The text of an outline. `tidy` puts a blank line before every heading and ends t
 
 *Takes `o` (`Outline`) and optional `tidy` (`boolean`); returns `string`.*
 
-- Sets `text` to ``# ${o.title}\n`` when `o.title`, otherwise `""`.
+- Sets the text to ``# ${o.title}\n`` when `o.title`, otherwise "".
 - Updates `text += o.body`.
-- Sets `heading` to `(line: string) => { if (tidy && text && !text.endsWith("\n\n")) text += text.endsWi…`.
-- **For each `s` in `o.stories`:**
+- Sets the heading to `(line: string) => { if (tidy && text && !text.endsWith("\n\n")) text += text.endsWi…`.
+- Walks through each s in the o's stories:
   - Calls `heading(`## ${s.title}\n`)`.
   - Updates `text += s.body`.
-  - **For each `r` in `s.rules`:**
+  - Walks through each r in its rules:
     - Calls `heading(`### ${r.title}\n`)`.
     - Updates `text += r.body`.
 - Returns `tidy ? text.replace(/\n\n+$/, "\n") : text`.
@@ -141,19 +141,19 @@ A rule's body as alternating prose and quint code, trimmed, empty runs dropped.
 
 *Takes `body` (`string`); returns `Item[]`.*
 
-- Sets `items` to `[]`.
-- Sets `inQuint` to `false`.
-- **For each `{ text, kind }` in `scanSpec(body)`:**
-  - **If** `kind` is "open quint":
-    - Appends `{ quint: (inQuint = true), text: "" }` to `items`.
-  - **Otherwise:**
-    - **If** `kind` is "close" and `inQuint`:
-      - Updates `inQuint = false`.
-      - Appends `{ quint: false, text: "" }` to `items`.
-    - **Otherwise:**
-      - If `items.length` is missing or false, appends `{ quint: false, text: "" }` to `items`.
+- Sets the items to an empty list.
+- Sets the in quint to false.
+- For each `{ text, kind }` in `scanSpec(body)`:
+  - When the kind is "open quint":
+    - Appends `{ quint: (inQuint = true), text: "" }` to the items.
+  - Otherwise:
+    - When the kind is "close" and the in quint exists:
+      - Updates the in quint to false.
+      - Appends `{ quint: false, text: "" }` to the items.
+    - Otherwise:
+      - If the items' length is missing, appends `{ quint: false, text: "" }` to the items.
       - Updates `items[items.length - 1].text += text + "\n"`.
-- Returns the result of `items.map((i) => ({ quint: i.quint, text: i.quint ? i.text.replace(/\s+$/, "") : i.text…`.
+- Delegates to `items.map((i) => ({ quint: i.quint, text: i.quint ? i.text.replace(/\s+$/, "") : i.text…`.
 
 *Source: [markdown.ts:100–112](../../../../packages/studio/src/markdown.ts#L100-L112)*
 
@@ -161,7 +161,7 @@ A rule's body as alternating prose and quint code, trimmed, empty runs dropped.
 
 *Takes `code` (`string`); returns `string`.*
 
-Returns the result of `"`".repeat(Math.max(3, ...(code.match(/`{3,}/g) ?? []).map((m) => m.length + 1)))`.
+Delegates to `"`".repeat(Math.max(3, ...(code.match(/`{3,}/g) ?? []).map((m) => m.length + 1)))`.
 
 *Source: [markdown.ts:114](../../../../packages/studio/src/markdown.ts#L114)*
 
@@ -181,6 +181,6 @@ A story's text, or a spec's introduction, from what was typed.
 
 *Takes `text` (`string`); returns `string`.*
 
-Returns `text.trim() ? `\n${text.trim()}\n\n` : "\n"`.
+Returns text.trim() ? `\n${text.trim()}\n\n` : "\n.
 
 *Source: [markdown.ts:122](../../../../packages/studio/src/markdown.ts#L122)*

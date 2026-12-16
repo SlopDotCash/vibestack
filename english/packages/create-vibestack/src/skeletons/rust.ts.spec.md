@@ -12,7 +12,7 @@
 
 *Returns `"[toolchain]\nchannel = \"stable\"\ncomponents = [\"clippy\", \"rustfmt\"]\n"`.*
 
-Sets `RUST_TOOLCHAIN_TOML` to ``[toolchain] channel = "stable" components = ["clippy", "rustfmt"] ``.
+Sets the rust toolchain toml (`RUST_TOOLCHAIN_TOML`) to ``[toolchain] channel = "stable" components = ["clippy", "rustfmt"] ``.
 
 *Source: [rust.ts:10–13](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L10-L13)*
 
@@ -20,7 +20,7 @@ Sets `RUST_TOOLCHAIN_TOML` to ``[toolchain] channel = "stable" components = ["cl
 
 *Returns `"[advisories]\nyanked = \"deny\"\n\n[licenses]\nallow = [\n \"MIT\",\n \"Apache-2.0\",\n \"Apache-2.0 WITH LLVM-exception\",\n \"BSD-2-Clause\",\n \"BSD-3-Clause\",\n \"ISC\",\n \…`.*
 
-Sets `RUST_DENY_TOML` to ``[advisories] yanked = "deny" [licenses] allow = [ "MIT", "Apache-2.0", "Apache-2.0…`.
+Sets the rust deny toml (`RUST_DENY_TOML`) to ``[advisories] yanked = "deny" [licenses] allow = [ "MIT", "Apache-2.0", "Apache-2.0…`.
 
 *Source: [rust.ts:15–37](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L15-L37)*
 
@@ -36,7 +36,7 @@ Returns ``[${prefix}.rust] unsafe_code = "forbid" [${prefix}.clippy] unwrap_used
 
 *Takes `members` (`readonly string[]`) and optional `resolver` (`"2" | "3"`); returns `string`.*
 
-Calls `members.map((member) => JSON.stringify(member)).join(", ")` (as `memberList`), then returns ``[workspace] members = [${memberList}] resolver = "${resolver}" ${buildRustLintsSection("…`.
+Calls `members.map((member) => JSON.stringify(member)).join(", ")`, then returns ``[workspace] members = [${memberList}] resolver = "${resolver}" ${buildRustLintsSection("…`.
 
 *Source: [rust.ts:56–72](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L56-L72)*
 
@@ -76,6 +76,6 @@ Returns ``// spec/counter/index.md, "Story: Count up" use ${packageName}::Counte
 
 *Takes `plan` (`ScaffoldPlan`).*
 
-Calls `toIdent(plan.projectName)` (as `crateName`), sets `genCrateName` to `"vs_spec_gen"`, and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\n`, ".github/wo…`.
+Calls `toIdent(plan.projectName)`, sets the gen crate name to "vs_spec_gen", and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\n`, ".github/wo…`.
 
 *Source: [rust.ts:258–327](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L258-L327)*

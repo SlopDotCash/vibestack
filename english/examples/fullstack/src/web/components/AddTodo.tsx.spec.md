@@ -15,10 +15,10 @@ Adds a to-do with the title typed.
 *Accepts props `client`, `providedTodos`, `id`, and `onEdit`.*
 
 - Tracks UI state `draft` (initially `""`).
-- Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])` (as `todos`).
-- Calls `draft.trim()` (as `title`).
-- Sets `create` to `{ tag: "Create", id, title }`.
-- Calls `opAllowed(todos, create)` (as `allowed`).
-- Renders a "New to-do" `<form>` view, composed of `<Input>`, `<Button>`.
+- Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])`.
+- Calls `draft.trim()`.
+- Sets the create to `{ tag: "Create", id, title }`.
+- Calls `opAllowed(todos, create)`.
+- Renders a "New to-do" layout, composed of `Input`, `Button`.
 
 *Source: [AddTodo.tsx:18–40](../../../../../../examples/fullstack/src/web/components/AddTodo.tsx#L18-L40)*

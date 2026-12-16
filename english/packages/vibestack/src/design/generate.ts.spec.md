@@ -16,7 +16,7 @@ Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).j
 
 *Takes `prefix` (`string`) and `values` (`Record<string, string>`); returns `string[]`.*
 
-Returns the result of `Object.entries(values).map(([name, value]) => `--${prefix}${name}: ${value};`)`.
+Delegates to `Object.entries(values).map(([name, value]) => `--${prefix}${name}: ${value};`)`.
 
 *Source: [generate.ts:5](../../../../../packages/vibestack/src/design/generate.ts#L5)*
 
@@ -26,7 +26,7 @@ Every color the light theme names, in its order; a color the dark theme leaves o
 
 *Takes `tokens` (`Tokens`); returns `string[]`.*
 
-Returns the result of `Object.keys(tokens.color.light)`.
+Delegates to `Object.keys(tokens.color.light)`.
 
 *Source: [generate.ts:7](../../../../../packages/vibestack/src/design/generate.ts#L7)*
 
@@ -44,7 +44,7 @@ A font size, and the line height and letter spacing Tailwind sets with it where 
 
 *Takes `tokens` (`Tokens`); returns `string[]`.*
 
-Returns the result of `Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--…`.
+Delegates to `Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--…`.
 
 *Source: [generate.ts:11–15](../../../../../packages/vibestack/src/design/generate.ts#L11-L15)*
 
@@ -96,7 +96,7 @@ Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css 
 
 *Takes `value` (`string`); returns `string`.*
 
-Returns the result of `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
+Delegates to `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
 *Source: [generate.ts:62](../../../../../packages/vibestack/src/design/generate.ts#L62)*
 
@@ -104,7 +104,7 @@ Returns the result of `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
 *Takes `head` (`string[]`) and `rows` (`string[][]`); returns `string`.*
 
-Returns the result of `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)…`.
+Delegates to `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)…`.
 
 *Source: [generate.ts:63–64](../../../../../packages/vibestack/src/design/generate.ts#L63-L64)*
 
@@ -115,10 +115,10 @@ Returns the result of `[head, head.map(() => "---"), ...rows].map((row) => `| ${
 *Takes `doc` (`string`) and `tokens` (`Tokens`); returns `string`.*
 
 - Sets `[from, to]` to `[doc.indexOf(start), doc.indexOf(end)]`.
-- Throws `Error` (``design.md needs ${start} and ${end}``) if `from` is below `0` or `to` is below `from`.
-- Sets `{ color, motion, ...rest }` to `tokens`.
-- Calls `leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])` (as `flat`).
-- Sets `tables` to `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
+- Throws an error (`design.md needs ${start} and ${end}`) if the from is below 0 or the to is below the from.
+- Sets `{ color, motion, ...rest }` to the tokens.
+- Calls `leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])`.
+- Sets the tables to `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
 - Returns ``${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}``.
 
 *Source: [generate.ts:67–77](../../../../../packages/vibestack/src/design/generate.ts#L67-L77)*
@@ -129,6 +129,6 @@ What `check` reports beyond the token shapes: contrast below AA and a stale desi
 
 *Takes `tokens` (`Tokens`) and `doc` (`string`); returns `string[]`.*
 
-Returns `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens) === doc ? [] : ["design.md: the tok…`.
+Returns whether `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens)` is `doc ? [] : ["design.md: the tok…`.
 
 *Source: [generate.ts:80–83](../../../../../packages/vibestack/src/design/generate.ts#L80-L83)*

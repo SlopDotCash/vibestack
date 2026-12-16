@@ -14,7 +14,7 @@
 
 *Accepts props `box` (`NodeBox`), `stateSpec` (`StateSpec`), `isActive` (`boolean`), `isHighlighted` (`boolean`), and `onSelect` (`(id: StateId) => void`).*
 
-Calls `Boolean(stateSpec.goal)` (as `isGoal`), sets `frameClass` to `"fill-card stroke-primary"` when `isActive` or `isHighlighted`, otherwise `isGoal ? "fill-card stroke…`, and renders a `<g>` view, iterating over `stateSpec.invariantLines`.
+Calls `Boolean(stateSpec.goal)`, sets the frame class to "fill-card stroke-primary" when the is active exists or the is highlighted exists, otherwise `isGoal ? "fill-card stroke…`, and renders a layout, iterating over `stateSpec.invariantLines`.
 
 *Source: [StateCanvas.tsx:76–183](../../../../apps/site/src/StateCanvas.tsx#L76-L183)*
 
@@ -22,7 +22,7 @@ Calls `Boolean(stateSpec.goal)` (as `isGoal`), sets `frameClass` to `"fill-card 
 
 *Accepts props `route` (`EdgeRoute`), `edge` (`TransitionSpec`), `highlighted` (`boolean`), `enabled` (`boolean`), and `onTrigger` (`(id: TransitionId) => void`).*
 
-Calls `Boolean(edge.liveness)` (as `isGoalEdge`), sets `pillBg` to `"fill-accent stroke-primary"` when `highlighted`, otherwise `enabled ? isGoalEdge ? "fill-card stro…`, sets `pillText` to `"fill-primary font-semibold"` when `highlighted`, otherwise `enabled ? isGoalEdge ? "fill-ok font-s…`, and renders a `<g>` view.
+Calls `Boolean(edge.liveness)`, sets the pill bg to "fill-accent stroke-primary" when the highlighted exists, otherwise `enabled ? isGoalEdge ? "fill-card stro…`, sets the pill text to "fill-primary font-semibold" when the highlighted exists, otherwise `enabled ? isGoalEdge ? "fill-ok font-s…`, and renders a layout.
 
 *Source: [StateCanvas.tsx:185–248](../../../../apps/site/src/StateCanvas.tsx#L185-L248)*
 
@@ -30,6 +30,6 @@ Calls `Boolean(edge.liveness)` (as `isGoalEdge`), sets `pillBg` to `"fill-accent
 
 *Accepts props `spec`, `view`, `onSelectState`, and `onTriggerTransition`.*
 
-Calls `useId().replace(/:/g, "")` (as `uid`), calls `useMemo( () => new Set(view.transitions.filter((item) => item.enabled).map((item) => it…` (as `enabledSet`), and renders a "Initial state" `<svg>` view, composed of `<GraphStateNode>`, `<GraphEdgePill>`, iterating over `EDGE_ROUTES` and `spec.stateOrder`.
+Calls `useId().replace(/:/g, "")`, calls `useMemo( () => new Set(view.transitions.filter((item) => item.enabled).map((item) => it…`, and renders a "Initial state" layout, composed of `GraphStateNode`, `GraphEdgePill`, iterating over `EDGE_ROUTES` and `spec.stateOrder`.
 
 *Source: [StateCanvas.tsx:257–384](../../../../apps/site/src/StateCanvas.tsx#L257-L384)*

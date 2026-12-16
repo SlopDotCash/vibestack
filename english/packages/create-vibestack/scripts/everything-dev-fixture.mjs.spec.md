@@ -6,7 +6,7 @@
 
 ### `here`
 
-Calls `path.dirname(fileURLToPath(import.meta.url))` (as `here`).
+Calls `path.dirname(fileURLToPath(import.meta.url))`.
 
 *Source: [everything-dev-fixture.mjs:10](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L10)*
 
@@ -24,7 +24,7 @@ Reads `try { for (const rel of RECORDED) { const file = path.join(shell, rel); i
 
 ### `out`
 
-Calls `path.join(here, "../test/fixtures/everything-dev-shell.json")` (as `out`).
+Calls `path.join(here, "../test/fixtures/everything-dev-shell.json")`.
 
 *Source: [everything-dev-fixture.mjs:37](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L37)*
 

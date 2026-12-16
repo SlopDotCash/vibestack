@@ -6,6 +6,6 @@
 
 ### `Good()`
 
-Renders a `<div>` view.
+Renders a layout, with a link to `#feed`.
 
 *Source: [good.tsx:2–9](../../../../../../../packages/vibestack/src/design/test/fixtures/good.tsx#L2-L9)*

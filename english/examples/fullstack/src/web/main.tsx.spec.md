@@ -19,7 +19,7 @@ Returns `{ failed: true }`.
 
 ### `ErrorBoundary.render()`
 
-If `this.state.failed`, renders a `<main>` view, then returns `this.props.children`.
+If `this.state.failed`, renders a layout, then returns the this's props children.
 
 *Source: [main.tsx:21–30](../../../../../examples/fullstack/src/web/main.tsx#L21-L30)*
 
@@ -27,13 +27,13 @@ If `this.state.failed`, renders a `<main>` view, then returns `this.props.childr
 
 *Returns `string`.*
 
-Calls `crypto.getRandomValues(new Uint32Array(4)).join("-")` (as `name`).
+Calls `crypto.getRandomValues(new Uint32Array(4)).join("-")`.
 
 *Source: [main.tsx:33](../../../../../examples/fullstack/src/web/main.tsx#L33)*
 
 ### `runtime`
 
-Calls `ManagedRuntime.make(browser(location.origin, name))` (as `runtime`).
+Calls `ManagedRuntime.make(browser(location.origin, name))`.
 
 *Source: [main.tsx:34](../../../../../examples/fullstack/src/web/main.tsx#L34)*
 
@@ -41,19 +41,19 @@ Calls `ManagedRuntime.make(browser(location.origin, name))` (as `runtime`).
 
 *Takes `use`.*
 
-Returns the result of `runtime.runFork(Effect.flatMap(Effect.service(Tab), use))`.
+Delegates to `runtime.runFork(Effect.flatMap(Effect.service(Tab), use))`.
 
 *Source: [main.tsx:35](../../../../../examples/fullstack/src/web/main.tsx#L35)*
 
 ### `listening`
 
-Calls `run((tab) => tab.listen())` (as `listening`).
+Calls `run((tab) => tab.listen())`.
 
 *Source: [main.tsx:36](../../../../../examples/fullstack/src/web/main.tsx#L36)*
 
 ### `App()`
 
-Calls `useMachine(runtime)` (as `{ state: client = initial, cause, send }`), calls `useCallback((op: Op) => { run((tab) => tab.enqueue(op)); }, [])` (as `onEdit`), calls `useCallback((online: boolean) => { if (online) run((tab) => tab.goOnline()); else send(…` (as `onOnline`), and renders a UI fragment, composed of `<TodoPage>`.
+Calls `useMachine(runtime)`, calls `useCallback((op: Op) => { run((tab) => tab.enqueue(op)); }, [])`, calls `useCallback((online: boolean) => { if (online) run((tab) => tab.goOnline()); else send(…`, and renders a UI section, composed of `TodoPage`.
 
 *Source: [main.tsx:38–55](../../../../../examples/fullstack/src/web/main.tsx#L38-L55)*
 

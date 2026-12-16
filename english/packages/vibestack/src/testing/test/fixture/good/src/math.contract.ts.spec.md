@@ -8,7 +8,7 @@
 
 *Takes `n` (`number`); returns `number`.*
 
-Returns the result of `Math.min(10, Math.max(0, n))`.
+Delegates to `Math.min(10, Math.max(0, n))`.
 
 *Source: [math.contract.ts:5](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L5)*
 
@@ -16,7 +16,7 @@ Returns the result of `Math.min(10, Math.max(0, n))`.
 
 *Returns `Contract<number, number>`.*
 
-Calls `contract({ input: Schema.Int, run: clamp, deterministic: true, idempotent: true, invari…` (as `clamped`).
+Calls `contract({ input: Schema.Int, run: clamp, deterministic: true, idempotent: true, invari…`.
 
 *Source: [math.contract.ts:6](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L6)*
 
@@ -24,7 +24,7 @@ Calls `contract({ input: Schema.Int, run: clamp, deterministic: true, idempotent
 
 *Returns `Arbitrary.Arbitrary<number>`.*
 
-Runs `Arbitrary.schema(Schema.Int)` through `Arbitrary.map((n) => n * 2)` (as `even`).
+Runs `Arbitrary.schema(Schema.Int)` through `Arbitrary.map((n) => n * 2)`.
 
 *Source: [math.contract.ts:8](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L8)*
 
@@ -32,7 +32,7 @@ Runs `Arbitrary.schema(Schema.Int)` through `Arbitrary.map((n) => n * 2)` (as `e
 
 *Returns `Contract<number, number>`.*
 
-Calls `contract({ input: even, run: (n) => n / 2, inverse: (half) => half * 2 })` (as `halved`).
+Calls `contract({ input: even, run: (n) => n / 2, inverse: (half) => half * 2 })`.
 
 *Source: [math.contract.ts:9](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L9)*
 
@@ -40,6 +40,6 @@ Calls `contract({ input: even, run: (n) => n / 2, inverse: (half) => half * 2 })
 
 *Returns `Contract<number, number>`.*
 
-Calls `contract({ input: Schema.Int, run: clamp })` (as `undeclared`).
+Calls `contract({ input: Schema.Int, run: clamp })`.
 
 *Source: [math.contract.ts:11](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L11)*

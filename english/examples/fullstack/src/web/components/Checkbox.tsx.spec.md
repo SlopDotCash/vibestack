@@ -14,6 +14,6 @@ A yes-or-no choice. Name it with `aria-label`.
 
 *Accepts props `className` and `props`.*
 
-Renders a `<CheckboxPrimitive.Root>` component, composed of `<CheckboxPrimitive.Indicator>`.
+Renders a `CheckboxPrimitive.Root` component, composed of `CheckboxPrimitive.Indicator`.
 
 *Source: [Checkbox.tsx:8–21](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx#L8-L21)*

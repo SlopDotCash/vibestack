@@ -34,7 +34,7 @@
 
 *Takes `raw` (`string`), `fallback` (`string`), and optional `maxLen` (`number`); returns `string`.*
 
-Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9-]+/g, "-") .replace(/-+/g, "-") .replace(…` (as `cleaned`), then returns `cleaned.length > 0 ? cleaned : fallback`.
+Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9-]+/g, "-") .replace(/-+/g, "-") .replace(…`, then returns whether the cleaned's length exceeds `0 ? cleaned : fallback`.
 
 *Source: [alchemy.ts:211–221](../../../../packages/vibestack/src/alchemy.ts#L211-L221)*
 
@@ -42,7 +42,7 @@ Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9-]+/g, "-") .replace(/-+/g, 
 
 *Takes `env` (`Readonly<Record<string, string | undefined>>`); returns `string`.*
 
-Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().username; } catch {…`, then returns the result of `sanitizeSlug(raw, "dev", 20)`.
+Sets the raw to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().username; } catch {…`, then delegates to `sanitizeSlug(raw, "dev", 20)`.
 
 *Source: [alchemy.ts:223–232](../../../../packages/vibestack/src/alchemy.ts#L223-L232)*
 
@@ -50,13 +50,13 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes `cwd` (`string`); returns `string`.*
 
-- Calls `path.resolve(cwd)` (as `dir`).
-- **For ; ; :**
-  - If `fs.existsSync(path.join(dir, ".git"))`, returns the result of `sanitizeSlug(path.basename(dir), "repo", 24)`.
-  - Calls `path.dirname(dir)` (as `parent`).
-  - If `parent` is `dir`, exits the loop.
-  - Updates `dir = parent`.
-- Returns the result of `sanitizeSlug(path.basename(path.resolve(cwd)), "repo", 24)`.
+- Calls `path.resolve(cwd)`.
+- For ; ; :
+  - If `fs.existsSync(path.join(dir, ".git"))`, delegates to `sanitizeSlug(path.basename(dir), "repo", 24)`.
+  - Calls `path.dirname(dir)`.
+  - If the parent is the directory, exits the loop.
+  - Updates the directory to the parent.
+- Delegates to `sanitizeSlug(path.basename(path.resolve(cwd)), "repo", 24)`.
 
 *Source: [alchemy.ts:234–245](../../../../packages/vibestack/src/alchemy.ts#L234-L245)*
 
@@ -64,26 +64,26 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes `raw` (`string`), `defaultUser` (`string`), and `defaultWorktree` (`string`); returns `StageTarget`.*
 
-- Calls `raw.trim().toLowerCase()` (as `trimmed`).
-- Returns `{ kind: "production", stage: "production" }` if `trimmed` is "prod" or `trimmed` is "production".
-- Returns `{ kind: "staging", stage: "staging" }` if `trimmed` is "staging".
-- Calls `/^pr-(\d+)$/.exec(trimmed)` (as `prMatch`).
-- **If** `prMatch`:
-  - Calls `Number(prMatch[1])` (as `pr`).
-  - Returns `{ kind: "preview", stage: `pr-${pr}`, pr }` if `Number.isSafeInteger(pr)` and `pr` exceeds `0`.
-- **If** `trimmed` starts with `"test_"`:
-  - Calls `trimmed.slice("test_".length)` (as `rest`).
-  - Calls `rest.split("_")` (as `[userPart = defaultUser, ...wtParts]`).
-  - Calls `sanitizeSlug(userPart, defaultUser, 20)` (as `user`).
-  - Calls `sanitizeSlug(wtParts.join("_"), defaultWorktree, 24)` (as `worktree`).
+- Calls `raw.trim().toLowerCase()`.
+- Returns `{ kind: "production", stage: "production" }` if the trimmed is "prod" or the trimmed is "production".
+- Returns `{ kind: "staging", stage: "staging" }` if the trimmed is "staging".
+- Calls `/^pr-(\d+)$/.exec(trimmed)`.
+- When the pr match exists:
+  - Parses `prMatch[1]` as a number.
+  - Returns `{ kind: "preview", stage: `pr-${pr}`, pr }` if `Number.isSafeInteger(pr)` and the pr exceeds 0.
+- When the trimmed starts with "test_":
+  - Calls `trimmed.slice("test_".length)`.
+  - Calls `rest.split("_")`.
+  - Calls `sanitizeSlug(userPart, defaultUser, 20)`.
+  - Calls `sanitizeSlug(wtParts.join("_"), defaultWorktree, 24)`.
   - Returns `{ kind: "test", stage: `test_${user}_${worktree}`, user, worktree }`.
-- **If** `trimmed` starts with `"dev_"`:
-  - Calls `trimmed.slice("dev_".length)` (as `rest`).
-  - Calls `rest.split("_")` (as `[userPart = defaultUser, ...wtParts]`).
-  - Calls `sanitizeSlug(userPart, defaultUser, 20)` (as `user`).
-  - Calls `sanitizeSlug(wtParts.join("_"), defaultWorktree, 24)` (as `worktree`).
+- When the trimmed starts with "dev_":
+  - Calls `trimmed.slice("dev_".length)`.
+  - Calls `rest.split("_")`.
+  - Calls `sanitizeSlug(userPart, defaultUser, 20)`.
+  - Calls `sanitizeSlug(wtParts.join("_"), defaultWorktree, 24)`.
   - Returns `{ kind: "dev", stage: `dev_${user}_${worktree}`, user, worktree }`.
-- Calls `sanitizeSlug(trimmed, defaultWorktree, 32)` (as `slug`).
+- Calls `sanitizeSlug(trimmed, defaultWorktree, 32)`.
 - Returns `{ kind: "dev", stage: `dev_${defaultUser}_${slug}`, user: defaultUser, worktree: slug }`.
 
 *Source: [alchemy.ts:247–278](../../../../packages/vibestack/src/alchemy.ts#L247-L278)*
@@ -92,17 +92,17 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes optional `options` (`ResolveStageOptions`); returns `StageTarget`.*
 
-- Sets `env` to `options.env ?? process.env`.
-- Sets `cwd` to `options.cwd ?? process.cwd()`.
-- Calls `resolveUserSlug(env)` (as `user`).
-- Calls `resolveWorktreeSlug(cwd)` (as `worktree`).
-- Sets `explicit` to `options.stage ?? (options.mode === "test" ? env.ALCHEMY_TEST_STAGE : env.ALCHEMY_ST…`.
-- If `explicit` and `explicit.trim().length` exceeds `0`, returns the result of `parseExplicitStage(explicit, user, worktree)`.
-- Returns `{ kind: "test", stage: `test_${user}_${worktree}`, user, worktree }` if `options.mode` is "test".
-- **If** `env.GITHUB_EVENT_NAME` is "pull_request":
-  - Sets `prRaw` to `env.PR_NUMBER ?? env.GITHUB_REF?.match(/^refs\/pull\/(\d+)\//)?.[1]`.
-  - Sets `pr` to `Number(prRaw)` when `prRaw`, otherwise `NaN`.
-  - Returns `{ kind: "preview", stage: `pr-${pr}`, pr }` if `Number.isSafeInteger(pr)` and `pr` exceeds `0`.
+- Sets the environment to `options.env ?? process.env`.
+- Sets the working directory to `options.cwd ?? process.cwd()`.
+- Calls `resolveUserSlug(env)`.
+- Calls `resolveWorktreeSlug(cwd)`.
+- Sets the explicit to whether `options.stage ?? (options.mode` is `"test" ? env.ALCHEMY_TEST_STAGE : env.ALCHEMY_ST…`.
+- If the explicit exists and `explicit.trim().length` exceeds 0, delegates to `parseExplicitStage(explicit, user, worktree)`.
+- Returns `{ kind: "test", stage: `test_${user}_${worktree}`, user, worktree }` if the options' mode is "test".
+- When the environment's github event name is "pull_request":
+  - Sets the pr raw to `env.PR_NUMBER ?? env.GITHUB_REF?.match(/^refs\/pull\/(\d+)\//)?.[1]`.
+  - Sets the pr to `Number(prRaw)` when the pr raw exists, otherwise `NaN`.
+  - Returns `{ kind: "preview", stage: `pr-${pr}`, pr }` if `Number.isSafeInteger(pr)` and the pr exceeds 0.
 - Returns `{ kind: "dev", stage: `dev_${user}_${worktree}`, user, worktree }`.
 
 *Source: [alchemy.ts:280–300](../../../../packages/vibestack/src/alchemy.ts#L280-L300)*
@@ -111,13 +111,13 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes `raw` (`string`); returns `string`.*
 
-- Calls `raw.trim().toLowerCase()` (as `trimmed`).
-- Returns `""` if `trimmed` is missing or false.
-- **Tries the following:**
-  - Sets `parsed` to `new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)`.
-  - Returns the result of `parsed.hostname.replace(/\.+$/, "")`.
-  **On failure:**
-    - Returns the result of `trimmed .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") .replace(/\/.*$/, "") .replace(/:\d+$/…`.
+- Calls `raw.trim().toLowerCase()`.
+- Returns "" if the trimmed is missing.
+- Tries the following:
+  - Sets the parsed to `new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`)`.
+  - Delegates to `parsed.hostname.replace(/\.+$/, "")`.
+  On failure:
+    - Delegates to `trimmed .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "") .replace(/\/.*$/, "") .replace(/:\d+$/…`.
 
 *Source: [alchemy.ts:302–315](../../../../packages/vibestack/src/alchemy.ts#L302-L315)*
 
@@ -125,12 +125,12 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes `candidate` (`string`) and `forbidden` (`ReadonlySet<string>`); returns `boolean`.*
 
-- Returns `true` if `forbidden` already contains `candidate`.
-- **For each `pattern` in `forbidden`:**
-  - **If** `pattern` starts with `"*."`:
-    - Calls `pattern.slice(1)` (as `suffix`).
-    - Returns `true` if `candidate` ends with `suffix` and `candidate.length` exceeds `suffix.length`.
-- Returns `false`.
+- Returns true if the forbidden already contains the candidate.
+- Walks through each pattern in the forbidden:
+  - When the pattern starts with "*.":
+    - Calls `pattern.slice(1)`.
+    - Returns true if the candidate ends with suffix and the candidate's length exceeds the suffix's length.
+- Returns false.
 
 *Source: [alchemy.ts:317–326](../../../../packages/vibestack/src/alchemy.ts#L317-L326)*
 
@@ -138,18 +138,18 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes `target` (`StageTarget`) and `input` (`StageGuardInput`).*
 
-- Sets `violations` to `[]`.
-- **If** `target.kind` is "production":
-  - If `input.allowProduction` is `false` or `input.requireProductionOptIn` and `input.allowProduction` is not `true`, appends `"production deploy requires explicit allowProduction opt-in"` to `violations`.
-- **Otherwise:**
-  - Sets `forbiddenIds` to `new Set((input.productionIds ?? []).map((id) => id.trim()).filter(Boolean))`.
-  - **For each `[name, value]` in `Object.entries(input.resourceIds ?? {})`:**
-    - If `value` and `forbiddenIds.has(value.trim())`, appends ``non-production stage "${target.stage}" references producti…` to `violations`.
-  - Sets `forbiddenDomains` to `new Set((input.productionDomains ?? []).map(normalizeHost).filter(Boolean))`.
-  - **For each `domain` in `input.domains ?? []`:**
-    - Calls `normalizeHost(domain)` (as `normalized`).
-    - If `normalized` and `matchesProductionDomain(normalized, forbiddenDomains)`, appends ``non-production stage "${target.stage}" binds production do…` to `violations`.
-- Throws `StageGuardError` (`target.stage, violations`) if `violations` is non-empty.
+- Sets the violations to an empty list.
+- When the target is a production:
+  - If the input's allow production is false or `input.requireProductionOptIn` and the input's allow production is not true, appends "production deploy requires explicit allowProduction opt-in" to the violations.
+- Otherwise:
+  - Sets the forbidden IDs to `new Set((input.productionIds ?? []).map((id) => id.trim()).filter(Boolean))`.
+  - For each `[name, value]` in `Object.entries(input.resourceIds ?? {})`:
+    - If the value exists and `forbiddenIds.has(value.trim())`, appends ``non-production stage "${target.stage}" references producti…` to the violations.
+  - Sets the forbidden domains to `new Set((input.productionDomains ?? []).map(normalizeHost).filter(Boolean))`.
+  - Walks through each domain in `input.domains ?? []`:
+    - Calls `normalizeHost(domain)`.
+    - If the normalized exists and `matchesProductionDomain(normalized, forbiddenDomains)`, appends ``non-production stage "${target.stage}" binds production do…` to the violations.
+- Throws `StageGuardError` (`target.stage, violations`) if the violations is non-empty.
 
 *Source: [alchemy.ts:328–352](../../../../packages/vibestack/src/alchemy.ts#L328-L352)*
 
@@ -157,7 +157,7 @@ Sets `raw` to `env.USER ?? env.USERNAME ?? (() => { try { return os.userInfo().u
 
 *Takes `a` (`string`) and `b` (`string`); returns `number`.*
 
-Returns `a < b ? -1 : a > b ? 1 : 0`.
+Returns whether `a < b ? -1 : a > b ? 1 : 0`.
 
 *Source: [alchemy.ts:354–356](../../../../packages/vibestack/src/alchemy.ts#L354-L356)*
 
@@ -165,17 +165,16 @@ Returns `a < b ? -1 : a > b ? 1 : 0`.
 
 *Takes `rootDir` (`string`), optional `relDir` (`string`), and optional `out` (`string[]`); returns `string[]`.*
 
-- Sets `current` to `path.join(rootDir, relDir)` when `relDir`, otherwise `rootDir`.
-- Calls `fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => compareCodePoints(a.nam…` (as `entries`).
-- **For each `entry` in `entries`:**
-  - If `entry.name` is ".DS_Store", skips to the next iteration.
-  - Sets `rel` to ``${relDir}/${entry.name}`` when `relDir`, otherwise `entry.name`.
-  - **If** `entry.isDirectory()`:
-    - If `ASSET_SKIP_DIRS` already contains `entry.name`, skips to the next iteration.
-    - Calls `collectAssetFiles(rootDir, rel, out)`.
-  - **Otherwise:**
-    - If `entry.isFile()`, appends `rel` to `out`.
-- Returns `out`.
+- Sets the current to `path.join(rootDir, relDir)` when the direction directory exists, otherwise the root directory.
+- Calls `fs.readdirSync(current, { withFileTypes: true }).sort((a, b) => compareCodePoints(a.nam…`.
+- Walks through each entry in the entries:
+  - When its name is not ".DS_Store":
+    - Sets the direction to ``${relDir}/${entry.name}`` when the direction directory exists, otherwise its name.
+    - When `entry.isDirectory()`:
+      - If `!(ASSET_SKIP_DIRS.has(entry.name))`, calls `collectAssetFiles(rootDir, rel, out)`.
+    - Otherwise:
+      - If `entry.isFile()`, appends the direction to the out.
+- Returns the out.
 
 *Source: [alchemy.ts:358–372](../../../../packages/vibestack/src/alchemy.ts#L358-L372)*
 
@@ -183,26 +182,26 @@ Returns `a < b ? -1 : a > b ? 1 : 0`.
 
 *Takes `dir` (`string`); returns `HashedAssetDirectory`.*
 
-- Calls `path.resolve(dir)` (as `absDir`).
-- Throws `Error` if `!fs.existsSync(absDir)` or `!fs.statSync(absDir).isDirectory()`.
-- Calls `collectAssetFiles(absDir)` (as `files`).
-- Throws `Error` (``Asset directory is empty: ${absDir}``) if `files` is empty.
-- Calls `createHash("sha256")` (as `hasher`).
-- Calls `Buffer.allocUnsafe(ASSET_HASH_CHUNK_BYTES)` (as `chunk`).
-- Sets `totalBytes` to `0`.
-- **For each `rel` in `files`:**
-  - Calls `fs.openSync(path.join(absDir, rel), "r")` (as `fd`).
-  - **Runs with guaranteed cleanup:**
-    - Sets `size` to `fs.fstatSync(fd).size`.
+- Calls `path.resolve(dir)`.
+- Throws an error (`Asset directory does not exist: ${absDir}`) if `!fs.existsSync(absDir)` or `!fs.statSync(absDir).isDirectory()`.
+- Calls `collectAssetFiles(absDir)`.
+- Throws an error (`Asset directory is empty: ${absDir}`) if the files is empty.
+- Calls `createHash("sha256")`.
+- Calls `Buffer.allocUnsafe(ASSET_HASH_CHUNK_BYTES)`.
+- Sets the total bytes to 0.
+- Walks through each direction in the files:
+  - Calls `fs.openSync(path.join(absDir, rel), "r")`.
+  - Runs with guaranteed cleanup:
+    - Sets the size to `fs.fstatSync(fd).size`.
     - Updates `totalBytes += size`.
     - Calls `hasher.update(`${rel}\0${String(size)}\0`)`.
-    - **For ; ; :**
-      - Calls `fs.readSync(fd, chunk, 0, chunk.byteLength, null)` (as `read`).
-      - If `read` is `0`, exits the loop.
+    - For ; ; :
+      - Calls `fs.readSync(fd, chunk, 0, chunk.byteLength, null)`.
+      - If the read is 0, exits the loop.
       - Calls `hasher.update(read === chunk.byteLength ? chunk : chunk.subarray(0, read))`.
     - Calls `hasher.update("\0")`.
-    **Always afterwards:** calls `fs.closeSync(fd)`.
-- Calls `hasher.digest("hex")` (as `hash`).
+    Always afterwards: calls `fs.closeSync(fd)`.
+- Calls `hasher.digest("hex")`.
 - Returns `{ directory: absDir, path: absDir, hash, fileCount: files.length, totalBytes }`.
 
 *Source: [alchemy.ts:374–404](../../../../packages/vibestack/src/alchemy.ts#L374-L404)*
@@ -211,7 +210,7 @@ Returns `a < b ? -1 : a > b ? 1 : 0`.
 
 *Takes `baseUrl` (`string`) and `targetPath` (`string`); returns `string`.*
 
-Returns `targetPath` if `/^https?:\/\//i.test(targetPath)`, sets `normalizedBase` to `baseUrl` when `baseUrl` ends with `"/"`, otherwise ``${baseUrl}/``, sets `normalizedPath` to `targetPath.slice(1)` when `targetPath` starts with `"/"`, otherwise `targetPath`, and returns the result of `new URL(normalizedPath, normalizedBase).toString()`.
+Returns the target path if `/^https?:\/\//i.test(targetPath)`, sets the normalized base to the base URL when the base URL ends with "/", otherwise ``${baseUrl}/``, sets the normalized path to `targetPath.slice(1)` when the target path starts with "/", otherwise the target path, and delegates to `new URL(normalizedPath, normalizedBase).toString()`.
 
 *Source: [alchemy.ts:406–411](../../../../packages/vibestack/src/alchemy.ts#L406-L411)*
 
@@ -219,7 +218,7 @@ Returns `targetPath` if `/^https?:\/\//i.test(targetPath)`, sets `normalizedBase
 
 *Takes `status` (`number`) and `expected` (`number | readonly number[] | undefined`); returns `boolean`.*
 
-Returns `status === 200` if `expected` is missing, then returns `typeof expected === "number" ? status === expected : expected.includes(status)`.
+Returns whether the status is 200 when the expected is missing, otherwise returns whether `typeof expected === "number" ? status === expected : expected.includes(status)`.
 
 *Source: [alchemy.ts:413–416](../../../../packages/vibestack/src/alchemy.ts#L413-L416)*
 
@@ -227,14 +226,14 @@ Returns `status === 200` if `expected` is missing, then returns `typeof expected
 
 *Takes `headers` (`Headers`) and `parsedJson`; returns `string | undefined`.*
 
-- Sets `headerSha` to `headers.get("x-commit-sha") ?? headers.get("x-git-sha")`.
-- If `headerSha` and `headerSha.trim().length` exceeds `0`, returns the result of `headerSha.trim()`.
-- **If** `parsedJson` is an object and `parsedJson` is not null and `!Array.isArray(parsedJson)`:
-  - Sets `record` to `parsedJson`.
-  - **For each `key` in `["commitSha", "commit", "sha"]`:**
-    - Sets `value` to `record[key]`.
-    - If `value` is a string and `value.trim().length` exceeds `0`, returns the result of `value.trim()`.
-- Returns `undefined`.
+- Sets the header sha to `headers.get("x-commit-sha") ?? headers.get("x-git-sha")`.
+- If the header sha exists and `headerSha.trim().length` exceeds 0, delegates to `headerSha.trim()`.
+- When the parsed JSON is an object and the parsed JSON is set and `!Array.isArray(parsedJson)`:
+  - Sets the record to the parsed JSON.
+  - Walks through each key in `["commitSha", "commit", "sha"]`:
+    - Sets the value to the entry for the key in record.
+    - If the value is a string and `value.trim().length` exceeds 0, delegates to `value.trim()`.
+- Returns nothing (`undefined`).
 
 *Source: [alchemy.ts:418–429](../../../../packages/vibestack/src/alchemy.ts#L418-L429)*
 
@@ -243,25 +242,25 @@ Returns `status === 200` if `expected` is missing, then returns `typeof expected
 *Takes `check` (`EndpointCheck`), `status` (`number`), `headers` (`Headers`), `bodyText` (`string`), and `defaultCommitSha` (`string | undefined`); returns `string | undefined`.*
 
 - Returns ``expected HTTP ${String(check.expectedStatus ?? 200)}, got ${String(status)}`` if `!matchesStatus(status, check.expectedStatus)`.
-- **For each `[name, expected]` in `Object.entries(check.expectedHeaders ?? {})`:**
-  - Calls `headers.get(name)` (as `actual`).
-  - Returns ``missing expected header "${name}"`` if `actual` is null.
+- For each `[name, expected]` in `Object.entries(check.expectedHeaders ?? {})`:
+  - Looks up the name in the headers.
+  - Returns ``missing expected header "${name}"`` if the actual is not set.
   - Returns ``header "${name}" value "${actual}" did not match ${String(expected)}`` if `typeof expected === "string" ? !actual.includes(expected) : !expected.test(actual)`.
-- **For each `needle` in `check.bodyIncludes ?? []`:**
+- Walks through each needle in `check.bodyIncludes ?? []`:
   - Returns ``response body did not contain "${needle}"`` if `!bodyText.includes(needle)`.
-- Sets `expectedSha` to `check.expectedCommitSha ?? (check.expectJson ? defaultCommitSha : undefined)`.
-- Sets `parsedJson` to `undefined`.
-- Sets `needsJson` to `check.expectJson !== undefined || (expectedSha !== undefined && headers.get("conten…`.
-- **If** `needsJson`:
-  - Tries to updates `parsedJson = JSON.parse(bodyText) as unknown`; if that fails, returns ``response body is not valid JSON: ${error instanceof Error ? error.message : String(error…`.
-- **If** `check.expectJson`:
-  - Calls `check.expectJson(parsedJson)` (as `verdict`).
-  - Returns `typeof verdict === "string" ? verdict : "JSON predicate returned false"` if `verdict` is not `true`.
-- **If** `expectedSha`:
-  - Calls `extractCommitSha(headers, parsedJson)` (as `actualSha`).
-  - Calls `Boolean( actualSha && (actualSha.startsWith(expectedSha) || (actualSha.length >= 7 && e…` (as `shaMatches`).
-  - Returns ``expected commit SHA "${expectedSha}", got "${actualSha ?? "none"}"`` if `shaMatches` is missing or false.
-- Returns `undefined`.
+- Sets the expected sha to `check.expectedCommitSha ?? (check.expectJson ? defaultCommitSha : undefined)`.
+- Sets the parsed JSON to nothing (`undefined`).
+- Sets the needs JSON to whether the check's expect JSON is present or `(expectedSha` is not `undefined && headers.get("conten…`.
+- When the needs JSON exists:
+  - Tries to updates the parsed JSON to `JSON.parse(bodyText) as unknown`; if that fails, returns ``response body is not valid JSON: ${error instanceof Error ? error.message : String(error…`.
+- When `check.expectJson`:
+  - Calls `check.expectJson(parsedJson)`.
+  - Returns typeof verdict === "string" ? verdict : "JSON predicate returned false if the verdict is not true.
+- When the expected sha exists:
+  - Calls `extractCommitSha(headers, parsedJson)`.
+  - Calls `Boolean( actualSha && (actualSha.startsWith(expectedSha) || (actualSha.length >= 7 && e…`.
+  - Returns ``expected commit SHA "${expectedSha}", got "${actualSha ?? "none"}"`` if the sha matches is missing.
+- Returns nothing (`undefined`).
 
 *Source: [alchemy.ts:431–480](../../../../packages/vibestack/src/alchemy.ts#L431-L480)*
 
@@ -277,20 +276,20 @@ Returns `new Promise((resolve) => { globalThis.setTimeout(resolve, ms); })`.
 
 *Takes `url` (`string`), `check` (`EndpointCheck`), `fetchFn` (`typeof globalThis.fetch`), `timeoutMs` (`number`), and `defaultCommitSha` (`string | undefined`); asynchronously returns `Promise<{ readonly ok: boolean; readonly status: number; readonly retryable: boolean; readonly error?: string; }>`.*
 
-- Sets `method` to `check.method ?? "GET"`.
-- Calls `Math.max(100, check.timeoutMs ?? timeoutMs)` (as `effectiveTimeoutMs`).
-- **Tries the following:**
-  - Awaits `fetchFn(url, { method, headers: check.headers, body: check.body, ...(check.redirect !==…` (as `response`).
-  - Sets `bodyText` to `""`.
-  - **If** `method` is "HEAD":
+- Sets the method to check.method ?? "GET.
+- Calls `Math.max(100, check.timeoutMs ?? timeoutMs)`.
+- Tries the following:
+  - Awaits `fetchFn(url, { method, headers: check.headers, body: check.body, ...(check.redirect !==…`.
+  - Sets the body text to "".
+  - When the method is "HEAD":
     - Awaits `cancelBody(response)`.
-  - **Otherwise:**
-    - Updates `bodyText = await response.text()`.
-  - Calls `validateProbeResponse(check, response.status, response.headers, bodyText, defaultCommit…` (as `mismatch`).
-  - Returns `{ ok: true, status: response.status, retryable: false }` if `mismatch` is missing or false.
-  - Sets `retryable` to `(RETRYABLE_STATUSES.has(response.status) && !matchesStatus(response.status, check.e…`.
+  - Otherwise:
+    - Updates the body text to `await response.text()`.
+  - Calls `validateProbeResponse(check, response.status, response.headers, bodyText, defaultCommit…`.
+  - Returns `{ ok: true, status: response.status, retryable: false }` if the mismatch is missing.
+  - Sets the retryable to whether `(RETRYABLE_STATUSES.has(response.status) && !matchesStatus(response.status, check.e…`.
   - Returns `{ ok: false, status: response.status, retryable, error: mismatch }`.
-  **If `error (error)` occurs:**
+  If `error (error)` occurs:
     - Returns `{ ok: false, status: 0, retryable: true, error: error instanceof Error ? error.message : …`.
 
 *Source: [alchemy.ts:488–525](../../../../packages/vibestack/src/alchemy.ts#L488-L525)*
@@ -299,16 +298,16 @@ Returns `new Promise((resolve) => { globalThis.setTimeout(resolve, ms); })`.
 
 *Takes `baseUrl` (`string`), `endpoints` (`readonly EndpointCheck[]`), and optional `options` (`VerifyDeploymentOptions`); asynchronously returns `Promise<DeploymentReceipt>`.*
 
-- Sets `fetchFn` to `options.fetch ?? globalThis.fetch`.
-- Sets `sleepFn` to `options.sleep ?? defaultSleep`.
-- Calls `Math.max(1, options.maxAttempts ?? 6)` (as `maxAttempts`).
-- Calls `Math.max(0, options.initialDelayMs ?? 500)` (as `initialDelayMs`).
-- Calls `Math.max(initialDelayMs, options.maxDelayMs ?? 8_000)` (as `maxDelayMs`).
-- Calls `Math.max(100, options.timeoutMs ?? 10_000)` (as `timeoutMs`).
-- Runs `endpoints.map(async (check): Promise<EndpointProbeResult> =…` concurrently (as `probes`).
-- Sets `receipt` to `{ ok: probes.every((probe) => probe.ok), baseUrl, verifiedAt: new Date().toISOStrin…`.
-- Throws `DeploymentVerificationError` (`receipt`) if `receipt.ok` is missing or false and `options.throwOnFailure` is not `false`.
-- Returns `receipt`.
+- Sets the fetch function to `options.fetch ?? globalThis.fetch`.
+- Sets the sleep function to `options.sleep ?? defaultSleep`.
+- Calls `Math.max(1, options.maxAttempts ?? 6)`.
+- Calls `Math.max(0, options.initialDelayMs ?? 500)`.
+- Calls `Math.max(initialDelayMs, options.maxDelayMs ?? 8_000)`.
+- Calls `Math.max(100, options.timeoutMs ?? 10_000)`.
+- Runs `endpoints.map(async (check): Promise<EndpointProbeResult> =…` concurrently.
+- Sets the receipt to `{ ok: probes.every((probe) => probe.ok), baseUrl, verifiedAt: new Date().toISOStrin…`.
+- Throws `DeploymentVerificationError` (`receipt`) if the receipt's ok is missing and the options' throw on failure is not false.
+- Returns the receipt.
 
 *Source: [alchemy.ts:527–587](../../../../packages/vibestack/src/alchemy.ts#L527-L587)*
 
@@ -316,7 +315,7 @@ Returns `new Promise((resolve) => { globalThis.setTimeout(resolve, ms); })`.
 
 *Takes `value` (`string | Uint8Array`); returns `string`.*
 
-Returns the result of `createHash("sha256").update(value).digest("hex")`.
+Delegates to `createHash("sha256").update(value).digest("hex")`.
 
 *Source: [alchemy.ts:589–591](../../../../packages/vibestack/src/alchemy.ts#L589-L591)*
 
@@ -324,7 +323,7 @@ Returns the result of `createHash("sha256").update(value).digest("hex")`.
 
 *Takes `key` (`string | Uint8Array`) and `value` (`string`); returns `Buffer`.*
 
-Returns the result of `createHmac("sha256", key).update(value).digest()`.
+Delegates to `createHmac("sha256", key).update(value).digest()`.
 
 *Source: [alchemy.ts:593–595](../../../../packages/vibestack/src/alchemy.ts#L593-L595)*
 
@@ -332,7 +331,7 @@ Returns the result of `createHmac("sha256", key).update(value).digest()`.
 
 *Takes `value` (`string`); returns `string`.*
 
-Returns the result of `encodeURIComponent(value).replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16)…`.
+Delegates to `encodeURIComponent(value).replace(/[!'()*]/g, (ch) => `%${ch.charCodeAt(0).toString(16)…`.
 
 *Source: [alchemy.ts:597–599](../../../../packages/vibestack/src/alchemy.ts#L597-L599)*
 
@@ -340,7 +339,7 @@ Returns the result of `encodeURIComponent(value).replace(/[!'()*]/g, (ch) => `%$
 
 *Takes `bucket` (`string`) and optional `key` (`string`); returns `string`.*
 
-Calls `encodeRfc3986(bucket)` (as `encodedBucket`), returns ``/${encodedBucket}`` if `key` is missing or false, and returns ``/${encodedBucket}/${key.split("/").map(encodeRfc3986).join("/")}``.
+Calls `encodeRfc3986(bucket)`, then returns ``/${encodedBucket}`` when the key is missing, otherwise returns ``/${encodedBucket}/${key.split("/").map(encodeRfc3986).join("/")}``.
 
 *Source: [alchemy.ts:601–605](../../../../packages/vibestack/src/alchemy.ts#L601-L605)*
 
@@ -348,7 +347,7 @@ Calls `encodeRfc3986(bucket)` (as `encodedBucket`), returns ``/${encodedBucket}`
 
 *Takes `params` (`readonly [string, string][]`); returns `string`.*
 
-Returns the result of `params .map(([key, val]): [string, string] => [encodeRfc3986(key), encodeRfc3986(val)])…`.
+Delegates to `params .map(([key, val]): [string, string] => [encodeRfc3986(key), encodeRfc3986(val)])…`.
 
 *Source: [alchemy.ts:607–613](../../../../packages/vibestack/src/alchemy.ts#L607-L613)*
 
@@ -356,7 +355,7 @@ Returns the result of `params .map(([key, val]): [string, string] => [encodeRfc3
 
 *Takes `raw` (`string`); returns `string`.*
 
-Returns the result of `raw.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|(lt|gt|quot|apos|amp));/g, (full, hex?: string…`.
+Delegates to `raw.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|(lt|gt|quot|apos|amp));/g, (full, hex?: string…`.
 
 *Source: [alchemy.ts:615–631](../../../../packages/vibestack/src/alchemy.ts#L615-L631)*
 
@@ -364,12 +363,12 @@ Returns the result of `raw.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|(lt|gt|quot|apos
 
 *Takes `tag` (`string`); returns `RegExp`.*
 
-- Calls `xmlTagPatternCache.get(tag)` (as `pattern`).
-- **If** `pattern` is missing or false:
-  - Updates `pattern = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g")`.
-  - Saves `tag` in `xmlTagPatternCache`.
+- Looks up the tag in the xml tag pattern cache.
+- When the pattern is missing:
+  - Updates the pattern to whether `new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g")`.
+  - Saves the tag in the xml tag pattern cache.
 - Updates `pattern.lastIndex = 0`.
-- Returns `pattern`.
+- Returns the pattern.
 
 *Source: [alchemy.ts:634–642](../../../../packages/vibestack/src/alchemy.ts#L634-L642)*
 
@@ -377,7 +376,7 @@ Returns the result of `raw.replace(/&(?:#x([0-9a-fA-F]+)|#(\d+)|(lt|gt|quot|apos
 
 *Takes `value` (`string`); returns `string`.*
 
-Returns the result of `value .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") .replaceAll(">", "&gt;") .repl…`.
+Delegates to `value .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") .replaceAll(">", "&gt;") .repl…`.
 
 *Source: [alchemy.ts:644–651](../../../../packages/vibestack/src/alchemy.ts#L644-L651)*
 
@@ -385,10 +384,10 @@ Returns the result of `value .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") 
 
 *Takes `xml` (`string`) and `tag` (`string`); returns `string[]`.*
 
-- Sets `matches` to `[]`.
-- **For each `match` in `xml.matchAll(xmlTagPattern(tag))`:**
-  - If `match[1]` is not `undefined`, appends `decodeXmlEntities(match[1])` to `matches`.
-- Returns `matches`.
+- Sets the matches to an empty list.
+- Walks through each match in `xml.matchAll(xmlTagPattern(tag))`:
+  - If `match[1]` is not undefined, appends `decodeXmlEntities(match[1])` to the matches.
+- Returns the matches.
 
 *Source: [alchemy.ts:653–659](../../../../packages/vibestack/src/alchemy.ts#L653-L659)*
 
@@ -396,10 +395,10 @@ Returns the result of `value .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") 
 
 *Takes `xml` (`string`) and `tag` (`string`); returns `string[]`.*
 
-- Sets `blocks` to `[]`.
-- **For each `match` in `xml.matchAll(xmlTagPattern(tag))`:**
-  - If `match[1]` is not `undefined`, appends `match[1]` to `blocks`.
-- Returns `blocks`.
+- Sets the blocks to an empty list.
+- Walks through each match in `xml.matchAll(xmlTagPattern(tag))`:
+  - If `match[1]` is not undefined, appends `match[1]` to the blocks.
+- Returns the blocks.
 
 *Source: [alchemy.ts:661–667](../../../../packages/vibestack/src/alchemy.ts#L661-L667)*
 
@@ -407,18 +406,18 @@ Returns the result of `value .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") 
 
 *Takes `secretAccessKey` (`string`), `dateStamp` (`string`), `region` (`string`), and `service` (`string`); returns `Buffer`.*
 
-- Sets `cacheKey` to ``${dateStamp}\0${region}\0${service}\0${secretAccessKey}``.
-- Calls `sigV4KeyCache.get(cacheKey)` (as `cached`).
-- Returns `cached` if `cached`.
-- Calls `hmacSha256(`AWS4${secretAccessKey}`, dateStamp)` (as `kDate`).
-- Calls `hmacSha256(kDate, region)` (as `kRegion`).
-- Calls `hmacSha256(kRegion, service)` (as `kService`).
-- Calls `hmacSha256(kService, "aws4_request")` (as `kSigning`).
-- **If** `sigV4KeyCache.size` is at least `32`:
-  - Sets `oldest` to `sigV4KeyCache.keys().next().value`.
-  - If `oldest` is present, removes `oldest` from `sigV4KeyCache`.
-- Saves `cacheKey` in `sigV4KeyCache`.
-- Returns `kSigning`.
+- Sets the cache key to ``${dateStamp}\0${region}\0${service}\0${secretAccessKey}``.
+- Looks up the cache key in the sig v4 key cache.
+- Returns the cached if the cached exists.
+- Calls `hmacSha256(`AWS4${secretAccessKey}`, dateStamp)`.
+- Calls `hmacSha256(kDate, region)`.
+- Calls `hmacSha256(kRegion, service)`.
+- Calls `hmacSha256(kService, "aws4_request")`.
+- When the sig v4 key cache's size is at least 32:
+  - Sets the oldest to `sigV4KeyCache.keys().next().value`.
+  - If the oldest is present, removes the oldest from the sig v4 key cache.
+- Saves the cache key in the sig v4 key cache.
+- Returns the k signing.
 
 *Source: [alchemy.ts:670–684](../../../../packages/vibestack/src/alchemy.ts#L670-L684)*
 
@@ -426,7 +425,7 @@ Returns the result of `value .replaceAll("&", "&amp;") .replaceAll("<", "&lt;") 
 
 *Takes `now` (`Date`); returns `{ readonly amzDate: string; readonly dateStamp: string; }`.*
 
-Calls `now.toISOString().replace(/[:-]|\.\d{3}/g, "")` (as `iso`), then returns `{ amzDate: iso, dateStamp: iso.slice(0, 8) }`.
+Calls `now.toISOString().replace(/[:-]|\.\d{3}/g, "")`, then returns `{ amzDate: iso, dateStamp: iso.slice(0, 8) }`.
 
 *Source: [alchemy.ts:686–689](../../../../packages/vibestack/src/alchemy.ts#L686-L689)*
 
@@ -434,20 +433,20 @@ Calls `now.toISOString().replace(/[:-]|\.\d{3}/g, "")` (as `iso`), then returns 
 
 *Takes `options` (`{ readonly method: string; readonly host: string; readonly …`); returns `Record<string, string>`.*
 
-- Calls `formatAmzDate(options.now ?? new Date())` (as `{ amzDate, dateStamp }`).
-- Sets `region` to `"auto"`.
-- Sets `service` to `"s3"`.
-- Sets `allHeaders` to `{ host: options.host, "x-amz-content-sha256": options.payloadHash, "x-amz-date": am…`.
-- **For each `[key, value]` in `Object.entries(options.extraHeaders ?? {})`:**
+- Calls `formatAmzDate(options.now ?? new Date())`.
+- Sets the region to "auto".
+- Sets the service to "s3".
+- Sets the all headers to `{ host: options.host, "x-amz-content-sha256": options.payloadHash, "x-amz-date": am…`.
+- For each `[key, value]` in `Object.entries(options.extraHeaders ?? {})`:
   - Updates `allHeaders[key.toLowerCase()] = value.trim().replace(/[ \t]+/g, " ")`.
-- Calls `Object.keys(allHeaders).sort()` (as `sortedNames`).
-- Calls `sortedNames.map((name) => `${name}:${allHeaders[name]}\n`).join("")` (as `canonicalHeaders`).
-- Calls `sortedNames.join(";")` (as `signedHeaders`).
-- Calls `[ options.method, options.canonicalUri, options.query, canonicalHeaders, signedHeaders,…` (as `canonicalRequest`).
-- Sets `credentialScope` to ``${dateStamp}/${region}/${service}/aws4_request``.
-- Calls `["AWS4-HMAC-SHA256", amzDate, credentialScope, sha256Hex(canonicalRequest)].join("\n")` (as `stringToSign`).
-- Calls `sigV4SigningKey(options.secretAccessKey, dateStamp, region, service)` (as `kSigning`).
-- Calls `createHmac("sha256", kSigning).update(stringToSign).digest("hex")` (as `signature`).
+- Calls `Object.keys(allHeaders).sort()`.
+- Calls `sortedNames.map((name) => `${name}:${allHeaders[name]}\n`).join("")`.
+- Calls `sortedNames.join(";")`.
+- Calls `[ options.method, options.canonicalUri, options.query, canonicalHeaders, signedHeaders,…`.
+- Sets the credential scope to ``${dateStamp}/${region}/${service}/aws4_request``.
+- Calls `["AWS4-HMAC-SHA256", amzDate, credentialScope, sha256Hex(canonicalRequest)].join("\n")`.
+- Calls `sigV4SigningKey(options.secretAccessKey, dateStamp, region, service)`.
+- Calls `createHmac("sha256", kSigning).update(stringToSign).digest("hex")`.
 - Returns `{ ...allHeaders, authorization: `AWS4-HMAC-SHA256 Credential=${options.accessKeyId}/${cre…`.
 
 *Source: [alchemy.ts:691–732](../../../../packages/vibestack/src/alchemy.ts#L691-L732)*
@@ -464,7 +463,7 @@ Calls `now.toISOString().replace(/[:-]|\.\d{3}/g, "")` (as `iso`), then returns 
 
 *Takes `items` (`readonly T[]`), `limit` (`number`), and `work` (`(item: T) => Promise<void>`).*
 
-Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) { const index = next++; await work(items[…`, and runs `Array.from({ length: Math.min(limit, items.length) }, worke…` concurrently.
+Sets the next to 0, sets the worker to `async () => { while (next < items.length) { const index = next++; await work(items[…`, and runs `Array.from({ length: Math.min(limit, items.length) }, worke…` concurrently.
 
 *Source: [alchemy.ts:755–764](../../../../packages/vibestack/src/alchemy.ts#L755-L764)*
 
@@ -474,57 +473,57 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 - **`listKeys(prefix)`** — Returns `(await transport.list(prefix)).keys`.
 - **`listChildren(prefix)`:**
-  - Sets `normalized` to ``${prefix}/`` when `prefix` is non-empty and `prefix` does not end with `"/"`, otherwise `prefix`.
-  - Awaits `transport.list(normalized, "/")` (as `{ children }`).
-  - Returns the result of `children.map((entry) => entry.slice(normalized.length).replace(/\/$/, "")).filter(Boole…`.
+  - Sets the normalized to ``${prefix}/`` when the prefix is non-empty and the prefix does not end with "/", otherwise the prefix.
+  - Awaits `transport.list(normalized, "/")`.
+  - Delegates to `children.map((entry) => entry.slice(normalized.length).replace(/\/$/, "")).filter(Boole…`.
 - **`read(key)`:**
-  - Awaits `transport.sendObject({ method: "GET", key })` (as `response`).
-  - **If** `response.status` is `404`:
+  - Awaits `transport.sendObject({ method: "GET", key })`.
+  - When the response's status is 404:
     - Awaits `cancelBody(response)`.
-    - Returns `undefined`.
-  - **If** `response.ok` is missing or false:
+    - Returns nothing (`undefined`).
+  - When the response's ok is missing:
     - Awaits `cancelBody(response)`.
     - Throws `R2RequestError`.
-  - Awaits `response.text()` (as `text`).
+  - Awaits `response.text()`.
   - Returns `{ text, version: response.headers.get("etag") ?? sha256Hex(text) }`.
 - **`write(key, body, condition)`:**
-  - Sets `headers` to `{ "content-type": "application/json; charset=utf-8" }`.
-  - Calls `Boolean(condition && "ifAbsent" in condition)` (as `isCreateOnly`).
-  - **If** `isCreateOnly`:
+  - Sets the headers to `{ "content-type": "application/json; charset=utf-8" }`.
+  - Calls `Boolean(condition && "ifAbsent" in condition)`.
+  - When the is create only exists:
     - Updates `headers["if-none-match"] = "*"`.
-  - **Otherwise:**
-    - If `condition` and `"ifVersion" in condition`, updates `headers["if-match"] = condition.ifVersion`.
-  - Awaits `transport.sendObject({ method: "PUT", key, body, headers, retryNetworkErrors: !isCreate…` (as `response`).
-  - **If** `condition` and `response.status` is `412` or `response.status` is `409`:
+  - Otherwise:
+    - If the condition exists and `"ifVersion" in condition`, updates `headers["if-match"] = condition.ifVersion`.
+  - Awaits `transport.sendObject({ method: "PUT", key, body, headers, retryNetworkErrors: !isCreate…`.
+  - When the condition exists and the response's status is 412 or the response's status is 409:
     - Awaits `cancelBody(response)`.
-    - Returns `undefined`.
-  - **If** `response.ok` is missing or false:
+    - Returns nothing (`undefined`).
+  - When the response's ok is missing:
     - Awaits `cancelBody(response)`.
     - Throws `R2RequestError`.
   - Awaits `cancelBody(response)`.
   - Returns `response.headers.get("etag") ?? sha256Hex(body)`.
 - **`delete(key, ifVersion)`:**
-  - Sets `headers` to `{ "if-match": ifVersion }` when `ifVersion`, otherwise `undefined`.
-  - Awaits `transport.sendObject({ method: "DELETE", key, headers })` (as `response`).
-  - **If** `response.status` is `404` or `ifVersion` and `response.status` is `412` or `response.status` is `409`:
+  - Sets the headers to `{ "if-match": ifVersion }` when the if version exists, otherwise nothing (`undefined`).
+  - Awaits `transport.sendObject({ method: "DELETE", key, headers })`.
+  - When the response's status is 404 or the if version exists and the response's status is 412 or the response's status is 409:
     - Awaits `cancelBody(response)`.
     - Returns.
-  - **If** `response.ok` is missing or false:
+  - When the response's ok is missing:
     - Awaits `cancelBody(response)`.
     - Throws `R2RequestError`.
   - Awaits `cancelBody(response)`.
 - **`deleteMany(keys)`:**
-  - Returns if `keys.length` is missing or false.
-  - **If** `transport.deleteBatch`:
-    - Sets `chunks` to `[]`.
-    - **For let i = 0; i < keys.length; i += 1000:**
-      - Appends `keys.slice(i, i + 1000)` to `chunks`.
-    - Awaits `transport.deleteBatch(chunks[0]!)` (as `firstHandled`).
-    - **If** `firstHandled` is missing or false:
+  - Returns if the keys' length is missing.
+  - When `transport.deleteBatch`:
+    - Sets the chunks to an empty list.
+    - For let i = 0; i < keys.length; i += 1000:
+      - Appends `keys.slice(i, i + 1000)` to the chunks.
+    - Awaits `transport.deleteBatch(chunks[0]!)`.
+    - When the first handled is missing:
       - Awaits `runWithConcurrency(keys, 10, (key) => this.delete(key))`.
       - Returns.
-    - If `chunks.length` exceeds `1`, awaits `runWithConcurrency(chunks.slice(1), 4, async (chunk) => { const handled = await transpo…`.
-  - **Otherwise:**
+    - If the chunks' length exceeds 1, awaits `runWithConcurrency(chunks.slice(1), 4, async (chunk) => { const handled = await transpo…`.
+  - Otherwise:
     - Awaits `runWithConcurrency(keys, 10, (key) => this.delete(key))`.
 
 *Source: [alchemy.ts:766–840](../../../../packages/vibestack/src/alchemy.ts#L766-L840)*
@@ -533,15 +532,15 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 *Takes `send` (`() => Promise<Response>`), `maxRetries` (`number`), and optional `retryNetworkErrors` (`boolean`); asynchronously returns `Promise<Response>`.*
 
-- Calls `Math.max(1, maxRetries + 1)` (as `attempts`).
-- **For let attempt = 1; ; attempt += 1:**
-  - **Tries the following:**
-    - Awaits `send()` (as `response`).
-    - Returns `response` if `attempt` is at least `attempts` or `R2_RETRYABLE_STATUSES` does not contain `response.status`.
+- Calls `Math.max(1, maxRetries + 1)`.
+- For let attempt = 1; ; attempt += 1:
+  - Tries the following:
+    - Awaits `send()`.
+    - Returns the response if the attempt is at least the attempts or the r2 retryable statuses (`R2_RETRYABLE_STATUSES`) does not contain the response's status.
     - Awaits `cancelBody(response)`.
-    **If `error (error)` occurs:**
-      - Throws `error` if `retryNetworkErrors` is missing or false or `attempt` is at least `attempts`.
-  - Calls `Math.min(2_000, 150 * 2 ** (attempt - 1))` (as `baseDelay`).
+    If `error (error)` occurs:
+      - Throws `error` if the retry network errors is missing or the attempt is at least the attempts.
+  - Calls `Math.min(2_000, 150 * 2 ** (attempt - 1))`.
   - Awaits `defaultSleep(Math.round(baseDelay * (0.75 + Math.random() * 0.5)))`.
 
 *Source: [alchemy.ts:842–859](../../../../packages/vibestack/src/alchemy.ts#L842-L859)*
@@ -550,18 +549,18 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 *Takes `config` (`Extract<R2BucketConfig, { readonly kind: "s3" }>`); returns `R2BucketClient`.*
 
-- Sets `fetchFn` to `config.fetch ?? globalThis.fetch`.
-- Calls `Math.max(100, config.timeoutMs ?? 30_000)` (as `timeoutMs`).
-- Calls `Math.max(0, config.maxRetries ?? 2)` (as `maxRetries`).
-- Sets `endpoint` to `new URL(config.endpoint ?? `https://${config.accountId}.r2.cloudflarestorage.com`)`.
-- Calls `endpoint.pathname.replace(/\/+$/, "")` (as `endpointPrefix`).
+- Sets the fetch function to `config.fetch ?? globalThis.fetch`.
+- Calls `Math.max(100, config.timeoutMs ?? 30_000)`.
+- Calls `Math.max(0, config.maxRetries ?? 2)`.
+- Sets the endpoint to `new URL(config.endpoint ?? `https://${config.accountId}.r2.cloudflarestorage.com`)`.
+- Strips trailing slashes from the endpoint's pathname.
 - Helper **`request(options)`:**
-  - Sets `canonicalUri` to ``${endpointPrefix}${encodeS3Path(config.bucket, options.key)}``.
-  - Sets `queryString` to `canonicalQueryString(options.query)` when `options.query`, otherwise `""`.
-  - Calls `sha256Hex(options.body ?? "")` (as `payloadHash`).
-  - Sets `url` to ``${endpoint.origin}${canonicalUri}${queryString ? `?${queryString}` : ""}``.
-  - Returns the result of `fetchWithR2Retry(() => { const signed = signS3Request({ method: options.method, host: e…`.
-- Returns the result of `buildR2BucketClient({ label: "R2 S3", async list(prefix, delimiter) { const keys: strin…`.
+  - Sets the canonical URI to ``${endpointPrefix}${encodeS3Path(config.bucket, options.key)}``.
+  - Sets the query string to `canonicalQueryString(options.query)` when `options.query`, otherwise "".
+  - Calls `sha256Hex(options.body ?? "")`.
+  - Sets the URL to ``${endpoint.origin}${canonicalUri}${queryString ? `?${queryString}` : ""}``.
+  - Delegates to `fetchWithR2Retry(() => { const signed = signS3Request({ method: options.method, host: e…`.
+- Delegates to `buildR2BucketClient({ label: "R2 S3", async list(prefix, delimiter) { const keys: strin…`.
 
 *Source: [alchemy.ts:861–950](../../../../packages/vibestack/src/alchemy.ts#L861-L950)*
 
@@ -569,14 +568,14 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 *Takes `config` (`Extract<R2BucketConfig, { readonly kind: "api" }>`); returns `R2BucketClient`.*
 
-- Sets `fetchFn` to `config.fetch ?? globalThis.fetch`.
-- Calls `Math.max(100, config.timeoutMs ?? 30_000)` (as `timeoutMs`).
-- Calls `Math.max(0, config.maxRetries ?? 2)` (as `maxRetries`).
-- Calls `(config.baseUrl ?? "https://api.cloudflare.com/client/v4").replace(/\/+$/, "")` (as `baseUrl`).
-- Sets `objectsBase` to ``${baseUrl}/accounts/${encodeURIComponent(config.accountId)}/r2/buckets/${encodeURI…`.
-- Sets `authHeader` to `{ authorization: `Bearer ${config.apiToken}` }`.
-- Sets `encodeKeyPath` to `(key: string) => key.split("/").map(encodeURIComponent).join("/")`.
-- Returns the result of `buildR2BucketClient({ label: "Cloudflare R2 API", async list(prefix, delimiter) { const…`.
+- Sets the fetch function to `config.fetch ?? globalThis.fetch`.
+- Calls `Math.max(100, config.timeoutMs ?? 30_000)`.
+- Calls `Math.max(0, config.maxRetries ?? 2)`.
+- Calls `(config.baseUrl ?? "https://api.cloudflare.com/client/v4").replace(/\/+$/, "")`.
+- Sets the objects base to ``${baseUrl}/accounts/${encodeURIComponent(config.accountId)}/r2/buckets/${encodeURI…`.
+- Sets the authentication header to `{ authorization: `Bearer ${config.apiToken}` }`.
+- Sets the encode key path to `(key: string) => key.split("/").map(encodeURIComponent).join("/")`.
+- Delegates to `buildR2BucketClient({ label: "Cloudflare R2 API", async list(prefix, delimiter) { const…`.
 
 *Source: [alchemy.ts:952–1013](../../../../packages/vibestack/src/alchemy.ts#L952-L1013)*
 
@@ -584,14 +583,14 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 *Takes `config` (`R2BucketConfig`); returns `R2BucketClient`.*
 
-- **Branches on `config.kind`:**
-  **When `"s3"`:**
-    - Returns the result of `createS3R2Client(config)`.
-  **When `"api"`:**
-    - Returns the result of `createApiR2Client(config)`.
-  **Default:**
-    - Sets `_exhaustive` to `config`.
-    - Throws `Error`.
+- Branches on the config's kind:
+  When `"s3"`:
+    - Delegates to `createS3R2Client(config)`.
+  When `"api"`:
+    - Delegates to `createApiR2Client(config)`.
+  Default:
+    - Sets the exhaustive to the config.
+    - Throws an error (`Unsupported R2BucketConfig: ${String(_exhaustive)}`).
 
 *Source: [alchemy.ts:1015–1026](../../../../packages/vibestack/src/alchemy.ts#L1015-L1026)*
 
@@ -599,14 +598,14 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 *Takes `config` (`R2BucketConfig`) and `adapter` (`BucketEffectAdapter<E>`); returns `AlchemyBucketObjects<E>`.*
 
-- Calls `createR2BucketClient(config)` (as `client`).
-- Sets `toError` to `(operation: string, cause: unknown): E => { const status = cause instanceof R2Reque…`.
-- **`listKeys(prefix)`** — Returns the result of `adapter.tryPromise({ try: () => client.listKeys(prefix), catch: (cause) => toError("lis…`.
-- **`listChildren(prefix)`** — Returns the result of `adapter.tryPromise({ try: () => client.listChildren(prefix), catch: (cause) => toError(…`.
-- **`read(key)`** — Returns the result of `adapter.tryPromise({ try: () => client.read(key), catch: (cause) => toError("read", cau…`.
-- **`write(key, body, condition)`** — Returns the result of `adapter.tryPromise({ try: () => client.write(key, body, condition), catch: (cause) => t…`.
-- **`delete(key, ifVersion)`** — Returns the result of `adapter.tryPromise({ try: () => client.delete(key, ifVersion), catch: (cause) => toErro…`.
-- **`deleteMany(keys)`** — Returns the result of `adapter.tryPromise({ try: () => client.deleteMany(keys), catch: (cause) => toError("del…`.
+- Calls `createR2BucketClient(config)`.
+- Sets the to error to `(operation: string, cause: unknown): E => { const status = cause instanceof R2Reque…`.
+- **`listKeys(prefix)`** — Delegates to `adapter.tryPromise({ try: () => client.listKeys(prefix), catch: (cause) => toError("lis…`.
+- **`listChildren(prefix)`** — Delegates to `adapter.tryPromise({ try: () => client.listChildren(prefix), catch: (cause) => toError(…`.
+- **`read(key)`** — Delegates to `adapter.tryPromise({ try: () => client.read(key), catch: (cause) => toError("read", cau…`.
+- **`write(key, body, condition)`** — Delegates to `adapter.tryPromise({ try: () => client.write(key, body, condition), catch: (cause) => t…`.
+- **`delete(key, ifVersion)`** — Delegates to `adapter.tryPromise({ try: () => client.delete(key, ifVersion), catch: (cause) => toErro…`.
+- **`deleteMany(keys)`** — Delegates to `adapter.tryPromise({ try: () => client.deleteMany(keys), catch: (cause) => toError("del…`.
 
 *Source: [alchemy.ts:1028–1050](../../../../packages/vibestack/src/alchemy.ts#L1028-L1050)*
 
@@ -614,7 +613,7 @@ Sets `next` to `0`, sets `worker` to `async () => { while (next < items.length) 
 
 *Returns `typeof HYPERDRIVE_LOOKUP_TYPE_ID`.*
 
-Calls `Symbol.for("alchemy/Cloudflare/Hyperdrive/ConnectionLookup")` (as `HYPERDRIVE_LOOKUP_TYPE_ID`).
+Calls `Symbol.for("alchemy/Cloudflare/Hyperdrive/ConnectionLookup")`.
 
 *Source: [alchemy.ts:1052](../../../../packages/vibestack/src/alchemy.ts#L1052)*
 
@@ -622,13 +621,13 @@ Calls `Symbol.for("alchemy/Cloudflare/Hyperdrive/ConnectionLookup")` (as `HYPERD
 
 *Takes `options` (`HyperdriveRefOptions<TDev, TResult>`); returns `TResult`.*
 
-- Calls `options.id.trim()` (as `id`).
-- Throws `Error` if `id` is missing or false.
-- Calls `options.hyperdriveId.trim()` (as `hyperdriveId`).
-- Throws `Error` if `hyperdriveId` is missing or false.
-- Sets `ref` to `{ [HYPERDRIVE_LOOKUP_TYPE_ID]: true, Type: "Cloudflare.Hyperdrive", LogicalId: id, …`.
-- Throws `Error` if `!options.isConnectionLookup(ref)`.
-- Returns `ref`.
+- Calls `options.id.trim()`.
+- Throws an error ("Hyperdrive reference requires a non-empty id") if the ID is missing.
+- Calls `options.hyperdriveId.trim()`.
+- Throws an error (`Hyperdrive reference "${id}" requires a non-empty hyperdriveId`) if the hyperdrive ID is missing.
+- Sets the reference to `{ [HYPERDRIVE_LOOKUP_TYPE_ID]: true, Type: "Cloudflare.Hyperdrive", LogicalId: id, …`.
+- Throws an error (`Invalid Hyperdrive lookup reference for "${id}"`) if `!options.isConnectionLookup(ref)`.
+- Returns the reference.
 
 *Source: [alchemy.ts:1054–1074](../../../../packages/vibestack/src/alchemy.ts#L1054-L1074)*
 
@@ -636,7 +635,7 @@ Calls `Symbol.for("alchemy/Cloudflare/Hyperdrive/ConnectionLookup")` (as `HYPERD
 
 *Takes `from` (`string | URL | undefined`); returns `(specifier: string) => Promise<any>`.*
 
-Sets `origin` to `from ?? pathToFileURL(path.join(process.cwd(), "package.json"))`, calls `createRequire(origin)` (as `req`), and returns `(specifier: string) => import(pathToFileURL(req.resolve(specifier)).href)`.
+Sets the origin to `from ?? pathToFileURL(path.join(process.cwd(), "package.json"))`, calls `createRequire(origin)`, and returns `(specifier: string) => import(pathToFileURL(req.resolve(specifier)).href)`.
 
 *Source: [alchemy.ts:1076–1080](../../../../packages/vibestack/src/alchemy.ts#L1076-L1080)*
 
@@ -644,21 +643,21 @@ Sets `origin` to `from ?? pathToFileURL(path.join(process.cwd(), "package.json")
 
 *Takes optional `options` (`WorkerOnlyProvidersOptions`); asynchronously returns `Promise<Layer<ROut, never, never>>`.*
 
-- Calls `loadFromOrigin(options.from)` (as `load`).
-- **If** `options.localOnly`:
-  - Runs `load("effect/Layer")` and `load("alchemy/Provider")` and `load("alchemy/Local/ProviderLayer")` and `load("@alchemy.run/cloudflare/Workers/Worker")` and `load("@alchemy.run/cloudflare/Workers/LocalWorkerProvider")` and `load("@alchemy.run/cloudflare/LocalRuntime")` and `load("@alchemy.run/cloudflare/CloudflareEnvironment")` and `load("@alchemy.run/cloudflare/Auth/AuthProvider")` and `load("alchemy/Auth/Credentials")` and `load("alchemy/Auth/Profile")` and `load("alchemy/Random")` and `options.includeCommands ? load("alchemy/Command") : Promise…` concurrently (as `[LayerMod, ProviderMod, ProviderLayerMo…`).
-  - Runs `CfEnvMod.fromProfile()` through `LayerMod.provideMerge(AuthMod.CloudflareAuth) → LayerMod.provideMerge(ProfStoreMod.ProfileStoreLive) → LayerMod.provideMerge(CredsStoreMod.CredentialsStoreLive)` (as `cfEnvLive`).
-  - Runs `LocalWorkerMod.LocalWorkerProvider()` through `LayerMod.provide(LocalRuntimeMod.localRuntimeServices())` (as `localWorkerLayer`).
-  - Calls `ProviderLayerMod.dual(WorkerMod.Worker, { local: () => localWorkerLayer, live: () => La…` (as `dualWorkerProvider`).
+- Calls `loadFromOrigin(options.from)`.
+- When `options.localOnly`:
+  - Runs `load("effect/Layer")` and `load("alchemy/Provider")` and `load("alchemy/Local/ProviderLayer")` and `load("@alchemy.run/cloudflare/Workers/Worker")` and `load("@alchemy.run/cloudflare/Workers/LocalWorkerProvider")` and `load("@alchemy.run/cloudflare/LocalRuntime")` and `load("@alchemy.run/cloudflare/CloudflareEnvironment")` and `load("@alchemy.run/cloudflare/Auth/AuthProvider")` and `load("alchemy/Auth/Credentials")` and `load("alchemy/Auth/Profile")` and `load("alchemy/Random")` and `options.includeCommands ? load("alchemy/Command") : Promise…` concurrently.
+  - Runs `CfEnvMod.fromProfile()` through `LayerMod.provideMerge(AuthMod.CloudflareAuth) → LayerMod.provideMerge(ProfStoreMod.ProfileStoreLive) → LayerMod.provideMerge(CredsStoreMod.CredentialsStoreLive)`.
+  - Runs `LocalWorkerMod.LocalWorkerProvider()` through `LayerMod.provide(LocalRuntimeMod.localRuntimeServices())`.
+  - Calls `ProviderLayerMod.dual(WorkerMod.Worker, { local: () => localWorkerLayer, live: () => La…`.
   - Reads `class CloudflareProviders extends ProviderMod.ProviderCollection()("Cloudflare") {}`.
-  - Runs `LayerMod.effect(CloudflareProviders, ProviderMod.…` through `LayerMod.provide(dualWorkerProvider) → LayerMod.provideMerge(RandomMod.RandomProvider()) → LayerMod.provideMerge(cfEnvLive)` (as `layer`).
-  - If `CommandMod`, updates `layer = layer.pipe(LayerMod.provideMerge(CommandMod.providers()))`.
+  - Runs `LayerMod.effect(CloudflareProviders, ProviderMod.…` through `LayerMod.provide(dualWorkerProvider) → LayerMod.provideMerge(RandomMod.RandomProvider()) → LayerMod.provideMerge(cfEnvLive)`.
+  - If `CommandMod` exists, updates the layer to `layer.pipe(LayerMod.provideMerge(CommandMod.providers()))`.
   - Runs `layer` through `LayerMod.orDie`.
-- Runs `load("effect/Layer")` and `load("alchemy/Provider")` and `load("@alchemy.run/cloudflare/Workers/Worker")` and `load("@alchemy.run/cloudflare/Workers/WorkerProvider")` and `load("@alchemy.run/cloudflare/Credentials")` and `load("@alchemy.run/cloudflare/CloudflareEnvironment")` and `load("@alchemy.run/cloudflare/Access")` and `load("@alchemy.run/cloudflare/Auth/AuthProvider")` and `load("alchemy/Auth/Credentials")` and `load("alchemy/Auth/Profile")` and `load("alchemy/Util/Http1Dispatcher")` and `load("alchemy/Random")` and `options.includeCommands ? load("alchemy/Command") : Promise…` concurrently (as `[ LayerMod, ProviderMod, WorkerMod, Wor…`).
-- Runs `CredentialsMod.fromAuthProvider()` through `LayerMod.provideMerge(CfEnvMod.fromProfile()) → LayerMod.provideMerge(AuthMod.CloudflareAuth) → LayerMod.provideMerge(AccessMod.AccessLive) → LayerMod.provideMerge(ProfStoreMod.ProfileStoreLive) → LayerMod.provideMerge(CredsStoreMod.CredentialsStoreLive) → LayerMod.provideMerge(Http1Mod.Http1FetchHttpClient)` (as `apiLive`).
+- Runs `load("effect/Layer")` and `load("alchemy/Provider")` and `load("@alchemy.run/cloudflare/Workers/Worker")` and `load("@alchemy.run/cloudflare/Workers/WorkerProvider")` and `load("@alchemy.run/cloudflare/Credentials")` and `load("@alchemy.run/cloudflare/CloudflareEnvironment")` and `load("@alchemy.run/cloudflare/Access")` and `load("@alchemy.run/cloudflare/Auth/AuthProvider")` and `load("alchemy/Auth/Credentials")` and `load("alchemy/Auth/Profile")` and `load("alchemy/Util/Http1Dispatcher")` and `load("alchemy/Random")` and `options.includeCommands ? load("alchemy/Command") : Promise…` concurrently.
+- Runs `CredentialsMod.fromAuthProvider()` through `LayerMod.provideMerge(CfEnvMod.fromProfile()) → LayerMod.provideMerge(AuthMod.CloudflareAuth) → LayerMod.provideMerge(AccessMod.AccessLive) → LayerMod.provideMerge(ProfStoreMod.ProfileStoreLive) → LayerMod.provideMerge(CredsStoreMod.CredentialsStoreLive) → LayerMod.provideMerge(Http1Mod.Http1FetchHttpClient)`.
 - Reads `class CloudflareProviders extends ProviderMod.ProviderCollection()("Cloudflare") {}`.
-- Runs `LayerMod.effect(CloudflareProviders, ProviderMod.…` through `LayerMod.provide(WorkerProviderMod.WorkerProvider()) → LayerMod.provideMerge(RandomMod.RandomProvider())` (as `layer`).
-- If `CommandMod`, updates `layer = layer.pipe(LayerMod.provideMerge(CommandMod.providers()))`.
+- Runs `LayerMod.effect(CloudflareProviders, ProviderMod.…` through `LayerMod.provide(WorkerProviderMod.WorkerProvider()) → LayerMod.provideMerge(RandomMod.RandomProvider())`.
+- If `CommandMod` exists, updates the layer to `layer.pipe(LayerMod.provideMerge(CommandMod.providers()))`.
 - Runs `layer` through `LayerMod.provideMerge(apiLive) → LayerMod.orDie`.
 
 *Source: [alchemy.ts:1082–1164](../../../../packages/vibestack/src/alchemy.ts#L1082-L1164)*
@@ -667,21 +666,21 @@ Sets `origin` to `from ?? pathToFileURL(path.join(process.cwd(), "package.json")
 
 *Takes optional `options` (`ResolveAlchemyStateOptions`); asynchronously returns `Promise<Layer<TState, never, never>>`.*
 
-- Sets `env` to `options.env ?? process.env`.
-- Calls `loadFromOrigin(options.from)` (as `load`).
-- **If** `env.ALCHEMY_STATE_STORE` is "cloudflare":
-  - Awaits `load("@alchemy.run/cloudflare/StateStore")` (as `StateStoreMod`).
-  - Returns the result of `StateStoreMod.state({ ...(env.CLOUDFLARE_ACCOUNT_ID ? { accountId: env.CLOUDFLARE_ACCOU…`.
-- Sets `bucket` to `env.R2_STATE_BUCKET`.
-- Sets `accountId` to `env.CLOUDFLARE_ACCOUNT_ID`.
-- Sets `accessKeyId` to `env.R2_STATE_ACCESS_KEY_ID`.
-- Sets `secretAccessKey` to `env.R2_STATE_SECRET_ACCESS_KEY`.
-- **If** `bucket` and `accountId` and `accessKeyId` and `secretAccessKey`:
-  - Runs `load("effect/Effect")` and `load("effect/Layer")` and `load("effect/Scope")` and `load("alchemy/State/BucketState")` and `load("alchemy/State/State")` concurrently (as `[EffectMod, LayerMod, ScopeMod, BucketS…`).
-  - Calls `makeR2BucketObjects( { kind: "s3", accountId, bucket, accessKeyId, secretAccessKey }, {…` (as `objects`).
-  - Returns the result of `LayerMod.effect( StateMod.State, EffectMod.gen(function* () { const context = yield* Ef…`.
-- Awaits `load("alchemy/State/LocalState")` (as `LocalStateMod`).
-- Returns the result of `LocalStateMod.localState()`.
+- Sets the environment to `options.env ?? process.env`.
+- Calls `loadFromOrigin(options.from)`.
+- When the environment's alchemy state store is "cloudflare":
+  - Awaits `load("@alchemy.run/cloudflare/StateStore")`.
+  - Delegates to `StateStoreMod.state({ ...(env.CLOUDFLARE_ACCOUNT_ID ? { accountId: env.CLOUDFLARE_ACCOU…`.
+- Sets the bucket to the environment's r2 state bucket.
+- Sets the account ID to the environment's cloudflare account ID.
+- Sets the access key ID to the environment's r2 state access key ID.
+- Sets the secret access key to the environment's r2 state secret access key.
+- When the bucket exists and the account ID exists and the access key ID exists and the secret access key exists:
+  - Runs `load("effect/Effect")` and `load("effect/Layer")` and `load("effect/Scope")` and `load("alchemy/State/BucketState")` and `load("alchemy/State/State")` concurrently.
+  - Calls `makeR2BucketObjects( { kind: "s3", accountId, bucket, accessKeyId, secretAccessKey }, {…`.
+  - Delegates to `LayerMod.effect( StateMod.State, EffectMod.gen(function* () { const context = yield* Ef…`.
+- Awaits `load("alchemy/State/LocalState")`.
+- Delegates to `LocalStateMod.localState()`.
 
 *Source: [alchemy.ts:1166–1218](../../../../packages/vibestack/src/alchemy.ts#L1166-L1218)*
 
@@ -691,33 +690,33 @@ Read and parse a JSON Request body with a strict byte cap, cancelling the stream
 
 *Takes `request` (`Request`) and optional `maxBytes` (`number`); asynchronously returns `Promise<BoundedJsonResult<T>>`.*
 
-- Calls `Math.max(1, maxBytes)` (as `limit`).
-- Calls `request.headers.get("content-length")` (as `declared`).
-- **If** `declared` is not null:
-  - Calls `Number(declared)` (as `parsedLength`).
-  - **If** `parsedLength` is a finite number and `parsedLength` exceeds `limit`:
+- Calls `Math.max(1, maxBytes)`.
+- Calls `request.headers.get("content-length")`.
+- When the declared is set:
+  - Parses the declared as a number.
+  - When the parsed length is a valid number exceeding the limit:
     - Awaits `request.body?.cancel()`.
     - Returns `{ ok: false, status: 413, error: `Request body exceeds ${limit} bytes` }`.
-- Returns `{ ok: false, status: 400, error: "JSON body is required" }` if `request.body` is missing or false.
-- Sets `decoder` to `new TextDecoder("utf-8", { fatal: true })`.
-- Calls `request.body.getReader()` (as `reader`).
-- Sets `received` to `0`.
-- Sets `text` to `""`.
-- **Tries the following:**
-  - Awaits `reader.read()` (as `step`).
-  - **For !step.done:**
+- Returns `{ ok: false, status: 400, error: "JSON body is required" }` if the request's body is missing.
+- Sets the decoder to `new TextDecoder("utf-8", { fatal: true })`.
+- Calls `request.body.getReader()`.
+- Sets the received to 0.
+- Sets the text to "".
+- Tries the following:
+  - Awaits `reader.read()`.
+  - While the step's done is missing:
     - Updates `received += step.value.byteLength`.
-    - **If** `received` exceeds `limit`:
+    - When the received exceeds the limit:
       - Awaits `reader.cancel()`.
       - Returns `{ ok: false, status: 413, error: `Request body exceeds ${limit} bytes` }`.
     - Updates `text += decoder.decode(step.value, { stream: true })`.
-    - Updates `step = await reader.read()`.
+    - Updates the step to `await reader.read()`.
   - Updates `text += decoder.decode()`.
   - Returns `{ ok: true, value: JSON.parse(text) as T }`.
-  **On failure:**
+  On failure:
     - Awaits `reader.cancel().catch(() => undefined)`.
     - Returns `{ ok: false, status: 400, error: "Invalid JSON body" }`.
-  **Always afterwards:** calls `reader.releaseLock()`.
+  Always afterwards: calls `reader.releaseLock()`.
 
 *Source: [alchemy.ts:1228–1267](../../../../packages/vibestack/src/alchemy.ts#L1228-L1267)*
 
@@ -737,14 +736,14 @@ Constant-time bearer/API token comparison via SHA-256 digests and XOR accumulati
 
 *Takes `provided` (`string`) and `expected` (`string`); asynchronously returns `Promise<boolean>`.*
 
-- Returns `false` if `provided` is missing or false or `expected` is missing or false.
-- Runs `globalThis.crypto.subtle.digest("SHA-256", WORKER_TEXT_ENCO…` and `globalThis.crypto.subtle.digest("SHA-256", WORKER_TEXT_ENCO…` concurrently (as `[left, right]`).
-- Sets `a` to `new Uint8Array(left)`.
-- Sets `b` to `new Uint8Array(right)`.
-- Returns `false` if `a.length` is not `b.length`.
-- Sets `diff` to `0`.
-- **For let i = 0; i < a.length; i++:**
+- Returns false if the provided is missing or the expected is missing.
+- Runs `globalThis.crypto.subtle.digest("SHA-256", WORKER_TEXT_ENCO…` and `globalThis.crypto.subtle.digest("SHA-256", WORKER_TEXT_ENCO…` concurrently.
+- Sets the a to `new Uint8Array(left)`.
+- Sets the b to `new Uint8Array(right)`.
+- Returns false if the a's length is not the b's length.
+- Sets the diff to 0.
+- For let i = 0; i < a.length; i++:
   - Updates `diff |= a[i]! ^ b[i]!`.
-- Returns `diff === 0`.
+- Returns whether the diff is 0.
 
 *Source: [alchemy.ts:1282–1294](../../../../packages/vibestack/src/alchemy.ts#L1282-L1294)*

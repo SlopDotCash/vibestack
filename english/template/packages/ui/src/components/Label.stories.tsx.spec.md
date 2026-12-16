@@ -6,7 +6,7 @@
 
 ### `checked`
 
-Calls `fn()` (as `checked`).
+Calls `fn()`.
 
 *Source: [Label.stories.tsx:8](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L8)*
 
@@ -16,7 +16,7 @@ A label names the control it wraps, which no value of `children` derived from it
 
 *Returns `{ args: { children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`.*
 
-Sets `Default` to `{ args: { children: <><Checkbox onCheckedChange={checked} />Gift wrap</> }, play: a…`.
+Sets `Default` to whether `{ args: { children: <><Checkbox onCheckedChange={checked} />Gift wrap</> }, play: a…`.
 
 *Source: [Label.stories.tsx:11–24](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L11-L24)*
 
@@ -24,6 +24,6 @@ Sets `Default` to `{ args: { children: <><Checkbox onCheckedChange={checked} />G
 
 *Returns `{ args: { htmlFor: string; children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`.*
 
-Sets `WithInput` to `{ args: { htmlFor: "quantity", children: <>Quantity<Input id="quantity" /></> }, pl…`.
+Sets `WithInput` to whether `{ args: { htmlFor: "quantity", children: <>Quantity<Input id="quantity" /></> }, pl…`.
 
 *Source: [Label.stories.tsx:26–34](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L26-L34)*

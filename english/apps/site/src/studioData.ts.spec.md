@@ -36,7 +36,7 @@
 
 *Returns `5`.*
 
-Sets `UNIT_PRICE` to `5`.
+Sets the unit price (`UNIT_PRICE`) to 5.
 
 *Source: [studioData.ts:4](../../../../apps/site/src/studioData.ts#L4)*
 
@@ -44,7 +44,7 @@ Sets `UNIT_PRICE` to `5`.
 
 *Returns `60`.*
 
-Sets `MAX_UNITS` to `60`.
+Sets the maximum units (`MAX_UNITS`) to 60.
 
 *Source: [studioData.ts:5](../../../../apps/site/src/studioData.ts#L5)*
 
@@ -52,7 +52,7 @@ Sets `MAX_UNITS` to `60`.
 
 *Returns `readonly AgentPromptOption[]`.*
 
-Sets `AGENT_PROMPTS` to `[ { id: "new", label: "New Project", suffix: "and create a new project.", prompt: `…`.
+Sets the agent prompts (`AGENT_PROMPTS`) to `[ { id: "new", label: "New Project", suffix: "and create a new project.", prompt: `…`.
 
 *Source: [studioData.ts:151–164](../../../../apps/site/src/studioData.ts#L151-L164)*
 
@@ -60,7 +60,7 @@ Sets `AGENT_PROMPTS` to `[ { id: "new", label: "New Project", suffix: "and creat
 
 *Returns `readonly AgentLauncher[]`.*
 
-Sets `AGENT_LAUNCHERS` to `[ { id: "chatgpt", label: "ChatGPT (Codex)", external: false, buildUrl: (prompt) =>…`.
+Sets the agent launchers (`AGENT_LAUNCHERS`) to `[ { id: "chatgpt", label: "ChatGPT (Codex)", external: false, buildUrl: (prompt) =>…`.
 
 *Source: [studioData.ts:166–198](../../../../apps/site/src/studioData.ts#L166-L198)*
 
@@ -68,7 +68,7 @@ Sets `AGENT_LAUNCHERS` to `[ { id: "chatgpt", label: "ChatGPT (Codex)", external
 
 *Returns `readonly ["Edit", "Publish", "Sync", "Check", "Sign off"]`.*
 
-Sets `PIPELINE_STEPS` to `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
+Sets the pipeline steps (`PIPELINE_STEPS`) to `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
 
 *Source: [studioData.ts:200](../../../../apps/site/src/studioData.ts#L200)*
 
@@ -76,7 +76,7 @@ Sets `PIPELINE_STEPS` to `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
 
 *Returns `readonly ["model", "replay", "proof", "tests"]`.*
 
-Sets `CHECK_STAGES` to `["model", "replay", "proof", "tests"]`.
+Sets the check stages (`CHECK_STAGES`) to `["model", "replay", "proof", "tests"]`.
 
 *Source: [studioData.ts:201](../../../../apps/site/src/studioData.ts#L201)*
 
@@ -92,7 +92,7 @@ Returns `{ id, title: STORY_TITLES[id], rules }`.
 
 *Takes `id` (`RuleId`), `storyId` (`StoryId`), `heading` (`string`), and `shown` (`Pick<RuleSpec, "states" | "transitions" | "check">`); returns `RuleSpec`.*
 
-Sets `extracted` to `ORDER_QUINT_RULES[id]`, throws `Error` (``Missing extracted Quint rule "${id}"``) if `extracted` is missing or false, and returns `{ id, storyId, kind: extracted.kind, heading, quint: extracted.quint, ...shown }`.
+Sets the extracted to the entry for the ID in ORDER_QUINT_RULES, throws an error (`Missing extracted Quint rule "${id}"`) if the extracted is missing, and returns `{ id, storyId, kind: extracted.kind, heading, quint: extracted.quint, ...shown }`.
 
 *Source: [studioData.ts:213–217](../../../../apps/site/src/studioData.ts#L213-L217)*
 
@@ -100,7 +100,7 @@ Sets `extracted` to `ORDER_QUINT_RULES[id]`, throws `Error` (``Missing extracted
 
 *Returns `SpecRegistry`.*
 
-Sets `ORDER_SPEC` to `{ projectName: "order", specFile: "spec/index.md", genFile: "gen/index.ts", stateTy…`.
+Sets the order spec (`ORDER_SPEC`) to `{ projectName: "order", specFile: "spec/index.md", genFile: "gen/index.ts", stateTy…`.
 
 *Source: [studioData.ts:228–431](../../../../apps/site/src/studioData.ts#L228-L431)*
 
@@ -116,7 +116,7 @@ Returns `{ snapshot: spec.initial, focus: { kind: "none" }, density: "prose", in
 
 *Takes `spec` (`SpecRegistry`), `cursor` (`StudioCursor`), and `id` (`TransitionId`); returns `StudioCursor`.*
 
-Sets `transition` to `spec.transitions[id]`, returns `{ ...cursor, focus: { kind: "transition", transitionId: id } }` if `!transition.canFire(cursor.snapshot)`, and returns `{ ...cursor, snapshot: transition.apply(cursor.snapshot), focus: { kind: "transition", tr…`.
+Sets the transition to `spec.transitions[id]`, then returns `{ ...cursor, focus: { kind: "transition", transitionId: id } }` when `!transition.canFire(cursor.snapshot)`, otherwise returns `{ ...cursor, snapshot: transition.apply(cursor.snapshot), focus: { kind: "transition", tr…`.
 
 *Source: [studioData.ts:442–452](../../../../apps/site/src/studioData.ts#L442-L452)*
 
@@ -140,10 +140,10 @@ Returns ``${cents}¢``.
 
 *Takes `spec` (`SpecRegistry`), `controlId` (`ControlId`), and `snapshot` (`ModelSnapshot`); returns `TransitionSpec`.*
 
-- Sets `control` to `spec.controls[controlId]`.
-- **For each `tid` in `control.transitions`:**
-  - Sets `candidate` to `spec.transitions[tid]`.
-  - Returns `candidate` if `candidate.canFire(snapshot)`.
+- Sets the control to `spec.controls[controlId]`.
+- Walks through each tid in the control's transitions:
+  - Sets the candidate to `spec.transitions[tid]`.
+  - Returns the candidate if `candidate.canFire(snapshot)`.
 - Returns `spec.transitions[control.transitions[0]]`.
 
 *Source: [studioData.ts:466–477](../../../../apps/site/src/studioData.ts#L466-L477)*
@@ -152,67 +152,67 @@ Returns ``${cents}¢``.
 
 *Takes `spec` (`SpecRegistry`) and `cursor` (`StudioCursor`); returns `StudioProjection`.*
 
-- Sets `{ snapshot, focus }` to `cursor`.
-- Sets `highlightedStates` to `new Set<StateId>()`.
-- Sets `highlightedTransitions` to `new Set<TransitionId>()`.
-- Sets `highlightedControls` to `new Set<ControlId>()`.
-- Sets `highlightedRules` to `new Set<RuleId>()`.
-- Sets `highlightedPart` to `null`.
-- **Branches on `focus.kind`:**
-  **When `"none"`:**
-  **When `"state"`:**
-    - Sets `state` to `spec.states[focus.stateId]`.
-    - Calls `highlightedStates.add(state.id)`.
-    - **For each `r` in `state.rules`:**
-      - Calls `highlightedRules.add(r)`.
-    - **For each `tid` in `spec.transitionOrder`:**
-      - Sets `t` to `spec.transitions[tid]`.
-      - **If** `t.from` is `state.id` or `t.to` is `state.id`:
-        - Calls `highlightedTransitions.add(t.id)`.
-        - Calls `highlightedControls.add(t.controlId)`.
+- Sets `{ snapshot, focus }` to the cursor.
+- Sets the highlighted states to whether `new Set<StateId>()`.
+- Sets the highlighted transitions to whether `new Set<TransitionId>()`.
+- Sets the highlighted controls to whether `new Set<ControlId>()`.
+- Sets the highlighted rules to whether `new Set<RuleId>()`.
+- Sets the highlighted part to nothing (`null`).
+- Branches on the focus' kind:
+  When `"none"`:
+  When `"state"`:
+    - Sets the state to `spec.states[focus.stateId]`.
+    - Adds the state's ID to the highlighted states.
+    - Walks through each r in the state's rules:
+      - Adds the r to the highlighted rules.
+    - Walks through each tid in the spec's transition order:
+      - Sets the t to `spec.transitions[tid]`.
+      - When the t's from is the state's ID or the t's to is the state's ID:
+        - Adds the t's ID to the highlighted transitions.
+        - Adds the t's control ID to the highlighted controls.
     - Exits the loop.
-  **When `"transition"`:**
-    - Sets `t` to `spec.transitions[focus.transitionId]`.
-    - Calls `highlightedTransitions.add(t.id)`.
-    - Calls `highlightedStates.add(t.from)`.
-    - Calls `highlightedStates.add(t.to)`.
-    - Calls `highlightedControls.add(t.controlId)`.
-    - Calls `highlightedRules.add(t.ruleId)`.
+  When `"transition"`:
+    - Sets the t to `spec.transitions[focus.transitionId]`.
+    - Adds the t's ID to the highlighted transitions.
+    - Adds the t's from to the highlighted states.
+    - Adds the t's to to the highlighted states.
+    - Adds the t's control ID to the highlighted controls.
+    - Adds the t's rule ID to the highlighted rules.
     - Exits the loop.
-  **When `"part"`:**
-    - Updates `highlightedPart = focus.partId`.
-    - Sets `part` to `spec.parts[focus.partId]`.
-    - **For each `tid` in `part.transitions`:**
-      - Sets `t` to `spec.transitions[tid]`.
-      - Calls `highlightedTransitions.add(tid)`.
-      - Calls `highlightedControls.add(t.controlId)`.
-      - Calls `highlightedRules.add(t.ruleId)`.
+  When `"part"`:
+    - Updates the highlighted part to the focus' part ID.
+    - Sets the part to `spec.parts[focus.partId]`.
+    - Walks through each tid in the part's transitions:
+      - Sets the t to `spec.transitions[tid]`.
+      - Adds the tid to the highlighted transitions.
+      - Adds the t's control ID to the highlighted controls.
+      - Adds the t's rule ID to the highlighted rules.
     - Exits the loop.
-  **When `"control"`:**
-    - Calls `highlightedControls.add(focus.controlId)`.
-    - Sets `control` to `spec.controls[focus.controlId]`.
-    - **For each `tid` in `control.transitions`:**
-      - Sets `t` to `spec.transitions[tid]`.
-      - Calls `highlightedTransitions.add(tid)`.
-      - Calls `highlightedStates.add(t.from)`.
-      - Calls `highlightedStates.add(t.to)`.
-      - Calls `highlightedRules.add(t.ruleId)`.
+  When `"control"`:
+    - Adds the focus' control ID to the highlighted controls.
+    - Sets the control to `spec.controls[focus.controlId]`.
+    - Walks through each tid in the control's transitions:
+      - Sets the t to `spec.transitions[tid]`.
+      - Adds the tid to the highlighted transitions.
+      - Adds the t's from to the highlighted states.
+      - Adds the t's to to the highlighted states.
+      - Adds the t's rule ID to the highlighted rules.
     - Exits the loop.
-  **When `"rule"`:**
-    - Sets `rule` to `spec.rules[focus.ruleId]`.
-    - Calls `highlightedRules.add(rule.id)`.
-    - **For each `s` in `rule.states`:**
-      - Calls `highlightedStates.add(s)`.
-    - **For each `tid` in `rule.transitions`:**
-      - Calls `highlightedTransitions.add(tid)`.
-      - Calls `highlightedControls.add(spec.transitions[tid].controlId)`.
+  When `"rule"`:
+    - Sets the rule to `spec.rules[focus.ruleId]`.
+    - Adds the rule's ID to the highlighted rules.
+    - Walks through each s in the rule's states:
+      - Adds the s to the highlighted states.
+    - Walks through each tid in the rule's transitions:
+      - Adds the tid to the highlighted transitions.
+      - Adds `spec.transitions[tid].controlId` to the highlighted controls.
     - Exits the loop.
-  **Default:**
-    - Sets `_exhaustive` to `focus`.
-- Calls `spec.transitionOrder.map((tid) => { const t = spec.transitions[tid]; return { spec: t, …` (as `transitions`).
-- Calls `spec.ruleOrder.flatMap((rid) => { const rule = spec.rules[rid]; return rule.check ? [{ …` (as `invariants`).
-- Sets `paidRatio` to `Math.round((snapshot.paid / snapshot.due) * 100)` when `snapshot.due` exceeds `0`, otherwise `0`.
-- Sets `isInitial` to `snapshot.status === spec.initial.status && snapshot.units === spec.initial.units &&…`.
+  Default:
+    - Sets the exhaustive to the focus.
+- Calls `spec.transitionOrder.map((tid) => { const t = spec.transitions[tid]; return { spec: t, …`.
+- Calls `spec.ruleOrder.flatMap((rid) => { const rule = spec.rules[rid]; return rule.check ? [{ …`.
+- Sets the paid ratio to `Math.round((snapshot.paid / snapshot.due) * 100)` when the snapshot's due exceeds 0, otherwise 0.
+- Sets the is initial to whether the snapshot's status is the spec's initial status and the snapshot's units is the spec's initial units and `…`.
 - Returns `{ activeState: snapshot.status, paidRatio, highlightedStates, highlightedTransitions, hig…`.
 
 *Source: [studioData.ts:479–580](../../../../apps/site/src/studioData.ts#L479-L580)*

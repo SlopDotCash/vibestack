@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<SyncStatusProps>`.*
 
-Sets `meta` to `{ examples: { Offline: { client: offline } }, }`.
+Sets the metadata to `{ examples: { Offline: { client: offline } }, }`.
 
 *Source: [SyncStatus.meta.tsx:5–7](../../../../../../examples/fullstack/src/web/components/SyncStatus.meta.tsx#L5-L7)*

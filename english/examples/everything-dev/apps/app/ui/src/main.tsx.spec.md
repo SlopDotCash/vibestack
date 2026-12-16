@@ -8,7 +8,7 @@
 
 *Returns `HTMLElement | null`.*
 
-Calls `document.getElementById("root")` (as `container`).
+Calls `document.getElementById("root")`.
 
 *Source: [main.tsx:7](../../../../../../../examples/everything-dev/apps/app/ui/src/main.tsx#L7)*
 

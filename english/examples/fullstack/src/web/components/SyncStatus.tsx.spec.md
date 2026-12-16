@@ -14,6 +14,6 @@ The tab's connection, a dot that is filled while online and switches it, beside 
 
 *Accepts props `client` and `onOnline`.*
 
-Sets `{ online, refusals }` to `client`, sets `toggle` to `{ type: "button", title: online ? "Online" : "Offline", "aria-label": "Online", "ar…`, and renders a `<div>` view, with conditional content.
+Sets `{ online, refusals }` to the client, sets the toggle to `{ type: "button", title: online ? "Online" : "Offline", "aria-label": "Online", "ar…`, and renders a layout, with conditional content.
 
 *Source: [SyncStatus.tsx:15–44](../../../../../../examples/fullstack/src/web/components/SyncStatus.tsx#L15-L44)*

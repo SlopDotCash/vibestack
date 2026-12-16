@@ -21,7 +21,7 @@ Returns `[ path.join(os.homedir(), ".cargo", "bin"), path.join(os.homedir(), ".l
 
 *Takes `name` (`string`); returns `string | undefined`.*
 
-Returns the result of `findBinaryIn(name, cargoExtraDirs())`.
+Delegates to `findBinaryIn(name, cargoExtraDirs())`.
 
 *Source: [solana.ts:74–76](../../../../../packages/vibestack/src/targets/solana.ts#L74-L76)*
 
@@ -29,7 +29,7 @@ Returns the result of `findBinaryIn(name, cargoExtraDirs())`.
 
 *Takes `name` (`string`); returns `boolean`.*
 
-Returns `name.endsWith(".rs") || name === "Anchor.toml" || name === "Cargo.toml" || name === "Carg…`.
+Returns whether the name ends with ".rs" or the name is "Anchor.toml" or the name is "Cargo.toml" or the name is `"Carg…`.
 
 *Source: [solana.ts:78–84](../../../../../packages/vibestack/src/targets/solana.ts#L78-L84)*
 
@@ -37,7 +37,7 @@ Returns `name.endsWith(".rs") || name === "Anchor.toml" || name === "Cargo.toml"
 
 *Takes `dir` (`string`); returns `string[]`.*
 
-Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
+Delegates to `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Source: [solana.ts:86–88](../../../../../packages/vibestack/src/targets/solana.ts#L86-L88)*
 
@@ -45,21 +45,21 @@ Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Takes `ownerDir` (`string`); returns `string[]`.*
 
-- Sets `found` to `[]`.
-- Calls `path.join(ownerDir, "codama.json")` (as `codamaCfg`).
-- **If** `fs.existsSync(codamaCfg)`:
-  - **Tries the following:**
-    - Calls `JSON.parse(fs.readFileSync(codamaCfg, "utf8"))` (as `parsed`).
-    - **If** `parsed.idl` is a string:
-      - Calls `path.resolve(ownerDir, parsed.idl)` (as `resolved`).
-      - If `fs.existsSync(resolved)`, appends `resolved` to `found`.
-    **On failure:** handles it with ``.
-- Calls `path.join(ownerDir, "target", "idl")` (as `targetIdlDir`).
-- **If** `fs.existsSync(targetIdlDir)`:
-  - **For each `item` in `fs.readdirSync(targetIdlDir).sort()`:**
-    - If `item` ends with `".json"`, appends `path.join(targetIdlDir, item)` to `found`.
-- Calls `path.join(ownerDir, "idl.json")` (as `rootIdl`).
-- If `fs.existsSync(rootIdl)`, appends `rootIdl` to `found`.
+- Sets the found to an empty list.
+- Calls `path.join(ownerDir, "codama.json")`.
+- When `fs.existsSync(codamaCfg)`:
+  - Tries the following:
+    - Calls `JSON.parse(fs.readFileSync(codamaCfg, "utf8"))`.
+    - When the parsed's idl is a string:
+      - Calls `path.resolve(ownerDir, parsed.idl)`.
+      - If `fs.existsSync(resolved)`, appends the resolved to the found.
+    On failure: handles it with ``.
+- Calls `path.join(ownerDir, "target", "idl")`.
+- When `fs.existsSync(targetIdlDir)`:
+  - Walks through each item in `fs.readdirSync(targetIdlDir).sort()`:
+    - If the item ends with ".json", appends `path.join(targetIdlDir, item)` to the found.
+- Calls `path.join(ownerDir, "idl.json")`.
+- If `fs.existsSync(rootIdl)`, appends the root idl to the found.
 - Returns `[...new Set(found)]`.
 
 *Source: [solana.ts:90–113](../../../../../packages/vibestack/src/targets/solana.ts#L90-L113)*
@@ -68,22 +68,22 @@ Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Takes `ownerDir` (`string`); returns `string[]`.*
 
-- Calls `path.join(ownerDir, "codama.json")` (as `codamaCfg`).
-- Returns `[]` if `!fs.existsSync(codamaCfg)`.
-- Sets `parsed` to `undefined`.
-- Tries to updates `parsed = JSON.parse(fs.readFileSync(codamaCfg, "utf8")) as Record<st…`; if that fails, returns `[]`.
-- Sets `found` to `[]`.
-- If `parsed.sdkDir` is a string and `parsed.sdkDir.trim()`, appends `path.resolve(ownerDir, parsed.sdkDir.trim())` to `found`.
-- Sets `scripts` to `parsed.scripts`.
-- **If** `scripts` and `scripts` is an object and `!Array.isArray(scripts)`:
-  - **For each `entryCfg` in `Object.values(scripts as Record<string, unknown>)`:**
-    - If `entryCfg` is missing or false or `entryCfg` is not an object or `Array.isArray(entryCfg)`, skips to the next iteration.
-    - Sets `args` to `(entryCfg as { args?: unknown }).args`.
-    - If `!Array.isArray(args)`, skips to the next iteration.
-    - **For each `arg` in `args`:**
-      - If `arg` is not a string or `!arg.trim()`, skips to the next iteration.
-      - Calls `path.resolve(ownerDir, arg.trim())` (as `resolved`).
-      - If `fs.existsSync(resolved)` and `readRecordedSdkHash(resolved)` is not `undefined`, appends `resolved` to `found`.
+- Calls `path.join(ownerDir, "codama.json")`.
+- Returns an empty list if `!fs.existsSync(codamaCfg)`.
+- Sets the parsed to nothing (`undefined`).
+- Tries to updates the parsed to whether `JSON.parse(fs.readFileSync(codamaCfg, "utf8")) as Record` is below `st…`; if that fails, returns an empty list.
+- Sets the found to an empty list.
+- If the parsed's sdk directory is a string and `parsed.sdkDir.trim()`, appends `path.resolve(ownerDir, parsed.sdkDir.trim())` to the found.
+- Sets the scripts to the parsed's scripts.
+- When the scripts exists and the scripts is an object and `!Array.isArray(scripts)`:
+  - Walks through each entry config in `Object.values(scripts as Record<string, unknown>)`:
+    - When the entry config exists or the entry config is not an object or `Array.isArray(entryCfg)`:
+      - Sets the arguments to `(entryCfg as { args?: unknown }).args`.
+      - When `Array.isArray(args)`:
+        - Walks through each argument in the arguments:
+          - When `!(typeof arg !== "string" || !arg.trim())`:
+            - Calls `path.resolve(ownerDir, arg.trim())`.
+            - If `fs.existsSync(resolved)` and `readRecordedSdkHash(resolved)` is not undefined, appends the resolved to the found.
 - Returns `[...new Set(found)]`.
 
 *Source: [solana.ts:115–144](../../../../../packages/vibestack/src/targets/solana.ts#L115-L144)*
@@ -92,12 +92,12 @@ Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Takes `ownerDir` (`string`); returns `string[]`.*
 
-- Sets `files` to `[]`.
-- **For each `sdkDir` in `discoverCodamaSdkDirs(ownerDir)`:**
-  - **For each `name` in `[".vibestack-idl-hash", "codama.hash", ".idl-hash", "index.…`:**
-    - Calls `path.join(sdkDir, name)` (as `candidate`).
-    - If `fs.existsSync(candidate)`, appends `candidate` to `files`.
-- Returns `files`.
+- Sets the files to an empty list.
+- Walks through each sdk directory in `discoverCodamaSdkDirs(ownerDir)`:
+  - Walks through each name in `[".vibestack-idl-hash", "codama.hash", ".idl-hash", "index.…`:
+    - Calls `path.join(sdkDir, name)`.
+    - If `fs.existsSync(candidate)`, appends the candidate to the files.
+- Returns the files.
 
 *Source: [solana.ts:146–155](../../../../../packages/vibestack/src/targets/solana.ts#L146-L155)*
 
@@ -105,19 +105,19 @@ Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Takes `kind` (`string`), `codamaNode` (`CodamaTypeNode`), `definedTypes` (`ReadonlyMap<string, CodamaTypeNode>`), `target` (`MetaParityTarget`), and `issues` (`CodamaParityIssue[]`).*
 
-- Sets `{ subject, unboundedCode, mismatchCode }` to `target`.
-- Calls `unwrapCodamaType(codamaNode, definedTypes)` (as `actual`).
-- Sets `intFmt` to `SOLANA_INT_FORMATS[kind]`.
-- If `intFmt`, returns the result of `checkScalarCodamaParity({ kind: "int", format: intFmt }, actual, subject, unboundedCode…`.
-- If `PUBKEY_ALIASES` already contains `kind`, returns the result of `checkScalarCodamaParity({ kind: "pubkey" }, actual, subject, unboundedCode, mismatchCod…`.
-- If `BYTES_ALIASES` already contains `kind`, returns the result of `checkScalarCodamaParity({ kind: "bytes" }, actual, subject, unboundedCode, mismatchCode…`.
-- If `kind` is "int" or `kind` is "SafeInt" or `kind` is "BigInt", returns the result of `checkScalarCodamaParity({ kind: "unbounded-int", label: kind }, actual, subject, unboun…`.
-- If `kind` is "bool", returns the result of `checkScalarCodamaParity({ kind: "bool" }, actual, subject, unboundedCode, mismatchCode,…`.
-- If `kind` is "str", returns the result of `checkScalarCodamaParity({ kind: "str" }, actual, subject, unboundedCode, mismatchCode, …`.
-- Calls `/^(?:List|Set)\[(.+)\]$/.exec(kind)` (as `listMatch`).
-- **If** `listMatch`:
-  - Calls `checkCodamaArrayNode(actual, subject, mismatchCode, issues)` (as `item`).
-  - If `item`, calls `checkMetaKindParity(listMatch[1], item, definedTypes, { ...target, subject: `${subject}…`.
+- Sets `{ subject, unboundedCode, mismatchCode }` to the target.
+- Calls `unwrapCodamaType(codamaNode, definedTypes)`.
+- Sets the int fmt to the entry for the kind in SOLANA_INT_FORMATS.
+- If the int fmt exists, delegates to `checkScalarCodamaParity({ kind: "int", format: intFmt }, actual, subject, unboundedCode…`.
+- If the pubkey aliases (`PUBKEY_ALIASES`) already contains the kind, delegates to `checkScalarCodamaParity({ kind: "pubkey" }, actual, subject, unboundedCode, mismatchCod…`.
+- If the bytes aliases (`BYTES_ALIASES`) already contains the kind, delegates to `checkScalarCodamaParity({ kind: "bytes" }, actual, subject, unboundedCode, mismatchCode…`.
+- If the kind is "int" or the kind is "SafeInt" or the kind is "BigInt", delegates to `checkScalarCodamaParity({ kind: "unbounded-int", label: kind }, actual, subject, unboun…`.
+- If the kind is "bool", delegates to `checkScalarCodamaParity({ kind: "bool" }, actual, subject, unboundedCode, mismatchCode,…`.
+- If the kind is "str", delegates to `checkScalarCodamaParity({ kind: "str" }, actual, subject, unboundedCode, mismatchCode, …`.
+- Calls `/^(?:List|Set)\[(.+)\]$/.exec(kind)`.
+- When the list match exists:
+  - Calls `checkCodamaArrayNode(actual, subject, mismatchCode, issues)`.
+  - If the item exists, calls `checkMetaKindParity(listMatch[1], item, definedTypes, { ...target, subject: `${subject}…`.
 
 *Source: [solana.ts:162–185](../../../../../packages/vibestack/src/targets/solana.ts#L162-L185)*
 
@@ -125,67 +125,67 @@ Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Takes `meta` (`SolanaSpecMeta`), `idl`, and optional `unmodeledInstructions` (`readonly string[]`); returns `CodamaParityIssue[]`.*
 
-- Sets `issues` to `[]`.
-- Sets `root` to `undefined`.
-- Tries to updates `root = normalizeToCodama(idl)`; if that fails, returns `[{ code: "invalid-idl", severity: "error", subject: meta.module, message: error instanceo…`.
-- Sets `program` to `root.program`.
-- Calls `indexDefinedTypes(program)` (as `definedTypes`).
-- Sets `unmodeled` to `new Set(unmodeledInstructions.map((n) => normalizeName(n)))`.
-- Sets `ixByNorm` to `new Map(program.instructions.map((ix) => [normalizeName(ix.name), ix]))`.
-- Sets `matchedIxs` to `new Set<string>()`.
-- **For each `ixMeta` in `meta.instructions`:**
-  - Calls `ixByNorm.get(ixMeta.normalizedName)` (as `ix`).
-  - **If** `ix` is missing or false:
-    - Appends `{ code: "instruction-missing", severity: "error", subject: …` to `issues`.
+- Sets the issues to an empty list.
+- Sets the root to nothing (`undefined`).
+- Tries to updates the root to `normalizeToCodama(idl)`; if that fails, returns `[{ code: "invalid-idl", severity: "error", subject: meta.module, message: error instanceo…`.
+- Sets the program to the root's program.
+- Calls `indexDefinedTypes(program)`.
+- Sets the unmodeled to `new Set(unmodeledInstructions.map((n) => normalizeName(n)))`.
+- Sets the ix by norm to `new Map(program.instructions.map((ix) => [normalizeName(ix.name), ix]))`.
+- Sets the matched ixs to whether `new Set<string>()`.
+- Walks through each ix metadata in the metadata's instructions:
+  - Looks up its normalized name in the ix by norm.
+  - When the ix is missing:
+    - Appends `{ code: "instruction-missing", severity: "error", subject: …` to the issues.
     - Skips to the next iteration.
-  - Calls `matchedIxs.add(ixMeta.normalizedName)`.
-  - **If** `ixMeta.hasSigner`:
-    - Calls `ix.accounts.some((a) => a.isSigner === true)` (as `hasRequiredSigner`).
-    - **If** `hasRequiredSigner` is missing or false:
-      - Calls `ix.accounts.some((a) => a.isSigner === "either")` (as `hasEither`).
-      - Appends `{ code: hasEither ? "signer-ambiguous" : "signer-missing", …` to `issues`.
-  - Sets `accountNames` to `new Set(ix.accounts.map((a) => normalizeName(a.name)))`.
-  - Sets `argsByNorm` to `new Map(ix.arguments.map((a) => [normalizeName(a.name), a]))`.
-  - Sets `matchedArgs` to `new Set<string>()`.
-  - **For each `param` in `ixMeta.params`:**
-    - Calls `normalizeName(param.name)` (as `pNorm`).
-    - Calls `argsByNorm.get(pNorm)` (as `idlArg`).
-    - **If** `idlArg`:
-      - Calls `matchedArgs.add(pNorm)`.
+  - Adds its normalized name to the matched ixs.
+  - When `ixMeta.hasSigner`:
+    - Calls `ix.accounts.some((a) => a.isSigner === true)`.
+    - When the has required signer is missing:
+      - Calls `ix.accounts.some((a) => a.isSigner === "either")`.
+      - Appends `{ code: hasEither ? "signer-ambiguous" : "signer-missing", …` to the issues.
+  - Sets the account names to `new Set(ix.accounts.map((a) => normalizeName(a.name)))`.
+  - Sets the arguments by norm to `new Map(ix.arguments.map((a) => [normalizeName(a.name), a]))`.
+  - Sets the matched arguments to whether `new Set<string>()`.
+  - Walks through each parameter in its parameters:
+    - Calls `normalizeName(param.name)`.
+    - Looks up the p norm in the arguments by norm.
+    - When the idl argument exists:
+      - Adds the p norm to the matched arguments.
       - Calls `checkMetaKindParity( param.kind, idlArg.type, definedTypes, { subject: `${ixMeta.name}.…`.
-    - **Otherwise:**
-      - **If** `PUBKEY_ALIASES` already contains `param.kind` and `accountNames` already contains `pNorm`:
+    - Otherwise:
+      - When the pubkey aliases (`PUBKEY_ALIASES`) already contains its kind and the account names already contains the p norm:
         - Skips to the next iteration.
-      - **Otherwise:**
-        - **If** `param.kind` is "int" or `param.kind` is "SafeInt" or `param.kind` is "BigInt":
-          - Appends `{ code: "arg-unbounded-int", severity: "error", subject: `$…` to `issues`.
-        - **Otherwise:**
-          - Appends `{ code: "arg-missing", severity: "error", subject: `${ixMet…` to `issues`.
-  - **For each `idlArg` in `ix.arguments`:**
-    - Calls `normalizeName(idlArg.name)` (as `aNorm`).
-    - If `matchedArgs` does not contain `aNorm` and `aNorm` is not "discriminator", appends `{ code: "arg-extra", severity: "error", subject: `${ix.name…` to `issues`.
-- **For each `ix` in `program.instructions`:**
-  - Calls `normalizeName(ix.name)` (as `norm`).
-  - If `matchedIxs` does not contain `norm` and `unmodeled` does not contain `norm`, appends `{ code: "instruction-undocumented", severity: "error", subj…` to `issues`.
-- Sets `accountsByNorm` to `new Map(program.accounts.map((a) => [normalizeName(a.name), a]))`.
-- **For each `accMeta` in `meta.accounts`:**
-  - Sets `idlAcc` to `accountsByNorm.get(normalizeName(accMeta.name)) ?? (program.accounts.length === 1 ?…`.
-  - Calls `resolveAccountFieldsOrReport(accMeta.name, idlAcc, definedTypes, issues)` (as `matchedAcc`).
-  - If `matchedAcc` is missing or false, skips to the next iteration.
-  - Sets `{ idlAcc: resolvedAcc, fields: idlField…` to `matchedAcc`.
-  - **For each `field` in `accMeta.fields`:**
-    - Calls `idlFields.get(normalizeName(field.name))` (as `idlField`).
-    - **If** `idlField` is missing or false:
-      - Appends `{ code: "account-field-missing", severity: "error", subject…` to `issues`.
-      - Skips to the next iteration.
-    - Calls `checkMetaKindParity( field.kind, idlField.type, definedTypes, { subject: `${accMeta.nam…`.
-- Sets `idlErrors` to `new Set(program.errors.map((e) => normalizeName(e.name)))`.
-- **For each `errName` in `meta.errors`:**
-  - Calls `normalizeName(errName)` (as `norm`).
-  - Calls `norm.replace(/^can_/, "")` (as `stripped`).
-  - Sets `candidates` to `[norm, `${norm}_failed`, stripped, `${stripped}_failed`, `${stripped}_refused`]`.
-  - If `!candidates.some((c) => idlErrors.has(c))`, appends `{ code: "error-missing", severity: "error", subject: errNam…` to `issues`.
-- Returns `issues`.
+      - Otherwise:
+        - When it is an int or it is a SafeInt or it is a BigInt:
+          - Appends `{ code: "arg-unbounded-int", severity: "error", subject: `$…` to the issues.
+        - Otherwise:
+          - Appends `{ code: "arg-missing", severity: "error", subject: `${ixMet…` to the issues.
+  - Walks through each idl argument in the ix's arguments:
+    - Calls `normalizeName(idlArg.name)`.
+    - If the matched arguments does not contain the a norm and the a norm is not "discriminator", appends `{ code: "arg-extra", severity: "error", subject: `${ix.name…` to the issues.
+- Walks through each ix in the program's instructions:
+  - Calls `normalizeName(ix.name)`.
+  - If the matched ixs does not contain the norm and the unmodeled does not contain the norm, appends `{ code: "instruction-undocumented", severity: "error", subj…` to the issues.
+- Sets the accounts by norm to `new Map(program.accounts.map((a) => [normalizeName(a.name), a]))`.
+- Walks through each acc metadata in the metadata's accounts:
+  - Sets the idl acc to whether `accountsByNorm.get(normalizeName(accMeta.name)) ?? (program.accounts.length` is `1 ?…`.
+  - Calls `resolveAccountFieldsOrReport(accMeta.name, idlAcc, definedTypes, issues)`.
+  - When the matched acc exists:
+    - Sets `{ idlAcc: resolvedAcc, fields: idlField…` to the matched acc.
+    - Walks through each field in its fields:
+      - Calls `idlFields.get(normalizeName(field.name))`.
+      - When the idl field is missing:
+        - Appends `{ code: "account-field-missing", severity: "error", subject…` to the issues.
+        - Skips to the next iteration.
+      - Calls `checkMetaKindParity( field.kind, idlField.type, definedTypes, { subject: `${accMeta.nam…`.
+- Sets the idl errors to `new Set(program.errors.map((e) => normalizeName(e.name)))`.
+- Walks through each error name in the metadata's errors:
+  - Calls `normalizeName(errName)`.
+  - Calls `norm.replace(/^can_/, "")`.
+  - Sets the candidates to `[norm, `${norm}_failed`, stripped, `${stripped}_failed`, `${stripped}_refused`]`.
+  - If `!candidates.some((c) => idlErrors.has(c))`, appends `{ code: "error-missing", severity: "error", subject: errNam…` to the issues.
+- Returns the issues.
 
 *Source: [solana.ts:187–339](../../../../../packages/vibestack/src/targets/solana.ts#L187-L339)*
 
@@ -193,7 +193,7 @@ Returns the result of `collectOwnerFiles(dir, SKIP_DIRS, isSolanaFile)`.
 
 *Takes `root` (`string`), `ownerDir` (`string`), and optional `clock` (`{ maxCtimeMs: number }`); returns `readonly [string, string][]`.*
 
-Returns the result of `computeOwnerFastStamps( root, [...collectSolanaFiles(ownerDir), ...discoverIdlFiles(own…`.
+Delegates to `computeOwnerFastStamps( root, [...collectSolanaFiles(ownerDir), ...discoverIdlFiles(own…`.
 
 *Source: [solana.ts:341–348](../../../../../packages/vibestack/src/targets/solana.ts#L341-L348)*
 
@@ -201,7 +201,7 @@ Returns the result of `computeOwnerFastStamps( root, [...collectSolanaFiles(owne
 
 *Takes `ownerDir` (`string`), `kind` (`"types" | "tests" | "driver"`), and `mode` (`TestProfile`); returns `string | undefined`.*
 
-Returns the result of `computeOwnerFingerprint( ownerDir, [...collectSolanaFiles(ownerDir), ...discoverIdlFile…`.
+Delegates to `computeOwnerFingerprint( ownerDir, [...collectSolanaFiles(ownerDir), ...discoverIdlFile…`.
 
 *Source: [solana.ts:350–358](../../../../../packages/vibestack/src/targets/solana.ts#L350-L358)*
 
@@ -209,7 +209,7 @@ Returns the result of `computeOwnerFingerprint( ownerDir, [...collectSolanaFiles
 
 *Takes `name` (`string`), `args` (`string[]`), and `cwd` (`string`); returns `Promise<string | undefined>`.*
 
-Returns the result of `probeToolVersion(findBinary(name), args, cwd)`.
+Delegates to `probeToolVersion(findBinary(name), args, cwd)`.
 
 *Source: [solana.ts:360–362](../../../../../packages/vibestack/src/targets/solana.ts#L360-L362)*
 
@@ -217,17 +217,17 @@ Returns the result of `probeToolVersion(findBinary(name), args, cwd)`.
 
 *Takes `ownerDir` (`string`); asynchronously returns `Promise<TargetFingerprint>`.*
 
-- Sets `cwd` to `ownerDir` when `fs.existsSync(ownerDir)`, otherwise `process.cwd()`.
-- Runs `toolVersion("rustc", ["--version"], cwd)` and `toolVersion("cargo", ["--version"], cwd)` and `toolVersion("anchor", ["--version"], cwd)` and `toolVersion("cargo-build-sbf", ["--version"], cwd)` and `findBinary("cargo-kani") ? toolVersion("cargo", ["kani", "-…` and `findBinary("cargo-audit") ? toolVersion("cargo", ["audit", …` and `findBinary("cargo-deny") ? toolVersion("cargo", ["deny", "-…` concurrently (as `[rustcVer, cargoVer, anchorVer, sbfVer,…`).
-- Sets `extra` to `{}`.
-- If `cargoVer`, updates `extra.cargo = cargoVer`.
-- If `anchorVer`, updates `extra.anchor = anchorVer`.
-- If `sbfVer`, updates `extra.sbf = sbfVer`.
-- If `kaniVer`, updates `extra.kani = kaniVer`.
-- If `auditVer`, updates `extra.audit = auditVer`.
-- If `denyVer`, updates `extra.deny = denyVer`.
-- **For each `manifest` in `["Anchor.toml", "Cargo.toml", "Cargo.lock", "codama.json"]`:**
-  - Calls `path.join(ownerDir, manifest)` (as `full`).
+- Sets the working directory to the owner directory when `fs.existsSync(ownerDir)`, otherwise `process.cwd()`.
+- Runs `toolVersion("rustc", ["--version"], cwd)` and `toolVersion("cargo", ["--version"], cwd)` and `toolVersion("anchor", ["--version"], cwd)` and `toolVersion("cargo-build-sbf", ["--version"], cwd)` and `findBinary("cargo-kani") ? toolVersion("cargo", ["kani", "-…` and `findBinary("cargo-audit") ? toolVersion("cargo", ["audit", …` and `findBinary("cargo-deny") ? toolVersion("cargo", ["deny", "-…` concurrently.
+- Sets the extra to an empty object.
+- If the cargo ver exists, updates `extra.cargo = cargoVer`.
+- If the anchor ver exists, updates `extra.anchor = anchorVer`.
+- If the sbf ver exists, updates `extra.sbf = sbfVer`.
+- If the kani ver exists, updates `extra.kani = kaniVer`.
+- If the audit ver exists, updates `extra.audit = auditVer`.
+- If the deny ver exists, updates `extra.deny = denyVer`.
+- Walks through each manifest in `["Anchor.toml", "Cargo.toml", "Cargo.lock", "codama.json"]`:
+  - Calls `path.join(ownerDir, manifest)`.
   - If `fs.existsSync(full)`, updates `extra[manifest] = fileDigestIfExists(full)`.
 - Returns `{ id: "solana", version: rustcVer ?? anchorVer ?? "unknown", extra, }`.
 
@@ -237,13 +237,13 @@ Returns the result of `probeToolVersion(findBinary(name), args, cwd)`.
 
 *Takes `ownerDir` (`string`); returns `SolanaSpecMeta[]`.*
 
-- Calls `path.join(ownerDir, "gen")` (as `genDir`).
-- Sets `metas` to `[]`.
-- Returns `metas` if `!fs.existsSync(genDir)`.
-- **For each `file` in `fs.readdirSync(genDir).sort()`:**
-  - If `file` does not end with `"_spec_meta.json"`, skips to the next iteration.
-  - Tries to appends `JSON.parse(fs.readFileSync(path.join(genDir, file), "utf8")…` to `metas`; if that fails, skips to the next iteration.
-- Returns `metas`.
+- Calls `path.join(ownerDir, "gen")`.
+- Sets the metas to an empty list.
+- Returns the metas if `!fs.existsSync(genDir)`.
+- Walks through each file in `fs.readdirSync(genDir).sort()`:
+  - When the file ends with "_spec_meta.json":
+    - Tries to appends `JSON.parse(fs.readFileSync(path.join(genDir, file), "utf8")…` to the metas; if that fails, skips to the next iteration.
+- Returns the metas.
 
 *Source: [solana.ts:393–406](../../../../../packages/vibestack/src/targets/solana.ts#L393-L406)*
 
@@ -251,21 +251,20 @@ Returns the result of `probeToolVersion(findBinary(name), args, cwd)`.
 
 *Takes `idlFiles` (`readonly string[]`), `sdkDirs` (`readonly string[]`), `checkParsed` (`(parsed: unknown) => CodamaParityIssue[]`), `summaryForCount` (`(count: number) => string`), and optional `hashCheck` (`boolean`); returns `StageOutcome | undefined`.*
 
-- Sets `allIssues` to `[]`.
-- **For each `idlFile` in `idlFiles`:**
-  - Sets `parsed` to `undefined`.
-  - **Tries the following:**
-    - Updates `parsed = JSON.parse(fs.readFileSync(idlFile, "utf8")) as unknown`.
-    - If `hashCheck`, calls `computeIdlHash(parsed)`.
-    **If `error (error)` occurs:**
-      - Appends `{ code: "invalid-idl", severity: "error", subject: path.bas…` to `allIssues`.
+- Sets the all issues to an empty list.
+- Walks through each idl file in the idl files:
+  - Sets the parsed to nothing (`undefined`).
+  - Tries the following:
+    - Updates the parsed to `JSON.parse(fs.readFileSync(idlFile, "utf8")) as unknown`.
+    - If the hash check exists, calls `computeIdlHash(parsed)`.
+    If `error (error)` occurs:
+      - Appends `{ code: "invalid-idl", severity: "error", subject: path.bas…` to the all issues.
       - Skips to the next iteration.
-  - Appends `...checkParsed(parsed)` to `allIssues`.
-  - **For each `sdkDir` in `sdkDirs`:**
-    - Calls `checkCodamaSdkHash(parsed, { sdkDir, subject: path.basename(idlFile) })` (as `sdkIssue`).
-    - If `sdkIssue`, appends `sdkIssue` to `allIssues`.
-- Returns `undefined` if `allIssues.length` is missing or false.
-- Returns `{ ok: false, summary: summaryForCount(allIssues.length), detail: allIssues.map((i) => `[$…`.
+  - Appends `...checkParsed(parsed)` to the all issues.
+  - Walks through each sdk directory in the sdk dirs:
+    - Calls `checkCodamaSdkHash(parsed, { sdkDir, subject: path.basename(idlFile) })`.
+    - If the sdk issue exists, appends the sdk issue to the all issues.
+- Returns nothing (`undefined`) when the all issues' length is missing, otherwise returns `{ ok: false, summary: summaryForCount(allIssues.length), detail: allIssues.map((i) => `[$…`.
 
 *Source: [solana.ts:408–443](../../../../../packages/vibestack/src/targets/solana.ts#L408-L443)*
 
@@ -273,7 +272,7 @@ Returns the result of `probeToolVersion(findBinary(name), args, cwd)`.
 
 *Takes `ownerDir` (`string`); returns `StageOutcome | undefined`.*
 
-Calls `discoverIdlFiles(ownerDir)` (as `idlFiles`), returns `undefined` if `idlFiles.length` is missing or false, calls `readOwnerSpecMetas(ownerDir)` (as `metas`), and returns the result of `evaluateCodamaIdlFiles( idlFiles, discoverCodamaSdkDirs(ownerDir), (parsed) => metas.fl…`.
+Calls `discoverIdlFiles(ownerDir)`, returns nothing (`undefined`) if the idl files' length is missing, calls `readOwnerSpecMetas(ownerDir)`, and delegates to `evaluateCodamaIdlFiles( idlFiles, discoverCodamaSdkDirs(ownerDir), (parsed) => metas.fl…`.
 
 *Source: [solana.ts:445–456](../../../../../packages/vibestack/src/targets/solana.ts#L445-L456)*
 
@@ -281,24 +280,24 @@ Calls `discoverIdlFiles(ownerDir)` (as `idlFiles`), returns `undefined` if `idlF
 
 *Takes `req` (`TypecheckRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- Calls `SOLANA_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)))` (as `hasManifest`).
-- Returns `undefined` if `hasManifest` is missing or false.
-- Calls `isFormatSkipped(req.owner.stages)` (as `skipFormat`).
-- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)` (as `fp`).
-- Calls `solanaInputFingerprint(req.ownerDir, "types", "normal")` (as `inputs`).
-- Sets `kept` to `inputs ? await entry(req.root, "types", req.dirPrefix, { format: "solana-types-v3",…`.
-- Returns `{ ok: true, summary: "Solana program passes policy lint, Codama parity, and cargo clippy"…` if `kept` and `recall<boolean>(req.memory, kept)`.
-- Calls `path.join(req.ownerDir, "Cargo.toml")` (as `cargoToml`).
-- Calls `fs.existsSync(cargoToml)` (as `hasCargo`).
-- Sets `targetFlags` to `hasCargo ? (isWorkspaceManifest(cargoToml) ? ["--workspace"] : ["--manifest-path", …`.
-- Sets `fmtArgs` to `!skipFormat && hasCargo && findBinary("rustfmt") ? resolveUserCargoFmtArgs(req.owne…`.
-- Sets `clippyConfDir` to `ensureClippyConfDir(req.root, req.ownerDir)` when `hasCargo`, otherwise `undefined`.
-- Runs `policyLintStageFailure(req.ownerDir, "solana")` and `Promise.resolve(runCodamaTypecheckParity(req.ownerDir))` and `fmtArgs ? runCargoCommand(fmtArgs, req.ownerDir, undefined,…` and `hasCargo ? runStrictCargoClippy({ targetFlags, ownerDir: re…` concurrently (as `[policyFailure, parityFailure, fmtRes, …`).
-- Returns `policyFailure` if `policyFailure`.
-- Returns `parityFailure` if `parityFailure`.
-- Returns `{ ok: false, summary: "Solana program failed cargo fmt --check", detail: fmtRes.output, c…` if `fmtRes` and `fmtRes.ok` is missing or false.
-- Returns `clippyFailure` if `clippyFailure`.
-- If `kept`, calls `store(req.memory, kept, true)`.
+- Calls `SOLANA_MANIFESTS.some((m) => fs.existsSync(path.join(req.ownerDir, m)))`.
+- Returns nothing (`undefined`) if the has manifest is missing.
+- Calls `isFormatSkipped(req.owner.stages)`.
+- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)`.
+- Calls `solanaInputFingerprint(req.ownerDir, "types", "normal")`.
+- Sets the kept to `inputs ? await entry(req.root, "types", req.dirPrefix, { format: "solana-types-v3",…`.
+- Returns `{ ok: true, summary: "Solana program passes policy lint, Codama parity, and cargo clippy"…` if the kept exists and `recall<boolean>(req.memory, kept)`.
+- Calls `path.join(req.ownerDir, "Cargo.toml")`.
+- Calls `fs.existsSync(cargoToml)`.
+- Sets the target flags to `hasCargo ? (isWorkspaceManifest(cargoToml) ? ["--workspace"] : ["--manifest-path", …`.
+- Sets the fmt arguments to whether the skip format is missing and the has cargo exists and `findBinary("rustfmt") ? resolveUserCargoFmtArgs(req.owne…`.
+- Sets the clippy conf directory to `ensureClippyConfDir(req.root, req.ownerDir)` when the has cargo exists, otherwise nothing (`undefined`).
+- Runs `policyLintStageFailure(req.ownerDir, "solana")` and `Promise.resolve(runCodamaTypecheckParity(req.ownerDir))` and `fmtArgs ? runCargoCommand(fmtArgs, req.ownerDir, undefined,…` and `hasCargo ? runStrictCargoClippy({ targetFlags, ownerDir: re…` concurrently.
+- Returns the policy failure if the policy failure exists.
+- Returns the parity failure if the parity failure exists.
+- Returns `{ ok: false, summary: "Solana program failed cargo fmt --check", detail: fmtRes.output, c…` if the fmt response exists and the fmt response's ok is missing.
+- Returns the clippy failure if the clippy failure exists.
+- If the kept exists, calls `store(req.memory, kept, true)`.
 - Returns `{ ok: true, summary: "Solana program passes policy lint, Codama parity, and cargo clippy"…`.
 
 *Source: [solana.ts:458–527](../../../../../packages/vibestack/src/targets/solana.ts#L458-L527)*
@@ -307,17 +306,17 @@ Calls `discoverIdlFiles(ownerDir)` (as `idlFiles`), returns `undefined` if `idlF
 
 *Takes `ownerDir` (`string`) and `cargoToml` (`string`); returns `boolean`.*
 
-- Returns `false` if `!fs.existsSync(cargoToml)` or `!isWorkspaceManifest(cargoToml)`.
-- **Tries the following:**
-  - Calls `fs.readFileSync(cargoToml, "utf8")` (as `content`).
-  - Sets `membersBlock` to `/\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(content)?.[1] ?? ""`.
-  - Calls `path.resolve(ownerDir, "gen")` (as `genAbs`).
-  - **For each `match` in `membersBlock.matchAll(/["']([^"']+)["']/g)`:**
-    - Sets `pattern` to `match[1]`.
-    - Returns `true` if `!pattern.includes("*")` and `path.resolve(ownerDir, pattern)` is `genAbs`.
-  **On failure:**
-    - Returns `false`.
-- Returns `false`.
+- Returns false if `!fs.existsSync(cargoToml)` or `!isWorkspaceManifest(cargoToml)`.
+- Tries the following:
+  - Calls `fs.readFileSync(cargoToml, "utf8")`.
+  - Sets the members block to /\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(content)?.[1] ?? ".
+  - Calls `path.resolve(ownerDir, "gen")`.
+  - Walks through each match in `membersBlock.matchAll(/["']([^"']+)["']/g)`:
+    - Sets the pattern to `match[1]`.
+    - Returns true if `!pattern.includes("*")` and `path.resolve(ownerDir, pattern)` is the gen abs.
+  On failure:
+    - Returns false.
+- Returns false.
 
 *Source: [solana.ts:529–543](../../../../../packages/vibestack/src/targets/solana.ts#L529-L543)*
 
@@ -325,12 +324,12 @@ Calls `discoverIdlFiles(ownerDir)` (as `idlFiles`), returns `undefined` if `idlF
 
 *Takes `ownerDir` (`string`); returns `string[] | undefined`.*
 
-- Calls `path.join(ownerDir, "gen", "Cargo.toml")` (as `genManifest`).
-- Returns `undefined` if `!fs.existsSync(genManifest)`.
-- Calls `path.join(ownerDir, "Cargo.toml")` (as `ownerManifest`).
-- **If** `isSolanaGenInWorkspace(ownerDir, ownerManifest)`:
-  - Calls `readRawCargoPackageName(genManifest)` (as `pkg`).
-  - Returns `["test", "-p", pkg, "--test", "solana_replay", "--", "--nocapture"]` if `pkg`.
+- Calls `path.join(ownerDir, "gen", "Cargo.toml")`.
+- Returns nothing (`undefined`) if `!fs.existsSync(genManifest)`.
+- Calls `path.join(ownerDir, "Cargo.toml")`.
+- When `isSolanaGenInWorkspace(ownerDir, ownerManifest)`:
+  - Calls `readRawCargoPackageName(genManifest)`.
+  - Returns `["test", "-p", pkg, "--test", "solana_replay", "--", "--nocapture"]` if the package exists.
 - Returns `["test", "--manifest-path", genManifest, "--test", "solana_replay", "--", "--nocapture"]`.
 
 *Source: [solana.ts:545–554](../../../../../packages/vibestack/src/targets/solana.ts#L545-L554)*
@@ -347,18 +346,17 @@ Returns ``${traces.map((trace) => JSON.stringify({ module: moduleName, trace }, 
 
 *Takes `req` (`ReplayRequest`); asynchronously returns `Promise<{ readonly immediate: StageOutcome; } | SolanaReplayPrep>`.*
 
-- Calls `path.join(req.ownerDir, "gen", "Cargo.toml")` (as `genManifest`).
+- Calls `path.join(req.ownerDir, "gen", "Cargo.toml")`.
 - Returns `{ immediate: { ok: false, summary: `missing generated Solana crate at ${genManifest}`, ca…` if `!fs.existsSync(genManifest)`.
-- Calls `encodeTraceJsonl(req.spec.name, req.traces)` (as `payload`).
-- Calls `path.join(req.ownerDir, "gen")` (as `genDir`).
-- Calls `collectOwnerFiles(genDir, SKIP_DIRS, (n) => n.endsWith(".rs") || n === "Cargo.toml")` (as `genFiles`).
-- Calls `computeOwnerFingerprint(genDir, genFiles, "solana-replay-v1", "tests", "normal")` (as `genFp`).
-- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)` (as `toolFp`).
-- Calls `path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/")` (as `relOwner`).
-- Sets `cacheEntry` to `genFp ? await entry(req.root, "action", `solana-replay:${relOwner}:${req.spec.name}…`.
-- Sets `passMessage` to ``generated Solana core agrees with Quint on ${req.traces.length} traces${req.wireRo…`.
-- Returns `{ immediate: { ok: true, summary: `${passMessage} (cached)`, cacheable: true } }` if `cacheEntry` and `recall<boolean>(req.memory, cacheEntry)`.
-- Returns `{ payload, cacheEntry, passMessage }`.
+- Calls `encodeTraceJsonl(req.spec.name, req.traces)`.
+- Calls `path.join(req.ownerDir, "gen")`.
+- Calls `collectOwnerFiles(genDir, SKIP_DIRS, (n) => n.endsWith(".rs") || n === "Cargo.toml")`.
+- Calls `computeOwnerFingerprint(genDir, genFiles, "solana-replay-v1", "tests", "normal")`.
+- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)`.
+- Calls `path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/")`.
+- Sets the cache entry to `genFp ? await entry(req.root, "action", `solana-replay:${relOwner}:${req.spec.name}…`.
+- Sets the pass message to ``generated Solana core agrees with Quint on ${req.traces.length} traces${req.wireRo…`.
+- Returns `{ immediate: { ok: true, summary: `${passMessage} (cached)`, cacheable: true } }` when the cache entry exists and `recall<boolean>(req.memory, cacheEntry)`, otherwise returns `payload`, `cacheEntry`, and `passMessage`.
 
 *Source: [solana.ts:566–591](../../../../../packages/vibestack/src/targets/solana.ts#L566-L591)*
 
@@ -366,30 +364,30 @@ Returns ``${traces.map((trace) => JSON.stringify({ module: moduleName, trace }, 
 
 *Takes `items` (`readonly ({ readonly req: ReplayRequest; readonly resolve: …`).*
 
-- Returns if `items.length` is missing or false.
-- Sets `lead` to `items[0]!.req`.
-- Calls `buildSolanaReplayCargoArgs(lead.ownerDir)` (as `cargoArgs`).
-- **If** `cargoArgs` is missing or false:
-  - **For each `item` in `items`:**
+- Returns if the items' length is missing.
+- Sets the lead to `items[0]!.req`.
+- Calls `buildSolanaReplayCargoArgs(lead.ownerDir)`.
+- When the cargo arguments is missing:
+  - Walks through each item in the items:
     - Calls `item.resolve({ ok: false, summary: "missing generated Solana crate", cacheable: false })`.
   - Returns.
-- Sets `runBatch` to `async (subset: typeof items, suffix: string) => { const file = path.join(cacheDirec…`.
-- Sets `tag` to `lead.spec.name` when `items.length` is `1`, otherwise ``grp-${digest(items.map((i) => i.req.spec.nam…`.
-- Awaits `runBatch(items, tag)` (as `combined`).
-- **If** `combined.ok`:
-  - **For each `item` in `items`:**
+- Sets the run batch to `async (subset: typeof items, suffix: string) => { const file = path.join(cacheDirec…`.
+- Sets the tag to the lead's spec name when the items' length is 1, otherwise ``grp-${digest(items.map((i) => i.req.spec.nam…`.
+- Awaits `runBatch(items, tag)`.
+- When `combined.ok`:
+  - Walks through each item in the items:
     - If `item.cacheEntry`, calls `store(item.req.memory, item.cacheEntry, true)`.
     - Calls `item.resolve({ ok: true, summary: item.passMessage, cacheable: true })`.
   - Returns.
-- **If** `items.length` is `1`:
+- When the items' length is 1:
   - Calls `items[0]!.resolve({ ok: false, summary: `generated Solana core disagreed with Quint on …`.
   - Returns.
-- **For each `item` in `items`:**
-  - Awaits `runBatch([item], item.req.spec.name)` (as `single`).
-  - **If** `single.ok`:
+- Walks through each item in the items:
+  - Awaits `runBatch([item], item.req.spec.name)`.
+  - When `single.ok`:
     - If `item.cacheEntry`, calls `store(item.req.memory, item.cacheEntry, true)`.
     - Calls `item.resolve({ ok: true, summary: item.passMessage, cacheable: true })`.
-  - **Otherwise:**
+  - Otherwise:
     - Calls `item.resolve({ ok: false, summary: `generated Solana core disagreed with Quint on ${ite…`.
 
 *Source: [solana.ts:593–656](../../../../../packages/vibestack/src/targets/solana.ts#L593-L656)*
@@ -398,7 +396,7 @@ Returns ``${traces.map((trace) => JSON.stringify({ module: moduleName, trace }, 
 
 *Takes `reqs` (`readonly ReplayRequest[]`); asynchronously returns `Promise<StageOutcome[]>`.*
 
-Returns the result of `runGroupedReplayBatch(reqs, prepareSolanaReplay, executeSolanaReplayGroup)`.
+Delegates to `runGroupedReplayBatch(reqs, prepareSolanaReplay, executeSolanaReplayGroup)`.
 
 *Source: [solana.ts:658–660](../../../../../packages/vibestack/src/targets/solana.ts#L658-L660)*
 
@@ -406,7 +404,7 @@ Returns the result of `runGroupedReplayBatch(reqs, prepareSolanaReplay, executeS
 
 *Takes `req` (`ReplayRequest`); asynchronously returns `Promise<StageOutcome>`.*
 
-Awaits `replaySolanaBatch([req])` (as `[outcome]`), then returns `outcome ?? { ok: false, summary: `Solana replay produced no outcome for ${req.spec.name}`…`.
+Awaits `replaySolanaBatch([req])`, then returns `outcome ?? { ok: false, summary: `Solana replay produced no outcome for ${req.spec.name}`…`.
 
 *Source: [solana.ts:662–665](../../../../../packages/vibestack/src/targets/solana.ts#L662-L665)*
 
@@ -414,7 +412,7 @@ Awaits `replaySolanaBatch([req])` (as `[outcome]`), then returns `outcome ?? { o
 
 *Takes `mode` (`TestProfile`); returns `number`.*
 
-Returns `mode === "nightly" ? 2048 : 256`.
+Returns whether the mode is `"nightly" ? 2048 : 256`.
 
 *Source: [solana.ts:667–669](../../../../../packages/vibestack/src/targets/solana.ts#L667-L669)*
 
@@ -422,30 +420,30 @@ Returns `mode === "nightly" ? 2048 : 256`.
 
 *Takes `req` (`TestRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- Calls `path.join(req.ownerDir, "Cargo.toml")` (as `cargoToml`).
-- Calls `path.join(req.ownerDir, "gen", "Cargo.toml")` (as `genManifest`).
-- Calls `fs.existsSync(cargoToml)` (as `hasOwner`).
-- Sets `proptestEnabled` to `req.owner.faces.proptest !== false`.
-- Sets `hasGenProps` to `proptestEnabled && fs.existsSync(genManifest) && fs.existsSync(path.join(req.ownerD…`.
-- Returns `undefined` if `hasOwner` is missing or false and `hasGenProps` is missing or false.
-- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)` (as `toolFp`).
-- Calls `solanaInputFingerprint(req.ownerDir, "tests", req.mode)` (as `inputHash`).
-- Sets `cacheRec` to `!req.fresh && inputHash ? await entry(req.root, "tests", req.dirPrefix, { format: "…`.
-- Returns `{ ok: true, summary: "Solana Mollusk/unit tests pass (cached)", detail: "", cacheable: tr…` if `cacheRec` and `recall<boolean>(req.memory, cacheRec)`.
-- Calls `Boolean(findBinary("cargo-nextest"))` (as `useNextest`).
-- Sets `runner` to `["nextest", "run", "--no-tests=pass"]` when `useNextest`, otherwise `["test"]`.
-- Sets `wsMode` to `hasOwner && isWorkspaceManifest(cargoToml)`.
-- Sets `suites` to `[]`.
-- **If** `hasOwner`:
-  - Sets `ownerArgs` to `[...runner, "--workspace"]` when `wsMode`, otherwise `[...runner, "--manifest-path", cargoToml]`.
-  - If `useNextest` is missing or false and `!workspaceHasDoctests(req.ownerDir)`, appends `"--all-targets"` to `ownerArgs`.
-  - Appends `{ args: ownerArgs, failMsg: "Solana Mollusk/unit tests fail…` to `suites`.
-- If `hasGenProps` and `!(wsMode && isSolanaGenInWorkspace(req.ownerDir, cargoToml))`, appends `{ args: [...runner, "--manifest-path", genManifest, "--test…` to `suites`.
-- Sets `testEnv` to `{ ...(process.env.PROPTEST_CASES ? {} : { PROPTEST_CASES: String(solanaProptestCase…`.
-- **For each `suite` in `suites`:**
-  - Awaits `runCargoCommand(suite.args, req.ownerDir, testEnv, req.memory.actionSignal)` (as `res`).
-  - Returns `{ ok: false, summary: suite.failMsg, detail: res.output, cacheable: false }` if `res.ok` is missing or false.
-- If `cacheRec`, calls `store(req.memory, cacheRec, true)`.
+- Calls `path.join(req.ownerDir, "Cargo.toml")`.
+- Calls `path.join(req.ownerDir, "gen", "Cargo.toml")`.
+- Calls `fs.existsSync(cargoToml)`.
+- Sets the proptest enabled to whether the request's owner faces proptest is not false.
+- Sets the has gen props to whether the proptest enabled exists and `fs.existsSync(genManifest)` and `fs.existsSync(path.join(req.ownerD…`.
+- Returns nothing (`undefined`) if the has owner is missing and the has gen props is missing.
+- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)`.
+- Calls `solanaInputFingerprint(req.ownerDir, "tests", req.mode)`.
+- Sets the cache rec to whether the request's fresh is missing and `inputHash ? await entry(req.root, "tests", req.dirPrefix, { format: "…`.
+- Returns `{ ok: true, summary: "Solana Mollusk/unit tests pass (cached)", detail: "", cacheable: tr…` if the cache rec exists and `recall<boolean>(req.memory, cacheRec)`.
+- Calls `Boolean(findBinary("cargo-nextest"))`.
+- Sets the runner to `["nextest", "run", "--no-tests=pass"]` when the use nextest exists, otherwise `["test"]`.
+- Sets the ws mode to whether the has owner exists and `isWorkspaceManifest(cargoToml)`.
+- Sets the suites to an empty list.
+- When the has owner exists:
+  - Sets the owner arguments to `[...runner, "--workspace"]` when the ws mode exists, otherwise `[...runner, "--manifest-path", cargoToml]`.
+  - If the use nextest is missing and `!workspaceHasDoctests(req.ownerDir)`, appends "--all-targets" to the owner arguments.
+  - Appends `{ args: ownerArgs, failMsg: "Solana Mollusk/unit tests fail…` to the suites.
+- If the has gen props exists and `!(wsMode && isSolanaGenInWorkspace(req.ownerDir, cargoToml))`, appends `{ args: [...runner, "--manifest-path", genManifest, "--test…` to the suites.
+- Sets the test environment to `{ ...(process.env.PROPTEST_CASES ? {} : { PROPTEST_CASES: String(solanaProptestCase…`.
+- Walks through each suite in the suites:
+  - Awaits `runCargoCommand(suite.args, req.ownerDir, testEnv, req.memory.actionSignal)`.
+  - Returns `{ ok: false, summary: suite.failMsg, detail: res.output, cacheable: false }` if the response's ok is missing.
+- If the cache rec exists, calls `store(req.memory, cacheRec, true)`.
 - Returns `{ ok: true, summary: `Solana Mollusk/unit tests pass${useNextest ? " (nextest)" : ""}`, d…`.
 
 *Source: [solana.ts:671–727](../../../../../packages/vibestack/src/targets/solana.ts#L671-L727)*
@@ -454,7 +452,7 @@ Returns `mode === "nightly" ? 2048 : 256`.
 
 *Takes `ownerDir` (`string`); returns `string | undefined`.*
 
-Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls `resolveCargoWorkspaceRoot(ownerDir)` (as `wsRoot`), returns `wsRoot` if `fs.existsSync(path.join(wsRoot, "Anchor.toml"))`, and returns `undefined`.
+Returns the owner directory if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls `resolveCargoWorkspaceRoot(ownerDir)`, and returns the ws root when `fs.existsSync(path.join(wsRoot, "Anchor.toml"))`, otherwise returns nothing (`undefined`).
 
 *Source: [solana.ts:729–734](../../../../../packages/vibestack/src/targets/solana.ts#L729-L734)*
 
@@ -462,9 +460,9 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Takes `ownerDir` (`string`); returns `boolean`.*
 
-- Calls `path.join(ownerDir, "Cargo.toml")` (as `cargoToml`).
-- Returns `false` if `!fs.existsSync(cargoToml)`.
-- Tries to returns the result of `/\banchor-lang\b/.test(fs.readFileSync(cargoToml, "utf8"))`; if that fails, returns `false`.
+- Calls `path.join(ownerDir, "Cargo.toml")`.
+- Returns false if `!fs.existsSync(cargoToml)`.
+- Tries to delegates to `/\banchor-lang\b/.test(fs.readFileSync(cargoToml, "utf8"))`; if that fails, returns false.
 
 *Source: [solana.ts:736–744](../../../../../packages/vibestack/src/targets/solana.ts#L736-L744)*
 
@@ -472,27 +470,27 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Takes `ownerDir` (`string`), `root` (`string`), and optional `signal` (`AbortSignal`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- Calls `findAnchorRoot(ownerDir)` (as `anchorRoot`).
-- Returns `undefined` if `anchorRoot` is missing or false or `!cargoUsesAnchorLang(ownerDir)`.
-- Calls `findBinary("anchor")` (as `anchorExe`).
-- Returns `undefined` if `anchorExe` is missing or false.
-- Calls `discoverIdlFiles(ownerDir)` (as `committedFiles`).
-- Returns `undefined` if `committedFiles.length` is missing or false.
-- Calls `cacheDirectory(root)` (as `outDir`).
+- Calls `findAnchorRoot(ownerDir)`.
+- Returns nothing (`undefined`) if the anchor root is missing or `!cargoUsesAnchorLang(ownerDir)`.
+- Calls `findBinary("anchor")`.
+- Returns nothing (`undefined`) if the anchor exe is missing.
+- Calls `discoverIdlFiles(ownerDir)`.
+- Returns nothing (`undefined`) if the committed files' length is missing.
+- Calls `cacheDirectory(root)`.
 - Calls `fs.mkdirSync(outDir, { recursive: true })`.
-- Calls `path.join(outDir, `anchor-idl-${digest(ownerDir).slice(0, 8)}.json`)` (as `builtPath`).
+- Calls `path.join(outDir, `anchor-idl-${digest(ownerDir).slice(0, 8)}.json`)`.
 - If `fs.existsSync(builtPath)`, calls `fs.rmSync(builtPath, { force: true })`.
-- Awaits `exec(anchorExe, ["idl", "build", "--out", builtPath], anchorRoot, process.env, undefine…` (as `r`).
-- **If** `r.status` is not `0` or `r.stopped` or `!fs.existsSync(builtPath)`:
-  - Calls ``${r.stdout}\n${r.stderr}`.trim()` (as `out`).
+- Awaits `exec(anchorExe, ["idl", "build", "--out", builtPath], anchorRoot, process.env, undefine…`.
+- When the r's status is not 0 or `r.stopped` or `!fs.existsSync(builtPath)`:
+  - Calls ``${r.stdout}\n${r.stderr}`.trim()`.
   - Returns `{ ok: false, summary: "Anchor IDL build failed during drift check", detail: r.stopped ? `…`.
-- Sets `builtHash` to `undefined`.
-- Tries to updates `builtHash = computeIdlHash(JSON.parse(fs.readFileSync(builtPath, "utf8"…`; if that fails, returns `{ ok: false, summary: "Anchor IDL build produced invalid JSON", detail: error instanceof …`.
-- **For each `idlFile` in `committedFiles`:**
-  - **Tries the following:**
-    - Calls `computeIdlHash(JSON.parse(fs.readFileSync(idlFile, "utf8")) as unknown)` (as `committedHash`).
-    - Returns `{ ok: true, summary: "Anchor IDL matches committed IDL", detail: "", cacheable: true }` if `committedHash` is `builtHash`.
-    **On failure:**
+- Sets the built hash to nothing (`undefined`).
+- Tries to updates the built hash to `computeIdlHash(JSON.parse(fs.readFileSync(builtPath, "utf8"…`; if that fails, returns `{ ok: false, summary: "Anchor IDL build produced invalid JSON", detail: error instanceof …`.
+- Walks through each idl file in the committed files:
+  - Tries the following:
+    - Calls `computeIdlHash(JSON.parse(fs.readFileSync(idlFile, "utf8")) as unknown)`.
+    - Returns `{ ok: true, summary: "Anchor IDL matches committed IDL", detail: "", cacheable: true }` if the committed hash is the built hash.
+    On failure:
       - Skips to the next iteration.
 - Returns `{ ok: false, summary: "Anchor IDL drift detected: committed IDL does not match `anchor id…`.
 
@@ -502,15 +500,15 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Takes `stdout` (`string`); returns `{ readonly ok: boolean; readonly advisories: readonly string[]; }`.*
 
-- Calls `stdout.indexOf("{")` (as `start`).
-- Returns `{ ok: false, advisories: ["[parse-error] cargo-audit produced no JSON output"] }` if `start` is below `0`.
-- **Tries the following:**
-  - Calls `JSON.parse(stdout.slice(start))` (as `parsed`).
-  - Returns `{ ok: false, advisories: ["[parse-error] cargo-audit JSON report is missing `vulnerabilit…` if `parsed` is missing or false or `parsed` is not an object or `!("vulnerabilities" in parsed)`.
-  - Sets `list` to `parsed.vulnerabilities.list` when `Array.isArray(parsed.vulnerabilities?.list)`, otherwise `[]`.
-  - Calls `list.map((v) => { const id = v.advisory?.id ?? "RUSTSEC"; const title = v.advisory?.tit…` (as `advisories`).
-  - Returns `{ ok: advisories.length === 0, advisories }`.
-  **If `error (error)` occurs:**
+- Calls `stdout.indexOf("{")`.
+- Returns `{ ok: false, advisories: ["[parse-error] cargo-audit produced no JSON output"] }` if the start is below 0.
+- Tries the following:
+  - Calls `JSON.parse(stdout.slice(start))`.
+  - Returns `{ ok: false, advisories: ["[parse-error] cargo-audit JSON report is missing `vulnerabilit…` if the parsed is missing or the parsed is not an object or `!("vulnerabilities" in parsed)`.
+  - Sets the list to the parsed's vulnerabilities list when `Array.isArray(parsed.vulnerabilities?.list)`, otherwise an empty list.
+  - Calls `list.map((v) => { const id = v.advisory?.id ?? "RUSTSEC"; const title = v.advisory?.tit…`.
+  - Returns whether `{ ok: advisories.length` is `0, advisories }`.
+  If `error (error)` occurs:
     - Returns `{ ok: false, advisories: [`[parse-error] cargo-audit produced malformed JSON: ${error ins…`.
 
 *Source: [solana.ts:805–833](../../../../../packages/vibestack/src/targets/solana.ts#L805-L833)*
@@ -519,11 +517,7 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Takes `ownerDir` (`string`); returns `string | undefined`.*
 
-- Calls `path.join(ownerDir, "Cargo.lock")` (as `local`).
-- Returns `local` if `fs.existsSync(local)`.
-- Calls `path.join(resolveCargoWorkspaceRoot(ownerDir), "Cargo.lock")` (as `ws`).
-- Returns `ws` if `fs.existsSync(ws)`.
-- Returns `undefined`.
+Calls `path.join(ownerDir, "Cargo.lock")`, returns the local if `fs.existsSync(local)`, calls `path.join(resolveCargoWorkspaceRoot(ownerDir), "Cargo.lock")`, and returns the ws when `fs.existsSync(ws)`, otherwise returns nothing (`undefined`).
 
 *Source: [solana.ts:835–841](../../../../../packages/vibestack/src/targets/solana.ts#L835-L841)*
 
@@ -531,35 +525,32 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Takes `req` (`VerifyRequest`) and `explicit` (`boolean`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- Calls `findCargoLockfile(req.ownerDir)` (as `lockfile`).
-- **If** `lockfile` is missing or false:
-  - Returns `undefined` if `explicit` is missing or false.
-  - Returns `{ ok: true, summary: "Cargo security audit skipped (no Cargo.lock found)", detail: "", ca…`.
-- Sets `hasDenyCfg` to `fs.existsSync(path.join(req.ownerDir, "deny.toml")) || fs.existsSync(path.join(reso…`.
-- Sets `denyExe` to `findBinary("cargo-deny")` when `hasDenyCfg`, otherwise `undefined`.
-- Calls `findBinary("cargo-audit")` (as `auditExe`).
-- **If** `denyExe` is missing or false and `auditExe` is missing or false:
-  - Returns `undefined` if `explicit` is missing or false.
-  - Calls `Boolean(process.env.CI)` (as `strict`).
+- Calls `findCargoLockfile(req.ownerDir)`.
+- If the lockfile is missing, returns nothing (`undefined`) when the explicit is missing, otherwise returns `{ ok: true, summary: "Cargo security audit skipped (no Cargo.lock found)", detail: "", ca…`.
+- Sets the has deny config to whether `fs.existsSync(path.join(req.ownerDir, "deny.toml"))` or `fs.existsSync(path.join(reso…`.
+- Sets the deny exe to `findBinary("cargo-deny")` when the has deny config exists, otherwise nothing (`undefined`).
+- Calls `findBinary("cargo-audit")`.
+- When the deny exe is missing and the audit exe is missing:
+  - Returns nothing (`undefined`) if the explicit is missing.
+  - Calls `Boolean(process.env.CI)`.
   - Returns `{ ok: !strict, summary: strict ? "cargo-audit is not installed (required when verify is \…`.
-- Sets `summaries` to `[]`.
-- **If** `denyExe`:
-  - Awaits `runCargoCommand(["deny", "check", "advisories"], req.ownerDir, undefined, req.memory.ac…` (as `r`).
-  - Returns `{ ok: false, summary: "cargo-deny advisory check failed", detail: r.output, cacheable: fa…` if `r.ok` is missing or false.
-  - Appends `"cargo-deny passed"` to `summaries`.
-- **If** `auditExe`:
-  - Sets `offlineArgs` to `["audit", "-f", lockfile, "--json", "--no-fetch"]`.
-  - Sets `baseArgs` to `offlineArgs` when `process.env.VIBESTACK_OFFLINE` is "1", otherwise `["audit", "-f", lockfile, "--…`.
-  - Awaits `exec(auditExe, baseArgs, req.ownerDir, process.env, undefined, req.memory.actionSignal)` (as `r`).
-  - Sets `firstOut` to ``${r.stdout}\n${r.stderr}``.
-  - If `r.status` is not `0` and `!r.stdout.includes('"vulnerabilities"')` and `!baseArgs.includes("--no-fetch")` and `/network|fetch|git|connect|resolve/i.test(…`, updates `r = await exec(auditExe, offlineArgs, req.ownerDir, process.env…`.
-  - **If** `r.stopped` or `r.status` is not `0` and `!r.stdout.includes('"vulnerabilities"')`:
-    - Calls ``${r.stdout}\n${r.stderr}`.trim()` (as `out`).
-    - Returns `undefined` if `explicit` is missing or false and `/advisory database|couldn't fetch|not found/i.test(out)`.
-    - Returns `{ ok: false, summary: "cargo-audit failed", detail: r.stopped ? `${r.stopped}\n${out}`.tr…`.
-  - Calls `parseCargoAuditJson(r.stdout)` (as `parsed`).
-  - Returns `{ ok: false, summary: `cargo-audit found ${parsed.advisories.length} advisory(ies)`, deta…` if `parsed.ok` is missing or false.
-  - Appends `"cargo-audit passed (0 advisories)"` to `summaries`.
+- Sets the summaries to an empty list.
+- When the deny exe exists:
+  - Awaits `runCargoCommand(["deny", "check", "advisories"], req.ownerDir, undefined, req.memory.ac…`.
+  - Returns `{ ok: false, summary: "cargo-deny advisory check failed", detail: r.output, cacheable: fa…` if the r's ok is missing.
+  - Appends "cargo-deny passed" to the summaries.
+- When the audit exe exists:
+  - Sets the offline arguments to `["audit", "-f", lockfile, "--json", "--no-fetch"]`.
+  - Sets the base arguments to the offline arguments when the process's environment vibestack offline is "1", otherwise `["audit", "-f", lockfile, "--…`.
+  - Awaits `exec(auditExe, baseArgs, req.ownerDir, process.env, undefined, req.memory.actionSignal)`.
+  - Sets the first out to ``${r.stdout}\n${r.stderr}``.
+  - If the r's status is not 0 and `!r.stdout.includes('"vulnerabilities"')` and `!baseArgs.includes("--no-fetch")` and `/network|fetch|git|connect|resolve/i.test(…`, updates the r to `await exec(auditExe, offlineArgs, req.ownerDir, process.env…`.
+  - When `r.stopped` or the r's status is not 0 and `!r.stdout.includes('"vulnerabilities"')`:
+    - Calls ``${r.stdout}\n${r.stderr}`.trim()`.
+    - Returns nothing (`undefined`) when the explicit is missing and `/advisory database|couldn't fetch|not found/i.test(out)`, otherwise returns `{ ok: false, summary: "cargo-audit failed", detail: r.stopped ? `${r.stopped}\n${out}`.tr…`.
+  - Calls `parseCargoAuditJson(r.stdout)`.
+  - Returns `{ ok: false, summary: `cargo-audit found ${parsed.advisories.length} advisory(ies)`, deta…` if the parsed's ok is missing.
+  - Appends "cargo-audit passed (0 advisories)" to the summaries.
 - Returns `{ ok: true, summary: summaries.join("; "), detail: "", cacheable: true }`.
 
 *Source: [solana.ts:843–910](../../../../../packages/vibestack/src/targets/solana.ts#L843-L910)*
@@ -568,49 +559,48 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Takes `req` (`VerifyRequest`); asynchronously returns `Promise<StageOutcome | undefined>`.*
 
-- Calls `discoverIdlFiles(req.ownerDir)` (as `idlFiles`).
-- Calls `discoverCodamaSdkDirs(req.ownerDir)` (as `sdkDirs`).
-- **If** `idlFiles.length`:
-  - Sets `ownedModules` to `new Set(readOwnerSpecMetas(req.ownerDir).map((m) => m.module))`.
-  - Calls `[...req.models.values()].filter((model) => { if (model.kind || model.name === "num") re…` (as `activeModels`).
-  - Calls `evaluateCodamaIdlFiles( idlFiles, sdkDirs, (parsed) => activeModels.flatMap((model) => …` (as `parityFail`).
-  - Returns `parityFail` if `parityFail`.
-- Sets `isNightly` to `(req as VerifyRequest & { readonly mode?: TestProfile }).mode === "nightly" || proc…`.
-- Sets `mode` to `req.owner.stages.verify`.
-- Sets `auditMode` to `req.owner.stages.audit`.
-- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)` (as `fp`).
-- Calls `solanaInputFingerprint(req.ownerDir, "types", isNightly ? "nightly" : "normal")` (as `inputs`).
-- **If** `idlFiles.length` and `findAnchorRoot(req.ownerDir)` and `cargoUsesAnchorLang(req.ownerDir)` and `findBinary("anchor")`:
-  - Sets `idlKept` to `inputs ? await entry(req.root, "action", `solana-verify-anchor-idl:${req.dirPrefix}…`.
-  - **If** `idlKept` is missing or false or `!recall<boolean>(req.memory, idlKept)`:
-    - Awaits `checkAnchorIdlDrift(req.ownerDir, req.root, req.memory.actionSignal)` (as `drift`).
-    - Returns `drift` if `drift` and `drift.ok` is missing or false.
-    - If `drift?.ok` and `idlKept`, calls `store(req.memory, idlKept, true)`.
-- Sets `summaries` to `[]`.
-- Sets `allCacheable` to `true`.
-- Sets `collectOutcome` to `(outcome: StageOutcome | undefined): StageOutcome | undefined => { if (!outcome) re…`.
-- **If** `mode` is "kani" or `mode` is "verus":
-  - Sets `kept` to `inputs ? await entry(req.root, "action", `solana-verify-${mode}:${req.dirPrefix}`, …`.
-  - Calls `collectOutcome(await runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: true,…` (as `failed`).
-  - Returns `failed` if `failed`.
-- Sets `hasTrident` to `fs.existsSync(path.join(req.ownerDir, "Trident.toml")) || fs.existsSync(path.join(r…`.
-- **If** `hasTrident` and `isNightly`:
-  - Calls `findBinary("trident")` (as `tridentExe`).
-  - **If** `tridentExe` is missing or false:
-    - Calls `collectOutcome({ ok: !process.env.CI, summary: "Trident skipped (not installed; install…` (as `failed`).
-    - Returns `failed` if `failed`.
-  - **Otherwise:**
-    - Sets `kept` to `inputs ? await entry(req.root, "action", `solana-verify-trident:${req.dirPrefix}`, …`.
-    - **If** `kept` and `recall<boolean>(req.memory, kept)`:
-      - Appends `"Trident fuzz campaign passed (cached)"` to `summaries`.
-    - **Otherwise:**
-      - Calls `collectOutcome(await runVerifyTool( tridentExe, ["fuzz", "run"], req.ownerDir, "Trident…` (as `failed`).
-      - Returns `failed` if `failed`.
-- **If** `auditMode` is not "skip" and `mode` is "audit" or `auditMode` is present:
-  - Calls `collectOutcome(await runCargoSecurityAudit(req, mode === "audit"))` (as `failed`).
-  - Returns `failed` if `failed`.
-- Returns `{ ok: true, summary: summaries.join("; "), detail: "", cacheable: allCacheable }` if `summaries.length`.
-- Returns `undefined`.
+- Calls `discoverIdlFiles(req.ownerDir)`.
+- Calls `discoverCodamaSdkDirs(req.ownerDir)`.
+- When `idlFiles.length`:
+  - Sets the owned modules to `new Set(readOwnerSpecMetas(req.ownerDir).map((m) => m.module))`.
+  - Calls `[...req.models.values()].filter((model) => { if (model.kind || model.name === "num") re…`.
+  - Calls `evaluateCodamaIdlFiles( idlFiles, sdkDirs, (parsed) => activeModels.flatMap((model) => …`.
+  - Returns the parity fail if the parity fail exists.
+- Sets the is nightly to whether `(req as VerifyRequest & { readonly mode?: TestProfile }).mode` is "nightly" or `proc…`.
+- Sets the mode to the request's owner stages verify.
+- Sets the audit mode to the request's owner stages audit.
+- Awaits `fingerprintSolidityOrSolanaToolVersions(req.ownerDir)`.
+- Calls `solanaInputFingerprint(req.ownerDir, "types", isNightly ? "nightly" : "normal")`.
+- When `idlFiles.length` and `findAnchorRoot(req.ownerDir)` and `cargoUsesAnchorLang(req.ownerDir)` and `findBinary("anchor")`:
+  - Sets the idl kept to `inputs ? await entry(req.root, "action", `solana-verify-anchor-idl:${req.dirPrefix}…`.
+  - When the idl kept is missing or `!recall<boolean>(req.memory, idlKept)`:
+    - Awaits `checkAnchorIdlDrift(req.ownerDir, req.root, req.memory.actionSignal)`.
+    - Returns the drift if the drift exists and the drift's ok is missing.
+    - If `drift?.ok` and the idl kept exists, calls `store(req.memory, idlKept, true)`.
+- Sets the summaries to an empty list.
+- Sets the all cacheable to true.
+- Sets the collect outcome to `(outcome: StageOutcome | undefined): StageOutcome | undefined => { if (!outcome) re…`.
+- When the mode is "kani" or the mode is "verus":
+  - Sets the kept to `inputs ? await entry(req.root, "action", `solana-verify-${mode}:${req.dirPrefix}`, …`.
+  - Calls `collectOutcome(await runKaniOrVerusVerify({ mode, req, kept, allowMissingLocally: true,…`.
+  - Returns the failed if the failed exists.
+- Sets the has trident to whether `fs.existsSync(path.join(req.ownerDir, "Trident.toml"))` or `fs.existsSync(path.join(r…`.
+- When the has trident exists and the is nightly exists:
+  - Calls `findBinary("trident")`.
+  - When the trident exe is missing:
+    - Calls `collectOutcome({ ok: !process.env.CI, summary: "Trident skipped (not installed; install…`.
+    - Returns the failed if the failed exists.
+  - Otherwise:
+    - Sets the kept to `inputs ? await entry(req.root, "action", `solana-verify-trident:${req.dirPrefix}`, …`.
+    - When the kept exists and `recall<boolean>(req.memory, kept)`:
+      - Appends "Trident fuzz campaign passed (cached)" to the summaries.
+    - Otherwise:
+      - Calls `collectOutcome(await runVerifyTool( tridentExe, ["fuzz", "run"], req.ownerDir, "Trident…`.
+      - Returns the failed if the failed exists.
+- When the audit mode is not "skip" and the mode is "audit" or the audit mode is present:
+  - Calls `collectOutcome(await runCargoSecurityAudit(req, mode === "audit"))`.
+  - Returns the failed if the failed exists.
+- Returns `{ ok: true, summary: summaries.join("; "), detail: "", cacheable: allCacheable }` when `summaries.length`, otherwise returns nothing (`undefined`).
 
 *Source: [solana.ts:912–1012](../../../../../packages/vibestack/src/targets/solana.ts#L912-L1012)*
 
@@ -618,6 +608,6 @@ Returns `ownerDir` if `fs.existsSync(path.join(ownerDir, "Anchor.toml"))`, calls
 
 *Returns `TargetBackend`.*
 
-Sets `solanaTarget` to `{ id: "solana", label: "Solana (Anchor / Codama)", mode: "contract-conformance", ex…`.
+Sets the solana target to `{ id: "solana", label: "Solana (Anchor / Codama)", mode: "contract-conformance", ex…`.
 
 *Source: [solana.ts:1014–1033](../../../../../packages/vibestack/src/targets/solana.ts#L1014-L1033)*

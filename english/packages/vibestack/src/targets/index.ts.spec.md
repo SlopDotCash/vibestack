@@ -12,7 +12,7 @@
 
 *Returns `readonly ["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin"]`.*
 
-Sets `REGISTERED_TARGET_LANGS` to `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
+Sets the registered target langs (`REGISTERED_TARGET_LANGS`) to `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
 
 *Source: [index.ts:7–16](../../../../../packages/vibestack/src/targets/index.ts#L7-L16)*
 
@@ -20,7 +20,7 @@ Sets `REGISTERED_TARGET_LANGS` to `[ "vibelang", "ts", "rust", "python", "solidi
 
 *Returns `Readonly<Record<"vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin", string>>`.*
 
-Sets `TARGET_LABELS` to `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust", python: "Python", solidity:…`.
+Sets the target labels (`TARGET_LABELS`) to `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust", python: "Python", solidity:…`.
 
 *Source: [index.ts:20–29](../../../../../packages/vibestack/src/targets/index.ts#L20-L29)*
 
@@ -28,7 +28,7 @@ Sets `TARGET_LABELS` to `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust",
 
 *Takes `id` (`TargetLang`); returns `boolean`.*
 
-Returns the result of `Object.hasOwn(TARGET_LOADERS, id)`.
+Delegates to `Object.hasOwn(TARGET_LOADERS, id)`.
 
 *Source: [index.ts:57–59](../../../../../packages/vibestack/src/targets/index.ts#L57-L59)*
 
@@ -36,7 +36,7 @@ Returns the result of `Object.hasOwn(TARGET_LOADERS, id)`.
 
 *Takes `id` (`TargetLang`); returns `boolean`.*
 
-Returns `registry.has(id) || isBuiltinTargetLang(id)`.
+Returns whether the registry already contains the ID or `isBuiltinTargetLang(id)`.
 
 *Source: [index.ts:61–63](../../../../../packages/vibestack/src/targets/index.ts#L61-L63)*
 
@@ -44,7 +44,7 @@ Returns `registry.has(id) || isBuiltinTargetLang(id)`.
 
 *Takes `backend` (`TargetBackend`).*
 
-Saves `backend.id` in `registry`.
+Saves the backend's ID in the registry.
 
 *Source: [index.ts:65–67](../../../../../packages/vibestack/src/targets/index.ts#L65-L67)*
 
@@ -52,7 +52,7 @@ Saves `backend.id` in `registry`.
 
 *Takes `id` (`TargetLang`).*
 
-Removes `id` from `registry`.
+Removes the ID from the registry.
 
 *Source: [index.ts:69–71](../../../../../packages/vibestack/src/targets/index.ts#L69-L71)*
 
@@ -60,7 +60,7 @@ Removes `id` from `registry`.
 
 *Takes `id` (`TargetLang`); returns `TargetBackend | undefined`.*
 
-Returns the result of `registry.get(id)`.
+Looks up the ID in the registry.
 
 *Source: [index.ts:73–75](../../../../../packages/vibestack/src/targets/index.ts#L73-L75)*
 
@@ -68,7 +68,7 @@ Returns the result of `registry.get(id)`.
 
 *Takes `id` (`TargetLang`); returns `TargetBackend`.*
 
-Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error` if `isBuiltinTargetLang(id)`, and throws `Error`.
+Looks up the ID in the registry, returns the found if the found exists, throws an error if `isBuiltinTargetLang(id)`, and throws an error (`unsupported Vibestack target language "${id}"`).
 
 *Source: [index.ts:77–84](../../../../../packages/vibestack/src/targets/index.ts#L77-L84)*
 
@@ -76,14 +76,14 @@ Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error
 
 *Takes `id` (`TargetLang`); asynchronously returns `Promise<TargetBackend | undefined>`.*
 
-- Calls `registry.get(id)` (as `cached`).
-- Returns `cached` if `cached`.
-- Returns `undefined` if `!isBuiltinTargetLang(id)`.
-- Calls `pendingLoads.get(id)` (as `inflight`).
-- **If** `inflight` is missing or false:
-  - Updates `inflight = TARGET_LOADERS[id]() .then((backend) => { if (!registry.has…`.
-  - Saves `id` in `pendingLoads`.
-- Returns `inflight`.
+- Looks up the ID in the registry.
+- Returns the cached if the cached exists.
+- Returns nothing (`undefined`) if `!isBuiltinTargetLang(id)`.
+- Looks up the ID in the pending loads.
+- When the inflight is missing:
+  - Updates the inflight to `TARGET_LOADERS[id]() .then((backend) => { if (!registry.has…`.
+  - Saves the ID in the pending loads.
+- Returns the inflight.
 
 *Source: [index.ts:86–103](../../../../../packages/vibestack/src/targets/index.ts#L86-L103)*
 
@@ -91,10 +91,10 @@ Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error
 
 *Takes `langs` (`Iterable<TargetLang>`).*
 
-- Sets `needed` to `new Set<TargetLang>()`.
-- **For each `lang` in `langs`:**
-  - If `registry` does not contain `lang` and `isBuiltinTargetLang(lang)`, calls `needed.add(lang)`.
-- Returns if `needed.size` is missing or false.
+- Sets the needed to whether `new Set<TargetLang>()`.
+- Walks through each language in the langs:
+  - If the registry does not contain the language and `isBuiltinTargetLang(lang)`, adds the language to the needed.
+- Returns if the needed's size is missing.
 - Runs `[...needed].map((lang) => loadTarget(lang))` concurrently.
 
 *Source: [index.ts:105–112](../../../../../packages/vibestack/src/targets/index.ts#L105-L112)*
@@ -111,7 +111,7 @@ Returns `[...registry.values()]`.
 
 *Returns `readonly TargetBackend[]`.*
 
-Returns the result of `listTargets()`.
+Delegates to `listTargets()`.
 
 *Source: [index.ts:118–120](../../../../../packages/vibestack/src/targets/index.ts#L118-L120)*
 
@@ -119,11 +119,11 @@ Returns the result of `listTargets()`.
 
 *Returns `ReadonlySet<string>`.*
 
-- Sets `exts` to `new Set<string>(BASE_CODE_EXTENSIONS)`.
-- **For each `backend` in `registry.values()`:**
-  - **For each `ext` in `backend.extensions`:**
-    - Calls `exts.add(ext)`.
-- Returns `exts`.
+- Sets the exts to whether `new Set<string>(BASE_CODE_EXTENSIONS)`.
+- Walks through each backend in `registry.values()`:
+  - Walks through each ext in its extensions:
+    - Adds the ext to the exts.
+- Returns the exts.
 
 *Source: [index.ts:122–128](../../../../../packages/vibestack/src/targets/index.ts#L122-L128)*
 
@@ -131,10 +131,10 @@ Returns the result of `listTargets()`.
 
 *Returns `ReadonlySet<string>`.*
 
-- Sets `dirs` to `new Set<string>(BASE_IGNORE_DIRS)`.
-- **For each `backend` in `registry.values()`:**
-  - **For each `dir` in `backend.ignoreDirs`:**
-    - Calls `dirs.add(dir)`.
-- Returns `dirs`.
+- Sets the dirs to whether `new Set<string>(BASE_IGNORE_DIRS)`.
+- Walks through each backend in `registry.values()`:
+  - Walks through each directory in its ignore dirs:
+    - Adds the directory to the dirs.
+- Returns the dirs.
 
 *Source: [index.ts:130–136](../../../../../packages/vibestack/src/targets/index.ts#L130-L136)*

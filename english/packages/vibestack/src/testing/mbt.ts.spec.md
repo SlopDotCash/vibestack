@@ -21,7 +21,7 @@
 
 *Takes `where` (`string`) and `error`; returns `Error`.*
 
-Sets `detail` to `error.message` when `error instanceof Error`, otherwise `String(error)`, then returns `new Error(`Model test failed at ${where}: ${detail}`, { cause: error })`.
+Sets the detail to the error's message when `error instanceof Error`, otherwise `String(error)`, then returns `new Error(`Model test failed at ${where}: ${detail}`, { cause: error })`.
 
 *Source: [mbt.ts:81–84](../../../../../packages/vibestack/src/testing/mbt.ts#L81-L84)*
 
@@ -32,14 +32,14 @@ Sets `detail` to `error.message` when `error instanceof Error`, otherwise `Strin
 - Reads `type S = ModelState<O>;`.
 - Reads `type E = ModelEvent<O>;`.
 - Reads `type By = ModelSender<O>;`.
-- Throws `Error` (`"Model test requires at least one event"`) if `options.events.length` is missing or false.
-- Calls `Object.keys(adapter.events).sort()` (as `transitionNames`).
-- Calls `planModel<S, E>(oracle as Oracle<S, E>, options.events as readonly Sent<E>[], options.s…` (as `plan`).
-- Throws `Error` if `options.assertCoverage` and `plan.coverage.transitions.uncovered` is non-empty.
-- Sets `runWithContext` to `async (body: (ctx: Ctx) => Promise<void>) => { const ctx = await adapter.setup(); l…`.
-- Sets `totalSteps` to `0`.
-- If `plan.paths.length` is missing or false, awaits `runWithContext(async (ctx) => { try { await adapter.assertState(oracle.initial, ctx, { …`.
-- **For each `modelPath` in `plan.paths`:**
+- Throws an error ("Model test requires at least one event") if the options's events length is missing.
+- Calls `Object.keys(adapter.events).sort()`.
+- Calls `planModel<S, E>(oracle as Oracle<S, E>, options.events as readonly Sent<E>[], options.s…`.
+- Throws an error if `options.assertCoverage` and the plan's coverage transitions uncovered is non-empty.
+- Sets the run with context to `async (body: (ctx: Ctx) => Promise<void>) => { const ctx = await adapter.setup(); l…`.
+- Sets the total steps to 0.
+- If the plan's paths length is missing, awaits `runWithContext(async (ctx) => { try { await adapter.assertState(oracle.initial, ctx, { …`.
+- Walks through each model path in the plan's paths:
   - Awaits `runWithContext(async (ctx) => { try { await adapter.assertState(oracle.initial, ctx, { …`.
 - Returns `{ strategy: plan.strategy, paths: plan.paths.length, steps: totalSteps, coverage: plan.co…`.
 

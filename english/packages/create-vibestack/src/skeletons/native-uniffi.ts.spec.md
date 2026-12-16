@@ -24,10 +24,10 @@ Returns ``name: Release Native Artifacts on: push: tags: ["v*"] workflow_dispatc
 
 *Takes `plan` (`ScaffoldPlan`).*
 
-- Calls `toIdent(plan.projectName)` (as `ident`).
-- Sets `coreName` to ``${ident}_core``.
-- Calls `toPascal(plan.projectName)` (as `appPascal`).
-- Sets `genCrateName` to `"crates_core_gen"`.
+- Calls `toIdent(plan.projectName)`.
+- Sets the core name to ``${ident}_core``.
+- Calls `toPascal(plan.projectName)`.
+- Sets the gen crate name to "crates_core_gen".
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\nios/.build/\ni…`.
 - Calls `fs.chmodSync(path.join(plan.targetDir, "scripts/package-native.sh"), 0o755)`.
 - Calls `fs.chmodSync(path.join(plan.targetDir, "android/gradlew"), 0o755)`.

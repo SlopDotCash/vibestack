@@ -10,7 +10,7 @@ Windows runs pnpm, npx and friends as .cmd shims, which only a shell starts.
 
 *Returns `boolean`.*
 
-Sets `THROUGH_SHELL` to `process.platform === "win32"`.
+Sets the through shell (`THROUGH_SHELL`) to process.platform === "win32.
 
 *Source: [process.ts:5](../../../../packages/create-vibestack/src/process.ts#L5)*
 
@@ -18,7 +18,7 @@ Sets `THROUGH_SHELL` to `process.platform === "win32"`.
 
 *Takes `arg` (`string`); returns `string`.*
 
-Returns `arg` if `arg` is non-empty and `!/[\s"&|<>^%]/.test(arg)`, then returns ``"${arg.replace(/"/g, '""')}"``.
+Returns the argument when the argument is non-empty and `!/[\s"&|<>^%]/.test(arg)`, otherwise returns ``"${arg.replace(/"/g, '""')}"``.
 
 *Source: [process.ts:7–10](../../../../packages/create-vibestack/src/process.ts#L7-L10)*
 
@@ -38,19 +38,19 @@ Whether `bin` is an executable file in one of PATH's directories (with PATHEXT's
 
 *Takes `bin` (`string`); returns `boolean`.*
 
-- Sets `pathEnv` to `process.env.PATH ?? ""`.
-- Calls `pathEnv.split(path.delimiter).filter((dir) => dir.length > 0)` (as `dirs`).
-- Sets `exts` to `process.platform === "win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")…`.
-- **For each `dir` in `dirs`:**
-  - **For each `ext` in `exts`:**
-    - Calls `path.join(dir, `${bin}${ext}`)` (as `candidate`).
-    - **Tries the following:**
-      - Calls `fs.statSync(candidate)` (as `stat`).
+- Sets the path environment to process.env.PATH ?? ".
+- Calls `pathEnv.split(path.delimiter).filter((dir) => dir.length > 0)`.
+- Sets the exts to whether the process' platform is `"win32" ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT").split(";")…`.
+- Walks through each directory in the dirs:
+  - Walks through each ext in the exts:
+    - Calls `path.join(dir, `${bin}${ext}`)`.
+    - Tries the following:
+      - Calls `fs.statSync(candidate)`.
       - If `!stat.isFile()`, skips to the next iteration.
-      - If `process.platform` is not "win32", calls `fs.accessSync(candidate, fs.constants.X_OK)`.
-      - Returns `true`.
-      **On failure:**
+      - If the process' platform is not "win32", calls `fs.accessSync(candidate, fs.constants.X_OK)`.
+      - Returns true.
+      On failure:
         - Skips to the next iteration.
-- Returns `false`.
+- Returns false.
 
 *Source: [process.ts:18–38](../../../../packages/create-vibestack/src/process.ts#L18-L38)*

@@ -13,7 +13,7 @@
 
 *Returns `{ ana: unknown; clock: unknown; notifier: unknown; sheet: unknown; }`.*
 
-Runs `{ ana: Alchemy.makeRandom("AnaToken"), clock: Alchemy.makeR…` concurrently (as `SenderTokens`).
+Runs `{ ana: Alchemy.makeRandom("AnaToken"), clock: Alchemy.makeR…` concurrently.
 
 *Source: [alchemy.run.ts:20–25](../../../examples/dashboard/alchemy.run.ts#L20-L25)*
 
@@ -21,7 +21,7 @@ Runs `{ ana: Alchemy.makeRandom("AnaToken"), clock: Alchemy.makeR…` concurrent
 
 *Takes `tokens` (`SenderTokens`).*
 
-Returns the result of `Workers.Worker("DashboardWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
+Delegates to `Workers.Worker("DashboardWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
 
 *Source: [alchemy.run.ts:29–50](../../../examples/dashboard/alchemy.run.ts#L29-L50)*
 
@@ -29,16 +29,16 @@ Returns the result of `Workers.Worker("DashboardWorker", { main: "./deploy/worke
 
 *Takes `url` (`string`) and optional `options` (`{ readonly method?: "GET" | "POST" | "DELETE"; readonly tok…`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-- Sets `method` to `options?.method ?? (options?.body !== undefined ? "POST" : "GET")`.
-- Sets `headers` to `{}` when `options?.token` is `undefined`, otherwise `{ authorization: `Bearer ${Redacted.value(optio…`.
-- Sets `response` to `yield* HttpClient.get(url, { headers })` when `method` is "GET", otherwise `method === "DELETE" ? …`.
-- Runs `response.json` (as `data`).
+- Sets the method to whether `options?.method ?? (options?.body` is not `undefined ? "POST" : "GET")`.
+- Sets the headers to an empty object when the options' token is undefined, otherwise `{ authorization: `Bearer ${Redacted.value(optio…`.
+- Sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`.
+- Runs `response.json`.
 - Returns `{ status: response.status, data }`.
 
 *Source: [alchemy.run.ts:54–76](../../../examples/dashboard/alchemy.run.ts#L54-L76)*
 
 ### `VerifyDashboardDeploy`
 
-Calls `Alchemy.Action( "VerifyDashboardDeploy", (input: { url: string; workerName: string; tok…` (as `VerifyDashboardDeploy`).
+Calls `Alchemy.Action( "VerifyDashboardDeploy", (input: { url: string; workerName: string; tok…`.
 
 *Source: [alchemy.run.ts:78–147](../../../examples/dashboard/alchemy.run.ts#L78-L147)*

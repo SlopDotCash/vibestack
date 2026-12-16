@@ -13,13 +13,13 @@
 
 ### `HOME`
 
-Calls `os.homedir()` (as `HOME`).
+Calls `os.homedir()`.
 
 *Source: [adopt.ts:20](../../../../../packages/vibestack/src/remote/adopt.ts#L20)*
 
 ### `ROOT`
 
-Calls `path.join(HOME, ".vibestack")` (as `ROOT`).
+Calls `path.join(HOME, ".vibestack")`.
 
 *Source: [adopt.ts:21](../../../../../packages/vibestack/src/remote/adopt.ts#L21)*
 
@@ -27,7 +27,7 @@ Calls `path.join(HOME, ".vibestack")` (as `ROOT`).
 
 *Takes `value`; returns `boolean`.*
 
-Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
+Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
 
 *Source: [adopt.ts:27](../../../../../packages/vibestack/src/remote/adopt.ts#L27)*
 
@@ -35,7 +35,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `file` (`string`).*
 
-- Tries to returns the result of `fs.readFileSync(file, "utf8")`; if that fails, returns `null`.
+- Tries to delegates to `fs.readFileSync(file, "utf8")`; if that fails, returns nothing (`null`).
 
 *Source: [adopt.ts:28](../../../../../packages/vibestack/src/remote/adopt.ts#L28)*
 
@@ -43,7 +43,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `file` (`string`).*
 
-- Tries to returns the result of `JSON.parse(fs.readFileSync(file, "utf8"))`; if that fails, returns `null`.
+- Tries to delegates to `JSON.parse(fs.readFileSync(file, "utf8"))`; if that fails, returns nothing (`null`).
 
 *Source: [adopt.ts:29](../../../../../packages/vibestack/src/remote/adopt.ts#L29)*
 
@@ -51,7 +51,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `dir` (`string`).*
 
-- Tries to returns the result of `fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map…`; if that fails, returns `[]`.
+- Tries to delegates to `fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map…`; if that fails, returns an empty list.
 
 *Source: [adopt.ts:30](../../../../../packages/vibestack/src/remote/adopt.ts#L30)*
 
@@ -59,7 +59,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `dir` (`string`).*
 
-- Tries to returns the result of `fs.readdirSync(dir)`; if that fails, returns `[]`.
+- Tries to delegates to `fs.readdirSync(dir)`; if that fails, returns an empty list.
 
 *Source: [adopt.ts:31](../../../../../packages/vibestack/src/remote/adopt.ts#L31)*
 
@@ -67,7 +67,7 @@ Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
 *Takes `parts` (`readonly string[]`).*
 
-Returns the result of `createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24)`.
+Delegates to `createHash("sha256").update(parts.join("\0")).digest("hex").slice(0, 24)`.
 
 *Source: [adopt.ts:32](../../../../../packages/vibestack/src/remote/adopt.ts#L32)*
 
@@ -75,7 +75,7 @@ Returns the result of `createHash("sha256").update(parts.join("\0")).digest("hex
 
 *Takes `file` (`string`) and `text` (`string`).*
 
-Returns the result of `writeAtomically(file, text)`.
+Delegates to `writeAtomically(file, text)`.
 
 *Source: [adopt.ts:34](../../../../../packages/vibestack/src/remote/adopt.ts#L34)*
 
@@ -83,7 +83,7 @@ Returns the result of `writeAtomically(file, text)`.
 
 *Takes `value`; returns `boolean`.*
 
-Returns `isRecord(value) && typeof value.setup === "string" && typeof value.provision === "string"…`.
+Returns whether `isRecord(value)` and the value's setup is a string and `typeof value.provision` is `"string"…`.
 
 *Source: [adopt.ts:52–53](../../../../../packages/vibestack/src/remote/adopt.ts#L52-L53)*
 
@@ -93,7 +93,7 @@ The tool homes of a provision record, without the package database's size and ti
 
 *Takes `file` (`string`); returns `string`.*
 
-Calls `readJson(file)` (as `record`), returns `""` if `!isRecord(record)` or `record.commands` is not a string, sets `tools` to `Array.isArray(record.tools) ? record.tools.filter((tool): tool is string => typeof …`, and returns the result of `digest(record.commands, ...tools)`.
+Calls `readJson(file)`, returns "" if `!isRecord(record)` or the record's commands is not a string, sets the tools to `Array.isArray(record.tools) ? record.tools.filter((tool): tool is string => typeof …`, and delegates to `digest(record.commands, ...tools)`.
 
 *Source: [adopt.ts:56–61](../../../../../packages/vibestack/src/remote/adopt.ts#L56-L61)*
 
@@ -101,7 +101,7 @@ Calls `readJson(file)` (as `record`), returns `""` if `!isRecord(record)` or `re
 
 *Takes `pool` (`string`).*
 
-Returns the result of `dirsIn(pool).filter((slug) => dirOfSlug(slug) !== null) .reduce((sum, slug) => sum + na…`.
+Delegates to `dirsIn(pool).filter((slug) => dirOfSlug(slug) !== null) .reduce((sum, slug) => sum + na…`.
 
 *Source: [adopt.ts:63–64](../../../../../packages/vibestack/src/remote/adopt.ts#L63-L64)*
 
@@ -111,7 +111,7 @@ Reads directory listings and two small records: cheap after every run, and safe 
 
 *Takes `want` (`{ readonly stateDir: string; readonly depot: Depot; readonl…`); returns `BoxFacts`.*
 
-Calls `depotPaths(want.depot, want.repoKey)` (as `paths`), calls `readText(path.join(want.stateDir, "setup.json"))` (as `setup`), and returns `{ setup: setup === null ? "" : digest(setup), provision: provisionDigest(paths.provisione…`.
+Calls `depotPaths(want.depot, want.repoKey)`, calls `readText(path.join(want.stateDir, "setup.json"))`, and returns whether `{ setup: setup` is `null ? "" : digest(setup), provision: provisionDigest(paths.provisione…`.
 
 *Source: [adopt.ts:67–71](../../../../../packages/vibestack/src/remote/adopt.ts#L67-L71)*
 
@@ -119,7 +119,7 @@ Calls `depotPaths(want.depot, want.repoKey)` (as `paths`), calls `readText(path.
 
 *Takes `value`; returns `boolean`.*
 
-Returns `isRecord(value) && typeof value.busy === "number" && (value.busy === 0 ? isBoxFacts(value…`.
+Returns whether `isRecord(value)` and the value's busy is a number and `(value.busy` is `0 ? isBoxFacts(value…`.
 
 *Source: [adopt.ts:89–90](../../../../../packages/vibestack/src/remote/adopt.ts#L89-L90)*
 
@@ -129,13 +129,13 @@ Returns `isRecord(value) && typeof value.busy === "number" && (value.busy === 0 
 
 *Takes `args` (`readonly string[]`); returns `SealRequest | null`.*
 
-Sets `[box, repoKey, key, node, home]` to `args`, calls `[box, repoKey, key].every((name) => name !== undefined && NAME.test(name))` (as `named`), and returns `args.length === 5 && named && NODE_VERSION.test(node!) && path.isAbsolute(home!) ? { box:…`.
+Sets `[box, repoKey, key, node, home]` to the arguments, calls `[box, repoKey, key].every((name) => name !== undefined && NAME.test(name))`, and returns whether the arguments' length is 5 and the named exists and `NODE_VERSION.test(node!)` and `path.isAbsolute(home!) ? { box:…`.
 
 *Source: [adopt.ts:93–97](../../../../../packages/vibestack/src/remote/adopt.ts#L93-L97)*
 
 ### `jobIds()`
 
-Returns the result of `dirsIn(runsDir()).filter((name) => name !== "by-job")`.
+Delegates to `dirsIn(runsDir()).filter((name) => name !== "by-job")`.
 
 *Source: [adopt.ts:99](../../../../../packages/vibestack/src/remote/adopt.ts#L99)*
 
@@ -155,13 +155,13 @@ Settles the box for a snapshot and says what the snapshot will hold. With a job 
 
 *Takes `request` (`SealRequest`) and optional `now` (`number`); asynchronously returns `Promise<Sealed>`.*
 
-- Calls `path.join(ROOT, "state", request.key)` (as `stateDir`).
-- Calls `readText(path.join(stateDir, "owned"))` (as `worktree`).
-- Throws `Error` if `worktree` is null.
-- Calls `unsettled()` — Jobs a snapshot would catch half done: one still preparing (an install, a provision), or a check or build that is running. A dev server that is up writes nothing an image keeps. (as `busy`).
-- Returns `{ facts: null, busy }` if `busy` exceeds `0`.
+- Calls `path.join(ROOT, "state", request.key)`.
+- Calls `readText(path.join(stateDir, "owned"))`.
+- Throws an error ("this worktree has not run on its box yet: run a command in it first") if the worktree is not set.
+- Calls `unsettled()` (Jobs a snapshot would catch half done: one still preparing (an install, a provision), or a check or build that is running. A dev server that is up writes nothing an image keeps.).
+- Returns `{ facts: null, busy }` if the busy exceeds 0.
 - Calls `sweepJobs(now)`.
-- Calls `openDepot(request.home, worktree)` (as `depot`).
+- Calls `openDepot(request.home, worktree)`.
 - Awaits `gcDepot(depot.root, now)`.
 - Calls `writeWhole(path.join(ROOT, "box"), request.box)`.
 - Calls `spawnSync("sync", { stdio: "ignore", timeout: SYNC_MS })`.
@@ -173,7 +173,7 @@ Settles the box for a snapshot and says what the snapshot will hold. With a job 
 
 *Takes `value`; returns `boolean`.*
 
-Returns `isRecord(value) && (value.from === null || typeof value.from === "string") && Array.isArr…`.
+Returns whether `isRecord(value)` and the value's from is not set or the value's from is a string and `Array.isArr…`.
 
 *Source: [adopt.ts:136–137](../../../../../packages/vibestack/src/remote/adopt.ts#L136-L137)*
 
@@ -181,7 +181,7 @@ Returns `isRecord(value) && (value.from === null || typeof value.from === "strin
 
 *Takes `parent` (`string`) and `child` (`string`); returns `boolean`.*
 
-Calls `path.relative(parent, child)` (as `rel`), then returns `rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))`.
+Calls `path.relative(parent, child)`, then returns whether the direction is "" or the direction does not start with ".." and `!path.isAbsolute(rel)`.
 
 *Source: [adopt.ts:139–142](../../../../../packages/vibestack/src/remote/adopt.ts#L139-L142)*
 
@@ -191,12 +191,12 @@ Removes a worktree directory and the directories it leaves empty above it, unles
 
 *Takes `dir` (`string`) and `kept` (`readonly string[]`); returns `boolean`.*
 
-- Returns `false` if `!path.isAbsolute(dir)` or `path.resolve(dir)` is not `dir` or `dir` is "/" or `kept.some((keep) => inside(dir, keep))`.
-- Returns `false` if `!fs.existsSync(dir)`.
+- Returns false if `!path.isAbsolute(dir)` or `path.resolve(dir)` is not the directory or the directory is "/" or `kept.some((keep) => inside(dir, keep))`.
+- Returns false if `!fs.existsSync(dir)`.
 - Calls `fs.rmSync(dir, { recursive: true, force: true })`.
-- **For let parent = path.dirname(dir); parent !== "/" && !kept.some(…; parent = path.dirname(parent):**
+- For let parent = path.dirname(dir); parent !== "/" && !kept.some(…; parent = path.dirname(parent):
   - Tries to call `fs.rmdirSync(parent)`; if that fails, exits the loop.
-- Returns `true`.
+- Returns true.
 
 *Source: [adopt.ts:145–153](../../../../../packages/vibestack/src/remote/adopt.ts#L145-L153)*
 
@@ -206,17 +206,17 @@ Every worktree but `keepKey`'s: its directory, then its state, so a crash betwee
 
 *Takes `keepKey` (`string`); returns `string[]`.*
 
-- Calls `path.join(ROOT, "state")` (as `states`).
-- Sets `kept` to `[HOME, ROOT, ...depotRoots(), ...[readText(path.join(states, keepKey, "owned"))].fi…`.
-- Sets `removed` to `[]`.
-- **For each `key` in `dirsIn(states).filter((name) => name !== keepKey)`:**
-  - Calls `readText(path.join(states, key, "owned"))` (as `worktree`).
-  - If `worktree` is not null and `dropWorktree(worktree, kept)`, appends `worktree` to `removed`.
+- Calls `path.join(ROOT, "state")`.
+- Sets the kept to `[HOME, ROOT, ...depotRoots(), ...[readText(path.join(states, keepKey, "owned"))].fi…`.
+- Sets the removed to an empty list.
+- Walks through each key in `dirsIn(states).filter((name) => name !== keepKey)`:
+  - Calls `readText(path.join(states, key, "owned"))`.
+  - If the worktree is set and `dropWorktree(worktree, kept)`, appends the worktree to the removed.
   - Calls `fs.rmSync(path.join(states, key), { recursive: true, force: true })`.
-- Calls `path.join(HOME, "vs")` (as `fallbacks`).
-- **For each `key` in `dirsIn(fallbacks).filter((name) => name !== keepKey)`:**
-  - If `dropWorktree(path.join(fallbacks, key), kept)`, appends `path.join(fallbacks, key)` to `removed`.
-- Returns `removed`.
+- Calls `path.join(HOME, "vs")`.
+- Walks through each key in `dirsIn(fallbacks).filter((name) => name !== keepKey)`:
+  - If `dropWorktree(path.join(fallbacks, key), kept)`, appends `path.join(fallbacks, key)` to the removed.
+- Returns the removed.
 
 *Source: [adopt.ts:156–170](../../../../../packages/vibestack/src/remote/adopt.ts#L156-L170)*
 
@@ -226,13 +226,13 @@ The refs the other worktrees left in the bare repositories, which pin their outp
 
 *Takes `keepKey` (`string`) and `prune` (`boolean`).*
 
-- **For each `repo` in `dirsIn(path.join(ROOT, "repos"))`:**
-  - Calls `path.join(ROOT, "repos", repo)` (as `bare`).
-  - **Tries the following:**
-    - Calls `execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/vs/"], { cwd: bare, e…` (as `refs`).
+- Walks through each repository in `dirsIn(path.join(ROOT, "repos"))`:
+  - Calls `path.join(ROOT, "repos", repo)`.
+  - Tries the following:
+    - Calls `execFileSync("git", ["for-each-ref", "--format=%(refname)", "refs/vs/"], { cwd: bare, e…`.
     - If `refs.length`, calls `execFileSync("git", ["update-ref", "--stdin"], { cwd: bare, input: refs.map((ref) => `d…`.
-    - If `prune`, calls `execFileSync("git", ["worktree", "prune"], { cwd: bare })`.
-    **On failure:** handles it with ``.
+    - If the prune exists, calls `execFileSync("git", ["worktree", "prune"], { cwd: bare })`.
+    On failure: handles it with ``.
 
 *Source: [adopt.ts:173–183](../../../../../packages/vibestack/src/remote/adopt.ts#L173-L183)*
 
@@ -242,14 +242,14 @@ Every job that is not running on this boot: a copy's are the saved box's, and a 
 
 *Takes `keepKey` (`string | null`).*
 
-- Calls `runsDir()` (as `dir`).
-- **For each `name` in `namesIn(dir).filter((entry) => entry !== "by-job")`:**
-  - Calls `name.replace(/\.(?:sock|log)$/, "")` (as `runId`).
-  - Calls `readJob(runId)` (as `state`).
-  - If `!isLive(runId, state)` and `keepKey` is null or `state?.info?.key` is not `keepKey`, calls `fs.rmSync(path.join(dir, name), { recursive: true, force: true })`.
-- **For each `key` in `namesIn(path.join(dir, "by-job"))`:**
-  - Calls `readText(path.join(dir, "by-job", key))` (as `runId`).
-  - If `runId` is null or `!fs.existsSync(path.join(dir, runId))`, calls `fs.rmSync(path.join(dir, "by-job", key), { force: true })`.
+- Calls `runsDir()`.
+- Walks through each name in `namesIn(dir).filter((entry) => entry !== "by-job")`:
+  - Calls `name.replace(/\.(?:sock|log)$/, "")`.
+  - Calls `readJob(runId)`.
+  - If `!isLive(runId, state)` and the keep key is not set or the state's info key is not the keep key, calls `fs.rmSync(path.join(dir, name), { recursive: true, force: true })`.
+- Walks through each key in `namesIn(path.join(dir, "by-job"))`:
+  - Calls `readText(path.join(dir, "by-job", key))`.
+  - If the run ID is not set or `!fs.existsSync(path.join(dir, runId))`, calls `fs.rmSync(path.join(dir, "by-job", key), { force: true })`.
 
 *Source: [adopt.ts:189–200](../../../../../packages/vibestack/src/remote/adopt.ts#L189-L200)*
 
@@ -259,15 +259,15 @@ The ledgers of the pool say which packs this box published and which results it 
 
 *Takes `now` (`string`) and `keepFresh` (`boolean`).*
 
-- **For each `root` in `depotRoots()`:**
-  - **For each `repo` in `dirsIn(path.join(root, "spec"))`:**
-    - Calls `path.join(root, "spec", repo, "ledger.json")` (as `file`).
-    - Calls `readJson(file)` (as `ledger`).
-    - If `!isRecord(ledger)`, skips to the next iteration.
-    - Sets `imported` to `{ ...ledger.imported }` when `isRecord(ledger.imported)`, otherwise `{}`.
-    - **For each `ref` in `Array.isArray(ledger.published) ? ledger.published as unkno…`:**
-      - If `isRecord(ref)` and `ref.sha256` is a string, updates `imported[ref.sha256] = now`.
-    - Calls `writeWhole(file, JSON.stringify({ ...ledger, imported, published: [], ...(keepFresh ? {…`.
+- Walks through each root in `depotRoots()`:
+  - Walks through each repository in `dirsIn(path.join(root, "spec"))`:
+    - Calls `path.join(root, "spec", repo, "ledger.json")`.
+    - Calls `readJson(file)`.
+    - When `isRecord(ledger)`:
+      - Sets the imported to `{ ...ledger.imported }` when `isRecord(ledger.imported)`, otherwise an empty object.
+      - Walks through each reference in `Array.isArray(ledger.published) ? ledger.published as unkno…`:
+        - If `isRecord(ref)` and its sha256 is a string, updates `imported[ref.sha256] = now`.
+      - Calls `writeWhole(file, JSON.stringify({ ...ledger, imported, published: [], ...(keepFresh ? {…`.
 
 *Source: [adopt.ts:211–224](../../../../../packages/vibestack/src/remote/adopt.ts#L211-L224)*
 
@@ -277,9 +277,9 @@ Locks the snapshot caught held: their holders were the saved box's processes, an
 
 *Takes `keepKey` (`string`).*
 
-- Sets `withBreaker` to `(lock: string) => [lock, `${lock}.break`]`.
-- Sets `locks` to `[ ...withBreaker(path.join(ROOT, "lock")), ...withBreaker(path.join(ROOT, "state", …`.
-- **For each `lock` in `locks`:**
+- Sets the with breaker to `(lock: string) => [lock, `${lock}.break`]`.
+- Sets the locks to `[ ...withBreaker(path.join(ROOT, "lock")), ...withBreaker(path.join(ROOT, "state", …`.
+- Walks through each lock in the locks:
   - Calls `fs.rmSync(lock, { recursive: true, force: true })`.
 
 *Source: [adopt.ts:227–241](../../../../../packages/vibestack/src/remote/adopt.ts#L227-L241)*
@@ -290,7 +290,7 @@ What `Adopted.from` says of a copy of an image saved before boxes recorded their
 
 *Returns `"an image saved by an older vibestack"`.*
 
-Sets `OLDER_IMAGE` to `"an image saved by an older vibestack"`.
+Sets the older image (`OLDER_IMAGE`) to "an image saved by an older vibestack".
 
 *Source: [adopt.ts:244](../../../../../packages/vibestack/src/remote/adopt.ts#L244)*
 
@@ -300,6 +300,6 @@ Called before a client's first run on a box, with the name the client calls it, 
 
 *Takes `boxName` (`string`) and `keepKey` (`string`); returns `Promise<Adopted>`.*
 
-Calls `path.join(ROOT, "box")` (as `file`), then returns the result of `withLock(path.join(ROOT, "adopt.lock"), () => { const recorded = readText(file); if (re…`.
+Calls `path.join(ROOT, "box")`, then delegates to `withLock(path.join(ROOT, "adopt.lock"), () => { const recorded = readText(file); if (re…`.
 
 *Source: [adopt.ts:259–277](../../../../../packages/vibestack/src/remote/adopt.ts#L259-L277)*

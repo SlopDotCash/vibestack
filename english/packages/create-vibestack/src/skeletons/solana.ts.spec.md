@@ -16,7 +16,7 @@ Returns ``// spec/vault/index.md, "Story: Deposit and withdraw lamports" import 
 
 *Takes `programName` (`string`); returns `string`.*
 
-Returns the result of `json({ kind: "rootNode", standard: "codama", version: "1.0.0", program: { kind: "progra…`.
+Delegates to `json({ kind: "rootNode", standard: "codama", version: "1.0.0", program: { kind: "progra…`.
 
 *Source: [solana.ts:285–329](../../../../../packages/create-vibestack/src/skeletons/solana.ts#L285-L329)*
 
@@ -32,10 +32,10 @@ Returns `{ [`${programDir}/Cargo.toml`]: `[package] name = "${programName}" vers
 
 *Takes `plan` (`ScaffoldPlan`).*
 
-- Calls `toIdent(plan.projectName)` (as `programName`).
-- Sets `programDir` to ``programs/${programName}``.
-- Calls `plan.modules.includes("trident")` (as `hasTrident`).
-- Sets `genCrateName` to ``programs_${programName}_gen``.
+- Calls `toIdent(plan.projectName)`.
+- Sets the program directory to ``programs/${programName}``.
+- Calls `plan.modules.includes("trident")`.
+- Sets the gen crate name to ``programs_${programName}_gen``.
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\n.anchor/\ntest…`.
 
 *Source: [solana.ts:457–517](../../../../../packages/create-vibestack/src/skeletons/solana.ts#L457-L517)*

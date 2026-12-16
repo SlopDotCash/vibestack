@@ -22,29 +22,29 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 *Takes `request` (`Request`) and `maxBytes` (`number`); asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
 
-- Calls `request.headers.get("content-length")` (as `contentLength`).
-- **If** `contentLength` is not null:
-  - Calls `Number(contentLength)` (as `parsedLength`).
-  - Returns `{ ok: false, status: 413, error: "request body too large" }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
-- Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if `request.body` is missing or false.
-- Calls `request.body.getReader()` (as `reader`).
-- Sets `chunks` to `[]`.
-- Sets `total` to `0`.
-- **Tries the following:**
-  - **For ; ; :**
-    - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, exits the loop.
+- Calls `request.headers.get("content-length")`.
+- When the content length is set:
+  - Parses the content length as a number.
+  - Returns `{ ok: false, status: 413, error: "request body too large" }` if the parsed length is a valid number exceeding the maximum bytes.
+- Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if the request's body is missing.
+- Calls `request.body.getReader()`.
+- Sets the chunks to an empty list.
+- Sets the total to 0.
+- Tries the following:
+  - For ; ; :
+    - Awaits `reader.read()`.
+    - If the done exists, exits the loop.
     - Updates `total += value.byteLength`.
-    - **If** `total` exceeds `maxBytes`:
+    - When the total exceeds the maximum bytes:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Returns `{ ok: false, status: 413, error: "request body too large" }`.
-    - Appends `value` to `chunks`.
-  **On failure:**
+    - Appends the value to the chunks.
+  On failure:
     - Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-- Sets `merged` to `new Uint8Array(total)`.
-- Sets `offset` to `0`.
-- **For each `chunk` in `chunks`:**
-  - Saves `chunk` in `merged`.
+- Sets the merged to `new Uint8Array(total)`.
+- Sets the offset to 0.
+- Walks through each chunk in the chunks:
+  - Saves the chunk in the merged.
   - Updates `offset += chunk.byteLength`.
 - Tries to returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`; if that fails, returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
 
@@ -54,12 +54,12 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 *Returns `boolean`.*
 
-- Returns `true` if `this.tablesReady`.
-- Calls `this.ctx.storage.sql .exec<{ name: string }>( "SELECT name FROM sqlite_master WHERE typ…` (as `found`).
-- **If** `found.length` is `3`:
+- Returns true if `this.tablesReady`.
+- Calls `this.ctx.storage.sql .exec<{ name: string }>( "SELECT name FROM sqlite_master WHERE typ…`.
+- When the found's length is 3:
   - Updates `this.tablesReady = true`.
-  - Returns `true`.
-- Returns `false`.
+  - Returns true.
+- Returns false.
 
 *Source: [worker.ts:140–152](../../../../examples/dashboard/deploy/worker.ts#L140-L152)*
 
@@ -95,27 +95,27 @@ Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO projects_meta (id, sta
 
 *Takes `createIfMissing` (`boolean`); returns `DashboardState`.*
 
-- Returns `this.cache` if `this.cache`.
-- Calls `this.hasTables()` (as `tablesExist`).
-- Calls `this.ctx.storage.kv.get<unknown>("tracker")` (as `rawLegacyTracker`).
-- Calls `this.ctx.storage.kv.get<unknown>("projects")` (as `rawLegacyProjects`).
-- Sets `hasLegacy` to `rawLegacyTracker !== undefined || rawLegacyProjects !== undefined`.
-- **If** `tablesExist` is missing or false and `hasLegacy` is missing or false:
-  - Returns `{ tracker: TrackerModel.initial, projects: Projects.initial }` if `createIfMissing` is missing or false.
+- Returns its cache if `this.cache`.
+- Calls `this.hasTables()`.
+- Calls `this.ctx.storage.kv.get<unknown>("tracker")`.
+- Calls `this.ctx.storage.kv.get<unknown>("projects")`.
+- Sets the has legacy to whether the raw legacy tracker is present or the raw legacy projects is present.
+- When the tables exist is missing and the has legacy is missing:
+  - Returns `{ tracker: TrackerModel.initial, projects: Projects.initial }` if the create if missing is missing.
   - Calls `this.ensureTables()`.
   - Updates `this.cache = { tracker: TrackerModel.initial, projects: Projects.initial…`.
-  - Returns `this.cache`.
-- If `createIfMissing` or `hasLegacy`, calls `this.ensureTables()`.
-- Sets `metaRow` to `tablesExist ? this.ctx.storage.sql .exec<TrackerMetaRow>("SELECT tasks, owners, las…`.
-- Sets `sentRows` to `tablesExist ? this.ctx.storage.sql .exec<{ note: string }>("SELECT note FROM tracke…`.
-- Sets `projectsRow` to `tablesExist ? this.ctx.storage.sql .exec<{ state: string }>("SELECT state FROM proj…`.
-- Calls `parseTrackerSqlStrict(metaRow, sentRows)` (as `tracker`).
-- Calls `parseProjectsSqlStrict(projectsRow)` (as `projects`).
-- **If** `hasLegacy`:
-  - Calls `parseLegacyDashboardStrict(rawLegacyTracker, rawLegacyProjects)` (as `legacy`).
+  - Returns its cache.
+- If the create if missing exists or the has legacy exists, calls `this.ensureTables()`.
+- Sets the metadata row to whether `tablesExist ? this.ctx.storage.sql .exec<TrackerMetaRow>("SELECT tasks, owners, las…`.
+- Sets the sent rows to whether `tablesExist ? this.ctx.storage.sql .exec<{ note: string }>("SELECT note FROM tracke…`.
+- Sets the projects row to whether `tablesExist ? this.ctx.storage.sql .exec<{ state: string }>("SELECT state FROM proj…`.
+- Calls `parseTrackerSqlStrict(metaRow, sentRows)`.
+- Calls `parseProjectsSqlStrict(projectsRow)`.
+- When the has legacy exists:
+  - Calls `parseLegacyDashboardStrict(rawLegacyTracker, rawLegacyProjects)`.
   - Calls `this.ctx.storage.transactionSync(() => { if (tracker === undefined && legacy.tracker !=…`.
 - Updates `this.cache = { tracker: tracker ?? TrackerModel.initial, projects: proje…`.
-- Returns `this.cache`.
+- Returns its cache.
 
 *Source: [worker.ts:187–247](../../../../examples/dashboard/deploy/worker.ts#L187-L247)*
 
@@ -123,7 +123,7 @@ Calls `this.ctx.storage.sql.exec( "INSERT OR REPLACE INTO projects_meta (id, sta
 
 *Asynchronously returns `Promise<DashboardState>`.*
 
-Returns the result of `this.ensureLoaded(false)`.
+Delegates to `this.ensureLoaded(false)`.
 
 *Source: [worker.ts:249–251](../../../../examples/dashboard/deploy/worker.ts#L249-L251)*
 
@@ -133,7 +133,7 @@ spec/kernel.md, "Story: A list page never comes up empty"
 
 *Takes `by` (`string`) and `page` (`number`); asynchronously returns `Promise<{ readonly ok: false; readonly status: 403; readonly error: "only project members can list tasks"; readonly page?: undefined; readonly hasNext?: undefined; readonly tasks?…`.*
 
-Returns the result of `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
+Delegates to `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
 *Source: [worker.ts:254–256](../../../../examples/dashboard/deploy/worker.ts#L254-L256)*
 
@@ -154,34 +154,34 @@ Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits
 *Takes `room` (`string`), `payload`, and `by` (`string`); asynchronously returns `Promise<EventResult>`.*
 
 - Returns `{ ok: false, status: 400, error: "body must be a JSON object" }` if `!isRecord(payload)`.
-- Sets `target` to `"tracker"` when `payload.target` is missing, otherwise `payload.target`.
-- Calls `this.ensureLoaded(true)` (as `current`).
-- **If** `target` is "projects":
-  - Calls `Projects.parseEvent(payload.event)` (as `event`).
-  - Returns `{ ok: false, status: 400, error: "not a well-formed projects event" }` if `event` is missing.
-  - Calls `authorizeProjectsEvent(current.tracker, event, by)` (as `forbidden`).
-  - Returns `{ ok: false, status: 403, error: forbidden }` if `forbidden` is present.
+- Sets the target to "tracker" when the payload's target is missing, otherwise the payload's target.
+- Calls `this.ensureLoaded(true)`.
+- When the target is "projects":
+  - Calls `Projects.parseEvent(payload.event)`.
+  - Returns `{ ok: false, status: 400, error: "not a well-formed projects event" }` if the event is missing.
+  - Calls `authorizeProjectsEvent(current.tracker, event, by)`.
+  - Returns `{ ok: false, status: 403, error: forbidden }` if the forbidden is present.
   - Returns `{ ok: false, status: 409, error: `${event.type} is not allowed for projects` }` if `!Projects.enabled(current.projects, event)`.
-  - Calls `Projects.step(current.projects, event)` (as `next`).
-  - **Tries the following:**
+  - Calls `Projects.step(current.projects, event)`.
+  - Tries the following:
     - Calls `this.ctx.storage.transactionSync(() => { this.writeProjectsMeta(next); })`.
-    - If `room` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
-    **If `error (error)` occurs:**
+    - If the room starts with "smoke-", awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+    If `error (error)` occurs:
       - Updates `this.cache = undefined`.
       - Throws `error`.
   - Updates `this.cache = { tracker: current.tracker, projects: next }`.
   - Returns `{ ok: true, target: "projects", projects: next }`.
-- Returns `{ ok: false, status: 400, error: "target must be tracker or projects" }` if `target` is not "tracker".
-- Calls `TrackerModel.parseEvent(payload.event)` (as `event`).
-- Returns `{ ok: false, status: 400, error: "not a well-formed tracker event" }` if `event` is missing.
-- Calls `authorizeTrackerEvent(event, by)` (as `forbidden`).
-- Returns `{ ok: false, status: 403, error: forbidden }` if `forbidden` is present.
+- Returns `{ ok: false, status: 400, error: "target must be tracker or projects" }` if the target is not "tracker".
+- Calls `TrackerModel.parseEvent(payload.event)`.
+- Returns `{ ok: false, status: 400, error: "not a well-formed tracker event" }` if the event is missing.
+- Calls `authorizeTrackerEvent(event, by)`.
+- Returns `{ ok: false, status: 403, error: forbidden }` if the forbidden is present.
 - Returns `{ ok: false, status: 409, error: `${event.type} is not allowed` }` if `!TrackerModel.enabled(current.tracker, event, by)`.
-- Calls `TrackerModel.step(current.tracker, event, by)` (as `notified`).
-- **Tries the following:**
+- Calls `TrackerModel.step(current.tracker, event, by)`.
+- Tries the following:
   - Calls `this.ctx.storage.transactionSync(() => { this.writeTrackerMeta(notified.state); for (co…`.
-  - If `room` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
-  **If `error (error)` occurs:**
+  - If the room starts with "smoke-", awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+  If `error (error)` occurs:
     - Updates `this.cache = undefined`.
     - Throws `error`.
 - Updates `this.cache = { tracker: notified.state, projects: current.projects }`.

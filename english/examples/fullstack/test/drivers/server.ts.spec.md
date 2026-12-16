@@ -6,31 +6,31 @@
 
 ### `directory`
 
-Calls `mkdtempSync(join(tmpdir(), "server-"))` (as `directory`).
+Calls `mkdtempSync(join(tmpdir(), "server-"))`.
 
 *Source: [server.ts:12](../../../../../examples/fullstack/test/drivers/server.ts#L12)*
 
 ### `file()`
 
-Builds path from `directory` / ``${runs}.json``.
+Builds a temporary path alongside the destination.
 
 *Source: [server.ts:14](../../../../../examples/fullstack/test/drivers/server.ts#L14)*
 
 ### `start()`
 
-Returns the result of `ManagedRuntime.make(Layer.provideMerge(served(file()), NodeServices.layer))`.
+Delegates to `ManagedRuntime.make(Layer.provideMerge(served(file()), NodeServices.layer))`.
 
 *Source: [server.ts:15](../../../../../examples/fullstack/test/drivers/server.ts#L15)*
 
 ### `app`
 
-Calls `start()` (as `app`).
+Calls `start()`.
 
 *Source: [server.ts:16](../../../../../examples/fullstack/test/drivers/server.ts#L16)*
 
 ### `driver`
 
-Sets `driver` to `{ reset: async () => { await app.dispose(); runs++; app = start(); }, dispatch: (_k…`.
+Sets the driver to `{ reset: async () => { await app.dispose(); runs++; app = start(); }, dispatch: (_k…`.
 
 *Source: [server.ts:18–31](../../../../../examples/fullstack/test/drivers/server.ts#L18-L31)*
 
@@ -40,6 +40,6 @@ One server, so one key; a write to disk per request keeps the walks few.
 
 *Returns `Options`.*
 
-Sets `options` to `{ keys: ["server"], walks: 20, steps: 12 }`.
+Sets the options to `{ keys: ["server"], walks: 20, steps: 12 }`.
 
 *Source: [server.ts:34](../../../../../examples/fullstack/test/drivers/server.ts#L34)*

@@ -6,77 +6,77 @@
 
 ### `execFileAsync`
 
-Calls `promisify(execFile)` (as `execFileAsync`).
+Calls `promisify(execFile)`.
 
 *Source: [build.mjs:11](../../../../packages/studio/scripts/build.mjs#L11)*
 
 ### `studioDir`
 
-Calls `path.resolve(import.meta.dirname, "..")` (as `studioDir`).
+Calls `path.resolve(import.meta.dirname, "..")`.
 
 *Source: [build.mjs:13](../../../../packages/studio/scripts/build.mjs#L13)*
 
 ### `packagesDir`
 
-Calls `path.resolve(studioDir, "..")` (as `packagesDir`).
+Calls `path.resolve(studioDir, "..")`.
 
 *Source: [build.mjs:14](../../../../packages/studio/scripts/build.mjs#L14)*
 
 ### `distDir`
 
-Calls `path.join(studioDir, "dist")` (as `distDir`).
+Calls `path.join(studioDir, "dist")`.
 
 *Source: [build.mjs:15](../../../../packages/studio/scripts/build.mjs#L15)*
 
 ### `pageDir`
 
-Calls `path.join(distDir, "page")` (as `pageDir`).
+Calls `path.join(distDir, "page")`.
 
 *Source: [build.mjs:16](../../../../packages/studio/scripts/build.mjs#L16)*
 
 ### `serverOut`
 
-Calls `path.join(distDir, "server.mjs")` (as `serverOut`).
+Calls `path.join(distDir, "server.mjs")`.
 
 *Source: [build.mjs:17](../../../../packages/studio/scripts/build.mjs#L17)*
 
 ### `scratchDir`
 
-Calls `path.join(studioDir, ".vibe", "server-build")` (as `scratchDir`).
+Calls `path.join(studioDir, ".vibe", "server-build")`.
 
 *Source: [build.mjs:18](../../../../packages/studio/scripts/build.mjs#L18)*
 
 ### `compiledOutDir`
 
-Calls `path.join(scratchDir, "out")` (as `compiledOutDir`).
+Calls `path.join(scratchDir, "out")`.
 
 *Source: [build.mjs:19](../../../../packages/studio/scripts/build.mjs#L19)*
 
 ### `declarationsDir`
 
-Calls `path.join(scratchDir, "declarations")` (as `declarationsDir`).
+Calls `path.join(scratchDir, "declarations")`.
 
 *Source: [build.mjs:20](../../../../packages/studio/scripts/build.mjs#L20)*
 
 ### `buildTsconfig`
 
-Calls `path.join(scratchDir, "tsconfig.json")` (as `buildTsconfig`).
+Calls `path.join(scratchDir, "tsconfig.json")`.
 
 *Source: [build.mjs:21](../../../../packages/studio/scripts/build.mjs#L21)*
 
 ### `requireFromStudio`
 
-Calls `createRequire(path.join(studioDir, "package.json"))` (as `requireFromStudio`).
+Calls `createRequire(path.join(studioDir, "package.json"))`.
 
 *Source: [build.mjs:22](../../../../packages/studio/scripts/build.mjs#L22)*
 
 ### `resolveVibelangBin()`
 
-- Calls `requireFromStudio.resolve("vibelang/package.json")` (as `pkgPath`).
-- Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))` (as `pkg`).
-- Sets `rel` to `pkg.bin` when `pkg.bin` is a string, otherwise `pkg.bin?.vibelang`.
-- Throws `Error` if `rel` is missing or false.
-- Returns the result of `path.resolve(path.dirname(pkgPath), rel)`.
+- Calls `requireFromStudio.resolve("vibelang/package.json")`.
+- Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))`.
+- Sets the direction to the package's bin when the package's bin is a string, otherwise `pkg.bin?.vibelang`.
+- Throws an error (`vibelang package at ${pkgPath} declares no bin entry`) if the direction is missing.
+- Delegates to `path.resolve(path.dirname(pkgPath), rel)`.
 
 *Source: [build.mjs:24–30](../../../../packages/studio/scripts/build.mjs#L24-L30)*
 
@@ -97,15 +97,15 @@ Calls `fs.mkdirSync(scratchDir, { recursive: true })`.
 *Takes `dir`, `rootDir`, and `sourceExts`.*
 
 - Returns if `!fs.existsSync(dir)`.
-- **For each `entry` in `fs.readdirSync(dir, { withFileTypes: true })`:**
-  - Calls `path.join(dir, entry.name)` (as `abs`).
-  - **If** `entry.isDirectory()`:
+- Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
+  - Calls `path.join(dir, entry.name)`.
+  - When `entry.isDirectory()`:
     - Calls `pruneStaleCompiled(abs, rootDir, sourceExts)`.
-    - If `fs.readdirSync(abs).length` is `0`, calls `fs.rmdirSync(abs)`.
+    - If `fs.readdirSync(abs).length` is 0, calls `fs.rmdirSync(abs)`.
     - Skips to the next iteration.
-  - If `!/\.(?:js|d\.ts|js\.map|d\.ts\.map)$/.test(entry.name)`, skips to the next iteration.
-  - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts(?:\.map)?|\.js(?:\.map)?)$/, "")` (as `rel`).
-  - If `!sourceExts.some((ext) => fs.existsSync(path.join(packagesDir, rel + ext)))`, calls `fs.rmSync(abs, { force: true })`.
+  - When `/\.(?:js|d\.ts|js\.map|d\.ts\.map)$/.test(entry.name)`:
+    - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts(?:\.map)?|\.js(?:\.map)?)$/, "")`.
+    - If `!sourceExts.some((ext) => fs.existsSync(path.join(packagesDir, rel + ext)))`, calls `fs.rmSync(abs, { force: true })`.
 
 *Source: [build.mjs:35–50](../../../../packages/studio/scripts/build.mjs#L35-L50)*
 
@@ -149,7 +149,7 @@ Reads `if (stderr) process.stderr.write(stderr);`.
 
 ### `mainEntry`
 
-Calls `path.join(compiledOutDir, "studio", "src", "main.js")` (as `mainEntry`).
+Calls `path.join(compiledOutDir, "studio", "src", "main.js")`.
 
 *Source: [build.mjs:96](../../../../packages/studio/scripts/build.mjs#L96)*
 
@@ -185,7 +185,7 @@ Runs `buildPageTask()` and `buildServerTask()` concurrently.
 
 ### `stdSource`
 
-Calls `path.join(packagesDir, "vibestack", "src", "std")` (as `stdSource`).
+Calls `path.join(packagesDir, "vibestack", "src", "std")`.
 
 *Source: [build.mjs:135](../../../../packages/studio/scripts/build.mjs#L135)*
 

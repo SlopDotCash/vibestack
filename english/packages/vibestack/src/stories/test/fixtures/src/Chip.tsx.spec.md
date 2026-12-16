@@ -8,6 +8,6 @@
 
 *Accepts props `text` (`string | number`) and optional `on` (`boolean`).*
 
-Renders a `<b>` view.
+Renders a layout.
 
 *Source: [Chip.tsx:1–3](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Chip.tsx#L1-L3)*

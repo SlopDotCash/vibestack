@@ -12,22 +12,22 @@
 
 *Returns `HTMLElement | null`.*
 
-Calls `document.getElementById("root")` (as `container`).
+Calls `document.getElementById("root")`.
 
 *Source: [main.tsx:11](../../../../apps/site/src/main.tsx#L11)*
 
 ### `mount()`
 
-- Returns if `container` is missing or false.
-- Awaits `loadSiteRoute(pathname)` (as `route`).
-- Renders a `<StrictMode>` component (as `page`).
-- **If** `root`:
+- Returns if the container is missing.
+- Awaits `loadSiteRoute(pathname)`.
+- Renders a `StrictMode` component.
+- When the root exists:
   - Calls `root.render(page)`.
-- **Otherwise:**
-  - **If** `container.firstElementChild` and `container.dataset.route` is `route.kind`:
-    - Updates `root = hydrateRoot(container, page)`.
-  - **Otherwise:**
-    - Updates `root = createRoot(container)`.
+- Otherwise:
+  - When `container.firstElementChild` and the container's dataset route is the route's kind:
+    - Updates the root to `hydrateRoot(container, page)`.
+  - Otherwise:
+    - Updates the root to `createRoot(container)`.
     - Calls `root.render(page)`.
 
 *Source: [main.tsx:15–27](../../../../apps/site/src/main.tsx#L15-L27)*

@@ -8,10 +8,10 @@
 
 *Takes `plan` (`ScaffoldPlan`).*
 
-- Calls `toIdent(plan.projectName)` (as `ident`).
-- Sets `coreName` to ``${ident}_core``.
-- Sets `tauriName` to ``${ident}_tauri``.
-- Sets `genCrateName` to `"crates_core_gen"`.
+- Calls `toIdent(plan.projectName)`.
+- Sets the core name to ``${ident}_core``.
+- Sets the tauri name to ``${ident}_tauri``.
+- Sets the gen crate name to "crates_core_gen".
 - Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}target/\nsrc-tauri/targ…`.
 
 *Source: [tauri.ts:26–259](../../../../../packages/create-vibestack/src/skeletons/tauri.ts#L26-L259)*

@@ -6,25 +6,25 @@
 
 ### `here`
 
-Calls `path.dirname(fileURLToPath(import.meta.url))` (as `here`).
+Calls `path.dirname(fileURLToPath(import.meta.url))`.
 
 *Source: [vite.config.ts:15](../../../packages/studio/vite.config.ts#L15)*
 
 ### `packagesDir`
 
-Calls `path.resolve(here, "..")` (as `packagesDir`).
+Calls `path.resolve(here, "..")`.
 
 *Source: [vite.config.ts:16](../../../packages/studio/vite.config.ts#L16)*
 
 ### `tokensPath`
 
-Calls `fileURLToPath(import.meta.resolve("@repo/design-system/tokens.json"))` (as `tokensPath`).
+Calls `fileURLToPath(import.meta.resolve("@repo/design-system/tokens.json"))`.
 
 *Source: [vite.config.ts:17](../../../packages/studio/vite.config.ts#L17)*
 
 ### `THEME`
 
-Calls `path.join(here, "src/page/theme.css")` (as `THEME`).
+Calls `path.join(here, "src/page/theme.css")`.
 
 *Source: [vite.config.ts:18](../../../packages/studio/vite.config.ts#L18)*
 
@@ -32,7 +32,7 @@ Calls `path.join(here, "src/page/theme.css")` (as `THEME`).
 
 *Returns `{ theme: string; tokens: string; }`.*
 
-Calls `parseTokens(JSON.parse(fs.readFileSync(tokensPath, "utf8")))` (as `parsed`), sets `theme` to ``${themeCss(parsed).replace('@import "./tokens.css";', '@import "@repo/ui/styles.cs…`, and returns `{ theme, tokens: tokensCss(parsed) }`.
+Calls `parseTokens(JSON.parse(fs.readFileSync(tokensPath, "utf8")))`, sets the theme to ``${themeCss(parsed).replace('@import "./tokens.css";', '@import "@repo/ui/styles.cs…`, and returns `{ theme, tokens: tokensCss(parsed) }`.
 
 *Source: [vite.config.ts:22–26](../../../packages/studio/vite.config.ts#L22-L26)*
 
@@ -40,7 +40,7 @@ Calls `parseTokens(JSON.parse(fs.readFileSync(tokensPath, "utf8")))` (as `parsed
 
 *Takes `initialCss` (`string`); returns `string`.*
 
-Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `function applyStudioTokens(css…`.
+Delegates to `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `function applyStudioTokens(css…`.
 
 *Source: [vite.config.ts:28–47](../../../packages/studio/vite.config.ts#L28-L47)*
 
@@ -48,24 +48,24 @@ Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `
 
 *Takes `file` (`string`) and `onChange` (`() => void`); returns `() => void`.*
 
-- Calls `path.dirname(file)` (as `dir`).
-- Calls `path.basename(file)` (as `baseName`).
-- Sets `dirWatch` to `undefined`.
-- Sets `fileWatch` to `undefined`.
-- Sets `retry` to `undefined`.
-- Sets `active` to `true`.
-- Sets `scheduleOpen` to `(attempt: number, delay: number) => { if (retry) clearTimeout(retry); retry = setTi…`.
-- Sets `openFile` to `(attempt = 0) => { fileWatch?.close(); fileWatch = undefined; if (!active || attemp…`.
-- **Tries the following:**
-  - Updates `dirWatch = fs.watch(dir, { persistent: false }, (_ev, name) => { if (!…`.
+- Calls `path.dirname(file)`.
+- Calls `path.basename(file)`.
+- Sets the directory watch to nothing (`undefined`).
+- Sets the file watch to nothing (`undefined`).
+- Sets the retry to nothing (`undefined`).
+- Sets the active to true.
+- Sets the schedule open to `(attempt: number, delay: number) => { if (retry) clearTimeout(retry); retry = setTi…`.
+- Sets the open file to `(attempt = 0) => { fileWatch?.close(); fileWatch = undefined; if (!active || attemp…`.
+- Tries the following:
+  - Updates the directory watch to `fs.watch(dir, { persistent: false }, (_ev, name) => { if (!…`.
   - Calls `dirWatch.on("error", () => { dirWatch?.close(); dirWatch = undefined; })`.
-  **On failure:**
-    - Updates `dirWatch = undefined`.
+  On failure:
+    - Updates the directory watch to nothing (`undefined`).
 - Calls `openFile(0)`.
-- Updates `active = false`.
-- If `retry`, calls `clearTimeout(retry)`.
-- Closes `dirWatch`.
-- Closes `fileWatch`.
+- Updates the active to false.
+- If the retry exists, calls `clearTimeout(retry)`.
+- Closes the directory watch.
+- Closes the file watch.
 
 *Source: [vite.config.ts:49–99](../../../packages/studio/vite.config.ts#L49-L99)*
 
@@ -75,35 +75,32 @@ Returns the result of `[ `const INITIAL_CSS = ${JSON.stringify(initialCss)};`, `
 
 *Returns `Plugin`.*
 
-- Sets `lastTheme` to `undefined`.
-- Sets `lastTokens` to `undefined`.
-- Sets `fastPathCss` to `""`.
-- Sets `detach` to `undefined`.
-- **`resolveId(id)`:**
-  - Returns `THEME` if `id` is "virtual:studio-theme.css".
-  - Returns `RESOLVED_TOKENS_HMR` if `id` is `VIRTUAL_TOKENS_HMR`.
-  - Returns `undefined`.
+- Sets the last theme to nothing (`undefined`).
+- Sets the last tokens to nothing (`undefined`).
+- Sets the fast path css to "".
+- Sets the detach to nothing (`undefined`).
+- **`resolveId(id)`** — Returns the theme (`THEME`) if the ID is "virtual:studio-theme.css", then returns the resolved tokens hmr (`RESOLVED_TOKENS_HMR`) when the ID is the virtual tokens hmr (`VIRTUAL_TOKENS_HMR`), otherwise returns nothing (`undefined`).
 - **`load(id)`:**
-  - If `id` is `RESOLVED_TOKENS_HMR`, returns the result of `tokensHmrClientSource(fastPathCss)`.
-  - Returns `undefined` if `id` is not `THEME`.
+  - If the ID is the resolved tokens hmr (`RESOLVED_TOKENS_HMR`), delegates to `tokensHmrClientSource(fastPathCss)`.
+  - Returns nothing (`undefined`) if the ID is not the theme (`THEME`).
   - Calls `this.addWatchFile(tokensPath)`.
-  - Calls `readTokenParts()` (as `parts`).
-  - Updates `lastTheme = parts.theme`.
-  - Updates `lastTokens = parts.tokens`.
+  - Calls `readTokenParts()`.
+  - Updates the last theme to the parts' theme.
+  - Updates the last tokens to the parts' tokens.
   - Returns ``${parts.theme}\n${parts.tokens}\n``.
 - **`configureServer(server)`:**
   - Calls `detach?.()`.
-  - Updates `detach = undefined`.
-  - Sets `canonical` to `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
-  - Calls `canonical(tokensPath)` (as `resolvedTokens`).
+  - Updates the detach to nothing (`undefined`).
+  - Sets the canonical to `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
+  - Calls `canonical(tokensPath)`.
   - Calls `server.watcher.add(resolvedTokens)`.
-  - Sets `onTokens` to `(file: string) => { if (canonical(file) !== resolvedTokens) return; let parts: { th…`.
+  - Sets the on tokens to `(file: string) => { if (canonical(file) !== resolvedTokens) return; let parts: { th…`.
   - Calls `server.watcher.on("change", onTokens)`.
   - Calls `server.watcher.on("add", onTokens)`.
-  - Calls `watchTokenFile(resolvedTokens, () => onTokens(resolvedTokens))` (as `stopDirect`).
-  - Updates `detach = () => { stopDirect(); server.watcher.off("change", onTokens…`.
+  - Calls `watchTokenFile(resolvedTokens, () => onTokens(resolvedTokens))`.
+  - Updates the detach to `() => { stopDirect(); server.watcher.off("change", onTokens…`.
   - Calls `server.httpServer?.once("close", () => { detach?.(); detach = undefined; })`.
-- **`closeWatcher()`** — Calls `detach?.()`, then updates `detach = undefined`.
+- **`closeWatcher()`** — Calls `detach?.()`, then updates the detach to nothing (`undefined`).
 
 *Source: [vite.config.ts:102–195](../../../packages/studio/vite.config.ts#L102-L195)*
 
@@ -129,6 +126,6 @@ Returns `{ name: "studio-page-files", apply: "build", writeBundle: { order: "pos
 
 *Returns `boolean`.*
 
-Calls `Boolean(vibeOutDir && fs.existsSync(path.join(vibeOutDir, "studio", "gen", "components.…` (as `usePrecompiled`).
+Calls `Boolean(vibeOutDir && fs.existsSync(path.join(vibeOutDir, "studio", "gen", "components.…`.
 
 *Source: [vite.config.ts:225](../../../packages/studio/vite.config.ts#L225)*

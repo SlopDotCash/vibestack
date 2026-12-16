@@ -8,6 +8,6 @@
 
 *Takes `name` (`string`); returns `boolean`.*
 
-Returns `EXCLUDED_ENTRIES.has(name) || name.startsWith(".coverage.") || name.endsWith(".egg-info")…`.
+Returns whether the excluded entries (`EXCLUDED_ENTRIES`) already contains the name or the name starts with ".coverage." or `name.endsWith(".egg-info")…`.
 
 *Source: [excluded.ts:31–38](../../../../packages/create-vibestack/src/excluded.ts#L31-L38)*

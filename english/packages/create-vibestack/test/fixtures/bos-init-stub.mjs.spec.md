@@ -6,13 +6,13 @@
 
 ### `fixture`
 
-Calls `JSON.parse(fs.readFileSync(new URL("everything-dev-shell.json", import.meta.url), "utf8…` (as `fixture`).
+Calls `JSON.parse(fs.readFileSync(new URL("everything-dev-shell.json", import.meta.url), "utf8…`.
 
 *Source: [bos-init-stub.mjs:17](../../../../../packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L17)*
 
 ### `args`
 
-Calls `process.argv.slice(2)` (as `args`).
+Calls `process.argv.slice(2)`.
 
 *Source: [bos-init-stub.mjs:18](../../../../../packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L18)*
 
@@ -30,7 +30,7 @@ Reads `if (process.env.BOS_NO_BANNER !== "1") { process.stderr.write("bos stub: 
 
 ### `expected`
 
-Calls `fixture.args.map((arg) => (arg === "my-counter" ? domain : arg))` (as `expected`).
+Calls `fixture.args.map((arg) => (arg === "my-counter" ? domain : arg))`.
 
 *Source: [bos-init-stub.mjs:25](../../../../../packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L25)*
 

@@ -10,7 +10,7 @@ Joins class names; a later Tailwind utility replaces an earlier one it conflicts
 
 *Takes `inputs` (`ClassValue[]`).*
 
-Returns the result of `twMerge(clsx(inputs))`.
+Delegates to `twMerge(clsx(inputs))`.
 
 *Source: [cn.ts:5](../../../../../../examples/fullstack/src/web/lib/cn.ts#L5)*
 
@@ -20,6 +20,6 @@ The ring every control shows under keyboard focus.
 
 *Returns `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.*
 
-Sets `focusRing` to `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.
+Sets the focus ring to "outline-none focus-visible:ring-2 focus-visible:ring-ring".
 
 *Source: [cn.ts:8](../../../../../../examples/fullstack/src/web/lib/cn.ts#L8)*

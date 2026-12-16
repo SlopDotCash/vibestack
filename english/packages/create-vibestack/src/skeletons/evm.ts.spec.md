@@ -24,6 +24,6 @@ Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test
 
 *Takes `plan` (`ScaffoldPlan`).*
 
-Calls `toPascal(plan.projectName)` (as `contractName`), calls `plan.modules.includes("halmos")` (as `hasHalmos`), calls `plan.modules.includes("revm")` (as `hasRevm`), and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontrac…`.
+Calls `toPascal(plan.projectName)`, calls `plan.modules.includes("halmos")`, calls `plan.modules.includes("revm")`, and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontrac…`.
 
 *Source: [evm.ts:475–573](../../../../../packages/create-vibestack/src/skeletons/evm.ts#L475-L573)*

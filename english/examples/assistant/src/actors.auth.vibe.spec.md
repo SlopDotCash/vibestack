@@ -10,6 +10,6 @@ Who an event is from: the one place this package makes a sender. The program kno
 
 *Takes `actor` (`By`); returns `Sender<By>`.*
 
-Returns the result of `authenticated(actor)`.
+Delegates to `authenticated(actor)`.
 
 *Source: [actors.auth.vibe:9](../../../../examples/assistant/src/actors.auth.vibe#L9)*

@@ -8,7 +8,7 @@
 
 *Accepts props `copied` (`boolean`).*
 
-Renders a `<svg>` view, with conditional content.
+Renders a layout, with conditional content.
 
 *Source: [App.tsx:16–33](../../../../apps/site/src/App.tsx#L16-L33)*
 
@@ -16,7 +16,7 @@ Renders a `<svg>` view, with conditional content.
 
 *Accepts props `id` (`AgentLauncherId`).*
 
-If `id` is "muse", renders a `<svg>` view, then renders a `<svg>` view.
+If the ID is "muse", renders a layout, then renders a layout.
 
 *Source: [App.tsx:46–66](../../../../apps/site/src/App.tsx#L46-L66)*
 
@@ -24,19 +24,19 @@ If `id` is "muse", renders a `<svg>` view, then renders a `<svg>` view.
 
 - Tracks UI state `modeId` (initially `"new"`).
 - Tracks UI state `copiedMode` (initially `null`).
-- Calls `useRef<Partial<Record<PromptModeId, HTMLButtonElement | null>>>({})` (as `tabRef`).
-- Calls `Math.max(0, AGENT_PROMPTS.findIndex((item) => item.id === modeId))` (as `activeIndex`).
-- Sets `activePrompt` to `AGENT_PROMPTS[activeIndex] ?? AGENT_PROMPTS[0]`.
-- Sets `isCopied` to `copiedMode === activePrompt.id`.
-- Sets `selectMode` to `(id: PromptModeId) => { setModeId(id); setCopiedMode(null); }`.
-- Sets `onTabKeyDown` to `(event: KeyboardEvent<HTMLButtonElement>) => { const last = AGENT_PROMPTS.length - …`.
-- Sets `copyPrompt` to `async () => { const clipboard = navigator.clipboard; if (!clipboard) return; try { …`.
-- Renders a "Project mode" `<div>` view, composed of `<Button>`, `<CopyMark>`, `<AgentMark>`, iterating over `AGENT_PROMPTS` and `AGENT_LAUNCHERS`.
+- Calls `useRef<Partial<Record<PromptModeId, HTMLButtonElement | null>>>({})`.
+- Calls `Math.max(0, AGENT_PROMPTS.findIndex((item) => item.id === modeId))`.
+- Sets the active prompt to `AGENT_PROMPTS[activeIndex] ?? AGENT_PROMPTS[0]`.
+- Sets the is copied to whether the copied mode is the active prompt's ID.
+- Sets the select mode to `(id: PromptModeId) => { setModeId(id); setCopiedMode(null); }`.
+- Sets the on tab key down to `(event: KeyboardEvent<HTMLButtonElement>) => { const last = AGENT_PROMPTS.length - …`.
+- Sets the copy prompt to `async () => { const clipboard = navigator.clipboard; if (!clipboard) return; try { …`.
+- Renders a "Project mode" layout, composed of `Button`, `CopyMark`, `AgentMark`, iterating over `AGENT_PROMPTS` and `AGENT_LAUNCHERS`.
 
 *Source: [App.tsx:68–204](../../../../apps/site/src/App.tsx#L68-L204)*
 
 ### `App()`
 
-Renders a `<div>` view, composed of `<SiteHeader>`, `<HeroPromptPicker>`, `<ExplainerVideo>`, `<StudioWindow>`, `<StackFooter>`.
+Renders a "Ship apps. Not slop." view, composed of `SiteHeader`, `HeroPromptPicker`, `ExplainerVideo`, `StudioWindow`, `StackFooter`.
 
 *Source: [App.tsx:206–247](../../../../apps/site/src/App.tsx#L206-L247)*

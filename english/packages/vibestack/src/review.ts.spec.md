@@ -20,7 +20,7 @@
 
 *Takes `root` (`string`).*
 
-Returns the result of `path.join(root, loadConfig(root).spec.dir, "lock.json")`.
+Delegates to `path.join(root, loadConfig(root).spec.dir, "lock.json")`.
 
 *Source: [review.ts:18](../../../../packages/vibestack/src/review.ts#L18)*
 
@@ -48,16 +48,16 @@ One versioned ledger owns review and proof acceptance for the entire spec tree. 
 
 *Takes `root` (`string`); returns `ReviewLock`.*
 
-- Sets `specDir` to `loadConfig(root).spec.dir`.
-- Calls `path.join(root, specDir, "lock.json")` (as `file`).
-- If `!fs.existsSync(file)`, returns the result of `emptyLock()`.
-- Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `data`).
-- Sets `object` to `(v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Arra…`.
-- Sets `strings` to `(v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "str…`.
-- Sets `specPrefix` to ``${specDir}/``.
-- Sets `validSpecKey` to `(key: string) => key.startsWith(specPrefix) && key.endsWith(".md") && key.length > …`.
-- Throws `Error` if `!object(data)` or `data.version` is not `1` or `!object(data.specs)` or `!object(data.contracts)` or `!object(data.unproved)` or `Object.entries(data.spec…`.
-- Returns `data`.
+- Sets the spec directory to `loadConfig(root).spec.dir`.
+- Calls `path.join(root, specDir, "lock.json")`.
+- If `!fs.existsSync(file)`, delegates to `emptyLock()`.
+- Calls `JSON.parse(fs.readFileSync(file, "utf8"))`.
+- Sets the object to `(v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Arra…`.
+- Sets the strings to `(v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "str…`.
+- Sets the spec prefix to ``${specDir}/``.
+- Sets the valid spec key to `(key: string) => key.startsWith(specPrefix) && key.endsWith(".md") && key.length > …`.
+- Throws an error if `!object(data)` or the data's version is not 1 or `!object(data.specs)` or `!object(data.contracts)` or `!object(data.unproved)` or `Object.entries(data.spec…`.
+- Returns the data.
 
 *Source: [review.ts:25–40](../../../../packages/vibestack/src/review.ts#L25-L40)*
 
@@ -65,7 +65,7 @@ One versioned ledger owns review and proof acceptance for the entire spec tree. 
 
 *Takes `lock` (`ReviewLock`); returns `string`.*
 
-Returns `JSON.stringify(lock, null, 2) + "\n"`.
+Returns JSON.stringify(lock, null, 2) + "\n.
 
 *Source: [review.ts:42](../../../../packages/vibestack/src/review.ts#L42)*
 
@@ -75,7 +75,7 @@ Whether writing this ledger would change the file on disk, which `check --frozen
 
 *Takes `root` (`string`) and `lock` (`ReviewLock`); returns `boolean`.*
 
-Calls `ledgerFile(root)` (as `file`), then returns `!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== lockText(lock)`.
+Calls `ledgerFile(root)`, then returns whether `!fs.existsSync(file)` or `fs.readFileSync(file, "utf8")` is not `lockText(lock)`.
 
 *Source: [review.ts:44–47](../../../../packages/vibestack/src/review.ts#L44-L47)*
 
@@ -95,7 +95,7 @@ Prose may be re-wrapped without becoming a different sentence. Code may not: a l
 
 *Takes `prose` (`string`).*
 
-Returns the result of `short(prose.replace(/\s+/g, " ").trim())`.
+Delegates to `short(prose.replace(/\s+/g, " ").trim())`.
 
 *Source: [review.ts:53](../../../../packages/vibestack/src/review.ts#L53)*
 
@@ -103,11 +103,11 @@ Returns the result of `short(prose.replace(/\s+/g, " ").trim())`.
 
 *Takes `r` (`Rule`); returns `readonly [string, string]`.*
 
-- Calls `fingerprintCache.get(r)` (as `cached`).
-- **If** `cached` is missing or false:
-  - Updates `cached = [proseFingerprint(r.prose), short(r.code.split("\n").map((l…`.
-  - Saves `r` in `fingerprintCache`.
-- Returns `cached`.
+- Looks up the r in the fingerprint cache.
+- When the cached is missing:
+  - Updates the cached to `[proseFingerprint(r.prose), short(r.code.split("\n").map((l…`.
+  - Saves the r in the fingerprint cache.
+- Returns the cached.
 
 *Source: [review.ts:55–62](../../../../packages/vibestack/src/review.ts#L55-L62)*
 
@@ -127,7 +127,7 @@ The identifiers a piece of Quint mentions, outside comments and strings: `A::n` 
 
 *Takes `code` (`string`); returns `{ bare: Set<string>; qualified: [string, string][]; }`.*
 
-Sets `qualified` to `[]`, calls `bare(code).replace(/([A-Za-z_]\w*)\s*::\s*([A-Za-z_]\w*)/g, (_, q, n) => { qualified.pu…` (as `rest`), and returns `{ bare: new Set(rest.match(/[A-Za-z_]\w*/g) ?? []), qualified }`.
+Sets the qualified to an empty list, calls `bare(code).replace(/([A-Za-z_]\w*)\s*::\s*([A-Za-z_]\w*)/g, (_, q, n) => { qualified.pu…`, and returns `{ bare: new Set(rest.match(/[A-Za-z_]\w*/g) ?? []), qualified }`.
 
 *Source: [review.ts:67–71](../../../../packages/vibestack/src/review.ts#L67-L71)*
 
@@ -137,22 +137,22 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `rule` (`Rule`); returns `string[]`.*
 
-- Calls `definesCache.get(rule)` (as `cached`).
-- Returns `cached` if `cached`.
-- Sets `variants` to `[]`.
-- Sets `typeBody` to `undefined`.
-- Sets `flushType` to `() => { if (!typeBody) return; const joined = typeBody.join("\n"); if (joined.inclu…`.
-- **For each `line` in `bare(rule.code).split("\n")`:**
-  - Calls `line.match(/^\s*(?:pure\s+)?(?:def|val|type|import|var|const)\b/)` (as `declared`).
-  - **If** `declared`:
+- Looks up the rule in the defines cache.
+- Returns the cached if the cached exists.
+- Sets the variants to an empty list.
+- Sets the type body to nothing (`undefined`).
+- Sets the flush type to `() => { if (!typeBody) return; const joined = typeBody.join("\n"); if (joined.inclu…`.
+- Walks through each line in `bare(rule.code).split("\n")`:
+  - Calls `line.match(/^\s*(?:pure\s+)?(?:def|val|type|import|var|const)\b/)`.
+  - When the declared exists:
     - Calls `flushType()`.
-    - If `/^\s*type\s+\w+\s*=/.test(line)`, updates `typeBody = [line.slice(line.indexOf("=") + 1)]`.
+    - If `/^\s*type\s+\w+\s*=/.test(line)`, updates the type body to `[line.slice(line.indexOf("=") + 1)]`.
     - Skips to the next iteration.
-  - If `typeBody`, appends `line` to `typeBody`.
+  - If the type body exists, appends the line to the type body.
 - Calls `flushType()`.
-- Updates `cached = [...rule.defs, ...variants]`.
-- Saves `rule` in `definesCache`.
-- Returns `cached`.
+- Updates the cached to `[...rule.defs, ...variants]`.
+- Saves the rule in the defines cache.
+- Returns the cached.
 
 *Source: [review.ts:74–102](../../../../packages/vibestack/src/review.ts#L74-L102)*
 
@@ -160,14 +160,14 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `spec` (`ReviewSpec`); returns `Map<string, Rule[]>`.*
 
-- Calls `definedIn.get(spec)` (as `names`).
-- **If** `names` is missing or false:
-  - Updates `names = new Map()`.
-  - **For each `r` in `spec.rules`:**
-    - **For each `n` in `defines(r)`:**
-      - Saves `n` in `names`.
-  - Saves `spec` in `definedIn`.
-- Returns `names`.
+- Looks up the spec in the defined in.
+- When the names is missing:
+  - Updates the names to `new Map()`.
+  - Walks through each r in the spec's rules:
+    - Walks through each n in `defines(r)`:
+      - Saves the n in the names.
+  - Saves the spec in the defined in.
+- Returns the names.
 
 *Source: [review.ts:104–112](../../../../packages/vibestack/src/review.ts#L104-L112)*
 
@@ -175,11 +175,11 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `rule` (`Rule`); returns `{ bare: Set<string>; qualified: [string, string][]; }`.*
 
-- Calls `mentionsCache.get(rule)` (as `found`).
-- **If** `found` is missing or false:
-  - Updates `found = mentions(rule.code)`.
-  - Saves `rule` in `mentionsCache`.
-- Returns `found`.
+- Looks up the rule in the mentions cache.
+- When the found is missing:
+  - Updates the found to `mentions(rule.code)`.
+  - Saves the rule in the mentions cache.
+- Returns the found.
 
 *Source: [review.ts:118–125](../../../../packages/vibestack/src/review.ts#L118-L125)*
 
@@ -187,11 +187,11 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `specs` (`readonly ReviewSpec[]`); returns `Map<string, ReviewSpec>`.*
 
-- Calls `specsByNameCache.get(specs)` (as `index`).
-- **If** `index` is missing or false:
-  - Updates `index = new Map(specs.map((spec) => [spec.name, spec]))`.
-  - Saves `specs` in `specsByNameCache`.
-- Returns `index`.
+- Looks up the specs in the specs by name cache.
+- When the index is missing:
+  - Updates the index to `new Map(specs.map((spec) => [spec.name, spec]))`.
+  - Saves the specs in the specs by name cache.
+- Returns the index.
 
 *Source: [review.ts:127–134](../../../../packages/vibestack/src/review.ts#L127-L134)*
 
@@ -199,30 +199,30 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `spec` (`ReviewSpec`); returns `UseIndex`.*
 
-- Calls `usesIndexCache.get(spec)` (as `index`).
-- **If** `index` is missing or false:
-  - Sets `stars` to `[]`.
-  - Sets `byName` to `new Map<string, Import[]>()`.
-  - Sets `byAlias` to `new Map<string, Import[]>()`.
-  - **For each `u` in `importsOf(spec)`:**
-    - **If** `u.star`:
-      - Appends `u` to `stars`.
-    - **Otherwise:**
-      - **For each `n` in `u.names`:**
-        - Calls `byName.get(n)` (as `list`).
-        - **If** `list`:
-          - Appends `u` to `list`.
-        - **Otherwise:**
-          - Saves `n` in `byName`.
-    - Sets `alias` to `u.alias ?? u.module`.
-    - Calls `byAlias.get(alias)` (as `aliasList`).
-    - **If** `aliasList`:
-      - Appends `u` to `aliasList`.
-    - **Otherwise:**
-      - Saves `alias` in `byAlias`.
-  - Updates `index = { stars, byName, byAlias }`.
-  - Saves `spec` in `usesIndexCache`.
-- Returns `index`.
+- Looks up the spec in the uses index cache.
+- When the index is missing:
+  - Sets the stars to an empty list.
+  - Sets the by name to whether `new Map<string, Import[]>()`.
+  - Sets the by alias to whether `new Map<string, Import[]>()`.
+  - Walks through each u in `importsOf(spec)`:
+    - When `u.star`:
+      - Appends the u to the stars.
+    - Otherwise:
+      - Walks through each n in its names:
+        - Looks up the n in the by name.
+        - When the list exists:
+          - Appends the u to the list.
+        - Otherwise:
+          - Saves the n in the by name.
+    - Sets the alias to `u.alias ?? u.module`.
+    - Looks up the alias in the by alias.
+    - When the alias list exists:
+      - Appends the u to the alias list.
+    - Otherwise:
+      - Saves the alias in the by alias.
+  - Updates the index to `stars`, `byName`, and `byAlias`.
+  - Saves the spec in the uses index cache.
+- Returns the index.
 
 *Source: [review.ts:142–166](../../../../packages/vibestack/src/review.ts#L142-L166)*
 
@@ -230,11 +230,11 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `root` (`RuleCache<T>`), `specs` (`readonly ReviewSpec[]`), and `spec` (`ReviewSpec`); returns `WeakMap<Rule, T>`.*
 
-- Calls `root.get(specs)` (as `bySpec`).
-- If `bySpec` is missing or false, saves `specs` in `root`.
-- Calls `bySpec.get(spec)` (as `byRule`).
-- If `byRule` is missing or false, saves `spec` in `bySpec`.
-- Returns `byRule`.
+- Looks up the specs in the root.
+- If the by spec is missing, saves the specs in the root.
+- Looks up the spec in the by spec.
+- If the by rule is missing, saves the spec in the by spec.
+- Returns the by rule.
 
 *Source: [review.ts:173–179](../../../../packages/vibestack/src/review.ts#L173-L179)*
 
@@ -242,29 +242,29 @@ The names a rule's Quint defines: its definitions and types, and the variants of
 
 *Takes `spec` (`ReviewSpec`), `rule` (`Rule`), `specs` (`readonly ReviewSpec[]`), and `byName` (`Map<string, ReviewSpec>`); returns `DirectDep[]`.*
 
-- Calls `ruleCacheFor(directDepsCache, specs, spec)` (as `byRule`).
-- Calls `byRule.get(rule)` (as `cached`).
-- Returns `cached` if `cached`.
-- Sets `homes` to `(from: readonly Import[], n: string) => { const out: (readonly [ReviewSpec, Rule])[…`.
-- Calls `ruleMentions(rule)` (as `{ bare: names, qualified }`).
-- Calls `namesOf(spec)` (as `sNames`).
-- Calls `usesOf(spec)` (as `sUses`).
-- Sets `unqualified` to `(n: string) => { const own = sNames.get(n); if (own) return own.map((x) => [spec, x…`.
-- Sets `edges` to `new Map<string, { spec: ReviewSpec; rule: Rule; names: Set<string> }>()`.
-- Sets `add` to `(n: string, at: readonly (readonly [ReviewSpec, Rule])[]) => { for (const [ds, dr] …`.
-- **For each `n` in `names`:**
+- Calls `ruleCacheFor(directDepsCache, specs, spec)`.
+- Looks up the rule in the by rule.
+- Returns the cached if the cached exists.
+- Sets the homes to `(from: readonly Import[], n: string) => { const out: (readonly [ReviewSpec, Rule])[…`.
+- Calls `ruleMentions(rule)`.
+- Calls `namesOf(spec)`.
+- Calls `usesOf(spec)`.
+- Sets the unqualified to `(n: string) => { const own = sNames.get(n); if (own) return own.map((x) => [spec, x…`.
+- Sets the edges to whether `new Map<string, { spec: ReviewSpec; rule: Rule; names: Set<string> }>()`.
+- Sets the add to `(n: string, at: readonly (readonly [ReviewSpec, Rule])[]) => { for (const [ds, dr] …`.
+- Walks through each n in the names:
   - Calls `add(n, unqualified(n))`.
-- **For each `[q, n]` in `qualified`:**
-  - Calls `sUses.byAlias.get(q)` (as `via`).
+- For each `[q, n]` in `qualified`:
+  - Calls `sUses.byAlias.get(q)`.
   - Calls `add(`${q}::${n}`, via ? homes(via, n) : [...unqualified(n), ...homes(importsOf(spec), n…`.
-- **For each `instance` in `spec.instances ?? []`:**
-  - **If** `rule.defs.includes(instance.name)`:
-    - **For each `kind` in `spec.kinds ?? []`:**
-      - Calls `byName.get(kind.module)` (as `of`).
-      - If `of` and `namesOf(of).has(instance.type.split("::").pop()!)`, calls `add(instance.type, of.rules.map((x) => [of, x] as const))`.
-- Calls `[...edges].map(([key, e]): DirectDep => ({ key, spec: e.spec, rule: e.rule, names: [...…` (as `result`).
-- Saves `rule` in `byRule`.
-- Returns `result`.
+- Walks through each instance in `spec.instances ?? []`:
+  - When `rule.defs.includes(instance.name)`:
+    - Walks through each kind in `spec.kinds ?? []`:
+      - Looks up its module in the by name.
+      - If the of exists and `namesOf(of).has(instance.type.split("::").pop()!)`, calls `add(instance.type, of.rules.map((x) => [of, x] as const))`.
+- Calls `[...edges].map(([key, e]): DirectDep => ({ key, spec: e.spec, rule: e.rule, names: [...…`.
+- Saves the rule in the by rule.
+- Returns the result.
 
 *Source: [review.ts:181–229](../../../../packages/vibestack/src/review.ts#L181-L229)*
 
@@ -274,17 +274,17 @@ The rules whose Quint `rule` relies on, directly or through others, in its own s
 
 *Takes `spec` (`ReviewSpec`), `rule` (`Rule`), and `specs` (`readonly ReviewSpec[]`); returns `Dependency[]`.*
 
-- Calls `ruleCacheFor(dependenciesCache, specs, spec)` (as `byRule`).
-- Calls `byRule.get(rule)` (as `cached`).
-- Returns `cached` if `cached`.
-- Calls `specsByName(specs)` (as `byName`).
-- Sets `found` to `new Map<string, Dependency>()`.
-- Sets `addFound` to `(key: string, ds: ReviewSpec, dr: Rule, names: Iterable<string>): boolean => { if (…`.
-- Sets `visit` to `(s: ReviewSpec, r: Rule) => { for (const edge of directDependencies(s, r, specs, by…`.
+- Calls `ruleCacheFor(dependenciesCache, specs, spec)`.
+- Looks up the rule in the by rule.
+- Returns the cached if the cached exists.
+- Calls `specsByName(specs)`.
+- Sets the found to whether `new Map<string, Dependency>()`.
+- Sets the add found to `(key: string, ds: ReviewSpec, dr: Rule, names: Iterable<string>): boolean => { if (…`.
+- Sets the visit to `(s: ReviewSpec, r: Rule) => { for (const edge of directDependencies(s, r, specs, by…`.
 - Calls `visit(spec, rule)`.
-- Sets `result` to `[...found.values()]`.
-- Saves `rule` in `byRule`.
-- Returns `result`.
+- Sets the result to `[...found.values()]`.
+- Saves the rule in the by rule.
+- Returns the result.
 
 *Source: [review.ts:237–269](../../../../packages/vibestack/src/review.ts#L237-L269)*
 
@@ -302,7 +302,7 @@ Returns `deps.length ? short(deps.map((d) => `${d.spec.name} / ${d.rule.key}: ${
 
 *Takes `p` (`Pending`); returns `string`.*
 
-Returns `p.cited?.length ? `\n cited by ${p.cited.join(", ")}: read them again against it` : ""`.
+Returns p.cited?.length ? `\n cited by ${p.cited.join(", ")}: read them again against it` : ".
 
 *Source: [review.ts:294](../../../../packages/vibestack/src/review.ts#L294)*
 
@@ -330,16 +330,16 @@ A spec's ledger. `locks` remembers the ones read, for a caller that reads many i
 
 *Takes `root` (`string`), `file` (`string`), and `locks` (`Map<string, Lock>`); returns `Lock`.*
 
-- Calls `locks.get(file)` (as `known`).
-- Returns `known` if `known`.
-- **If** `loadedLocks` does not contain `locks`:
-  - Calls `loadedLocks.add(locks)`.
-  - Sets `all` to `readReviewLock(root).specs`.
-  - **For each `[k, value]` in `Object.entries(all)`:**
-    - If `locks` does not contain `k`, saves `k` in `locks`.
-- Sets `lock` to `locks.get(file) ?? {}`.
-- Saves `file` in `locks`.
-- Returns `lock`.
+- Looks up the file in the locks.
+- Returns the known if the known exists.
+- When the loaded locks does not contain the locks:
+  - Adds the locks to the loaded locks.
+  - Sets the all to `readReviewLock(root).specs`.
+  - For each `[k, value]` in `Object.entries(all)`:
+    - If the locks does not contain the k, saves the k in the locks.
+- Sets the lock to `locks.get(file) ?? {}`.
+- Saves the file in the locks.
+- Returns the lock.
 
 *Source: [review.ts:302–313](../../../../packages/vibestack/src/review.ts#L302-L313)*
 
@@ -357,20 +357,20 @@ Returns `p.rule?.key ?? (p.story ? storyKey(p.story) : p.where.includes(" ") ? p
 
 *Takes `root` (`string`), optional `precomputed` (`readonly Citation[]`), and optional `bindings` (`readonly Citation[]`); returns `(file: string, title: string, specs?: readonly ReviewSpec[]) => string[]`.*
 
-- Sets `byRule` to `undefined`.
-- **If** `byRule` is missing or false:
-  - Sets `rows` to `[...(precomputed ?? citations(root)), ...bindings]`.
-  - Updates `byRule = new Map()`.
-  - Sets `targets` to `rows.some((row) => row.literalHeading) ? citationTargets(specs ?? readSpecs(root)) …`.
-  - **For each `row` in `rows`:**
-    - Sets `{ spec, at }` to `row`.
-    - Calls `citationHeading(row, targets)` (as `heading`).
-    - Sets `key` to ``${spec}\0${heading}``.
-    - Calls `byRule.get(key)` (as `locations`).
-    - **If** `locations`:
-      - Appends `at` to `locations`.
-    - **Otherwise:**
-      - Saves `key` in `byRule`.
+- Sets the by rule to nothing (`undefined`).
+- When the by rule is missing:
+  - Sets the rows to `[...(precomputed ?? citations(root)), ...bindings]`.
+  - Updates the by rule to `new Map()`.
+  - Sets the targets to `rows.some((row) => row.literalHeading) ? citationTargets(specs ?? readSpecs(root)) …`.
+  - Walks through each row in the rows:
+    - Sets `{ spec, at }` to the row.
+    - Calls `citationHeading(row, targets)`.
+    - Sets the key to ``${spec}\0${heading}``.
+    - Looks up the key in the by rule.
+    - When the locations exists:
+      - Appends the at to the locations.
+    - Otherwise:
+      - Saves the key in the by rule.
 - Returns `byRule.get(`${file}\0${title}`)?.slice() ?? []`.
 
 *Source: [review.ts:318–336](../../../../packages/vibestack/src/review.ts#L318-L336)*
@@ -381,51 +381,51 @@ Stories and rules to reconcile since the review was last recorded. A rule's mode
 
 *Takes `root` (`string`), `spec` (`ReviewSpec`), optional `specs` (`readonly ReviewSpec[]`), optional `locks` (`Map<string, Lock>`), and optional `citedAt` (`(file: string, title: string, specs?: readonly ReviewSpec[]) => string[]`); returns `Pending[]`.*
 
-- Calls `readLock(root, spec.file, locks)` — A spec's ledger. `locks` remembers the ones read, for a caller that reads many in a row while none of them changes. (as `lock`).
-- Sets `out` to `[]`.
-- Calls `proseFingerprint(spec.preamble)` — Prose may be re-wrapped without becoming a different sentence. Code may not: a line break can end a comment. (as `document`).
-- If `lock["@document"]?.[0]` is not `document` and `spec.preamble.trim()` or `lock["@document"]`, appends `{ where: spec.file, status: "document changed", lines: [spe…` to `out`.
-- Sets `rulesByStory` to `new Map<string, Rule[]>()`.
-- Sets `ruleKeys` to `new Set<string>()`.
-- **For each `r` in `spec.rules`:**
-  - Calls `ruleKeys.add(r.key)`.
-  - **If** `r.story` is present:
-    - Calls `rulesByStory.get(r.story)` (as `list`).
-    - **If** `list`:
-      - Appends `r` to `list`.
-    - **Otherwise:**
-      - Saves `r.story` in `rulesByStory`.
-- Sets `affected` to `(title: string, rules: Rule[]) => [...new Set([ ...rules.flatMap((rule) => [...cite…`.
-- Sets `storyKeys` to `new Set<string>()`.
-- **For each `s` in `spec.stories`:**
-  - Calls `storyKey(s)` — A story is recorded under its heading, which no rule's key can be. (as `key`).
-  - Calls `storyKeys.add(key)`.
-  - Sets `storyRules` to `rulesByStory.get(s.title) ?? []`.
-  - Sets `was` to `lock[key]`.
-  - Sets `status` to `"story has no rules"` when `storyRules.length` is missing or false, otherwise `!was ? "new story" : was[0] !== proseFi…`.
-  - **If** `status`:
-    - Sets `cited` to `affected(s.title, storyRules)` when `status` is "story changed", otherwise `[]`.
-    - Appends `{ where: `${spec.file}:${s.line} ${s.title}`, story: s, sta…` to `out`.
-- **For each `rule` in `spec.rules`:**
-  - Calls `fingerprint(rule)` (as `[prose, code]`).
-  - Sets `was` to `lock[rule.key]`.
-  - Sets `deps` to `dependencies(spec, rule, specs)` when `was`, otherwise `[]`.
-  - Sets `prosed` to `was && was[0] !== prose`.
-  - Sets `relied` to `was && was[2] !== dependencyFingerprint(deps)`.
-  - Sets `modelled` to `was && (was[1] !== code || relied)`.
-  - Sets `status` to `"not formalized"` when `!rule.code.trim()`, otherwise `!was ? "new" : prosed && modelled ? "prose a…`.
-  - Sets `note` to `undefined`.
-  - **If** `status` and `relied`:
-    - Calls `deps.filter((d) => readLock(root, d.spec.file, locks)[d.rule.key]?.[1] !== fingerprint(…` (as `changed`).
-    - Updates `note = changed.length ? ` through ${changed.map((d) => `${[...d.na…`.
-  - **If** `status`:
-    - Calls `rule.defs.filter((d) => DECLASSIFY.test(d))` (as `outlet`).
-    - If `outlet.length`, updates `note = `${note ?? ""}, and declassifies a secret through ${outlet.…`.
-  - Sets `cited` to `affected(rule.story, [rule])` when `status?.includes("changed")`, otherwise `[]`.
-  - If `status`, appends `{ where: `${spec.file}:${rule.line} ${rule.key}`, rule, sta…` to `out`.
-- **For each `key` in `Object.keys(lock)`:**
-  - If `key` is not "@document" and `ruleKeys` does not contain `key` and `storyKeys` does not contain `key`, appends `{ where: `${spec.file} ${key}`, status: "removed or renamed…` to `out`.
-- Returns `out`.
+- Calls `readLock(root, spec.file, locks)` (A spec's ledger. `locks` remembers the ones read, for a caller that reads many in a row while none of them changes.).
+- Sets the out to an empty list.
+- Calls `proseFingerprint(spec.preamble)` (Prose may be re-wrapped without becoming a different sentence. Code may not: a line break can end a comment.).
+- If `lock["@document"]?.[0]` is not the document and `spec.preamble.trim()` or `lock["@document"]`, appends `{ where: spec.file, status: "document changed", lines: [spe…` to the out.
+- Sets the rules by story to whether `new Map<string, Rule[]>()`.
+- Sets the rule keys to whether `new Set<string>()`.
+- Walks through each r in the spec's rules:
+  - Adds its key to the rule keys.
+  - When its story is present:
+    - Looks up its story in the rules by story.
+    - When the list exists:
+      - Appends the r to the list.
+    - Otherwise:
+      - Saves its story in the rules by story.
+- Sets the affected to `(title: string, rules: Rule[]) => [...new Set([ ...rules.flatMap((rule) => [...cite…`.
+- Sets the story keys to whether `new Set<string>()`.
+- Walks through each s in the spec's stories:
+  - Calls `storyKey(s)` (A story is recorded under its heading, which no rule's key can be.).
+  - Adds the key to the story keys.
+  - Sets the story rules to `rulesByStory.get(s.title) ?? []`.
+  - Sets the was to the entry for the key in lock.
+  - Sets the status to "story has no rules" when the story rules' length is missing, otherwise whether `!was ? "new story" : was[0] !== proseFi…`.
+  - When the status exists:
+    - Sets the cited to `affected(s.title, storyRules)` when the status is "story changed", otherwise an empty list.
+    - Appends `{ where: `${spec.file}:${s.line} ${s.title}`, story: s, sta…` to the out.
+- Walks through each rule in the spec's rules:
+  - Calls `fingerprint(rule)`.
+  - Sets the was to `lock[rule.key]`.
+  - Sets the deps to `dependencies(spec, rule, specs)` when the was exists, otherwise an empty list.
+  - Sets the prosed to whether the was exists and the first item in the was is not the prose.
+  - Sets the relied to whether the was exists and `was[2]` is not `dependencyFingerprint(deps)`.
+  - Sets the modelled to whether the was exists and `was[1]` is not the code or the relied exists.
+  - Sets the status to "not formalized" when `!rule.code.trim()`, otherwise whether `!was ? "new" : prosed` and `modelled ? "prose a…`.
+  - Sets the note to nothing (`undefined`).
+  - When the status exists and the relied exists:
+    - Calls `deps.filter((d) => readLock(root, d.spec.file, locks)[d.rule.key]?.[1] !== fingerprint(…`.
+    - Updates the note to `changed.length ? ` through ${changed.map((d) => `${[...d.na…`.
+  - When the status exists:
+    - Calls `rule.defs.filter((d) => DECLASSIFY.test(d))`.
+    - If `outlet.length`, updates the note to ``${note ?? ""}, and declassifies a secret through ${outlet.…`.
+  - Sets the cited to `affected(rule.story, [rule])` when `status?.includes("changed")`, otherwise an empty list.
+  - If the status exists, appends `{ where: `${spec.file}:${rule.line} ${rule.key}`, rule, sta…` to the out.
+- Walks through each key in `Object.keys(lock)`:
+  - If the key is not "@document" and the rule keys does not contain the key and the story keys does not contain the key, appends `{ where: `${spec.file} ${key}`, status: "removed or renamed…` to the out.
+- Returns the out.
 
 *Source: [review.ts:342–402](../../../../packages/vibestack/src/review.ts#L342-L402)*
 
@@ -435,7 +435,7 @@ Record every story and rule of a spec as reconciled.
 
 *Takes `spec` (`Spec`) and `specs` (`Spec[]`); returns `Lock`.*
 
-Calls `[ ...spec.stories.map((s) => ({ line: s.line, key: storyKey(s), value: [proseFingerprin…` (as `entries`), then returns `{ "@document": [proseFingerprint(spec.preamble)], ...Object.fromEntries(entries.map((e) =…`.
+Calls `[ ...spec.stories.map((s) => ({ line: s.line, key: storyKey(s), value: [proseFingerprin…`, then returns `{ "@document": [proseFingerprint(spec.preamble)], ...Object.fromEntries(entries.map((e) =…`.
 
 *Source: [review.ts:405–416](../../../../packages/vibestack/src/review.ts#L405-L416)*
 
@@ -445,7 +445,7 @@ Record one spec while preserving the rest of the central ledger.
 
 *Takes `root` (`string`), `spec` (`Spec`), and optional `specs` (`Spec[]`).*
 
-Calls `readReviewLock(root)` — One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on. (as `lock`), updates `lock.specs[spec.file] = reviewed(spec, specs)`, and calls `writeReviewLock(root, lock)` — Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.
+Calls `readReviewLock(root)` (One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.), updates `lock.specs[spec.file] = reviewed(spec, specs)`, and calls `writeReviewLock(root, lock)` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
 
 *Source: [review.ts:419–423](../../../../packages/vibestack/src/review.ts#L419-L423)*
 
@@ -455,7 +455,7 @@ Deleted specs remain reviewable until the whole snapshot is accepted.
 
 *Takes `root` (`string`), `specs` (`readonly ReviewSpec[]`), and optional `lock` (`ReviewLock`); returns `Pending[]`.*
 
-Sets `present` to `new Set(specs.map((s) => s.file))`, then returns the result of `Object.keys(lock.specs).filter((file) => !present.has(file)) .map((file) => ({ where: f…`.
+Sets the present to `new Set(specs.map((s) => s.file))`, then delegates to `Object.keys(lock.specs).filter((file) => !present.has(file)) .map((file) => ({ where: f…`.
 
 *Source: [review.ts:426–430](../../../../packages/vibestack/src/review.ts#L426-L430)*
 
@@ -473,16 +473,16 @@ Returns `{ ...lock, specs: Object.fromEntries(specs.filter((spec) => !isStd(spec
 
 *Takes `file` (`string`) and `code` (`string`); returns `TS.SourceFile`.*
 
-- Calls `sha(file, code)` (as `key`).
-- Calls `sourceFileCache.get(key)` (as `cached`).
-- Returns `cached` if `cached`.
-- Calls `tsApi()` (as `ts`).
-- Calls `ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true)` (as `sf`).
-- **If** `sourceFileCache.size` is at least `SOURCE_FILE_CACHE_LIMIT`:
-  - Sets `oldest` to `sourceFileCache.keys().next().value`.
-  - If `oldest` is present, removes `oldest` from `sourceFileCache`.
-- Saves `key` in `sourceFileCache`.
-- Returns `sf`.
+- Calls `sha(file, code)`.
+- Looks up the key in the source file cache.
+- Returns the cached if the cached exists.
+- Calls `tsApi()`.
+- Calls `ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true)`.
+- When the source file cache's size is at least the source file cache limit (`SOURCE_FILE_CACHE_LIMIT`):
+  - Sets the oldest to `sourceFileCache.keys().next().value`.
+  - If the oldest is present, removes the oldest from the source file cache.
+- Saves the key in the source file cache.
+- Returns the sf.
 
 *Source: [review.ts:447–459](../../../../packages/vibestack/src/review.ts#L447-L459)*
 
@@ -492,27 +492,27 @@ The contract of a file: every `//@` comment line, under the declarations it sits
 
 *Takes `file` (`string`), `code` (`string`), and optional `absFile` (`string`); returns `string[]`.*
 
-- Calls `sha("contract-v1", file, code)` (as `contentKey`).
-- Calls `lasting(`contract-v1 ${absFile ?? file}`, absFile ? [absFile] : [], contentKey)` (as `{ value, keep }`).
-- **If** `value` is present:
-  - **Tries the following:**
-    - Calls `JSON.parse(value)` (as `parsed`).
-    - Returns `parsed` if `Array.isArray(parsed)` and `parsed.every((line) => typeof line === "string")`.
-    **On failure:** handles it with ``.
-- Calls `tsApi()` (as `ts`).
-- Calls `parsedSourceFile(file, code)` (as `sf`).
-- Sets `named` to `(n: TS.Node): string | undefined => // A local variable is not a declaration a cont…`.
-- Sets `owners` to `(at: number): string[] => { const chain: string[] = []; for (let n: TS.Node | undef…`.
-- Sets `out` to `[]`.
-- Sets `at` to `0`.
-- **For each `line` in `code.split("\n")`:**
-  - Calls `line.trim()` (as `text`).
-  - **If** `line.includes("//@")`:
-    - Calls `owners(at + line.indexOf("//@")).join(".")` (as `owner`).
-    - Appends `owner ? `${owner}: ${text}` : text` to `out`.
+- Calls `sha("contract-v1", file, code)`.
+- Calls `lasting(`contract-v1 ${absFile ?? file}`, absFile ? [absFile] : [], contentKey)`.
+- When the value is present:
+  - Tries the following:
+    - Calls `JSON.parse(value)`.
+    - Returns the parsed if `Array.isArray(parsed)` and `parsed.every((line) => typeof line === "string")`.
+    On failure: handles it with ``.
+- Calls `tsApi()`.
+- Calls `parsedSourceFile(file, code)`.
+- Sets the named to `(n: TS.Node): string | undefined => // A local variable is not a declaration a cont…`.
+- Sets the owners to `(at: number): string[] => { const chain: string[] = []; for (let n: TS.Node | undef…`.
+- Sets the out to an empty list.
+- Sets the at to 0.
+- Walks through each line in `code.split("\n")`:
+  - Calls `line.trim()`.
+  - When `line.includes("//@")`:
+    - Calls `owners(at + line.indexOf("//@")).join(".")`.
+    - Appends `owner ? `${owner}: ${text}` : text` to the out.
   - Updates `at += line.length + 1`.
 - Calls `keep(JSON.stringify(out))`.
-- Returns `out`.
+- Returns the out.
 
 *Source: [review.ts:466–505](../../../../packages/vibestack/src/review.ts#L466-L505)*
 
@@ -532,7 +532,7 @@ What the ledger records of every contract: a fingerprint of its lines.
 
 *Takes `now` (`ReturnType<typeof contracts>`); returns `{ [k: string]: any; }`.*
 
-Returns the result of `Object.fromEntries([...now].map(([file, lines]) => [file, short(lines.join("\n"))]))`.
+Delegates to `Object.fromEntries([...now].map(([file, lines]) => [file, short(lines.join("\n"))]))`.
 
 *Source: [review.ts:517–518](../../../../packages/vibestack/src/review.ts#L517-L518)*
 
@@ -542,15 +542,15 @@ The `//@` contracts in src/ that are new, changed or gone since the review was l
 
 *Accepts props `root` (`string`), optional `src` (`SrcFile[]`), and `lock`; returns `Pending[]`.*
 
-- Calls `contracts(root, src)` — The contract of every proved src file, under its path from the root: `src/x.ts`, or `apps/app/src/x.ts` in an owner. (as `now`).
-- Calls `contractLedger(now)` — What the ledger records of every contract: a fingerprint of its lines. (as `ledger`).
-- Sets `out` to `[]`.
-- **For each `[file, lines]` in `now`:**
-  - Sets `status` to `"new contract"` when `!(file in lock)`, otherwise `lock[file] !== ledger[file] ? "contract changed"…`.
-  - If `status`, appends `{ where: file, status, lines }` to `out`.
-- **For each `file` in `Object.keys(lock)`:**
-  - If `now` does not contain `file`, appends `{ where: file, status: "contract removed" }` to `out`.
-- Returns `out`.
+- Calls `contracts(root, src)` (The contract of every proved src file, under its path from the root: `src/x.ts`, or `apps/app/src/x.ts` in an owner.).
+- Calls `contractLedger(now)` (What the ledger records of every contract: a fingerprint of its lines.).
+- Sets the out to an empty list.
+- For each `[file, lines]` in `now`:
+  - Sets the status to "new contract" when `!(file in lock)`, otherwise whether the entry for the file in lock is not `ledger[file] ? "contract changed"…`.
+  - If the status exists, appends `{ where: file, status, lines }` to the out.
+- Walks through each file in `Object.keys(lock)`:
+  - If the now does not contain the file, appends `{ where: file, status: "contract removed" }` to the out.
+- Returns the out.
 
 *Source: [review.ts:521–531](../../../../packages/vibestack/src/review.ts#L521-L531)*
 
@@ -560,7 +560,7 @@ Record the `//@` contract of every proved src file as reconciled.
 
 *Takes `root` (`string`) and optional `src` (`SrcFile[]`).*
 
-Calls `readReviewLock(root)` — One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on. (as `lock`), updates `lock.contracts = contractLedger(contracts(root, src))`, and calls `writeReviewLock(root, lock)` — Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.
+Calls `readReviewLock(root)` (One versioned ledger owns review and proof acceptance for the entire spec tree. A check reads it once and passes it on.), updates `lock.contracts = contractLedger(contracts(root, src))`, and calls `writeReviewLock(root, lock)` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
 
 *Source: [review.ts:534–538](../../../../packages/vibestack/src/review.ts#L534-L538)*
 
@@ -570,7 +570,7 @@ Both halves of every rule that has moved, the text and rules of every story that
 
 *Takes `todo` (`Pending[]`); returns `string[]`.*
 
-Returns the result of `todo.flatMap(({ where, rule, story, lines, status, note }) => rule && (status === "new"…`.
+Delegates to `todo.flatMap(({ where, rule, story, lines, status, note }) => rule && (status === "new"…`.
 
 *Source: [review.ts:544–548](../../../../packages/vibestack/src/review.ts#L544-L548)*
 
@@ -578,6 +578,6 @@ Returns the result of `todo.flatMap(({ where, rule, story, lines, status, note }
 
 *Takes `root` (`string`), `ledger` (`Record<string, Accepted>`), and optional `lock` (`ReviewLock`).*
 
-Calls `writeReviewLock(root, { ...lock, unproved: ledger })` — Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.
+Calls `writeReviewLock(root, { ...lock, unproved: ledger })` (Publish all sections together; an interrupted write cannot leave half a ledger, and an unchanged one is left as it is.).
 
 *Source: [review.ts:550–552](../../../../packages/vibestack/src/review.ts#L550-L552)*

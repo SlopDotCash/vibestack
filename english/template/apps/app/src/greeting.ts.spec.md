@@ -10,6 +10,6 @@ What the page says: an invitation until someone is greeted, then a greeting for 
 
 *Takes `g` (`Greeter`); returns `string`.*
 
-Returns `"Hello, " + g.name + "!"` if `g.count` exceeds `0`, then returns `"Who should I greet?"`.
+Returns "Hello, " + g.name + "!" when the g's count exceeds 0, otherwise returns "Who should I greet?".
 
 *Source: [greeting.ts:6–11](../../../../../template/apps/app/src/greeting.ts#L6-L11)*

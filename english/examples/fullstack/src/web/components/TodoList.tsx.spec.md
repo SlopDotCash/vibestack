@@ -14,6 +14,6 @@ The to-dos the user sees.
 
 *Accepts props `client`, `providedTodos`, `providedPending`, and `onEdit`.*
 
-Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])` (as `todos`), calls `useMemo( () => providedPending ?? new Set(client.pending.map((p) => p.op.id)), [provide…` (as `pendingIds`), calls `useMemo(() => todos.filter((todo) => !todo.deleted), [todos])` (as `liveTodos`), and renders a `<ul>` view, composed of `<TodoRow>`, iterating over `liveTodos`.
+Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])`, calls `useMemo( () => providedPending ?? new Set(client.pending.map((p) => p.op.id)), [provide…`, calls `useMemo(() => todos.filter((todo) => !todo.deleted), [todos])`, and renders a layout, composed of `TodoRow`, iterating over `liveTodos`.
 
 *Source: [TodoList.tsx:23–45](../../../../../../examples/fullstack/src/web/components/TodoList.tsx#L23-L45)*

@@ -6,6 +6,6 @@
 
 ### `prepareAssets()`
 
-Returns if `process.env.TURBO_HASH` and `existsSync(path.resolve(import.meta.dirname, "../dist/index.html"))`, sets `windows` to `process.platform === "win32"`, and calls `execFileSync(windows ? "pnpm.cmd" : "pnpm", ["--filter", "{.}...", "run", "build"], { c…`.
+Returns if `process.env.TURBO_HASH` and `existsSync(path.resolve(import.meta.dirname, "../dist/index.html"))`, sets the windows to process.platform === "win32, and calls `execFileSync(windows ? "pnpm.cmd" : "pnpm", ["--filter", "{.}...", "run", "build"], { c…`.
 
 *Source: [setup.ts:5–14](../../../../../template/apps/app/deploy/setup.ts#L5-L14)*

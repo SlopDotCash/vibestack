@@ -10,7 +10,7 @@
 
 ### `buttonVariants`
 
-Calls `cva( [focusRing, "inline-flex items-center justify-center gap-2 rounded-md text-sm font…` (as `buttonVariants`).
+Calls `cva( [focusRing, "inline-flex items-center justify-center gap-2 rounded-md text-sm font…`.
 
 *Source: [Button.tsx:7–22](../../../../../../template/packages/ui/src/components/Button.tsx#L7-L22)*
 
@@ -20,6 +20,6 @@ An action a person can take. Give one without text, such as an icon, an `aria-la
 
 *Accepts props `variant`, `size`, optional `loading`, optional `asChild`, optional `type`, `disabled`, `className`, `children`, `onClickCapture`, `onKeyDownCapture`, and `props`.*
 
-Sets `Comp` to `Slot` when `asChild`, otherwise `"button"`, sets `off` to `disabled || loading`, sets `state` to `asChild ? off ? { "aria-disabled": true, tabIndex: -1, onClickCapture: (event: Mous…`, and renders a `<Comp>` component, composed of `<Spinner>`, `<Slottable>`.
+Sets `Comp` to `Slot` when the as child exists, otherwise "button", sets the off to whether the disabled exists or the loading exists, sets the state to `asChild ? off ? { "aria-disabled": true, tabIndex: -1, onClickCapture: (event: Mous…`, and renders a `Comp` component, composed of `Spinner`, `Slottable`.
 
 *Source: [Button.tsx:33–61](../../../../../../template/packages/ui/src/components/Button.tsx#L33-L61)*

@@ -15,14 +15,14 @@ The model of a kind: what it declares, and nothing to generate, simulate or prov
 
 *Takes `name` (`string`), `source` (`string`), `imports` (`string[]`), and `kind` (`Kind`); returns `Model`.*
 
-- Sets `emptyRoles` to `{ stateType: undefined, transitions: [], always: [], sometimes: [], steps: [], lead…`.
-- Sets `inferred` to `() => undefined`.
-- Sets `ir` to `{ name, source, imports, typeOnly: [], links: [], localTypedefs: [], typedefs: [], …`.
-- **`render()`** — Returns `""`.
-- **`proofTypeOfConstant()`** — Returns `undefined`.
-- **`decode(_type, value)`** — Returns `value`.
-- **`canon(_type, value)`** — Returns `value`.
-- **`holdsSet()`** — Returns `false`.
+- Sets the empty roles to `{ stateType: undefined, transitions: [], always: [], sometimes: [], steps: [], lead…`.
+- Sets the inferred to `() => undefined`.
+- Sets the ir to `{ name, source, imports, typeOnly: [], links: [], localTypedefs: [], typedefs: [], …`.
+- **`render()`** — Returns "".
+- **`proofTypeOfConstant()`** — Returns nothing (`undefined`).
+- **`decode(_type, value)`** — Returns the value.
+- **`canon(_type, value)`** — Returns the value.
+- **`holdsSet()`** — Returns false.
 
 *Source: [gen.ts:71–105](../../../../packages/vibestack/src/gen.ts#L71-L105)*
 
@@ -32,7 +32,7 @@ Whether a name is one gen, TypeScript or an Effect adapter keeps for itself, whi
 
 *Takes `n` (`string`); returns `boolean`.*
 
-Returns `TAKEN.has(n) || GENERATED.test(n) || ADAPTER.includes(n)`.
+Returns whether the taken (`TAKEN`) already contains the n or `GENERATED.test(n)` or `ADAPTER.includes(n)`.
 
 *Source: [gen.ts:119](../../../../packages/vibestack/src/gen.ts#L119)*
 
@@ -40,10 +40,10 @@ Returns `TAKEN.has(n) || GENERATED.test(n) || ADAPTER.includes(n)`.
 
 *Takes `defs` (`Json[]`), `roles` (`Roles`), and `at` (`(name: string) => string`); returns `Map<string, WitnessStep[]>`.*
 
-- Sets `tuple` to `(value: Json): Json[] | undefined => value.kind === "app" && value.opcode === "Tup"…`.
-- Sets `transitions` to `new Map(roles.transitions.map((t) => [t.name, t]))`.
-- Sets `count` to `(t: Roles["transitions"][number]) => t.params.length + Number(!!roles.sender && !t.…`.
-- Sets `stepsFor` to `(def: Json) => { const target: string = def.name.slice(WITNESS_PREFIX.length); cons…`.
+- Sets the tuple to `(value: Json): Json[] | undefined => value.kind === "app" && value.opcode === "Tup"…`.
+- Sets the transitions to `new Map(roles.transitions.map((t) => [t.name, t]))`.
+- Sets the count to `(t: Roles["transitions"][number]) => t.params.length + Number(!!roles.sender && !t.…`.
+- Sets the steps for to `(def: Json) => { const target: string = def.name.slice(WITNESS_PREFIX.length); cons…`.
 - Returns `new Map(defs.map(stepsFor))`.
 
 *Source: [gen.ts:125–150](../../../../packages/vibestack/src/gen.ts#L125-L150)*
@@ -54,32 +54,32 @@ Eager values may read later declarations, including through function calls. Foll
 
 *Takes `code` (`Json[]`); returns `any[]`.*
 
-- Sets `definitions` to `new Map(code.map((d) => [d.name, d]))`.
-- Sets `seen` to `new Set<string>()`.
-- Sets `values` to `[]`.
+- Sets the definitions to `new Map(code.map((d) => [d.name, d]))`.
+- Sets the seen to whether `new Set<string>()`.
+- Sets the values to an empty list.
 - Helper **`visit(def)`:**
-  - Returns if `seen` already contains `def.name`.
-  - Calls `seen.add(def.name)`.
+  - Returns if the seen already contains the def's name.
+  - Adds the def's name to the seen.
   - Helper **`read(e, locals)`:**
-    - **If** `e.kind` is "let":
+    - When the e is a let:
       - Calls `read(e.opdef.expr, locals)`.
       - Calls `read(e.expr, new Set([...locals, e.opdef.name]))`.
-    - **Otherwise:**
-      - **If** `e.kind` is "lambda":
+    - Otherwise:
+      - When the e is a lambda:
         - Calls `read(e.expr, new Set([...locals, ...e.params.map((p: Json) => p.name)]))`.
-      - **Otherwise:**
-        - **If** `e.kind` is "name" or `e.kind` is "app":
-          - Sets `name` to `e.name` when `e.kind` is "name", otherwise `e.opcode`.
-          - Calls `definitions.get(name)` (as `dep`).
-          - If `dep` and `locals` does not contain `name`, calls `visit(dep)`.
-          - **If** `e.kind` is "app":
-            - **For each `arg` in `e.args`:**
+      - Otherwise:
+        - When the e is a name or the e is an app:
+          - Sets the name to the e's name when the e is a name, otherwise the e's opcode.
+          - Looks up the name in the definitions.
+          - If the dep exists and the locals does not contain the name, calls `visit(dep)`.
+          - When the e is an app:
+            - Walks through each argument in the e's arguments:
               - Calls `read(arg, locals)`.
   - Calls `read(def.expr, new Set())`.
-  - If `def.qualifier` is "pureval", appends `def` to `values`.
-- **For each `def` in `code`:**
-  - If `def.qualifier` is "pureval", calls `visit(def)`.
-- Returns `values`.
+  - If the def's qualifier is "pureval", appends the def to the values.
+- Walks through each def in the code:
+  - If its qualifier is "pureval", calls `visit(def)`.
+- Returns the values.
 
 *Source: [gen.ts:153–178](../../../../packages/vibestack/src/gen.ts#L153-L178)*
 
@@ -87,114 +87,114 @@ Eager values may read later declarations, including through function calls. Foll
 
 *Takes `ir` (`Json`), `name` (`string`), `source` (`string`), `origin` (`(def: string) => Origin | undefined`), and `deps` (`Map<string, Model>`); returns `Model`.*
 
-- Sets `module` to `ir.modules.find((m: Json) => m.name === name) ?? fail(`module ${name} not found`)`.
-- Calls `module.declarations.toSorted((a: Json, b: Json) => a.id - b.id)` (as `decls`).
-- Sets `stem` to `(file: string) => file.replaceAll(path.sep, "/").replace(/^(?:spec|std)\//, "").rep…`.
-- Calls `decls.filter((d) => d.kind === "import").map((d) => { const dep = deps.get(d.protoName)…` (as `links`).
-- Calls `links.map((l) => l.module)` (as `imports`).
-- Finds the matching item in `imports` ((m, i) => imports.indexOf(m) !== i) (as `twice`).
-- If `twice`, calls `fail(`${twice} is imported twice; import a spec once, either as it is or under one name…`.
-- Sets `qualify` to `(alias: string | undefined, n: string) => (alias ? `${alias}::${n}` : n)`.
-- Sets `imported` to `(kind: "values" | "variants") => links.flatMap((l) => l.exports[kind].map((n) => [q…`.
-- Sets `cameFrom` to `new Map(imported("values"))`.
-- Calls `decls.filter((d) => d.kind === "typedef")` (as `localTypedefs`).
-- **For each `d` in `localTypedefs`:**
+- Sets the module to `ir.modules.find((m: Json) => m.name === name) ?? fail(`module ${name} not found`)`.
+- Calls `module.declarations.toSorted((a: Json, b: Json) => a.id - b.id)`.
+- Sets the stem to `(file: string) => file.replaceAll(path.sep, "/").replace(/^(?:spec|std)\//, "").rep…`.
+- Calls `decls.filter((d) => d.kind === "import").map((d) => { const dep = deps.get(d.protoName)…`.
+- Calls `links.map((l) => l.module)`.
+- Finds the entry in the imports `(m, i) => imports.indexOf(m) !== i`.
+- If the twice exists, calls `fail(`${twice} is imported twice; import a spec once, either as it is or under one name…`.
+- Sets the qualify to `(alias: string | undefined, n: string) => (alias ? `${alias}::${n}` : n)`.
+- Sets the imported to `(kind: "values" | "variants") => links.flatMap((l) => l.exports[kind].map((n) => [q…`.
+- Sets the came from to `new Map(imported("values"))`.
+- Calls `decls.filter((d) => d.kind === "typedef")`.
+- Walks through each d in the local typedefs:
   - Updates `d.module = name`.
-- Calls `localTypedefs.flatMap((t) => (t.type.kind === "sum" ? t.type.fields.fields.map((f: Json…` (as `localVariants`).
-- Sets `localVariantSet` to `new Set(localVariants)`.
-- Sets `variants` to `new Set([...localVariants, ...imported("variants").map(([n]) => n)])`.
-- Calls `decls.filter((d) => d.kind === "def" && !localVariantSet.has(d.name) && !BUILTIN.test(d…` (as `defs`).
-- **For each `d` in `[...decls.filter((d) => !["def", "typedef", "import", "cons…`:**
+- Calls `localTypedefs.flatMap((t) => (t.type.kind === "sum" ? t.type.fields.fields.map((f: Json…`.
+- Sets the local variant set to `new Set(localVariants)`.
+- Sets the variants to `new Set([...localVariants, ...imported("variants").map(([n]) => n)])`.
+- Calls `decls.filter((d) => d.kind === "def" && !localVariantSet.has(d.name) && !BUILTIN.test(d…`.
+- Walks through each d in `[...decls.filter((d) => !["def", "typedef", "import", "cons…`:
   - Calls `fail(`${d.name ?? d.kind}: only types, imports, \`pure val\` and \`pure def\` belong in…`.
-- Sets `inferred` to `(id: number): Json | undefined => ir.types[id]?.type`.
-- Calls `typeOfIn(inferred)` (as `typeOf`).
-- Sets `isSampleSet` to `(d: Json) => d.qualifier === "pureval" && d.name.endsWith("Values") && inferred(d.i…`.
-- Calls `defs.filter(isSampleSet).map((d) => ({ name: d.name as string, elem: inferred(d.id)!.el…` (as `ownSamples`).
-- Calls `defs.filter((d) => d.qualifier === "pureval" && /^(weight|fair|within)_/.test(d.name))` (as `settings`).
-- Calls `defs.filter((d) => d.qualifier === "pureval" && d.name.startsWith(WITNESS_PREFIX))` (as `examples`).
-- Calls `defs.filter((d) => d.qualifier === "pureval" && d.name.startsWith(REFUSAL_PREFIX))` (as `refusalExamples`).
-- Sets `guides` to `[...examples, ...refusalExamples]`.
-- Sets `settingSet` to `new Set(settings)`.
-- Sets `guideSet` to `new Set(guides)`.
-- Calls `defs.filter((d) => !isSampleSet(d) && !settingSet.has(d) && !guideSet.has(d))` (as `code`).
-- Sets `simulatorOnly` to `new Set([...ownSamples, ...settings, ...guides, ...links.flatMap((l) => l.exports.s…`.
-- Calls `decls.filter((d) => d.kind === "const")` (as `consts`).
-- **For each `d` in `consts`:**
-  - If `d.typeAnnotation?.kind` is not "oper" or `d.typeAnnotation.args.length` is missing or false, calls `fail(`${d.name}: a \`const\` is an opaque function, written \`const ${d.name}: (A, B) =…`.
-- Sets `localNames` to `new Set([...code, ...consts].map((d) => d.name as string))`.
-- Sets `beneathVisited` to `new Set<string>()`.
-- Sets `collectBeneath` to `(m: string) => { if (beneathVisited.has(m)) return; beneathVisited.add(m); for (con…`.
-- **For each `m` in `imports`:**
+- Sets the inferred to `(id: number): Json | undefined => ir.types[id]?.type`.
+- Calls `typeOfIn(inferred)`.
+- Sets the is sample set to `(d: Json) => d.qualifier === "pureval" && d.name.endsWith("Values") && inferred(d.i…`.
+- Calls `defs.filter(isSampleSet).map((d) => ({ name: d.name as string, elem: inferred(d.id)!.el…`.
+- Calls `defs.filter((d) => d.qualifier === "pureval" && /^(weight|fair|within)_/.test(d.name))`.
+- Calls `defs.filter((d) => d.qualifier === "pureval" && d.name.startsWith(WITNESS_PREFIX))`.
+- Calls `defs.filter((d) => d.qualifier === "pureval" && d.name.startsWith(REFUSAL_PREFIX))`.
+- Sets the guides to `[...examples, ...refusalExamples]`.
+- Sets the setting set to `new Set(settings)`.
+- Sets the guide set to `new Set(guides)`.
+- Calls `defs.filter((d) => !isSampleSet(d) && !settingSet.has(d) && !guideSet.has(d))`.
+- Sets the simulator only to `new Set([...ownSamples, ...settings, ...guides, ...links.flatMap((l) => l.exports.s…`.
+- Calls `decls.filter((d) => d.kind === "const")`.
+- Walks through each d in the consts:
+  - If its type annotation kind is not "oper" or its type annotation arguments length is missing, calls `fail(`${d.name}: a \`const\` is an opaque function, written \`const ${d.name}: (A, B) =…`.
+- Sets the local names to `new Set([...code, ...consts].map((d) => d.name as string))`.
+- Sets the beneath visited to whether `new Set<string>()`.
+- Sets the collect beneath to `(m: string) => { if (beneathVisited.has(m)) return; beneathVisited.add(m); for (con…`.
+- Walks through each m in the imports:
   - Calls `collectBeneath(m)`.
-- Sets `prefixes` to `[...beneathVisited]`.
-- Sets `bind` to `(n: string, witness = false): string => { const owner = prefixes.find((m) => n.star…`.
+- Sets the prefixes to `[...beneathVisited]`.
+- Sets the bind to `(n: string, witness = false): string => { const owner = prefixes.find((m) => n.star…`.
 - Calls `[...defs, ...localTypedefs, ...consts].forEach((d) => bind(d.name, guideSet.has(d)))`.
-- Sets `requalify` to `(t: Json, alias: string | undefined): Json => !alias || t === null || typeof t !== …`.
-- Sets `seen` to `new Set<string>()`.
-- Calls `[ ...links.flatMap((l) => l.exports.visible.map((d) => ({ ...d, type: requalify(d.type,…` (as `typedefs`).
-- Calls `[...new Set(typedefs.map((d) => d.module as string))].filter((m) => m !== name && !impo…` (as `typeOnly`).
-- Calls `typeWalks(typedefs, name)` (as `types`).
-- Sets `samples` to `new Map<string, { elem: Json; ref: string; line: number | undefined }>([ ...links.f…`.
-- Sets `sigCache` to `new WeakMap<object, { params: Param[]; result: Json }>()`.
-- Sets `sig` to `(d: Json) => { let known = sigCache.get(d); if (!known) { const t = typeOf(d.id); c…`.
-- Calls `orderedConstants(code)` — Eager values may read later declarations, including through function calls. Follow Quint's local bindings. (as `vals`).
-- Sets `constantIds` to `new Map<string, number>(vals.map((value) => [value.name, value.id]))`.
-- Calls `code.filter((d) => d.qualifier === "puredef")` (as `funs`).
-- **For each `d` in `funs`:**
-  - If `d.expr.kind` is not "lambda", calls `fail(`${d.name}: a \`pure def\` takes parameters; for a constant write \`pure val ${d.n…`.
-- **For each `v` in `vals`:**
+- Sets the requalify to `(t: Json, alias: string | undefined): Json => !alias || t === null || typeof t !== …`.
+- Sets the seen to whether `new Set<string>()`.
+- Calls `[ ...links.flatMap((l) => l.exports.visible.map((d) => ({ ...d, type: requalify(d.type,…`.
+- Calls `[...new Set(typedefs.map((d) => d.module as string))].filter((m) => m !== name && !impo…`.
+- Calls `typeWalks(typedefs, name)`.
+- Sets the samples to whether `new Map<string, { elem: Json; ref: string; line: number | undefined }>([ ...links.f…`.
+- Sets the sig cache to whether `new WeakMap<object, { params: Param[]; result: Json }>()`.
+- Sets the sig to `(d: Json) => { let known = sigCache.get(d); if (!known) { const t = typeOf(d.id); c…`.
+- Calls `orderedConstants(code)` (Eager values may read later declarations, including through function calls. Follow Quint's local bindings.).
+- Sets the constant IDs to `new Map<string, number>(vals.map((value) => [value.name, value.id]))`.
+- Calls `code.filter((d) => d.qualifier === "puredef")`.
+- Walks through each d in the funs:
+  - If its expr kind is not "lambda", calls `fail(`${d.name}: a \`pure def\` takes parameters; for a constant write \`pure val ${d.n…`.
+- Walks through each v in the vals:
   - If `RULE_OR_GUARD.test(v.name)` and `typeOf(v.id).kind` is "bool", calls `fail(`${v.name}: a rule or guard is a \`pure def\` with parameters (SPEC.md, "What goes…`.
-- Finds the matching item in `vals` ((d) => d.name === "initial") (as `initial`).
-- Calls `links.flatMap((l): ImportedMachine[] => { const dep = deps.get(l.module)!; const spelle…` (as `machines`).
-- Calls `classify(funs, initial && typeOf(initial.id), sig, types, machines)` (as `declared`).
-- Sets `at` to `(d: string) => `${d} (${source}${origin(d) ? `:${origin(d)!.line}` : ""})``.
-- Calls `consts.map((d) => { const params: Param[] = d.typeAnnotation.args.map((type: Json, i: n…` (as `opaques`).
-- Sets `free` to `(n: string) => !TAKEN.has(n) && !GENERATED.test(n) && !localNames.has(n) && !varian…`.
-- Calls `subsets(funs, vals, variants, sig, free, types).filter((one, at, all) => all.findIndex(…` (as `found`).
-- Sets `roles` to `{ ...declared, laws: declared.laws.filter((l) => !opaques.some((o) => o.laws.includ…`.
+- Finds the entry in the vals whose name matches "initial".
+- Calls `links.flatMap((l): ImportedMachine[] => { const dep = deps.get(l.module)!; const spelle…`.
+- Calls `classify(funs, initial && typeOf(initial.id), sig, types, machines)`.
+- Sets the at to `(d: string) => `${d} (${source}${origin(d) ? `:${origin(d)!.line}` : ""})``.
+- Calls `consts.map((d) => { const params: Param[] = d.typeAnnotation.args.map((type: Json, i: n…`.
+- Sets the free to `(n: string) => !TAKEN.has(n) && !GENERATED.test(n) && !localNames.has(n) && !varian…`.
+- Calls `subsets(funs, vals, variants, sig, free, types).filter((one, at, all) => all.findIndex(…`.
+- Sets the roles to `{ ...declared, laws: declared.laws.filter((l) => !opaques.some((o) => o.laws.includ…`.
 - Calls `checkSecrets({ funs, vals, sig, inferred, where: at, variants }, roles, types)`.
-- Calls `roles.transitions.map((t) => t.name)` (as `events`).
-- Sets `setting` to `(kind: string, targets: string[], what: string, ok: (e: Json) => boolean, want: str…`.
-- Sets `count` to `(e: Json) => e.kind === "int" && e.value >= 1 && e.value <= 100`.
-- Calls `setting("weight", events, "transition", count, "a whole number from 1 to 100: how many …` (as `weights`).
-- Calls `setting("within", roles.leadsTo, "leadsTo rule", count, "a whole number from 1 to 100: …` (as `within`).
-- Calls `setting("fair", events, "transition", (e) => e.kind === "str" && ["weak", "strong"].inc…` (as `fair`).
-- If `fair.size` and `roles.leadsTo.length` is missing or false, calls `fail(`${[...fair.keys()].map((e) => `fair_${e}`).join(", ")}: fairness matters only to …`.
-- Sets `doc` to `(d: string) => (origin(d) ? `/** ${origin(d)!.rule.replace(/\*\//g, "* /").replace(…`.
-- Sets `importLine` to `(l: (typeof links)[number]) => { const item = (n: string, isType: boolean) => `${is…`.
-- Sets `header` to `[ `// GENERATED from ${source} by vibestack/spec.ts. Do not edit: change the spec a…`.
-- Sets `bundleHeader` to `[""]` when `links.length` or `typeOnly.length`, otherwise `header`.
-- Calls `typeWalks(typedefs, name, `${name}_`)` (as `proofTypes`).
-- Sets `proofTypeOfConstant` to `(constant: string) => { const id = constantIds.get(constant); return id === undefin…`.
-- Sets `importedConstantType` to `(reference: string) => { const module = cameFrom.get(reference); return module === …`.
-- Sets `importedDeclaredType` to `(reference: string): Json | undefined => { const module = cameFrom.get(reference); …`.
-- Sets `render` to `(prefix: string, docs = true, proof = true): string => { const local = (n: string) …`.
-- Calls `render("", true, false)` (as `ts`).
-- Sets `refusals` to `new Map<string, string>()`.
-- **For each `example` in `refusalExamples`:**
-  - Calls `example.name.slice(REFUSAL_PREFIX.length)` (as `guard`).
-  - Finds the matching item in `funs` ((f) => f.name === guard) (as `definition`).
-  - If `definition` is missing or false or `!roles.transitions.some((t) => t.guard === guard)`, calls `fail(`${at(example.name)}: name a transition guard after \`${REFUSAL_PREFIX}\``)`.
+- Calls `roles.transitions.map((t) => t.name)`.
+- Sets the setting to `(kind: string, targets: string[], what: string, ok: (e: Json) => boolean, want: str…`.
+- Sets the count to `(e: Json) => e.kind === "int" && e.value >= 1 && e.value <= 100`.
+- Calls `setting("weight", events, "transition", count, "a whole number from 1 to 100: how many …`.
+- Calls `setting("within", roles.leadsTo, "leadsTo rule", count, "a whole number from 1 to 100: …`.
+- Calls `setting("fair", events, "transition", (e) => e.kind === "str" && ["weak", "strong"].inc…`.
+- If `fair.size` and the roles's leads to length is missing, calls `fail(`${[...fair.keys()].map((e) => `fair_${e}`).join(", ")}: fairness matters only to …`.
+- Sets the doc to `(d: string) => (origin(d) ? `/** ${origin(d)!.rule.replace(/\*\//g, "* /").replace(…`.
+- Sets the import line to `(l: (typeof links)[number]) => { const item = (n: string, isType: boolean) => `${is…`.
+- Sets the header to `[ `// GENERATED from ${source} by vibestack/spec.ts. Do not edit: change the spec a…`.
+- Sets the bundle header to `[""]` when `links.length` or `typeOnly.length`, otherwise the header.
+- Calls `typeWalks(typedefs, name, `${name}_`)`.
+- Sets the proof type of constant to `(constant: string) => { const id = constantIds.get(constant); return id === undefin…`.
+- Sets the imported constant type to `(reference: string) => { const module = cameFrom.get(reference); return module === …`.
+- Sets the imported declared type to `(reference: string): Json | undefined => { const module = cameFrom.get(reference); …`.
+- Sets the render to `(prefix: string, docs = true, proof = true): string => { const local = (n: string) …`.
+- Calls `render("", true, false)`.
+- Sets the refusals to whether `new Map<string, string>()`.
+- Walks through each example in the refusal examples:
+  - Calls `example.name.slice(REFUSAL_PREFIX.length)`.
+  - Finds the entry in the funs whose name matches the guard.
+  - If the definition is missing or `!roles.transitions.some((t) => t.guard === guard)`, calls `fail(`${at(example.name)}: name a transition guard after \`${REFUSAL_PREFIX}\``)`.
   - If `opaques.length`, calls `fail(`${at(example.name)}: an initial refusal example requires a model without opaque f…`.
-  - Calls `sig(definition).params.slice(1)` (as `params`).
-  - Sets `value` to `example.expr`.
-  - If `value.kind` is not "app" or `value.opcode` is not "Rec" or `params.length` is missing or false or `value.args.length` is not `2 * params.length`, calls `fail(`${at(example.name)}: give a record with one field for each argument of ${guard} a…`.
-  - Sets `fields` to `new Map<string, Json>()`.
-  - **For let i = 0; i < value.args.length; i += 2:**
-    - Saves `value.args[i].value` in `fields`.
-  - **For each `{ name, type }` in `params`:**
-    - Calls `fields.get(name)` (as `field`).
-    - If `field` is missing or false, calls `fail(`${at(example.name)}: the refusal record needs the argument ${name} of ${guard}`)`.
+  - Calls `sig(definition).params.slice(1)`.
+  - Sets the value to its expr.
+  - If the value is not an app or the value's opcode is not "Rec" or the parameters' length is missing or the value's arguments length is not `2 * params.length`, calls `fail(`${at(example.name)}: give a record with one field for each argument of ${guard} a…`.
+  - Sets the fields to whether `new Map<string, Json>()`.
+  - For let i = 0; i < value.args.length; i += 2:
+    - Saves `value.args[i].value` in the fields.
+  - For each `{ name, type }` in `params`:
+    - Looks up the name in the fields.
+    - If the field is missing, calls `fail(`${at(example.name)}: the refusal record needs the argument ${name} of ${guard}`)`.
     - If `types.shape(typeOf(field.id))` is not `types.shape(type)`, calls `fail(`${at(example.name)}: the refusal argument ${name} does not have the type expected…`.
-  - Saves `guard` in `refusals`.
-- Calls `harness(name, source, [...imports, ...typeOnly], funs, sig, samples, roles, types, { we…` (as `run`).
-- **For each `[guard, declaration]` in `refusals`:**
-  - Finds the matching item in `run.evals` ((e) => e.name === guard) (as `evaluation`).
+  - Saves the guard in the refusals.
+- Calls `harness(name, source, [...imports, ...typeOnly], funs, sig, samples, roles, types, { we…`.
+- For each `[guard, declaration]` in `refusals`:
+  - Finds the entry in the run's evals whose name matches the guard.
   - If `evaluation?.params[0]?.from` is not "state" or `!evaluation.params.slice(1).every((p) => p.from === "pick")`, calls `fail(`${at(declaration)}: ${guard} must be a sampled guard of the current state and its…`.
-- Calls `concreteWitnesses(examples, roles, at)` (as `witnesses`).
-- Sets `witness` to `witnesses.size ? { harness: harness(name, source, [...imports, ...typeOnly], funs, …`.
-- Sets `refusal` to `run.refusalHarness ? { harness: run.refusalHarness, guards: new Set(refusals.keys()…`.
-- Sets `moduleIr` to `{ name, source, imports, typeOnly, links, localTypedefs, typedefs, vals, funs, cons…`.
+- Calls `concreteWitnesses(examples, roles, at)`.
+- Sets the witness to `witnesses.size ? { harness: harness(name, source, [...imports, ...typeOnly], funs, …`.
+- Sets the refusal to `run.refusalHarness ? { harness: run.refusalHarness, guards: new Set(refusals.keys()…`.
+- Sets the module ir to `{ name, source, imports, typeOnly, links, localTypedefs, typedefs, vals, funs, cons…`.
 - Returns `{ name, source, imports, ir: moduleIr, ...roles, fair, within, evals: run.evals, uncompar…`.
 
 *Source: [gen.ts:180–451](../../../../packages/vibestack/src/gen.ts#L180-L451)*

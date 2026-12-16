@@ -15,15 +15,15 @@ Storybook's main config for the project whose `.storybook` directory is `dir`: t
 
 *Takes `dir` (`string`) and optional `options` (`Omit<Options, "root">`); returns `{ framework: string; stories: string[]; addons: string[]; core: { disableTelemetry: boolean; }; viteFinal: <Config extends { plugins?: unknown[]; }>(config: Config) => Config & { …`.*
 
-- Calls `dirname(dir)` (as `root`).
-- Calls `generator({ ...options, root })` (as `generate`).
-- Sets `run` to `(observe?: (file: string) => void) => { for (const line of generate(observe).diagno…`.
-- Sets `initialPaths` to `new Set<string>()`.
+- Calls `dirname(dir)`.
+- Calls `generator({ ...options, root })`.
+- Sets the run to `(observe?: (file: string) => void) => { for (const line of generate(observe).diagno…`.
+- Sets the initial paths to whether `new Set<string>()`.
 - Calls `run((file) => initialPaths.add(file))`.
-- Sets `initialObserved` to `{ paths: initialPaths, stamps: stampObserved(initialPaths) }`.
+- Sets the initial observed to `{ paths: initialPaths, stamps: stampObserved(initialPaths) }`.
 - **`viteFinal(config)`:**
-  - Sets `release` to `undefined`.
-  - Sets `cleanup` to `() => { release?.(); release = undefined; }`.
+  - Sets the release to nothing (`undefined`).
+  - Sets the cleanup to `() => { release?.(); release = undefined; }`.
   - Returns `{ ...config, plugins: [ ...(config.plugins ?? []), { name: "vibestack-stories", configure…`.
 
 *Source: [storybook.ts:18–66](../../../../../packages/vibestack/src/stories/storybook.ts#L18-L66)*

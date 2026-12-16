@@ -30,7 +30,7 @@
 
 *Returns `1`.*
 
-Sets `QA_SCHEMA_VERSION` to `1`.
+Sets the qa schema version (`QA_SCHEMA_VERSION`) to 1.
 
 *Source: [cache.ts:48](../../../../../packages/vibestack/src/qa/cache.ts#L48)*
 
@@ -38,7 +38,7 @@ Sets `QA_SCHEMA_VERSION` to `1`.
 
 *Returns `7`.*
 
-Sets `QA_INDEX_VERSION` to `7`.
+Sets the qa index version (`QA_INDEX_VERSION`) to 7.
 
 *Source: [cache.ts:49](../../../../../packages/vibestack/src/qa/cache.ts#L49)*
 
@@ -46,7 +46,7 @@ Sets `QA_INDEX_VERSION` to `7`.
 
 *Returns `".cache/qa"`.*
 
-Sets `QA_CACHE_DIR` to `".cache/qa"`.
+Sets the qa cache directory (`QA_CACHE_DIR`) to ".cache/qa".
 
 *Source: [cache.ts:50](../../../../../packages/vibestack/src/qa/cache.ts#L50)*
 
@@ -54,7 +54,7 @@ Sets `QA_CACHE_DIR` to `".cache/qa"`.
 
 *Returns `".cache/qa/receipts.json"`.*
 
-Sets `QA_RECEIPTS_FILE` to `".cache/qa/receipts.json"`.
+Sets the qa receipts file (`QA_RECEIPTS_FILE`) to ".cache/qa/receipts.json".
 
 *Source: [cache.ts:51](../../../../../packages/vibestack/src/qa/cache.ts#L51)*
 
@@ -62,7 +62,7 @@ Sets `QA_RECEIPTS_FILE` to `".cache/qa/receipts.json"`.
 
 *Returns `".cache/qa/index.json"`.*
 
-Sets `QA_INDEX_FILE` to `".cache/qa/index.json"`.
+Sets the qa index file (`QA_INDEX_FILE`) to ".cache/qa/index.json".
 
 *Source: [cache.ts:52](../../../../../packages/vibestack/src/qa/cache.ts#L52)*
 
@@ -70,7 +70,7 @@ Sets `QA_INDEX_FILE` to `".cache/qa/index.json"`.
 
 *Returns `"emulators/manifest.json"`.*
 
-Sets `DEFAULT_EMULATOR_MANIFEST` to `DEFAULT_MANIFEST_PATH`.
+Sets the default emulator manifest (`DEFAULT_EMULATOR_MANIFEST`) to the default manifest path (`DEFAULT_MANIFEST_PATH`).
 
 *Source: [cache.ts:53](../../../../../packages/vibestack/src/qa/cache.ts#L53)*
 
@@ -80,10 +80,10 @@ Create a fresh per-call memoization context for fingerprinting many stories agai
 
 *Takes optional `specs` (`readonly Spec[]`) and optional `root` (`string`); returns `QaFingerprintMemo`.*
 
-- Sets `specsByFile` to `new Map<string, Spec>()`.
-- **If** `specs`:
-  - **For each `spec` in `specs`:**
-    - Saves `spec.file` in `specsByFile`.
+- Sets the specs by file to whether `new Map<string, Spec>()`.
+- When the specs exists:
+  - Walks through each spec in the specs:
+    - Saves its file in the specs by file.
 - Returns `{ ...(root ? { root: fs.realpathSync(path.resolve(root)) } : {}), specs, specsByFile, own…`.
 
 *Source: [cache.ts:168–194](../../../../../packages/vibestack/src/qa/cache.ts#L168-L194)*
@@ -92,7 +92,7 @@ Create a fresh per-call memoization context for fingerprinting many stories agai
 
 *Takes `rel` (`string`); returns `string`.*
 
-Returns the result of `rel.split(path.sep).join("/")`.
+Delegates to `rel.split(path.sep).join("/")`.
 
 *Source: [cache.ts:330–332](../../../../../packages/vibestack/src/qa/cache.ts#L330-L332)*
 
@@ -100,7 +100,7 @@ Returns the result of `rel.split(path.sep).join("/")`.
 
 *Returns `Record<string, T>`.*
 
-Returns the result of `Object.create(null)`.
+Delegates to `Object.create(null)`.
 
 *Source: [cache.ts:334–336](../../../../../packages/vibestack/src/qa/cache.ts#L334-L336)*
 
@@ -108,11 +108,11 @@ Returns the result of `Object.create(null)`.
 
 *Takes `src` (`Record<string, T> | undefined`); returns `Record<string, T>`.*
 
-- Calls `nullProtoRecord<T>()` (as `out`).
-- Returns `out` if `src` is missing or false.
-- **For each `[key, value]` in `Object.entries(src)`:**
+- Calls `nullProtoRecord<T>()`.
+- Returns the out if the source is missing.
+- For each `[key, value]` in `Object.entries(src)`:
   - Updates `out[key] = value`.
-- Returns `out`.
+- Returns the out.
 
 *Source: [cache.ts:338–345](../../../../../packages/vibestack/src/qa/cache.ts#L338-L345)*
 
@@ -120,7 +120,7 @@ Returns the result of `Object.create(null)`.
 
 *Takes `rec` (`Record<string, T> | undefined`) and `key` (`string`); returns `T | undefined`.*
 
-Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
+Returns whether the rec exists and `Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Source: [cache.ts:347–349](../../../../../packages/vibestack/src/qa/cache.ts#L347-L349)*
 
@@ -128,7 +128,7 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `filePath` (`string`); returns `boolean`.*
 
-- Tries to returns `fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false`; if that fails, returns `false`.
+- Tries to returns `fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false`; if that fails, returns false.
 
 *Source: [cache.ts:351–357](../../../../../packages/vibestack/src/qa/cache.ts#L351-L357)*
 
@@ -136,19 +136,19 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `absPath` (`string`) and `memo` (`QaFingerprintMemo`); returns `{ stamp: string; settled: boolean; } | null`.*
 
-- Calls `memo.fileStamps.get(absPath)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Calls `fs.statSync(absPath, { bigint: true, throwIfNoEntry: false })` (as `stat`).
-- **If** `stat` is missing or false or `!stat.isFile()`:
-  - Saves `absPath` in `memo.fileStamps`.
-  - Saves `absPath` in `memo.fileExists`.
-  - Returns `null`.
-- Sets `nowNs` to `memo.disk?.nowNs ?? BigInt(Date.now()) * 1_000_000n`.
-- Sets `changed` to `stat.mtimeNs` when `stat.mtimeNs` exceeds `stat.ctimeNs`, otherwise `stat.ctimeNs`.
-- Sets `info` to `{ stamp: formatStamp(stat), settled: changed < nowNs - SETTLE_NS }`.
-- Saves `absPath` in `memo.fileStamps`.
-- Saves `absPath` in `memo.fileExists`.
-- Returns `info`.
+- Calls `memo.fileStamps.get(absPath)`.
+- Returns the cached if the cached is present.
+- Calls `fs.statSync(absPath, { bigint: true, throwIfNoEntry: false })`.
+- When the stat is missing or `!stat.isFile()`:
+  - Saves the abs path in the memo's file stamps.
+  - Saves the abs path in the memo's file exists.
+  - Returns nothing (`null`).
+- Sets the now ns to `memo.disk?.nowNs ?? BigInt(Date.now()) * 1_000_000n`.
+- Sets the changed to the stat's mtime ns when the stat's mtime ns exceeds the stat's ctime ns, otherwise the stat's ctime ns.
+- Sets the info to whether `{ stamp: formatStamp(stat), settled: changed` is below `nowNs - SETTLE_NS }`.
+- Saves the abs path in the memo's file stamps.
+- Saves the abs path in the memo's file exists.
+- Returns the info.
 
 *Source: [cache.ts:359–374](../../../../../packages/vibestack/src/qa/cache.ts#L359-L374)*
 
@@ -156,11 +156,11 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `filePath` (`string`) and `memo` (`QaFingerprintMemo`); returns `boolean`.*
 
-- Calls `memo.fileExists.get(filePath)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Calls `isFile(filePath)` (as `result`).
-- Saves `filePath` in `memo.fileExists`.
-- Returns `result`.
+- Calls `memo.fileExists.get(filePath)`.
+- Returns the cached if the cached is present.
+- Calls `isFile(filePath)`.
+- Saves the file path in the memo's file exists.
+- Returns the result.
 
 *Source: [cache.ts:376–382](../../../../../packages/vibestack/src/qa/cache.ts#L376-L382)*
 
@@ -168,12 +168,12 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `filePath` (`string`) and `memo` (`QaFingerprintMemo`); returns `string | null`.*
 
-- Calls `memo.realPaths.get(filePath)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Sets `result` to `undefined`.
-- Tries to updates `result = fs.realpathSync(filePath)`; if that fails, updates `result = null`.
-- Saves `filePath` in `memo.realPaths`.
-- Returns `result`.
+- Calls `memo.realPaths.get(filePath)`.
+- Returns the cached if the cached is present.
+- Sets the result to nothing (`undefined`).
+- Tries to updates the result to `fs.realpathSync(filePath)`; if that fails, clears the result.
+- Saves the file path in the memo's real paths.
+- Returns the result.
 
 *Source: [cache.ts:384–395](../../../../../packages/vibestack/src/qa/cache.ts#L384-L395)*
 
@@ -181,18 +181,18 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `gitTop` (`string`); returns `string | undefined`.*
 
-- Calls `path.join(gitTop, ".git")` (as `dotGit`).
-- Calls `fs.lstatSync(dotGit, { throwIfNoEntry: false })` (as `stat`).
-- Returns `undefined` if `stat` is missing or false.
-- Returns `dotGit` if `stat.isDirectory()`.
-- **If** `stat.isFile()`:
-  - **Tries the following:**
-    - Calls `fs.readFileSync(dotGit, "utf8").trim()` (as `content`).
-    - Calls `/^gitdir:\s*(.+)$/.exec(content)` (as `match`).
-    - If `match`, returns the result of `path.resolve(gitTop, match[1].trim())`.
-    **On failure:**
-      - Returns `undefined`.
-- Returns `undefined`.
+- Calls `path.join(gitTop, ".git")`.
+- Calls `fs.lstatSync(dotGit, { throwIfNoEntry: false })`.
+- Returns nothing (`undefined`) if the stat is missing.
+- Returns the dot git if `stat.isDirectory()`.
+- When `stat.isFile()`:
+  - Tries the following:
+    - Calls `fs.readFileSync(dotGit, "utf8").trim()`.
+    - Calls `/^gitdir:\s*(.+)$/.exec(content)`.
+    - If the match exists, delegates to `path.resolve(gitTop, match[1].trim())`.
+    On failure:
+      - Returns nothing (`undefined`).
+- Returns nothing (`undefined`).
 
 *Source: [cache.ts:397–412](../../../../../packages/vibestack/src/qa/cache.ts#L397-L412)*
 
@@ -200,10 +200,10 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `gitDir` (`string`); returns `string`.*
 
-- Calls `path.join(gitDir, "commondir")` (as `commonFile`).
-- **If** `isFile(commonFile)`:
-  - Tries to returns the result of `path.resolve(gitDir, fs.readFileSync(commonFile, "utf8").trim())`; if that fails, returns `gitDir`.
-- Returns `gitDir`.
+- Calls `path.join(gitDir, "commondir")`.
+- When `isFile(commonFile)`:
+  - Tries to delegates to `path.resolve(gitDir, fs.readFileSync(commonFile, "utf8").trim())`; if that fails, returns the git directory.
+- Returns the git directory.
 
 *Source: [cache.ts:414–424](../../../../../packages/vibestack/src/qa/cache.ts#L414-L424)*
 
@@ -211,7 +211,7 @@ Returns `rec && Object.hasOwn(rec, key) ? rec[key] : undefined`.
 
 *Takes `cwd` (`string`) and `args` (`string[]`); returns `string | undefined`.*
 
-Calls `spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 24 })` (as `res`), returns `undefined` if `res.error` or `res.status` is not `0`, and returns `res.stdout`.
+Calls `spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 24 })`, then returns nothing (`undefined`) when `res.error` or the response's status is not 0, otherwise returns the response's stdout.
 
 *Source: [cache.ts:426–430](../../../../../packages/vibestack/src/qa/cache.ts#L426-L430)*
 
@@ -219,7 +219,7 @@ Calls `spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 24 })` (a
 
 *Returns `string`.*
 
-Sets `candidate` to `process.env.VIBESTACK_REMOTE_BRANCH?.trim() || process.env.GITHUB_HEAD_REF?.trim() …`, then returns `candidate || "default"`.
+Sets the candidate to whether `process.env.VIBESTACK_REMOTE_BRANCH?.trim()` or `process.env.GITHUB_HEAD_REF?.trim() …`, then returns candidate || "default.
 
 *Source: [cache.ts:432–438](../../../../../packages/vibestack/src/qa/cache.ts#L432-L438)*
 
@@ -229,20 +229,20 @@ Current git branch name, falling back to remote/CI env vars or `"default"` when 
 
 *Takes `root` (`string`); returns `string`.*
 
-- Calls `findGitTopLevel(root)` (as `gitTop`).
-- If `gitTop` is missing or false, returns the result of `envBranchFallback()`.
-- Calls `resolveGitDir(gitTop)` (as `gitDir`).
-- **If** `gitDir`:
-  - Calls `path.join(gitDir, "HEAD")` (as `headFile`).
-  - **If** `isFile(headFile)`:
-    - **Tries the following:**
-      - Calls `fs.readFileSync(headFile, "utf8").trim()` (as `head`).
-      - If `head` starts with `"ref: refs/heads/"`, returns the result of `head.slice("ref: refs/heads/".length)`.
-      - Returns the result of `envBranchFallback()`.
-      **On failure:** handles it with ``.
-- Calls `gitRun(gitTop, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim()` (as `out`).
-- If `out` is missing or false or `out` is "HEAD", returns the result of `envBranchFallback()`.
-- Returns `out`.
+- Calls `findGitTopLevel(root)`.
+- If the git top is missing, delegates to `envBranchFallback()`.
+- Calls `resolveGitDir(gitTop)`.
+- When the git directory exists:
+  - Calls `path.join(gitDir, "HEAD")`.
+  - When `isFile(headFile)`:
+    - Tries the following:
+      - Calls `fs.readFileSync(headFile, "utf8").trim()`.
+      - If the head starts with "ref: refs/heads/", delegates to `head.slice("ref: refs/heads/".length)`.
+      - Delegates to `envBranchFallback()`.
+      On failure: handles it with ``.
+- Calls `gitRun(gitTop, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim()`.
+- If the out is missing or the out is "HEAD", delegates to `envBranchFallback()`.
+- Returns the out.
 
 *Source: [cache.ts:441–458](../../../../../packages/vibestack/src/qa/cache.ts#L441-L458)*
 
@@ -252,29 +252,29 @@ Detect the repository's default branch (`origin/HEAD`, `main`, `develop`, or `ma
 
 *Takes `root` (`string`); returns `string`.*
 
-- Calls `findGitTopLevel(root)` (as `gitTop`).
-- Returns `"main"` if `gitTop` is missing or false.
-- Calls `resolveGitDir(gitTop)` (as `gitDir`).
-- **If** `gitDir`:
-  - Calls `resolveGitCommonDir(gitDir)` (as `commonDir`).
-  - Calls `path.join(commonDir, "refs", "remotes", "origin", "HEAD")` (as `originHead`).
-  - **If** `isFile(originHead)`:
-    - **Tries the following:**
-      - Calls `fs.readFileSync(originHead, "utf8").trim()` (as `ref`).
-      - Calls `/^ref:\s*refs\/remotes\/[^/]+\/(.+)$/.exec(ref)` (as `match`).
-      - Returns `match[1]` if `match`.
-      **On failure:** handles it with ``.
-  - **For each `candidate` in `DEFAULT_BRANCH_CANDIDATES`:**
-    - Returns `candidate` if `isFile(path.join(commonDir, "refs", "heads", candidate))`.
-  - Calls `path.join(commonDir, "packed-refs")` (as `packedRefs`).
-  - **If** `isFile(packedRefs)`:
-    - **Tries the following:**
-      - Calls `fs.readFileSync(packedRefs, "utf8")` (as `text`).
-      - **For each `candidate` in `DEFAULT_BRANCH_CANDIDATES`:**
-        - Returns `candidate` if `text.includes(` refs/heads/${candidate}\n`)` or `text` ends with `` refs/heads/${candidate}``.
-      **On failure:** handles it with ``.
-- Calls `getCurrentBranch(root)` — Current git branch name, falling back to remote/CI env vars or `"default"` when outside a git repo or detached. (as `current`).
-- Returns `current === "default" ? "main" : current`.
+- Calls `findGitTopLevel(root)`.
+- Returns "main" if the git top is missing.
+- Calls `resolveGitDir(gitTop)`.
+- When the git directory exists:
+  - Calls `resolveGitCommonDir(gitDir)`.
+  - Calls `path.join(commonDir, "refs", "remotes", "origin", "HEAD")`.
+  - When `isFile(originHead)`:
+    - Tries the following:
+      - Calls `fs.readFileSync(originHead, "utf8").trim()`.
+      - Calls `/^ref:\s*refs\/remotes\/[^/]+\/(.+)$/.exec(ref)`.
+      - Returns `match[1]` if the match exists.
+      On failure: handles it with ``.
+  - Walks through each candidate in the default branch candidates (`DEFAULT_BRANCH_CANDIDATES`):
+    - Returns the candidate if `isFile(path.join(commonDir, "refs", "heads", candidate))`.
+  - Calls `path.join(commonDir, "packed-refs")`.
+  - When `isFile(packedRefs)`:
+    - Tries the following:
+      - Calls `fs.readFileSync(packedRefs, "utf8")`.
+      - Walks through each candidate in the default branch candidates (`DEFAULT_BRANCH_CANDIDATES`):
+        - Returns the candidate if `text.includes(` refs/heads/${candidate}\n`)` or the text ends with ` refs/heads/${candidate}`.
+      On failure: handles it with ``.
+- Calls `getCurrentBranch(root)` (Current git branch name, falling back to remote/CI env vars or `"default"` when outside a git repo or detached.).
+- Returns whether the current is `"default" ? "main" : current`.
 
 *Source: [cache.ts:461–492](../../../../../packages/vibestack/src/qa/cache.ts#L461-L492)*
 
@@ -282,36 +282,36 @@ Detect the repository's default branch (`origin/HEAD`, `main`, `develop`, or `ma
 
 *Takes `root` (`string`), optional `baseRef` (`string`), and optional `options` (`{ autoDetected?: boolean }`); returns `{ files: string[]; warning?: string; }`.*
 
-- Calls `fs.realpathSync(path.resolve(root))` (as `resolvedRoot`).
-- Calls `findGitTopLevel(resolvedRoot)` (as `gitTop`).
-- Returns `baseRef && !options.autoDetected ? { files: [], warning: `--base "${baseRef}" ignored bec…` if `gitTop` is missing or false.
-- Sets `changed` to `new Set<string>()`.
-- Sets `addPath` to `(entry: string) => { if (!entry) return; const abs = path.resolve(gitTop, entry); c…`.
-- Calls `gitRun(gitTop, ["status", "--porcelain=v1", "-z", "-uall"])` (as `statusOut`).
-- **If** `statusOut`:
-  - Calls `statusOut.split("\0")` (as `tokens`).
-  - **For let i = 0; i < tokens.length; i++:**
-    - Sets `token` to `tokens[i]`.
-    - If `token` is missing or false or `token.length` is below `4`, skips to the next iteration.
-    - Sets `x` to `token[0]`.
-    - Sets `y` to `token[1]`.
-    - Calls `addPath(token.slice(3))`.
-    - **If** `x` is "R" or `x` is "C" or `y` is "R" or `y` is "C":
-      - Sets `orig` to `tokens[++i]`.
-      - If `orig`, calls `addPath(orig)`.
-- Sets `warning` to `undefined`.
-- **If** `baseRef`:
-  - Sets `refsToTry` to `options.autoDetected && baseRef.startsWith("origin/") ? [baseRef, baseRef.slice("or…`.
-  - Sets `diffOut` to `undefined`.
-  - **For each `candidate` in `refsToTry`:**
-    - Updates `diffOut = gitRun(gitTop, ["diff", "--name-only", "-z", `${candidate}.…`.
-    - If `diffOut` is present, exits the loop.
-  - **If** `diffOut` is present:
-    - **For each `entry` in `diffOut.split("\0")`:**
+- Calls `fs.realpathSync(path.resolve(root))`.
+- Calls `findGitTopLevel(resolvedRoot)`.
+- Returns whether the base reference exists and `!options.autoDetected ? { files: [], warning: `--base "${baseRef}" ignored bec…` if the git top is missing.
+- Sets the changed to whether `new Set<string>()`.
+- Sets the add path to `(entry: string) => { if (!entry) return; const abs = path.resolve(gitTop, entry); c…`.
+- Calls `gitRun(gitTop, ["status", "--porcelain=v1", "-z", "-uall"])`.
+- When the status out exists:
+  - Calls `statusOut.split("\0")`.
+  - For let i = 0; i < tokens.length; i++:
+    - Sets the token to the entry for the i in tokens.
+    - When the token exists or the token's length is below 4:
+      - Sets the x to the first item in the token.
+      - Sets the y to `token[1]`.
+      - Calls `addPath(token.slice(3))`.
+      - When the x is "R" or the x is "C" or the y is "R" or the y is "C":
+        - Sets the orig to `tokens[++i]`.
+        - If the orig exists, calls `addPath(orig)`.
+- Sets the warning to nothing (`undefined`).
+- When the base reference exists:
+  - Sets the refs to try to whether `options.autoDetected` and `baseRef.startsWith("origin/") ? [baseRef, baseRef.slice("or…`.
+  - Sets the diff out to nothing (`undefined`).
+  - Walks through each candidate in the refs to try:
+    - Updates the diff out to `gitRun(gitTop, ["diff", "--name-only", "-z", `${candidate}.…`.
+    - If the diff out is present, exits the loop.
+  - When the diff out is present:
+    - Walks through each entry in `diffOut.split("\0")`:
       - Calls `addPath(entry)`.
-  - **Otherwise:**
-    - Calls `baseRef.replace(/^origin\//, "")` (as `fetchName`).
-    - Updates `warning = `git diff against base ref "${baseRef}" failed (missing ref…`.
+  - Otherwise:
+    - Calls `baseRef.replace(/^origin\//, "")`.
+    - Updates the warning to ``git diff against base ref "${baseRef}" failed (missing ref…`.
 - Returns `{ files: [...changed].sort(), ...(warning ? { warning } : {}) }`.
 
 *Source: [cache.ts:494–553](../../../../../packages/vibestack/src/qa/cache.ts#L494-L553)*
@@ -330,7 +330,7 @@ Returns `collectChangedFiles(root, baseRef).files`.
 
 *Takes `root` (`string`); returns `string`.*
 
-Returns the result of `path.join(path.resolve(root), QA_INDEX_FILE)`.
+Delegates to `path.join(path.resolve(root), QA_INDEX_FILE)`.
 
 *Source: [cache.ts:563–565](../../../../../packages/vibestack/src/qa/cache.ts#L563-L565)*
 
@@ -338,18 +338,18 @@ Returns the result of `path.join(path.resolve(root), QA_INDEX_FILE)`.
 
 *Takes `root` (`string`); returns `QaDiskIndexState`.*
 
-- Sets `nowNs` to `BigInt(Date.now()) * 1_000_000n`.
-- Sets `empty` to `{ version: QA_INDEX_VERSION, files: nullProtoRecord<QaCachedFileEntry>() }`.
-- Calls `indexPath(root)` (as `file`).
+- Sets the now ns to `BigInt(Date.now()) * 1_000_000n`.
+- Sets the empty to whether `{ version: QA_INDEX_VERSION, files: nullProtoRecord<QaCachedFileEntry>() }`.
+- Calls `indexPath(root)`.
 - Returns `{ index: empty, nowNs, dirty: false }` if `!isFile(file)`.
-- **Tries the following:**
-  - Calls `fs.readFileSync(file, "utf8")` (as `previousText`).
-  - Calls `JSON.parse(previousText)` (as `parsed`).
-  - Returns `{ index: empty, nowNs, dirty: false }` if `parsed` is missing or false or `parsed` is not an object or `(parsed as { version?: unknown }).version` is not `QA_INDEX_VERSION` or `typeof (parsed as { files?: unkn…`.
-  - Sets `raw` to `parsed`.
-  - Sets `index` to `{ version: QA_INDEX_VERSION, files: toNullProtoRecord(raw.files), ...(raw.specIndex…`.
+- Tries the following:
+  - Calls `fs.readFileSync(file, "utf8")`.
+  - Calls `JSON.parse(previousText)`.
+  - Returns `{ index: empty, nowNs, dirty: false }` if the parsed is missing or the parsed is not an object or `(parsed as { version?: unknown }).version` is not the qa index version (`QA_INDEX_VERSION`) or `typeof (parsed as { files?: unkn…`.
+  - Sets the raw to the parsed.
+  - Sets the index to `{ version: QA_INDEX_VERSION, files: toNullProtoRecord(raw.files), ...(raw.specIndex…`.
   - Returns `{ index, nowNs, previousText, dirty: false }`.
-  **On failure:**
+  On failure:
     - Returns `{ index: empty, nowNs, dirty: false }`.
 
 *Source: [cache.ts:567–602](../../../../../packages/vibestack/src/qa/cache.ts#L567-L602)*
@@ -358,12 +358,12 @@ Returns the result of `path.join(path.resolve(root), QA_INDEX_FILE)`.
 
 *Takes `root` (`string`) and `state` (`QaDiskIndexState`).*
 
-- Returns if `state.dirty` is missing or false.
-- **Tries the following:**
-  - Calls `JSON.stringify(state.index)` (as `nextText`).
-  - If `nextText` is not `state.previousText`, calls `writeWhole(indexPath(root), nextText)`.
+- Returns if the state's dirty is missing.
+- Tries the following:
+  - Calls `JSON.stringify(state.index)`.
+  - If the next text is not the state's previous text, calls `writeWhole(indexPath(root), nextText)`.
   - Updates `state.dirty = false`.
-  **On failure:** handles it with ``.
+  On failure: handles it with ``.
 
 *Source: [cache.ts:604–613](../../../../../packages/vibestack/src/qa/cache.ts#L604-L613)*
 
@@ -371,7 +371,7 @@ Returns the result of `path.join(path.resolve(root), QA_INDEX_FILE)`.
 
 *Takes `root` (`string`) and `absPath` (`string`); returns `string | undefined`.*
 
-Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if `rel` is missing or false or `rel` is "." or `rel` is ".." or `rel` starts with `"../"` or `path.isAbsolute(rel)`, and returns `rel`.
+Calls `toPosix(path.relative(root, absPath))`, then returns nothing (`undefined`) when the direction is missing or the direction is "." or the direction is ".." or the direction starts with "../" or `path.isAbsolute(rel)`, otherwise returns the direction.
 
 *Source: [cache.ts:615–619](../../../../../packages/vibestack/src/qa/cache.ts#L615-L619)*
 
@@ -379,31 +379,31 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `absPath` (`string`), and `memo` (`QaFingerprintMemo`); returns `{ sha256: string; buf?: Buffer; stampInfo: { stamp: string; settled: boolean; } | null; diskEntry?: QaCachedFileEntry; }`.*
 
-- Calls `toRelWithinRoot(root, absPath)` (as `rel`).
-- Calls `statStampMemo(absPath, memo)` (as `stampInfo`).
-- **If** `stampInfo` is missing or false:
-  - Saves `absPath` in `memo.fileDigests`.
+- Calls `toRelWithinRoot(root, absPath)`.
+- Calls `statStampMemo(absPath, memo)`.
+- When the stamp info is missing:
+  - Saves the abs path in the memo's file digests.
   - Returns `{ sha256: "", stampInfo: null }`.
-- Sets `disk` to `memo.disk`.
-- Sets `existing` to `ownGet(disk.index.files, rel)` when `rel` and `disk`, otherwise `undefined`.
-- **If** `existing` and `existing.settled` and `existing.sha256` and `stampsMatchRestored(existing.stamp, stampInfo.stamp)`:
-  - **If** `existing.stamp` is not `stampInfo.stamp`:
+- Sets the disk to the memo's disk.
+- Sets the existing to `ownGet(disk.index.files, rel)` when the direction exists and the disk exists, otherwise nothing (`undefined`).
+- When the existing exists and `existing.settled` and `existing.sha256` and `stampsMatchRestored(existing.stamp, stampInfo.stamp)`:
+  - When the existing's stamp is not the stamp info's stamp:
     - Updates `existing.stamp = stampInfo.stamp`.
     - Updates `existing.settled = stampInfo.settled`.
     - Updates `disk!.dirty = true`.
-  - Saves `absPath` in `memo.fileDigests`.
+  - Saves the abs path in the memo's file digests.
   - Returns `{ sha256: existing.sha256, stampInfo, diskEntry: existing }`.
-- Calls `fs.readFileSync(absPath)` (as `buf`).
-- Calls `createHash("sha256").update(buf).digest("hex")` (as `sha256`).
-- Saves `absPath` in `memo.fileDigests`.
-- **If** `rel` and `disk`:
-  - Calls `Boolean(existing && existing.stamp === stampInfo.stamp && existing.sha256 === sha256)` (as `preserve`).
-  - Sets `next` to `{ ...(preserve ? existing : {}), stamp: stampInfo.stamp, settled: stampInfo.settled…`.
-  - **If** `preserve` is missing or false or `existing!.settled !== stampInfo.settled`:
+- Calls `fs.readFileSync(absPath)`.
+- Calls `createHash("sha256").update(buf).digest("hex")`.
+- Saves the abs path in the memo's file digests.
+- When the direction exists and the disk exists:
+  - Calls `Boolean(existing && existing.stamp === stampInfo.stamp && existing.sha256 === sha256)`.
+  - Sets the next to `{ ...(preserve ? existing : {}), stamp: stampInfo.stamp, settled: stampInfo.settled…`.
+  - When the preserve is missing or `existing!.settled !== stampInfo.settled`:
     - Updates `disk.index.files[rel] = next`.
     - Updates `disk.dirty = true`.
   - Returns `{ sha256, buf, stampInfo, diskEntry: next }`.
-- Returns `{ sha256, buf, stampInfo }`.
+- Returns `sha256`, `buf`, and `stampInfo`.
 
 *Source: [cache.ts:621–661](../../../../../packages/vibestack/src/qa/cache.ts#L621-L661)*
 
@@ -411,12 +411,12 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `absPath` (`string`), and `memo` (`QaFingerprintMemo`); returns `string`.*
 
-- Calls `memo.fileDigests.get(absPath)` (as `cached`).
-- Returns `cached` if `cached` is present.
+- Calls `memo.fileDigests.get(absPath)`.
+- Returns the cached if the cached is present.
 - Returns `readCachedFileBuffer(root, absPath, memo).sha256` if `memo.disk`.
-- Calls `fileDigestIfExists(absPath)` (as `digest`).
-- Saves `absPath` in `memo.fileDigests`.
-- Returns `digest`.
+- Calls `fileDigestIfExists(absPath)`.
+- Saves the abs path in the memo's file digests.
+- Returns the digest.
 
 *Source: [cache.ts:663–672](../../../../../packages/vibestack/src/qa/cache.ts#L663-L672)*
 
@@ -424,26 +424,26 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`) and `codeDirs` (`readonly string[]`); returns `string[]`.*
 
-- Sets `dirs` to `new Set<string>()`.
-- Sets `tryAdd` to `(dir: string) => { const pkgPath = path.join(dir, "package.json"); if (!isFile(pkgP…`.
-- **For each `seed` in `[root, ...codeDirs.filter(Boolean).map((d) => path.join(roo…`:**
-  - **Tries the following:**
-    - **For each `pkg` in `workspacePackages(seed)`:**
+- Sets the dirs to whether `new Set<string>()`.
+- Sets the try add to `(dir: string) => { const pkgPath = path.join(dir, "package.json"); if (!isFile(pkgP…`.
+- Walks through each seed in `[root, ...codeDirs.filter(Boolean).map((d) => path.join(roo…`:
+  - Tries the following:
+    - Walks through each package in `workspacePackages(seed)`:
       - Calls `tryAdd(pkg.directory)`.
-    **On failure:** handles it with ``.
-- Calls `readPnpmWorkspaceDirs(root)` (as `wsDirs`).
-- **If** `wsDirs` is present:
-  - **For each `rel` in `wsDirs`:**
+    On failure: handles it with ``.
+- Calls `readPnpmWorkspaceDirs(root)`.
+- When the ws dirs is present:
+  - Walks through each direction in the ws dirs:
     - Calls `tryAdd(path.join(root, rel))`.
-- **Otherwise:**
-  - **For each `parent` in `["apps", "packages"]`:**
-    - Calls `path.join(root, parent)` (as `absParent`).
-    - If `!fs.existsSync(absParent)`, skips to the next iteration.
-    - **Tries the following:**
-      - **For each `entry` in `fs.readdirSync(absParent, { withFileTypes: true })`:**
-        - If `entry.isDirectory()`, calls `tryAdd(path.join(absParent, entry.name))`.
-      **On failure:** handles it with ``.
-- Returns the result of `[...dirs].sort()`.
+- Otherwise:
+  - Walks through each parent in `["apps", "packages"]`:
+    - Calls `path.join(root, parent)`.
+    - When `fs.existsSync(absParent)`:
+      - Tries the following:
+        - Walks through each entry in `fs.readdirSync(absParent, { withFileTypes: true })`:
+          - If `entry.isDirectory()`, calls `tryAdd(path.join(absParent, entry.name))`.
+        On failure: handles it with ``.
+- Delegates to `[...dirs].sort()`.
 
 *Source: [cache.ts:674–710](../../../../../packages/vibestack/src/qa/cache.ts#L674-L710)*
 
@@ -451,33 +451,33 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`) and `memo` (`QaFingerprintMemo`); returns `{ map: Map<string, WorkspacePkgInfo>; sig: string; }`.*
 
-- Returns `{ map: memo.workspaceMap, sig: memo.workspaceSig }` if `memo.workspaceMap` and `memo.workspaceSig` is present.
-- Sets `map` to `new Map<string, WorkspacePkgInfo>()`.
-- Sets `sigParts` to `["ts-paths-v2"]`.
+- Returns `{ map: memo.workspaceMap, sig: memo.workspaceSig }` if `memo.workspaceMap` and the memo's workspace sig is present.
+- Sets the map to whether `new Map<string, WorkspacePkgInfo>()`.
+- Sets the sig parts to `["ts-paths-v2"]`.
 - Updates `memo.codeDirs ??= discoverCodeDirs(root)`.
-- **For each `absDir` in `readWorkspacePackageDirs(root, memo.codeDirs)`:**
-  - Calls `toPosix(path.relative(root, absDir))` (as `relDir`).
-  - Sets `pkg` to `undefined`.
-  - Tries to updates `pkg = manifest(absDir)`; if that fails, skips to the next iteration.
-  - If `pkg.name` is not a string or `!pkg.name.trim()`, skips to the next iteration.
-  - Calls `pkg.name.trim()` (as `pkgName`).
-  - Sets `pkgStamp` to `statStampMemo(path.join(absDir, "package.json"), memo)?.stamp ?? ""`.
-  - Appends ``${pkgName}\0${relDir}\0${pkgStamp}`` to `sigParts`.
-  - Saves `pkgName` in `map`.
-- **For each `dirRel` in `["", ...memo.codeDirs]`:**
-  - Sets `absDir` to `path.join(root, dirRel)` when `dirRel`, otherwise `root`.
-  - **For each `manifestName` in `["Cargo.toml", "foundry.toml", ...PYTEST_CONFIG_FILES]`:**
-    - Calls `path.join(absDir, manifestName)` (as `manifestAbs`).
-    - Calls `statStampMemo(manifestAbs, memo)` (as `st`).
-    - **If** `st`:
-      - If `PYTEST_CONFIG_FILES` already contains `manifestName`, appends `"python-imports-v5"` to `sigParts`.
-      - If `manifestName` is "Cargo.toml", appends `"rust-paths-v3"` to `sigParts`.
-      - Appends ``poly\0${dirRel}${manifestName}\0${st.stamp}\0${fileDigestM…` to `sigParts`.
-- Calls `createHash("sha256").update(sigParts.sort().join("\n")).digest("hex").slice(0, 16)` (as `sig`).
+- Walks through each abs directory in `readWorkspacePackageDirs(root, memo.codeDirs)`:
+  - Calls `toPosix(path.relative(root, absDir))`.
+  - Sets the package to nothing (`undefined`).
+  - Tries to updates the package to `manifest(absDir)`; if that fails, skips to the next iteration.
+  - When `!(typeof pkg.name !== "string" || !pkg.name.trim())`:
+    - Calls `pkg.name.trim()`.
+    - Sets the package stamp to statStampMemo(path.join(absDir, "package.json"), memo)?.stamp ?? ".
+    - Appends ``${pkgName}\0${relDir}\0${pkgStamp}`` to the sig parts.
+    - Saves the package name in the map.
+- Walks through each directory direction in `["", ...memo.codeDirs]`:
+  - Sets the abs directory to `path.join(root, dirRel)` when the directory direction exists, otherwise the root.
+  - Walks through each manifest name in `["Cargo.toml", "foundry.toml", ...PYTEST_CONFIG_FILES]`:
+    - Calls `path.join(absDir, manifestName)`.
+    - Calls `statStampMemo(manifestAbs, memo)`.
+    - When the st exists:
+      - If the pytest config files (`PYTEST_CONFIG_FILES`) already contains the manifest name, appends "python-imports-v5" to the sig parts.
+      - If the manifest name is "Cargo.toml", appends "rust-paths-v3" to the sig parts.
+      - Appends ``poly\0${dirRel}${manifestName}\0${st.stamp}\0${fileDigestM…` to the sig parts.
+- Calls `createHash("sha256").update(sigParts.sort().join("\n")).digest("hex").slice(0, 16)`.
 - Updates `memo.workspaceMap = map`.
 - Updates `memo.workspaceList = [...map.values()].sort((a, b) => b.relDir.length - a.relDir…`.
 - Updates `memo.workspaceSig = sig`.
-- Returns `{ map, sig }`.
+- Returns `map` and `sig`.
 
 *Source: [cache.ts:712–757](../../../../../packages/vibestack/src/qa/cache.ts#L712-L757)*
 
@@ -485,22 +485,22 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `file` (`string`), and `memo` (`QaFingerprintMemo`); returns `number`.*
 
-- Calls `memo.fileIds.get(file)` (as `existing`).
-- Returns `existing` if `existing` is present.
-- If `memo.workspaceList` is missing or false, calls `getWorkspaceMap(root, memo)`.
-- Sets `id` to `memo.idToFile.length`.
-- Saves `file` in `memo.fileIds`.
-- Appends `file` to `memo.idToFile`.
-- Appends `undefined` to `memo.idToDigestLine`.
-- Appends `undefined` to `memo.idToDirectIds`.
-- Sets `pkgIdx` to `-1`.
-- Sets `wsList` to `memo.workspaceList ?? []`.
-- **For let i = 0; i < wsList.length; i++:**
-  - **If** `file` starts with ``${wsList[i].relDir}/``:
-    - Updates `pkgIdx = i`.
+- Calls `memo.fileIds.get(file)`.
+- Returns the existing if the existing is present.
+- If the memo's workspace list is missing, calls `getWorkspaceMap(root, memo)`.
+- Sets the ID to the memo's ID to file length.
+- Saves the file in the memo's file IDs.
+- Appends the file to the memo's ID to file.
+- Appends nothing (`undefined`) to the memo's ID to digest line.
+- Appends nothing (`undefined`) to the memo's ID to direct IDs.
+- Sets the package index to -1.
+- Sets the ws list to `memo.workspaceList ?? []`.
+- For let i = 0; i < wsList.length; i++:
+  - When the file starts with `${wsList[i].relDir}/`:
+    - Updates the package index to the i.
     - Exits the loop.
-- Appends `pkgIdx` to `memo.idToPkgIdx`.
-- Returns `id`.
+- Appends the package index to the memo's ID to package index.
+- Returns the ID.
 
 *Source: [cache.ts:759–778](../../../../../packages/vibestack/src/qa/cache.ts#L759-L778)*
 
@@ -508,13 +508,13 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `id` (`number`), and `memo` (`QaFingerprintMemo`); returns `string`.*
 
-- Sets `line` to `memo.idToDigestLine[id]`.
-- Returns `line` if `line` is present.
-- Sets `file` to `memo.idToFile[id]`.
-- Calls `fileDigestMemo(root, path.join(root, file), memo)` (as `digest`).
-- Updates `line = `\0CODE\0${file}\0${digest}``.
+- Sets the line to `memo.idToDigestLine[id]`.
+- Returns the line if the line is present.
+- Sets the file to `memo.idToFile[id]`.
+- Calls `fileDigestMemo(root, path.join(root, file), memo)`.
+- Updates the line to ``\0CODE\0${file}\0${digest}``.
 - Updates `memo.idToDigestLine[id] = line`.
-- Returns `line`.
+- Returns the line.
 
 *Source: [cache.ts:780–788](../../../../../packages/vibestack/src/qa/cache.ts#L780-L788)*
 
@@ -522,29 +522,29 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `file` (`string`), and `memo` (`QaFingerprintMemo`); returns `string[]`.*
 
-- Sets `targets` to `[]`.
-- Calls `path.dirname(path.join(root, file))` (as `dir`).
-- **If** `file` ends with `".rs"`:
-  - **For let base = dir; ; base = path.dirname(base):**
-    - Calls `path.join(base, "Cargo.toml")` (as `manifest`).
-    - If `isFileMemo(manifest, memo)`, appends `toPosix(path.relative(root, manifest))` to `targets`.
-    - If `base` is `root` or `base` is `path.dirname(base)`, exits the loop.
-- **Otherwise:**
-  - **If** `path.basename(file)` is "Cargo.toml":
-    - Calls `path.join(root, file)` (as `manifest`).
-    - Calls `untrackedRustInput(root, manifest)` (as `issue`).
-    - **If** `issue`:
-      - Saves `file` in `(memo.unresolvedInput ??= new Map())`.
-      - Returns `targets`.
-    - Calls `cargoInputs(manifest)` (as `{ paths, library }`).
-    - **For each `input` in `["build.rs", library, ...paths.map((dep) => path.join(dep, …`:**
-      - Calls `path.resolve(dir, input)` (as `candidate`).
-      - Calls `resolveExactWithinRoot(root, candidate, memo)` (as `target`).
-      - **If** `target`:
-        - Appends `target` to `targets`.
-      - **Otherwise:**
-        - If `isFileMemo(candidate, memo)`, saves `file` in `(memo.unresolvedInput ??= new Map())`.
-- Returns `targets`.
+- Sets the targets to an empty list.
+- Calls `path.dirname(path.join(root, file))`.
+- When the file ends with ".rs":
+  - For let base = dir; ; base = path.dirname(base):
+    - Calls `path.join(base, "Cargo.toml")`.
+    - If `isFileMemo(manifest, memo)`, appends `toPosix(path.relative(root, manifest))` to the targets.
+    - If the base is the root or the base is `path.dirname(base)`, exits the loop.
+- Otherwise:
+  - When `path.basename(file)` is "Cargo.toml":
+    - Calls `path.join(root, file)`.
+    - Calls `untrackedRustInput(root, manifest)`.
+    - When the issue exists:
+      - Saves the file in `(memo.unresolvedInput ??= new Map())`.
+      - Returns the targets.
+    - Calls `cargoInputs(manifest)`.
+    - Walks through each input in `["build.rs", library, ...paths.map((dep) => path.join(dep, …`:
+      - Calls `path.resolve(dir, input)`.
+      - Calls `resolveExactWithinRoot(root, candidate, memo)`.
+      - When the target exists:
+        - Appends the target to the targets.
+      - Otherwise:
+        - If `isFileMemo(candidate, memo)`, saves the file in `(memo.unresolvedInput ??= new Map())`.
+- Returns the targets.
 
 *Source: [cache.ts:790–815](../../../../../packages/vibestack/src/qa/cache.ts#L790-L815)*
 
@@ -552,14 +552,14 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `id` (`number`), and `memo` (`QaFingerprintMemo`); returns `readonly number[]`.*
 
-- Sets `ids` to `memo.idToDirectIds[id]`.
-- Returns `ids` if `ids` is present.
-- Sets `file` to `memo.idToFile[id]`.
-- Calls `directImportsOf(root, file, memo)` (as `targets`).
-- Updates `ids = targets.map((target) => internFileId(root, target, memo))`.
-- If `file` ends with `".rs"` or `file` ends with `"Cargo.toml"`, updates `ids = [...ids, ...cargoTargets(root, file, memo).map((target) => …`.
+- Sets the IDs to `memo.idToDirectIds[id]`.
+- Returns the IDs if the IDs is present.
+- Sets the file to `memo.idToFile[id]`.
+- Calls `directImportsOf(root, file, memo)`.
+- Updates the IDs to `targets.map((target) => internFileId(root, target, memo))`.
+- If the file ends with ".rs" or the file ends with "Cargo.toml", updates the IDs to `[...ids, ...cargoTargets(root, file, memo).map((target) => …`.
 - Updates `memo.idToDirectIds[id] = ids`.
-- Returns `ids`.
+- Returns the IDs.
 
 *Source: [cache.ts:817–828](../../../../../packages/vibestack/src/qa/cache.ts#L817-L828)*
 
@@ -567,35 +567,32 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `candidateBase` (`string`), and `memo` (`QaFingerprintMemo`); returns `string | undefined`.*
 
-- Sets `tryCandidates` to `[]`.
-- **If** `isFileMemo(candidateBase, memo)`:
-  - Appends `candidateBase` to `tryCandidates`.
-- **Otherwise:**
-  - Calls `/\.([cm]?)js(x?)$/.exec(candidateBase)` (as `jsSwap`).
-  - **If** `jsSwap`:
-    - Calls `candidateBase.slice(0, jsSwap.index)` (as `prefix`).
-    - Sets `kind` to `jsSwap[1]`.
-    - Sets `jsx` to `jsSwap[2]`.
-    - **If** `jsx`:
-      - Appends ``${prefix}.${kind}tsx`` to `tryCandidates`.
-    - **Otherwise:**
-      - **If** `kind`:
-        - Appends ``${prefix}.${kind}ts`` to `tryCandidates`.
-      - **Otherwise:**
-        - Appends ``${prefix}.ts`` to `tryCandidates`.
-  - **If** `!KNOWN_EXACT_EXT_RE.test(candidateBase)`:
-    - **For each `suffix` in `IMPORT_SUFFIXES`:**
-      - If `suffix`, appends `candidateBase + suffix` to `tryCandidates`.
-- **For each `candidate` in `tryCandidates`:**
-  - If `!isFileMemo(candidate, memo)`, skips to the next iteration.
-  - Calls `realPathMemo(candidate, memo)` (as `real`).
-  - If `real` is null, skips to the next iteration.
-  - Calls `toPosix(path.relative(root, real))` (as `rel`).
-  - If `rel` is missing or false or `rel` starts with `"../"` or `path.isAbsolute(rel)`, skips to the next iteration.
-  - If `rel.includes("/node_modules/")` or `rel` starts with `"node_modules/"`, skips to the next iteration.
-  - If `rel` starts with `".cache/"` or `rel` starts with `".spec-cache/"`, skips to the next iteration.
-  - Returns `rel`.
-- Returns `undefined`.
+- Sets the try candidates to an empty list.
+- When `isFileMemo(candidateBase, memo)`:
+  - Appends the candidate base to the try candidates.
+- Otherwise:
+  - Calls `/\.([cm]?)js(x?)$/.exec(candidateBase)`.
+  - When the js swap exists:
+    - Calls `candidateBase.slice(0, jsSwap.index)`.
+    - Sets the kind to `jsSwap[1]`.
+    - Sets the jsx to `jsSwap[2]`.
+    - When the jsx exists:
+      - Appends ``${prefix}.${kind}tsx`` to the try candidates.
+    - Otherwise:
+      - When the kind exists:
+        - Appends ``${prefix}.${kind}ts`` to the try candidates.
+      - Otherwise:
+        - Appends ``${prefix}.ts`` to the try candidates.
+  - When `!KNOWN_EXACT_EXT_RE.test(candidateBase)`:
+    - Walks through each suffix in the import suffixes (`IMPORT_SUFFIXES`):
+      - If the suffix exists, appends `candidateBase + suffix` to the try candidates.
+- Walks through each candidate in the try candidates:
+  - When `isFileMemo(candidate, memo)`:
+    - Calls `realPathMemo(candidate, memo)`.
+    - When the real is set:
+      - Calls `toPosix(path.relative(root, real))`.
+      - If the direction exists or the direction starts with "../" or `path.isAbsolute(rel)`, if `!(rel.includes("/node_modules/") || rel.startsWith("node_modules/"))`, returns the direction if `!(rel.startsWith(".cache/") || rel.startsWith(".spec-cache/"))`.
+- Returns nothing (`undefined`).
 
 *Source: [cache.ts:830–868](../../../../../packages/vibestack/src/qa/cache.ts#L830-L868)*
 
@@ -603,7 +600,7 @@ Calls `toPosix(path.relative(root, absPath))` (as `rel`), returns `undefined` if
 
 *Takes `root` (`string`), `fromAbs` (`string`), `specifier` (`string`), and `memo` (`QaFingerprintMemo`); returns `string | undefined`.*
 
-Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of `resolveLocalCandidate(root, path.resolve(path.dirname(fromAbs), cleanSpec), memo)`.
+Sets the clean spec to `specifier.split(/[?#]/, 1)[0]`, then delegates to `resolveLocalCandidate(root, path.resolve(path.dirname(fromAbs), cleanSpec), memo)`.
 
 *Source: [cache.ts:870–873](../../../../../packages/vibestack/src/qa/cache.ts#L870-L873)*
 
@@ -611,12 +608,12 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `node` and `out` (`string[]`).*
 
-- **If** `node` is a string:
-  - Appends `node` to `out`.
+- When the node is a string:
+  - Appends the node to the out.
   - Returns.
-- Returns if `node` is missing or false or `node` is not an object.
-- **For each `[condition, target]` in `Object.entries(node)`:**
-  - If `condition` does not start with `"."`, calls `pickExportTargets(target, out)`.
+- Returns if the node is missing or the node is not an object.
+- For each `[condition, target]` in `Object.entries(node)`:
+  - If the condition does not start with ".", calls `pickExportTargets(target, out)`.
 
 *Source: [cache.ts:875–884](../../../../../packages/vibestack/src/qa/cache.ts#L875-L884)*
 
@@ -624,34 +621,34 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `pkg` (`WorkspacePkgInfo`) and `subpath` (`string`); returns `string[]`.*
 
-- Sets `targets` to `[]`.
-- Sets `exp` to `pkg.exports`.
-- **If** `exp` and `exp` is an object and `Object.keys(exp).some((key) => key.startsWith("."))`:
-  - Sets `rec` to `exp`.
-  - **If** `Object.hasOwn(rec, subpath)`:
+- Sets the targets to an empty list.
+- Sets the exp to the package's exports.
+- When the exp exists and the exp is an object and `Object.keys(exp).some((key) => key.startsWith("."))`:
+  - Sets the rec to the exp.
+  - When `Object.hasOwn(rec, subpath)`:
     - Calls `pickExportTargets(rec[subpath], targets)`.
-  - **Otherwise:**
-    - **For each `[pattern, val]` in `Object.entries(rec)`:**
-      - Calls `pattern.indexOf("*")` (as `star`).
-      - If `star` is below `0`, skips to the next iteration.
-      - Calls `pattern.slice(0, star)` (as `prefix`).
-      - Calls `pattern.slice(star + 1)` (as `suffix`).
-      - **If** `subpath` starts with `prefix` and `subpath` ends with `suffix` and `subpath.length` is at least `prefix.length + suffix.length`:
-        - Calls `subpath.slice(prefix.length, subpath.length - suffix.length)` (as `matched`).
-        - Sets `raw` to `[]`.
-        - Calls `pickExportTargets(val, raw)`.
-        - **For each `item` in `raw`:**
-          - Appends `item.replaceAll("*", matched)` to `targets`.
-- **Otherwise:**
-  - If `subpath` is ".", calls `pickExportTargets(exp, targets)`.
-- **If** `targets` is empty:
-  - **If** `subpath` is ".":
-    - If `pkg.module`, appends `pkg.module` to `targets`.
-    - If `pkg.main`, appends `pkg.main` to `targets`.
-    - Appends `"./src/index.ts"` to `targets`.
-  - **Otherwise:**
-    - Calls `subpath.slice(2)` (as `bare`).
-    - Appends `subpath` to `targets`.
+  - Otherwise:
+    - For each `[pattern, val]` in `Object.entries(rec)`:
+      - Calls `pattern.indexOf("*")`.
+      - When `!(star < 0)`:
+        - Calls `pattern.slice(0, star)`.
+        - Calls `pattern.slice(star + 1)`.
+        - When the subpath starts with prefix and the subpath ends with suffix and the subpath's length is at least `prefix.length + suffix.length`:
+          - Calls `subpath.slice(prefix.length, subpath.length - suffix.length)`.
+          - Sets the raw to an empty list.
+          - Calls `pickExportTargets(val, raw)`.
+          - Walks through each item in the raw:
+            - Appends `item.replaceAll("*", matched)` to the targets.
+- Otherwise:
+  - If the subpath is ".", calls `pickExportTargets(exp, targets)`.
+- When the targets is empty:
+  - When the subpath is ".":
+    - If `pkg.module`, appends the package's module to the targets.
+    - If `pkg.main`, appends the package's main to the targets.
+    - Appends "./src/index.ts" to the targets.
+  - Otherwise:
+    - Calls `subpath.slice(2)`.
+    - Appends the subpath to the targets.
 - Returns `[...new Set(targets)]`.
 
 *Source: [cache.ts:886–921](../../../../../packages/vibestack/src/qa/cache.ts#L886-L921)*
@@ -660,40 +657,40 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `root` (`string`), `specifier` (`string`), `workspaceMap` (`Map<string, WorkspacePkgInfo>`), and `memo` (`QaFingerprintMemo`); returns `string[]`.*
 
-- Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`.
-- Sets `pkgName` to `undefined`.
-- Sets `rest` to `""`.
-- **If** `cleanSpec` starts with `"@"`:
-  - Calls `cleanSpec.indexOf("/")` (as `firstSlash`).
-  - Returns `[]` if `firstSlash` is below `0`.
-  - Calls `cleanSpec.indexOf("/", firstSlash + 1)` (as `secondSlash`).
-  - **If** `secondSlash` is below `0`:
-    - Updates `pkgName = cleanSpec`.
-  - **Otherwise:**
-    - Updates `pkgName = cleanSpec.slice(0, secondSlash)`.
-    - Updates `rest = cleanSpec.slice(secondSlash + 1)`.
-- **Otherwise:**
-  - Calls `cleanSpec.indexOf("/")` (as `firstSlash`).
-  - **If** `firstSlash` is below `0`:
-    - Updates `pkgName = cleanSpec`.
-  - **Otherwise:**
-    - Updates `pkgName = cleanSpec.slice(0, firstSlash)`.
-    - Updates `rest = cleanSpec.slice(firstSlash + 1)`.
-- Calls `workspaceMap.get(pkgName)` (as `pkg`).
-- Returns `[]` if `pkg` is missing or false.
-- Sets `subpath` to ``./${rest}`` when `rest`, otherwise `"."`.
-- Calls `resolvePackageExportPaths(pkg, subpath)` (as `exportTargets`).
-- Sets `resolved` to `new Set<string>()`.
-- **For each `target` in `exportTargets`:**
-  - If `target` does not start with `"."`, skips to the next iteration.
-  - Calls `path.resolve(pkg.absDir, target)` (as `candidate`).
-  - Calls `resolveLocalCandidate(root, candidate, memo)` (as `hit`).
-  - If `hit`, calls `resolved.add(hit)`.
-  - Calls `/^\.\/dist\/(.+)$/.exec(target)` (as `distMatch`).
-  - **If** `distMatch`:
-    - Calls `path.resolve(pkg.absDir, "src", distMatch[1])` (as `srcCandidate`).
-    - Calls `resolveLocalCandidate(root, srcCandidate, memo)` (as `srcHit`).
-    - If `srcHit`, calls `resolved.add(srcHit)`.
+- Sets the clean spec to `specifier.split(/[?#]/, 1)[0]`.
+- Sets the package name to nothing (`undefined`).
+- Sets the rest to "".
+- When the clean spec starts with "@":
+  - Calls `cleanSpec.indexOf("/")`.
+  - Returns an empty list if the first slash is below 0.
+  - Calls `cleanSpec.indexOf("/", firstSlash + 1)`.
+  - When the second slash is below 0:
+    - Updates the package name to the clean spec.
+  - Otherwise:
+    - Updates the package name to `cleanSpec.slice(0, secondSlash)`.
+    - Updates the rest to `cleanSpec.slice(secondSlash + 1)`.
+- Otherwise:
+  - Calls `cleanSpec.indexOf("/")`.
+  - When the first slash is below 0:
+    - Updates the package name to the clean spec.
+  - Otherwise:
+    - Updates the package name to `cleanSpec.slice(0, firstSlash)`.
+    - Updates the rest to `cleanSpec.slice(firstSlash + 1)`.
+- Looks up the package name in the workspace map.
+- Returns an empty list if the package is missing.
+- Sets the subpath to ``./${rest}`` when the rest exists, otherwise ".".
+- Calls `resolvePackageExportPaths(pkg, subpath)`.
+- Sets the resolved to whether `new Set<string>()`.
+- Walks through each target in the export targets:
+  - When the target starts with ".":
+    - Calls `path.resolve(pkg.absDir, target)`.
+    - Calls `resolveLocalCandidate(root, candidate, memo)`.
+    - If the hit exists, adds the hit to the resolved.
+    - Calls `/^\.\/dist\/(.+)$/.exec(target)`.
+    - When the dist match exists:
+      - Calls `path.resolve(pkg.absDir, "src", distMatch[1])`.
+      - Calls `resolveLocalCandidate(root, srcCandidate, memo)`.
+      - If the source hit exists, adds the source hit to the resolved.
 - Returns `[...resolved]`.
 
 *Source: [cache.ts:923–972](../../../../../packages/vibestack/src/qa/cache.ts#L923-L972)*
@@ -702,14 +699,13 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `root` (`string`), `candidate` (`string`), and `memo` (`QaFingerprintMemo`); returns `string | undefined`.*
 
-- Returns `undefined` if `!isFileMemo(candidate, memo)`.
-- Calls `realPathMemo(candidate, memo)` (as `real`).
-- Returns `undefined` if `real` is null.
-- Calls `toPosix(path.relative(root, real))` (as `rel`).
-- Returns `undefined` if `rel` is missing or false or `rel` starts with `"../"` or `path.isAbsolute(rel)`.
-- Returns `undefined` if `rel.includes("/node_modules/")` or `rel` starts with `"node_modules/"`.
-- Returns `undefined` if `rel` starts with `".cache/"` or `rel` starts with `".spec-cache/"`.
-- Returns `rel`.
+- Returns nothing (`undefined`) if `!isFileMemo(candidate, memo)`.
+- Calls `realPathMemo(candidate, memo)`.
+- Returns nothing (`undefined`) if the real is not set.
+- Calls `toPosix(path.relative(root, real))`.
+- Returns nothing (`undefined`) if the direction is missing or the direction starts with "../" or `path.isAbsolute(rel)`.
+- Returns nothing (`undefined`) if `rel.includes("/node_modules/")` or the direction starts with "node_modules/".
+- Returns nothing (`undefined`) when the direction starts with ".cache/" or the direction starts with ".spec-cache/", otherwise returns the direction.
 
 *Source: [cache.ts:974–983](../../../../../packages/vibestack/src/qa/cache.ts#L974-L983)*
 
@@ -717,14 +713,14 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `root` (`string`), `absFile` (`string`), and `manifestFile` (`string`); returns `string | undefined`.*
 
-- Calls `path.resolve(root)` (as `realRoot`).
-- Calls `path.dirname(absFile)` (as `dir`).
-- **For ; ; :**
-  - Returns `dir` if `fs.existsSync(path.join(dir, manifestFile))`.
-  - Returns `undefined` if `dir` is `realRoot`.
-  - Calls `path.dirname(dir)` (as `parent`).
-  - Returns `undefined` if `parent` is `dir` or `parent` does not start with `realRoot`.
-  - Updates `dir = parent`.
+- Calls `path.resolve(root)`.
+- Calls `path.dirname(absFile)`.
+- For ; ; :
+  - Returns the directory if `fs.existsSync(path.join(dir, manifestFile))`.
+  - Returns nothing (`undefined`) if the directory is the real root.
+  - Calls `path.dirname(dir)`.
+  - Returns nothing (`undefined`) if the parent is the directory or the parent does not start with realRoot.
+  - Updates the directory to the parent.
 
 *Source: [cache.ts:985–995](../../../../../packages/vibestack/src/qa/cache.ts#L985-L995)*
 
@@ -733,22 +729,22 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 *Takes `root` (`string`), `file` (`string`), and `memo` (`QaFingerprintMemo`); returns `((specifier: string, file: string) => string | null) | null`.*
 
 - Updates `memo.scriptResolvers ??= new Map()`.
-- Sets `resolvers` to `memo.scriptResolvers`.
-- Calls `path.dirname(file)` (as `sourceDir`).
-- Calls `resolvers.get(sourceDir)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Calls `findEnclosingManifestDir(root, file, "tsconfig.json")` (as `dir`).
-- **If** `dir` and `resolvers` does not contain `dir`:
-  - Calls `tsApi()` (as `ts`).
-  - Sets `options` to `ts.getParsedCommandLineOfConfigFile(path.join(dir, "tsconfig.json"), {}, { ...ts.sy…`.
-  - **If** `options?.paths` or `options?.baseUrl`:
-    - Calls `ts.createModuleResolutionCache(dir, (name) => name, options)` (as `cache`).
-    - Saves `dir` in `resolvers`.
-  - **Otherwise:**
-    - Saves `dir` in `resolvers`.
-- Sets `resolve` to `dir ? resolvers.get(dir) ?? null : null`.
-- Saves `sourceDir` in `resolvers`.
-- Returns `resolve`.
+- Sets the resolvers to the memo's script resolvers.
+- Calls `path.dirname(file)`.
+- Looks up the source directory in the resolvers.
+- Returns the cached if the cached is present.
+- Calls `findEnclosingManifestDir(root, file, "tsconfig.json")`.
+- When the directory exists and the resolvers does not contain the directory:
+  - Calls `tsApi()`.
+  - Sets the options to `ts.getParsedCommandLineOfConfigFile(path.join(dir, "tsconfig.json"), {}, { ...ts.sy…`.
+  - When `options?.paths` or `options?.baseUrl`:
+    - Calls `ts.createModuleResolutionCache(dir, (name) => name, options)`.
+    - Saves the directory in the resolvers.
+  - Otherwise:
+    - Saves the directory in the resolvers.
+- Sets the resolve to `dir ? resolvers.get(dir) ?? null : null`.
+- Saves the source directory in the resolvers.
+- Returns the resolve.
 
 *Source: [cache.ts:997–1021](../../../../../packages/vibestack/src/qa/cache.ts#L997-L1021)*
 
@@ -756,12 +752,12 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `root` (`string`), `file` (`string`), `name` (`string`), and `memo` (`QaFingerprintMemo`); returns `readonly string[]`.*
 
-- Sets `imports` to `memo.workspaceImports ??= new Map<string, readonly string[]>()`.
-- Calls `imports.get(name)` (as `targets`).
-- **If** `targets` is missing or false:
-  - Updates `targets = resolveWorkspaceImport(root, name, getWorkspaceMap(root, me…`.
-  - Saves `name` in `imports`.
-- Calls `scriptResolver(root, file, memo)?.(name, file)` (as `local`).
+- Sets the imports to whether `memo.workspaceImports ??= new Map<string, readonly string[]>()`.
+- Looks up the name in the imports.
+- When the targets is missing:
+  - Updates the targets to `resolveWorkspaceImport(root, name, getWorkspaceMap(root, me…`.
+  - Saves the name in the imports.
+- Calls `scriptResolver(root, file, memo)?.(name, file)`.
 - Returns `local ? [local, ...targets] : targets`.
 
 *Source: [cache.ts:1023–1032](../../../../../packages/vibestack/src/qa/cache.ts#L1023-L1032)*
@@ -770,7 +766,7 @@ Sets `cleanSpec` to `specifier.split(/[?#]/, 1)[0]`, then returns the result of 
 
 *Takes `root` (`string`), `file` (`string`), `entry` (`QaCachedFileEntry`), and `memo` (`QaFingerprintMemo`); returns `boolean`.*
 
-Returns `true` if `!entry.scriptAliases?.length`, if `file` ends with `".py"`, returns the result of `entry.scriptAliases.every(([candidate, target]) => candidate === "" ? JSON.stringify([p…`, and returns the result of `entry.scriptAliases.every(([name, target]) => { const resolved = name.startsWith("./") …`.
+Returns true if `!entry.scriptAliases?.length`, if the file ends with ".py", delegates to `entry.scriptAliases.every(([candidate, target]) => candidate === "" ? JSON.stringify([p…`, and delegates to `entry.scriptAliases.every(([name, target]) => { const resolved = name.startsWith("./") …`.
 
 *Source: [cache.ts:1034–1046](../../../../../packages/vibestack/src/qa/cache.ts#L1034-L1046)*
 
@@ -779,26 +775,26 @@ Returns `true` if `!entry.scriptAliases?.length`, if `file` ends with `".py"`, r
 *Takes `cargoDir` (`string`) and `memo` (`QaFingerprintMemo`); returns `string | null`.*
 
 - Updates `memo.cargoPackageNames ??= new Map()`.
-- Calls `memo.cargoPackageNames.get(cargoDir)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Sets `result` to `null`.
-- **Tries the following:**
-  - Calls `fs.readFileSync(path.join(cargoDir, "Cargo.toml"), "utf8")` (as `text`).
-  - Sets `inPackage` to `false`.
-  - **For each `rawLine` in `text.split(/\r?\n/)`:**
-    - Calls `rawLine.replace(/#.*$/, "").trim()` (as `line`).
-    - If `line` is missing or false, skips to the next iteration.
-    - **If** `line` starts with `"["`:
-      - Updates `inPackage = /^\[package\]$/i.test(line)`.
-      - Skips to the next iteration.
-    - If `inPackage` is missing or false, skips to the next iteration.
-    - Calls `/^name\s*=\s*["']([^"']+)["']/.exec(line)` (as `m`).
-    - **If** `m`:
-      - Updates `result = m[1]!.trim().replaceAll("-", "_")`.
-      - Exits the loop.
-  **On failure:** handles it with ``.
-- Saves `cargoDir` in `memo.cargoPackageNames`.
-- Returns `result`.
+- Calls `memo.cargoPackageNames.get(cargoDir)`.
+- Returns the cached if the cached is present.
+- Sets the result to nothing (`null`).
+- Tries the following:
+  - Calls `fs.readFileSync(path.join(cargoDir, "Cargo.toml"), "utf8")`.
+  - Sets the in package to false.
+  - Walks through each raw line in `text.split(/\r?\n/)`:
+    - Calls `rawLine.replace(/#.*$/, "").trim()`.
+    - When the line exists:
+      - When the line starts with "[":
+        - Updates the in package to `/^\[package\]$/i.test(line)`.
+        - Skips to the next iteration.
+      - When the in package exists:
+        - Calls `/^name\s*=\s*["']([^"']+)["']/.exec(line)`.
+        - When the m exists:
+          - Updates the result to `m[1]!.trim().replaceAll("-", "_")`.
+          - Exits the loop.
+  On failure: handles it with ``.
+- Saves the cargo directory in the memo's cargo package names.
+- Returns the result.
 
 *Source: [cache.ts:1048–1073](../../../../../packages/vibestack/src/qa/cache.ts#L1048-L1073)*
 
@@ -806,27 +802,27 @@ Returns `true` if `!entry.scriptAliases?.length`, if `file` ends with `".py"`, r
 
 *Takes `root` (`string`) and `memo` (`QaFingerprintMemo`); returns `Map<string, string>`.*
 
-- Returns `memo.cargoWorkspaceCrates` if `memo.cargoWorkspaceCrates`.
-- Sets `crates` to `new Map<string, string>()`.
-- Sets `seenDirs` to `new Set<string>()`.
-- Sets `registerCrateDir` to `(crateDir: string) => { const resolved = path.resolve(crateDir); if (seenDirs.has(r…`.
+- Returns the memo's cargo workspace crates if `memo.cargoWorkspaceCrates`.
+- Sets the crates to whether `new Map<string, string>()`.
+- Sets the seen dirs to whether `new Set<string>()`.
+- Sets the register crate directory to `(crateDir: string) => { const resolved = path.resolve(crateDir); if (seenDirs.has(r…`.
 - Calls `registerCrateDir(root)`.
-- Calls `path.join(root, "Cargo.toml")` (as `rootCargo`).
-- **If** `isFileMemo(rootCargo, memo)`:
-  - **Tries the following:**
-    - Calls `fs.readFileSync(rootCargo, "utf8")` (as `text`).
-    - **For each `pat` in `parseTomlStringArray(text, /^\[workspace\]$/i, "members")`:**
-      - **If** `!pat.includes("*")`:
+- Calls `path.join(root, "Cargo.toml")`.
+- When `isFileMemo(rootCargo, memo)`:
+  - Tries the following:
+    - Calls `fs.readFileSync(rootCargo, "utf8")`.
+    - Walks through each pat in `parseTomlStringArray(text, /^\[workspace\]$/i, "members")`:
+      - When `!pat.includes("*")`:
         - Calls `registerCrateDir(path.join(root, pat))`.
-      - **Otherwise:**
-        - **For each `found` in `fs.globSync(pat, { cwd: root })`:**
+      - Otherwise:
+        - Walks through each found in `fs.globSync(pat, { cwd: root })`:
           - Calls `registerCrateDir(path.join(root, found))`.
-    **On failure:** handles it with ``.
+    On failure: handles it with ``.
 - Updates `memo.codeDirs ??= discoverCodeDirs(root)`.
-- **For each `dirRel` in `memo.codeDirs`:**
-  - If `dirRel`, calls `registerCrateDir(path.join(root, dirRel))`.
+- Walks through each directory direction in the memo's code dirs:
+  - If the directory direction exists, calls `registerCrateDir(path.join(root, dirRel))`.
 - Updates `memo.cargoWorkspaceCrates = crates`.
-- Returns `crates`.
+- Returns the crates.
 
 *Source: [cache.ts:1075–1127](../../../../../packages/vibestack/src/qa/cache.ts#L1075-L1127)*
 
@@ -834,20 +830,20 @@ Returns `true` if `!entry.scriptAliases?.length`, if `file` ends with `".py"`, r
 
 *Takes `root` (`string`), `baseDir` (`string`), `segments` (`readonly string[]`), `memo` (`QaFingerprintMemo`), and `found` (`Set<string>`); returns `boolean`.*
 
-- Sets `matched` to `false`.
-- **For let len = segments.length; len >= 1; len--:**
-  - Calls `segments.slice(0, len)` (as `sub`).
-  - Calls `resolveExactWithinRoot(root, path.join(baseDir, ...sub.slice(0, -1), `${sub[sub.length …` (as `asFile`).
-  - **If** `asFile`:
-    - Calls `found.add(asFile)`.
-    - Updates `matched = true`.
+- Sets the matched to false.
+- For let len = segments.length; len >= 1; len--:
+  - Calls `segments.slice(0, len)`.
+  - Calls `resolveExactWithinRoot(root, path.join(baseDir, ...sub.slice(0, -1), `${sub[sub.length …`.
+  - When the as file exists:
+    - Adds the as file to the found.
+    - Updates the matched to true.
     - Exits the loop.
-  - Calls `resolveExactWithinRoot(root, path.join(baseDir, ...sub, "mod.rs"), memo)` (as `asMod`).
-  - **If** `asMod`:
-    - Calls `found.add(asMod)`.
-    - Updates `matched = true`.
+  - Calls `resolveExactWithinRoot(root, path.join(baseDir, ...sub, "mod.rs"), memo)`.
+  - When the as mod exists:
+    - Adds the as mod to the found.
+    - Updates the matched to true.
     - Exits the loop.
-- Returns `matched`.
+- Returns the matched.
 
 *Source: [cache.ts:1129–1153](../../../../../packages/vibestack/src/qa/cache.ts#L1129-L1153)*
 
@@ -855,38 +851,38 @@ Returns `true` if `!entry.scriptAliases?.length`, if `file` ends with `".py"`, r
 
 *Takes `root` (`string`), `absFile` (`string`), `text` (`string`), `raw` (`string`), `memo` (`QaFingerprintMemo`), and `found` (`Set<string>`); returns `boolean`.*
 
-- Sets `unresolved` to `false`.
-- Calls `path.dirname(absFile)` (as `dir`).
-- Calls `path.basename(absFile)` (as `baseName`).
-- Calls `baseName.replace(/\.rs$/, "")` (as `stem`).
-- Sets `isModEntry` to `baseName === "lib.rs" || baseName === "main.rs" || baseName === "mod.rs"`.
-- **For each `{ candidates, explicit }` in `rustModules(absFile, raw, text)`:**
-  - Finds the matching item in `candidates.map((candidate) => resolveExactWithinRoot(root, candidate, memo))` (Boolean) (as `hit`).
-  - **If** `hit`:
-    - Calls `found.add(hit)`.
-  - **Otherwise:**
-    - If `explicit`, updates `unresolved = true`.
-- Calls `findEnclosingManifestDir(root, absFile, "Cargo.toml")` (as `cargoDir`).
-- Sets `crateSrcDir` to `cargoDir && fs.existsSync(path.join(cargoDir, "src")) ? path.join(cargoDir, "src") …`.
-- Sets `cratePkgName` to `getCargoPackageName(cargoDir, memo)` when `cargoDir`, otherwise `null`.
-- Calls `getCargoWorkspaceCrates(root, memo)` (as `workspaceCrates`).
-- **For each `{ path: [origin, ...segments]…` in `rustPaths(text, true)`:**
-  - Calls `segments.filter((seg) => seg !== "*")` (as `segs`).
-  - **If** `origin` is "super":
-    - Sets `superDir` to `path.dirname(dir)` when `isModEntry`, otherwise `dir`.
+- Sets the unresolved to false.
+- Calls `path.dirname(absFile)`.
+- Calls `path.basename(absFile)`.
+- Calls `baseName.replace(/\.rs$/, "")`.
+- Sets the is mod entry to baseName === "lib.rs" || baseName === "main.rs" || baseName === "mod.rs.
+- For each `{ candidates, explicit }` in `rustModules(absFile, raw, text)`:
+  - Finds the entry in `candidates.map((candidate) => resolveExactWithinRoot(root, candidate, memo))` `Boolean`.
+  - When the hit exists:
+    - Adds the hit to the found.
+  - Otherwise:
+    - If the explicit exists, updates the unresolved to true.
+- Calls `findEnclosingManifestDir(root, absFile, "Cargo.toml")`.
+- Sets the crate source directory to whether the cargo directory exists and `fs.existsSync(path.join(cargoDir, "src")) ? path.join(cargoDir, "src") …`.
+- Sets the crate package name to `getCargoPackageName(cargoDir, memo)` when the cargo directory exists, otherwise nothing (`null`).
+- Calls `getCargoWorkspaceCrates(root, memo)`.
+- For each `{ path: [origin, ...segments]…` in `rustPaths(text, true)`:
+  - Calls `segments.filter((seg) => seg !== "*")`.
+  - When the origin is "super":
+    - Sets the super directory to `path.dirname(dir)` when the is mod entry exists, otherwise the directory.
     - If `!resolveRustModulePath(root, superDir, segs, memo, found)`, calls `resolveRustModulePath(root, path.dirname(dir), segs, memo, found)`.
-  - **Otherwise:**
-    - **If** `origin` is "self":
+  - Otherwise:
+    - When the origin is "self":
       - Calls `resolveRustModulePath(root, isModEntry ? dir : path.join(dir, stem), segs, memo, found)`.
-    - **Otherwise:**
-      - **If** `origin`:
-        - Sets `target` to `crateSrcDir` when `origin` is "crate" or `origin` is `cratePkgName`, otherwise `workspaceCrates.get(o…`.
-        - If `target` is missing or false, skips to the next iteration.
-        - Calls `resolveRustModulePath(root, target, segs, memo, found)` (as `resolved`).
-        - **If** `resolved` is missing or false or `origin` is not "crate":
-          - Calls `resolveExactWithinRoot(root, path.join(target, "lib.rs"), memo)` (as `lib`).
-          - If `lib`, calls `found.add(lib)`.
-- Returns `unresolved`.
+    - Otherwise:
+      - When the origin exists:
+        - Sets the target to the crate source directory when the origin is "crate" or the origin is the crate package name, otherwise `workspaceCrates.get(o…`.
+        - When the target exists:
+          - Calls `resolveRustModulePath(root, target, segs, memo, found)`.
+          - When the resolved is missing or the origin is not "crate":
+            - Calls `resolveExactWithinRoot(root, path.join(target, "lib.rs"), memo)`.
+            - If the lib exists, adds the lib to the found.
+- Returns the unresolved.
 
 *Source: [cache.ts:1155–1200](../../../../../packages/vibestack/src/qa/cache.ts#L1155-L1200)*
 
@@ -894,7 +890,7 @@ Returns `true` if `!entry.scriptAliases?.length`, if `file` ends with `".py"`, r
 
 *Takes `file` (`string`) and `memo` (`QaFingerprintMemo`); returns `PytestSettings | undefined`.*
 
-Sets `cache` to `memo.pytestSettings ??= new Map()`, if `cache` does not contain `file`, saves `file` in `cache`, and returns the result of `cache.get(file)`.
+Sets the cache to `memo.pytestSettings ??= new Map()`, if the cache does not contain the file, saves the file in the cache, and looks up the file in the cache.
 
 *Source: [cache.ts:1204–1208](../../../../../packages/vibestack/src/qa/cache.ts#L1204-L1208)*
 
@@ -902,32 +898,32 @@ Sets `cache` to `memo.pytestSettings ??= new Map()`, if `cache` does not contain
 
 *Takes `name` (`string`) and `text` (`string`); returns `PytestSettings | undefined`.*
 
-- Sets `words` to `(value: string) => [...value.matchAll(/"([^"]+)"|'([^']+)'|(\S+)/g)].map((m) => m[1…`.
-- **If** `name` ends with `".toml"`:
-  - **Tries the following:**
-    - Calls `parseToml(text)` (as `toml`).
-    - Sets `table` to `(isRecord(toml.tool) && toml.tool.pytest)` when `name` is "pyproject.toml", otherwise `toml.pytest`.
-    - Returns `name === "pyproject.toml" ? undefined : { paths: [], addopts: "" }` if `!isRecord(table)`.
-    - Sets `{ pythonpath, addopts }` to `table.ini_options` when `isRecord(table.ini_options)`, otherwise `table`.
-    - Sets `paths` to `pythonpath.map(String)` when `Array.isArray(pythonpath)`, otherwise `words(String(pythonpath ?? ""))`.
+- Sets the words to `(value: string) => [...value.matchAll(/"([^"]+)"|'([^']+)'|(\S+)/g)].map((m) => m[1…`.
+- When the name ends with ".toml":
+  - Tries the following:
+    - Calls `parseToml(text)`.
+    - Sets the table to whether `isRecord(toml.tool)` and `toml.tool.pytest` when the name is "pyproject.toml", otherwise the toml's pytest.
+    - Returns whether the name is `"pyproject.toml" ? undefined : { paths: [], addopts: "" }` if `!isRecord(table)`.
+    - Sets `{ pythonpath, addopts }` to the table's ini options when `isRecord(table.ini_options)`, otherwise the table.
+    - Sets the paths to `pythonpath.map(String)` when `Array.isArray(pythonpath)`, otherwise `words(String(pythonpath ?? ""))`.
     - Returns `{ paths, addopts: Array.isArray(addopts) ? addopts.join(" ") : String(addopts ?? "") }`.
-    **On failure:**
-      - Returns `undefined`.
-- Sets `section` to `"[tool:pytest]"` when `name` is "setup.cfg", otherwise `"[pytest]"`.
-- Calls `text.split(/\r?\n/).map((s) => s.replace(/(?:^|\s)[#;].*$/, "").trimEnd())` (as `lines`).
-- Finds the index in `lines` ((s) => s.trim() === section) (as `start`).
-- Sets `settings` to `{ paths: [], addopts: "" }`.
-- Returns `name.endsWith("pytest.ini") ? settings : undefined` if `start` is below `0`.
-- Sets `collecting` to `""`.
-- **For each `line` in `lines.slice(start + 1)`:**
-  - If `line` is missing or false, skips to the next iteration.
-  - If `line.trimStart().startsWith("[")`, exits the loop.
-  - Calls `/^\s*(\w+)\s*[:=]\s*(.*)$/.exec(line)` (as `key`).
-  - If `key` or `!/^\s/.test(line)`, updates `collecting = key?.[1] ?? ""`.
-  - Sets `value` to `key?.[2] ?? line`.
-  - If `collecting` is "pythonpath", appends `...words(value)` to `settings.paths`.
-  - If `collecting` is "addopts", updates `settings.addopts += " " + value`.
-- Returns `settings`.
+    On failure:
+      - Returns nothing (`undefined`).
+- Sets the section to "[tool:pytest]" when the name is "setup.cfg", otherwise "[pytest]".
+- Calls `text.split(/\r?\n/).map((s) => s.replace(/(?:^|\s)[#;].*$/, "").trimEnd())`.
+- Finds the position in the lines where `s.trim()` is the section.
+- Sets the settings to `{ paths: [], addopts: "" }`.
+- Returns `name.endsWith("pytest.ini") ? settings : undefined` if the start is below 0.
+- Sets the collecting to "".
+- Walks through each line in `lines.slice(start + 1)`:
+  - When the line exists:
+    - If `line.trimStart().startsWith("[")`, exits the loop.
+    - Calls `/^\s*(\w+)\s*[:=]\s*(.*)$/.exec(line)`.
+    - If the key exists or `!/^\s/.test(line)`, updates the collecting to key?.[1] ?? ".
+    - Sets the value to `key?.[2] ?? line`.
+    - If the collecting is "pythonpath", appends `...words(value)` to the settings' paths.
+    - If the collecting is "addopts", updates `settings.addopts += " " + value`.
+- Returns the settings.
 
 *Source: [cache.ts:1210–1240](../../../../../packages/vibestack/src/qa/cache.ts#L1210-L1240)*
 
@@ -935,7 +931,7 @@ Sets `cache` to `memo.pytestSettings ??= new Map()`, if `cache` does not contain
 
 *Takes `value` (`string`); returns `boolean`.*
 
-Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|sw|stepwise)\b|-p(?!\s*no:)|(?…`.
+Delegates to `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|sw|stepwise)\b|-p(?!\s*no:)|(?…`.
 
 *Source: [cache.ts:1242–1244](../../../../../packages/vibestack/src/qa/cache.ts#L1242-L1244)*
 
@@ -944,19 +940,19 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 *Takes `root` (`string`), `dir` (`string`), and `memo` (`QaFingerprintMemo`); returns `readonly string[]`.*
 
 - Updates `memo.pythonPaths ??= new Map()`.
-- Calls `memo.pythonPaths.get(dir)` (as `cached`).
-- Returns `cached` if `cached`.
-- Sets `paths` to `undefined`.
-- **For each `name` in `PYTEST_CONFIG_FILES`:**
-  - Calls `path.join(dir, name)` (as `file`).
-  - If `!resolveExactWithinRoot(root, file, memo)`, skips to the next iteration.
-  - Sets `entries` to `pytestSettings(file, memo)?.paths`.
-  - **If** `entries`:
-    - Updates `paths = entries.map((p) => path.resolve(dir, p))`.
-    - Exits the loop.
+- Calls `memo.pythonPaths.get(dir)`.
+- Returns the cached if the cached exists.
+- Sets the paths to nothing (`undefined`).
+- Walks through each name in the pytest config files (`PYTEST_CONFIG_FILES`):
+  - Calls `path.join(dir, name)`.
+  - When `resolveExactWithinRoot(root, file, memo)`:
+    - Sets the entries to `pytestSettings(file, memo)?.paths`.
+    - When the entries exists:
+      - Updates the paths to `entries.map((p) => path.resolve(dir, p))`.
+      - Exits the loop.
 - Updates `paths ??= dir === root || path.dirname(dir) === dir ? [] : pytestPath…`.
-- Saves `dir` in `memo.pythonPaths`.
-- Returns `paths`.
+- Saves the directory in the memo's python paths.
+- Returns the paths.
 
 *Source: [cache.ts:1246–1263](../../../../../packages/vibestack/src/qa/cache.ts#L1246-L1263)*
 
@@ -964,11 +960,11 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 
 *Takes `base` (`string`), `parts` (`readonly string[]`), and `resolve` (`(candidate: string) => string | undefined`); returns `string | undefined`.*
 
-- **For let len = parts.length; len > 0; len--:**
-  - Calls `path.join(base, ...parts.slice(0, len))` (as `stem`).
-  - Sets `file` to `resolve(path.join(stem, "__init__.py")) ?? resolve(stem + ".py")`.
-  - Returns `file` if `file`.
-- Returns `undefined`.
+- For let len = parts.length; len > 0; len--:
+  - Calls `path.join(base, ...parts.slice(0, len))`.
+  - Sets the file to `resolve(path.join(stem, "__init__.py")) ?? resolve(stem + ".py")`.
+  - Returns the file if the file exists.
+- Returns nothing (`undefined`).
 
 *Source: [cache.ts:1265–1272](../../../../../packages/vibestack/src/qa/cache.ts#L1265-L1272)*
 
@@ -976,33 +972,33 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 
 *Takes `root` (`string`), `absFile` (`string`), `text` (`string`), `memo` (`QaFingerprintMemo`), `found` (`Set<string>`), and optional `aliases` (`Map<string, string | null>`); returns `boolean`.*
 
-- Calls `path.dirname(absFile)` (as `dir`).
-- Calls `findEnclosingManifestDir(root, absFile, "pyproject.toml")` (as `pyProjectDir`).
-- Calls `/(?:^|\/)tests?\/|(?:^|\/)(?:conftest|test_[^/]+|[^/]+_test)\.py$/.test(toPosix(path.re…` (as `testFile`).
-- Calls `pytestPaths(root, dir, memo)` (as `configured`).
-- Saves `""` in `aliases`.
-- Sets `searchBases` to `[...new Set([ ...(testFile && !isFileMemo(path.join(dir, "__init__.py"), memo) ? [d…`.
-- Sets `external` to `false`.
-- Sets `resolve` to `(candidate: string) => { const rel = toPosix(path.relative(root, candidate)); if (r…`.
-- Calls `text.split("\n")` (as `lines`).
-- Sets `code` to `scanPythonLines(lines).code`.
-- Calls `pythonImports(code)` (as `imports`).
-- Calls `pytestPlugins(lines, code)` (as `plugins`).
-- **For each `module` in `plugins.modules`:**
-  - Appends `{ module }` to `imports`.
-- **For each `{ module, member }` in `imports`:**
-  - Sets `dots` to `/^\.+/.exec(module)?.[0].length ?? 0`.
-  - Calls `module.split(".").filter(Boolean)` (as `parts`).
-  - Sets `bases` to `[path.resolve(dir, "../".repeat(dots - 1))]` when `dots`, otherwise `searchBases`.
-  - **For each `base` in `bases`:**
-    - Calls `resolvePythonModule(base, parts, resolve)` (as `hit`).
-    - Sets `child` to `member && resolvePythonModule(base, [...parts, member], resolve)`.
-    - **If** `hit` or `child`:
-      - If `hit`, calls `found.add(hit)`.
-      - If `child`, calls `found.add(child)`.
-      - **For let len = 1; len < parts.length; len++:**
-        - Calls `resolve(path.join(base, ...parts.slice(0, len), "__init__.py"))` (as `parent`).
-        - If `parent`, calls `found.add(parent)`.
+- Calls `path.dirname(absFile)`.
+- Calls `findEnclosingManifestDir(root, absFile, "pyproject.toml")`.
+- Calls `/(?:^|\/)tests?\/|(?:^|\/)(?:conftest|test_[^/]+|[^/]+_test)\.py$/.test(toPosix(path.re…`.
+- Calls `pytestPaths(root, dir, memo)`.
+- Saves "" in the aliases.
+- Sets the search bases to whether `[...new Set([ ...(testFile && !isFileMemo(path.join(dir, "__init__.py"), memo) ? [d…`.
+- Sets the external to false.
+- Sets the resolve to `(candidate: string) => { const rel = toPosix(path.relative(root, candidate)); if (r…`.
+- Calls `text.split("\n")`.
+- Sets the code to `scanPythonLines(lines).code`.
+- Calls `pythonImports(code)`.
+- Calls `pytestPlugins(lines, code)`.
+- Walks through each module in the plugins' modules:
+  - Appends `{ module }` to the imports.
+- For each `{ module, member }` in `imports`:
+  - Sets the dots to `/^\.+/.exec(module)?.[0].length ?? 0`.
+  - Calls `module.split(".").filter(Boolean)`.
+  - Sets the bases to `[path.resolve(dir, "../".repeat(dots - 1))]` when the dots exists, otherwise the search bases.
+  - Walks through each base in the bases:
+    - Calls `resolvePythonModule(base, parts, resolve)`.
+    - Sets the child to whether the member exists and `resolvePythonModule(base, [...parts, member], resolve)`.
+    - When the hit exists or the child exists:
+      - If the hit exists, adds the hit to the found.
+      - If the child exists, adds the child to the found.
+      - For let len = 1; len < parts.length; len++:
+        - Calls `resolve(path.join(base, ...parts.slice(0, len), "__init__.py"))`.
+        - If the parent exists, adds the parent to the found.
       - Exits the loop.
 - Returns `external || plugins.dynamic || imports.some(({ binding }) => binding === "pytest_plugins")`.
 
@@ -1013,28 +1009,28 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 *Takes `projectDir` (`string`) and `memo` (`QaFingerprintMemo`); returns `readonly [string, string][]`.*
 
 - Updates `memo.solidityRemappings ??= new Map()`.
-- Calls `memo.solidityRemappings.get(projectDir)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Sets `entries` to `[]`.
-- Sets `addLine` to `(raw: string) => { const trimmed = raw.trim(); if (!trimmed || trimmed.startsWith("…`.
-- Calls `path.join(projectDir, "remappings.txt")` (as `remapFile`).
-- **If** `fs.existsSync(remapFile)`:
-  - **Tries the following:**
-    - **For each `line` in `fs.readFileSync(remapFile, "utf8").split(/\r?\n/)`:**
+- Calls `memo.solidityRemappings.get(projectDir)`.
+- Returns the cached if the cached is present.
+- Sets the entries to an empty list.
+- Sets the add line to `(raw: string) => { const trimmed = raw.trim(); if (!trimmed || trimmed.startsWith("…`.
+- Calls `path.join(projectDir, "remappings.txt")`.
+- When `fs.existsSync(remapFile)`:
+  - Tries the following:
+    - Walks through each line in `fs.readFileSync(remapFile, "utf8").split(/\r?\n/)`:
       - Calls `addLine(line)`.
-    **On failure:** handles it with ``.
-- Calls `path.join(projectDir, "foundry.toml")` (as `foundryFile`).
-- **If** `fs.existsSync(foundryFile)`:
-  - **Tries the following:**
-    - Calls `fs.readFileSync(foundryFile, "utf8")` (as `text`).
-    - Calls `/\bremappings\s*=\s*\[([\s\S]*?)\]/.exec(text)` (as `m`).
-    - **If** `m`:
-      - **For each `s` in `m[1]!.matchAll(/["']([^"']+)["']/g)`:**
+    On failure: handles it with ``.
+- Calls `path.join(projectDir, "foundry.toml")`.
+- When `fs.existsSync(foundryFile)`:
+  - Tries the following:
+    - Calls `fs.readFileSync(foundryFile, "utf8")`.
+    - Calls `/\bremappings\s*=\s*\[([\s\S]*?)\]/.exec(text)`.
+    - When the m exists:
+      - Walks through each s in `m[1]!.matchAll(/["']([^"']+)["']/g)`:
         - Calls `addLine(s[1]!)`.
-    **On failure:** handles it with ``.
+    On failure: handles it with ``.
 - Calls `entries.sort((a, b) => b[0].length - a[0].length)`.
-- Saves `projectDir` in `memo.solidityRemappings`.
-- Returns `entries`.
+- Saves the project directory in the memo's solidity remappings.
+- Returns the entries.
 
 *Source: [cache.ts:1334–1371](../../../../../packages/vibestack/src/qa/cache.ts#L1334-L1371)*
 
@@ -1042,24 +1038,24 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 
 *Takes `root` (`string`), `absFile` (`string`), `text` (`string`), `memo` (`QaFingerprintMemo`), and `found` (`Set<string>`).*
 
-- Sets `foundryDir` to `findEnclosingManifestDir(root, absFile, "foundry.toml") ?? root`.
-- Calls `getSolidityRemappings(foundryDir, memo)` (as `remappings`).
-- Sets `solImportRe` to `/^\s*import\s+(?:[^;"']+\s+from\s+)?["']([^"']+)["']\s*;/gm`.
-- **For each `match` in `text.matchAll(solImportRe)`:**
-  - Calls `match[1]!.trim()` (as `spec`).
-  - If `spec` is missing or false, skips to the next iteration.
-  - **If** `spec` starts with `"./"` or `spec` starts with `"../"`:
-    - Calls `resolveExactWithinRoot(root, path.resolve(path.dirname(absFile), spec), memo)` (as `hit`).
-    - If `hit`, calls `found.add(hit)`.
-    - Skips to the next iteration.
-  - Sets `mapped` to `undefined`.
-  - **For each `[prefix, target]` in `remappings`:**
-    - **If** `spec` starts with `prefix`:
-      - Updates `mapped = path.resolve(foundryDir, target + spec.slice(prefix.length))`.
-      - Exits the loop.
-  - Sets `candidate` to `mapped ?? path.resolve(foundryDir, spec)`.
-  - Calls `resolveExactWithinRoot(root, candidate, memo)` (as `hit`).
-  - If `hit`, calls `found.add(hit)`.
+- Sets the foundry directory to `findEnclosingManifestDir(root, absFile, "foundry.toml") ?? root`.
+- Calls `getSolidityRemappings(foundryDir, memo)`.
+- Sets the sol import re to `/^\s*import\s+(?:[^;"']+\s+from\s+)?["']([^"']+)["']\s*;/gm`.
+- Walks through each match in `text.matchAll(solImportRe)`:
+  - Calls `match[1]!.trim()`.
+  - When the spec exists:
+    - When the spec starts with "./" or the spec starts with "../":
+      - Calls `resolveExactWithinRoot(root, path.resolve(path.dirname(absFile), spec), memo)`.
+      - If the hit exists, adds the hit to the found.
+      - Skips to the next iteration.
+    - Sets the mapped to nothing (`undefined`).
+    - For each `[prefix, target]` in `remappings`:
+      - When the spec starts with prefix:
+        - Updates the mapped to `path.resolve(foundryDir, target + spec.slice(prefix.length))`.
+        - Exits the loop.
+    - Sets the candidate to `mapped ?? path.resolve(foundryDir, spec)`.
+    - Calls `resolveExactWithinRoot(root, candidate, memo)`.
+    - If the hit exists, adds the hit to the found.
 
 *Source: [cache.ts:1373–1403](../../../../../packages/vibestack/src/qa/cache.ts#L1373-L1403)*
 
@@ -1067,12 +1063,12 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 
 *Takes `root` (`string`), `absFile` (`string`), and `memo` (`QaFingerprintMemo`); returns `{ moduleDir: any; projectDir: any; }`.*
 
-- Sets `moduleDir` to `undefined`.
+- Sets the module directory to nothing (`undefined`).
 - Returns `{ moduleDir: root, projectDir: root }` if `!toRelWithinRoot(root, absFile)`.
-- **For let dir = path.dirname(absFil…; ; dir = path.dirname(dir):**
-  - Sets `has` to `(name: string) => isFileMemo(path.join(dir, name), memo) || isFileMemo(path.join(di…`.
-  - If `moduleDir` is missing or false and `has("build.gradle")`, updates `moduleDir = dir`.
-  - Returns `{ moduleDir: moduleDir ?? dir, projectDir: dir }` if `has("settings.gradle")` or `dir` is `root` or `path.dirname(dir)` is `dir`.
+- For let dir = path.dirname(absFil…; ; dir = path.dirname(dir):
+  - Sets the has to `(name: string) => isFileMemo(path.join(dir, name), memo) || isFileMemo(path.join(di…`.
+  - If the module directory is missing and `has("build.gradle")`, updates the module directory to the directory.
+  - Returns `{ moduleDir: moduleDir ?? dir, projectDir: dir }` if `has("settings.gradle")` or the directory is the root or `path.dirname(dir)` is the directory.
 
 *Source: [cache.ts:1405–1413](../../../../../packages/vibestack/src/qa/cache.ts#L1405-L1413)*
 
@@ -1080,7 +1076,7 @@ Returns the result of `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|
 
 *Takes `root` (`string`), `absFile` (`string`), and `memo` (`QaFingerprintMemo`); returns `readonly string[]`.*
 
-Calls `absFile.endsWith(".swift")` (as `swift`), sets `targetDir` to `swift ? findEnclosingManifestDir(root, absFile, "Package.swift") ?? root : gradleDi…`, sets `pattern` to `"Sources/**/*.swift"` when `swift`, otherwise `"src/main/{java,kotlin}/**/*.{java,kt}"`, and returns the result of `moduleSources(root, targetDir, pattern, memo)`.
+Calls `absFile.endsWith(".swift")`, sets the target directory to `swift ? findEnclosingManifestDir(root, absFile, "Package.swift") ?? root : gradleDi…`, sets the pattern to "Sources/**/*.swift" when the swift exists, otherwise "src/main/{java,kotlin}/**/*.{java,kt}", and delegates to `moduleSources(root, targetDir, pattern, memo)`.
 
 *Source: [cache.ts:1415–1422](../../../../../packages/vibestack/src/qa/cache.ts#L1415-L1422)*
 
@@ -1089,17 +1085,17 @@ Calls `absFile.endsWith(".swift")` (as `swift`), sets `targetDir` to `swift ? fi
 *Takes `root` (`string`), `targetDir` (`string`), `pattern` (`string`), and `memo` (`QaFingerprintMemo`); returns `readonly string[]`.*
 
 - Updates `memo.targetModuleFiles ??= new Map()`.
-- Sets `key` to ``${targetDir}\0${pattern}``.
-- Calls `memo.targetModuleFiles.get(key)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Sets `out` to `[]`.
-- **For each `entry` in `fs.globSync(pattern, { cwd: targetDir, withFileTypes: true,…`:**
-  - If `!entry.isFile()`, skips to the next iteration.
-  - Calls `resolveExactWithinRoot(root, path.join(entry.parentPath, entry.name), memo)` (as `hit`).
-  - If `hit`, appends `hit` to `out`.
+- Sets the key to ``${targetDir}\0${pattern}``.
+- Calls `memo.targetModuleFiles.get(key)`.
+- Returns the cached if the cached is present.
+- Sets the out to an empty list.
+- Walks through each entry in `fs.globSync(pattern, { cwd: targetDir, withFileTypes: true,…`:
+  - When `entry.isFile()`:
+    - Calls `resolveExactWithinRoot(root, path.join(entry.parentPath, entry.name), memo)`.
+    - If the hit exists, appends the hit to the out.
 - Calls `out.sort()`.
-- Saves `key` in `memo.targetModuleFiles`.
-- Returns `out`.
+- Saves the key in the memo's target module files.
+- Returns the out.
 
 *Source: [cache.ts:1424–1443](../../../../../packages/vibestack/src/qa/cache.ts#L1424-L1443)*
 
@@ -1109,48 +1105,48 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 *Takes `root` (`string`), `absFile` (`string`), `text` (`string`), optional `memo` (`QaFingerprintMemo`), and optional `aliases` (`Map<string, string | null>`); returns `{ files: string[]; hasUnresolvedImport: boolean; }`.*
 
-- Sets `resolvedRoot` to `memo?.root ?? fs.realpathSync(path.resolve(root))`.
-- Sets `activeMemo` to `memo ?? createQaFingerprintMemo(undefined, resolvedRoot)`.
-- Sets `found` to `new Set<string>()`.
-- Sets `hasUnresolvedImport` to `false`.
-- Calls `path.extname(absFile).toLowerCase()` (as `ext`).
-- **If** `ext` is ".rs":
-  - Calls `rustCodeLines(text).join("\n")` (as `code`).
-  - Updates `hasUnresolvedImport = extractRustImports(resolvedRoot, absFile, code, text, activ…`.
-  - **For each `include` in `rustIncludes(text, code)`:**
-    - Calls `resolveRustInclude(resolvedRoot, absFile, include)` (as `asset`).
-    - Sets `target` to `asset && resolveExactWithinRoot(resolvedRoot, asset, activeMemo)`.
-    - If `target`, calls `found.add(target)`.
-    - If `target` is missing or false or `include?.source` and `target` does not end with `".rs"`, updates `hasUnresolvedImport = true`.
-- **Otherwise:**
-  - **If** `ext` is ".py":
-    - Updates `hasUnresolvedImport = extractPythonImports(resolvedRoot, absFile, text, activeMem…`.
-  - **Otherwise:**
-    - **If** `ext` is ".sol":
+- Sets the resolved root to `memo?.root ?? fs.realpathSync(path.resolve(root))`.
+- Sets the active memo to `memo ?? createQaFingerprintMemo(undefined, resolvedRoot)`.
+- Sets the found to whether `new Set<string>()`.
+- Sets the has unresolved import to false.
+- Calls `path.extname(absFile).toLowerCase()`.
+- When the ext is ".rs":
+  - Calls `rustCodeLines(text).join("\n")`.
+  - Updates the has unresolved import to `extractRustImports(resolvedRoot, absFile, code, text, activ…`.
+  - Walks through each include in `rustIncludes(text, code)`:
+    - Calls `resolveRustInclude(resolvedRoot, absFile, include)`.
+    - Sets the target to whether the asset exists and `resolveExactWithinRoot(resolvedRoot, asset, activeMemo)`.
+    - If the target exists, adds the target to the found.
+    - If the target is missing or `include?.source` and the target does not end with ".rs", updates the has unresolved import to true.
+- Otherwise:
+  - When the ext is ".py":
+    - Updates the has unresolved import to `extractPythonImports(resolvedRoot, absFile, text, activeMem…`.
+  - Otherwise:
+    - When the ext is ".sol":
       - Calls `extractSolidityImports(resolvedRoot, absFile, text, activeMemo, found)`.
-    - **Otherwise:**
-      - **If** `TARGET_MODULE_FILE.test(absFile)`:
-        - Calls `toRelWithinRoot(resolvedRoot, absFile)` (as `self`).
-        - **For each `file` in `targetSources(resolvedRoot, absFile, activeMemo)`:**
-          - If `file` is not `self`, calls `found.add(file)`.
-      - **Otherwise:**
-        - **For each `pattern` in `[FROM_IMPORT_RE, SIDE_EFFECT_IMPORT_RE, CALL_IMPORT_RE]`:**
+    - Otherwise:
+      - When `TARGET_MODULE_FILE.test(absFile)`:
+        - Calls `toRelWithinRoot(resolvedRoot, absFile)`.
+        - Walks through each file in `targetSources(resolvedRoot, absFile, activeMemo)`:
+          - If the file is not the self, adds the file to the found.
+      - Otherwise:
+        - Walks through each pattern in `[FROM_IMPORT_RE, SIDE_EFFECT_IMPORT_RE, CALL_IMPORT_RE]`:
           - Updates `pattern.lastIndex = 0`.
-          - **For each `match` in `text.matchAll(pattern)`:**
-            - Sets `spec` to `match[2]`.
-            - **If** `spec` starts with `"./"` or `spec` starts with `"../"`:
-              - Calls `resolveLocalImport(resolvedRoot, absFile, spec, activeMemo)` (as `target`).
-              - Saves `spec` in `aliases`.
-              - **If** `target`:
-                - Calls `found.add(target)`.
-              - **Otherwise:**
-                - Updates `hasUnresolvedImport = true`.
-            - **Otherwise:**
-              - Sets `name` to `spec.split("?", 1)[0]`.
-              - Calls `bareImportTargets(resolvedRoot, absFile, name, activeMemo)` (as `targets`).
-              - Saves `name` in `aliases`.
-              - **For each `target` in `targets`:**
-                - Calls `found.add(target)`.
+          - Walks through each match in `text.matchAll(pattern)`:
+            - Sets the spec to `match[2]`.
+            - When the spec starts with "./" or the spec starts with "../":
+              - Calls `resolveLocalImport(resolvedRoot, absFile, spec, activeMemo)`.
+              - Saves the spec in the aliases.
+              - When the target exists:
+                - Adds the target to the found.
+              - Otherwise:
+                - Updates the has unresolved import to true.
+            - Otherwise:
+              - Sets the name to `spec.split("?", 1)[0]`.
+              - Calls `bareImportTargets(resolvedRoot, absFile, name, activeMemo)`.
+              - Saves the name in the aliases.
+              - Walks through each target in the targets:
+                - Adds the target to the found.
 - Returns `{ files: [...found].sort(), hasUnresolvedImport }`.
 
 *Source: [cache.ts:1446–1496](../../../../../packages/vibestack/src/qa/cache.ts#L1446-L1496)*
@@ -1159,58 +1155,58 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 *Takes `root` (`string`), `file` (`string`), and `memo` (`QaFingerprintMemo`); returns `readonly string[]`.*
 
-- Calls `memo.directImports.get(file)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- If `TARGET_MODULE_FILE.test(file)`, returns the result of `targetSources(root, path.join(root, file), memo)`.
-- **If** `!SCANNABLE_CODE_FILE.test(file)`:
-  - Saves `file` in `memo.directImports`.
-  - Returns `[]`.
-- Calls `path.join(root, file)` (as `abs`).
-- **If** `!isFileMemo(abs, memo)`:
-  - Saves `file` in `memo.directImports`.
-  - Returns `[]`.
-- Calls `getWorkspaceMap(root, memo)` (as `{ sig: workspaceSig }`).
-- Sets `disk` to `memo.disk`.
-- **If** `disk`:
-  - Calls `statStampMemo(abs, memo)` (as `stampInfo`).
-  - Calls `ownGet(disk.index.files, file)` (as `existing`).
-  - **If** `stampInfo` and `existing` and `existing.settled` and `existing.stamp` is `stampInfo.stamp` and `existing.workspaceSig` is `workspaceSig` and `existing.direc…`:
-    - Saves `abs` in `memo.fileDigests`.
-    - Saves `file` in `memo.directImports`.
-    - Returns `existing.directImports`.
-- Sets `buf` to `undefined`.
-- **Tries the following:**
-  - Updates `buf = fs.readFileSync(abs)`.
-  **On failure:**
-    - Saves `file` in `memo.directImports`.
-    - Returns `[]`.
-- Calls `createHash("sha256").update(buf).digest("hex")` (as `sha256`).
-- Saves `abs` in `memo.fileDigests`.
-- Calls `buf.toString("utf8")` (as `text`).
-- Sets `aliases` to `new Map<string, string | null>()`.
-- Calls `extractDirectImports(root, abs, text, memo, aliases)` — Extract direct local/workspace/module dependencies of a source or test file across all supported languages. (as `imports`).
-- Sets `result` to `imports.files`.
-- Sets `dynamic` to `file.endsWith(".rs") && (text.includes("env") || path.basename(file) === "build.rs"…`.
-- Sets `hasUnresolvedImport` to `imports.hasUnresolvedImport || !!dynamic`.
-- **If** `hasUnresolvedImport` and `file` ends with `".rs"` or `file` ends with `".py"`:
-  - Sets `reason` to `file.endsWith(".py") ? "cannot safely track external Python imports or dynamic pyte…`.
-  - Saves `file` in `(memo.unresolvedInput ??= new Map())`.
-- Saves `file` in `memo.directImports`.
-- **If** `disk`:
-  - Calls `statStampMemo(abs, memo)` (as `stampInfo`).
-  - **If** `stampInfo`:
-    - Calls `ownGet(disk.index.files, file)` (as `existing`).
-    - Sets `unchanged` to `existing && existing.stamp === stampInfo.stamp && existing.settled === stampInfo.se…`.
-    - **If** `unchanged` is missing or false:
-      - Sets `next` to `{ ...(existing && existing.stamp === stampInfo.stamp ? existing : {}), stamp: stamp…`.
-      - If `hasUnresolvedImport` is missing or false, reads `delete next.hasUnresolvedImport`.
-      - **If** `aliases.size`:
+- Calls `memo.directImports.get(file)`.
+- Returns the cached if the cached is present.
+- If `TARGET_MODULE_FILE.test(file)`, delegates to `targetSources(root, path.join(root, file), memo)`.
+- When `!SCANNABLE_CODE_FILE.test(file)`:
+  - Saves the file in the memo's direct imports.
+  - Returns an empty list.
+- Calls `path.join(root, file)`.
+- When `!isFileMemo(abs, memo)`:
+  - Saves the file in the memo's direct imports.
+  - Returns an empty list.
+- Calls `getWorkspaceMap(root, memo)`.
+- Sets the disk to the memo's disk.
+- When the disk exists:
+  - Calls `statStampMemo(abs, memo)`.
+  - Calls `ownGet(disk.index.files, file)`.
+  - When the stamp info exists and the existing exists and `existing.settled` and the existing's stamp is the stamp info's stamp and the existing's workspace sig is the workspace sig and `existing.direc…`:
+    - Saves the abs in the memo's file digests.
+    - Saves the file in the memo's direct imports.
+    - Returns the existing's direct imports.
+- Sets the buf to nothing (`undefined`).
+- Tries the following:
+  - Updates the buf to `fs.readFileSync(abs)`.
+  On failure:
+    - Saves the file in the memo's direct imports.
+    - Returns an empty list.
+- Calls `createHash("sha256").update(buf).digest("hex")`.
+- Saves the abs in the memo's file digests.
+- Calls `buf.toString("utf8")`.
+- Sets the aliases to whether `new Map<string, string | null>()`.
+- Calls `extractDirectImports(root, abs, text, memo, aliases)` (Extract direct local/workspace/module dependencies of a source or test file across all supported languages.).
+- Sets the result to the imports' files.
+- Sets the dynamic to whether the file ends with ".rs" and `(text.includes("env") || path.basename(file)` is `"build.rs"…`.
+- Sets the has unresolved import to whether `imports.hasUnresolvedImport` or `!!dynamic`.
+- When the has unresolved import exists and the file ends with ".rs" or the file ends with ".py":
+  - Sets the reason to `file.endsWith(".py") ? "cannot safely track external Python imports or dynamic pyte…`.
+  - Saves the file in `(memo.unresolvedInput ??= new Map())`.
+- Saves the file in the memo's direct imports.
+- When the disk exists:
+  - Calls `statStampMemo(abs, memo)`.
+  - When the stamp info exists:
+    - Calls `ownGet(disk.index.files, file)`.
+    - Sets the unchanged to whether the existing exists and the existing's stamp is the stamp info's stamp and the existing's settled is `stampInfo.se…`.
+    - When the unchanged is missing:
+      - Sets the next to whether `{ ...(existing && existing.stamp` is `stampInfo.stamp ? existing : {}), stamp: stamp…`.
+      - If the has unresolved import is missing, reads `delete next.hasUnresolvedImport`.
+      - When `aliases.size`:
         - Updates `next.scriptAliases = [...aliases]`.
-      - **Otherwise:**
+      - Otherwise:
         - Reads `delete next.scriptAliases`.
       - Updates `disk.index.files[file] = next`.
       - Updates `disk.dirty = true`.
-- Returns `result`.
+- Returns the result.
 
 *Source: [cache.ts:1498–1594](../../../../../packages/vibestack/src/qa/cache.ts#L1498-L1594)*
 
@@ -1218,52 +1214,52 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 *Takes `root` (`string`), `seedFiles` (`readonly string[]`), `maxDepth` (`number`), and `memo` (`QaFingerprintMemo`); returns `ClosureResult`.*
 
-- Calls `[...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))].sort()` (as `canonicalSeeds`).
-- Sets `seedKey` to ``${maxDepth}\0${canonicalSeeds.join("\0")}``.
-- Calls `memo.closures.get(seedKey)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Sets `epoch` to `(memo.visitEpoch ?? 0) + 1`.
+- Calls `[...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))].sort()`.
+- Sets the seed key to ``${maxDepth}\0${canonicalSeeds.join("\0")}``.
+- Calls `memo.closures.get(seedKey)`.
+- Returns the cached if the cached is present.
+- Sets the epoch to `(memo.visitEpoch ?? 0) + 1`.
 - Updates `memo.visitEpoch = epoch`.
-- Sets `ensureCapacity` to `(id: number) => { let marks = memo.visitMarks; if (!marks || marks.length <= id) { …`.
-- Sets `queueIds` to `[]`.
-- Sets `queueDepths` to `[]`.
-- Sets `visitedIds` to `[]`.
-- Sets `pkgIdxSet` to `new Set<number>()`.
-- **For each `file` in `canonicalSeeds`:**
-  - Calls `internFileId(root, file, memo)` (as `id`).
-  - Calls `ensureCapacity(id)` (as `marks`).
-  - **If** `marks[id]` is not `epoch`:
+- Sets the ensure capacity to `(id: number) => { let marks = memo.visitMarks; if (!marks || marks.length <= id) { …`.
+- Sets the queue IDs to an empty list.
+- Sets the queue depths to an empty list.
+- Sets the visited IDs to an empty list.
+- Sets the package index set to whether `new Set<number>()`.
+- Walks through each file in the canonical seeds:
+  - Calls `internFileId(root, file, memo)`.
+  - Calls `ensureCapacity(id)`.
+  - When the entry for the ID in marks is not the epoch:
     - Updates `marks[id] = epoch`.
-    - Appends `id` to `visitedIds`.
-    - Appends `id` to `queueIds`.
-    - Appends `0` to `queueDepths`.
-    - Sets `pkgIdx` to `memo.idToPkgIdx[id]`.
-    - If `pkgIdx` is at least `0`, calls `pkgIdxSet.add(pkgIdx)`.
-- **For let i = 0; i < queueIds.length; i++:**
-  - Sets `id` to `queueIds[i]`.
-  - Sets `depth` to `queueDepths[i]`.
-  - If `depth` is at least `maxDepth`, skips to the next iteration.
-  - Calls `TARGET_MODULE_FILE.test(memo.idToFile[id])` (as `wholeModule`).
-  - **For each `targetId` in `directImportIdsOf(root, id, memo)`:**
-    - Calls `ensureCapacity(targetId)` (as `marks`).
-    - **If** `marks[targetId]` is not `epoch`:
-      - Updates `marks[targetId] = epoch`.
-      - Appends `targetId` to `visitedIds`.
-      - **If** `wholeModule` is missing or false:
-        - Appends `targetId` to `queueIds`.
-        - Appends `depth + 1` to `queueDepths`.
-      - Sets `pkgIdx` to `memo.idToPkgIdx[targetId]`.
-      - If `pkgIdx` is at least `0`, calls `pkgIdxSet.add(pkgIdx)`.
+    - Appends the ID to the visited IDs.
+    - Appends the ID to the queue IDs.
+    - Appends 0 to the queue depths.
+    - Sets the package index to `memo.idToPkgIdx[id]`.
+    - If the package index is at least 0, adds the package index to the package index set.
+- For let i = 0; i < queueIds.length; i++:
+  - Sets the ID to the entry for the i in queueIds.
+  - Sets the depth to the entry for the i in queueDepths.
+  - When `!(depth >= maxDepth)`:
+    - Calls `TARGET_MODULE_FILE.test(memo.idToFile[id])`.
+    - Walks through each target ID in `directImportIdsOf(root, id, memo)`:
+      - Calls `ensureCapacity(targetId)`.
+      - When the entry for the target ID in marks is not the epoch:
+        - Updates `marks[targetId] = epoch`.
+        - Appends the target ID to the visited IDs.
+        - When the whole module is missing:
+          - Appends the target ID to the queue IDs.
+          - Appends `depth + 1` to the queue depths.
+        - Sets the package index to `memo.idToPkgIdx[targetId]`.
+        - If the package index is at least 0, adds the package index to the package index set.
 - Calls `visitedIds.sort((a, b) => { const fa = memo.idToFile[a]; const fb = memo.idToFile[b]; r…`.
-- Sets `files` to `new Array<string>(visitedIds.length)`.
-- Sets `chunks` to `new Array<string>(visitedIds.length)`.
-- **For let i = 0; i < visitedIds.length; i++:**
-  - Sets `id` to `visitedIds[i]`.
+- Sets the files to whether `new Array<string>(visitedIds.length)`.
+- Sets the chunks to whether `new Array<string>(visitedIds.length)`.
+- For let i = 0; i < visitedIds.length; i++:
+  - Sets the ID to the entry for the i in visitedIds.
   - Updates `files[i] = memo.idToFile[id]`.
   - Updates `chunks[i] = digestLineForId(root, id, memo)`.
-- Sets `entry` to `{ files, codeChunk: chunks.join(""), pkgIndices: [...pkgIdxSet], }`.
-- Saves `seedKey` in `memo.closures`.
-- Returns `entry`.
+- Sets the entry to `{ files, codeChunk: chunks.join(""), pkgIndices: [...pkgIdxSet], }`.
+- Saves the seed key in the memo's closures.
+- Returns the entry.
 
 *Source: [cache.ts:1602–1684](../../../../../packages/vibestack/src/qa/cache.ts#L1602-L1684)*
 
@@ -1271,47 +1267,47 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 *Takes `root` (`string`), `manifestRelPath` (`string`), and `memo` (`QaFingerprintMemo`); returns `{ files: readonly string[]; chunk: string; }`.*
 
-- Calls `manifestRelPath.replaceAll("\\", "/").trim()` (as `normalized`).
-- Calls `memo.emulators.get(normalized)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Calls `path.resolve(root, normalized)` (as `absManifest`).
-- Sets `manifestRel` to `undefined` when `path.isAbsolute(normalized)` or `path.win32.isAbsolute(normalized)`, otherwise `toRe…`.
-- **If** `manifestRel` is missing or false or `!isFileMemo(absManifest, memo)`:
-  - Sets `empty` to `{ files: [] as readonly string[], chunk: "" }`.
-  - Saves `normalized` in `memo.emulators`.
-  - Returns `empty`.
-- Calls `realPathMemo(absManifest, memo)` (as `realManifest`).
-- **If** `realManifest` is missing or false or `!toRelWithinRoot(root, realManifest)`:
-  - Sets `empty` to `{ files: [] as readonly string[], chunk: "" }`.
-  - Saves `normalized` in `memo.emulators`.
-  - Returns `empty`.
-- Sets `files` to `new Set<string>([manifestRel])`.
-- **Tries the following:**
-  - Calls `JSON.parse(fs.readFileSync(absManifest, "utf8"))` (as `raw`).
-  - Sets `entries` to `raw && typeof raw === "object" && Array.isArray((raw as { entries?: unknown }).entr…`.
-  - **For each `entry` in `entries`:**
-    - If `entry` is missing or false or `entry` is not an object, skips to the next iteration.
-    - Sets `list` to `(entry as { files?: unknown }).files`.
-    - If `!Array.isArray(list)`, skips to the next iteration.
-    - **For each `file` in `list`:**
-      - If `file` is not a string or `!file.trim()`, skips to the next iteration.
-      - Calls `file.replaceAll("\\", "/").trim()` (as `clean`).
-      - If `path.isAbsolute(clean)` or `path.win32.isAbsolute(clean)`, skips to the next iteration.
-      - Calls `path.resolve(root, clean)` (as `absFile`).
-      - Calls `toRelWithinRoot(root, absFile)` (as `relFile`).
-      - If `relFile` is missing or false, skips to the next iteration.
-      - **If** `isFileMemo(absFile, memo)`:
-        - Calls `realPathMemo(absFile, memo)` (as `realFile`).
-        - If `realFile` is missing or false or `!toRelWithinRoot(root, realFile)`, skips to the next iteration.
-      - Calls `files.add(relFile)`.
-  **On failure:** handles it with ``.
-- Calls `[...files].sort()` (as `sorted`).
-- Sets `chunk` to `""`.
-- **For each `file` in `sorted`:**
+- Calls `manifestRelPath.replaceAll("\\", "/").trim()`.
+- Calls `memo.emulators.get(normalized)`.
+- Returns the cached if the cached is present.
+- Calls `path.resolve(root, normalized)`.
+- Sets the manifest direction to nothing (`undefined`) when `path.isAbsolute(normalized)` or `path.win32.isAbsolute(normalized)`, otherwise `toRe…`.
+- When the manifest direction is missing or `!isFileMemo(absManifest, memo)`:
+  - Sets the empty to `{ files: [] as readonly string[], chunk: "" }`.
+  - Saves the normalized in the memo's emulators.
+  - Returns the empty.
+- Calls `realPathMemo(absManifest, memo)`.
+- When the real manifest is missing or `!toRelWithinRoot(root, realManifest)`:
+  - Sets the empty to `{ files: [] as readonly string[], chunk: "" }`.
+  - Saves the normalized in the memo's emulators.
+  - Returns the empty.
+- Sets the files to whether `new Set<string>([manifestRel])`.
+- Tries the following:
+  - Calls `JSON.parse(fs.readFileSync(absManifest, "utf8"))`.
+  - Sets the entries to whether the raw exists and the raw is an object and `Array.isArray((raw as { entries?: unknown }).entr…`.
+  - Walks through each entry in the entries:
+    - When the entry exists or the entry is not an object:
+      - Sets the list to `(entry as { files?: unknown }).files`.
+      - When `Array.isArray(list)`:
+        - Walks through each file in the list:
+          - When `!(typeof file !== "string" || !file.trim())`:
+            - Calls `file.replaceAll("\\", "/").trim()`.
+            - When `!(path.isAbsolute(clean) || path.win32.isAbsolute(clean))`:
+              - Calls `path.resolve(root, clean)`.
+              - Calls `toRelWithinRoot(root, absFile)`.
+              - When the direction file exists:
+                - When `isFileMemo(absFile, memo)`:
+                  - Calls `realPathMemo(absFile, memo)`.
+                  - If the real file is missing or `!toRelWithinRoot(root, realFile)`, skips to the next iteration.
+                - Adds the direction file to the files.
+  On failure: handles it with ``.
+- Calls `[...files].sort()`.
+- Sets the chunk to "".
+- Walks through each file in the sorted:
   - Updates `chunk += `\0EMULATOR\0${file}\0${fileDigestMemo(root, path.join(root…`.
-- Sets `computed` to `{ files: sorted, chunk }`.
-- Saves `normalized` in `memo.emulators`.
-- Returns `computed`.
+- Sets the computed to `{ files: sorted, chunk }`.
+- Saves the normalized in the memo's emulators.
+- Returns the computed.
 
 *Source: [cache.ts:1686–1747](../../../../../packages/vibestack/src/qa/cache.ts#L1686-L1747)*
 
@@ -1319,33 +1315,33 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 *Takes `story` (`Pick<QaStory, "id" | "spec" | "title" | "prose" | "rules">`), `ownerSpec` (`Spec | undefined`), `specs` (`readonly Spec[]`), and `memo` (`QaFingerprintMemo`); returns `string`.*
 
-- Calls `memo.specSectionHashes.get(story.id)` (as `cached`).
-- Returns `cached` if `cached` is present.
-- Calls `createHash("sha256")` (as `hash`).
+- Calls `memo.specSectionHashes.get(story.id)`.
+- Returns the cached if the cached is present.
+- Calls `createHash("sha256")`.
 - Calls `hash.update(JSON.stringify(["vibestack-qa-v1", QA_SCHEMA_VERSION, story.id, story.spec,…`.
 - Calls `hash.update("\0PROSE\0")`.
 - Calls `hash.update(story.prose.replace(/\r\n/g, "\n").trim())`.
-- Calls `[...story.rules].sort((a, b) => a.key.localeCompare(b.key))` (as `sortedRules`).
-- **For each `rule` in `sortedRules`:**
+- Calls `[...story.rules].sort((a, b) => a.key.localeCompare(b.key))`.
+- Walks through each rule in the sorted rules:
   - Calls `hash.update("\0RULE\0")`.
   - Calls `hash.update(JSON.stringify([rule.key, rule.prose.replace(/\r\n/g, "\n").trim(), rule.co…`.
-- **If** `ownerSpec` and `sortedRules.length`:
-  - Calls `memo.ownerRulesBySpec.get(story.spec)` (as `ownerRulesByKey`).
-  - **If** `ownerRulesByKey` is missing or false:
-    - Updates `ownerRulesByKey = new Map(ownerSpec.rules.map((r) => [r.key, r]))`.
-    - Saves `story.spec` in `memo.ownerRulesBySpec`.
-  - Sets `depMap` to `new Map<string, string>()`.
-  - **For each `rule` in `sortedRules`:**
-    - Sets `canonicalRule` to `ownerRulesByKey.get(rule.key) ?? rule`.
-    - **For each `dep` in `dependencies(ownerSpec, canonicalRule, specs)`:**
-      - Sets `key` to ``${dep.spec.file}\0${dep.rule.key}``.
-      - If `depMap` does not contain `key`, saves `key` in `depMap`.
-  - **For each `[depKey, depCode]` in `[...depMap.entries()].sort(([a], [b]) => a.localeCompare(b))`:**
+- When the owner spec exists and `sortedRules.length`:
+  - Calls `memo.ownerRulesBySpec.get(story.spec)`.
+  - When the owner rules by key is missing:
+    - Updates the owner rules by key to `new Map(ownerSpec.rules.map((r) => [r.key, r]))`.
+    - Saves the story's spec in the memo's owner rules by spec.
+  - Sets the dep map to whether `new Map<string, string>()`.
+  - Walks through each rule in the sorted rules:
+    - Sets the canonical rule to `ownerRulesByKey.get(rule.key) ?? rule`.
+    - Walks through each dep in `dependencies(ownerSpec, canonicalRule, specs)`:
+      - Sets the key to ``${dep.spec.file}\0${dep.rule.key}``.
+      - If the dep map does not contain the key, saves the key in the dep map.
+  - For each `[depKey, depCode]` in `[...depMap.entries()].sort(([a], [b]) => a.localeCompare(b))`:
     - Calls `hash.update("\0RULE_DEP\0")`.
     - Calls `hash.update(JSON.stringify([depKey, depCode]))`.
-- Calls `hash.digest("hex")` (as `digest`).
-- Saves `story.id` in `memo.specSectionHashes`.
-- Returns `digest`.
+- Calls `hash.digest("hex")`.
+- Saves the story's ID in the memo's spec section hashes.
+- Returns the digest.
 
 *Source: [cache.ts:1749–1792](../../../../../packages/vibestack/src/qa/cache.ts#L1749-L1792)*
 
@@ -1354,33 +1350,33 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 *Takes `root` (`string`), `files` (`readonly string[]`), and `memo` (`QaFingerprintMemo`); returns `string[]`.*
 
 - Updates `memo.scriptConfigurations ??= new Map()`.
-- Sets `dirs` to `new Set<string>()`.
-- **For each `file` in `files`:**
-  - If `!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`, skips to the next iteration.
-  - Calls `toPosix(file).split("/")` (as `parts`).
-  - **For parts.pop():**
-    - Calls `parts.join("/")` (as `dir`).
-    - If `dirs` already contains `dir`, exits the loop.
-    - Calls `dirs.add(dir)`.
-- Sets `inputs` to `new Set<string>()`.
-- **For each `dir` in `dirs`:**
-  - Calls `memo.scriptConfigurations.get(dir)` (as `cached`).
-  - **If** `cached`:
-    - **For each `file` in `cached`:**
-      - Calls `inputs.add(file)`.
+- Sets the dirs to whether `new Set<string>()`.
+- Walks through each file in the files:
+  - When `/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`:
+    - Calls `toPosix(file).split("/")`.
+    - While `parts.pop()`:
+      - Calls `parts.join("/")`.
+      - If the dirs already contains the directory, exits the loop.
+      - Adds the directory to the dirs.
+- Sets the inputs to whether `new Set<string>()`.
+- Walks through each directory in the dirs:
+  - Calls `memo.scriptConfigurations.get(dir)`.
+  - When the cached exists:
+    - Walks through each file in the cached:
+      - Adds the file to the inputs.
     - Skips to the next iteration.
-  - Sets `found` to `new Set<string>()`.
-  - Sets `include` to `(absolute: string) => { const file = resolveExactWithinRoot(root, absolute, memo); …`.
-  - **For each `name` in `[...VITEST_CONFIG_NAMES, "tsconfig.json", "tsconfig.base.js…`:**
+  - Sets the found to whether `new Set<string>()`.
+  - Sets the include to `(absolute: string) => { const file = resolveExactWithinRoot(root, absolute, memo); …`.
+  - Walks through each name in `[...VITEST_CONFIG_NAMES, "tsconfig.json", "tsconfig.base.js…`:
     - Calls `include(path.join(root, dir, name))`.
-  - Calls `path.join(root, dir, "public")` (as `publicDir`).
-  - Sets `responses` to `fs.lstatSync(publicDir, { throwIfNoEntry: false })?.isDirectory() ? filesUnder(publ…`.
-  - **For each `name` in `["index.html", "tokens.json", "public/_headers", "public/_r…`:**
-    - Calls `resolveExactWithinRoot(root, path.join(root, dir, name), memo)` (as `file`).
-    - If `file`, calls `found.add(file)`.
-  - Saves `dir` in `memo.scriptConfigurations`.
-  - **For each `file` in `found`:**
-    - Calls `inputs.add(file)`.
+  - Calls `path.join(root, dir, "public")`.
+  - Sets the responses to `fs.lstatSync(publicDir, { throwIfNoEntry: false })?.isDirectory() ? filesUnder(publ…`.
+  - Walks through each name in `["index.html", "tokens.json", "public/_headers", "public/_r…`:
+    - Calls `resolveExactWithinRoot(root, path.join(root, dir, name), memo)`.
+    - If the file exists, adds the file to the found.
+  - Saves the directory in the memo's script configurations.
+  - Walks through each file in the found:
+    - Adds the file to the inputs.
 - Returns `[...inputs]`.
 
 *Source: [cache.ts:1794–1877](../../../../../packages/vibestack/src/qa/cache.ts#L1794-L1877)*
@@ -1389,127 +1385,127 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 *Takes `root` (`string`), `story` (`QaStory`), `pkgIndices` (`readonly number[]`), `closureFiles` (`readonly string[]`), and `memo` (`QaFingerprintMemo`); returns `{ configFiles: string[]; configChunk: string; lockDigest: string; configIssue?: string; }`.*
 
-- Sets `dirs` to `new Set<string>([""])`.
-- If `story.owner`, calls `dirs.add(`${story.owner}/`)`.
-- If `memo.workspaceList` is missing or false, calls `getWorkspaceMap(root, memo)`.
-- Sets `wsList` to `memo.workspaceList ?? []`.
-- Sets `workspaceDirs` to `new Set<string>([root])`.
+- Sets the dirs to whether `new Set<string>([""])`.
+- If `story.owner`, adds ``${story.owner}/`` to the dirs.
+- If the memo's workspace list is missing, calls `getWorkspaceMap(root, memo)`.
+- Sets the ws list to `memo.workspaceList ?? []`.
+- Sets the workspace dirs to whether `new Set<string>([root])`.
 - If `story.owner`, calls `workspaceDirs.add(path.join(root, story.owner))`.
 - Updates `memo.codeDirs ??= discoverCodeDirs(root)`.
-- **For each `file` in `[...story.srcFiles, ...story.testFiles, ...story.qaFiles, .…`:**
-  - Calls `longestCodeDirPrefix(file, memo.codeDirs)` (as `prefix`).
-  - If `prefix`, calls `dirs.add(prefix)`.
-  - **If** `/\.(?:kt|java)$/.test(file)`:
-    - Calls `gradleDirs(root, path.join(root, file), memo)` (as `{ projectDir, moduleDir }`).
-    - **For each `dir` in `[projectDir, moduleDir]`:**
-      - If `dir` is not `root`, calls `dirs.add(toPosix(path.relative(root, dir)) + "/")`.
-- **For each `idx` in `pkgIndices`:**
-  - Sets `pkg` to `wsList[idx]`.
-  - If `pkg` is missing or false, skips to the next iteration.
-  - Calls `dirs.add(`${pkg.relDir}/`)`.
-  - Calls `workspaceDirs.add(pkg.absDir)`.
-- Calls `story.testFiles.some((file) => file.endsWith(".rs"))` (as `rust`).
-- **If** `rust`:
-  - **For each `file` in `closureFiles`:**
-    - If `file` ends with `"/Cargo.toml"`, calls `dirs.add(path.posix.dirname(file) + "/")`.
-- Calls `story.testFiles.some((file) => file.endsWith(".py"))` (as `python`).
-- Calls `story.testFiles.some((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file))` (as `node`).
-- Calls `story.testFiles.some((file) => /\.(?:kt|java)$/.test(file))` (as `jvm`).
-- Sets `gradleTests` to `new Map<string, NonNullable<ReturnType<typeof gradleTarget>>>()`.
-- **If** `jvm`:
-  - **For each `file` in `story.testFiles`:**
-    - Calls `gradleTarget(root, file)` (as `target`).
-    - If `target`, saves `target.moduleDir` in `gradleTests`.
-- Sets `testOwners` to `new Set<string>()`.
-- Sets `environments` to `new Map<string, string>()`.
-- **If** `node`:
-  - Sets `inputs` to `memo.workspaceTestFiles ??= new Map()`.
-  - **For each `file` in `story.testFiles`:**
-    - If `!/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`, skips to the next iteration.
-    - Sets `owner` to `findEnclosingManifestDir(root, path.join(root, file), "package.json") ?? root`.
-    - If `inputs` does not contain `owner`, saves `owner` in `inputs`.
-    - Calls `inputs.get(owner)` (as `files`).
-    - Calls `testEnvDigest(owner, root)` (as `env`).
-    - **If** `files` is missing or false or `env` is missing:
-      - Saves `file` in `(memo.unresolvedInput ??= new Map())`.
-    - **Otherwise:**
-      - If `files.length`, calls `testOwners.add(owner)`.
-      - If `env`, saves `toPosix(path.relative(root, owner))` in `environments`.
-- Sets `testEnv` to `environments.size ? JSON.stringify([...environments].sort(([a], [b]) => a.localeCom…`.
-- Calls `JSON.stringify([rust, python, node, jvm, [...gradleTests], [...dirs].sort(), [...testOw…` (as `dirsKey`).
-- Calls `memo.configChunks.get(dirsKey)` (as `configInfo`).
-- **If** `configInfo` is missing or false:
-  - Sets `configSet` to `new Set<string>()`.
-  - **For each `owner` in `testOwners`:**
-    - **For each `file` in `memo.workspaceTestFiles?.get(owner) ?? []`:**
-      - Calls `configSet.add(file)`.
-  - Sets `parts` to `[]`.
-  - If `node`, appends `"\0NODE\0" + nodeTestEnvironment() + testEnv` to `parts`.
-  - If `jvm`, appends `"\0GRADLE-v2\0"` to `parts`.
-  - Sets `gradleProjects` to `new Set<string>()`.
-  - Sets `configIssue` to `undefined`.
-  - **For each `{ dir, moduleDir, task, catal…` in `gradleTests.values()`:**
-    - Calls `gradleProjects.add(dir)`.
-    - Calls `gradleProjects.add(moduleDir)`.
-    - If `unresolvedAlias`, updates `configIssue ??= "cannot resolve Gradle plugin alias in " + (toPosix(path.re…`.
-    - **For each `input` in `[catalog, path.join(dir, "gradle.properties"), path.join(mo…`:**
-      - If `!isFileMemo(input, memo)`, skips to the next iteration.
-      - Calls `resolveExactWithinRoot(root, input, memo)` (as `file`).
-      - **If** `file`:
-        - Calls `configSet.add(file)`.
-      - **Otherwise:**
-        - Updates `configIssue ??= "cannot safely track external Gradle input " + path.basenam…`.
-    - Sets `sets` to `"{test,debug,testDebug}"` when `task` ends with `":testDebugUnitTest"`, otherwise `"test"`.
-    - **For each `file` in `moduleSources(root, moduleDir, `src/${sets}/{java,kotlin}/*…`:**
-      - Calls `configSet.add(file)`.
-  - If `python`, appends `"\0PYTEST-v3\0" + targetEnvironment("python")` to `parts`.
-  - **If** `rust`:
-    - Appends `"\0CARGO-v2\0" + targetEnvironment("rust")` to `parts`.
-    - Sets `settings` to `new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)))`.
-    - **For each `file` in `settings`:**
-      - Calls `toRelWithinRoot(root, file)` (as `rel`).
-      - **If** `rel`:
-        - Calls `configSet.add(rel)`.
-      - **Otherwise:**
+- Walks through each file in `[...story.srcFiles, ...story.testFiles, ...story.qaFiles, .…`:
+  - Calls `longestCodeDirPrefix(file, memo.codeDirs)`.
+  - If the prefix exists, adds the prefix to the dirs.
+  - When `/\.(?:kt|java)$/.test(file)`:
+    - Calls `gradleDirs(root, path.join(root, file), memo)`.
+    - Walks through each directory in `[projectDir, moduleDir]`:
+      - If the directory is not the root, calls `dirs.add(toPosix(path.relative(root, dir)) + "/")`.
+- Walks through each index in the package indices:
+  - Sets the package to the entry for the index in wsList.
+  - When the package exists:
+    - Adds ``${pkg.relDir}/`` to the dirs.
+    - Adds the package's abs directory to the workspace dirs.
+- Calls `story.testFiles.some((file) => file.endsWith(".rs"))`.
+- When the rust exists:
+  - Walks through each file in the closure files:
+    - If the file ends with "/Cargo.toml", calls `dirs.add(path.posix.dirname(file) + "/")`.
+- Calls `story.testFiles.some((file) => file.endsWith(".py"))`.
+- Calls `story.testFiles.some((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file))`.
+- Calls `story.testFiles.some((file) => /\.(?:kt|java)$/.test(file))`.
+- Sets the gradle tests to whether `new Map<string, NonNullable<ReturnType<typeof gradleTarget>>>()`.
+- When the jvm exists:
+  - Walks through each file in the story's test files:
+    - Calls `gradleTarget(root, file)`.
+    - If the target exists, saves the target's module directory in the gradle tests.
+- Sets the test owners to whether `new Set<string>()`.
+- Sets the environments to whether `new Map<string, string>()`.
+- When the node exists:
+  - Sets the inputs to `memo.workspaceTestFiles ??= new Map()`.
+  - Walks through each file in the story's test files:
+    - When `/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`:
+      - Sets the owner to `findEnclosingManifestDir(root, path.join(root, file), "package.json") ?? root`.
+      - If the inputs does not contain the owner, saves the owner in the inputs.
+      - Looks up the owner in the inputs.
+      - Calls `testEnvDigest(owner, root)`.
+      - When the files is missing or the environment is missing:
+        - Saves the file in `(memo.unresolvedInput ??= new Map())`.
+      - Otherwise:
+        - If `files.length`, adds the owner to the test owners.
+        - If the environment exists, saves `toPosix(path.relative(root, owner))` in the environments.
+- Sets the test environment to `environments.size ? JSON.stringify([...environments].sort(([a], [b]) => a.localeCom…`.
+- Calls `JSON.stringify([rust, python, node, jvm, [...gradleTests], [...dirs].sort(), [...testOw…`.
+- Calls `memo.configChunks.get(dirsKey)`.
+- When the config info is missing:
+  - Sets the config set to whether `new Set<string>()`.
+  - Walks through each owner in the test owners:
+    - Walks through each file in `memo.workspaceTestFiles?.get(owner) ?? []`:
+      - Adds the file to the config set.
+  - Sets the parts to an empty list.
+  - If the node exists, appends \0NODE\0" + nodeTestEnvironment() + testEnv to the parts.
+  - If the jvm exists, appends "\0GRADLE-v2\0" to the parts.
+  - Sets the gradle projects to whether `new Set<string>()`.
+  - Sets the config issue to nothing (`undefined`).
+  - For each `{ dir, moduleDir, task, catal…` in `gradleTests.values()`:
+    - Adds the directory to the gradle projects.
+    - Adds the module directory to the gradle projects.
+    - If the unresolved alias exists, updates `configIssue ??= "cannot resolve Gradle plugin alias in " + (toPosix(path.re…`.
+    - Walks through each input in `[catalog, path.join(dir, "gradle.properties"), path.join(mo…`:
+      - When `isFileMemo(input, memo)`:
+        - Calls `resolveExactWithinRoot(root, input, memo)`.
+        - When the file exists:
+          - Adds the file to the config set.
+        - Otherwise:
+          - Updates `configIssue ??= "cannot safely track external Gradle input " + path.basenam…`.
+    - Sets the sets to "{test,debug,testDebug}" when the task ends with ":testDebugUnitTest", otherwise "test".
+    - For each `file` in `moduleSources(root, moduleDir, `src/${sets}/{java,kotlin}/*…`:
+      - Adds the file to the config set.
+  - If the python exists, appends \0PYTEST-v3\0" + targetEnvironment("python") to the parts.
+  - When the rust exists:
+    - Appends \0CARGO-v2\0" + targetEnvironment("rust") to the parts.
+    - Sets the settings to `new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)))`.
+    - Walks through each file in the settings:
+      - Calls `toRelWithinRoot(root, file)`.
+      - When the direction exists:
+        - Adds the direction to the config set.
+      - Otherwise:
         - Updates `configIssue ??= untrackedRustInput(root, file)`.
-        - Appends ``\0RUST\0${path.basename(file)}\0${fileDigestIfExists(file)…` to `parts`.
-  - **For each `dir` in `dirs`:**
-    - **For each `name` in `STORY_CONFIG_FILES`:**
-      - Sets `rel` to ``${dir}${name}``.
-      - If `isFileMemo(path.join(root, rel), memo)`, calls `configSet.add(rel)`.
-  - Calls `[...configSet].sort()` (as `configFiles`).
-  - **For each `file` in `configFiles`:**
-    - If `rust`, updates `configIssue ??= untrackedRustInput(root, path.join(root, file))`.
-    - **If** `gradleProjects.size` and `/(?:^|\/)build\.gradle(?:\.kts)?$/.test(file)` and `gradleProjects.has(path.dirname(path.join(root, file)))`:
-      - Calls `jvmSource(fs.readFileSync(path.join(root, file), "utf8"))` (as `{ code }`).
+        - Appends ``\0RUST\0${path.basename(file)}\0${fileDigestIfExists(file)…` to the parts.
+  - Walks through each directory in the dirs:
+    - Walks through each name in the story config files (`STORY_CONFIG_FILES`):
+      - Sets the direction to ``${dir}${name}``.
+      - If `isFileMemo(path.join(root, rel), memo)`, adds the direction to the config set.
+  - Calls `[...configSet].sort()`.
+  - Walks through each file in the config files:
+    - If the rust exists, updates `configIssue ??= untrackedRustInput(root, path.join(root, file))`.
+    - When `gradleProjects.size` and `/(?:^|\/)build\.gradle(?:\.kts)?$/.test(file)` and `gradleProjects.has(path.dirname(path.join(root, file)))`:
+      - Calls `jvmSource(fs.readFileSync(path.join(root, file), "utf8"))`.
       - If `/\b(?:sourceSets|srcDirs?|setSrcDirs)\b/.test(code)`, updates `configIssue ??= "cannot safely track custom source sets in " + file`.
-    - Appends ``\0CONFIG\0${file}\0${fileDigestMemo(root, path.join(root, …` to `parts`.
-  - Calls `parts.join("")` (as `configChunk`).
-  - Updates `configInfo = { configFiles, configChunk, configIssue }`.
-  - Saves `dirsKey` in `memo.configChunks`.
-- If `memo.lockFile` is missing, updates `memo.lockFile = packageManager(root).lock ?? null`.
-- Sets `lockDigest` to `""`.
-- **If** `memo.lockFile`:
-  - Calls `[...workspaceDirs].sort()` (as `sortedDirs`).
-  - Calls `sortedDirs.join("\0")` (as `key`).
-  - Calls `memo.lockSlices.get(key)` (as `cached`).
-  - **If** `cached` is present:
-    - Updates `lockDigest = cached`.
-  - **Otherwise:**
-    - Tries to updates `lockDigest = lockSliceDigest(memo.lockFile, sortedDirs)`; if that fails, updates `lockDigest = fileDigestMemo(root, memo.lockFile, memo)`.
-    - Saves `key` in `memo.lockSlices`.
-- Sets `polyglotLockFiles` to `[]`.
-- **For each `dir` in `[...dirs].sort()`:**
-  - **For each `name` in `POLYGLOT_LOCK_FILES`:**
-    - Sets `rel` to ``${dir}${name}``.
-    - If `isFileMemo(path.join(root, rel), memo)`, appends `rel` to `polyglotLockFiles`.
-- **If** `polyglotLockFiles` is non-empty:
-  - Calls `createHash("sha256")` (as `lockHash`).
-  - If `lockDigest`, calls `lockHash.update(`node:${lockDigest}\0`)`.
-  - **For each `rel` in `polyglotLockFiles.sort()`:**
+    - Appends ``\0CONFIG\0${file}\0${fileDigestMemo(root, path.join(root, …` to the parts.
+  - Calls `parts.join("")`.
+  - Updates the config info to `configFiles`, `configChunk`, and `configIssue`.
+  - Saves the dirs key in the memo's config chunks.
+- If the memo's lock file is missing, updates `memo.lockFile = packageManager(root).lock ?? null`.
+- Sets the lock digest to "".
+- When `memo.lockFile`:
+  - Calls `[...workspaceDirs].sort()`.
+  - Calls `sortedDirs.join("\0")`.
+  - Calls `memo.lockSlices.get(key)`.
+  - When the cached is present:
+    - Updates the lock digest to the cached.
+  - Otherwise:
+    - Tries to updates the lock digest to `lockSliceDigest(memo.lockFile, sortedDirs)`; if that fails, updates the lock digest to `fileDigestMemo(root, memo.lockFile, memo)`.
+    - Saves the key in the memo's lock slices.
+- Sets the polyglot lock files to an empty list.
+- Walks through each directory in `[...dirs].sort()`:
+  - Walks through each name in the polyglot lock files (`POLYGLOT_LOCK_FILES`):
+    - Sets the direction to ``${dir}${name}``.
+    - If `isFileMemo(path.join(root, rel), memo)`, appends the direction to the polyglot lock files.
+- When the polyglot lock files is non-empty:
+  - Calls `createHash("sha256")`.
+  - If the lock digest exists, calls `lockHash.update(`node:${lockDigest}\0`)`.
+  - Walks through each direction in `polyglotLockFiles.sort()`:
     - Calls `lockHash.update(`poly:${rel}\0${fileDigestMemo(root, path.join(root, rel), memo)}\0`)`.
-  - Updates `lockDigest = lockHash.digest("hex")`.
-- Returns `{ configFiles: polyglotLockFiles.length > 0 ? [...new Set([...configInfo.configFiles, ...…`.
+  - Updates the lock digest to `lockHash.digest("hex")`.
+- Returns whether `{ configFiles: polyglotLockFiles.length` exceeds `0 ? [...new Set([...configInfo.configFiles, ...…`.
 
 *Source: [cache.ts:1879–2044](../../../../../packages/vibestack/src/qa/cache.ts#L1879-L2044)*
 
@@ -1519,65 +1515,65 @@ Compute a content-addressed SHA-256 fingerprint for a single story over: - QA sc
 
 *Takes `root` (`string`), `story` (`QaStory`), and optional `options` (`StoryFingerprintOptions`); returns `StoryFingerprintResult`.*
 
-- Sets `resolvedRoot` to `options.memo?.root ?? fs.realpathSync(path.resolve(root))`.
-- Sets `maxDepth` to `options.maxImportDepth ?? Number.MAX_SAFE_INTEGER`.
-- Sets `manifestPath` to `options.emulatorManifest ?? DEFAULT_EMULATOR_MANIFEST`.
-- Calls `options.memo?.specSectionHashes.get(story.id)` (as `precomputedSpecHash`).
-- Sets `specs` to `(options.specs ?? options.memo?.specs ?? [])` when `precomputedSpecHash` is present, otherwise `…`.
-- Sets `memo` to `options.memo ?? createQaFingerprintMemo(specs, resolvedRoot)`.
-- **If** `precomputedSpecHash` is missing and `memo.specsByFile.size` is `0` and `specs` is non-empty:
-  - **For each `spec` in `specs`:**
-    - Saves `spec.file` in `memo.specsByFile`.
-- Calls `memo.specsByFile.get(story.spec)` (as `ownerSpec`).
-- Sets `specSectionHash` to `precomputedSpecHash ?? computeSpecSectionHash(story, ownerSpec, specs, memo)`.
-- Calls `collectEmulatorFilesWithChunk(resolvedRoot, manifestPath, memo)` (as `emulatorData`).
-- Sets `seedFiles` to `[...story.srcFiles, ...story.testFiles, ...story.qaFiles, ...story.prototypeFiles, …`.
-- Appends `...scriptConfigInputs(resolvedRoot, seedFiles, memo)` to `seedFiles`.
-- Sets `pytestIssue` to `undefined`.
-- **For each `file` in `story.testFiles`:**
-  - **If** `file` ends with `".rs"`:
-    - Calls `rustTestModule(path.join(resolvedRoot, file))` (as `module`).
-    - **If** `module`:
-      - **For each `entry` in `module.entries`:**
-        - Appends `toPosix(path.relative(resolvedRoot, entry))` to `seedFiles`.
-  - If `file` does not end with `".py"`, skips to the next iteration.
-  - If `process.env.PYTEST_PLUGINS` or `volatilePytestOptions(process.env.PYTEST_ADDOPTS ?? "")`, updates `pytestIssue = "cannot safely track pytest options from PYTEST_ADDOPTS or …`.
-  - Calls `file.split("/")` (as `parts`).
-  - **For parts.pop():**
-    - **For each `config` in `[...PYTEST_CONFIG_FILES, "__init__.py", "conftest.py"]`:**
-      - Calls `[...parts, config].join("/")` (as `rel`).
-      - Calls `path.join(resolvedRoot, rel)` (as `abs`).
-      - If `!isFileMemo(abs, memo)`, skips to the next iteration.
-      - **If** `!resolveExactWithinRoot(resolvedRoot, abs, memo)`:
-        - Updates `pytestIssue ??= "cannot safely track external pytest input " + rel + ". Rer…`.
-        - Skips to the next iteration.
-      - Appends `rel` to `seedFiles`.
-      - If `pytestIssue` is missing or false and `PYTEST_CONFIG_FILES` already contains `config` and `volatilePytestOptions(pytestSettings(abs, memo)?.addopts ?? "")`, updates `pytestIssue = "cannot safely track pytest addopts in " + rel + ". Rerun t…`.
-- Calls `[...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))].sort()` (as `canonicalSeeds`).
-- Calls `JSON.stringify([canonicalSeeds, story.journeyFiles])` (as `seedKey`).
-- Sets `importedSpecParts` to `[]`.
-- **For each `importedSpec` in `story.importedSpecs`:**
-  - Calls `located(resolvedRoot, importedSpec)` (as `abs`).
-  - Appends ``\0IMPORT_SPEC\0${importedSpec}\0${fileDigestMemo(resolvedR…` to `importedSpecParts`.
-- Calls `importedSpecParts.join("")` (as `importedSpecsChunk`).
-- Sets `buildTrackedFiles` to `( closureFiles: readonly string[], configFiles: readonly string[], emulatorFiles: r…`.
-- Calls `collectImportClosure(resolvedRoot, canonicalSeeds, maxDepth, memo)` (as `closure`).
-- Calls `collectStoryConfigAndLock( resolvedRoot, story, closure.pkgIndices, closure.files, memo…` (as `{ configFiles, configChunk, lockDigest,…`).
-- Calls `createHash("sha256")` (as `hash`).
+- Sets the resolved root to `options.memo?.root ?? fs.realpathSync(path.resolve(root))`.
+- Sets the maximum depth to `options.maxImportDepth ?? Number.MAX_SAFE_INTEGER`.
+- Sets the manifest path to `options.emulatorManifest ?? DEFAULT_EMULATOR_MANIFEST`.
+- Calls `options.memo?.specSectionHashes.get(story.id)`.
+- Sets the specs to `(options.specs ?? options.memo?.specs ?? [])` when the precomputed spec hash is present, otherwise `…`.
+- Sets the memo to `options.memo ?? createQaFingerprintMemo(specs, resolvedRoot)`.
+- When the precomputed spec hash is missing and the memo's specs by file size is 0 and the specs is non-empty:
+  - Walks through each spec in the specs:
+    - Saves its file in the memo's specs by file.
+- Calls `memo.specsByFile.get(story.spec)`.
+- Sets the spec section hash to `precomputedSpecHash ?? computeSpecSectionHash(story, ownerSpec, specs, memo)`.
+- Calls `collectEmulatorFilesWithChunk(resolvedRoot, manifestPath, memo)`.
+- Sets the seed files to `[...story.srcFiles, ...story.testFiles, ...story.qaFiles, ...story.prototypeFiles, …`.
+- Appends `...scriptConfigInputs(resolvedRoot, seedFiles, memo)` to the seed files.
+- Sets the pytest issue to nothing (`undefined`).
+- Walks through each file in the story's test files:
+  - When the file ends with ".rs":
+    - Calls `rustTestModule(path.join(resolvedRoot, file))`.
+    - When the module exists:
+      - Walks through each entry in the module's entries:
+        - Appends `toPosix(path.relative(resolvedRoot, entry))` to the seed files.
+  - When the file ends with ".py":
+    - If `process.env.PYTEST_PLUGINS` or `volatilePytestOptions(process.env.PYTEST_ADDOPTS ?? "")`, updates the pytest issue to cannot safely track pytest options from PYTEST_ADDOPTS or ….
+    - Calls `file.split("/")`.
+    - While `parts.pop()`:
+      - Walks through each config in `[...PYTEST_CONFIG_FILES, "__init__.py", "conftest.py"]`:
+        - Calls `[...parts, config].join("/")`.
+        - Calls `path.join(resolvedRoot, rel)`.
+        - When `isFileMemo(abs, memo)`:
+          - When `!resolveExactWithinRoot(resolvedRoot, abs, memo)`:
+            - Updates `pytestIssue ??= "cannot safely track external pytest input " + rel + ". Rer…`.
+            - Skips to the next iteration.
+          - Appends the direction to the seed files.
+          - If the pytest issue is missing and the pytest config files (`PYTEST_CONFIG_FILES`) already contains the config and `volatilePytestOptions(pytestSettings(abs, memo)?.addopts ?? "")`, updates the pytest issue to cannot safely track pytest addopts in " + rel + ". Rerun t….
+- Calls `[...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))].sort()`.
+- Calls `JSON.stringify([canonicalSeeds, story.journeyFiles])`.
+- Sets the imported spec parts to an empty list.
+- Walks through each imported spec in the story's imported specs:
+  - Calls `located(resolvedRoot, importedSpec)`.
+  - Appends ``\0IMPORT_SPEC\0${importedSpec}\0${fileDigestMemo(resolvedR…` to the imported spec parts.
+- Calls `importedSpecParts.join("")`.
+- Sets the build tracked files to `( closureFiles: readonly string[], configFiles: readonly string[], emulatorFiles: r…`.
+- Calls `collectImportClosure(resolvedRoot, canonicalSeeds, maxDepth, memo)`.
+- Calls `collectStoryConfigAndLock( resolvedRoot, story, closure.pkgIndices, closure.files, memo…`.
+- Calls `createHash("sha256")`.
 - Calls `hash.update("vibestack-qa-fp-v7\0")`.
 - Calls `hash.update(specSectionHash)`.
 - Calls `hash.update(seedKey)`.
-- If `importedSpecsChunk`, calls `hash.update(importedSpecsChunk)`.
+- If the imported specs chunk exists, calls `hash.update(importedSpecsChunk)`.
 - If `closure.codeChunk`, calls `hash.update(closure.codeChunk)`.
-- If `configChunk`, calls `hash.update(configChunk)`.
-- If `lockDigest`, calls `hash.update(`\0LOCK\0${lockDigest}`)`.
+- If the config chunk exists, calls `hash.update(configChunk)`.
+- If the lock digest exists, calls `hash.update(`\0LOCK\0${lockDigest}`)`.
 - If `emulatorData.chunk`, calls `hash.update(emulatorData.chunk)`.
-- Calls `hash.digest("hex")` (as `fingerprint`).
-- Sets `closureFiles` to `[...closure.files]`.
-- Sets `emulatorFiles` to `[...emulatorData.files]`.
-- Calls `buildTrackedFiles(closureFiles, configFiles, emulatorFiles)` (as `trackedFiles`).
-- Sets `unresolved` to `memo.unresolvedInput && closureFiles.find((file) => memo.unresolvedInput!.has(file))`.
-- Sets `unresolvedInput` to `memo.unresolvedInput!.get(unresolved)` when `unresolved`, otherwise `configIssue ?? pytestIssue`.
+- Calls `hash.digest("hex")`.
+- Sets the closure files to `[...closure.files]`.
+- Sets the emulator files to `[...emulatorData.files]`.
+- Calls `buildTrackedFiles(closureFiles, configFiles, emulatorFiles)`.
+- Sets the unresolved to `memo.unresolvedInput && closureFiles.find((file) => memo.unresolvedInput!.has(file))`.
+- Sets the unresolved input to `memo.unresolvedInput!.get(unresolved)` when the unresolved exists, otherwise `configIssue ?? pytestIssue`.
 - Returns `{ fingerprint, closureFiles, emulatorFiles, trackedFiles, ...(unresolvedInput ? { unresol…`.
 
 *Source: [cache.ts:2054–2180](../../../../../packages/vibestack/src/qa/cache.ts#L2054-L2180)*
@@ -1586,24 +1582,24 @@ Compute a content-addressed SHA-256 fingerprint for a single story over: - QA sc
 
 *Takes `root` (`string`), `specDir` (`string`), and `memo` (`QaFingerprintMemo`); returns `Record<string, string>`.*
 
-- Sets `out` to `{}`.
-- Sets `recordStamp` to `(rel: string) => { const info = statStampMemo(path.join(root, rel), memo); out[rel]…`.
+- Sets the out to an empty object.
+- Sets the record stamp to `(rel: string) => { const info = statStampMemo(path.join(root, rel), memo); out[rel]…`.
 - Calls `recordStamp("package.json")`.
 - Calls `recordStamp("vibestack.json")`.
-- **For each `ownerDir` in `Object.values(loadConfig(root).spec.owners)`:**
-  - **For each `manifestName` in `OWNER_MANIFEST_FILES`:**
+- Walks through each owner directory in `Object.values(loadConfig(root).spec.owners)`:
+  - Walks through each manifest name in the owner manifest files (`OWNER_MANIFEST_FILES`):
     - Calls `recordStamp(`${ownerDir}/${manifestName}`)`.
   - Updates `out[`${ownerDir}/${specDir}`] = fs.existsSync(path.join(root, ownerDir, specDir)) ? "1" : "…`.
-- Calls `path.join(root, specDir)` (as `specRoot`).
-- **If** `fs.existsSync(specRoot)`:
-  - **Tries the following:**
-    - **For each `entry` in `fs.readdirSync(specRoot, { withFileTypes: true })`:**
-      - If `!entry.isDirectory()`, skips to the next iteration.
-      - **For each `base` in `[`apps/${entry.name}`, `packages/${entry.name}`]`:**
-        - Calls `recordStamp(`${base}/package.json`)`.
-        - Updates `out[`${base}/${specDir}`] = fs.existsSync(path.join(root, base, specDir)) ? "1" : "0"`.
-    **On failure:** handles it with ``.
-- Returns `out`.
+- Calls `path.join(root, specDir)`.
+- When `fs.existsSync(specRoot)`:
+  - Tries the following:
+    - Walks through each entry in `fs.readdirSync(specRoot, { withFileTypes: true })`:
+      - When `entry.isDirectory()`:
+        - For each `base` in `[`apps/${entry.name}`, `packages/${entry.name}`]`:
+          - Calls `recordStamp(`${base}/package.json`)`.
+          - Updates `out[`${base}/${specDir}`] = fs.existsSync(path.join(root, base, specDir)) ? "1" : "0"`.
+    On failure: handles it with ``.
+- Returns the out.
 
 *Source: [cache.ts:2182–2209](../../../../../packages/vibestack/src/qa/cache.ts#L2182-L2209)*
 
@@ -1611,46 +1607,46 @@ Compute a content-addressed SHA-256 fingerprint for a single story over: - QA sc
 
 *Takes `root` (`string`) and `memo` (`QaFingerprintMemo`); returns `{ baseStories: QaStorySpecBase[]; specs?: readonly Spec[]; }`.*
 
-- Sets `specDir` to `loadConfig(root).spec.dir`.
-- Calls `specFiles(root).sort()` (as `projectSpecs`).
-- Returns `{ baseStories: [], specs: [] }` if `projectSpecs.length` is missing or false.
-- Calls `collectSpecConfigStamps(root, specDir, memo)` (as `configStamps`).
-- Sets `disk` to `memo.disk`.
-- Sets `cached` to `disk?.index.specIndex`.
-- **If** `cached` and `cached.specDir` is `specDir` and `cached.stories.every((story) => Array.isArray(story.citationHeadings))`:
-  - Calls `Object.keys(configStamps).sort()` (as `configKeys`).
-  - Calls `Object.keys(cached.configStamps).sort()` (as `cachedConfigKeys`).
-  - Sets `configMatch` to `configKeys.length === cachedConfigKeys.length && configKeys.every((k, idx) => k ===…`.
-  - Calls `Object.keys(cached.specStamps).filter((f) => !isStd(f)).sort()` (as `cachedProjectSpecs`).
-  - Sets `specListMatch` to `projectSpecs.length === cachedProjectSpecs.length && projectSpecs.every((f, idx) =>…`.
-  - **If** `configMatch` and `specListMatch`:
-    - Sets `allStampsValid` to `true`.
-    - **For each `[specFile, expectedStamp]` in `Object.entries(cached.specStamps)`:**
-      - Calls `statStampMemo(located(root, specFile), memo)` (as `info`).
-      - **If** `info` is missing or false or `info.settled` is missing or false or `info.stamp` is not `expectedStamp`:
-        - Updates `allStampsValid = false`.
+- Sets the spec directory to `loadConfig(root).spec.dir`.
+- Calls `specFiles(root).sort()`.
+- Returns `{ baseStories: [], specs: [] }` if the project specs' length is missing.
+- Calls `collectSpecConfigStamps(root, specDir, memo)`.
+- Sets the disk to the memo's disk.
+- Sets the cached to `disk?.index.specIndex`.
+- When the cached exists and the cached's spec directory is the spec directory and `cached.stories.every((story) => Array.isArray(story.citationHeadings))`:
+  - Calls `Object.keys(configStamps).sort()`.
+  - Calls `Object.keys(cached.configStamps).sort()`.
+  - Sets the config match to `configKeys.length === cachedConfigKeys.length && configKeys.every((k, idx) => k ===…`.
+  - Calls `Object.keys(cached.specStamps).filter((f) => !isStd(f)).sort()`.
+  - Sets the spec list match to `projectSpecs.length === cachedProjectSpecs.length && projectSpecs.every((f, idx) =>…`.
+  - When the config match exists and the spec list match exists:
+    - Sets the all stamps valid to true.
+    - For each `[specFile, expectedStamp]` in `Object.entries(cached.specStamps)`:
+      - Calls `statStampMemo(located(root, specFile), memo)`.
+      - When the info is missing or the info's settled is missing or the info's stamp is not the expected stamp:
+        - Updates the all stamps valid to false.
         - Exits the loop.
-    - **If** `allStampsValid`:
-      - Sets `baseStories` to `[]`.
-      - **For each `item` in `cached.stories`:**
-        - Saves `item.id` in `memo.specSectionHashes`.
-        - Sets `{ specSectionHash: _hash, ...base }` to `item`.
-        - Appends `base` to `baseStories`.
+    - When the all stamps valid exists:
+      - Sets the base stories to an empty list.
+      - Walks through each item in the cached's stories:
+        - Saves its ID in the memo's spec section hashes.
+        - Sets `{ specSectionHash: _hash, ...base }` to the item.
+        - Appends the base to the base stories.
       - Returns `{ baseStories }`.
-- Calls `readSpecs(root)` (as `specs`).
-- **For each `spec` in `specs`:**
-  - Saves `spec.file` in `memo.specsByFile`.
-- Calls `extractStoriesFromSpecs(root, specs)` (as `baseStories`).
-- Calls `baseStories.map((story) => ({ ...story, specSectionHash: computeSpecSectionHash(story, …` (as `cachedStories`).
-- **If** `disk`:
-  - Sets `specStamps` to `{}`.
-  - **For each `spec` in `specs`:**
-    - Calls `statStampMemo(located(root, spec.file), memo)` (as `info`).
+- Calls `readSpecs(root)`.
+- Walks through each spec in the specs:
+  - Saves its file in the memo's specs by file.
+- Calls `extractStoriesFromSpecs(root, specs)`.
+- Calls `baseStories.map((story) => ({ ...story, specSectionHash: computeSpecSectionHash(story, …`.
+- When the disk exists:
+  - Sets the spec stamps to an empty object.
+  - Walks through each spec in the specs:
+    - Calls `statStampMemo(located(root, spec.file), memo)`.
     - Updates `specStamps[spec.file] = info?.settled ? info.stamp : info ? `unsettled:${info.stamp…`.
-  - **If** `Object.keys(specStamps).length` exceeds `0`:
+  - When `Object.keys(specStamps).length` exceeds 0:
     - Updates `disk.index.specIndex = { specDir, configStamps, specStamps, stories: cachedStories…`.
     - Updates `disk.dirty = true`.
-- Returns `{ baseStories, specs }`.
+- Returns `baseStories` and `specs`.
 
 *Source: [cache.ts:2211–2285](../../../../../packages/vibestack/src/qa/cache.ts#L2211-L2285)*
 
@@ -1658,36 +1654,36 @@ Compute a content-addressed SHA-256 fingerprint for a single story over: - QA sc
 
 *Takes `root` (`string`), `dirs` (`readonly string[]`), and `memo` (`QaFingerprintMemo`); returns `Citation[]`.*
 
-- Sets `specDir` to `loadConfig(root).spec.dir`.
-- Sets `citationsSpecDir` to `"links-v5:" + specDir`.
-- Sets `disk` to `memo.disk`.
-- Sets `rows` to `[]`.
-- **For each `dir` in `dirs`:**
-  - Calls `path.join(root, dir)` (as `absDir`).
-  - If `!fs.existsSync(absDir)`, skips to the next iteration.
-  - **For each `file` in `packageCode(absDir)`:**
-    - Sets `rel` to ``${dir}${file}``.
-    - Calls `path.join(absDir, file)` (as `abs`).
-    - Calls `statStampMemo(abs, memo)` (as `stampInfo`).
-    - If `stampInfo` is missing or false, skips to the next iteration.
-    - Sets `existing` to `ownGet(disk.index.files, rel)` when `disk`, otherwise `undefined`.
-    - **If** `existing` and `existing.settled` and `existing.stamp` is `stampInfo.stamp` and `existing.citationsSpecDir` is `citationsSpecDir` and `existing.citations …`:
-      - Saves `abs` in `memo.fileDigests`.
-      - **For each `item` in `existing.citations`:**
-        - Appends `item` to `rows`.
-      - Skips to the next iteration.
-    - Sets `buf` to `undefined`.
-    - Tries to updates `buf = fs.readFileSync(abs)`; if that fails, skips to the next iteration.
-    - Calls `createHash("sha256").update(buf).digest("hex")` (as `sha256`).
-    - Saves `abs` in `memo.fileDigests`.
-    - Calls `fileCitations(rel, buf.toString("utf8"), specDir)` (as `items`).
-    - **For each `item` in `items`:**
-      - Appends `item` to `rows`.
-    - **If** `disk`:
-      - Sets `next` to `{ ...(existing && existing.stamp === stampInfo.stamp ? existing : {}), stamp: stamp…`.
-      - Updates `disk.index.files[rel] = next`.
-      - Updates `disk.dirty = true`.
-- Returns `rows`.
+- Sets the spec directory to `loadConfig(root).spec.dir`.
+- Sets the citations spec directory to links-v5:" + specDir.
+- Sets the disk to the memo's disk.
+- Sets the rows to an empty list.
+- Walks through each directory in the dirs:
+  - Calls `path.join(root, dir)`.
+  - When `fs.existsSync(absDir)`:
+    - Walks through each file in `packageCode(absDir)`:
+      - Sets the direction to ``${dir}${file}``.
+      - Calls `path.join(absDir, file)`.
+      - Calls `statStampMemo(abs, memo)`.
+      - When the stamp info exists:
+        - Sets the existing to `ownGet(disk.index.files, rel)` when the disk exists, otherwise nothing (`undefined`).
+        - When the existing exists and `existing.settled` and the existing's stamp is the stamp info's stamp and the existing's citations spec directory is the citations spec directory and `existing.citations …`:
+          - Saves the abs in the memo's file digests.
+          - Walks through each item in the existing's citations:
+            - Appends the item to the rows.
+          - Skips to the next iteration.
+        - Sets the buf to nothing (`undefined`).
+        - Tries to updates the buf to `fs.readFileSync(abs)`; if that fails, skips to the next iteration.
+        - Calls `createHash("sha256").update(buf).digest("hex")`.
+        - Saves the abs in the memo's file digests.
+        - Calls `fileCitations(rel, buf.toString("utf8"), specDir)`.
+        - Walks through each item in the items:
+          - Appends the item to the rows.
+        - When the disk exists:
+          - Sets the next to whether `{ ...(existing && existing.stamp` is `stampInfo.stamp ? existing : {}), stamp: stamp…`.
+          - Updates `disk.index.files[rel] = next`.
+          - Updates `disk.dirty = true`.
+- Returns the rows.
 
 *Source: [cache.ts:2287–2342](../../../../../packages/vibestack/src/qa/cache.ts#L2287-L2342)*
 
@@ -1695,7 +1691,7 @@ Compute a content-addressed SHA-256 fingerprint for a single story over: - QA sc
 
 *Takes `root` (`string`); returns `string`.*
 
-Returns the result of `path.join(path.resolve(root), QA_RECEIPTS_FILE)`.
+Delegates to `path.join(path.resolve(root), QA_RECEIPTS_FILE)`.
 
 *Source: [cache.ts:2344–2346](../../../../../packages/vibestack/src/qa/cache.ts#L2344-L2346)*
 
@@ -1703,22 +1699,22 @@ Returns the result of `path.join(path.resolve(root), QA_RECEIPTS_FILE)`.
 
 *Takes `root` (`string`) and `fn` (`() => T`); returns `T`.*
 
-- Calls `path.dirname(receiptsPath(root))` (as `dir`).
-- Calls `path.join(dir, "receipts.lock")` (as `lockFile`).
-- Sets `deadline` to `performance.now() + RECEIPTS_LOCK_TIMEOUT_MS`.
-- Sets `delay` to `10`.
-- **For ; ; :**
+- Calls `path.dirname(receiptsPath(root))`.
+- Calls `path.join(dir, "receipts.lock")`.
+- Sets the deadline to `performance.now() + RECEIPTS_LOCK_TIMEOUT_MS`.
+- Sets the delay to 10.
+- For ; ; :
   - Calls `fs.mkdirSync(dir, { recursive: true })`.
-  - Sets `held` to `undefined`.
-  - Tries to updates `held = tryLock(lockFile)`; if that fails, throws `error` if `!(error instanceof Error && "code" in error && error.code === "ENOENT")`.
-  - **If** `held` is a function:
-    - **Runs with guaranteed cleanup:**
-      - Returns the result of `fn()`.
-      **Always afterwards:** calls `held()`.
-  - Sets `remaining` to `deadline - performance.now()`.
-  - Throws `Error` if `remaining` is at most `0`.
+  - Sets the held to nothing (`undefined`).
+  - Tries to updates the held to `tryLock(lockFile)`; if that fails, throws `error` if `!(error instanceof Error && "code" in error && error.code === "ENOENT")`.
+  - When the held is a function:
+    - Runs with guaranteed cleanup:
+      - Delegates to `fn()`.
+      Always afterwards: calls `held()`.
+  - Sets the remaining to `deadline - performance.now()`.
+  - Throws an error if the remaining is at most 0.
   - Calls `Atomics.wait(LOCK_SLEEP_BUF, 0, 0, Math.min(remaining, delay))`.
-  - Updates `delay = Math.min(200, delay * 2)`.
+  - Updates the delay to `Math.min(200, delay * 2)`.
 
 *Source: [cache.ts:2351–2376](../../../../../packages/vibestack/src/qa/cache.ts#L2351-L2376)*
 
@@ -1726,7 +1722,7 @@ Returns the result of `path.join(path.resolve(root), QA_RECEIPTS_FILE)`.
 
 *Takes `defaultBranch` (`string`); returns `QaReceiptStore`.*
 
-Returns `{ version: QA_SCHEMA_VERSION, defaultBranch, branches: nullProtoRecord<Record<string, QaR…`.
+Returns whether `{ version: QA_SCHEMA_VERSION, defaultBranch, branches: nullProtoRecord<Record<string, QaR…`.
 
 *Source: [cache.ts:2378–2384](../../../../../packages/vibestack/src/qa/cache.ts#L2378-L2384)*
 
@@ -1736,15 +1732,15 @@ Read `.cache/qa/receipts.json`, returning an empty versioned store if absent or 
 
 *Takes `root` (`string`); returns `QaReceiptStore`.*
 
-- Calls `receiptData(root)` (as `raw`).
-- Calls `emptyStore(raw.defaultBranch)` (as `store`).
-- **For each `[branch, entries]` in `Object.entries(raw.branches)`:**
-  - If `entries` is missing or false, skips to the next iteration.
-  - Calls `nullProtoRecord<QaReceipt>()` (as `valid`).
-  - **For each `[id, value]` in `Object.entries(entries)`:**
-    - If `validReceipt(value, branch, id)`, updates `valid[id] = value`.
-  - Updates `store.branches[branch] = valid`.
-- Returns `store`.
+- Calls `receiptData(root)`.
+- Calls `emptyStore(raw.defaultBranch)`.
+- For each `[branch, entries]` in `Object.entries(raw.branches)`:
+  - When the entries exists:
+    - Calls `nullProtoRecord<QaReceipt>()`.
+    - For each `[id, value]` in `Object.entries(entries)`:
+      - If `validReceipt(value, branch, id)`, updates `valid[id] = value`.
+    - Updates `store.branches[branch] = valid`.
+- Returns the store.
 
 *Source: [cache.ts:2387–2399](../../../../../packages/vibestack/src/qa/cache.ts#L2387-L2399)*
 
@@ -1752,7 +1748,7 @@ Read `.cache/qa/receipts.json`, returning an empty versioned store if absent or 
 
 *Takes `value`, `branch` (`string`), and `id` (`string`); returns `boolean`.*
 
-Returns `false` if `value` is missing or false or `value` is not an object or `Array.isArray(value)`, sets `r` to `value`, and returns `r.branch === branch && r.storyId === id && (r.status === "pass" || r.status === "fail") &…`.
+Returns false if the value is missing or the value is not an object or `Array.isArray(value)`, sets the r to the value, and returns whether the r's branch is the branch and the r's story ID is the ID and `(r.status === "pass" || r.status === "fail") &…`.
 
 *Source: [cache.ts:2401–2412](../../../../../packages/vibestack/src/qa/cache.ts#L2401-L2412)*
 
@@ -1760,18 +1756,18 @@ Returns `false` if `value` is missing or false or `value` is not an object or `A
 
 *Takes `root` (`string`); returns `Omit<QaReceiptStore, "branches"> & { branches: Record<string, Record<string, unknown> | null>; }`.*
 
-- Calls `getDefaultBranch(root)` — Detect the repository's default branch (`origin/HEAD`, `main`, `develop`, or `master`), falling back to `"main"`. (as `defaultBranch`).
-- Calls `receiptsPath(root)` (as `file`).
-- If `!fs.existsSync(file)`, returns the result of `emptyStore(defaultBranch)`.
-- **Tries the following:**
-  - Calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `parsed`).
-  - If `parsed?.version` is not `QA_SCHEMA_VERSION` or `parsed.branches` is missing or false or `parsed.branches` is not an object or `Array.isArray(parsed.branches)`, returns the result of `emptyStore(defaultBranch)`.
-  - Calls `nullProtoRecord<Record<string, unknown> | null>()` (as `branches`).
-  - **For each `[name, entries]` in `Object.entries(parsed.branches)`:**
+- Calls `getDefaultBranch(root)` (Detect the repository's default branch (`origin/HEAD`, `main`, `develop`, or `master`), falling back to `"main"`.).
+- Calls `receiptsPath(root)`.
+- If `!fs.existsSync(file)`, delegates to `emptyStore(defaultBranch)`.
+- Tries the following:
+  - Calls `JSON.parse(fs.readFileSync(file, "utf8"))`.
+  - If the parsed's version is not the qa schema version (`QA_SCHEMA_VERSION`) or the parsed's branches is missing or the parsed's branches is not an object or `Array.isArray(parsed.branches)`, delegates to `emptyStore(defaultBranch)`.
+  - Calls `nullProtoRecord<Record<string, unknown> | null>()`.
+  - For each `[name, entries]` in `Object.entries(parsed.branches)`:
     - Updates `branches[name] = entries && typeof entries === "object" && !Array.isArray(en…`.
   - Returns `{ version: QA_SCHEMA_VERSION, defaultBranch, branches }`.
-  **On failure:**
-    - Returns the result of `emptyStore(defaultBranch)`.
+  On failure:
+    - Delegates to `emptyStore(defaultBranch)`.
 
 *Source: [cache.ts:2414–2431](../../../../../packages/vibestack/src/qa/cache.ts#L2414-L2431)*
 
@@ -1779,22 +1775,21 @@ Returns `false` if `value` is missing or false or `value` is not an object or `A
 
 *Takes `root` (`string`) and optional `branch` (`string`); returns `{ assess: (story: QaStory, fingerprint: string, changed?: string[], unresolvedInput?: string) => Pick<QaPlanEntry, "status" | "reason" | "receipt">; defaultBranch: string; }`.*
 
-- Calls `receiptData(root)` (as `{ branches, defaultBranch }`).
-- Calls `ownGet(branches, branch)` (as `exact`).
+- Calls `receiptData(root)`.
+- Calls `ownGet(branches, branch)`.
 - Helper **`assess(story, fingerprint, changed, unresolvedInput)`:**
-  - Sets `source` to `branch` when `exact` is null or `exact` and `Object.hasOwn(exact, story.id)`, otherwise `defaultBranch`.
-  - Calls `ownGet(branches, source)` (as `entries`).
-  - Sets `value` to `null` when `entries` is null, otherwise `ownGet(entries, story.id)`.
-  - Sets `receipt` to `value` when `validReceipt(value, source, story.id)`, otherwise `undefined`.
-  - Returns `{ receipt, status: "uncovered", reason: "no active test linked to this story. Exercise th…` if `story.coverage` is "uncovered".
-  - Returns `{ status: "new", reason: value !== undefined ? "invalid QA receipt. Rerun the linked test…` if `receipt` is missing or false.
-  - Returns `{ receipt, status: "failed", reason: "last receipt failed on " + receipt.branch }` if `receipt.status` is "fail".
+  - Sets the source to the branch when the exact is not set or the exact exists and `Object.hasOwn(exact, story.id)`, otherwise the default branch.
+  - Calls `ownGet(branches, source)`.
+  - Sets the value to nothing (`null`) when the entries is not set, otherwise `ownGet(entries, story.id)`.
+  - Sets the receipt to the value when `validReceipt(value, source, story.id)`, otherwise nothing (`undefined`).
+  - Returns `{ receipt, status: "uncovered", reason: "no active test linked to this story. Exercise th…` if the story's coverage is "uncovered".
+  - Returns whether `{ status: "new", reason: value` is not `undefined ? "invalid QA receipt. Rerun the linked test…` if the receipt is missing.
+  - Returns `{ receipt, status: "failed", reason: "last receipt failed on " + receipt.branch }` if the receipt's status is "fail".
   - Returns `{ receipt, status: "stale", reason: "manual QA recorded. Run the linked tests to earn an …` if `receipt.manual`.
-  - Returns `{ receipt, status: "stale", reason: unresolvedInput }` if `unresolvedInput`.
-  - Returns `{ receipt, status: "stale", reason: "recorded tests differ from the tests linked to the s…` if `receipt.testFiles` and `receipt.testFiles.length` is not `story.testFiles.length` or `receipt.testFiles.some((f, i) => f !== story.testFiles[i])`.
-  - Returns `{ receipt, status: "stale", reason: changed.length ? "fingerprint changed (" + changed.sl…` if `receipt.fingerprint` is not `fingerprint`.
-  - Returns `{ receipt, status: "cached", reason: "fingerprint matches cached passing receipt" + (rece…`.
-- Returns `{ assess, defaultBranch }`.
+  - Returns `{ receipt, status: "stale", reason: unresolvedInput }` if the unresolved input exists.
+  - Returns `{ receipt, status: "stale", reason: "recorded tests differ from the tests linked to the s…` if `receipt.testFiles` and the receipt's test files length is not the story's test files length or `receipt.testFiles.some((f, i) => f !== story.testFiles[i])`.
+  - Returns `{ receipt, status: "stale", reason: changed.length ? "fingerprint changed (" + changed.sl…` when the receipt's fingerprint is not the fingerprint, otherwise returns `{ receipt, status: "cached", reason: "fingerprint matches cached passing receipt" + (rece…`.
+- Returns `assess` and `defaultBranch`.
 
 *Source: [cache.ts:2433–2459](../../../../../packages/vibestack/src/qa/cache.ts#L2433-L2459)*
 
@@ -1804,7 +1799,7 @@ Batch-record one or more story QA pass/fail receipts with a single read + single
 
 *Takes `root` (`string`) and `inputs` (`readonly RecordQaReceiptInput[]`); returns `QaReceipt[]`.*
 
-Returns `[]` if `inputs` is empty, calls `path.resolve(root)` (as `resolvedRoot`), sets `defaultCurrentBranch` to `getCurrentBranch(resolvedRoot)` when `inputs.some((item) => !item.branch?.trim())`, otherwise `""`, and returns the result of `withReceiptsLock(resolvedRoot, () => { const store = receiptData(resolvedRoot); const r…`.
+Returns an empty list if the inputs is empty, calls `path.resolve(root)`, sets the default current branch to `getCurrentBranch(resolvedRoot)` when `inputs.some((item) => !item.branch?.trim())`, otherwise "", and delegates to `withReceiptsLock(resolvedRoot, () => { const store = receiptData(resolvedRoot); const r…`.
 
 *Source: [cache.ts:2462–2500](../../../../../packages/vibestack/src/qa/cache.ts#L2462-L2500)*
 
@@ -1824,9 +1819,9 @@ Remove `.cache/qa/` (receipts, disk index, and evidence bundles).
 
 *Takes `root` (`string`); returns `{ removed: boolean; path: string; }`.*
 
-- Calls `path.join(path.resolve(root), QA_CACHE_DIR)` (as `cacheDir`).
+- Calls `path.join(path.resolve(root), QA_CACHE_DIR)`.
 - Returns `{ removed: false, path: cacheDir }` if `!fs.existsSync(cacheDir)`.
-- Sets `retired` to ``${cacheDir}.${randomUUID()}``.
+- Sets the retired to ``${cacheDir}.${randomUUID()}``.
 - Calls `withReceiptsLock(root, () => fs.renameSync(cacheDir, retired))`.
 - Calls `fs.rmSync(retired, { recursive: true, force: true })`.
 - Returns `{ removed: true, path: cacheDir }`.
@@ -1839,43 +1834,43 @@ Plan which stories are cached, stale, failed, new, or uncovered, and select the 
 
 *Takes `root` (`string`) and optional `options` (`QaPlanOptions`); returns `QaPlan`.*
 
-- Calls `fs.realpathSync(path.resolve(root))` (as `resolvedRoot`).
-- Sets `branch` to `options.branch?.trim() || getCurrentBranch(resolvedRoot)`.
-- Calls `qaEvidence(resolvedRoot, branch)` (as `{ assess, defaultBranch }`).
-- Calls `createQaFingerprintMemo(undefined, resolvedRoot)` — Create a fresh per-call memoization context for fingerprinting many stories against one snapshot. (as `memo`).
+- Calls `fs.realpathSync(path.resolve(root))`.
+- Sets the branch to whether `options.branch?.trim()` or `getCurrentBranch(resolvedRoot)`.
+- Calls `qaEvidence(resolvedRoot, branch)`.
+- Calls `createQaFingerprintMemo(undefined, resolvedRoot)` (Create a fresh per-call memoization context for fingerprinting many stories against one snapshot.).
 - Updates `memo.disk = readDiskIndex(resolvedRoot)`.
-- Calls `loadSpecStoriesCached(resolvedRoot, memo)` (as `{ baseStories, specs }`).
-- Calls `discoverCodeDirs(resolvedRoot)` (as `dirs`).
+- Calls `loadSpecStoriesCached(resolvedRoot, memo)`.
+- Calls `discoverCodeDirs(resolvedRoot)`.
 - Updates `memo.codeDirs = dirs`.
-- Sets `citationRows` to `scanCitationsCached(resolvedRoot, dirs, memo)` when `baseStories.length`, otherwise `[]`.
-- Calls `attachCitationsToStories(baseStories, citationRows, dirs, resolvedRoot)` (as `allStories`).
-- Sets `matchedIds` to `options.story?.trim() ? new Set(findStories(allStories, options.story).map((s) => s…`.
-- Calls `Boolean(options.all)` (as `modeAll`).
-- Sets `changedOnly` to `options.changed ?? (!modeAll && !matchedIds)`.
-- Sets `explicitBase` to `options.base?.trim() || undefined`.
-- Sets `ciBase` to `!explicitBase && changedOnly && process.env.GITHUB_BASE_REF?.trim() ? `origin/${pro…`.
-- Calls `collectChangedFiles( resolvedRoot, explicitBase ?? ciBase, { autoDetected: !explicitBas…` (as `{ files: changedFiles, warning: baseWar…`).
-- Sets `warnings` to `[baseWarning]` when `baseWarning`, otherwise `[]`.
-- Sets `changedSet` to `new Set(changedFiles)`.
-- Sets `needAllTracked` to `changedFiles.length > 0`.
-- Sets `allTrackedFiles` to `new Set<string>()`.
-- Sets `entries` to `[]`.
-- **For each `story` in `allStories`:**
-  - If `matchedIds` and `matchedIds` does not contain `story.id` and `needAllTracked` is missing or false, skips to the next iteration.
-  - Calls `computeStoryFingerprint(resolvedRoot, story, { maxImportDepth: options.maxImportDepth, …` — Compute a content-addressed SHA-256 fingerprint for a single story over: - QA schema version, - Story prose, rules under the story, rule dependencies in shared domain/imported specs, and imported spec files, - Citing `src/`, `test/`, and `qa/` files plus their local & workspace imports, - Owning `package.json`, `tsconfig.json`, `vitest.config.*`, and lockfile slice digest, - `emulators/manifest.json` and its referenced emulator files (if present). (as `fp`).
-  - **If** `needAllTracked`:
-    - **For each `file` in `fp.trackedFiles`:**
-      - Calls `allTrackedFiles.add(file)`.
-  - If `matchedIds` and `matchedIds` does not contain `story.id`, skips to the next iteration.
-  - Calls `fp.trackedFiles.filter((file) => changedSet.has(file))` (as `touchedChangedFiles`).
-  - Calls `assess(story, fp.fingerprint, touchedChangedFiles, fp.unresolvedInput)` (as `{ receipt, status, reason }`).
-  - Sets `selected` to `changedOnly ? (status === "uncovered" && story.testFiles.length > 0) || (Boolean(op…`.
-  - Appends `{ story, status, selected, fingerprint: fp.fingerprint, clo…` to `entries`.
+- Sets the citation rows to `scanCitationsCached(resolvedRoot, dirs, memo)` when `baseStories.length`, otherwise an empty list.
+- Calls `attachCitationsToStories(baseStories, citationRows, dirs, resolvedRoot)`.
+- Sets the matched IDs to `options.story?.trim() ? new Set(findStories(allStories, options.story).map((s) => s…`.
+- Calls `Boolean(options.all)`.
+- Sets the changed only to whether `options.changed ?? (!modeAll && !matchedIds)`.
+- Sets the explicit base to whether `options.base?.trim()` or undefined exists.
+- Sets the ci base to whether the explicit base is missing and the changed only exists and `process.env.GITHUB_BASE_REF?.trim() ? `origin/${pro…`.
+- Calls `collectChangedFiles( resolvedRoot, explicitBase ?? ciBase, { autoDetected: !explicitBas…`.
+- Sets the warnings to `[baseWarning]` when the base warning exists, otherwise an empty list.
+- Sets the changed set to `new Set(changedFiles)`.
+- Sets the need all tracked to whether the changed files is non-empty.
+- Sets the all tracked files to whether `new Set<string>()`.
+- Sets the entries to an empty list.
+- Walks through each story in the all stories:
+  - When `!(matchedIds && !matchedIds.has(story.id) && !needAllTracked)`:
+    - Calls `computeStoryFingerprint(resolvedRoot, story, { maxImportDepth: options.maxImportDepth, …` (Compute a content-addressed SHA-256 fingerprint for a single story over: - QA schema version, - Story prose, rules under the story, rule dependencies in shared domain/imported specs, and imported spec files, - Citing `src/`, `test/`, and `qa/` files plus their local & workspace imports, - Owning `package.json`, `tsconfig.json`, `vitest.config.*`, and lockfile slice digest, - `emulators/manifest.json` and its referenced emulator files (if present).).
+    - When the need all tracked exists:
+      - Walks through each file in the fp's tracked files:
+        - Adds the file to the all tracked files.
+    - When `!(matchedIds && !matchedIds.has(story.id))`:
+      - Calls `fp.trackedFiles.filter((file) => changedSet.has(file))`.
+      - Calls `assess(story, fp.fingerprint, touchedChangedFiles, fp.unresolvedInput)`.
+      - Sets the selected to whether `changedOnly ? (status === "uncovered" && story.testFiles.length > 0)` or `(Boolean(op…`.
+      - Appends `{ story, status, selected, fingerprint: fp.fingerprint, clo…` to the entries.
 - If `memo.disk`, calls `writeDiskIndex(resolvedRoot, memo.disk)`.
-- Calls `changedFiles.filter( (file) => !allTrackedFiles.has(file) && !IGNORED_UNMAPPED.test(fil…` (as `unmappedChangedFiles`).
-- Calls `entries.filter((entry) => entry.selected)` (as `selectedStories`).
-- Calls `[...new Set(selectedStories.flatMap((entry) => entry.story.testFiles))].sort()` (as `selectedTestFiles`).
-- Sets `summary` to `{ total: entries.length, cached: entries.filter((e) => e.status === "cached").lengt…`.
+- Calls `changedFiles.filter( (file) => !allTrackedFiles.has(file) && !IGNORED_UNMAPPED.test(fil…`.
+- Calls `entries.filter((entry) => entry.selected)`.
+- Calls `[...new Set(selectedStories.flatMap((entry) => entry.story.testFiles))].sort()`.
+- Sets the summary to `{ total: entries.length, cached: entries.filter((e) => e.status === "cached").lengt…`.
 - Returns `{ root: resolvedRoot, branch, defaultBranch, changedFiles, unmappedChangedFiles, warnings…`.
 
 *Source: [cache.ts:2521–2630](../../../../../packages/vibestack/src/qa/cache.ts#L2521-L2630)*

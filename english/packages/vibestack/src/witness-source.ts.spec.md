@@ -14,10 +14,10 @@
 
 *Returns `ParserRuntime`.*
 
-- **If** `cachedRuntime` is missing or false:
-  - Calls `createRequire(import.meta.resolve("@informalsystems/quint/package.json"))` (as `quintRequire`).
-  - Updates `cachedRuntime = quintRequire("antlr4ts") as ParserRuntime`.
-- Returns `cachedRuntime`.
+- When the cached runtime is missing:
+  - Calls `createRequire(import.meta.resolve("@informalsystems/quint/package.json"))`.
+  - Updates the cached runtime to `quintRequire("antlr4ts") as ParserRuntime`.
+- Returns the cached runtime.
 
 *Source: [witness-source.ts:23–29](../../../../packages/vibestack/src/witness-source.ts#L23-L29)*
 
@@ -25,52 +25,51 @@
 
 *Accepts props `source` (`string`), `module` (`string`), and `guides` (`readonly string[]`); returns `string | undefined`.*
 
-- Sets `wanted` to `new Set(guides)`.
-- Returns if `wanted.size` is missing or false or `wanted.size` is not `guides.length` or `guides.some((name) => !/^\w+$/.test(name))`.
-- Calls `parserRuntime()` (as `{ CharStreams, CommonTokenStream }`).
-- Sets `recovered` to `false`.
-- Sets `errors` to `{ syntaxError() { recovered = true; } }`.
-- Sets `lexer` to `new QuintLexer(CharStreams.fromString(source))`.
+- Sets the wanted to `new Set(guides)`.
+- Returns if the wanted's size is missing or the wanted's size is not the guides' length or `guides.some((name) => !/^\w+$/.test(name))`.
+- Calls `parserRuntime()`.
+- Sets the recovered to false.
+- Sets the errors to `{ syntaxError() { recovered = true; } }`.
+- Sets the lexer to `new QuintLexer(CharStreams.fromString(source))`.
 - Calls `lexer.removeErrorListeners()`.
 - Calls `lexer.addErrorListener(errors)`.
-- Sets `tokens` to `new CommonTokenStream(lexer)`.
-- Sets `parser` to `new QuintParser(tokens)`.
+- Sets the tokens to `new CommonTokenStream(lexer)`.
+- Sets the parser to `new QuintParser(tokens)`.
 - Calls `parser.removeErrorListeners()`.
 - Calls `parser.addErrorListener(errors)`.
-- Calls `parser.modules().module()` (as `modules`).
+- Calls `parser.modules().module()`.
 - Calls `tokens.fill()`.
-- Sets `own` to `modules[0]`.
-- Returns if `recovered` or `modules.length` is not `1` or `own` is missing or false or `own.qualId().text` is not `module`.
-- Sets `offset` to `0`.
-- Sets `utf16` to `[offset]`.
-- **For each `character` in `source`:**
-  - Appends `offset += character.length` to `utf16`.
-- Sets `spans` to `[]`.
-- Sets `found` to `new Set<string>()`.
-- **For each `documented` in `own.documentedDeclaration()`:**
-  - Calls `documented.declaration()` (as `declaration`).
-  - If `!(declaration instanceof OperContext)`, skips to the next iteration.
-  - Calls `declaration.operDef()` (as `op`).
-  - If `!(op instanceof AnnotatedOperDefContext || op instanceof DeprecatedOperDefContext)`, skips to the next iteration.
-  - Sets `name` to `op.normalCallName().text`.
-  - If `wanted` does not contain `name`, skips to the next iteration.
-  - Returns if `documented.DOCCOMMENT().length` or `found` already contains `name` or `op.qualifier().text` is not "pureval" or `!op.expr()` or `op.stop` is missing or false.
-  - Sets `begin` to `utf16[declaration.start.startIndex]`.
-  - Sets `end` to `utf16[op.stop.stopIndex + 1]`.
-  - Returns if `begin` is missing or `end` is missing or `end` is at most `begin` or `(spans.at(-1)?.end ?? 0)` exceeds `begin`.
-  - Calls `found.add(name)`.
-  - Appends `{ begin, end, firstToken: declaration.start.tokenIndex, las…` to `spans`.
-- Returns if `found.size` is not `wanted.size`.
-- Sets `mentionsGuide` to `new RegExp(`\\b(?:${guides.join("|")})\\b`)`.
-- Sets `ignored` to `new Set([QuintLexer.STRING, QuintLexer.DOCCOMMENT, QuintLexer.LINE_COMMENT, QuintLe…`.
-- **For each `token` in `tokens.getTokens()`:**
-  - If `ignored` already contains `token.type` or `token.text` is missing or false or `!mentionsGuide.test(token.text)`, skips to the next iteration.
-  - Returns if `!spans.some(({ firstToken, lastToken }) => token.tokenIndex >= firstToken && token.tokenIndex <= lastToken)`.
-- Sets `cursor` to `0`.
-- Sets `projected` to `""`.
-- **For each `{ begin, end }` in `spans`:**
+- Sets the own to the first item in the modules.
+- Returns if the recovered exists or the modules' length is not 1 or the own is missing or `own.qualId().text` is not the module.
+- Sets the offset to 0.
+- Sets the utf16 to `[offset]`.
+- Walks through each character in the source:
+  - Appends `offset += character.length` to the utf16.
+- Sets the spans to an empty list.
+- Sets the found to whether `new Set<string>()`.
+- Walks through each documented in `own.documentedDeclaration()`:
+  - Calls `documented.declaration()`.
+  - When `declaration instanceof OperContext`:
+    - Calls `declaration.operDef()`.
+    - When `op instanceof AnnotatedOperDefContext` or `op instanceof DeprecatedOperDefContext`:
+      - Sets the name to `op.normalCallName().text`.
+      - When the wanted already contains the name:
+        - Returns if `documented.DOCCOMMENT().length` or the found already contains the name or `op.qualifier().text` is not "pureval" or `!op.expr()` or the op's stop is missing.
+        - Sets the begin to `utf16[declaration.start.startIndex]`.
+        - Sets the end to `utf16[op.stop.stopIndex + 1]`.
+        - Returns if the begin is missing or the end is missing or the end is at most the begin or `(spans.at(-1)?.end ?? 0)` exceeds the begin.
+        - Adds the name to the found.
+        - Appends `{ begin, end, firstToken: declaration.start.tokenIndex, las…` to the spans.
+- Returns if the found's size is not the wanted's size.
+- Sets the mentions guide to `new RegExp(`\\b(?:${guides.join("|")})\\b`)`.
+- Sets the ignored to `new Set([QuintLexer.STRING, QuintLexer.DOCCOMMENT, QuintLexer.LINE_COMMENT, QuintLe…`.
+- Walks through each token in `tokens.getTokens()`:
+  - If `!(ignored.has(token.type) || !token.text || !mentionsGuide.test(token.text))`, returns if `!spans.some(({ firstToken, lastToken }) => token.tokenIndex >= firstToken && token.tokenIndex <= lastToken)`.
+- Sets the cursor to 0.
+- Sets the projected to "".
+- For each `{ begin, end }` in `spans`:
   - Updates `projected += source.slice(cursor, begin) + source.slice(begin, end).repl…`.
-  - Updates `cursor = end`.
+  - Updates the cursor to the end.
 - Returns `projected + source.slice(cursor)`.
 
 *Source: [witness-source.ts:31–84](../../../../packages/vibestack/src/witness-source.ts#L31-L84)*

@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<CheckboxProps>`.*
 
-Sets `meta` to `{ args: { "aria-label": "Mark milk done" }, }`.
+Sets the metadata to `{ args: { "aria-label": "Mark milk done" }, }`.
 
 *Source: [Checkbox.meta.tsx:4–6](../../../../../../examples/fullstack/src/web/components/Checkbox.meta.tsx#L4-L6)*

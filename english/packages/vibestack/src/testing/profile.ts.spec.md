@@ -12,7 +12,7 @@
 
 *Returns `Readonly<{ normal: Readonly<{ runs: 1000; seed: 1; explore: 60; }>; nightly: Readonly<{ runs: 20000; seed: 2; explore: 300; }>; }>`.*
 
-Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60 }), nightly: …` (as `profiles`).
+Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60 }), nightly: …`.
 
 *Source: [profile.ts:4–7](../../../../../packages/vibestack/src/testing/profile.ts#L4-L7)*
 
@@ -20,6 +20,6 @@ Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60
 
 *Takes optional `name` (`TestProfile`); returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.*
 
-Returns `profiles[name]`.
+Returns the entry for the name in profiles.
 
 *Source: [profile.ts:9](../../../../../packages/vibestack/src/testing/profile.ts#L9)*

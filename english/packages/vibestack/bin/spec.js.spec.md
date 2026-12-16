@@ -6,7 +6,7 @@
 
 ### `compiled`
 
-Calls `module.enableCompileCache?.()` (as `compiled`).
+Calls `module.enableCompileCache?.()`.
 
 *Source: [spec.js:7](../../../../packages/vibestack/bin/spec.js#L7)*
 
@@ -18,7 +18,7 @@ Reads `if (compiled?.directory) process.env.NODE_COMPILE_CACHE ??= compiled.dire
 
 ### `dist`
 
-Calls `path.resolve(import.meta.dirname, "../dist/spec.js")` (as `dist`).
+Calls `path.resolve(import.meta.dirname, "../dist/spec.js")`.
 
 *Source: [spec.js:9](../../../../packages/vibestack/bin/spec.js#L9)*
 

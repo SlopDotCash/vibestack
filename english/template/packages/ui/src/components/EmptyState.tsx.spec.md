@@ -14,6 +14,6 @@ Stands where a list or view has nothing to show yet.
 
 *Accepts props `title`, `icon`, `className`, `children`, and `props`.*
 
-Renders a `<div>` view, with conditional content.
+Renders a layout, with conditional content.
 
 *Source: [EmptyState.tsx:14–22](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L14-L22)*

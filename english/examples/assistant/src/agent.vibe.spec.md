@@ -17,16 +17,16 @@
 
 spec/assistant.md, "Story: Deliver promised effects after a restart"
 
-- Gets the `Machine` service (as `machine`).
-- Gets the `World` service (as `world`).
-- **For true:**
-  - Runs `machine.get()` (as `state`).
-  - Sets `first` to `state.pending[0]`.
-  - Returns if `first` is missing.
-  - If `first.tag` is not "Said", updates `state = ( (yield* $run($try(machine.send({ type: "load", page: try …`.
-  - Sets `carried` to `state.pending[0]`.
-  - Returns if `carried` is missing.
-  - Sets `delivery` to `state.delivered + 1`.
+- Obtains the `Machine` service.
+- Obtains the `World` service.
+- While true exists:
+  - Runs `machine.get()`.
+  - Sets the first to `state.pending[0]`.
+  - Returns if the first is missing.
+  - If the first's tag is not "Said", updates the state to `( (yield* $run($try(machine.send({ type: "load", page: try …`.
+  - Sets the carried to `state.pending[0]`.
+  - Returns if the carried is missing.
+  - Sets the delivery to `state.delivered + 1`.
   - Returns if `!canAcknowledge(state, delivery, "World")`.
   - Runs `world.perform(delivery, carried)`.
   - Tries to call `machine.send({ type: "acknowledge", delivery }, sentBy("World"))`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
@@ -37,10 +37,10 @@ spec/assistant.md, "Story: Deliver promised effects after a restart"
 
 Offers the rules the page showing now and, for a request still waiting, the biller's answer.
 
-- Gets the `Machine` service (as `machine`).
-- Gets the `World` service (as `world`).
-- Sets `loaded` to `( (yield* $run($try(machine.send({ type: "load", page: try world.page() }, sentBy("…`.
-- Returns `loaded` if `loaded.waiting` is missing or false.
+- Obtains the `Machine` service.
+- Obtains the `World` service.
+- Sets the loaded to `( (yield* $run($try(machine.send({ type: "load", page: try world.page() }, sentBy("…`.
+- Returns the loaded if the loaded's waiting is missing.
 - Tries to returns `( (yield* $run($try(machine.receive({ type: "reply", request: loaded.request, amount: try…`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
 
 *Source: [agent.vibe:61–70](../../../../examples/assistant/src/agent.vibe#L61-L70)*
@@ -61,18 +61,18 @@ What the person said, then the agent's actions until the turn ends or asks the p
 
 *Takes `said` (`Said`); returns `Turn`.*
 
-- Gets the `Machine` service (as `machine`).
-- Gets the `Model` service (as `model`).
-- Sets `refused` to `[]`.
+- Obtains the `Machine` service.
+- Obtains the `Model` service.
+- Sets the refused to an empty list.
 - Runs `deliver()`.
 - Runs `observe()`.
 - Runs `machine.send({ type: said }, sentBy("Person"))`.
 - Runs `deliver()`.
-- Runs `machine.get()` (as `state`).
-- **For state.phase === "Planning":**
-  - Updates `state = (yield* $run($catch((()=> { return $gen(function* () { retu…`.
+- Runs `machine.get()`.
+- While the state's phase is "Planning":
+  - Updates the state to `(yield* $run($catch((()=> { return $gen(function* () { retu…`.
   - Runs `deliver()`.
-  - Updates `state = try observe()`.
-- Returns `{ state, refused }`.
+  - Updates the state to `try observe()`.
+- Returns `state` and `refused`.
 
 *Source: [agent.vibe:81–108](../../../../examples/assistant/src/agent.vibe#L81-L108)*

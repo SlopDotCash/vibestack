@@ -14,10 +14,10 @@ A bar for work whose length is known. Name it with `aria-label`.
 
 *Accepts props `value`, optional `max`, `className`, and `props`.*
 
-- Sets `validMax` to `Number.isFinite(max) && max > 0`.
-- Sets `safeMax` to `max` when `validMax`, otherwise `100`.
-- Sets `done` to `null` when `value` is null or `value` is not finite, otherwise `validMax ? Math.min(Math.max(valu…`.
-- Sets `ratio` to `0` when `done` is null or `validMax` is missing or false, otherwise `done / max`.
-- Renders a `<ProgressPrimitive.Root>` component, composed of `<ProgressPrimitive.Indicator>`.
+- Sets the valid maximum to whether the maximum is a valid number and the maximum exceeds 0.
+- Sets the safe maximum to the maximum when the valid maximum exists, otherwise 100.
+- Sets the done to nothing (`null`) when the value is not set or the value is not a valid number, otherwise `validMax ? Math.min(Math.max(valu…`.
+- Sets the ratio to 0 when the done is not set or the valid maximum is missing, otherwise `done / max`.
+- Renders a `ProgressPrimitive.Root` component, composed of `ProgressPrimitive.Indicator`.
 
 *Source: [Progress.tsx:13–27](../../../../../../template/packages/ui/src/components/Progress.tsx#L13-L27)*

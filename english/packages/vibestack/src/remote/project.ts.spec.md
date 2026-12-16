@@ -17,7 +17,7 @@
 
 *Returns `{ readonly memoryGb: 6; readonly cpus: 4; readonly include: readonly ["**/.env", "**/.env.*", "**/.dev.vars", "**/.dev.vars.*"]; readonly outputs: readonly ["gen/**", "**/gen/**"]…`.*
 
-Sets `DEFAULTS` to `{ memoryGb: 6, cpus: 4, include: ["**/.env", "**/.env.*", "**/.dev.vars", "**/.dev.…`.
+Sets the defaults (`DEFAULTS`) to `{ memoryGb: 6, cpus: 4, include: ["**/.env", "**/.env.*", "**/.dev.vars", "**/.dev.…`.
 
 *Source: [project.ts:80–93](../../../../../packages/vibestack/src/remote/project.ts#L80-L93)*
 
@@ -27,7 +27,7 @@ The box's Node unless the project names one: exact, so every box of a repository
 
 *Returns `"26.13.1"`.*
 
-Sets `BOX_NODE` to `"26.13.1"`.
+Sets the box node (`BOX_NODE`) to "26.13.1".
 
 *Source: [project.ts:96](../../../../../packages/vibestack/src/remote/project.ts#L96)*
 
@@ -35,7 +35,7 @@ Sets `BOX_NODE` to `"26.13.1"`.
 
 *Takes `value`; returns `boolean`.*
 
-Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
+Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
 
 *Source: [project.ts:102](../../../../../packages/vibestack/src/remote/project.ts#L102)*
 
@@ -45,7 +45,7 @@ The keys of `remote` in vibestack.json.
 
 *Returns `Set<string>`.*
 
-Sets `KEYS` to `new Set(["memoryGb", "cpus", "commands", "include", "outputs", "lazyOutputs", "env"…`.
+Sets the keys (`KEYS`) to `new Set(["memoryGb", "cpus", "commands", "include", "outputs", "lazyOutputs", "env"…`.
 
 *Source: [project.ts:104](../../../../../packages/vibestack/src/remote/project.ts#L104)*
 
@@ -55,7 +55,7 @@ The numbers a project sets, for every command or for one, and the most each may 
 
 *Returns `{ readonly memoryGb: 4096; readonly cpus: 512; readonly timeoutMinutes: number; readonly stallMinutes: number; }`.*
 
-Sets `LIMITS` to `{ memoryGb: 4096, cpus: 512, timeoutMinutes: 7 * 24 * 60, stallMinutes: 7 * 24 * 60…`.
+Sets the limits (`LIMITS`) to `{ memoryGb: 4096, cpus: 512, timeoutMinutes: 7 * 24 * 60, stallMinutes: 7 * 24 * 60…`.
 
 *Source: [project.ts:106](../../../../../packages/vibestack/src/remote/project.ts#L106)*
 
@@ -63,7 +63,7 @@ Sets `LIMITS` to `{ memoryGb: 4096, cpus: 512, timeoutMinutes: 7 * 24 * 60, stal
 
 *Takes `key` (`string`); returns `boolean`.*
 
-Returns the result of `Object.hasOwn(LIMITS, key)`.
+Delegates to `Object.hasOwn(LIMITS, key)`.
 
 *Source: [project.ts:107](../../../../../packages/vibestack/src/remote/project.ts#L107)*
 
@@ -71,7 +71,7 @@ Returns the result of `Object.hasOwn(LIMITS, key)`.
 
 *Takes `value`, `field` (`string`), `source` (`string`), and `max` (`number`); returns `number`.*
 
-Throws `Error` if `value` is not a number or `value` is not finite or `value` is at most `0` or `value` exceeds `max`, then returns `value`.
+Throws an error (`${source}.${field} must be a number between 0 and ${max}`) if the value is not a number or the value is not a valid number or the value is at most 0 or the value exceeds the maximum, then returns the value.
 
 *Source: [project.ts:111–114](../../../../../packages/vibestack/src/remote/project.ts#L111-L114)*
 
@@ -79,7 +79,7 @@ Throws `Error` if `value` is not a number or `value` is not finite or `value` is
 
 *Takes `value`, `field` (`string`), `source` (`string`), and optional `check` (`(item: string) => boolean`); returns `string[]`.*
 
-Throws `Error` if `!Array.isArray(value)` or `!value.every((item) => typeof item === "string" && item.length > 0 && (!check || check(item)))`, then returns `value`.
+Throws an error if `!Array.isArray(value)` or `!value.every((item) => typeof item === "string" && item.length > 0 && (!check || check(item)))`, then returns the value.
 
 *Source: [project.ts:116–121](../../../../../packages/vibestack/src/remote/project.ts#L116-L121)*
 
@@ -87,7 +87,7 @@ Throws `Error` if `!Array.isArray(value)` or `!value.every((item) => typeof item
 
 *Takes `item` (`string`); returns `boolean`.*
 
-Returns `!item.startsWith("/") && !item.split("/").includes("..")`.
+Returns whether the item does not start with "/" and `!item.split("/").includes("..")`.
 
 *Source: [project.ts:123](../../../../../packages/vibestack/src/remote/project.ts#L123)*
 
@@ -97,53 +97,53 @@ Returns `!item.startsWith("/") && !item.split("/").includes("..")`.
 
 *Takes `raw`, `source` (`string`), and `mode` (`"strict" | "lenient"`); returns `RemoteProject`.*
 
-- Throws `Error` (``${source} must be an object``) if `!isRecord(raw)`.
-- Sets `out` to `{}`.
-- **For each `[key, value]` in `Object.entries(raw)`:**
-  - **If** `KEYS` does not contain `key`:
-    - Throws `Error` (``${source}: unknown key "${key}"``) if `mode` is "strict".
+- Throws an error (`${source} must be an object`) if `!isRecord(raw)`.
+- Sets the out to an empty object.
+- For each `[key, value]` in `Object.entries(raw)`:
+  - When the keys (`KEYS`) does not contain the key:
+    - Throws an error (`${source}: unknown key "${key}"`) if the mode is "strict".
     - Skips to the next iteration.
-  - **Branches on `key`:**
-    **When `"memoryGb"`:**
-    **When `"cpus"`:**
-    **When `"timeoutMinutes"`:**
-    **When `"stallMinutes"`:**
+  - Branches on the key:
+    When `"memoryGb"`:
+    When `"cpus"`:
+    When `"timeoutMinutes"`:
+    When `"stallMinutes"`:
       - Updates `out[key] = positive(value, key, source, LIMITS[key])`.
-    **When `"detachHours"`:**
+    When `"detachHours"`:
       - Updates `out.detachHours = positive(value, key, source, 7 * 24)`.
-    **When `"include"`:**
-    **When `"outputs"`:**
-    **When `"lazyOutputs"`:**
-    **When `"setupInputs"`:**
-    **When `"provisionInputs"`:**
+    When `"include"`:
+    When `"outputs"`:
+    When `"lazyOutputs"`:
+    When `"setupInputs"`:
+    When `"provisionInputs"`:
       - Updates `out[key] = strings(value, key, source, relativeGlob)`.
-    **When `"env"`:**
+    When `"env"`:
       - Updates `out.env = strings(value, key, source, (entry) => ENV_ENTRY.test(entry…`.
-    **When `"setup"`:**
-    **When `"provision"`:**
-    **When `"start"`:**
+    When `"setup"`:
+    When `"provision"`:
+    When `"start"`:
       - Updates `out[key] = strings(value, key, source)`.
-    **When `"node"`:**
-      - Throws `Error` if `value` is not a string or `!NODE_VERSION.test(value)`.
+    When `"node"`:
+      - Throws an error (`${source}.node must be an exact version such as "${BOX_NODE}"`) if the value is not a string or `!NODE_VERSION.test(value)`.
       - Updates `out.node = value`.
-    **When `"commands"`:**
-      - Throws `Error` if `!isRecord(value)`.
+    When `"commands"`:
+      - Throws an error (`${source}.commands must map script names to overrides`) if `!isRecord(value)`.
       - Updates `out.commands = {}`.
-      - **For each `[name, override]` in `Object.entries(value)`:**
-        - Throws `Error` if `!isRecord(override)`.
-        - Sets `parsed` to `{}`.
-        - **For each `[field, item]` in `Object.entries(override)`:**
-          - **If** `field` is "watch" or `field` is "local":
-            - Throws `Error` if `item` is not a boolean.
+      - For each `[name, override]` in `Object.entries(value)`:
+        - Throws an error (`${source}.commands.${name} must be an object`) if `!isRecord(override)`.
+        - Sets the parsed to an empty object.
+        - For each `[field, item]` in `Object.entries(override)`:
+          - When the field is "watch" or the field is "local":
+            - Throws an error (`${source}.commands.${name}.${field} must be true or false`) if the item is not a boolean.
             - Updates `parsed[field] = item`.
-          - **Otherwise:**
-            - **If** `isLimit(field)`:
+          - Otherwise:
+            - When `isLimit(field)`:
               - Updates `parsed[field] = positive(item, `commands.${name}.${field}`, source, LIMITS[…`.
-            - **Otherwise:**
-              - Throws `Error` if `mode` is "strict".
+            - Otherwise:
+              - Throws an error (`${source}.commands.${name}: unknown key "${field}"`) if the mode is "strict".
         - Updates `out.commands[name] = parsed`.
       - Exits the loop.
-- Returns `out`.
+- Returns the out.
 
 *Source: [project.ts:129–167](../../../../../packages/vibestack/src/remote/project.ts#L129-L167)*
 
@@ -153,15 +153,15 @@ Later layers win. `script` is the pnpm script or subcommand, or null.
 
 *Takes `layers` (`readonly RemoteProject[]`) and `script` (`string | null`); returns `Requirements`.*
 
-- Calls `Object.assign({}, ...layers)` (as `merged`).
-- Calls `layers.map((layer) => ({ ...layer.commands?.["*"], ...(script ? layer.commands?.[script…` (as `overrides`).
-- Calls `Object.assign({}, ...overrides)` (as `override`).
-- Calls `Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB)` (as `memoryBytes`).
-- Sets `watch` to `override.watch ?? (script !== null && WATCHED.test(script))`.
-- Calls `(merged.env ?? []).map((entry) => ENV_ENTRY.exec(entry)!)` (as `env`).
-- Sets `commandNames` to `new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})))`.
-- Calls `[...commandNames].map((name) => Object.assign({}, ...layers.map((layer) => ({ ...layer.…` (as `mergedCommands`).
-- Calls `Math.max(merged.memoryGb ?? DEFAULTS.memoryGb, ...mergedCommands.flatMap((command) => (…` (as `largestGb`).
+- Calls `Object.assign({}, ...layers)`.
+- Calls `layers.map((layer) => ({ ...layer.commands?.["*"], ...(script ? layer.commands?.[script…`.
+- Calls `Object.assign({}, ...overrides)`.
+- Calls `Math.round((override.memoryGb ?? merged.memoryGb ?? DEFAULTS.memoryGb) * GB)`.
+- Sets the watch to whether `override.watch ?? (script` is not `null && WATCHED.test(script))`.
+- Calls `(merged.env ?? []).map((entry) => ENV_ENTRY.exec(entry)!)`.
+- Sets the command names to `new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})))`.
+- Calls `[...commandNames].map((name) => Object.assign({}, ...layers.map((layer) => ({ ...layer.…`.
+- Calls `Math.max(merged.memoryGb ?? DEFAULTS.memoryGb, ...mergedCommands.flatMap((command) => (…`.
 - Returns `{ memoryBytes, setupMemoryBytes: Math.max(memoryBytes, Math.round(largestGb * GB)), // Mo…`.
 
 *Source: [project.ts:170–207](../../../../../packages/vibestack/src/remote/project.ts#L170-L207)*
@@ -170,7 +170,7 @@ Later layers win. `script` is the pnpm script or subcommand, or null.
 
 *Takes `globs` (`readonly string[]`) and `file` (`string`); returns `boolean`.*
 
-Returns the result of `globs.some((glob) => path.matchesGlob(file, glob))`.
+Delegates to `globs.some((glob) => path.matchesGlob(file, glob))`.
 
 *Source: [project.ts:209](../../../../../packages/vibestack/src/remote/project.ts#L209)*
 
@@ -180,7 +180,7 @@ Pure. Whether the laptop never sends `file` and only takes it back: an ignored f
 
 *Takes `needs` (`Pick<Requirements, "outputs">`) and `file` (`string`); returns `boolean`.*
 
-Returns the result of `matches(needs.outputs, file)`.
+Delegates to `matches(needs.outputs, file)`.
 
 *Source: [project.ts:212](../../../../../packages/vibestack/src/remote/project.ts#L212)*
 
@@ -200,7 +200,7 @@ The box this project needs: room for its largest remote command, so the box is s
 
 *Takes `layers` (`readonly RemoteProject[]`); returns `{ memoryBytes: number; cpus: number; }`.*
 
-Calls `Object.assign({}, ...layers)` (as `merged`), sets `names` to `new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})))`, calls `[...names].map((name) => requirementsFor(layers, name)).filter((need) => !need.local)` (as `needs`), and returns `{ memoryBytes: Math.max(Math.round((merged.memoryGb ?? DEFAULTS.memoryGb) * GB), ...needs…`.
+Calls `Object.assign({}, ...layers)`, sets the names to `new Set(layers.flatMap((layer) => Object.keys(layer.commands ?? {})))`, calls `[...names].map((name) => requirementsFor(layers, name)).filter((need) => !need.local)`, and returns `{ memoryBytes: Math.max(Math.round((merged.memoryGb ?? DEFAULTS.memoryGb) * GB), ...needs…`.
 
 *Source: [project.ts:222–230](../../../../../packages/vibestack/src/remote/project.ts#L222-L230)*
 
@@ -210,7 +210,7 @@ The share of a box's memory its runs may use together: the rest is the system's,
 
 *Returns `0.9`.*
 
-Sets `BOX_SHARE` to `0.9`.
+Sets the box share (`BOX_SHARE`) to 0.9.
 
 *Source: [project.ts:233](../../../../../packages/vibestack/src/remote/project.ts#L233)*
 
@@ -220,7 +220,7 @@ Pure. The memory limit a run starts with: what the box can spare it, its ceiling
 
 *Takes `asked` (`number`), `ceiling` (`number`), and `othersReserved` (`number`); returns `number`.*
 
-Returns the result of `Math.max(Math.min(asked, ceiling), ceiling - othersReserved)`.
+Delegates to `Math.max(Math.min(asked, ceiling), ceiling - othersReserved)`.
 
 *Source: [project.ts:240–242](../../../../../packages/vibestack/src/remote/project.ts#L240-L242)*
 
@@ -230,7 +230,7 @@ Pure. What a cgroup holds that the kernel cannot take back: memory.current less 
 
 *Takes `current` (`number`) and `stat` (`string`); returns `number`.*
 
-Sets `field` to `(name: string) => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(stat)?.[1] ?? 0)`, then returns the result of `Math.max(0, current - field("file") + field("shmem"))`.
+Sets the field to `(name: string) => Number(new RegExp(`^${name} (\\d+)$`, "m").exec(stat)?.[1] ?? 0)`, then delegates to `Math.max(0, current - field("file") + field("shmem"))`.
 
 *Source: [project.ts:245–248](../../../../../packages/vibestack/src/remote/project.ts#L245-L248)*
 
@@ -240,7 +240,7 @@ Pure. What to say when the kernel killed a process of `command` for memory. A ki
 
 *Takes `o` (`{ command: string; cause?: "limit" | "slice"; limitBytes: n…`); returns `string`.*
 
-Sets `gb` to `(bytes: number) => (bytes / 1024 ** 3).toFixed(1)`, returns ``out of memory: the runs on this box together filled the memory they share (${gb(o.boxByt…` if `o.cause` is "slice", and returns `o.limitBytes >= 0.85 * o.boxBytes ? `out of memory: ${o.command} used all ${gb(o.limitByt…`.
+Sets the gb to `(bytes: number) => (bytes / 1024 ** 3).toFixed(1)`, then returns ``out of memory: the runs on this box together filled the memory they share (${gb(o.boxByt…` when the o's cause is "slice", otherwise returns whether the o's limit bytes is at least `0.85 * o.boxBytes ? `out of memory: ${o.command} used all ${gb(o.limitByt…`.
 
 *Source: [project.ts:257–265](../../../../../packages/vibestack/src/remote/project.ts#L257-L265)*
 
@@ -250,7 +250,7 @@ Pure. Whether a run reserving `bytes` may start: at once when nothing runs and n
 
 *Takes `o` (`{ held: number; total: number; bytes: number; running: numb…`); returns `boolean`.*
 
-Returns `true` if `o.ahead` is missing and `o.running` is `0` or `o.overdue`, then returns `o.held + o.bytes + (o.ahead ?? 0) <= o.total`.
+Returns true when the o's ahead is missing and the o's running is 0 or `o.overdue`, otherwise returns whether `o.held + o.bytes + (o.ahead ?? 0)` is at most the o's total.
 
 *Source: [project.ts:272–275](../../../../../packages/vibestack/src/remote/project.ts#L272-L275)*
 
@@ -260,7 +260,7 @@ Pure. What runs take of the share they have between them: each run what it reser
 
 *Takes `runs` (`readonly { readonly reserved: number; readonly holds: numbe…`) and `sliceHolds` (`number`); returns `number`.*
 
-Returns the result of `Math.max(sliceHolds, runs.reduce((sum, run) => sum + Math.max(run.reserved, run.holds),…`.
+Delegates to `Math.max(sliceHolds, runs.reduce((sum, run) => sum + Math.max(run.reserved, run.holds),…`.
 
 *Source: [project.ts:282–284](../../../../../packages/vibestack/src/remote/project.ts#L282-L284)*
 
@@ -268,7 +268,7 @@ Returns the result of `Math.max(sliceHolds, runs.reduce((sum, run) => sum + Math
 
 *Returns `readonly ["pnpm", "npx", "pnpx", "vsr"]`.*
 
-Sets `SHIMMED` to `["pnpm", "npx", "pnpx", "vsr"]`.
+Sets the shimmed (`SHIMMED`) to `["pnpm", "npx", "pnpx", "vsr"]`.
 
 *Source: [project.ts:286](../../../../../packages/vibestack/src/remote/project.ts#L286)*
 
@@ -276,7 +276,7 @@ Sets `SHIMMED` to `["pnpm", "npx", "pnpx", "vsr"]`.
 
 *Takes `name` (`string | undefined`); returns `boolean`.*
 
-Returns the result of `RUNNER_COMMANDS.some((command) => command === name)`.
+Delegates to `RUNNER_COMMANDS.some((command) => command === name)`.
 
 *Source: [project.ts:292](../../../../../packages/vibestack/src/remote/project.ts#L292)*
 
@@ -286,14 +286,13 @@ The first positional argument of a pnpm command line.
 
 *Takes `args` (`readonly string[]`); returns `{ name: string | null; index: number; }`.*
 
-- **For let i = 0; i < args.length; i++:**
-  - Sets `arg` to `args[i]`.
-  - **If** `PNPM_VALUE_FLAGS` already contains `arg`:
-    - Increments `i`.
+- For let i = 0; i < args.length; i++:
+  - Sets the argument to the entry for the i in args.
+  - When the pnpm value flags (`PNPM_VALUE_FLAGS`) already contains the argument:
+    - Increments the i.
     - Skips to the next iteration.
-  - Returns `{ name: arg, index: i }` if `arg` is "-v" or `arg` is "--version" or `arg` is "-h" or `arg` is "--help".
-  - If `arg` starts with `"-"`, skips to the next iteration.
-  - Returns `{ name: arg, index: i }`.
+  - Returns `{ name: arg, index: i }` if the argument is "-v" or the argument is "--version" or the argument is "-h" or the argument is "--help".
+  - Returns `{ name: arg, index: i }` if `!(arg.startsWith("-"))`.
 - Returns `{ name: null, index: -1 }`.
 
 *Source: [project.ts:311–320](../../../../../packages/vibestack/src/remote/project.ts#L311-L320)*
@@ -304,7 +303,7 @@ The script a pnpm command line runs, by name or through `run`, and its position.
 
 *Takes `args` (`readonly string[]`); returns `{ name: string | null; index: number; }`.*
 
-Calls `pnpmSubcommand(args)` — The first positional argument of a pnpm command line. (as `command`), returns `command` if `command.name` is not "run" and `command.name` is not "run-script", calls `pnpmSubcommand(args.slice(command.index + 1))` — The first positional argument of a pnpm command line. (as `script`), and returns `{ name: script.name, index: command.index + 1 + script.index }`.
+Calls `pnpmSubcommand(args)` (The first positional argument of a pnpm command line.), returns the command if the command's name is neither "run" nor "run-script", calls `pnpmSubcommand(args.slice(command.index + 1))` (The first positional argument of a pnpm command line.), and returns `{ name: script.name, index: command.index + 1 + script.index }`.
 
 *Source: [project.ts:323–328](../../../../../packages/vibestack/src/remote/project.ts#L323-L328)*
 
@@ -314,18 +313,18 @@ The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` spl
 
 *Takes `args` (`readonly string[]`); returns `readonly string[]`.*
 
-- **For let i = 0; i < args.length; i++:**
-  - Sets `arg` to `args[i]`.
-  - If `arg` is "-S" or `arg` is "--split-string", returns the result of `afterEnv([...(args[i + 1] ?? "").split(/\s+/).filter(Boolean), ...args.slice(i + 2)])` — The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` splits its value into words of it..
-  - If `arg` starts with `"--split-string="`, returns the result of `afterEnv([...arg.slice(15).split(/\s+/).filter(Boolean), ...args.slice(i + 1)])` — The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` splits its value into words of it..
-  - **If** `ENV_VALUE_FLAGS` already contains `arg`:
-    - Increments `i`.
-  - **Otherwise:**
-    - **If** `arg` is "--":
-      - Returns the result of `args.slice(i + 1)`.
-    - **Otherwise:**
-      - If `arg` does not start with `"-"` and `!/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg)`, returns the result of `args.slice(i)`.
-- Returns `[]`.
+- For let i = 0; i < args.length; i++:
+  - Sets the argument to the entry for the i in args.
+  - If the argument is "-S" or the argument is "--split-string", delegates to `afterEnv([...(args[i + 1] ?? "").split(/\s+/).filter(Boolean), ...args.slice(i + 2)])` (The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` splits its value into words of it.).
+  - If the argument starts with "--split-string=", delegates to `afterEnv([...arg.slice(15).split(/\s+/).filter(Boolean), ...args.slice(i + 1)])` (The command line `env [options] [NAME=value]... command...` runs; `-S "a b"` splits its value into words of it.).
+  - When the environment value flags (`ENV_VALUE_FLAGS`) already contains the argument:
+    - Increments the i.
+  - Otherwise:
+    - When the argument is "--":
+      - Delegates to `args.slice(i + 1)`.
+    - Otherwise:
+      - If the argument does not start with "-" and `!/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg)`, delegates to `args.slice(i)`.
+- Returns an empty list.
 
 *Source: [project.ts:334–344](../../../../../packages/vibestack/src/remote/project.ts#L334-L344)*
 
@@ -335,7 +334,7 @@ The name of a program's command line, through `env` and into the shimmed tools i
 
 *Takes `argv` (`readonly string[]`); returns `string | null`.*
 
-Calls `argv[0]?.split("/").at(-1)` (as `name`), if `name` is "env", returns the result of `programScript(afterEnv(argv.slice(1)))` — The name of a program's command line, through `env` and into the shimmed tools it runs: `env -u X pnpm verify` is `verify`, returns `pnpmScript(argv.slice(1)).name` if `name` is "npm", and returns `SHIMMED.some((tool) => tool === name) ? scriptOf(name as Tool, argv.slice(1)) : name ?? n…`.
+Calls `argv[0]?.split("/").at(-1)`, if the name is "env", delegates to `programScript(afterEnv(argv.slice(1)))` (The name of a program's command line, through `env` and into the shimmed tools it runs: `env -u X pnpm verify` is `verify`.), and returns `pnpmScript(argv.slice(1)).name` when the name is "npm", otherwise returns `SHIMMED.some((tool) => tool === name) ? scriptOf(name as Tool, argv.slice(1)) : name ?? n…`.
 
 *Source: [project.ts:347–352](../../../../../packages/vibestack/src/remote/project.ts#L347-L352)*
 
@@ -345,13 +344,13 @@ The name `commands` overrides are looked up by.
 
 *Takes `tool` (`Tool`) and `args` (`readonly string[]`); returns `string | null`.*
 
-- If `tool` is "vsr", returns the result of `programScript(args)` — The name of a program's command line, through `env` and into the shimmed tools it runs: `env -u X pnpm verify` is `verify`..
-- Returns `args.find((arg) => !arg.startsWith("-")) ?? null` if `tool` is not "pnpm".
-- Calls `pnpmSubcommand(args)` — The first positional argument of a pnpm command line. (as `{ name, index }`).
-- **If** `name` is "exec" or `name` is "dlx":
-  - Calls `args.slice(index + 1)` (as `rest`).
-  - Finds the index in `rest` ((arg) => !arg.startsWith("-")) (as `program`).
-  - Returns `program < 0 ? null : programScript(rest.slice(program))`.
+- If the tool is "vsr", delegates to `programScript(args)` (The name of a program's command line, through `env` and into the shimmed tools it runs: `env -u X pnpm verify` is `verify`.).
+- Returns `args.find((arg) => !arg.startsWith("-")) ?? null` if the tool is not "pnpm".
+- Calls `pnpmSubcommand(args)` (The first positional argument of a pnpm command line.).
+- When the name is "exec" or the name is "dlx":
+  - Calls `args.slice(index + 1)`.
+  - Finds the position in the rest where the argument does not start with "-".
+  - Returns whether the program is below `0 ? null : programScript(rest.slice(program))`.
 - Returns `pnpmScript(args).name`.
 
 *Source: [project.ts:355–365](../../../../../packages/vibestack/src/remote/project.ts#L355-L365)*
@@ -362,17 +361,17 @@ Pure. Decides where one shimmed invocation runs, given the project's requirement
 
 *Takes `tool` (`Tool`), `args` (`readonly string[]`), and `needsFor` (`(script: string | null) => Requirements`); returns `Route`.*
 
-- **If** `tool` is "pnpm":
-  - Calls `pnpmSubcommand(args)` — The first positional argument of a pnpm command line. (as `{ name }`).
-  - Returns `{ where: "local" }` if `name` is null or `PNPM_LOCAL` already contains `name`.
-  - Calls `pnpmScript(args)` — The script a pnpm command line runs, by name or through `run`, and its position. (as `script`).
+- When the tool is "pnpm":
+  - Calls `pnpmSubcommand(args)` (The first positional argument of a pnpm command line.).
+  - Returns `{ where: "local" }` if the name is not set or the pnpm local (`PNPM_LOCAL`) already contains the name.
+  - Calls `pnpmScript(args)` (The script a pnpm command line runs, by name or through `run`, and its position.).
   - Returns `{ where: "local" }` if `LOCAL_SCRIPTS.has(`${script.name} ${pnpmSubcommand(args.slice(script.index + 1)).name}`)`.
-- Returns `{ where: "runner", command: "help", args: [] }` if `tool` is "vsr" and `args` is empty or `args[0]` is "--help" or `args[0]` is "-h".
-- Returns `{ where: "runner", command: args[0], args: args.slice(1) }` if `tool` is "vsr" and `isRunnerCommand(args[0])`.
+- Returns `{ where: "runner", command: "help", args: [] }` if the tool is "vsr" and the arguments is empty or the first item in the arguments is "--help" or the first item in the arguments is "-h".
+- Returns `{ where: "runner", command: args[0], args: args.slice(1) }` if the tool is "vsr" and `isRunnerCommand(args[0])`.
 - Returns `{ where: "local" }` if `args.some((arg, i) => /(?:^|\/)(?:vibestack|spec)(?:\.ts|\.js)?$/.test(arg) && LOCAL_COMMANDS.has(args[i + 1] ?? ""))`.
-- Calls `scriptOf(tool, args)` — The name `commands` overrides are looked up by. (as `script`).
+- Calls `scriptOf(tool, args)` (The name `commands` overrides are looked up by.).
 - Returns `{ where: "local" }` if `needsFor(script).local`.
-- Sets `argv` to `["pnpm", "dlx", ...args]` when `tool` is "pnpx", otherwise `tool === "vsr" ? [...args] : [tool, ..…`.
+- Sets the argv to `["pnpm", "dlx", ...args]` when the tool is "pnpx", otherwise whether the tool is `"vsr" ? [...args] : [tool, ..…`.
 - Returns `{ where: "remote", argv, script }`.
 
 *Source: [project.ts:368–383](../../../../../packages/vibestack/src/remote/project.ts#L368-L383)*

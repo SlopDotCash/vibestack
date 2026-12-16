@@ -8,7 +8,7 @@
 
 *Takes `page` (`string`); returns `string`.*
 
-Returns `page + ".files.json"`.
+Returns page + ".files.json.
 
 *Source: [pack-page.ts:5](../../../packages/studio/pack-page.ts#L5)*
 
@@ -16,7 +16,7 @@ Returns `page + ".files.json"`.
 
 *Takes `root` (`string`); returns `string[]`.*
 
-Returns the result of `fs.readdirSync(root).flatMap((name) => { const file = path.join(root, name); return fs.…`.
+Delegates to `fs.readdirSync(root).flatMap((name) => { const file = path.join(root, name); return fs.…`.
 
 *Source: [pack-page.ts:7–12](../../../packages/studio/pack-page.ts#L7-L12)*
 
@@ -24,7 +24,7 @@ Returns the result of `fs.readdirSync(root).flatMap((name) => { const file = pat
 
 *Takes `page` (`string`), `bundle` (`string[]`), and `publicDir` (`string`).*
 
-Sets `copied` to `publicFiles(publicDir)` when `publicDir` and `fs.existsSync(publicDir)`, otherwise `[]`, calls `[...new Set([...bundle, ...copied])].sort()` (as `files`), and calls `writeWhole(manifest(page), JSON.stringify(files))`.
+Sets the copied to `publicFiles(publicDir)` when the public directory exists and `fs.existsSync(publicDir)`, otherwise an empty list, calls `[...new Set([...bundle, ...copied])].sort()`, and calls `writeWhole(manifest(page), JSON.stringify(files))`.
 
 *Source: [pack-page.ts:14–18](../../../packages/studio/pack-page.ts#L14-L18)*
 
@@ -32,14 +32,14 @@ Sets `copied` to `publicFiles(publicDir)` when `publicDir` and `fs.existsSync(pu
 
 *Takes `page` (`string`); returns `string[]`.*
 
-- Calls `JSON.parse(fs.readFileSync(manifest(page), "utf8"))` (as `files`).
-- Sets `relativeFile` to `(file: unknown): file is string => typeof file === "string" && !path.win32.parse(fi…`.
-- Throws `Error` if `!Array.isArray(files)` or `!files.every(relativeFile)` or `!files.includes("index.html")`.
-- Sets `root` to `fs.realpathSync(page) + path.sep`.
-- **For each `file` in `files`:**
-  - Calls `fs.realpathSync(path.join(page, file))` (as `source`).
-  - Throws `Error` if `source` does not start with `root`.
-- Returns `files`.
+- Calls `JSON.parse(fs.readFileSync(manifest(page), "utf8"))`.
+- Sets the relative file to `(file: unknown): file is string => typeof file === "string" && !path.win32.parse(fi…`.
+- Throws an error if `!Array.isArray(files)` or `!files.every(relativeFile)` or `!files.includes("index.html")`.
+- Sets the root to `fs.realpathSync(page) + path.sep`.
+- Walks through each file in the files:
+  - Calls `fs.realpathSync(path.join(page, file))`.
+  - Throws an error if the source does not start with root.
+- Returns the files.
 
 *Source: [pack-page.ts:20–33](../../../packages/studio/pack-page.ts#L20-L33)*
 

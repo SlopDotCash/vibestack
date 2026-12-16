@@ -10,6 +10,6 @@ A PATH value with only its absolute entries, or `value` itself when it has no re
 
 *Takes `value` (`string | undefined`), optional `delimiter`, and optional `isAbsolute`; returns `string | undefined`.*
 
-Returns `undefined` if `value` is missing, calls `value.split(delimiter)` (as `entries`), calls `entries.filter((entry) => isAbsolute(entry))` (as `absolute`), and returns `absolute.length === entries.length || absolute.length === 0 ? value : absolute.join(delim…`.
+Returns nothing (`undefined`) if the value is missing, calls `value.split(delimiter)`, calls `entries.filter((entry) => isAbsolute(entry))`, and returns whether the absolute's length is the entries' length or the absolute's length is `0 ? value : absolute.join(delim…`.
 
 *Source: [path-entries.ts:10–15](../../../../packages/vibestack/src/path-entries.ts#L10-L15)*

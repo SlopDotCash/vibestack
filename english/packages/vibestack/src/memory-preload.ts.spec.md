@@ -8,7 +8,7 @@
 
 *Returns `string | null`.*
 
-Calls `new URL(import.meta.url).searchParams.get("dir")` (as `dir`).
+Calls `new URL(import.meta.url).searchParams.get("dir")`.
 
 *Source: [memory-preload.ts:7](../../../../packages/vibestack/src/memory-preload.ts#L7)*
 
@@ -22,7 +22,7 @@ Reads `if (dir) process.env[MEMORY_DIR] = dir;`.
 
 *Returns `string | undefined`.*
 
-Calls `withoutPreload(process.env.NODE_OPTIONS, import.meta.url)` (as `options`).
+Calls `withoutPreload(process.env.NODE_OPTIONS, import.meta.url)`.
 
 *Source: [memory-preload.ts:9](../../../../packages/vibestack/src/memory-preload.ts#L9)*
 

@@ -8,6 +8,6 @@
 
 *Takes `by` (`By`); returns `Sender<By>`.*
 
-Returns the result of `authenticated(by)`.
+Delegates to `authenticated(by)`.
 
 *Source: [via.auth.vibe:5](../../../../../template/apps/app/src/via.auth.vibe#L5)*

@@ -14,7 +14,7 @@ Calls `enableCompileCache()`.
 
 ### `argv`
 
-Calls `process.argv.slice(2)` (as `argv`).
+Calls `process.argv.slice(2)`.
 
 *Source: [cli.ts:10](../../../../../packages/vibestack/src/stories/cli.ts#L10)*
 
@@ -26,7 +26,7 @@ Reads `if (argv[0] !== "gen") { console.error("usage: stories gen [--watch] [--c
 
 ### `root`
 
-Calls `process.cwd()` (as `root`).
+Calls `process.cwd()`.
 
 *Source: [cli.ts:16](../../../../../packages/vibestack/src/stories/cli.ts#L16)*
 
@@ -34,7 +34,7 @@ Calls `process.cwd()` (as `root`).
 
 *Returns `(observe?: (file: string) => void) => Result`.*
 
-Calls `generator({ root })` (as `run`).
+Calls `generator({ root })`.
 
 *Source: [cli.ts:17](../../../../../packages/vibestack/src/stories/cli.ts#L17)*
 
@@ -44,13 +44,13 @@ Brings the output up to date and says what changed, if anything did; false when 
 
 *Takes optional `observe` (`(file: string) => void`); returns `boolean`.*
 
-- Calls `performance.now()` (as `start`).
-- Calls `run(observe)` (as `{ index, written, removed, analyzed, di…`).
-- Calls `index.components.reduce((sum, c) => sum + c.stories.length, 0)` (as `stories`).
-- If `analyzed` or `written.length` or `removed.length`, calls `console.log(`${index.components.length} components, ${stories} stories: ${analyzed} fil…`.
-- **For each `line` in `diagnostics`:**
+- Calls `performance.now()`.
+- Calls `run(observe)`.
+- Calls `index.components.reduce((sum, c) => sum + c.stories.length, 0)`.
+- If the analyzed exists or `written.length` or `removed.length`, calls `console.log(`${index.components.length} components, ${stories} stories: ${analyzed} fil…`.
+- Walks through each line in the diagnostics:
   - Calls `console.error(`✗ ${line}`)`.
-- Returns `diagnostics.length === 0`.
+- Returns whether the diagnostics is empty.
 
 *Source: [cli.ts:19–27](../../../../../packages/vibestack/src/stories/cli.ts#L19-L27)*
 

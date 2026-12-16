@@ -10,7 +10,7 @@
 
 ### `tagVariants`
 
-Calls `cva("tag", { variants: { size: { sm: "s", md: "m", lg: "l" }, tone: { quiet: "q", loud:…` (as `tagVariants`).
+Calls `cva("tag", { variants: { size: { sm: "s", md: "m", lg: "l" }, tone: { quiet: "q", loud:…`.
 
 *Source: [Tag.tsx:4–7](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L4-L7)*
 
@@ -18,6 +18,6 @@ Calls `cva("tag", { variants: { size: { sm: "s", md: "m", lg: "l" }, tone: { qui
 
 *Accepts props `translate`, `size`, `tone`, `className`, and `props`.*
 
-Renders a `<span>` view.
+Renders a layout.
 
 *Source: [Tag.tsx:11–13](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L11-L13)*

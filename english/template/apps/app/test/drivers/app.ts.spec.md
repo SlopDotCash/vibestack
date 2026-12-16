@@ -40,13 +40,13 @@ The greeter as stored; nothing is stored until someone is greeted.
 
 *Can fail with `KeyValueStore.KeyValueStoreError`; requires `KeyValueStore.KeyValueStore`.*
 
-Returns the result of `Effect.map(KeyValueStore.KeyValueStore.use((store) => store.get("greeter")), (found) =>…`.
+Delegates to `Effect.map(KeyValueStore.KeyValueStore.use((store) => store.get("greeter")), (found) =>…`.
 
 *Source: [app.ts:23](../../../../../../template/apps/app/test/drivers/app.ts#L23)*
 
 ### `driver`
 
-Calls `effectDriver<Event, Greeter | null, Machine | KeyValueStore.KeyValueStore | Said, unkno…` (as `driver`).
+Calls `effectDriver<Event, Greeter | null, Machine | KeyValueStore.KeyValueStore | Said, unkno…`.
 
 *Source: [app.ts:25–28](../../../../../../template/apps/app/test/drivers/app.ts#L25-L28)*
 
@@ -56,6 +56,6 @@ One greeter, so one key; the initial greeter is the empty store.
 
 *Returns `Options<any>`.*
 
-Sets `options` to `{ keys: ["greeter"], view: (g) => g.count === 0 ? null : g }`.
+Sets the options to `{ keys: ["greeter"], view: (g) => g.count === 0 ? null : g }`.
 
 *Source: [app.ts:31](../../../../../../template/apps/app/test/drivers/app.ts#L31)*

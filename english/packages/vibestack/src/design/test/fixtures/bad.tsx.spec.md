@@ -6,6 +6,6 @@
 
 ### `Bad()`
 
-Renders a `<div>` view.
+Renders a layout.
 
 *Source: [bad.tsx:2–23](../../../../../../../packages/vibestack/src/design/test/fixtures/bad.tsx#L2-L23)*

@@ -11,9 +11,9 @@ Writes `files` (relative path -> contents) under `dir`, creating directories; re
 *Takes `dir` (`string`) and `files` (`Record<string, string>`); returns `string`.*
 
 - Calls `fs.mkdirSync(dir, { recursive: true })`.
-- **For each `[file, body]` in `Object.entries(files)`:**
+- For each `[file, body]` in `Object.entries(files)`:
   - Calls `fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })`.
   - Calls `fs.writeFileSync(path.join(dir, file), body)`.
-- Returns `dir`.
+- Returns the directory.
 
 *Source: [files.ts:5–12](../../../../../../packages/vibestack/src/remote/test/files.ts#L5-L12)*

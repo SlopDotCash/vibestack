@@ -22,7 +22,7 @@ One route for each thing that can be done to an order, each sent as the spec say
 
 *Returns `any[]`.*
 
-Sets `routes` to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
+Sets the routes to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
 
 *Source: [routes.vibe:15–23](../../../../examples/order/src/routes.vibe#L15-L23)*
 
@@ -32,9 +32,9 @@ What a signed-in caller's POST does: the step of the route at that path, sent as
 
 *Takes `pathname` (`string`), `body`, and `by` (`Sender<Role>`); can fail with `NoRoute`.*
 
-- **For each `{ endpoint, answer }` in `(yield* $each(routes))`:**
-  - Calls `idOn(endpoint, pathname)` (as `id`).
-  - If `id` is present, runs `answer(id, body, by)`.
+- For each `{ endpoint, answer }` in `(yield* $each(routes))`:
+  - Calls `idOn(endpoint, pathname)`.
+  - If the ID is present, runs `answer(id, body, by)`.
 - Fails with `NoRoute` (`{ path: pathname }`).
 
 *Source: [routes.vibe:29–35](../../../../examples/order/src/routes.vibe#L29-L35)*

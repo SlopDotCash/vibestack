@@ -14,7 +14,7 @@
 
 *Takes `key` (`string`) and `store` (`PluginStateStore`); provides `Machine`; can fail with `StorageCorruptionError`.*
 
-Sets `load` to `(): Effect.Effect<State, StorageCorruptionError> => Effect.gen(function* () { const…`, sets `keep` to `(next: State): Effect.Effect<void> => store.writeRaw(key, JSON.stringify(next))`, and returns the result of `Layer.effect(Machine, machineOver(load, keep))`.
+Sets the load to `(): Effect.Effect<State, StorageCorruptionError> => Effect.gen(function* () { const…`, sets the keep to `(next: State): Effect.Effect<void> => store.writeRaw(key, JSON.stringify(next))`, and delegates to `Layer.effect(Machine, machineOver(load, keep))`.
 
 *Source: [service.ts:39–60](../../../../../../../examples/everything-dev/apps/app/api/src/service.ts#L39-L60)*
 
@@ -22,14 +22,14 @@ Sets `load` to `(): Effect.Effect<State, StorageCorruptionError> => Effect.gen(f
 
 *Takes `effect` (`Effect.Effect<A, E>`); asynchronously returns `Promise<A>`.*
 
-- Awaits `Effect.runPromiseExit(effect)` (as `exit`).
-- Returns `exit.value` if `Exit.isSuccess(exit)`.
-- Calls `Cause.squash(exit.cause)` (as `failure`).
-- **If** `failure` is an object and `failure` is not null and `"_tag" in failure`:
-  - Throws `CounterRefusalError` if `failure` is `Rejected`.
-  - Throws `CounterRefusalError` if `failure` is `NotAnEvent`.
+- Awaits `Effect.runPromiseExit(effect)`.
+- Returns the exit's value if `Exit.isSuccess(exit)`.
+- Calls `Cause.squash(exit.cause)`.
+- When the failure is an object and the failure is set and `"_tag" in failure`:
+  - Throws `CounterRefusalError` if the failure is `Rejected`.
+  - Throws `CounterRefusalError` if the failure is `NotAnEvent`.
 - Throws `failure` if `failure instanceof Error`.
-- Throws `Error` (`"Unexpected counter machine failure."`).
+- Throws an error ("Unexpected counter machine failure.").
 
 *Source: [service.ts:62–78](../../../../../../../examples/everything-dev/apps/app/api/src/service.ts#L62-L78)*
 
@@ -37,13 +37,13 @@ Sets `load` to `(): Effect.Effect<State, StorageCorruptionError> => Effect.gen(f
 
 *Takes `options` (`CounterServiceOptions`); returns `{ name: string; contract: { readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }; openApiSchemas: any; layer: Layer.L…`.*
 
-- Sets `key` to `options.key ?? "counter:default"`.
-- Calls `makeSerializedMachineLayer(key, options.store)` (as `layer`).
-- Sets `run` to `<A, E>(effect: Effect.Effect<A, E, Machine>) => Effect.provide(effect, layer)`.
-- Sets `handlers` to `{ get: () => run( Effect.gen(function* () { const machine = yield* Machine; return …`.
-- Calls `implement(counterContract).$context<PluginAuthContext>()` (as `os`).
-- Calls `os.router({ counter: { get: os.counter.get.handler(() => runOrThrow(handlers.get())), i…` (as `router`).
-- Sets `rpc` to `{ get: (context: PluginAuthContext = { session: null }): Promise<State> => call(rou…`.
+- Sets the key to options.key ?? "counter:default.
+- Calls `makeSerializedMachineLayer(key, options.store)`.
+- Sets the run to `<A, E>(effect: Effect.Effect<A, E, Machine>) => Effect.provide(effect, layer)`.
+- Sets the handlers to `{ get: () => run( Effect.gen(function* () { const machine = yield* Machine; return …`.
+- Calls `implement(counterContract).$context<PluginAuthContext>()`.
+- Calls `os.router({ counter: { get: os.counter.get.handler(() => runOrThrow(handlers.get())), i…`.
+- Sets the rpc to `{ get: (context: PluginAuthContext = { session: null }): Promise<State> => call(rou…`.
 - Returns `{ name: "everything-dev", contract: counterContract, openApiSchemas, layer, handlers, rou…`.
 
 *Source: [service.ts:80–168](../../../../../../../examples/everything-dev/apps/app/api/src/service.ts#L80-L168)*

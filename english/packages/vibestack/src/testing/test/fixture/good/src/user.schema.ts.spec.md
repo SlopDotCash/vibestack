@@ -17,7 +17,7 @@ A branded value.
 
 *Returns `Schema.brand<Schema.Int, "UserId">`.*
 
-Runs `Schema.Int.check(Schema.isGreaterThan(0))` through `Schema.brand("UserId")` (as `UserId`).
+Runs `Schema.Int.check(Schema.isGreaterThan(0))` through `Schema.brand("UserId")`.
 
 *Source: [user.schema.ts:5](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L5)*
 
@@ -27,7 +27,7 @@ No value can be generated for a declaration that says nothing of its values: rep
 
 *Returns `Schema.declare<WeakKey, WeakKey>`.*
 
-Calls `Schema.declare((u): u is WeakKey => typeof u === "object" && u !== null)` (as `Opaque`).
+Calls `Schema.declare((u): u is WeakKey => typeof u === "object" && u !== null)`.
 
 *Source: [user.schema.ts:21](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L21)*
 
@@ -35,7 +35,7 @@ Calls `Schema.declare((u): u is WeakKey => typeof u === "object" && u !== null)`
 
 *Returns `Schema.Int`.*
 
-Calls `Schema.Int.check(Schema.makeFilter(() => false))` (as `Refused`).
+Calls `Schema.Int.check(Schema.makeFilter(() => false))`.
 
 *Source: [user.schema.ts:23](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L23)*
 
@@ -43,6 +43,6 @@ Calls `Schema.Int.check(Schema.makeFilter(() => false))` (as `Refused`).
 
 *Returns `3`.*
 
-Sets `limit` to `3`.
+Sets the limit to 3.
 
 *Source: [user.schema.ts:25](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L25)*

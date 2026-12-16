@@ -33,7 +33,7 @@ What the application did with an event. Anything else (a crash, a 500, a timeout
 
 *Takes `a` (`string`) and `b` (`string`); returns `1 | 0 | -1`.*
 
-Returns `a < b ? -1 : a > b ? 1 : 0`.
+Returns whether `a < b ? -1 : a > b ? 1 : 0`.
 
 *Source: [conformance.ts:153](../../../../packages/vibestack/src/conformance.ts#L153)*
 
@@ -41,7 +41,7 @@ Returns `a < b ? -1 : a > b ? 1 : 0`.
 
 *Takes `sent`; returns `string`.*
 
-Returns the result of `String((sent as { type?: unknown })?.type ?? "")`.
+Delegates to `String((sent as { type?: unknown })?.type ?? "")`.
 
 *Source: [conformance.ts:154](../../../../packages/vibestack/src/conformance.ts#L154)*
 
@@ -49,7 +49,7 @@ Returns the result of `String((sent as { type?: unknown })?.type ?? "")`.
 
 *Takes `sent` (`Sent<E>`); returns `PreparedEvent<E>`.*
 
-Sets `{ by, ...raw }` to `sent`, then returns `{ sent, raw: raw as E, by, type: eventTypeOf(sent), key: canonical(sent, "scalar") }`.
+Sets `{ by, ...raw }` to the sent, then returns `{ sent, raw: raw as E, by, type: eventTypeOf(sent), key: canonical(sent, "scalar") }`.
 
 *Source: [conformance.ts:164–167](../../../../packages/vibestack/src/conformance.ts#L164-L167)*
 
@@ -57,7 +57,7 @@ Sets `{ by, ...raw }` to `sent`, then returns `{ sent, raw: raw as E, by, type: 
 
 *Takes `oracle` (`Oracle<S, E>`) and `value`; returns `boolean`.*
 
-Returns `false` if `value` is missing or false or `value` is not an object or `Array.isArray(value)`, sets `record` to `value`, calls `Object.keys(record)` (as `keys`), and returns `keys.length === 2 && Object.hasOwn(record, "state") && Object.hasOwn(record, "out") && Ar…`.
+Returns false if the value is missing or the value is not an object or `Array.isArray(value)`, sets the record to the value, calls `Object.keys(record)`, and returns whether the keys' length is 2 and `Object.hasOwn(record, "state")` and `Object.hasOwn(record, "out")` and `Ar…`.
 
 *Source: [conformance.ts:169–175](../../../../packages/vibestack/src/conformance.ts#L169-L175)*
 
@@ -65,12 +65,12 @@ Returns `false` if `value` is missing or false or `value` is not an object or `A
 
 *Takes `oracle` (`Oracle<S, E>`), `before` (`S`), `item` (`PreparedEvent<E>`), and `outputFlag` (`{ value: boolean | undefined }`); returns `ModelStep<S, E>`.*
 
-- Calls `oracle.step(before, item.raw, item.by)` (as `result`).
-- If `outputFlag.value` is missing, updates `outputFlag.value = isOutputEnvelope(oracle, result)`.
-- Sets `emits` to `outputFlag.value`.
-- Sets `after` to `(result as { state: S; out: unknown }).state` when `emits`, otherwise `result as S`.
-- Sets `out` to `(result as { state: S; out: unknown }).out` when `emits`, otherwise `undefined`.
-- Returns `{ before, event: item.sent, allowed: true, after, ...(out !== undefined ? { out } : {}) }`.
+- Calls `oracle.step(before, item.raw, item.by)`.
+- If the output flag's value is missing, updates `outputFlag.value = isOutputEnvelope(oracle, result)`.
+- Sets the emits to the output flag's value.
+- Sets the after to `(result as { state: S; out: unknown }).state` when the emits exists, otherwise `result as S`.
+- Sets the out to `(result as { state: S; out: unknown }).out` when the emits exists, otherwise nothing (`undefined`).
+- Returns whether `{ before, event: item.sent, allowed: true, after, ...(out` is not `undefined ? { out } : {}) }`.
 
 *Source: [conformance.ts:177–189](../../../../packages/vibestack/src/conformance.ts#L177-L189)*
 
@@ -78,7 +78,7 @@ Returns `false` if `value` is missing or false or `value` is not an object or `A
 
 *Takes `oracle` (`Oracle<S, E>`), `before` (`S`), `item` (`PreparedEvent<E>`), and `outputFlag` (`{ value: boolean | undefined }`); returns `ModelStep<S, E>`.*
 
-Returns `{ before, event: item.sent, allowed: false, after: before }` if `!oracle.enabled(before, item.raw, item.by)`, then returns the result of `applyPrepared(oracle, before, item, outputFlag)`.
+Returns `{ before, event: item.sent, allowed: false, after: before }` if `!oracle.enabled(before, item.raw, item.by)`, then delegates to `applyPrepared(oracle, before, item, outputFlag)`.
 
 *Source: [conformance.ts:191–199](../../../../packages/vibestack/src/conformance.ts#L191-L199)*
 
@@ -86,26 +86,26 @@ Returns `{ before, event: item.sent, allowed: false, after: before }` if `!oracl
 
 *Takes `events` (`readonly Sent<E>[]`); returns `PreparedEvent<E>[]`.*
 
-- Sets `unique` to `new Map<string, PreparedEvent<E>>()`.
-- **For each `event` in `events`:**
-  - Calls `prepareEvent(event)` (as `prepared`).
-  - If `unique` does not contain `prepared.key`, saves `prepared.key` in `unique`.
-- Calls `[...unique.entries()].sort(([a], [b]) => compareText(a, b)).map(([, item]) => item)` (as `sorted`).
-- Sets `buckets` to `new Map<string, PreparedEvent<E>[]>()`.
-- **For each `item` in `sorted`:**
-  - Sets `byKey` to `""` when `item.by` is missing, otherwise `canonical(item.by, "scalar")`.
-  - Sets `key` to ``${item.type}\0${byKey}``.
-  - Calls `buckets.get(key)` (as `list`).
-  - **If** `list`:
-    - Appends `item` to `list`.
-  - **Otherwise:**
-    - Saves `key` in `buckets`.
-- Sets `ordered` to `[]`.
-- Sets `groups` to `[...buckets.values()]`.
-- **For let round = 0; ordered.length < sorted.length; round++:**
-  - **For each `group` in `groups`:**
-    - If `round` is below `group.length`, appends `group[round]!` to `ordered`.
-- Returns `ordered`.
+- Sets the unique to whether `new Map<string, PreparedEvent<E>>()`.
+- Walks through each event in the events:
+  - Calls `prepareEvent(event)`.
+  - If the unique does not contain the prepared's key, saves the prepared's key in the unique.
+- Calls `[...unique.entries()].sort(([a], [b]) => compareText(a, b)).map(([, item]) => item)`.
+- Sets the buckets to whether `new Map<string, PreparedEvent<E>[]>()`.
+- Walks through each item in the sorted:
+  - Sets the by key to "" when its by is missing, otherwise `canonical(item.by, "scalar")`.
+  - Sets the key to ``${item.type}\0${byKey}``.
+  - Looks up the key in the buckets.
+  - When the list exists:
+    - Appends the item to the list.
+  - Otherwise:
+    - Saves the key in the buckets.
+- Sets the ordered to an empty list.
+- Sets the groups to `[...buckets.values()]`.
+- For let round = 0; ordered.length < sorted.length; round++:
+  - Walks through each group in the groups:
+    - If the round is below its length, appends `group[round]!` to the ordered.
+- Returns the ordered.
 
 *Source: [conformance.ts:201–222](../../../../packages/vibestack/src/conformance.ts#L201-L222)*
 
@@ -113,7 +113,7 @@ Returns `{ before, event: item.sent, allowed: false, after: before }` if `!oracl
 
 *Takes `steps` (`readonly ModelStep<S, E>[]`); returns `string`.*
 
-Returns `"initial"` if `steps.length` is missing or false, then returns the result of `steps.map((step) => `${eventTypeOf(step.event)}${step.allowed ? "" : " (refused)"}`).jo…`.
+Returns "initial" if the steps' length is missing, then delegates to `steps.map((step) => `${eventTypeOf(step.event)}${step.allowed ? "" : " (refused)"}`).jo…`.
 
 *Source: [conformance.ts:224–227](../../../../packages/vibestack/src/conformance.ts#L224-L227)*
 
@@ -121,21 +121,21 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `spines` (`readonly { targetState: string; steps: readonly ModelStep<S…`); returns `{ targetState: string; steps: readonly ModelStep<S, E>[]; }[]`.*
 
-- Sets `eventKeyCache` to `new WeakMap<object, string>()`.
-- Sets `keyOf` to `(event: Sent<E>): string => { if (event !== null && typeof event === "object") { le…`.
-- Calls `spines.map((spine) => { const keys = spine.steps.map((step) => keyOf(step.event)); retu…` (as `keyed`).
+- Sets the event key cache to whether `new WeakMap<object, string>()`.
+- Sets the key of to `(event: Sent<E>): string => { if (event !== null && typeof event === "object") { le…`.
+- Calls `spines.map((spine) => { const keys = spine.steps.map((step) => keyOf(step.event)); retu…`.
 - Calls `keyed.sort((a, b) => b.keys.length - a.keys.length || compareText(a.joined, b.joined))`.
-- Sets `prefixes` to `new Set<string>()`.
-- Sets `kept` to `[]`.
-- **For each `candidate` in `keyed`:**
-  - If `prefixes` already contains `candidate.joined`, skips to the next iteration.
-  - Appends `candidate` to `kept`.
-  - Sets `prefix` to `undefined`.
-  - **For each `key` in `candidate.keys`:**
-    - Updates `prefix = prefix === undefined ? key : `${prefix}\0${key}``.
-    - Calls `prefixes.add(prefix)`.
-  - If `candidate.keys` is empty, calls `prefixes.add("")`.
-- Returns the result of `kept.map((entry) => entry.spine).reverse()`.
+- Sets the prefixes to whether `new Set<string>()`.
+- Sets the kept to an empty list.
+- Walks through each candidate in the keyed:
+  - When `!(prefixes.has(candidate.joined))`:
+    - Appends the candidate to the kept.
+    - Sets the prefix to nothing (`undefined`).
+    - Walks through each key in its keys:
+      - Updates the prefix to whether the prefix is `undefined ? key : `${prefix}\0${key}``.
+      - Adds the prefix to the prefixes.
+    - If its keys is empty, adds "" to the prefixes.
+- Delegates to `kept.map((entry) => entry.spine).reverse()`.
 
 *Source: [conformance.ts:229–257](../../../../packages/vibestack/src/conformance.ts#L229-L257)*
 
@@ -143,9 +143,9 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `oracle` (`Oracle<S, E>`), `ordered` (`readonly PreparedEvent<E>[]`), `isEnabledAt` (`(state: S, index: number) => boolean`), `abstractKeyOf` (`(state: S) => string`), `initialAbstract` (`string`), `maxDepth` (`number`), `maxPaths` (`number`), and `outputFlag` (`{ value: boolean | undefined }`); returns `{ spines: { targetState: string; steps: readonly ModelStep<S, E>[]; }[]; truncated: boolean; }`.*
 
-- Sets `simpleSpines` to `[]`.
-- Sets `truncated` to `false`.
-- Sets `visit` to `(state: S, abstractKey: string, visited: Set<string>, steps: ModelStep<S, E>[]) => …`.
+- Sets the simple spines to an empty list.
+- Sets the truncated to false.
+- Sets the visit to `(state: S, abstractKey: string, visited: Set<string>, steps: ModelStep<S, E>[]) => …`.
 - Calls `visit(oracle.initial, initialAbstract, new Set([initialAbstract]), [])`.
 - Returns `{ spines: deduplicateSpines(simpleSpines), truncated }`.
 
@@ -155,11 +155,11 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `initial` (`S`), `ordered` (`readonly PreparedEvent<E>[]`), `rawSpines` (`readonly { targetState: string; steps: readonly ModelStep<S…`), `isEnabledAt` (`(state: S, index: number) => boolean`), `modeKeyOf` (`(state: S) => string`), and `includeRefusals` (`boolean`); returns `ModelPath<S, E>[]`.*
 
-- Sets `emittedRefusedTypes` to `new Set<string>()`.
-- Sets `emittedModeRefusals` to `new Set<string>()`.
-- Sets `totalRefusals` to `0`.
-- Sets `refusalsAt` to `(state: S): ModelStep<S, E>[] => { if (!includeRefusals || totalRefusals >= MAX_INL…`.
-- Returns the result of `rawSpines.map((spine) => { const steps: ModelStep<S, E>[] = []; steps.push(...refusalsA…`.
+- Sets the emitted refused types to whether `new Set<string>()`.
+- Sets the emitted mode refusals to whether `new Set<string>()`.
+- Sets the total refusals to 0.
+- Sets the refusals at to `(state: S): ModelStep<S, E>[] => { if (!includeRefusals || totalRefusals >= MAX_INL…`.
+- Delegates to `rawSpines.map((spine) => { const steps: ModelStep<S, E>[] = []; steps.push(...refusalsA…`.
 
 *Source: [conformance.ts:303–356](../../../../packages/vibestack/src/conformance.ts#L303-L356)*
 
@@ -167,30 +167,29 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `spines` (`readonly { targetState: string; steps: readonly ModelStep<S…`), `maxPaths` (`number`), and `priorityTargets` (`ReadonlySet<string>`); returns `{ targetState: string; steps: readonly ModelStep<S, E>[]; }[]`.*
 
-- Sets `selected` to `[]`.
-- Sets `chosen` to `new Set<number>()`.
-- Sets `coveredTypes` to `new Set<string>()`.
-- Sets `coveredTargets` to `new Set<string>()`.
-- **For each `[index, spine]` in `spines.entries()`:**
-  - Returns `selected` if `selected.length` is at least `maxPaths`.
-  - Calls `spine.steps.some((step) => step.allowed && !coveredTypes.has(eventTypeOf(step.event)))` (as `addsType`).
-  - If `addsType` is missing or false, skips to the next iteration.
-  - Calls `chosen.add(index)`.
-  - Appends `spine` to `selected`.
-  - **For each `step` in `spine.steps`:**
-    - If `step.allowed`, calls `coveredTypes.add(eventTypeOf(step.event))`.
-  - Calls `coveredTargets.add(spine.targetState)`.
-- **For each `[index, spine]` in `spines.entries()`:**
-  - Returns `selected` if `selected.length` is at least `maxPaths`.
-  - If `chosen` already contains `index` or `priorityTargets` does not contain `spine.targetState` or `coveredTargets` already contains `spine.targetState`, skips to the next iteration.
-  - Calls `chosen.add(index)`.
-  - Appends `spine` to `selected`.
-  - Calls `coveredTargets.add(spine.targetState)`.
-- **For each `[index, spine]` in `spines.entries()`:**
-  - If `selected.length` is at least `maxPaths`, exits the loop.
-  - If `chosen` already contains `index`, skips to the next iteration.
-  - Appends `spine` to `selected`.
-- Returns `selected`.
+- Sets the selected to an empty list.
+- Sets the chosen to whether `new Set<number>()`.
+- Sets the covered types to whether `new Set<string>()`.
+- Sets the covered targets to whether `new Set<string>()`.
+- For each `[index, spine]` in `spines.entries()`:
+  - Returns the selected if the selected's length is at least the maximum paths.
+  - Calls `spine.steps.some((step) => step.allowed && !coveredTypes.has(eventTypeOf(step.event)))`.
+  - When the adds type exists:
+    - Adds the index to the chosen.
+    - Appends the spine to the selected.
+    - Walks through each step in the spine's steps:
+      - If `step.allowed`, calls `coveredTypes.add(eventTypeOf(step.event))`.
+    - Adds the spine's target state to the covered targets.
+- For each `[index, spine]` in `spines.entries()`:
+  - Returns the selected if the selected's length is at least the maximum paths.
+  - When `!(chosen.has(index) || !priorityTargets.has(spine.targetState) || coveredTargets.has(spine.targetState))`:
+    - Adds the index to the chosen.
+    - Appends the spine to the selected.
+    - Adds the spine's target state to the covered targets.
+- For each `[index, spine]` in `spines.entries()`:
+  - If the selected's length is at least the maximum paths, exits the loop.
+  - If `!(chosen.has(index))`, appends the spine to the selected.
+- Returns the selected.
 
 *Source: [conformance.ts:358–390](../../../../packages/vibestack/src/conformance.ts#L358-L390)*
 
@@ -198,27 +197,27 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `oracle` (`Oracle<S, E>`), `ordered` (`readonly PreparedEvent<E>[]`), and `options` (`PlanOptions<S, E>`); returns `{ maskFor: (state: S) => Uint8Array; isEnabledAt: (state: S, index: number, mask?: Uint8Array<ArrayBufferLike>) => boolean; modeKeyOf: (state: S) => string; abstractKeyOf: (state:…`.*
 
-- Calls `Math.min(48, ordered.length)` (as `probeCount`).
-- Calls `Object.entries(options.predicates ?? {}).sort(([a], [b]) => compareText(a, b))` (as `predicateEntries`).
-- Sets `indicesByType` to `new Map<string, number[]>()`.
-- **For each `[idx, { type }]` in `ordered.entries()`:**
-  - Calls `indicesByType.get(type)` (as `list`).
-  - **If** `list`:
-    - Appends `idx` to `list`.
-  - **Otherwise:**
-    - Saves `type` in `indicesByType`.
-- Calls `[...indicesByType.keys()].sort(compareText).map((name) => indicesByType.get(name)!)` (as `typeIndexGroups`).
-- Sets `objMasks` to `new WeakMap<object, Uint8Array>()`.
-- Sets `primMasks` to `new Map<unknown, Uint8Array>()`.
-- Sets `maskFor` to `(state: S): Uint8Array => { if (state !== null && typeof state === "object") { let …`.
-- Sets `isEnabledAt` to `(state: S, index: number, mask = maskFor(state)): boolean => { const cached = mask[…`.
-- Sets `objModeKey` to `new WeakMap<object, string>()`.
-- Sets `primModeKey` to `new Map<unknown, string>()`.
-- Sets `modeKeyOf` to `(state: S): string => { const isObj = state !== null && typeof state === "object"; …`.
-- Sets `objAbstractKey` to `new WeakMap<object, string>()`.
-- Sets `primAbstractKey` to `new Map<unknown, string>()`.
-- Sets `abstractKeyOf` to `(state: S): string => { const isObj = state !== null && typeof state === "object"; …`.
-- Returns `{ maskFor, isEnabledAt, modeKeyOf, abstractKeyOf }`.
+- Calls `Math.min(48, ordered.length)`.
+- Calls `Object.entries(options.predicates ?? {}).sort(([a], [b]) => compareText(a, b))`.
+- Sets the indices by type to whether `new Map<string, number[]>()`.
+- For each `[idx, { type }]` in `ordered.entries()`:
+  - Looks up the type in the indices by type.
+  - When the list exists:
+    - Appends the index to the list.
+  - Otherwise:
+    - Saves the type in the indices by type.
+- Calls `[...indicesByType.keys()].sort(compareText).map((name) => indicesByType.get(name)!)`.
+- Sets the object masks to whether `new WeakMap<object, Uint8Array>()`.
+- Sets the prim masks to whether `new Map<unknown, Uint8Array>()`.
+- Sets the mask for to `(state: S): Uint8Array => { if (state !== null && typeof state === "object") { let …`.
+- Sets the is enabled at to `(state: S, index: number, mask = maskFor(state)): boolean => { const cached = mask[…`.
+- Sets the object mode key to whether `new WeakMap<object, string>()`.
+- Sets the prim mode key to whether `new Map<unknown, string>()`.
+- Sets the mode key of to `(state: S): string => { const isObj = state !== null && typeof state === "object"; …`.
+- Sets the object abstract key to whether `new WeakMap<object, string>()`.
+- Sets the prim abstract key to whether `new Map<unknown, string>()`.
+- Sets the abstract key of to `(state: S): string => { const isObj = state !== null && typeof state === "object"; …`.
+- Returns `maskFor`, `isEnabledAt`, `modeKeyOf`, and `abstractKeyOf`.
 
 *Source: [conformance.ts:392–469](../../../../packages/vibestack/src/conformance.ts#L392-L469)*
 
@@ -226,114 +225,114 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `oracle` (`Oracle<S, E>`), `events` (`readonly Sent<E>[]`), optional `shape` (`ComparisonShape`), and optional `options` (`PlanOptions<S, E>`); returns `ModelPlan<S, E>`.*
 
-- Sets `strategy` to `options.strategy ?? "transitions"`.
-- Sets `includeRefusals` to `options.includeRefusals ?? strategy === "transitions"`.
-- Sets `maxStates` to `options.maxStates ?? 256`.
-- Sets `maxDepth` to `options.maxDepth ?? 12`.
-- Sets `maxPaths` to `options.maxPaths ?? 64`.
-- **For each `[name, count]` in `Object.entries({ maxStates, maxDepth, maxPaths })`:**
-  - Throws `Error` if `!Number.isSafeInteger(count)` or `count` is below `0`.
-- Calls `orderEventsDiverse(events)` (as `ordered`).
-- Calls `[...new Set([...(options.transitions ?? []), ...ordered.map((item) => item.type)])].sor…` (as `allTransitions`).
-- Returns `{ strategy, paths: [], prefixForTransition: new Map(), coverage: { states: 1, paths: 0, t…` if `ordered.length` is missing or false or `maxStates` is `0` or `maxPaths` is `0`.
-- Sets `outputFlag` to `{ value: options.hasOutput }`.
-- Calls `createPlanStateCache(oracle, ordered, options)` (as `{ maskFor, isEnabledAt, modeKeyOf, abst…`).
+- Sets the strategy to options.strategy ?? "transitions.
+- Sets the include refusals to options.includeRefusals ?? strategy === "transitions.
+- Sets the maximum states to `options.maxStates ?? 256`.
+- Sets the maximum depth to `options.maxDepth ?? 12`.
+- Sets the maximum paths to `options.maxPaths ?? 64`.
+- For each `[name, count]` in `Object.entries({ maxStates, maxDepth, maxPaths })`:
+  - Throws an error (`model plan ${name} must be a nonnegative safe integer`) if `!Number.isSafeInteger(count)` or the count is below 0.
+- Calls `orderEventsDiverse(events)`.
+- Calls `[...new Set([...(options.transitions ?? []), ...ordered.map((item) => item.type)])].sor…`.
+- Returns `{ strategy, paths: [], prefixForTransition: new Map(), coverage: { states: 1, paths: 0, t…` if the ordered's length is missing or the maximum states is 0 or the maximum paths is 0.
+- Sets the output flag to `{ value: options.hasOutput }`.
+- Calls `createPlanStateCache(oracle, ordered, options)`.
 - Reads `interface Node { concreteKey: string; abstractKey: string; state: S; steps: ModelStep<S…`.
-- Calls `abstractKeyOf(oracle.initial)` (as `initialAbstract`).
-- Sets `nodes` to `[{ concreteKey: canonical(oracle.initial, shape), abstractKey: initialAbstract, sta…`.
-- Sets `nodeByPath` to `new Map<string, number>([["", 0]])`.
-- Sets `seenConcrete` to `new Set<string>(nodes.map((node) => node.concreteKey))`.
-- Sets `abstractCount` to `new Map<string, number>([[initialAbstract, 1]])`.
-- Sets `abstractFirst` to `new Map<string, number>([[initialAbstract, 0]])`.
-- Sets `acceptedByType` to `new Map<string, { nodeIndex: number; step: ModelStep<S, E> }>()`.
-- Sets `refusedByType` to `new Map<string, { nodeIndex: number; step: ModelStep<S, E> }>()`.
-- Sets `truncated` to `false`.
-- Sets `inspectRefusals` to `(nodeIndex: number) => { const node = nodes[nodeIndex]!; const mask = maskFor(node.…`.
-- **For let i = 0; i < nodes.length; i++:**
-  - Sets `node` to `nodes[i]`.
-  - Calls `maskFor(node.state)` (as `mask`).
-  - Sets `expanded` to `new Set<string>()`.
-  - **For each `[idx, item]` in `ordered.entries()`:**
-    - **If** `!isEnabledAt(node.state, idx, mask)`:
-      - If `refusedByType` does not contain `item.type`, saves `item.type` in `refusedByType`.
+- Calls `abstractKeyOf(oracle.initial)`.
+- Sets the nodes to `[{ concreteKey: canonical(oracle.initial, shape), abstractKey: initialAbstract, sta…`.
+- Sets the node by path to whether `new Map<string, number>([["", 0]])`.
+- Sets the seen concrete to `new Set<string>(nodes.map((node) => node.concreteKey))`.
+- Sets the abstract count to whether `new Map<string, number>([[initialAbstract, 1]])`.
+- Sets the abstract first to whether `new Map<string, number>([[initialAbstract, 0]])`.
+- Sets the accepted by type to whether `new Map<string, { nodeIndex: number; step: ModelStep<S, E> }>()`.
+- Sets the refused by type to whether `new Map<string, { nodeIndex: number; step: ModelStep<S, E> }>()`.
+- Sets the truncated to false.
+- Sets the inspect refusals to `(nodeIndex: number) => { const node = nodes[nodeIndex]!; const mask = maskFor(node.…`.
+- For let i = 0; i < nodes.length; i++:
+  - Sets the node to the entry for the i in nodes.
+  - Calls `maskFor(node.state)`.
+  - Sets the expanded to whether `new Set<string>()`.
+  - For each `[idx, item]` in `ordered.entries()`:
+    - When `!isEnabledAt(node.state, idx, mask)`:
+      - If the refused by type does not contain the item's type, saves the item's type in the refused by type.
       - Skips to the next iteration.
-    - Calls `applyPrepared(oracle, node.state, item, outputFlag)` (as `stepped`).
-    - If `acceptedByType` does not contain `item.type`, saves `item.type` in `acceptedByType`.
-    - If `node.steps.length` is at least `maxDepth`, skips to the next iteration.
-    - Calls `canonical(stepped.after, shape)` (as `nextConcrete`).
-    - If `seenConcrete` already contains `nextConcrete`, skips to the next iteration.
-    - Calls `abstractKeyOf(stepped.after)` (as `nextAbstract`).
-    - Sets `edgeKey` to ``${item.type}\0${nextAbstract}``.
-    - If `expanded` already contains `edgeKey`, skips to the next iteration.
-    - Calls `expanded.add(edgeKey)`.
-    - Sets `count` to `abstractCount.get(nextAbstract) ?? 0`.
-    - If `count` is at least `MAX_CONCRETE_PER_ABSTRACT`, skips to the next iteration.
-    - **If** `nodes.length` is at least `maxStates`:
-      - Updates `truncated = true`.
-      - Skips to the next iteration.
-    - Calls `seenConcrete.add(nextConcrete)`.
-    - Saves `nextAbstract` in `abstractCount`.
-    - Sets `nextIndex` to `nodes.length`.
-    - Sets `pathKey` to ``${node.pathKey}\0${item.key}`` when `node.pathKey`, otherwise `item.key`.
-    - Appends `{ concreteKey: nextConcrete, abstractKey: nextAbstract, sta…` to `nodes`.
-    - If `nodeByPath` does not contain `pathKey`, saves `pathKey` in `nodeByPath`.
-    - If `abstractFirst` does not contain `nextAbstract`, saves `nextAbstract` in `abstractFirst`.
-- **For each `seedTrace` in `options.seedTraces ?? []`:**
-  - Sets `state` to `oracle.initial`.
-  - Sets `prefix` to `[]`.
-  - Sets `prefixKey` to `""`.
-  - **For each `sent` in `seedTrace`:**
-    - Calls `prepareEvent(sent)` (as `item`).
-    - Calls `stepPrepared(oracle, state, item, outputFlag)` (as `stepped`).
-    - If `stepped.allowed` is missing or false, exits the loop.
-    - Calls `acceptedByType.get(item.type)` (as `existingAccepted`).
-    - **If** `existingAccepted` is missing or false or `prefix.length < nodes[existingAccepted.nodeIndex]!.steps.length`:
-      - Calls `nodeByPath.get(prefixKey)` (as `hostIndex`).
-      - **If** `hostIndex` is missing:
-        - Updates `hostIndex = nodes.length`.
-        - Appends `{ concreteKey: canonical(state, shape), abstractKey: abstra…` to `nodes`.
-        - Saves `prefixKey` in `nodeByPath`.
-      - Saves `item.type` in `acceptedByType`.
-    - Appends `stepped` to `prefix`.
-    - Updates `prefixKey = prefixKey ? `${prefixKey}\0${item.key}` : item.key`.
-    - Updates `state = stepped.after`.
-    - Calls `abstractKeyOf(state)` (as `nextAbstract`).
-    - **If** `abstractFirst` does not contain `nextAbstract`:
-      - Sets `idx` to `nodes.length`.
-      - Appends `{ concreteKey: canonical(state, shape), abstractKey: nextAb…` to `nodes`.
-      - If `nodeByPath` does not contain `prefixKey`, saves `prefixKey` in `nodeByPath`.
-      - Saves `nextAbstract` in `abstractFirst`.
+    - Calls `applyPrepared(oracle, node.state, item, outputFlag)`.
+    - If the accepted by type does not contain the item's type, saves the item's type in the accepted by type.
+    - When `!(node.steps.length >= maxDepth)`:
+      - Calls `canonical(stepped.after, shape)`.
+      - When `!(seenConcrete.has(nextConcrete))`:
+        - Calls `abstractKeyOf(stepped.after)`.
+        - Sets the edge key to ``${item.type}\0${nextAbstract}``.
+        - When `!(expanded.has(edgeKey))`:
+          - Adds the edge key to the expanded.
+          - Sets the count to `abstractCount.get(nextAbstract) ?? 0`.
+          - When `!(count >= MAX_CONCRETE_PER_ABSTRACT)`:
+            - When the nodes' length is at least the maximum states:
+              - Updates the truncated to true.
+              - Skips to the next iteration.
+            - Adds the next concrete to the seen concrete.
+            - Saves the next abstract in the abstract count.
+            - Sets the next index to the nodes' length.
+            - Sets the path key to ``${node.pathKey}\0${item.key}`` when `node.pathKey`, otherwise the item's key.
+            - Appends `{ concreteKey: nextConcrete, abstractKey: nextAbstract, sta…` to the nodes.
+            - If the node by path does not contain the path key, saves the path key in the node by path.
+            - If the abstract first does not contain the next abstract, saves the next abstract in the abstract first.
+- Walks through each seed trace in `options.seedTraces ?? []`:
+  - Sets the state to the oracle's initial.
+  - Sets the prefix to an empty list.
+  - Sets the prefix key to "".
+  - Walks through each sent in the seed trace:
+    - Calls `prepareEvent(sent)`.
+    - Calls `stepPrepared(oracle, state, item, outputFlag)`.
+    - If the stepped's allowed is missing, exits the loop.
+    - Looks up the item's type in the accepted by type.
+    - When the existing accepted is missing or `prefix.length < nodes[existingAccepted.nodeIndex]!.steps.length`:
+      - Looks up the prefix key in the node by path.
+      - When the host index is missing:
+        - Updates the host index to the nodes' length.
+        - Appends `{ concreteKey: canonical(state, shape), abstractKey: abstra…` to the nodes.
+        - Saves the prefix key in the node by path.
+      - Saves the item's type in the accepted by type.
+    - Appends the stepped to the prefix.
+    - Updates the prefix key to `prefixKey ? `${prefixKey}\0${item.key}` : item.key`.
+    - Updates the state to the stepped's after.
+    - Calls `abstractKeyOf(state)`.
+    - When the abstract first does not contain the next abstract:
+      - Sets the index to the nodes' length.
+      - Appends `{ concreteKey: canonical(state, shape), abstractKey: nextAb…` to the nodes.
+      - If the node by path does not contain the prefix key, saves the prefix key in the node by path.
+      - Saves the next abstract in the abstract first.
       - Calls `inspectRefusals(idx)`.
-- Sets `rawSpines` to `undefined`.
-- **If** `strategy` is "simple":
-  - Calls `collectSimpleSpines(oracle, ordered, isEnabledAt, abstractKeyOf, initialAbstract, maxDe…` (as `simple`).
-  - Updates `rawSpines = simple.spines`.
+- Sets the raw spines to nothing (`undefined`).
+- When the strategy is "simple":
+  - Calls `collectSimpleSpines(oracle, ordered, isEnabledAt, abstractKeyOf, initialAbstract, maxDe…`.
+  - Updates the raw spines to the simple's spines.
   - Updates `truncated ||= simple.truncated`.
-- **Otherwise:**
-  - Sets `candidates` to `[]`.
-  - **For each `nodeIndex` in `abstractFirst.values()`:**
-    - Sets `node` to `nodes[nodeIndex]`.
-    - If `node.steps` is non-empty, appends `{ targetState: node.abstractKey, steps: node.steps }` to `candidates`.
-  - **If** `strategy` is "transitions":
-    - **For each `{ nodeIndex, step }` in `acceptedByType.values()`:**
-      - Sets `host` to `nodes[nodeIndex]`.
-      - Appends `{ targetState: abstractKeyOf(step.after), steps: [...host.s…` to `candidates`.
-    - **For each `{ nodeIndex }` in `refusedByType.values()`:**
-      - Sets `host` to `nodes[nodeIndex]`.
-      - If `host.steps` is non-empty, appends `{ targetState: host.abstractKey, steps: host.steps }` to `candidates`.
-  - Updates `rawSpines = deduplicateSpines(candidates)`.
-  - If `rawSpines.length` is missing or false and `includeRefusals` and `refusedByType.size` exceeds `0`, updates `rawSpines = [{ targetState: initialAbstract, steps: [] }]`.
-- **If** `rawSpines.length` exceeds `maxPaths`:
-  - Sets `refusalTargets` to `new Set([...refusedByType.values()].map(({ nodeIndex }) => nodes[nodeIndex]!.abstra…`.
-  - Updates `rawSpines = strategy === "transitions" ? prioritizeSpines(rawSpines, ma…`.
-  - Updates `truncated = true`.
-- Calls `attachInlineRefusals(oracle.initial, ordered, rawSpines, isEnabledAt, modeKeyOf, includ…` (as `paths`).
-- Sets `prefixForTransition` to `new Map<string, { readonly prefix: readonly Sent<E>[]; readonly event: Sent<E> }>()`.
-- **For each `[type, { nodeIndex, step }]` in `acceptedByType`:**
-  - Saves `type` in `prefixForTransition`.
-- Calls `[...new Set(paths.flatMap((p) => p.steps.filter((s) => s.allowed).map((s) => eventTypeO…` (as `accepted`).
-- Calls `[...new Set(paths.flatMap((p) => p.steps.filter((s) => !s.allowed).map((s) => eventType…` (as `refused`).
-- Calls `allTransitions.filter((t) => !accepted.includes(t))` (as `uncovered`).
+- Otherwise:
+  - Sets the candidates to an empty list.
+  - Walks through each node index in `abstractFirst.values()`:
+    - Sets the node to the entry for the node index in nodes.
+    - If the node's steps is non-empty, appends `{ targetState: node.abstractKey, steps: node.steps }` to the candidates.
+  - When the strategy is "transitions":
+    - For each `{ nodeIndex, step }` in `acceptedByType.values()`:
+      - Sets the host to the entry for the node index in nodes.
+      - Appends `{ targetState: abstractKeyOf(step.after), steps: [...host.s…` to the candidates.
+    - For each `{ nodeIndex }` in `refusedByType.values()`:
+      - Sets the host to the entry for the node index in nodes.
+      - If the host's steps is non-empty, appends `{ targetState: host.abstractKey, steps: host.steps }` to the candidates.
+  - Updates the raw spines to `deduplicateSpines(candidates)`.
+  - If the raw spines' length is missing and the include refusals exists and the refused by type's size exceeds 0, updates the raw spines to `[{ targetState: initialAbstract, steps: [] }]`.
+- When the raw spines' length exceeds the maximum paths:
+  - Sets the refusal targets to `new Set([...refusedByType.values()].map(({ nodeIndex }) => nodes[nodeIndex]!.abstra…`.
+  - Updates the raw spines to whether the strategy is `"transitions" ? prioritizeSpines(rawSpines, ma…`.
+  - Updates the truncated to true.
+- Calls `attachInlineRefusals(oracle.initial, ordered, rawSpines, isEnabledAt, modeKeyOf, includ…`.
+- Sets the prefix for transition to whether `new Map<string, { readonly prefix: readonly Sent<E>[]; readonly event: Sent<E> }>()`.
+- For each `[type, { nodeIndex, step }]` in `acceptedByType`:
+  - Saves the type in the prefix for transition.
+- Calls `[...new Set(paths.flatMap((p) => p.steps.filter((s) => s.allowed).map((s) => eventTypeO…`.
+- Calls `[...new Set(paths.flatMap((p) => p.steps.filter((s) => !s.allowed).map((s) => eventType…`.
+- Calls `allTransitions.filter((t) => !accepted.includes(t))`.
 - Returns `{ strategy, paths, prefixForTransition, coverage: { states: abstractFirst.size, paths: pa…`.
 
 *Source: [conformance.ts:471–675](../../../../packages/vibestack/src/conformance.ts#L471-L675)*
@@ -342,11 +341,7 @@ Returns `"initial"` if `steps.length` is missing or false, then returns the resu
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), and `sent` (`Sent<E>`); returns `string | { event: E; by: unknown; }`.*
 
-- Sets `{ by, ...raw }` to `sent`.
-- Calls `oracle.parseEvent(raw)` (as `event`).
-- Returns ``${show(raw)} is not an event of the spec`` if `event` is missing.
-- Returns `found.sender ? "the event needs a valid sender" : "the spec's events have no sender"` if `found.sender ? by` is `undefined` or `oracle.parseSender` is missing or false or `oracle.parseSender(by) === undefined : by !== undefined`.
-- Returns `{ event, by }`.
+Sets `{ by, ...raw }` to the sent, calls `oracle.parseEvent(raw)`, returns ``${show(raw)} is not an event of the spec`` if the event is missing, and returns found.sender ? "the event needs a valid sender" : "the spec's events have no sender when `found.sender ? by` is undefined or the oracle's parse sender is missing or `oracle.parseSender(by) === undefined : by !== undefined`, otherwise returns `event` and `by`.
 
 *Source: [conformance.ts:684–691](../../../../packages/vibestack/src/conformance.ts#L684-L691)*
 
@@ -356,59 +351,59 @@ Run the journeys, deterministic model-based paths, probes of a driver that can `
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`), and optional `options` (`Options<S, V, E>`); asynchronously returns `Promise<{ plans: number; journeys: number; probes: number; walks: number; observed: number; outcomes: Outcome[]; coverage: TransitionCoverage; effects: string; receipts: number | …`.*
 
-- Calls `runner(oracle, found, driver, options)` — What `check` and `replay` share: running a trace through the driver beside the oracle, and shrinking one that disagrees. (as `{ differ, run, fail, seen, outcomes, ac…`).
-- Sets `firstKey` to `keys[0]`.
-- Sets `ranTraces` to `new Set<string>()`.
-- Sets `validatedCache` to `new Map<Sent<E>, { event: E; by: unknown } | string>()`.
-- Sets `validatedOf` to `(sent: Sent<E>) => { let cached = validatedCache.get(sent); if (cached === undefine…`.
-- **For each `j` in `found.journeys`:**
-  - Calls `j.events.map((e) => [firstKey, e])` (as `trace`).
+- Calls `runner(oracle, found, driver, options)` (What `check` and `replay` share: running a trace through the driver beside the oracle, and shrinking one that disagrees.).
+- Sets the first key to the first item in the keys.
+- Sets the ran traces to whether `new Set<string>()`.
+- Sets the validated cache to whether `new Map<Sent<E>, { event: E; by: unknown } | string>()`.
+- Sets the validated of to `(sent: Sent<E>) => { let cached = validatedCache.get(sent); if (cached === undefine…`.
+- Walks through each j in the found's journeys:
+  - Calls `j.events.map((e) => [firstKey, e])`.
   - Calls `ranTraces.add(canonical(j.events, "scalar"))`.
-  - Awaits `differ(trace)` (as `why`).
-  - If `why`, awaits `fail(`journey "${j.story}" / "${j.rule}"`, trace, why)`.
-- Sets `plan` to `undefined` when `options.paths` is `false`, otherwise `planModel(oracle, found.events, found.shape, …`.
-- Calls `Boolean(found.outputShape && driver.observeOutput)` (as `checkOutputs`).
-- Sets `executedPlans` to `0`.
-- **For each `modelPath` in `plan?.paths ?? []`:**
-  - Calls `canonical(modelPath.events, "scalar")` (as `key`).
-  - If `ranTraces` already contains `key`, skips to the next iteration.
-  - Calls `ranTraces.add(key)`.
-  - Increments `executedPlans`.
-  - Calls `modelPath.events.map((e) => [firstKey, e])` (as `trace`).
-  - Calls `modelPath.steps.map((step) => { if (!step.allowed && checkOutputs && step.out === undef…` (as `precomputed`).
-  - Awaits `differ(trace, precomputed)` (as `why`).
-  - If `why`, awaits `fail(`model path "${modelPath.description}"`, trace, why)`.
-- Sets `probes` to `driver.receive ? await probe(oracle, found, driver, firstKey, run, options.view, pl…`.
-- Calls `found.events.map((sent) => { const { by, ...event } = sent as Sent<E> & Record<string, …` (as `preparedWalkEvents`).
+  - Awaits `differ(trace)`.
+  - If the why exists, awaits `fail(`journey "${j.story}" / "${j.rule}"`, trace, why)`.
+- Sets the plan to nothing (`undefined`) when the options' paths is false, otherwise `planModel(oracle, found.events, found.shape, …`.
+- Calls `Boolean(found.outputShape && driver.observeOutput)`.
+- Sets the executed plans to 0.
+- Walks through each model path in `plan?.paths ?? []`:
+  - Calls `canonical(modelPath.events, "scalar")`.
+  - When `!(ranTraces.has(key))`:
+    - Adds the key to the ran traces.
+    - Increments the executed plans.
+    - Calls `modelPath.events.map((e) => [firstKey, e])`.
+    - Calls `modelPath.steps.map((step) => { if (!step.allowed && checkOutputs && step.out === undef…`.
+    - Awaits `differ(trace, precomputed)`.
+    - If the why exists, awaits `fail(`model path "${modelPath.description}"`, trace, why)`.
+- Sets the probes to `driver.receive ? await probe(oracle, found, driver, firstKey, run, options.view, pl…`.
+- Calls `found.events.map((sent) => { const { by, ...event } = sent as Sent<E> & Record<string, …`.
 - Reads `type WalkItem = (typeof preparedWalkEvents)[number];`.
-- Sets `objAllowed` to `new WeakMap<object, { list: WalkItem[]; set: Set<WalkItem> }>()`.
-- Sets `primAllowed` to `new Map<unknown, { list: WalkItem[]; set: Set<WalkItem> }>()`.
-- Sets `allowedForState` to `(state: S) => { const isObj = state !== null && typeof state === "object"; let entr…`.
-- Calls `rng(seed)` — A small seeded generator, so that a walk repeats exactly. (as `random`).
-- **For let w = 0; w < walks; w++:**
-  - Sets `model` to `new Map<string, S>()`.
-  - Sets `trace` to `[]`.
-  - Sets `precomputed` to `[]`.
-  - **For let i = 0; i < steps; i++:**
-    - Sets `key` to `keys[Math.floor(random() * keys.length)]`.
-    - Sets `state` to `model.get(key) ?? oracle.initial`.
-    - Calls `allowedForState(state)` (as `{ list: allowedList, set: allowedSet }`).
-    - Sets `fromAllowed` to `allowedList.length > 0 && random() < 0.75`.
-    - Sets `pool` to `allowedList` when `fromAllowed`, otherwise `preparedWalkEvents`.
-    - Sets `picked` to `pool[Math.floor(random() * pool.length)]`.
-    - Appends `[key, picked.sent]` to `trace`.
-    - Throws `Error` (`picked.parsed`) if `picked.parsed` is a string.
-    - Sets `allowed` to `fromAllowed || allowedSet.has(picked)`.
-    - Calls `oracle.step(state, picked.parsed.event, picked.parsed.by)` (as `result`).
+- Sets the object allowed to whether `new WeakMap<object, { list: WalkItem[]; set: Set<WalkItem> }>()`.
+- Sets the prim allowed to whether `new Map<unknown, { list: WalkItem[]; set: Set<WalkItem> }>()`.
+- Sets the allowed for state to `(state: S) => { const isObj = state !== null && typeof state === "object"; let entr…`.
+- Calls `rng(seed)` (A small seeded generator, so that a walk repeats exactly.).
+- For let w = 0; w < walks; w++:
+  - Sets the model to whether `new Map<string, S>()`.
+  - Sets the trace to an empty list.
+  - Sets the precomputed to an empty list.
+  - For let i = 0; i < steps; i++:
+    - Sets the key to `keys[Math.floor(random() * keys.length)]`.
+    - Sets the state to `model.get(key) ?? oracle.initial`.
+    - Calls `allowedForState(state)`.
+    - Sets the from allowed to whether the allowed list is non-empty and `random()` is below 0.75.
+    - Sets the pool to the allowed list when the from allowed exists, otherwise the prepared walk events.
+    - Sets the picked to `pool[Math.floor(random() * pool.length)]`.
+    - Appends `[key, picked.sent]` to the trace.
+    - Throws an error if the picked's parsed is a string.
+    - Sets the allowed to whether the from allowed exists or the allowed set already contains the picked.
+    - Calls `oracle.step(state, picked.parsed.event, picked.parsed.by)`.
     - Sets `{ state: after, out }` to `result as { state: S; out: unknown }` when `found.outputShape`, otherwise `{ state: result as S, ou…`.
-    - Saves `key` in `model`.
-    - Appends `{ event: picked.parsed.event, allowed, after, out }` to `precomputed`.
-  - Awaits `differ(trace, precomputed)` (as `why`).
-  - If `why`, awaits `fail(`walk ${w + 1} of seed ${seed}`, trace, why)`.
-- Calls `[...new Set([...(found.transitions ?? []), ...found.events.map(eventTypeOf)])].sort(com…` (as `knownTransitions`).
-- Calls `[...acceptedTransitions].sort(compareText)` (as `accepted`).
-- Calls `[...refusedTransitions].sort(compareText)` (as `refused`).
-- Sets `coverage` to `{ total: knownTransitions.length, accepted, refused, uncovered: knownTransitions.fi…`.
+    - Saves the key in the model.
+    - Appends `{ event: picked.parsed.event, allowed, after, out }` to the precomputed.
+  - Awaits `differ(trace, precomputed)`.
+  - If the why exists, awaits `fail(`walk ${w + 1} of seed ${seed}`, trace, why)`.
+- Calls `[...new Set([...(found.transitions ?? []), ...found.events.map(eventTypeOf)])].sort(com…`.
+- Calls `[...acceptedTransitions].sort(compareText)`.
+- Calls `[...refusedTransitions].sort(compareText)`.
+- Sets the coverage to `{ total: knownTransitions.length, accepted, refused, uncovered: knownTransitions.fi…`.
 - Returns `{ plans: executedPlans, journeys: found.journeys.length, probes, walks, observed: seen.si…`.
 
 *Source: [conformance.ts:698–802](../../../../packages/vibestack/src/conformance.ts#L698-L802)*
@@ -419,7 +414,7 @@ Run exactly `trace`, saved as `from`, through the application; throw a Conforman
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`), `trace` (`Trace<E>`), optional `options` (`Options<S, V, E>`), and optional `from` (`string`).*
 
-Finds the matching item in `trace` (([, { by, ...event }]) => oracle.parseEvent(event) === unde…) (as `gone`), throws `Error` if `gone`, awaits `runner(oracle, found, driver, options).differ(trace)` (as `why`), and throws `ConformanceError` if `why`.
+Finds the entry in the trace `([, { by, ...event }]) => oracle.parseEvent(event) === unde…`, throws an error if the gone exists, awaits `runner(oracle, found, driver, options).differ(trace)`, and throws `ConformanceError` if the why exists.
 
 *Source: [conformance.ts:808–813](../../../../packages/vibestack/src/conformance.ts#L808-L813)*
 
@@ -429,39 +424,39 @@ Each kind of event, after the shortest journey prefix that allows it: malformed,
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`), `key` (`string`), `run` (`(trace: Trace<E>) => Promise<Map<string, S> | string>`), `view` (`((state: S) => V) | undefined`), `prefixForTransition` (`ReadonlyMap<string, { readonly prefix: readonly Sent<E>[]; …`), `filesOf` (`(step: string) => readonly string[] | undefined`), and `filed` (`{ count: number }`); asynchronously returns `Promise<number>`.*
 
-- Sets `prefixes` to `[[], ...found.journeys.flatMap((j) => j.events.map((_, i) => j.events.slice(0, i + …`.
-- Sets `after` to `(prefix: Sent<E>[]) => prefix.reduce<S>((s, { by, ...e }) => { const t = transition…`.
-- Sets `sent` to `0`.
-- Sets `typeOf` to `(e: unknown) => (e as { type: string }).type`.
-- **For each `type` in `new Set(found.events.map(typeOf))`:**
-  - Calls `prefixForTransition?.get(type)` (as `planned`).
-  - Calls `found.events.filter((e) => typeOf(e) === type)` (as `samples`).
-  - Sets `[prefix, sample]` to `[[...planned.prefix], planned.event] as const` when `planned`, otherwise `prefixes.flatMap((p) => s…`.
-  - Sets `{ by, ...event }` to `sample`.
-  - Awaits `run(prefix.map((e) => [key, e]))` (as `model`).
-  - Throws `Error` if `model` is a string.
-  - Calls `model.get(key)` (as `state`).
-  - Calls `Object.keys(event).filter((f) => f !== "type")` (as `fields`).
-  - Sets `malformed` to `[{ ...event, type: `${type}?` }, ...fields.flatMap((f) => [{ ...event, [f]: 1.5 }, …`.
-  - Sets `read` to `new Set<string>()`.
-  - Calls `Object.defineProperties({ ...event, unexpected: "ignored" }, Object.fromEntries(fields.…` (as `sly`).
-  - **For each `raw` in `[...malformed.filter((raw) => oracle.parseEvent(raw) === un…`:**
-    - Sets `at` to ``conformance to ${found.source}: probe ${raw === sly ? `${show(event)} with an extr…`.
-    - Sets `expected` to `transition(oracle, found, state, event, by)` when `raw` is `sly`, otherwise `{ event: event as E, al…`.
-    - Throws `Error` (``${at}: ${expected}``) if `expected` is a string.
-    - Sets `did` to `undefined`.
-    - Tries to updates `did = await driver.receive!(key, raw, by)`; if that fails, throws `Error`.
-    - Increments `sent`.
-    - Throws `Error` if `did` is not `(expected.allowed ? "accepted" : "refused")`.
-    - **If** `driver.observeReceipts`:
-      - Awaits `driver.observeReceipts(key)` (as `receipts`).
-      - Calls `receiptProblem(oracle, found, expected.event, expected.allowed, receipts, filesOf(type))` — What is wrong with the receipts the application filed for `event`, which the spec `allowed` or refused: each is a debt, or of this machine and for `event` where the spec accepted it; and, where `files` names the effects an accepted event of its transition files, exactly those, once each. (as `problem`).
-      - Throws `Error` (``${at}: ${problem}``) if `problem`.
+- Sets the prefixes to `[[], ...found.journeys.flatMap((j) => j.events.map((_, i) => j.events.slice(0, i + …`.
+- Sets the after to `(prefix: Sent<E>[]) => prefix.reduce<S>((s, { by, ...e }) => { const t = transition…`.
+- Sets the sent to 0.
+- Sets the type of to `(e: unknown) => (e as { type: string }).type`.
+- Walks through each type in `new Set(found.events.map(typeOf))`:
+  - Calls `prefixForTransition?.get(type)`.
+  - Calls `found.events.filter((e) => typeOf(e) === type)`.
+  - Sets `[prefix, sample]` to `[[...planned.prefix], planned.event] as const` when the planned exists, otherwise `prefixes.flatMap((p) => s…`.
+  - Sets `{ by, ...event }` to the sample.
+  - Awaits `run(prefix.map((e) => [key, e]))`.
+  - Throws an error (`conformance to ${found.source}: before probing ${type}: ${model}`) if the model is a string.
+  - Looks up the key in the model.
+  - Calls `Object.keys(event).filter((f) => f !== "type")`.
+  - Sets the malformed to `[{ ...event, type: `${type}?` }, ...fields.flatMap((f) => [{ ...event, [f]: 1.5 }, …`.
+  - Sets the read to whether `new Set<string>()`.
+  - Calls `Object.defineProperties({ ...event, unexpected: "ignored" }, Object.fromEntries(fields.…`.
+  - Walks through each raw in `[...malformed.filter((raw) => oracle.parseEvent(raw) === un…`:
+    - Sets the at to whether ``conformance to ${found.source}: probe ${raw` is `sly ? `${show(event)} with an extr…`.
+    - Sets the expected to `transition(oracle, found, state, event, by)` when the raw is the sly, otherwise `{ event: event as E, al…`.
+    - Throws an error (`${at}: ${expected}`) if the expected is a string.
+    - Sets the did to nothing (`undefined`).
+    - Tries to updates the did to `await driver.receive!(key, raw, by)`; if that fails, throws an error.
+    - Increments the sent.
+    - Throws an error if the did is not `(expected.allowed ? "accepted" : "refused")`.
+    - When `driver.observeReceipts`:
+      - Awaits `driver.observeReceipts(key)`.
+      - Calls `receiptProblem(oracle, found, expected.event, expected.allowed, receipts, filesOf(type))` (What is wrong with the receipts the application filed for `event`, which the spec `allowed` or refused: each is a debt, or of this machine and for `event` where the spec accepted it; and, where `files` names the effects an accepted event of its transition files, exactly those, once each.).
+      - Throws an error (`${at}: ${problem}`) if the problem exists.
       - Updates `filed.count += (receipts as unknown[]).length`.
-    - Calls `compareObservation(oracle, found, expected.after, await driver.observe(key), view)` — Compare what the real application exposed, keeping sets independent of their iteration order. (as `problem`).
-    - Throws `Error` (``${at}: ${key} ${problem}``) if `problem`.
-    - Updates `state = expected.after`.
-- Returns `sent`.
+    - Calls `compareObservation(oracle, found, expected.after, await driver.observe(key), view)` (Compare what the real application exposed, keeping sets independent of their iteration order.).
+    - Throws an error (`${at}: ${key} ${problem}`) if the problem exists.
+    - Updates the state to the expected's after.
+- Returns the sent.
 
 *Source: [conformance.ts:820–863](../../../../packages/vibestack/src/conformance.ts#L820-L863)*
 
@@ -471,7 +466,7 @@ A value that is not `x`, as a field read a second time gives it.
 
 *Takes `x`; returns `string | number | boolean | undefined`.*
 
-Returns `typeof x === "number" ? x + 1_000_000 : typeof x === "string" ? `${x}?` : typeof x === "b…`.
+Returns whether `typeof x === "number" ? x + 1_000_000 : typeof x === "string" ? `${x}?` : typeof x === "b…`.
 
 *Source: [conformance.ts:866](../../../../packages/vibestack/src/conformance.ts#L866)*
 
@@ -479,7 +474,7 @@ Returns `typeof x === "number" ? x + 1_000_000 : typeof x === "string" ? `${x}?`
 
 *Takes `trace` (`Trace<E>`); returns `string`.*
 
-Returns the result of `trace.map(([k, e]) => ` ${k} ${show(e)}`).join("\n")`.
+Delegates to `trace.map(([k, e]) => ` ${k} ${show(e)}`).join("\n")`.
 
 *Source: [conformance.ts:868](../../../../packages/vibestack/src/conformance.ts#L868)*
 
@@ -489,25 +484,25 @@ What `check` and `replay` share: running a trace through the driver beside the o
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`), and `options` (`Options<S, V, E>`); returns `{ differ: (trace: Trace<E>, precomputed?: readonly (PrecomputedStep<S, E> | undefined)[]) => Promise<string | undefined>; run: (trace: Trace<E>, precomputed?: readonly (Precompute…`.*
 
-- Sets `{ view, keys = ["a", "b"], walks = 1, s…` to `options`.
-- Throws `Error` if `found.events.length` is missing or false.
-- Throws `Error` if `keys.length` is missing or false or `keys.some((key) => typeof key !== "string" || !key)` or `new Set(keys).size` is not `keys.length`.
-- **For each `[name, count]` in `Object.entries({ walks, steps, seed })`:**
-  - Throws `Error` if `!Number.isSafeInteger(count)` or `count` is below `0`.
-- Sets `wanted` to `options.receipts`.
-- Throws `Error` if `wanted` and `driver.observeReceipts` is missing or false.
-- **For each `[step, effects]` in `Object.entries(wanted ?? {})`:**
-  - Throws `Error` if `found.transitions` and `!found.transitions.includes(step)`.
-  - Throws `Error` if `effects` is present and `!Array.isArray(effects)` or `effects.some((effect) => typeof effect !== "string")`.
-- Sets `filesOf` to `wanted[step]` when `(step: string) => wanted` and `Object.hasOwn(wanted, step)`, otherwise `undefined`.
-- Sets `seen` to `new Set<string>()`.
-- Sets `filed` to `{ count: 0 }`.
-- Sets `outcomes` to `new Set<Outcome>()`.
-- Sets `acceptedTransitions` to `new Set<string>()`.
-- Sets `refusedTransitions` to `new Set<string>()`.
-- Sets `run` to `async (trace: Trace<E>, precomputed?: readonly (PrecomputedStep<S, E> | undefined)[…`.
-- Sets `differ` to `async (trace: Trace<E>, precomputed?: readonly (PrecomputedStep<S, E> | undefined)[…`.
-- Sets `fail` to `async (what: string, trace: Trace<E>, initialWhy?: string) => { let why = initialWh…`.
+- Sets `{ view, keys = ["a", "b"], walks = 1, s…` to the options.
+- Throws an error (`the simulator found no events of ${found.source}`) if the found's events length is missing.
+- Throws an error ("conformance keys must be distinct nonempty strings") if the keys' length is missing or `keys.some((key) => typeof key !== "string" || !key)` or `new Set(keys).size` is not the keys' length.
+- For each `[name, count]` in `Object.entries({ walks, steps, seed })`:
+  - Throws an error (`conformance ${name} must be a nonnegative safe integer`) if `!Number.isSafeInteger(count)` or the count is below 0.
+- Sets the wanted to the options' receipts.
+- Throws an error ("conformance receipts needs a driver with observeReceipts") if the wanted exists and the driver's observe receipts is missing.
+- For each `[step, effects]` in `Object.entries(wanted ?? {})`:
+  - Throws an error if `found.transitions` and `!found.transitions.includes(step)`.
+  - Throws an error (`conformance receipts of ${step} must be a list of effect names`) if the effects is set and `!Array.isArray(effects)` or `effects.some((effect) => typeof effect !== "string")`.
+- Sets the files of to the entry for the step in wanted when `(step: string) => wanted` and `Object.hasOwn(wanted, step)`, otherwise nothing (`undefined`).
+- Sets the seen to whether `new Set<string>()`.
+- Sets the filed to `{ count: 0 }`.
+- Sets the outcomes to whether `new Set<Outcome>()`.
+- Sets the accepted transitions to whether `new Set<string>()`.
+- Sets the refused transitions to whether `new Set<string>()`.
+- Sets the run to whether `async (trace: Trace<E>, precomputed?: readonly (PrecomputedStep<S, E> | undefined)[…`.
+- Sets the differ to whether `async (trace: Trace<E>, precomputed?: readonly (PrecomputedStep<S, E> | undefined)[…`.
+- Sets the fail to `async (what: string, trace: Trace<E>, initialWhy?: string) => { let why = initialWh…`.
 - Returns `{ differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, file…`.
 
 *Source: [conformance.ts:871–959](../../../../packages/vibestack/src/conformance.ts#L871-L959)*
@@ -516,63 +511,63 @@ What `check` and `replay` share: running a trace through the driver beside the o
 
 *Takes `raw`, `shape` (`ComparisonShape`), and optional `seen` (`Set<object>`); returns `string | undefined`.*
 
-- Sets `value` to `raw`.
-- If `value` is not null and `value` is an object and `value.toJSON` is a function, updates `value = value.toJSON()`.
-- Returns `"null"` if `value` is null.
-- Sets `t` to `typeof value`.
-- If `t` is "string", returns the result of `JSON.stringify(value)`.
-- Returns `Number.isFinite(value) ? String(value) : "null"` if `t` is "number".
-- Returns `value ? "true" : "false"` if `t` is "boolean".
-- Returns `undefined` if `t` is "undefined" or `t` is "function" or `t` is "symbol".
-- If `t` is "bigint", returns the result of `JSON.stringify(value.toString())`.
-- Throws `TypeError` ("Cannot canonically serialize a circular structure") if `seen` already contains `value as object`.
-- Calls `seen.add(value as object)`.
-- **Runs with guaranteed cleanup:**
-  - **If** `value instanceof Map`:
-    - Sets `mapShape` to `shape.map` when `shape` is not "scalar" and `"map" in shape`, otherwise `"scalar"`.
-    - Sets `entries` to `[]`.
-    - **For each `[k, v]` in `value.entries()`:**
-      - Sets `ks` to `serializeCanonical(k, "scalar", seen) ?? "null"`.
-      - Sets `vs` to `serializeCanonical(v, mapShape, seen) ?? "null"`.
-      - Appends ``[${ks},${vs}]`` to `entries`.
-    - If `entries.length` exceeds `1`, calls `entries.sort(compareText)`.
+- Sets the value to the raw.
+- If the value is set and the value is an object and the value's to JSON is a function, updates the value to `value.toJSON()`.
+- Returns "null" if the value is not set.
+- Sets the t to `typeof value`.
+- If the t is "string", delegates to `JSON.stringify(value)`.
+- Returns Number.isFinite(value) ? String(value) : "null if the t is "number".
+- Returns value ? "true" : "false if the t is "boolean".
+- Returns nothing (`undefined`) if the t is "undefined" or the t is "function" or the t is "symbol".
+- If the t is "bigint", delegates to `JSON.stringify(value.toString())`.
+- Throws an error ("Cannot canonically serialize a circular structure") if the seen already contains `value as object`.
+- Adds `value as object` to the seen.
+- Runs with guaranteed cleanup:
+  - When `value instanceof Map`:
+    - Sets the map shape to the shape's map when the shape is not "scalar" and `"map" in shape`, otherwise "scalar".
+    - Sets the entries to an empty list.
+    - For each `[k, v]` in `value.entries()`:
+      - Sets the ks to serializeCanonical(k, "scalar", seen) ?? "null.
+      - Sets the vs to serializeCanonical(v, mapShape, seen) ?? "null.
+      - Appends ``[${ks},${vs}]`` to the entries.
+    - If the entries' length exceeds 1, calls `entries.sort(compareText)`.
     - Returns ``Map:[${entries.join(",")}]``.
-  - **If** `value instanceof Set`:
-    - Sets `setElement` to `shape.set` when `shape` is not "scalar" and `"set" in shape`, otherwise `"scalar"`.
-    - Sets `items` to `[]`.
-    - **For each `entry` in `value.values()`:**
-      - Appends `serializeCanonical(entry, setElement, seen) ?? "null"` to `items`.
-    - If `items.length` exceeds `1`, calls `items.sort(compareText)`.
+  - When `value instanceof Set`:
+    - Sets the set element to the shape's set when the shape is not "scalar" and `"set" in shape`, otherwise "scalar".
+    - Sets the items to an empty list.
+    - Walks through each entry in `value.values()`:
+      - Appends serializeCanonical(entry, setElement, seen) ?? "null to the items.
+    - If the items' length exceeds 1, calls `items.sort(compareText)`.
     - Returns ``Set:[${items.join(",")}]``.
-  - Sets `current` to `shape !== "scalar" && "variants" in shape ? (typeof value.tag === "string" && Objec…`.
-  - **If** `Array.isArray(value)`:
-    - Sets `setElement` to `current.set` when `current` is not "scalar" and `"set" in current`, otherwise `undefined`.
-    - Sets `element` to `setElement ?? (current !== "scalar" && "list" in current ? current.list : "scalar")`.
-    - Sets `len` to `value.length`.
-    - Returns `"[]"` if `len` is `0`.
-    - Sets `items` to `new Array<string>(len)`.
-    - **For let i = 0; i < len; i++:**
+  - Sets the current to whether the shape is not "scalar" and `"variants" in shape ? (typeof value.tag` is `"string" && Objec…`.
+  - When `Array.isArray(value)`:
+    - Sets the set element to the current's set when the current is not "scalar" and `"set" in current`, otherwise nothing (`undefined`).
+    - Sets the element to whether `setElement ?? (current` is not `"scalar" && "list" in current ? current.list : "scalar")`.
+    - Sets the length to the value's length.
+    - Returns "[]" if the length is 0.
+    - Sets the items to whether `new Array<string>(len)`.
+    - For let i = 0; i < len; i++:
       - Updates `items[i] = serializeCanonical(value[i], element, seen) ?? "null"`.
-    - If `setElement` is present and `len` exceeds `1`, calls `items.sort(compareText)`.
+    - If the set element is present and the length exceeds 1, calls `items.sort(compareText)`.
     - Returns ``[${items.join(",")}]``.
-  - Calls `Object.keys(value)` (as `keys`).
-  - Returns `"{}"` if `keys` is empty.
-  - If `keys.length` exceeds `1`, calls `keys.sort()`.
-  - Sets `fields` to `current.fields` when `current` is not "scalar" and `"fields" in current`, otherwise `undefined`.
-  - Sets `mapShape` to `current.map` when `fields` is missing and `current` is not "scalar" and `"map" in current`, otherwise `un…`.
-  - Sets `out` to `"{"`.
-  - Sets `first` to `true`.
-  - **For each `key` in `keys`:**
-    - Sets `childShape` to `(Object.hasOwn(fields, key) ? fields[key] ?? "scalar" : "scalar")` when `fields`, otherwise `(mapSh…`.
-    - Calls `serializeCanonical(value[key], childShape, seen)` (as `serialized`).
-    - If `serialized` is missing, skips to the next iteration.
-    - **If** `first` is missing or false:
-      - Updates `out += ","`.
-    - **Otherwise:**
-      - Updates `first = false`.
-    - Updates `out += `${JSON.stringify(key)}:${serialized}``.
+  - Calls `Object.keys(value)`.
+  - Returns "{}" if the keys is empty.
+  - If the keys' length exceeds 1, calls `keys.sort()`.
+  - Sets the fields to the current's fields when the current is not "scalar" and `"fields" in current`, otherwise nothing (`undefined`).
+  - Sets the map shape to the current's map when the fields is missing and the current is not "scalar" and `"map" in current`, otherwise `un…`.
+  - Sets the out to "{".
+  - Sets the first to true.
+  - Walks through each key in the keys:
+    - Sets the child shape to `(Object.hasOwn(fields, key) ? fields[key] ?? "scalar" : "scalar")` when the fields exists, otherwise `(mapSh…`.
+    - Calls `serializeCanonical(value[key], childShape, seen)`.
+    - When the serialized is present:
+      - When the first is missing:
+        - Updates `out += ","`.
+      - Otherwise:
+        - Updates the first to false.
+      - Updates `out += `${JSON.stringify(key)}:${serialized}``.
   - Returns ``${out}}``.
-  **Always afterwards:** removes `value as object` from `seen`.
+  Always afterwards: removes `value as object` from the seen.
 
 *Source: [conformance.ts:963–1032](../../../../packages/vibestack/src/conformance.ts#L963-L1032)*
 
@@ -580,7 +575,7 @@ What `check` and `replay` share: running a trace through the driver beside the o
 
 *Takes `value` and `shape` (`ComparisonShape`); returns `string`.*
 
-Calls `serializeCanonical(value, shape)` (as `result`), throws `Error` (`"an observation must be a JSON value"`) if `result` is missing, and returns `result`.
+Calls `serializeCanonical(value, shape)`, throws an error ("an observation must be a JSON value") if the result is missing, and returns the result.
 
 *Source: [conformance.ts:1034–1038](../../../../packages/vibestack/src/conformance.ts#L1034-L1038)*
 
@@ -598,7 +593,7 @@ A small seeded generator, so that a walk repeats exactly.
 
 *Takes `seed` (`number`); returns `() => number`.*
 
-Sets `s` to `seed >>> 0 || 1`, then returns `() => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32)`.
+Sets the s to whether `seed >>> 0` or `1`, then returns `() => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32)`.
 
 *Source: [conformance.ts:1043–1046](../../../../packages/vibestack/src/conformance.ts#L1043-L1046)*
 
@@ -608,10 +603,10 @@ Validate an input once for both driver and recorded-trace conformance.
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `before` (`S`), `raw`, and `by`; returns `string | { event: E; allowed: boolean; after: S; out?: unknown; }`.*
 
-- Calls `oracle.parseEvent(raw)` (as `event`).
-- Returns ``${show(raw)} is not an event of the spec`` if `event` is missing.
-- Returns `found.sender ? "the event needs a valid sender" : "the spec's events have no sender"` if `found.sender ? by` is `undefined` or `oracle.parseSender` is missing or false or `oracle.parseSender(by) === undefined : by !== undefined`.
-- Calls `oracle.step(before, event, by)` (as `result`).
+- Calls `oracle.parseEvent(raw)`.
+- Returns ``${show(raw)} is not an event of the spec`` if the event is missing.
+- Returns found.sender ? "the event needs a valid sender" : "the spec's events have no sender if `found.sender ? by` is undefined or the oracle's parse sender is missing or `oracle.parseSender(by) === undefined : by !== undefined`.
+- Calls `oracle.step(before, event, by)`.
 - Sets `{ state: after, out }` to `result as { state: S; out: unknown }` when `found.outputShape`, otherwise `{ state: result as S, ou…`.
 - Returns `{ event, allowed: oracle.enabled(before, event, by), after, out }`.
 
@@ -624,16 +619,16 @@ What is wrong with the receipts the application filed for `event`, which the spe
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `event` (`E`), `allowed` (`boolean`), `receipts`, and optional `files` (`readonly string[]`); returns `string | undefined`.*
 
 - Returns ``the application's receipts are ${show(receipts)}, not a list`` if `!Array.isArray(receipts)`.
-- **For each `r` in `receipts as Filed[]`:**
-  - Sets `debt` to `r?.step === null`.
-  - Returns ``${show(r)} is not a receipt that fileReceipt or fileDebt made`` if `r` is missing or false or `r` is not an object or `r.spec` is not a string or `r.effect` is not a string or `!(debt ? r.event === null : typeof r.step === …`.
-  - Returns ``the application filed a receipt of ${r.effect} for ${r.spec}, not for ${found.spec}`` if `r.spec` is not `found.spec`.
-  - If `debt`, skips to the next iteration.
-  - Returns ``the application filed a receipt of ${r.effect} for an event the spec refuses`` if `allowed` is missing or false.
-  - Calls `oracle.parseEvent(r.event)` (as `parsed`).
-  - Returns ``the application filed a receipt of ${r.effect} for ${show(r.event)}, not for the event t…` if `r.step` is not `eventTypeOf(event)` or `parsed` is missing or `canonical(parsed, "scalar")` is not `canonical(event, "scalar")`.
-- Calls `(receipts as Filed[]).filter((r) => r.step !== null).map((r) => r.effect).sort(compareT…` (as `got`).
-- Returns ``the application filed receipts of ${show(got)}, where each ${eventTypeOf(event)} the spe…` if `allowed` and `files` and `show(got)` is not `show([...files].sort(compareText))`.
+- Walks through each r in `receipts as Filed[]`:
+  - Sets the debt to whether its step is null.
+  - Returns ``${show(r)} is not a receipt that fileReceipt or fileDebt made`` if the r is missing or the r is not an object or its spec is not a string or its effect is not a string or `!(debt ? r.event === null : typeof r.step === …`.
+  - Returns ``the application filed a receipt of ${r.effect} for ${r.spec}, not for ${found.spec}`` if its spec is not the found's spec.
+  - When `!(debt)`:
+    - Returns ``the application filed a receipt of ${r.effect} for an event the spec refuses`` if the allowed is missing.
+    - Calls `oracle.parseEvent(r.event)`.
+    - Returns ``the application filed a receipt of ${r.effect} for ${show(r.event)}, not for the event t…` if its step is not `eventTypeOf(event)` or the parsed is missing or `canonical(parsed, "scalar")` is not `canonical(event, "scalar")`.
+- Calls `(receipts as Filed[]).filter((r) => r.step !== null).map((r) => r.effect).sort(compareT…`.
+- Returns ``the application filed receipts of ${show(got)}, where each ${eventTypeOf(event)} the spe…` if the allowed exists and the files exists and `show(got)` is not `show([...files].sort(compareText))`.
 
 *Source: [conformance.ts:1067–1083](../../../../packages/vibestack/src/conformance.ts#L1067-L1083)*
 
@@ -641,12 +636,12 @@ What is wrong with the receipts the application filed for `event`, which the spe
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `expected` (`S`), `raw`, optional `view` (`(state: S) => V`), and optional `knownWant` (`string`); returns `{ problem?: string; have?: string; }`.*
 
-- Sets `actual` to `raw` when `view`, otherwise `oracle.parseState(raw)`.
-- Returns `{ problem: `reads back as ${show(raw)}, which is not a state the spec allows` }` if `actual` is missing.
-- Sets `shape` to `"scalar"` when `view`, otherwise `found.shape`.
-- Sets `want` to `knownWant ?? canonical(view ? view(expected) : expected, shape)`.
-- Calls `canonical(actual, shape)` (as `have`).
-- Returns `want === have ? { have } : { problem: `should be ${want}, but the application has ${have}…`.
+- Sets the actual to the raw when the view exists, otherwise `oracle.parseState(raw)`.
+- Returns `{ problem: `reads back as ${show(raw)}, which is not a state the spec allows` }` if the actual is missing.
+- Sets the shape to "scalar" when the view exists, otherwise the found's shape.
+- Sets the want to `knownWant ?? canonical(view ? view(expected) : expected, shape)`.
+- Calls `canonical(actual, shape)`.
+- Returns whether the want is `have ? { have } : { problem: `should be ${want}, but the application has ${have}…`.
 
 *Source: [conformance.ts:1085–1092](../../../../packages/vibestack/src/conformance.ts#L1085-L1092)*
 
@@ -666,34 +661,34 @@ The first disagreement in a recorded trace. At least one real state must have be
 
 *Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), and `lines` (`unknown[]`); returns `{ line: number; why: string; } | undefined`.*
 
-- Sets `current` to `oracle.initial`.
-- Sets `observed` to `0`.
-- **For each `[i, raw]` in `lines.entries()`:**
-  - Sets `fail` to `(why: string) => ({ line: i + 1, why })`.
-  - If `raw` is missing or false or `raw` is not an object or `Array.isArray(raw)` or `Object.keys(raw).some((key) => !["event", "by", "state", "out", "receipts"].includ…`, returns the result of `fail(`${show(raw)} is not {event?, by?, state?, out?, receipts?}`)`.
-  - Sets `line` to `raw`.
-  - **If** `line.event` is missing:
-    - If `line.by` is present or `Object.hasOwn(line, "out")` or `Object.hasOwn(line, "receipts")`, returns the result of `fail("a start line has no sender, emitted effects or receipts")`.
-    - **If** `Object.hasOwn(line, "state")`:
-      - Calls `oracle.parseState(line.state)` (as `state`).
-      - If `state` is missing, returns the result of `fail(`the program starts from an invalid state ${show(line.state)}`)`.
-      - Updates `current = state`.
-      - Increments `observed`.
-    - **Otherwise:**
-      - Updates `current = oracle.initial`.
+- Sets the current to the oracle's initial.
+- Sets the observed to 0.
+- For each `[i, raw]` in `lines.entries()`:
+  - Sets the fail to `(why: string) => ({ line: i + 1, why })`.
+  - If the raw is missing or the raw is not an object or `Array.isArray(raw)` or `Object.keys(raw).some((key) => !["event", "by", "state", "out", "receipts"].includ…`, delegates to `fail(`${show(raw)} is not {event?, by?, state?, out?, receipts?}`)`.
+  - Sets the line to the raw.
+  - When the line's event is missing:
+    - If the line's by is present or `Object.hasOwn(line, "out")` or `Object.hasOwn(line, "receipts")`, delegates to `fail("a start line has no sender, emitted effects or receipts")`.
+    - When `Object.hasOwn(line, "state")`:
+      - Calls `oracle.parseState(line.state)`.
+      - If the state is missing, delegates to `fail(`the program starts from an invalid state ${show(line.state)}`)`.
+      - Updates the current to the state.
+      - Increments the observed.
+    - Otherwise:
+      - Updates the current to the oracle's initial.
     - Skips to the next iteration.
-  - Calls `transition(oracle, found, current, line.event, line.by)` — Validate an input once for both driver and recorded-trace conformance. (as `applied`).
-  - If `applied` is a string, returns the result of `fail(applied)`.
-  - Updates `current = applied.after`.
-  - **If** `Object.hasOwn(line, "out")`:
-    - If `found.outputShape` is missing or false, returns the result of `fail("this spec does not emit effects")`.
-    - If `canonical(line.out, found.outputShape)` is not `canonical(applied.out, found.outputShape)`, returns the result of `fail("emitted effects differ from the spec")`.
-  - Sets `filed` to `Object.hasOwn(line, "receipts") && receiptProblem(oracle, found, applied.event, app…`.
-  - If `filed`, returns the result of `fail(filed)`.
-  - **If** `Object.hasOwn(line, "state")`:
-    - Increments `observed`.
-    - Calls `compareObservation(oracle, found, current, line.state)` — Compare what the real application exposed, keeping sets independent of their iteration order. (as `problem`).
-    - If `problem`, returns the result of `fail(problem)`.
-- Returns `{ line: Math.max(1, lines.length), why: "the trace contains no observed state" }` if `observed` is missing or false.
+  - Calls `transition(oracle, found, current, line.event, line.by)` (Validate an input once for both driver and recorded-trace conformance.).
+  - If the applied is a string, delegates to `fail(applied)`.
+  - Updates the current to the applied's after.
+  - When `Object.hasOwn(line, "out")`:
+    - If the found's output shape is missing, delegates to `fail("this spec does not emit effects")`.
+    - If `canonical(line.out, found.outputShape)` is not `canonical(applied.out, found.outputShape)`, delegates to `fail("emitted effects differ from the spec")`.
+  - Sets the filed to whether `Object.hasOwn(line, "receipts")` and `receiptProblem(oracle, found, applied.event, app…`.
+  - If the filed exists, delegates to `fail(filed)`.
+  - When `Object.hasOwn(line, "state")`:
+    - Increments the observed.
+    - Calls `compareObservation(oracle, found, current, line.state)` (Compare what the real application exposed, keeping sets independent of their iteration order.).
+    - If the problem exists, delegates to `fail(problem)`.
+- Returns `{ line: Math.max(1, lines.length), why: "the trace contains no observed state" }` if the observed is missing.
 
 *Source: [conformance.ts:1100–1134](../../../../packages/vibestack/src/conformance.ts#L1100-L1134)*

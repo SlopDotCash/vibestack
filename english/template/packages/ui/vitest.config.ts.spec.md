@@ -8,6 +8,6 @@
 
 The generated stories: mounted in happy-dom, and played with axe in Chromium. Behaviour is each story's `play`, in its `.meta.tsx`.
 
-Calls `project({ root: import.meta.dirname, plugins: [tailwindcss()] })` (as `base`).
+Calls `project({ root: import.meta.dirname, plugins: [tailwindcss()] })`.
 
 *Source: [vitest.config.ts:6](../../../../template/packages/ui/vitest.config.ts#L6)*

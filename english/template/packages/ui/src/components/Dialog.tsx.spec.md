@@ -16,7 +16,7 @@ A modal task: holds a `DialogTrigger` and a `DialogContent`.
 
 *Takes `props` (`DialogProps`).*
 
-Renders a `<DialogPrimitive.Root>` component.
+Renders a `DialogPrimitive.Root` component.
 
 *Source: [Dialog.tsx:13–15](../../../../../../template/packages/ui/src/components/Dialog.tsx#L13-L15)*
 
@@ -24,7 +24,7 @@ Renders a `<DialogPrimitive.Root>` component.
 
 Opens the dialog; pass `asChild` to use a `Button`.
 
-Sets `DialogTrigger` to `DialogPrimitive.Trigger`.
+Sets `DialogTrigger` to the dialog primitive's trigger.
 
 *Source: [Dialog.tsx:18](../../../../../../template/packages/ui/src/components/Dialog.tsx#L18)*
 
@@ -32,7 +32,7 @@ Sets `DialogTrigger` to `DialogPrimitive.Trigger`.
 
 Closes the dialog; pass `asChild` to use a `Button`.
 
-Sets `DialogClose` to `DialogPrimitive.Close`.
+Sets `DialogClose` to the dialog primitive's close.
 
 *Source: [Dialog.tsx:21](../../../../../../template/packages/ui/src/components/Dialog.tsx#L21)*
 
@@ -42,7 +42,7 @@ The panel over a dimmed page. Needs a `DialogTitle`; Escape and the close button
 
 *Accepts props optional `closeLabel`, `className`, `children`, and `props`.*
 
-Renders a `<DialogPrimitive.Portal>` component, composed of `<DialogPrimitive.Overlay>`, `<DialogPrimitive.Content>`, `<DialogPrimitive.Close>`.
+Renders a `DialogPrimitive.Portal` component, composed of `DialogPrimitive.Overlay`, `DialogPrimitive.Content`, `DialogPrimitive.Close`.
 
 *Source: [Dialog.tsx:24–42](../../../../../../template/packages/ui/src/components/Dialog.tsx#L24-L42)*
 
@@ -52,6 +52,6 @@ The dialog's heading and accessible name.
 
 *Accepts props `className` and `props`.*
 
-Renders a `<DialogPrimitive.Title>` component.
+Renders a `DialogPrimitive.Title` component.
 
 *Source: [Dialog.tsx:45–47](../../../../../../template/packages/ui/src/components/Dialog.tsx#L45-L47)*

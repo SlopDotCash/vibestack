@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<InputProps>`.*
 
-Sets `meta` to `{ args: { "aria-label": "Email" }, play: { Error: ({ canvasElement }: { canvasEleme…`.
+Sets the metadata to `{ args: { "aria-label": "Email" }, play: { Error: ({ canvasElement }: { canvasEleme…`.
 
 *Source: [Input.meta.tsx:5–10](../../../../../../template/packages/ui/src/components/Input.meta.tsx#L5-L10)*

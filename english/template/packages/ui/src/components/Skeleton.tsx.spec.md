@@ -14,6 +14,6 @@ A placeholder in the shape of content still loading; size it with `className`.
 
 *Accepts props `className` and `props`.*
 
-Renders a `<div>` view.
+Renders a layout.
 
 *Source: [Skeleton.tsx:7–9](../../../../../../template/packages/ui/src/components/Skeleton.tsx#L7-L9)*

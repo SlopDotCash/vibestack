@@ -10,7 +10,7 @@
 
 ### `buttonVariants`
 
-Calls `cva([focusRing, "inline-flex size-9 shrink-0 items-center justify-center rounded-md tex…` (as `buttonVariants`).
+Calls `cva([focusRing, "inline-flex size-9 shrink-0 items-center justify-center rounded-md tex…`.
 
 *Source: [Button.tsx:5–13](../../../../../../examples/fullstack/src/web/components/Button.tsx#L5-L13)*
 
@@ -20,6 +20,6 @@ A square action showing one sign, named by its `aria-label`.
 
 *Accepts props `variant`, optional `type`, `className`, and `props`.*
 
-Renders a `<button>` view.
+Renders a layout.
 
 *Source: [Button.tsx:18–20](../../../../../../examples/fullstack/src/web/components/Button.tsx#L18-L20)*

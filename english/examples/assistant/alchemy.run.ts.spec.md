@@ -13,7 +13,7 @@
 
 *Returns `{ Person: unknown; Agent: unknown; World: unknown; }`.*
 
-Runs `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…` concurrently (as `makeSenderTokens`).
+Runs `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…` concurrently.
 
 *Source: [alchemy.run.ts:21–25](../../../examples/assistant/alchemy.run.ts#L21-L25)*
 
@@ -21,7 +21,7 @@ Runs `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…` concurrent
 
 *Takes `tokens` (`SenderTokens`).*
 
-Returns the result of `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
+Delegates to `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
 
 *Source: [alchemy.run.ts:29–49](../../../examples/assistant/alchemy.run.ts#L29-L49)*
 
@@ -29,12 +29,12 @@ Returns the result of `Workers.Worker("AssistantWorker", { main: "./deploy/worke
 
 *Takes `url` (`string`), `method` (`"GET" | "POST" | "DELETE"`), and optional `options` (`{ readonly body?: unknown; readonly token?: Redacted.Redact…`); returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-Sets `headers` to `{ authorization: `Bearer ${Redacted.value(options.token)}` }` when `options.token`, otherwise `{}`, sets `response` to `yield* HttpClient.get(url, { headers })` when `method` is "GET", otherwise `method === "DELETE" ? …`, runs `response.text` (as `text`), and returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
+Sets the headers to `{ authorization: `Bearer ${Redacted.value(options.token)}` }` when `options.token`, otherwise an empty object, sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`, runs `response.text`, and returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
 
 *Source: [alchemy.run.ts:53–71](../../../examples/assistant/alchemy.run.ts#L53-L71)*
 
 ### `VerifyAssistantDeploy`
 
-Calls `Alchemy.Action( "VerifyAssistantDeploy", (input: { url: string; workerName: string; per…` (as `VerifyAssistantDeploy`).
+Calls `Alchemy.Action( "VerifyAssistantDeploy", (input: { url: string; workerName: string; per…`.
 
 *Source: [alchemy.run.ts:73–179](../../../examples/assistant/alchemy.run.ts#L73-L179)*

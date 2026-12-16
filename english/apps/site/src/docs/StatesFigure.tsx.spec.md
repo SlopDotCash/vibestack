@@ -6,6 +6,6 @@
 
 ### `StatesFigure()`
 
-Tracks UI state `cursor` (initially `() => initialCursor(ORDER_SPEC)`), calls `projectStudio(ORDER_SPEC, cursor)` (as `view`), sets `{ snapshot }` to `cursor`, and renders a `<figure>` view, composed of `<StateCanvas>`, `<Button>`.
+Tracks UI state `cursor` (initially `() => initialCursor(ORDER_SPEC)`), calls `projectStudio(ORDER_SPEC, cursor)`, sets `{ snapshot }` to the cursor, and renders a layout, composed of `StateCanvas`, `Button`.
 
 *Source: [StatesFigure.tsx:6–34](../../../../../apps/site/src/docs/StatesFigure.tsx#L6-L34)*

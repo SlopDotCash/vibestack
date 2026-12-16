@@ -26,7 +26,7 @@ Self-contained browser JS snippet detecting horizontal viewport overflow and cli
 
 *Returns `"(() => {\n const findings = [];\n const vw = window.innerWidth || document.documentElement.clientWidth || 0;\n const docOverflow = document.documentElement.scrollWidth - vw;\n if…`.*
 
-Sets `OVERFLOW_CHECK_SCRIPT` to ``(() => { const findings = []; const vw = window.innerWidth || document.documentEle…`.
+Sets the overflow check script (`OVERFLOW_CHECK_SCRIPT`) to ``(() => { const findings = []; const vw = window.innerWidth || document.documentEle…`.
 
 *Source: [evidence.ts:121–213](../../../../../packages/vibestack/src/qa/evidence.ts#L121-L213)*
 
@@ -34,7 +34,7 @@ Sets `OVERFLOW_CHECK_SCRIPT` to ``(() => { const findings = []; const vw = windo
 
 *Takes `value` (`string`) and `patterns` (`readonly (string | RegExp)[] | undefined`); returns `boolean`.*
 
-Returns `false` if `!patterns?.length`, then returns the result of `patterns.some((pattern) => { if (typeof pattern === "string") return value.includes(pat…`.
+Returns false if `!patterns?.length`, then delegates to `patterns.some((pattern) => { if (typeof pattern === "string") return value.includes(pat…`.
 
 *Source: [evidence.ts:215–222](../../../../../packages/vibestack/src/qa/evidence.ts#L215-L222)*
 
@@ -44,19 +44,19 @@ Attach `pageerror`, `console` (`error`), and `response` (`status >= 400`) probes
 
 *Takes `page` (`QaPageLike`) and optional `options` (`QaProbeOptions`); returns `QaProbeHandle`.*
 
-- Sets `minStatus` to `options.minErrorStatus ?? 400`.
-- Sets `fetchImpl` to `options.fetchImpl ?? globalThis.fetch`.
-- Sets `consoleErrors` to `[]`.
-- Sets `pageErrors` to `[]`.
-- Sets `failedRequests` to `[]`.
-- Sets `onPageError` to `(error: Error) => { const message = error instanceof Error ? (error.stack || error.…`.
-- Sets `onConsole` to `(message: QaConsoleMessageLike) => { if (message.type() !== "error") return; const …`.
-- Sets `onResponse` to `(response: QaResponseLike) => { const status = response.status(); if (status < minS…`.
+- Sets the minimum status to `options.minErrorStatus ?? 400`.
+- Sets the fetch impl to `options.fetchImpl ?? globalThis.fetch`.
+- Sets the console errors to an empty list.
+- Sets the page errors to an empty list.
+- Sets the failed requests to an empty list.
+- Sets the on page error to `(error: Error) => { const message = error instanceof Error ? (error.stack || error.…`.
+- Sets the on console to `(message: QaConsoleMessageLike) => { if (message.type() !== "error") return; const …`.
+- Sets the on response to `(response: QaResponseLike) => { const status = response.status(); if (status < minS…`.
 - Calls `page.on("pageerror", onPageError)`.
 - Calls `page.on("console", onConsole)`.
 - Calls `page.on("response", onResponse)`.
-- Sets `detach` to `() => { const remove = page.off?.bind(page) ?? page.removeListener?.bind(page); if …`.
-- Sets `collect` to `async (collectOptions: QaCollectOptions = {}): Promise<QaEvidenceBundle> => { const…`.
+- Sets the detach to `() => { const remove = page.off?.bind(page) ?? page.removeListener?.bind(page); if …`.
+- Sets the collect to `async (collectOptions: QaCollectOptions = {}): Promise<QaEvidenceBundle> => { const…`.
 - **`reset()`:**
   - Updates `consoleErrors.length = 0`.
   - Updates `pageErrors.length = 0`.
@@ -68,11 +68,11 @@ Attach `pageerror`, `console` (`error`), and `response` (`status >= 400`) probes
 
 *Takes `slug` (`string`); returns `string`.*
 
-- Calls `slug .replaceAll("\\", "/") .replace(/[^a-zA-Z0-9_-]+/g, "-") .replace(/^-+|-+$/g, "")` (as `cleaned`).
-- Returns `"story"` if `cleaned` is missing or false.
-- Returns `cleaned` if `cleaned.length` is at most `MAX_SLUG_LENGTH`.
-- Calls `createHash("sha256").update(slug).digest("hex").slice(0, 8)` (as `suffix`).
-- Calls `cleaned.slice(0, MAX_SLUG_LENGTH - 9).replace(/-+$/, "")` (as `prefix`).
+- Calls `slug .replaceAll("\\", "/") .replace(/[^a-zA-Z0-9_-]+/g, "-") .replace(/^-+|-+$/g, "")`.
+- Returns "story" if the cleaned is missing.
+- Returns the cleaned if the cleaned's length is at most the maximum slug length (`MAX_SLUG_LENGTH`).
+- Calls `createHash("sha256").update(slug).digest("hex").slice(0, 8)`.
+- Calls `cleaned.slice(0, MAX_SLUG_LENGTH - 9).replace(/-+$/, "")`.
 - Returns ``${prefix}-${suffix}``.
 
 *Source: [evidence.ts:391–401](../../../../../packages/vibestack/src/qa/evidence.ts#L391-L401)*
@@ -83,13 +83,13 @@ Redact any sensitive tokens/headers/query params from `bundle` and write `.cache
 
 *Takes `root` (`string`), `storySlug` (`string`), and `bundle` (`QaEvidenceBundle`); returns `WrittenEvidenceBundle`.*
 
-- Calls `sanitizeSlug(storySlug)` (as `safeSlug`).
-- Calls `path.join(path.resolve(root), ".cache", "qa", "evidence")` (as `evidenceRoot`).
-- Calls `path.resolve(evidenceRoot, safeSlug)` (as `evidenceDir`).
-- Calls `path.relative(evidenceRoot, evidenceDir)` (as `rel`).
-- Throws `Error` if `rel` is missing or false or `rel` is "." or `rel` starts with `".."` or `path.isAbsolute(rel)`.
-- Calls `path.join(evidenceDir, "summary.json")` (as `summaryPath`).
-- Calls `redactPayload(bundle)` (as `redacted`).
+- Calls `sanitizeSlug(storySlug)`.
+- Calls `path.join(path.resolve(root), ".cache", "qa", "evidence")`.
+- Calls `path.resolve(evidenceRoot, safeSlug)`.
+- Calls `path.relative(evidenceRoot, evidenceDir)`.
+- Throws an error (`invalid story slug for evidence bundle: ${storySlug}`) if the direction is missing or the direction is "." or the direction starts with ".." or `path.isAbsolute(rel)`.
+- Calls `path.join(evidenceDir, "summary.json")`.
+- Calls `redactPayload(bundle)`.
 - Calls `assertNoSecrets(redacted, `evidence bundle for ${storySlug}`)`.
 - Calls `writeWhole(summaryPath, `${JSON.stringify(redacted, null, 2)}\n`)`.
 - Returns `{ evidenceDir, summaryPath, bundle: redacted }`.
@@ -102,10 +102,10 @@ Declare a typed story-linked QA flow bound to one or more canonical spec stories
 
 *Takes `flow` (`StoryFlow<TContext>`); returns `StoryFlow<TContext>`.*
 
-- Throws `Error` if `!flow.id.trim()`.
-- Throws `Error` if `!flow.title.trim()`.
-- Throws `Error` if `!Array.isArray(flow.stories)` or `flow.stories` is empty or `flow.stories.some((s) => typeof s !== "string" || !s.trim())`.
-- Throws `Error` if `flow.run` is not a function.
-- Returns `flow`.
+- Throws an error ("defineStoryFlow: flow.id must be non-empty") if `!flow.id.trim()`.
+- Throws an error ("defineStoryFlow: flow.title must be non-empty") if `!flow.title.trim()`.
+- Throws an error if `!Array.isArray(flow.stories)` or the flow's stories is empty or `flow.stories.some((s) => typeof s !== "string" || !s.trim())`.
+- Throws an error ("defineStoryFlow: flow.run must be a function") if the flow's run is not a function.
+- Returns the flow.
 
 *Source: [evidence.ts:429–437](../../../../../packages/vibestack/src/qa/evidence.ts#L429-L437)*

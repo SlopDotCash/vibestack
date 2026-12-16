@@ -13,16 +13,16 @@
 
 *Takes `spec` (`DelegatedArgsSpec`); returns `string[]`.*
 
-- Sets `args` to `[...spec.positionals]`.
-- **For each `[flag, value]` in `spec.strings ?? []`:**
-  - If `value` is present, appends `flag` to `args`.
-- **For each `[flag, values]` in `spec.multiStrings ?? []`:**
-  - **For each `value` in `values`:**
-    - Appends `flag` to `args`.
-- **For each `[flag, enabled]` in `spec.booleans ?? []`:**
-  - If `enabled`, appends `flag` to `args`.
-- If `spec.json`, appends `"--json"` to `args`.
-- Returns `args`.
+- Sets the arguments to `[...spec.positionals]`.
+- For each `[flag, value]` in `spec.strings ?? []`:
+  - If the value is present, appends the flag to the arguments.
+- For each `[flag, values]` in `spec.multiStrings ?? []`:
+  - Walks through each value in the values:
+    - Appends the flag to the arguments.
+- For each `[flag, enabled]` in `spec.booleans ?? []`:
+  - If the enabled exists, appends the flag to the arguments.
+- If `spec.json`, appends "--json" to the arguments.
+- Returns the arguments.
 
 *Source: [delegate.ts:16–29](../../../../../../template/packages/cli/src/commands/delegate.ts#L16-L29)*
 
@@ -30,9 +30,9 @@
 
 *Takes `text` (`string`).*
 
-- Calls `text.trim()` (as `trimmed`).
-- Returns `undefined` if `trimmed` is missing or false.
-- Tries to returns the result of `JSON.parse(trimmed)`; if that fails, returns `undefined`.
+- Calls `text.trim()`.
+- Returns nothing (`undefined`) if the trimmed is missing.
+- Tries to delegates to `JSON.parse(trimmed)`; if that fails, returns nothing (`undefined`).
 
 *Source: [delegate.ts:31–39](../../../../../../template/packages/cli/src/commands/delegate.ts#L31-L39)*
 
@@ -40,18 +40,18 @@
 
 *Takes `toolName` (`string`), `positionals` (`readonly string[]`), `args` (`readonly string[]`), `ctx` (`CliContext`), and `invoke` (`(argv: readonly string[], rootDir: string, io: DelegatedIo)…`); asynchronously returns `Promise<CommandResult>`.*
 
-- Sets `outChunks` to `[]`.
-- Sets `errChunks` to `[]`.
-- Awaits `invoke(args, ctx.rootDir, { stdout: (chunk) => { outChunks.push(chunk); }, stderr: (chu…` (as `exitCode`).
-- Calls `outChunks.join("")` (as `outText`).
-- Calls `errChunks.join("").trim()` (as `errText`).
-- Sets `parsed` to `parseJsonOrUndefined(outText)` when `ctx.json`, otherwise `undefined`.
-- Calls `outText.replace(/\n$/, "")` (as `trimmedOut`).
-- **If** `exitCode` is not `0`:
-  - If `ctx.json` is missing or false and `trimmedOut` is non-empty, calls `ctx.io.writeOut(`${trimmedOut}\n`)`.
-  - Sets `parsedError` to `typeof parsed === "object" && parsed !== null && "error" in parsed && typeof parsed…`.
-  - Sets `message` to `parsedError ?? (errText || `${toolName} ${positionals[0] ?? ""} exited with code ${…`.
-  - Returns `{ ok: false, message, exitCode, ...(parsed !== undefined ? { data: parsed } : {}) }`.
-- Returns `{ ok: true, data: parsed ?? { exitCode, output: trimmedOut }, lines: trimmedOut.length > …`.
+- Sets the out chunks to an empty list.
+- Sets the error chunks to an empty list.
+- Awaits `invoke(args, ctx.rootDir, { stdout: (chunk) => { outChunks.push(chunk); }, stderr: (chu…`.
+- Calls `outChunks.join("")`.
+- Calls `errChunks.join("").trim()`.
+- Sets the parsed to `parseJsonOrUndefined(outText)` when `ctx.json`, otherwise nothing (`undefined`).
+- Calls `outText.replace(/\n$/, "")`.
+- When the exit code is not 0:
+  - If the ctx's JSON is missing and the trimmed out is non-empty, calls `ctx.io.writeOut(`${trimmedOut}\n`)`.
+  - Sets the parsed error to whether the parsed is an object and the parsed is set and `"error" in parsed` and `typeof parsed…`.
+  - Sets the message to whether `parsedError ?? (errText || `${toolName} ${positionals[0] ?? ""} exited with code ${…`.
+  - Returns whether `{ ok: false, message, exitCode, ...(parsed` is not `undefined ? { data: parsed } : {}) }`.
+- Returns whether `{ ok: true, data: parsed ?? { exitCode, output: trimmedOut }, lines: trimmedOut.length` exceeds `…`.
 
 *Source: [delegate.ts:41–76](../../../../../../template/packages/cli/src/commands/delegate.ts#L41-L76)*

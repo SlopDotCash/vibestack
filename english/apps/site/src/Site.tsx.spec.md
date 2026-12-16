@@ -13,7 +13,7 @@
 
 *Takes `pathname` (`string`); asynchronously returns `Promise<readonly DocPage[]>`.*
 
-Returns `(await import("virtual:docs-file/SPEC.md")).DOC_FILE_PAGES` if `pathname` is "/docs/spec" or `pathname` starts with `"/docs/spec/"`, returns `(await import("virtual:docs-file/README.md")).DOC_FILE_PAGES` if `pathname` is "/docs" or `pathname` starts with `"/docs/"`, and returns `[]`.
+Returns `(await import("virtual:docs-file/SPEC.md")).DOC_FILE_PAGES` if the pathname is inside `/docs/spec`, then returns `(await import("virtual:docs-file/README.md")).DOC_FILE_PAGES` when the pathname is inside `/docs`, otherwise returns an empty list.
 
 *Source: [Site.tsx:11–19](../../../../apps/site/src/Site.tsx#L11-L19)*
 
@@ -21,13 +21,13 @@ Returns `(await import("virtual:docs-file/SPEC.md")).DOC_FILE_PAGES` if `pathnam
 
 *Takes `pathname` (`string`); asynchronously returns `Promise<LoadedSiteRoute>`.*
 
-- **If** `pathname` is "/" or `pathname` is "/index.html":
-  - Awaits `import("./App.tsx")` (as `{ App }`).
-  - Returns `{ kind: "home", element: <App /> }`.
-- **If** `pathname` is "/docs/studio" or `pathname` is "/docs/studio/":
-  - Runs `import("./docs/DocsPage.tsx")` and `loadDocPages(pathname)` and `import("./docs/StatesFigure.tsx")` concurrently (as `[{ DocsPage }, pages, { StatesFigure }]`).
-  - Returns `{ kind: "docs", element: <DocsPage pathname={pathname} pages={pages} statesFigure={States…`.
-- Runs `import("./docs/DocsPage.tsx")` and `loadDocPages(pathname)` concurrently (as `[{ DocsPage }, pages]`).
-- Returns `{ kind: "docs", element: <DocsPage pathname={pathname} pages={pages} /> }`.
+- When the pathname is "/" or the pathname is "/index.html":
+  - Awaits `import("./App.tsx")`.
+  - Returns whether `{ kind: "home", element: <App /> }`.
+- When the pathname is "/docs/studio" or the pathname is "/docs/studio/":
+  - Runs `import("./docs/DocsPage.tsx")` and `loadDocPages(pathname)` and `import("./docs/StatesFigure.tsx")` concurrently.
+  - Returns whether `{ kind: "docs", element: <DocsPage pathname={pathname} pages={pages} statesFigure={States…`.
+- Runs `import("./docs/DocsPage.tsx")` and `loadDocPages(pathname)` concurrently.
+- Returns whether `{ kind: "docs", element: <DocsPage pathname={pathname} pages={pages} /> }`.
 
 *Source: [Site.tsx:21–39](../../../../apps/site/src/Site.tsx#L21-L39)*

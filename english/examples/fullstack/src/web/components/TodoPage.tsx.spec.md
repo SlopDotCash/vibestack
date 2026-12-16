@@ -14,6 +14,6 @@ The page: one tab's view of the shared list.
 
 *Accepts props `client`, `id`, `onEdit`, and `onOnline`.*
 
-Calls `useMemo(() => view(client), [client])` (as `todos`), calls `useMemo(() => new Set(client.pending.map((p) => p.op.id)), [client.pending])` (as `pendingIds`), and renders a `<main>` view, composed of `<SyncStatus>`, `<AddTodo>`, `<TodoList>`.
+Calls `useMemo(() => view(client), [client])`, calls `useMemo(() => new Set(client.pending.map((p) => p.op.id)), [client.pending])`, and renders a "To-do" view, composed of `SyncStatus`, `AddTodo`, `TodoList`.
 
 *Source: [TodoPage.tsx:15–28](../../../../../../examples/fullstack/src/web/components/TodoPage.tsx#L15-L28)*

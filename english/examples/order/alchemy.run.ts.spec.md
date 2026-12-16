@@ -12,7 +12,7 @@
 
 *Returns `{ Shopper: unknown; Staff: unknown; }`.*
 
-Runs `{ Shopper: Alchemy.makeRandom("ShopperToken"), Staff: Alche…` concurrently (as `SenderTokens`).
+Runs `{ Shopper: Alchemy.makeRandom("ShopperToken"), Staff: Alche…` concurrently.
 
 *Source: [alchemy.run.ts:20–23](../../../examples/order/alchemy.run.ts#L20-L23)*
 
@@ -20,7 +20,7 @@ Runs `{ Shopper: Alchemy.makeRandom("ShopperToken"), Staff: Alche…` concurrent
 
 *Takes `tokens` (`Effect.Success<typeof SenderTokens>`).*
 
-Returns the result of `Workers.Worker("OrderWorker", { main: "./deploy/worker.ts", workersDev: true, env: { OR…`.
+Delegates to `Workers.Worker("OrderWorker", { main: "./deploy/worker.ts", workersDev: true, env: { OR…`.
 
 *Source: [alchemy.run.ts:25–37](../../../examples/order/alchemy.run.ts#L25-L37)*
 
@@ -28,12 +28,12 @@ Returns the result of `Workers.Worker("OrderWorker", { main: "./deploy/worker.ts
 
 *Takes `url` (`string`), `method` (`"GET" | "POST" | "DELETE"`), optional `body`, and optional `token` (`Redacted.Redacted<string>`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-Sets `headers` to `{}` when `token` is missing, otherwise `{ authorization: `Bearer ${Redacted.value(token)}` }`, sets `response` to `yield* HttpClient.get(url, { headers })` when `method` is "GET", otherwise `method === "DELETE" ? …`, runs `response.json` (as `data`), and returns `{ status: response.status, data }`.
+Sets the headers to an empty object when the token is missing, otherwise `{ authorization: `Bearer ${Redacted.value(token)}` }`, sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`, runs `response.json`, and returns `{ status: response.status, data }`.
 
 *Source: [alchemy.run.ts:41–60](../../../examples/order/alchemy.run.ts#L41-L60)*
 
 ### `VerifyOrderDeploy`
 
-Calls `Alchemy.Action( "VerifyOrderDeploy", (input: { url: string; workerName: string; shopper…` (as `VerifyOrderDeploy`).
+Calls `Alchemy.Action( "VerifyOrderDeploy", (input: { url: string; workerName: string; shopper…`.
 
 *Source: [alchemy.run.ts:62–119](../../../examples/order/alchemy.run.ts#L62-L119)*

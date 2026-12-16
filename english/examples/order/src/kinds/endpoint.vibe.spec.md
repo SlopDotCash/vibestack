@@ -17,15 +17,15 @@ The route of one endpoint. `send` is given only that endpoint's event and a send
 
 *Takes `bound` (`Bound<I, In, Ev>`), `decode` (`(input: unknown) => Effect.Effect<Ev, Undecoded, never>`), and `send` (`(id: string, event: Sends<I, Ev>, by: Sender<I["as"]>) => E…`); returns `Route<I, Proof, Undecoded | Refused, Needs>`.*
 
-- Sets `endpoint` to `bound.instance`.
-- Sets `sends` to `(event: Ev): event is Sends<I, Ev> => event.type === endpoint.does`.
-- Sets `sentAs` to `(by: Sender<string>): by is Sender<I["as"]> => by === endpoint.as`.
+- Sets the endpoint to the bound's instance.
+- Sets the sends to `(event: Ev): event is Sends<I, Ev> => event.type === endpoint.does`.
+- Sets the sent as to `(by: Sender<string>): by is Sender<I["as"]> => by === endpoint.as`.
 - **`answer(id, body, by)`:**
-  - Fails with `NotThisSender` (`{ path: endpoint.path, as: endpoint.as }`) if `!sentAs(by)`.
-  - **If** `body` is present and `body` is not an object or `body` is null or `Array.isArray(body)`:
+  - Fails with `NotThisSender` if `!sentAs(by)`.
+  - When the body is set and the body is not an object or the body is not set or `Array.isArray(body)`:
     - Runs `decode(body)`.
     - Runs `die(`${endpoint.path} accepted non-object body`)`.
-  - Runs `decode({ ...body, type: endpoint.does })` (as `event`).
+  - Runs `decode({ ...body, type: endpoint.does })`.
   - Returns `sends(event) ? try send(id, event, by) : try die(`${endpoint.path} decoded another event …`.
 
 *Source: [endpoint.vibe:30–50](../../../../../examples/order/src/kinds/endpoint.vibe#L30-L50)*
@@ -34,11 +34,11 @@ The route of one endpoint. `send` is given only that endpoint's event and a send
 
 *Takes `endpoint` (`Endpoint`) and `pathname` (`string`); returns `string | undefined`.*
 
-- Calls `endpoint.path.split(":id")` (as `parts`).
-- Returns `undefined` if `parts.length` is not `2`.
-- Sets `[before, after]` to `parts`.
-- Returns `undefined` if `pathname` does not start with `before` or `pathname` does not end with `after` or `pathname.length` is at most `before.length + after.length`.
-- Calls `pathname.slice(before.length, pathname.length - after.length)` (as `id`).
-- Returns `id && !id.includes("/") ? id : undefined`.
+- Calls `endpoint.path.split(":id")`.
+- Returns nothing (`undefined`) if the parts' length is not 2.
+- Sets `[before, after]` to the parts.
+- Returns nothing (`undefined`) if the pathname does not start with before or the pathname does not end with after or the pathname's length is at most `before.length + after.length`.
+- Calls `pathname.slice(before.length, pathname.length - after.length)`.
+- Returns whether the ID exists and `!id.includes("/") ? id : undefined`.
 
 *Source: [endpoint.vibe:52–59](../../../../../examples/order/src/kinds/endpoint.vibe#L52-L59)*

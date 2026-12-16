@@ -8,7 +8,7 @@
 
 *Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-Calls `fn()` (as `onClick`), then returns `{ asChild: true, onClick, children: <a href="#orders" onClick={onClick}>Orders</a> }`.
+Calls `fn()`, then returns whether `{ asChild: true, onClick, children: <a href="#orders" onClick={onClick}>Orders</a> }`.
 
 *Source: [Button.meta.tsx:5–8](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L5-L8)*
 
@@ -16,7 +16,7 @@ Calls `fn()` (as `onClick`), then returns `{ asChild: true, onClick, children: <
 
 *Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-Calls `link()` (as `disabledLink`).
+Calls `link()`.
 
 *Source: [Button.meta.tsx:9](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L9)*
 
@@ -24,7 +24,7 @@ Calls `link()` (as `disabledLink`).
 
 *Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-Calls `link()` (as `loadingLink`).
+Calls `link()`.
 
 *Source: [Button.meta.tsx:10](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L10)*
 
@@ -40,6 +40,6 @@ Awaits `userEvent.click(anchor, { pointerEventsCheck: 0 })`, calls `anchor.focus
 
 *Returns `ComponentMeta<any>`.*
 
-Sets `meta` to `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
+Sets the metadata to `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
 
 *Source: [Button.meta.tsx:19–49](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L19-L49)*

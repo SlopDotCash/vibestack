@@ -13,7 +13,7 @@
 
 *Returns `PgliteStateStore`.*
 
-Calls `createPgliteStateStore()` (as `sharedStore`).
+Calls `createPgliteStateStore()`.
 
 *Source: [counter.ts:11](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L11)*
 
@@ -21,7 +21,7 @@ Calls `createPgliteStateStore()` (as `sharedStore`).
 
 *Provides `TraceScope`.*
 
-Calls `Layer.sync(TraceScope, () => { const prefix = `t${++traceSeq}`; const services = new Ma…` (as `traceScopeLayer`).
+Calls `Layer.sync(TraceScope, () => { const prefix = `t${++traceSeq}`; const services = new Ma…`.
 
 *Source: [counter.ts:21–35](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L21-L35)*
 
@@ -29,7 +29,7 @@ Calls `Layer.sync(TraceScope, () => { const prefix = `t${++traceSeq}`; const ser
 
 *Takes `by`; returns `PluginAuthContext`.*
 
-Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" } }` if `by` is "Admin", returns `{ session: { user: { id: "u-member" }, activeOrganizationRole: "member" } }` if `by` is "Member", and returns `{ session: null }`.
+Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" } }` if the by is "Admin", then returns `{ session: { user: { id: "u-member" }, activeOrganizationRole: "member" } }` when the by is "Member", otherwise returns `{ session: null }`.
 
 *Source: [counter.ts:37–45](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L37-L45)*
 
@@ -37,10 +37,10 @@ Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" }
 
 *Takes `key` (`string`), `input`, and optional `by`; returns `"accepted" | "refused"`; requires `TraceScope`.*
 
-- Gets the `TraceScope` service (as `scope`).
-- Calls `scope.serviceFor(key)` (as `service`).
-- Calls `authForRole(by)` (as `context`).
-- Sets `kind` to `typeof input === "object" && input !== null ? (input as { readonly type?: unknown }…`.
+- Obtains the `TraceScope` service.
+- Calls `scope.serviceFor(key)`.
+- Calls `authForRole(by)`.
+- Sets the kind to whether the input is an object and the input is not `null ? (input as { readonly type?: unknown }…`.
 - Runs `Effect.promise(async () => { try { if (kind === "increment") { await service.rpc.increm…`.
 
 *Source: [counter.ts:47–71](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L47-L71)*
@@ -49,16 +49,16 @@ Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" }
 
 *Takes `key` (`string`); returns `State`; requires `TraceScope`.*
 
-- Gets the `TraceScope` service (as `scope`).
-- Runs `Effect.promise(() => scope.serviceFor(key).rpc.get())` (as `state`).
-- Runs `sharedStore.readRaw(`counter:${scope.prefix}:${key}`)` (as `raw`).
-- Throws `Error` if `raw === undefined ? state.totalUpdates !== 0 : !isDeepStrictEqual(JSON.parse(raw), state)`.
-- Returns `state`.
+- Obtains the `TraceScope` service.
+- Runs `Effect.promise(() => scope.serviceFor(key).rpc.get())`.
+- Runs `sharedStore.readRaw(`counter:${scope.prefix}:${key}`)`.
+- Throws an error ("The public counter and its persisted state disagree") if `raw === undefined ? state.totalUpdates !== 0 : !isDeepStrictEqual(JSON.parse(raw), state)`.
+- Returns the state.
 
 *Source: [counter.ts:73–82](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L73-L82)*
 
 ### `driver`
 
-Calls `effectDriver<Event, State, TraceScope, never>( traceScopeLayer, { dispatch: receive, re…` (as `driver`).
+Calls `effectDriver<Event, State, TraceScope, never>( traceScopeLayer, { dispatch: receive, re…`.
 
 *Source: [counter.ts:84–87](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L84-L87)*

@@ -12,6 +12,6 @@
 
 *Accepts props `flags` (`EmulateFlags`), `positionals` (`readonly string[]`), and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
 
-Awaits `import("vibestack/emulate")` (as `{ runEmulateCommand }`), calls `buildDelegatedArgs({ positionals, strings: [ ["--manifest", flags.manifest], ["--servic…` (as `args`), and returns the result of `runDelegatedTool("emulate", positionals, args, ctx, runEmulateCommand)`.
+Awaits `import("vibestack/emulate")`, calls `buildDelegatedArgs({ positionals, strings: [ ["--manifest", flags.manifest], ["--servic…`, and delegates to `runDelegatedTool("emulate", positionals, args, ctx, runEmulateCommand)`.
 
 *Source: [emulate.ts:21–51](../../../../../../template/packages/cli/src/commands/emulate.ts#L21-L51)*

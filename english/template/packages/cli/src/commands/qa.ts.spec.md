@@ -12,6 +12,6 @@
 
 *Accepts props `flags` (`QaFlags`), `positionals` (`readonly string[]`), and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
 
-Awaits `import("vibestack/qa")` (as `{ runQaCommand }`), calls `buildDelegatedArgs({ positionals, strings: [ ["--base", flags.base], ["--story", flags.…` (as `args`), and returns the result of `runDelegatedTool("qa", positionals, args, ctx, runQaCommand)`.
+Awaits `import("vibestack/qa")`, calls `buildDelegatedArgs({ positionals, strings: [ ["--base", flags.base], ["--story", flags.…`, and delegates to `runDelegatedTool("qa", positionals, args, ctx, runQaCommand)`.
 
 *Source: [qa.ts:17–41](../../../../../../template/packages/cli/src/commands/qa.ts#L17-L41)*

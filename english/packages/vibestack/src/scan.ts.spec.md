@@ -16,7 +16,7 @@ Every line of a spec with what it is. A fence of any kind (``` or ~~~, of any le
 
 *Takes `text` (`string`); returns `{ text: string; kind: LineKind; }[]`.*
 
-Sets `fence` to `undefined`, then returns the result of `text.split("\n").map((text) => { const marker = text.match(/^\s*(`{3,}|~{3,})(.*)$/); i…`.
+Sets the fence to nothing (`undefined`), then delegates to `text.split("\n").map((text) => { const marker = text.match(/^\s*(`{3,}|~{3,})(.*)$/); i…`.
 
 *Source: [scan.ts:10–25](../../../../packages/vibestack/src/scan.ts#L10-L25)*
 
@@ -26,12 +26,12 @@ Sets `fence` to `undefined`, then returns the result of `text.split("\n").map((t
 
 *Takes `file` (`string`) and `text` (`string`); returns `string`.*
 
-- Calls `text.replace(/\r\n/g, "\n")` (as `plain`).
-- Sets `lineOf` to `(at: number) => plain.slice(0, at).split("\n").length`.
-- Calls `plain.indexOf("\0")` (as `nul`).
-- Throws `Error` if `nul` is at least `0`.
-- Calls `plain.search(/[\r\v\f\u0085\u2028\u2029]/)` (as `odd`).
-- Throws `Error` if `odd` is at least `0`.
-- Returns `plain`.
+- Calls `text.replace(/\r\n/g, "\n")`.
+- Sets the line of to `(at: number) => plain.slice(0, at).split("\n").length`.
+- Calls `plain.indexOf("\0")`.
+- Throws an error (`${file}:${lineOf(nul)}: NUL characters are not allowed`) if the nul is at least 0.
+- Calls `plain.search(/[\r\v\f\u0085\u2028\u2029]/)`.
+- Throws an error if the odd is at least 0.
+- Returns the plain.
 
 *Source: [scan.ts:33–41](../../../../packages/vibestack/src/scan.ts#L33-L41)*

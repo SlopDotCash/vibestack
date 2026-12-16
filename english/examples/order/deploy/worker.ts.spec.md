@@ -22,29 +22,29 @@ Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders,
 
 *Takes `request` (`Request`) and `maxBytes` (`number`); asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
 
-- Calls `request.headers.get("content-length")` (as `contentLength`).
-- **If** `contentLength` is not null:
-  - Calls `Number(contentLength)` (as `parsedLength`).
-  - Returns `{ ok: false, status: 413, error: "request body too large" }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
-- Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if `request.body` is missing or false.
-- Calls `request.body.getReader()` (as `reader`).
-- Sets `chunks` to `[]`.
-- Sets `total` to `0`.
-- **Tries the following:**
-  - **For ; ; :**
-    - Awaits `reader.read()` (as `{ done, value }`).
-    - If `done`, exits the loop.
+- Calls `request.headers.get("content-length")`.
+- When the content length is set:
+  - Parses the content length as a number.
+  - Returns `{ ok: false, status: 413, error: "request body too large" }` if the parsed length is a valid number exceeding the maximum bytes.
+- Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if the request's body is missing.
+- Calls `request.body.getReader()`.
+- Sets the chunks to an empty list.
+- Sets the total to 0.
+- Tries the following:
+  - For ; ; :
+    - Awaits `reader.read()`.
+    - If the done exists, exits the loop.
     - Updates `total += value.byteLength`.
-    - **If** `total` exceeds `maxBytes`:
+    - When the total exceeds the maximum bytes:
       - Awaits `reader.cancel().catch(() => undefined)`.
       - Returns `{ ok: false, status: 413, error: "request body too large" }`.
-    - Appends `value` to `chunks`.
-  **On failure:**
+    - Appends the value to the chunks.
+  On failure:
     - Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-- Sets `merged` to `new Uint8Array(total)`.
-- Sets `offset` to `0`.
-- **For each `chunk` in `chunks`:**
-  - Saves `chunk` in `merged`.
+- Sets the merged to `new Uint8Array(total)`.
+- Sets the offset to 0.
+- Walks through each chunk in the chunks:
+  - Saves the chunk in the merged.
   - Updates `offset += chunk.byteLength`.
 - Tries to returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`; if that fails, returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
 
@@ -54,12 +54,12 @@ Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders,
 
 *Returns `boolean`.*
 
-- Returns `true` if `this.tableReady`.
-- Calls `this.ctx.storage.sql .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type…` (as `found`).
-- **If** `found` is non-empty:
+- Returns true if `this.tableReady`.
+- Calls `this.ctx.storage.sql .exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type…`.
+- When the found is non-empty:
   - Updates `this.tableReady = true`.
-  - Returns `true`.
-- Returns `false`.
+  - Returns true.
+- Returns false.
 
 *Source: [worker.ts:130–140](../../../../examples/order/deploy/worker.ts#L130-L140)*
 
@@ -73,23 +73,23 @@ Returns if `this.tableReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF
 
 *Takes `createIfMissing` (`boolean`); returns `{ order: Order; log: Sent[]; }`.*
 
-- Returns `this.cache` if `this.cache`.
-- Calls `this.hasEventsTable()` (as `tableExists`).
-- Calls `this.ctx.storage.kv.get<unknown>("log")` (as `rawLegacy`).
-- **If** `tableExists` is missing or false and `rawLegacy` is missing:
-  - Returns `{ order: initial, log: [] }` if `createIfMissing` is missing or false.
+- Returns its cache if `this.cache`.
+- Calls `this.hasEventsTable()`.
+- Calls `this.ctx.storage.kv.get<unknown>("log")`.
+- When the table exists is missing and the raw legacy is missing:
+  - Returns `{ order: initial, log: [] }` if the create if missing is missing.
   - Calls `this.ensureTable()`.
   - Updates `this.cache = { order: initial, log: [] }`.
-  - Returns `this.cache`.
-- If `createIfMissing` or `rawLegacy` is present, calls `this.ensureTable()`.
-- Sets `rows` to `tableExists ? this.ctx.storage.sql .exec<{ event: string; by_role: string }>("SELEC…`.
-- Calls `parseOrderEventRowsStrict(rows)` (as `log`).
-- **If** `rawLegacy` is present:
-  - Calls `parseStoredOrderLogStrict(rawLegacy)` (as `legacy`).
+  - Returns its cache.
+- If the create if missing exists or the raw legacy is present, calls `this.ensureTable()`.
+- Sets the rows to whether `tableExists ? this.ctx.storage.sql .exec<{ event: string; by_role: string }>("SELEC…`.
+- Calls `parseOrderEventRowsStrict(rows)`.
+- When the raw legacy is present:
+  - Calls `parseStoredOrderLogStrict(rawLegacy)`.
   - Calls `this.ctx.storage.transactionSync(() => { if (log.length === 0) { for (const entry of le…`.
-  - If `log` is empty, appends `...legacy` to `log`.
+  - If the log is empty, appends `...legacy` to the log.
 - Updates `this.cache = { order: replay(log), log }`.
-- Returns `this.cache`.
+- Returns its cache.
 
 *Source: [worker.ts:150–191](../../../../examples/order/deploy/worker.ts#L150-L191)*
 
@@ -105,7 +105,7 @@ Returns `{ id, order, balance: balance(order), log }`.
 
 *Takes `id` (`string`); asynchronously returns `Promise<OrderSnapshot>`.*
 
-Calls `this.ensureLoaded(false)` (as `current`), then returns the result of `this.snapshotOf(id, current.order, current.log)`.
+Calls `this.ensureLoaded(false)`, then delegates to `this.snapshotOf(id, current.order, current.log)`.
 
 *Source: [worker.ts:197–200](../../../../examples/order/deploy/worker.ts#L197-L200)*
 
@@ -125,16 +125,16 @@ Updates `this.cache = undefined`, updates `this.tableReady = false`, and awaits 
 
 *Takes `id` (`string`), `event` (`Event`), and `by` (`Role`); asynchronously returns `Promise<DispatchResult>`.*
 
-- Calls `this.ensureLoaded(true)` (as `current`).
+- Calls `this.ensureLoaded(true)`.
 - Returns `{ ok: false, error: `${event.type} is not allowed for a ${current.order.status} order`, s…` if `!enabled(current.order, event, by)`.
-- Calls `step(current.order, event, by)` (as `nextOrder`).
-- **Tries the following:**
+- Calls `step(current.order, event, by)`.
+- Tries the following:
   - Calls `this.ctx.storage.sql.exec( "INSERT INTO order_events (event, by_role) VALUES (?, ?)", J…`.
-  - If `id` starts with `"smoke-"`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
-  **If `error (error)` occurs:**
+  - If the ID starts with "smoke-", awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+  If `error (error)` occurs:
     - Updates `this.cache = undefined`.
     - Throws `error`.
-- Sets `nextLog` to `[...current.log, { event, by }]`.
+- Sets the next log to `[...current.log, { event, by }]`.
 - Updates `this.cache = { order: nextOrder, log: nextLog }`.
 - Returns `{ ok: true, snapshot: this.snapshotOf(id, nextOrder, nextLog) }`.
 

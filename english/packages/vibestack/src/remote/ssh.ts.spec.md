@@ -19,12 +19,12 @@
 *Takes `target` (`SshTarget`); returns `string[]`.*
 
 - Calls `ensureDir(controlDir())`.
-- Sets `options` to `[ "-o", "ControlMaster=auto", "-o", `ControlPath=${path.join(controlDir(), "%C")}`,…`.
-- If `target.port`, appends `"-p"` to `options`.
-- If `target.identityFile`, appends `"-i"` to `options`.
-- If `target.hostKeyAlias`, appends `"-o"` to `options`.
-- If `target.knownHostsFile`, appends `"-o"` to `options`.
-- Returns `options`.
+- Sets the options to `[ "-o", "ControlMaster=auto", "-o", `ControlPath=${path.join(controlDir(), "%C")}`,…`.
+- If `target.port`, appends "-p" to the options.
+- If `target.identityFile`, appends "-i" to the options.
+- If `target.hostKeyAlias`, appends "-o" to the options.
+- If `target.knownHostsFile`, appends "-o" to the options.
+- Returns the options.
 
 *Source: [ssh.ts:63–83](../../../../../packages/vibestack/src/remote/ssh.ts#L63-L83)*
 
@@ -48,7 +48,7 @@ Returns `/^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'
 
 *Takes `args` (`readonly string[]`); returns `string`.*
 
-Returns the result of `args.map(quote).join(" ")`.
+Delegates to `args.map(quote).join(" ")`.
 
 *Source: [ssh.ts:88](../../../../../packages/vibestack/src/remote/ssh.ts#L88)*
 
@@ -58,7 +58,7 @@ For GIT_SSH_COMMAND: git appends the destination and the remote command.
 
 *Takes `target` (`SshTarget`); returns `string`.*
 
-Returns the result of `shellQuote(["ssh", ...sshOptions(target)])`.
+Delegates to `shellQuote(["ssh", ...sshOptions(target)])`.
 
 *Source: [ssh.ts:91](../../../../../packages/vibestack/src/remote/ssh.ts#L91)*
 
@@ -66,7 +66,7 @@ Returns the result of `shellQuote(["ssh", ...sshOptions(target)])`.
 
 *Takes `target` (`SshTarget`) and `repoKey` (`string`); returns `string`.*
 
-Sets `host` to ``[${target.host}]`` when `target.host.includes(":")`, otherwise `target.host`, then returns ``ssh://${target.user ? `${target.user}@` : ""}${host}${target.port ? `:${target.port}` : …`.
+Sets the host to ``[${target.host}]`` when `target.host.includes(":")`, otherwise the target's host, then returns ``ssh://${target.user ? `${target.user}@` : ""}${host}${target.port ? `:${target.port}` : …`.
 
 *Source: [ssh.ts:93–96](../../../../../packages/vibestack/src/remote/ssh.ts#L93-L96)*
 

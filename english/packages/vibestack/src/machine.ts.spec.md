@@ -29,10 +29,10 @@
 - Returns `new Map(state)` if `state instanceof Map`.
 - Returns `new Set(state)` if `state instanceof Set`.
 - Returns `new Date(state.getTime())` if `state instanceof Date`.
-- If `ArrayBuffer.isView(state)`, returns the result of `structuredClone(state)`.
-- Calls `Object.getPrototypeOf(state)` (as `proto`).
-- Returns `{ ...state }` if `proto` is `Object.prototype` or `proto` is null.
-- Returns the result of `Object.assign(Object.create(proto as object), state)`.
+- If `ArrayBuffer.isView(state)`, delegates to `structuredClone(state)`.
+- Calls `Object.getPrototypeOf(state)`.
+- Returns `{ ...state }` if the prototype is the object's prototype or the prototype is not set.
+- Delegates to `Object.assign(Object.create(proto as object), state)`.
 
 *Source: [machine.ts:94–103](../../../../packages/vibestack/src/machine.ts#L94-L103)*
 
@@ -42,7 +42,7 @@ For generated code alone: records that `event` led `spec` to `state`, and return
 
 *Takes `spec` (`Spec`), `state` (`S`), and `event` (`E`); returns `Proven<S, Spec, E>`.*
 
-Returns `state` if `state` is not an object or `state` is null, sets `proven` to `state` when `proofs` does not contain `state`, otherwise `cloneProven(state)`, saves `proven` in `proofs`, and returns `proven`.
+Returns the state if the state is not an object or the state is not set, sets the proven to the state when the proofs does not contain the state, otherwise `cloneProven(state)`, saves the proven in the proofs, and returns the proven.
 
 *Source: [machine.ts:111–116](../../../../packages/vibestack/src/machine.ts#L111-L116)*
 
@@ -52,7 +52,7 @@ The receipt of `effect` for the event `proof` was accepted with. Its type names 
 
 *Takes `spec` (`Spec`), `effect` (`Effect`), and `proof` (`Accepted<NoInfer<Spec>, E>`); returns `Receipt<Spec, Effect, E["type"]>`.*
 
-Calls `proofs.get(proof)` (as `found`), throws `TypeError` if `found?.spec` is not `spec`, and returns `{ spec, effect, step: found.event.type, event: found.event }`.
+Looks up the proof in the proofs, throws an error if the found's spec is not the spec, and returns `{ spec, effect, step: found.event.type, event: found.event }`.
 
 *Source: [machine.ts:124–128](../../../../packages/vibestack/src/machine.ts#L124-L128)*
 
@@ -72,6 +72,6 @@ For the host's sign-in alone, in a `*.auth.ts` or `*.auth.vibe` module: `by` is 
 
 *Takes `by` (`By`); returns `Sender<By>`.*
 
-Returns `by`.
+Returns the by.
 
 *Source: [machine.ts:143–145](../../../../packages/vibestack/src/machine.ts#L143-L145)*

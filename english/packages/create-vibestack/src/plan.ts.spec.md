@@ -25,7 +25,7 @@
 
 *Returns `readonly ["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "rust-game"]`.*
 
-Sets `EXAMPLES` to `["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "r…`.
+Sets the examples (`EXAMPLES`) to `["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "r…`.
 
 *Source: [plan.ts:6](../../../../packages/create-vibestack/src/plan.ts#L6)*
 
@@ -33,7 +33,7 @@ Sets `EXAMPLES` to `["order", "dashboard", "fullstack", "assistant", "everything
 
 *Returns `readonly ["vibelang", "typescript", "specs-only"]`.*
 
-Sets `MODES` to `["vibelang", "typescript", "specs-only"]`.
+Sets the modes (`MODES`) to `["vibelang", "typescript", "specs-only"]`.
 
 *Source: [plan.ts:7](../../../../packages/create-vibestack/src/plan.ts#L7)*
 
@@ -41,7 +41,7 @@ Sets `MODES` to `["vibelang", "typescript", "specs-only"]`.
 
 *Returns `readonly ["standard", "everything-dev", "ts-web", "ts-api", "rust", "python", "hybrid-rust-ts", "hybrid-python-ts", "evm", "solana", "tauri", "native-uniffi", "specs-only"]`.*
 
-Sets `BUILTIN_TARGETS` to `[ "standard", "everything-dev", "ts-web", "ts-api", "rust", "python", "hybrid-rust-…`.
+Sets the builtin targets (`BUILTIN_TARGETS`) to `[ "standard", "everything-dev", "ts-web", "ts-api", "rust", "python", "hybrid-rust-…`.
 
 *Source: [plan.ts:8–22](../../../../packages/create-vibestack/src/plan.ts#L8-L22)*
 
@@ -49,7 +49,7 @@ Sets `BUILTIN_TARGETS` to `[ "standard", "everything-dev", "ts-web", "ts-api", "
 
 *Returns `readonly ["vibelang", "ts", "rust", "python", "solidity", "solana", "specs-only"]`.*
 
-Sets `LANGS` to `["vibelang", "ts", "rust", "python", "solidity", "solana", "specs-only"]`.
+Sets the langs (`LANGS`) to `["vibelang", "ts", "rust", "python", "solidity", "solana", "specs-only"]`.
 
 *Source: [plan.ts:23](../../../../packages/create-vibestack/src/plan.ts#L23)*
 
@@ -57,7 +57,7 @@ Sets `LANGS` to `["vibelang", "ts", "rust", "python", "solidity", "solana", "spe
 
 *Returns `readonly ["effect", "plain"]`.*
 
-Sets `RUNTIMES` to `["effect", "plain"]`.
+Sets the runtimes (`RUNTIMES`) to `["effect", "plain"]`.
 
 *Source: [plan.ts:24](../../../../packages/create-vibestack/src/plan.ts#L24)*
 
@@ -65,7 +65,7 @@ Sets `RUNTIMES` to `["effect", "plain"]`.
 
 *Returns `readonly ["capacitor", "alchemy", "design-system", "halmos", "revm", "trident"]`.*
 
-Sets `MODULES` to `["capacitor", "alchemy", "design-system", "halmos", "revm", "trident"]`.
+Sets the modules (`MODULES`) to `["capacitor", "alchemy", "design-system", "halmos", "revm", "trident"]`.
 
 *Source: [plan.ts:25](../../../../packages/create-vibestack/src/plan.ts#L25)*
 
@@ -73,7 +73,7 @@ Sets `MODULES` to `["capacitor", "alchemy", "design-system", "halmos", "revm", "
 
 *Returns `"https://github.com/lalalune/vibestack/releases"`.*
 
-Sets `GITHUB_RELEASES_BASE` to `"https://github.com/lalalune/vibestack/releases"`.
+Sets the github releases base (`GITHUB_RELEASES_BASE`) to "https://github.com/lalalune/vibestack/releases".
 
 *Source: [plan.ts:27](../../../../packages/create-vibestack/src/plan.ts#L27)*
 
@@ -81,7 +81,7 @@ Sets `GITHUB_RELEASES_BASE` to `"https://github.com/lalalune/vibestack/releases"
 
 *Returns `"https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz"`.*
 
-Sets `VIBESTACK_LATEST_URL` to ``${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz``.
+Sets the vibestack latest URL (`VIBESTACK_LATEST_URL`) to ``${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz``.
 
 *Source: [plan.ts:28](../../../../packages/create-vibestack/src/plan.ts#L28)*
 
@@ -89,7 +89,7 @@ Sets `VIBESTACK_LATEST_URL` to ``${GITHUB_RELEASES_BASE}/latest/download/vibesta
 
 *Returns `RegExp`.*
 
-Sets `NPM_SPECIFIER_RE` to `/^(?:@[a-z0-9~][a-z0-9-._~]*\/)?[a-z0-9~][a-z0-9-._~]*(?:@[0-9A-Za-z._+-]+)?$/`.
+Sets the npm specifier re (`NPM_SPECIFIER_RE`) to `/^(?:@[a-z0-9~][a-z0-9-._~]*\/)?[a-z0-9~][a-z0-9-._~]*(?:@[0-9A-Za-z._+-]+)?$/`.
 
 *Source: [plan.ts:29](../../../../packages/create-vibestack/src/plan.ts#L29)*
 
@@ -97,7 +97,7 @@ Sets `NPM_SPECIFIER_RE` to `/^(?:@[a-z0-9~][a-z0-9-._~]*\/)?[a-z0-9~][a-z0-9-._~
 
 *Returns `RegExp`.*
 
-Sets `TARGET_NAME_RE` to `/^[a-z0-9][a-z0-9-]*$/`.
+Sets the target name re (`TARGET_NAME_RE`) to `/^[a-z0-9][a-z0-9-]*$/`.
 
 *Source: [plan.ts:30](../../../../packages/create-vibestack/src/plan.ts#L30)*
 
@@ -105,7 +105,7 @@ Sets `TARGET_NAME_RE` to `/^[a-z0-9][a-z0-9-]*$/`.
 
 *Returns `readonly ["package.json", "Cargo.toml", "pyproject.toml", "vibestack.json"]`.*
 
-Sets `TARGET_MANIFEST_FILES` to `["package.json", "Cargo.toml", "pyproject.toml", "vibestack.json"]`.
+Sets the target manifest files (`TARGET_MANIFEST_FILES`) to `["package.json", "Cargo.toml", "pyproject.toml", "vibestack.json"]`.
 
 *Source: [plan.ts:31](../../../../packages/create-vibestack/src/plan.ts#L31)*
 
@@ -113,13 +113,13 @@ Sets `TARGET_MANIFEST_FILES` to `["package.json", "Cargo.toml", "pyproject.toml"
 
 *Returns `"CREATE_VIBESTACK_TARGETS_DIR"`.*
 
-Sets `TARGETS_DIR_ENV` to `"CREATE_VIBESTACK_TARGETS_DIR"`.
+Sets the targets directory environment (`TARGETS_DIR_ENV`) to "CREATE_VIBESTACK_TARGETS_DIR".
 
 *Source: [plan.ts:32](../../../../packages/create-vibestack/src/plan.ts#L32)*
 
 ### `DEFAULT_PACKAGE_ROOT`
 
-Calls `path.dirname(path.dirname(fileURLToPath(import.meta.url)))` (as `DEFAULT_PACKAGE_ROOT`).
+Calls `path.dirname(path.dirname(fileURLToPath(import.meta.url)))`.
 
 *Source: [plan.ts:34](../../../../packages/create-vibestack/src/plan.ts#L34)*
 
@@ -127,7 +127,7 @@ Calls `path.dirname(path.dirname(fileURLToPath(import.meta.url)))` (as `DEFAULT_
 
 *Returns `"@repo/"`.*
 
-Sets `TEMPLATE_PACKAGE_PREFIX` to `"@repo/"`.
+Sets the template package prefix (`TEMPLATE_PACKAGE_PREFIX`) to "@repo/".
 
 *Source: [plan.ts:36](../../../../packages/create-vibestack/src/plan.ts#L36)*
 
@@ -135,7 +135,7 @@ Sets `TEMPLATE_PACKAGE_PREFIX` to `"@repo/"`.
 
 *Takes `plan` (`ScaffoldPlan`); returns `string`.*
 
-Returns `plan.source.kind === "template" && plan.target.kind === "builtin" ? `@${plan.projectName}…`.
+Returns whether the plan's source kind is "template" and the plan's target kind is `"builtin" ? `@${plan.projectName}…`.
 
 *Source: [plan.ts:87–91](../../../../packages/create-vibestack/src/plan.ts#L87-L91)*
 
@@ -143,7 +143,7 @@ Returns `plan.source.kind === "template" && plan.target.kind === "builtin" ? `@$
 
 *Takes `dir` (`string`); returns `boolean`.*
 
-Returns the result of `TARGET_MANIFEST_FILES.some((file) => { const stat = fs.statSync(path.join(dir, file), {…`.
+Delegates to `TARGET_MANIFEST_FILES.some((file) => { const stat = fs.statSync(path.join(dir, file), {…`.
 
 *Source: [plan.ts:93–98](../../../../packages/create-vibestack/src/plan.ts#L93-L98)*
 
@@ -151,17 +151,17 @@ Returns the result of `TARGET_MANIFEST_FILES.some((file) => { const stat = fs.st
 
 *Takes optional `options` (`ParseArgsOptions`); returns `ReadonlyMap<string, string>`.*
 
-- Sets `roots` to `[options.targetsRoot]` when `options?.targetsRoot` is not `undefined`, otherwise `[ path.join(options?.p…`.
-- Sets `discovered` to `new Map<string, string>()`.
-- **For each `root` in `roots`:**
-  - Calls `fs.statSync(root, { throwIfNoEntry: false })` (as `stat`).
-  - If `!stat?.isDirectory()`, skips to the next iteration.
-  - Calls `fs.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.nam…` (as `entries`).
-  - **For each `entry` in `entries`:**
-    - If `!entry.isDirectory()` or `!TARGET_NAME_RE.test(entry.name)` or `discovered` already contains `entry.name`, skips to the next iteration.
-    - Calls `path.join(root, entry.name)` (as `candidateDir`).
-    - If `hasTargetManifest(candidateDir)`, saves `entry.name` in `discovered`.
-- Returns `discovered`.
+- Sets the roots to `[options.targetsRoot]` when the options' targets root is not undefined, otherwise `[ path.join(options?.p…`.
+- Sets the discovered to whether `new Map<string, string>()`.
+- Walks through each root in the roots:
+  - Calls `fs.statSync(root, { throwIfNoEntry: false })`.
+  - When `stat?.isDirectory()`:
+    - Calls `fs.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.nam…`.
+    - Walks through each entry in the entries:
+      - When `entry.isDirectory()` or `!TARGET_NAME_RE.test(entry.name)` or the discovered already contains its name:
+        - Calls `path.join(root, entry.name)`.
+        - If `hasTargetManifest(candidateDir)`, saves its name in the discovered.
+- Returns the discovered.
 
 *Source: [plan.ts:100–124](../../../../packages/create-vibestack/src/plan.ts#L100-L124)*
 
@@ -169,9 +169,9 @@ Returns the result of `TARGET_MANIFEST_FILES.some((file) => { const stat = fs.st
 
 *Takes `discovered` (`ReadonlyMap<string, string>`); returns `readonly string[]`.*
 
-- Sets `names` to `new Set<string>(BUILTIN_TARGETS)`.
-- **For each `name` in `[...discovered.keys()].sort()`:**
-  - Calls `names.add(name)`.
+- Sets the names to whether `new Set<string>(BUILTIN_TARGETS)`.
+- Walks through each name in `[...discovered.keys()].sort()`:
+  - Adds the name to the names.
 - Returns `[...names]`.
 
 *Source: [plan.ts:126–132](../../../../packages/create-vibestack/src/plan.ts#L126-L132)*
@@ -180,7 +180,7 @@ Returns the result of `TARGET_MANIFEST_FILES.some((file) => { const stat = fs.st
 
 *Takes optional `discovered` (`ReadonlyMap<string, string>`); returns `string`.*
 
-Calls `availableTargetNames(discovered)` (as `targetNames`), then returns the result of `[ "Usage: create-vibestack <project-directory> [options]", "Built-in workspaces take th…`.
+Calls `availableTargetNames(discovered)`, then delegates to `[ "Usage: create-vibestack <project-directory> [options]", "Built-in workspaces take th…`.
 
 *Source: [plan.ts:134–162](../../../../packages/create-vibestack/src/plan.ts#L134-L162)*
 
@@ -204,7 +204,7 @@ Returns `/^(?:vibestack@|[a-z][\w+.-]*:)/i.test(version) ? version : `vibestack@
 
 *Takes `specifier` (`string`); returns `boolean`.*
 
-Returns the result of `NPM_SPECIFIER_RE.test(specifier)`.
+Delegates to `NPM_SPECIFIER_RE.test(specifier)`.
 
 *Source: [plan.ts:172–174](../../../../packages/create-vibestack/src/plan.ts#L172-L174)*
 
@@ -212,7 +212,7 @@ Returns the result of `NPM_SPECIFIER_RE.test(specifier)`.
 
 *Takes `raw` (`string`); returns `string`.*
 
-Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9._-]+/g, "-") .replace(/-+/g, "-") .replac…` (as `cleaned`), returns `"my-vibestack-app"` if `cleaned` is missing or false, returns ``${cleaned}-app`` if `cleaned` is "node_modules" or `cleaned` is "favicon.ico" or `isBuiltin(cleaned)`, and returns `cleaned`.
+Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9._-]+/g, "-") .replace(/-+/g, "-") .replac…`, returns "my-vibestack-app" if the cleaned is missing, and returns ``${cleaned}-app`` when the cleaned is "node_modules" or the cleaned is "favicon.ico" or `isBuiltin(cleaned)`, otherwise returns the cleaned.
 
 *Source: [plan.ts:176–188](../../../../packages/create-vibestack/src/plan.ts#L176-L188)*
 
@@ -220,14 +220,14 @@ Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9._-]+/g, "-") .replace(/-+/g
 
 *Takes `raw` (`string`) and `cwd` (`string`); returns `string`.*
 
-- Returns `VIBESTACK_LATEST_URL` if `raw` is "latest".
-- **If** `raw` starts with `"file:"`:
-  - Calls `raw.slice("file:".length)` (as `rest`).
+- Returns the vibestack latest URL (`VIBESTACK_LATEST_URL`) if the raw is "latest".
+- When the raw starts with "file:":
+  - Calls `raw.slice("file:".length)`.
   - Returns `path.isAbsolute(rest) ? raw : `file:${path.resolve(cwd, rest)}``.
-- Sets `looksLocal` to `raw.startsWith(".") || raw.startsWith("/") || path.isAbsolute(raw)`.
-- Calls `path.resolve(cwd, raw)` (as `resolved`).
-- Returns ``file:${resolved}`` if `looksLocal` or `fs.existsSync(resolved)`.
-- Sets `version` to `/^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)$/.exec(raw)?.[1]`.
+- Sets the looks local to whether the raw starts with "." or the raw starts with "/" or `path.isAbsolute(raw)`.
+- Calls `path.resolve(cwd, raw)`.
+- Returns ``file:${resolved}`` if the looks local exists or `fs.existsSync(resolved)`.
+- Sets the version to `/^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)$/.exec(raw)?.[1]`.
 - Returns `version ? releaseTarball("vibestack", version) : raw`.
 
 *Source: [plan.ts:190–205](../../../../packages/create-vibestack/src/plan.ts#L190-L205)*
@@ -236,7 +236,7 @@ Calls `raw .trim() .toLowerCase() .replace(/[^a-z0-9._-]+/g, "-") .replace(/-+/g
 
 *Takes `list` (`T`) and `value` (`string`); returns `boolean`.*
 
-Returns the result of `list.some((item) => item === value)`.
+Delegates to `list.some((item) => item === value)`.
 
 *Source: [plan.ts:280–282](../../../../packages/create-vibestack/src/plan.ts#L280-L282)*
 
@@ -244,16 +244,15 @@ Returns the result of `list.some((item) => item === value)`.
 
 *Takes `argv` (`readonly string[]`), `index` (`number`), and `flag` (`string`); returns `{ value: string; nextIndex: number; } | undefined`.*
 
-- Sets `token` to `argv[index]`.
-- Returns `undefined` if `token` is missing.
-- Calls `token.indexOf("=")` (as `eq`).
-- **If** `eq` is at least `0`:
-  - Calls `token.slice(eq + 1)` (as `value`).
-  - Returns `value.length > 0 ? { value, nextIndex: index } : undefined`.
-- Sets `next` to `argv[index + 1]`.
-- Returns `undefined` if `next` is missing or `next` starts with `"-"`.
-- Returns `undefined` if `token` is not `flag`.
-- Returns `{ value: next, nextIndex: index + 1 }`.
+- Sets the token to the entry for the index in argv.
+- Returns nothing (`undefined`) if the token is missing.
+- Calls `token.indexOf("=")`.
+- When the eq is at least 0:
+  - Calls `token.slice(eq + 1)`.
+  - Returns whether the value's length exceeds `0 ? { value, nextIndex: index } : undefined`.
+- Sets the next to the next entry in the argv.
+- Returns nothing (`undefined`) if the next is missing or the next starts with "-".
+- Returns nothing (`undefined`) when the token is not the flag, otherwise returns `{ value: next, nextIndex: index + 1 }`.
 
 *Source: [plan.ts:284–298](../../../../packages/create-vibestack/src/plan.ts#L284-L298)*
 
@@ -261,12 +260,12 @@ Returns the result of `list.some((item) => item === value)`.
 
 *Takes `raw` (`string`) and `flag` (`string`); returns `{ ok: true; values: ScaffoldModule[]; } | { ok: false; message: string; }`.*
 
-- Calls `raw.split(",").map((part) => part.trim()).filter((part) => part.length > 0)` (as `parts`).
-- Returns `{ ok: false, message: `Missing value for ${flag}. Choose from: ${MODULES.join(", ")}.` }` if `parts` is empty.
-- Sets `values` to `[]`.
-- **For each `part` in `parts`:**
+- Calls `raw.split(",").map((part) => part.trim()).filter((part) => part.length > 0)`.
+- Returns `{ ok: false, message: `Missing value for ${flag}. Choose from: ${MODULES.join(", ")}.` }` if the parts is empty.
+- Sets the values to an empty list.
+- Walks through each part in the parts:
   - Returns `{ ok: false, message: `Unknown module "${part}" for ${flag}. Choose from: ${MODULES.join(…` if `!isOneOf(MODULES, part)`.
-  - Appends `part` to `values`.
+  - Appends the part to the values.
 - Returns `{ ok: true, values }`.
 
 *Source: [plan.ts:300–313](../../../../packages/create-vibestack/src/plan.ts#L300-L313)*
@@ -275,25 +274,25 @@ Returns the result of `list.some((item) => item === value)`.
 
 *Takes `target` (`ScaffoldTarget`), `usesDefaultOmakase` (`boolean`), `withModules` (`readonly ScaffoldModule[]`), and `withoutModules` (`readonly ScaffoldModule[]`); returns `{ ok: true; modules: readonly ScaffoldModule[]; without: readonly ScaffoldModule[]; } | { ok: false; message: string; }`.*
 
-- Sets `withSet` to `new Set(withModules)`.
-- Sets `withoutSet` to `new Set(withoutModules)`.
-- **For each `mod` in `withSet`:**
-  - Returns `{ ok: false, message: `Module "${mod}" cannot be passed to both --with and --without.` }` if `withoutSet` already contains `mod`.
-- **If** `target.kind` is "builtin" and `target.name` is "everything-dev":
-  - Finds the matching item in `[...withSet, ...withoutSet]` ((mod) => mod === "alchemy" || mod === "design-system") (as `framework`).
-  - Returns `{ ok: false, message: `--${withSet.has(framework) ? "with" : "without"} ${framework} does…` if `framework` is present.
-- **If** `target.kind` is "builtin":
-  - **For each `mod` in `withSet`:**
-    - Returns `{ ok: false, message: `--with ${mod} is only valid with --target evm.` }` if `mod` is "halmos" or `mod` is "revm" and `target.name` is not "evm".
-    - Returns `{ ok: false, message: `--with trident is only valid with --target solana.` }` if `mod` is "trident" and `target.name` is not "solana".
-    - Returns `{ ok: false, message: `--with capacitor requires a web UI target; incompatible with --tar…` if `mod` is "capacitor" and `CAPACITOR_TARGETS` does not contain `target.name`.
-    - Returns `{ ok: false, message: `--with ${mod} is incompatible with --target ${target.name}.` }` if `mod` is "alchemy" or `mod` is "design-system" and `NODE_OVERLAY_TARGETS` does not contain `target.name`.
-- Sets `baseModules` to `["alchemy", "design-system"]` when `usesDefaultOmakase`, otherwise `[]`.
-- Sets `resolved` to `new Set<ScaffoldModule>(baseModules)`.
-- **For each `mod` in `withoutSet`:**
-  - Removes `mod` from `resolved`.
-- **For each `mod` in `withSet`:**
-  - Calls `resolved.add(mod)`.
+- Sets the with set to `new Set(withModules)`.
+- Sets the without set to `new Set(withoutModules)`.
+- Walks through each mod in the with set:
+  - Returns `{ ok: false, message: `Module "${mod}" cannot be passed to both --with and --without.` }` if the without set already contains the mod.
+- When the target is a builtin and the target's name is "everything-dev":
+  - Finds the entry in `[...withSet, ...withoutSet]` where the mod is "alchemy" or the mod is "design-system".
+  - Returns `{ ok: false, message: `--${withSet.has(framework) ? "with" : "without"} ${framework} does…` if the framework is present.
+- When the target is a builtin:
+  - Walks through each mod in the with set:
+    - Returns `{ ok: false, message: `--with ${mod} is only valid with --target evm.` }` if the mod is "halmos" or the mod is "revm" and the target's name is not "evm".
+    - Returns `{ ok: false, message: `--with trident is only valid with --target solana.` }` if the mod is "trident" and the target's name is not "solana".
+    - Returns `{ ok: false, message: `--with capacitor requires a web UI target; incompatible with --tar…` if the mod is "capacitor" and the capacitor targets (`CAPACITOR_TARGETS`) does not contain the target's name.
+    - Returns `{ ok: false, message: `--with ${mod} is incompatible with --target ${target.name}.` }` if the mod is "alchemy" or the mod is "design-system" and the node overlay targets (`NODE_OVERLAY_TARGETS`) does not contain the target's name.
+- Sets the base modules to `["alchemy", "design-system"]` when the uses default omakase exists, otherwise an empty list.
+- Sets the resolved to whether `new Set<ScaffoldModule>(baseModules)`.
+- Walks through each mod in the without set:
+  - Removes the mod from the resolved.
+- Walks through each mod in the with set:
+  - Adds the mod to the resolved.
 - Returns `{ ok: true, modules: [...resolved], without: [...withoutSet] }`.
 
 *Source: [plan.ts:331–374](../../../../packages/create-vibestack/src/plan.ts#L331-L374)*
@@ -302,34 +301,34 @@ Returns the result of `list.some((item) => item === value)`.
 
 *Takes `raw` (`RawFlags`) and `cwd` (`string`); returns `CliCommand`.*
 
-- Returns `{ kind: "error", message: "Missing project name." }` if `raw.targetArg` is missing.
-- Returns `{ kind: "error", message: "--dev starts the project, which needs its install: drop --no-i…` if `raw.dev` is "start" and `raw.install` is missing or false.
-- Returns `{ kind: "error", message: "--example cannot be combined with --target, --lang, --runtime,…` if `raw.source.kind` is "example" and `(raw.explicitTarget !== undefined || raw.explicitLang !== undefined || raw.explicitRuntime !== undefined |…`.
-- Sets `modeLang` to `"ts"` when `raw.explicitMode` is "typescript", otherwise `raw.explicitMode === "vibelang" ? "vibel…`.
-- Returns `{ kind: "error", message: `--mode ${raw.explicitMode} conflicts with --lang ${raw.explici…` if `modeLang` is present and `raw.explicitLang` is present and `modeLang` is not `raw.explicitLang`.
-- Sets `requestedLang` to `raw.explicitLang ?? modeLang`.
-- Sets `target` to `undefined`.
-- **If** `raw.explicitTarget` is present:
-  - Updates `target = raw.explicitTarget`.
-- **Otherwise:**
-  - **If** `requestedLang` is present:
-    - Updates `target = { kind: "builtin", name: LANG_DEFAULT_TARGET[requestedLang]…`.
-  - **Otherwise:**
-    - Updates `target = { kind: "builtin", name: "standard" }`.
-- **If** `target.kind` is "builtin" and `requestedLang` is present:
-  - Sets `allowed` to `TARGET_ALLOWED_LANGS[target.name]`.
+- Returns `{ kind: "error", message: "Missing project name." }` if the raw's target argument is missing.
+- Returns `{ kind: "error", message: "--dev starts the project, which needs its install: drop --no-i…` if the raw's dev is "start" and the raw's install is missing.
+- Returns `{ kind: "error", message: "--example cannot be combined with --target, --lang, --runtime,…` if the raw's source kind is "example" and `(raw.explicitTarget !== undefined || raw.explicitLang !== undefined || raw.explicitRuntime !== undefined |…`.
+- Sets the mode language to "ts" when the raw's explicit mode is "typescript", otherwise whether the raw's explicit mode is `"vibelang" ? "vibel…`.
+- Returns `{ kind: "error", message: `--mode ${raw.explicitMode} conflicts with --lang ${raw.explici…` if the mode language is present and the raw's explicit language is present and the mode language is not the raw's explicit language.
+- Sets the requested language to `raw.explicitLang ?? modeLang`.
+- Sets the target to nothing (`undefined`).
+- When the raw's explicit target is present:
+  - Updates the target to the raw's explicit target.
+- Otherwise:
+  - When the requested language is present:
+    - Updates the target to `{ kind: "builtin", name: LANG_DEFAULT_TARGET[requestedLang]…`.
+  - Otherwise:
+    - Updates the target to `{ kind: "builtin", name: "standard" }`.
+- When the target is a builtin and the requested language is present:
+  - Sets the allowed to `TARGET_ALLOWED_LANGS[target.name]`.
   - Returns `{ kind: "error", message: `--lang ${requestedLang} is incompatible with --target ${target…` if `!allowed.includes(requestedLang)`.
-  - If `target.name` is "standard" and `requestedLang` is "ts", updates `target = { kind: "builtin", name: "ts-web" }`.
-- Sets `lang` to `(requestedLang ?? TARGET_DEFAULT_LANG[target.name])` when `target.kind` is "builtin", otherwise `(…`.
-- **If** `raw.explicitRuntime` is "plain":
-  - Returns `{ kind: "error", message: "--runtime plain is only valid for TypeScript targets, not vibe…` if `lang` is "vibelang" or `raw.explicitMode` is "vibelang".
-  - Returns `{ kind: "error", message: `--runtime plain is not supported for --target ${target.name}.`…` if `target.kind` is "builtin" and `PLAIN_RUNTIME_TARGETS` does not contain `target.name`.
-- Sets `runtime` to `raw.explicitRuntime ?? "effect"`.
-- Sets `usesDefaultOmakase` to `raw.source.kind === "template" && target.kind === "builtin" && target.name === "sta…`.
-- Calls `resolveModules(target, usesDefaultOmakase, raw.withModules, raw.withoutModules)` (as `resolvedModules`).
-- Returns `{ kind: "error", message: resolvedModules.message }` if `resolvedModules.ok` is missing or false.
-- Calls `path.resolve(cwd, raw.targetArg)` (as `targetDir`).
-- Calls `sanitizeProjectName(path.basename(targetDir))` (as `projectName`).
+  - If the target's name is "standard" and the requested language is "ts", updates the target to `{ kind: "builtin", name: "ts-web" }`.
+- Sets the language to `(requestedLang ?? TARGET_DEFAULT_LANG[target.name])` when the target is a builtin, otherwise `(…`.
+- When the raw's explicit runtime is "plain":
+  - Returns `{ kind: "error", message: "--runtime plain is only valid for TypeScript targets, not vibe…` if the language is "vibelang" or the raw's explicit mode is "vibelang".
+  - Returns `{ kind: "error", message: `--runtime plain is not supported for --target ${target.name}.`…` if the target is a builtin and the plain runtime targets (`PLAIN_RUNTIME_TARGETS`) does not contain the target's name.
+- Sets the runtime to raw.explicitRuntime ?? "effect.
+- Sets the uses default omakase to whether the raw's source kind is "template" and the target is a builtin and the target's name is `"sta…`.
+- Calls `resolveModules(target, usesDefaultOmakase, raw.withModules, raw.withoutModules)`.
+- Returns `{ kind: "error", message: resolvedModules.message }` if the resolved modules' ok is missing.
+- Calls `path.resolve(cwd, raw.targetArg)`.
+- Calls `sanitizeProjectName(path.basename(targetDir))`.
 - Returns `{ kind: "create", targetArg: raw.targetArg, targetDir, projectName, source: raw.source, t…`.
 
 *Source: [plan.ts:376–473](../../../../packages/create-vibestack/src/plan.ts#L376-L473)*
@@ -338,96 +337,96 @@ Returns the result of `list.some((item) => item === value)`.
 
 *Takes `argv` (`readonly string[]`), `cwd` (`string`), `defaultVersion` (`string`), and optional `options` (`ParseArgsOptions`); returns `CliCommand`.*
 
-- Calls `discoverDirectoryTargets(options)` (as `discoveredTargets`).
-- Calls `availableTargetNames(discoveredTargets)` (as `availableTargets`).
-- Sets `raw` to `{ targetArg: undefined, source: { kind: "template" }, explicitTarget: undefined, ex…`.
-- **For let i = 0; i < argv.length; i += 1:**
-  - Sets `arg` to `argv[i]`.
-  - If `arg` is missing, skips to the next iteration.
-  - Returns `{ kind: "help" }` if `arg` is "-h" or `arg` is "--help".
-  - Returns `{ kind: "version" }` if `arg` is "-v" or `arg` is "--version".
-  - **If** `arg` is "--no-install":
-    - Updates `raw.install = false`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--allow-external":
-    - Updates `raw.allowExternal = true`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--dev" or `arg` is "--no-dev":
-    - Updates `raw.dev = arg === "--dev" ? "start" : "skip"`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--target" or `arg` starts with `"--target="`:
-    - Calls `takeFlagValue(argv, i, "--target")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --target. Choose one of: ${availableTargets.…` if `taken` is missing or false.
-    - **If** `taken.value` starts with `"npm:"`:
-      - Calls `taken.value.slice("npm:".length)` (as `specifier`).
-      - Returns `{ kind: "error", message: `Invalid external npm package specifier "${specifier}".` }` if `!isValidNpmSpecifier(specifier)`.
-      - Updates `raw.explicitTarget = { kind: "external", specifier }`.
-    - **Otherwise:**
-      - Calls `discoveredTargets.get(taken.value)` (as `discoveredDir`).
-      - **If** `discoveredDir` is present:
-        - Updates `raw.explicitTarget = { kind: "directory", name: taken.value, dir: discoveredDir }`.
-      - **Otherwise:**
-        - **If** `isOneOf(BUILTIN_TARGETS, taken.value)`:
-          - Updates `raw.explicitTarget = { kind: "builtin", name: taken.value }`.
-        - **Otherwise:**
-          - Returns `{ kind: "error", message: `Unknown target "${taken.value}". Choose one of: ${availableTar…`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--lang" or `arg` starts with `"--lang="`:
-    - Calls `takeFlagValue(argv, i, "--lang")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --lang. Choose one of: ${LANGS.join(", ")}.`…` if `taken` is missing or false.
-    - Returns `{ kind: "error", message: `Unknown lang "${taken.value}". Choose one of: ${LANGS.join(", …` if `!isOneOf(LANGS, taken.value)`.
-    - Updates `raw.explicitLang = taken.value`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--runtime" or `arg` starts with `"--runtime="`:
-    - Calls `takeFlagValue(argv, i, "--runtime")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --runtime. Choose one of: ${RUNTIMES.join(",…` if `taken` is missing or false.
-    - Returns `{ kind: "error", message: `Unknown runtime "${taken.value}". Choose one of: ${RUNTIMES.jo…` if `!isOneOf(RUNTIMES, taken.value)`.
-    - Updates `raw.explicitRuntime = taken.value`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--with" or `arg` starts with `"--with="`:
-    - Calls `takeFlagValue(argv, i, "--with")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --with. Choose from: ${MODULES.join(", ")}.`…` if `taken` is missing or false.
-    - Calls `parseModuleList(taken.value, "--with")` (as `parsed`).
-    - Returns `{ kind: "error", message: parsed.message }` if `parsed.ok` is missing or false.
-    - Appends `...parsed.values` to `raw.withModules`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--without" or `arg` starts with `"--without="`:
-    - Calls `takeFlagValue(argv, i, "--without")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --without. Choose from: ${MODULES.join(", ")…` if `taken` is missing or false.
-    - Calls `parseModuleList(taken.value, "--without")` (as `parsed`).
-    - Returns `{ kind: "error", message: parsed.message }` if `parsed.ok` is missing or false.
-    - Appends `...parsed.values` to `raw.withoutModules`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--example" or `arg` starts with `"--example="`:
-    - Calls `takeFlagValue(argv, i, "--example")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --example. Choose one of: ${EXAMPLES.join(",…` if `taken` is missing or false.
-    - Returns `{ kind: "error", message: `Unknown example "${taken.value}". Choose one of: ${EXAMPLES.jo…` if `!isOneOf(EXAMPLES, taken.value)`.
-    - Updates `raw.source = { kind: "example", name: taken.value }`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--mode" or `arg` starts with `"--mode="`:
-    - Calls `takeFlagValue(argv, i, "--mode")` (as `taken`).
-    - Returns `{ kind: "error", message: `Missing value for --mode. Choose one of: ${MODES.join(", ")}.`…` if `taken` is missing or false.
-    - Returns `{ kind: "error", message: `Unknown mode "${taken.value}". Choose one of: ${MODES.join(", …` if `!isOneOf(MODES, taken.value)`.
-    - Updates `raw.explicitMode = taken.value`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - **If** `arg` is "--vibestack-version" or `arg` starts with `"--vibestack-version="`:
-    - Calls `takeFlagValue(argv, i, "--vibestack-version")` (as `taken`).
-    - Returns `{ kind: "error", message: "Missing value for --vibestack-version." }` if `taken` is missing or false.
-    - Calls `normalizeVersionSpec(taken.value, cwd)` (as `normalized`).
-    - Updates `raw.explicitVibestackVersion = normalized`.
-    - Updates `raw.vibestackVersion = normalized`.
-    - Updates `i = taken.nextIndex`.
-    - Skips to the next iteration.
-  - Returns `{ kind: "error", message: `Unknown option "${arg}".` }` if `arg` starts with `"-"`.
-  - Returns `{ kind: "error", message: `Unexpected extra argument "${arg}".` }` if `raw.targetArg` is present.
-  - Updates `raw.targetArg = arg`.
-- Returns the result of `resolvePlan(raw, cwd)`.
+- Calls `discoverDirectoryTargets(options)`.
+- Calls `availableTargetNames(discoveredTargets)`.
+- Sets the raw to `{ targetArg: undefined, source: { kind: "template" }, explicitTarget: undefined, ex…`.
+- For let i = 0; i < argv.length; i += 1:
+  - Sets the argument to the entry for the i in argv.
+  - When the argument is present:
+    - Returns `{ kind: "help" }` if the argument is "-h" or the argument is "--help".
+    - Returns `{ kind: "version" }` if the argument is "-v" or the argument is "--version".
+    - When the argument is "--no-install":
+      - Updates `raw.install = false`.
+      - Skips to the next iteration.
+    - When the argument is "--allow-external":
+      - Updates `raw.allowExternal = true`.
+      - Skips to the next iteration.
+    - When the argument is "--dev" or the argument is "--no-dev":
+      - Updates `raw.dev = arg === "--dev" ? "start" : "skip"`.
+      - Skips to the next iteration.
+    - When the argument is "--target" or the argument starts with "--target=":
+      - Calls `takeFlagValue(argv, i, "--target")`.
+      - Returns `{ kind: "error", message: `Missing value for --target. Choose one of: ${availableTargets.…` if the taken is missing.
+      - When the taken's value starts with "npm:":
+        - Calls `taken.value.slice("npm:".length)`.
+        - Returns `{ kind: "error", message: `Invalid external npm package specifier "${specifier}".` }` if `!isValidNpmSpecifier(specifier)`.
+        - Updates `raw.explicitTarget = { kind: "external", specifier }`.
+      - Otherwise:
+        - Looks up the taken's value in the discovered targets.
+        - When the discovered directory is present:
+          - Updates `raw.explicitTarget = { kind: "directory", name: taken.value, dir: discoveredDir }`.
+        - Otherwise:
+          - When `isOneOf(BUILTIN_TARGETS, taken.value)`:
+            - Updates `raw.explicitTarget = { kind: "builtin", name: taken.value }`.
+          - Otherwise:
+            - Returns `{ kind: "error", message: `Unknown target "${taken.value}". Choose one of: ${availableTar…`.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--lang" or the argument starts with "--lang=":
+      - Calls `takeFlagValue(argv, i, "--lang")`.
+      - Returns `{ kind: "error", message: `Missing value for --lang. Choose one of: ${LANGS.join(", ")}.`…` if the taken is missing.
+      - Returns `{ kind: "error", message: `Unknown lang "${taken.value}". Choose one of: ${LANGS.join(", …` if `!isOneOf(LANGS, taken.value)`.
+      - Updates `raw.explicitLang = taken.value`.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--runtime" or the argument starts with "--runtime=":
+      - Calls `takeFlagValue(argv, i, "--runtime")`.
+      - Returns `{ kind: "error", message: `Missing value for --runtime. Choose one of: ${RUNTIMES.join(",…` if the taken is missing.
+      - Returns `{ kind: "error", message: `Unknown runtime "${taken.value}". Choose one of: ${RUNTIMES.jo…` if `!isOneOf(RUNTIMES, taken.value)`.
+      - Updates `raw.explicitRuntime = taken.value`.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--with" or the argument starts with "--with=":
+      - Calls `takeFlagValue(argv, i, "--with")`.
+      - Returns `{ kind: "error", message: `Missing value for --with. Choose from: ${MODULES.join(", ")}.`…` if the taken is missing.
+      - Calls `parseModuleList(taken.value, "--with")`.
+      - Returns `{ kind: "error", message: parsed.message }` if the parsed's ok is missing.
+      - Appends `...parsed.values` to the raw's with modules.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--without" or the argument starts with "--without=":
+      - Calls `takeFlagValue(argv, i, "--without")`.
+      - Returns `{ kind: "error", message: `Missing value for --without. Choose from: ${MODULES.join(", ")…` if the taken is missing.
+      - Calls `parseModuleList(taken.value, "--without")`.
+      - Returns `{ kind: "error", message: parsed.message }` if the parsed's ok is missing.
+      - Appends `...parsed.values` to the raw's without modules.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--example" or the argument starts with "--example=":
+      - Calls `takeFlagValue(argv, i, "--example")`.
+      - Returns `{ kind: "error", message: `Missing value for --example. Choose one of: ${EXAMPLES.join(",…` if the taken is missing.
+      - Returns `{ kind: "error", message: `Unknown example "${taken.value}". Choose one of: ${EXAMPLES.jo…` if `!isOneOf(EXAMPLES, taken.value)`.
+      - Updates `raw.source = { kind: "example", name: taken.value }`.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--mode" or the argument starts with "--mode=":
+      - Calls `takeFlagValue(argv, i, "--mode")`.
+      - Returns `{ kind: "error", message: `Missing value for --mode. Choose one of: ${MODES.join(", ")}.`…` if the taken is missing.
+      - Returns `{ kind: "error", message: `Unknown mode "${taken.value}". Choose one of: ${MODES.join(", …` if `!isOneOf(MODES, taken.value)`.
+      - Updates `raw.explicitMode = taken.value`.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - When the argument is "--vibestack-version" or the argument starts with "--vibestack-version=":
+      - Calls `takeFlagValue(argv, i, "--vibestack-version")`.
+      - Returns `{ kind: "error", message: "Missing value for --vibestack-version." }` if the taken is missing.
+      - Calls `normalizeVersionSpec(taken.value, cwd)`.
+      - Updates `raw.explicitVibestackVersion = normalized`.
+      - Updates `raw.vibestackVersion = normalized`.
+      - Updates the i to the taken's next index.
+      - Skips to the next iteration.
+    - Returns `{ kind: "error", message: `Unknown option "${arg}".` }` if the argument starts with "-".
+    - Returns `{ kind: "error", message: `Unexpected extra argument "${arg}".` }` if the raw's target argument is present.
+    - Updates `raw.targetArg = arg`.
+- Delegates to `resolvePlan(raw, cwd)`.
 
 *Source: [plan.ts:475–615](../../../../packages/create-vibestack/src/plan.ts#L475-L615)*

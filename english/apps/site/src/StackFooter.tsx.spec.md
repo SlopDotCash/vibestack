@@ -10,6 +10,6 @@
 
 ### `StackFooter()`
 
-Renders a `<footer>` view, iterating over `STACK_LINKS`.
+Renders a layout, iterating over `STACK_LINKS`.
 
 *Source: [StackFooter.tsx:129–168](../../../../apps/site/src/StackFooter.tsx#L129-L168)*

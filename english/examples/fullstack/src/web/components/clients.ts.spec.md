@@ -10,7 +10,7 @@ Online and in step with the server.
 
 *Returns `Client`.*
 
-Sets `synced` to `{ confirmed: [{ id: "a-1", title: "milk", done: true, deleted: false }, { id: "a-2"…`.
+Sets the synced to `{ confirmed: [{ id: "a-1", title: "milk", done: true, deleted: false }, { id: "a-2"…`.
 
 *Source: [clients.ts:5–8](../../../../../../examples/fullstack/src/web/components/clients.ts#L5-L8)*
 
@@ -20,6 +20,6 @@ Offline, with a to-do the server has not heard of, after the server refused an e
 
 *Returns `Client`.*
 
-Sets `offline` to `{ ...synced, online: false, made: 3, refusals: 1, pending: [{ seq: 3, op: { tag: "C…`.
+Sets the offline to `{ ...synced, online: false, made: 3, refusals: 1, pending: [{ seq: 3, op: { tag: "C…`.
 
 *Source: [clients.ts:11](../../../../../../examples/fullstack/src/web/components/clients.ts#L11)*

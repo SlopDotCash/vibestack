@@ -8,6 +8,6 @@
 
 *Returns `{ [k: string]: any; }`.*
 
-Calls `Object.fromEntries(instances.Endpoint.map(({ path }) => [`^${RegExp.escape(path)}(?:\\?…` (as `declaredApi`).
+Calls `Object.fromEntries(instances.Endpoint.map(({ path }) => [`^${RegExp.escape(path)}(?:\\?…`.
 
 *Source: [vite.config.ts:9](../../../examples/fullstack/vite.config.ts#L9)*

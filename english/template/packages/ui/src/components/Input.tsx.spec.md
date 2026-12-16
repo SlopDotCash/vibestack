@@ -14,6 +14,6 @@ A single-line text field. Name it with a `Label` or `aria-label`.
 
 *Accepts props optional `invalid`, `className`, and `props`.*
 
-Renders a `<input>` view.
+Renders a layout.
 
 *Source: [Input.tsx:10–22](../../../../../../template/packages/ui/src/components/Input.tsx#L10-L22)*
