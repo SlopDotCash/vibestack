@@ -277,7 +277,7 @@ describe("project CLI", () => {
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
               out: { kind: "string", description: "Output file path for redacted capture" },
               capture: { kind: "string", description: "Path to redacted real-API capture file for verify" },
-              "emulator-url": { kind: "string", description: "Local emulator URL for verify or provider origin for bindings" },
+              "emulator-url": { kind: "string", multiple: true, description: "Local emulator URL for verify or provider origin for bindings" },
               path: { kind: "string", description: "Request path override on the emulator for verify" },
               "allow-extra-keys": { kind: "boolean", description: "Allow extra keys in emulator responses during verify" },
               "ignore-key": { kind: "string", multiple: true, description: "Response key to ignore during shape diffing" },
@@ -1125,6 +1125,12 @@ describe("project CLI", () => {
       for (const conflict of [["--url", server.origin], ["--run", "changed"], ["--service", "second"], ["--manifest", "other"]]) {
         expect(await invoke(conflict, 2)).toMatchObject({ ok: false });
       }
+      const repeated = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", "bindings", "mail", "--url", server.origin, "--emulator-url", server.origin, "--emulator-url", server.origin, "--json"],
+        commands, rootDir: templateRoot, cwd: templateRoot, io: repeated.io,
+      })).toBe(2);
+      expect(repeated.out()).toContain("repeated bindings option --emulator-url");
       expect(server.requests.list().map((r) => r.path)).toEqual([
         "/api/catalog", "/api/providers", "/api/catalog", "/api/tasks", "/api/providers",
       ]);

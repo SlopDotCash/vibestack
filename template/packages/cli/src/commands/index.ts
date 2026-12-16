@@ -139,6 +139,7 @@ const emulateCommand = defineLazyCommand({
     },
     "emulator-url": {
       kind: "string",
+      multiple: true,
       description: "Local emulator URL for verify or provider origin for bindings",
     },
     path: {
