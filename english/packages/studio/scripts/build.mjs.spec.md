@@ -2,6 +2,46 @@
 
 *Source: [packages/studio/scripts/build.mjs](../../../../packages/studio/scripts/build.mjs) · TypeScript · rev `2df1d680be0d`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    packagesDir["packagesDir"]
+    studioDir["studioDir"]
+    distDir["distDir"]
+    pageDir["pageDir"]
+    serverOut["serverOut"]
+    scratchDir["scratchDir"]
+    compiledOutDir["compiledOutDir"]
+    declarationsDir["declarationsDir"]
+    buildTsconfig["buildTsconfig"]
+    tsconfig["tsconfig"]
+    requireFromStudio["requireFromStudio"]
+    resolveVibelangBin["resolveVibelangBin"]
+    mainEntry["mainEntry"]
+    buildPageTask["buildPageTask"]
+    buildServerTask["buildServerTask"]
+    stdSource["stdSource"]
+    packagesDir --> studioDir
+    distDir --> studioDir
+    pageDir --> distDir
+    serverOut --> distDir
+    scratchDir --> studioDir
+    compiledOutDir --> scratchDir
+    declarationsDir --> scratchDir
+    buildTsconfig --> scratchDir
+    buildTsconfig --> tsconfig
+    requireFromStudio --> studioDir
+    resolveVibelangBin --> requireFromStudio
+    mainEntry --> compiledOutDir
+    buildPageTask --> studioDir
+    buildPageTask --> pageDir
+    buildServerTask --> packagesDir
+    buildServerTask --> mainEntry
+    buildServerTask --> serverOut
+    stdSource --> packagesDir
+```
+
 ## Behavior
 
 ### `execFileAsync`
@@ -12,55 +52,55 @@ Calls `promisify(execFile)`.
 
 ### `studioDir`
 
-Calls `path.resolve(import.meta.dirname, "..")`.
+Resolves path from `import.meta.dirname` / `".."`.
 
 *Source: [build.mjs:13](../../../../packages/studio/scripts/build.mjs#L13)*
 
 ### `packagesDir`
 
-Calls `path.resolve(studioDir, "..")`.
+Resolves path from `studioDir` / `".."`.
 
 *Source: [build.mjs:14](../../../../packages/studio/scripts/build.mjs#L14)*
 
 ### `distDir`
 
-Calls `path.join(studioDir, "dist")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:15](../../../../packages/studio/scripts/build.mjs#L15)*
 
 ### `pageDir`
 
-Calls `path.join(distDir, "page")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:16](../../../../packages/studio/scripts/build.mjs#L16)*
 
 ### `serverOut`
 
-Calls `path.join(distDir, "server.mjs")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:17](../../../../packages/studio/scripts/build.mjs#L17)*
 
 ### `scratchDir`
 
-Calls `path.join(studioDir, ".vibe", "server-build")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:18](../../../../packages/studio/scripts/build.mjs#L18)*
 
 ### `compiledOutDir`
 
-Calls `path.join(scratchDir, "out")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:19](../../../../packages/studio/scripts/build.mjs#L19)*
 
 ### `declarationsDir`
 
-Calls `path.join(scratchDir, "declarations")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:20](../../../../packages/studio/scripts/build.mjs#L20)*
 
 ### `buildTsconfig`
 
-Calls `path.join(scratchDir, "tsconfig.json")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:21](../../../../packages/studio/scripts/build.mjs#L21)*
 
@@ -73,22 +113,22 @@ Calls `createRequire(path.join(studioDir, "package.json"))`.
 ### `resolveVibelangBin()`
 
 - Calls `requireFromStudio.resolve("vibelang/package.json")`.
-- Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))`.
+- Parses `fs.readFileSync(pkgPath, "utf8")` as JSON.
 - Sets the direction to the package's bin when the package's bin is a string, otherwise `pkg.bin?.vibelang`.
 - Throws an error (`vibelang package at ${pkgPath} declares no bin entry`) if the direction is missing.
-- Delegates to `path.resolve(path.dirname(pkgPath), rel)`.
+- Resolves path from `path.dirname(pkgPath)` / `rel`.
 
 *Source: [build.mjs:24–30](../../../../packages/studio/scripts/build.mjs#L24-L30)*
 
 ### `(module top-level)`
 
-Calls `fs.mkdirSync(distDir, { recursive: true })`.
+Creates directory `distDir`.
 
 *Source: [build.mjs:32](../../../../packages/studio/scripts/build.mjs#L32)*
 
 ### `(module top-level)`
 
-Calls `fs.mkdirSync(scratchDir, { recursive: true })`.
+Creates directory `scratchDir`.
 
 *Source: [build.mjs:33](../../../../packages/studio/scripts/build.mjs#L33)*
 
@@ -96,9 +136,20 @@ Calls `fs.mkdirSync(scratchDir, { recursive: true })`.
 
 *Takes `dir`, `rootDir`, and `sourceExts`.*
 
+```mermaid
+flowchart TD
+    s1(["pruneStaleCompiled"])
+    s2{"!fs.existsSync(dir)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(dir, { withF…"]
+    s2 --> s4
+```
+
 - Returns if `!fs.existsSync(dir)`.
 - Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
-  - Calls `path.join(dir, entry.name)`.
+  - Builds a temporary path alongside the destination.
   - When `entry.isDirectory()`:
     - Calls `pruneStaleCompiled(abs, rootDir, sourceExts)`.
     - If `fs.readdirSync(abs).length` is 0, calls `fs.rmdirSync(abs)`.
@@ -129,33 +180,43 @@ Calls `pruneStaleCompiled(declarationsDir, declarationsDir, [".vibe", ".vibex", 
 
 *Source: [build.mjs:58](../../../../packages/studio/scripts/build.mjs#L58)*
 
-### `(IfStatement)()`
+### `tsconfig`
 
-Reads `if (!fs.existsSync(buildTsconfig) || fs.readFileSync(buildTsconfig, "utf8") !== tsconfigText) { fs.…`.
+| Key | Value |
+| :--- | :--- |
+| `compilerOptions` | { target: "es2023", module: "nodenext", strict: true, incremental: … |
+| `include` | [ path.join(studioDir, "src", "main.vibe"), path.join(studioDir, "g… |
+| `vibe` | { sidecarDir: declarationsDir, } |
+
+*Source: [build.mjs:60–83](../../../../packages/studio/scripts/build.mjs#L60-L83)*
+
+### `(module top-level)`
+
+If `!fs.existsSync(buildTsconfig)` or `fs.readFileSync(buildTsconfig, "utf8")` is not the tsconfig text, writes file `buildTsconfig`.
 
 *Source: [build.mjs:85–87](../../../../packages/studio/scripts/build.mjs#L85-L87)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (stdout) process.stdout.write(stdout);`.
+If the stdout exists, calls `process.stdout.write(stdout)`.
 
 *Source: [build.mjs:93](../../../../packages/studio/scripts/build.mjs#L93)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (stderr) process.stderr.write(stderr);`.
+If the stderr exists, calls `process.stderr.write(stderr)`.
 
 *Source: [build.mjs:94](../../../../packages/studio/scripts/build.mjs#L94)*
 
 ### `mainEntry`
 
-Calls `path.join(compiledOutDir, "studio", "src", "main.js")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:96](../../../../packages/studio/scripts/build.mjs#L96)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (!fs.existsSync(mainEntry)) { throw new Error(`Expected compiled Studio entry at ${mainEntry}`);…`.
+Throws an error (`Expected compiled Studio entry at ${mainEntry}`) if `!fs.existsSync(mainEntry)`.
 
 *Source: [build.mjs:97–99](../../../../packages/studio/scripts/build.mjs#L97-L99)*
 
@@ -185,12 +246,12 @@ Runs `buildPageTask()` and `buildServerTask()` concurrently.
 
 ### `stdSource`
 
-Calls `path.join(packagesDir, "vibestack", "src", "std")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:135](../../../../packages/studio/scripts/build.mjs#L135)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (fs.existsSync(stdSource)) { copyStdSpecs(stdSource, path.join(distDir, "std")); }`.
+If `fs.existsSync(stdSource)`, calls `copyStdSpecs(stdSource, path.join(distDir, "std"))`.
 
 *Source: [build.mjs:136–138](../../../../packages/studio/scripts/build.mjs#L136-L138)*

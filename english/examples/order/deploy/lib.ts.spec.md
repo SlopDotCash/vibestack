@@ -2,12 +2,36 @@
 
 *Source: [examples/order/deploy/lib.ts](../../../../examples/order/deploy/lib.ts) · TypeScript · rev `8ad9248fb011`*
 
-## Types & Contracts
+## Overview
 
-- **`CorruptStateError`** *(class)* — extends Error · [lib.ts:13–18](../../../../examples/order/deploy/lib.ts#L13-L18)
-- **`ParsedTokenTable`** *(interface)* — readonly `raw: string`, readonly `entries: readonly { readonly digest: Uint8Array; readonly role: Role }[]` · [lib.ts:42–45](../../../../examples/order/deploy/lib.ts#L42-L45)
-- **`Endpoint`** *(type)* — (typeof instances.Endpoint)[number] · [lib.ts:135](../../../../examples/order/deploy/lib.ts#L135)
-- **`OrderRoute`** *(type)* — { readonly kind: "ok"; readonly id: string; readonly endpoint: Endpoint } | { readonly kind: "invalid" } | { readonly kind: "other method"; readonly allowed: readonly string[] } | { readonly kind: "none" } · [lib.ts:137–141](../../../../examples/order/deploy/lib.ts#L137-L141)
+```mermaid
+flowchart LR
+    authenticateOrderSender["authenticateOrderSender"]
+    sha256["sha256"]
+    parseStoredOrderLogStrict["parseStoredOrderLogStrict"]
+    CorruptStateError["CorruptStateError"]
+    parseOrderEventRowsStrict["parseOrderEventRowsStrict"]
+    authenticateOrderSender --> sha256
+    parseStoredOrderLogStrict --> CorruptStateError
+    parseOrderEventRowsStrict --> CorruptStateError
+```
+
+## Data Shapes & Contracts
+
+### `ParsedTokenTable` *(Data Shape)* · [lib.ts:42–45](../../../../examples/order/deploy/lib.ts#L42-L45)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **raw** | text | required, read-only |
+| **entries** | list of `{ readonly digest: Uint8Array; readonly role: Role }` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CorruptStateError`** | class | `extends Error` | [lib.ts:13–18](../../../../examples/order/deploy/lib.ts#L13-L18) |
+| **`Endpoint`** | type | `(typeof instances.Endpoint)[number]` | [lib.ts:135](../../../../examples/order/deploy/lib.ts#L135) |
+| **`OrderRoute`** | type | `{ readonly kind: "ok"; readonly id: string; readonly endpoint: Endpoint } \| { readonly kind: "invalid" } \| { readonly kind: "other method"; readonly allowed: readonly string[] } \| { readonly kind: "none" }` | [lib.ts:137–141](../../../../examples/order/deploy/lib.ts#L137-L141) |
 
 ## Behavior
 
@@ -29,15 +53,15 @@ Sets the safe ID (`SAFE_ID`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
 
 ### `isRecord(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
+Returns whether the value is an object and the value is set and the value is not an array.
 
 *Source: [lib.ts:20–21](../../../../examples/order/deploy/lib.ts#L20-L21)*
 
 ### `isJsonContentType(header)`
 
-*Takes `header` (`string | null`); returns `boolean`.*
+*Takes `header` (text or none); returns yes/no flag.*
 
 Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized is "application/json" or the normalized starts with "application/json;".
 
@@ -45,7 +69,7 @@ Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized
 
 ### `sha256(text)`
 
-*Takes `text` (`string`); asynchronously returns `Promise<Uint8Array<ArrayBufferLike>>`.*
+*Takes `text` (text); asynchronously returns `Uint8Array<ArrayBufferLike>`.*
 
 Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))`.
 
@@ -53,7 +77,7 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `equalDigest(a, b)`
 
-*Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns `boolean`.*
+*Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns yes/no flag.*
 
 - Returns false if the a's byte length is not the b's byte length.
 - Sets the diff to 0.
@@ -65,39 +89,87 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `authenticateOrderSender(rawTokens, authHeader)`
 
-*Takes `rawTokens` (`string | undefined`) and `authHeader` (`string | null`); asynchronously returns `Promise<{ readonly ok: true; readonly role: Role; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }>`.*
+*Takes `rawTokens` (optional text) and `authHeader` (text or none); asynchronously returns `{ readonly ok: true; readonly role: Role; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }`.*
 
-- Returns `{ ok: false, status: 500, error: "SENDER_TOKENS is not configured" }` if the raw tokens is not a string.
+```mermaid
+flowchart TD
+    s1(["authenticateOrderSender"])
+    s2{"the raw tokens is not a string?"}
+    s1 --> s2
+    s3["Return { ok: false, status: 500, error: SEN…"]
+    s2 -- "Yes" --> s3
+    s4["Set table"]
+    s2 --> s4
+    s5{"the table is missing?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["Set token"]
+    s5 --> s7
+    s8{"the token is missing?"}
+    s7 --> s8
+    s9["Return { ok: false, status: 401, error: sig…"]
+    s8 -- "Yes" --> s9
+    s10["sha256(token)"]
+    s8 --> s10
+    s11["Set matched"]
+    s10 --> s11
+    s12["For each entry in table.entries"]
+    s11 --> s12
+    s13{"the matched is missing?"}
+    s12 --> s13
+    s14["Return { ok: false, status: 401, error: sig…"]
+    s13 -- "Yes" --> s14
+    s15(["Return { ok: true, role: matched }"])
+    s13 --> s15
+```
+
+- Returns an object containing `ok`, `status`, and `error` if the raw tokens is not a string.
 - Sets the table to the cached tokens when the cached tokens' raw is the raw tokens, otherwise nothing (`undefined`).
 - When the table is missing:
   - Sets the parsed to nothing (`undefined`).
-  - Tries to updates the parsed to `JSON.parse(rawTokens)`; if that fails, returns `{ ok: false, status: 500, error: "SENDER_TOKENS is not valid JSON" }`.
-  - Returns `{ ok: false, status: 500, error: "SENDER_TOKENS must be a JSON object" }` if `!isRecord(parsed)`.
+  - Tries to updates the parsed to `JSON.parse(rawTokens)`; if that fails, returns an object containing `ok`, `status`, and `error`.
+  - Returns an object containing `ok`, `status`, and `error` if the parsed is not a record.
   - Sets the entries to an empty list.
-  - For each `[token, name]` in `Object.entries(parsed)`:
+  - Walks through each entry (`token` and `name`) in `Object.entries(parsed)`:
     - Calls `parseSender(name)`.
-    - Returns `{ ok: false, status: 500, error: "SENDER_TOKENS contains an invalid entry" }` if the role is missing or the token is empty.
+    - Returns an object containing `ok`, `status`, and `error` if the role is missing or the token is empty.
     - Appends `{ digest: await sha256(token), role }` to the entries.
   - Updates the table to `{ raw: rawTokens, entries }`.
   - Updates the cached tokens to the table.
 - Sets the token to `/^Bearer (\S+)$/i.exec(authHeader ?? "")?.[1]`.
-- Returns whether `{ ok: false, status: 401, error: "sign in: send Authorization: Bearer <token>" }` if the token is missing.
+- Returns an object containing `ok`, `status`, and `error` if the token is missing.
 - Awaits `sha256(token)`.
 - Sets the matched to nothing (`undefined`).
 - Walks through each entry in the table's entries:
   - If `equalDigest(entry.digest, candidate)`, updates the matched to its role.
-- Returns whether `{ ok: false, status: 401, error: "sign in: send Authorization: Bearer <token>" }` when the matched is missing, otherwise returns `{ ok: true, role: matched }`.
+- Returns an object containing `ok`, `status`, and `error` when the matched is missing, otherwise returns `{ ok: true, role: matched }`.
 
 *Source: [lib.ts:49–93](../../../../examples/order/deploy/lib.ts#L49-L93)*
 
 ### `parseStoredOrderLogStrict(raw)`
 
-*Takes `raw`; returns `Sent[]`.*
+*Takes `raw`; returns list of `Sent`.*
 
-- Throws an error ("persisted legacy order log is not an array") if `!Array.isArray(raw)`.
+```mermaid
+flowchart TD
+    s1(["parseStoredOrderLogStrict"])
+    s2{"the raw is not an array?"}
+    s1 --> s2
+    s3["Fail: an error (persisted legacy order log …"]
+    s2 -- "Yes" --> s3
+    s4["Set valid"]
+    s2 --> s4
+    s5["For each item in raw"]
+    s4 --> s5
+    s6(["Return valid"])
+    s5 --> s6
+```
+
+- Throws an error ("persisted legacy order log is not an array") if the raw is not an array.
 - Sets the valid to an empty list.
 - Walks through each item in the raw:
-  - Throws an error ("persisted legacy order entry is not an object") if `!isRecord(item)`.
+  - Throws an error ("persisted legacy order entry is not an object") if the item is not a record.
   - Calls `parseEvent(item.event)`.
   - Calls `parseSender(item.by)`.
   - Throws an error ("persisted legacy order entry failed validation") if the event is missing or the by is missing.
@@ -108,7 +180,18 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `parseOrderEventRowsStrict(rows)`
 
-*Takes `rows` (`readonly { readonly event: string; readonly by_role: string…`); returns `Sent[]`.*
+*Takes `rows` (`{ readonly event: string; readonly by_role: string…`); returns list of `Sent`.*
+
+```mermaid
+flowchart TD
+    s1(["parseOrderEventRowsStrict"])
+    s2["Set log"]
+    s1 --> s2
+    s3["For each row in rows"]
+    s2 --> s3
+    s4(["Return log"])
+    s3 --> s4
+```
 
 - Sets the log to an empty list.
 - Walks through each row in the rows:
@@ -124,21 +207,32 @@ Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(tex
 
 ### `parseOrderPath(method, pathname)`
 
-*Takes `method` (`string`) and `pathname` (`string`); returns `OrderRoute`.*
+*Takes `method` (text) and `pathname` (text); returns `OrderRoute`.*
+
+```mermaid
+flowchart TD
+    s1(["parseOrderPath"])
+    s2["Set allowed"]
+    s1 --> s2
+    s3["For each endpoint in instances.Endpoint"]
+    s2 --> s3
+    s4(["Return allowed.length 0 ? { kind: other me…"])
+    s3 --> s4
+```
 
 - Sets the allowed to an empty list.
 - Walks through each endpoint in the instances' endpoint:
-  - Calls `endpoint.path.split(":id")`.
+  - Splits `endpoint.path` on ":id".
   - When the parts' length is 2:
     - Sets `[before, after]` to the parts.
     - When the pathname starts with before or the pathname does not end with after or the pathname's length is at most `before.length + after.length`:
       - Calls `pathname.slice(before.length, pathname.length - after.length)`.
       - When `!(raw.includes("/"))`:
         - Sets the ID to nothing (`undefined`).
-        - Tries to updates the ID to `decodeURIComponent(raw)`; if that fails, returns `{ kind: "invalid" }`.
-        - Returns `{ kind: "invalid" }` if `!SAFE_ID.test(id)`.
+        - Tries to updates the ID to `decodeURIComponent(raw)`; if that fails, returns a `"invalid"` record.
+        - Returns a `"invalid"` record if `!SAFE_ID.test(id)`.
         - Calls `endpoint.method.toUpperCase()`.
-        - Returns `{ kind: "ok", id, endpoint }` if the upper is the method.
+        - Returns a `"ok"` record with `id` if the upper is the method.
         - If `!allowed.includes(upper)`, appends the upper to the allowed.
 - Returns whether the allowed's length exceeds `0 ? { kind: "other method", allowed } : { kind: "none" }`.
 

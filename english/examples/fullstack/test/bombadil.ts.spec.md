@@ -2,6 +2,18 @@
 
 *Source: [examples/fullstack/test/bombadil.ts](../../../../examples/fullstack/test/bombadil.ts) · TypeScript · rev `5e5a2a5c1053`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    journeyMatchesTheModel["journeyMatchesTheModel"]
+    journeyBound["journeyBound"]
+    blankTitleCannotBeAdded["blankTitleCannotBeAdded"]
+    blankTitleRefused["blankTitleRefused"]
+    journeyMatchesTheModel --> journeyBound
+    blankTitleCannotBeAdded --> blankTitleRefused
+```
+
 ## Behavior
 
 ### `journeyBound`

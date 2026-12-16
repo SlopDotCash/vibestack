@@ -2,27 +2,70 @@
 
 *Source: [packages/studio/src/page/text.tsx](../../../../../packages/studio/src/page/text.tsx) · TypeScript · rev `f57a8a98d1ff`*
 
-## Types & Contracts
+## Overview
 
-- **`IconName`** *(type)* — keyof typeof ICONS · [text.tsx:43](../../../../../packages/studio/src/page/text.tsx#L43)
-- **`StoryBinding`** *(type)* — { "data-story"?: string; "data-quint"?: string } · [text.tsx:99](../../../../../packages/studio/src/page/text.tsx#L99)
-- **`Mark`** *(type)* — Where a spec, story or rule stands: failing a check, waiting for review, unpublished, or in step (no dot). ("bad" | "review" | "dirty" | "ok" | "") · [text.tsx:148](../../../../../packages/studio/src/page/text.tsx#L148)
+```mermaid
+flowchart LR
+    IconButton["IconButton"]
+    Icon["Icon"]
+    Tooltip["Tooltip"]
+    CollapsibleSection["CollapsibleSection"]
+    ViewportToggle["ViewportToggle"]
+    InspectorToggle["InspectorToggle"]
+    IconButton --> Icon
+    IconButton --> Tooltip
+    CollapsibleSection --> Icon
+    ViewportToggle --> Icon
+    ViewportToggle --> Tooltip
+    InspectorToggle --> Icon
+    InspectorToggle --> Tooltip
+    InspectorToggle --> IconButton
+```
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`IconName`** | type | `keyof typeof ICONS` | [text.tsx:43](../../../../../packages/studio/src/page/text.tsx#L43) |
+| **`StoryBinding`** | type | `{ "data-story"?: string; "data-quint"?: string }` | [text.tsx:99](../../../../../packages/studio/src/page/text.tsx#L99) |
+| **`Mark`** | type | Where a spec, story or rule stands: failing a check, waiting for review, unpublished, or in step (no dot). (`"bad" \| "review" \| "dirty" \| "ok" \| ""`) | [text.tsx:148](../../../../../packages/studio/src/page/text.tsx#L148) |
 
 ## Behavior
 
 ### `Icon(name, className?)`
 
-*Accepts props `name` (`IconName`) and optional `className` (`string`).*
+*Accepts props `name` (`IconName`) and optional `className` (text).*
 
 Renders a layout.
 
 *Source: [text.tsx:45–49](../../../../../packages/studio/src/page/text.tsx#L45-L49)*
 
+### `TIP_SIDE`
+
+| Key | Value |
+| :--- | :--- |
+| `top` | "bottom-full mb-1.5" |
+| `bottom` | "top-full mt-1.5" |
+
+*Source: [text.tsx:51](../../../../../packages/studio/src/page/text.tsx#L51)*
+
+### `TIP_ALIGN`
+
+| Key | Value |
+| :--- | :--- |
+| `left` | "left-0" |
+| `center` | "left-1/2 -translate-x-1/2" |
+| `right` | "right-0" |
+
+*Source: [text.tsx:52](../../../../../packages/studio/src/page/text.tsx#L52)*
+
 ### `Tooltip(label, shortcut?, side?, align?, children)`
 
 Instant token-styled tooltip mounted on hover or keyboard focus.
 
-*Accepts props `label` (`string`), optional `shortcut` (`string`), optional `side` (`"top" | "bottom"`), optional `align` (`"left" | "center" | "right"`), and `children` (`ReactNode`).*
+*Accepts props `label` (text), optional `shortcut` (text), optional `side` ("top" or "bottom"), optional `align` ("left", "center", or "right"), and `children` (`ReactNode`).*
 
 Tracks UI state `shown` (initially `false`), calls `useId()`, and renders a layout, with conditional content.
 
@@ -38,9 +81,21 @@ Renders a `Tooltip` component, composed of `Button`, `Icon`.
 
 *Source: [text.tsx:102–145](../../../../../packages/studio/src/page/text.tsx#L102-L145)*
 
+### `DOT`
+
+| Key | Value |
+| :--- | :--- |
+| `bad` | "bg-destructive" |
+| `review` | "bg-warn" |
+| `dirty` | "bg-primary" |
+| `ok` | "bg-ok" |
+| `` | "" |
+
+*Source: [text.tsx:149](../../../../../packages/studio/src/page/text.tsx#L149)*
+
 ### `Dot(mark, label)`
 
-*Accepts props `mark` (`Mark`) and `label` (`string`).*
+*Accepts props `mark` (`Mark`) and `label` (text).*
 
 Renders a layout.
 
@@ -50,15 +105,28 @@ Renders a layout.
 
 Inline Markdown: code, links (to another spec, or out), strong and emphasis.
 
-*Takes `s` (`string`) and `file` (`string`); returns `ReactNode[]`.*
+*Takes `s` (text) and `file` (text); returns list of `ReactNode`.*
+
+```mermaid
+flowchart TD
+    s1(["inline"])
+    s2["Set out"]
+    s1 --> s2
+    s3["Set end"]
+    s2 --> s3
+    s4["For each m in s.matchAll(/([^]+)/\[([^\]]+)\]…"]
+    s3 --> s4
+    s5(["Return [...out, s.slice(end)]"])
+    s4 --> s5
+```
 
 - Sets the out to an empty list.
 - Sets the end to 0.
 - For each `m` in `s.matchAll(/`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*…`:
   - Appends `s.slice(end, m.index)` to the out.
-  - Sets the k to the m's index.
+  - Sets `k` to the m's index.
   - When `m[1]`:
-    - Appends whether `<code key={k} className="rounded-sm bg-muted px-1 font-mono…` to the out.
+    - Appends `<code key={k} className="rounded-sm bg-muted px-1 font-mono…` to the out.
   - Otherwise:
     - When `m[2]`:
       - Sets the link to nothing (`undefined`).
@@ -66,12 +134,12 @@ Inline Markdown: code, links (to another spec, or out), strong and emphasis.
       - Sets the local to link?.origin === "https://spec.invalid.
       - Sets the name to `decodeURIComponent(link!.pathname).slice(1).replace(/\/$/, "")` when the local exists, otherwise "".
       - Sets the target to `local && S.specs.find((spec) => !spec.deleted && [name, `${name}.md`, `${name}/inde…`.
-      - Appends whether `target ? <a key={k} href={`#${encodeURIComponent(target.fil…` to the out.
+      - Appends `target ? <a key={k} href={`#${encodeURIComponent(target.fil…` to the out.
     - Otherwise:
       - When `m[4]`:
-        - Appends whether `<strong key={k}>{m[4]}</strong>` to the out.
+        - Appends `<strong key={k}>{m[4]}</strong>` to the out.
       - Otherwise:
-        - Appends whether `<em key={k}>{m[5]}</em>` to the out.
+        - Appends `<em key={k}>{m[5]}</em>` to the out.
   - Updates the end to `m.index + m[0].length`.
 - Returns `[...out, s.slice(end)]`.
 
@@ -81,7 +149,7 @@ Inline Markdown: code, links (to another spec, or out), strong and emphasis.
 
 Inline Markdown rendered as a span, for descriptions and labels outside full Markdown blocks.
 
-*Accepts props `text` (`string`), optional `file` (`string`), and optional `className` (`string`).*
+*Accepts props `text` (text), optional `file` (text), and optional `className` (text).*
 
 Calls `useStudioSelector(structureVersion)`, then renders a layout.
 
@@ -89,17 +157,45 @@ Calls `useStudioSelector(structureVersion)`, then renders a layout.
 
 ### `splitMarkdownBlocks(text)`
 
-*Takes `text` (`string`); returns `{ at: number; block: string; }[]`.*
+*Takes `text` (text); returns list of `{ at: number; block: string; }`.*
 
-- Calls `text.trim().split("\n")`.
+```mermaid
+flowchart TD
+    s1(["splitMarkdownBlocks"])
+    s2["Splits text.trim() on \n"]
+    s1 --> s2
+    s3["Set blocks"]
+    s2 --> s3
+    s4["Set current"]
+    s3 --> s4
+    s5["Set start line"]
+    s4 --> s5
+    s6["Set fence char"]
+    s5 --> s6
+    s7["Set fence length"]
+    s6 --> s7
+    s8["Set flush()"]
+    s7 --> s8
+    s9["For let i = 0; i lines.length; i++"]
+    s8 --> s9
+    s10["flush()"]
+    s9 --> s10
+    s11(["Return blocks"])
+    s10 --> s11
+```
+
+- Splits `text.trim()` on "\n".
 - Sets the blocks to an empty list.
 - Sets the current to an empty list.
 - Sets the start line to 0.
 - Sets the fence char to "".
 - Sets the fence length to 0.
-- Sets the flush to `() => { if (!current.length) return; blocks.push({ at: startLine, block: current.jo…`.
+- Helper **`flush()`:**
+  - Returns if the current's length is missing.
+  - Appends `{ at: startLine, block: current.join("\n") }` to the blocks.
+  - Updates the current to an empty list.
 - For let i = 0; i < lines.length; i++:
-  - Sets the line to the entry for the i in lines.
+  - Sets the line to the entry for `i` in lines.
   - When the fence char exists:
     - Appends the line to the current.
     - Sets the close to `new RegExp(`^\\s*${fenceChar}{${fenceLen},}\\s*$`)`.
@@ -113,12 +209,12 @@ Calls `useStudioSelector(structureVersion)`, then renders a layout.
   - Calls `/^\s*(`{3,}|~{3,})/.exec(line)`.
   - When the open exists:
     - If `current.length`, calls `flush()`.
-    - Updates the start line to the i.
+    - Updates the start line to `i`.
     - Updates the fence char to `open[1][0]`.
     - Updates the fence length to `open[1].length`.
     - Appends the line to the current.
     - Skips to the next iteration.
-  - If the current's length is missing, updates the start line to the i.
+  - If the current's length is missing, updates the start line to `i`.
   - Appends the line to the current.
 - Calls `flush()`.
 - Returns the blocks.
@@ -133,6 +229,18 @@ Calls `memo(function Markdown({ text, file, className }: { text: string; file: s
 
 *Source: [text.tsx:229–241](../../../../../packages/studio/src/page/text.tsx#L229-L241)*
 
+### `KIND`
+
+| Key | Value |
+| :--- | :--- |
+| `com` | "text-muted-foreground italic" |
+| `str` | "text-ok" |
+| `num` | "text-warn" |
+| `kw` | "text-primary" |
+| `def` | "font-semibold" |
+
+*Source: [text.tsx:244](../../../../../packages/studio/src/page/text.tsx#L244)*
+
 ### `Quint`
 
 Quint, marked: keywords, the names a block defines, strings, numbers and comments.
@@ -143,7 +251,7 @@ Calls `memo(function Quint({ code }: { code: string }) { const out: ReactNode[] 
 
 ### `Code(children, className?)`
 
-*Accepts props `children` (`ReactNode`) and optional `className` (`string`).*
+*Accepts props `children` (`ReactNode`) and optional `className` (text).*
 
 Renders a layout.
 
@@ -153,7 +261,7 @@ Renders a layout.
 
 Collapsible inspector section with chevron, title, optional count/meta, and persistent toggle state.
 
-*Accepts props `label` (`ReactNode`), optional `meta` (`ReactNode`), optional `defaultOpen` (`boolean`), optional `gap` (`string`), and `children` (`ReactNode`).*
+*Accepts props `label` (`ReactNode`), optional `meta` (`ReactNode`), optional `defaultOpen` (yes/no flag), optional `gap` (text), and `children` (`ReactNode`).*
 
 Tracks UI state `open` (initially `defaultOpen`), then renders a layout, composed of `Icon`.
 
@@ -161,7 +269,7 @@ Tracks UI state `open` (initially `defaultOpen`), then renders a layout, compose
 
 ### `ViewportToggle(viewport, onChange)`
 
-*Accepts props `viewport` (`"desktop" | "mobile"`) and `onChange` (`(vp: "desktop" | "mobile") => void`).*
+*Accepts props `viewport` ("desktop" or "mobile") and `onChange` (function returning nothing).*
 
 Renders a "Viewport" layout, composed of `Tooltip`, `Icon`, iterating over `(["desktop", "mobile"] as const)`.
 
@@ -169,8 +277,8 @@ Renders a "Viewport" layout, composed of `Tooltip`, `Icon`, iterating over `(["d
 
 ### `InspectorToggle(open, onToggle, label?, count?)`
 
-*Accepts props `open` (`boolean`), `onToggle` (`() => void`), optional `label` (`string`), and optional `count` (`number`).*
+*Accepts props `open` (yes/no flag), `onToggle` (function returning nothing), optional `label` (text), and optional `count` (number).*
 
-Sets the tip to `label ?? (open ? "Hide inspector" : "Show inspector")`, if the count is set and the count exceeds 0, renders a `Tooltip` component, composed of `Button`, `Icon`, and renders a `IconButton` component.
+Sets the tip to the label (falling back to `(open ? "Hide inspector" : "Show inspector")`), if the count is set and the count exceeds 0, renders a `Tooltip` component, composed of `Button`, `Icon`, and renders a `IconButton` component.
 
 *Source: [text.tsx:328–358](../../../../../packages/studio/src/page/text.tsx#L328-L358)*

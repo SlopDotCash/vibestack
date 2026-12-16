@@ -2,6 +2,26 @@
 
 *Source: [apps/site/src/StudioWindow.tsx](../../../../apps/site/src/StudioWindow.tsx) · TypeScript · rev `92df7cce6fba`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    OrderPreviewCard["OrderPreviewCard"]
+    StatusIndicator["StatusIndicator"]
+    StoriesPane["StoriesPane"]
+    QuintSnippet["QuintSnippet"]
+    StatesInspector["StatesInspector"]
+    StudioWindow["StudioWindow"]
+    CompositionBar["CompositionBar"]
+    OrderPreviewCard --> StatusIndicator
+    StoriesPane --> QuintSnippet
+    StatesInspector --> QuintSnippet
+    StudioWindow --> OrderPreviewCard
+    StudioWindow --> CompositionBar
+    StudioWindow --> StoriesPane
+    StudioWindow --> StatesInspector
+```
+
 ## Behavior
 
 ### `QuintSnippet`
@@ -20,7 +40,7 @@ Sets the dot color to "bg-ok" when the status is "Paid", otherwise whether `stat
 
 ### `OrderPreviewCard(spec, cursor, view, onTriggerTransition, onFocusControl)`
 
-*Accepts props `spec` (`SpecRegistry`), `cursor` (`StudioCursor`), `view` (`StudioProjection`), `onTriggerTransition` (`(id: TransitionId) => void`), and `onFocusControl` (`(id: ControlId) => void`).*
+*Accepts props `spec` (`SpecRegistry`), `cursor` (`StudioCursor`), `view` (`StudioProjection`), `onTriggerTransition` (function returning nothing), and `onFocusControl` (function returning nothing).*
 
 Sets `{ snapshot, inspect }` to the cursor, then renders a `Card` component, composed of `CardTitle`, `StatusIndicator`, `Progress`, `CardFooter`, `Button`, iterating over `spec.controlOrder`.
 
@@ -28,7 +48,7 @@ Sets `{ snapshot, inspect }` to the cursor, then renders a `Card` component, com
 
 ### `CompositionBar(spec, activePart, onSelectPart)`
 
-*Accepts props `spec` (`SpecRegistry`), `activePart` (`LayoutPartId | null`), and `onSelectPart` (`(partId: LayoutPartId) => void`).*
+*Accepts props `spec` (`SpecRegistry`), `activePart` (`LayoutPartId` or none), and `onSelectPart` (function returning nothing).*
 
 Renders a "Component tree" layout, iterating over `spec.partOrder`.
 
@@ -36,7 +56,7 @@ Renders a "Component tree" layout, iterating over `spec.partOrder`.
 
 ### `StoriesPane(spec, density, view, onSelectRule)`
 
-*Accepts props `spec` (`SpecRegistry`), `density` (`DensityMode`), `view` (`StudioProjection`), and `onSelectRule` (`(ruleId: RuleId) => void`).*
+*Accepts props `spec` (`SpecRegistry`), `density` (`DensityMode`), `view` (`StudioProjection`), and `onSelectRule` (function returning nothing).*
 
 Renders a layout, composed of `QuintSnippet`, iterating over `spec.storyOrder` and `story.rules`.
 
@@ -55,11 +75,11 @@ Sets the active transition to `spec.transitions[cursor.focus.transitionId]` when
 *Accepts props `spec` (`SpecRegistry`).*
 
 - Tracks UI state `cursor` (initially `() => initialCursor(spec)`).
-- Calls `useMemo(() => projectStudio(spec, cursor), [spec, cursor])`.
+- Memoizes `view` when [spec, cursor] changes.
 - Sets the held count to `view.invariants.filter((item) => item.holds).length`.
 - Sets the all invariants hold to whether the held count is the view's invariants length.
-- Sets the set focus to `(focus: StudioFocus) => { setCursor((prev) => ({ ...prev, focus })); }`.
-- Sets the trigger transition to `(id: TransitionId) => { setCursor((prev) => stepCursor(spec, prev, id)); }`.
+- Helper **`setFocus(focus)`** — Calls `setCursor((prev) => ({ ...prev, focus }))`.
+- Helper **`triggerTransition(id)`** — Calls `setCursor((prev) => stepCursor(spec, prev, id))`.
 - Renders a "Vibestack Studio" layout, composed of `Button`, `StoriesPane`, `CompositionBar`, `OrderPreviewCard`, `StateCanvas`, `StatesInspector`, iterating over `PIPELINE_STEPS`, `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
 
 *Source: [StudioWindow.tsx:357–578](../../../../apps/site/src/StudioWindow.tsx#L357-L578)*

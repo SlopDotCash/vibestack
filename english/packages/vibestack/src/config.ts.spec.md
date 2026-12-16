@@ -2,33 +2,171 @@
 
 *Source: [packages/vibestack/src/config.ts](../../../../packages/vibestack/src/config.ts) · TypeScript · rev `a480dd23d644`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`VibestackMode`** *(type)* — "vibelang" | "typescript" | "specs-only" · [config.ts:4](../../../../packages/vibestack/src/config.ts#L4)
-- **`TargetLang`** *(type)* — "vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin" | "specs-only" · [config.ts:5](../../../../packages/vibestack/src/config.ts#L5)
-- **`TsRuntime`** *(type)* — "effect" | "plain" · [config.ts:6](../../../../packages/vibestack/src/config.ts#L6)
-- **`OwnerRuntimeDefault`** *(type)* — TsRuntime | "legacy-ts" · [config.ts:7](../../../../packages/vibestack/src/config.ts#L7)
-- **`TypesStageMode`** *(type)* — "auto" | "vibelang" | "tsc" | "cargo" | "pyright" | "basedpyright" | "ty" | "mypy" | "forge" | "anchor" | "swift" | "kotlin" | "gradle" | "skip" · [config.ts:8](../../../../packages/vibestack/src/config.ts#L8)
-- **`TestsStageMode`** *(type)* — "auto" | "vitest" | "cargo" | "pytest" | "forge" | "swift" | "kotlin" | "gradle" | "custom" | "skip" · [config.ts:9](../../../../packages/vibestack/src/config.ts#L9)
-- **`ExploreStageMode`** *(type)* — "auto" | "skip" · [config.ts:10](../../../../packages/vibestack/src/config.ts#L10)
-- **`VerifyStageMode`** *(type)* — "none" | "kani" | "verus" | "halmos" | "kontrol" | "slither" | "aderyn" | "audit" | "crosshair" | "custom" · [config.ts:11](../../../../packages/vibestack/src/config.ts#L11)
-- **`FormatStageMode`** *(type)* — "auto" | "skip" · [config.ts:12](../../../../packages/vibestack/src/config.ts#L12)
-- **`AuditStageMode`** *(type)* — "auto" | "skip" · [config.ts:13](../../../../packages/vibestack/src/config.ts#L13)
-- **`OwnerFacesConfig`** *(interface)* — `effect?: boolean`, `store?: boolean`, `react?: boolean`, `uniffi?: boolean`, `hypothesis?: boolean`, `proptest?: boolean` · [config.ts:15–22](../../../../packages/vibestack/src/config.ts#L15-L22)
-- **`OwnerExploreConfig`** *(interface)* — `command?: string`, `url?: string`, `page?: string`, `spec?: string`, `readyPath?: string` · [config.ts:24–30](../../../../packages/vibestack/src/config.ts#L24-L30)
-- **`OwnerStagesConfig`** *(interface)* — `types?: TypesStageMode`, `tests?: TestsStageMode`, `explore?: ExploreStageMode`, `verify?: VerifyStageMode`, `format?: FormatStageMode`, `audit?: AuditStageMode` · [config.ts:32–39](../../../../packages/vibestack/src/config.ts#L32-L39)
-- **`VibestackStagesConfig`** *(type)* — OwnerStagesConfig · [config.ts:41](../../../../packages/vibestack/src/config.ts#L41)
-- **`DriverConfig`** *(interface)* — `command: string`, `timeoutMs?: number`, `cache?: boolean`, `keys?: string[]`, `probeRaw?: boolean`, `cwd?: string` · [config.ts:43–50](../../../../packages/vibestack/src/config.ts#L43-L50)
-- **`OwnerDriverEntry`** *(type)* — string | DriverConfig · [config.ts:52](../../../../packages/vibestack/src/config.ts#L52)
-- **`OwnerTargetConfig`** *(interface)* — `dir: string`, `lang?: TargetLang`, `targets?: TargetLang[]`, `runtime?: TsRuntime`, `faces?: OwnerFacesConfig`, `stages?: OwnerStagesConfig`, `drivers?: Record<string, OwnerDriverEntry>`, `explore?: OwnerExploreConfig`, `verify?: VerifyStageMode`, `testCommand?: string`, `verifyCommand?: string` · [config.ts:54–66](../../../../packages/vibestack/src/config.ts#L54-L66)
-- **`VibestackDefaultsConfig`** *(interface)* — `lang?: TargetLang`, `runtime?: TsRuntime`, `faces?: OwnerFacesConfig`, `stages?: OwnerStagesConfig` · [config.ts:68–73](../../../../packages/vibestack/src/config.ts#L68-L73)
-- **`VibestackStudioConfig`** *(interface)* — `dev?: string`, `build?: string`, `check?: string` · [config.ts:75–79](../../../../packages/vibestack/src/config.ts#L75-L79)
-- **`VibestackSpecConfig`** *(interface)* — `dir?: string`, `exclude?: string[]`, `owners?: Record<string, string | OwnerTargetConfig>` · [config.ts:81–85](../../../../packages/vibestack/src/config.ts#L81-L85)
-- **`VibestackConfig`** *(interface)* — `mode?: VibestackMode`, `defaults?: VibestackDefaultsConfig`, `spec?: VibestackSpecConfig`, `cacheDir?: string`, `stages?: OwnerStagesConfig`, `drivers?: Record<string, OwnerDriverEntry>`, `explore?: OwnerExploreConfig`, `studio?: VibestackStudioConfig`, `signOff?: boolean`, `remote?: Record<string, unknown>` · [config.ts:87–98](../../../../packages/vibestack/src/config.ts#L87-L98)
-- **`ResolvedDriverConfig`** *(interface)* — `command: string`, `timeoutMs: number`, `cache: boolean`, `keys?: string[]`, `probeRaw: boolean`, `cwd: string` · [config.ts:100–107](../../../../packages/vibestack/src/config.ts#L100-L107)
-- **`ResolvedOwnerConfig`** *(interface)* — `area: string`, `dir: string`, `lang: TargetLang`, `targets: TargetLang[]`, `runtime: TsRuntime`, `faces: { effect: boolean; store: boolean; react: boolean | "auto"; uniffi: boo…`, `stages: { types: Exclude<TypesStageMode, "auto">; tests: Exclude<TestsStageMode…`, `drivers: Record<string, ResolvedDriverConfig>`, `explore?: OwnerExploreConfig`, `testCommand?: string`, `verifyCommand?: string` · [config.ts:109–135](../../../../packages/vibestack/src/config.ts#L109-L135)
-- **`ResolvedVibestackConfig`** *(interface)* — `mode: VibestackMode`, `defaults: { lang: TargetLang; runtime: TsRuntime; }`, `spec: { dir: string; exclude: string[]; owners: Record<string, string>; owner…`, `rootOwner: ResolvedOwnerConfig`, `cacheDir: string`, `stages: { types: TypesStageMode; tests: TestsStageMode; explore: ExploreStageMo…`, `explore?: OwnerExploreConfig`, `studio: VibestackStudioConfig`, `signOff: boolean` · [config.ts:137–162](../../../../packages/vibestack/src/config.ts#L137-L162)
-- **`WorkspaceGlobs`** *(interface)* — readonly `include: readonly string[]`, readonly `exclude: readonly string[]` · [config.ts:936–939](../../../../packages/vibestack/src/config.ts#L936-L939)
+### `OwnerFacesConfig` *(Data Shape)* · [config.ts:15–22](../../../../packages/vibestack/src/config.ts#L15-L22)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **effect** | yes/no flag | optional |
+| **store** | yes/no flag | optional |
+| **react** | yes/no flag | optional |
+| **uniffi** | yes/no flag | optional |
+| **hypothesis** | yes/no flag | optional |
+| **proptest** | yes/no flag | optional |
+
+### `OwnerExploreConfig` *(Data Shape)* · [config.ts:24–30](../../../../packages/vibestack/src/config.ts#L24-L30)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **command** | text | optional |
+| **url** | text | optional |
+| **page** | text | optional |
+| **spec** | text | optional |
+| **readyPath** | text | optional |
+
+### `OwnerStagesConfig` *(Data Shape)* · [config.ts:32–39](../../../../packages/vibestack/src/config.ts#L32-L39)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **types** | `TypesStageMode` | optional |
+| **tests** | `TestsStageMode` | optional |
+| **explore** | `ExploreStageMode` | optional |
+| **verify** | `VerifyStageMode` | optional |
+| **format** | `FormatStageMode` | optional |
+| **audit** | `AuditStageMode` | optional |
+
+### `DriverConfig` *(Data Shape)* · [config.ts:43–50](../../../../packages/vibestack/src/config.ts#L43-L50)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **command** | text | required |
+| **timeoutMs** | number | optional |
+| **cache** | yes/no flag | optional |
+| **keys** | list of text | optional |
+| **probeRaw** | yes/no flag | optional |
+| **cwd** | text | optional |
+
+### `OwnerTargetConfig` *(Data Shape)* · [config.ts:54–66](../../../../packages/vibestack/src/config.ts#L54-L66)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dir** | text | required |
+| **lang** | `TargetLang` | optional |
+| **targets** | list of `TargetLang` | optional |
+| **runtime** | `TsRuntime` | optional |
+| **faces** | `OwnerFacesConfig` | optional |
+| **stages** | `OwnerStagesConfig` | optional |
+| **drivers** | map from text to `OwnerDriverEntry` | optional |
+| **explore** | `OwnerExploreConfig` | optional |
+| **verify** | `VerifyStageMode` | optional |
+| **testCommand** | text | optional |
+| **verifyCommand** | text | optional |
+
+### `VibestackDefaultsConfig` *(Data Shape)* · [config.ts:68–73](../../../../packages/vibestack/src/config.ts#L68-L73)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **lang** | `TargetLang` | optional |
+| **runtime** | `TsRuntime` | optional |
+| **faces** | `OwnerFacesConfig` | optional |
+| **stages** | `OwnerStagesConfig` | optional |
+
+### `VibestackStudioConfig` *(Data Shape)* · [config.ts:75–79](../../../../packages/vibestack/src/config.ts#L75-L79)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dev** | text | optional |
+| **build** | text | optional |
+| **check** | text | optional |
+
+### `VibestackSpecConfig` *(Data Shape)* · [config.ts:81–85](../../../../packages/vibestack/src/config.ts#L81-L85)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dir** | text | optional |
+| **exclude** | list of text | optional |
+| **owners** | map from text to text or `OwnerTargetConfig` | optional |
+
+### `VibestackConfig` *(Data Shape)* · [config.ts:87–98](../../../../packages/vibestack/src/config.ts#L87-L98)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **mode** | `VibestackMode` | optional |
+| **defaults** | `VibestackDefaultsConfig` | optional |
+| **spec** | `VibestackSpecConfig` | optional |
+| **cacheDir** | text | optional |
+| **stages** | `OwnerStagesConfig` | optional |
+| **drivers** | map from text to `OwnerDriverEntry` | optional |
+| **explore** | `OwnerExploreConfig` | optional |
+| **studio** | `VibestackStudioConfig` | optional |
+| **signOff** | yes/no flag | optional |
+| **remote** | map from text to any value | optional |
+
+### `ResolvedDriverConfig` *(Data Shape)* · [config.ts:100–107](../../../../packages/vibestack/src/config.ts#L100-L107)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **command** | text | required |
+| **timeoutMs** | number | required |
+| **cache** | yes/no flag | required |
+| **keys** | list of text | optional |
+| **probeRaw** | yes/no flag | required |
+| **cwd** | text | required |
+
+### `ResolvedOwnerConfig` *(Data Shape)* · [config.ts:109–135](../../../../packages/vibestack/src/config.ts#L109-L135)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **area** | text | required |
+| **dir** | text | required |
+| **lang** | `TargetLang` | required |
+| **targets** | list of `TargetLang` | required |
+| **runtime** | `TsRuntime` | required |
+| **faces** | `{ effect: boolean; store: boolean; react: boolean \| "auto"; uniffi: boo…` | required |
+| **stages** | `{ types: Exclude<TypesStageMode, "auto">; tests: Exclude<TestsStageMode…` | required |
+| **drivers** | map from text to `ResolvedDriverConfig` | required |
+| **explore** | `OwnerExploreConfig` | optional |
+| **testCommand** | text | optional |
+| **verifyCommand** | text | optional |
+
+### `ResolvedVibestackConfig` *(Data Shape)* · [config.ts:137–162](../../../../packages/vibestack/src/config.ts#L137-L162)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **mode** | `VibestackMode` | required |
+| **defaults** | `{ lang: TargetLang; runtime: TsRuntime; }` | required |
+| **spec** | `{ dir: string; exclude: string[]; owners: Record<string, string>; owner…` | required |
+| **rootOwner** | `ResolvedOwnerConfig` | required |
+| **cacheDir** | text | required |
+| **stages** | `{ types: TypesStageMode; tests: TestsStageMode; explore: ExploreStageMo…` | required |
+| **explore** | `OwnerExploreConfig` | optional |
+| **studio** | `VibestackStudioConfig` | required |
+| **signOff** | yes/no flag | required |
+
+### `WorkspaceGlobs` *(Data Shape)* · [config.ts:936–939](../../../../packages/vibestack/src/config.ts#L936-L939)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **include** | list of text | required, read-only |
+| **exclude** | list of text | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`VibestackMode`** | type | "vibelang", "typescript", or "specs-only" | [config.ts:4](../../../../packages/vibestack/src/config.ts#L4) |
+| **`TargetLang`** | type | `"vibelang" \| "ts" \| "rust" \| "python" \| "solidity" \| "solana" \| "swift" \| "kotlin" \| "specs-only"` | [config.ts:5](../../../../packages/vibestack/src/config.ts#L5) |
+| **`TsRuntime`** | type | "effect" or "plain" | [config.ts:6](../../../../packages/vibestack/src/config.ts#L6) |
+| **`OwnerRuntimeDefault`** | type | `TsRuntime` or `"legacy-ts"` | [config.ts:7](../../../../packages/vibestack/src/config.ts#L7) |
+| **`TypesStageMode`** | type | `"auto" \| "vibelang" \| "tsc" \| "cargo" \| "pyright" \| "basedpyright" \| "ty" \| "mypy" \| "forge" \| "anchor" \| "swift" \| "kotlin" \| "gradle" \| "skip"` | [config.ts:8](../../../../packages/vibestack/src/config.ts#L8) |
+| **`TestsStageMode`** | type | `"auto" \| "vitest" \| "cargo" \| "pytest" \| "forge" \| "swift" \| "kotlin" \| "gradle" \| "custom" \| "skip"` | [config.ts:9](../../../../packages/vibestack/src/config.ts#L9) |
+| **`ExploreStageMode`** | type | "auto" or "skip" | [config.ts:10](../../../../packages/vibestack/src/config.ts#L10) |
+| **`VerifyStageMode`** | type | `"none" \| "kani" \| "verus" \| "halmos" \| "kontrol" \| "slither" \| "aderyn" \| "audit" \| "crosshair" \| "custom"` | [config.ts:11](../../../../packages/vibestack/src/config.ts#L11) |
+| **`FormatStageMode`** | type | "auto" or "skip" | [config.ts:12](../../../../packages/vibestack/src/config.ts#L12) |
+| **`AuditStageMode`** | type | "auto" or "skip" | [config.ts:13](../../../../packages/vibestack/src/config.ts#L13) |
+| **`VibestackStagesConfig`** | type | `OwnerStagesConfig` | [config.ts:41](../../../../packages/vibestack/src/config.ts#L41) |
+| **`OwnerDriverEntry`** | type | text or `DriverConfig` | [config.ts:52](../../../../packages/vibestack/src/config.ts#L52) |
 
 ## Behavior
 
@@ -44,7 +182,7 @@ Sets the cited spec path (`CITED_SPEC_PATH`) to "(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]
 
 ### `OWNER_MANIFEST_FILES`
 
-*Returns `readonly ["package.json", "Anchor.toml", "foundry.toml", "Cargo.toml", "pyproject.toml", "Package.swift", "build.gradle.kts", "build.gradle"]`.*
+*Returns `["package.json", "Anchor.toml", "foundry.toml", "Cargo.toml", "pyproject.toml", "Package.swift", "build.gradle.kts", "build.gradle"]`.*
 
 Sets the owner manifest files (`OWNER_MANIFEST_FILES`) to `[ "package.json", "Anchor.toml", "foundry.toml", "Cargo.toml", "pyproject.toml", "P…`.
 
@@ -52,7 +190,38 @@ Sets the owner manifest files (`OWNER_MANIFEST_FILES`) to `[ "package.json", "An
 
 ### `detectOwnerLang(dir)`
 
-*Takes `dir` (`string`); returns `TargetLang | undefined`.*
+*Takes `dir` (text); returns optional `TargetLang`.*
+
+```mermaid
+flowchart TD
+    s1(["detectOwnerLang"])
+    s2{"fs.existsSync(path.join(dir, Anchor.toml))?"}
+    s1 --> s2
+    s3["Return solana"]
+    s2 -- "Yes" --> s3
+    s4{"fs.existsSync(path.join(dir, foundry.toml))?"}
+    s2 --> s4
+    s5["Return solidity"]
+    s4 -- "Yes" --> s5
+    s6{"fs.existsSync(path.join(dir, Cargo.toml))?"}
+    s4 --> s6
+    s7["Return rust"]
+    s6 -- "Yes" --> s7
+    s8{"fs.existsSync(path.join(dir, pyproject.toml…?"}
+    s6 --> s8
+    s9["Return python"]
+    s8 -- "Yes" --> s9
+    s10{"fs.existsSync(path.join(dir, Package.swift))?"}
+    s8 --> s10
+    s11["Return swift"]
+    s10 -- "Yes" --> s11
+    s12{"fs.existsSync(path.join(dir, build.gradle.k…?"}
+    s10 --> s12
+    s13["Return kotlin"]
+    s12 -- "Yes" --> s13
+    s14(["Return undefined"])
+    s12 --> s14
+```
 
 - Returns "solana" if `fs.existsSync(path.join(dir, "Anchor.toml"))`.
 - Returns "solidity" if `fs.existsSync(path.join(dir, "foundry.toml"))`.
@@ -73,19 +242,19 @@ Returns the config.
 
 ### `isRecord(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
+Returns whether the value is an object and the value is set and the value is not an array.
 
 *Source: [config.ts:209–211](../../../../packages/vibestack/src/config.ts#L209-L211)*
 
 ### `normalizeRelativeDir(value, field, source)`
 
-*Takes `value`, `field` (`string`), and `source` (`string`); returns `string`.*
+*Takes `value`, `field` (text), and `source` (text); returns text.*
 
 - Throws an error (`${source}: ${field} must be a non-empty relative path`) if the value is not a string or `!value.trim()` or `value.includes("\0")`.
 - Calls `value.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "")`.
-- Calls `posix.split("/")`.
+- Splits `posix` on "/".
 - Throws an error (`${source}: ${field} must stay within the project root`) if the posix is missing or the posix starts with "/" or `/^[A-Za-z]:/.test(posix)` or `segments.some((seg) => seg === "" || seg === "." || seg === "..")`.
 - Returns the posix.
 
@@ -93,7 +262,7 @@ Returns whether the value is an object and the value is set and `!Array.isArray(
 
 ### `normalizeDriverCwd(value, field, source)`
 
-*Takes `value`, `field` (`string`), and `source` (`string`); returns `string`.*
+*Takes `value`, `field` (text), and `source` (text); returns text.*
 
 Throws an error (`${source}: ${field} must be a relative path`) if the value is not a string or `!value.trim()` or `value.includes("\0")`, calls `value.trim().replaceAll("\\", "/")`, returns "." if the trimmed is "." or the trimmed is "./", and delegates to `normalizeRelativeDir(trimmed, field, source)`.
 
@@ -101,13 +270,36 @@ Throws an error (`${source}: ${field} must be a relative path`) if the value is 
 
 ### `validateOwnerDir(value, field, source, specDir?)`
 
-*Takes `value`, `field` (`string`), `source` (`string`), and optional `specDir` (`string`); returns `string`.*
+*Takes `value`, `field` (text), `source` (text), and optional `specDir` (text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["validateOwnerDir"])
+    s2{"the value is a string?"}
+    s1 --> s2
+    s3["value.trim().replaceAll(\\, /)"]
+    s2 -- "Yes" --> s3
+    s4["normalizeRelativeDir(value, field, source)"]
+    s2 --> s4
+    s5["Splits dir on /"]
+    s4 --> s5
+    s6{"segments.some((seg) = !OWNER_SEGMENT.test(s…?"}
+    s5 --> s6
+    s7["Fail: an error (${source}: ${field} contain…"]
+    s6 -- "Yes" --> s7
+    s8{"the reserved owner roots (RESERVED_OWNER_RO…?"}
+    s6 --> s8
+    s9["Fail: an error (${source}: ${field} cannot …"]
+    s8 -- "Yes" --> s9
+    s10(["Return dir"])
+    s8 --> s10
+```
 
 - When the value is a string:
   - Calls `value.trim().replaceAll("\\", "/")`.
   - Returns "" if the trimmed is "." or the trimmed is "./".
 - Calls `normalizeRelativeDir(value, field, source)`.
-- Calls `dir.split("/")`.
+- Splits `dir` on "/".
 - Throws an error (`${source}: ${field} contains an invalid path segment: ${dir}`) if `segments.some((seg) => !OWNER_SEGMENT.test(seg))`.
 - Throws an error (`${source}: ${field} cannot point to reserved directory ${dir}`) if the reserved owner roots (`RESERVED_OWNER_ROOTS`) already contains the first item in the segments or the directory is the spec directory or the directory starts with `${specDir}/` or the spec directory starts with `${dir}/`.
 - Returns the directory.
@@ -116,23 +308,23 @@ Throws an error (`${source}: ${field} must be a relative path`) if the value is 
 
 ### `readJsonFile(file)`
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
-- Tries to delegates to `JSON.parse(fs.readFileSync(file, "utf8"))`; if that fails, throws an error.
+- Tries to parses `fs.readFileSync(file, "utf8")` as JSON; if that fails, throws an error.
 
 *Source: [config.ts:250–256](../../../../packages/vibestack/src/config.ts#L250-L256)*
 
 ### `parseNonEmptyString(value, field, source)`
 
-*Takes `value`, `field` (`string`), and `source` (`string`); returns `string`.*
+*Takes `value`, `field` (text), and `source` (text); returns text.*
 
-Throws an error (`${source}: ${field} must be a non-empty string`) if the value is not a string or `!value.trim()`, then delegates to `value.trim()`.
+Throws an error (`${source}: ${field} must be a non-empty string`) if the value is not a string or `!value.trim()`, then trims whitespace from `value`.
 
 *Source: [config.ts:258–263](../../../../packages/vibestack/src/config.ts#L258-L263)*
 
 ### `parseTargetLang(value, field, source)`
 
-*Takes `value`, `field` (`string`), and `source` (`string`); returns `TargetLang`.*
+*Takes `value`, `field` (text), and `source` (text); returns `TargetLang`.*
 
 Throws an error (`${source}: ${field} must be one of ${[...TARGET_LANGS].join(", ")}`) if the value is not a string or the target langs (`TARGET_LANGS`) does not contain the value, then returns the value.
 
@@ -140,7 +332,7 @@ Throws an error (`${source}: ${field} must be one of ${[...TARGET_LANGS].join(",
 
 ### `parseTsRuntime(value, field, source)`
 
-*Takes `value`, `field` (`string`), and `source` (`string`); returns `TsRuntime`.*
+*Takes `value`, `field` (text), and `source` (text); returns `TsRuntime`.*
 
 Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value is not a string or the ts runtimes (`TS_RUNTIMES`) does not contain the value, then returns the value.
 
@@ -148,9 +340,24 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `parseFaces(raw, field, source)`
 
-*Takes `raw`, `field` (`string`), and `source` (`string`); returns `OwnerFacesConfig`.*
+*Takes `raw`, `field` (text), and `source` (text); returns `OwnerFacesConfig`.*
 
-- Throws an error (`${source}: ${field} must be an object`) if `!isRecord(raw)`.
+```mermaid
+flowchart TD
+    s1(["parseFaces"])
+    s2{"the raw is not a record?"}
+    s1 --> s2
+    s3["Fail: an error (${source}: ${field} must be…"]
+    s2 -- "Yes" --> s3
+    s4["Set faces"]
+    s2 --> s4
+    s5["For each key in [effect, store, react, uniffi…"]
+    s4 --> s5
+    s6(["Return faces"])
+    s5 --> s6
+```
+
+- Throws an error (`${source}: ${field} must be an object`) if the raw is not a record.
 - Sets the faces to an empty object.
 - Walks through each key in `["effect", "store", "react", "uniffi", "hypothesis", "propt…`:
   - When the entry for the key in raw is not undefined:
@@ -162,9 +369,42 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `parseExplore(raw, field, source)`
 
-*Takes `raw`, `field` (`string`), and `source` (`string`); returns `OwnerExploreConfig`.*
+*Takes `raw`, `field` (text), and `source` (text); returns `OwnerExploreConfig`.*
 
-- Throws an error (`${source}: ${field} must be an object`) if `!isRecord(raw)`.
+```mermaid
+flowchart TD
+    s1(["parseExplore"])
+    s2{"the raw is not a record?"}
+    s1 --> s2
+    s3["Fail: an error (${source}: ${field} must be…"]
+    s2 -- "Yes" --> s3
+    s4["Set explore"]
+    s2 --> s4
+    s5{"the raw's command is present?"}
+    s4 --> s5
+    s6["explore.command = parseNonEmptyString(raw.c…"]
+    s5 -- "Yes" --> s6
+    s7{"the raw's URL is present?"}
+    s5 --> s7
+    s8["parseNonEmptyString(raw.url, ${field}.url, …"]
+    s7 -- "Yes" --> s8
+    s9{"the raw's page is present?"}
+    s7 --> s9
+    s10["parseNonEmptyString(raw.page, ${field}.page…"]
+    s9 -- "Yes" --> s10
+    s11{"the raw's spec is present?"}
+    s9 --> s11
+    s12["explore.spec = normalizeRelativeDir(raw.spe…"]
+    s11 -- "Yes" --> s12
+    s13{"the raw's ready path is present?"}
+    s11 --> s13
+    s14["parseNonEmptyString(raw.readyPath, ${field}…"]
+    s13 -- "Yes" --> s14
+    s15(["Return explore"])
+    s13 --> s15
+```
+
+- Throws an error (`${source}: ${field} must be an object`) if the raw is not a record.
 - Sets the explore to an empty object.
 - If the raw's command is present, updates `explore.command = parseNonEmptyString(raw.command, `${field}.command`, source)`.
 - When the raw's URL is present:
@@ -186,9 +426,46 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `parseStages(raw, field, source)`
 
-*Takes `raw`, `field` (`string`), and `source` (`string`); returns `OwnerStagesConfig`.*
+*Takes `raw`, `field` (text), and `source` (text); returns `OwnerStagesConfig`.*
 
-- Throws an error (`${source}: ${field} must be an object`) if `!isRecord(raw)`.
+```mermaid
+flowchart TD
+    s1(["parseStages"])
+    s2{"the raw is not a record?"}
+    s1 --> s2
+    s3["Fail: an error (${source}: ${field} must be…"]
+    s2 -- "Yes" --> s3
+    s4["Set stages"]
+    s2 --> s4
+    s5{"the raw's types is present?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7{"the raw's tests is present?"}
+    s5 --> s7
+    s8["Handle branch"]
+    s7 -- "Yes" --> s8
+    s9{"the raw's explore is present?"}
+    s7 --> s9
+    s10["Handle branch"]
+    s9 -- "Yes" --> s10
+    s11{"the raw's verify is present?"}
+    s9 --> s11
+    s12["Handle branch"]
+    s11 -- "Yes" --> s12
+    s13{"the raw's format is present?"}
+    s11 --> s13
+    s14["Handle branch"]
+    s13 -- "Yes" --> s14
+    s15{"the raw's audit is present?"}
+    s13 --> s15
+    s16["Handle branch"]
+    s15 -- "Yes" --> s16
+    s17(["Return stages"])
+    s15 --> s17
+```
+
+- Throws an error (`${source}: ${field} must be an object`) if the raw is not a record.
 - Sets the stages to an empty object.
 - When the raw's types is present:
   - Throws an error if the raw's types is not a string or the types modes (`TYPES_MODES`) does not contain the raw's types.
@@ -214,25 +491,40 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `parseDrivers(raw, field, source)`
 
-*Takes `raw`, `field` (`string`), and `source` (`string`); returns `Record<string, OwnerDriverEntry>`.*
+*Takes `raw`, `field` (text), and `source` (text); returns map from text to `OwnerDriverEntry`.*
 
-- Throws an error (`${source}: ${field} must be an object`) if `!isRecord(raw)`.
+```mermaid
+flowchart TD
+    s1(["parseDrivers"])
+    s2{"the raw is not a record?"}
+    s1 --> s2
+    s3["Fail: an error (${source}: ${field} must be…"]
+    s2 -- "Yes" --> s3
+    s4["Set drivers"]
+    s2 --> s4
+    s5["For each [name, entry] in Object.entries(raw)"]
+    s4 --> s5
+    s6(["Return drivers"])
+    s5 --> s6
+```
+
+- Throws an error (`${source}: ${field} must be an object`) if the raw is not a record.
 - Sets the drivers to an empty object.
-- For each `[name, entry]` in `Object.entries(raw)`:
+- Walks through each entry (`name` and `entry`) in `Object.entries(raw)`:
   - Sets the entry field to ``${field}.${name}``.
   - When the entry is a string:
     - Updates `drivers[name] = parseNonEmptyString(entry, entryField, source)`.
     - Skips to the next iteration.
-  - Throws an error if `!isRecord(entry)`.
-  - Sets the config to `{ command: parseNonEmptyString(entry.command, `${entryField}.command`, source), }`.
+  - Throws an error if the entry is not a record.
+  - Sets the config to an object containing `command` and `entryField`.
   - When the entry's timeout milliseconds is present:
-    - Throws an error if the entry's timeout milliseconds is not a number or the entry's timeout milliseconds is not a valid number or the entry's timeout milliseconds is at most 0 or the entry's timeout milliseconds exceeds the maximum driver timeout milliseconds (`MAX_DRIVER_TIMEOUT_MS`).
+    - Throws an error if the entry's timeout milliseconds is not a number or the entry's timeout milliseconds is not finite or the entry's timeout milliseconds is at most 0 or the entry's timeout milliseconds exceeds the maximum driver timeout milliseconds (`MAX_DRIVER_TIMEOUT_MS`).
     - Updates `cfg.timeoutMs = entry.timeoutMs`.
   - When the entry's cache is present:
     - Throws an error (`${source}: ${entryField}.cache must be true or false`) if the entry's cache is not a boolean.
     - Updates `cfg.cache = entry.cache`.
   - When the entry's keys is present:
-    - Throws an error (`${source}: ${entryField}.keys must be a non-empty array of strings`) if `!Array.isArray(entry.keys)` or the entry's keys length is missing or `entry.keys.some((k) => typeof k !== "string" || !k.trim())`.
+    - Throws an error (`${source}: ${entryField}.keys must be a non-empty array of strings`) if the entry's keys is not an array or the entry's keys length is missing or `entry.keys.some((k) => typeof k !== "string" || !k.trim())`.
     - Updates `cfg.keys = entry.keys.map((k) => k.trim())`.
   - When the entry's probe raw is present:
     - Throws an error (`${source}: ${entryField}.probeRaw must be true or false`) if the entry's probe raw is not a boolean.
@@ -245,12 +537,12 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `assertNoOwnerOverlap(entries)`
 
-*Takes `entries` (`readonly { area: string; dir: string; origin: string }[]`).*
+*Takes `entries` (list of `{ area: string; dir: string; origin: string }`).*
 
 - For let i = 0; i < entries.length; i++:
   - For let j = i + 1; j < entries.length; j++:
-    - Sets the a to the entry for the i in entries.
-    - Sets the b to the entry for the j in entries.
+    - Sets `a` to the entry for `i` in entries.
+    - Sets `b` to the entry for `j` in entries.
     - Throws an error (`${b.origin} assigns ${b.dir || "."} to more than one spec area`) if the a's directory is the b's directory.
     - Throws an error if `a.dir` and `b.dir` and the a's directory starts with `${b.dir}/` or the b's directory starts with `${a.dir}/`.
 
@@ -258,24 +550,24 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `parseOwnersRecord(value, field, source, specDir)`
 
-*Takes `value`, `field` (`string`), `source` (`string`), and `specDir` (`string`); returns `Record<string, OwnerTargetConfig>`.*
+*Takes `value`, `field` (text), `source` (text), and `specDir` (text); returns map from text to `OwnerTargetConfig`.*
 
-- Throws an error (`${source}: ${field} must map spec areas to workspace directories`) if `!isRecord(value)`.
+- Throws an error (`${source}: ${field} must map spec areas to workspace directories`) if the value is not a record.
 - Sets the owners to an empty object.
 - Sets the declared to an empty list.
-- For each `[area, entry]` in `Object.entries(value)`:
+- Walks through each entry (`area` and `entry`) in `Object.entries(value)`:
   - Throws an error (`${source}: ${field}.${area} is not a valid spec area name`) if `!SPEC_AREA.test(area)`.
   - Sets the entry field to ``${field}.${area}``.
   - Sets the parsed to nothing (`undefined`).
   - When the entry is a string:
-    - Updates the parsed to `{ dir: validateOwnerDir(entry, entryField, source, specDir)…`.
+    - Updates the parsed to an object containing `dir` and `entryField`.
   - Otherwise:
-    - When `isRecord(entry)`:
+    - When the entry is a record:
       - Calls `validateOwnerDir(entry.dir, `${entryField}.dir`, source, specDir)`.
       - Updates the parsed to `{ dir }`.
       - If the entry's language is present, updates `parsed.lang = parseTargetLang(entry.lang, `${entryField}.lang`, source)`.
       - When the entry's targets is present:
-        - Throws an error if `!Array.isArray(entry.targets)` or the entry's targets length is missing.
+        - Throws an error if the entry's targets is not an array or the entry's targets length is missing.
         - Updates `parsed.targets = entry.targets.map((t, idx) => parseTargetLang(t, `${entryFi…`.
       - If the entry's runtime is present, updates `parsed.runtime = parseTsRuntime(entry.runtime, `${entryField}.runtime`, sour…`.
       - If the entry's faces is present, updates `parsed.faces = parseFaces(entry.faces, `${entryField}.faces`, source)`.
@@ -289,7 +581,7 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
       - If the entry's verify command is present, updates `parsed.verifyCommand = parseNonEmptyString(entry.verifyCommand, `${entryField}.ver…`.
     - Otherwise:
       - Throws an error.
-  - Appends `{ area, dir: parsed.dir, origin: `${source}: ${field}` }` to the declared.
+  - Appends an object containing `area`, `origin`, `source`, and `field` to the declared.
   - Updates `owners[area] = parsed`.
 - Calls `assertNoOwnerOverlap(declared)`.
 - Returns the owners.
@@ -298,15 +590,15 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `parseRawConfig(raw, source)`
 
-*Takes `raw` and `source` (`string`); returns `VibestackConfig`.*
+*Takes `raw` and `source` (text); returns `VibestackConfig`.*
 
-- Throws an error (`${source}: configuration must be a JSON object`) if `!isRecord(raw)`.
+- Throws an error (`${source}: configuration must be a JSON object`) if the raw is not a record.
 - Sets the parsed to an empty object.
 - When the raw's mode is present:
   - Throws an error if the raw's mode is not a string or the modes (`MODES`) does not contain the raw's mode.
   - Updates `parsed.mode = raw.mode as VibestackMode`.
 - When the raw's defaults is present:
-  - Throws an error (`${source}: defaults must be an object`) if `!isRecord(raw.defaults)`.
+  - Throws an error (`${source}: defaults must be an object`) if the raw's defaults is not a record.
   - Sets the defaults to an empty object.
   - If the raw's defaults language is present, updates `defaults.lang = parseTargetLang(raw.defaults.lang, "defaults.lang", source)`.
   - If the raw's defaults runtime is present, updates `defaults.runtime = parseTsRuntime(raw.defaults.runtime, "defaults.runtime", so…`.
@@ -315,12 +607,12 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
   - Updates `parsed.defaults = defaults`.
 - If the raw's cache directory is present, updates `parsed.cacheDir = normalizeRelativeDir(raw.cacheDir, "cacheDir", source)`.
 - When the raw's spec is present:
-  - Throws an error (`${source}: spec must be an object`) if `!isRecord(raw.spec)`.
+  - Throws an error (`${source}: spec must be an object`) if the raw's spec is not a record.
   - Sets the spec to an empty object.
   - If the raw's spec directory is present, updates `spec.dir = normalizeRelativeDir(raw.spec.dir, "spec.dir", source)`.
   - Sets the spec directory to spec.dir ?? "spec.
   - When the raw's spec exclude is present:
-    - Throws an error (`${source}: spec.exclude must be an array of relative paths`) if `!Array.isArray(raw.spec.exclude)` or `raw.spec.exclude.some((entry) => typeof entry !== "string")`.
+    - Throws an error (`${source}: spec.exclude must be an array of relative paths`) if the raw's spec exclude is not an array or `raw.spec.exclude.some((entry) => typeof entry !== "string")`.
     - Updates `spec.exclude = raw.spec.exclude.map((entry, index) => normalizeRelativeDir…`.
   - If the raw's spec owners is present, updates `spec.owners = parseOwnersRecord(raw.spec.owners, "spec.owners", source, s…`.
   - Updates `parsed.spec = spec`.
@@ -331,13 +623,13 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 - If the raw's drivers is present, updates `parsed.drivers = parseDrivers(raw.drivers, "drivers", source)`.
 - If the raw's explore is present, updates `parsed.explore = parseExplore(raw.explore, "explore", source)`.
 - When the raw's studio is present:
-  - Throws an error (`${source}: studio must be an object`) if `!isRecord(raw.studio)`.
+  - Throws an error (`${source}: studio must be an object`) if the raw's studio is not a record.
   - Sets the studio to an empty object.
   - Walks through each key in `["dev", "build", "check"] as const`:
     - If `raw.studio[key]` is not undefined, updates `studio[key] = parseNonEmptyString(raw.studio[key], `studio.${key}`, sourc…`.
   - Updates `parsed.studio = studio`.
 - When the raw's remote is present:
-  - Throws an error (`${source}: remote must be an object`) if `!isRecord(raw.remote)`.
+  - Throws an error (`${source}: remote must be an object`) if the raw's remote is not a record.
   - Updates `parsed.remote = raw.remote`.
 - Returns the parsed.
 
@@ -345,7 +637,7 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 ### `EXPLICIT_PROBE_RAW_FALSE`
 
-*Returns `typeof EXPLICIT_PROBE_RAW_FALSE`.*
+*Returns same type as `EXPLICIT_PROBE_RAW_FALSE`.*
 
 Calls `Symbol("explicitProbeRawFalse")`.
 
@@ -353,7 +645,7 @@ Calls `Symbol("explicitProbeRawFalse")`.
 
 ### `isProbeRawExplicitlyDisabled(cfg)`
 
-*Takes `cfg` (`ResolvedDriverConfig`); returns `boolean`.*
+*Takes `cfg` (`ResolvedDriverConfig`); returns yes/no flag.*
 
 Delegates to `Boolean((cfg as ResolvedDriverConfig & { [EXPLICIT_PROBE_RAW_FALSE]?: boolean })[EXPLIC…`.
 
@@ -361,15 +653,30 @@ Delegates to `Boolean((cfg as ResolvedDriverConfig & { [EXPLICIT_PROBE_RAW_FALSE
 
 ### `resolveDrivers(entries)`
 
-*Takes `entries` (`Record<string, OwnerDriverEntry> | undefined`); returns `Record<string, ResolvedDriverConfig>`.*
+*Takes `entries` (optional map from text to `OwnerDriverEntry`); returns map from text to `ResolvedDriverConfig`.*
+
+```mermaid
+flowchart TD
+    s1(["resolveDrivers"])
+    s2{"the entries is missing?"}
+    s1 --> s2
+    s3["Return {}"]
+    s2 -- "Yes" --> s3
+    s4["Set resolved"]
+    s2 --> s4
+    s5["For each [name, entry] in Object.entries(entr…"]
+    s4 --> s5
+    s6(["Return resolved"])
+    s5 --> s6
+```
 
 - Returns an empty object if the entries is missing.
 - Sets the resolved to an empty object.
-- For each `[name, entry]` in `Object.entries(entries)`:
+- Walks through each entry (`name` and `entry`) in `Object.entries(entries)`:
   - When the entry is a string:
     - Updates `resolved[name] = { command: entry, timeoutMs: DEFAULT_DRIVER_TIMEOUT_MS, cac…`.
   - Otherwise:
-    - Sets the config to `{ command: entry.command, timeoutMs: entry.timeoutMs ?? DEFAULT_DRIVER_TIMEOUT_MS, …`.
+    - Sets the config to an object containing `command` and `timeoutMs`.
     - If the entry's probe raw is false, calls `Object.defineProperty(cfg, EXPLICIT_PROBE_RAW_FALSE, { value: true, enumerable: false })`.
     - Updates `resolved[name] = cfg`.
 - Returns the resolved.
@@ -378,10 +685,10 @@ Delegates to `Boolean((cfg as ResolvedDriverConfig & { [EXPLICIT_PROBE_RAW_FALSE
 
 ### `ownerPackage(dir)`
 
-*Takes `dir` (`string`); returns `Record<string, unknown>`.*
+*Takes `dir` (text); returns map from text to any value.*
 
 - Tries the following:
-  - Calls `JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))`.
+  - Parses `fs.readFileSync(path.join(dir, "package.json"), "utf8")` as JSON.
   - Returns `isRecord(pkg) ? pkg : {}`.
   On failure:
     - Returns an empty object.
@@ -390,17 +697,17 @@ Delegates to `Boolean((cfg as ResolvedDriverConfig & { [EXPLICIT_PROBE_RAW_FALSE
 
 ### `declaresEffect(pkg)`
 
-*Takes `pkg` (`Record<string, unknown>`); returns `boolean`.*
+*Takes `pkg` (map from text to any value); returns yes/no flag.*
 
-Delegates to `[pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies]…`.
+Checks whether any item in `[pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies]` satisfies the deps is a record and `Object.hasOwn(deps, "effect")`.
 
 *Source: [config.ts:586–589](../../../../packages/vibestack/src/config.ts#L586-L589)*
 
 ### `pkgUsesVitest(dir)`
 
-*Takes `dir` (`string`); returns `boolean`.*
+*Takes `dir` (text); returns yes/no flag.*
 
-Calls `ownerPackage(dir)`, returns true if `isRecord(pkg.scripts)` and the package's scripts test is a string and `/\bvitest\b/.test(pkg.scripts.test)`, and returns true when `isRecord(pkg.dependencies)` and `"vitest" in pkg.dependencies`, otherwise returns whether `isRecord(pkg.devDependencies)` and `"vitest" in pkg.devDependencies`.
+Calls `ownerPackage(dir)`, returns true if the package's scripts is a record and the package's scripts test is a string and `/\bvitest\b/.test(pkg.scripts.test)`, and returns true when the package's dependencies is a record and `"vitest" in pkg.dependencies`, otherwise returns whether the package's dev dependencies is a record and `"vitest" in pkg.devDependencies`.
 
 *Source: [config.ts:591–596](../../../../packages/vibestack/src/config.ts#L591-L596)*
 
@@ -422,7 +729,7 @@ Calls `ownerPackage(dir)`, returns true if `isRecord(pkg.scripts)` and the packa
 
 ### `defaultTestsFor(lang, absDir)`
 
-*Takes `lang` (`TargetLang`) and `absDir` (`string`); returns `"swift" | "kotlin" | "cargo" | "forge" | "gradle" | "skip" | "vitest" | "pytest" | "custom"`.*
+*Takes `lang` (`TargetLang`) and `absDir` (text); returns `"swift" | "kotlin" | "cargo" | "forge" | "gradle" | "skip" | "vitest" | "pytest" | "custom"`.*
 
 - Branches on the language:
   When `"vibelang"`:
@@ -455,34 +762,34 @@ Returns "auto" when `explore?.command` or `explore?.url`, otherwise returns lang
 
 ### `resolveOwnerConfig(resolvedRoot, area, dir, ownerCfg, defaultLang, defaultRuntime, defaultFaces, defaultStages, allowDetect)`
 
-*Takes `resolvedRoot` (`string`), `area` (`string`), `dir` (`string`), `ownerCfg` (`Partial<OwnerTargetConfig> | undefined`), `defaultLang` (`TargetLang`), `defaultRuntime` (`OwnerRuntimeDefault`), `defaultFaces` (`OwnerFacesConfig | undefined`), `defaultStages` (`OwnerStagesConfig | undefined`), and `allowDetect` (`boolean`); returns `ResolvedOwnerConfig`.*
+*Takes `resolvedRoot` (text), `area` (text), `dir` (text), `ownerCfg` (optional `Partial<OwnerTargetConfig>`), `defaultLang` (`TargetLang`), `defaultRuntime` (`OwnerRuntimeDefault`), `defaultFaces` (optional `OwnerFacesConfig`), `defaultStages` (optional `OwnerStagesConfig`), and `allowDetect` (yes/no flag); returns `ResolvedOwnerConfig`.*
 
 - Sets the abs directory to `path.join(resolvedRoot, dir)` when the directory exists, otherwise the resolved root.
 - Sets the detected to `detectOwnerLang(absDir)` when the allow detect exists and the default language is not "specs-only", otherwise nothing (`undefined`).
 - Sets the language to `ownerCfg?.lang ?? detected ?? defaultLang`.
-- Sets the targets to whether `[...new Set<TargetLang>([lang, ...(ownerCfg?.targets ?? [])])]`.
-- Sets the configured runtime to `ownerCfg?.runtime ?? defaultRuntime`.
+- Sets the targets to `[...new Set<TargetLang>([lang, ...(ownerCfg?.targets ?? [])])]`.
+- Sets the configured runtime to `ownerCfg?.runtime` (falling back to the default runtime).
 - Sets the runtime to the configured runtime when the configured runtime is not "legacy-ts", otherwise whether the language is "ts" and `ownerCfg?.…`.
 - Sets the is ts like to lang === "vibelang" || lang === "ts.
 - Sets the default effect to whether the language is "vibelang" or the language is "ts" and the runtime is "effect".
 - Sets the default store to lang === "ts" && runtime === "plain.
 - Sets the default react to "auto" when the is ts like exists, otherwise false.
-- Sets the faces to `{ effect: ownerCfg?.faces?.effect ?? defaultFaces?.effect ?? defaultEffect, store: …`.
+- Sets the faces to an object containing `effect` and `store`.
 - Sets the explore to `ownerCfg?.explore`.
 - Sets the raw types to ownerCfg?.stages?.types ?? defaultStages?.types ?? "auto.
 - Sets the raw tests to ownerCfg?.stages?.tests ?? defaultStages?.tests ?? "auto.
-- Sets the raw explore to `ownerCfg?.stages?.explore ?? defaultStages?.explore`.
+- Sets the raw explore to `ownerCfg?.stages?.explore` (falling back to `defaultStages?.explore`).
 - Sets the raw verify to ownerCfg?.stages?.verify ?? ownerCfg?.verify ?? defaultStages?.verify ?? "none.
-- Sets the raw format to `ownerCfg?.stages?.format ?? defaultStages?.format`.
-- Sets the raw audit to `ownerCfg?.stages?.audit ?? defaultStages?.audit`.
-- Sets the stages to whether `{ types: rawTypes === "auto" ? defaultTypesFor(lang) : rawTypes, tests: rawTests ==…`.
-- Returns `{ area, dir, lang, targets, runtime, faces, stages, drivers: resolveDrivers(ownerCfg?.dri…`.
+- Sets the raw format to `ownerCfg?.stages?.format` (falling back to `defaultStages?.format`).
+- Sets the raw audit to `ownerCfg?.stages?.audit` (falling back to `defaultStages?.audit`).
+- Sets the stages to an object containing `types` and `tests`.
+- Returns an object containing `area`, `lang`, `runtime`, and `stages`.
 
 *Source: [config.ts:631–697](../../../../packages/vibestack/src/config.ts#L631-L697)*
 
 ### `statStamp(file)`
 
-*Takes `file` (`string`); returns `string`.*
+*Takes `file` (text); returns text.*
 
 Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })`, then returns s ? `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}` : ".
 
@@ -490,29 +797,32 @@ Calls `fs.statSync(file, { bigint: true, throwIfNoEntry: false })`, then returns
 
 ### `ownerStampsFor(resolvedRoot, owners)`
 
-*Takes `resolvedRoot` (`string`) and `owners` (`Record<string, string>`); returns `string`.*
+*Takes `resolvedRoot` (text) and `owners` (map from text to text); returns text.*
 
-Calls `Object.values(owners)`, returns "" if the dirs' length is missing, and delegates to `dirs.sort().map((dir) => { const abs = path.join(resolvedRoot, dir); return `${dir}=${O…`.
+Lists the values of `owners`, returns "" if the dirs' length is missing, and joins `dirs.sort().map((dir) => {
+    const abs = path.join(resolvedRoot, dir);
+    return `${dir}=${OWNER_MANIFEST_FILES.map((m) => statStamp(path.join(abs, m))).join(",")}`;
+  })` with "|".
 
 *Source: [config.ts:715–722](../../../../packages/vibestack/src/config.ts#L715-L722)*
 
 ### `readProjectConfig(root)`
 
-*Takes `root` (`string`); returns `{ pkgRecord: Record<string, unknown>; rawConfig: VibestackConfig; configSource: string; }`.*
+*Takes `root` (text); returns `{ pkgRecord: Record<string, unknown>; rawConfig: VibestackConfig; configSource: string; }`.*
 
-- Calls `path.join(root, "vibestack.json")`.
-- Calls `path.join(root, "package.json")`.
+- Builds a temporary path alongside the destination.
+- Builds a temporary path alongside the destination.
 - Sets the package to `readJsonFile(packageFile)` when `fs.existsSync(packageFile)`, otherwise nothing (`undefined`).
-- Sets the package record to the package when `isRecord(pkg)`, otherwise an empty object.
+- Sets the package record to the package when the package is a record, otherwise an empty object.
 - Returns `{ pkgRecord, rawConfig: parseRawConfig(readJsonFile(configFile), "vibestack.json"), confi…` if `fs.existsSync(configFile)`.
 - Sets the config source to "package.json#vibestack".
-- Returns whether `{ pkgRecord, rawConfig: pkgRecord.vibestack` is `undefined ? {} : parseRawConfig(pkgRecord…`.
+- Returns `{ pkgRecord, rawConfig: pkgRecord.vibestack === undefined ? {} : parseRawConfig(pkgRecord…`.
 
 *Source: [config.ts:724–732](../../../../packages/vibestack/src/config.ts#L724-L732)*
 
 ### `projectStamp(root)`
 
-*Takes `root` (`string`); returns `string`.*
+*Takes `root` (text); returns text.*
 
 Returns ``${statStamp(path.join(root, "vibestack.json"))}|${statStamp(path.join(root, "package.jso…`.
 
@@ -520,28 +830,81 @@ Returns ``${statStamp(path.join(root, "vibestack.json"))}|${statStamp(path.join(
 
 ### `loadConfigEntry(root)`
 
-*Takes `root` (`string`); returns `{ config: ResolvedVibestackConfig; explicitSignOff: boolean; }`.*
+*Takes `root` (text); returns `{ config: ResolvedVibestackConfig; explicitSignOff: boolean; }`.*
 
-- Calls `path.resolve(root)`.
+```mermaid
+flowchart TD
+    s1(["loadConfigEntry"])
+    s2["Resolves path from root"]
+    s1 --> s2
+    s3["projectStamp(resolvedRoot)"]
+    s2 --> s3
+    s4["configCache.get(resolvedRoot)"]
+    s3 --> s4
+    s5{"the cached exists and the cached's stamp is…?"}
+    s4 --> s5
+    s6["Return cached"]
+    s5 -- "Yes" --> s6
+    s7["readProjectConfig(resolvedRoot)"]
+    s5 --> s7
+    s8["Set spec directory"]
+    s7 --> s8
+    s9["Set exclude"]
+    s8 --> s9
+    s10["Set package owners"]
+    s9 --> s10
+    s11["Set config owners"]
+    s10 --> s11
+    s12{"rawConfig.spec?.owners?"}
+    s11 --> s12
+    s13["Handle branch"]
+    s12 -- "Yes" --> s13
+    s14["Set merged owners"]
+    s12 --> s14
+    s15["Maps each item of Object.entries(mergedOwners…"]
+    s14 --> s15
+    s16["assertNoOwnerOverlap(overlapChecks)"]
+    s15 --> s16
+    s17["Set explicit default language"]
+    s16 --> s17
+    s18["Set mode"]
+    s17 --> s18
+    s19["Set default language"]
+    s18 --> s19
+    s20["Set legacy type script"]
+    s19 --> s20
+    s21["Set default runtime"]
+    s20 --> s21
+    s22["Set default faces"]
+    s21 --> s22
+    s23["Set default stages"]
+    s22 --> s23
+    s24["Finds the matching item in Object.entries(mer…"]
+    s23 --> s24
+    s25["Set root target"]
+    s24 --> s25
+```
+
+- Resolves path from `root`.
 - Calls `projectStamp(resolvedRoot)`.
 - Looks up the resolved root in the config cache.
 - Returns the cached if the cached exists and the cached's stamp is the stamp and the cached's owner stamp is `ownerStampsFor(resolvedRoot, cached.config.spec.owners)`.
 - Calls `readProjectConfig(resolvedRoot)`.
 - Sets the spec directory to rawConfig.spec?.dir ?? "spec.
-- Sets the exclude to `rawConfig.spec?.exclude ?? []`.
+- Sets the exclude to `rawConfig.spec?.exclude` (falling back to an empty list).
 - Sets the package owners to whether the package record's spec owners is not `undefined ? parseOwnersRecord(pkgRecord.specOwners, "specO…`.
 - Sets the config owners to an empty object.
 - When `rawConfig.spec?.owners`:
-  - For each `[area, entry]` in `Object.entries(rawConfig.spec.owners)`:
+  - Walks through each entry (`area` and `entry`) in `Object.entries(rawConfig.spec.owners)`:
     - Updates `configOwners[area] = typeof entry === "string" ? { dir: entry } : entry`.
 - Sets the merged owners to `{ ...pkgOwners, ...configOwners }`.
-- Calls `Object.entries(mergedOwners).map(([area, entry]) => ({ area, dir: entry.dir, origin: Ob…`.
+- Transforms each item of `Object.entries(mergedOwners)`.
 - Calls `assertNoOwnerOverlap(overlapChecks)`.
 - Sets the explicit default language to `rawConfig.defaults?.lang`.
-- Sets the mode to whether `rawConfig.mode ?? ( explicitDefaultLang === undefined || explicitDefaultLang === "v…`.
-- Sets the default language to whether `explicitDefaultLang ?? ( mode === "specs-only" ? "specs-only" : mode === "typescrip…`.
+- Sets the mode to the raw config's mode (falling back to whether `( explicitDefaultLang === undefined || explicitDefaultLang === "v…`).
+- Sets the default language to the explicit default language (falling back to whether `( mode === "specs-only" ? "specs-only" : mode === "typescrip…`).
 - Sets the legacy type script to whether the raw config's mode is "typescript" and the explicit default language is missing.
-- Sets the default runtime to whether `rawConfig.defaults?.runtime ?? (legacyTypeScript && !declaresEffect(pkgRecord) ? "l…`.
+- Sets the default runtime to `rawConfig.defaults?.runtime` (falling back to whether `(legacyTypeScript && !declaresEffect(pkgRecord) ? "l…`).
 - Sets the default faces to `rawConfig.defaults?.faces`.
 - Sets the default stages to `{ ...(rawConfig.defaults?.stages ?? {}), ...(rawConfig.stages ?? {}), }`.
 - Finds the entry in `Object.entries(mergedOwners)` `([, entry]) => entry.dir === ""`.
@@ -549,13 +912,13 @@ Returns ``${statStamp(path.join(root, "vibestack.json"))}|${statStamp(path.join(
 - Calls `resolveOwnerConfig( resolvedRoot, explicitRootEntry ? explicitRootEntry[0] : "", "", ro…`.
 - Sets the owners to an empty object.
 - Sets the owner configs to an empty object.
-- For each `[area, entry]` in `Object.entries(mergedOwners)`:
+- Walks through each entry (`area` and `entry`) in `Object.entries(mergedOwners)`:
   - Updates `owners[area] = entry.dir`.
   - Updates `ownerConfigs[area] = entry.dir === "" ? rootOwner : resolveOwnerConfig( resolved…`.
 - Sets the cache directory to rawConfig.cacheDir ?? ".spec-cache.
-- Sets the resolved to whether `{ mode, defaults: { lang: defaultLang, runtime: defaultRuntime` is `"legacy-ts" ? "p…`.
+- Sets the resolved to an object containing `mode`, `lang`, and `runtime`.
 - If the config cache does not contain the resolved root and the config cache's size is at least the config cache limit (`CONFIG_CACHE_LIMIT`), removes `configCache.keys().next().value!` from the config cache.
-- Sets the entry to whether `{ stamp, explicitSignOff: rawConfig.signOff` is not `undefined, ownerStamp: ownerStampsF…`.
+- Sets the entry to an object containing `stamp` and `ownerStamp`.
 - Saves the resolved root in the config cache.
 - Returns the entry.
 
@@ -565,7 +928,7 @@ Returns ``${statStamp(path.join(root, "vibestack.json"))}|${statStamp(path.join(
 
 Whether the project chose sign-off rather than taking the default.
 
-*Takes `root` (`string`); returns `boolean`.*
+*Takes `root` (text); returns yes/no flag.*
 
 Returns `loadConfigEntry(root).explicitSignOff`.
 
@@ -573,7 +936,7 @@ Returns `loadConfigEntry(root).explicitSignOff`.
 
 ### `loadConfig(root)`
 
-*Takes `root` (`string`); returns `ResolvedVibestackConfig`.*
+*Takes `root` (text); returns `ResolvedVibestackConfig`.*
 
 Returns `loadConfigEntry(root).config`.
 
@@ -581,9 +944,9 @@ Returns `loadConfigEntry(root).config`.
 
 ### `ownerConfigsFor(root, dirs)`
 
-*Takes `root` (`string`) and `dirs` (`readonly string[]`); returns `Map<string, ResolvedOwnerConfig>`.*
+*Takes `root` (text) and `dirs` (list of text); returns map from text to `ResolvedOwnerConfig`.*
 
-- Calls `path.resolve(root)`.
+- Resolves path from `root`.
 - Calls `loadConfig(resolvedRoot)`.
 - Sets the declared to `new Map(Object.values(config.spec.ownerConfigs).map((cfg) => [cfg.dir, cfg]))`.
 - Saves "" in the declared.
@@ -593,7 +956,7 @@ Returns `loadConfigEntry(root).config`.
 
 ### `normalizeOwnerPrefix(dirPrefix)`
 
-*Takes `dirPrefix` (`string`); returns `string`.*
+*Takes `dirPrefix` (text); returns text.*
 
 Calls `dirPrefix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "")`, then returns whether the raw is `"." ? "" : raw`.
 
@@ -601,9 +964,28 @@ Calls `dirPrefix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/,
 
 ### `ownerConfigFor(root, dirPrefix)`
 
-*Takes `root` (`string`) and `dirPrefix` (`string`); returns `ResolvedOwnerConfig`.*
+*Takes `root` (text) and `dirPrefix` (text); returns `ResolvedOwnerConfig`.*
 
-- Calls `path.resolve(root)`.
+```mermaid
+flowchart TD
+    s1(["ownerConfigFor"])
+    s2["Resolves path from root"]
+    s1 --> s2
+    s3["loadConfig(resolvedRoot)"]
+    s2 --> s3
+    s4["normalizeOwnerPrefix(dirPrefix)"]
+    s3 --> s4
+    s5{"the normalized is missing?"}
+    s4 --> s5
+    s6["Return config.rootOwner"]
+    s5 -- "Yes" --> s6
+    s7["For each ownerCfg in Object.values(config.spe…"]
+    s5 --> s7
+    s8["conventionalOwner(resolvedRoot, config, norma…"]
+    s7 --> s8
+```
+
+- Resolves path from `root`.
 - Calls `loadConfig(resolvedRoot)`.
 - Calls `normalizeOwnerPrefix(dirPrefix)`.
 - Returns the config's root owner if the normalized is missing.
@@ -615,7 +997,7 @@ Calls `dirPrefix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/,
 
 ### `conventionalOwner(resolvedRoot, config, normalized)`
 
-*Takes `resolvedRoot` (`string`), `config` (`ResolvedVibestackConfig`), and `normalized` (`string`); returns `ResolvedOwnerConfig`.*
+*Takes `resolvedRoot` (text), `config` (`ResolvedVibestackConfig`), and `normalized` (text); returns `ResolvedOwnerConfig`.*
 
 Looks up the resolved root in the config cache, then delegates to `resolveOwnerConfig( resolvedRoot, path.posix.basename(normalized), normalized, undefine…`.
 
@@ -623,7 +1005,26 @@ Looks up the resolved root in the config cache, then delegates to `resolveOwnerC
 
 ### `isExcludedSpecPath(relPosixPath, specConfig)`
 
-*Takes `relPosixPath` (`string`) and `specConfig` (`Pick<ResolvedVibestackConfig["spec"], "dir" | "exclude">`); returns `boolean`.*
+*Takes `relPosixPath` (text) and `specConfig` (`Pick<ResolvedVibestackConfig["spec"], "dir"` or `"exclude">`); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["isExcludedSpecPath"])
+    s2{"the spec config's exclude length is missing?"}
+    s1 --> s2
+    s3["Return false"]
+    s2 -- "Yes" --> s3
+    s4["relPosixPath.replaceAll(\\, /).replace(/^\.\/…"]
+    s2 --> s4
+    s5["Set prefix"]
+    s4 --> s5
+    s6["Set within spec"]
+    s5 --> s6
+    s7["For each excluded in specConfig.exclude"]
+    s6 --> s7
+    s8(["Return false"])
+    s7 --> s8
+```
 
 - Returns false if the spec config's exclude length is missing.
 - Calls `relPosixPath.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")`.
@@ -640,28 +1041,28 @@ Looks up the resolved root in the config cache, then delegates to `resolveOwnerC
 
 ### `cacheDirectory(root)`
 
-*Takes `root` (`string`); returns `string`.*
+*Takes `root` (text); returns text.*
 
-Calls `path.resolve(root)`, looks up the resolved in the config cache, sets the config to the cached's config when the cached exists and the cached's stamp is `projectStamp(resolved)`, otherwise `loadConfig(reso…`, and delegates to `path.join(root, cfg.cacheDir)`.
+Resolves path from `root`, looks up the resolved in the config cache, sets the config to the cached's config when the cached exists and the cached's stamp is `projectStamp(resolved)`, otherwise `loadConfig(reso…`, and builds a temporary path alongside the destination.
 
 *Source: [config.ts:929–934](../../../../packages/vibestack/src/config.ts#L929-L934)*
 
 ### `scanYamlUnquoted(text, onChar)`
 
-*Takes `text` (`string`) and `onChar` (`(ch: string, index: number) => boolean | void`).*
+*Takes `text` (text) and `onChar` (function returning yes/no flag or nothing).*
 
 - Sets the quote to nothing (`undefined`).
 - For let i = 0; i < text.length; i++:
-  - Sets the ch to the entry for the i in text.
+  - Sets the ch to the entry for `i` in text.
   - When the quote is '"':
     - When the ch is "\\":
-      - Increments the i.
+      - Increments `i`.
     - Otherwise:
       - If the ch is '"', updates the quote to nothing (`undefined`).
   - Otherwise:
     - When the quote is "'":
       - When the ch is "'" and the next entry in the text is "'":
-        - Increments the i.
+        - Increments `i`.
       - Otherwise:
         - If the ch is "'", updates the quote to nothing (`undefined`).
     - Otherwise:
@@ -674,7 +1075,7 @@ Calls `path.resolve(root)`, looks up the resolved in the config cache, sets the 
 
 ### `stripYamlComment(line)`
 
-*Takes `line` (`string`); returns `string`.*
+*Takes `line` (text); returns text.*
 
 Sets the cut to the line's length, calls `scanYamlUnquoted(line, (ch, i) => { if (ch === "#" && (i === 0 || /\s/.test(line[i - 1]…`, and delegates to `line.slice(0, cut)`.
 
@@ -682,9 +1083,22 @@ Sets the cut to the line's length, calls `scanYamlUnquoted(line, (ch, i) => { if
 
 ### `unquoteYamlScalar(raw)`
 
-*Takes `raw` (`string`); returns `string`.*
+*Takes `raw` (text); returns text.*
 
-- Calls `raw.trim()`.
+```mermaid
+flowchart TD
+    s1(["unquoteYamlScalar"])
+    s2["Trims whitespace from raw"]
+    s1 --> s2
+    s3{"the trimmed's length is at least 2?"}
+    s2 --> s3
+    s4["Handle branch"]
+    s3 -- "Yes" --> s4
+    s5(["Return trimmed"])
+    s3 --> s5
+```
+
+- Trims whitespace from `raw`.
 - When the trimmed's length is at least 2:
   - If the trimmed starts with "'" and the trimmed ends with "'", delegates to `trimmed.slice(1, -1).replace(/''/g, "'")`.
   - If the trimmed starts with '"' and the trimmed ends with '"', delegates to `trimmed.slice(1, -1)`.
@@ -694,7 +1108,7 @@ Sets the cut to the line's length, calls `scanYamlUnquoted(line, (ch, i) => { if
 
 ### `findFlowClose(flowBuffer)`
 
-*Takes `flowBuffer` (`string`); returns `number`.*
+*Takes `flowBuffer` (text); returns number.*
 
 Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0 && ch === "]") { found = i; return …`, and returns the found.
 
@@ -702,7 +1116,7 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `splitYamlFlowItems(flowBody)`
 
-*Takes `flowBody` (`string`); returns `string[]`.*
+*Takes `flowBody` (text); returns list of text.*
 
 - Sets the items to an empty list.
 - Sets the start to 0.
@@ -715,9 +1129,28 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `parsePnpmWorkspacePackages(yamlText)`
 
-*Takes `yamlText` (`string`); returns `string[] | undefined`.*
+*Takes `yamlText` (text); returns optional list of text.*
 
-- Calls `yamlText.split(/\r?\n/)`.
+```mermaid
+flowchart TD
+    s1(["parsePnpmWorkspacePackages"])
+    s2["Splits yamlText on /\r?\n/"]
+    s1 --> s2
+    s3["Set patterns"]
+    s2 --> s3
+    s4["Set in packages"]
+    s3 --> s4
+    s5["Set in flow"]
+    s4 --> s5
+    s6["Set flow buffer"]
+    s5 --> s6
+    s7["For each rawLine in lines"]
+    s6 --> s7
+    s8(["Return inPackages ? patterns : undefined"])
+    s7 --> s8
+```
+
+- Splits `yamlText` on /\r?\n/.
 - Sets the patterns to an empty list.
 - Sets the in packages to false.
 - Sets the in flow to false.
@@ -728,7 +1161,7 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
     - Calls `/^packages\s*:(.*)$/.exec(line)`.
     - When the header exists:
       - Updates the in packages to true.
-      - Calls `header[1]!.trim()`.
+      - Trims whitespace from `header[1]!`.
       - When the rest starts with "[":
         - Updates the in flow to true.
         - Updates the flow buffer to the rest.
@@ -742,7 +1175,7 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
     - Skips to the next iteration.
   - When `line.trim()`:
     - If `/^\S/.test(line)`, exits the loop.
-    - Calls `line.trim()`.
+    - Trims whitespace from `line`.
     - When the trimmed starts with "[":
       - Updates the in flow to true.
       - Updates the flow buffer to the trimmed.
@@ -759,12 +1192,29 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `normalizeWorkspacePatterns(rawPatterns)`
 
-*Takes `rawPatterns` (`readonly string[]`); returns `WorkspaceGlobs`.*
+*Takes `rawPatterns` (list of text); returns `WorkspaceGlobs`.*
+
+```mermaid
+flowchart TD
+    s1(["normalizeWorkspacePatterns"])
+    s2["Set include"]
+    s1 --> s2
+    s3["Set exclude"]
+    s2 --> s3
+    s4["Set seen include"]
+    s3 --> s4
+    s5["Set seen exclude"]
+    s4 --> s5
+    s6["For each raw in rawPatterns"]
+    s5 --> s6
+    s7(["Return { include, exclude }"])
+    s6 --> s7
+```
 
 - Sets the include to an empty list.
 - Sets the exclude to an empty list.
-- Sets the seen include to whether `new Set<string>()`.
-- Sets the seen exclude to whether `new Set<string>()`.
+- Sets the seen include to `new Set<string>()`.
+- Sets the seen exclude to `new Set<string>()`.
 - Walks through each raw in the raw patterns:
   - Calls `raw.trim().replace(/\\/g, "/")`.
   - Calls `body.startsWith("!")`.
@@ -787,17 +1237,36 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `workspaceGlobs(root)`
 
-*Takes `root` (`string`); returns `WorkspaceGlobs`.*
+*Takes `root` (text); returns `WorkspaceGlobs`.*
 
-- Calls `path.join(root, "pnpm-workspace.yaml")`.
+```mermaid
+flowchart TD
+    s1(["workspaceGlobs"])
+    s2["Builds path from root / pnpm-workspace.yaml"]
+    s1 --> s2
+    s3{"fs.existsSync(yamlPath)?"}
+    s2 --> s3
+    s4["parsePnpmWorkspacePackages(fs.readFileSync(…"]
+    s3 -- "Yes" --> s4
+    s5["Builds path from root / package.json"]
+    s3 --> s5
+    s6{"fs.existsSync(rootPkgPath)?"}
+    s5 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8(["Return { include: [], exclude: [] }"])
+    s6 --> s8
+```
+
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(yamlPath)`:
   - Calls `parsePnpmWorkspacePackages(fs.readFileSync(yamlPath, "utf8"))`.
   - If the parsed is present, delegates to `normalizeWorkspacePatterns(parsed)`.
-- Calls `path.join(root, "package.json")`.
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(rootPkgPath)`:
   - Tries the following:
-    - Calls `JSON.parse(fs.readFileSync(rootPkgPath, "utf8"))`.
-    - Sets the raw to the root package's workspaces when `Array.isArray(rootPkg.workspaces)`, otherwise whether `rootPkg.workspaces` and `type…`.
+    - Parses `fs.readFileSync(rootPkgPath, "utf8")` as JSON.
+    - Sets the raw to the root package's workspaces when the root package's workspaces is an array, otherwise whether `rootPkg.workspaces` and `type…`.
     - Delegates to `normalizeWorkspacePatterns(raw.filter((item): item is string => typeof item === "string…`.
     On failure:
       - Returns `{ include: [], exclude: [] }`.
@@ -807,36 +1276,58 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `workspaceMemberDirs(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
 - Calls `workspaceGlobs(root)`.
 - If the globs' include is empty, delegates to `["apps", "packages"].flatMap((container) => { const containerDir = path.join(root, cont…`.
-- Calls `globs.include.map((pat) => `${pat}/package.json`)`.
+- Transforms each item of the globs' include.
 - Sets the exclude patterns to `[ ...WORKSPACE_SCAN_EXCLUDES, "package.json", ...globs.exclude.flatMap((pat) => [`$…`.
-- Calls `fs.globSync(manifestPatterns, { cwd: root, exclude: excludePatterns }) .map((rel) => re…`.
-- Delegates to `[...new Set(found)].sort((a, b) => a.localeCompare(b))`.
+- Filters `fs.globSync(manifestPatterns, { cwd: root, exclude: excludePatterns })
+    .map((rel) => rel.split(path.sep).join("/"))
+    .filter((rel) => rel.endsWith("/package.json"))
+    .map((rel) => rel.slice(0, -"/package.json".length))` to items where `!globs.exclude.some((pat) => path.matchesGlob(d…`.
+- Sorts `[...new Set(found)]`.
 
 *Source: [config.ts:1120–1144](../../../../packages/vibestack/src/config.ts#L1120-L1144)*
 
 ### `parseTomlSectionStringArray(text, sectionRe, key)`
 
-*Takes `text` (`string`), `sectionRe` (`RegExp`), and `key` (`string`); returns `string[]`.*
+*Takes `text` (text), `sectionRe` (`RegExp`), and `key` (text); returns list of text.*
 
-- Calls `text.split(/\r?\n/)`.
+```mermaid
+flowchart TD
+    s1(["parseTomlSectionStringArray"])
+    s2["Splits text on /\r?\n/"]
+    s1 --> s2
+    s3["Set in section"]
+    s2 --> s3
+    s4["Set collecting"]
+    s3 --> s4
+    s5["Set buf"]
+    s4 --> s5
+    s6["Set key re"]
+    s5 --> s6
+    s7["For each rawLine in lines"]
+    s6 --> s7
+    s8(["Return []"])
+    s7 --> s8
+```
+
+- Splits `text` on /\r?\n/.
 - Sets the in section to false.
 - Sets the collecting to false.
 - Sets the buf to "".
 - Sets the key re to `new RegExp(`^\\s*${key}\\s*=\\s*(.*)$`)`.
 - Walks through each raw line in the lines:
   - Calls `rawLine.replace(/#.*$/, "")`.
-  - Calls `line.trim()`.
+  - Trims whitespace from `line`.
   - When the collecting is missing and `/^\[[^\]]+\]$/.test(trimmed)`:
     - Updates the in section to `sectionRe.test(trimmed)`.
     - Skips to the next iteration.
   - When the in section exists:
     - When the collecting is missing:
       - Calls `keyRe.exec(line)`.
-      - When the m exists:
+      - When `m` exists:
         - Updates the buf to `m[1]`.
         - Updates the collecting to true.
     - Otherwise:
@@ -854,16 +1345,51 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `expandWorkspacePattern(root, pattern)`
 
-*Takes `root` (`string`) and `pattern` (`string`); returns `string[]`.*
+*Takes `root` (text) and `pattern` (text); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["expandWorkspacePattern"])
+    s2["pattern.trim().replaceAll(\\, /).replace(/^(?…"]
+    s1 --> s2
+    s3{"the norm is missing?"}
+    s2 --> s3
+    s4["Return []"]
+    s3 -- "Yes" --> s4
+    s5{"the norm is .?"}
+    s3 --> s5
+    s6["Return [.]"]
+    s5 -- "Yes" --> s6
+    s7{"the norm starts with / or /^[A-Za-z]:/.test…?"}
+    s5 --> s7
+    s8["Return []"]
+    s7 -- "Yes" --> s8
+    s9["Filters norm.split(/) (Boolean)"]
+    s7 --> s9
+    s10{"parts.some((part) = part === ..)?"}
+    s9 --> s10
+    s11["Return []"]
+    s10 -- "Yes" --> s11
+    s12["Resolves path from root"]
+    s10 --> s12
+    s13["Set withinRoot(candidateAbs)"]
+    s12 --> s13
+    s14["Set frontier"]
+    s13 --> s14
+    s15["For each part in parts"]
+    s14 --> s15
+    s16(["Return frontier"])
+    s15 --> s16
+```
 
 - Calls `pattern.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "")`.
 - Returns an empty list if the norm is missing.
 - Returns `["."]` if the norm is ".".
 - Returns an empty list if the norm starts with "/" or `/^[A-Za-z]:/.test(norm)`.
-- Calls `norm.split("/").filter(Boolean)`.
+- Filters `norm.split("/")` to items `Boolean`.
 - Returns an empty list if `parts.some((part) => part === "..")`.
-- Calls `path.resolve(root)`.
-- Sets the within root to `(candidateAbs: string): boolean => { const rel = path.relative(rootAbs, candidateAb…`.
+- Resolves path from `root`.
+- Helper **`withinRoot(candidateAbs)`** — Computes relative path from `rootAbs` to `candidateAbs`, then returns whether the direction is not ".." and the direction does not start with `..${path.sep}` and the direction is not absolute.
 - Sets the frontier to `[""]`.
 - Walks through each part in the parts:
   - Sets the next to an empty list.
@@ -874,7 +1400,7 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
     - When `withinRoot(base)`:
       - When the has wild is missing:
         - Sets the candidate to ``${rel}/${part}`` when the direction exists, otherwise the part.
-        - Calls `path.resolve(rootAbs, candidate)`.
+        - Resolves path from `rootAbs` / `candidate`.
         - If `withinRoot(candAbs)` and `fs.statSync(candAbs, { throwIfNoEntry: false })?.isDirectory()`, appends the candidate to the next.
       - Otherwise:
         - Sets the entries to nothing (`undefined`).
@@ -882,7 +1408,7 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
         - Walks through each entry in the entries:
           - When `entry.isDirectory()` or its name starts with "." or its name is "target" or `!re!.test(entry.name)`:
             - Sets the candidate to ``${rel}/${entry.name}`` when the direction exists, otherwise its name.
-            - Calls `path.resolve(rootAbs, candidate)`.
+            - Resolves path from `rootAbs` / `candidate`.
             - If `withinRoot(candAbs)`, appends the candidate to the next.
   - Updates the frontier to the next.
   - If the frontier's length is missing, exits the loop.
@@ -892,20 +1418,53 @@ Sets the found to -1, calls `scanYamlUnquoted(flowBuffer, (ch, i) => { if (i > 0
 
 ### `cargoWorkspaceMemberDirs(dir)`
 
-*Takes `dir` (`string`); returns `Set<string>`.*
+*Takes `dir` (text); returns set of text.*
 
-- Calls `path.join(dir, "Cargo.toml")`.
+```mermaid
+flowchart TD
+    s1(["cargoWorkspaceMemberDirs"])
+    s2["Builds path from dir / Cargo.toml"]
+    s1 --> s2
+    s3{"!fs.existsSync(manifestPath)?"}
+    s2 --> s3
+    s4["Return new Set()"]
+    s3 -- "Yes" --> s4
+    s5["Set text"]
+    s3 --> s5
+    s6["Protected scope + error handlers"]
+    s5 --> s6
+    s7["parseTomlSectionStringArray(text, /^\[workspa…"]
+    s6 --> s7
+    s8{"the member patterns' length is missing?"}
+    s7 --> s8
+    s9["Return new Set()"]
+    s8 -- "Yes" --> s9
+    s10["parseTomlSectionStringArray(text, /^\[workspa…"]
+    s8 --> s10
+    s11["Set excluded"]
+    s10 --> s11
+    s12["For each pat in excludePatterns"]
+    s11 --> s12
+    s13["Set members"]
+    s12 --> s13
+    s14["For each pat in memberPatterns"]
+    s13 --> s14
+    s15(["Return members"])
+    s14 --> s15
+```
+
+- Builds a temporary path alongside the destination.
 - Returns `new Set()` if `!fs.existsSync(manifestPath)`.
 - Sets the text to nothing (`undefined`).
 - Tries to updates the text to `fs.readFileSync(manifestPath, "utf8")`; if that fails, returns `new Set()`.
 - Calls `parseTomlSectionStringArray(text, /^\[workspace\]$/i, "members")`.
 - Returns `new Set()` if the member patterns' length is missing.
 - Calls `parseTomlSectionStringArray(text, /^\[workspace\]$/i, "exclude")`.
-- Sets the excluded to whether `new Set<string>(["gen"])`.
+- Sets the excluded to `new Set<string>(["gen"])`.
 - Walks through each pat in the exclude patterns:
   - Walks through each hit in `expandWorkspacePattern(dir, pat)`:
     - Adds the hit to the excluded.
-- Sets the members to whether `new Set<string>()`.
+- Sets the members to `new Set<string>()`.
 - Walks through each pat in the member patterns:
   - Walks through each hit in `expandWorkspacePattern(dir, pat)`:
     - If the excluded does not contain the hit, adds the hit to the members.

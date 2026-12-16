@@ -2,11 +2,31 @@
 
 *Source: [packages/vibestack/src/redact.ts](../../../../packages/vibestack/src/redact.ts) · TypeScript · rev `d3997de2b726`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`SecretPattern`** *(interface)* — readonly `name: string`, readonly `regex: RegExp` · [redact.ts:82–85](../../../../packages/vibestack/src/redact.ts#L82-L85)
-- **`SecretMatch`** *(interface)* — Detected unredacted secret finding produced by {@link findSecrets}. (readonly `path: string`, readonly `reason: string`) · [redact.ts:135–138](../../../../packages/vibestack/src/redact.ts#L135-L138)
-- **`SecretLeakError`** *(class)* — Error raised by {@link assertNoSecrets} whenever an unredacted secret is detected. (extends Error) · [redact.ts:141–150](../../../../packages/vibestack/src/redact.ts#L141-L150)
+### `SecretPattern` *(Data Shape)* · [redact.ts:82–85](../../../../packages/vibestack/src/redact.ts#L82-L85)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **regex** | `RegExp` | required, read-only |
+
+### `SecretMatch` *(Data Shape)* · [redact.ts:135–138](../../../../packages/vibestack/src/redact.ts#L135-L138)
+
+Detected unredacted secret finding produced by {@link findSecrets}.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **path** | text | required, read-only |
+| **reason** | text | required, read-only |
+
+### `SecretLeakError` *(Class)* · [redact.ts:141–150](../../../../packages/vibestack/src/redact.ts#L141-L150)
+
+Error raised by {@link assertNoSecrets} whenever an unredacted secret is detected.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **matches** | list of `SecretMatch` | required, read-only |
 
 ## Behavior
 
@@ -20,11 +40,34 @@ Sets the redacted (`REDACTED`) to "[REDACTED]".
 
 *Source: [redact.ts:2](../../../../packages/vibestack/src/redact.ts#L2)*
 
+### `SECRET_VALUE_PATTERNS`
+
+| name | regex |
+| :--- | :--- |
+| "jwt" | /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-… |
+| "sk-key" | /\bsk[-_](?:live\|test\|proj\|ant\|svcacct)?[-_A-Za… |
+| "webhook-or-restricted-key" | /\b(?:whsec\|rk_live\|rk_test)_[A-Za-z0-9]{10,}(?… |
+| "github-token" | /\b(?:ghp\|gho\|ghu\|ghs\|ghr)_[A-Za-z0-9]{16,}(?![… |
+| "github-pat" | /\bgithub_pat_[A-Za-z0-9_]{20,}(?![A-Za-z0-9_])… |
+| "slack-token" | /\bxox[baprs]-[A-Za-z0-9-]{10,}(?![A-Za-z0-9-])… |
+| "google-api-key" | /\bAIza[0-9A-Za-z_-]{20,}(?![0-9A-Za-z_-])/g |
+| "aws-access-key" | /\b(?:AKIA\|ASIA)[0-9A-Z]{16}(?![0-9A-Z])/g |
+| "pypi-token" | /\bpypi-AgEI[A-Za-z0-9_-]{20,}\b/g |
+| "crates-token" | /\bcio[A-Za-z0-9]{20,}\b/g |
+| "npm-token" | /\bnpm_[A-Za-z0-9]{20,}\b/g |
+| "rpc-provider-url-key" | /\b(?:https?\|wss?):\/\/[a-z0-9.-]+\.(?:g\.alche… |
+| "private-key-pem" | /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?(… |
+| "bearer-token" | /\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi |
+| "basic-auth" | /\bBasic\s+[A-Za-z0-9+/=]{6,}/gi |
+| "url-userinfo" | /\b(?:https?\|wss?\|postgres(?:ql)?\|mysql\|mariadb… |
+
+*Source: [redact.ts:87–113](../../../../packages/vibestack/src/redact.ts#L87-L113)*
+
 ### `hasOnlyKeys(rec, allowed)`
 
-*Takes `rec` (`Record<string, unknown>`) and `allowed` (`readonly string[]`); returns `boolean`.*
+*Takes `rec` (map from text to any value) and `allowed` (list of text); returns yes/no flag.*
 
-Calls `Object.keys(rec)`, then delegates to `keys.every((k) => allowed.includes(k))`.
+Lists the keys of `rec`, then checks whether every item in the keys satisfies `allowed.includes(k)`.
 
 *Source: [redact.ts:152–155](../../../../packages/vibestack/src/redact.ts#L152-L155)*
 
@@ -32,9 +75,28 @@ Calls `Object.keys(rec)`, then delegates to `keys.every((k) => allowed.includes(
 
 Structural runtime check for `ShapeNode` descriptors (holds only type tags, never raw secret values).
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-- Returns false if the value is not an object or the value is not set or `Array.isArray(value)`.
+```mermaid
+flowchart TD
+    s1(["isShapeNodeLike"])
+    s2{"the value is not an object or the value is …?"}
+    s1 --> s2
+    s3["Return false"]
+    s2 -- "Yes" --> s3
+    s4["Set rec"]
+    s2 --> s4
+    s5["Set kind"]
+    s4 --> s5
+    s6{"the kind is not a string?"}
+    s5 --> s6
+    s7["Return false"]
+    s6 -- "Yes" --> s7
+    s8["match"]
+    s6 --> s8
+```
+
+- Returns false if the value is not an object or the value is not set or the value is an array.
 - Sets the rec to the value.
 - Sets the kind to the rec's kind.
 - Returns false if the kind is not a string.
@@ -48,13 +110,13 @@ Structural runtime check for `ShapeNode` descriptors (holds only type tags, neve
   When `"string"`:
     - Returns whether `hasOnlyKeys(rec, ["kind", "volatile"])` and `(rec.volatile` is `undefined || (typeof rec.vola…`.
   When `"array"`:
-    - Returns whether `hasOnlyKeys(rec, ["kind", "item", "empty"])` and `isShapeNodeLike(rec.item)` and `(rec.empty ==…`.
+    - Returns whether `hasOnlyKeys(rec, ["kind", "item", "empty"])` and the rec's item is a shape node like and `(rec.empty ==…`.
   When `"object"`:
     - Returns false if `!hasOnlyKeys(rec, ["kind", "fields"])`.
-    - Returns false if the rec's fields is not an object or the rec's fields is not set or `Array.isArray(rec.fields)`.
-    - Delegates to `Object.values(rec.fields as Record<string, unknown>).every((v) => isShapeNodeLike(v))`.
+    - Returns false if the rec's fields is not an object or the rec's fields is not set or the rec's fields is an array.
+    - Checks whether every item in `Object.values(rec.fields as Record<string, unknown>)` satisfies `v` is a shape node like.
   When `"union"`:
-    - Returns whether `hasOnlyKeys(rec, ["kind", "variants"])` and `Array.isArray(rec.variants)` and `rec.variants.eve…`.
+    - Returns whether `hasOnlyKeys(rec, ["kind", "variants"])` and the rec's variants is an array and `rec.variants.eve…`.
   Default:
     - Returns false.
 
@@ -64,17 +126,20 @@ Structural runtime check for `ShapeNode` descriptors (holds only type tags, neve
 
 Structural runtime check for `ResponseShape` descriptors.
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns false if the value is not an object or the value is not set or `Array.isArray(value)`, sets the rec to the value, and returns whether `hasOnlyKeys(rec, ["status", "contentType", "body"])` and the rec's status is a number and `…`.
+Returns false if the value is not an object or the value is not set or the value is an array, sets the rec to the value, and returns whether `hasOnlyKeys(rec, ["status", "contentType", "body"])` and the rec's status is a number and `…`.
 
 *Source: [redact.ts:202–211](../../../../packages/vibestack/src/redact.ts#L202-L211)*
 
 ### `splitIdentifierWords(key)`
 
-*Takes `key` (`string`); returns `string[]`.*
+*Takes `key` (text); returns list of text.*
 
-Delegates to `key .replace(/([a-z0-9])([A-Z])/g, "$1_$2") .toLowerCase() .split(/[^a-z0-9]+/) .filter…`.
+Filters `key
+    .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)` to items `Boolean`.
 
 *Source: [redact.ts:213–219](../../../../packages/vibestack/src/redact.ts#L213-L219)*
 
@@ -82,13 +147,50 @@ Delegates to `key .replace(/([a-z0-9])([A-Z])/g, "$1_$2") .toLowerCase() .split(
 
 Determine whether a JSON/object key name denotes a sensitive credential field (singular or plural).
 
-*Takes `key` (`string`); returns `boolean`.*
+*Takes `key` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["isSecretKeyName"])
+    s2["key.toLowerCase()"]
+    s1 --> s2
+    s3{"the safe telemetry keys (SAFE_TELEMETRY_KEY…?"}
+    s2 --> s3
+    s4["Return false"]
+    s3 -- "Yes" --> s4
+    s5["splitIdentifierWords(key)"]
+    s3 --> s5
+    s6{"the words is empty?"}
+    s5 --> s6
+    s7["Return false"]
+    s6 -- "Yes" --> s7
+    s8["Joins words with _"]
+    s6 --> s8
+    s9{"the safe telemetry keys (SAFE_TELEMETRY_KEY…?"}
+    s8 --> s9
+    s10["Return false"]
+    s9 -- "Yes" --> s10
+    s11["For each word in words"]
+    s9 --> s11
+    s12["words.at(-1)"]
+    s11 --> s12
+    s13{"the last is key or the last is keys or the …?"}
+    s12 --> s13
+    s14["Return true"]
+    s13 -- "Yes" --> s14
+    s15{"the first item in the words is auth or the …?"}
+    s13 --> s15
+    s16["Return true"]
+    s15 -- "Yes" --> s16
+    s17(["Return false"])
+    s15 --> s17
+```
 
 - Calls `key.toLowerCase()`.
 - Returns false if the safe telemetry keys (`SAFE_TELEMETRY_KEYS`) already contains the lower.
 - Calls `splitIdentifierWords(key)`.
 - Returns false if the words is empty.
-- Calls `words.join("_")`.
+- Joins `words` with "_".
 - Returns false if the safe telemetry keys (`SAFE_TELEMETRY_KEYS`) already contains the normalized.
 - Walks through each word in the words:
   - Returns true if the word is "secret" or the word is "secrets" or the word is "password" or the word is "passwords" or the word is "passwd" or the word is "passwds" or `word =…`.
@@ -102,7 +204,7 @@ Determine whether a JSON/object key name denotes a sensitive credential field (s
 
 Determine whether an HTTP header name is sensitive and must be redacted.
 
-*Takes `name` (`string`); returns `boolean`.*
+*Takes `name` (text); returns yes/no flag.*
 
 Calls `name.toLowerCase()`, then returns whether the secret header exact (`SECRET_HEADER_EXACT`) already contains the lower or `SECRET_HEADER_FRAGMENT.test(lower)`.
 
@@ -110,15 +212,15 @@ Calls `name.toLowerCase()`, then returns whether the secret header exact (`SECRE
 
 ### `isSecretParamName(name)`
 
-*Takes `name` (`string`); returns `boolean`.*
+*Takes `name` (text); returns yes/no flag.*
 
-Calls `name.toLowerCase()`, then returns whether the secret query exact (`SECRET_QUERY_EXACT`) already contains the lower or `isSecretKeyName(name)`.
+Calls `name.toLowerCase()`, then returns whether the secret query exact (`SECRET_QUERY_EXACT`) already contains the lower or the name is a secret key name.
 
 *Source: [redact.ts:278–281](../../../../packages/vibestack/src/redact.ts#L278-L281)*
 
 ### `isRedactedToken(value)`
 
-*Takes `value` (`string`); returns `boolean`.*
+*Takes `value` (text); returns yes/no flag.*
 
 - Returns true if the value is the redacted (`REDACTED`) or the value is "".
 - Tries to returns whether `decodeURIComponent(value)` is the redacted (`REDACTED`); if that fails, returns false.
@@ -127,7 +229,7 @@ Calls `name.toLowerCase()`, then returns whether the secret query exact (`SECRET
 
 ### `redactPatternMatches(text)`
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
 
 - Sets the out to the text.
 - Walks through each pattern in the secret value patterns (`SECRET_VALUE_PATTERNS`):
@@ -139,13 +241,32 @@ Calls `name.toLowerCase()`, then returns whether the secret query exact (`SECRET
 
 ### `redactParamString(raw)`
 
-*Takes `raw` (`string`); returns `string`.*
+*Takes `raw` (text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["redactParamString"])
+    s2{"the raw is missing?"}
+    s1 --> s2
+    s3["Return raw"]
+    s2 -- "Yes" --> s3
+    s4{"!raw.includes(=)?"}
+    s2 --> s4
+    s5["redactPatternMatches(raw)"]
+    s4 -- "Yes" --> s5
+    s6["Set next"]
+    s4 --> s6
+    s7["For each [k, v] in new URLSearchParams(raw)"]
+    s6 --> s7
+    s8["next.toString().replaceAll(%5BREDACTED%5D, RE…"]
+    s7 --> s8
+```
 
 - Returns the raw if the raw is missing.
 - If `!raw.includes("=")`, delegates to `redactPatternMatches(raw)`.
 - Sets the next to `new URLSearchParams()`.
-- For each `[k, v]` in `new URLSearchParams(raw)`:
-  - When `isSecretParamName(k)`:
+- Walks through each entry (`k` and `v`) in `new URLSearchParams(raw)`:
+  - When `k` is a secret parameter name:
     - Calls `next.append(k, v === "" ? "" : REDACTED)`.
   - Otherwise:
     - Calls `next.append(k, redactPatternMatches(v))`.
@@ -155,7 +276,7 @@ Calls `name.toLowerCase()`, then returns whether the secret query exact (`SECRET
 
 ### `isRelativeUrlString(value)`
 
-*Takes `value` (`string`); returns `boolean`.*
+*Takes `value` (text); returns yes/no flag.*
 
 Returns whether the value starts with "/" and `value.includes("?")` or `value.includes("#")`.
 
@@ -163,7 +284,7 @@ Returns whether the value starts with "/" and `value.includes("?")` or `value.in
 
 ### `isUrlHeaderName(lowerKey)`
 
-*Takes `lowerKey` (`string`); returns `boolean`.*
+*Takes `lowerKey` (text); returns yes/no flag.*
 
 Returns whether the lower key is "location" or the lower key is "referer" or the lower key is "referrer" or `URL_LIKE_…`.
 
@@ -171,7 +292,7 @@ Returns whether the lower key is "location" or the lower key is "referer" or the
 
 ### `isSolanaKeypairBytes(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
 Returns `Array.isArray(value) && value.length === 64 && value.every((n) => typeof n === "number" &…`.
 
@@ -179,7 +300,7 @@ Returns `Array.isArray(value) && value.length === 64 && value.every((n) => typeo
 
 ### `hasEvmKeyContext(currentKey?, inheritedSecretKey?)`
 
-*Takes optional `currentKey` (`string`) and optional `inheritedSecretKey` (`string`); returns `boolean`.*
+*Takes optional `currentKey` (text) and optional `inheritedSecretKey` (text); returns yes/no flag.*
 
 Delegates to `Boolean( (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(currentKey)) || (inheritedSecre…`.
 
@@ -187,7 +308,7 @@ Delegates to `Boolean( (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(currentKey
 
 ### `hasSolanaKeypairContext(currentKey?, inheritedSecretKey?)`
 
-*Takes optional `currentKey` (`string`) and optional `inheritedSecretKey` (`string`); returns `boolean`.*
+*Takes optional `currentKey` (text) and optional `inheritedSecretKey` (text); returns yes/no flag.*
 
 Delegates to `Boolean( (currentKey && SOLANA_KEYPAIR_CONTEXT_RE.test(currentKey)) || (inheritedSecret…`.
 
@@ -195,7 +316,7 @@ Delegates to `Boolean( (currentKey && SOLANA_KEYPAIR_CONTEXT_RE.test(currentKey)
 
 ### `redactContextualEvmPrivateKeys(text)`
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
 
 Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then delegates to `text.replace(EVM_PRIVATE_KEY_RE, REDACTED)`.
 
@@ -203,7 +324,7 @@ Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then delegates to `text.replace(EVM_
 
 ### `containsEvmPrivateKey(text)`
 
-*Takes `text` (`string`); returns `boolean`.*
+*Takes `text` (text); returns yes/no flag.*
 
 Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then delegates to `EVM_PRIVATE_KEY_RE.test(text)`.
 
@@ -211,7 +332,7 @@ Updates `EVM_PRIVATE_KEY_RE.lastIndex = 0`, then delegates to `EVM_PRIVATE_KEY_R
 
 ### `redactInlineParamsAndPatterns(text)`
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
 
 Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRET_PARAM_RE, (full, sep: string, param: string, val: string) =>…`, and delegates to `redactPatternMatches(scrubbed)`.
 
@@ -219,7 +340,22 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
 
 ### `redactParsedUrl(rawUrl)`
 
-*Takes `rawUrl` (`string`); returns `string | undefined`.*
+*Takes `rawUrl` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["redactParsedUrl"])
+    s2["/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawUrl)"]
+    s1 --> s2
+    s3["Set is relative"]
+    s2 --> s3
+    s4{"the is absolute is missing and the is relat…?"}
+    s3 --> s4
+    s5["Return undefined"]
+    s4 -- "Yes" --> s5
+    s6["Protected scope + error handlers"]
+    s4 --> s6
+```
 
 - Calls `/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawUrl)`.
 - Sets the is relative to whether the is absolute is missing and `(rawUrl.startsWith("/") || rawUrl.startsWith("?") || rawUrl.startsWi…`.
@@ -230,8 +366,8 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
   - If `parsed.password`, updates `parsed.password = REDACTED`.
   - When `parsed.search`:
     - Sets the next parameters to `new URLSearchParams()`.
-    - For each `[key, value]` in `parsed.searchParams`:
-      - When `isSecretParamName(key)`:
+    - Walks through each entry (`key` and `value`) in the parsed's search parameters:
+      - When the key is a secret parameter name:
         - Calls `nextParams.append(key, value === "" ? "" : REDACTED)`.
       - Otherwise:
         - Calls `nextParams.append(key, redactPatternMatches(value))`.
@@ -258,7 +394,7 @@ Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`, calls `text.replace(INLINE_SECRE
 
 Redact userinfo, secret query parameters, secret `#fragment` parameters, and inline secret patterns from absolute or relative URLs.
 
-*Takes `rawUrl` (`string`); returns `string`.*
+*Takes `rawUrl` (text); returns text.*
 
 Calls `redactParsedUrl(rawUrl)`, returns the parsed if the parsed is present, and delegates to `redactStringSecrets(rawUrl)` (Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.).
 
@@ -268,10 +404,29 @@ Calls `redactParsedUrl(rawUrl)`, returns the parsed if the parsed is present, an
 
 Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params, and known token/key patterns in an arbitrary string.
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["redactStringSecrets"])
+    s2{"the text is missing or the text is the reda…?"}
+    s1 --> s2
+    s3["Return text"]
+    s2 -- "Yes" --> s3
+    s4{"the text is relative URL string?"}
+    s2 --> s4
+    s5["redactParsedUrl(text)"]
+    s4 -- "Yes" --> s5
+    s6["INLINE_ABSOLUTE_URL_RE.lastIndex = 0"]
+    s4 --> s6
+    s7["text.replace(INLINE_ABSOLUTE_URL_RE, (matched…"]
+    s6 --> s7
+    s8["redactInlineParamsAndPatterns(out)"]
+    s7 --> s8
+```
 
 - Returns the text if the text is missing or the text is the redacted (`REDACTED`).
-- When `isRelativeUrlString(text)`:
+- When the text is relative URL string:
   - Calls `redactParsedUrl(text)`.
   - If the parsed is present, delegates to `redactInlineParamsAndPatterns(parsed)`.
 - Updates `INLINE_ABSOLUTE_URL_RE.lastIndex = 0`.
@@ -284,18 +439,29 @@ Scrub any inline URLs (userinfo/query/fragment secrets), relative secret params,
 
 Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers (`location`), and inline secret tokens.
 
-*Takes `headers` (`Readonly<Record<string, string | readonly string[] | undefi…`); returns `Record<string, string>`.*
+*Takes `headers` (`Readonly<Record<string, string` or list of text or `undefi…`); returns map from text to text.*
+
+```mermaid
+flowchart TD
+    s1(["redactHeaders"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For each [rawKey, rawValue] in Object.entries…"]
+    s2 --> s3
+    s4(["Return out"])
+    s3 --> s4
+```
 
 - Sets the out to an empty object.
-- For each `[rawKey, rawValue]` in `Object.entries(headers)`:
+- Walks through each entry (`rawKey` and `rawValue`) in `Object.entries(headers)`:
   - When the raw value is present:
     - Calls `rawKey.toLowerCase()`.
     - When `!(FORBIDDEN_KEYS.has(key))`:
       - Sets the joined to the raw value when the raw value is a string, otherwise `rawValue.join(", ")`.
-      - When `isSecretHeaderName(key)`:
+      - When the key is a secret header name:
         - Updates `out[key] = joined === "" ? "" : REDACTED`.
       - Otherwise:
-        - When `isUrlHeaderName(key)`:
+        - When the key is an URL header name:
           - Updates `out[key] = redactUrl(joined)`.
         - Otherwise:
           - Updates `out[key] = redactStringSecrets(joined)`.
@@ -305,13 +471,24 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
 
 ### `redactHeadersObject(headersObj, seen)`
 
-*Takes `headersObj` (`Record<string, unknown>`) and `seen` (`WeakSet<object>`); returns `Record<string, unknown>`.*
+*Takes `headersObj` (map from text to any value) and `seen` (`WeakSet<object>`); returns map from text to any value.*
+
+```mermaid
+flowchart TD
+    s1(["redactHeadersObject"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For each [rawKey, entry] in Object.entries(he…"]
+    s2 --> s3
+    s4(["Return out"])
+    s3 --> s4
+```
 
 - Sets the out to an empty object.
-- For each `[rawKey, entry]` in `Object.entries(headersObj)`:
+- Walks through each entry (`rawKey` and `entry`) in `Object.entries(headersObj)`:
   - When `!(FORBIDDEN_KEYS.has(rawKey))`:
     - Calls `rawKey.toLowerCase()`.
-    - When `isSecretHeaderName(lower)`:
+    - When the lower is a secret header name:
       - When the entry is a string:
         - Updates `out[rawKey] = entry.length === 0 ? "" : REDACTED`.
       - Otherwise:
@@ -320,7 +497,7 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
         - Otherwise:
           - Updates `out[rawKey] = entry`.
     - Otherwise:
-      - When `isUrlHeaderName(lower)`:
+      - When the lower is an URL header name:
         - When the entry is a string:
           - Updates `out[rawKey] = redactUrl(entry)`.
         - Otherwise:
@@ -333,7 +510,28 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
 
 ### `redactValueInner(value, seen, inheritedSecretKey?, currentKey?)`
 
-*Takes `value`, `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (`string`), and optional `currentKey` (`string`).*
+*Takes `value`, `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (text), and optional `currentKey` (text).*
+
+```mermaid
+flowchart TD
+    s1(["redactValueInner"])
+    s2{"the value is a string?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4{"the value is not an object?"}
+    s2 --> s4
+    s5["Return value"]
+    s4 -- "Yes" --> s5
+    s6{"the seen already contains the value?"}
+    s4 --> s6
+    s7["Return [Circular]"]
+    s6 -- "Yes" --> s7
+    s8["seen.add(value)"]
+    s6 --> s8
+    s9["Guaranteed cleanup block"]
+    s8 --> s9
+```
 
 - When the value is a string:
   - Returns whether the value's length is `0 ? "" : REDACTED` if the inherited secret key is present.
@@ -343,16 +541,16 @@ Redact sensitive HTTP headers (auth, cookies, API keys, signatures), URL headers
 - Returns "[Circular]" if the seen already contains the value.
 - Adds the value to the seen.
 - Runs with guaranteed cleanup:
-  - When `Array.isArray(value)`:
-    - Returns the redacted (`REDACTED`) if `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and `isSolanaKeypairBytes(value)`.
-    - Delegates to `value.map((item) => redactValueInner(item, seen, inheritedSecretKey, currentKey))`.
+  - When the value is an array:
+    - Returns the redacted (`REDACTED`) if `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and the value is a solana keypair bytes.
+    - Transforms each item of the value.
   - Sets the out to an empty object.
-  - For each `[key, entry]` in `Object.entries(value as Record<string, unknown>)`:
+  - Walks through each entry (`key` and `entry`) in `Object.entries(value as Record<string, unknown>)`:
     - When `!(FORBIDDEN_KEYS.has(key))`:
-      - When the inherited secret key is missing and the key is "headers" and the entry is set and the entry is an object and `!Array.isArray(entry)`:
+      - When the inherited secret key is missing and the key is "headers" and the entry is set and the entry is an object and the entry is not an array:
         - Updates `out[key] = redactHeadersObject(entry as Record<string, unknown>, seen)`.
         - Skips to the next iteration.
-      - Sets the secret key to the key when `isSecretKeyName(key)`, otherwise the inherited secret key.
+      - Sets the secret key to the key when the key is a secret key name, otherwise the inherited secret key.
       - When the secret key is present:
         - When the entry is a string:
           - Updates `out[key] = entry.length === 0 ? "" : REDACTED`.
@@ -380,7 +578,7 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 ### `matchStringSecretPatterns(text)`
 
-*Takes `text` (`string`); returns `string[]`.*
+*Takes `text` (text); returns list of text.*
 
 - Sets the reasons to an empty list.
 - Walks through each pattern in the secret value patterns (`SECRET_VALUE_PATTERNS`):
@@ -392,28 +590,43 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 ### `scanUrlSecrets(rawUrl, currentPath, out)`
 
-*Takes `rawUrl` (`string`), `currentPath` (`string`), and `out` (`SecretMatch[]`); returns `boolean`.*
+*Takes `rawUrl` (text), `currentPath` (text), and `out` (list of `SecretMatch`); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["scanUrlSecrets"])
+    s2["/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawUrl)"]
+    s1 --> s2
+    s3["Set is relative"]
+    s2 --> s3
+    s4{"the is absolute is missing and the is relat…?"}
+    s3 --> s4
+    s5["Return false"]
+    s4 -- "Yes" --> s5
+    s6["Protected scope + error handlers"]
+    s4 --> s6
+```
 
 - Calls `/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(rawUrl)`.
 - Sets the is relative to whether the is absolute is missing and `(rawUrl.startsWith("/") || rawUrl.startsWith("?") || rawUrl.startsWi…`.
 - Returns false if the is absolute is missing and the is relative is missing.
 - Tries the following:
   - Sets the parsed to `new URL(rawUrl)` when the is absolute exists, otherwise `new URL(rawUrl, RELATIVE_URL_SENTINEL_ORIGIN)`.
-  - If `parsed.username` and `!isRedactedToken(parsed.username)` or `parsed.password` and `!isRedactedToken(parsed.password)`, appends `{ path: currentPath, reason: "unredacted-url-userinfo" }` to the out.
-  - For each `[paramKey, paramVal]` in `parsed.searchParams`:
+  - If `parsed.username` and the parsed's username is not redacted token or `parsed.password` and the parsed's password is not redacted token, appends an object containing `path` and `reason` to the out.
+  - Walks through each entry (`paramKey` and `paramVal`) in the parsed's search parameters:
     - When `!(isRedactedToken(paramVal))`:
-      - When `isSecretParamName(paramKey)`:
-        - Appends `{ path: `${currentPath}?${paramKey}`, reason: `unredacted-s…` to the out.
+      - When the parameter key is a secret parameter name:
+        - Appends an object containing `path`, `currentPath`, `paramKey`, and `reason` to the out.
       - Otherwise:
         - Walks through each reason in `matchStringSecretPatterns(paramVal)`:
           - Appends `{ path: `${currentPath}?${paramKey}`, reason }` to the out.
   - When `parsed.hash` and the parsed's hash length exceeds 1:
     - Calls `parsed.hash.slice(1)`.
     - When `frag.includes("=")`:
-      - For each `[fragKey, fragVal]` in `new URLSearchParams(frag)`:
+      - Walks through each entry (`fragKey` and `fragVal`) in `new URLSearchParams(frag)`:
         - When `!(isRedactedToken(fragVal))`:
-          - When `isSecretParamName(fragKey)`:
-            - Appends `{ path: `${currentPath}#${fragKey}`, reason: `unredacted-se…` to the out.
+          - When the frag key is a secret parameter name:
+            - Appends an object containing `path`, `currentPath`, `fragKey`, and `reason` to the out.
           - Otherwise:
             - Walks through each reason in `matchStringSecretPatterns(fragVal)`:
               - Appends `{ path: `${currentPath}#${fragKey}`, reason }` to the out.
@@ -425,14 +638,25 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 ### `scanInlineSecretParams(value, currentPath, out)`
 
-*Takes `value` (`string`), `currentPath` (`string`), and `out` (`SecretMatch[]`).*
+*Takes `value` (text), `currentPath` (text), and `out` (list of `SecretMatch`).*
+
+```mermaid
+flowchart TD
+    s1(["scanInlineSecretParams"])
+    s2["Set seen keys"]
+    s1 --> s2
+    s3["INLINE_SECRET_PARAM_RE.lastIndex = 0"]
+    s2 --> s3
+    s4["For each m in value.matchAll(INLINE_SECRET_PA…"]
+    s3 --> s4
+```
 
 - Sets the seen keys to `new Set(out.map((m) => `${m.path}\0${m.reason}`))`.
 - Updates `INLINE_SECRET_PARAM_RE.lastIndex = 0`.
-- Walks through each m in `value.matchAll(INLINE_SECRET_PARAM_RE)`:
+- Walks through each `m` in `value.matchAll(INLINE_SECRET_PARAM_RE)`:
   - Sets the parameter key to `m[2]`.
   - Sets the parameter value to `m[3]`.
-  - When `!isRedactedToken(paramVal)`:
+  - When the parameter value is not redacted token:
     - Sets the match path to ``${currentPath}?${paramKey}``.
     - Sets the reason to ``unredacted-secret-query:${paramKey}``.
     - Sets the dedup to ``${matchPath}\0${reason}``.
@@ -444,20 +668,47 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 ### `scanHeaderValue(headerName, headerVal, childPath, out)`
 
-*Takes `headerName` (`string`), `headerVal`, `childPath` (`string`), and `out` (`SecretMatch[]`).*
+*Takes `headerName` (text), `headerVal`, `childPath` (text), and `out` (list of `SecretMatch`).*
 
-- When `Array.isArray(headerVal)`:
+```mermaid
+flowchart TD
+    s1(["scanHeaderValue"])
+    s2{"the header value is an array?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4{"the header value is not a string or the hea…?"}
+    s2 --> s4
+    s5["Return void"]
+    s4 -- "Yes" --> s5
+    s6{"the header name is a secret header name?"}
+    s4 --> s6
+    s7["Appends { path: childPath, reason: unredact…"]
+    s6 -- "Yes" --> s7
+    s8["Set parsed whole"]
+    s6 --> s8
+    s9{"the parsed whole is missing?"}
+    s8 --> s9
+    s10["INLINE_ABSOLUTE_URL_RE.lastIndex = 0"]
+    s9 -- "Yes" --> s10
+    s11["scanInlineSecretParams(headerVal, childPath, …"]
+    s9 --> s11
+    s12["For each reason in matchStringSecretPatterns(…"]
+    s11 --> s12
+```
+
+- When the header value is an array:
   - For let i = 0; i < headerVal.length; i += 1:
     - Calls `scanHeaderValue(headerName, headerVal[i], `${childPath}[${i}]`, out)`.
   - Returns.
-- Returns if the header value is not a string or `isRedactedToken(headerVal)`.
-- When `isSecretHeaderName(headerName)`:
-  - Appends `{ path: childPath, reason: `unredacted-secret-header:${head…` to the out.
+- Returns if the header value is not a string or the header value is redacted token.
+- When the header name is a secret header name:
+  - Appends an object containing `path` and `reason` to the out.
   - Returns.
-- Sets the parsed whole to whether `isUrlHeaderName(headerName)` and `scanUrlSecrets(headerVal, childPath, out)`.
+- Sets the parsed whole to whether the header name is an URL header name and `scanUrlSecrets(headerVal, childPath, out)`.
 - When the parsed whole is missing:
   - Updates `INLINE_ABSOLUTE_URL_RE.lastIndex = 0`.
-  - Walks through each m in `headerVal.matchAll(INLINE_ABSOLUTE_URL_RE)`:
+  - Walks through each `m` in `headerVal.matchAll(INLINE_ABSOLUTE_URL_RE)`:
     - Calls `scanUrlSecrets(m[0]!, childPath, out)`.
 - Calls `scanInlineSecretParams(headerVal, childPath, out)`.
 - Walks through each reason in `matchStringSecretPatterns(headerVal)`:
@@ -467,10 +718,10 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 ### `scanSecretsInner(value, currentPath, out, seen, inheritedSecretKey?, currentKey?)`
 
-*Takes `value`, `currentPath` (`string`), `out` (`SecretMatch[]`), `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (`string`), and optional `currentKey` (`string`).*
+*Takes `value`, `currentPath` (text), `out` (list of `SecretMatch`), `seen` (`WeakSet<object>`), optional `inheritedSecretKey` (text), and optional `currentKey` (text).*
 
 - When the value is a string:
-  - Returns if `isRedactedToken(value)`.
+  - Returns if the value is redacted token.
   - Calls `matchStringSecretPatterns(value)`.
   - Walks through each reason in the patterns:
     - Appends `{ path: currentPath, reason }` to the out.
@@ -479,35 +730,35 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
   - Sets the parsed whole to whether `(Boolean(currentKey && URL_LIKE_KEY.test(currentKey)) || isRelativeUrlString(value)…`.
   - When the parsed whole is missing:
     - Updates `INLINE_ABSOLUTE_URL_RE.lastIndex = 0`.
-    - Walks through each m in `value.matchAll(INLINE_ABSOLUTE_URL_RE)`:
+    - Walks through each `m` in `value.matchAll(INLINE_ABSOLUTE_URL_RE)`:
       - Calls `scanUrlSecrets(m[0]!, currentPath, out)`.
   - Calls `scanInlineSecretParams(value, currentPath, out)`.
-  - If the patterns is empty and the saw evm private key is missing and the inherited secret key is present, appends `{ path: currentPath, reason: `unredacted-secret-field:${inh…` to the out.
+  - If the patterns is empty and the saw evm private key is missing and the inherited secret key is present, appends an object containing `path` and `reason` to the out.
   - Returns.
 - Returns if the value is not an object.
 - Returns if the seen already contains the value.
 - Adds the value to the seen.
 - Runs with guaranteed cleanup:
-  - When `Array.isArray(value)`:
-    - When `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and `isSolanaKeypairBytes(value)`:
-      - Appends `{ path: currentPath, reason: "solana-keypair-bytes" }` to the out.
+  - When the value is an array:
+    - When `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and the value is a solana keypair bytes:
+      - Appends an object containing `path` and `reason` to the out.
       - Returns.
     - For let i = 0; i < value.length; i += 1:
       - Calls `scanSecretsInner(value[i], `${currentPath}[${i}]`, out, seen, inheritedSecretKey, curre…`.
     - Returns.
-  - Returns if `isShapeNodeLike(value)`.
-  - When `isResponseShapeLike(value)`:
-    - Sets the content type to whether `(value as Record<string, unknown>).contentType`.
+  - Returns if the value is a shape node like.
+  - When the value is a response shape like:
+    - Sets the content type to `(value as Record<string, unknown>).contentType`.
     - If the content type is a string, calls `scanSecretsInner(contentType, `${currentPath}.contentType`, out, seen, inheritedSecretK…`.
     - Returns.
   - Sets the rec to the value.
-  - For each `[key, entry]` in `Object.entries(rec)`:
+  - Walks through each entry (`key` and `entry`) in `Object.entries(rec)`:
     - Sets the child path to ``${currentPath}.${key}`` when the current path exists, otherwise the key.
-    - When the inherited secret key is missing and the key is "headers" and the entry is set and the entry is an object and `!Array.isArray(entry)`:
-      - For each `[headerName, headerVal]` in `Object.entries(entry as Record<string, unknown>)`:
+    - When the inherited secret key is missing and the key is "headers" and the entry is set and the entry is an object and the entry is not an array:
+      - Walks through each entry (`headerName` and `headerVal`) in `Object.entries(entry as Record<string, unknown>)`:
         - Calls `scanHeaderValue(headerName.toLowerCase(), headerVal, `${childPath}.${headerName}`, out)`.
       - Skips to the next iteration.
-    - Sets the next secret key to the key when `isSecretKeyName(key)`, otherwise the inherited secret key.
+    - Sets the next secret key to the key when the key is a secret key name, otherwise the inherited secret key.
     - Calls `scanSecretsInner(entry, childPath, out, seen, nextSecretKey, key)`.
   Always afterwards: removes the value from the seen.
 
@@ -517,7 +768,7 @@ Delegates to `redactValueInner(value, new WeakSet<object>())`.
 
 Find all unredacted secrets in a string, header map, URL, or nested JSON structure.
 
-*Takes `value` and optional `rootPath` (`string`); returns `readonly SecretMatch[]`.*
+*Takes `value` and optional `rootPath` (text); returns list of `SecretMatch`.*
 
 Sets the matches to an empty list, calls `scanSecretsInner(value, rootPath, matches, new WeakSet<object>())`, and returns the matches.
 
@@ -527,7 +778,7 @@ Sets the matches to an empty list, calls `scanSecretsInner(value, rootPath, matc
 
 Assert that a value contains zero unredacted secrets; throws {@link SecretLeakError} otherwise.
 
-*Takes `value` and optional `context` (`string`).*
+*Takes `value` and optional `context` (text).*
 
 Calls `findSecrets(value)` (Find all unredacted secrets in a string, header map, URL, or nested JSON structure.), then throws `SecretLeakError` (`matches, context`) if the matches is non-empty.
 

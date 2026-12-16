@@ -8,7 +8,7 @@
 
 spec/tracker.md, "Story: Edit the spreadsheet directly"
 
-*Takes `name` (`string`); returns `Sender<string>`.*
+*Takes `name` (text); returns `Sender<string>`.*
 
 Delegates to `authenticated(name)`.
 

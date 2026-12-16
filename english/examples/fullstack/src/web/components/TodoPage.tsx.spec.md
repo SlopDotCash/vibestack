@@ -2,9 +2,13 @@
 
 *Source: [examples/fullstack/src/web/components/TodoPage.tsx](../../../../../../examples/fullstack/src/web/components/TodoPage.tsx) · TypeScript · rev `8d2eb7169a3e`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`TodoPageProps`** *(type)* — AddTodoProps & SyncStatusProps · [TodoPage.tsx:8](../../../../../../examples/fullstack/src/web/components/TodoPage.tsx#L8)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TodoPageProps`** | type | `AddTodoProps & SyncStatusProps` | [TodoPage.tsx:8](../../../../../../examples/fullstack/src/web/components/TodoPage.tsx#L8) |
 
 ## Behavior
 
@@ -14,6 +18,6 @@ The page: one tab's view of the shared list.
 
 *Accepts props `client`, `id`, `onEdit`, and `onOnline`.*
 
-Calls `useMemo(() => view(client), [client])`, calls `useMemo(() => new Set(client.pending.map((p) => p.op.id)), [client.pending])`, and renders a "To-do" view, composed of `SyncStatus`, `AddTodo`, `TodoList`.
+Memoizes `todos` when [client] changes, memoizes `pendingIds` when [client.pending] changes, and renders a "To-do" view, composed of `SyncStatus`, `AddTodo`, `TodoList`.
 
 *Source: [TodoPage.tsx:15–28](../../../../../../examples/fullstack/src/web/components/TodoPage.tsx#L15-L28)*

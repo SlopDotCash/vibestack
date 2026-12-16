@@ -6,7 +6,7 @@
 
 ### `distDir`
 
-Calls `path.resolve(import.meta.dirname, "dist")`.
+Resolves path from `import.meta.dirname` / `"dist"`.
 
 *Source: [alchemy.run.ts:17](../../../apps/site/alchemy.run.ts#L17)*
 

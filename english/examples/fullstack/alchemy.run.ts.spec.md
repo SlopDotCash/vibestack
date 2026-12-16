@@ -2,15 +2,19 @@
 
 *Source: [examples/fullstack/alchemy.run.ts](../../../examples/fullstack/alchemy.run.ts) · TypeScript · rev `1479c37de382`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`FullstackWorkerEnv`** *(type)* — Workers.InferEnv<ReturnType<typeof makeFullstackWorker>> · [alchemy.run.ts:42](../../../examples/fullstack/alchemy.run.ts#L42)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`FullstackWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof makeFullstackWorker>>` | [alchemy.run.ts:42](../../../examples/fullstack/alchemy.run.ts#L42) |
 
 ## Behavior
 
 ### `webDir`
 
-Calls `path.resolve(import.meta.dirname, "dist/web")`.
+Resolves path from `import.meta.dirname` / `"dist/web"`.
 
 *Source: [alchemy.run.ts:22](../../../examples/fullstack/alchemy.run.ts#L22)*
 
@@ -24,7 +28,7 @@ Delegates to `Workers.Worker("FullstackTodoWorker", { main: "./deploy/worker.ts"
 
 ### `requestJson(url, method, body?)`
 
-*Takes `url` (`string`), `method` (`"GET" | "POST" | "DELETE"`), and optional `body`; returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (text), `method` ("GET", "POST", or "DELETE"), and optional `body`; returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
 Sets the response to `yield* HttpClient.get(url)` when the method is "GET", otherwise whether the method is `"DELETE" ? yield* HttpCl…`, runs `response.json`, and returns `{ status: response.status, data }`.
 
@@ -32,9 +36,9 @@ Sets the response to `yield* HttpClient.get(url)` when the method is "GET", othe
 
 ### `requestText(url)`
 
-*Takes `url` (`string`); returns `{ status: number; text: string; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (text); returns `{ status: number; text: string; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-Runs `HttpClient.get(url)`, then returns `{ status: response.status, text: yield* response.text }`.
+Runs `HttpClient.get(url)`, then returns an object containing `status` and `text`.
 
 *Source: [alchemy.run.ts:56–60](../../../examples/fullstack/alchemy.run.ts#L56-L60)*
 

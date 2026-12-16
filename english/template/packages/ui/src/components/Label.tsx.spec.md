@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/Label.tsx](../../../../../../template/packages/ui/src/components/Label.tsx) · TypeScript · rev `eca583f9de2f`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`LabelProps`** *(type)* — ComponentProps<typeof LabelPrimitive.Root> · [Label.tsx:5](../../../../../../template/packages/ui/src/components/Label.tsx#L5)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`LabelProps`** | type | `ComponentProps<typeof LabelPrimitive.Root>` | [Label.tsx:5](../../../../../../template/packages/ui/src/components/Label.tsx#L5) |
 
 ## Behavior
 

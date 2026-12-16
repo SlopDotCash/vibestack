@@ -8,7 +8,7 @@
 
 Joins class names; a later Tailwind utility replaces an earlier one it conflicts with.
 
-*Takes `inputs` (`ClassValue[]`).*
+*Takes `inputs` (list of `ClassValue`).*
 
 Delegates to `twMerge(clsx(inputs))`.
 

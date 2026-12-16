@@ -6,12 +6,12 @@
 
 ### `cnFor(groups)`
 
-*Takes `groups` (`Record<string, unknown>`); returns `(...inputs: ClassValue[]) => any`.*
+*Takes `groups` (map from text to any value); returns function returning any value.*
 
-- Sets the names to `(group: string) => Object.keys(groups[group] ?? {})`.
+- Helper **`names(group)`** — Lists the keys of `groups[group] ?? {}`.
 - Calls `names("text")`.
 - Calls `names("rounded")`.
-- Calls `names("shadow").filter((name) => !DEFAULT_SHADOWS.has(name))`.
+- Filters `names("shadow")` to items where the default shadows (`DEFAULT_SHADOWS`) does not contain the name.
 - Calls `names("blur")`.
 - Calls `names("animate")`.
 - Calls `names("weight")`.
@@ -28,7 +28,7 @@
 
 Joins class names; a later Tailwind utility replaces an earlier one it conflicts with.
 
-*Returns `(...inputs: ClassValue[]) => any`.*
+*Returns function returning any value.*
 
 Calls `cnFor(tokens)`.
 

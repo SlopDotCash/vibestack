@@ -10,7 +10,7 @@ The address, relative to the page, of a link that greets `name`.
 
 The address, relative to the page, of a link that greets `name`.
 
-*Takes `name` (`string`); returns `string`.*
+*Takes `name` (text); returns text.*
 
 Returns ``?${new URLSearchParams({ name })}``.
 
@@ -20,7 +20,7 @@ Returns ``?${new URLSearchParams({ name })}``.
 
 The name a link carries, or "" where it carries none.
 
-*Takes `search` (`string`); returns `string`.*
+*Takes `search` (text); returns text.*
 
 Returns new URLSearchParams(search).get("name") ?? ".
 

@@ -2,15 +2,117 @@
 
 *Source: [packages/vibestack/src/qa/cli.ts](../../../../../packages/vibestack/src/qa/cli.ts) · TypeScript · rev `4e50b6e14baa`*
 
-## Types & Contracts
+## Overview
 
-- **`QaCliIo`** *(interface)* — `stdout?: (text: string) => void`, `stderr?: (text: string) => void` · [cli.ts:41–44](../../../../../packages/vibestack/src/qa/cli.ts#L41-L44)
-- **`ParsedFlags`** *(interface)* — `json: boolean`, `summary: boolean`, `changed?: boolean`, `all: boolean`, `noCache: boolean`, `base?: string`, `story?: string`, `status?: string`, `evidence?: string`, `note?: string`, `branch?: string`, `positionals: string[]` · [cli.ts:75–88](../../../../../packages/vibestack/src/qa/cli.ts#L75-L88)
-- **`TestRange`** *(type)* — { first: TS.LineAndCharacter; last: TS.LineAndCharacter } · [cli.ts:195](../../../../../packages/vibestack/src/qa/cli.ts#L195)
-- **`ParsedTestBlock`** *(interface)* — `runnerName: string`, `dynamic: boolean`, `source: TestRange`, `start: number`, `end: number` · [cli.ts:197–203](../../../../../packages/vibestack/src/qa/cli.ts#L197-L203)
-- **`SurgicalBlockMatcher`** *(interface)* — `kind: "describe" | "test"`, `fullName: string`, `names?: readonly string[]`, `range?: TestRange` · [cli.ts:205–210](../../../../../packages/vibestack/src/qa/cli.ts#L205-L210)
-- **`SurgicalTestFilter`** *(interface)* — `pattern: string`, `storyBlocks: Map<string, string[]>`, `storyMatchers: Map<string, SurgicalBlockMatcher[]>` · [cli.ts:248–252](../../../../../packages/vibestack/src/qa/cli.ts#L248-L252)
-- **`PlannedBatch`** *(interface)* — `key: string`, `runner: QaRunner`, `prefix: string`, `ownerDir: string`, `configPath?: string`, `subProject?: string`, `files: string[]`, `testNamePattern?: string` · [cli.ts:529–538](../../../../../packages/vibestack/src/qa/cli.ts#L529-L538)
+```mermaid
+flowchart LR
+    parseFlags["parseFlags"]
+    SWITCH_KEYS["SWITCH_KEYS"]
+    VALUE_FLAG_KEYS["VALUE_FLAG_KEYS"]
+    hasBrowserProjectConfig["hasBrowserProjectConfig"]
+    findVitestConfig["findVitestConfig"]
+    resolveSurgicalTestFilter["resolveSurgicalTestFilter"]
+    parseTestBlocks["parseTestBlocks"]
+    planQaBatches["planQaBatches"]
+    hasVitestConfig["hasVitestConfig"]
+    executeQaRun["executeQaRun"]
+    isBrowserTestFile["isBrowserTestFile"]
+    attributeStoryFileOutcome["attributeStoryFileOutcome"]
+    runQaCommand["runQaCommand"]
+    QA_USAGE["QA_USAGE"]
+    qaCommands["qaCommands"]
+    serializePlan["serializePlan"]
+    formatPlanText["formatPlanText"]
+    formatStoryRef["formatStoryRef"]
+    parseFlags --> SWITCH_KEYS
+    parseFlags --> VALUE_FLAG_KEYS
+    hasBrowserProjectConfig --> findVitestConfig
+    resolveSurgicalTestFilter --> parseTestBlocks
+    planQaBatches --> hasVitestConfig
+    planQaBatches --> resolveSurgicalTestFilter
+    executeQaRun --> planQaBatches
+    executeQaRun --> isBrowserTestFile
+    executeQaRun --> attributeStoryFileOutcome
+    runQaCommand --> QA_USAGE
+    runQaCommand --> parseFlags
+    runQaCommand --> qaCommands
+    runQaCommand --> serializePlan
+    runQaCommand --> formatPlanText
+    runQaCommand --> formatStoryRef
+    runQaCommand --> executeQaRun
+```
+
+## Data Shapes & Contracts
+
+### `QaCliIo` *(Data Shape)* · [cli.ts:41–44](../../../../../packages/vibestack/src/qa/cli.ts#L41-L44)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **stdout** | function returning nothing | optional |
+| **stderr** | function returning nothing | optional |
+
+### `ParsedFlags` *(Data Shape)* · [cli.ts:75–88](../../../../../packages/vibestack/src/qa/cli.ts#L75-L88)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **json** | yes/no flag | required |
+| **summary** | yes/no flag | required |
+| **changed** | yes/no flag | optional |
+| **all** | yes/no flag | required |
+| **noCache** | yes/no flag | required |
+| **base** | text | optional |
+| **story** | text | optional |
+| **status** | text | optional |
+| **evidence** | text | optional |
+| **note** | text | optional |
+| **branch** | text | optional |
+| **positionals** | list of text | required |
+
+### `ParsedTestBlock` *(Data Shape)* · [cli.ts:197–203](../../../../../packages/vibestack/src/qa/cli.ts#L197-L203)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **runnerName** | text | required |
+| **dynamic** | yes/no flag | required |
+| **source** | `TestRange` | required |
+| **start** | number | required |
+| **end** | number | required |
+
+### `SurgicalBlockMatcher` *(Data Shape)* · [cli.ts:205–210](../../../../../packages/vibestack/src/qa/cli.ts#L205-L210)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **kind** | "describe" or "test" | required |
+| **fullName** | text | required |
+| **names** | list of text | optional |
+| **range** | `TestRange` | optional |
+
+### `SurgicalTestFilter` *(Data Shape)* · [cli.ts:248–252](../../../../../packages/vibestack/src/qa/cli.ts#L248-L252)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **pattern** | text | required |
+| **storyBlocks** | map from text to list of text | required |
+| **storyMatchers** | map from text to list of `SurgicalBlockMatcher` | required |
+
+### `PlannedBatch` *(Data Shape)* · [cli.ts:529–538](../../../../../packages/vibestack/src/qa/cli.ts#L529-L538)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **key** | text | required |
+| **runner** | `QaRunner` | required |
+| **prefix** | text | required |
+| **ownerDir** | text | required |
+| **configPath** | text | optional |
+| **subProject** | text | optional |
+| **files** | list of text | required |
+| **testNamePattern** | text | optional |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TestRange`** | type | `{ first: TS.LineAndCharacter; last: TS.LineAndCharacter }` | [cli.ts:195](../../../../../packages/vibestack/src/qa/cli.ts#L195) |
 
 ## Behavior
 
@@ -18,17 +120,53 @@
 
 *Returns `"usage: vibestack qa <command> [options]\n\nStory-driven cached QA engine keyed to spec/**/*.md stories.\n\n trace [--story <query>] [--branch <name>] [--json]\n Trace prototype a…`.*
 
-Sets the qa usage (`QA_USAGE`) to whether ``usage: vibestack qa <command> [options] Story-driven cached QA engine keyed to spe…`.
+Sets the qa usage (`QA_USAGE`) to ``usage: vibestack qa <command> [options] Story-driven cached QA engine keyed to spe…`.
 
 *Source: [cli.ts:46–73](../../../../../packages/vibestack/src/qa/cli.ts#L46-L73)*
 
+### `VALUE_FLAG_KEYS`
+
+| Key | Value |
+| :--- | :--- |
+| `--base` | "base" |
+| `--story` | "story" |
+| `--status` | "status" |
+| `--evidence` | "evidence" |
+| `--note` | "note" |
+| `--branch` | "branch" |
+
+*Source: [cli.ts:90–97](../../../../../packages/vibestack/src/qa/cli.ts#L90-L97)*
+
+### `SWITCH_KEYS`
+
+| Key | Value |
+| :--- | :--- |
+| `--json` | "json" |
+| `--summary` | "summary" |
+| `--changed` | "changed" |
+| `--all` | "all" |
+| `--no-cache` | "noCache" |
+
+*Source: [cli.ts:99–105](../../../../../packages/vibestack/src/qa/cli.ts#L99-L105)*
+
 ### `parseFlags(args)`
 
-*Takes `args` (`readonly string[]`); returns `ParsedFlags`.*
+*Takes `args` (list of text); returns `ParsedFlags`.*
 
-- Sets the out to `{ json: false, summary: false, all: false, noCache: false, positionals: [] }`.
+```mermaid
+flowchart TD
+    s1(["parseFlags"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For let i = 0; i args.length; i++"]
+    s2 --> s3
+    s4(["Return out"])
+    s3 --> s4
+```
+
+- Sets the out to an object containing `json`, `summary`, `all`, `noCache`, and `positionals`.
 - For let i = 0; i < args.length; i++:
-  - Sets the argument to the entry for the i in args.
+  - Sets the argument to the entry for `i` in args.
   - When the argument is "--":
     - Appends `...args.slice(i + 1)` to the out's positionals.
     - Exits the loop.
@@ -57,7 +195,7 @@ Sets the qa usage (`QA_USAGE`) to whether ``usage: vibestack qa <command> [optio
 
 ### `isBrowserTestFile(file)`
 
-*Takes `file` (`string`); returns `boolean`.*
+*Takes `file` (text); returns yes/no flag.*
 
 Delegates to `BROWSER_TEST_FILE_RE.test(file)`.
 
@@ -65,10 +203,10 @@ Delegates to `BROWSER_TEST_FILE_RE.test(file)`.
 
 ### `findVitestConfig(dir)`
 
-*Takes `dir` (`string`); returns `string | undefined`.*
+*Takes `dir` (text); returns optional text.*
 
 - Walks through each name in the vitest config names (`VITEST_CONFIG_NAMES`):
-  - Calls `path.join(dir, name)`.
+  - Builds a temporary path alongside the destination.
   - Returns the candidate if `fs.existsSync(candidate)`.
 - Returns nothing (`undefined`).
 
@@ -76,17 +214,30 @@ Delegates to `BROWSER_TEST_FILE_RE.test(file)`.
 
 ### `findSubdirVitestConfig(absFile, ownerDir)`
 
-*Takes `absFile` (`string`) and `ownerDir` (`string`); returns `string | undefined`.*
+*Takes `absFile` (text) and `ownerDir` (text); returns optional text.*
 
-- Calls `path.resolve(ownerDir)`.
-- Calls `path.dirname(path.resolve(absFile))`.
+```mermaid
+flowchart TD
+    s1(["findSubdirVitestConfig"])
+    s2["Resolves path from ownerDir"]
+    s1 --> s2
+    s3["Gets the parent directory of path.resolve(abs…"]
+    s2 --> s3
+    s4["For dir !== resolvedOwner"]
+    s3 --> s4
+    s5(["Return undefined"])
+    s4 --> s5
+```
+
+- Resolves path from `ownerDir`.
+- Gets the parent directory of `path.resolve(absFile)`.
 - While the directory is not the resolved owner:
-  - Calls `path.relative(resolvedOwner, dir)`.
-  - Returns nothing (`undefined`) if the direction is missing or the direction starts with ".." or `path.isAbsolute(rel)`.
+  - Computes relative path from `resolvedOwner` to `dir`.
+  - Returns nothing (`undefined`) if the direction is missing or the direction starts with ".." or the direction is absolute.
   - Walks through each name in the subdir vitest config names (`SUBDIR_VITEST_CONFIG_NAMES`):
-    - Calls `path.join(dir, name)`.
+    - Builds a temporary path alongside the destination.
     - Returns the candidate if `fs.existsSync(candidate)`.
-  - Calls `path.dirname(dir)`.
+  - Gets the parent directory of `dir`.
   - Returns nothing (`undefined`) if the parent is the directory.
   - Updates the directory to the parent.
 - Returns nothing (`undefined`).
@@ -95,7 +246,7 @@ Delegates to `BROWSER_TEST_FILE_RE.test(file)`.
 
 ### `hasVitestConfig(dir)`
 
-*Takes `dir` (`string`); returns `boolean`.*
+*Takes `dir` (text); returns yes/no flag.*
 
 Returns whether `findVitestConfig(dir)` is not undefined.
 
@@ -103,12 +254,12 @@ Returns whether `findVitestConfig(dir)` is not undefined.
 
 ### `hasBrowserProjectConfig(dir)`
 
-*Takes `dir` (`string`); returns `boolean`.*
+*Takes `dir` (text); returns yes/no flag.*
 
 - Calls `findVitestConfig(dir)`.
 - Returns false if the config is missing.
 - Tries the following:
-  - Calls `fs.readFileSync(cfg, "utf8")`.
+  - Reads file `cfg`.
   - Returns whether `text.includes("vibestack/testing/vitest")` or `/\bname\s*:\s*["']browser["']/.test(text) ||…`.
   On failure:
     - Returns false.
@@ -117,7 +268,28 @@ Returns whether `findVitestConfig(dir)` is not undefined.
 
 ### `parseTestBlocks(filePath, text, tokens, registrations, statements)`
 
-*Accepts props `filePath` (`string`), `text` (`string`), `tokens`, `registrations`, and `statements`; returns `{ blocks: ParsedTestBlock[]; hasDynamicBlock: boolean; }`.*
+*Accepts props `filePath` (text), `text` (text), `tokens`, `registrations`, and `statements`; returns `{ blocks: ParsedTestBlock[]; hasDynamicBlock: boolean; }`.*
+
+```mermaid
+flowchart TD
+    s1(["parseTestBlocks"])
+    s2["tsApi()"]
+    s1 --> s2
+    s3["ts.createSourceFile(filePath, text, ts.Script…"]
+    s2 --> s3
+    s4["Set blocks"]
+    s3 --> s4
+    s5["Set suites"]
+    s4 --> s5
+    s6["ts.createScanner(ts.ScriptTarget.Latest, true)"]
+    s5 --> s6
+    s7["Set statement"]
+    s6 --> s7
+    s8["For each { from, open, to, suite } in registr…"]
+    s7 --> s8
+    s9(["Return { blocks, hasDynamicBlock: blocks.s…"])
+    s8 --> s9
+```
 
 - Calls `tsApi()`.
 - Calls `ts.createSourceFile(filePath, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TS)`.
@@ -125,7 +297,7 @@ Returns whether `findVitestConfig(dir)` is not undefined.
 - Sets the suites to an empty list.
 - Calls `ts.createScanner(ts.ScriptTarget.Latest, true)`.
 - Sets the statement to 0.
-- For each `{ from, open, to, suite }` in `registrations`:
+- Walks through each item in the registrations:
   - While the statement is below the statements' length and `statements[statement].to` is below `…`:
     - Increments the statement.
   - Sets the enclosing to the entry for the statement in statements.
@@ -144,7 +316,7 @@ Returns whether `findVitestConfig(dir)` is not undefined.
   - Sets the title to whether the literal exists and `!scanner.isUnterminated()` and `[",", ")"].includes(tokens[open + 2]?.text)…`.
   - Sets the names to `[...parent?.names ?? [], title ?? "test at line " + (first.line + 1)]`.
   - Sets the dynamic to whether `Boolean(parent?.dynamic)` or the title is missing or `tokens.slice(from, open).some((t…`.
-  - Sets the block to `{ kind: suite ? "describe" : "test", names, fullName: names.join(" "), runnerName: …`.
+  - Sets the block to an object containing `names` and `runnerName`.
   - Appends the block to the blocks.
   - If the suite exists, appends the block to the suites.
 - Returns `{ blocks, hasDynamicBlock: blocks.some((block) => block.dynamic) }`.
@@ -153,7 +325,7 @@ Returns whether `findVitestConfig(dir)` is not undefined.
 
 ### `formatSurgicalAnchor(block)`
 
-*Takes `block` (`ParsedTestBlock`); returns `string`.*
+*Takes `block` (`ParsedTestBlock`); returns text.*
 
 Returns ^" + escapeRegex(block.runnerName) + (block.kind === "describe" ? " > " : "$").
 
@@ -161,7 +333,28 @@ Returns ^" + escapeRegex(block.runnerName) + (block.kind === "describe" ? " > " 
 
 ### `matchesSurgicalBlock(assertion, block)`
 
-*Takes `assertion` (`QaAssertionResult`) and `block` (`SurgicalBlockMatcher`); returns `boolean`.*
+*Takes `assertion` (`QaAssertionResult`) and `block` (`SurgicalBlockMatcher`); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["matchesSurgicalBlock"])
+    s2{"block.range?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4{"block.names and assertion.ancestorTitles?"}
+    s2 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6["Trims whitespace from assertion.fullName"]
+    s4 --> s6
+    s7{"the block is a test?"}
+    s6 --> s7
+    s8["Return name === block.fullName"]
+    s7 -- "Yes" --> s8
+    s9(["Return name === block.fullName // (name.st…"])
+    s7 --> s9
+```
 
 - When `block.range`:
   - Returns false if the assertion's location is missing.
@@ -173,7 +366,7 @@ Returns ^" + escapeRegex(block.runnerName) + (block.kind === "describe" ? " > " 
   - Sets the names to `[...assertion.ancestorTitles, assertion.title]`.
   - Sets the right length to whether the names' length is the block's names length when the block is a test, otherwise whether the names' length exceeds `block.…`.
   - Returns `rightLength && block.names.every((name, i) => names[i] === name)`.
-- Calls `assertion.fullName.trim()`.
+- Trims whitespace from `assertion.fullName`.
 - Returns whether the name is the block's full name when the block is a test, otherwise returns whether the name is the block's full name or `(name.startsWith(block.fullName) && /^\s/.test(name.slice(bloc…`.
 
 *Source: [cli.ts:258–277](../../../../../packages/vibestack/src/qa/cli.ts#L258-L277)*
@@ -182,7 +375,7 @@ Returns ^" + escapeRegex(block.runnerName) + (block.kind === "describe" ? " > " 
 
 Resolve a surgical Vitest `-t` filter for `absTestFile` when every selected story's citations map cleanly to concrete `describe`/`it`/`test` blocks and at least one unselected block exists in the file. Returns `undefined` to safely run the whole file.
 
-*Takes `absTestFile` (`string`), `selectedStories` (`readonly QaStory[]`), optional `specDir` (`string`), and optional `forAttribution` (`boolean`); returns `SurgicalTestFilter | undefined`.*
+*Takes `absTestFile` (text), `selectedStories` (list of `QaStory`), optional `specDir` (text), and optional `forAttribution` (yes/no flag); returns optional `SurgicalTestFilter`.*
 
 - Returns nothing (`undefined`) if the selected stories is empty or `!fs.existsSync(absTestFile)`.
 - Sets the text to nothing (`undefined`).
@@ -195,23 +388,28 @@ Resolve a surgical Vitest `-t` filter for `absTestFile` when every selected stor
 - Returns nothing (`undefined`) if the whole file exists and the for attribution is missing.
 - Calls `fileCitationSpans(absTestFile, text, specDir, script)`.
 - Returns nothing (`undefined`) if the citations' length is missing.
-- Sets the story IDs by target to whether `new Map<string, string[]>()`.
-- Sets the add target to `(targetKey: string, storyId: string) => { const list = storyIdsByTarget.get(targetK…`.
+- Sets the story IDs by target to `new Map<string, string[]>()`.
+- Helper **`addTarget(targetKey, storyId)`:**
+  - Looks up the target key in the story IDs by target.
+  - When the list exists:
+    - Appends the story ID to the list.
+  - Otherwise:
+    - Saves the target key in the story IDs by target.
 - Walks through each story in the selected stories:
   - Walks through each title in its citation headings:
     - Calls `addTarget(`${story.spec}\0${title}`, story.id)`.
-- Sets the story blocks to whether `new Map<string, Set<string>>()`.
-- Sets the story matchers to whether `new Map<string, Map<string, SurgicalBlockMatcher>>()`.
+- Sets the story blocks to `new Map<string, Set<string>>()`.
+- Sets the story matchers to `new Map<string, Map<string, SurgicalBlockMatcher>>()`.
 - Walks through each story in the selected stories:
   - Saves its ID in the story blocks.
   - Saves its ID in the story matchers.
-- Sets the selected blocks to whether `new Set<ParsedTestBlock>()`.
-- Sets the seen names to whether `new Set<string>()`.
-- Sets the duplicate names to whether `new Set<string>()`.
+- Sets the selected blocks to `new Set<ParsedTestBlock>()`.
+- Sets the seen names to `new Set<string>()`.
+- Sets the duplicate names to `new Set<string>()`.
 - Walks through each block in the blocks:
   - If the seen names already contains its runner name, adds its runner name to the duplicate names.
   - Adds its runner name to the seen names.
-- For each `{ citation: row, start, end }` in `citations`:
+- Walks through each item in the citations:
   - Calls `storyIdsByTarget.get(citationKey(row))`.
   - When `matchedStoryIds?.length`:
     - Calls `blocks.findLast((block) => block.start <= start && end <= block.end)`.
@@ -226,8 +424,12 @@ Resolve a surgical Vitest `-t` filter for `absTestFile` when every selected stor
       - Calls `storyBlocks.get(storyId)!.add(targetBlock.fullName)`.
       - Saves `String(targetBlock.start)` in `storyMatchers.get(storyId)!`.
 - If `[...storyBlocks.values()].some((set) => set.size === 0)`, updates the whole file to true.
-- Sets the is covered by selected to `(candidate: ParsedTestBlock): boolean => { for (const sel of selectedBlocks) { if (…`.
-- Calls `blocks.some((b) => !isCoveredBySelected(b))`.
+- Helper **`isCoveredBySelected(candidate)`:**
+  - Walks through each sel in the selected blocks:
+    - Returns true if the sel is the candidate.
+    - Returns true if its start is at most the candidate's start and the candidate's end is at most its end.
+  - Returns false.
+- Checks whether any item in the blocks satisfies `b` is not covered by selected.
 - Returns nothing (`undefined`) if the whole file exists or the has unselected block is missing and the for attribution is missing.
 - Returns nothing (`undefined`) if the selected blocks' size is 0.
 - Sets the pattern to "" when the whole file exists or the has unselected block is missing, otherwise `[...new Set([...selectedBlocks].map(formatS…`.
@@ -239,21 +441,46 @@ Resolve a surgical Vitest `-t` filter for `absTestFile` when every selected stor
 
 *Takes `entry` (`QaPlanEntry`); returns `{ receipt?: QaReceipt | undefined; id: string; slug: string; spec: string; title: string; line: number; coverage: StoryCoverage; status: QaStoryPlanStatus; selected: boolean; fing…`.*
 
-Returns `{ id: entry.story.id, slug: entry.story.slug, spec: entry.story.spec, title: entry.story.…`.
+Returns an object containing `id`, `slug`, `spec`, and `title`.
 
 *Source: [cli.ts:380–404](../../../../../packages/vibestack/src/qa/cli.ts#L380-L404)*
 
 ### `serializePlan(plan, compact?)`
 
-*Takes `plan` (`QaPlan`) and optional `compact` (`boolean`); returns `{ selectedStoryIds: string[]; summary: { total: number; cached: number; stale: number; failed: number; new: number; uncovered: number; selected: number; }; selectedTestFiles: stri…`.*
+*Takes `plan` (`QaPlan`) and optional `compact` (yes/no flag); returns `{ selectedStoryIds: string[]; summary: { total: number; cached: number; stale: number; failed: number; new: number; uncovered: number; selected: number; }; selectedTestFiles: stri…`.*
 
-Sets the base to `{ root: plan.root, branch: plan.branch, defaultBranch: plan.defaultBranch, changedF…`, then returns `{ ...base, selectedStoryIds: plan.selectedStories.map((entry) => entry.story.id), }` when the compact exists, otherwise returns `{ ...base, stories: plan.stories.map(summarizeStoryForJson), }`.
+Sets the base to an object containing `root`, `branch`, and `defaultBranch`, then returns `{ ...base, selectedStoryIds: plan.selectedStories.map((entry) => entry.story.id), }` when the compact exists, otherwise returns `{ ...base, stories: plan.stories.map(summarizeStoryForJson), }`.
 
 *Source: [cli.ts:406–427](../../../../../packages/vibestack/src/qa/cli.ts#L406-L427)*
 
 ### `formatPlanText(plan, title, compact?)`
 
-*Takes `plan` (`QaPlan`), `title` (`string`), and optional `compact` (`boolean`); returns `string`.*
+*Takes `plan` (`QaPlan`), `title` (text), and optional `compact` (yes/no flag); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["formatPlanText"])
+    s2["Set { summary }"]
+    s1 --> s2
+    s3["Set lines"]
+    s2 --> s3
+    s4{"the compact is missing?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6{"plan.selectedTestFiles.length?"}
+    s4 --> s6
+    s7["Appends selected tests (${plan.selectedTest…"]
+    s6 -- "Yes" --> s7
+    s8{"plan.unmappedChangedFiles.length?"}
+    s6 --> s8
+    s9["Appends unmapped changed files (${plan.unma…"]
+    s8 -- "Yes" --> s9
+    s10["For each warning in plan.warnings"]
+    s8 --> s10
+    s11(["Return ${lines.join(\n)}\n"])
+    s10 --> s11
+```
 
 - Sets `{ summary }` to the plan.
 - Sets the lines to `[ `${title} (branch: ${plan.branch})`, ` stories: ${summary.total} total | ${summar…`.
@@ -273,13 +500,32 @@ Sets the base to `{ root: plan.root, branch: plan.branch, defaultBranch: plan.de
 
 *Takes `story` (`QaStory`); returns `{ id: string; slug: string; spec: string; title: string; line: number; coverage: StoryCoverage; }`.*
 
-Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title, line: story.line,…`.
+Returns an object containing `id`, `slug`, `spec`, `title`, and `line`.
 
 *Source: [cli.ts:453–462](../../../../../packages/vibestack/src/qa/cli.ts#L453-L462)*
 
 ### `attributeStoryFileOutcome(planRoot, specDir, storyId, testFile, batch, fileRes, surgicalFilters, storiesByTestFile, polyglotStoryTestsCache)`
 
-*Takes `planRoot` (`string`), `specDir` (`string`), `storyId` (`string`), `testFile` (`string`), `batch` (`QaBatchOutcome | undefined`), `fileRes` (`QaFileOutcome`), `surgicalFilters` (`ReadonlyMap<string, SurgicalTestFilter>`), `storiesByTestFile` (`ReadonlyMap<string, QaStory[]>`), and `polyglotStoryTestsCache` (`Map<string, Map<string, string[]> | undefined>`); returns `{ passed: boolean; durationMs: number; messages: string[]; }`.*
+*Takes `planRoot` (text), `specDir` (text), `storyId` (text), `testFile` (text), `batch` (optional `QaBatchOutcome`), `fileRes` (`QaFileOutcome`), `surgicalFilters` (`ReadonlyMap<string, SurgicalTestFilter>`), `storiesByTestFile` (`ReadonlyMap<string, QaStory[]>`), and `polyglotStoryTestsCache` (map from text to optional map from text to list of text); returns `{ passed: boolean; durationMs: number; messages: string[]; }`.*
+
+```mermaid
+flowchart TD
+    s1(["attributeStoryFileOutcome"])
+    s2["surgicalFilters.get(testFile)?.storyMatchers.…"]
+    s1 --> s2
+    s3["Set mapped polyglot tests"]
+    s2 --> s3
+    s4{"!mappedMatchers?.length and the batch exist…?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6{"mappedMatchers?.length or mappedPolyglotTes…?"}
+    s4 --> s6
+    s7["Filters fileRes.assertions ((assertion) = m…"]
+    s6 -- "Yes" --> s7
+    s8(["Return { passed: fileRes.passed, durationM…"])
+    s6 --> s8
+```
 
 - Calls `surgicalFilters.get(testFile)?.storyMatchers.get(storyId)`.
 - Sets the mapped polyglot tests to nothing (`undefined`).
@@ -287,30 +533,49 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
   - If the polyglot story tests cache does not contain the test file, saves the test file in the polyglot story tests cache.
   - Updates the mapped polyglot tests to `polyglotStoryTestsCache.get(testFile)?.get(storyId)`.
 - When `mappedMatchers?.length` or `mappedPolyglotTests?.length`:
-  - Calls `fileRes.assertions.filter((assertion) => mappedMatchers?.length ? mappedMatchers.some((…`.
-  - Calls `relevant.filter((assertion) => assertion.status !== "skipped")`.
-  - Calls `mappedMatchers?.filter((matcher) => !matchedAssertions.some((a) => matchesSurgicalBlock…`.
-  - Calls `mappedPolyglotTests?.filter((name) => !matchedAssertions.some((a) => matchAssertionToTe…`.
+  - Filters the file response's assertions to items where `mappedMatchers?.length ? mappedMatchers.some…`.
+  - Filters the relevant to items where its status is not "skipped".
+  - Filters the mapped matchers to items where `!matchedAssertions.some((a) => matchesSurgical…`.
+  - Filters the mapped polyglot tests to items where `!matchedAssertions.some((a) => matchAssertionToTe…`.
   - When the matched assertions is empty or `missing?.length` or `missingNames?.length`:
     - Sets the expected to `missing?.map((matcher) => matcher.fullName) ?? missingNames ?? []`.
-    - Returns `{ passed: false, durationMs: 0, messages: [ ...fileRes.messages, `no non-skipped assertio…`.
+    - Returns an object containing `passed`, `durationMs`, and `messages`.
   - Calls `Math.round(matchedAssertions.reduce((sum, assertion) => sum + assertion.durationMs, 0))`.
-  - Calls `relevant.filter((assertion) => assertion.status !== "passed")`.
-  - Calls `failures.map((assertion) => { if (assertion.status === "skipped") return "skipped linke…`.
+  - Filters the relevant to items where its status is not "passed".
+  - Transforms each item of the failures.
   - If the file response's passed is missing and `!fileRes.assertions.some((assertion) => assertion.status === "failed")`, appends `...(fileRes.messages.length ? fileRes.messages : [`test fil…` to the messages.
-  - Returns whether `{ passed: messages.length` is `0, durationMs, messages }`.
-- Returns `{ passed: fileRes.passed, durationMs: fileRes.durationMs, messages: fileRes.passed ? [] :…`.
+  - Returns an object containing `passed` and `durationMs`.
+- Returns an object containing `passed`, `durationMs`, and `messages`.
 
 *Source: [cli.ts:464–527](../../../../../packages/vibestack/src/qa/cli.ts#L464-L527)*
 
 ### `planQaBatches(root, specDir, testFiles, storiesByTestFile)`
 
-*Takes `root` (`string`), `specDir` (`string`), `testFiles` (`readonly string[]`), and `storiesByTestFile` (`ReadonlyMap<string, readonly QaStory[]>`); returns `{ plannedBatches: PlannedBatch[]; surgicalFilters: Map<string, SurgicalTestFilter>; }`.*
+*Takes `root` (text), `specDir` (text), `testFiles` (list of text), and `storiesByTestFile` (`ReadonlyMap<string, readonly QaStory[]>`); returns `{ plannedBatches: PlannedBatch[]; surgicalFilters: Map<string, SurgicalTestFilter>; }`.*
+
+```mermaid
+flowchart TD
+    s1(["planQaBatches"])
+    s2["discoverCodeDirs(root)"]
+    s1 --> s2
+    s3["hasVitestConfig(root)"]
+    s2 --> s3
+    s4["Set surgical filters"]
+    s3 --> s4
+    s5["Set grouped batches"]
+    s4 --> s5
+    s6["Set single file batches"]
+    s5 --> s6
+    s7["For each file in testFiles"]
+    s6 --> s7
+    s8(["Return { plannedBatches: [ ...[...groupedB…"])
+    s7 --> s8
+```
 
 - Calls `discoverCodeDirs(root)`.
 - Calls `hasVitestConfig(root)`.
-- Sets the surgical filters to whether `new Map<string, SurgicalTestFilter>()`.
-- Sets the grouped batches to whether `new Map<string, PlannedBatch>()`.
+- Sets the surgical filters to `new Map<string, SurgicalTestFilter>()`.
+- Sets the grouped batches to `new Map<string, PlannedBatch>()`.
 - Sets the single file batches to an empty list.
 - Walks through each file in the test files:
   - Calls `longestCodeDirPrefix(file, dirs)`.
@@ -319,19 +584,19 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
   - Sets the gradle to `gradleTarget(root, file)` when the runner's ID is "gradle", otherwise nothing (`undefined`).
   - Sets the prefix to `path.relative(root, gradle.moduleDir).split(path.sep).join("/")` when the gradle exists, otherwise the raw prefix.
   - When the runner's ID is "vitest" and the prefix exists:
-    - Calls `path.join(root, prefix)`.
-    - If `!hasVitestConfig(candidateDir)` and the root has vitest config exists, updates the prefix to "".
-  - Sets the owner directory to `gradle?.dir ?? (prefix ? path.join(root, prefix) : root)`.
+    - Builds a temporary path alongside the destination.
+    - If the candidate directory does not have vitest config and the root has vitest config exists, updates the prefix to "".
+  - Sets the owner directory to `gradle?.dir` (falling back to `(prefix ? path.join(root, prefix) : root)`).
   - Sets the config path to `findSubdirVitestConfig(path.join(root, file), ownerDir)` when the runner's ID is "vitest", otherwise `…`.
   - Sets the vitest config directory to `path.dirname(configPath)` when the config path exists, otherwise the owner directory.
-  - Sets the sub project to whether the runner's ID is "vitest" and `isBrowserTestFile(file)` and `hasBrowserProjectConfig(vitest…`.
+  - Sets the sub project to whether the runner's ID is "vitest" and the file is a browser test file and `hasBrowserProjectConfig(vitest…`.
   - Sets the vitest project to "browser" when the sub project is "browser", otherwise nothing (`undefined`).
   - When the runner's ID is "vitest":
-    - Sets the stories in file to `storiesByTestFile.get(file) ?? []`.
+    - Sets the stories in file to `storiesByTestFile.get(file)` (falling back to an empty list).
     - Calls `resolveSurgicalTestFilter(path.join(root, file), storiesInFile, specDir, true)` (Resolve a surgical Vitest `-t` filter for `absTestFile` when every selected story's citations map cleanly to concrete `describe`/`it`/`test` blocks and at least one unselected block exists in the file. Returns `undefined` to safely run the whole file.).
     - If the surgical exists, saves the file in the surgical filters.
     - When `surgical?.pattern`:
-      - Appends `{ key: `single:${runner.id}:${prefix}:${configPath ?? ""}:$…` to the single file batches.
+      - Appends an object containing `key` and `prefix` to the single file batches.
       - Skips to the next iteration.
   - Sets the device to whether the runner's ID is "gradle" and `/(?:^|\/)src\/androidTest\//.test(file)`.
   - Sets the group key to ``${runner.id}\0${ownerDir}\0${gradle?.task ?? ""}\0${configPath ?? ""}\0${device ? …`.
@@ -346,26 +611,26 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
 
 ### `qaCommands(cwd, root, flags, tracing?)`
 
-*Takes `cwd` (`string`), `root` (`string`), `flags` (`ParsedFlags`), and optional `tracing` (`boolean`); returns `{ run: string; trace: string; check: string; }`.*
+*Takes `cwd` (text), `root` (text), `flags` (`ParsedFlags`), and optional `tracing` (yes/no flag); returns `{ run: string; trace: string; check: string; }`.*
 
 - Sets the target to  " + shellQuote(root) when `flags.positionals.length`, otherwise "".
 - Sets the command to "pnpm exec vibestack" when the target exists and `localBin("vibestack", path.resolve(cwd))`, otherwise `fs.exi…`.
-- Calls `flags.branch?.trim()`.
+- Trims whitespace from `flags.branch`.
 - Sets the options to `target + (branch ? " --branch=" + shellQuote(branch) : "")`.
 - Sets the story to  --story=" + shellQuote(flags.story) when `flags.story`, otherwise "".
 - Sets the changed to " --changed" when `flags.changed` or the flags' all is missing and the tracing exists or the flags' story is missing, otherwise "".
 - Sets the selection to `(flags.all ? " --all" : "") + changed + options + story + (flags.base ? " --base=" …`.
-- Returns `{ run: command + " qa run" + selection, trace: command + " qa trace" + options, check: co…`.
+- Returns an object containing `run`, `trace`, and `check`.
 
 *Source: [cli.ts:621–633](../../../../../packages/vibestack/src/qa/cli.ts#L621-L633)*
 
 ### `executeQaRun(targetRoot, flags, cmd, out, err, retry?)`
 
-*Takes `targetRoot` (`string`), `flags` (`ParsedFlags`), `cmd` (`ReturnType<typeof qaCommands>`), `out` (`(text: string) => void`), `err` (`(text: string) => void`), and optional `retry` (`{ plan: QaPlan; started: number }`); asynchronously returns `Promise<number>`.*
+*Takes `targetRoot` (text), `flags` (`ParsedFlags`), `cmd` (`ReturnType<typeof qaCommands>`), `out` (function returning nothing), `err` (function returning nothing), and optional `retry` (`{ plan: QaPlan; started: number }`); asynchronously returns number.*
 
-- Sets the started to `retry?.started ?? performance.now()`.
-- Sets the plan to `retry?.plan ?? planQa(targetRoot, { changed: flags.changed, base: flags.base, story…`.
-- Calls `plan.stories.filter((entry) => !entry.story.testFiles.length && (entry.story.srcFiles.l…`.
+- Sets the started to `retry?.started` (falling back to `performance.now()`).
+- Sets the plan to `retry?.plan` (falling back to `planQa(targetRoot, { changed: flags.changed, base: flags.base, story…`).
+- Filters the plan's stories to items where its story test files length is missing and `(entry.story.sr…`.
 - Sets the missing to whether `untested.length` or `(flags.story && (!plan.stories.length || plan.stories.some((e) =…`.
 - Sets the test files to the plan's selected test files.
 - When the missing exists and the test files' length is missing:
@@ -374,11 +639,11 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
   - Otherwise:
     - Calls `err(missing.error + "\nnext: " + missing.next + "\n")`.
   - Returns 1.
-- Calls `plan.selectedStories.filter((entry) => entry.story.testFiles.length > 0)`.
+- Filters the plan's selected stories to items where its story test files is non-empty.
 - Sets the verify to "Run " + cmd.trace + " and " + cmd.check + " to verify the model and its shell.".
 - When the test files is empty:
   - Calls `Math.round(performance.now() - started)`.
-  - Sets the payload to `{ ok: true, next: verify, skipped: true, durationMs, ranTestFiles: [] as string[], …`.
+  - Sets the payload to an object containing `ok`, `next`, `skipped`, and `durationMs`.
   - When `flags.json`:
     - Calls `out(`${JSON.stringify(payload, null, 2)}\n`)`.
   - Otherwise:
@@ -388,7 +653,7 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
     - Calls `out("next: " + verify + "\n")`.
   - Returns 0.
 - Sets the spec directory to `loadConfig(plan.root).spec.dir`.
-- Sets the stories by test file to whether `new Map<string, QaStory[]>()`.
+- Sets the stories by test file to `new Map<string, QaStory[]>()`.
 - Walks through each entry in the runnable stories:
   - Walks through each test file in its story test files:
     - Looks up the test file in the stories by test file.
@@ -397,29 +662,34 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
     - Otherwise:
       - Saves the test file in the stories by test file.
 - Calls `planQaBatches(plan.root, specDir, testFiles, storiesByTestFile)`.
-- Sets the all file results to whether `new Map<string, QaFileOutcome>()`.
-- Sets the batch by file to whether `new Map<string, QaBatchOutcome>()`.
-- Sets the run batch to `async (batch: PlannedBatch) => { const batchStories = new Map<string, readonly QaSt…`.
-- Calls `plannedBatches.filter((batch) => batch.runner.id === "vitest")`.
-- Calls `vitestBatches.filter((batch) => !batch.files.some(isBrowserTestFile))`.
-- Calls `vitestBatches.filter((batch) => batch.files.some(isBrowserTestFile))`.
-- Calls `plannedBatches.filter((batch) => batch.runner.id !== "vitest")`.
-- Calls `Math.min(4, Math.max(1, os.availableParallelism()))`.
-- Calls `Math.min(2, Math.max(1, Math.floor(os.availableParallelism() / 2)))`.
-- Calls `Math.min(4, Math.max(1, os.availableParallelism()))`.
+- Sets the all file results to `new Map<string, QaFileOutcome>()`.
+- Sets the batch by file to `new Map<string, QaBatchOutcome>()`.
+- Helper **`runBatch(batch)`:**
+  - Sets the batch stories to `new Map<string, readonly QaStory[]>()`.
+  - Walks through each file in the batch's files:
+    - Saves the file in the batch stories.
+  - Awaits `batch.runner.runBatch({ root: plan.root, ownerDir: batch.ownerDir, ownerRelPrefix: batc…`.
+  - Returns `batch` and `outcome`.
+- Filters the planned batches to items where its runner ID is "vitest".
+- Filters the vitest batches to items where `!batch.files.some(isBrowserTestFile)`.
+- Filters the vitest batches to items where `batch.files.some(isBrowserTestFile)`.
+- Filters the planned batches to items where its runner ID is not "vitest".
+- Takes the smaller of `4` and `Math.max(1, os.availableParallelism())`.
+- Takes the smaller of `2` and `Math.max(1, Math.floor(os.availableParallelism(…`.
+- Takes the smaller of `4` and `Math.max(1, os.availableParallelism())`.
 - Runs `pool(nodeBatches, runBatch, nodeConcurrency)` and `pool(browserBatches, runBatch, browserConcurrency)` and `pool(polyglotBatches, runBatch, polyglotConcurrency)` concurrently.
-- For each `{ batch, outcome }` in `outcomes.flat()`:
+- Walks through each item in `outcomes.flat()`:
   - Walks through each file in the batch's files:
     - Saves the file in the batch by file.
-  - For each `[file, res]` in `outcome.fileResults`:
+  - Walks through each entry (`file` and `res`) in the outcome's file results:
     - Saves the file in the all file results.
 - Sets the receipt inputs to an empty list.
 - Sets the evidence to an empty list.
-- Sets the polyglot story tests cache to whether `new Map<string, Map<string, string[]> | undefined>()`.
+- Sets the polyglot story tests cache to `new Map<string, Map<string, string[]> | undefined>()`.
 - Sets the failed count to 0.
 - Walks through each entry in the runnable stories:
   - Sets the story messages to an empty list.
-  - Sets the runner remediations to whether `new Set<string>()`.
+  - Sets the runner remediations to `new Set<string>()`.
   - Sets the story passed to true.
   - Sets the story duration milliseconds to 0.
   - Walks through each test file in its story test files:
@@ -460,13 +730,13 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
     - Increments the failed count.
     - Calls `writeEvidenceBundle(plan.root, entry.story.slug, { storyId: entry.story.id, status: "fa…`.
     - Updates the evidence directory to the written's evidence directory.
-    - Appends `{ storyId: entry.story.id, summaryPath: written.summaryPath…` to the evidence.
-  - Appends `{ storyId: entry.story.id, fingerprint: entry.fingerprint, …` to the receipt inputs.
+    - Appends an object containing `storyId` and `summaryPath` to the evidence.
+  - Appends an object containing `storyId` and `fingerprint` to the receipt inputs.
 - Calls `planQa(plan.root, { all: true, branch: plan.branch })`.
 - Sets the current to `new Map(refreshed.stories.map((entry) => [entry.story.id, entry]))`.
 - When the retry is missing and the failed count is missing and `plannedBatches.some((batch) => batch.runner.id === "cargo")`:
-  - Calls `runnableStories.filter((entry) => current.get(entry.story.id)?.fingerprint !== entry.fi…`.
-  - Sets the new locks to whether `new Set<string>()`.
+  - Filters the runnable stories to items where `current.get(entry.story.id)?.fingerprint` is not `ent…`.
+  - Sets the new locks to `new Set<string>()`.
   - Walks through each entry in the changed:
     - Walks through each file in `current.get(entry.story.id)?.trackedFiles ?? []`:
       - If `path.basename(file)` is "Cargo.lock" and `!entry.trackedFiles.includes(file)` and `entry.trackedFiles.includes(path.posix.join(path.posix.dirnam…`, calls `newLocks.add(path.join(plan.root, file))`.
@@ -486,8 +756,8 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
 - Calls `recordQaReceipts(plan.root, receiptInputs)`.
 - Calls `Math.round(performance.now() - started)`.
 - Sets the ok to whether the failed count is 0 and the missing is missing.
-- Sets the next to `missing?.next ?? (ok ? verify : "Inspect the failed stories, repair their links or …`.
-- Sets the payload to `{ ok, next, error: missing?.error, skipped: false, durationMs, ranTestFiles: testFi…`.
+- Sets the next to `missing?.next` (falling back to `(ok ? verify : "Inspect the failed stories, repair their links or …`).
+- Sets the payload to an object containing `ok`, `error`, `skipped`, and `durationMs`.
 - When `flags.json`:
   - Calls `out(`${JSON.stringify(payload, null, 2)}\n`)`.
 - Otherwise:
@@ -509,13 +779,18 @@ Returns `{ id: story.id, slug: story.slug, spec: story.spec, title: story.title,
 
 CLI handler for `vibestack qa <plan|run|record|status|clean>`. Returns the process exit code (0 on success, 1 on failure/invalid usage).
 
-*Takes `args` (`readonly string[]`), optional `root`, and optional `io` (`QaCliIo`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text), optional `root`, and optional `io` (`QaCliIo`); asynchronously returns number.*
 
-- Sets the out to `io.stdout ?? ((text: string) => { process.stdout.write(text); })`.
-- Sets the error to `io.stderr ?? ((text: string) => { process.stderr.write(text); })`.
+- Sets the out to the io's stdout (falling back to `((text: string) => { process.stdout.write(text); })`).
+- Sets the error to the io's stderr (falling back to `((text: string) => { process.stderr.write(text); })`).
 - Sets `[subcommand, ...rest]` to the arguments.
 - Calls `args.includes("--json")`.
-- Sets the fail to `(message: string, next = "check the project path and arguments with `vibestack qa -…`.
+- Helper **`fail(message, next)`:**
+  - When the wants JSON exists:
+    - Calls `out(`${JSON.stringify({ ok: false, error: message, next }, null, 2)}\n`)`.
+  - Otherwise:
+    - Calls `err(`${message}\nnext: ${next}\n`)`.
+  - Returns 1.
 - When the subcommand is missing or the subcommand is "help" or the subcommand is "--help" or the subcommand is "-h":
   - Calls `out(`${QA_USAGE}\n`)`.
   - Returns 0.
@@ -528,7 +803,7 @@ CLI handler for `vibestack qa <plan|run|record|status|clean>`. Returns the proce
   - If `!fs.statSync(targetRoot, { throwIfNoEntry: false })?.isDirectory()`, delegates to `fail("no project directory at " + targetRoot)`.
   - Calls `qaCommands(root, targetRoot, flags, subcommand === "trace")`.
   - Sets `{ run, check, trace }` to the cmd.
-  - Sets the no match to `() => fail("no story matches " + flags.story, "Run `" + trace + "` to list the exac…`.
+  - Helper **`noMatch()`** — Delegates to `fail("no story matches " + flags.story, "Run `" + trace + "` to list the exact headings…`.
   - When the subcommand is "trace":
     - Calls `discoverCodeDirs(targetRoot)`.
     - Calls `readStoryMarkup(targetRoot, dirs)`.
@@ -537,15 +812,18 @@ CLI handler for `vibestack qa <plan|run|record|status|clean>`. Returns the proce
     - Calls `discoverStories(targetRoot, { markup, specs, citations: rows })`.
     - Sets the selected to `findStories(all, flags.story)` when `flags.story`, otherwise the all.
     - If `flags.story` and the selected's length is missing, delegates to `noMatch()`.
-    - Sets the invalid to whether `new Set<string>()`.
+    - Sets the invalid to `new Set<string>()`.
     - Sets the problems to `[...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, tr…`.
     - Calls `createQaFingerprintMemo(specs, targetRoot)`.
     - Updates `memo.codeDirs = dirs`.
     - Calls `qaEvidence(targetRoot, flags.branch?.trim() || undefined)`.
-    - Sets the verification to `(story: QaStory) => { const { fingerprint, unresolvedInput } = computeStoryFingerpr…`.
+    - Helper **`verification(story)`:**
+      - Calls `computeStoryFingerprint(targetRoot, story, { memo })`.
+      - Calls `assess(story, fingerprint, [], unresolvedInput)`.
+      - Returns an object containing `status`, `fingerprint`, `receipt`, `status`, and `branch`.
     - Calls `citationTargets(specs)`.
-    - Calls `selected.map((story) => ({ qa: verification(story), id: story.id, line: story.line, own…`.
-    - Sets the summary to `{ total: stories.length, linked: stories.filter((story) => story.links === "linked"…`.
+    - Transforms each item of the selected.
+    - Sets the summary to an object containing `total` and `linked`.
     - Sets the next to `problems.length ? "Fix the named links, then rerun " + cmd.trace + " and " + cmd.ch…`.
     - When `flags.json`:
       - Calls `out(JSON.stringify({ ok: !problems.length, problems, summary, stories, next }, null, 2)…`.
@@ -580,7 +858,7 @@ CLI handler for `vibestack qa <plan|run|record|status|clean>`. Returns the proce
     - Sets the covered to `plan.stories.filter((e) => e.story.coverage === "covered").length`.
     - Sets the uncovered to the plan's stories length minus the covered.
     - Sets the next to "Run `" + trace + "` and inspect the uncovered stories." when the uncovered exists, otherwise Run `" + ru….
-    - Sets the payload to `{ ok: true, next, coverage: { covered, uncovered, total: plan.stories.length }, ...…`.
+    - Sets the payload to an object containing `ok`, `next`, `covered`, and `total`.
     - When `flags.json`:
       - Calls `out(`${JSON.stringify(payload, null, 2)}\n`)`.
     - Otherwise:

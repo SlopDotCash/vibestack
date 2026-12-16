@@ -6,8 +6,9 @@
 
 ### `meta`
 
-*Returns `ComponentMeta<ProgressProps>`.*
-
-Sets the metadata to `{ args: { value: 60, "aria-label": "Upload" }, examples: { Empty: { value: 0 }, Don…`.
+| Key | Value |
+| :--- | :--- |
+| `args` | { value: 60, "aria-label": "Upload" } |
+| `examples` | { Empty: { value: 0 }, Done: { value: 100 }, Unknown: { value: null… |
 
 *Source: [Progress.meta.tsx:4–7](../../../../../../template/packages/ui/src/components/Progress.meta.tsx#L4-L7)*

@@ -6,7 +6,7 @@
 
 ### `buildPackageNativeSh(coreName, appPascal)`
 
-*Takes `coreName` (`string`) and `appPascal` (`string`); returns `string`.*
+*Takes `coreName` (text) and `appPascal` (text); returns text.*
 
 Returns ``#!/usr/bin/env bash set -euo pipefail MODE="all" DRY_RUN=0 for arg in "$@"; do case "$ar…`.
 
@@ -14,7 +14,7 @@ Returns ``#!/usr/bin/env bash set -euo pipefail MODE="all" DRY_RUN=0 for arg in 
 
 ### `buildUniffiReleaseWorkflow(coreName)`
 
-*Takes `coreName` (`string`); returns `string`.*
+*Takes `coreName` (text); returns text.*
 
 Returns ``name: Release Native Artifacts on: push: tags: ["v*"] workflow_dispatch: jobs: ios-xcfra…`.
 

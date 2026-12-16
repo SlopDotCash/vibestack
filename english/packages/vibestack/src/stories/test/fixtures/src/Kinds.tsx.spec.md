@@ -2,9 +2,21 @@
 
 *Source: [packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx) · TypeScript · rev `c7f37575d71a`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`KindsProps`** *(interface)* — `label: string`, `flag?: boolean`, `count?: number`, `tone?: "info" | "warn" | "bad"`, `onPick?: (id: string) => void`, `icon?: ReactNode`, `box?: { width: number }`, `items?: string[]`, `anything?: unknown` · [Kinds.tsx:3–14](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L3-L14)
+### `KindsProps` *(Data Shape)* · [Kinds.tsx:3–14](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L3-L14)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **label** | text | required |
+| **flag** | yes/no flag | optional |
+| **count** | number | optional |
+| **tone** | "info", "warn", or "bad" | optional |
+| **onPick** | function returning nothing | optional |
+| **icon** | `ReactNode` | optional |
+| **box** | `{ width: number }` | optional |
+| **items** | list of text | optional |
+| **anything** | any value | optional |
 
 ## Behavior
 
@@ -28,7 +40,7 @@ Sets the helper to 1.
 
 ### `notAComponent()`
 
-*Returns `number`.*
+*Returns number.*
 
 Returns 1.
 

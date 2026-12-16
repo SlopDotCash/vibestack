@@ -2,15 +2,23 @@
 
 *Source: [packages/vibestack/src/remote/cli.ts](../../../../../packages/vibestack/src/remote/cli.ts) · TypeScript · rev `b1cdd0e27033`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`Install`** *(interface)* — Where the installed client was copied from, recorded by setup in the install dir. (readonly `source: string`, readonly `checkout: string`, readonly `version: string`) · [cli.ts:139](../../../../../packages/vibestack/src/remote/cli.ts#L139)
+### `Install` *(Data Shape)* · [cli.ts:139](../../../../../packages/vibestack/src/remote/cli.ts#L139)
+
+Where the installed client was copied from, recorded by setup in the install dir.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **source** | text | required, read-only |
+| **checkout** | text | required, read-only |
+| **version** | text | required, read-only |
 
 ## Behavior
 
 ### `dim(text)`
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
 
 Returns `process.stderr.isTTY ? `\u001b[2m${text}\u001b[0m` : text`.
 
@@ -18,7 +26,7 @@ Returns `process.stderr.isTTY ? `\u001b[2m${text}\u001b[0m` : text`.
 
 ### `note(text)`
 
-*Takes `text` (`string`).*
+*Takes `text` (text).*
 
 Calls `process.stderr.write(dim(`[remote] ${text}`) + "\n")`.
 
@@ -26,21 +34,40 @@ Calls `process.stderr.write(dim(`[remote] ${text}`) + "\n")`.
 
 ### `probePnpmInLoginShell()`
 
-*Returns `string`.*
+*Returns text.*
+
+```mermaid
+flowchart TD
+    s1(["probePnpmInLoginShell"])
+    s2["Set login shell"]
+    s1 --> s2
+    s3["spawnSync(loginShell, [-lc, command -v pnpm],…"]
+    s2 --> s3
+    s4{"the primary's status is 0 and primary.stdou…?"}
+    s3 --> s4
+    s5["Trims whitespace from primary.stdout"]
+    s4 -- "Yes" --> s5
+    s6{"the login shell is not sh?"}
+    s4 --> s6
+    s7["spawnSync(sh, [-lc, command -v pnpm], { enc…"]
+    s6 -- "Yes" --> s7
+    s8(["Return "])
+    s6 --> s8
+```
 
 - Sets the login shell to process.env.SHELL?.trim() || "sh.
 - Calls `spawnSync(loginShell, ["-lc", "command -v pnpm"], { encoding: "utf8" })`.
-- If the primary's status is 0 and `primary.stdout.trim()`, delegates to `primary.stdout.trim()`.
+- If the primary's status is 0 and `primary.stdout.trim()`, trims whitespace from `primary.stdout`.
 - When the login shell is not "sh":
   - Calls `spawnSync("sh", ["-lc", "command -v pnpm"], { encoding: "utf8" })`.
-  - If the fallback's status is 0, delegates to `fallback.stdout.trim()`.
+  - If the fallback's status is 0, trims whitespace from `fallback.stdout`.
 - Returns "".
 
 *Source: [cli.ts:22–31](../../../../../packages/vibestack/src/remote/cli.ts#L22-L31)*
 
 ### `shareDir()`
 
-Delegates to `path.join(process.env.XDG_DATA_HOME || path.join(os.homedir(), ".local", "share"), "vib…`.
+Builds a temporary path alongside the destination.
 
 *Source: [cli.ts:34](../../../../../packages/vibestack/src/remote/cli.ts#L34)*
 
@@ -54,13 +81,13 @@ Returns whether `process.env.VIBESTACK_BIN_DIR` or `path.join(os.homedir(), ".lo
 
 *Returns `"usage: vibestack-remote <command> (or: vibestack remote <command>)\n\nRun builds, tests, model checking and dev servers on remote boxes while your\nagents keep running here. pnpm…`.*
 
-Sets the usage (`USAGE`) to whether ``usage: vibestack-remote <command> (or: vibestack remote <command>) Run builds, tes…`.
+Sets the usage (`USAGE`) to ``usage: vibestack-remote <command> (or: vibestack remote <command>) Run builds, tes…`.
 
 *Source: [cli.ts:37–75](../../../../../packages/vibestack/src/remote/cli.ts#L37-L75)*
 
 ### `option(args, name)`
 
-*Takes `args` (`string[]`) and `name` (`string`); returns `string | undefined`.*
+*Takes `args` (list of text) and `name` (text); returns optional text.*
 
 - Calls `args.indexOf(name)`.
 - Returns nothing (`undefined`) if the index is below 0.
@@ -72,7 +99,7 @@ Sets the usage (`USAGE`) to whether ``usage: vibestack-remote <command> (or: vib
 
 ### `gb(bytes)`
 
-*Takes `bytes` (`number`); returns `string`.*
+*Takes `bytes` (number); returns text.*
 
 Returns ``${(bytes / GB).toFixed(1)} GB``.
 
@@ -80,7 +107,7 @@ Returns ``${(bytes / GB).toFixed(1)} GB``.
 
 ### `planLine(plan)`
 
-*Takes `plan` (`BoatPlan`); returns `string`.*
+*Takes `plan` (`BoatPlan`); returns text.*
 
 Returns ``${plan.plan ?? "unknown plan"}, ${plan.activeSandboxes ?? "?"} of ${plan.maxActiveSandbo…`.
 
@@ -90,7 +117,7 @@ Returns ``${plan.plan ?? "unknown plan"}, ${plan.activeSandboxes ?? "?"} of ${pl
 
 The largest boat type the plan allows, within `maxType`.
 
-*Takes `available` (`readonly BoatType[]`) and optional `maxType` (`BoatType`); returns `{ type: BoatType; memoryGb: number; cpus: number; rate?: number; } | null`.*
+*Takes `available` (list of `BoatType`) and optional `maxType` (`BoatType`); returns `{ type: BoatType; memoryGb: number; cpus: number; rate?: number; }` or none.*
 
 Returns `BOAT_TYPES.slice(0, BOAT_TYPES.findIndex((t) => t.type === maxType) + 1).filter((t) => av…`.
 
@@ -98,7 +125,7 @@ Returns `BOAT_TYPES.slice(0, BOAT_TYPES.findIndex((t) => t.type === maxType) + 1
 
 ### `providerConfig(machine, marker)`
 
-*Takes `machine` (`MachineConfig`) and `marker` (`RepoMarker | null`); asynchronously returns `Promise<ProviderConfig>`.*
+*Takes `machine` (`MachineConfig`) and `marker` (`RepoMarker` or none); asynchronously returns `ProviderConfig`.*
 
 Awaits `import("./provider.ts")`, then returns `machine.providers[providerFor(machine, marker).name]`.
 
@@ -106,7 +133,7 @@ Awaits `import("./provider.ts")`, then returns `machine.providers[providerFor(ma
 
 ### `requireWorktree(cwd)`
 
-*Takes `cwd` (`string`); returns `Worktree`.*
+*Takes `cwd` (text); returns `Worktree`.*
 
 Calls `findWorktree(cwd)`, throws an error ("not inside a git worktree") if the worktree is missing, and returns the worktree.
 
@@ -114,10 +141,59 @@ Calls `findWorktree(cwd)`, throws an error ("not inside a git worktree") if the 
 
 ### `exec(tool, args, cwd)`
 
-*Takes `tool` (`Tool`), `args` (`string[]`), and `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `tool` (`Tool`), `args` (list of text), and `cwd` (text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["exec"])
+    s2["remoteOff()"]
+    s1 --> s2
+    s3["Set local()"]
+    s2 --> s3
+    s4["Set builtin"]
+    s3 --> s4
+    s5["Protected scope + error handlers"]
+    s4 --> s5
+    s6{"the builtin's where is runner?"}
+    s5 --> s6
+    s7["main([builtin.command, ...builtin.args], cw…"]
+    s6 -- "Yes" --> s7
+    s8{"the builtin's where is local or the off exi…?"}
+    s6 --> s8
+    s9["local()"]
+    s8 -- "Yes" --> s9
+    s10["Set common"]
+    s8 --> s10
+    s11{"the common exists and !readMarker({ commonD…?"}
+    s10 --> s11
+    s12["local()"]
+    s11 -- "Yes" --> s12
+    s13["findWorktree(cwd)"]
+    s11 --> s13
+    s14{"the worktree is missing or !readMarker(work…?"}
+    s13 --> s14
+    s15["local()"]
+    s14 -- "Yes" --> s15
+    s16["readProjectLayers(worktree)"]
+    s14 --> s16
+    s17["Set decision"]
+    s16 --> s17
+    s18{"the decision's where is runner?"}
+    s17 --> s18
+    s19["main([decision.command, ...decision.args], …"]
+    s18 -- "Yes" --> s19
+    s20{"the off exists or the decision's where is l…?"}
+    s18 --> s20
+    s21["local()"]
+    s20 -- "Yes" --> s21
+    s22["import(./client.ts)"]
+    s20 --> s22
+    s23["runRemote({ argv: decision.argv, script: deci…"]
+    s22 --> s23
+```
 
 - Calls `remoteOff()`.
-- Sets the local to `() => (tool === "vsr" ? runLocal(args, cwd) : runLocal([tool === "pnpx" ? "pnpx" : …`.
+- Helper **`local()`** — Returns whether `tool === "vsr" ? runLocal(args, cwd) : runLocal([tool === "pnpx" ? "pnpx" : tool, ...args…`.
 - Sets the builtin to nothing (`null`).
 - Tries to updates the builtin to `route(tool, args, () => { throw NEEDS_PROJECT; })`; if that fails, throws `error` if the error is not the needs project (`NEEDS_PROJECT`).
 - If the builtin's where is "runner", delegates to `main([builtin.command, ...builtin.args], cwd)` (------------------------------------------------------------- main).
@@ -127,7 +203,7 @@ Calls `findWorktree(cwd)`, throws an error ("not inside a git worktree") if the 
 - Calls `findWorktree(cwd)`.
 - If the worktree is missing or `!readMarker(worktree)`, delegates to `local()`.
 - Calls `readProjectLayers(worktree)`.
-- Sets the decision to `builtin ?? route(tool, args, (script) => requirementsFor(layers, script))`.
+- Sets the decision to the builtin (falling back to `route(tool, args, (script) => requirementsFor(layers, script))`).
 - If the decision's where is "runner", delegates to `main([decision.command, ...decision.args], cwd)` (------------------------------------------------------------- main).
 - If the off exists or the decision's where is "local", delegates to `local()`.
 - Awaits `import("./client.ts")`.
@@ -137,9 +213,9 @@ Calls `findWorktree(cwd)`, throws an error ("not inside a git worktree") if the 
 
 ### `readInstall()`
 
-*Returns `Install | null`.*
+*Returns `Install` or none.*
 
-- Tries to delegates to `JSON.parse(fs.readFileSync(path.join(shareDir(), "current", "source.json"), "utf8"))`; if that fails, returns nothing (`null`).
+- Tries to parses `fs.readFileSync(path.join(shareDir(), "current", "source.js…` as JSON; if that fails, returns nothing (`null`).
 
 *Source: [cli.ts:141–143](../../../../../packages/vibestack/src/remote/cli.ts#L141-L143)*
 
@@ -147,9 +223,11 @@ Calls `findWorktree(cwd)`, throws an error ("not inside a git worktree") if the 
 
 What setup copies from `dir`: the agent's files, chosen as agentFiles() chooses them, then the shim.
 
-*Takes `dir` (`string`); returns `any[]`.*
+*Takes `dir` (text); returns list of any value.*
 
-Delegates to `[ ...fs.readdirSync(dir).filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWit…`.
+Transforms each item of `[
+  ...fs.readdirSync(dir).filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith(".d.ts") && name !== "shim.sh").sort(), "shim.sh",
+]`.
 
 *Source: [cli.ts:146–148](../../../../../packages/vibestack/src/remote/cli.ts#L146-L148)*
 
@@ -157,7 +235,7 @@ Delegates to `[ ...fs.readdirSync(dir).filter((name) => /\.(?:ts|js|sh)$/.test(n
 
 `text` with `block`, which starts with `start` and ends with `end`, in place of the one it holds, or after it.
 
-*Takes `text` (`string`), `start` (`string`), `end` (`string`), and `block` (`string`); returns `string`.*
+*Takes `text` (text), `start` (text), `end` (text), and `block` (text); returns text.*
 
 Calls `text.indexOf(start)`, calls `text.indexOf(end, at)`, and returns `text.slice(0, at) + block + text.slice(until + end.length)` when the at is at least 0 and the until exceeds the at, otherwise returns whether ``${text}${text && !text.endsWith("\n") ? "\n" : ""}${block}\n``.
 
@@ -165,7 +243,7 @@ Calls `text.indexOf(start)`, calls `text.indexOf(end, at)`, and returns `text.sl
 
 ### `withShellBlock(text, bin)`
 
-*Takes `text` (`string`) and `bin` (`string`); returns `string`.*
+*Takes `text` (text) and `bin` (text); returns text.*
 
 Calls `shellQuote([bin])`, then delegates to `withBlock(text, SHELL_BLOCK_START, SHELL_BLOCK_END, [ SHELL_BLOCK_START, `__vs_bin=${qu…` (`text` with `block`, which starts with `start` and ends with `end`, in place of the one it holds, or after it.).
 
@@ -183,7 +261,7 @@ Sets the agent guidance (`AGENT_GUIDANCE`) to ``${AGENT_BLOCK_START} ## Remote b
 
 ### `withAgentBlock(text)`
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
 
 Delegates to `withBlock(text, AGENT_BLOCK_START, AGENT_BLOCK_END, AGENT_GUIDANCE)` (`text` with `block`, which starts with `start` and ends with `end`, in place of the one it holds, or after it.).
 
@@ -193,9 +271,13 @@ Delegates to `withBlock(text, AGENT_BLOCK_START, AGENT_BLOCK_END, AGENT_GUIDANCE
 
 The global instruction file each agent installed here reads: Claude Code's, Codex's (its override when it has one) and Gemini's, which Antigravity shares.
 
-*Returns `string[]`.*
+*Returns list of text.*
 
-Calls `os.homedir()`, sets the codex to whether `process.env.CODEX_HOME` or `path.join(home, ".codex")`, and delegates to `[ path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"), "CLAUDE.md"), …`.
+Calls `os.homedir()`, sets the codex to whether `process.env.CODEX_HOME` or `path.join(home, ".codex")`, and filters `[
+    path.join(process.env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"), "CLAUDE.md"),
+    path.join(codex, fs.existsSync(path.join(codex, "AGENTS.override.md")) ? "AGENTS.override.md" : "AGENTS.md"),
+    path.join(home, ".gemini", "GEMINI.md"),
+  ]` to items where `fs.existsSync(path.dirname(file))`.
 
 *Source: [cli.ts:195–203](../../../../../packages/vibestack/src/remote/cli.ts#L195-L203)*
 
@@ -203,9 +285,9 @@ Calls `os.homedir()`, sets the codex to whether `process.env.CODEX_HOME` or `pat
 
 Writes the guidance into each agent's global instructions; says which it changed, and leaves any it cannot write as they are.
 
-*Returns `string[]`.*
+*Returns list of text.*
 
-Delegates to `agentInstructions().filter((file) => { try { const before = fs.existsSync(file) ? fs.re…`.
+Filters `agentInstructions()` to items where `{ try { const before = fs.existsSync(file) ? fs.r…`.
 
 *Source: [cli.ts:206–218](../../../../../packages/vibestack/src/remote/cli.ts#L206-L218)*
 
@@ -213,28 +295,83 @@ Delegates to `agentInstructions().filter((file) => { try { const before = fs.exi
 
 Writes the shim block into zsh's file for every shell and bash's login file; says which it changed.
 
-*Returns `string[]`.*
+*Returns list of text.*
 
-Calls `os.homedir()`, sets the files to `[path.join(home, ".zshenv"), path.join(home, fs.existsSync(path.join(home, ".bash_p…`, and delegates to `files.filter((file) => { const before = fs.existsSync(file) ? fs.readFileSync(file, "ut…`.
+Calls `os.homedir()`, sets the files to `[path.join(home, ".zshenv"), path.join(home, fs.existsSync(path.join(home, ".bash_p…`, and filters the files to items where `{ const before = fs.existsSync(file) ? fs.readFil…`.
 
 *Source: [cli.ts:221–230](../../../../../packages/vibestack/src/remote/cli.ts#L221-L230)*
 
 ### `setup()`
 
-*Asynchronously returns `Promise<number>`.*
+*Asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["setup"])
+    s2["import(./agent.ts)"]
+    s1 --> s2
+    s3["readInstall()"]
+    s2 --> s3
+    s4["Set source"]
+    s3 --> s4
+    s5["clientFiles(source)"]
+    s4 --> s5
+    s6["agentDigest(files)"]
+    s5 --> s6
+    s7["Builds path from shareDir() / version"]
+    s6 --> s7
+    s8["Creates directory target"]
+    s7 --> s8
+    s9{"the source is not the target?"}
+    s8 --> s9
+    s10["Handle branch"]
+    s9 -- "Yes" --> s10
+    s11["Writes file path.join(target, source.json)"]
+    s9 --> s11
+    s12["Builds path from shareDir() / current"]
+    s11 --> s12
+    s13["Set next current"]
+    s12 --> s13
+    s14["Protected scope + error handlers"]
+    s13 --> s14
+    s15["Set version cutoff"]
+    s14 --> s15
+    s16["Protected scope + error handlers"]
+    s15 --> s16
+    s17["Set entry"]
+    s16 --> s17
+    s18["fs.readFileSync(path.join(source, shim.sh), u…"]
+    s17 --> s18
+    s19["Creates directory binDir()"]
+    s18 --> s19
+    s20["Builds path from binDir() / vibestack-remote"]
+    s19 --> s20
+    s21{"!fs.existsSync(admin) or fs.readFileSync(ad…?"}
+    s20 --> s21
+    s22["Writes file admin"]
+    s21 -- "Yes" --> s22
+    s23["For each tool in SHIMMED"]
+    s21 --> s23
+    s24["routeShells()"]
+    s23 --> s24
+    s25{"routed.length?"}
+    s24 --> s25
+    s26["console.log(pnpm, npx, pnpx and vsr now rea…"]
+    s25 -- "Yes" --> s26
+```
 
 - Awaits `import("./agent.ts")`.
 - Calls `readInstall()`.
 - Sets the source to whether `HERE.startsWith(shareDir())` and the installed exists and `fs.existsSync(installed.source) ? insta…`.
 - Calls `clientFiles(source)` (What setup copies from `dir`: the agent's files, chosen as agentFiles() chooses them, then the shim.).
 - Calls `agentDigest(files)`.
-- Calls `path.join(shareDir(), version)`.
-- Calls `fs.mkdirSync(target, { recursive: true })`.
+- Builds a temporary path alongside the destination.
+- Creates directory `target`.
 - When the source is not the target:
   - Walks through each file in the files:
     - Calls `fs.copyFileSync(file, path.join(target, path.basename(file)))`.
-- Calls `fs.writeFileSync(path.join(target, "source.json"), JSON.stringify({ source, checkout: f…`.
-- Calls `path.join(shareDir(), "current")`.
+- Writes file `path.join(target, "source.json")`.
+- Builds a temporary path alongside the destination.
 - Sets the next current to ``${current}.next.${process.pid}.${randomBytes(4).toString("hex")}``.
 - Tries the following:
   - Calls `fs.symlinkSync(target, nextCurrent)`.
@@ -246,21 +383,21 @@ Calls `os.homedir()`, sets the files to `[path.join(home, ".zshenv"), path.join(
 - Tries the following:
   - Walks through each directory entry in `fs.readdirSync(shareDir(), { withFileTypes: true })`:
     - When `!(dirEntry.name === version || dirEntry.name === "current")`:
-      - Calls `path.join(shareDir(), dirEntry.name)`.
+      - Builds a temporary path alongside the destination.
       - Calls `fs.lstatSync(oldPath, { throwIfNoEntry: false })`.
       - If the stat exists and the stat's mtime milliseconds is below the version cutoff, calls `fs.rmSync(oldPath, { recursive: true, force: true })`.
   On failure: handles it with ``.
 - Sets the entry to "cli.ts" when `fs.existsSync(path.join(current, "cli.ts"))`, otherwise "cli.js".
 - Calls `fs.readFileSync(path.join(source, "shim.sh"), "utf8") .replaceAll("__NODE__", process.e…`.
-- Calls `fs.mkdirSync(binDir(), { recursive: true })`.
-- Calls `path.join(binDir(), "vibestack-remote")`.
-- If `!fs.existsSync(admin)` or `fs.readFileSync(admin, "utf8").includes("vibestack remote shim")`, calls `fs.writeFileSync(admin, `#!/bin/sh\n# vibestack remote shim: generated by \`vibestack r…`.
+- Creates directory `binDir()`.
+- Builds a temporary path alongside the destination.
+- If `!fs.existsSync(admin)` or `fs.readFileSync(admin, "utf8").includes("vibestack remote shim")`, writes file `admin`.
 - Walks through each tool in the shimmed (`SHIMMED`):
-  - Calls `path.join(binDir(), tool)`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(file)` and `!fs.readFileSync(file, "utf8").includes("vibestack remote shim")`:
     - Calls `note(`${file} exists and is not a vibestack shim; leaving it alone`)`.
     - Skips to the next iteration.
-  - Calls `fs.writeFileSync(file, shim, { mode: 0o755 })`.
+  - Writes file `file`.
 - Calls `routeShells()` (Writes the shim block into zsh's file for every shell and bash's login file; says which it changed.).
 - If `routed.length`, calls `console.log(`pnpm, npx, pnpx and vsr now reach the shims in every shell: ${routed.map((…`.
 - Calls `routeAgents()` (Writes the guidance into each agent's global instructions; says which it changed, and leaves any it cannot write as they are.).
@@ -279,7 +416,7 @@ Calls `os.homedir()`, sets the files to `[path.join(home, ".zshenv"), path.join(
 
 ------------------------------------------------------------- providers
 
-*Takes `command` (`string`), `args` (`string[]`), and optional `options` (`{ shell?: boolean }`); returns `Promise<number>`.*
+*Takes `command` (text), `args` (list of text), and optional `options` (`{ shell?: boolean }`); asynchronously returns number.*
 
 Returns `new Promise((resolve) => { const child = spawn(command, args, { stdio: "inherit", shell: …`.
 
@@ -287,7 +424,24 @@ Returns `new Promise((resolve) => { const child = spawn(command, args, { stdio: 
 
 ### `add(args)`
 
-*Takes `args` (`string[]`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["add"])
+    s2["args.shift()"]
+    s1 --> s2
+    s3{"the kind is boat?"}
+    s2 --> s3
+    s4["import(./boat.ts)"]
+    s3 -- "Yes" --> s4
+    s5{"the kind is ssh?"}
+    s3 --> s5
+    s6["import(./ssh.ts)"]
+    s5 -- "Yes" --> s6
+    s7["Fail: an error (usage: vibestack-remote add boa…"]
+    s5 --> s7
+```
 
 - Calls `args.shift()`.
 - When the kind is "boat":
@@ -306,8 +460,13 @@ Returns `new Promise((resolve) => { const child = spawn(command, args, { stdio: 
     - Returns 1 if `await run("boat", ["login"])` is not 0.
   - Throws an error ("--max-type is small, default, large or xlarge") if the maximum type exists and `!BOAT_TYPES.some((t) => t.type === maxType)`.
   - Awaits `boatPlan()`.
-  - Sets the chosen to `BOAT_TYPES.find((t) => t.type === maxType) ?? largestBoat(plan.available)`.
-  - Awaits `withLocalLock("machine-config", () => { const machine = loadMachine(); const previous =…`.
+  - Sets the chosen to `BOAT_TYPES.find((t) => t.type === maxType)` (falling back to `largestBoat(plan.available)`).
+  - Helper **`withLocalLock("machine-config")`:**
+    - Calls `loadMachine()`.
+    - Sets the previous to `machine.providers[name]`.
+    - Updates `machine.providers[name] = { kind: "boat", ...(previous?.kind === "boat" ? previous : …`.
+    - Updates `machine.defaultProvider ||= name`.
+    - Calls `saveMachine(machine)`.
   - Calls `console.log(`provider ${name}: boat.dev sandboxes, one per worktree${chosen ? `, up to …`.
   - Calls `console.log(`plan: ${planLine(plan)}`)`.
   - Returns 0.
@@ -316,11 +475,18 @@ Returns `new Promise((resolve) => { const child = spawn(command, args, { stdio: 
   - Calls `args.shift()`.
   - Throws an error if the host is missing.
   - Sets the provider name to option(args, "--provider") ?? "pool.
-  - Sets the name to `option(args, "--name") ?? host.replace(/[^A-Za-z0-9._-]/g, "-")`.
+  - Sets the name to `option(args, "--name")` (falling back to `host.replace(/[^A-Za-z0-9._-]/g, "-")`).
   - Calls `option(args, "--user")`.
   - Calls `option(args, "--port")`.
   - Calls `option(args, "--identity")`.
-  - Awaits `withLocalLock("machine-config", () => { const machine = loadMachine(); const existing =…`.
+  - Helper **`withLocalLock("machine-config")`:**
+    - Calls `loadMachine()`.
+    - Sets the existing to `machine.providers[providerName]`.
+    - Sets the boxes to `existing.boxes.filter((box) => box.name !== name)` when the existing's kind is "ssh", otherwise an empty list.
+    - Appends an object containing `name`, `user`, and `port` to the boxes.
+    - Updates `machine.providers[providerName] = { kind: "ssh", boxes }`.
+    - Updates `machine.defaultProvider ||= providerName`.
+    - Calls `saveMachine(machine)`.
   - Awaits `sshRun({ host, port: port ? Number(port) : null, user: user ?? null, identityFile: iden…`.
   - Calls `console.log(probe.code === 0 ? `box ${name}: ${probe.stdout.toString().trim().split("\n…`.
   - Returns 0.
@@ -332,14 +498,51 @@ Returns `new Promise((resolve) => { const child = spawn(command, args, { stdio: 
 
 ------------------------------------------------------------- repository
 
-*Takes `args` (`string[]`) and `cwd` (`string`); returns `number`.*
+*Takes `args` (list of text) and `cwd` (text); returns number.*
+
+```mermaid
+flowchart TD
+    s1(["enable"])
+    s2["requireWorktree(cwd)"]
+    s1 --> s2
+    s3["option(args, --provider)"]
+    s2 --> s3
+    s4["option(args, --box)"]
+    s3 --> s4
+    s5["option(args, --config)"]
+    s4 --> s5
+    s6["loadMachine()"]
+    s5 --> s6
+    s7["Set name"]
+    s6 --> s7
+    s8{"the name is missing or !machine.providers[n…?"}
+    s7 --> s8
+    s9["Fail: an error"]
+    s8 -- "Yes" --> s9
+    s10["Set project"]
+    s8 --> s10
+    s11["writeMarker(worktree, { ...readMarker(worktre…"]
+    s10 --> s11
+    s12["console.log(enabled: pnpm, npx and pnpx in ev…"]
+    s11 --> s12
+    s13{"the project exists?"}
+    s12 --> s13
+    s14["console.log(remote config from ${config} ap…"]
+    s13 -- "Yes" --> s14
+    s15{"probePnpmInLoginShell() is not path.join(bi…?"}
+    s13 --> s15
+    s16["console.log(note: the shims are not first o…"]
+    s15 -- "Yes" --> s16
+    s17(["Return 0"])
+    s15 --> s17
+```
 
 - Calls `requireWorktree(cwd)`.
 - Calls `option(args, "--provider")`.
 - Calls `option(args, "--box")`.
 - Calls `option(args, "--config")`.
 - Calls `loadMachine()`.
-- Sets the name to `provider ?? machine.defaultProvider`.
+- Sets the name to the provider (falling back to the machine's default provider).
 - Throws an error if the name is missing or `!machine.providers[name]`.
 - Sets the project to `config ? parseRemoteProject((JSON.parse(fs.readFileSync(config, "utf8")) as { remot…`.
 - Calls `writeMarker(worktree, { ...readMarker(worktree), provider: name, ...(box ? { box } : {}…`.
@@ -352,7 +555,7 @@ Returns `new Promise((resolve) => { const child = spawn(command, args, { stdio: 
 
 ### `disable(cwd)`
 
-*Takes `cwd` (`string`); returns `number`.*
+*Takes `cwd` (text); returns number.*
 
 Calls `requireWorktree(cwd)`, calls `writeMarker(worktree, null)`, calls `console.log("disabled: commands in this repository run locally")`, and returns 0.
 
@@ -362,9 +565,9 @@ Calls `requireWorktree(cwd)`, calls `writeMarker(worktree, null)`, calls `consol
 
 `boat` with JSON output, without its self-update.
 
-*Takes `args` (`readonly string[]`); returns `{ code: any; stdout: any; stderr: any; }`.*
+*Takes `args` (list of text); returns `{ code: any; stdout: any; stderr: any; }`.*
 
-Calls `spawnSync("boat", [...args], { encoding: "utf8", timeout: 30_000, env: { ...process.env…`, then returns `{ code: out.status ?? 1, stdout: out.stdout ?? "", stderr: out.stderr ?? "" }`.
+Calls `spawnSync("boat", [...args], { encoding: "utf8", timeout: 30_000, env: { ...process.env…`, then returns an object containing `code`, `stdout`, and `stderr`.
 
 *Source: [cli.ts:390–393](../../../../../packages/vibestack/src/remote/cli.ts#L390-L393)*
 
@@ -372,7 +575,50 @@ Calls `spawnSync("boat", [...args], { encoding: "utf8", timeout: 30_000, env: { 
 
 Never creates, resumes or wakes a box: boat's sandbox comes from local state and `boat info`.
 
-*Takes `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `cwd` (text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["status"])
+    s2["requireWorktree(cwd)"]
+    s1 --> s2
+    s3["readMarker(worktree)"]
+    s2 --> s3
+    s4["console.log(worktree ${worktree.path})"]
+    s3 --> s4
+    s5["console.log(remote ${marker ? enabled (${mark…"]
+    s4 --> s5
+    s6{"the marker is missing?"}
+    s5 --> s6
+    s7["Return 0"]
+    s6 -- "Yes" --> s7
+    s8["concurrent"]
+    s6 --> s8
+    s9["Set agent command"]
+    s8 --> s9
+    s10["Set out"]
+    s9 --> s10
+    s11{"(await providerConfig(loadMachine(), marker…?"}
+    s10 --> s11
+    s12["console.log(plan ${planLine(await boatPlan(…"]
+    s11 -- "Yes" --> s12
+    s13{"the out's code is not 0 or out.stdout.trim(…?"}
+    s11 --> s13
+    s14["console.log(out.code === 0 ? agent not inst…"]
+    s13 -- "Yes" --> s14
+    s15["Parses out.stdout as JSON"]
+    s13 --> s15
+    s16["console.log(machine ${info.hostname} ${info.a…"]
+    s15 --> s16
+    s17["console.log(memory ${gb(info.availableBytes)}…"]
+    s16 --> s17
+    s18["console.log(running ${info.runs.length ? : no…"]
+    s17 --> s18
+    s19["For each r in info.runs"]
+    s18 --> s19
+    s20(["Return 0"])
+    s19 --> s20
+```
 
 - Calls `requireWorktree(cwd)`.
 - Calls `readMarker(worktree)`.
@@ -407,11 +653,11 @@ Never creates, resumes or wakes a box: boat's sandbox comes from local state and
 - When the out's code is not 0 or `out.stdout.trim()` is "missing":
   - Calls `console.log(out.code === 0 ? "agent not installed yet (runs on the first command)" : `a…`.
   - Returns 0.
-- Calls `JSON.parse(out.stdout)`.
+- Parses `out.stdout` as JSON.
 - Calls `console.log(`machine ${info.hostname} ${info.arch}, ${info.cpus} cpus, load ${info.load…`.
 - Calls `console.log(`memory ${gb(info.availableBytes)} free of ${gb(info.capacityBytes)}; disk …`.
 - Calls `console.log(`running ${info.runs.length ? "" : "nothing"}`)`.
-- Walks through each r in the info's runs:
+- Walks through each `r` in the info's runs:
   - Calls `console.log(` ${gb(r.rssBytes).padStart(8)} of ${gb(r.reservedBytes).padEnd(8)} ${Math.…`.
 - Returns 0.
 
@@ -419,25 +665,26 @@ Never creates, resumes or wakes a box: boat's sandbox comes from local state and
 
 ### `readRuns()`
 
-*Returns `(RunRecord & { repo?: string; })[]`.*
+*Returns list of `(RunRecord & { repo?: string; })`.*
 
-Calls `path.join(cacheDir(), "runs.jsonl")`, returns an empty list if `!fs.existsSync(file)`, and delegates to `fs.readFileSync(file, "utf8").split("\n").filter(Boolean).flatMap((line) => { try { ret…`.
+Builds a temporary path alongside the destination, returns an empty list if `!fs.existsSync(file)`, and delegates to `fs.readFileSync(file, "utf8").split("\n").filter(Boolean).flatMap((line) => { try { ret…`.
 
 *Source: [cli.ts:449–453](../../../../../packages/vibestack/src/remote/cli.ts#L449-L453)*
 
 ### `quantile(values, q)`
 
-*Takes `values` (`number[]`) and `q` (`number`); returns `number`.*
+*Takes `values` (list of number) and `q` (number); returns number.*
 
-Calls `[...values].sort((a, b) => a - b)`, then returns `sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))] ?? 0`.
+Sorts `[...values]`, then returns `sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))]` (falling back to 0).
 
 *Source: [cli.ts:455–458](../../../../../packages/vibestack/src/remote/cli.ts#L455-L458)*
 
 ### `completedPeaks(runs)`
 
-*Takes `runs` (`readonly Pick<RunRecord, "outcome" | "peakBytes" | "swapPea…`); returns `number[]`.*
+*Takes `runs` (`Pick<RunRecord, "outcome"` or `"peakBytes"` or `"swapPea…`); returns list of number.*
 
-Delegates to `runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled") .map((r) => r.peak…`.
+Filters `runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled")
+    .map((r) => r.peakBytes + (r.swapPeakBytes ?? 0))` to items where the peak exceeds 0.
 
 *Source: [cli.ts:460–463](../../../../../packages/vibestack/src/remote/cli.ts#L460-L463)*
 
@@ -445,14 +692,14 @@ Delegates to `runs.filter((r) => r.outcome !== "oom" && r.outcome !== "cancelled
 
 Pure. The memoryGb to suggest from a command's runs: its p95 peak including swap, plus 30%, capped to fit the largest box. A run killed at its own limit counts as a peak there. A run killed by shared pressure is omitted.
 
-*Takes `runs` (`readonly Pick<RunRecord, "outcome" | "peakBytes" | "swapPea…`) and `largestBoxBytes` (`number | null`); returns `{ gb: number; capped: boolean; } | null`.*
+*Takes `runs` (`Pick<RunRecord, "outcome"` or `"peakBytes"` or `"swapPea…`) and `largestBoxBytes` (number or none); returns `{ gb: number; capped: boolean; }` or none.*
 
 - Calls `completedPeaks(runs)`.
-- Calls `Math.max(0, ...runs.filter((r) => r.outcome === "oom" && r.oomCause !== "slice").map((r…`.
+- Takes the larger of `0` and `...runs.filter((r) => r.outcome === "oom" && r.…`.
 - Returns nothing (`null`) if the completed's length is missing and the oom limit is missing.
-- Calls `Math.max(1, Math.ceil((Math.max(quantile(completed, 0.95), oomLimit) * 1.3) / GB))`.
+- Takes the larger of `1` and `Math.ceil((Math.max(quantile(completed, 0.95), …`.
 - Sets the cap to `Math.max(1, Math.floor((largestBoxBytes * FIT) / GB))` when the largest box bytes exists, otherwise `Infinity`.
-- Returns whether `{ gb: Math.min(wanted, cap), capped: wanted` exceeds `cap }`.
+- Returns an object containing `gb` and `capped`.
 
 *Source: [cli.ts:469–476](../../../../../packages/vibestack/src/remote/cli.ts#L469-L476)*
 
@@ -460,41 +707,84 @@ Pure. The memoryGb to suggest from a command's runs: its p95 peak including swap
 
 The memory of the largest box this repository's provider can supply; for SSH boxes, the largest one a run has seen.
 
-*Takes `worktree` (`Worktree | null`) and `runs` (`readonly RunRecord[]`); asynchronously returns `Promise<{ bytes: number; name: string; } | null>`.*
+*Takes `worktree` (`Worktree` or none) and `runs` (list of `RunRecord`); asynchronously returns `{ bytes: number; name: string; }` or none.*
 
 - Sets the config to `await providerConfig(loadMachine(), readMarker(worktree))` when the worktree exists, otherwise nothing (`null`).
 - When the config's kind is "boat":
   - Awaits `import("./boat.ts")`.
   - Calls `largestBoat((await boatPlan()).available, config.maxType)` (The largest boat type the plan allows, within `maxType`.).
   - Returns whether the top exists and `{ bytes: top.memoryGb * GB, name: `boat ${top.type}` }`.
-- Calls `Math.max(0, ...runs.map((r) => r.boxMemoryBytes))`.
+- Takes the larger of `0` and `...runs.map((r) => r.boxMemoryBytes)`.
 - Returns `seen ? { bytes: seen, name: "the largest box" } : null`.
 
 *Source: [cli.ts:479–488](../../../../../packages/vibestack/src/remote/cli.ts#L479-L488)*
 
 ### `stats(args, cwd)`
 
-*Takes `args` (`string[]`) and `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text) and `cwd` (text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["stats"])
+    s2["findWorktree(cwd)"]
+    s1 --> s2
+    s3["args.includes(--write)"]
+    s2 --> s3
+    s4["Filters readRuns() ((r) = !worktree // r.repo…"]
+    s3 --> s4
+    s5{"the runs' length is missing?"}
+    s4 --> s5
+    s6["console.log(no remote runs recorded yet)"]
+    s5 -- "Yes" --> s6
+    s7["Set groups"]
+    s5 --> s7
+    s8["For each r in runs"]
+    s7 --> s8
+    s9["largestBox(worktree && readMarker(worktree) ?…"]
+    s8 --> s9
+    s10["console.log(${command.padEnd(24)} ${runs.padS…"]
+    s9 --> s10
+    s11["Set commands"]
+    s10 --> s11
+    s12["Set capped"]
+    s11 --> s12
+    s13["For each [name, list] in [...groups].sort()"]
+    s12 --> s13
+    s14{"the capped exists and the largest exists?"}
+    s13 --> s14
+    s15["console.log(\ncapped at ${Math.floor((large…"]
+    s14 -- "Yes" --> s15
+    s16{"!Object.keys(commands).length?"}
+    s14 --> s16
+    s17["Return 0"]
+    s16 -- "Yes" --> s17
+    s18{"the write exists and the worktree exists?"}
+    s16 --> s18
+    s19["Builds path from worktree.path / vibestack.…"]
+    s18 -- "Yes" --> s19
+    s20(["Return 0"])
+    s18 --> s20
+```
 
 - Calls `findWorktree(cwd)`.
 - Calls `args.includes("--write")`.
-- Calls `readRuns().filter((r) => !worktree || r.repo === worktree.repoKey)`.
+- Filters `readRuns()` to items where the worktree is missing or its repository is the worktree's repository key.
 - When the runs' length is missing:
   - Calls `console.log("no remote runs recorded yet")`.
   - Returns 0.
-- Sets the groups to whether `new Map<string, typeof runs>()`.
-- Walks through each r in the runs:
-  - Sets the name to `r.script ?? r.argv.slice(0, 2).join(" ")`.
+- Sets the groups to `new Map<string, typeof runs>()`.
+- Walks through each `r` in the runs:
+  - Sets the name to its script (falling back to `r.argv.slice(0, 2).join(" ")`).
   - Looks up the name in the groups.
   - When the group is missing:
     - Updates the group to an empty list.
     - Saves the name in the groups.
-  - Appends the r to the group.
+  - Appends `r` to the group.
 - Awaits `largestBox(worktree && readMarker(worktree) ? worktree : null, runs)` (The memory of the largest box this repository's provider can supply; for SSH boxes, the largest one a run has seen.).
 - Calls `console.log(`${"command".padEnd(24)} ${"runs".padStart(5)} ${"oom".padStart(4)} ${"p95 …`.
 - Sets the commands to an empty object.
 - Sets the capped to false.
-- For each `[name, list]` in `[...groups].sort()`:
+- Walks through each entry (`name` and `list`) in `[...groups].sort()`:
   - Calls `completedPeaks(list)`.
   - Calls `suggestLimit(list, largest?.bytes ?? null)` (Pure. The memoryGb to suggest from a command's runs: its p95 peak including swap, plus 30%, capped to fit the largest box. A run killed at its own limit counts as a peak there. A run killed by shared pressure is omitted.).
   - Updates `capped ||= Boolean(suggestion?.capped)`.
@@ -504,14 +794,14 @@ The memory of the largest box this repository's provider can supply; for SSH box
 - If the capped exists and the largest exists, calls `console.log(`\ncapped at ${Math.floor((largest.bytes * FIT) / GB)} GB, ${FIT * 100}% of…`.
 - Returns 0 if `!Object.keys(commands).length`.
 - When the write exists and the worktree exists:
-  - Calls `path.join(worktree.path, "vibestack.json")`.
-  - Sets the config to whether `fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) as Record` is below `string, u…`.
-  - Sets the remote to `config.remote ?? {}`.
-  - Sets the existing to `remote.commands ?? {}`.
-  - For each `[name, value]` in `Object.entries(commands)`:
+  - Builds a temporary path alongside the destination.
+  - Sets the config to `fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, u…`.
+  - Sets the remote to the config's remote (falling back to an empty object).
+  - Sets the existing to the remote's commands (falling back to an empty object).
+  - Walks through each entry (`name` and `value`) in `Object.entries(commands)`:
     - Updates `existing[name] = { ...existing[name], ...value }`.
   - Updates `config.remote = { ...remote, commands: existing }`.
-  - Calls `fs.writeFileSync(file, JSON.stringify(config, null, 2) + "\n")`.
+  - Writes file `file`.
   - Calls `console.log(`\nwrote remote.commands memory limits to ${file}`)`.
 - Otherwise:
   - Calls `console.log(`\nfor vibestack.json (or run with --write):\n${JSON.stringify({ remote: { …`.
@@ -523,7 +813,7 @@ The memory of the largest box this repository's provider can supply; for SSH box
 
 Whether the worktree's turbo.json lets CHROME, the browser the box runs page explores in, reach the tasks it starts; true with none or a loose one.
 
-*Takes `worktree` (`string`); returns `boolean`.*
+*Takes `worktree` (text); returns yes/no flag.*
 
 - Sets the config to nothing (`undefined`).
 - Tries to updates the config to `JSON.parse(fs.readFileSync(path.join(worktree, "turbo.json"…`; if that fails, returns true.
@@ -533,11 +823,67 @@ Whether the worktree's turbo.json lets CHROME, the browser the box runs page exp
 
 ### `doctor(cwd)`
 
-*Takes `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `cwd` (text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["doctor"])
+    s2["concurrent"]
+    s1 --> s2
+    s3["Set failed"]
+    s2 --> s3
+    s4["Set check(ok, label, detail)"]
+    s3 --> s4
+    s5["probePnpmInLoginShell()"]
+    s4 --> s5
+    s6["check(resolved === path.join(binDir(), pnpm),…"]
+    s5 --> s6
+    s7["readInstall()"]
+    s6 --> s7
+    s8["Set stale"]
+    s7 --> s8
+    s9["check(fs.existsSync(path.join(shareDir(), cur…"]
+    s8 --> s9
+    s10["loadMachine()"]
+    s9 --> s10
+    s11{"!check(Object.keys(machine.providers).lengt…?"}
+    s10 --> s11
+    s12["Return 1"]
+    s11 -- "Yes" --> s12
+    s13["findWorktree(cwd)"]
+    s11 --> s13
+    s14{"the worktree is missing?"}
+    s13 --> s14
+    s15["console.log(- not in a git worktree; skippi…"]
+    s14 -- "Yes" --> s15
+    s16["readMarker(worktree)"]
+    s14 --> s16
+    s17{"!check(Boolean(marker), repository enabled,…?"}
+    s16 --> s17
+    s18["Return 1"]
+    s17 -- "Yes" --> s18
+    s19["Protected scope + error handlers"]
+    s17 --> s19
+    s20["readProjectLayers(worktree)"]
+    s19 --> s20
+    s21["requirementsFor(layers, null)"]
+    s20 --> s21
+    s22["boxRequirements(layers)"]
+    s21 --> s22
+    s23["check(true, project requirements, ${gb(needs.…"]
+    s22 --> s23
+    s24{"!turboPassesChrome(worktree.path)?"}
+    s23 --> s24
+    s25["console.log(- note: turbo.json runs tasks i…"]
+    s24 -- "Yes" --> s25
+```
 
 - Runs `import("./agent.ts")` and `import("./boat.ts")` and `import("./client.ts")` and `import("./ssh.ts")` concurrently.
 - Sets the failed to 0.
-- Sets the check to `(ok: boolean, label: string, detail = "") => { if (!ok) failed++; console.log(`${ok…`.
+- Helper **`check(ok, label, detail)`:**
+  - If the ok is missing, increments the failed.
+  - Calls `console.log(`${ok ? "✓" : "✗"} ${label}${detail ? `: ${detail}` : ""}`)`.
+  - Returns the ok.
 - Calls `probePnpmInLoginShell()`.
 - Calls `check(resolved === path.join(binDir(), "pnpm"), "pnpm shim first on PATH", resolved || …`.
 - Calls `readInstall()`.
@@ -579,7 +925,7 @@ Whether the worktree's turbo.json lets CHROME, the browser the box runs page exp
     - Returns 1.
 - Awaits `sshRun(acquired.box.ssh, "uname -m; nproc; .vibestack/node/bin/node -v 2>/dev/null || e…`.
 - Returns 1 if `!check(probe.code === 0, "ssh to box", probe.code === 0 ? `${acquired.box.name} (${destination(acquired.box.ssh)})` : probe.stderr.trim())`.
-- Calls `probe.stdout.toString().trim().split("\n")`.
+- Splits `probe.stdout.toString().trim()` on "\n".
 - Calls `check(arch === "x86_64", "box architecture", `${arch} with ${cpus} cpus${arch === "x86_…`.
 - Calls `check(node !== "no-node", "box toolchain", node === "no-node" ? "bootstraps on the firs…`.
 - Sets the limits to "off (no linger)" when the linger is not "linger", otherwise whether the scope is `"scoped" ? "systemd user scopes…`.
@@ -592,12 +938,12 @@ Whether the worktree's turbo.json lets CHROME, the browser the box runs page exp
 
 ### `shell(cwd)`
 
-*Takes `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `cwd` (text); asynchronously returns number.*
 
 - Runs `import("./client.ts")` and `import("./ssh.ts")` concurrently.
 - Calls `requireWorktree(cwd)`.
 - Awaits `acquireBox(worktree)`.
-- Calls `path.relative(worktree.path, cwd)`.
+- Computes relative path from `worktree.path` to `cwd`.
 - Sets the command to whether ``cd ${shellQuote([path.join(worktree.path, rel)])} 2` exceeds `/dev/null || cd ~/vs/${worktre…`.
 - Delegates to `run("ssh", [...sshOptions(box.ssh), "-t", destination(box.ssh), command])` (------------------------------------------------------------- providers).
 
@@ -605,7 +951,40 @@ Whether the worktree's turbo.json lets CHROME, the browser the box runs page exp
 
 ### `boatAction(action, cwd, args)`
 
-*Takes `action` (`"stop" | "destroy" | "template"`), `cwd` (`string`), and `args` (`readonly string[]`); asynchronously returns `Promise<number>`.*
+*Takes `action` ("stop", "destroy", or "template"), `cwd` (text), and `args` (list of text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["boatAction"])
+    s2["concurrent"]
+    s1 --> s2
+    s3["requireWorktree(cwd)"]
+    s2 --> s3
+    s4["loadMachine()"]
+    s3 --> s4
+    s5["providerFor(machine, readMarker(worktree))"]
+    s4 --> s5
+    s6{"the action is template?"}
+    s5 --> s6
+    s7["saveImage({ provider, worktree, seal: () = …"]
+    s6 -- "Yes" --> s7
+    s8["readState{ id: string }(boat, worktree.key)"]
+    s6 --> s8
+    s9{"the known is missing?"}
+    s8 --> s9
+    s10["console.log(this worktree has no sandbox)"]
+    s9 -- "Yes" --> s10
+    s11["action === stop ? provider.stop(known.id) : p…"]
+    s9 --> s11
+    s12{"the action is destroy?"}
+    s11 --> s12
+    s13["fs.rmSync(path.join(cacheDir(), boat, ${wor…"]
+    s12 -- "Yes" --> s13
+    s14["console.log(${action === stop ? stopped : del…"]
+    s12 --> s14
+    s15(["Return 0"])
+    s14 --> s15
+```
 
 - Runs `import("./provider.ts")` and `import("./client.ts")` and `import("./image.ts")` concurrently.
 - Calls `requireWorktree(cwd)`.
@@ -636,9 +1015,9 @@ Whether the worktree's turbo.json lets CHROME, the browser the box runs page exp
 
 Pure. The stopped sandboxes vibestack made that gc deletes: one whose worktree this machine no longer has, and any stopped longer than `afterMs`, another machine's too, when nothing can still collect a result or output from it. A running or idle sandbox is never one: it may hold a run, or a worktree's next command.
 
-*Takes `boxes` (`readonly BoxStatus[]`), `worktreeOf` (`(id: string) => string | undefined`), `exists` (`(worktree: string) => boolean`), `now` (`number`), and `afterMs` (`number`); returns `BoxStatus[]`.*
+*Takes `boxes` (list of `BoxStatus`), `worktreeOf` (optional function returning text), `exists` (function returning yes/no flag), `now` (number), and `afterMs` (number); returns list of `BoxStatus`.*
 
-Delegates to `boxes.filter((box) => { if (!box.detail.startsWith("vs ") || !/^stopped$/i.test(box.sta…`.
+Filters the boxes to items where `{ if (!box.detail.startsWith("vs ") || !/^stopped$…`.
 
 *Source: [cli.ts:647–653](../../../../../packages/vibestack/src/remote/cli.ts#L647-L653)*
 
@@ -646,24 +1025,59 @@ Delegates to `boxes.filter((box) => { if (!box.detail.startsWith("vs ") || !/^st
 
 Local state is removed only once its sandbox is deleted, so a failed delete is retried by the next gc.
 
-*Takes `args` (`string[]`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["gc"])
+    s2["import(./provider.ts)"]
+    s1 --> s2
+    s3["loadMachine()"]
+    s2 --> s3
+    s4["Filters Object.entries(machine.providers) (([…"]
+    s3 --> s4
+    s5{"the boats' length is missing?"}
+    s4 --> s5
+    s6["Return 0"]
+    s5 -- "Yes" --> s6
+    s7["Set failed"]
+    s5 --> s7
+    s8["Builds path from cacheDir() / boat"]
+    s7 --> s8
+    s9["For each boat in boats"]
+    s8 --> s9
+    s10(["Return failed ? 1 : 0"])
+    s9 --> s10
+```
 
 - Awaits `import("./provider.ts")`.
 - Calls `loadMachine()`.
-- Calls `Object.entries(machine.providers).filter(([, config]) => config.kind === "boat")`.
+- Filters `Object.entries(machine.providers)` to items `([, config]) => config.kind === "boat"`.
 - Returns 0 if the boats' length is missing.
 - Sets the failed to 0.
-- Calls `path.join(cacheDir(), "boat")`.
+- Builds a temporary path alongside the destination.
 - Walks through each boat in the boats:
   - Calls `providerFor(machine, { provider: boat[0] })`.
   - Calls `(fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((name) => name.endsWith(".json")…`.
-  - Sets the destroy to `(id: string, what: string) => provider.destroy(id).then(() => { console.log(`delete…`.
+  - Helper **`destroy(id, what)`** — Delegates to `provider.destroy(id).then(() => { console.log(`deleted ${id} (${what})`); return true; …`.
   - Awaits `provider.list()`.
   - Sets the config to `boat[1]` when `boat[1].kind` is "boat", otherwise nothing (`null`).
   - Sets the after milliseconds to `(config?.deleteStoppedAfterHours ?? DELETE_STOPPED_AFTER_HOURS) * 3_600_000`.
   - Sets the recorded to `new Map(states.map((state) => [state.id, state]))`.
-  - Sets the deleted to whether `new Set<string>()`.
-  - Sets the delete stopped to `async (box: BoxStatus): Promise<boolean> => { const state = recorded.get(box.name);…`.
+  - Sets the deleted to `new Set<string>()`.
+  - Helper **`deleteStopped(box)`:**
+    - Looks up the box's name in the recorded.
+    - Helper **`check()`:**
+      - Tries the following:
+        - Awaits `(provider.destroyIfStopped ?? (async (id: string) => { await provider.destroy(id); retu…`.
+        - If the done exists, calls `console.log(`deleted ${box.name} (${box.detail}, stopped)`)`.
+        - Returns the done.
+        If `error (error)` occurs:
+          - Increments the failed.
+          - Calls `note(`could not delete ${box.name}: ${(error as Error).message}`)`.
+          - Returns false.
+    - If the state is missing, delegates to `check()`.
+    - Delegates to `withLocalLock(`boat-${path.basename(state.file, ".json")}`, async () => { if (!(await c…`.
   - Walks through each box in `stoppedToDelete(listed, (id) => recorded.get(id)?.worktree,…`:
     - When `await deleteStopped(box)`:
       - Adds its name to the deleted.
@@ -673,7 +1087,7 @@ Local state is removed only once its sandbox is deleted, so a failed delete is r
     - Walks through each state in `states.filter((known) => recorded.has(known.id))`:
       - If `!(state.worktree && fs.existsSync(state.worktree))`, if `await destroy(state.id, state.worktree ?? "unknown worktree")`, calls `fs.rmSync(state.file, { force: true })`.
     - Sets the known to `new Set(states.map((state) => state.id))`.
-    - Calls `listed.filter((box) => box.detail.startsWith("vs ") && !known.has(box.name) && !deleted…`.
+    - Filters the listed to items where its detail starts with "vs " and `!known.has(box.nam…`.
     - Walks through each box in the orphans:
       - When `args.includes("--yes")`:
         - Awaits `destroy(box.name, `${box.detail}, ${box.state}`)`.
@@ -688,9 +1102,9 @@ Local state is removed only once its sandbox is deleted, so a failed delete is r
 
 ------------------------------------------------------------- runs
 
-*Takes `since` (`number`); returns `string`.*
+*Takes `since` (number); returns text.*
 
-Calls `Math.max(0, Math.round((Date.now() - since) / 60_000))`, then returns whether the minutes is below `120 ? `${minutes}m` : `${Math.round(minutes / 60)}h``.
+Takes the larger of `0` and `Math.round((Date.now() - since) / 60_000)`, then returns whether the minutes is below `120 ? `${minutes}m` : `${Math.round(minutes / 60)}h``.
 
 *Source: [cli.ts:724–727](../../../../../packages/vibestack/src/remote/cli.ts#L724-L727)*
 
@@ -698,7 +1112,7 @@ Calls `Math.max(0, Math.round((Date.now() - since) / 60_000))`, then returns whe
 
 The worktree a question about runs on a box is asked in: one of a repository that runs remotely.
 
-*Takes `cwd` (`string`); returns `Worktree`.*
+*Takes `cwd` (text); returns `Worktree`.*
 
 Calls `requireWorktree(cwd)`, throws an error if `!readMarker(worktree)`, and returns the worktree.
 
@@ -708,7 +1122,7 @@ Calls `requireWorktree(cwd)`, throws an error if `!readMarker(worktree)`, and re
 
 A worktree with no sandbox, or a stopped one, has nothing running: for a question about what runs, that is the answer, and `say` adds the rest.
 
-*Takes `ask` (`() => Promise<number>`) and `say` (`(why: NoBox["why"]) => string`); asynchronously returns `Promise<number>`.*
+*Takes `ask` (function returning async number) and `say` (function returning text); asynchronously returns number.*
 
 - Awaits `import("./client.ts")`.
 - Tries the following:
@@ -722,7 +1136,7 @@ A worktree with no sandbox, or a stopped one, has nothing running: for a questio
 
 ### `runs(cwd)`
 
-*Takes `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `cwd` (text); asynchronously returns number.*
 
 Calls `remoteWorktree(cwd)` (The worktree a question about runs on a box is asked in: one of a repository that runs remotely.), awaits `import("./client.ts")`, and delegates to `answered(async () => { const jobs = await boxJobs(worktree); if (!jobs.length) { consol…` (A worktree with no sandbox, or a stopped one, has nothing running: for a question about what runs, that is the answer, and `say` adds the rest.).
 
@@ -732,7 +1146,7 @@ Calls `remoteWorktree(cwd)` (The worktree a question about runs on a box is aske
 
 The run `id` names, else the newest live run, else (to follow one, never to drop one) the newest finished run. `resume`: wake a stopped sandbox to look.
 
-*Takes `worktree` (`Worktree`), `id` (`string | undefined`), `orFinished` (`boolean`), and `resume` (`boolean`); asynchronously returns `Promise<JobListing>`.*
+*Takes `worktree` (`Worktree`), `id` (optional text), `orFinished` (yes/no flag), and `resume` (yes/no flag); asynchronously returns `JobListing`.*
 
 - Awaits `import("./client.ts")`.
 - Awaits `boxJobs(worktree, resume)`.
@@ -745,7 +1159,7 @@ The run `id` names, else the newest live run, else (to follow one, never to drop
 
 ### `attach(args, cwd)`
 
-*Takes `args` (`string[]`) and `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text) and `cwd` (text); asynchronously returns number.*
 
 - Awaits `import("./client.ts")`.
 - Calls `remoteWorktree(cwd)` (The worktree a question about runs on a box is asked in: one of a repository that runs remotely.).
@@ -757,7 +1171,7 @@ The run `id` names, else the newest live run, else (to follow one, never to drop
 
 ### `cancel(args, cwd)`
 
-*Takes `args` (`string[]`) and `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text) and `cwd` (text); asynchronously returns number.*
 
 Awaits `import("./client.ts")`, calls `remoteWorktree(cwd)` (The worktree a question about runs on a box is asked in: one of a repository that runs remotely.), and delegates to `answered(async () => { const job = await pickJob(worktree, args[0], false, false); cons…` (A worktree with no sandbox, or a stopped one, has nothing running: for a question about what runs, that is the answer, and `say` adds the rest.).
 
@@ -767,12 +1181,12 @@ Awaits `import("./client.ts")`, calls `remoteWorktree(cwd)` (The worktree a ques
 
 `vsr pull [glob...]`: the globs are relative to the current directory, as a shell's are.
 
-*Takes `args` (`string[]`) and `cwd` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text) and `cwd` (text); asynchronously returns number.*
 
 - Calls `remoteWorktree(cwd)` (The worktree a question about runs on a box is asked in: one of a repository that runs remotely.).
 - Finds the entry in the arguments where the glob starts with "/" or `glob.split("/").includes(…`.
 - Throws an error if the bad exists.
-- Calls `path.relative(fs.realpathSync(worktree.path), fs.realpathSync(cwd)).split(path.sep).joi…`.
+- Joins `path.relative(fs.realpathSync(worktree.path), fs.realpathSync(cwd)).split(path.sep)` with "/".
 - Awaits `import("./client.ts")`.
 - Delegates to `pullOutputs(worktree, here ? args.map((glob) => `${here}/${glob}`) : args)`.
 
@@ -782,7 +1196,18 @@ Awaits `import("./client.ts")`, calls `remoteWorktree(cwd)` (The worktree a ques
 
 ------------------------------------------------------------- main
 
-*Takes `argv` (`readonly string[]`) and optional `cwd`; asynchronously returns `Promise<number>`.*
+*Takes `argv` (list of text) and optional `cwd`; asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["main"])
+    s2["Set arguments"]
+    s1 --> s2
+    s3["args.shift()"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+```
 
 - Sets the arguments to `[...argv]`.
 - Calls `args.shift()`.
@@ -839,8 +1264,8 @@ Awaits `import("./client.ts")`, calls `remoteWorktree(cwd)` (The worktree a ques
 
 *Source: [cli.ts:804–836](../../../../../packages/vibestack/src/remote/cli.ts#L804-L836)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.me…`.
+If `process.argv[1]` and `fs.realpathSync(process.argv[1])` is `fs.realpathSync(fileURLToPath(import.meta.url))`, calls `main(process.argv.slice(2)).then((code) => { process.exitCode = code; }, (error: unknow…`.
 
 *Source: [cli.ts:838–843](../../../../../packages/vibestack/src/remote/cli.ts#L838-L843)*

@@ -6,7 +6,7 @@
 
 ### `buildAnvilDriverTs(contractName)`
 
-*Takes `contractName` (`string`); returns `string`.*
+*Takes `contractName` (text); returns text.*
 
 Returns ``${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.stringify(contractName)}…`.
 
@@ -14,7 +14,7 @@ Returns ``${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.string
 
 ### `buildContractFiles(contractName)`
 
-*Takes `contractName` (`string`); returns `Record<string, string>`.*
+*Takes `contractName` (text); returns map from text to text.*
 
 Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test" script = "script…`.
 

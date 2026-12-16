@@ -6,8 +6,9 @@
 
 ### `meta`
 
-*Returns `ComponentMeta<TodoPageProps>`.*
-
-Sets the metadata to `{ args: { client: synced, id: "a-3" }, examples: { Offline: { client: offline, id: …`.
+| Key | Value |
+| :--- | :--- |
+| `args` | { client: synced, id: "a-3" } |
+| `examples` | { Offline: { client: offline, id: "a-4" } } |
 
 *Source: [TodoPage.meta.tsx:5–8](../../../../../../examples/fullstack/src/web/components/TodoPage.meta.tsx#L5-L8)*

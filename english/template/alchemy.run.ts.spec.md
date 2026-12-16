@@ -6,13 +6,13 @@
 
 ### `appDir`
 
-Calls `path.resolve(import.meta.dirname, "apps/app")`.
+Resolves path from `import.meta.dirname` / `"apps/app"`.
 
 *Source: [alchemy.run.ts:17](../../template/alchemy.run.ts#L17)*
 
 ### `distDir`
 
-Calls `path.join(appDir, "dist")`.
+Builds a temporary path alongside the destination.
 
 *Source: [alchemy.run.ts:18](../../template/alchemy.run.ts#L18)*
 

@@ -2,11 +2,37 @@
 
 *Source: [packages/vibestack/src/testing/test/fixture/good/src/lamps.ts](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts) · TypeScript · rev `8ff9db242c6c`*
 
-## Types & Contracts
+## Overview
 
-- **`Lamp`** *(interface)* — `mode: "On" | "Off"`, `flips: number` · [lamps.ts:4](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L4)
-- **`Blown`** *(error)* — { key: string } · [lamps.ts:5](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L5)
-- **`Lamps`** *(service)* — extends Context.Service<Lamps, { toggle(key: string): Effect.Effect<Lamp, Blown>; get(key: string): Effect.Effect<Lamp>… · [lamps.ts:7–10](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L7-L10)
+```mermaid
+flowchart LR
+    lamps["lamps"]
+    Lamp["Lamp"]
+    Lamps[("Lamps")]
+    lamps --> Lamp
+    lamps --> Lamps
+```
+
+## Data Shapes & Contracts
+
+### `Lamp` *(Data Shape)* · [lamps.ts:4](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L4)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **mode** | "On" or "Off" | required |
+| **flips** | number | required |
+
+### Services
+
+| Service | Purpose / Operations | Source |
+| :--- | :--- | :--- |
+| **`Lamps`** | extends Context.Service<Lamps, { toggle(key: string): Effect.Effect<Lamp, Blown>; get(key: string): Effect.Effect<Lamp>… | [lamps.ts:7–10](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L7-L10) |
+
+### Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`Blown`** | { key: string } | [lamps.ts:5](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/lamps.ts#L5) |
 
 ## Behavior
 

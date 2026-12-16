@@ -2,25 +2,143 @@
 
 *Source: [packages/studio/src/preview.ts](../../../../packages/studio/src/preview.ts) · TypeScript · rev `519628256f65`*
 
-## Types & Contracts
+## Overview
 
-- **`PreviewInfo`** *(interface)* — `url: string | null`, `mode: "embedded" | "storybook" | "none"`, `error?: string` · [preview.ts:13–17](../../../../packages/studio/src/preview.ts#L13-L17)
-- **`PreviewModuleNode`** *(interface)* — `url?: string`, `type?: string` · [preview.ts:19–22](../../../../packages/studio/src/preview.ts#L19-L22)
-- **`PreviewModuleGraph`** *(interface)* — `getModuleById: PreviewModuleNode | undefined`, `invalidateModule: void` · [preview.ts:24–27](../../../../packages/studio/src/preview.ts#L24-L27)
-- **`PreviewHotChannel`** *(interface)* — `send: void` · [preview.ts:29–31](../../../../packages/studio/src/preview.ts#L29-L31)
-- **`PreviewServer`** *(interface)* — `httpServer?: { address(): { port: number } | string | null; once?(event: string, lis…`, `watcher?: { add(paths: string | readonly string[]): void; on(event: string, liste…`, `moduleGraph?: PreviewModuleGraph`, `ws?: PreviewHotChannel`, `environments?: { client?: { moduleGraph?: PreviewModuleGraph; hot?: PreviewHotChannel;…`, `middlewares: { use( fn: ( req: { url?: string; headers?: Record<string, string | str…`, `transformIndexHtml: Promise<string>`, `listen: Promise<unknown>`, `close: Promise<void>` · [preview.ts:33–63](../../../../packages/studio/src/preview.ts#L33-L63)
-- **`PreviewPlugin`** *(interface)* — `name: string`, `enforce?: "pre" | "post"`, `configureServer?: void`, `closeWatcher?: void`, `resolveId?: string | undefined`, `load?: string | undefined` · [preview.ts:65–72](../../../../packages/studio/src/preview.ts#L65-L72)
-- **`CreateViteServer`** *(type)* — (config: Record<string, unknown>) => Promise<PreviewServer> · [preview.ts:74](../../../../packages/studio/src/preview.ts#L74)
-- **`PluginFactory`** *(type)* — () => unknown · [preview.ts:75](../../../../packages/studio/src/preview.ts#L75)
-- **`PreviewEntry`** *(interface)* — `ready: Promise<PreviewInfo>`, `server?: PreviewServer`, `allowedOrigins: Set<string>` · [preview.ts:77–81](../../../../packages/studio/src/preview.ts#L77-L81)
-- **`CachedTokens`** *(interface)* — `file: string`, `mtimeMs: number`, `size: number`, `tokens: Tokens`, `tokensCssText: string`, `themeCssText: string` · [preview.ts:172–179](../../../../packages/studio/src/preview.ts#L172-L179)
-- **`StudioOverrides`** *(interface)* — readonly `dev?: string`, readonly `build?: string`, readonly `check?: string`, readonly `components?: boolean` · [preview.ts:235–240](../../../../packages/studio/src/preview.ts#L235-L240)
+```mermaid
+flowchart LR
+    hasReactOwner["hasReactOwner"]
+    readStudioConfig["readStudioConfig"]
+    searchDirs["searchDirs"]
+    ownerDirsFor["ownerDirsFor"]
+    loadFromDirs["loadFromDirs"]
+    resolvePackageFromDir["resolvePackageFromDir"]
+    loadThemeCss["loadThemeCss"]
+    readProjectTokensCached["readProjectTokensCached"]
+    resolveDepBase["resolveDepBase"]
+    previewHtml["previewHtml"]
+    previewPlugin["previewPlugin"]
+    findProjectTokensFile["findProjectTokensFile"]
+    inlinePreviewTokensCss["inlinePreviewTokensCss"]
+    previewEntryCode["previewEntryCode"]
+    reactAliases["reactAliases"]
+    startEmbeddedPreview["startEmbeddedPreview"]
+    extractCreateServer["extractCreateServer"]
+    extractPluginFactory["extractPluginFactory"]
+    ensurePreview["ensurePreview"]
+    hasReactOwner --> readStudioConfig
+    searchDirs --> ownerDirsFor
+    loadFromDirs --> resolvePackageFromDir
+    loadThemeCss --> readProjectTokensCached
+    loadThemeCss --> resolveDepBase
+    previewHtml --> readProjectTokensCached
+    previewPlugin --> findProjectTokensFile
+    previewPlugin --> readProjectTokensCached
+    previewPlugin --> inlinePreviewTokensCss
+    previewPlugin --> previewEntryCode
+    previewPlugin --> loadThemeCss
+    reactAliases --> resolveDepBase
+    startEmbeddedPreview --> searchDirs
+    startEmbeddedPreview --> extractCreateServer
+    startEmbeddedPreview --> extractPluginFactory
+    startEmbeddedPreview --> reactAliases
+    ensurePreview --> startEmbeddedPreview
+```
+
+## Data Shapes & Contracts
+
+### `PreviewInfo` *(Data Shape)* · [preview.ts:13–17](../../../../packages/studio/src/preview.ts#L13-L17)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **url** | text or none | required |
+| **mode** | "embedded", "storybook", or "none" | required |
+| **error** | text | optional |
+
+### `PreviewModuleNode` *(Data Shape)* · [preview.ts:19–22](../../../../packages/studio/src/preview.ts#L19-L22)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **url** | text | optional |
+| **type** | text | optional |
+
+### `PreviewModuleGraph` *(Data Shape)* · [preview.ts:24–27](../../../../packages/studio/src/preview.ts#L24-L27)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **getModuleById** | optional `PreviewModuleNode` | required |
+| **invalidateModule** | nothing | required |
+
+### `PreviewHotChannel` *(Data Shape)* · [preview.ts:29–31](../../../../packages/studio/src/preview.ts#L29-L31)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **send** | nothing | required |
+
+### `PreviewServer` *(Data Shape)* · [preview.ts:33–63](../../../../packages/studio/src/preview.ts#L33-L63)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **httpServer** | `{ address(): { port: number } \| string \| null; once?(event: string, lis…` | optional |
+| **watcher** | `{ add(paths: string \| readonly string[]): void; on(event: string, liste…` | optional |
+| **moduleGraph** | `PreviewModuleGraph` | optional |
+| **ws** | `PreviewHotChannel` | optional |
+| **environments** | `{ client?: { moduleGraph?: PreviewModuleGraph; hot?: PreviewHotChannel;…` | optional |
+| **middlewares** | `{ use( fn: ( req: { url?: string; headers?: Record<string, string \| str…` | required |
+| **transformIndexHtml** | async text | required |
+| **listen** | async any value | required |
+| **close** | async completion | required |
+
+### `PreviewPlugin` *(Data Shape)* · [preview.ts:65–72](../../../../packages/studio/src/preview.ts#L65-L72)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required |
+| **enforce** | "pre" or "post" | optional |
+| **configureServer** | nothing | optional |
+| **closeWatcher** | nothing | optional |
+| **resolveId** | optional text | optional |
+| **load** | optional text | optional |
+
+### `PreviewEntry` *(Data Shape)* · [preview.ts:77–81](../../../../packages/studio/src/preview.ts#L77-L81)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **ready** | async `PreviewInfo` | required |
+| **server** | `PreviewServer` | optional |
+| **allowedOrigins** | set of text | required |
+
+### `CachedTokens` *(Data Shape)* · [preview.ts:172–179](../../../../packages/studio/src/preview.ts#L172-L179)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **file** | text | required |
+| **mtimeMs** | number | required |
+| **size** | number | required |
+| **tokens** | `Tokens` | required |
+| **tokensCssText** | text | required |
+| **themeCssText** | text | required |
+
+### `StudioOverrides` *(Data Shape)* · [preview.ts:235–240](../../../../packages/studio/src/preview.ts#L235-L240)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dev** | text | optional, read-only |
+| **build** | text | optional, read-only |
+| **check** | text | optional, read-only |
+| **components** | yes/no flag | optional, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CreateViteServer`** | type | function returning async `PreviewServer` | [preview.ts:74](../../../../packages/studio/src/preview.ts#L74) |
+| **`PluginFactory`** | type | function returning any value | [preview.ts:75](../../../../packages/studio/src/preview.ts#L75) |
 
 ## Behavior
 
 ### `firstHeader(headers, name)`
 
-*Takes `headers` (`Record<string, string | string[] | undefined> | undefined`) and `name` (`string`); returns `string | undefined`.*
+*Takes `headers` (`Record<string, string` or list of text or `undefined>`) and `name` (text); returns optional text.*
 
 Sets the value to `headers?.[name]`, then returns `Array.isArray(value) ? value[0] : value`.
 
@@ -28,7 +146,7 @@ Sets the value to `headers?.[name]`, then returns `Array.isArray(value) ? value[
 
 ### `isAllowedOrigin(origin, allowedOrigins)`
 
-*Takes `origin` (`string | undefined`) and `allowedOrigins` (`Set<string>`); returns `boolean`.*
+*Takes `origin` (optional text) and `allowedOrigins` (set of text); returns yes/no flag.*
 
 Returns false when the origin is missing, otherwise returns whether the allowed origins' size exceeds `0 ? allowedOrigins.has(origin) : LOCAL_ORIGIN_RE.test(origin)`.
 
@@ -36,7 +154,28 @@ Returns false when the origin is missing, otherwise returns whether the allowed 
 
 ### `siblingMetaFile(root, relFile)`
 
-*Takes `root` (`string`) and `relFile` (`string`); returns `string | null`.*
+*Takes `root` (text) and `relFile` (text); returns text or none.*
+
+```mermaid
+flowchart TD
+    s1(["siblingMetaFile"])
+    s2{"the direction file is missing or relFile.in…?"}
+    s1 --> s2
+    s3["Return null"]
+    s2 -- "Yes" --> s3
+    s4["Set real root"]
+    s2 --> s4
+    s5["Protected scope + error handlers"]
+    s4 --> s5
+    s6["relFile.replace(/^\/+/, )"]
+    s5 --> s6
+    s7["clean.replace(/\.[jt]sx?$/, )"]
+    s6 --> s7
+    s8["For each ext in [.meta.tsx, .meta.ts]"]
+    s7 --> s8
+    s9(["Return null"])
+    s8 --> s9
+```
 
 - Returns nothing (`null`) if the direction file is missing or `relFile.includes("\0")` or `relFile.includes("\\")`.
 - Sets the real root to nothing (`undefined`).
@@ -44,13 +183,13 @@ Returns false when the origin is missing, otherwise returns whether the allowed 
 - Calls `relFile.replace(/^\/+/, "")`.
 - Calls `clean.replace(/\.[jt]sx?$/, "")`.
 - Walks through each ext in `[".meta.tsx", ".meta.ts"]`:
-  - Calls `path.resolve(realRoot, `${stem}${ext}`)`.
+  - Resolves path from `realRoot` / ``${stem}${ext}``.
   - When the resolved starts with realRoot + path.sep:
     - When `fs.existsSync(resolved)`:
       - Tries the following:
         - Calls `fs.realpathSync(resolved)`.
         - If the real candidate does not start with realRoot + path.sep, skips to the next iteration.
-        - Delegates to `path.relative(realRoot, realCandidate).split(path.sep).join("/")`.
+        - Joins `path.relative(realRoot, realCandidate).split(path.sep)` with "/".
         On failure:
           - Skips to the next iteration.
 - Returns nothing (`null`).
@@ -59,20 +198,33 @@ Returns false when the origin is missing, otherwise returns whether the allowed 
 
 ### `hasRunnableComponents(root, components?)`
 
-*Takes `root` (`string`) and optional `components` (`ComponentIndex`); returns `boolean`.*
+*Takes `root` (text) and optional `components` (`ComponentIndex`); returns yes/no flag.*
 
-Returns false if `!components?.components.length`, then delegates to `components.components.some((c) => /\.[jt]sx$/.test(c.source.file) && fs.existsSync(path…`.
+Returns false if `!components?.components.length`, then checks whether any item in the components' components satisfies `/\.[jt]sx$/.test(c.source.file)` and `fs.existsSync(pat…`.
 
 *Source: [preview.ts:138–141](../../../../packages/studio/src/preview.ts#L138-L141)*
 
 ### `configuredTokenPaths(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
-- Calls `path.join(root, "vibestack.json")`.
+```mermaid
+flowchart TD
+    s1(["configuredTokenPaths"])
+    s2["Builds path from root / vibestack.json"]
+    s1 --> s2
+    s3{"!fs.existsSync(configFile)?"}
+    s2 --> s3
+    s4["Return []"]
+    s3 -- "Yes" --> s4
+    s5["Protected scope + error handlers"]
+    s3 --> s5
+```
+
+- Builds a temporary path alongside the destination.
 - Returns an empty list if `!fs.existsSync(configFile)`.
 - Tries the following:
-  - Calls `JSON.parse(fs.readFileSync(configFile, "utf8"))`.
+  - Parses `fs.readFileSync(configFile, "utf8")` as JSON.
   - Returns an empty list if the raw is missing or the raw is not an object.
   - Sets the record to the raw.
   - Sets the found to an empty list.
@@ -88,7 +240,7 @@ Returns false if `!components?.components.length`, then delegates to `components
 
 ### `findProjectTokensFile(root)`
 
-*Takes `root` (`string`); returns `string | undefined`.*
+*Takes `root` (text); returns optional text.*
 
 Sets the candidates to `[ ...configuredTokenPaths(root), path.join(root, "tokens.json"), path.join(root, "p…`, then finds the entry in the candidates where `fs.existsSync(file)`.
 
@@ -96,7 +248,32 @@ Sets the candidates to `[ ...configuredTokenPaths(root), path.join(root, "tokens
 
 ### `readProjectTokensCached(root)`
 
-*Takes `root` (`string`); returns `CachedTokens | undefined`.*
+*Takes `root` (text); returns optional `CachedTokens`.*
+
+```mermaid
+flowchart TD
+    s1(["readProjectTokensCached"])
+    s2["tokensCache.get(root)"]
+    s1 --> s2
+    s3["Set token file"]
+    s2 --> s3
+    s4{"the token file is missing?"}
+    s3 --> s4
+    s5["Removes root from tokensCache"]
+    s4 -- "Yes" --> s5
+    s6["fs.statSync(tokenFile, { throwIfNoEntry: fals…"]
+    s4 --> s6
+    s7{"!stat?.isFile()?"}
+    s6 --> s7
+    s8["Removes root from tokensCache"]
+    s7 -- "Yes" --> s8
+    s9{"the cached exists and the cached's file is …?"}
+    s7 --> s9
+    s10["Return cached"]
+    s9 -- "Yes" --> s10
+    s11["Protected scope + error handlers"]
+    s9 --> s11
+```
 
 - Looks up the root in the tokens cache.
 - Sets the token file to the cached's file when the cached exists and `fs.existsSync(cached.file)`, otherwise `findProjectTokensFile(root)`.
@@ -110,7 +287,7 @@ Sets the candidates to `[ ...configuredTokenPaths(root), path.join(root, "tokens
 - Returns the cached if the cached exists and the cached's file is the token file and the cached's mtime milliseconds is the stat's mtime milliseconds and the cached's size is the stat's size.
 - Tries the following:
   - Calls `parseTokens(JSON.parse(fs.readFileSync(tokenFile, "utf8")))`.
-  - Sets the entry to `{ file: tokenFile, mtimeMs: stat.mtimeMs, size: stat.size, tokens, tokensCssText: t…`.
+  - Sets the entry to an object containing `file`, `mtimeMs`, `size`, and `tokens`.
   - Saves the root in the tokens cache.
   - Returns the entry.
   On failure:
@@ -120,11 +297,24 @@ Sets the candidates to `[ ...configuredTokenPaths(root), path.join(root, "tokens
 
 ### `ownerDirsFor(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
-- Sets the dirs to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["ownerDirsFor"])
+    s2["Set dirs"]
+    s1 --> s2
+    s3["For each group in [apps, packages]"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+    s5(["Return [...dirs]"])
+    s4 --> s5
+```
+
+- Sets the dirs to `new Set<string>()`.
 - Walks through each group in `["apps", "packages"]`:
-  - Calls `path.join(root, group)`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(dir)`:
     - Tries the following:
       - Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
@@ -132,7 +322,7 @@ Sets the candidates to `[ ...configuredTokenPaths(root), path.join(root, "tokens
       On failure: handles it with ``.
 - Tries the following:
   - Walks through each direction in `Object.values(loadConfig(root).spec.owners)`:
-    - Calls `path.join(root, rel)`.
+    - Builds a temporary path alongside the destination.
     - If `fs.existsSync(full)`, adds the full to the dirs.
   On failure: handles it with ``.
 - Returns `[...dirs]`.
@@ -143,10 +333,34 @@ Sets the candidates to `[ ...configuredTokenPaths(root), path.join(root, "tokens
 
 Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @throws {never}
 
-*Takes `root` (`string`); returns `StudioOverrides`.*
+*Takes `root` (text); returns `StudioOverrides`.*
 
-- Sets the read file JSON to `(file: string): unknown => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, …`.
-- Sets the pick to `(raw: unknown): StudioOverrides | undefined => { if (!raw || typeof raw !== "object…`.
+```mermaid
+flowchart TD
+    s1(["readStudioConfig"])
+    s2["Set readFileJson(file)"]
+    s1 --> s2
+    s3["Set pick(raw)"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+    s5["Protected scope + error handlers"]
+    s4 --> s5
+    s6(["Return {}"])
+    s5 --> s6
+```
+
+- Helper **`readFileJson(file)`** — Returns `fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined`.
+- Helper **`pick(raw)`:**
+  - Returns nothing (`undefined`) if the raw is missing or the raw is not an object or the raw is an array.
+  - Sets the studio to `(raw as Record<string, unknown>).studio`.
+  - Returns nothing (`undefined`) if the studio is missing or the studio is not an object or the studio is an array.
+  - Sets the rec to the studio.
+  - Sets the out to an empty object.
+  - Walks through each key in `["dev", "build", "check"] as const`:
+    - If `typeof rec[key]` is "string" and `rec[key].trim()`, updates `out[key] = rec[key].trim()`.
+  - If the rec's components is a boolean, updates `out.components = rec.components`.
+  - Returns the out.
 - Tries the following:
   - Calls `pick(readFileJson(path.join(root, "vibestack.json")))`.
   - Returns the from vs if the from vs exists.
@@ -164,15 +378,32 @@ Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @th
 
 Whether `root` should expose React/UI Components and embedded preview in Studio. @throws {never}
 
-*Takes `root` (`string`); returns `boolean`.*
+*Takes `root` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["hasReactOwner"])
+    s2["readStudioConfig(root)"]
+    s1 --> s2
+    s3{"the studio's components is false?"}
+    s2 --> s3
+    s4["Return false"]
+    s3 -- "Yes" --> s4
+    s5{"the studio's components is true?"}
+    s3 --> s5
+    s6["Return true"]
+    s5 -- "Yes" --> s6
+    s7["Protected scope + error handlers"]
+    s5 --> s7
+```
 
 - Calls `readStudioConfig(root)` (Read `vibestack.json#studio` (or `package.json#vibestack.studio`) overrides. @throws {never}).
 - Returns false if the studio's components is false.
 - Returns true if the studio's components is true.
 - Tries the following:
   - Calls `loadConfig(root)`.
-  - Calls `Object.values(config.spec.ownerConfigs)`.
-  - If the owners is non-empty, delegates to `owners.some((owner) => (owner.lang === "vibelang" || owner.lang === "ts" || owner.targe…`.
+  - Lists the values of `config.spec.ownerConfigs`.
+  - If the owners is non-empty, checks whether any item in the owners satisfies `(owner.lang === "vibelang" || owner.lang === "ts…`.
   - Returns false if the config's root owner faces react is false.
   - Sets the is ts like to whether the config's root owner language is "vibelang" or the config's root owner language is "ts" or `config.ro…`.
   - Returns false if the is ts like is missing.
@@ -184,15 +415,38 @@ Whether `root` should expose React/UI Components and embedded preview in Studio.
 
 ### `searchDirs(root, studioRoot)`
 
-*Takes `root` (`string`) and `studioRoot` (`string`); returns `string[]`.*
+*Takes `root` (text) and `studioRoot` (text); returns list of text.*
 
-Calls `ownerDirsFor(root)`, calls `path.resolve(studioRoot, "..", "..")`, and returns `[...new Set([root, ...workspaceChildren, studioRoot, repoRoot])]`.
+Calls `ownerDirsFor(root)`, resolves path from `studioRoot` / `".."` / `".."`, and returns `[...new Set([root, ...workspaceChildren, studioRoot, repoRoot])]`.
 
 *Source: [preview.ts:296–300](../../../../packages/studio/src/preview.ts#L296-L300)*
 
 ### `esmEntryFromExports(exp)`
 
-*Takes `exp`; returns `string | undefined`.*
+*Takes `exp`; returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["esmEntryFromExports"])
+    s2{"the exp is a string?"}
+    s1 --> s2
+    s3["Return exp"]
+    s2 -- "Yes" --> s3
+    s4{"the exp is missing or the exp is not an obj…?"}
+    s2 --> s4
+    s5["Return undefined"]
+    s4 -- "Yes" --> s5
+    s6["Set record"]
+    s4 --> s6
+    s7{". in record?"}
+    s6 --> s7
+    s8["esmEntryFromExports(record[.])"]
+    s7 -- "Yes" --> s8
+    s9["For each key in [import, node, default]"]
+    s7 --> s9
+    s10(["Return undefined"])
+    s9 --> s10
+```
 
 - Returns the exp if the exp is a string.
 - Returns nothing (`undefined`) if the exp is missing or the exp is not an object.
@@ -208,18 +462,39 @@ Calls `ownerDirsFor(root)`, calls `path.resolve(studioRoot, "..", "..")`, and re
 
 ### `resolvePackageFromDir(dir, specifier)`
 
-*Takes `dir` (`string`) and `specifier` (`string`); returns `string | undefined`.*
+*Takes `dir` (text) and `specifier` (text); returns optional text.*
 
-- Calls `path.join(dir, "package.json")`.
+```mermaid
+flowchart TD
+    s1(["resolvePackageFromDir"])
+    s2["Builds path from dir / package.json"]
+    s1 --> s2
+    s3{"fs.existsSync(pkgJson)?"}
+    s2 --> s3
+    s4["Handle branch"]
+    s3 -- "Yes" --> s4
+    s5["Builds path from dir / node_modules / ...spec…"]
+    s3 --> s5
+    s6["Builds path from depDir / package.json"]
+    s5 --> s6
+    s7{"!fs.existsSync(depPkgFile)?"}
+    s6 --> s7
+    s8["Return undefined"]
+    s7 -- "Yes" --> s8
+    s9["Protected scope + error handlers"]
+    s7 --> s9
+```
+
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(pkgJson)`:
   - Tries to delegates to `createRequire(pkgJson).resolve(specifier)`; if that fails, handles it with ``.
-- Calls `path.join(dir, "node_modules", ...specifier.split("/"))`.
-- Calls `path.join(depDir, "package.json")`.
+- Builds a temporary path alongside the destination.
+- Builds a temporary path alongside the destination.
 - Returns nothing (`undefined`) if `!fs.existsSync(depPkgFile)`.
 - Tries the following:
-  - Calls `JSON.parse(fs.readFileSync(depPkgFile, "utf8"))`.
-  - Sets the entry to whether `esmEntryFromExports(depPkg.exports) ?? (typeof depPkg.module` is `"string" ? depPkg.…`.
-  - Calls `path.resolve(depDir, entry)`.
+  - Parses `fs.readFileSync(depPkgFile, "utf8")` as JSON.
+  - Sets the entry to `esmEntryFromExports(depPkg.exports)` (falling back to whether `(typeof depPkg.module` is `"string" ? depPkg.…`).
+  - Resolves path from `depDir` / `entry`.
   - Returns `fs.existsSync(resolved) ? resolved : undefined`.
   On failure:
     - Returns nothing (`undefined`).
@@ -228,7 +503,7 @@ Calls `ownerDirsFor(root)`, calls `path.resolve(studioRoot, "..", "..")`, and re
 
 ### `loadFromDirs(dirs, specifier)`
 
-*Takes `dirs` (`string[]`) and `specifier` (`string`); asynchronously returns `Promise<unknown>`.*
+*Takes `dirs` (list of text) and `specifier` (text); asynchronously returns any value.*
 
 - Walks through each directory in the dirs:
   - Calls `resolvePackageFromDir(dir, specifier)`.
@@ -240,7 +515,7 @@ Calls `ownerDirsFor(root)`, calls `path.resolve(studioRoot, "..", "..")`, and re
 
 ### `extractCreateServer(mod)`
 
-*Takes `mod`; returns `CreateViteServer | undefined`.*
+*Takes `mod`; returns optional `CreateViteServer`.*
 
 - When the mod exists and the mod is an object and `"createServer" in mod`:
   - Sets the function to `(mod as { createServer: unknown }).createServer`.
@@ -251,7 +526,22 @@ Calls `ownerDirsFor(root)`, calls `path.resolve(studioRoot, "..", "..")`, and re
 
 ### `extractPluginFactory(mod)`
 
-*Takes `mod`; returns `PluginFactory | undefined`.*
+*Takes `mod`; returns optional `PluginFactory`.*
+
+```mermaid
+flowchart TD
+    s1(["extractPluginFactory"])
+    s2{"the mod is a function?"}
+    s1 --> s2
+    s3["Return mod"]
+    s2 -- "Yes" --> s3
+    s4{"the mod exists and the mod is an object and…?"}
+    s2 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6(["Return undefined"])
+    s4 --> s6
+```
 
 - Returns the mod if the mod is a function.
 - When the mod exists and the mod is an object and `"default" in mod`:
@@ -266,7 +556,7 @@ Calls `ownerDirsFor(root)`, calls `path.resolve(studioRoot, "..", "..")`, and re
 
 ### `resolveDepBase(dirs, dep)`
 
-*Takes `dirs` (`string[]`) and `dep` (`string`); returns `string | undefined`.*
+*Takes `dirs` (list of text) and `dep` (text); returns optional text.*
 
 Finds the entry in the dirs where `fs.existsSync(path.join(dir, "node_modules", dep))`.
 
@@ -274,11 +564,13 @@ Finds the entry in the dirs where `fs.existsSync(path.join(dir, "node_modules", 
 
 ### `loadThemeCss(root, dirs, useTailwind)`
 
-*Takes `root` (`string`), `dirs` (`string[]`), and `useTailwind` (`boolean`); returns `string`.*
+*Takes `root` (text), `dirs` (list of text), and `useTailwind` (yes/no flag); returns text.*
 
 - Calls `readProjectTokensCached(root)`.
 - Returns cached ? `${cached.tokensCssText}\n` : " if the use tailwind is missing.
-- Calls `["src", "packages", "apps"] .filter((dir) => fs.existsSync(path.join(root, dir))) .map(…`.
+- Joins `["src", "packages", "apps"]
+    .filter((dir) => fs.existsSync(path.join(root, dir)))
+    .map((dir) => `@source "${path.join(root, dir).replaceAll("\\", "/")}";`)` with "\n".
 - Calls `resolveDepBase(dirs, "tailwindcss")`.
 - Sets the tw import to `twBase ? `@import "${path.join(twBase, "node_modules", "tailwindcss", "index.css").…`.
 - Returns ``${twImport}\n${sources}\n`` if the cached is missing.
@@ -289,7 +581,7 @@ Finds the entry in the dirs where `fs.existsSync(path.join(dir, "node_modules", 
 
 ### `inlinePreviewTokensCss(tokensCssText)`
 
-*Takes `tokensCssText` (`string`); returns `string`.*
+*Takes `tokensCssText` (text); returns text.*
 
 Delegates to ``${tokensCssText}html,body{background:var(--background);color:var(--foreground);}`.repl…`.
 
@@ -297,45 +589,81 @@ Delegates to ``${tokensCssText}html,body{background:var(--background);color:var(
 
 ### `previewHtml(root, reqUrl)`
 
-*Takes `root` (`string`) and `reqUrl` (`string`); returns `string`.*
+*Takes `root` (text) and `reqUrl` (text); returns text.*
 
 - Calls `new URL(reqUrl, "http://127.0.0.1").searchParams.get("theme")`.
 - Sets the html class to `` class="${theme}"`` when the theme is "dark" or the theme is "light", otherwise "".
 - Calls `readProjectTokensCached(root)`.
 - Sets the inline css to `inlinePreviewTokensCss(cached.tokensCssText)` when the cached exists, otherwise "".
-- Delegates to `[ "<!doctype html>", `<html lang="en"${htmlClass}>`, "<head>", ' <meta charset="utf-8" …`.
+- Joins `[
+    "<!doctype html>",
+    `<html lang="en"${htmlClass}>`,
+    "<head>",
+    '  <meta charset="utf-8" />',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1" />',
+    "  <title>Studio Preview</title>",
+    ...(inlineCss ? [`  <style id="vibestack-preview-tokens">${inlineCss}</style>`] : []),
+    "</head>",
+    '<body class="min-h-screen bg-background text-foreground antialiased">',
+    '  <div id="root"></div>',
+    `  <script type="module" src="${VIRTUAL_ENTRY}"></script>`,
+    "</body>",
+    "</html>",
+  ]` with "\n".
 
 *Source: [preview.ts:403–423](../../../../packages/studio/src/preview.ts#L403-L423)*
 
 ### `previewEntryCode(allowedOrigins)`
 
-*Takes `allowedOrigins` (`Set<string>`); returns `string`.*
+*Takes `allowedOrigins` (set of text); returns text.*
 
-Calls `JSON.stringify([...allowedOrigins])`, then returns `` import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from "re…`.
+Serializes `[...allowedOrigins]` to JSON, then returns `` import React, { Component, useCallback, useEffect, useMemo, useRef, useState } from "re…`.
 
 *Source: [preview.ts:425–668](../../../../packages/studio/src/preview.ts#L425-L668)*
 
 ### `previewPlugin(root, dirs, useTailwind, allowedOrigins)`
 
-*Takes `root` (`string`), `dirs` (`string[]`), `useTailwind` (`boolean`), and `allowedOrigins` (`Set<string>`); returns `PreviewPlugin`.*
+*Takes `root` (text), `dirs` (list of text), `useTailwind` (yes/no flag), and `allowedOrigins` (set of text); returns `PreviewPlugin`.*
 
-- Calls `path.join(root, "__studio_preview_theme.css")`.
+- Builds a temporary path alongside the destination.
 - Sets the entry ID to ``\0${VIRTUAL_ENTRY}``.
 - Sets the last theme css to `readProjectTokensCached(root)?.themeCssText`.
 - Sets the detach watcher to nothing (`undefined`).
 - **`configureServer(server)`:**
   - Calls `detachWatcher?.()`.
   - Updates the detach watcher to nothing (`undefined`).
-  - Sets the canonical to `(p: string) => { try { return fs.realpathSync(p); } catch { return path.resolve(p);…`.
+  - Helper **`canonical(p)`:**
+    - Tries to delegates to `fs.realpathSync(p)`; if that fails, resolves path from `p`.
   - Calls `findProjectTokensFile(root)`.
   - When the tokens file exists and `server.watcher`:
     - Calls `canonical(tokensFile)`.
     - Calls `server.watcher.add(resolvedTokens)`.
-    - Sets the on token change to `(file: string) => { if (canonical(file) !== resolvedTokens) return; const next = re…`.
+    - Helper **`onTokenChange(file)`:**
+      - Returns if `canonical(file)` is not the resolved tokens.
+      - Calls `readProjectTokensCached(root)`.
+      - Returns if the next is missing.
+      - Sets the hot to `server.environments?.client?.hot` (falling back to the server's ws).
+      - Sets the graph to `server.environments?.client?.moduleGraph` (falling back to the server's module graph).
+      - Calls `inlinePreviewTokensCss(next.tokensCssText)`.
+      - When the last theme css is set and the next's theme css text is the last theme css:
+        - Calls `graph?.getModuleById(themeFile)`.
+        - If the mod exists, calls `graph?.invalidateModule(mod, undefined, Date.now(), true)`.
+        - Calls `hot?.send({ type: "custom", event: "vibestack:preview-tokens", data: { css: inlineCss }…`.
+        - Returns.
+      - Updates the last theme css to the next's theme css text.
+      - Calls `hot?.send({ type: "custom", event: "vibestack:preview-tokens", data: { css: inlineCss }…`.
+      - Calls `graph?.getModuleById(themeFile)`.
+      - When the mod exists:
+        - Calls `Date.now()`.
+        - Calls `graph?.invalidateModule(mod, undefined, now, true)`.
+        - When `mod.url`:
+          - Calls `hot?.send({ type: "update", updates: [{ type: mod.type === "css" ? "css-update" : "js-u…`.
+          - Returns.
+      - Calls `hot?.send({ type: "full-reload", path: "*" })`.
     - Calls `server.watcher.on("change", onTokenChange)`.
     - Calls `server.watcher.on("add", onTokenChange)`.
     - Updates the detach watcher to `() => { server.watcher?.off?.("change", onTokenChange); ser…`.
-    - Calls `server.httpServer?.once?.("close", () => { detachWatcher?.(); detachWatcher = undefined…`.
+    - Helper **`server.httpServer?.once("close")`** — Calls `detachWatcher?.()`, then updates the detach watcher to nothing (`undefined`).
   - Calls `server.middlewares.use((req, res, next) => { const addr = server.httpServer?.address();…`.
 - **`closeWatcher()`** — Calls `detachWatcher?.()`, then updates the detach watcher to nothing (`undefined`).
 - **`resolveId(id)`:**
@@ -354,7 +682,7 @@ Calls `JSON.stringify([...allowedOrigins])`, then returns `` import React, { Com
 
 ### `reactAliases(root, dirs)`
 
-*Takes `root` (`string`) and `dirs` (`string[]`); returns `Record<string, string> | undefined`.*
+*Takes `root` (text) and `dirs` (list of text); returns optional map from text to text.*
 
 Returns nothing (`undefined`) if `fs.existsSync(path.join(root, "node_modules", "react"))`, calls `resolveDepBase(dirs, "react-dom")`, and returns nothing (`undefined`) when the base is missing or `!fs.existsSync(path.join(base, "node_modules", "react"))`, otherwise returns `{ "react/jsx-dev-runtime": path.join(base, "node_modules", "react", "jsx-dev-runtime.js")…`.
 
@@ -362,16 +690,61 @@ Returns nothing (`undefined`) if `fs.existsSync(path.join(root, "node_modules", 
 
 ### `startEmbeddedPreview(root, entry)`
 
-*Takes `root` (`string`) and `entry` (`PreviewEntry`); asynchronously returns `Promise<PreviewInfo>`.*
+*Takes `root` (text) and `entry` (`PreviewEntry`); asynchronously returns `PreviewInfo`.*
 
-- Calls `path.resolve(import.meta.dirname, "..")`.
+```mermaid
+flowchart TD
+    s1(["startEmbeddedPreview"])
+    s2["Resolves path from import.meta.dirname / .."]
+    s1 --> s2
+    s3["searchDirs(root, studioRoot)"]
+    s2 --> s3
+    s4["concurrent"]
+    s3 --> s4
+    s5["extractCreateServer(viteMod)"]
+    s4 --> s5
+    s6["extractPluginFactory(reactMod)"]
+    s5 --> s6
+    s7{"the create vite server is missing or the re…?"}
+    s6 --> s7
+    s8["Removes root from servers"]
+    s7 -- "Yes" --> s8
+    s9["extractPluginFactory(tailwindMod)"]
+    s7 --> s9
+    s10["extractPluginFactory(vibelangMod)"]
+    s9 --> s10
+    s11["Set plugins"]
+    s10 --> s11
+    s12{"the vibelang plugin exists?"}
+    s11 --> s12
+    s13["Appends vibelangPlugin() to plugins"]
+    s12 -- "Yes" --> s13
+    s14["Appends reactPlugin() to plugins"]
+    s12 --> s14
+    s15{"the tailwind plugin exists?"}
+    s14 --> s15
+    s16["Appends tailwindPlugin() to plugins"]
+    s15 -- "Yes" --> s16
+    s17["Set optimize deps include"]
+    s15 --> s17
+    s18["For each dep in [effect, effect/Effect, effec…"]
+    s17 --> s18
+    s19["reactAliases(root, dirs)"]
+    s18 --> s19
+    s20["Set allow"]
+    s19 --> s20
+    s21["Protected scope + error handlers"]
+    s20 --> s21
+```
+
+- Resolves path from `import.meta.dirname` / `".."`.
 - Calls `searchDirs(root, studioRoot)`.
 - Runs `loadFromDirs(dirs, "vite")` and `loadFromDirs(dirs, "@vitejs/plugin-react")` and `loadFromDirs(dirs, "@tailwindcss/vite")` and `loadFromDirs(dirs, "vibelang-vite")` concurrently.
 - Calls `extractCreateServer(viteMod)`.
 - Calls `extractPluginFactory(reactMod)`.
 - When the create vite server is missing or the react plugin is missing:
   - Removes the root from the servers.
-  - Returns `{ url: null, mode: "none", error: "vite or @vitejs/plugin-react could not be resolved for…`.
+  - Returns an object containing `url`, `mode`, and `error`.
 - Calls `extractPluginFactory(tailwindMod)`.
 - Calls `extractPluginFactory(vibelangMod)`.
 - Sets the plugins to `[previewPlugin(root, dirs, Boolean(tailwindPlugin), entry.allowedOrigins)]`.
@@ -391,12 +764,12 @@ Returns nothing (`undefined`) if `fs.existsSync(path.join(root, "node_modules", 
   - When the addr is missing or the addr is a string:
     - Closes the server.
     - Removes the root from the servers.
-    - Returns `{ url: null, mode: "none", error: "preview server did not bind a TCP port" }`.
-  - Returns `{ url: `http://127.0.0.1:${addr.port}/`, mode: "embedded" }`.
+    - Returns an object containing `url`, `mode`, and `error`.
+  - Returns an object containing `url` and `mode`.
   If `error (err)` occurs:
     - If `entry.server`, awaits `entry.server.close().catch(() => undefined)`.
     - Removes the root from the servers.
-    - Returns `{ url: null, mode: "none", error: err instanceof Error ? err.message : String(err) }`.
+    - Returns an object containing `url`, `mode`, and `error`.
 
 *Source: [preview.ts:815–886](../../../../packages/studio/src/preview.ts#L815-L886)*
 
@@ -404,9 +777,32 @@ Returns nothing (`undefined`) if `fs.existsSync(path.join(root, "node_modules", 
 
 Lazily start an embedded Vite/React preview server for `root`, or return `{ url: null, mode: "none" }`.
 
-*Takes `root` (`string`), optional `components` (`ComponentIndex`), and optional `allowedOrigins` (`readonly string[]`); returns `Promise<PreviewInfo>`.*
+*Takes `root` (text), optional `components` (`ComponentIndex`), and optional `allowedOrigins` (list of text); asynchronously returns `PreviewInfo`.*
 
-- If `!hasReactOwner(root)` or `!hasRunnableComponents(root, components)`, delegates to `Promise.resolve({ url: null, mode: "none" })`.
+```mermaid
+flowchart TD
+    s1(["ensurePreview"])
+    s2{"the root does not have react owner or !hasR…?"}
+    s1 --> s2
+    s3["Promise.resolve({ url: null, mode: none })"]
+    s2 -- "Yes" --> s3
+    s4["servers.get(root)"]
+    s2 --> s4
+    s5{"the existing exists?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["Set entry"]
+    s5 --> s7
+    s8["entry.ready = startEmbeddedPreview(root, entr…"]
+    s7 --> s8
+    s9["Stores root → entry in servers"]
+    s8 --> s9
+    s10(["Return entry.ready"])
+    s9 --> s10
+```
+
+- If the root does not have react owner or `!hasRunnableComponents(root, components)`, delegates to `Promise.resolve({ url: null, mode: "none" })`.
 - Looks up the root in the servers.
 - When the existing exists:
   - Sets the added to false.
@@ -415,11 +811,11 @@ Lazily start an embedded Vite/React preview server for `root`, or return `{ url:
       - Calls `existing.allowedOrigins.add(origin)`.
       - Updates the added to true.
   - When the added exists and `existing.server`:
-    - Sets the graph to `existing.server.environments?.client?.moduleGraph ?? existing.server.moduleGraph`.
+    - Sets the graph to `existing.server.environments?.client?.moduleGraph` (falling back to the existing's server module graph).
     - Calls `graph?.getModuleById(`\0${VIRTUAL_ENTRY}`)`.
     - If the mod exists, calls `graph?.invalidateModule(mod, undefined, Date.now(), true)`.
   - Returns the existing's ready.
-- Sets the entry to `{ ready: Promise.resolve({ url: null, mode: "none" }), allowedOrigins: new Set(allo…`.
+- Sets the entry to an object containing `ready`, `url`, `mode`, and `allowedOrigins`.
 - Updates `entry.ready = startEmbeddedPreview(root, entry)`.
 - Saves the root in the servers.
 - Returns the entry's ready.
@@ -430,7 +826,7 @@ Lazily start an embedded Vite/React preview server for `root`, or return `{ url:
 
 Shut down the embedded preview Vite server for `root`, if one was started.
 
-*Takes `root` (`string`).*
+*Takes `root` (text).*
 
 - Removes the root from the tokens cache.
 - Looks up the root in the servers.

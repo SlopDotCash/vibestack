@@ -2,9 +2,13 @@
 
 *Source: [apps/site/src/links.ts](../../../../apps/site/src/links.ts) · TypeScript · rev `3cb6183dc073`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`ThemeChoice`** *(type)* — "light" | "dark" · [links.ts:7](../../../../apps/site/src/links.ts#L7)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ThemeChoice`** | type | "light" or "dark" | [links.ts:7](../../../../apps/site/src/links.ts#L7) |
 
 ## Behavior
 
@@ -50,7 +54,7 @@ Sets the explainer URL (`EXPLAINER_URL`) to ``https://vibestack.fun/#${EXPLAINER
 
 ### `repositoryFileUrl(path)`
 
-*Takes `path` (`string`); returns `string`.*
+*Takes `path` (text); returns text.*
 
 Returns ``${GITHUB_URL}/blob/HEAD/${path}``.
 

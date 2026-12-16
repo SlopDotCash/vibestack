@@ -2,10 +2,35 @@
 
 *Source: [examples/fullstack/src/web/main.tsx](../../../../../examples/fullstack/src/web/main.tsx) · TypeScript · rev `6e07337bd547`*
 
-## Types & Contracts
+## Overview
 
-- **`HotState`** *(interface)* — `root?: Root` · [main.tsx:12–14](../../../../../examples/fullstack/src/web/main.tsx#L12-L14)
-- **`ErrorBoundary`** *(class)* — extends Component<{ readonly children: ReactNode }, { readonly failed: boolean }> · [main.tsx:16–31](../../../../../examples/fullstack/src/web/main.tsx#L16-L31)
+```mermaid
+flowchart LR
+    runtime["runtime"]
+    name["name"]
+    run["run"]
+    listening["listening"]
+    App["App"]
+    runtime --> name
+    run --> runtime
+    listening --> run
+    App --> runtime
+    App --> run
+```
+
+## Data Shapes & Contracts
+
+### `HotState` *(Data Shape)* · [main.tsx:12–14](../../../../../examples/fullstack/src/web/main.tsx#L12-L14)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | `Root` | optional |
+
+### `ErrorBoundary` *(Class)* · [main.tsx:16–31](../../../../../examples/fullstack/src/web/main.tsx#L16-L31)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **state** | `{ failed: boolean; }` | required |
 
 ## Behavior
 
@@ -25,9 +50,9 @@ If `this.state.failed`, renders a layout, then returns the this's props children
 
 ### `name`
 
-*Returns `string`.*
+*Returns text.*
 
-Calls `crypto.getRandomValues(new Uint32Array(4)).join("-")`.
+Joins `crypto.getRandomValues(new Uint32Array(4))` with "-".
 
 *Source: [main.tsx:33](../../../../../examples/fullstack/src/web/main.tsx#L33)*
 
@@ -53,7 +78,14 @@ Calls `run((tab) => tab.listen())`.
 
 ### `App()`
 
-Calls `useMachine(runtime)`, calls `useCallback((op: Op) => { run((tab) => tab.enqueue(op)); }, [])`, calls `useCallback((online: boolean) => { if (online) run((tab) => tab.goOnline()); else send(…`, and renders a UI section, composed of `TodoPage`.
+- Calls `useMachine(runtime)`.
+- Helper **`onEdit (memoized on [])`** — Calls `run((tab) => tab.enqueue(op))`.
+- Helper **`onOnline (memoized on [send])`:**
+  - When the online exists:
+    - Calls `run((tab) => tab.goOnline())`.
+  - Otherwise:
+    - Calls `send({ type: "goOffline" })`.
+- Renders a UI section, composed of `TodoPage`.
 
 *Source: [main.tsx:38–55](../../../../../examples/fullstack/src/web/main.tsx#L38-L55)*
 
@@ -63,8 +95,10 @@ Calls `root.render( <StrictMode> <ErrorBoundary> <App /> </ErrorBoundary> </Stri
 
 *Source: [main.tsx:60–66](../../../../../examples/fullstack/src/web/main.tsx#L60-L66)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (import.meta.hot) { import.meta.hot.accept(); import.meta.hot.dispose((data: HotState) => { data…`.
+- When `import.meta.hot`:
+  - Calls `import.meta.hot.accept()`.
+  - Calls `import.meta.hot.dispose((data: HotState) => { data.root = root; listening.interruptUnsa…`.
 
 *Source: [main.tsx:68–75](../../../../../examples/fullstack/src/web/main.tsx#L68-L75)*

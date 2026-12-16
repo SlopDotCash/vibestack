@@ -2,15 +2,38 @@
 
 *Source: [examples/fullstack/test/served.vibe](../../../../examples/fullstack/test/served.vibe) · VibeLang · rev `4b310d095fcd`*
 
-## Types & Contracts
+## Overview
 
-- **`ServerControl`** *(service)* — `stallNextEvent(): void!!`; `dropConnections(): void!!` · [served.vibe:39–42](../../../../examples/fullstack/test/served.vibe#L39-L42)
+```mermaid
+flowchart LR
+    stallNextEvent["stallNextEvent"]
+    ServerControl[("ServerControl")]
+    dropConnections["dropConnections"]
+    send["send"]
+    post["post"]
+    outcome["outcome"]
+    savedIn["savedIn"]
+    stallNextEvent --> ServerControl
+    dropConnections --> ServerControl
+    send --> post
+    post --> send
+    outcome --> send
+    outcome --> savedIn
+```
+
+## Data Shapes & Contracts
+
+### Services
+
+| Service | Purpose / Operations | Source |
+| :--- | :--- | :--- |
+| **`ServerControl`** | `stallNextEvent(): void!!`; `dropConnections(): void!!` | [served.vibe:39–42](../../../../examples/fullstack/test/served.vibe#L39-L42) |
 
 ## Behavior
 
 ### `node.makeControl(eventsPath)`
 
-*Takes `eventsPath` (`string`); returns `ControlHandle`.*
+*Takes `eventsPath` (text); returns `ControlHandle`.*
 
 - Sets the instance to nothing (`undefined`).
 - Sets the stall event to false.
@@ -39,7 +62,7 @@ Calls `ServerControl.dropConnections()` on the `ServerControl` service.
 
 ### `served(file)`
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
 Delegates to `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () { const handle = makeControl(e…`.
 
@@ -48,13 +71,13 @@ Delegates to `Layer.fresh(Layer.unwrap(()=> { return $gen(function* () { const h
 ### `Served`
 
 - Provides `NodeServices.layer` to:
-  - Calls `Layer.unwrap(()=> { return $gen(function* () { const dir = (yield* $run($try((try FileS…`.
+  - Calls `Layer.unwrap(()=> { return $gen(function* () { const dir = (try (try FileSystem.FileSys…`.
 
 *Source: [served.vibe:67–70](../../../../examples/fullstack/test/served.vibe#L67-L70)*
 
 ### `send(body, type?)`
 
-*Takes `body` (`string`) and optional `type` (`string`).*
+*Takes `body` (text) and optional `type` (text).*
 
 Runs `HttpClient.execute(HttpClientRequest.bodyText(HttpClientRequest.post(eventsRoute.instan…`.
 
@@ -64,13 +87,13 @@ Runs `HttpClient.execute(HttpClientRequest.bodyText(HttpClientRequest.post(event
 
 *Takes `body`; returns `{ status: any; body: Answer; }`.*
 
-Runs `send( (yield* $run($try(Effect.try(() => JSON.stringify(body))))))`, then returns `{ status: response.status, body: (try response.json) as unknown as Answer }`.
+Runs `send( (try Effect.try(() => JSON.stringify(body))))))`, then returns an object containing `status` and `body`.
 
 *Source: [served.vibe:76–79](../../../../examples/fullstack/test/served.vibe#L76-L79)*
 
 ### `savedIn(file)`
 
-*Takes `file` (`string`); returns `Server`.*
+*Takes `file` (text); returns `Server`.*
 
 Obtains the `FileSystem.FileSystem` service, returns `{ todos: [], version: 0, log: [] }` if `!( try fs.exists(file))`, runs `fs.readFileString(file)`, and runs `Effect.try(() => JSON.parse(text))`.
 
@@ -78,7 +101,40 @@ Obtains the `FileSystem.FileSystem` service, returns `{ todos: [], version: 0, l
 
 ### `outcome(file, raw)`
 
-*Takes `file` (`string`) and `raw`.*
+*Takes `file` (text) and `raw`.*
+
+```mermaid
+flowchart TD
+    s1(["outcome"])
+    s2["Effect.try(() = JSON.stringify(raw))"]
+    s1 --> s2
+    s3["Set before"]
+    s2 --> s3
+    s4["send(body)"]
+    s3 --> s4
+    s5{"the response's status is 400?"}
+    s4 --> s5
+    s6["Return refused"]
+    s5 -- "Yes" --> s6
+    s7{"the response's status is not 200?"}
+    s5 --> s7
+    s8["die(new Error(POST ${eventsRoute.instance.p…"]
+    s7 -- "Yes" --> s8
+    s9["Runs response.json"]
+    s7 --> s9
+    s10["orDie(decodeEvent( (try Effect.try(() = JSON.…"]
+    s9 --> s10
+    s11["savedIn(file)"]
+    s10 --> s11
+    s12["acceptedAs(saved, client, seq, op)"]
+    s11 --> s12
+    s13{"the ok is not the logged?"}
+    s12 --> s13
+    s14["die(new Error(POST ${eventsRoute.instance.p…"]
+    s13 -- "Yes" --> s14
+    s15(["Return saved.log.length before ? accepted …"])
+    s13 --> s15
+```
 
 - Runs `Effect.try(() => JSON.stringify(raw))`.
 - Sets the before to `( try savedIn(file)).log.length`.
@@ -86,7 +142,7 @@ Obtains the `FileSystem.FileSystem` service, returns `{ todos: [], version: 0, l
 - Returns "refused" if the response's status is 400.
 - If the response's status is not 200, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ${response.status}`))`.
 - Runs `response.json`.
-- Runs `orDie(decodeEvent( (yield* $run($try(Effect.try(() => JSON.parse(body)))))))`.
+- Runs `orDie(decodeEvent( (try Effect.try(() => JSON.parse(body)))))))`.
 - Runs `savedIn(file)`.
 - Calls `acceptedAs(saved, client, seq, op)`.
 - If the ok is not the logged, runs `die(new Error(`POST ${eventsRoute.instance.path} answered ok: ${ok}, but the log says $…`.

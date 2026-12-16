@@ -2,15 +2,19 @@
 
 *Source: [examples/order/src/routes.vibe](../../../../examples/order/src/routes.vibe) · VibeLang · rev `fb7c172b1c0c`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`NoRoute`** *(error)* — No route of the shop is posted to at this path. (payload `{ path: string }`) · [routes.vibe:26](../../../../examples/order/src/routes.vibe#L26)
+### Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`NoRoute`** | No route of the shop is posted to at this path. (payload `{ path: string }`) | [routes.vibe:26](../../../../examples/order/src/routes.vibe#L26) |
 
 ## Behavior
 
 ### `send(id, event, by)`
 
-*Takes `id` (`string`), `event` (`E`), and `by` (`Sender<(typeof admits)[E["type"]][number]>`).*
+*Takes `id` (text), `event` (`E`), and `by` (`Sender<(typeof admits)[E["type"]][number]>`).*
 
 Calls `OrderBook.send(id, event, by)` on the `OrderBook` service.
 
@@ -20,7 +24,7 @@ Calls `OrderBook.send(id, event, by)` on the `OrderBook` service.
 
 One route for each thing that can be done to an order, each sent as the spec says (spec/index.md, "Story: Reach the shop over HTTP").
 
-*Returns `any[]`.*
+*Returns list of any value.*
 
 Sets the routes to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
 
@@ -30,9 +34,9 @@ Sets the routes to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "S
 
 What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
 
-*Takes `pathname` (`string`), `body`, and `by` (`Sender<Role>`); can fail with `NoRoute`.*
+*Takes `pathname` (text), `body`, and `by` (`Sender<Role>`); can fail with `NoRoute`.*
 
-- For each `{ endpoint, answer }` in `(yield* $each(routes))`:
+- Walks through each item in `(yield* $each(routes))`:
   - Calls `idOn(endpoint, pathname)`.
   - If the ID is present, runs `answer(id, body, by)`.
 - Fails with `NoRoute` (`{ path: pathname }`).

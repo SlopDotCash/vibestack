@@ -6,7 +6,38 @@
 
 ### `readBoundedBytes(res, maxBodyBytes)`
 
-*Takes `res` (`Response`) and `maxBodyBytes` (`number`); asynchronously returns `Promise<Uint8Array<ArrayBuffer>>`.*
+*Takes `res` (`Response`) and `maxBodyBytes` (number); asynchronously returns `Uint8Array<ArrayBuffer>`.*
+
+```mermaid
+flowchart TD
+    s1(["readBoundedBytes"])
+    s2["res.headers.get(content-length)"]
+    s1 --> s2
+    s3{"the declared header is set and declaredHead…?"}
+    s2 --> s3
+    s4["Number(declaredHeader)"]
+    s3 -- "Yes" --> s4
+    s5{"the response's body is missing?"}
+    s3 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["res.body.getReader()"]
+    s5 --> s7
+    s8["Set chunks"]
+    s7 --> s8
+    s9["Set total"]
+    s8 --> s9
+    s10["Guaranteed cleanup block"]
+    s9 --> s10
+    s11["Set bytes"]
+    s10 --> s11
+    s12["Set offset"]
+    s11 --> s12
+    s13["For each chunk in chunks"]
+    s12 --> s13
+    s14(["Return bytes"])
+    s13 --> s14
+```
 
 - Calls `res.headers.get("content-length")`.
 - When the declared header is set and `declaredHeader.trim()` is not "":

@@ -2,11 +2,40 @@
 
 *Source: [packages/vibestack/src/witness-source.ts](../../../../packages/vibestack/src/witness-source.ts) · TypeScript · rev `e6bbf603911e`*
 
-## Types & Contracts
+## Overview
 
-- **`Tokens`** *(type)* — ConstructorParameters<typeof QuintParser>[0] & { fill(): void; getTokens(): ReturnType<QuintLexer["nextToken"]>[]; } · [witness-source.ts:5–8](../../../../packages/vibestack/src/witness-source.ts#L5-L8)
-- **`ParserRuntime`** *(interface)* — `CharStreams: { fromString(text: string): ConstructorParameters<typeof QuintLexer>[0]…`, `CommonTokenStream: new (lexer: QuintLexer) => Tokens` · [witness-source.ts:10–13](../../../../packages/vibestack/src/witness-source.ts#L10-L13)
-- **`Span`** *(interface)* — `begin: number`, `end: number`, `firstToken: number`, `lastToken: number` · [witness-source.ts:15–20](../../../../packages/vibestack/src/witness-source.ts#L15-L20)
+```mermaid
+flowchart LR
+    parserRuntime["parserRuntime"]
+    ParserRuntime["ParserRuntime"]
+    ordinarySource["ordinarySource"]
+    parserRuntime --> ParserRuntime
+    ordinarySource --> parserRuntime
+```
+
+## Data Shapes & Contracts
+
+### `ParserRuntime` *(Data Shape)* · [witness-source.ts:10–13](../../../../packages/vibestack/src/witness-source.ts#L10-L13)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **CharStreams** | `{ fromString(text: string): ConstructorParameters<typeof QuintLexer>[0]…` | required |
+| **CommonTokenStream** | `new (lexer: QuintLexer) => Tokens` | required |
+
+### `Span` *(Data Shape)* · [witness-source.ts:15–20](../../../../packages/vibestack/src/witness-source.ts#L15-L20)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **begin** | number | required |
+| **end** | number | required |
+| **firstToken** | number | required |
+| **lastToken** | number | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Tokens`** | type | `ConstructorParameters<typeof QuintParser>[0] & { fill(): void; getTokens(): ReturnType<QuintLexer["nextToken"]>[]; }` | [witness-source.ts:5–8](../../../../packages/vibestack/src/witness-source.ts#L5-L8) |
 
 ## Behavior
 
@@ -23,7 +52,60 @@
 
 ### `ordinarySource(source, module, guides)`
 
-*Accepts props `source` (`string`), `module` (`string`), and `guides` (`readonly string[]`); returns `string | undefined`.*
+*Accepts props `source` (text), `module` (text), and `guides` (list of text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["ordinarySource"])
+    s2["Set wanted"]
+    s1 --> s2
+    s3{"the wanted's size is missing or the wanted'…?"}
+    s2 --> s3
+    s4["Return void"]
+    s3 -- "Yes" --> s4
+    s5["parserRuntime()"]
+    s3 --> s5
+    s6["Set recovered"]
+    s5 --> s6
+    s7["Set errors"]
+    s6 --> s7
+    s8["Set lexer"]
+    s7 --> s8
+    s9["lexer.removeErrorListeners()"]
+    s8 --> s9
+    s10["lexer.addErrorListener(errors)"]
+    s9 --> s10
+    s11["Set tokens"]
+    s10 --> s11
+    s12["Set parser"]
+    s11 --> s12
+    s13["parser.removeErrorListeners()"]
+    s12 --> s13
+    s14["parser.addErrorListener(errors)"]
+    s13 --> s14
+    s15["parser.modules().module()"]
+    s14 --> s15
+    s16["tokens.fill()"]
+    s15 --> s16
+    s17["Set own"]
+    s16 --> s17
+    s18{"the recovered exists or the modules' length…?"}
+    s17 --> s18
+    s19["Return void"]
+    s18 -- "Yes" --> s19
+    s20["Set offset"]
+    s18 --> s20
+    s21["Set utf16"]
+    s20 --> s21
+    s22["For each character in source"]
+    s21 --> s22
+    s23["Set spans"]
+    s22 --> s23
+    s24["Set found"]
+    s23 --> s24
+    s25["For each documented in own.documentedDeclarat…"]
+    s24 --> s25
+```
 
 - Sets the wanted to `new Set(guides)`.
 - Returns if the wanted's size is missing or the wanted's size is not the guides' length or `guides.some((name) => !/^\w+$/.test(name))`.
@@ -46,7 +128,7 @@
 - Walks through each character in the source:
   - Appends `offset += character.length` to the utf16.
 - Sets the spans to an empty list.
-- Sets the found to whether `new Set<string>()`.
+- Sets the found to `new Set<string>()`.
 - Walks through each documented in `own.documentedDeclaration()`:
   - Calls `documented.declaration()`.
   - When `declaration instanceof OperContext`:
@@ -59,7 +141,7 @@
         - Sets the end to `utf16[op.stop.stopIndex + 1]`.
         - Returns if the begin is missing or the end is missing or the end is at most the begin or `(spans.at(-1)?.end ?? 0)` exceeds the begin.
         - Adds the name to the found.
-        - Appends `{ begin, end, firstToken: declaration.start.tokenIndex, las…` to the spans.
+        - Appends an object containing `begin` and `firstToken` to the spans.
 - Returns if the found's size is not the wanted's size.
 - Sets the mentions guide to `new RegExp(`\\b(?:${guides.join("|")})\\b`)`.
 - Sets the ignored to `new Set([QuintLexer.STRING, QuintLexer.DOCCOMMENT, QuintLexer.LINE_COMMENT, QuintLe…`.
@@ -67,7 +149,7 @@
   - If `!(ignored.has(token.type) || !token.text || !mentionsGuide.test(token.text))`, returns if `!spans.some(({ firstToken, lastToken }) => token.tokenIndex >= firstToken && token.tokenIndex <= lastToken)`.
 - Sets the cursor to 0.
 - Sets the projected to "".
-- For each `{ begin, end }` in `spans`:
+- Walks through each item in the spans:
   - Updates `projected += source.slice(cursor, begin) + source.slice(begin, end).repl…`.
   - Updates the cursor to the end.
 - Returns `projected + source.slice(cursor)`.

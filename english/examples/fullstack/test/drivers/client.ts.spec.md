@@ -18,7 +18,12 @@ Calls `fresh()`.
 
 ### `driver`
 
-Sets the driver to `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
+| Key | Value |
+| :--- | :--- |
+| `reset` | async () => { await tab.dispose(); tab = fresh(); } |
+| `dispatch` | async (_key, event) => ((await tab.runPromise(Tab.use((t) => t.disp… |
+| `observe` | () => tab.runPromise(Tab.use((t) => t.get())) |
+| `[Symbol.asyncDispose]` | () => tab.dispose() |
 
 *Source: [client.ts:11–20](../../../../../examples/fullstack/test/drivers/client.ts#L11-L20)*
 

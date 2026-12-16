@@ -6,7 +6,7 @@
 
 ### `buildPythonPyproject(projectName, pkgName?)`
 
-*Takes `projectName` (`string`) and optional `pkgName` (`string`); returns `string`.*
+*Takes `projectName` (text) and optional `pkgName` (text); returns text.*
 
 Returns whether ``[project] name = "${projectName}" version = "0.1.0" requires-python = ">=3.12" dependenc…`.
 
@@ -14,7 +14,7 @@ Returns whether ``[project] name = "${projectName}" version = "0.1.0" requires-p
 
 ### `buildPythonCounterInit()`
 
-*Returns `string`.*
+*Returns text.*
 
 Returns ``from .service import CounterService\n\n__all__ = ["CounterService"]\n``.
 
@@ -22,7 +22,7 @@ Returns ``from .service import CounterService\n\n__all__ = ["CounterService"]\n`
 
 ### `buildPythonCounterService()`
 
-*Returns `string`.*
+*Returns text.*
 
 Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
 
@@ -30,7 +30,7 @@ Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import anno
 
 ### `buildPythonCounterTest(pkgName)`
 
-*Takes `pkgName` (`string`); returns `string`.*
+*Takes `pkgName` (text); returns text.*
 
 Returns ``from __future__ import annotations ${["from gen.counter_machine import Err, Ok", `from $…`.
 
@@ -38,7 +38,7 @@ Returns ``from __future__ import annotations ${["from gen.counter_machine import
 
 ### `buildPythonCounterDriver(pkgName)`
 
-*Takes `pkgName` (`string`); returns `string`.*
+*Takes `pkgName` (text); returns text.*
 
 Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
 

@@ -2,20 +2,104 @@
 
 *Source: [packages/vibestack/src/package.ts](../../../../packages/vibestack/src/package.ts) · TypeScript · rev `38961b121a5e`*
 
-## Types & Contracts
+## Overview
 
-- **`PackageStep`** *(interface)* — readonly `target: string`, readonly `owner: string`, readonly `label: string`, readonly `kind: "command" | "verify-manifest"`, readonly `command?: string`, readonly `args?: readonly string[]`, readonly `env?: Readonly<Record<string, string>>`, readonly `cwd: string`, readonly `expectedArtifacts?: readonly string[]`, readonly `manifestPath?: string` · [package.ts:9–20](../../../../packages/vibestack/src/package.ts#L9-L20)
-- **`PackageStepResult`** *(interface)* — readonly `step: PackageStep`, readonly `ok: boolean`, readonly `skipped?: boolean`, readonly `exitCode: number`, readonly `durationMs: number`, readonly `artifacts: readonly string[]`, readonly `output?: string` · [package.ts:22–30](../../../../packages/vibestack/src/package.ts#L22-L30)
-- **`PackageReport`** *(interface)* — readonly `ok: boolean`, readonly `root: string`, readonly `dryRun: boolean`, readonly `steps: readonly PackageStepResult[]` · [package.ts:32–37](../../../../packages/vibestack/src/package.ts#L32-L37)
-- **`PlanPackageOptions`** *(interface)* — readonly `owner?: string`, readonly `target?: string`, readonly `hasBin?: (name: string) => boolean` · [package.ts:39–43](../../../../packages/vibestack/src/package.ts#L39-L43)
-- **`RunPackageOptions`** *(interface)* — readonly `dryRun?: boolean`, readonly `runCommand?: (step: PackageStep) => Promise<{ ok: boolean; exitCode: number; output:…` · [package.ts:45–48](../../../../packages/vibestack/src/package.ts#L45-L48)
-- **`OwnerCandidate`** *(interface)* — readonly `owner: string`, readonly `cwd: string`, readonly `lang?: string` · [package.ts:146–150](../../../../packages/vibestack/src/package.ts#L146-L150)
+```mermaid
+flowchart LR
+    findSolidityDeployScripts["findSolidityDeployScripts"]
+    isFile["isFile"]
+    cargoArtifactPattern["cargoArtifactPattern"]
+    resolveCargoTargetRoot["resolveCargoTargetRoot"]
+    planNativeShellSteps["planNativeShellSteps"]
+    findUniffiPackageScript["findUniffiPackageScript"]
+    planPackage["planPackage"]
+    findBosAppManifests["findBosAppManifests"]
+    collectOwnerCandidates["collectOwnerCandidates"]
+    findAnchorRootForOwner["findAnchorRootForOwner"]
+    cargoIsWorkspace["cargoIsWorkspace"]
+    runPackage["runPackage"]
+    verifyManifestStep["verifyManifestStep"]
+    runPackageCommand["runPackageCommand"]
+    findSolidityDeployScripts --> isFile
+    cargoArtifactPattern --> resolveCargoTargetRoot
+    planNativeShellSteps --> findUniffiPackageScript
+    planPackage --> findBosAppManifests
+    planPackage --> collectOwnerCandidates
+    planPackage --> planNativeShellSteps
+    planPackage --> findAnchorRootForOwner
+    planPackage --> isFile
+    planPackage --> cargoIsWorkspace
+    runPackage --> planPackage
+    runPackage --> verifyManifestStep
+    runPackageCommand --> runPackage
+```
+
+## Data Shapes & Contracts
+
+### `PackageStep` *(Data Shape)* · [package.ts:9–20](../../../../packages/vibestack/src/package.ts#L9-L20)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **target** | text | required, read-only |
+| **owner** | text | required, read-only |
+| **label** | text | required, read-only |
+| **kind** | "command" or "verify-manifest" | required, read-only |
+| **command** | text | optional, read-only |
+| **args** | list of text | optional, read-only |
+| **env** | `Readonly<Record<string, string>>` | optional, read-only |
+| **cwd** | text | required, read-only |
+| **expectedArtifacts** | list of text | optional, read-only |
+| **manifestPath** | text | optional, read-only |
+
+### `PackageStepResult` *(Data Shape)* · [package.ts:22–30](../../../../packages/vibestack/src/package.ts#L22-L30)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **step** | `PackageStep` | required, read-only |
+| **ok** | yes/no flag | required, read-only |
+| **skipped** | yes/no flag | optional, read-only |
+| **exitCode** | number | required, read-only |
+| **durationMs** | number | required, read-only |
+| **artifacts** | list of text | required, read-only |
+| **output** | text | optional, read-only |
+
+### `PackageReport` *(Data Shape)* · [package.ts:32–37](../../../../packages/vibestack/src/package.ts#L32-L37)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **ok** | yes/no flag | required, read-only |
+| **root** | text | required, read-only |
+| **dryRun** | yes/no flag | required, read-only |
+| **steps** | list of `PackageStepResult` | required, read-only |
+
+### `PlanPackageOptions` *(Data Shape)* · [package.ts:39–43](../../../../packages/vibestack/src/package.ts#L39-L43)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **owner** | text | optional, read-only |
+| **target** | text | optional, read-only |
+| **hasBin** | function returning yes/no flag | optional, read-only |
+
+### `RunPackageOptions` *(Data Shape)* · [package.ts:45–48](../../../../packages/vibestack/src/package.ts#L45-L48)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dryRun** | yes/no flag | optional, read-only |
+| **runCommand** | function returning `Promise<{ ok: boolean; exitCode: number; output:…` | optional, read-only |
+
+### `OwnerCandidate` *(Data Shape)* · [package.ts:146–150](../../../../packages/vibestack/src/package.ts#L146-L150)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **owner** | text | required, read-only |
+| **cwd** | text | required, read-only |
+| **lang** | text | optional, read-only |
 
 ## Behavior
 
 ### `isFile(filePath)`
 
-*Takes `filePath` (`string`); returns `boolean`.*
+*Takes `filePath` (text); returns yes/no flag.*
 
 Delegates to `Boolean(fs.statSync(filePath, { throwIfNoEntry: false })?.isFile())`.
 
@@ -23,7 +107,7 @@ Delegates to `Boolean(fs.statSync(filePath, { throwIfNoEntry: false })?.isFile()
 
 ### `isDir(dirPath)`
 
-*Takes `dirPath` (`string`); returns `boolean`.*
+*Takes `dirPath` (text); returns yes/no flag.*
 
 Delegates to `Boolean(fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirectory())`.
 
@@ -31,64 +115,113 @@ Delegates to `Boolean(fs.statSync(dirPath, { throwIfNoEntry: false })?.isDirecto
 
 ### `findBosAppManifests(dir)`
 
-*Takes `dir` (`string`); returns `string[]`.*
+*Takes `dir` (text); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["findBosAppManifests"])
+    s2["Set found"]
+    s1 --> s2
+    s3["For each rel in [bos.app.ts, path.join(apps, …"]
+    s2 --> s3
+    s4["Builds path from dir / plugins"]
+    s3 --> s4
+    s5{"the plugins directory is a directory?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7(["Return found"])
+    s5 --> s7
+```
 
 - Sets the found to an empty list.
 - Walks through each direction in `["bos.app.ts", path.join("apps", "app", "bos.app.ts")]`:
-  - Calls `path.join(dir, rel)`.
-  - If `isFile(candidate)`, appends the candidate to the found.
-- Calls `path.join(dir, "plugins")`.
-- When `isDir(pluginsDir)`:
+  - Builds a temporary path alongside the destination.
+  - If the candidate is a file, appends the candidate to the found.
+- Builds a temporary path alongside the destination.
+- When the plugins directory is a directory:
   - Walks through each entry in `fs.readdirSync(pluginsDir, { withFileTypes: true }).sort((a…`:
     - When `entry.isDirectory()`:
-      - Calls `path.join(pluginsDir, entry.name, "src", "bos.app.ts")`.
-      - If `isFile(candidate)`, appends the candidate to the found.
+      - Builds a temporary path alongside the destination.
+      - If the candidate is a file, appends the candidate to the found.
 - Returns the found.
 
 *Source: [package.ts:55–70](../../../../packages/vibestack/src/package.ts#L55-L70)*
 
 ### `findSolidityDeployScripts(cwd)`
 
-*Takes `cwd` (`string`); returns `string[]`.*
+*Takes `cwd` (text); returns list of text.*
 
-Calls `path.join(cwd, "script")`, returns an empty list if `!isDir(scriptDir)`, and delegates to `fs.readdirSync(scriptDir) .filter((name) => name.endsWith(".s.sol") && isFile(path.join…`.
+Builds a temporary path alongside the destination, returns an empty list if the script directory is not a directory, and transforms each item of `fs.readdirSync(scriptDir)
+    .filter((name) => name.endsWith(".s.sol") && isFile(path.join(scriptDir, name)))
+    .sort()`.
 
 *Source: [package.ts:72–79](../../../../packages/vibestack/src/package.ts#L72-L79)*
 
 ### `cargoIsWorkspace(cwd)`
 
-*Takes `cwd` (`string`); returns `boolean`.*
+*Takes `cwd` (text); returns yes/no flag.*
 
-- Calls `path.join(cwd, "Cargo.toml")`.
-- Returns false if `!isFile(manifest)`.
+- Builds a temporary path alongside the destination.
+- Returns false if the manifest is not a file.
 - Tries to delegates to `/^\s*\[workspace\]/m.test(fs.readFileSync(manifest, "utf8"))`; if that fails, returns false.
 
 *Source: [package.ts:81–89](../../../../packages/vibestack/src/package.ts#L81-L89)*
 
 ### `resolveCargoTargetRoot(cwd, resolvedRoot)`
 
-*Takes `cwd` (`string`) and `resolvedRoot` (`string`); returns `string`.*
+*Takes `cwd` (text) and `resolvedRoot` (text); returns text.*
 
-- Calls `process.env.CARGO_TARGET_DIR?.trim()`.
-- If the environment target exists, delegates to `path.resolve(cwd, envTarget)`.
+```mermaid
+flowchart TD
+    s1(["resolveCargoTargetRoot"])
+    s2["Trims whitespace from process.env.CARGO_TARGE…"]
+    s1 --> s2
+    s3{"the environment target exists?"}
+    s2 --> s3
+    s4["Resolves path from cwd / envTarget"]
+    s3 -- "Yes" --> s4
+    s5["For let cur = path.resolve(cwd); ; cur = path…"]
+    s3 --> s5
+    s6["Builds path from cwd / target"]
+    s5 --> s6
+```
+
+- Trims whitespace from `process.env.CARGO_TARGET_DIR`.
+- If the environment target exists, resolves path from `cwd` / `envTarget`.
 - For let cur = path.resolve(cwd); ; cur = path.dirname(cur):
-  - If `cargoIsWorkspace(cur)`, delegates to `path.join(cur, "target")`.
+  - If `cargoIsWorkspace(cur)`, builds a temporary path alongside the destination.
   - If the cur is the resolved root or `path.dirname(cur)` is the cur, exits the loop.
-- Delegates to `path.join(cwd, "target")`.
+- Builds a temporary path alongside the destination.
 
 *Source: [package.ts:91–99](../../../../packages/vibestack/src/package.ts#L91-L99)*
 
 ### `cargoArtifactPattern(cwd, resolvedRoot, subPattern)`
 
-*Takes `cwd` (`string`), `resolvedRoot` (`string`), and `subPattern` (`string`); returns `string`.*
+*Takes `cwd` (text), `resolvedRoot` (text), and `subPattern` (text); returns text.*
 
-Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, targetDir).replaceAll(path.sep, "/")`, and returns ``${targetDir.replaceAll(path.sep, "/")}/${subPattern}`` when the direction is missing or the direction starts with ".." or `path.isAbsolute(rel)`, otherwise returns ``${rel}/${subPattern}``.
+Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, targetDir).replaceAll(path.sep, "/")`, and returns ``${targetDir.replaceAll(path.sep, "/")}/${subPattern}`` when the direction is missing or the direction starts with ".." or the direction is absolute, otherwise returns ``${rel}/${subPattern}``.
 
 *Source: [package.ts:101–108](../../../../packages/vibestack/src/package.ts#L101-L108)*
 
 ### `findAnchorRootForOwner(cwd, resolvedRoot, lang?)`
 
-*Takes `cwd` (`string`), `resolvedRoot` (`string`), and optional `lang` (`string`); returns `string | undefined`.*
+*Takes `cwd` (text), `resolvedRoot` (text), and optional `lang` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["findAnchorRootForOwner"])
+    s2{"isFile(path.join(cwd, Anchor.toml))?"}
+    s1 --> s2
+    s3["Return cwd"]
+    s2 -- "Yes" --> s3
+    s4{"the language is solana?"}
+    s2 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6(["Return undefined"])
+    s4 --> s6
+```
 
 - Returns the working directory if `isFile(path.join(cwd, "Anchor.toml"))`.
 - When the language is "solana":
@@ -101,7 +234,7 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
 
 ### `resolveSimpleArtifactPattern(cwd, pattern)`
 
-*Takes `cwd` (`string`) and `pattern` (`string`); returns `string[]`.*
+*Takes `cwd` (text) and `pattern` (text); returns list of text.*
 
 - Calls `path.isAbsolute(pattern)`.
 - Calls `pattern.replaceAll("\\", "/")`.
@@ -111,15 +244,17 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
 - Calls `path.posix.dirname(norm)`.
 - Calls `path.posix.basename(norm)`.
 - Sets the abs directory to the directory part when the is abs exists, otherwise whether the directory part is `"." ? cwd : path.join(cwd, dirPart)`.
-- Returns an empty list if `!isDir(absDir)`.
+- Returns an empty list if the abs directory is not a directory.
 - Sets the regex to `new RegExp(`^${filePart.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")…`.
-- Delegates to `fs.readdirSync(absDir) .filter((name) => regex.test(name)) .sort() .map((name) => (dirP…`.
+- Transforms each item of `fs.readdirSync(absDir)
+    .filter((name) => regex.test(name))
+    .sort()`.
 
 *Source: [package.ts:121–137](../../../../packages/vibestack/src/package.ts#L121-L137)*
 
 ### `findUniffiPackageScript(cwd)`
 
-*Takes `cwd` (`string`); returns `string | undefined`.*
+*Takes `cwd` (text); returns optional text.*
 
 - Walks through each direction in `["scripts/package-uniffi.sh", "scripts/package-native.sh"]`:
   - Returns the direction if `isFile(path.join(cwd, rel))`.
@@ -129,13 +264,36 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
 
 ### `collectOwnerCandidates(resolvedRoot, config?)`
 
-*Takes `resolvedRoot` (`string`) and optional `config` (`ResolvedVibestackConfig`); returns `OwnerCandidate[]`.*
+*Takes `resolvedRoot` (text) and optional `config` (`ResolvedVibestackConfig`); returns list of `OwnerCandidate`.*
+
+```mermaid
+flowchart TD
+    s1(["collectOwnerCandidates"])
+    s2["Set candidates"]
+    s1 --> s2
+    s3["Set seen working directory"]
+    s2 --> s3
+    s4["Set add(owner, cwd, lang)"]
+    s3 --> s4
+    s5{"the config exists?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["add(., resolvedRoot, config?.rootOwner.lang)"]
+    s5 --> s7
+    s8(["Return candidates"])
+    s7 --> s8
+```
 
 - Sets the candidates to an empty list.
-- Sets the seen working directory to whether `new Set<string>()`.
-- Sets the add to `(owner: string, cwd: string, lang?: string) => { const abs = path.resolve(cwd); if …`.
+- Sets the seen working directory to `new Set<string>()`.
+- Helper **`add(owner, cwd, lang)`:**
+  - Resolves path from `cwd`.
+  - Returns if the seen working directory already contains the abs or the abs is not a directory.
+  - Adds the abs to the seen working directory.
+  - Appends `{ owner, cwd: abs, lang }` to the candidates.
 - When the config exists:
-  - For each `[area, cfg]` in `Object.entries(config.spec.ownerConfigs).sort(([a], [b]) =>…`:
+  - Walks through each entry (`area` and `cfg`) in `Object.entries(config.spec.ownerConfigs).sort(([a], [b]) =>…`:
     - Calls `add(area, cfg.dir ? path.join(resolvedRoot, cfg.dir) : resolvedRoot, cfg.lang)`.
 - Calls `add(".", resolvedRoot, config?.rootOwner.lang)`.
 - Returns the candidates.
@@ -144,41 +302,72 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
 
 ### `planNativeShellSteps(owner, cwd, resolvedRoot, nativeMode)`
 
-*Takes `owner` (`string`), `cwd` (`string`), `resolvedRoot` (`string`), and `nativeMode` (`ReturnType<typeof detectNativeMode>`); returns `PackageStep[]`.*
+*Takes `owner` (text), `cwd` (text), `resolvedRoot` (text), and `nativeMode` (`ReturnType<typeof detectNativeMode>`); returns list of `PackageStep`.*
+
+```mermaid
+flowchart TD
+    s1(["planNativeShellSteps"])
+    s2{"the native mode is capacitor?"}
+    s1 --> s2
+    s3["Return [{ target: capacitor, owner, label: …"]
+    s2 -- "Yes" --> s3
+    s4{"the native mode is tauri?"}
+    s2 --> s4
+    s5["Return [{ target: tauri, owner, label: carg…"]
+    s4 -- "Yes" --> s5
+    s6{"the native mode is not uniffi?"}
+    s4 --> s6
+    s7["Return []"]
+    s6 -- "Yes" --> s7
+    s8["Set crate directory"]
+    s6 --> s8
+    s9["Set feature arguments"]
+    s8 --> s9
+    s10["Set steps"]
+    s9 --> s10
+    s11["findUniffiPackageScript(cwd)"]
+    s10 --> s11
+    s12{"the package script exists?"}
+    s11 --> s12
+    s13["Appends { target: uniffi, owner, label: ver…"]
+    s12 -- "Yes" --> s13
+    s14(["Return steps"])
+    s12 --> s14
+```
 
 - Returns `[{ target: "capacitor", owner, label: "pnpm exec cap sync (production)", kind: "command",…` if the native mode is "capacitor".
 - Returns `[{ target: "tauri", owner, label: "cargo tauri build", kind: "command", command: "cargo",…` if the native mode is "tauri".
 - Returns an empty list if the native mode is not "uniffi".
-- Sets the crate directory to `findUniffiCrateDir(cwd) ?? cwd`.
+- Sets the crate directory to `findUniffiCrateDir(cwd)` (falling back to the working directory).
 - Sets the feature arguments to `["--features", "uniffi"]` when `cargoHasUniffiFeature(crateDir)`, otherwise an empty list.
 - Sets the steps to `[{ target: "uniffi", owner, label: "cargo build --release (uniffi)", kind: "command…`.
 - Calls `findUniffiPackageScript(cwd)`.
-- If the package script exists, appends `{ target: "uniffi", owner, label: `verify ${pkgScript} (XCF…` to the steps.
+- If the package script exists, appends an object containing `target`, `owner`, and `pkgScript` to the steps.
 - Returns the steps.
 
 *Source: [package.ts:170–224](../../../../packages/vibestack/src/package.ts#L170-L224)*
 
 ### `planPackage(root, opts?)`
 
-*Takes `root` (`string`) and optional `opts` (`PlanPackageOptions`); returns `PackageStep[]`.*
+*Takes `root` (text) and optional `opts` (`PlanPackageOptions`); returns list of `PackageStep`.*
 
-- Calls `path.resolve(root)`.
-- Sets the has bin to `opts.hasBin ?? ((name: string) => Boolean(onPath(name)))`.
+- Resolves path from `root`.
+- Sets the has bin to the opts' has bin (falling back to `((name: string) => Boolean(onPath(name)))`).
 - Sets the config to nothing (`undefined`).
 - Tries to updates the config to `loadConfig(resolvedRoot)`; if that fails, updates the config to nothing (`undefined`).
 - Sets the raw steps to an empty list.
 - Calls `findBosAppManifests(resolvedRoot)`.
 - Sets the has everything dev to whether the bos manifests at root is non-empty.
 - Calls `collectOwnerCandidates(resolvedRoot, config)`.
-- For each `{ owner, cwd, lang }` in `candidates`:
+- Walks through each item in the candidates:
   - Calls `detectNativeMode(cwd)`.
   - Appends `...planNativeShellSteps(owner, cwd, resolvedRoot, nativeMod…` to the raw steps.
   - Sets the bos manifests to the bos manifests at root when the working directory is the resolved root, otherwise `findBosAppManifests(cwd)`.
   - When the bos manifests is non-empty:
-    - If `isFile(path.join(resolvedRoot, "package.json"))`, appends `{ target: "everything-dev", owner, label: "pnpm run build (…` to the raw steps.
+    - If `isFile(path.join(resolvedRoot, "package.json"))`, appends an object containing `target` and `owner` to the raw steps.
     - Walks through each manifest path in the bos manifests:
-      - Calls `path.relative(resolvedRoot, manifestPath).split(path.sep).join("/")`.
-      - Appends `{ target: "everything-dev", owner, label: `verify ${rel}`, …` to the raw steps.
+      - Joins `path.relative(resolvedRoot, manifestPath).split(path.sep)` with "/".
+      - Appends an object containing `target`, `owner`, and `rel` to the raw steps.
   - Calls `findAnchorRootForOwner(cwd, resolvedRoot, lang)`.
   - Calls `Boolean(anchorRoot)`.
   - Calls `isFile(path.join(cwd, "foundry.toml"))`.
@@ -188,30 +377,30 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
   - Sets the has gradle to whether `isFile(path.join(cwd, "build.gradle.kts"))` or `isFile(path.join(cwd, "build.gradle")…`.
   - Calls `isFile(path.join(cwd, "package.json"))`.
   - When the has anchor exists and the anchor root exists:
-    - When `hasBin("anchor")`:
-      - Appends `{ target: "solana", owner, label: "anchor build", kind: "co…` to the raw steps.
+    - When "anchor" has bin:
+      - Appends an object containing `target` and `owner` to the raw steps.
     - Otherwise:
-      - When `hasBin("cargo-build-sbf")`:
-        - Appends `{ target: "solana", owner, label: "cargo build-sbf", kind: …` to the raw steps.
+      - When "cargo-build-sbf" has bin:
+        - Appends an object containing `target` and `owner` to the raw steps.
       - Otherwise:
-        - Appends `{ target: "solana", owner, label: "cargo build --release", …` to the raw steps.
+        - Appends an object containing `target` and `owner` to the raw steps.
   - Otherwise:
     - When the has cargo exists and the native mode is not "tauri" and the native mode is not "uniffi":
       - Calls `cargoIsWorkspace(cwd)`.
       - Calls `isFile(path.join(cwd, "Cargo.lock"))`.
-      - Appends `{ target: "rust", owner, label: "cargo build --release", ki…` to the raw steps.
-  - If the has swift package exists, appends `{ target: "swift", owner, label: "swift build -c release", …` to the raw steps.
+      - Appends an object containing `target` and `owner` to the raw steps.
+  - If the has swift package exists, appends an object containing `target` and `owner` to the raw steps.
   - When the has gradle exists:
     - Sets the wrapper name to "gradlew.bat" when the process' platform is "win32", otherwise "gradlew".
     - Calls `isFile(path.join(cwd, wrapperName))`.
-    - Appends `{ target: "kotlin", owner, label: hasWrapper ? `./${wrapper…` to the raw steps.
+    - Appends an object containing `target` and `owner` to the raw steps.
   - When the has pyproject exists:
     - Calls `hasBin("uv")`.
-    - Appends `{ target: "python", owner, label: useUv ? "uv build" : "pyt…` to the raw steps.
+    - Appends an object containing `target` and `owner` to the raw steps.
   - When the has foundry exists:
-    - Appends `{ target: "solidity", owner, label: "forge build --sizes", …` to the raw steps.
+    - Appends an object containing `target` and `owner` to the raw steps.
     - Walks through each direction script in `findSolidityDeployScripts(cwd)`:
-      - Appends `{ target: "solidity", owner, label: `forge script dry-run (…` to the raw steps.
+      - Appends an object containing `target` and `owner` to the raw steps.
   - When the has everything dev is missing and the has anchor is missing and the has foundry is missing and the has cargo is missing and the has pyproject is missing and the has swift package is missing and the has gradle is missing and the native mode is "web":
     - Sets the studio build to `config?.studio.build` when the working directory is the resolved root, otherwise nothing (`undefined`).
     - Sets the scripts to `packageScripts(cwd)` when the has package JSON exists, otherwise an empty object.
@@ -220,19 +409,19 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
     - Sets the alchemy note to " (deploy: pnpm exec alchemy deploy)" when the has alchemy exists, otherwise "".
     - When the studio build exists:
       - Calls `parseCommandString(studioBuild)`.
-      - If the parsed exists, appends `{ target: jsTarget, owner, label: `${studioBuild}${alchemyN…` to the raw steps.
+      - If the parsed exists, appends an object containing `target`, `owner`, and `studioBuild` to the raw steps.
     - Otherwise:
-      - If `scripts.build`, appends `{ target: jsTarget, owner, label: `pnpm run build${alchemyN…` to the raw steps.
-  - Calls `path.join(cwd, "Dockerfile")`.
-  - When `isFile(dockerfilePath)`:
+      - If `scripts.build`, appends an object containing `target` and `owner` to the raw steps.
+  - Builds a temporary path alongside the destination.
+  - When the dockerfile path is a file:
     - Sets the direction to whether `path.relative(resolvedRoot, dockerfilePath).split(path.sep).join("/")` or `"Dockerfil…`.
-    - Appends `{ target: "docker", owner, label: `verify ${rel}`, kind: "v…` to the raw steps.
+    - Appends an object containing `target`, `owner`, and `rel` to the raw steps.
 - Sets the deduped to an empty list.
-- Sets the seen key to whether `new Set<string>()`.
+- Sets the seen key to `new Set<string>()`.
 - Walks through each step in the raw steps:
   - When `opts.owner` and its owner is the opts' owner:
     - When `opts.target` and its target is the opts' target:
-      - Calls `JSON.stringify([step.kind, step.command ?? "", step.args ?? [], step.cwd, step.manifest…`.
+      - Serializes `[step.kind, step.command ?? "", step.args ?? [], step.cwd, …` to JSON.
       - When `!(seenKey.has(key))`:
         - Adds the key to the seen key.
         - Appends the step to the deduped.
@@ -242,45 +431,89 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
 
 ### `verifyManifestStep(step)`
 
-*Takes `step` (`PackageStep`); asynchronously returns `Promise<{ ok: boolean; output: string; artifacts: string[]; }>`.*
+*Takes `step` (`PackageStep`); asynchronously returns `{ ok: boolean; output: string; artifacts: string[]; }`.*
+
+```mermaid
+flowchart TD
+    s1(["verifyManifestStep"])
+    s2["Set file"]
+    s1 --> s2
+    s3{"the file is missing or the file is not a fi…?"}
+    s2 --> s3
+    s4["Return { ok: false, output: manifest not fo…"]
+    s3 -- "Yes" --> s4
+    s5["Set direction"]
+    s3 --> s5
+    s6{"path.basename(file) is Dockerfile?"}
+    s5 --> s6
+    s7["Reads file file"]
+    s6 -- "Yes" --> s7
+    s8{"the file ends with .sh?"}
+    s6 --> s8
+    s9["Reads file file"]
+    s8 -- "Yes" --> s9
+    s10["Protected scope + error handlers"]
+    s8 --> s10
+```
 
 - Sets the file to the step's manifest path.
-- Returns `{ ok: false, output: `manifest not found: ${file ?? "(missing)"}`, artifacts: [] }` if the file is missing or `!isFile(file)`.
+- Returns an object containing `ok`, `output`, and `artifacts` if the file is missing or the file is not a file.
 - Sets the direction to whether `path.relative(step.cwd, file).split(path.sep).join("/")` or `path.basename(file)`.
 - When `path.basename(file)` is "Dockerfile":
-  - Calls `fs.readFileSync(file, "utf8")`.
-  - Returns `{ ok: false, output: `${rel}: missing FROM instruction`, artifacts: [] }` when `!/^\s*FROM\s+\S+/m.test(text)`, otherwise returns `{ ok: true, output: `Dockerfile valid (${rel})`, artifacts: [rel] }`.
+  - Reads file `file`.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` when `!/^\s*FROM\s+\S+/m.test(text)`, otherwise returns an object containing `ok`, `output`, `rel`, and `artifacts`.
 - When the file ends with ".sh":
-  - Calls `fs.readFileSync(file, "utf8")`.
-  - Returns `{ ok: false, output: `${rel}: empty packaging script`, artifacts: [] }` when `!text.trim()`, otherwise returns `{ ok: true, output: `packaging script present (${rel})`, artifacts: [rel] }`.
+  - Reads file `file`.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` when `!text.trim()`, otherwise returns an object containing `ok`, `output`, `rel`, and `artifacts`.
 - Tries the following:
   - Awaits `import(`${pathToFileURL(file).href}?t=${String(Date.now())}`)`.
-  - Sets the app to `mod.bosApp ?? mod.default`.
-  - Returns `{ ok: false, output: `${rel}: expected exported bosApp object`, artifacts: [] }` if the app is missing or the app is not an object.
-  - Returns `{ ok: false, output: `${rel}: bosApp.id must be a non-empty string`, artifacts: [] }` if the app's ID is not a string or `!app.id.trim()`.
-  - Returns `{ ok: false, output: `${rel}: bosApp.contract must be an object`, artifacts: [] }` if the app's contract is missing or the app's contract is not an object.
-  - Sets the has mounts to whether `Array.isArray(app.mounts)` and the app's mounts is non-empty or `(typeof app.mountRoute` is `…`.
-  - Returns `{ ok: false, output: `${rel}: bosApp must declare non-empty mounts or mountRoute`, artifa…` when the has mounts is missing, otherwise returns `{ ok: true, output: `bosApp "${app.id}" verified`, artifacts: [rel] }`.
+  - Sets the app to the mod's bos app (falling back to the mod's default).
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` if the app is missing or the app is not an object.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` if the app's ID is not a string or `!app.id.trim()`.
+  - Returns an object containing `ok`, `output`, `rel`, and `artifacts` if the app's contract is missing or the app's contract is not an object.
+  - Sets the has mounts to whether the app's mounts is an array and the app's mounts is non-empty or `(typeof app.mountRoute` is `…`.
+  - Returns an object containing `ok`, `output`, and `rel` when the has mounts is missing, otherwise returns an object containing `ok`, `output`, and `artifacts`.
   If `error (error)` occurs:
-    - Returns `{ ok: false, output: `${rel}: ${error instanceof Error ? error.message : String(error)}`,…`.
+    - Returns an object containing `ok`, `output`, and `rel`.
 
 *Source: [package.ts:461–503](../../../../packages/vibestack/src/package.ts#L461-L503)*
 
 ### `runPackage(root, opts?)`
 
-*Takes `root` (`string`) and optional `opts` (`RunPackageOptions`); asynchronously returns `Promise<PackageReport>`.*
+*Takes `root` (text) and optional `opts` (`RunPackageOptions`); asynchronously returns `PackageReport`.*
 
-- Calls `path.resolve(root)`.
+```mermaid
+flowchart TD
+    s1(["runPackage"])
+    s2["Resolves path from root"]
+    s1 --> s2
+    s3["Boolean(opts.dryRun)"]
+    s2 --> s3
+    s4["planPackage(resolvedRoot, opts)"]
+    s3 --> s4
+    s5{"the dry run exists?"}
+    s4 --> s5
+    s6["Return { ok: true, root: resolvedRoot, dryR…"]
+    s5 -- "Yes" --> s6
+    s7["Set results"]
+    s5 --> s7
+    s8["For each step in plan"]
+    s7 --> s8
+    s9(["Return { ok: results.every((r) = r.ok), ro…"])
+    s8 --> s9
+```
+
+- Resolves path from `root`.
 - Calls `Boolean(opts.dryRun)`.
 - Calls `planPackage(resolvedRoot, opts)`.
-- Returns `{ ok: true, root: resolvedRoot, dryRun: true, steps: plan.map((step) => ({ step, ok: true…` if the dry run exists.
+- Returns an object containing `ok`, `root`, `dryRun`, `steps`, and `step` if the dry run exists.
 - Sets the results to an empty list.
 - Walks through each step in the plan:
   - Calls `performance.now()`.
   - When it is a verify-manifest:
     - Awaits `verifyManifestStep(step)`.
     - Calls `Math.round(performance.now() - started)`.
-    - Appends `{ step, ok: verified.ok, exitCode: verified.ok ? 0 : 1, dur…` to the results.
+    - Appends an object containing `step` and `exitCode` to the results.
     - If the verified's ok is missing, exits the loop.
     - Skips to the next iteration.
   - Sets the ok to nothing (`undefined`).
@@ -295,22 +528,22 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
     - Sets the environment to `{ ...process.env, ...step.env }` when `step.env`, otherwise the process' environment.
     - Awaits `exec(step.command!, [...(step.args ?? [])], step.cwd, env)`.
     - Updates the ok to whether the response's status is 0 and the response's stopped is missing.
-    - Updates the exit code to `res.status ?? 1`.
+    - Updates the exit code to the response's status (falling back to 1).
     - Updates the output to ``${res.stdout}\n${res.stderr}`.trim()`.
     - If `res.stopped`, updates the output to ``${res.stopped}\n${output}`.trim()`.
   - Sets the artifacts to whether the ok exists and `step.expectedArtifacts?.length ? [...new Set(step.expectedArtifacts.flatMap((…`.
   - Sets the missing expected to whether the ok exists and `Boolean(step.expectedArtifacts?.length)` and the artifacts is empty.
   - Sets the step ok to whether the ok exists and the missing expected is missing.
   - Calls `Math.round(performance.now() - started)`.
-  - Appends whether `{ step, ok: stepOk, exitCode: stepOk ? 0 : (exitCode || 1),…` to the results.
+  - Appends an object containing `step` and `exitCode` to the results.
   - If the step ok is missing, exits the loop.
-- Returns `{ ok: results.every((r) => r.ok), root: resolvedRoot, dryRun: false, steps: results, }`.
+- Returns an object containing `ok`, `root`, `dryRun`, and `steps`.
 
 *Source: [package.ts:505–586](../../../../packages/vibestack/src/package.ts#L505-L586)*
 
 ### `runPackageCommand(argv, cwd?)`
 
-*Takes `argv` (`readonly string[]`) and optional `cwd`; asynchronously returns `Promise<number>`.*
+*Takes `argv` (list of text) and optional `cwd`; asynchronously returns number.*
 
 - When `argv.includes("-h")` or `argv.includes("--help")`:
   - Calls `console.log(PACKAGE_USAGE)`.
@@ -321,7 +554,7 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
 - Sets the target to nothing (`undefined`).
 - Sets the directory to nothing (`undefined`).
 - For let i = 0; i < argv.length; i++:
-  - Sets the argument to the entry for the i in argv.
+  - Sets the argument to the entry for `i` in argv.
   - When the argument is not "--":
     - When the argument is "--json":
       - Updates the JSON to true.
@@ -348,8 +581,8 @@ Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, tar
       - Calls `console.error(`package: unexpected argument ${arg}`)`.
       - Returns 2.
     - Updates the directory to the argument.
-- Calls `path.resolve(cwd, dir ?? ".")`.
-- When `!isDir(targetRoot)`:
+- Resolves path from `cwd` / `dir ?? "."`.
+- When the target root is not a directory:
   - Sets the message to ``package: not an existing directory: ${targetRoot}``.
   - When the JSON exists:
     - Calls `console.log(JSON.stringify({ ok: false, root: targetRoot, dryRun, steps: [], error: msg…`.

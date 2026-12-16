@@ -2,6 +2,17 @@
 
 *Source: [packages/vibestack/src/stories/cli.ts](../../../../../packages/vibestack/src/stories/cli.ts) · TypeScript · rev `375c100329a0`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    run["run"]
+    root["root"]
+    once["once"]
+    run --> root
+    once --> run
+```
+
 ## Behavior
 
 ### `(module top-level)`
@@ -18,9 +29,11 @@ Calls `process.argv.slice(2)`.
 
 *Source: [cli.ts:10](../../../../../packages/vibestack/src/stories/cli.ts#L10)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (argv[0] !== "gen") { console.error("usage: stories gen [--watch] [--check]"); process.exit(2); }`.
+- When the first item in the argv is not "gen":
+  - Calls `console.error("usage: stories gen [--watch] [--check]")`.
+  - Calls `process.exit(2)`.
 
 *Source: [cli.ts:11–14](../../../../../packages/vibestack/src/stories/cli.ts#L11-L14)*
 
@@ -32,7 +45,7 @@ Calls `process.cwd()`.
 
 ### `run`
 
-*Returns `(observe?: (file: string) => void) => Result`.*
+*Returns function returning `void) => Result`.*
 
 Calls `generator({ root })`.
 
@@ -42,7 +55,7 @@ Calls `generator({ root })`.
 
 Brings the output up to date and says what changed, if anything did; false when a component could not be given stories.
 
-*Takes optional `observe` (`(file: string) => void`); returns `boolean`.*
+*Takes optional `observe` (function returning nothing); returns yes/no flag.*
 
 - Calls `performance.now()`.
 - Calls `run(observe)`.
@@ -54,8 +67,13 @@ Brings the output up to date and says what changed, if anything did; false when 
 
 *Source: [cli.ts:19–27](../../../../../packages/vibestack/src/stories/cli.ts#L19-L27)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (argv.includes("--watch")) { const changed = listener(root, undefined, once); const local = watc…`.
+- When `argv.includes("--watch")`:
+  - Calls `listener(root, undefined, once)`.
+  - Calls `watch(root, { recursive: true }, (_, file) => changed.change(file ?? undefined))`.
+  - Calls `local.once("close", changed.close)`.
+- Otherwise:
+  - If `!once()` and `argv.includes("--check")`, calls `process.exit(1)`.
 
 *Source: [cli.ts:29–33](../../../../../packages/vibestack/src/stories/cli.ts#L29-L33)*

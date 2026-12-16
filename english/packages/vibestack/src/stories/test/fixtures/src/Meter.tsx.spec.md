@@ -2,9 +2,16 @@
 
 *Source: [packages/vibestack/src/stories/test/fixtures/src/Meter.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx) · TypeScript · rev `1a3086e71201`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`MeterProps`** *(interface)* — `value: number`, `unit: "kb" | "mb"`, `loading?: boolean`, `error?: string` · [Meter.tsx:1–6](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx#L1-L6)
+### `MeterProps` *(Data Shape)* · [Meter.tsx:1–6](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx#L1-L6)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **value** | number | required |
+| **unit** | "kb" or "mb" | required |
+| **loading** | yes/no flag | optional |
+| **error** | text | optional |
 
 ## Behavior
 

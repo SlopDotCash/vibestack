@@ -10,15 +10,15 @@ Calls `module.enableCompileCache?.()`.
 
 *Source: [spec.js:7](../../../../packages/vibestack/bin/spec.js#L7)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (compiled?.directory) process.env.NODE_COMPILE_CACHE ??= compiled.directory;`.
+If `compiled?.directory`, updates `process.env.NODE_COMPILE_CACHE ??= compiled.directory`.
 
 *Source: [spec.js:8](../../../../packages/vibestack/bin/spec.js#L8)*
 
 ### `dist`
 
-Calls `path.resolve(import.meta.dirname, "../dist/spec.js")`.
+Resolves path from `import.meta.dirname` / `"../dist/spec.js"`.
 
 *Source: [spec.js:9](../../../../packages/vibestack/bin/spec.js#L9)*
 

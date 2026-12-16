@@ -2,12 +2,41 @@
 
 *Source: [packages/vibestack/src/testing/check.ts](../../../../../packages/vibestack/src/testing/check.ts) · TypeScript · rev `98411e8b4323`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`TestsOptions`** *(interface)* — `maxWorkers?: number`, `onCitations?: (citations: readonly Citation[]) => void`, `onUncacheable?: () => void`, `runsVitest?: (dir: string) => boolean`, `skipRun?: boolean` · [check.ts:22–28](../../../../../packages/vibestack/src/testing/check.ts#L22-L28)
-- **`ReadTestsResult`** *(type)* — ReturnType<typeof readTests> · [check.ts:458](../../../../../packages/vibestack/src/testing/check.ts#L458)
-- **`PolyglotTestCheckResult`** *(interface)* — readonly `problems: Reported<"tests">[]`, readonly `notes: Reported<"tests">[]`, readonly `citations: Citation[]` · [check.ts:625–629](../../../../../packages/vibestack/src/testing/check.ts#L625-L629)
-- **`PolyglotTestFn`** *(interface)* — readonly `attrLine?: number`, readonly `inactive?: boolean`, readonly `name: string`, readonly `line: number`, readonly `endLine: number` · [check.ts:631–637](../../../../../packages/vibestack/src/testing/check.ts#L631-L637)
+### `TestsOptions` *(Data Shape)* · [check.ts:22–28](../../../../../packages/vibestack/src/testing/check.ts#L22-L28)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **maxWorkers** | number | optional |
+| **onCitations** | function returning nothing | optional |
+| **onUncacheable** | function returning nothing | optional |
+| **runsVitest** | function returning yes/no flag | optional |
+| **skipRun** | yes/no flag | optional |
+
+### `PolyglotTestCheckResult` *(Data Shape)* · [check.ts:625–629](../../../../../packages/vibestack/src/testing/check.ts#L625-L629)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **problems** | list of `Reported<"tests">` | required, read-only |
+| **notes** | list of `Reported<"tests">` | required, read-only |
+| **citations** | list of `Citation` | required, read-only |
+
+### `PolyglotTestFn` *(Data Shape)* · [check.ts:631–637](../../../../../packages/vibestack/src/testing/check.ts#L631-L637)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **attrLine** | number | optional, read-only |
+| **inactive** | yes/no flag | optional, read-only |
+| **name** | text | required, read-only |
+| **line** | number | required, read-only |
+| **endLine** | number | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ReadTestsResult`** | type | `ReturnType<typeof readTests>` | [check.ts:458](../../../../../packages/vibestack/src/testing/check.ts#L458) |
 
 ## Behavior
 
@@ -23,14 +52,45 @@ Sets the vitest config (`VITEST_CONFIG`) to ``import { project } from "vibestack
 
 ### `forwardedVitest(root, runsVitest)`
 
-*Takes `root` (`string`) and `runsVitest` (`(dir: string) => boolean`); returns `string | undefined`.*
+*Takes `root` (text) and `runsVitest` (function returning yes/no flag); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["forwardedVitest"])
+    s2["packageScripts(root)"]
+    s1 --> s2
+    s3["Set name"]
+    s2 --> s3
+    s4{"the name is missing or scripts.pretest or s…?"}
+    s3 --> s4
+    s5["Return undefined"]
+    s4 -- "Yes" --> s5
+    s6["Filters workspaceMemberDirs(root) ((dir) = ma…"]
+    s4 --> s6
+    s7{"the matches' length is not 1 or !runsVitest…?"}
+    s6 --> s7
+    s8["Return undefined"]
+    s7 -- "Yes" --> s8
+    s9["Builds path from root / matches[0]"]
+    s7 --> s9
+    s10["packageManager(child)"]
+    s9 --> s10
+    s11{"the manager's name is not pnpm or the manag…?"}
+    s10 --> s11
+    s12["Return undefined"]
+    s11 -- "Yes" --> s12
+    s13["packageScripts(child)"]
+    s11 --> s13
+    s14(["Return app.test === vitest run && !app.pre…"])
+    s13 --> s14
+```
 
 - Calls `packageScripts(root)`.
 - Sets the name to `/^pnpm --filter (@[\w.-]+\/[\w.-]+) test$/.exec(scripts.test ?? "")?.[1]`.
 - Returns nothing (`undefined`) if the name is missing or `scripts.pretest` or `scripts.posttest` or `packageManager(root).name` is not "pnpm" or `!fs.existsSync(path.join(root, "pnpm-workspace.yaml…`.
-- Calls `workspaceMemberDirs(root).filter((dir) => manifest(path.join(root, dir)).name === name)`.
+- Filters `workspaceMemberDirs(root)` to items where `manifest(path.join(root, dir)).name` is the name.
 - Returns nothing (`undefined`) if the matches' length is not 1 or `!runsVitest(matches[0] + "/")`.
-- Calls `path.join(root, matches[0])`.
+- Builds a temporary path alongside the destination.
 - Calls `packageManager(child)`.
 - Returns nothing (`undefined`) if the manager's name is not "pnpm" or the manager's lock is missing or the manager's lock is not `packageManager(root).lock`.
 - Calls `packageScripts(child)`.
@@ -40,12 +100,33 @@ Sets the vitest config (`VITEST_CONFIG`) to ``import { project } from "vibestack
 
 ### `resolveTsconfigExtends(fromFile, specifier)`
 
-*Takes `fromFile` (`string`) and `specifier` (`string`); returns `string | undefined`.*
+*Takes `fromFile` (text) and `specifier` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["resolveTsconfigExtends"])
+    s2{"specifier.includes(${configDir})?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["Set pickFile(candidate)"]
+    s2 --> s4
+    s5{"the specifier starts with . or the specifie…?"}
+    s4 --> s5
+    s6["Resolves path from path.dirname(fromFile) /…"]
+    s5 -- "Yes" --> s6
+    s7["createRequire(fromFile)"]
+    s5 --> s7
+    s8["For each candidate in [specifier, ${specifier…"]
+    s7 --> s8
+    s9(["Return undefined"])
+    s8 --> s9
+```
 
 - Returns nothing (`undefined`) if `specifier.includes("${configDir}")`.
-- Sets the pick file to `(candidate: string) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile() …`.
-- When the specifier starts with "." or `path.isAbsolute(specifier)`:
-  - Calls `path.resolve(path.dirname(fromFile), specifier)`.
+- Helper **`pickFile(candidate)`** — Returns `fs.statSync(candidate, { throwIfNoEntry: false })?.isFile() ? candidate : undefined`.
+- When the specifier starts with "." or the specifier is absolute:
+  - Resolves path from `path.dirname(fromFile)` / `specifier`.
   - Returns `pickFile(base) ?? pickFile(`${base}.json`) ?? pickFile(path.join(base, "tsconfig.json"))`.
 - Calls `createRequire(fromFile)`.
 - For each `candidate` in `[specifier, `${specifier}.json`, `${specifier}/tsconfig.jso…`:
@@ -59,30 +140,75 @@ Sets the vitest config (`VITEST_CONFIG`) to ``import { project } from "vibestack
 
 ### `tsconfigChain(root)`
 
-*Takes `root` (`string`); returns `[string, string][]`.*
+*Takes `root` (text); returns list of `[string, string]`.*
+
+```mermaid
+flowchart TD
+    s1(["tsconfigChain"])
+    s2["Set config"]
+    s1 --> s2
+    s3["For let at = path.resolve(root); ; at = path.…"]
+    s2 --> s3
+    s4{"the config is missing?"}
+    s3 --> s4
+    s5["Return []"]
+    s4 -- "Yes" --> s5
+    s6["Set fast files"]
+    s4 --> s6
+    s7["Set visited"]
+    s6 --> s7
+    s8["Set walk(file)"]
+    s7 --> s8
+    s9{"walk(cfg)?"}
+    s8 --> s9
+    s10["Maps each item of fastFiles ((file) = [file…"]
+    s9 -- "Yes" --> s10
+    s11["tsApi()"]
+    s9 --> s11
+    s12["Set seen"]
+    s11 --> s12
+    s13["ts.getParsedCommandLineOfConfigFile(cfg, {}, …"]
+    s12 --> s13
+    s14["Maps each item of [...seen].sort() ((file) = …"]
+    s13 --> s14
+```
 
 - Sets the config to nothing (`undefined`).
 - For let at = path.resolve(root); ; at = path.dirname(at):
-  - Calls `path.join(at, "tsconfig.json")`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(candidate)`:
     - Updates the config to the candidate.
     - Exits the loop.
   - If the at is `path.dirname(at)`, exits the loop.
 - Returns an empty list if the config is missing.
 - Sets the fast files to an empty list.
-- Sets the visited to whether `new Set<string>()`.
-- Sets the walk to `(file: string): boolean => { const resolved = path.resolve(file); if (visited.has(r…`.
-- If `walk(cfg)`, delegates to `fastFiles.map((file) => [file, fileDigestIfExists(file)])`.
+- Sets the visited to `new Set<string>()`.
+- Helper **`walk(file)`:**
+  - Resolves path from `file`.
+  - Returns true if the visited already contains the resolved.
+  - Adds the resolved to the visited.
+  - Appends the resolved to the fast files.
+  - Sets the parsed to nothing (`undefined`).
+  - Tries to updates the parsed to `JSON.parse(fs.readFileSync(resolved, "utf8"))`; if that fails, returns false.
+  - Returns true if the parsed is missing or the parsed is not an object or `!("extends" in parsed)`.
+  - Sets the raw extends to `(parsed as { extends?: unknown }).extends`.
+  - Sets the list to `[rawExtends]` when the raw extends is a string, otherwise whether the raw extends is an array and `rawExt…`.
+  - Returns false if the list is missing.
+  - Walks through each spec in the list:
+    - Calls `resolveTsconfigExtends(resolved, spec)`.
+    - Returns false if the next is missing or `!walk(next)`.
+  - Returns true.
+- If `walk(cfg)`, transforms each item of the fast files.
 - Calls `tsApi()`.
-- Sets the seen to whether `new Set<string>([path.resolve(cfg)])`.
+- Sets the seen to `new Set<string>([path.resolve(cfg)])`.
 - Calls `ts.getParsedCommandLineOfConfigFile(cfg, {}, { ...ts.sys, readDirectory: () => [], read…`.
-- Delegates to `[...seen].sort().map((file) => [file, fileDigestIfExists(file)])`.
+- Transforms each item of `[...seen].sort()`.
 
 *Source: [check.ts:61–100](../../../../../packages/vibestack/src/testing/check.ts#L61-L100)*
 
 ### `isVitestScript(script)`
 
-*Takes `script` (`string`); returns `boolean`.*
+*Takes `script` (text); returns yes/no flag.*
 
 Returns `/^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|]*\/)?vitest)(?:\s…`.
 
@@ -90,10 +216,10 @@ Returns `/^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|
 
 ### `specBelongsTo(checking, dir, specDir)`
 
-*Takes `checking` (`string`), `dir` (`string`), and `specDir` (`string`); returns `(file: string) => boolean`.*
+*Takes `checking` (text), `dir` (text), and `specDir` (text); returns function returning yes/no flag.*
 
 - Sets the area pattern to `new RegExp(`^${escapeRegex(specDir)}/[^/]*/`)`.
-- Sets the owned to whether `new Map<string, boolean>()`.
+- Sets the owned to `new Map<string, boolean>()`.
 - Calls `dir.slice(0, -1)`.
 - Sets the area to file.match(areaPattern)?.[0] ?? ".
 - If the owned does not contain the area, saves the area in the owned.
@@ -103,7 +229,38 @@ Returns `/^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|
 
 ### `staticAnalysisKey(checking, dir, root, specs, codeFiles, scripts)`
 
-*Takes `checking` (`string`), `dir` (`string`), `root` (`string`), `specs` (`Spec[]`), `codeFiles` (`readonly string[]`), and `scripts` (`Record<string, string>`); returns `string`.*
+*Takes `checking` (text), `dir` (text), `root` (text), `specs` (list of `Spec`), `codeFiles` (list of text), and `scripts` (map from text to text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["staticAnalysisKey"])
+    s2["Set spec directory"]
+    s1 --> s2
+    s3["createHash(sha256).update(JSON.stringify([sta…"]
+    s2 --> s3
+    s4["Set has drivers"]
+    s3 --> s4
+    s5["For each file in codeFiles"]
+    s4 --> s5
+    s6{"the has drivers exists?"}
+    s5 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8["Checks whether path.join(root, src) exists"]
+    s6 --> s8
+    s9["hash.update(src:${hasSrc ? 1 : 0}\0)"]
+    s8 --> s9
+    s10{"the has source exists?"}
+    s9 --> s10
+    s11["Sorts Object.keys(scripts).filter((k) = k.s…"]
+    s10 -- "Yes" --> s11
+    s12["specBelongsTo(checking, dir, specDir)"]
+    s10 --> s12
+    s13["For each s in specs"]
+    s12 --> s13
+    s14(["Return static-v4:${hash.digest(hex)}"])
+    s13 --> s14
+```
 
 - Sets the spec directory to `loadConfig(checking).spec.dir`.
 - Calls `createHash("sha256").update(JSON.stringify(["static-tests-v5", dir, specDir]))`.
@@ -112,17 +269,17 @@ Returns `/^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|
   - If the file starts with "test/drivers/", updates the has drivers to true.
   - Calls `hash.update(`${file}\0${fileDigest(path.join(root, file))}\0`)`.
 - When the has drivers exists:
-  - For each `[cfgFile, cfgDigest]` in `tsconfigChain(root)`:
+  - Walks through each entry (`cfgFile` and `cfgDigest`) in `tsconfigChain(root)`:
     - Calls `hash.update(`tsconfig:${cfgFile}\0${cfgDigest}\0`)`.
   - Calls `hash.update(`pkg\0${fileDigestIfExists(path.join(root, "package.json"))}\0`)`.
-- Calls `fs.existsSync(path.join(root, "src"))`.
+- Checks whether `path.join(root, "src")` exists.
 - Calls `hash.update(`src:${hasSrc ? 1 : 0}\0`)`.
 - When the has source exists:
-  - Calls `Object.keys(scripts).filter((k) => k.startsWith("driver:")).sort()`.
+  - Sorts `Object.keys(scripts).filter((k) => k.startsWith("driver:"))`.
   - Calls `hash.update(JSON.stringify(driverScripts))`.
 - Calls `specBelongsTo(checking, dir, specDir)`.
-- Walks through each s in the specs:
-  - Sets the spec belongs to whether the has source exists and its stories is non-empty and `!isStd(s.file)` and `belongs(s.file)`.
+- Walks through each `s` in the specs:
+  - Sets the spec belongs to whether the has source exists and its stories is non-empty and its file is not a std and `belongs(s.file)`.
   - Sets the has driver file to whether the spec belongs exists and `fs.existsSync(path.join(root, "test/drivers", `${s.name}.ts`))`.
   - Sets the has trace file to whether the spec belongs exists and `fs.existsSync(path.join(root, "test/traces", `${s.name}.jsonl`))`.
   - Calls `hash.update(JSON.stringify([ s.file, s.name, specBelongs, hasDriverFile, hasTraceFile, …`.
@@ -134,15 +291,37 @@ Returns `/^(?:[A-Za-z_]\w*=\S+\s+)*(?:(?:pnpm\s+exec|npx|pnpx)\s+)?(?:(?:[^\s;&|
 
 The tests stage of one of `codeDirs`: the rules its tests are held to, then its own `test` script, run in its directory. A pass is remembered until something the tests read changes, and not at all when it changed while they ran, as a test that writes the code does; in a `check` that Turborepo runs, which waits for the package's `test`, the script has just run and is not run again.
 
-*Takes `checking` (`string`), `dir` (`string`), `specs` (`Spec[]`), `remember` (`Remember`), optional `mode` (`TestProfile`), optional `fresh` (`boolean`), optional `autoVitest` (`boolean`), and optional `options` (`TestsOptions`); asynchronously returns `Promise<Reported<"tests" | "skipped">[]>`.*
+*Takes `checking` (text), `dir` (text), `specs` (list of `Spec`), `remember` (`Remember`), optional `mode` (`TestProfile`), optional `fresh` (yes/no flag), optional `autoVitest` (yes/no flag), and optional `options` (`TestsOptions`); asynchronously returns `Reported<"tests"` or list of `"skipped">`.*
+
+```mermaid
+flowchart TD
+    s1(["tests"])
+    s2["Set said"]
+    s1 --> s2
+    s3["Builds path from checking / dir"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+    s5(["Return said"])
+    s4 --> s5
+```
 
 - Sets the said to an empty list.
-- Calls `path.join(checking, dir)`.
+- Builds a temporary path alongside the destination.
 - Tries the following:
   - Calls `packageScripts(root)`.
   - Calls `packageCode(root)`.
   - Sets the spec directory to `loadConfig(checking).spec.dir`.
-  - Sets the compute static to `(): { said: Reported<"tests">[]; citations: Citation[] } => { const staticSaid: Rep…`.
+  - Helper **`computeStatic()`:**
+    - Sets the static said to an empty list.
+    - Calls `codeFiles.flatMap((file) => cachedFileCitations(dir + file, path.join(root, file), spec…`.
+    - Calls `missingCitations(specs, dirCitations)`.
+    - If `dangling.length`, appends `[false, "tests", `${dangling.length} citations name no stor…` to the static said.
+    - Filters the code files to items where the file starts with "test/drivers/".
+    - Transforms each item of `driverImportsCached(root, driverFiles)`.
+    - If `oracle.length`, appends `[false, "tests", "a driver imports gen/ as types only: it r…` to the static said.
+    - Appends `...testRules(checking, dir, specs, codeFiles, specDir)` to the static said.
+    - Returns `{ said: staticSaid, citations: dirCitations }`.
   - Calls `staticAnalysisKey(checking, dir, root, specs, codeFiles, scripts)`.
   - Sets the static result to `computeStatic()` when the fresh exists, otherwise `await remember(staticKey, () => Promise.resolve(computeSt…`.
   - Calls `options?.onCitations?.(staticResult.citations)`.
@@ -164,7 +343,22 @@ The tests stage of one of `codeDirs`: the rules its tests are held to, then its 
   - When the fresh is missing and the fingerprint is present and `hasCompleteTestReceipt(root, mode, fingerprint)`:
     - Appends `[true, "tests", "pass: the test runner recorded success for…` to the said.
     - Returns the said.
-  - Sets the run tests to `async (): Promise<Reported<"tests">> => { const { NODE_TEST_CONTEXT: _, ...env } = …`.
+  - Helper **`runTests()`:**
+    - Sets `{ NODE_TEST_CONTEXT: _, ...env }` to the process' environment.
+    - Sets the extra arguments to an empty list.
+    - If the mode is "nightly", appends "--mode" to the extra arguments.
+    - If `options?.maxWorkers` and the options' maximum workers exceeds 0 and the script is a vitest script, appends "--maxWorkers" to the extra arguments.
+    - Sets the forward arguments to `["--", ...extraArgs]` when `extraArgs.length` and the manager's name is "npm", otherwise the extra arguments.
+    - Awaits `exec(manager.name, ["run", "test", ...forwardArgs], root, { ...env, SPEC_TESTS: fs.real…`.
+    - Calls `invalidateCheckInputs(root)`.
+    - Sets the ok to whether the t's status is 0 and the t's stopped is missing.
+    - Calls `relativeTo(checking, stripVTControlCharacters(t.stdout))`.
+    - Calls `relativeTo(checking, stripVTControlCharacters(t.stderr))`.
+    - Helper **`joinOut(a, b)`** — Returns whether `a` exists and `b` exists and `!a.endsWith("\n") ? `${a}\n${b}` : `${a}${b}``.
+    - Splits `joinOut(stdout, stderr)` on "\n".
+    - Finds the position in the lines where `/✖ failing tests:|⎯.*Failed (?:Suites|Tests) \d+/.te…`.
+    - Sets the shown to `joinOut(stdout.split("\n").slice(-80).join("\n"), stderr)` when the first is below 0, otherwise `[...lines.s…`.
+    - Returns `[ok, "tests", ok ? "pass" : "fail", indent((shown + (t.stopped ? `\n${t.stopped}` : "")).…`.
   - When the fingerprint is missing:
     - Calls `options?.onUncacheable?.()`.
     - Appends `await runTests()` to the said.
@@ -183,7 +377,7 @@ The tests stage of one of `codeDirs`: the rules its tests are held to, then its 
 
 Set a package up to run test/ with Vitest, as `spec init` does, and say what was added.
 
-*Takes `root` (`string`); returns `string`.*
+*Takes `root` (text); returns text.*
 
 - Calls `manifest(root)`.
 - Calls `writeWhole(path.join(root, "package.json"), JSON.stringify({ ...json, scripts: { ...jso…`.
@@ -197,7 +391,7 @@ Set a package up to run test/ with Vitest, as `spec init` does, and say what was
 
 What a module import reaches: generated code, a test library, or anything else (the shell, a service, a helper).
 
-*Takes `quoted` (`string`); returns `"gen" | "library" | "outside"`.*
+*Takes `quoted` (text); returns "gen", "library", or "outside".*
 
 Calls `quoted.replace(/^["'`]|["'`]$/g, "")`, then returns `/(?:^|\/)gen\//.test(module) ? "gen" : /^(?:vitest|@vitest\/.+|@effect\/vitest|effect(?:\…`.
 
@@ -205,7 +399,28 @@ Calls `quoted.replace(/^["'`]|["'`]$/g, "")`, then returns `/(?:^|\/)gen\//.test
 
 ### `citationsInSpan(spans, start, end)`
 
-*Takes `spans` (`ReturnType<typeof fileCitationSpans>`), `start` (`number`), and `end` (`number`); returns `Citation[]`.*
+*Takes `spans` (`ReturnType<typeof fileCitationSpans>`), `start` (number), and `end` (number); returns list of `Citation`.*
+
+```mermaid
+flowchart TD
+    s1(["citationsInSpan"])
+    s2["Set citations"]
+    s1 --> s2
+    s3{"the spans' length is missing or the start i…?"}
+    s2 --> s3
+    s4["Return citations"]
+    s3 -- "Yes" --> s4
+    s5["Set lo"]
+    s3 --> s5
+    s6["Set hi"]
+    s5 --> s6
+    s7["For lo hi"]
+    s6 --> s7
+    s8["For lo spans.length && spans[lo].end = end"]
+    s7 --> s8
+    s9(["Return citations"])
+    s8 --> s9
+```
 
 - Sets the citations to an empty list.
 - Returns the citations if the spans' length is missing or the start is at least the end.
@@ -227,69 +442,154 @@ Calls `quoted.replace(/^["'`]|["'`]$/g, "")`, then returns `/(?:^|\/)gen\//.test
 
 The tests of one file, each as its line, whether it reaches only generated code and whether a citation covers it; `generated` when the file imports nothing but gen/ and test libraries. A test is a call of `it` or `test` and what it calls in the same file; it is covered by a citation in it, on the `describe` or layer around it, or in the file's header. Nothing, if the file cannot be read as tokens.
 
-*Takes `text` (`string`), `file` (`string`), and `specDir` (`string`); returns `{ generated: boolean; tests: { line: number; generatedOnly: boolean; cited: boolean; empty: boolean; }[]; citations: Citation[]; } | undefined`.*
+*Takes `text` (text), `file` (text), and `specDir` (text); returns optional `{ generated: boolean; tests: { line: number; generatedOnly: boolean; cited: boolean; empty: boolean; }[]; citations: Citation[]; }`.*
 
 - Calls `tokenize(text, file)`.
 - Returns nothing (`undefined`) if the tokens is missing.
-- Sets the word to `(i: number) => /^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "")`.
+- Helper **`word(i)`** — Delegates to `/^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "")`.
 - Calls `scriptTests(tokens)`.
 - Sets the line starts to `[0]`.
 - For let p = text.indexOf("\n"); p !== -1; p = text.indexOf("\n", p + 1):
   - Appends `p + 1` to the line starts.
-- Sets the line of to `(pos: number) => { let lo = 0; let hi = lineStarts.length - 1; while (lo < hi) { co…`.
-- Sets the bound to whether `new Map<string, ReturnType<typeof reaches>>()`.
-- Sets the helpers to whether `new Map<string, { from: number; to: number }>()`.
+- Helper **`lineOf(pos)`:**
+  - Sets the lo to 0.
+  - Sets the hi to `lineStarts.length - 1`.
+  - While the lo is below the hi:
+    - Sets the mid to whether `(lo + hi + 1) >> 1`.
+    - When the entry for the mid in lineStarts is at most the position:
+      - Updates the lo to the mid.
+    - Otherwise:
+      - Updates the hi to `mid - 1`.
+  - Returns `lo + 1`.
+- Sets the bound to `new Map<string, ReturnType<typeof reaches>>()`.
+- Sets the helpers to `new Map<string, { from: number; to: number }>()`.
 - Sets the header to the text's length.
-- Walks through each s in the statements:
-  - Sets the i to its from.
+- Walks through each `s` in the statements:
+  - Sets `i` to its from.
   - When `tokens[i].text` is "import" and `tokens[i + 1]?.text` is not "(":
     - When `tokens[i + 1]?.text` is not "type":
       - Sets the from at to -1.
       - For let j = i + 1; j <= s.to; j++:
         - When `tokens[j].depth` is 0 and `tokens[j].text` is "from" and `/^["']/.test(tokens[j + 1]?.text ?? "")`:
-          - Updates the from at to the j.
+          - Updates the from at to `j`.
           - Exits the loop.
       - Sets the module to whether `tokens[fromAt` is below `0 ? i + 1 : fromAt + 1]?.text`.
       - When the module exists:
         - For let j = i + 1; j < (fromAt < 0 ? i : fromAt); j++:
           - When `word(j)` or `["type", "as"].includes(tokens[j].text)` or `tokens[j + 1]?.text` is "as":
-            - Sets the imported to `j - 2` when `tokens[j - 1]?.text` is "as", otherwise the j.
+            - Sets the imported to `j - 2` when `tokens[j - 1]?.text` is "as", otherwise `j`.
             - If `tokens[imported - 1]?.text` is not "type", saves `tokens[j].text` in the bound.
         - If the from at is below 0, updates `Stores ``import ${module}`` → `reaches(module)` in `bound``.
         - Skips to the next iteration.
   - Updates the header to `Math.min(header, tokens[s.from].pos)`.
-  - While the i is below the tokens' length and `["export", "default", "declare", "asyn…`:
-    - Increments the i.
+  - While `i` is below the tokens' length and `["export", "default", "declare", "asyn…`:
+    - Increments `i`.
   - When `!(i >= tokens.length)`:
     - Calls `close(i + 1)`.
-    - Sets the declares to whether `["function", "class"].includes(tokens[i].text) ? [tokens[i + 1]?.text` is `"*" ? i +…`.
-    - Walks through each d in the declares:
-      - If the d is below the tokens' length, saves `tokens[d].text` in the helpers.
-- Sets the first block at or after to `(from: number) => { let lo = 0; let hi = blocks.length; while (lo < hi) { const mid…`.
-- Sets the enclosing statement to `(b: { from: number; to: number }) => { if (!statements.length) return undefined; le…`.
-- Sets the inner cache to whether `new Map<object, number>()`.
-- Sets the inner to `(r: { from: number; to: number }) => { let end = innerCache.get(r); if (end !== und…`.
+    - Sets the declares to `["function", "class"].includes(tokens[i].text) ? [tokens[i + 1]?.text === "*" ? i +…`.
+    - Walks through each `d` in the declares:
+      - If `d` is below the tokens' length, saves `tokens[d].text` in the helpers.
+- Helper **`firstBlockAtOrAfter(from)`:**
+  - Sets the lo to 0.
+  - Sets the hi to the blocks' length.
+  - While the lo is below the hi:
+    - Sets the mid to whether `(lo + hi) >> 1`.
+    - When `blocks[mid].from` is below the from:
+      - Updates the lo to `mid + 1`.
+    - Otherwise:
+      - Updates the hi to the mid.
+  - Returns the lo.
+- Helper **`enclosingStatement(b)`:**
+  - Returns nothing (`undefined`) if the statements' length is missing.
+  - Sets the lo to 0.
+  - Sets the hi to `statements.length - 1`.
+  - While the lo is below the hi:
+    - Sets the mid to whether `(lo + hi + 1) >> 1`.
+    - When `statements[mid].from` is at most the b's from:
+      - Updates the lo to the mid.
+    - Otherwise:
+      - Updates the hi to `mid - 1`.
+  - Sets the stmt to the entry for the lo in statements.
+  - Returns whether the stmt's from is at most the b's from and the b's to is at most `stmt.to ? stmt : undefined`.
+- Sets the inner cache to `new Map<object, number>()`.
+- Helper **`inner(r)`:**
+  - Looks up `r` in the inner cache.
+  - Returns the end if the end is present.
+  - Updates the end to `r.to + 1`.
+  - For let k = firstBlockAtOrAfter(r…; k < blocks.length && blocks[k…; k++:
+    - Sets `b` to the entry for `k` in blocks.
+    - When `b` is not `r` and the b's to is at most the r's to:
+      - Updates the end to the b's from.
+      - Exits the loop.
+  - Saves `r` in the inner cache.
+  - Returns the end.
 - Calls `fileCitationSpans(file, text, specDir, { tokens, blocks })`.
-- Sets the span range to `(from: number, to: number): [number, number] => [tokens[from].pos, to < tokens.leng…`.
+- Helper **`spanRange(from, to)`** — Returns `[tokens[from].pos, to < tokens.length ? tokens[to].pos : text.length]`.
 - Calls `citationsInSpan(citationSpans, 0, header)`.
-- Sets the range citations to whether `new Map<object, Citation[]>()`.
-- Sets the citations for to `(r: { from: number; to: number }) => { let citations = rangeCitations.get(r); if (!…`.
-- Sets the dynamic module to `(i: number) => { if (!["import", "require"].includes(tokens[i].text) || tokens[i + …`.
-- Sets the collect span to whether `(from: number, to: number, named: Set<string>, onHelper: (helper: { from: number; t…`.
-- Sets the helper summary to whether `new Map<object, Set<string>>()`.
-- Sets the summarize helper to `(h: { from: number; to: number }): Set<string> => { const cached = helperSummary.ge…`.
+- Sets the range citations to `new Map<object, Citation[]>()`.
+- Helper **`citationsFor(r)`:**
+  - Looks up `r` in the range citations.
+  - When the citations is missing:
+    - Calls `spanRange(r.from, inner(r))`.
+    - Saves `r` in the range citations.
+  - Returns the citations.
+- Helper **`dynamicModule(i)`** — Returns nothing (`undefined`) if `!["import", "require"].includes(tokens[i].text)` or `tokens[i + 1]?.text` is not "(" or `!/^["'`]/.test(tokens[i + 2]?.text ?? "")`, then delegates to `reaches(tokens[i + 2].text)` (What a module import reaches: generated code, a test library, or anything else (the shell, a service, a helper).).
+- Helper **`collectSpan(from, to, named, onHelper)`:**
+  - For let i = from; i < to; i++:
+    - When `word(i)` or `[".", "?."].includes(tokens[i - 1]?.text)` or `tokens[i + 1]?.text` is ":" and `["{", ","].includes(tokens[i - 1]?.text)`:
+      - Calls `dynamicModule(i)`.
+      - If the dynamic exists, calls `named.add(`import(${dynamic})`)`.
+      - Sets the name to `tokens[i].text`.
+      - Adds the name to the named.
+      - Looks up the name in the helpers.
+      - If the helper exists, calls `onHelper(helper)`.
+- Sets the helper summary to `new Map<object, Set<string>>()`.
+- Helper **`summarizeHelper(h)`:**
+  - Looks up `h` in the helper summary.
+  - Returns the cached if the cached exists.
+  - Sets the named to `new Set<string>()`.
+  - Sets the seen to `new Set<object>([h])`.
+  - Helper **`walk(from, to)`** — Delegates to `collectSpan(from, to, named, (child) => { if (seen.has(child)) return; seen.add(child);…`.
+  - Calls `walk(h.from, h.to + 1)`.
+  - Saves `h` in the helper summary.
+  - Returns the named.
 - Sets the imported to `[...bound.values()]`.
 - Sets the generated to `imported.includes("gen") && !imported.includes("outside") && !tokens.some((_, i) =>…`.
 - Sets the active blocks to an empty list.
-- Sets the citations to whether `new Set<Citation>()`.
+- Sets the citations to `new Set<Citation>()`.
 - Calls `blocks.flatMap((b) => { let writeIdx = 0; for (let k = 0; k < activeBlocks.length; k++)…`.
-- Returns `{ generated, tests: results, citations: [...citations] }`.
+- Returns an object containing `generated` and `citations`.
 
 *Source: [check.ts:293–456](../../../../../packages/vibestack/src/testing/check.ts#L293-L456)*
 
 ### `readTestsCached(absFile, relFile, specDir)`
 
-*Takes `absFile` (`string`), `relFile` (`string`), and `specDir` (`string`); returns `{ result: ReadTestsResult; lines: number; }`.*
+*Takes `absFile` (text), `relFile` (text), and `specDir` (text); returns `{ result: ReadTestsResult; lines: number; }`.*
+
+```mermaid
+flowchart TD
+    s1(["readTestsCached"])
+    s2["fileStampText(absFile)"]
+    s1 --> s2
+    s3["Set key"]
+    s2 --> s3
+    s4{"the st is present?"}
+    s3 --> s4
+    s5["readTestsCache.get(key)"]
+    s4 -- "Yes" --> s5
+    s6["readFileWithDigest(absFile)"]
+    s4 --> s6
+    s7["readTests(text, relFile, specDir)"]
+    s6 --> s7
+    s8["Set lines"]
+    s7 --> s8
+    s9{"the st is present?"}
+    s8 --> s9
+    s10["Handle branch"]
+    s9 -- "Yes" --> s10
+    s11(["Return { result, lines }"])
+    s9 --> s11
+```
 
 - Calls `fileStampText(absFile)`.
 - Sets the key to ``${absFile}\0${specDir}``.
@@ -308,23 +608,48 @@ The tests of one file, each as its line, whether it reaches only generated code 
 
 ### `typeScriptTestCitations(absFile, relFile, specDir)`
 
-*Takes `absFile` (`string`), `relFile` (`string`), and `specDir` (`string`); returns `readonly Citation[]`.*
+*Takes `absFile` (text), `relFile` (text), and `specDir` (text); returns list of `Citation`.*
 
-Returns `readTestsCached(absFile, relFile, specDir).result?.citations ?? []`.
+Returns `readTestsCached(absFile, relFile, specDir).result?.citations` (falling back to an empty list).
 
 *Source: [check.ts:479–481](../../../../../packages/vibestack/src/testing/check.ts#L479-L481)*
 
 ### `driverImportsCached(root, driverFiles)`
 
-*Takes `root` (`string`) and `driverFiles` (`readonly string[]`); returns `string[]`.*
+*Takes `root` (text) and `driverFiles` (list of text); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["driverImportsCached"])
+    s2{"the driver files' length is missing?"}
+    s1 --> s2
+    s3["Return []"]
+    s2 -- "Yes" --> s3
+    s4["Serializes [tsconfigChain(root), fileDigestIf…"]
+    s2 --> s4
+    s5["Set uncached"]
+    s4 --> s5
+    s6["Set results"]
+    s5 --> s6
+    s7["Set stamps"]
+    s6 --> s7
+    s8["For each file in driverFiles"]
+    s7 --> s8
+    s9{"uncached.length?"}
+    s8 --> s9
+    s10["driverImports(root, uncached)"]
+    s9 -- "Yes" --> s10
+    s11["driverFiles.flatMap((file) = results.get(file…"]
+    s9 --> s11
+```
 
 - Returns an empty list if the driver files' length is missing.
-- Calls `JSON.stringify([tsconfigChain(root), fileDigestIfExists(path.join(root, "package.json")…`.
+- Serializes `[tsconfigChain(root), fileDigestIfExists(path.join(root, "p…` to JSON.
 - Sets the uncached to an empty list.
-- Sets the results to whether `new Map<string, string[]>()`.
-- Sets the stamps to whether `new Map<string, string>()`.
+- Sets the results to `new Map<string, string[]>()`.
+- Sets the stamps to `new Map<string, string>()`.
 - Walks through each file in the driver files:
-  - Calls `path.join(root, file)`.
+  - Builds a temporary path alongside the destination.
   - Calls `fileStampText(abs)`.
   - Sets the key to ``${abs}\0${cfgSig}``.
   - Sets the hit to `driverImportsCache.get(key)` when the st is present, otherwise nothing (`undefined`).
@@ -335,14 +660,14 @@ Returns `readTestsCached(absFile, relFile, specDir).result?.citations ?? []`.
     - Appends `[file, readFileWithDigest(abs).text]` to the uncached.
 - When `uncached.length`:
   - Calls `driverImports(root, uncached)` (Each place a `test/drivers/` module of the package `root` imports or re-exports `gen/` as a value, as `file:line: module`.).
-  - Sets the by file to whether `new Map<string, string[]>()`.
-  - For each `[file]` in `uncached`:
+  - Sets the by file to `new Map<string, string[]>()`.
+  - Walks through each entry (, and `file`) in the uncached:
     - Saves the file in the by file.
   - Walks through each item in the found:
     - Calls `item.indexOf(":")`.
     - Sets the file to `item.slice(0, colon)` when the colon is at least 0, otherwise "".
     - Appends the item to `byFile.get(file)`.
-  - For each `[file, problems]` in `byFile`:
+  - Walks through each entry (`file` and `problems`) in the by file:
     - Saves the file in the results.
     - Looks up the file in the stamps.
     - When the st is present:
@@ -356,21 +681,21 @@ Returns `readTestsCached(absFile, relFile, specDir).result?.citations ?? []`.
 
 The rules a package's tests are held to (AGENTS.md, "Tests"): each reaches past generated code, which the spec proves, and cites what it serves. Beside them, notes: test files to consolidate, and specs of this package that its src/ may shell but that no test or driver checks.
 
-*Takes `checking` (`string`), `dir` (`string`), `specs` (`Spec[]`), `codeFiles` (`readonly string[]`), and `specDir` (`string`); returns `Reported<"tests">[]`.*
+*Takes `checking` (text), `dir` (text), `specs` (list of `Spec`), `codeFiles` (list of text), and `specDir` (text); returns list of `Reported<"tests">`.*
 
-- Calls `codeFiles.filter((file) => isTestFile(file) && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file))`.
-- Calls `path.join(checking, dir)`.
+- Filters the code files to items where the file is a test file and `/\.(?:[cm]?[jt]sx?|vibex?)$/.…`.
+- Builds a temporary path alongside the destination.
 - Sets the generated only to an empty list.
 - Sets the uncited to an empty list.
 - Sets the empty to an empty list.
-- Sets the checked to whether `new Set<string>()`.
+- Sets the checked to `new Set<string>()`.
 - Sets the said to an empty list.
 - Walks through each file in the test files:
   - Calls `readTestsCached(path.join(root, file), file, specDir)`.
-  - For each `{ spec }` in `read?.citations ?? []`:
+  - Walks through each item in `read?.citations ?? []`:
     - Adds the spec to the checked.
   - If `read?.generated`, appends ``${dir}${file}: imports nothing but gen/ and test libraries`` to the generated only.
-  - Walks through each t in `read?.tests ?? []`:
+  - Walks through each `t` in `read?.tests ?? []`:
     - If `t.generatedOnly` and `!read!.generated`, appends ``${dir}${file}:${t.line}`` to the generated only.
     - If `t.empty`, appends ``${dir}${file}:${t.line}`` to the empty.
     - If its cited is missing, appends ``${dir}${file}:${t.line}`` to the uncited.
@@ -378,9 +703,10 @@ The rules a package's tests are held to (AGENTS.md, "Tests"): each reaches past 
 - If `generatedOnly.length`, appends `[false, "tests", `${generatedOnly.length} tests touch only …` to the said.
 - If `empty.length`, appends `[false, "tests", `${empty.length} tests have no body: exerc…` to the said.
 - If `uncited.length`, appends `[false, "tests", `${uncited.length} tests cite no story or …` to the said.
-- Calls `codeFiles.filter((file) => SUBDIR_VITEST_CONFIG_NAMES.includes(path.posix.basename(file…`.
-- Sets the groups to whether `new Map<string, string[]>()`.
-- Walks through each f in the test files:
+- Sorts `codeFiles.filter((file) => SUBDIR_VITEST_CONFIG_NAMES.includes(path.posix.basename(file)))
+    .map((file) => path.posix.dirname(file) + "/")`.
+- Sets the groups to `new Map<string, string[]>()`.
+- Walks through each `f` in the test files:
   - Sets the key to ``${runners.find((prefix) => f.startsWith(prefix)) ?? ""} ${/\.browser\.(?:spec|test…`.
   - Saves the key in the groups.
 - Walks through each group in `groups.values()`:
@@ -388,7 +714,7 @@ The rules a package's tests are held to (AGENTS.md, "Tests"): each reaches past 
 - When `fs.existsSync(path.join(root, "src"))`:
   - Calls `packageScripts(root)`.
   - Calls `specBelongsTo(checking, dir, specDir)`.
-  - Calls `specs.filter((s) => s.stories.length && !isStd(s.file) && !isKind(s) && belongs(s.file)…`.
+  - Filters the specs to items where `s.stories.length` and its file is not a std and `s` is not a kind and `…`.
   - If `unchecked.length`, appends `[true, "tests", `note: no test or driver checks ${unchecked…` to the said.
 - Returns the said.
 
@@ -398,12 +724,12 @@ The rules a package's tests are held to (AGENTS.md, "Tests"): each reaches past 
 
 Each place a `test/drivers/` module of the package `root` imports or re-exports `gen/` as a value, as `file:line: module`.
 
-*Takes `root` (`string`) and `entries` (`readonly (readonly [string, string])[]`); returns `string[]`.*
+*Takes `root` (text) and `entries` (list of `(readonly [string, string])`); returns list of text.*
 
 - Returns an empty list if the entries' length is missing.
 - Calls `tsApi()`.
 - Calls `ts.findConfigFile(root, ts.sys.fileExists)`.
-- Sets the options to `{ module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNex…`.
+- Sets the options to an object containing `module` and `moduleResolution`.
 - Calls `ts.createModuleResolutionCache(root, (file) => file, options)`.
 - Delegates to `entries.flatMap(([file, text]) => { const source = ts.createSourceFile(path.resolve(roo…`.
 
@@ -411,7 +737,7 @@ Each place a `test/drivers/` module of the package `root` imports or re-exports 
 
 ### `readCargoPkgNameFromDir(dir)`
 
-*Takes `dir` (`string`); returns `string | undefined`.*
+*Takes `dir` (text); returns optional text.*
 
 Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 
@@ -419,9 +745,34 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 
 ### `stripLineCommentsByExt(lines, ext)`
 
-*Takes `lines` (`readonly string[]`) and `ext` (`string`); returns `string[]`.*
+*Takes `lines` (list of text) and `ext` (text); returns list of text.*
 
-- If the ext is ".java" or the ext is ".kt", delegates to `jvmSource(lines.join("\n")).code.split("\n")`.
+```mermaid
+flowchart TD
+    s1(["stripLineCommentsByExt"])
+    s2{"the ext is .java or the ext is .kt?"}
+    s1 --> s2
+    s3["Splits jvmSource(lines.join(\n)).code on \n"]
+    s2 -- "Yes" --> s3
+    s4{"the ext is .rs?"}
+    s2 --> s4
+    s5["rustCodeLines(lines.join(\n))"]
+    s4 -- "Yes" --> s5
+    s6{"the ext is .py?"}
+    s4 --> s6
+    s7["Return scanPythonLines(lines).code"]
+    s6 -- "Yes" --> s7
+    s8["Set out"]
+    s6 --> s8
+    s9["Set in block"]
+    s8 --> s9
+    s10["For each raw in lines"]
+    s9 --> s10
+    s11(["Return out"])
+    s10 --> s11
+```
+
+- If the ext is ".java" or the ext is ".kt", splits `jvmSource(lines.join("\n")).code` on "\n".
 - If the ext is ".rs", delegates to `rustCodeLines(lines.join("\n"))`.
 - Returns `scanPythonLines(lines).code` if the ext is ".py".
 - Sets the out to an empty list.
@@ -449,39 +800,39 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 
 ### `parsePolyglotTestFunctions(lines, ext, code)`
 
-*Takes `lines` (`readonly string[]`), `ext` (`string`), and `code` (`readonly string[]`); returns `PolyglotTestFn[]`.*
+*Takes `lines` (list of text), `ext` (text), and `code` (list of text); returns list of `PolyglotTestFn`.*
 
 - Sets the fns to an empty list.
 - When the ext is ".rs":
   - Walks through each span in `scanRustTestFns(lines, code)`:
     - Appends `{ ...span, line: span.startLine }` to the fns.
   - Returns the fns.
-- If the ext is ".py", delegates to `scanPythonTestDefs(lines, code).map((s) => ({ ...s, line: s.startLine }))`.
+- If the ext is ".py", transforms each item of `scanPythonTestDefs(lines, code)`.
 - When the ext is ".sol":
   - For let i = 0; i < lines.length; i += 1:
     - Calls `/^\s*function\s+((?:test|invariant)[A-Za-z0-9_]*)\s*\(/.exec(lines[i]!)`.
-    - If the m exists, appends `{ name: m[1]!, line: i + 1, endLine: findCodeBraceBlockEnd(…` to the fns.
+    - If `m` exists, appends an object containing `name`, `line`, and `endLine` to the fns.
   - Returns the fns.
 - When the ext is ".kt" or the ext is ".java":
   - Finds the entry in `code.map((line) => /^\s*package\s+([\w.]+)/.exec(line)?.[1])` `Boolean`.
   - Sets the disabled to false.
   - Sets the test to false.
   - Sets the owner to nothing (`undefined`).
-  - For each `[i, raw]` in `code.entries()`:
-    - Calls `raw.trim()`.
+  - Walks through each entry (`i` and `raw`) in `code.entries()`:
+    - Trims whitespace from `raw`.
     - When the line exists:
       - Calls `line.replace(/^(?:@[\w.]+(?:\([^)]*\))?\s*)+/, (annotations) => { test ||= /@(?:[\w.]+\…`.
       - When the declaration exists:
         - Calls `/^(?:(?:public|internal|open|final|abstract)\s+)*class\s+(\w+)/.exec(declaration)`.
-        - When the cls exists and the owner is missing or the i is at least the owner's end:
-          - Updates the owner to `{ name: pkg ? pkg + "." + cls[1] : cls[1]!, end: findCodeBr…`.
+        - When the cls exists and the owner is missing or `i` is at least the owner's end:
+          - Updates the owner to an object containing `name` and `end`.
         - Otherwise:
-          - When the owner exists and the i is below the owner's end and the test exists:
+          - When the owner exists and `i` is below the owner's end and the test exists:
             - Calls `/^(?:(?:public|internal|override|suspend|final)\s+)*(?:fun|void)\s+([A-Za-z_]\w*|`[^`]+…`.
             - When the function exists:
               - Calls `fn[1]!.replaceAll("`", "")`.
               - Sets the end line to `i + 1` when `/\)\s*=/.test(declaration)`, otherwise `findCodeBraceBlockEnd(code, i, ext)`.
-              - Appends `{ name: owner.name + "." + name, line: i + 1, endLine, inac…` to the fns.
+              - Appends an object containing `name`, `line`, and `endLine` to the fns.
         - Updates the test to `disabled = false`.
   - Returns the fns.
 - When the ext is ".swift":
@@ -489,13 +840,13 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
   - Sets the unannotated re to `/^(?:(?:public|internal|private|override|async)\s+)*func\s+(test[A-Za-z0-9_]*)\s*\(/`.
   - Sets the saw test attribute to false.
   - For let i = 0; i < lines.length; i += 1:
-    - Calls `lines[i]!.trim()`.
+    - Trims whitespace from `lines[i]!`.
     - When `/^@Test\b/.test(trimmed)`:
       - Updates the saw test attribute to true.
       - Skips to the next iteration.
-    - Sets the m to `annotatedRe.exec(trimmed)` when the saw test attribute exists, otherwise `unannotatedRe?.exec(trimmed)`.
-    - When the m exists:
-      - Appends `{ name: m[1]!, line: i + 1, endLine: findCodeBraceBlockEnd(…` to the fns.
+    - Sets `m` to `annotatedRe.exec(trimmed)` when the saw test attribute exists, otherwise `unannotatedRe?.exec(trimmed)`.
+    - When `m` exists:
+      - Appends an object containing `name`, `line`, and `endLine` to the fns.
       - Updates the saw test attribute to false.
     - Otherwise:
       - If the trimmed exists and the trimmed does not start with "@" and the trimmed does not start with "//", updates the saw test attribute to false.
@@ -505,49 +856,60 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 
 ### `rustInlineModules(code)`
 
-*Takes `code` (`readonly string[]`); returns `{ start: number; body: number; end: number; }[]`.*
+*Takes `code` (list of text); returns list of `{ start: number; body: number; end: number; }`.*
+
+```mermaid
+flowchart TD
+    s1(["rustInlineModules"])
+    s2["Set modules"]
+    s1 --> s2
+    s3["For let i = 0; i code.length; i++"]
+    s2 --> s3
+    s4(["Return modules"])
+    s3 --> s4
+```
 
 - Sets the modules to an empty list.
 - For let i = 0; i < code.length; i++:
   - When `/^\s*#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]/.test(code[i]!)`:
-    - Sets the j to the i.
-    - While the j is below the code's length and `/^\s*(?:#\s*\[[^\]]*\]\s*)?$/.test(code[…`:
-      - Increments the j.
+    - Sets `j` to `i`.
+    - While `j` is below the code's length and `/^\s*(?:#\s*\[[^\]]*\]\s*)?$/.test(code[…`:
+      - Increments `j`.
     - When `!(j >= code.length || !/^(?:\s*#\s*\[[^\]]*\])*\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*(?:\{|$)/.test(code[j]!))`:
       - Calls `findCodeBraceBlockEnd(code, j, ".rs")`.
       - Appends `{ start: i + 1, body: j + 2, end }` to the modules.
-      - Updates the i to `end - 1`.
+      - Updates `i` to `end - 1`.
 - Returns the modules.
 
 *Source: [check.ts:754–766](../../../../../packages/vibestack/src/testing/check.ts#L754-L766)*
 
 ### `classifyPolyglotImports(codeLines, ext, genCrateName, appCrateNames)`
 
-*Takes `codeLines` (`readonly string[]`), `ext` (`string`), `genCrateName` (`string | undefined`), and `appCrateNames` (`ReadonlySet<string>`); returns `{ hasGen: boolean; hasOutside: boolean; }`.*
+*Takes `codeLines` (list of text), `ext` (text), `genCrateName` (optional text), and `appCrateNames` (set of text); returns `{ hasGen: boolean; hasOutside: boolean; }`.*
 
 - Sets the has gen to false.
 - Sets the has outside to false.
-- Sets the is gen crate to `(crate: string) => crate === "gen" || crate === genCrateName || crate.endsWith("_ge…`.
+- Helper **`isGenCrate(crate)`** — Returns whether the crate is "gen" or the crate is the gen crate name or the crate ends with "_gen".
 - When the ext is ".rs":
-  - Calls `codeLines.join("\n")`.
-  - Walks through each m in `joined.matchAll(/\b(?:use|extern\s+crate)\s+(?:::\s*)?([A-Z…`:
+  - Joins `codeLines` with "\n".
+  - Walks through each `m` in `joined.matchAll(/\b(?:use|extern\s+crate)\s+(?:::\s*)?([A-Z…`:
     - Sets the crate to `m[1]`.
-    - When `isGenCrate(crate)`:
+    - When the crate is a gen crate:
       - Updates the has gen to true.
     - Otherwise:
       - When the app crate names already contains the crate or the crate is "crate" or the crate is "super" or the crate is "self":
         - Updates the has outside to true.
       - Otherwise:
         - If the rust std and test crates (`RUST_STD_AND_TEST_CRATES`) does not contain the crate, updates the has outside to true.
-  - Walks through each m in `joined.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*::/g)`:
+  - Walks through each `m` in `joined.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*::/g)`:
     - Sets the crate to `m[1]`.
-    - When `isGenCrate(crate)`:
+    - When the crate is a gen crate:
       - Updates the has gen to true.
     - Otherwise:
       - If the app crate names already contains the crate, updates the has outside to true.
   - Returns `hasGen` and `hasOutside`.
 - When the ext is ".py":
-  - For each `{ module }` in `pythonImports(codeLines)`:
+  - Walks through each item in `pythonImports(codeLines)`:
     - Sets the top to `module.split(".")[0]`.
     - When the top is "gen":
       - Updates the has gen to true.
@@ -557,7 +919,7 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 - When the ext is ".sol":
   - Walks through each line in the code lines:
     - Calls `/^\s*import\s+(?:[^"']*\s+from\s+)?["']([^"']+)["']/.exec(line)`.
-    - When the m exists:
+    - When `m` exists:
       - Sets the spec to `m[1]`.
       - When `/(?:^|\/)gen\//.test(spec)`:
         - Updates the has gen to true.
@@ -570,7 +932,7 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 - When the ext is ".swift":
   - Walks through each line in the code lines:
     - Calls `/^\s*(?:@testable\s+)?import\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(line)`.
-    - When the m exists:
+    - When `m` exists:
       - Sets the mod to `m[1]`.
       - When the mod is "Gen" or the mod ends with "Gen":
         - Updates the has gen to true.
@@ -580,7 +942,7 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 - When the ext is ".kt":
   - Walks through each line in the code lines:
     - Calls `/^\s*import\s+([A-Za-z_][A-Za-z0-9_.*]*)/.exec(line)`.
-    - When the m exists:
+    - When `m` exists:
       - Sets the package to `m[1]`.
       - When the package starts with "gen." or `pkg.includes(".gen.")`:
         - Updates the has gen to true.
@@ -595,7 +957,30 @@ Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
 
 ### `isSkippableLeadingLine(trimmed, ext)`
 
-*Takes `trimmed` (`string`) and `ext` (`string`); returns `boolean`.*
+*Takes `trimmed` (text) and `ext` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["isSkippableLeadingLine"])
+    s2{"the trimmed is missing?"}
+    s1 --> s2
+    s3["Return true"]
+    s2 -- "Yes" --> s3
+    s4{"the ext is .kt or the ext is .java and the …?"}
+    s2 --> s4
+    s5["/^(?:@[\w.]+(?:\([^)]*\))?\s*)+$/.test(trim…"]
+    s4 -- "Yes" --> s5
+    s6{"the ext is .py?"}
+    s4 --> s6
+    s7["Return trimmed.startsWith(#) // trimmed.sta…"]
+    s6 -- "Yes" --> s7
+    s8{"the ext is .rs?"}
+    s6 --> s8
+    s9["Return trimmed.startsWith(//) // trimmed.st…"]
+    s8 -- "Yes" --> s9
+    s10(["Return trimmed.startsWith(//) // trimmed.s…"])
+    s8 --> s10
+```
 
 Returns true if the trimmed is missing, if the ext is ".kt" or the ext is ".java" and the trimmed starts with "@", delegates to `/^(?:@[\w.]+(?:\([^)]*\))?\s*)+$/.test(trimmed)`, returns whether the trimmed starts with "#" or the trimmed starts with "@" if the ext is ".py", and returns whether the trimmed starts with "//" or the trimmed starts with "/*" or the trimmed starts with "*" or `/^#\s*…` when the ext is ".rs", otherwise returns whether the trimmed starts with "//" or the trimmed starts with "/*" or the trimmed starts with "*" or `trimme…`.
 
@@ -603,18 +988,31 @@ Returns true if the trimmed is missing, if the ext is ".kt" or the ext is ".java
 
 ### `readPolyglotSourceLines(ownerRoot, file)`
 
-*Takes `ownerRoot` (`string`) and `file` (`string`); returns `{ ext: string; rawLines: string[]; codeLines: string[]; }`.*
+*Takes `ownerRoot` (text) and `file` (text); returns `{ ext: string; rawLines: string[]; codeLines: string[]; }`.*
 
-Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ownerRoot, file)).text.split(/\r?\n/)`, and returns `{ ext, rawLines, codeLines: stripLineCommentsByExt(rawLines, ext) }`.
+Calls `path.extname(file).toLowerCase()`, splits `readFileWithDigest(path.join(ownerRoot, file)).text` on /\r?\n/, and returns an object containing `ext` and `codeLines`.
 
 *Source: [check.ts:849–853](../../../../../packages/vibestack/src/testing/check.ts#L849-L853)*
 
 ### `configuredPolyglotDrivers(ownerRoot, owner, members?)`
 
-*Takes `ownerRoot` (`string`), `owner` (`ResolvedOwnerConfig`), and optional `members` (`readonly string[]`); returns `ReadonlySet<string>`.*
+*Takes `ownerRoot` (text), `owner` (`ResolvedOwnerConfig`), and optional `members` (list of text); returns set of text.*
 
-- Sets the files to whether `new Set<string>()`.
-- For each `{ command, cwd }` in `Object.values(owner.drivers)`:
+```mermaid
+flowchart TD
+    s1(["configuredPolyglotDrivers"])
+    s2["Set files"]
+    s1 --> s2
+    s3["For each { command, cwd } in Object.values(ow…"]
+    s2 --> s3
+    s4["For each file in files"]
+    s3 --> s4
+    s5(["Return files"])
+    s4 --> s5
+```
+
+- Sets the files to `new Set<string>()`.
+- Walks through each item in `Object.values(owner.drivers)`:
   - Calls `parseCargoRunCommand(command)`.
   - When the cargo exists:
     - Finds the position in the cargo's build arguments where the argument is "-p" or the argument is "--package".
@@ -637,14 +1035,25 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
       - When the module exists and `/^[\w.]+$/.test(module)`:
         - Walks through each directory in `["", "src"]`:
           - Calls `files.add(path.posix.join(cwd, dir, module.replaceAll(".", "/") + ".py"))`.
-- Evicts any entries from the files where the file starts with "../" or `path.isAbsolute(file)` or `!fs.statSync(path.join(ownerRoot, file), { throwIfNoEntry: false })?.isFile()`.
+- Evicts any entries from the files where the file starts with "../" or the file is absolute or `!fs.statSync(path.join(ownerRoot, file), { throwIfNoEntry: false })?.isFile()`.
 - Returns the files.
 
 *Source: [check.ts:855–891](../../../../../packages/vibestack/src/testing/check.ts#L855-L891)*
 
 ### `checkPolyglotDriverOracle(ownerRoot, driverFiles, genCrateName)`
 
-*Takes `ownerRoot` (`string`), `driverFiles` (`readonly string[]`), and `genCrateName` (`string | undefined`); returns `string[]`.*
+*Takes `ownerRoot` (text), `driverFiles` (list of text), and `genCrateName` (optional text); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["checkPolyglotDriverOracle"])
+    s2["Set problems"]
+    s1 --> s2
+    s3["For each file in driverFiles"]
+    s2 --> s3
+    s4(["Return problems"])
+    s3 --> s4
+```
 
 - Sets the problems to an empty list.
 - Walks through each file in the driver files:
@@ -654,18 +1063,18 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
       - Appends `file + ":" + issue` to the problems.
   - Otherwise:
     - When the ext is ".py":
-      - For each `{ line, module }` in `pythonImports(codeLines)`:
+      - Walks through each item in `pythonImports(codeLines)`:
         - If `/^gen(?:\.|$)/.test(module)` or `/^gen\.\w*_conformance$/.test(module)`, appends ``${file}:${line}: imports oracle module ${module}. Import t…` to the problems.
     - Otherwise:
       - When the ext is ".sol":
         - For let i = 0; i < codeLines.length; i += 1:
-          - Sets the line to the entry for the i in codeLines.
+          - Sets the line to the entry for `i` in codeLines.
           - Calls `/^\s*import\s+(?:[^"']*\s+from\s+)?["']([^"']+)["']/.exec(line)`.
-          - If the m exists and `/(?:^|\/)gen\//.test(m[1]!)` and `!/(?:^|\/)I[A-Z]\w*\.sol$|ConformanceBase\.t\.sol$/.test(m[1]!)`, appends ``${file}:${i + 1}: imports oracle ${m[1]}`` to the problems.
+          - If `m` exists and `/(?:^|\/)gen\//.test(m[1]!)` and `!/(?:^|\/)I[A-Z]\w*\.sol$|ConformanceBase\.t\.sol$/.test(m[1]!)`, appends ``${file}:${i + 1}: imports oracle ${m[1]}`` to the problems.
       - Otherwise:
         - When the ext is ".swift" or the ext is ".kt":
           - For let i = 0; i < codeLines.length; i += 1:
-            - Sets the line to the entry for the i in codeLines.
+            - Sets the line to the entry for `i` in codeLines.
             - If `/\bgen\b.*\b(?:step|enabled|inv|initial)\b/.test(line)`, appends ``${file}:${i + 1}: references gen oracle directly`` to the problems.
 - Returns the problems.
 
@@ -673,10 +1082,23 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
 
 ### `collectCargoWorkspaceMembers(root, ownerRoot, dirPrefix)`
 
-*Takes `root` (`string`), `ownerRoot` (`string`), and `dirPrefix` (`string`); returns `string[]`.*
+*Takes `root` (text), `ownerRoot` (text), and `dirPrefix` (text); returns list of text.*
 
-- Sets the norm direction to `(rel: string) => rel.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")`.
-- Sets the declared owners to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["collectCargoWorkspaceMembers"])
+    s2["Set normRel(rel)"]
+    s1 --> s2
+    s3["Set declared owners"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+    s5["discoverCargoWorkspaceMembers(ownerRoot, { ex…"]
+    s4 --> s5
+```
+
+- Helper **`normRel(rel)`** — Delegates to `rel.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")`.
+- Sets the declared owners to `new Set<string>()`.
 - Tries the following:
   - Walks through each owner directory in `Object.values(loadConfig(root).spec.owners)`:
     - Calls `normRel(ownerDir)`.
@@ -688,17 +1110,34 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
 
 ### `polyglotCacheSig(ownerRoot, specDir, codeFiles, specs, ownerCfg, workspaceMembers)`
 
-*Takes `ownerRoot` (`string`), `specDir` (`string`), `codeFiles` (`readonly string[]`), `specs` (`readonly Spec[]`), `ownerCfg` (`ResolvedOwnerConfig`), and `workspaceMembers` (`readonly string[]`); returns `string`.*
+*Takes `ownerRoot` (text), `specDir` (text), `codeFiles` (list of text), `specs` (list of `Spec`), `ownerCfg` (`ResolvedOwnerConfig`), and `workspaceMembers` (list of text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["polyglotCacheSig"])
+    s2["createHash(sha256)"]
+    s1 --> s2
+    s3["hash.update(JSON.stringify([polyglot-static-v…"]
+    s2 --> s3
+    s4["For each file in codeFiles"]
+    s3 --> s4
+    s5["For each dir in [gen, , ...workspaceMembers]"]
+    s4 --> s5
+    s6["For each s in specs"]
+    s5 --> s6
+    s7["hash.digest(hex)"]
+    s6 --> s7
+```
 
 - Calls `createHash("sha256")`.
 - Calls `hash.update(JSON.stringify(["polyglot-static-v4", specDir, ownerCfg.lang, ownerCfg.driv…`.
 - Walks through each file in the code files:
-  - Calls `path.join(ownerRoot, file)`.
+  - Builds a temporary path alongside the destination.
   - Calls `hash.update(`${file}\0${fileStampText(abs) ?? fileDigest(abs)}\0`)`.
 - Walks through each directory in `["gen", "", ...workspaceMembers]`:
-  - Calls `path.join(ownerRoot, dir, "Cargo.toml")`.
+  - Builds a temporary path alongside the destination.
   - Calls `hash.update(dir + "\0" + (fileStampText(manifest) ?? fileDigestIfExists(manifest)) + "\…`.
-- Walks through each s in the specs:
+- Walks through each `s` in the specs:
   - Calls `hash.update(JSON.stringify([ s.file, s.name, s.stories.map((t) => t.title), s.rules.map…`.
 - Delegates to `hash.digest("hex")`.
 
@@ -706,7 +1145,46 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
 
 ### `analyzeTestCitations(lines, code, ext, inline, citeLines, genCrateName, appCrateNames)`
 
-*Takes `lines` (`readonly string[]`), `code` (`readonly string[]`), `ext` (`string`), `inline` (`boolean`), `citeLines` (`readonly number[]`), `genCrateName` (`string | undefined`), and `appCrateNames` (`ReadonlySet<string>`); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.*
+*Takes `lines` (list of text), `code` (list of text), `ext` (text), `inline` (yes/no flag), `citeLines` (list of number), `genCrateName` (optional text), and `appCrateNames` (set of text); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.*
+
+```mermaid
+flowchart TD
+    s1(["analyzeTestCitations"])
+    s2["parsePolyglotTestFunctions(lines, ext, code)"]
+    s1 --> s2
+    s3["Set modules"]
+    s2 --> s3
+    s4["classifyPolyglotImports(code, ext, genCrateNa…"]
+    s3 --> s4
+    s5["Set file generated"]
+    s4 --> s5
+    s6["Set is generated"]
+    s5 --> s6
+    s7["Set generated"]
+    s6 --> s7
+    s8["Set active"]
+    s7 --> s8
+    s9["Set by citation"]
+    s8 --> s9
+    s10["Set all"]
+    s9 --> s10
+    s11["Set uncited"]
+    s10 --> s11
+    s12["Set inactive"]
+    s11 --> s12
+    s13["Set leading(line)"]
+    s12 --> s13
+    s14["Set headerEnd(at)"]
+    s13 --> s14
+    s15["Set file header"]
+    s14 --> s15
+    s16["For each mod in modules"]
+    s15 --> s16
+    s17["For each fn in fns"]
+    s16 --> s17
+    s18(["Return { fns, active, all, byCitation, unc…"])
+    s17 --> s18
+```
 
 - Calls `parsePolyglotTestFunctions(lines, ext, code)`.
 - Sets the modules to `rustInlineModules(code)` when the inline exists, otherwise an empty list.
@@ -714,13 +1192,19 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
 - Sets the file generated to whether the has gen exists and the has outside is missing and the inline is missing.
 - Sets the is generated to nothing (`undefined`) when the has gen is missing or the file generated exists, otherwise whether the ext is `".py" ? pythonTestReach(code, PYTHON…`.
 - Sets the generated to an empty list.
-- Sets the active to whether `new Set<number>()`.
-- Sets the by citation to whether `new Map<number, string[]>()`.
-- Sets the all to whether `new Set<number>()`.
+- Sets the active to `new Set<number>()`.
+- Sets the by citation to `new Map<number, string[]>()`.
+- Sets the all to `new Set<number>()`.
 - Sets the uncited to an empty list.
 - Sets the inactive to an empty list.
-- Sets the leading to `(line: number) => { while (line > 1 && isSkippableLeadingLine(lines[line - 2]!.trim…`.
-- Sets the header end to `(at: number) => { while (at <= lines.length && isSkippableLeadingLine(lines[at - 1]…`.
+- Helper **`leading(line)`:**
+  - While the line exceeds 1 and `isSkippableLeadingLine(lines[line - 2]!.trim(),…`:
+    - Decrements the line.
+  - Returns the line.
+- Helper **`headerEnd(at)`:**
+  - While the at is at most the lines' length and `isSkippableLeadingLine(lines[at - 1]!…`:
+    - Increments the at.
+  - Returns the at.
 - Sets the file header to whether the inline is missing and `fns.length ? Math.min(headerEnd(1), leading(fns[0]!.attrLine ?? fns[0]!.…`.
 - Walks through each mod in the modules:
   - Calls `leading(mod.start)`.
@@ -732,7 +1216,7 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
   - Sets the first to `mod && fns.find((f) => f.line >= mod.body)`.
   - Sets the mod head to whether the first exists and `mod ? Math.min(headerEnd(mod.body), leading(first.attrLine ?? first.line))…`.
   - Sets the mod start to `leading(mod.start)` when the mod exists, otherwise 0.
-  - Calls `citeLines.filter((ln) => ln < fileHeader || (ln >= modStart && ln < modHead) || (ln >= …`.
+  - Filters the cite lines to items where the ln is below the file header or `(ln >= modStart && ln < modHead)…`.
   - Walks through each ln in the bound:
     - Adds the ln to the all.
   - When `fn.inactive`:
@@ -756,12 +1240,31 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
 
 ### `polyglotBindings(absFile, relFile, specDir)`
 
-*Takes `absFile` (`string`), `relFile` (`string`), and `specDir` (`string`); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.*
+*Takes `absFile` (text), `relFile` (text), and `specDir` (text); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.*
 
-- Calls `cachedFileCitations(relFile, absFile, specDir).map((row) => Number(row.at.slice(row.at.…`.
+```mermaid
+flowchart TD
+    s1(["polyglotBindings"])
+    s2["Maps each item of cachedFileCitations(relFile…"]
+    s1 --> s2
+    s3["readPolyglotSourceLines(path.dirname(absFile)…"]
+    s2 --> s3
+    s4["Set generated"]
+    s3 --> s4
+    s5["Set app crates"]
+    s4 --> s5
+    s6{"the ext is .rs?"}
+    s5 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8["analyzeTestCitations(rawLines, codeLines, ext…"]
+    s6 --> s8
+```
+
+- Transforms each item of `cachedFileCitations(relFile, absFile, specDir)`.
 - Calls `readPolyglotSourceLines(path.dirname(absFile), path.basename(absFile))`.
 - Sets the generated to nothing (`undefined`).
-- Sets the app crates to whether `new Set<string>()`.
+- Sets the app crates to `new Set<string>()`.
 - When the ext is ".rs":
   - For let dir = path.dirname(absFil…; dir !== path.dirname(dir); dir = path.dirname(dir):
     - Calls `readCargoPkgNameFromDir(dir)`.
@@ -774,7 +1277,7 @@ Calls `path.extname(file).toLowerCase()`, calls `readFileWithDigest(path.join(ow
 
 ### `polyglotTestNames(absFile, specDir)`
 
-*Takes `absFile` (`string`) and `specDir` (`string`); returns `ReadonlyMap<number, readonly string[]>`.*
+*Takes `absFile` (text) and `specDir` (text); returns `ReadonlyMap<number, readonly string[]>`.*
 
 Returns `polyglotBindings(absFile, absFile, specDir).byCitation`.
 
@@ -782,7 +1285,7 @@ Returns `polyglotBindings(absFile, absFile, specDir).byCitation`.
 
 ### `polyglotTestCitationLines(absFile, relFile, specDir)`
 
-*Takes `absFile` (`string`), `relFile` (`string`), and `specDir` (`string`); returns `ReadonlySet<number>`.*
+*Takes `absFile` (text), `relFile` (text), and `specDir` (text); returns set of number.*
 
 Returns `new Set()` when `POLYGLOT_DRIVER_FILE_RE.test(relFile)`, otherwise returns `polyglotBindings(absFile, relFile, specDir).active`.
 
@@ -790,7 +1293,7 @@ Returns `new Set()` when `POLYGLOT_DRIVER_FILE_RE.test(relFile)`, otherwise retu
 
 ### `rustInlineCitationLines(absFile, relFile, specDir)`
 
-*Takes `absFile` (`string`), `relFile` (`string`), and `specDir` (`string`); returns `ReadonlySet<number>`.*
+*Takes `absFile` (text), `relFile` (text), and `specDir` (text); returns set of number.*
 
 Returns `polyglotBindings(absFile, relFile, specDir).all`.
 
@@ -798,9 +1301,9 @@ Returns `polyglotBindings(absFile, relFile, specDir).all`.
 
 ### `isPolyglotTestFile(file)`
 
-*Takes `file` (`string`); returns `boolean`.*
+*Takes `file` (text); returns yes/no flag.*
 
-Returns false if `!POLYGLOT_EXT_RE.test(file)`, then returns false when `POLYGLOT_DRIVER_FILE_RE.test(file)` or `SOLIDITY_GEN_BASE_RE.test(file)`, otherwise returns whether `isTestFile(file)` or `/(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file)` or `/^tests?\/.*\.…`.
+Returns false if `!POLYGLOT_EXT_RE.test(file)`, then returns false when `POLYGLOT_DRIVER_FILE_RE.test(file)` or `SOLIDITY_GEN_BASE_RE.test(file)`, otherwise returns whether the file is a test file or `/(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file)` or `/^tests?\/.*\.…`.
 
 *Source: [check.ts:1068–1072](../../../../../packages/vibestack/src/testing/check.ts#L1068-L1072)*
 
@@ -808,7 +1311,7 @@ Returns false if `!POLYGLOT_EXT_RE.test(file)`, then returns false when `POLYGLO
 
 Enforce all Vibestack static test rules across polyglot owners (`.rs`, `.py`, `.sol`, `.swift`, `.kt`): dangling citations, test-function citations, reach-past-`gen/`, driver oracle isolation, and unchecked-story notes.
 
-*Takes `root` (`string`), `dir` (`string`), `specs` (`readonly Spec[]`), and `ownerCfg` (`ResolvedOwnerConfig`); returns `PolyglotTestCheckResult`.*
+*Takes `root` (text), `dir` (text), `specs` (list of `Spec`), and `ownerCfg` (`ResolvedOwnerConfig`); returns `PolyglotTestCheckResult`.*
 
 - Sets the directory prefix to "" when the directory is missing or the directory is ".", otherwise `dir.endsWith("/") ? dir : `${dir}/``.
 - Sets the owner root to `path.join(root, dirPrefix)` when the directory prefix exists, otherwise the root.
@@ -821,7 +1324,8 @@ Enforce all Vibestack static test rules across polyglot owners (`.rs`, `.py`, `.
 - Walks through each member direction in the workspace members:
   - Walks through each file in `packageCode(path.join(ownerRoot, memberRel))`:
     - Adds ``${memberRel}/${file}`` to the code file set.
-- Calls `[...codeFileSet] .sort() .filter((file) => !/(?:^|\/)venv\//.test(file) && !(ownerCfg.l…`.
+- Filters `[...codeFileSet]
+    .sort()` to items where `!/(?:^|\/)venv\//.test(file)` and `!(ownerCfg.lang =…`.
 - Sets the cache key to ``${path.resolve(ownerRoot)}\0${dirPrefix}\0${specDir}``.
 - Calls `polyglotCacheSig(ownerRoot, specDir, codeFiles, specs, ownerCfg, workspaceMembers)`.
 - Looks up the cache key in the polyglot test check cache.
@@ -830,39 +1334,39 @@ Enforce all Vibestack static test rules across polyglot owners (`.rs`, `.py`, `.
 - Calls `missingCitations([...specs], dirCitations)`.
 - If `dangling.length`, appends `[false, "tests", `${dangling.length} citations name no stor…` to the problems.
 - Calls `readCargoPkgNameFromDir(path.join(ownerRoot, "gen"))`.
-- Sets the app crate names to whether `new Set<string>()`.
+- Sets the app crate names to `new Set<string>()`.
 - Calls `readCargoPkgNameFromDir(ownerRoot)`.
 - If the root app crate exists, adds the root app crate to the app crate names.
 - Walks through each member direction in the workspace members:
   - Calls `readCargoPkgNameFromDir(path.join(ownerRoot, memberRel))`.
   - If the member crate exists, adds the member crate to the app crate names.
 - Calls `configuredPolyglotDrivers(ownerRoot, ownerCfg, workspaceMembers)`.
-- Calls `codeFiles.filter((file) => POLYGLOT_DRIVER_FILE_RE.test(file) || configured.has(file))`.
-- Calls `driverFiles.filter((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file))`.
-- Calls `driverFiles.filter((file) => POLYGLOT_EXT_RE.test(file))`.
+- Filters the code files to items where `POLYGLOT_DRIVER_FILE_RE.test(file)` or `configured.…`.
+- Filters the driver files to items where `/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`.
+- Filters the driver files to items where `POLYGLOT_EXT_RE.test(file)`.
 - Sets the oracle issues to `[ ...driverImportsCached(ownerRoot, tsDrivers).map((p) => dirPrefix + p), ...checkP…`.
 - If `oracleIssues.length`, appends `[ false, "tests", "a driver imports gen/ oracle logic direc…` to the problems.
-- Sets the citation lines by file to whether `new Map<string, number[]>()`.
+- Sets the citation lines by file to `new Map<string, number[]>()`.
 - Walks through each row in the directory citations:
   - Calls `row.at.lastIndexOf(":")`.
   - When `!(colon <= 0)`:
     - Calls `row.at.slice(0, colon)`.
     - Calls `Number.parseInt(row.at.slice(colon + 1), 10)`.
-    - When the line number is a valid number:
-      - Sets the list to `citationLinesByFile.get(f) ?? []`.
+    - When the line number is finite:
+      - Sets the list to `citationLinesByFile.get(f)` (falling back to an empty list).
       - Appends the line number to the list.
-      - Saves the f in the citation lines by file.
+      - Saves `f` in the citation lines by file.
 - Sets the generated only to an empty list.
 - Sets the uncited to an empty list.
 - Sets the inactive to an empty list.
-- Sets the checked lines to whether `new Set<string>()`.
+- Sets the checked lines to `new Set<string>()`.
 - Walks through each file in the code files:
   - Sets the inline to `!isPolyglotTestFile(file)`.
   - When `!(inline && (!file.endsWith(".rs") || POLYGLOT_DRIVER_FILE_RE.test(file)))`:
     - Calls `readPolyglotSourceLines(ownerRoot, file)`.
     - When `!(inline && !rawLines.some((line) => line.includes("test")))`:
       - Sets the label to `dirPrefix + file`.
-      - Sets the cite lines to `citationLinesByFile.get(label) ?? []`.
+      - Sets the cite lines to `citationLinesByFile.get(label)` (falling back to an empty list).
       - Calls `analyzeTestCitations(rawLines, codeLines, ext, inline, citeLines, genCrateName, appCrat…`.
       - When `!(inline && !result.fns.length)`:
         - If `result.fileGenerated`, appends label + ": imports nothing but gen/ and test libraries to the generated only.
@@ -882,7 +1386,7 @@ Enforce all Vibestack static test rules across polyglot owners (`.rs`, `.py`, `.
 - When the has impl directory exists:
   - Sets the checked to `new Set(dirCitations.filter((c) => checkedLines.has(c.at)).map((c) => c.spec))`.
   - Calls `specBelongsTo(root, dirPrefix, specDir)`.
-  - Calls `specs.filter((s) => s.stories.length > 0 && !isStd(s.file) && !isKind(s) && belongs(s.f…`.
+  - Filters the specs to items where its stories is non-empty and its file is not a std and `!isKind(s)…`.
   - If `unchecked.length`, appends `[ true, "tests", `note: no test or driver checks ${unchecke…` to the notes.
 - Sets the result to `{ problems, notes, citations: dirCitations }`.
 - If the polyglot test check cache's size is at least 512, removes `polyglotTestCheckCache.keys().next().value!` from the polyglot test check cache.

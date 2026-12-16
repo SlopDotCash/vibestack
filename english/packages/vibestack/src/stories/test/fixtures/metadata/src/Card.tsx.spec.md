@@ -6,7 +6,7 @@
 
 ### `Card(title, status?)`
 
-*Accepts props `title` (`string`) and optional `status` (`Status`).*
+*Accepts props `title` (text) and optional `status` (`Status`).*
 
 Renders a `Fragment` component, composed of `React.Fragment`, `CardTitle`, `Badge`, `Card`.
 
@@ -14,7 +14,7 @@ Renders a `Fragment` component, composed of `React.Fragment`, `CardTitle`, `Badg
 
 ### `CardTitle(text)`
 
-*Accepts props `text` (`string`).*
+*Accepts props `text` (text).*
 
 Renders a layout.
 
@@ -22,7 +22,7 @@ Renders a layout.
 
 ### `CardFooter(label)`
 
-*Accepts props `label` (`string`).*
+*Accepts props `label` (text).*
 
 Renders a layout, composed of `Badge`.
 

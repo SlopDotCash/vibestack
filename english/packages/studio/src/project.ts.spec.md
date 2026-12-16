@@ -2,19 +2,123 @@
 
 *Source: [packages/studio/src/project.ts](../../../../packages/studio/src/project.ts) · TypeScript · rev `02ec6d5f3737`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`SpecCommandOptions`** *(interface)* — readonly `includeMonorepoSibling?: boolean`, readonly `resolveOnPath?: (name: string) => string | undefined` · [project.ts:44–47](../../../../packages/studio/src/project.ts#L44-L47)
-- **`SpecTreeWatcher`** *(interface)* — `sync: void`, `close: void` · [project.ts:117–122](../../../../packages/studio/src/project.ts#L117-L122)
-- **`SpecView`** *(interface)* — One spec as the page shows it: its text, the hash a publish names it by, and its outline (spec/outline.md). (`file: string`, `module: string`, `hash: string`, `text: string`, `outline: Outline`) · [project.ts:462](../../../../packages/studio/src/project.ts#L462)
-- **`ReviewItem`** *(interface)* — A story, rule, document, removed spec or contract of verified code (`pendingContracts`) waiting for sign-off, with what there is to read of it. (`where: string`, `file?: string`, `key?: string`, `status: string`, `prose?: string`, `quint?: string`) · [project.ts:464](../../../../packages/studio/src/project.ts#L464)
-- **`ProjectTree`** *(interface)* — readonly `root: string`, `parsed?: { texts: Record<string, string>; fileCount: number; specs: ReviewSpec[]…`, `meta?: { componentsStamp: string; citationsStamp: string; components?: Compone…`, `graphCache?: { key: string; specs: SpecView[]; graphs: Record<string, SpecModelGraph…` · [project.ts:470–484](../../../../packages/studio/src/project.ts#L470-L484)
-- **`JobView`** *(interface)* — A job as the page sees it: what ran, how it ended, and the last of what it printed. (`label: string`, `status: "running" | "passed" | "failed" | "stopped"`, `started: number`, `finished?: number`, `log: string[]`) · [project.ts:912](../../../../packages/studio/src/project.ts#L912)
-- **`Check`** *(interface)* — The last check's results as they arrive; once it finished, its whole report and when. (`results: Result[]`, `ok?: boolean`, `next?: string`, `finished?: number`) · [project.ts:914](../../../../packages/studio/src/project.ts#L914)
-- **`Snapshot`** *(interface)* — Everything the page (./page/) shows for a project, as ./server.vibe answers `GET /api/project`. (`project: { id: string; name: string; root: string }`, `specDir: string`, `session: Session`, `heard: boolean`, `specs: SpecView[]`, `graphs: Record<string, SpecModelGraph>`, `review: ReviewItem[]`, `signOff: boolean`, `problem?: string`, `manifest?: Manifest`, `prompt: string`, `check?: Check`, `jobs: Partial<Record<"check" | "agent" | "accept" | "build", JobView>>`, `agents: { id: string; label: string; available: boolean; link?: string }[]`, `app: { script?: string; url?: string; log: string[]; buildable: boolean }`) · [project.ts:916–937](../../../../packages/studio/src/project.ts#L916-L937)
-- **`Publish`** *(interface)* — What the page asks to publish: each file as it was loaded (`base`, a hash) and as it is now (`text`, null to delete). (`files: { file: string; base: string | null; text: string | null }[]`, `origins: [string, string | null][]`, `force?: boolean`) · [project.ts:940](../../../../packages/studio/src/project.ts#L940)
-- **`State`** *(interface)* — `baseline: Record<string, string>`, `ids: Ids` · [project.ts:941](../../../../packages/studio/src/project.ts#L941)
-- **`Plan`** *(type)* — What publishing writes, or why it may not. ({ status: 400 | 409; body: { error: string; conflicts?: string[] } } | { status: 200; disk: Record<string, string>; state: State; manifest: Manifest }) · [project.ts:943–945](../../../../packages/studio/src/project.ts#L943-L945)
+### `SpecCommandOptions` *(Data Shape)* · [project.ts:44–47](../../../../packages/studio/src/project.ts#L44-L47)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **includeMonorepoSibling** | yes/no flag | optional, read-only |
+| **resolveOnPath** | optional function returning text | optional, read-only |
+
+### `SpecTreeWatcher` *(Data Shape)* · [project.ts:117–122](../../../../packages/studio/src/project.ts#L117-L122)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **sync** | nothing | required |
+| **close** | nothing | required |
+
+### `SpecView` *(Data Shape)* · [project.ts:462](../../../../packages/studio/src/project.ts#L462)
+
+One spec as the page shows it: its text, the hash a publish names it by, and its outline (spec/outline.md).
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **file** | text | required |
+| **module** | text | required |
+| **hash** | text | required |
+| **text** | text | required |
+| **outline** | `Outline` | required |
+
+### `ReviewItem` *(Data Shape)* · [project.ts:464](../../../../packages/studio/src/project.ts#L464)
+
+A story, rule, document, removed spec or contract of verified code (`pendingContracts`) waiting for sign-off, with what there is to read of it.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **where** | text | required |
+| **file** | text | optional |
+| **key** | text | optional |
+| **status** | text | required |
+| **prose** | text | optional |
+| **quint** | text | optional |
+
+### `ProjectTree` *(Data Shape)* · [project.ts:470–484](../../../../packages/studio/src/project.ts#L470-L484)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | text | required, read-only |
+| **parsed** | `{ texts: Record<string, string>; fileCount: number; specs: ReviewSpec[]…` | optional |
+| **meta** | `{ componentsStamp: string; citationsStamp: string; components?: Compone…` | optional |
+| **graphCache** | `{ key: string; specs: SpecView[]; graphs: Record<string, SpecModelGraph…` | optional |
+
+### `JobView` *(Data Shape)* · [project.ts:912](../../../../packages/studio/src/project.ts#L912)
+
+A job as the page sees it: what ran, how it ended, and the last of what it printed.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **label** | text | required |
+| **status** | "running", "passed", "failed", or "stopped" | required |
+| **started** | number | required |
+| **finished** | number | optional |
+| **log** | list of text | required |
+
+### `Check` *(Data Shape)* · [project.ts:914](../../../../packages/studio/src/project.ts#L914)
+
+The last check's results as they arrive; once it finished, its whole report and when.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **results** | list of `Result` | required |
+| **ok** | yes/no flag | optional |
+| **next** | text | optional |
+| **finished** | number | optional |
+
+### `Snapshot` *(Data Shape)* · [project.ts:916–937](../../../../packages/studio/src/project.ts#L916-L937)
+
+Everything the page (./page/) shows for a project, as ./server.vibe answers `GET /api/project`.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **project** | `{ id: string; name: string; root: string }` | required |
+| **specDir** | text | required |
+| **session** | `Session` | required |
+| **heard** | yes/no flag | required |
+| **specs** | list of `SpecView` | required |
+| **graphs** | map from text to `SpecModelGraph` | required |
+| **review** | list of `ReviewItem` | required |
+| **signOff** | yes/no flag | required |
+| **problem** | text | optional |
+| **manifest** | `Manifest` | optional |
+| **prompt** | text | required |
+| **check** | `Check` | optional |
+| **jobs** | map from "check", "agent", "accept", or "build" to `JobView>` | required |
+| **agents** | list of `{ id: string; label: string; available: boolean; link?: string }` | required |
+| **app** | `{ script?: string; url?: string; log: string[]; buildable: boolean }` | required |
+
+### `Publish` *(Data Shape)* · [project.ts:940](../../../../packages/studio/src/project.ts#L940)
+
+What the page asks to publish: each file as it was loaded (`base`, a hash) and as it is now (`text`, null to delete).
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **files** | `{ file: string; base: string \| null; text: string \| null }[]` | required |
+| **origins** | `[string, string \| null][]` | required |
+| **force** | yes/no flag | optional |
+
+### `State` *(Data Shape)* · [project.ts:941](../../../../packages/studio/src/project.ts#L941)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **baseline** | map from text to text | required |
+| **ids** | `Ids` | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Plan`** | type | What publishing writes, or why it may not. (`{ status: 400 \| 409; body: { error: string; conflicts?: string[] } } \| { status: 200; disk: Record<string, string>; state: State; manifest: Manifest }`) | [project.ts:943–945](../../../../packages/studio/src/project.ts#L943-L945) |
 
 ## Behavior
 
@@ -28,7 +132,7 @@ Calls `path.extname(import.meta.filename)`.
 
 The studio package directory (packages/studio/ from source, or package root when bundled).
 
-Calls `path.resolve(import.meta.dirname, "..")`.
+Resolves path from `import.meta.dirname` / `".."`.
 
 *Source: [project.ts:30](../../../../packages/studio/src/project.ts#L30)*
 
@@ -36,7 +140,7 @@ Calls `path.resolve(import.meta.dirname, "..")`.
 
 The monorepo root directory, when developing inside the monorepo.
 
-Calls `path.resolve(STUDIO_ROOT, "..", "..")`.
+Resolves path from `STUDIO_ROOT` / `".."` / `".."`.
 
 *Source: [project.ts:32](../../../../packages/studio/src/project.ts#L32)*
 
@@ -44,7 +148,7 @@ Calls `path.resolve(STUDIO_ROOT, "..", "..")`.
 
 The monorepo core toolchain source directory, when developing inside the monorepo.
 
-Calls `path.resolve(STUDIO_ROOT, "..", "vibestack", "src")`.
+Resolves path from `STUDIO_ROOT` / `".."` / `"vibestack"` / `"src"`.
 
 *Source: [project.ts:34](../../../../packages/studio/src/project.ts#L34)*
 
@@ -68,12 +172,43 @@ Sets the node (`NODE`) to the process' exec path.
 
 Resolve the target project's `spec` command in priority order: 1. Target project's `node_modules/.bin/{spec,vibestack}` 2. Target project's vendored `vibestack/spec.ts` 3. Target project's or monorepo sibling `packages/vibestack/{dist/spec.js,src/spec.ts}` 4. Global `vibestack` on `PATH` (for standalone non-Node repos) 5. Fallback `pnpm dlx --package=<GitHub Release tarball> vibestack`
 
-*Takes `root` (`string`), `args` (`string[]`), and optional `options` (`SpecCommandOptions`); returns `[string, string[]]`.*
+*Takes `root` (text), `args` (list of text), and optional `options` (`SpecCommandOptions`); returns `[string, string[]]`.*
+
+```mermaid
+flowchart TD
+    s1(["specCommand"])
+    s2["For each binName in [SPEC_BIN, VIBESTACK_BIN]"]
+    s1 --> s2
+    s3["Builds path from root / vibestack / spec.ts"]
+    s2 --> s3
+    s4{"fs.existsSync(vendored)?"}
+    s3 --> s4
+    s5["Return [NODE, [vendored, ...args]]"]
+    s4 -- "Yes" --> s5
+    s6["Set local package candidates"]
+    s4 --> s6
+    s7["Set monorepo sibling candidates"]
+    s6 --> s7
+    s8["Finds the matching item in [...localPackageCa…"]
+    s7 --> s8
+    s9{"the sibling exists?"}
+    s8 --> s9
+    s10["Return [NODE, [sibling, ...args]]"]
+    s9 -- "Yes" --> s10
+    s11["(options?.resolveOnPath ?? onPath)(vibestack)"]
+    s9 --> s11
+    s12{"the global bin exists?"}
+    s11 --> s12
+    s13["Return [globalBin, args]"]
+    s12 -- "Yes" --> s13
+    s14(["Return [pnpm, [dlx, --package=${VIBESTACK_…"])
+    s12 --> s14
+```
 
 - Walks through each bin name in `[SPEC_BIN, VIBESTACK_BIN]`:
-  - Calls `path.join(root, "node_modules", ".bin", binName)`.
+  - Builds a temporary path alongside the destination.
   - Returns `[localBin, args]` if `fs.existsSync(localBin)`.
-- Calls `path.join(root, "vibestack", "spec.ts")`.
+- Builds a temporary path alongside the destination.
 - Returns `[NODE, [vendored, ...args]]` if `fs.existsSync(vendored)`.
 - Sets the local package candidates to `BUNDLED ? [ path.join(root, "packages", "vibestack", "dist", "spec.js"), path.join(…`.
 - Sets the monorepo sibling candidates to an empty list when the options' include monorepo sibling is false, otherwise `BUNDLED ? [ path.resolve(STUDIO_RO…`.
@@ -96,13 +231,13 @@ The directory and arguments Studio was started with. @throws {never}
 
 *Returns `{ cwd: any; args: any; }`.*
 
-Returns `{ cwd: process.cwd(), args: process.argv.slice(2) }`.
+Returns an object containing `cwd` and `args`.
 
 *Source: [project.ts:99](../../../../packages/studio/src/project.ts#L99)*
 
 ### `interactive()`
 
-*Returns `boolean`.*
+*Returns yes/no flag.*
 
 Returns whether the process's stdout is tty is true.
 
@@ -112,7 +247,7 @@ Returns whether the process's stdout is tty is true.
 
 The program that opens a URL in the browser. @throws {never}
 
-*Returns `"open" | "explorer" | "xdg-open"`.*
+*Returns "open", "explorer", or "xdg-open".*
 
 Returns whether `process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg…`.
 
@@ -122,11 +257,11 @@ Returns whether `process.platform === "darwin" ? "open" : process.platform === "
 
 Launch the OS browser opener detached so it outlives any request or startup scope. @throws {never}
 
-*Takes `url` (`string`).*
+*Takes `url` (text).*
 
 - Tries the following:
   - Calls `spawn(opener(), [url], { detached: true, stdio: "ignore" })`.
-  - Calls `child.on("error", () => {})`.
+  - Helper **`child.on("error")`** — 
   - Calls `child.unref()`.
   On failure: handles it with ``.
 
@@ -136,7 +271,7 @@ Launch the OS browser opener detached so it outlives any request or startup scop
 
 The program that says whether another is on the PATH. @throws {never}
 
-*Returns `"where" | "which"`.*
+*Returns "where" or "which".*
 
 Returns process.platform === "win32" ? "where" : "which.
 
@@ -144,15 +279,38 @@ Returns process.platform === "win32" ? "where" : "which.
 
 ### `collectSpecDirs(specDir)`
 
-*Takes `specDir` (`string`); returns `string[]`.*
+*Takes `specDir` (text); returns list of text.*
 
-Sets the dirs to an empty list, sets the walk to `(dir: string) => { dirs.push(dir); let entries: fs.Dirent[]; try { entries = fs.rea…`, if `fs.existsSync(specDir)`, calls `walk(specDir)`, and returns the dirs.
+```mermaid
+flowchart TD
+    s1(["collectSpecDirs"])
+    s2["Set dirs"]
+    s1 --> s2
+    s3["Set walk(dir)"]
+    s2 --> s3
+    s4{"fs.existsSync(specDir)?"}
+    s3 --> s4
+    s5["walk(specDir)"]
+    s4 -- "Yes" --> s5
+    s6(["Return dirs"])
+    s4 --> s6
+```
+
+- Sets the dirs to an empty list.
+- Helper **`walk(dir)`:**
+  - Appends the directory to the dirs.
+  - Sets the entries to nothing (`undefined`).
+  - Tries to updates the entries to `fs.readdirSync(dir, { withFileTypes: true })`; if that fails, returns.
+  - Walks through each entry in the entries:
+    - If `entry.isDirectory()`, calls `walk(path.join(dir, entry.name))`.
+- If `fs.existsSync(specDir)`, calls `walk(specDir)`.
+- Returns the dirs.
 
 *Source: [project.ts:124–140](../../../../packages/studio/src/project.ts#L124-L140)*
 
 ### `specFileId(file)`
 
-*Takes `file` (`string`); returns `string | undefined`.*
+*Takes `file` (text); returns optional text.*
 
 - Tries the following:
   - Calls `fs.lstatSync(file, { bigint: true, throwIfNoEntry: false })`.
@@ -164,13 +322,13 @@ Sets the dirs to an empty list, sets the walk to `(dir: string) => { dirs.push(d
 
 ### `specDirVersion(dir)`
 
-*Takes `dir` (`string`); returns `{ id: string; version: string; } | undefined`.*
+*Takes `dir` (text); returns optional `{ id: string; version: string; }`.*
 
 - Tries the following:
   - Calls `fs.statSync(dir, { bigint: true, throwIfNoEntry: false })`.
   - Returns nothing (`undefined`) if `!stat?.isDirectory()`.
   - Sets the ID to ``${stat.dev}:${stat.ino}``.
-  - Returns `{ id, version: `${id}:${stat.mtimeNs}:${stat.ctimeNs}` }`.
+  - Returns an object containing `id` and `id`.
   On failure:
     - Returns nothing (`undefined`).
 
@@ -180,17 +338,71 @@ Sets the dirs to an empty list, sets the walk to `(dir: string) => { dirs.push(d
 
 Watch `spec/` without full-tree polling or Linux Node `recursive_watch`: combines per-directory non-recursive `fs.watch` handles with per-file `fs.watch` handles (`kqueue` on macOS for instant in-place writes) and a tiny directory-mtime check on macOS when FSEvents is unavailable.
 
-*Takes `root` (`string`) and `onChange` (`() => void`); returns `SpecTreeWatcher`.*
+*Takes `root` (text) and `onChange` (function returning nothing); returns `SpecTreeWatcher`.*
 
 - Calls `specDirOf(root)`.
-- Calls `path.join(root, relSpecDir)`.
-- Sets the directory watchers to whether `new Map<string, { id: string; version: string; watcher?: fs.FSWatcher }>()`.
-- Sets the file watchers to whether `new Map<string, { id: string; watcher: fs.FSWatcher }>()`.
+- Builds a temporary path alongside the destination.
+- Sets the directory watchers to `new Map<string, { id: string; version: string; watcher?: fs.FSWatcher }>()`.
+- Sets the file watchers to `new Map<string, { id: string; watcher: fs.FSWatcher }>()`.
 - Sets the directory check timer to nothing (`undefined`).
 - Sets the closed to false.
-- Sets the notify to `(change?: { file: string; directory?: string }) => { if (closed) return; const watc…`.
-- Sets the sync dirs to `() => { const presentDirs = new Set<string>(); for (const dir of collectSpecDirs(sp…`.
-- Sets the sync to `() => { if (closed) return; syncDirs(); const present = new Set<string>(); let relF…`.
+- Helper **`notify(change)`:**
+  - Returns if the closed exists.
+  - Sets the watched to whether the change exists and `fileWatchers.get(change.file)`.
+  - If the change is missing or the watched is missing or `specFileId(change.file)` is not the watched's ID or `(change.directory && specDirVersion(change.directory)?.version` is not `dirWatc…`, calls `sync()`.
+  - Calls `onChange()`.
+- Helper **`syncDirs()`:**
+  - Sets the present dirs to `new Set<string>()`.
+  - Walks through each directory in `collectSpecDirs(specDir)`:
+    - Calls `specDirVersion(dir)`.
+    - When the identity exists:
+      - Adds the directory to the present dirs.
+      - Looks up the directory in the directory watchers.
+      - Sets the entry to `{ ...identity, watcher: prior?.id === identity.id ? prior.watcher : undefined }`.
+      - Saves the directory in the directory watchers.
+      - When `!(entry.watcher)`:
+        - Closes the prior's watcher.
+        - Tries the following:
+          - Calls `fs.watch(dir, { recursive: false, persistent: false }, (_, file) => { notify(file && pa…`.
+          - Helper **`watcher.on("error")`:**
+            - Looks up the directory in the directory watchers.
+            - If the current's watcher is the watcher, updates `current.watcher = undefined`.
+            - Closes the watcher.
+          - Updates `entry.watcher = watcher`.
+          On failure:
+            - Skips to the next iteration.
+  - Walks through each entry (`dir` and `{ watcher }`) in the directory watchers:
+    - When the present dirs does not contain the directory:
+      - Removes the directory from the directory watchers.
+      - Closes the watcher.
+- Helper **`sync()`:**
+  - Returns if the closed exists.
+  - Calls `syncDirs()`.
+  - Sets the present to `new Set<string>()`.
+  - Sets the direction files to nothing (`undefined`).
+  - Tries to updates the direction files to `fs.existsSync(specDir) ? filesUnder(root, relSpecDir) : []`; if that fails, updates the direction files to an empty list.
+  - Walks through each direction in the direction files:
+    - Builds a temporary path alongside the destination.
+    - Calls `specFileId(abs)`.
+    - When the ID exists:
+      - Adds the abs to the present.
+      - Looks up the abs in the file watchers.
+      - When the prior's ID is not the ID:
+        - Closes the prior's watcher.
+        - Tries the following:
+          - Gets the file name of `abs`.
+          - Calls `fs.watch(abs, { persistent: false }, (event, file) => { notify(event === "change" && fi…`.
+          - Helper **`watcher.on("error")`:**
+            - If `fileWatchers.get(abs)?.watcher` is the watcher, removes the abs from the file watchers.
+            - Closes the watcher.
+            - Calls `notify()`.
+          - Saves the abs in the file watchers.
+          On failure:
+            - Removes the abs from the file watchers.
+  - Walks through each entry (`abs` and `entry`) in the file watchers:
+    - When the present does not contain the abs:
+      - Removes the abs from the file watchers.
+      - Closes the entry's watcher.
 - Calls `sync()`.
 - When the process' platform is "darwin":
   - Updates the directory check timer to `setInterval(() => { if (closed) return; for (const [dir, { …`.
@@ -200,7 +412,7 @@ Watch `spec/` without full-tree polling or Linux Node `recursive_watch`: combine
   - When the directory check timer exists:
     - Calls `clearInterval(dirCheckTimer)`.
     - Updates the directory check timer to nothing (`undefined`).
-  - For each `{ watcher }` in `dirWatchers.values()`:
+  - Walks through each item in `dirWatchers.values()`:
     - Closes the watcher.
   - Calls `dirWatchers.clear()`.
   - Walks through each entry in `fileWatchers.values()`:
@@ -211,7 +423,7 @@ Watch `spec/` without full-tree polling or Linux Node `recursive_watch`: combine
 
 ### `readJson(file)`
 
-*Takes `file` (`string`); returns `T | undefined`.*
+*Takes `file` (text); returns optional `T`.*
 
 Returns `fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined`.
 
@@ -219,14 +431,33 @@ Returns `fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undef
 
 ### `parseTomlSectionName(file, section)`
 
-*Takes `file` (`string`) and `section` (`string`); returns `string | undefined`.*
+*Takes `file` (text) and `section` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["parseTomlSectionName"])
+    s2{"!fs.existsSync(file)?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["Set text"]
+    s2 --> s4
+    s5["Protected scope + error handlers"]
+    s4 --> s5
+    s6["Set in section"]
+    s5 --> s6
+    s7["For each rawLine in text.split(/\r?\n/)"]
+    s6 --> s7
+    s8(["Return undefined"])
+    s7 --> s8
+```
 
 - Returns nothing (`undefined`) if `!fs.existsSync(file)`.
 - Sets the text to nothing (`undefined`).
 - Tries to updates the text to `fs.readFileSync(file, "utf8")`; if that fails, returns nothing (`undefined`).
 - Sets the in section to false.
 - Walks through each raw line in `text.split(/\r?\n/)`:
-  - Calls `rawLine.replace(/#.*$/, "").trim()`.
+  - Trims whitespace from `rawLine.replace(/#.*$/, "")`.
   - When the line exists:
     - When the line starts with "[":
       - Updates the in section to whether the line is `[${section}]`.
@@ -234,7 +465,7 @@ Returns `fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undef
     - When the in section exists:
       - Calls `/^name\s*=\s*(?:"([^"]+)"|'([^']+)')/.exec(line)`.
       - When the match exists:
-        - Calls `(match[1] ?? match[2] ?? "").trim()`.
+        - Trims whitespace from `(match[1] ?? match[2] ?? "")`.
         - Returns the name if the name exists.
 - Returns nothing (`undefined`).
 
@@ -258,17 +489,17 @@ Calls `trusted((root: string) => readJson<Manifest>(manifestFile(root)), [Error]
 
 ### `stateFile(root)`
 
-*Takes `root` (`string`).*
+*Takes `root` (text).*
 
-Delegates to `path.join(root, ".studio", "state.json")`.
+Builds a temporary path alongside the destination.
 
 *Source: [project.ts:324](../../../../packages/studio/src/project.ts#L324)*
 
 ### `manifestFile(root)`
 
-*Takes `root` (`string`).*
+*Takes `root` (text).*
 
-Delegates to `path.join(root, ".studio", "manifest.json")`.
+Builds a temporary path alongside the destination.
 
 *Source: [project.ts:326](../../../../packages/studio/src/project.ts#L326)*
 
@@ -276,9 +507,9 @@ Delegates to `path.join(root, ".studio", "manifest.json")`.
 
 Where a running `spec studio` says it serves. @throws {never}
 
-*Takes `root` (`string`).*
+*Takes `root` (text).*
 
-Delegates to `path.join(root, ".studio", "serving.json")`.
+Builds a temporary path alongside the destination.
 
 *Source: [project.ts:328](../../../../packages/studio/src/project.ts#L328)*
 
@@ -350,7 +581,7 @@ Calls `trusted(function specTexts(root: string): Record<string, string> { return
 
 What the files of the spec tree the check reads (`specDirOf`) are on disk, to tell when they change: those its `spec.exclude` names are not read, and without sign-off (`signsOff`) the review ledger is the check's own record; both are left out.
 
-*Takes `root` (`string`); returns `string | undefined`.*
+*Takes `root` (text); returns optional text.*
 
 - Tries the following:
   - Calls `loadConfig(root)`.
@@ -381,7 +612,7 @@ Calls `trusted(function ownedFiles(root: string, { signOff }: { signOff: boolean
 
 Whether the project signs off each review with `accept`, its `signOff` setting. A configuration that cannot be read is the check's to report, and keeps the sign-off. @throws {never}
 
-*Takes `root` (`string`); returns `boolean`.*
+*Takes `root` (text); returns yes/no flag.*
 
 - Tries to returns `loadConfig(root).signOff`; if that fails, returns true.
 
@@ -391,23 +622,23 @@ Whether the project signs off each review with `accept`, its `signOff` setting. 
 
 What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` can record: every stage but review passed, every story has rules and every rule has Quint. Without sign-off the check records that itself, so what it left is `Failing`. @throws {never}
 
-*Accepts props `results` (`Result[]`) and `signOff` (`boolean`); returns `Verdict`.*
+*Accepts props `results` (list of `Result`) and `signOff` (yes/no flag); returns `Verdict`.*
 
-Calls `results.filter((r) => !r.ok)`, returns "Green" if the failed's length is missing, sets the can accept to `signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not for…`, and returns canAccept ? "Reviewable" : "Failing.
+Filters the results to items where its ok is missing, returns "Green" if the failed's length is missing, sets the can accept to `signOff && failed.every((r) => r.stage === "review" && !/story has no rules|not for…`, and returns canAccept ? "Reviewable" : "Failing.
 
 *Source: [project.ts:454–459](../../../../packages/studio/src/project.ts#L454-L459)*
 
 ### `reviewItem(p, file?)`
 
-*Takes `p` (`Pending`) and optional `file` (`string`); returns `ReviewItem`.*
+*Takes `p` (`Pending`) and optional `file` (text); returns `ReviewItem`.*
 
-Returns whether `{ where: p.where, file, key: file && pendingKey(p), status: p.status + (p.note ?? ""), pr…`.
+Returns an object containing `where`, `file`, and `status`.
 
 *Source: [project.ts:465–468](../../../../packages/studio/src/project.ts#L465-L468)*
 
 ### `stampPaths(paths)`
 
-*Takes `paths` (`string[]`); returns `string`.*
+*Takes `paths` (list of text); returns text.*
 
 Delegates to `short(paths.map((full) => { const stat = fs.lstatSync(full, { bigint: true, throwIfNoEn…`.
 
@@ -415,13 +646,26 @@ Delegates to `short(paths.map((full) => { const stat = fs.lstatSync(full, { bigi
 
 ### `catalogDirs(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
-- Sets the dirs to whether `new Set<string>(["."])`.
-- Walks through each d in `["apps", "packages"]`:
-  - Calls `path.join(root, d)`.
+```mermaid
+flowchart TD
+    s1(["catalogDirs"])
+    s2["Set dirs"]
+    s1 --> s2
+    s3["For each d in [apps, packages]"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+    s5(["Return [...dirs]"])
+    s4 --> s5
+```
+
+- Sets the dirs to `new Set<string>(["."])`.
+- Walks through each `d` in `["apps", "packages"]`:
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(full)`:
-    - Walks through each n in `fs.readdirSync(full)`:
+    - Walks through each `n` in `fs.readdirSync(full)`:
       - Adds ``${d}/${n}`` to the dirs.
 - Tries the following:
   - Walks through each owner directory in `Object.values(loadConfig(root).spec.owners)`:
@@ -433,7 +677,7 @@ Delegates to `short(paths.map((full) => { const stat = fs.lstatSync(full, { bigi
 
 ### `catalogPaths(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
 Returns `[ path.join(root, "vibestack.json"), ...catalogDirs(root).map((dir) => path.join(root, di…`.
 
@@ -441,7 +685,7 @@ Returns `[ path.join(root, "vibestack.json"), ...catalogDirs(root).map((dir) => 
 
 ### `citationSourcePaths(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
 Delegates to `codeDirs(root).flatMap((dir) => packageCode(path.join(root, dir)).map((f) => path.join(…`.
 
@@ -449,7 +693,7 @@ Delegates to `codeDirs(root).flatMap((dir) => packageCode(path.join(root, dir)).
 
 ### `safePendingContracts(root)`
 
-*Takes `root` (`string`); returns `Pending[]`.*
+*Takes `root` (text); returns list of `Pending`.*
 
 - Tries the following:
   - Delegates to `pendingContracts(root)`.
@@ -462,17 +706,40 @@ Delegates to `codeDirs(root).flatMap((dir) => packageCode(path.join(root, dir)).
 
 ### `collectCodeWatchDirs(root)`
 
-*Takes `root` (`string`); returns `string[] | undefined`.*
+*Takes `root` (text); returns optional list of text.*
 
-- Sets the seen to whether `new Set<string>()`.
-- Sets the walk to `(dir: string): boolean => { if (seen.has(dir)) return true; if (seen.size >= MAX_CI…`.
+```mermaid
+flowchart TD
+    s1(["collectCodeWatchDirs"])
+    s2["Set seen"]
+    s1 --> s2
+    s3["Set walk(dir)"]
+    s2 --> s3
+    s4["For each rel in codeDirs(root)"]
+    s3 --> s4
+    s5["For each file in citationSourcePaths(root)"]
+    s4 --> s5
+    s6(["Return [...seen]"])
+    s5 --> s6
+```
+
+- Sets the seen to `new Set<string>()`.
+- Helper **`walk(dir)`:**
+  - Returns true if the seen already contains the directory.
+  - Returns false if the seen's size is at least the maximum citation watch dirs (`MAX_CITATION_WATCH_DIRS`).
+  - Adds the directory to the seen.
+  - Sets the entries to nothing (`undefined`).
+  - Tries to updates the entries to `fs.readdirSync(dir, { withFileTypes: true })`; if that fails, returns true.
+  - Walks through each entry in the entries:
+    - If `entry.isDirectory()` or the skip watch dirs (`SKIP_WATCH_DIRS`) already contains its name, returns false if `!walk(path.join(dir, entry.name))`.
+  - Returns true.
 - Walks through each direction in `codeDirs(root)`:
-  - Calls `path.join(root, rel)`.
+  - Builds a temporary path alongside the destination.
   - Walks through each sub in `["src", "test", "tests", "crates"]`:
-    - Calls `path.join(pkgRoot, sub)`.
+    - Builds a temporary path alongside the destination.
     - Returns nothing (`undefined`) if `fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()` and `!walk(target)`.
 - Walks through each file in `citationSourcePaths(root)`:
-  - Calls `path.dirname(file)`.
+  - Gets the parent directory of `file`.
   - When the seen does not contain the directory:
     - Returns nothing (`undefined`) if the seen's size is at least the maximum citation watch dirs (`MAX_CITATION_WATCH_DIRS`).
     - Adds the directory to the seen.
@@ -482,21 +749,41 @@ Delegates to `codeDirs(root).flatMap((dir) => packageCode(path.join(root, dir)).
 
 ### `attachCitationWatchers(root, markDirty)`
 
-*Takes `root` (`string`) and `markDirty` (`() => void`); returns `fs.FSWatcher[] | undefined`.*
+*Takes `root` (text) and `markDirty` (function returning nothing); returns optional list of `fs.FSWatcher`.*
+
+```mermaid
+flowchart TD
+    s1(["attachCitationWatchers"])
+    s2["collectCodeWatchDirs(root)"]
+    s1 --> s2
+    s3{"the dirs is missing or the dirs is empty?"}
+    s2 --> s3
+    s4["Return undefined"]
+    s3 -- "Yes" --> s4
+    s5["Set watchers"]
+    s3 --> s5
+    s6["Set onEvent(_event, filename)"]
+    s5 --> s6
+    s7["Protected scope + error handlers"]
+    s6 --> s7
+```
 
 - Calls `collectCodeWatchDirs(root)`.
 - Returns nothing (`undefined`) if the dirs is missing or the dirs is empty.
 - Sets the watchers to an empty list.
-- Sets the on event to `(_event: string, filename: string | Buffer | null) => { const name = typeof filenam…`.
+- Helper **`onEvent(_event, filename)`:**
+  - Sets the name to the filename when the filename is a string, otherwise `filename?.toString("utf8")`.
+  - Returns if the name exists and the skip watch dirs (`SKIP_WATCH_DIRS`) already contains the name.
+  - Calls `markDirty()`.
 - Tries the following:
   - Walks through each directory in the dirs:
     - Calls `fs.watch(dir, { recursive: false, persistent: false }, onEvent)`.
     - Calls `w.on("error", markDirty)`.
-    - Appends the w to the watchers.
+    - Appends `w` to the watchers.
   - Returns the watchers.
   On failure:
-    - Walks through each w in the watchers:
-      - Closes the w.
+    - Walks through each `w` in the watchers:
+      - Closes `w`.
     - Returns nothing (`undefined`).
 
 *Source: [project.ts:570–590](../../../../packages/studio/src/project.ts#L570-L590)*
@@ -507,11 +794,28 @@ Close any code-directory watchers held by a `ProjectTree`. @throws {never}
 
 *Takes `tree` (`ProjectTree`).*
 
+```mermaid
+flowchart TD
+    s1(["closeTreeMeta"])
+    s2["Removes tree.root from appMetaCache"]
+    s1 --> s2
+    s3["Set watchers"]
+    s2 --> s3
+    s4{"the watchers is missing?"}
+    s3 --> s4
+    s5["Return void"]
+    s4 -- "Yes" --> s5
+    s6["For each w in watchers"]
+    s4 --> s6
+    s7["tree.meta!.watchers = undefined"]
+    s6 --> s7
+```
+
 - Removes the tree's root from the app metadata cache.
 - Sets the watchers to `tree.meta?.watchers`.
 - Returns if the watchers is missing.
-- Walks through each w in the watchers:
-  - Tries to closes the w; if that fails, skips to the next iteration.
+- Walks through each `w` in the watchers:
+  - Tries to closes `w`; if that fails, skips to the next iteration.
 - Updates `tree.meta!.watchers = undefined`.
 
 *Source: [project.ts:593–601](../../../../packages/studio/src/project.ts#L593-L601)*
@@ -551,7 +855,7 @@ Calls `trusted(function treeComponents(tree: ProjectTree): ComponentIndex | unde
 - Calls `stampPaths(citationSourcePaths(root))`.
 - Sets the all citations to the previous' citations when the previous exists and the previous' citations stamp is the citations stamp, otherwise `(() => { try { re…`.
 - Sets the journeys to the previous' journeys when the previous exists and the previous' citations stamp is the citations stamp, otherwise `classifyCitations(…`.
-- Sets the metadata to `prev ?? { componentsStamp, citationsStamp, components, citations: allCitations, jou…`.
+- Sets the metadata to the previous (falling back to an object containing `componentsStamp` and `components`).
 - Updates `meta.componentsStamp = componentsStamp`.
 - Updates `meta.components = components`.
 - Updates `meta.citationsStamp = citationsStamp`.
@@ -567,9 +871,24 @@ Calls `trusted(function treeComponents(tree: ProjectTree): ComponentIndex | unde
 
 ### `appMetaStamp(root)`
 
-*Takes `root` (`string`); returns `string`.*
+*Takes `root` (text); returns text.*
 
-- Calls `path.join(root, "apps")`.
+```mermaid
+flowchart TD
+    s1(["appMetaStamp"])
+    s2["Builds path from root / apps"]
+    s1 --> s2
+    s3["Set files"]
+    s2 --> s3
+    s4{"fs.existsSync(appsDir)?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6["stampPaths(files)"]
+    s4 --> s6
+```
+
+- Builds a temporary path alongside the destination.
 - Sets the files to `[ path.join(root, "vibestack.json"), path.join(root, "package.json"), path.join(roo…`.
 - When `fs.existsSync(appsDir)`:
   - Tries the following:
@@ -584,7 +903,32 @@ Calls `trusted(function treeComponents(tree: ProjectTree): ComponentIndex | unde
 
 Cached `appScript` + `buildable` metadata for `root`, refreshed only when manifests change. @throws {never}
 
-*Takes `root` (`string`); returns `{ script?: string; buildable: boolean; }`.*
+*Takes `root` (text); returns `{ script?: string; buildable: boolean; }`.*
+
+```mermaid
+flowchart TD
+    s1(["cachedAppMeta"])
+    s2["appMetaStamp(root)"]
+    s1 --> s2
+    s3["appMetaCache.get(root)"]
+    s2 --> s3
+    s4{"the hit exists and the hit's stamp is the s…?"}
+    s3 --> s4
+    s5["Return { script: hit.script, buildable: hit…"]
+    s4 -- "Yes" --> s5
+    s6["Set script"]
+    s4 --> s6
+    s7["Set can build"]
+    s6 --> s7
+    s8["Protected scope + error handlers"]
+    s7 --> s8
+    s9["Protected scope + error handlers"]
+    s8 --> s9
+    s10["Stores root → { stamp, script, buildable: can…"]
+    s9 --> s10
+    s11(["Return { script, buildable: canBuild }"])
+    s10 --> s11
+```
 
 - Calls `appMetaStamp(root)`.
 - Looks up the root in the app metadata cache.
@@ -618,7 +962,7 @@ Calls `trusted(function graphOfDraft(tree: ProjectTree, file: string, text: stri
 
 Start or reuse the embedded Vite preview server for `root`, or return `{ url: null, mode: "none" }`.
 
-*Takes `root` (`string`) and optional `allowedOrigins` (`readonly string[]`); asynchronously returns `Promise<PreviewInfo>`.*
+*Takes `root` (text) and optional `allowedOrigins` (list of text); asynchronously returns `PreviewInfo`.*
 
 - Sets the components to nothing (`undefined`).
 - Tries to updates the components to `componentsOf(root)`; if that fails, updates the components to nothing (`undefined`).
@@ -628,7 +972,7 @@ Start or reuse the embedded Vite preview server for `root`, or return `{ url: nu
 
 ### `resolveWorkspaceInput(specifier)`
 
-*Takes `specifier` (`string`); returns `string | undefined`.*
+*Takes `specifier` (text); returns optional text.*
 
 - Tries to delegates to `fileURLToPath(import.meta.resolve(specifier))`; if that fails, returns nothing (`undefined`).
 
@@ -636,23 +980,41 @@ Start or reuse the embedded Vite preview server for `root`, or return `{ url: nu
 
 ### `pageIsFresh(studio)`
 
-*Takes `studio` (`string`); returns `boolean`.*
+*Takes `studio` (text); returns yes/no flag.*
 
-- Sets the built to `fs.statSync(path.join(PUBLIC, "index.html"), { throwIfNoEntry: false })?.mtimeMs ??…`.
+- Sets the built to `fs.statSync(path.join(PUBLIC, "index.html"), { throwIfNoEntry: false })?.mtimeMs` (falling back to `…`).
 - Returns false if the built is at most 0.
-- Sets the newest to `(dir: string): number => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e)…`.
+- Helper **`newest(dir)`** — Delegates to `fs.readdirSync(dir, { withFileTypes: true }).reduce((n, e) => e.name === "node_modules"…`.
 - Calls `resolveWorkspaceInput("@repo/ui")`.
 - Calls `resolveWorkspaceInput("@repo/design-system/tokens.json")`.
-- Calls `[ path.join(studio, "src", "page"), path.join(studio, "src", "markdown.ts"), path.join(…`.
-- Delegates to `inputs.every((f) => (fs.statSync(f).isDirectory() ? newest(f) : fs.statSync(f).mtimeMs)…`.
+- Filters `[
+    path.join(studio, "src", "page"),
+    path.join(studio, "src", "markdown.ts"),
+    path.join(studio, "src", "doc.ts"),
+    path.join(studio, "src", "graph.ts"),
+    path.join(studio, "src", "prototype-types.ts"),
+    path.join(studio, "package.json"),
+    path.join(studio, "gen", "index.ts"),
+    path.join(studio, "gen", "outline.ts"),
+    path.join(studio, "gen", "components.ts"),
+    path.join(studio, "gen", "components.effect.vibe"),
+    path.join(studio, "gen", "components.react.ts"),
+    path.join(studio, "vite.config.ts"),
+    path.join(studio, "pack-page.ts"),
+    path.join(TOOLS, "scan.ts"),
+    path.join(TOOLS, "design"),
+    ...(uiEntry ? [path.dirname(uiEntry), path.resolve(path.dirname(uiEntry), "..", "styles.css")] : []),
+    ...(tokensEntry ? [tokensEntry] : []),
+  ]` to items where `fs.existsSync(f)`.
+- Checks whether every item in the inputs satisfies `(fs.statSync(f).isDirectory() ? newest(f) : fs.statS…`.
 
 *Source: [project.ts:785–812](../../../../packages/studio/src/project.ts#L785-L812)*
 
 ### `pidAlive(pid)`
 
-*Takes `pid` (`number`); returns `boolean`.*
+*Takes `pid` (number); returns yes/no flag.*
 
-- Returns false if `!Number.isInteger(pid)` or the pid is at most 0.
+- Returns false if the pid is not an integer or the pid is at most 0.
 - Tries the following:
   - Calls `process.kill(pid, 0)`.
   - Returns true.
@@ -663,24 +1025,41 @@ Start or reuse the embedded Vite preview server for `root`, or return `{ url: nu
 
 ### `withPageBuildLock(studio, fn)`
 
-*Takes `studio` (`string`) and `fn` (`() => Promise<T>`); asynchronously returns `Promise<T>`.*
+*Takes `studio` (text) and `fn` (function returning async `T`); asynchronously returns `T`.*
 
-- Calls `path.join(studio, ".vibe")`.
-- Calls `path.join(lockDir, "page-build.lock")`.
-- Calls `fs.mkdirSync(lockDir, { recursive: true })`.
+```mermaid
+flowchart TD
+    s1(["withPageBuildLock"])
+    s2["Builds path from studio / .vibe"]
+    s1 --> s2
+    s3["Builds path from lockDir / page-build.lock"]
+    s2 --> s3
+    s4["Creates directory lockDir"]
+    s3 --> s4
+    s5["Set deadline"]
+    s4 --> s5
+    s6["For ; ;"]
+    s5 --> s6
+    s7["Guaranteed cleanup block"]
+    s6 --> s7
+```
+
+- Builds a temporary path alongside the destination.
+- Builds a temporary path alongside the destination.
+- Creates directory `lockDir`.
 - Sets the deadline to `Date.now() + 120_000`.
 - For ; ; :
   - Tries the following:
     - Calls `fs.openSync(lockFile, "wx")`.
     - Runs with guaranteed cleanup:
-      - Calls `fs.writeFileSync(fd, `${process.pid}\n`)`.
+      - Writes file `fd`.
       Always afterwards: calls `fs.closeSync(fd)`.
     - Exits the loop.
     If `error (e)` occurs:
       - Throws `e` if `(e as NodeJS.ErrnoException).code` is not "EEXIST".
       - Sets the stale to false.
       - Tries the following:
-        - Calls `fs.readFileSync(lockFile, "utf8").trim()`.
+        - Trims whitespace from `fs.readFileSync(lockFile, "utf8")`.
         - Parses the text as a number.
         - Calls `fs.statSync(lockFile)`.
         - If the text exists and `!pidAlive(pid)` or the current time minus the stat's mtime milliseconds exceeds `120_000`, updates the stale to true.
@@ -701,6 +1080,27 @@ Start or reuse the embedded Vite preview server for `root`, or return `{ url: nu
 ### `buildPage()`
 
 The page, built: from a source checkout, Vite builds it again when anything it is built from is newer than the build; a packaged studio ships it built and skips rebuilding.
+
+```mermaid
+flowchart TD
+    s1(["buildPage"])
+    s2{"the bundled (BUNDLED) exists?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["For pageBuild"]
+    s2 --> s4
+    s5["Set studio"]
+    s4 --> s5
+    s6{"pageIsFresh(studio)?"}
+    s5 --> s6
+    s7["Return void"]
+    s6 -- "Yes" --> s7
+    s8["pageBuild = withPageBuildLock(studio, async (…"]
+    s6 --> s8
+    s9["Guaranteed cleanup block"]
+    s8 --> s9
+```
 
 - Returns if the bundled (`BUNDLED`) exists.
 - While the page build exists:

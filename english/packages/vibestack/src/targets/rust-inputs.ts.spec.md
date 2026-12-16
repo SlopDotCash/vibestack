@@ -6,7 +6,7 @@
 
 ### `RUST_SKIPPED_DIRS`
 
-*Returns `Set<string>`.*
+*Returns set of text.*
 
 Sets the rust skipped dirs (`RUST_SKIPPED_DIRS`) to `new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"])`.
 
@@ -14,7 +14,7 @@ Sets the rust skipped dirs (`RUST_SKIPPED_DIRS`) to `new Set(["target", ".git", 
 
 ### `dynamicBuildScript(code, text)`
 
-*Takes `code` (`string`) and `text` (`string`); returns `boolean`.*
+*Takes `code` (text) and `text` (text); returns yes/no flag.*
 
 Calls `code.replace(/\bfn\s+main\s*\(\s*\)/, "") .replace(/\b(?:print(?:ln)?|concat|include_st…`, then returns whether `/\b(?:use|mod|extern|env)\b|::|#|!|\b\w+\s*\(/.test(remaining) || /rerun-if-(?:env-)?chan…`.
 
@@ -22,7 +22,7 @@ Calls `code.replace(/\bfn\s+main\s*\(\s*\)/, "") .replace(/\b(?:print(?:ln)?|con
 
 ### `rustSourceInputs(file)`
 
-*Takes `file` (`string`); returns `{ includes: ReturnType<typeof rustIncludes>; dynamic: "build" | "environment" | undefined; }`.*
+*Takes `file` (text); returns `{ includes: ReturnType<typeof rustIncludes>; dynamic: "build" | "environment" | undefined; }`.*
 
 Delegates to `cachedFileData(file, "rustInputs", (bytes) => { const text = bytes.toString("utf8"); co…`.
 
@@ -30,7 +30,7 @@ Delegates to `cachedFileData(file, "rustInputs", (bytes) => { const text = bytes
 
 ### `table(value)`
 
-*Takes `value`; returns `Record<string, unknown>`.*
+*Takes `value`; returns map from text to any value.*
 
 Returns `isRecord(value) ? value : {}`.
 
@@ -38,7 +38,7 @@ Returns `isRecord(value) ? value : {}`.
 
 ### `cargoInputs(file)`
 
-*Takes `file` (`string`); returns `{ paths: string[]; inherited: boolean; workspace: boolean; customBuild: boolean; library: string; sources: string[]; localPatch: boolean; localSource: boolean; configInclude: bool…`.*
+*Takes `file` (text); returns `{ paths: string[]; inherited: boolean; workspace: boolean; customBuild: boolean; library: string; sources: string[]; localPatch: boolean; localSource: boolean; configInclude: bool…`.*
 
 Delegates to `cachedFileData(file, "cargoInputs", (bytes) => { const manifest = parseToml(bytes.toStr…`.
 
@@ -46,19 +46,38 @@ Delegates to `cachedFileData(file, "cargoInputs", (bytes) => { const manifest = 
 
 ### `trackedFile(root, file)`
 
-*Takes `root` (`string`) and `file` (`string`); returns `boolean`.*
+*Takes `root` (text) and `file` (text); returns yes/no flag.*
 
-Calls `path.relative(root, file)`, then returns false when `path.isAbsolute(rel)` or `rel.split(path.sep).some((part) => part === ".." || RUST_SKIPPED_DIRS.has(part))`, otherwise returns whether `fs.realpathSync.native(file)` is `path.join(fs.realpathSync.native(root), rel)`.
+Computes relative path from `root` to `file`, then returns false when the direction is absolute or `rel.split(path.sep).some((part) => part === ".." || RUST_SKIPPED_DIRS.has(part))`, otherwise returns whether `fs.realpathSync.native(file)` is `path.join(fs.realpathSync.native(root), rel)`.
 
 *Source: [rust-inputs.ts:76–80](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L76-L80)*
 
 ### `untrackedRustInput(ownerDir, file, replay?)`
 
-*Takes `ownerDir` (`string`), `file` (`string`), and optional `replay` (`boolean`); returns `string | undefined`.*
+*Takes `ownerDir` (text), `file` (text), and optional `replay` (yes/no flag); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["untrackedRustInput"])
+    s2["ownerDir = path.resolve(ownerDir)"]
+    s1 --> s2
+    s3["file = path.resolve(file)"]
+    s2 --> s3
+    s4["Computes relative path from ownerDir to file"]
+    s3 --> s4
+    s5["Set manifest"]
+    s4 --> s5
+    s6["Set config"]
+    s5 --> s6
+    s7["Protected scope + error handlers"]
+    s6 --> s7
+    s8(["Return undefined"])
+    s7 --> s8
+```
 
 - Updates the owner directory to `path.resolve(ownerDir)`.
 - Updates the file to `path.resolve(file)`.
-- Calls `path.relative(ownerDir, file)`.
+- Computes relative path from `ownerDir` to `file`.
 - Sets the manifest to path.basename(file) === "Cargo.toml.
 - Sets the config to whether `/^config(?:\.toml)?$/.test(path.basename(file))` and `(path.basename(path.dirname(file…`.
 - Tries the following:
@@ -75,7 +94,7 @@ Calls `path.relative(root, file)`, then returns false when `path.isAbsolute(rel)
   - When `inputs.inherited` and the inputs' workspace is missing:
     - For let dir = base; dir !== ownerDir && dir !== p…; :
       - Updates the directory to `path.dirname(dir)`.
-      - Calls `path.join(dir, "Cargo.toml")`.
+      - Builds a temporary path alongside the destination.
       - If `fs.existsSync(parent)` and `cargoInputs(parent).workspace`, delegates to `untrackedRustInput(ownerDir, parent)`.
     - Returns ``untracked Cargo workspace in ${rel}``.
   On failure:

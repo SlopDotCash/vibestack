@@ -8,6 +8,6 @@
 
 *Returns `ComponentMeta<any>`.*
 
-Sets the metadata to `{ args: { "aria-label": "Add", children: "+" }, }`.
+Sets the metadata to an object containing `args` and `children`.
 
 *Source: [Button.meta.tsx:4–6](../../../../../../examples/fullstack/src/web/components/Button.meta.tsx#L4-L6)*

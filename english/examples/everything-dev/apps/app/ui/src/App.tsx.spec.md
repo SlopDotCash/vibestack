@@ -2,12 +2,69 @@
 
 *Source: [examples/everything-dev/apps/app/ui/src/App.tsx](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx) · TypeScript · rev `5fab43010a7b`*
 
-## Types & Contracts
+## Overview
 
-- **`DemoRole`** *(type)* — Lowercase<counter.Role> · [App.tsx:5](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L5)
-- **`StoreSnapshot`** *(interface)* — readonly `role: DemoRole`, readonly `state: counter.State`, readonly `pending: boolean`, readonly `error: string | null` · [App.tsx:13–18](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L13-L18)
+```mermaid
+flowchart LR
+    publish["publish"]
+    snapshot["snapshot"]
+    callRpc["callRpc"]
+    subscribe["subscribe"]
+    selectRole["selectRole"]
+    App["App"]
+    getSnapshot["getSnapshot"]
+    ROLES["ROLES"]
+    publish --> snapshot
+    callRpc --> snapshot
+    callRpc --> publish
+    subscribe --> snapshot
+    subscribe --> callRpc
+    selectRole --> snapshot
+    selectRole --> publish
+    App --> subscribe
+    App --> getSnapshot
+    App --> ROLES
+```
+
+## Data Shapes & Contracts
+
+### `StoreSnapshot` *(Data Shape)* · [App.tsx:13–18](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L13-L18)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **role** | `DemoRole` | required, read-only |
+| **state** | `counter.State` | required, read-only |
+| **pending** | yes/no flag | required, read-only |
+| **error** | text or none | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`DemoRole`** | type | `Lowercase<counter.Role>` | [App.tsx:5](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L5) |
 
 ## Behavior
+
+### `endpoints`
+
+| Key | Value |
+| :--- | :--- |
+| `increment` | counter.incrementEndpoint |
+| `decrement` | counter.decrementEndpoint |
+| `reset` | counter.resetEndpoint |
+
+*Source: [App.tsx:7–11](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L7-L11)*
+
+### `snapshot`
+
+| Key | Value |
+| :--- | :--- |
+| `role` | "member" |
+| `state` | counter.initial |
+| `pending` | false |
+| `error` | null |
+
+*Source: [App.tsx:22–27](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L22-L27)*
 
 ### `publish(next)`
 
@@ -22,6 +79,17 @@
 ### `callRpc(role, event?)`
 
 *Takes `role` (`DemoRole`) and optional `event` (`counter.Event`).*
+
+```mermaid
+flowchart TD
+    s1(["callRpc"])
+    s2["Set { procedure }"]
+    s1 --> s2
+    s3["publish({ ...snapshot, pending: true })"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+```
 
 - Sets `{ procedure }` to `endpoints[event.type]` when the event exists, otherwise the counter's get endpoint.
 - Calls `publish({ ...snapshot, pending: true })`.
@@ -41,7 +109,7 @@
 
 ### `subscribe(listener)`
 
-*Takes `listener` (`() => void`); returns `() => void`.*
+*Takes `listener` (function returning nothing); returns function returning nothing.*
 
 - Adds the listener to the listeners.
 - When the initialized is missing:
@@ -66,6 +134,16 @@ Returns the snapshot.
 Calls `publish({ ...snapshot, role, error: null })`.
 
 *Source: [App.tsx:87–89](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L87-L89)*
+
+### `ROLES`
+
+| ID | label |
+| :--- | :--- |
+| "anonymous" | "Anonymous" |
+| "member" | "Member" |
+| "admin" | "Admin" |
+
+*Source: [App.tsx:91–95](../../../../../../../examples/everything-dev/apps/app/ui/src/App.tsx#L91-L95)*
 
 ### `App()`
 

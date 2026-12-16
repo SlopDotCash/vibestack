@@ -2,53 +2,91 @@
 
 *Source: [packages/vibestack/scripts/build.mjs](../../../../packages/vibestack/scripts/build.mjs) · TypeScript · rev `fe47c45c1c8c`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    repoRoot["repoRoot"]
+    pkgRoot["pkgRoot"]
+    srcDir["srcDir"]
+    distDir["distDir"]
+    cacheDir["cacheDir"]
+    stageDist["stageDist"]
+    buildInfo["buildInfo"]
+    assetsDir["assetsDir"]
+    syncTree["syncTree"]
+    syncFile["syncFile"]
+    pruneExtras["pruneExtras"]
+    distFiles["distFiles"]
+    collectFiles["collectFiles"]
+    specOut["specOut"]
+    syncFromRepo["syncFromRepo"]
+    repoRoot --> pkgRoot
+    srcDir --> pkgRoot
+    distDir --> pkgRoot
+    cacheDir --> pkgRoot
+    stageDist --> cacheDir
+    buildInfo --> cacheDir
+    assetsDir --> pkgRoot
+    syncTree --> syncFile
+    syncTree --> pruneExtras
+    distFiles --> stageDist
+    distFiles --> collectFiles
+    specOut --> distDir
+    syncFromRepo --> repoRoot
+    syncFromRepo --> assetsDir
+    syncFromRepo --> collectFiles
+    syncFromRepo --> syncTree
+    syncFromRepo --> syncFile
+```
+
 ## Behavior
 
 ### `pkgRoot`
 
-Calls `path.resolve(import.meta.dirname, "..")`.
+Resolves path from `import.meta.dirname` / `".."`.
 
 *Source: [build.mjs:7](../../../../packages/vibestack/scripts/build.mjs#L7)*
 
 ### `repoRoot`
 
-Calls `path.resolve(pkgRoot, "../..")`.
+Resolves path from `pkgRoot` / `"../.."`.
 
 *Source: [build.mjs:8](../../../../packages/vibestack/scripts/build.mjs#L8)*
 
 ### `srcDir`
 
-Calls `path.join(pkgRoot, "src")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:9](../../../../packages/vibestack/scripts/build.mjs#L9)*
 
 ### `distDir`
 
-Calls `path.join(pkgRoot, "dist")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:10](../../../../packages/vibestack/scripts/build.mjs#L10)*
 
 ### `cacheDir`
 
-Calls `path.join(pkgRoot, ".cache")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:11](../../../../packages/vibestack/scripts/build.mjs#L11)*
 
 ### `stageDist`
 
-Calls `path.join(cacheDir, "dist-stage")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:12](../../../../packages/vibestack/scripts/build.mjs#L12)*
 
 ### `buildInfo`
 
-Calls `path.join(cacheDir, "build.tsbuildinfo")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:13](../../../../packages/vibestack/scripts/build.mjs#L13)*
 
 ### `assetsDir`
 
-Calls `path.join(pkgRoot, "assets")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:14](../../../../packages/vibestack/scripts/build.mjs#L14)*
 
@@ -70,17 +108,30 @@ Calls `fs.statSync(b, { throwIfNoEntry: false })`, returns false if `!statB?.isF
 
 *Takes `from` and `to`.*
 
-Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqual(from, to)`, calls `fs.copyFileSync(from, to)`.
+Creates directory `path.dirname(to)`, then if `!filesEqual(from, to)`, calls `fs.copyFileSync(from, to)`.
 
 *Source: [build.mjs:24–29](../../../../packages/vibestack/scripts/build.mjs#L24-L29)*
 
 ### `collectFiles(rootDir, filter?, rel?, out?)`
 
-*Takes `rootDir`, optional `filter` (`() => boolean`), optional `rel` (`string`), and optional `out` (`Map<any, any>`); returns `Map<any, any>`.*
+*Takes `rootDir`, optional `filter` (function returning yes/no flag), optional `rel` (text), and optional `out` (map from any value to any value); returns map from any value to any value.*
+
+```mermaid
+flowchart TD
+    s1(["collectFiles"])
+    s2{"!fs.existsSync(rootDir)?"}
+    s1 --> s2
+    s3["Return out"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(rootDir, { w…"]
+    s2 --> s4
+    s5(["Return out"])
+    s4 --> s5
+```
 
 - Returns the out if `!fs.existsSync(rootDir)`.
 - Walks through each entry in `fs.readdirSync(rootDir, { withFileTypes: true })`:
-  - Calls `path.join(rootDir, entry.name)`.
+  - Builds a temporary path alongside the destination.
   - When `filter(srcPath, entry)`:
     - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
     - When `entry.isDirectory()`:
@@ -93,12 +144,23 @@ Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqua
 
 ### `pruneExtras(targetDir, expected, rel?)`
 
-*Takes `targetDir`, `expected`, and optional `rel` (`string`).*
+*Takes `targetDir`, `expected`, and optional `rel` (text).*
+
+```mermaid
+flowchart TD
+    s1(["pruneExtras"])
+    s2{"!fs.existsSync(targetDir)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(targetDir, {…"]
+    s2 --> s4
+```
 
 - Returns if `!fs.existsSync(targetDir)`.
 - Walks through each entry in `fs.readdirSync(targetDir, { withFileTypes: true })`:
   - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
-  - Calls `path.join(targetDir, entry.name)`.
+  - Builds a temporary path alongside the destination.
   - When `entry.isDirectory()`:
     - Calls `pruneExtras(full, expected, nextRel)`.
     - If `fs.readdirSync(full).length` is 0, calls `fs.rmdirSync(full)`.
@@ -111,8 +173,8 @@ Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqua
 
 *Takes `filesMap` and `destDir`.*
 
-- Calls `fs.mkdirSync(destDir, { recursive: true })`.
-- For each `[rel, srcPath]` in `filesMap`:
+- Creates directory `destDir`.
+- Walks through each entry (`rel` and `srcPath`) in the files map:
   - Calls `syncFile(srcPath, path.join(destDir, rel))`.
 - Calls `pruneExtras(destDir, filesMap)`.
 
@@ -120,12 +182,23 @@ Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqua
 
 ### `pruneStaleStageOutputs(dir, rel?)`
 
-*Takes `dir` and optional `rel` (`string`).*
+*Takes `dir` and optional `rel` (text).*
+
+```mermaid
+flowchart TD
+    s1(["pruneStaleStageOutputs"])
+    s2{"!fs.existsSync(dir)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(dir, { withF…"]
+    s2 --> s4
+```
 
 - Returns if `!fs.existsSync(dir)`.
 - Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
   - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
-  - Calls `path.join(dir, entry.name)`.
+  - Builds a temporary path alongside the destination.
   - When `entry.isDirectory()`:
     - Calls `pruneStaleStageOutputs(full, nextRel)`.
     - If `fs.readdirSync(full).length` is 0, calls `fs.rmdirSync(full)`.
@@ -138,7 +211,7 @@ Calls `fs.mkdirSync(path.dirname(to), { recursive: true })`, then if `!filesEqua
 
 ### `(module top-level)`
 
-Calls `fs.mkdirSync(stageDist, { recursive: true })`.
+Creates directory `stageDist`.
 
 *Source: [build.mjs:85](../../../../packages/vibestack/scripts/build.mjs#L85)*
 
@@ -156,7 +229,7 @@ Calls `execFileSync( process.execPath, [ tscBin, "-p", path.join(pkgRoot, "tscon
 
 ### `distFiles`
 
-*Returns `Map<any, any>`.*
+*Returns map from any value to any value.*
 
 Calls `collectFiles(stageDist)`.
 
@@ -168,21 +241,24 @@ Saves `path.join("proof", "lib.dfy")` in the dist files.
 
 *Source: [build.mjs:104](../../../../packages/vibestack/scripts/build.mjs#L104)*
 
-### `(ForOfStatement)()`
+### `(module top-level)`
 
-Reads `for (const source of ["conformance.ts", "machine.ts"]) distFiles.set(source, path.join(srcDir, sour…`.
+- Walks through each source in `["conformance.ts", "machine.ts"]`:
+  - Saves the source in the dist files.
 
 *Source: [build.mjs:105](../../../../packages/vibestack/scripts/build.mjs#L105)*
 
-### `(ForOfStatement)()`
+### `(module top-level)`
 
-Reads `for (const asset of ["bootstrap.sh", "shim.sh"]) distFiles.set(path.join("remote", asset), path.joi…`.
+- Walks through each asset in `["bootstrap.sh", "shim.sh"]`:
+  - Saves `path.join("remote", asset)` in the dist files.
 
 *Source: [build.mjs:106](../../../../packages/vibestack/scripts/build.mjs#L106)*
 
-### `(ForOfStatement)()`
+### `(module top-level)`
 
-Reads `for (const [rel, srcPath] of collectFiles(path.join(srcDir, "std"))) { distFiles.set(path.join("std…`.
+- Walks through each entry (`rel` and `srcPath`) in `collectFiles(path.join(srcDir, "std"))`:
+  - Saves `path.join("std", rel)` in the dist files.
 
 *Source: [build.mjs:107–109](../../../../packages/vibestack/scripts/build.mjs#L107-L109)*
 
@@ -194,24 +270,43 @@ Calls `syncTree(distFiles, distDir)`.
 
 ### `specOut`
 
-Calls `path.join(distDir, "spec.js")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:112](../../../../packages/vibestack/scripts/build.mjs#L112)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if ((fs.statSync(specOut).mode & 0o777) !== 0o755) { fs.chmodSync(specOut, 0o755); }`.
+If `(fs.statSync(specOut).mode & 0o777)` is not `0o755`, calls `fs.chmodSync(specOut, 0o755)`.
 
 *Source: [build.mjs:113–115](../../../../packages/vibestack/scripts/build.mjs#L113-L115)*
 
 ### `syncFromRepo()`
 
-- Calls `path.join(repoRoot, ".agents/skills")`.
+```mermaid
+flowchart TD
+    s1(["syncFromRepo"])
+    s2["Builds path from repoRoot / .agents/skills"]
+    s1 --> s2
+    s3{"!fs.existsSync(canonicalSkills)?"}
+    s2 --> s3
+    s4["Return void"]
+    s3 -- "Yes" --> s4
+    s5["Builds path from assetsDir / skills"]
+    s3 --> s5
+    s6["collectFiles(canonicalSkills, (source) = path…"]
+    s5 --> s6
+    s7["syncTree(skillFiles, targetSkills)"]
+    s6 --> s7
+    s8["For each [from, to] in [ [path.join(repoRoot,…"]
+    s7 --> s8
+```
+
+- Builds a temporary path alongside the destination.
 - Returns if `!fs.existsSync(canonicalSkills)`.
-- Calls `path.join(assetsDir, "skills")`.
+- Builds a temporary path alongside the destination.
 - Calls `collectFiles(canonicalSkills, (source) => path.basename(source) !== ".DS_Store")`.
 - Calls `syncTree(skillFiles, targetSkills)`.
-- For each `[from, to]` in `[ [path.join(repoRoot, ".agents/claude-settings.json"), pat…`:
+- Walks through each entry (`from` and `to`) in `[ [path.join(repoRoot, ".agents/claude-settings.json"), pat…`:
   - If `fs.existsSync(from)`, calls `syncFile(from, to)`.
 
 *Source: [build.mjs:117–135](../../../../packages/vibestack/scripts/build.mjs#L117-L135)*

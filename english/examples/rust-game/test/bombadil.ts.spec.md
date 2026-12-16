@@ -2,6 +2,19 @@
 
 *Source: [examples/rust-game/test/bombadil.ts](../../../../examples/rust-game/test/bombadil.ts) · TypeScript · rev `f5682934c5e6`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    hpWithinBounds["hpWithinBounds"]
+    hudSnapshot["hudSnapshot"]
+    scoreNeverNegative["scoreNeverNegative"]
+    controlsDisabledOnTerminal["controlsDisabledOnTerminal"]
+    hpWithinBounds --> hudSnapshot
+    scoreNeverNegative --> hudSnapshot
+    controlsDisabledOnTerminal --> hudSnapshot
+```
+
 ## Behavior
 
 ### `hudSnapshot`

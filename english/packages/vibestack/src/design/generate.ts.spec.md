@@ -6,7 +6,7 @@
 
 ### `block(selector, lines, indent?)`
 
-*Takes `selector` (`string`), `lines` (`string[]`), and optional `indent` (`string`); returns `string`.*
+*Takes `selector` (text), `lines` (list of text), and optional `indent` (text); returns text.*
 
 Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).join("")}${indent}}…`.
 
@@ -14,9 +14,9 @@ Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).j
 
 ### `vars(prefix, values)`
 
-*Takes `prefix` (`string`) and `values` (`Record<string, string>`); returns `string[]`.*
+*Takes `prefix` (text) and `values` (map from text to text); returns list of text.*
 
-Delegates to `Object.entries(values).map(([name, value]) => `--${prefix}${name}: ${value};`)`.
+Transforms each item of `Object.entries(values)`.
 
 *Source: [generate.ts:5](../../../../../packages/vibestack/src/design/generate.ts#L5)*
 
@@ -24,15 +24,15 @@ Delegates to `Object.entries(values).map(([name, value]) => `--${prefix}${name}:
 
 Every color the light theme names, in its order; a color the dark theme leaves out keeps its light value.
 
-*Takes `tokens` (`Tokens`); returns `string[]`.*
+*Takes `tokens` (`Tokens`); returns list of text.*
 
-Delegates to `Object.keys(tokens.color.light)`.
+Lists the keys of `tokens.color.light`.
 
 *Source: [generate.ts:7](../../../../../packages/vibestack/src/design/generate.ts#L7)*
 
 ### `scheme(tokens, theme)`
 
-*Takes `tokens` (`Tokens`) and `theme` (`"light" | "dark"`); returns `string[]`.*
+*Takes `tokens` (`Tokens`) and `theme` ("light" or "dark"); returns list of text.*
 
 Returns `[`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in tokens.color[theme]…`.
 
@@ -42,7 +42,7 @@ Returns `[`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in t
 
 A font size, and the line height and letter spacing Tailwind sets with it where the size gives them.
 
-*Takes `tokens` (`Tokens`); returns `string[]`.*
+*Takes `tokens` (`Tokens`); returns list of text.*
 
 Delegates to `Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--…`.
 
@@ -60,13 +60,13 @@ Returns `{ width: "2px", offset: "2px", ...tokens.focus }`.
 
 *Takes `tokens` (`Tokens`); returns `{ top: string; bottom: string; left: string; right: string; }`.*
 
-Returns `{ top: "max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px))", bottom: "max(e…`.
+Returns an object containing `top` and `bottom`.
 
 *Source: [generate.ts:17–23](../../../../../packages/vibestack/src/design/generate.ts#L17-L23)*
 
 ### `fixed(tokens, duration)`
 
-*Takes `tokens` (`Tokens`) and `duration` (`string`); returns `string[]`.*
+*Takes `tokens` (`Tokens`) and `duration` (text); returns list of text.*
 
 Returns `[ ...vars("font-", tokens.font), ...vars("shadow-", tokens.shadow), ...vars(duration, tok…`.
 
@@ -76,7 +76,7 @@ Returns `[ ...vars("font-", tokens.font), ...vars("shadow-", tokens.shadow), ...
 
 Plain custom properties, usable without Tailwind.
 
-*Takes `tokens` (`Tokens`); returns `string`.*
+*Takes `tokens` (`Tokens`); returns text.*
 
 Returns `block(":root", [...scheme(tokens, "light"), `--radius: ${tokens.radius};`, ...fixed(token…`.
 
@@ -86,7 +86,7 @@ Returns `block(":root", [...scheme(tokens, "light"), `--radius: ${tokens.radius}
 
 The Tailwind v4 entry: utilities named after the tokens.
 
-*Takes `tokens` (`Tokens`); returns `string`.*
+*Takes `tokens` (`Tokens`); returns text.*
 
 Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css chooses the dark v…`.
 
@@ -94,7 +94,7 @@ Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css 
 
 ### `cell(value)`
 
-*Takes `value` (`string`); returns `string`.*
+*Takes `value` (text); returns text.*
 
 Delegates to `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
@@ -102,9 +102,9 @@ Delegates to `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
 ### `table(head, rows)`
 
-*Takes `head` (`string[]`) and `rows` (`string[][]`); returns `string`.*
+*Takes `head` (list of text) and `rows` (list of list of text); returns text.*
 
-Delegates to `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)…`.
+Joins `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)` with "\n".
 
 *Source: [generate.ts:63–64](../../../../../packages/vibestack/src/design/generate.ts#L63-L64)*
 
@@ -112,12 +112,12 @@ Delegates to `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(c
 
 `design.md` with its token table regenerated; prose outside the markers is kept.
 
-*Takes `doc` (`string`) and `tokens` (`Tokens`); returns `string`.*
+*Takes `doc` (text) and `tokens` (`Tokens`); returns text.*
 
 - Sets `[from, to]` to `[doc.indexOf(start), doc.indexOf(end)]`.
 - Throws an error (`design.md needs ${start} and ${end}`) if the from is below 0 or the to is below the from.
 - Sets `{ color, motion, ...rest }` to the tokens.
-- Calls `leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])`.
+- Transforms each item of `leaves({ ...rest, ...motion })`.
 - Sets the tables to `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
 - Returns ``${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}``.
 
@@ -127,8 +127,8 @@ Delegates to `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(c
 
 What `check` reports beyond the token shapes: contrast below AA and a stale design.md.
 
-*Takes `tokens` (`Tokens`) and `doc` (`string`); returns `string[]`.*
+*Takes `tokens` (`Tokens`) and `doc` (text); returns list of text.*
 
-Returns whether `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens)` is `doc ? [] : ["design.md: the tok…`.
+Returns `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens) === doc ? [] : ["design.md: the tok…`.
 
 *Source: [generate.ts:80–83](../../../../../packages/vibestack/src/design/generate.ts#L80-L83)*

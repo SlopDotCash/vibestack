@@ -2,9 +2,15 @@
 
 *Source: [packages/create-vibestack/src/skeletons/rust.ts](../../../../../packages/create-vibestack/src/skeletons/rust.ts) · TypeScript · rev `ad2df66dd423`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`RustCounterFilesOptions`** *(interface)* — readonly `packageName: string`, readonly `genCrateName: string`, readonly `displayName?: string` · [rust.ts:4–8](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L4-L8)
+### `RustCounterFilesOptions` *(Data Shape)* · [rust.ts:4–8](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L4-L8)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **packageName** | text | required, read-only |
+| **genCrateName** | text | required, read-only |
+| **displayName** | text | optional, read-only |
 
 ## Behavior
 
@@ -26,7 +32,7 @@ Sets the rust deny toml (`RUST_DENY_TOML`) to ``[advisories] yanked = "deny" [li
 
 ### `buildRustLintsSection(prefix)`
 
-*Takes `prefix` (`"workspace.lints" | "lints"`); returns `string`.*
+*Takes `prefix` ("workspace.lints" or "lints"); returns text.*
 
 Returns ``[${prefix}.rust] unsafe_code = "forbid" [${prefix}.clippy] unwrap_used = "deny" expect_u…`.
 
@@ -34,15 +40,15 @@ Returns ``[${prefix}.rust] unsafe_code = "forbid" [${prefix}.clippy] unwrap_used
 
 ### `buildRustWorkspaceCargoHeader(members, resolver?)`
 
-*Takes `members` (`readonly string[]`) and optional `resolver` (`"2" | "3"`); returns `string`.*
+*Takes `members` (list of text) and optional `resolver` ("2" or "3"); returns text.*
 
-Calls `members.map((member) => JSON.stringify(member)).join(", ")`, then returns ``[workspace] members = [${memberList}] resolver = "${resolver}" ${buildRustLintsSection("…`.
+Joins `members.map((member) => JSON.stringify(member))` with ", ", then returns ``[workspace] members = [${memberList}] resolver = "${resolver}" ${buildRustLintsSection("…`.
 
 *Source: [rust.ts:56–72](../../../../../packages/create-vibestack/src/skeletons/rust.ts#L56-L72)*
 
 ### `buildRustCounterCargoToml(options)`
 
-*Takes `options` (`RustCounterFilesOptions`); returns `string`.*
+*Takes `options` (`RustCounterFilesOptions`); returns text.*
 
 Returns ``${buildRustWorkspaceCargoHeader(["gen"])} [package] name = "${options.packageName}" vers…`.
 
@@ -50,7 +56,7 @@ Returns ``${buildRustWorkspaceCargoHeader(["gen"])} [package] name = "${options.
 
 ### `buildRustCounterLibRs(genCrateName)`
 
-*Takes `genCrateName` (`string`); returns `string`.*
+*Takes `genCrateName` (text); returns text.*
 
 Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" use core::convert::I…`.
 
@@ -58,7 +64,7 @@ Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" us
 
 ### `buildRustCounterDriverRs(packageName, genCrateName)`
 
-*Takes `packageName` (`string`) and `genCrateName` (`string`); returns `string`.*
+*Takes `packageName` (text) and `genCrateName` (text); returns text.*
 
 Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" use core::convert::I…`.
 
@@ -66,7 +72,7 @@ Returns ``#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" us
 
 ### `buildRustCounterTestRs(packageName)`
 
-*Takes `packageName` (`string`); returns `string`.*
+*Takes `packageName` (text); returns text.*
 
 Returns ``// spec/counter/index.md, "Story: Count up" use ${packageName}::CounterService; #[test] …`.
 

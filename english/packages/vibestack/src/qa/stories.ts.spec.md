@@ -2,12 +2,88 @@
 
 *Source: [packages/vibestack/src/qa/stories.ts](../../../../../packages/vibestack/src/qa/stories.ts) · TypeScript · rev `747ecd11d451`*
 
-## Types & Contracts
+## Overview
 
-- **`StoryCoverage`** *(type)* — "covered" | "uncovered" · [stories.ts:13](../../../../../packages/vibestack/src/qa/stories.ts#L13)
-- **`QaStory`** *(interface)* — Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` headings. (`id: string`, `slug: string`, `spec: string`, `specName: string`, `owner?: string`, `title: string`, `line: number`, `prose: string`, `rules: Rule[]`, `importedSpecs: string[]`, `srcFiles: string[]`, `testFiles: string[]`, `qaFiles: string[]`, `citationHeadings: string[]`, `bindings: StoryBinding[]`, `prototypeFiles: string[]`, `uiFiles: string[]`, `journeyFiles: string[]`, `supportFiles: string[]`, `driverFiles: string[]`, `traceFiles: string[]`, `coverage: StoryCoverage`) · [stories.ts:16–52](../../../../../packages/vibestack/src/qa/stories.ts#L16-L52)
-- **`DiscoverStoriesOptions`** *(interface)* — `specs?: readonly Spec[]`, `citations?: readonly Citation[]`, `markup?: StoryMarkup` · [stories.ts:332–338](../../../../../packages/vibestack/src/qa/stories.ts#L332-L338)
-- **`QaStorySpecBase`** *(type)* — Spec-only story metadata (before joining with citing `src/`, `test/`, and `qa/` files). (Omit<QaStory, "srcFiles" | "testFiles" | "qaFiles" | "coverage" | "bindings" | "prototypeFiles" | "uiFiles" | "journeyFiles" | "supportFiles" | "driverFiles" |…) · [stories.ts:341](../../../../../packages/vibestack/src/qa/stories.ts#L341)
+```mermaid
+flowchart LR
+    stripLeadingCodeDir["stripLeadingCodeDir"]
+    longestCodeDirPrefix["longestCodeDirPrefix"]
+    isRunnableTestPath["isRunnableTestPath"]
+    gradleTarget["gradleTarget"]
+    gradlePluginIds["gradlePluginIds"]
+    extractStoriesFromSpecs["extractStoriesFromSpecs"]
+    transitiveImportedSpecs["transitiveImportedSpecs"]
+    slugifyStory["slugifyStory"]
+    classifyCitations["classifyCitations"]
+    isQaPath["isQaPath"]
+    isSupportFile["isSupportFile"]
+    attachCitationsToStories["attachCitationsToStories"]
+    conformanceFiles["conformanceFiles"]
+    indexCitations["indexCitations"]
+    discoverStories["discoverStories"]
+    discoverCodeDirs["discoverCodeDirs"]
+    stripLeadingCodeDir --> longestCodeDirPrefix
+    isRunnableTestPath --> stripLeadingCodeDir
+    gradleTarget --> gradlePluginIds
+    extractStoriesFromSpecs --> transitiveImportedSpecs
+    extractStoriesFromSpecs --> slugifyStory
+    classifyCitations --> stripLeadingCodeDir
+    classifyCitations --> isRunnableTestPath
+    classifyCitations --> isQaPath
+    classifyCitations --> isSupportFile
+    attachCitationsToStories --> conformanceFiles
+    attachCitationsToStories --> classifyCitations
+    attachCitationsToStories --> indexCitations
+    discoverStories --> extractStoriesFromSpecs
+    discoverStories --> discoverCodeDirs
+    discoverStories --> attachCitationsToStories
+```
+
+## Data Shapes & Contracts
+
+### `QaStory` *(Data Shape)* · [stories.ts:16–52](../../../../../packages/vibestack/src/qa/stories.ts#L16-L52)
+
+Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` headings.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required |
+| **slug** | text | required |
+| **spec** | text | required |
+| **specName** | text | required |
+| **owner** | text | optional |
+| **title** | text | required |
+| **line** | number | required |
+| **prose** | text | required |
+| **rules** | list of `Rule` | required |
+| **importedSpecs** | list of text | required |
+| **srcFiles** | list of text | required |
+| **testFiles** | list of text | required |
+| **qaFiles** | list of text | required |
+| **citationHeadings** | list of text | required |
+| **bindings** | list of `StoryBinding` | required |
+| **prototypeFiles** | list of text | required |
+| **uiFiles** | list of text | required |
+| **journeyFiles** | list of text | required |
+| **supportFiles** | list of text | required |
+| **driverFiles** | list of text | required |
+| **traceFiles** | list of text | required |
+| **coverage** | `StoryCoverage` | required |
+
+### `DiscoverStoriesOptions` *(Data Shape)* · [stories.ts:332–338](../../../../../packages/vibestack/src/qa/stories.ts#L332-L338)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **specs** | list of `Spec` | optional |
+| **citations** | list of `Citation` | optional |
+| **markup** | `StoryMarkup` | optional |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`StoryCoverage`** | type | "covered" or "uncovered" | [stories.ts:13](../../../../../packages/vibestack/src/qa/stories.ts#L13) |
+| **`QaStorySpecBase`** | type | Spec-only story metadata (before joining with citing `src/`, `test/`, and `qa/` files). (`Omit<QaStory, "srcFiles" \| "testFiles" \| "qaFiles" \| "coverage" \| "bindings" \| "prototypeFiles" \| "uiFiles" \| "journeyFiles" \| "supportFiles" \| "driverFiles" \|…`) | [stories.ts:341](../../../../../packages/vibestack/src/qa/stories.ts#L341) |
 
 ## Behavior
 
@@ -15,11 +91,11 @@
 
 Turn a spec path and story title into a filesystem-safe slug.
 
-*Takes `specFile` (`string`) and `title` (`string`); returns `string`.*
+*Takes `specFile` (text) and `title` (text); returns text.*
 
 - Calls `specFile .replaceAll("\\", "/") .replace(/^[^/]+\//, "") .replace(/\.md$/i, "")`.
 - Calls `title.replace(STORY_HEADING, "")`.
-- Sets the clean part to `(value: string) => value .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|…`.
+- Helper **`cleanPart(value)`** — Delegates to `value .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|-+$/g, "")`.
 - Calls `cleanPart(specStem)`.
 - Calls `cleanPart(cleanTitle)`.
 - Returns [left, right].filter(Boolean).join("--") || "story.
@@ -30,7 +106,7 @@ Turn a spec path and story title into a filesystem-safe slug.
 
 Find the longest matching non-empty prefix from `dirs` for `file` (or `""` if root-level).
 
-*Takes `file` (`string`) and optional `dirs` (`readonly string[]`); returns `string`.*
+*Takes `file` (text) and optional `dirs` (list of text); returns text.*
 
 Delegates to `codeDirOf(file, dirs && dirs.length > 0 ? dirs : undefined)`.
 
@@ -38,7 +114,7 @@ Delegates to `codeDirOf(file, dirs && dirs.length > 0 ? dirs : undefined)`.
 
 ### `stripLeadingCodeDir(file, dirs?)`
 
-*Takes `file` (`string`) and optional `dirs` (`readonly string[]`); returns `string`.*
+*Takes `file` (text) and optional `dirs` (list of text); returns text.*
 
 Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`, calls `longestCodeDirPrefix(normalized, dirs)` (Find the longest matching non-empty prefix from `dirs` for `file` (or `""` if root-level).), and returns `prefix ? normalized.slice(prefix.length) : normalized`.
 
@@ -46,7 +122,7 @@ Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`, calls `longestCodeDirPr
 
 ### `isQaPath(file)`
 
-*Takes `file` (`string`); returns `boolean`.*
+*Takes `file` (text); returns yes/no flag.*
 
 Delegates to `QA_FILE_PATTERN.test(file)`.
 
@@ -54,10 +130,10 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 ### `rustFileHasInlineTests(absPath)`
 
-*Takes `absPath` (`string`); returns `boolean`.*
+*Takes `absPath` (text); returns yes/no flag.*
 
 - Tries the following:
-  - Calls `fs.readFileSync(absPath, "utf8")`.
+  - Reads file `absPath`.
   - Returns whether `scanRustTestFns(text.split(/\r?\n/)).length` exceeds 0.
   On failure:
     - Returns false.
@@ -66,7 +142,58 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 ### `isRunnableTestPath(file, dirs?, root?)`
 
-*Takes `file` (`string`), optional `dirs` (`readonly string[]`), and optional `root` (`string`); returns `boolean`.*
+*Takes `file` (text), optional `dirs` (list of text), and optional `root` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["isRunnableTestPath"])
+    s2["file.replaceAll(\\, /).replace(/^\.\//, )"]
+    s1 --> s2
+    s3{"/(?:^/\/)(?:tests?\/drivers/generated\/stor…?"}
+    s2 --> s3
+    s4["Return false"]
+    s3 -- "Yes" --> s4
+    s5{"DRIVER_FILE_PATTERN.test(normalized)?"}
+    s3 --> s5
+    s6["Return false"]
+    s5 -- "Yes" --> s6
+    s7{"SOLIDITY_GENERATED_BASE_PATTERN.test(normal…?"}
+    s5 --> s7
+    s8["Return false"]
+    s7 -- "Yes" --> s8
+    s9["stripLeadingCodeDir(normalized, dirs)"]
+    s7 --> s9
+    s10{"JVM_TEST_FILE_PATTERN.test(local)?"}
+    s9 --> s10
+    s11["Return root ? !!gradleTarget(root, normaliz…"]
+    s10 -- "Yes" --> s11
+    s12{"the local is a test file?"}
+    s10 --> s12
+    s13["Return true"]
+    s12 -- "Yes" --> s13
+    s14{"RUST_TEST_FILE_PATTERN.test(local)?"}
+    s12 --> s14
+    s15["Return true"]
+    s14 -- "Yes" --> s15
+    s16{"PYTHON_TEST_FILE_PATTERN.test(local)?"}
+    s14 --> s16
+    s17["Return true"]
+    s16 -- "Yes" --> s17
+    s18{"SOLIDITY_TEST_FILE_PATTERN.test(local)?"}
+    s16 --> s18
+    s19["Return true"]
+    s18 -- "Yes" --> s19
+    s20{"SWIFT_TEST_FILE_PATTERN.test(local)?"}
+    s18 --> s20
+    s21["Return true"]
+    s20 -- "Yes" --> s21
+    s22{"the local ends with .rs and the root exists…?"}
+    s20 --> s22
+    s23["Return true"]
+    s22 -- "Yes" --> s23
+    s24(["Return false"])
+    s22 --> s24
+```
 
 - Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`.
 - Returns false if `/(?:^|\/)(?:tests?\/drivers|generated\/stories|src\/bin\/driver[^/]*)\//.test(normalized)`.
@@ -74,7 +201,7 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 - Returns false if `SOLIDITY_GENERATED_BASE_PATTERN.test(normalized)`.
 - Calls `stripLeadingCodeDir(normalized, dirs)`.
 - Returns `root ? !!gradleTarget(root, normalized) : /(?:^|\/)src\/test\//.test(normalized)` if `JVM_TEST_FILE_PATTERN.test(local)`.
-- Returns true if `isTestFile(local)`.
+- Returns true if the local is a test file.
 - Returns true if `RUST_TEST_FILE_PATTERN.test(local)`.
 - Returns true if `PYTHON_TEST_FILE_PATTERN.test(local)`.
 - Returns true if `SOLIDITY_TEST_FILE_PATTERN.test(local)`.
@@ -85,10 +212,25 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 ### `expandDirGlob(root, pattern)`
 
-*Takes `root` (`string`) and `pattern` (`string`); returns `string[]`.*
+*Takes `root` (text) and `pattern` (text); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["expandDirGlob"])
+    s2{"!pattern.includes(*)?"}
+    s1 --> s2
+    s3["Builds path from root / pattern"]
+    s2 -- "Yes" --> s3
+    s4["Set out"]
+    s2 --> s4
+    s5["Protected scope + error handlers"]
+    s4 --> s5
+    s6(["Return out"])
+    s5 --> s6
+```
 
 - When `!pattern.includes("*")`:
-  - Calls `path.join(root, pattern)`.
+  - Builds a temporary path alongside the destination.
   - Returns `fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory() ? [pattern] : []`.
 - Sets the out to an empty list.
 - Tries the following:
@@ -102,14 +244,25 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 ### `parseGradleModules(root)`
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["parseGradleModules"])
+    s2["Set modules"]
+    s1 --> s2
+    s3["For each name in [settings.gradle.kts, settin…"]
+    s2 --> s3
+    s4(["Return modules"])
+    s3 --> s4
+```
 
 - Sets the modules to an empty list.
 - Walks through each name in `["settings.gradle.kts", "settings.gradle"]`:
-  - Calls `path.join(root, name)`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(file)`:
     - Tries the following:
-      - Calls `fs.readFileSync(file, "utf8")`.
+      - Reads file `file`.
       - Walks through each call match in `text.matchAll(/^\s*include\s*(?:\(([^)]*)\)|([^\r\n]+))/gm)`:
         - Calls `(callMatch[1] ?? callMatch[2] ?? "").replace(/\/\/[^\n]*/g, "")`.
         - Walks through each string match in `argList.matchAll(/["']([^"']+)["']/g)`:
@@ -122,16 +275,27 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 ### `gradlePluginIds(root, catalog)`
 
-*Takes `root` (`string`) and `catalog` (`string`); returns `Map<string, string>`.*
+*Takes `root` (text) and `catalog` (text); returns map from text to text.*
 
-- Sets the IDs to whether `new Map<string, string>()`.
+```mermaid
+flowchart TD
+    s1(["gradlePluginIds"])
+    s2["Set IDs"]
+    s1 --> s2
+    s3["Protected scope + error handlers"]
+    s2 --> s3
+    s4(["Return ids"])
+    s3 --> s4
+```
+
+- Sets the IDs to `new Map<string, string>()`.
 - Tries the following:
   - Calls `fs.realpathSync(catalog)`.
-  - Calls `path.relative(fs.realpathSync(root), file)`.
-  - Returns the IDs if the direction starts with ".." or `path.isAbsolute(rel)`.
+  - Computes relative path from `fs.realpathSync(root)` to `file`.
+  - Returns the IDs if the direction starts with ".." or the direction is absolute.
   - Calls `parseToml(fs.readFileSync(file, "utf8"))`.
-  - Returns the IDs if `!isRecord(plugins)`.
-  - For each `[alias, value]` in `Object.entries(plugins)`:
+  - Returns the IDs if the plugins is not a record.
+  - Walks through each entry (`alias` and `value`) in `Object.entries(plugins)`:
     - Sets the ID to `value.split(":")[0]` when the value is a string, otherwise `isRecord(value) ? value.id : unde…`.
     - If the ID is a string and the ID exists, saves `"libs.plugins." + alias.replace(/[_.-]/g, ".")` in the IDs.
   On failure:
@@ -142,25 +306,52 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 ### `gradleTarget(root, file)`
 
-*Takes `root` (`string`) and `file` (`string`); returns `{ dir: any; moduleDir: any; task: string; catalog: any; unresolvedAlias: boolean; reportDir: any; } | undefined`.*
+*Takes `root` (text) and `file` (text); returns optional `{ dir: any; moduleDir: any; task: string; catalog: any; unresolvedAlias: boolean; reportDir: any; }`.*
+
+```mermaid
+flowchart TD
+    s1(["gradleTarget"])
+    s2["/^(?:(.*)\/)?src\/test\/(?:java/kotlin)\/.*Te…"]
+    s1 --> s2
+    s3{"the match is missing?"}
+    s2 --> s3
+    s4["Return void"]
+    s3 -- "Yes" --> s4
+    s5["Resolves path from root / match[1] ??"]
+    s3 --> s5
+    s6{"path.relative(root, moduleDir).startsWith(.…?"}
+    s5 --> s6
+    s7["Return void"]
+    s6 -- "Yes" --> s7
+    s8["Set has(dir, name)"]
+    s6 --> s8
+    s9["Finds the matching item in [build.gradle.kts,…"]
+    s8 --> s9
+    s10{"the build is missing?"}
+    s9 --> s10
+    s11["Return void"]
+    s10 -- "Yes" --> s11
+    s12["For let dir = moduleDir; ; dir = path.dirname…"]
+    s10 --> s12
+```
 
 - Calls `/^(?:(.*)\/)?src\/test\/(?:java|kotlin)\/.*Tests?\.(?:java|kt)$/.exec(file)`.
 - Returns if the match is missing.
-- Calls `path.resolve(root, match[1] ?? "")`.
+- Resolves path from `root` / `match[1] ?? ""`.
 - Returns if `path.relative(root, moduleDir).startsWith("..")`.
-- Sets the has to `(dir: string, name: string) => fs.existsSync(path.join(dir, name))`.
+- Helper **`has(dir, name)`** — Checks whether `path.join(dir, name)` exists.
 - Finds the entry in `["build.gradle.kts", "build.gradle"]` where `has(moduleDir, name)`.
 - Returns if the build is missing.
 - For let dir = moduleDir; ; dir = path.dirname(dir):
-  - Calls `path.relative(dir, moduleDir).split(path.sep).join("/")`.
+  - Joins `path.relative(dir, moduleDir).split(path.sep)` with "/".
   - Sets the settings to whether `has(dir, "settings.gradle")` or `has(dir, "settings.gradle.kts")`.
   - When the settings exists or the module is missing and the directory is the root or `has(dir, "gradlew")` or `has(dir, "gradlew.bat")`:
     - Returns if the module exists and `!parseGradleModules(dir).includes(module)`.
-    - Calls `fs.readFileSync(path.join(moduleDir, build), "utf8")`.
+    - Reads file `path.join(moduleDir, build)`.
     - Calls `jvmSource(script)`.
-    - Sets the applied to `(index: number) => code[index] !== " " && !/^[^\n;}]*\bapply\b\s*\(?\s*false\b/.tes…`.
-    - Calls `[...script.matchAll(/\b(?:id\s*\(?|apply\s*\(?\s*plugin\s*[:=])\s*["']com\.android\.(?:…`.
-    - Calls `path.join(dir, "gradle", "libs.versions.toml")`.
+    - Helper **`applied(index)`** — Returns whether the entry for the index in code is not " " and `!/^[^\n;}]*\bapply\b\s*\(?\s*false\b/.test(code.slice(index))`.
+    - Checks whether any item in `[...script.matchAll(/\b(?:id\s*\(?|apply\s*\(?\s*plugin\s*[:=])\s*["']com\.android\.(?:application|library)["']/g)]` `({ index }) => applied(index)`.
+    - Builds a temporary path alongside the destination.
     - Sets the IDs to nothing (`undefined`).
     - Sets the unresolved alias to false.
     - Walks through each alias in `code.matchAll(/\balias(?:\s*\(([^)]*)\)|[ \t]+([\w.]+))/g)`:
@@ -171,7 +362,7 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
         - If the ID is "com.android.application" or the ID is "com.android.library", updates the android to true.
     - Sets the name to "testDebugUnitTest" when the android exists, otherwise "test".
     - Sets the task to `(module ? ":" + module.replaceAll("/", ":") : "") + ":" + name`.
-    - Returns `{ dir, moduleDir, task, catalog, unresolvedAlias, reportDir: path.join(moduleDir, "build"…`.
+    - Returns an object containing `dir`, `task`, and `unresolvedAlias`.
   - Returns if the directory is the root or the directory is `path.dirname(dir)`.
 
 *Source: [stories.ts:185–219](../../../../../packages/vibestack/src/qa/stories.ts#L185-L219)*
@@ -180,34 +371,42 @@ Delegates to `QA_FILE_PATTERN.test(file)`.
 
 Collect root + spec-owner directories + workspace & polyglot project dirs inside `root` without their own spec tree.
 
-*Takes `root` (`string`); returns `string[]`.*
+*Takes `root` (text); returns list of text.*
 
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Calls `loadConfig(resolvedRoot)`.
 - Sets the spec directory to the config's spec directory.
-- Sets the dirs to whether `new Set<string>(codeDirs(resolvedRoot))`.
-- Sets the try add to `(dirPath: string) => { const abs = path.isAbsolute(dirPath) ? dirPath : path.join(r…`.
+- Sets the dirs to `new Set<string>(codeDirs(resolvedRoot))`.
+- Helper **`tryAdd(dirPath)`:**
+  - Sets the abs to the directory path when the directory path is absolute, otherwise `path.join(resolvedRoot, dirPath)`.
+  - Returns if `!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()`.
+  - Sets the real to nothing (`undefined`).
+  - Tries to updates the real to `fs.realpathSync(abs)`; if that fails, returns.
+  - Joins `path.relative(resolvedRoot, real).split(path.sep)` with "/".
+  - Returns if the direction is missing or the direction is "." or the direction is ".." or the direction starts with "../" or the direction is absolute.
+  - Returns if `fs.existsSync(path.join(real, specDir))`.
+  - Adds ``${rel}/`` to the dirs.
 - Walks through each owner directory in `Object.values(config.spec.owners)`:
   - Calls `tryAdd(ownerDir)`.
 - Tries the following:
-  - For each `{ directory }` in `workspacePackages(resolvedRoot)`:
+  - Walks through each item in `workspacePackages(resolvedRoot)`:
     - Calls `tryAdd(directory)`.
   On failure: handles it with ``.
 - Walks through each direction in `readPnpmWorkspaceDirs(resolvedRoot) ?? []`:
-  - Calls `path.join(resolvedRoot, rel)`.
+  - Builds a temporary path alongside the destination.
   - If `fs.existsSync(path.join(abs, "package.json"))`, calls `tryAdd(abs)`.
-- Calls `path.join(resolvedRoot, "Cargo.toml")`.
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(cargoToml)`:
   - Tries the following:
-    - Calls `fs.readFileSync(cargoToml, "utf8")`.
+    - Reads file `cargoToml`.
     - Walks through each pat in `parseTomlMembers(text, /^\[workspace\]$/i, "members")`:
       - Walks through each member in `expandDirGlob(resolvedRoot, pat)`:
         - Calls `tryAdd(member)`.
     On failure: handles it with ``.
-- Calls `path.join(resolvedRoot, "pyproject.toml")`.
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(pyprojectToml)`:
   - Tries the following:
-    - Calls `fs.readFileSync(pyprojectToml, "utf8")`.
+    - Reads file `pyprojectToml`.
     - Walks through each pat in `[ ...parseTomlMembers(text, /^\[tool\.uv\.workspace\]$/i, "…`:
       - Walks through each member in `expandDirGlob(resolvedRoot, pat)`:
         - Calls `tryAdd(member)`.
@@ -215,34 +414,40 @@ Collect root + spec-owner directories + workspace & polyglot project dirs inside
 - Tries the following:
   - Walks through each entry in `fs.readdirSync(resolvedRoot, { withFileTypes: true })`:
     - When `entry.isDirectory()` or `UNREAD.test(entry.name)` or the skip discovery root dirs (`SKIP_DISCOVERY_ROOT_DIRS`) already contains its name or its name is the spec directory:
-      - Calls `path.join(resolvedRoot, entry.name)`.
+      - Builds a temporary path alongside the destination.
       - If `POLYGLOT_PROJECT_MANIFESTS.some((m) => fs.existsSync(path.join(childAbs, m)))`, calls `tryAdd(childAbs)`.
   On failure: handles it with ``.
 - Walks through each directory in `new Set(["", ...dirs])`:
-  - Calls `path.join(resolvedRoot, dir)`.
+  - Builds a temporary path alongside the destination.
   - Walks through each mod in `parseGradleModules(project)`:
     - Calls `tryAdd(path.join(project, mod))`.
-- Delegates to `[...dirs].sort()`.
+- Sorts `[...dirs]`.
 
 *Source: [stories.ts:222–298](../../../../../packages/vibestack/src/qa/stories.ts#L222-L298)*
 
 ### `transitiveImportedSpecs(spec, byName)`
 
-*Takes `spec` (`Spec`) and `byName` (`Map<string, Spec>`); returns `string[]`.*
+*Takes `spec` (`Spec`) and `byName` (map from text to `Spec`); returns list of text.*
 
-- Sets the seen to whether `new Set<string>()`.
+- Sets the seen to `new Set<string>()`.
 - Sets the out to an empty list.
-- Sets the visit to `(current: Spec) => { for (const depName of [...current.imports, ...current.kinds.ma…`.
+- Helper **`visit(current)`:**
+  - Walks through each dep name in `[...current.imports, ...current.kinds.map((k) => k.module)]`:
+    - Looks up the dep name in the by name.
+    - When the dep exists or the seen already contains the dep's file:
+      - Adds the dep's file to the seen.
+      - Appends the dep's file to the out.
+      - Calls `visit(dep)`.
 - Calls `visit(spec)`.
-- Delegates to `out.sort()`.
+- Sorts `out`.
 
 *Source: [stories.ts:300–314](../../../../../packages/vibestack/src/qa/stories.ts#L300-L314)*
 
 ### `indexCitations(rows)`
 
-*Takes `rows` (`readonly Citation[]`); returns `Map<string, Set<string>>`.*
+*Takes `rows` (list of `Citation`); returns map from text to set of text.*
 
-- Sets the by target to whether `new Map<string, Set<string>>()`.
+- Sets the by target to `new Map<string, Set<string>>()`.
 - Walks through each row in the rows:
   - Calls `row.at.lastIndexOf(":")`.
   - Calls `(colon > 0 ? row.at.slice(0, colon) : row.at).replaceAll("\\", "/")`.
@@ -260,14 +465,39 @@ Collect root + spec-owner directories + workspace & polyglot project dirs inside
 
 Extract deterministic spec-only story records from parsed specs (sorted by `spec.file` before slug disambiguation).
 
-*Takes `root` (`string`) and `specs` (`readonly Spec[]`); returns `QaStorySpecBase[]`.*
+*Takes `root` (text) and `specs` (list of `Spec`); returns list of `QaStorySpecBase`.*
+
+```mermaid
+flowchart TD
+    s1(["extractStoriesFromSpecs"])
+    s2["fs.realpathSync(path.resolve(root))"]
+    s1 --> s2
+    s3{"the specs' length is missing?"}
+    s2 --> s3
+    s4["Return []"]
+    s3 -- "Yes" --> s4
+    s5["Sorts [...specs]"]
+    s3 --> s5
+    s6["Set by name"]
+    s5 --> s6
+    s7["citationTargets(specs)"]
+    s6 --> s7
+    s8["Set emitted slugs"]
+    s7 --> s8
+    s9["Set stories"]
+    s8 --> s9
+    s10["For each spec in orderedSpecs"]
+    s9 --> s10
+    s11["Sorts stories"]
+    s10 --> s11
+```
 
 - Calls `fs.realpathSync(path.resolve(root))`.
 - Returns an empty list if the specs' length is missing.
-- Calls `[...specs].sort((a, b) => a.file.localeCompare(b.file))`.
+- Sorts `[...specs]`.
 - Sets the by name to `new Map(orderedSpecs.map((spec) => [spec.name, spec]))`.
 - Calls `citationTargets(specs)`.
-- Sets the emitted slugs to whether `new Set<string>()`.
+- Sets the emitted slugs to `new Set<string>()`.
 - Sets the stories to an empty list.
 - Walks through each spec in the ordered specs:
   - When `!(isStd(spec.file) || isKind(spec))`:
@@ -275,7 +505,7 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
     - Calls `transitiveImportedSpecs(spec, byName)`.
     - Walks through each story in its stories:
       - When `STORY_HEADING.test(story.title)`:
-        - Calls `spec.rules.filter((rule) => rule.story === story.title)`.
+        - Filters the spec's rules to items whose story matches its title.
         - Calls `slugifyStory(spec.file, story.title)` (Turn a spec path and story title into a filesystem-safe slug.).
         - Sets the slug to the base slug.
         - When the emitted slugs already contains the slug:
@@ -284,22 +514,37 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
             - Updates `suffix += 1`.
           - Updates the slug to ``${baseSlug}-${suffix}``.
         - Adds the slug to the emitted slugs.
-        - Appends `{ id: `${spec.file}, "${story.title}"`, slug, spec: spec.fi…` to the stories.
-- Delegates to `stories.sort((a, b) => a.spec.localeCompare(b.spec) || a.line - b.line)`.
+        - Appends an object containing `id` and `slug` to the stories.
+- Sorts `stories`.
 
 *Source: [stories.ts:344–389](../../../../../packages/vibestack/src/qa/stories.ts#L344-L389)*
 
 ### `conformanceFiles(root, stories)`
 
-*Takes `root` (`string | undefined`) and `stories` (`readonly QaStorySpecBase[]`); returns `{ byModule: Map<string, { driverFiles: string[]; traceFiles: string[]; }>; drivers: Set<string>; }`.*
+*Takes `root` (optional text) and `stories` (list of `QaStorySpecBase`); returns `{ byModule: Map<string, { driverFiles: string[]; traceFiles: string[]; }>; drivers: Set<string>; }`.*
 
-- Sets the by module to whether `new Map<string, { driverFiles: string[]; traceFiles: string[] }>()`.
-- Sets the drivers to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["conformanceFiles"])
+    s2["Set by module"]
+    s1 --> s2
+    s3["Set drivers"]
+    s2 --> s3
+    s4{"the root exists?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6(["Return { byModule, drivers }"])
+    s4 --> s6
+```
+
+- Sets the by module to `new Map<string, { driverFiles: string[]; traceFiles: string[] }>()`.
+- Sets the drivers to `new Set<string>()`.
 - When the root exists:
-  - For each `{ specName, owner }` in `stories`:
+  - Walks through each item in the stories:
     - When `!(byModule.has(specName))`:
       - Sets the directory to owner + "/ when the owner exists, otherwise "".
-      - Calls `path.join(root, dir)`.
+      - Builds a temporary path alongside the destination.
       - Calls `ownerConfigFor(root, dir)`.
       - Sets the command to `cfg.drivers[specName]`.
       - Sets the driver files to `command ? [...configuredPolyglotDrivers(base, { ...cfg, drivers: { [specName]: comm…`.
@@ -307,7 +552,7 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
       - If `fs.statSync(path.join(base, local), { throwIfNoEntry: false })?.isFile()`, appends `dir + local` to the driver files.
       - Walks through each file in the driver files:
         - Adds the file to the drivers.
-      - Calls `path.join(base, "test/traces")`.
+      - Builds a temporary path alongside the destination.
       - Sets the trace files to `fs.existsSync(traces) ? fs.readdirSync(traces) .filter((file) => file.startsWith(sp…`.
       - Saves the spec name in the by module.
 - Returns `byModule` and `drivers`.
@@ -316,12 +561,39 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
 
 ### `classifyCitations(rows, dirs?, root?, drivers?)`
 
-*Takes `rows` (`readonly Citation[]`), optional `dirs` (`readonly string[]`), optional `root` (`string`), and optional `drivers` (`ReadonlySet<string>`); returns `{ source: Citation[]; cases: Citation[]; active: Citation[]; flows: Citation[]; support: Citation[]; }`.*
+*Takes `rows` (list of `Citation`), optional `dirs` (list of text), optional `root` (text), and optional `drivers` (set of text); returns `{ source: Citation[]; cases: Citation[]; active: Citation[]; flows: Citation[]; support: Citation[]; }`.*
+
+```mermaid
+flowchart TD
+    s1(["classifyCitations"])
+    s2["Set spec directory"]
+    s1 --> s2
+    s3["Set matches"]
+    s2 --> s3
+    s4["Set inline"]
+    s3 --> s4
+    s5["Set test"]
+    s4 --> s5
+    s6["Set active"]
+    s5 --> s6
+    s7["Set source"]
+    s6 --> s7
+    s8["Set cases"]
+    s7 --> s8
+    s9["Set support"]
+    s8 --> s9
+    s10["Set flows"]
+    s9 --> s10
+    s11["For each row in rows"]
+    s10 --> s11
+    s12(["Return { source, cases, active, flows, sup…"])
+    s11 --> s12
+```
 
 - Sets the spec directory to `loadConfig(root).spec.dir` when the root exists, otherwise "spec".
 - Sets the matches to `new Map<string, (row: Citation, line: number) => boolean>()`.
-- Sets the inline to whether `new Map<string, ReadonlySet<number>>()`.
-- Sets the test to whether `new Map<string, boolean>()`.
+- Sets the inline to `new Map<string, ReadonlySet<number>>()`.
+- Sets the test to `new Map<string, boolean>()`.
 - Sets the active to an empty list.
 - Sets the source to an empty list.
 - Sets the cases to an empty list.
@@ -338,7 +610,7 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
   - If the test does not contain the file, saves the file in the test.
   - Calls `isQaPath(file)`.
   - If the qa exists, appends the row to the flows.
-  - When the root exists and the file ends with ".rs" and `!isTestFile(local)` and `!isSupportFile(file)`:
+  - When the root exists and the file ends with ".rs" and the local is not a test file and the file is not a support file:
     - Looks up the file in the inline.
     - When the spans is missing:
       - Updates the spans to `rustInlineCitationLines(path.join(root, file), local, specD…`.
@@ -356,12 +628,12 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
     - Skips to the next iteration.
   - Looks up the file in the matches.
   - When the matches test is missing:
-    - Calls `path.join(root, file)`.
+    - Builds a temporary path alongside the destination.
     - When `/\.(rs|py|kt|java)$/.test(file)`:
       - Calls `polyglotTestCitationLines(absolute, local, specDir)`.
       - Updates the matches test to `(_, line) => evidence.has(line)`.
     - Otherwise:
-      - Sets the key to `(c: Citation) => c.at.slice(c.at.lastIndexOf(":")) + "\0" + citationKey(c)`.
+      - Helper **`key(c)`** — Returns `c.at.slice(c.at.lastIndexOf(":")) + "\0" + citationKey(c)`.
       - Sets the evidence to `new Set(typeScriptTestCitations(absolute, local, specDir).map(key))`.
       - Updates the matches test to `(row) => evidence.has(key(row))`.
     - Saves the file in the matches.
@@ -374,32 +646,55 @@ Extract deterministic spec-only story records from parsed specs (sorted by `spec
 
 Join spec-only story metadata with scanned citations into full `QaStory` records.
 
-*Takes `baseStories` (`readonly QaStorySpecBase[]`), `rows` (`readonly Citation[]`), optional `dirs` (`readonly string[]`), optional `root` (`string`), and optional `markup` (`StoryMarkup`); returns `QaStory[]`.*
+*Takes `baseStories` (list of `QaStorySpecBase`), `rows` (list of `Citation`), optional `dirs` (list of text), optional `root` (text), and optional `markup` (`StoryMarkup`); returns list of `QaStory`.*
+
+```mermaid
+flowchart TD
+    s1(["attachCitationsToStories"])
+    s2["conformanceFiles(root, baseStories)"]
+    s1 --> s2
+    s3["classifyCitations(rows, dirs, root, drivers)"]
+    s2 --> s3
+    s4["Maps each item of [source, cases, active, flo…"]
+    s3 --> s4
+    s5["Set aliases"]
+    s4 --> s5
+    s6{"rows.some((row) = row.literalHeading)?"}
+    s5 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8["Set links"]
+    s6 --> s8
+    s9["For each mark in markup.bindings"]
+    s8 --> s9
+    s10["Maps each item of baseStories ((story) = { co…"]
+    s9 --> s10
+```
 
 - Calls `conformanceFiles(root, baseStories)`.
 - Calls `classifyCitations(rows, dirs, root, drivers)`.
-- Calls `[source, cases, active, flows, support].map(indexCitations)`.
-- Sets the aliases to whether `new Map<string, Set<string>>()`.
+- Transforms each item of `[source, cases, active, flows, support]`.
+- Sets the aliases to `new Map<string, Set<string>>()`.
 - When `rows.some((row) => row.literalHeading)`:
   - Sets the targets to `new Set(baseStories.flatMap((story) => story.citationHeadings.map((name) => story.s…`.
   - Walks through each row in the rows:
     - When `row.literalHeading` or `targets.has(citationKey(row))`:
       - Sets the key to `row.spec + "\0" + row.heading`.
-      - Sets the spellings to whether `aliases.get(key) ?? new Set<string>()`.
+      - Sets the spellings to `aliases.get(key)` (falling back to `new Set<string>()`).
       - Adds its literal heading to the spellings.
       - Saves the key in the aliases.
-- Sets the links to whether `new Map<string, StoryBinding[]>()`.
+- Sets the links to `new Map<string, StoryBinding[]>()`.
 - Walks through each mark in the markup's bindings:
-  - Sets the list to `links.get(mark.id) ?? []`.
+  - Sets the list to `links.get(mark.id)` (falling back to an empty list).
   - Appends the mark to the list.
   - Saves its ID in the links.
-- Delegates to `baseStories.map((story) => { const citationHeadings = aliases.size ? story.citationHead…`.
+- Transforms each item of the base stories.
 
 *Source: [stories.ts:472–521](../../../../../packages/vibestack/src/qa/stories.ts#L472-L521)*
 
 ### `isSupportFile(file)`
 
-*Takes `file` (`string`); returns `boolean`.*
+*Takes `file` (text); returns yes/no flag.*
 
 Delegates to `/(?:^|\/)(?:src\/bin\/driver[^/]*|tests?|androidTest|__tests__|emulators|fixtures|proto…`.
 
@@ -407,12 +702,12 @@ Delegates to `/(?:^|\/)(?:src\/bin\/driver[^/]*|tests?|androidTest|__tests__|emu
 
 ### `storyLinkProblems(root, stories, markup, auditAll?, invalid?)`
 
-*Takes `root` (`string`), `stories` (`readonly QaStory[]`), `markup` (`StoryMarkup`), optional `auditAll` (`boolean`), and optional `invalid` (`Set<string>`); returns `string[]`.*
+*Takes `root` (text), `stories` (list of `QaStory`), `markup` (`StoryMarkup`), optional `auditAll` (yes/no flag), and optional `invalid` (set of text); returns list of text.*
 
 - Sets the problems to `[...markup.errors]`.
-- Sets the report to `(id: string, message: string) => { invalid.add(id); problems.push(message); }`.
+- Helper **`report(id, message)`** — Adds the ID to the invalid, then appends the message to the problems.
 - Sets the by ID to `new Map(stories.map((story) => [story.id, story]))`.
-- For each `{ file, line, id, quint }` in `markup.bindings`:
+- Walks through each item in the markup's bindings:
   - Looks up the ID in the by ID.
   - Sets the at to `file + ":" + line`.
   - When the story is missing:
@@ -427,14 +722,14 @@ Delegates to `/(?:^|\/)(?:src\/bin\/driver[^/]*|tests?|androidTest|__tests__|emu
     - When the config's language is not "specs-only":
       - If its source files length is missing, calls `report(story.id, at + " cite " + story.id + " in the implementation")`.
       - If its journey files length is missing, calls `report(story.id, at + " exercise the shell in an active test citing " + story.id)`.
-      - Sets the prototype to whether `new Set<string>()`.
-      - Sets the UI to whether `new Set<string>()`.
+      - Sets the prototype to `new Set<string>()`.
+      - Sets the UI to `new Set<string>()`.
       - Walks through each mark in its bindings:
         - If `mark.quint`, calls `(isPrototype(mark.file) ? prototype : ui).add(mark.quint)`.
       - Sets the needs UI to whether `cfg.explore?.page` or `markup.hiddenUi?.has(story.id)` or `story.srcFiles.some((file) =…`.
-      - For each `{ file, line, quint }` in `story.bindings`:
+      - Walks through each item in its bindings:
         - Sets the location to `file + ":" + line`.
-        - When `isPrototype(file)`:
+        - When the file is a prototype:
           - When its UI files length is missing and the needs UI exists:
             - Calls `report(story.id, location + " add matching data-story" + (quint ? " and data-quint" : "…`.
           - Otherwise:
@@ -449,14 +744,14 @@ Delegates to `/(?:^|\/)(?:src\/bin\/driver[^/]*|tests?|androidTest|__tests__|emu
 
 Discover every `## Story:` heading across `spec/**\/*.md` and join it with all citing source, test, and QA files across the root and monorepo workspace packages.
 
-*Takes `root` (`string`) and optional `options` (`DiscoverStoriesOptions`); returns `QaStory[]`.*
+*Takes `root` (text) and optional `options` (`DiscoverStoriesOptions`); returns list of `QaStory`.*
 
 - Calls `fs.realpathSync(path.resolve(root))`.
-- Sets the specs to `options.specs ?? (specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : [])`.
+- Sets the specs to the options' specs (falling back to `(specFiles(resolvedRoot).length ? readSpecs(resolvedRoot) : [])`).
 - Returns an empty list if the specs' length is missing.
 - Calls `extractStoriesFromSpecs(resolvedRoot, specs)` (Extract deterministic spec-only story records from parsed specs (sorted by `spec.file` before slug disambiguation).).
 - Calls `discoverCodeDirs(resolvedRoot)` (Collect root + spec-owner directories + workspace & polyglot project dirs inside `root` without their own spec tree.).
-- Sets the rows to `options.citations ?? citations(resolvedRoot, dirs)`.
+- Sets the rows to the options' citations (falling back to `citations(resolvedRoot, dirs)`).
 - Delegates to `attachCitationsToStories(baseStories, rows, dirs, resolvedRoot, options.markup)` (Join spec-only story metadata with scanned citations into full `QaStory` records.).
 
 *Source: [stories.ts:579–587](../../../../../packages/vibestack/src/qa/stories.ts#L579-L587)*
@@ -465,17 +760,50 @@ Discover every `## Story:` heading across `spec/**\/*.md` and join it with all c
 
 Match stories by exact `id`, `slug`, `title`, or case-insensitive substring query.
 
-*Takes `stories` (`readonly QaStory[]`) and `query` (`string`); returns `QaStory[]`.*
+*Takes `stories` (list of `QaStory`) and `query` (text); returns list of `QaStory`.*
 
-- Calls `query.trim()`.
+```mermaid
+flowchart TD
+    s1(["findStories"])
+    s2["Trims whitespace from query"]
+    s1 --> s2
+    s3{"the needle is missing?"}
+    s2 --> s3
+    s4["Return [...stories]"]
+    s3 -- "Yes" --> s4
+    s5["Filters stories ((story) = story.id === needl…"]
+    s3 --> s5
+    s6{"exactId.length?"}
+    s5 --> s6
+    s7["Return exactId"]
+    s6 -- "Yes" --> s7
+    s8["Filters stories ((story) = story.slug === nee…"]
+    s6 --> s8
+    s9{"exactSlug.length?"}
+    s8 --> s9
+    s10["Return exactSlug"]
+    s9 -- "Yes" --> s10
+    s11["Filters stories ((story) = story.title.toLowe…"]
+    s9 --> s11
+    s12{"exactTitle.length?"}
+    s11 --> s12
+    s13["Return exactTitle"]
+    s12 -- "Yes" --> s13
+    s14["needle.toLowerCase()"]
+    s12 --> s14
+    s15["Filters stories ((story) = story.id.toLowerCa…"]
+    s14 --> s15
+```
+
+- Trims whitespace from `query`.
 - Returns `[...stories]` if the needle is missing.
-- Calls `stories.filter((story) => story.id === needle)`.
+- Filters the stories to items whose ID matches the needle.
 - Returns the exact ID if `exactId.length`.
-- Calls `stories.filter((story) => story.slug === needle)`.
+- Filters the stories to items whose slug matches the needle.
 - Returns the exact slug if `exactSlug.length`.
-- Calls `stories.filter((story) => story.title.toLowerCase() === needle.toLowerCase())`.
+- Filters the stories to items where `story.title.toLowerCase()` is `needle.toLowerCase…`.
 - Returns the exact title if `exactTitle.length`.
 - Calls `needle.toLowerCase()`.
-- Delegates to `stories.filter((story) => story.id.toLowerCase().includes(lower) || story.slug.toLowerC…`.
+- Filters the stories to items where `story.id.toLowerCase().includes(lower)` or `story.…`.
 
 *Source: [stories.ts:590–609](../../../../../packages/vibestack/src/qa/stories.ts#L590-L609)*

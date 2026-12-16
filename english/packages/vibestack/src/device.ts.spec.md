@@ -2,9 +2,17 @@
 
 *Source: [packages/vibestack/src/device.ts](../../../../packages/vibestack/src/device.ts) · TypeScript · rev `8dfc9e31bef2`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`AppDirInfo`** *(interface)* — Parsed response from `/__vibestack/app-dir` (plain root path or JSON metadata). (readonly `root: string`, readonly `name?: string`, readonly `lang?: string`) · [device.ts:41–45](../../../../packages/vibestack/src/device.ts#L41-L45)
+### `AppDirInfo` *(Data Shape)* · [device.ts:41–45](../../../../packages/vibestack/src/device.ts#L41-L45)
+
+Parsed response from `/__vibestack/app-dir` (plain root path or JSON metadata).
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | text | required, read-only |
+| **name** | text | optional, read-only |
+| **lang** | text | optional, read-only |
 
 ## Behavior
 
@@ -22,9 +30,12 @@ Sets the app directory path (`APP_DIR_PATH`) to "__vibestack/app-dir".
 
 This computer's IPv4 addresses on its networks, Wi-Fi first and virtual interfaces last.
 
-*Returns `string[]`.*
+*Returns list of text.*
 
-Delegates to `Object.entries(os.networkInterfaces()) .flatMap(([name, entries]) => (entries ?? []).ma…`.
+Extracts each item's address from `Object.entries(os.networkInterfaces())
+    .flatMap(([name, entries]) => (entries ?? []).map((entry) => ({ ...entry, wifi: name === WIFI_INTERFACE, virtual: VIRTUAL_INTERFACE.test(name) || entry.address.startsWith("169.254.") })))
+    .filter((entry) => entry.family === "IPv4" && !entry.internal)
+    .sort((a, b) => Number(a.virtual) - Number(b.virtual) || Number(b.wifi) - Number(a.wifi))`.
 
 *Source: [device.ts:18–24](../../../../packages/vibestack/src/device.ts#L18-L24)*
 
@@ -32,7 +43,7 @@ Delegates to `Object.entries(os.networkInterfaces()) .flatMap(([name, entries]) 
 
 Whether a server accepts a connection at `host` and `port`.
 
-*Takes `host` (`string`) and `port` (`number`); returns `Promise<boolean>`.*
+*Takes `host` (text) and `port` (number); asynchronously returns yes/no flag.*
 
 Returns `new Promise((resolve) => { const socket = net.connect({ host, port, timeout: TCP_PROBE_MS…`.
 
@@ -42,14 +53,31 @@ Returns `new Promise((resolve) => { const socket = net.connect({ host, port, tim
 
 Parse a `/__vibestack/app-dir` body, accepting either a plain-text root path or JSON `{ root, name?, lang? }`.
 
-*Takes `raw` (`string`); returns `AppDirInfo | undefined`.*
+*Takes `raw` (text); returns optional `AppDirInfo`.*
 
-- Calls `raw.trim()`.
+```mermaid
+flowchart TD
+    s1(["parseAppDirResponse"])
+    s2["Trims whitespace from raw"]
+    s1 --> s2
+    s3{"the trimmed is missing?"}
+    s2 --> s3
+    s4["Return undefined"]
+    s3 -- "Yes" --> s4
+    s5{"the trimmed starts with {?"}
+    s3 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7(["Return { root: trimmed }"])
+    s5 --> s7
+```
+
+- Trims whitespace from `raw`.
 - Returns nothing (`undefined`) if the trimmed is missing.
 - When the trimmed starts with "{":
   - Tries the following:
-    - Calls `JSON.parse(trimmed)`.
-    - Returns whether `{ root: parsed.root.trim(), ...(typeof parsed.name` is `"string" && parsed.name.trim() ? {…` when the parsed's root is a string and `parsed.root.trim()`, otherwise returns nothing (`undefined`).
+    - Parses `trimmed` as JSON.
+    - Returns `{ root: parsed.root.trim(), ...(typeof parsed.name === "string" && parsed.name.trim() ? {…` when the parsed's root is a string and `parsed.root.trim()`, otherwise returns nothing (`undefined`).
     On failure:
       - Returns nothing (`undefined`).
 - Returns `{ root: trimmed }`.
@@ -60,7 +88,7 @@ Parse a `/__vibestack/app-dir` body, accepting either a plain-text root path or 
 
 The folder the development server at `baseUrl` serves, when it is an app's that `answerAppDir` answers for.
 
-*Takes `baseUrl` (`string`); returns `Promise<string | undefined>`.*
+*Takes `baseUrl` (text); asynchronously returns optional text.*
 
 Sets the URL to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((resolve) => { const read = (response: http.IncomingMessage) => { if (respons…`.
 
@@ -68,7 +96,7 @@ Sets the URL to `new URL(APP_DIR_PATH, baseUrl)`, then returns `new Promise((res
 
 ### `namesAnAddress(host)`
 
-*Takes `host` (`string | undefined`); returns `boolean`.*
+*Takes `host` (optional text); returns yes/no flag.*
 
 Sets the name to URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? ", then returns whether the name is "localhost" or `net.isIP(name)` is not 0.
 
@@ -76,7 +104,7 @@ Sets the name to URL.parse(`http://${host ?? ""}`)?.hostname.replace(/^\[(.*)\]$
 
 ### `fromThisComputer(address)`
 
-*Takes `address` (`string | undefined`); returns `boolean`.*
+*Takes `address` (optional text); returns yes/no flag.*
 
 Calls `(address ?? "").replace(/^::ffff:/, "")`, then returns whether the own is "::1" or the own starts with "127." or `Object.values(os.networkInterfaces()).some((en…`.
 
@@ -84,7 +112,7 @@ Calls `(address ?? "").replace(/^::ffff:/, "")`, then returns whether the own is
 
 ### `askedByABrowser(req)`
 
-*Takes `req` (`http.IncomingMessage`); returns `boolean`.*
+*Takes `req` (`http.IncomingMessage`); returns yes/no flag.*
 
 Sets the site to `req.headers["sec-fetch-site"]`, then returns whether the `origin` header is present or the site is set and the site is not "none".
 

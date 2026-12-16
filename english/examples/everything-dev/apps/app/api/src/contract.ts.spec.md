@@ -14,7 +14,7 @@ Calls `bindEveryEndpoints({ [counter.getEndpoint.procedure]: oc.output(StandardS
 
 *Returns `{ readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }`.*
 
-Sets the counter contract to `{ counter: { get: counterProcedures[counter.getEndpoint.procedure], increment: coun…`.
+Sets the counter contract to an object containing `counter`, `get`, and `increment`.
 
 *Source: [contract.ts:14–21](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts#L14-L21)*
 

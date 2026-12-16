@@ -2,25 +2,111 @@
 
 *Source: [packages/vibestack/src/remote/packs.ts](../../../../../packages/vibestack/src/remote/packs.ts) · TypeScript · rev `b011e240e9fc`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`PackRemote`** *(interface)* — readonly `apiUrl: string`, readonly `token: string`, readonly `mode: "rw" | "r"`, readonly `slug?: string` · [packs.ts:13](../../../../../packages/vibestack/src/remote/packs.ts#L13)
-- **`PackRef`** *(interface)* — A published pack: its key, size, entry count and when it was published. (readonly `sha256: string`, readonly `bytes: number`, readonly `entries: number`, readonly `at: string`) · [packs.ts:15](../../../../../packages/vibestack/src/remote/packs.ts#L15)
-- **`EntryFormat`** *(type)* — How a spec entry file holds its result, by the cache.ts that wrote it: "keyed" is a line of JSON saying how it was keyed and then the JSON of the result; "plain" is the JSON of the result alone, which older checkouts still write. A reader of one deletes an entry of the other, so they are never mixed in a pack or a slot. ("keyed" | "plain") · [packs.ts:21](../../../../../packages/vibestack/src/remote/packs.ts#L21)
-- **`Published`** *(interface)* — A pack this box published, and the format of every entry in it. (readonly `format: EntryFormat`) · [packs.ts:24](../../../../../packages/vibestack/src/remote/packs.ts#L24)
-- **`Ledger`** *(interface)* — Per repo, per box: the box it belongs to, packs settled (sha256 -> when: imported, refused, gone, or this box's own once merged or aged out), packs this box published, "<slug>/<name>" entries not yet published, and per slug the format its worktrees last wrote. A published pack settled after its `at` is no longer this box's, and a ledger of another `box` (the image this box was made from) owns none. exchange() returns the whole of `box`, `imported` and `published`: a caller stores them as returned and merges only `fresh`; `reads` is the caller's. (readonly `box: string`, readonly `imported: Readonly<Record<string, string>>`, readonly `published: readonly Published[]`, readonly `fresh: readonly string[]`, readonly `reads: Readonly<Record<string, EntryFormat>>`) · [packs.ts:32–38](../../../../../packages/vibestack/src/remote/packs.ts#L32-L38)
-- **`PackEntry`** *(interface)* — One file in a pack: `name` is "<slug>/<entry name>". (readonly `name: string`, readonly `bytes: Uint8Array`) · [packs.ts:41](../../../../../packages/vibestack/src/remote/packs.ts#L41)
-- **`BoxCache`** *(interface)* — The machine's cache credentials as a box holds them: the box token when the machine has one, else its write token. (readonly `apiUrl: string`, readonly `token: string`, readonly `role: "box" | "write"`) · [packs.ts:43](../../../../../packages/vibestack/src/remote/packs.ts#L43)
-- **`Exchanged`** *(interface)* — readonly `ledger: Ledger`, readonly `pulled: number`, readonly `pulledBytes: number`, readonly `pushed: number`, readonly `pushedBytes: number`, readonly `rejected: number`, readonly `landed: number`, readonly `merged: number`, readonly `trouble: string | null` · [packs.ts:45–61](../../../../../packages/vibestack/src/remote/packs.ts#L45-L61)
-- **`Round`** *(interface)* — One exchange's requests: none starts once `halted` says why (the deadline passed, or the worker turned the token away). (readonly `remote: PackRemote`, readonly `deadline: number`, readonly `failures: string[]`, `halted: string | null`) · [packs.ts:267–272](../../../../../packages/vibestack/src/remote/packs.ts#L267-L272)
-- **`Reply`** *(interface)* — readonly `status: number`, readonly `body: Buffer` · [packs.ts:274](../../../../../packages/vibestack/src/remote/packs.ts#L274)
-- **`Fetched`** *(type)* — { readonly kind: "entries"; readonly entries: PackEntry[]; readonly bytes: number } | { readonly kind: "gone" | "bad" } · [packs.ts:391](../../../../../packages/vibestack/src/remote/packs.ts#L391)
+### `PackRemote` *(Data Shape)* · [packs.ts:13](../../../../../packages/vibestack/src/remote/packs.ts#L13)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **apiUrl** | text | required, read-only |
+| **token** | text | required, read-only |
+| **mode** | "rw" or "r" | required, read-only |
+| **slug** | text | optional, read-only |
+
+### `PackRef` *(Data Shape)* · [packs.ts:15](../../../../../packages/vibestack/src/remote/packs.ts#L15)
+
+A published pack: its key, size, entry count and when it was published.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **sha256** | text | required, read-only |
+| **bytes** | number | required, read-only |
+| **entries** | number | required, read-only |
+| **at** | text | required, read-only |
+
+### `Published` *(Data Shape)* · [packs.ts:24](../../../../../packages/vibestack/src/remote/packs.ts#L24)
+
+A pack this box published, and the format of every entry in it.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **format** | `EntryFormat` | required, read-only |
+
+### `Ledger` *(Data Shape)* · [packs.ts:32–38](../../../../../packages/vibestack/src/remote/packs.ts#L32-L38)
+
+Per repo, per box: the box it belongs to, packs settled (sha256 -> when: imported, refused, gone, or this box's own once merged or aged out), packs this box published, "<slug>/<name>" entries not yet published, and per slug the format its worktrees last wrote. A published pack settled after its `at` is no longer this box's, and a ledger of another `box` (the image this box was made from) owns none. exchange() returns the whole of `box`, `imported` and `published`: a caller stores them as returned and merges only `fresh`; `reads` is the caller's.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **box** | text | required, read-only |
+| **imported** | `Readonly<Record<string, string>>` | required, read-only |
+| **published** | list of `Published` | required, read-only |
+| **fresh** | list of text | required, read-only |
+| **reads** | `Readonly<Record<string, EntryFormat>>` | required, read-only |
+
+### `PackEntry` *(Data Shape)* · [packs.ts:41](../../../../../packages/vibestack/src/remote/packs.ts#L41)
+
+One file in a pack: `name` is "<slug>/<entry name>".
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **bytes** | `Uint8Array` | required, read-only |
+
+### `BoxCache` *(Data Shape)* · [packs.ts:43](../../../../../packages/vibestack/src/remote/packs.ts#L43)
+
+The machine's cache credentials as a box holds them: the box token when the machine has one, else its write token.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **apiUrl** | text | required, read-only |
+| **token** | text | required, read-only |
+| **role** | "box" or "write" | required, read-only |
+
+### `Exchanged` *(Data Shape)* · [packs.ts:45–61](../../../../../packages/vibestack/src/remote/packs.ts#L45-L61)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **ledger** | `Ledger` | required, read-only |
+| **pulled** | number | required, read-only |
+| **pulledBytes** | number | required, read-only |
+| **pushed** | number | required, read-only |
+| **pushedBytes** | number | required, read-only |
+| **rejected** | number | required, read-only |
+| **landed** | number | required, read-only |
+| **merged** | number | required, read-only |
+| **trouble** | text or none | required, read-only |
+
+### `Round` *(Data Shape)* · [packs.ts:267–272](../../../../../packages/vibestack/src/remote/packs.ts#L267-L272)
+
+One exchange's requests: none starts once `halted` says why (the deadline passed, or the worker turned the token away).
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **remote** | `PackRemote` | required, read-only |
+| **deadline** | number | required, read-only |
+| **failures** | list of text | required, read-only |
+| **halted** | text or none | required |
+
+### `Reply` *(Data Shape)* · [packs.ts:274](../../../../../packages/vibestack/src/remote/packs.ts#L274)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **status** | number | required, read-only |
+| **body** | `Buffer` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`EntryFormat`** | type | How a spec entry file holds its result, by the cache.ts that wrote it: "keyed" is a line of JSON saying how it was keyed and then the JSON of the result; "plain" is the JSON of the result alone, which older checkouts still write. A reader of one deletes an entry of the other, so they are never mixed in a pack or a slot. ("keyed" or "plain") | [packs.ts:21](../../../../../packages/vibestack/src/remote/packs.ts#L21) |
+| **`Fetched`** | type | `{ readonly kind: "entries"; readonly entries: PackEntry[]; readonly bytes: number } \| { readonly kind: "gone" \| "bad" }` | [packs.ts:391](../../../../../packages/vibestack/src/remote/packs.ts#L391) |
 
 ## Behavior
 
 ### `ENTRY_FORMATS`
 
-*Returns `readonly EntryFormat[]`.*
+*Returns list of `EntryFormat`.*
 
 Sets the entry formats (`ENTRY_FORMATS`) to `["keyed", "plain"]`.
 
@@ -28,9 +114,13 @@ Sets the entry formats (`ENTRY_FORMATS`) to `["keyed", "plain"]`.
 
 ### `emptyLedger`
 
-*Returns `Ledger`.*
-
-Sets the empty ledger to `{ box: "", imported: {}, published: [], fresh: [], reads: {} }`.
+| Key | Value |
+| :--- | :--- |
+| `box` | "" |
+| `imported` | {} |
+| `published` | [] |
+| `fresh` | [] |
+| `reads` | {} |
 
 *Source: [packs.ts:39](../../../../../packages/vibestack/src/remote/packs.ts#L39)*
 
@@ -42,7 +132,7 @@ Calls `Buffer.from("vspack1")`.
 
 ### `sha256(value)`
 
-*Takes `value` (`string | Uint8Array`).*
+*Takes `value` (text or `Uint8Array`).*
 
 Delegates to `createHash("sha256").update(value).digest("hex")`.
 
@@ -50,15 +140,15 @@ Delegates to `createHash("sha256").update(value).digest("hex")`.
 
 ### `isRecord(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
+Returns whether the value is an object and the value is set and the value is not an array.
 
 *Source: [packs.ts:96](../../../../../packages/vibestack/src/remote/packs.ts#L96)*
 
 ### `sleep(ms)`
 
-*Takes `ms` (`number`); returns `Promise<unknown>`.*
+*Takes `ms` (number); asynchronously returns any value.*
 
 Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
@@ -68,7 +158,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 Lets the owner's other work (its client's link, its timers) run between two entries.
 
-*Returns `Promise<unknown>`.*
+*Asynchronously returns any value.*
 
 Returns `new Promise((resolve) => setImmediate(resolve))`.
 
@@ -76,7 +166,7 @@ Returns `new Promise((resolve) => setImmediate(resolve))`.
 
 ### `u32(value)`
 
-*Takes `value` (`number`).*
+*Takes `value` (number).*
 
 Calls `Buffer.alloc(4)`, calls `out.writeUInt32BE(value)`, and returns the out.
 
@@ -84,7 +174,7 @@ Calls `Buffer.alloc(4)`, calls `out.writeUInt32BE(value)`, and returns the out.
 
 ### `framed(name, bytes)`
 
-*Takes `name` (`string`) and `bytes` (`number`).*
+*Takes `name` (text) and `bytes` (number).*
 
 Returns `8 + Buffer.byteLength(name) + bytes`.
 
@@ -92,7 +182,7 @@ Returns `8 + Buffer.byteLength(name) + bytes`.
 
 ### `endpoint(apiUrl, target, slug?)`
 
-*Takes `apiUrl` (`string`), `target` (`string`), and optional `slug` (`string`); returns `string`.*
+*Takes `apiUrl` (text), `target` (text), and optional `slug` (text); returns text.*
 
 Returns ``${apiUrl.replace(/\/+$/, "")}/v8/artifacts${target}?slug=${encodeURIComponent(slug)}``.
 
@@ -102,7 +192,7 @@ Returns ``${apiUrl.replace(/\/+$/, "")}/v8/artifacts${target}?slug=${encodeURICo
 
 The archive format: "vspack1", then per entry a u32 name length, the UTF-8 name, a u32 byte length and the bytes.
 
-*Takes `entries` (`readonly PackEntry[]`); returns `Buffer`.*
+*Takes `entries` (list of `PackEntry`); returns `Buffer`.*
 
 Delegates to `Buffer.concat([MAGIC, ...entries.flatMap(({ name, bytes }) => { const encoded = Buffer.…`.
 
@@ -112,13 +202,39 @@ Delegates to `Buffer.concat([MAGIC, ...entries.flatMap(({ name, bytes }) => { co
 
 The entries of a pack, in order; throws on anything that is not exactly a pack.
 
-*Takes `bytes` (`Uint8Array`); returns `PackEntry[]`.*
+*Takes `bytes` (`Uint8Array`); returns list of `PackEntry`.*
+
+```mermaid
+flowchart TD
+    s1(["unpack"])
+    s2["Buffer.from(bytes.buffer, bytes.byteOffset, b…"]
+    s1 --> s2
+    s3{"!buffer.subarray(0, MAGIC.length).equals(MA…?"}
+    s2 --> s3
+    s4["Fail: an error (not a pack)"]
+    s3 -- "Yes" --> s4
+    s5["Set decoder"]
+    s3 --> s5
+    s6["Set at"]
+    s5 --> s6
+    s7["Set field(length)"]
+    s6 --> s7
+    s8["Set entries"]
+    s7 --> s8
+    s9["For at buffer.length"]
+    s8 --> s9
+    s10(["Return entries"])
+    s9 --> s10
+```
 
 - Calls `Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength)`.
 - Throws an error ("not a pack") if `!buffer.subarray(0, MAGIC.length).equals(MAGIC)`.
 - Sets the decoder to `new TextDecoder("utf-8", { fatal: true })`.
 - Sets the at to the magic's length.
-- Sets the field to `(length: number) => { if (at + length > buffer.length) throw new Error("truncated p…`.
+- Helper **`field(length)`:**
+  - Throws an error ("truncated pack") if `at + length` exceeds the buffer's length.
+  - Updates `at += length`.
+  - Delegates to `buffer.subarray(at - length, at)`.
 - Sets the entries to an empty list.
 - While the at is below the buffer's length:
   - Calls `decoder.decode(field(field(4).readUInt32BE()))`.
@@ -129,7 +245,7 @@ The entries of a pack, in order; throws on anything that is not exactly a pack.
 
 ### `isAsciiSpace(byte)`
 
-*Takes `byte` (`number`); returns `boolean`.*
+*Takes `byte` (number); returns yes/no flag.*
 
 Returns whether the byte is `0x20` or the byte is `0x09` or the byte is `0x0a` or the byte is `0x0d`.
 
@@ -137,16 +253,43 @@ Returns whether the byte is `0x20` or the byte is `0x09` or the byte is `0x0a` o
 
 ### `isJson(text)`
 
-*Takes `text` (`Buffer`); returns `boolean`.*
+*Takes `text` (`Buffer`); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["isJson"])
+    s2{"the text's length is at most the parsed tex…?"}
+    s1 --> s2
+    s3["Parses text.toString(utf8) as JSON"]
+    s2 -- "Yes" --> s3
+    s4["Set start"]
+    s2 --> s4
+    s5["Set end"]
+    s4 --> s5
+    s6["For start = end && isAsciiSpace(text[start]!)"]
+    s5 --> s6
+    s7["For end = start && isAsciiSpace(text[end]!)"]
+    s6 --> s7
+    s8{"the start is at least the end?"}
+    s7 --> s8
+    s9["Return false"]
+    s8 -- "Yes" --> s9
+    s10["Set first"]
+    s8 --> s10
+    s11["Set last"]
+    s10 --> s11
+    s12(["Return (first === 123 && last === 125) // …"])
+    s11 --> s12
+```
 
 - When the text's length is at most the parsed text (`PARSED_TEXT`):
-  - Calls `JSON.parse(text.toString("utf8"))`.
+  - Parses `text.toString("utf8")` as JSON.
   - Returns true.
 - Sets the start to 0.
 - Sets the end to `text.length - 1`.
-- While the start is at most the end and `isAsciiSpace(text[start]!)`:
+- While the start is at most the end and `text[start]!` is an ascii space:
   - Increments the start.
-- While the end is at least the start and `isAsciiSpace(text[end]!)`:
+- While the end is at least the start and `text[end]!` is an ascii space:
   - Decrements the end.
 - Returns false if the start is at least the end.
 - Sets the first to the entry for the start in text.
@@ -157,12 +300,12 @@ Returns whether the byte is `0x20` or the byte is `0x09` or the byte is `0x0a` o
 
 ### `isWhy(line, stage)`
 
-*Takes `line` (`Buffer`) and `stage` (`string`); returns `boolean`.*
+*Takes `line` (`Buffer`) and `stage` (text); returns yes/no flag.*
 
 - Returns false if the line's length exceeds the why text (`WHY_TEXT`).
 - Tries the following:
-  - Calls `JSON.parse(line.toString("utf8"))`.
-  - Returns whether `isRecord(why)` and the why's stage is the stage and `isRecord(why.parts)`.
+  - Parses `line.toString("utf8")` as JSON.
+  - Returns whether the why is a record and the why's stage is the stage and the why's parts is a record.
   On failure:
     - Returns false.
 
@@ -172,7 +315,20 @@ Returns whether the byte is `0x20` or the byte is `0x09` or the byte is `0x0a` o
 
 The format of an entry file, or null for anything a cache.ts would delete on read: the name is a spec entry's (printable ASCII, at most 255 bytes) and the bytes decompress, to a first line of JSON whose `stage` is the name's prefix and whose `parts` is an object followed by JSON ("keyed"), or to one JSON value ("plain"). A result past 16 MiB is not parsed: it must open and close as an object or an array, and decompressing it whole has already shown it was not cut short.
 
-*Takes `name` (`string`) and `bytes` (`Uint8Array`); returns `EntryFormat | null`.*
+*Takes `name` (text) and `bytes` (`Uint8Array`); returns `EntryFormat` or none.*
+
+```mermaid
+flowchart TD
+    s1(["entryFormat"])
+    s2["Set match"]
+    s1 --> s2
+    s3{"the match is missing?"}
+    s2 --> s3
+    s4["Return null"]
+    s3 -- "Yes" --> s4
+    s5["Protected scope + error handlers"]
+    s3 --> s5
+```
 
 - Sets the match to `ENTRY_FILE.exec(name)` when the name's length is at most the name bytes (`NAME_BYTES`), otherwise nothing (`null`).
 - Returns nothing (`null`) if the match is missing.
@@ -189,7 +345,7 @@ The format of an entry file, or null for anything a cache.ts would delete on rea
 
 The boundary check for an entry file that came from another box, or goes to one: it is what a cache.ts reading `format` keeps.
 
-*Takes `name` (`string`), `bytes` (`Uint8Array`), and `format` (`EntryFormat`); returns `boolean`.*
+*Takes `name` (text), `bytes` (`Uint8Array`), and `format` (`EntryFormat`); returns yes/no flag.*
 
 Returns whether `entryFormat(name, bytes)` is the format.
 
@@ -199,9 +355,11 @@ Returns whether `entryFormat(name, bytes)` is the format.
 
 Boxes share spec results only within one class: OS release, CPU architecture and the exact Node version the commands run under (`node`, with or without a leading "v"), which is not the box agent's own.
 
-*Takes `node` (`string`); returns `string`.*
+*Takes `node` (text); returns text.*
 
-Sets the release to `["/etc/os-release", "/usr/lib/os-release"].map((file) => { try { return fs.readFile…`, sets the field to `(key: string) => release.match(new RegExp(`^${key}=["']?([^"'\\n]*)`, "m"))?.[1] ??…`, and delegates to `sha256(["vs-platform-v1", field("ID"), field("VERSION_ID"), process.arch, node.replace(…`.
+- Sets the release to `["/etc/os-release", "/usr/lib/os-release"].map((file) => { try { return fs.readFile…`.
+- Helper **`field(key)`** — Returns release.match(new RegExp(`^${key}=["']?([^"'\\n]*)`, "m"))?.[1] ?? ".
+- Delegates to `sha256(["vs-platform-v1", field("ID"), field("VERSION_ID"), process.arch, node.replace(…`.
 
 *Source: [packs.ts:181–185](../../../../../packages/vibestack/src/remote/packs.ts#L181-L185)*
 
@@ -209,7 +367,7 @@ Sets the release to `["/etc/os-release", "/usr/lib/os-release"].map((file) => { 
 
 What names this box among the boxes of its machine: boat's id for the sandbox, else the host's name.
 
-*Returns `string`.*
+*Returns text.*
 
 Returns whether `process.env.BOAT_ID` or `os.hostname()`.
 
@@ -219,7 +377,7 @@ Returns whether `process.env.BOAT_ID` or `os.hostname()`.
 
 The writer slot a box with this id publishes to.
 
-*Takes `id` (`string`); returns `number`.*
+*Takes `id` (text); returns number.*
 
 Returns `createHash("sha256").update(id).digest().readUInt32BE(0) % SLOTS`.
 
@@ -229,7 +387,7 @@ Returns `createHash("sha256").update(id).digest().readUInt32BE(0) % SLOTS`.
 
 The remote key of one writer slot's index: the packs of one entry format.
 
-*Takes `repoKey` (`string`), `platform` (`string`), `format` (`EntryFormat`), and `slot` (`number`); returns `string`.*
+*Takes `repoKey` (text), `platform` (text), `format` (`EntryFormat`), and `slot` (number); returns text.*
 
 Delegates to `sha256(`vs-spec-slot-v2\0${repoKey}\0${platform}\0${format}\0${slot}`)`.
 
@@ -239,7 +397,7 @@ Delegates to `sha256(`vs-spec-slot-v2\0${repoKey}\0${platform}\0${format}\0${slo
 
 Whether a directory name may lie on the way to a spec cache directory: never node_modules, and nothing hidden but `.spec-cache` itself.
 
-*Takes `part` (`string`); returns `boolean`.*
+*Takes `part` (text); returns yes/no flag.*
 
 Returns whether the part is the spec cache (`SPEC_CACHE`) or the part is not "node_modules" and the part does not start with ".".
 
@@ -249,9 +407,9 @@ Returns whether the part is the spec cache (`SPEC_CACHE`) or the part is not "no
 
 Where "<slug>/<name>" belongs in a pool, or null. A slug is a worktree-relative spec cache directory with "/" as "~": at most 8 parts of letters, digits and "._@+-", one of them ".spec-cache", none of them "node_modules" or another hidden name (".", "..", ".git", ".cache"). Seeding turns a slug back into a directory, so nothing else may name one.
 
-*Takes `item` (`string`); returns `{ slug: string; name: string; } | null`.*
+*Takes `item` (text); returns `{ slug: string; name: string; }` or none.*
 
-Calls `item.split("/")`, returns nothing (`null`) if the slug is missing or the name is missing or the extra is present or the slug's length exceeds the slug bytes (`SLUG_BYTES`) or the name's length exceeds the name bytes (`NAME_BYTES`) or `!ENTRY_FILE.test…`, calls `slug.split("~")`, and returns `parts.length <= SLUG_PARTS && parts.includes(SPEC_CACHE) && parts.every((part) => SLUG_PA…`.
+Splits `item` on "/", returns nothing (`null`) if the slug is missing or the name is missing or the extra is present or the slug's length exceeds the slug bytes (`SLUG_BYTES`) or the name's length exceeds the name bytes (`NAME_BYTES`) or `!ENTRY_FILE.test…`, splits `slug` on "~", and returns `parts.length <= SLUG_PARTS && parts.includes(SPEC_CACHE) && parts.every((part) => SLUG_PA…`.
 
 *Source: [packs.ts:205–210](../../../../../packages/vibestack/src/remote/packs.ts#L205-L210)*
 
@@ -259,12 +417,31 @@ Calls `item.split("/")`, returns nothing (`null`) if the slug is missing or the 
 
 What a box's copy of turbo-cache.json grants: its box token when it has one, never the write token beside it.
 
-*Takes `home` (`string`); returns `BoxCache | null`.*
+*Takes `home` (text); returns `BoxCache` or none.*
+
+```mermaid
+flowchart TD
+    s1(["boxCache"])
+    s2["Set cache"]
+    s1 --> s2
+    s3["Protected scope + error handlers"]
+    s2 --> s3
+    s4{"the cache is not a record or the cache's AP…?"}
+    s3 --> s4
+    s5["Return null"]
+    s4 -- "Yes" --> s5
+    s6{"the cache's box token is a string?"}
+    s4 --> s6
+    s7["Return { apiUrl: cache.apiUrl, token: cache…"]
+    s6 -- "Yes" --> s7
+    s8(["Return typeof cache.writeToken === string …"])
+    s6 --> s8
+```
 
 - Sets the cache to nothing (`undefined`).
 - Tries to updates the cache to `JSON.parse(fs.readFileSync(path.join(home, ".config", "vibe…`; if that fails, returns nothing (`null`).
-- Returns nothing (`null`) if `!isRecord(cache)` or the cache's API URL is not a string.
-- Returns `{ apiUrl: cache.apiUrl, token: cache.boxToken, role: "box" }` when the cache's box token is a string, otherwise returns whether `typeof cache.writeToken` is `"string" ? { apiUrl: cache.apiUrl, token: cache.writeToken, r…`.
+- Returns nothing (`null`) if the cache is not a record or the cache's API URL is not a string.
+- Returns an object containing `apiUrl`, `token`, and `role` when the cache's box token is a string, otherwise returns whether `typeof cache.writeToken` is `"string" ? { apiUrl: cache.apiUrl, token: cache.writeToken, r…`.
 
 *Source: [packs.ts:213–219](../../../../../packages/vibestack/src/remote/packs.ts#L213-L219)*
 
@@ -272,7 +449,7 @@ What a box's copy of turbo-cache.json grants: its box token when it has one, nev
 
 Whether the cache worker turns this token away: true only when /v8/artifacts/status answers 401 or 403, so a worker that cannot be reached refuses nothing.
 
-*Takes `cache` (`Pick<PackRemote, "apiUrl" | "token">`); asynchronously returns `Promise<boolean>`.*
+*Takes `cache` (`Pick<PackRemote, "apiUrl"` or `"token">`); asynchronously returns yes/no flag.*
 
 - Tries the following:
   - Awaits `fetch(endpoint(cache.apiUrl, "/status"), { signal: AbortSignal.timeout(PROBE_MS), heade…`.
@@ -285,17 +462,17 @@ Whether the cache worker turns this token away: true only when /v8/artifacts/sta
 
 ### `isPackRef(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether `isRecord(value)` and the value's sha256 is a string and `SHA256.test(value.sha256)` and `Numbe…`.
+Returns whether the value is a record and the value's sha256 is a string and `SHA256.test(value.sha256)` and `Numbe…`.
 
 *Source: [packs.ts:232–237](../../../../../packages/vibestack/src/remote/packs.ts#L232-L237)*
 
 ### `oldestFirst(refs)`
 
-*Takes `refs` (`readonly R[]`); returns `R[]`.*
+*Takes `refs` (list of `R`); returns list of `R`.*
 
-Delegates to `[...refs].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.sha256 < b.sha256 ? …`.
+Sorts `[...refs]`.
 
 *Source: [packs.ts:239](../../../../../packages/vibestack/src/remote/packs.ts#L239)*
 
@@ -303,11 +480,11 @@ Delegates to `[...refs].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a
 
 A slot's packs, the newest SLOT_REFS of them; [] for a body that is not a slot.
 
-*Takes `body` (`Buffer`); returns `PackRef[]`.*
+*Takes `body` (`Buffer`); returns list of `PackRef`.*
 
 - Tries the following:
-  - Calls `JSON.parse(body.toString("utf8"))`.
-  - Returns whether `isRecord(slot)` and the slot's v is 1 and `Array.isArray(slot.packs) ? oldestFirst(slot.packs.filt…`.
+  - Parses `body.toString("utf8")` as JSON.
+  - Returns whether the slot is a record and the slot's v is 1 and `Array.isArray(slot.packs) ? oldestFirst(slot.packs.filt…`.
   On failure:
     - Returns an empty list.
 
@@ -317,9 +494,9 @@ A slot's packs, the newest SLOT_REFS of them; [] for a body that is not a slot.
 
 Every listed pack once, younger than KEEP_MS, oldest first.
 
-*Takes `lists` (`readonly (readonly PackRef[])[]`) and `now` (`number`); returns `PackRef[]`.*
+*Takes `lists` (list of `(readonly PackRef[])`) and `now` (number); returns list of `PackRef`.*
 
-- Sets the by key to whether `new Map<string, PackRef>()`.
+- Sets the by key to `new Map<string, PackRef>()`.
 - Walks through each reference in `lists.flat()`:
   - If the by key does not contain its sha256 and the now minus `Date.parse(ref.at)` is below the keep milliseconds (`KEEP_MS`), saves its sha256 in the by key.
 - Delegates to `oldestFirst([...byKey.values()])`.
@@ -328,7 +505,7 @@ Every listed pack once, younger than KEEP_MS, oldest first.
 
 ### `each(items, width, work)`
 
-*Takes `items` (`readonly T[]`), `width` (`number`), and `work` (`(item: T) => Promise<void>`).*
+*Takes `items` (list of `T`), `width` (number), and `work` (function returning async completion).*
 
 Sets the next to 0, then runs `Array.from({ length: Math.min(width, items.length) }, async…` concurrently.
 
@@ -336,7 +513,7 @@ Sets the next to 0, then runs `Array.from({ length: Math.min(width, items.length
 
 ### `over(round)`
 
-*Takes `round` (`Round`); returns `boolean`.*
+*Takes `round` (`Round`); returns yes/no flag.*
 
 If the current time is at least the round's deadline, updates `round.halted ??= "stopped at its deadline, the next round goes on"`, then returns whether the round's halted is set.
 
@@ -344,7 +521,7 @@ If the current time is at least the round's deadline, updates `round.halted ??= 
 
 ### `pause(round, ms)`
 
-*Takes `round` (`Round`) and `ms` (`number`); returns `Promise<unknown>`.*
+*Takes `round` (`Round`) and `ms` (number); asynchronously returns any value.*
 
 Delegates to `sleep(Math.max(0, Math.min(ms, round.deadline - Date.now())))`.
 
@@ -354,7 +531,30 @@ Delegates to `sleep(Math.max(0, Math.min(ms, round.deadline - Date.now())))`.
 
 One Turbo v8 request, retried on a 5xx or a network failure and cut off at the round's deadline. Null when it did not happen (every try failed, or the round is halted); status 413 for an answer longer than `limit`.
 
-*Takes `response` (`Response`) and `limit` (`number`); asynchronously returns `Promise<any>`.*
+*Takes `response` (`Response`) and `limit` (number); asynchronously returns any value.*
+
+```mermaid
+flowchart TD
+    s1(["readBoundedBody"])
+    s2["Number(response.headers.get(content-length) ?…"]
+    s1 --> s2
+    s3{"the declared is a valid number exceeding th…?"}
+    s2 --> s3
+    s4["response.body?.cancel()"]
+    s3 -- "Yes" --> s4
+    s5{"the response's body is missing?"}
+    s3 --> s5
+    s6["Buffer.from(await response.arrayBuffer())"]
+    s5 -- "Yes" --> s6
+    s7["response.body.getReader()"]
+    s5 --> s7
+    s8["Set chunks"]
+    s7 --> s8
+    s9["Set total"]
+    s8 --> s9
+    s10["Guaranteed cleanup block"]
+    s9 --> s10
+```
 
 - Parses `response.headers.get("content-length") ?? 0` as a number.
 - When the declared is a valid number exceeding the limit:
@@ -382,7 +582,22 @@ One Turbo v8 request, retried on a 5xx or a network failure and cut off at the r
 
 ### `send(round, method, target, body?, limit?)`
 
-*Takes `round` (`Round`), `method` (`"GET" | "PUT" | "POST"`), `target` (`string`), optional `body` (`Uint8Array | string`), and optional `limit` (`number`); asynchronously returns `Promise<Reply | null>`.*
+*Takes `round` (`Round`), `method` ("GET", "PUT", or "POST"), `target` (text), optional `body` (`Uint8Array` or text), and optional `limit` (number); asynchronously returns `Reply` or none.*
+
+```mermaid
+flowchart TD
+    s1(["send"])
+    s2["Set why"]
+    s1 --> s2
+    s3["For let attempt = 0; attempt TRIES; attempt++"]
+    s2 --> s3
+    s4{"!over(round)?"}
+    s3 --> s4
+    s5["Appends ${method} ${why} to round.failures"]
+    s4 -- "Yes" --> s5
+    s6(["Return null"])
+    s4 --> s6
+```
 
 - Sets the why to "".
 - For let attempt = 0; attempt < TRIES; attempt++:
@@ -409,14 +624,43 @@ One Turbo v8 request, retried on a 5xx or a network failure and cut off at the r
 
 Packs `fresh` from the pool, one pack per format at a time, and PUTs each: an entry no cache.ts would keep is dropped and counted, one that is gone or too large for a pack is dropped. Returns the published refs, the items still to publish and the count refused.
 
-*Takes `round` (`Round`), `pool` (`string`), and `fresh` (`readonly string[]`); asynchronously returns `Promise<{ refs: Published[]; left: string[]; refused: number; }>`.*
+*Takes `round` (`Round`), `pool` (text), and `fresh` (list of text); asynchronously returns `{ refs: Published[]; left: string[]; refused: number; }`.*
+
+```mermaid
+flowchart TD
+    s1(["publish"])
+    s2["Set refs"]
+    s1 --> s2
+    s3["Set left"]
+    s2 --> s3
+    s4["Set open"]
+    s3 --> s4
+    s5["Set refused"]
+    s4 --> s5
+    s6["Set close(format)"]
+    s5 --> s6
+    s7["For each [at, item] in fresh.entries()"]
+    s6 --> s7
+    s8["For each format in ENTRY_FORMATS"]
+    s7 --> s8
+    s9(["Return { refs, left, refused }"])
+    s8 --> s9
+```
 
 - Sets the refs to an empty list.
 - Sets the left to an empty list.
-- Sets the open to whether `new Map<EntryFormat, { entries: PackEntry[]; size: number }>()`.
+- Sets the open to `new Map<EntryFormat, { entries: PackEntry[]; size: number }>()`.
 - Sets the refused to 0.
-- Sets the close to `async (format: EntryFormat) => { const batch = open.get(format); open.delete(format…`.
-- For each `[at, item]` in `fresh.entries()`:
+- Helper **`close(format)`:**
+  - Looks up the format in the open.
+  - Removes the format from the open.
+  - Returns if the batch is missing.
+  - Sets the reference to nothing (`null`) when `over(round)`, otherwise `await store(round, batch.entries)`.
+  - When the reference exists:
+    - Appends `{ ...ref, format }` to the refs.
+  - Otherwise:
+    - Appends `...batch.entries.map(({ name }) => name)` to the left.
+- Walks through each entry (`at` and `item`) in `fresh.entries()`:
   - When `over(round)`:
     - Appends `...fresh.slice(at)` to the left.
     - Exits the loop.
@@ -432,7 +676,7 @@ Packs `fresh` from the pool, one pack per format at a time, and PUTs each: an en
         - Increments the refused.
         - Skips to the next iteration.
       - If `(open.get(format)?.size ?? 0) + size` exceeds the pack bytes (`PACK_BYTES`), awaits `close(format)`.
-      - Sets the batch to `open.get(format) ?? { entries: [], size: MAGIC.length }`.
+      - Sets the batch to `open.get(format)` (falling back to `{ entries: [], size: MAGIC.length }`).
       - Appends `{ name: item, bytes }` to the batch's entries.
       - Updates `batch.size += size`.
       - Saves the format in the open.
@@ -446,12 +690,12 @@ Packs `fresh` from the pool, one pack per format at a time, and PUTs each: an en
 
 PUTs `entries` as one pack under the sha256 of its bytes; null when the store did not take it.
 
-*Takes `round` (`Round`) and `entries` (`readonly PackEntry[]`); asynchronously returns `Promise<PackRef | null>`.*
+*Takes `round` (`Round`) and `entries` (list of `PackEntry`); asynchronously returns `PackRef` or none.*
 
 - Calls `pack(entries)` (The archive format: "vspack1", then per entry a u32 name length, the UTF-8 name, a u32 byte length and the bytes.).
 - Calls `sha256(bytes)`.
 - Awaits `send(round, "PUT", `/${key}`, bytes)`.
-- Returns `{ sha256: key, bytes: bytes.length, entries: entries.length, at: new Date().toISOString()…` if the reply's status is 200.
+- Returns an object containing `sha256`, `bytes`, `entries`, and `at` if the reply's status is 200.
 - If the reply exists, appends ``PUT HTTP ${reply.status}`` to the round's failures.
 - Returns nothing (`null`).
 
@@ -461,16 +705,41 @@ PUTs `entries` as one pack under the sha256 of its bytes; null when the store di
 
 A pack's entries; "gone" when the store has none under that key, "bad" when its bytes are not that key's pack, null when it could not be read now.
 
-*Takes `round` (`Round`) and `ref` (`PackRef`); asynchronously returns `Promise<Fetched | null>`.*
+*Takes `round` (`Round`) and `ref` (`PackRef`); asynchronously returns `Fetched` or none.*
+
+```mermaid
+flowchart TD
+    s1(["fetchPack"])
+    s2["send(round, GET, /${ref.sha256})"]
+    s1 --> s2
+    s3{"the reply is missing?"}
+    s2 --> s3
+    s4["Return null"]
+    s3 -- "Yes" --> s4
+    s5{"the reply's status is 404?"}
+    s3 --> s5
+    s6["Return { kind: gone }"]
+    s5 -- "Yes" --> s6
+    s7{"the reply's status is 413?"}
+    s5 --> s7
+    s8["Return { kind: bad }"]
+    s7 -- "Yes" --> s8
+    s9{"the reply's status is not 200?"}
+    s7 --> s9
+    s10["Appends GET HTTP ${reply.status} to round.f…"]
+    s9 -- "Yes" --> s10
+    s11["Protected scope + error handlers"]
+    s9 --> s11
+```
 
 - Awaits `send(round, "GET", `/${ref.sha256}`)`.
 - Returns nothing (`null`) if the reply is missing.
-- Returns `{ kind: "gone" }` if the reply's status is 404.
-- Returns `{ kind: "bad" }` if the reply's status is 413.
+- Returns a `"gone"` record if the reply's status is 404.
+- Returns a `"bad"` record if the reply's status is 413.
 - When the reply's status is not 200:
   - Appends ``GET HTTP ${reply.status}`` to the round's failures.
   - Returns nothing (`null`).
-- Tries to returns `{ kind: "bad" }` when `sha256(reply.body)` is not the reference's sha256, otherwise returns `{ kind: "entries", entries: unpack(reply.body), bytes: reply.body.length }`; if that fails, returns `{ kind: "bad" }`.
+- Tries to returns a `"bad"` record when `sha256(reply.body)` is not the reference's sha256, otherwise returns a `"entries"` record with `entries` and `bytes`; if that fails, returns a `"bad"` record.
 
 *Source: [packs.ts:394–406](../../../../../packages/vibestack/src/remote/packs.ts#L394-L406)*
 
@@ -478,13 +747,28 @@ A pack's entries; "gone" when the store has none under that key, "bad" when its 
 
 Reads this box's own packs back, two at a time: hands the entries of each the store still has to `take` in `refs` order, and returns the refs that were read or are gone for good.
 
-*Takes `round` (`Round`), `refs` (`readonly R[]`), and `take` (`(entries: readonly PackEntry[]) => void`); asynchronously returns `Promise<R[]>`.*
+*Takes `round` (`Round`), `refs` (list of `R`), and `take` (function returning nothing); asynchronously returns list of `R`.*
+
+```mermaid
+flowchart TD
+    s1(["recall"])
+    s2["new ArrayFetched / null(refs.length).fill(nul…"]
+    s1 --> s2
+    s3["each(refs.map((ref, index) = ({ ref, index })…"]
+    s2 --> s3
+    s4["Set settled"]
+    s3 --> s4
+    s5["For let i = 0; i refs.length; i++"]
+    s4 --> s5
+    s6(["Return settled"])
+    s5 --> s6
+```
 
 - Calls `new Array<Fetched | null>(refs.length).fill(null)`.
 - Awaits `each(refs.map((ref, index) => ({ ref, index })), PACKS_AT_ONCE, async ({ ref, index }) …`.
 - Sets the settled to an empty list.
 - For let i = 0; i < refs.length; i++:
-  - Sets the fetched to the entry for the i in results.
+  - Sets the fetched to the entry for `i` in results.
   - When the fetched exists:
     - Appends `refs[i]!` to the settled.
     - If the fetched is an entries, calls `take(fetched.entries)`.
@@ -496,10 +780,10 @@ Reads this box's own packs back, two at a time: hands the entries of each the st
 
 The oldest MERGE_AT of this box's packs in one small size class, once a class holds that many: merged, the slot lists one pack in their place.
 
-*Takes `published` (`readonly R[]`); returns `R[]`.*
+*Takes `published` (list of `R`); returns list of `R`.*
 
-- For each `[tier, below]` in `MERGE_BELOW.entries()`:
-  - Calls `published.filter((ref) => ref.bytes < below && ref.bytes >= (MERGE_BELOW[tier - 1] ?? 0…`.
+- Walks through each entry (`tier` and `below`) in `MERGE_BELOW.entries()`:
+  - Filters the published to items where its bytes is below the below and its bytes is at least `(MERGE_BELOW[tie…`.
   - If the small's length is at least the merge at (`MERGE_AT`), delegates to `small.slice(0, MERGE_AT)`.
 - Returns an empty list.
 
@@ -507,7 +791,7 @@ The oldest MERGE_AT of this box's packs in one small size class, once a class ho
 
 ### `usedSince(file, since)`
 
-*Takes `file` (`string`) and `since` (`number`); returns `boolean`.*
+*Takes `file` (text) and `since` (number); returns yes/no flag.*
 
 - Tries to returns whether `fs.statSync(file).mtimeMs` is at least the since; if that fails, returns false.
 
@@ -517,7 +801,32 @@ The oldest MERGE_AT of this box's packs in one small size class, once a class ho
 
 Each slot's packs: [] when the slot does not exist or is not a slot, null when it could not be read.
 
-*Takes `round` (`Round`) and `keys` (`readonly string[]`); asynchronously returns `Promise<(PackRef[] | null)[] | null>`.*
+*Takes `round` (`Round`) and `keys` (list of text); asynchronously returns `(PackRef[] | null)[]` or none.*
+
+```mermaid
+flowchart TD
+    s1(["readSlots"])
+    s2["send(round, POST, , JSON.stringify({ hashes: …"]
+    s1 --> s2
+    s3{"the query is missing or the query's status …?"}
+    s2 --> s3
+    s4["Handle branch"]
+    s3 -- "Yes" --> s4
+    s5["Set found"]
+    s3 --> s5
+    s6["Protected scope + error handlers"]
+    s5 --> s6
+    s7{"the found is not a record?"}
+    s6 --> s7
+    s8["Appends POST answered no JSON object to rou…"]
+    s7 -- "Yes" --> s8
+    s9["Maps each item of keys (() = [])"]
+    s7 --> s9
+    s10["each(keys.map((key, slot) = ({ key, slot })).…"]
+    s9 --> s10
+    s11(["Return slots"])
+    s10 --> s11
+```
 
 - Awaits `send(round, "POST", "", JSON.stringify({ hashes: keys }))`.
 - When the query is missing or the query's status is not 200:
@@ -525,10 +834,10 @@ Each slot's packs: [] when the slot does not exist or is not a slot, null when i
   - Returns nothing (`null`).
 - Sets the found to nothing (`undefined`).
 - Tries to updates the found to `JSON.parse(query.body.toString("utf8"))`; if that fails, clears the found.
-- When `!isRecord(found)`:
+- When the found is not a record:
   - Appends "POST answered no JSON object" to the round's failures.
   - Returns nothing (`null`).
-- Calls `keys.map(() => [])`.
+- Transforms each item of the keys.
 - Awaits `each(keys.map((key, slot) => ({ key, slot })).filter(({ key }) => isRecord(found[key]))…`.
 - Returns the slots.
 
@@ -538,7 +847,18 @@ Each slot's packs: [] when the slot does not exist or is not a slot, null when i
 
 Writes this box's slot as the newest SLOT_REFS of what it holds and `mine`, without `retired`, until a read after the write shows exactly that: a box writing the same slot in the same moment replaces it, and each then writes the union again after a random wait.
 
-*Takes `round` (`Round`), `key` (`string`), `listed` (`readonly PackRef[]`), `mine` (`readonly PackRef[]`), `retired` (`ReadonlySet<string>`), and `now` (`number`).*
+*Takes `round` (`Round`), `key` (text), `listed` (list of `PackRef`), `mine` (list of `PackRef`), `retired` (set of text), and `now` (number).*
+
+```mermaid
+flowchart TD
+    s1(["list"])
+    s2["Set held"]
+    s1 --> s2
+    s3["For let write = 0; write SLOT_WRITES; write++"]
+    s2 --> s3
+    s4["Appends another box kept replacing this box's…"]
+    s3 --> s4
+```
 
 - Sets the held to the listed.
 - For let write = 0; write < SLOT_WRITES; write++:
@@ -562,14 +882,31 @@ Writes this box's slot as the newest SLOT_REFS of what it holds and `mine`, with
 
 Links `bytes` into <pool>/<slug>/<name> through a scratch file; false when that name is already there.
 
-*Takes `pool` (`string`), `scratch` (`string`), `slug` (`string`), `name` (`string`), and `bytes` (`Uint8Array`); returns `boolean`.*
+*Takes `pool` (text), `scratch` (text), `slug` (text), `name` (text), and `bytes` (`Uint8Array`); returns yes/no flag.*
 
-- Calls `path.join(pool, slug, name)`.
+```mermaid
+flowchart TD
+    s1(["place"])
+    s2["Builds path from pool / slug / name"]
+    s1 --> s2
+    s3{"fs.existsSync(target)?"}
+    s2 --> s3
+    s4["Return false"]
+    s3 -- "Yes" --> s4
+    s5["Builds path from scratch / name"]
+    s3 --> s5
+    s6["Writes file staged"]
+    s5 --> s6
+    s7["Protected scope + error handlers"]
+    s6 --> s7
+```
+
+- Builds a temporary path alongside the destination.
 - Returns false if `fs.existsSync(target)`.
-- Calls `path.join(scratch, name)`.
-- Calls `fs.writeFileSync(staged, bytes)`.
+- Builds a temporary path alongside the destination.
+- Writes file `staged`.
 - Tries the following:
-  - Calls `fs.mkdirSync(path.dirname(target), { recursive: true })`.
+  - Creates directory `path.dirname(target)`.
   - Calls `fs.linkSync(staged, target)`.
   - Returns true.
   If `error (error)` occurs:
@@ -581,7 +918,7 @@ Links `bytes` into <pool>/<slug>/<name> through a scratch file; false when that 
 
 ### `mb(bytes)`
 
-*Takes `bytes` (`number`); returns `string`.*
+*Takes `bytes` (number); returns text.*
 
 Delegates to `(bytes / 1e6).toFixed(1)`.
 
@@ -591,9 +928,15 @@ Delegates to `(bytes / 1e6).toFixed(1)`.
 
 What rounds with the shared store did, as the parts of one line; [] when they did nothing worth a line.
 
-*Takes `did` (`Pick<Exchanged, "pulled" | "pulledBytes" | "landed" | "push…`); returns `string[]`.*
+*Takes `did` (`Pick<Exchanged, "pulled" | "pulledBytes" | "landed" | "push…`); returns list of text.*
 
-Delegates to `[ did.pulled > 0 ? `pulled ${did.pulled} pack(s) (${mb(did.pulledBytes)} MB, ${did.land…`.
+Filters `[
+    did.pulled > 0 ? `pulled ${did.pulled} pack(s) (${mb(did.pulledBytes)} MB, ${did.landed} new results)` : "",
+    did.pushed > 0 ? `pushed ${did.pushed} pack(s) (${mb(did.pushedBytes)} MB)` : "",
+    did.merged > 0 ? `merged ${did.merged} small packs into one` : "",
+    did.rejected > 0 ? `${did.rejected} rejected` : "",
+    did.trouble ?? "",
+  ]` (Boolean).
 
 *Source: [packs.ts:499–507](../../../../../packages/vibestack/src/remote/packs.ts#L499-L507)*
 
@@ -601,20 +944,22 @@ Delegates to `[ did.pulled > 0 ? `pulled ${did.pulled} pack(s) (${mb(did.pulledB
 
 One round with the shared store for one repository. Both modes: import the packs this box lacks, of the formats its worktrees read (every format while none is known), into `pool`; an entry for a slug that reads another format is left out. Mode "rw", after that: republish the entries still in use of this box's packs that aged out, publish `fresh` as packs per format without the entries the imported packs already hold, merge this box's small packs once there are eight of a size, and list the result in this box's slot of each format. Mode "r" publishes nothing and returns no `fresh`. A ledger of another box hands over what it settled and nothing it published. Never throws and prints nothing: a refused entry or pack counts as rejected, a failed request leaves its work for the next round, and what went wrong is `trouble`. Past `deadline` (epoch ms) no request starts and those in flight are cut off, so a caller waiting on an exit is held no longer.
 
-*Takes `remote` (`PackRemote`), `repo` (`{ readonly key: string; readonly platformClass: string; rea…`), `ledger` (`Ledger`), and optional `deadline` (`number`); asynchronously returns `Promise<Exchanged>`.*
+*Takes `remote` (`PackRemote`), `repo` (`{ readonly key: string; readonly platformClass: string; rea…`), `ledger` (`Ledger`), and optional `deadline` (number); asynchronously returns `Exchanged`.*
 
 - Calls `boxId()` (What names this box among the boxes of its machine: boat's id for the sandbox, else the host's name.).
 - Calls `slotOf(box)` (The writer slot a box with this id publishes to.).
-- Sets the round to `{ remote, deadline: deadline ?? Infinity, failures: [], halted: null }`.
+- Sets the round to an object containing `remote`, `failures`, and `halted`.
 - Calls `Date.now()`.
-- Sets the aged to `(ref: PackRef) => now - Date.parse(ref.at) >= KEEP_MS`.
+- Helper **`aged(ref)`** — Returns whether the now minus `Date.parse(ref.at)` is at least the keep milliseconds (`KEEP_MS`).
 - Calls `Object.fromEntries(Object.entries(ledger.imported).filter(([, at]) => now - Date.parse(…`.
-- Sets the settle to `(refs: readonly PackRef[]) => { for (const ref of refs) imported[ref.sha256] = new …`.
-- Sets the settled since to `(ref: PackRef) => Date.parse(imported[ref.sha256] ?? "") >= Date.parse(ref.at)`.
+- Helper **`settle(refs)`:**
+  - Walks through each reference in the refs:
+    - Updates `imported[ref.sha256] = new Date().toISOString()`.
+- Helper **`settledSince(ref)`** — Returns whether `Date.parse(imported[ref.sha256] ?? "")` is at least `Date.parse(ref.at)`.
 - If the ledger's box is not the box, calls `settle(ledger.published)`.
-- Calls `oldestFirst(ledger.published.filter((ref) => !settledSince(ref))).filter((ref) => remot…`.
+- Filters `oldestFirst(ledger.published.filter((ref) => !settledSince(ref)))` to items where the remote's mode is "rw" or `!aged(ref)`.
 - Sets the fresh to `[...new Set(ledger.fresh)]` when the remote's mode is "rw", otherwise an empty list.
-- Sets the retired to whether `new Set<string>()`.
+- Sets the retired to `new Set<string>()`.
 - Sets the pushed to 0.
 - Sets the pushed bytes to 0.
 - Sets the pulled to 0.
@@ -623,27 +968,29 @@ One round with the shared store for one repository. Both modes: import the packs
 - Sets the rejected to 0.
 - Sets the merged to 0.
 - Sets the scratch to nothing (`null`).
-- Sets the result to `(): Exchanged => ({ ledger: { box, imported, published, fresh, reads: ledger.reads …`.
+- Helper **`result()`** — Returns an object containing `ledger`, `box`, `published`, `reads`, and `pulled`.
 - If the now is at least the round's deadline, delegates to `result()`.
 - Tries the following:
   - Calls `ENTRY_FORMATS.flatMap((format) => Array.from({ length: SLOTS }, (_, slot) => ({ format,…`.
   - Awaits `readSlots(round, keys.map(({ key }) => key))` (Each slot's packs: [] when the slot does not exist or is not a slot, null when it could not be read.).
   - When the slots exists:
-    - Sets the listed in to `(format: EntryFormat) => keys.flatMap((key, at) => (key.format === format ? [slots[…`.
+    - Helper **`listedIn(format)`** — Delegates to `keys.flatMap((key, at) => (key.format === format ? [slots[at]!] : []))`.
     - Sets the written to `new Set(Object.values(ledger.reads))`.
     - Sets the reading to `ENTRY_FORMATS.filter((format) => written.has(format))` when the written's size exceeds 0, otherwise `ENTRY_FO…`.
     - Sets the mine to `new Set(published.map((ref) => ref.sha256))`.
-    - Calls `reading .flatMap((format) => union(listedIn(format).filter((slot) => slot !== null), no…`.
-    - Sets the elsewhere to whether `new Set<string>()`.
+    - Sorts `reading
+        .flatMap((format) => union(listedIn(format).filter((slot) => slot !== null), now).map((ref) => ({ ref, format })))
+        .filter(({ ref }) => !mine.has(ref.sha256) && !(ref.sha256 in imported))`.
+    - Sets the elsewhere to `new Set<string>()`.
     - When the wanted is non-empty and `!over(round)`:
-      - Calls `fs.mkdirSync(repo.pool, { recursive: true })`.
+      - Creates directory `repo.pool`.
       - Sets the incoming to `scratch = fs.mkdtempSync(path.join(repo.pool, INCOMING))`.
       - Awaits `each(wanted, PACKS_AT_ONCE, async ({ ref, format }) => { const fetched = await fetchPac…`.
     - When the remote's mode is "rw":
       - Updates the fresh to `fresh.filter((item) => !elsewhere.has(item))`.
-      - Calls `published.filter(aged)`.
+      - Filters the published to items `aged`.
       - When the old is non-empty and `!over(round)`:
-        - Sets the hot to whether `new Set<string>()`.
+        - Sets the hot to `new Set<string>()`.
         - Awaits `recall(round, old, (entries) => { for (const { name } of entries) if (poolPath(name) !=…` (Reads this box's own packs back, two at a time: hands the entries of each the store still has to `take` in `refs` order, and returns the refs that were read or are gone for good.).
         - Updates the fresh to `[...new Set([...fresh, ...hot])]`.
         - Calls `settle(settled)`.
@@ -660,11 +1007,11 @@ One round with the shared store for one repository. Both modes: import the packs
       - Walks through each format in the entry formats (`ENTRY_FORMATS`):
         - Calls `mergeable(published.filter((ref) => ref.format === format && !aged(ref)))` (The oldest MERGE_AT of this box's packs in one small size class, once a class holds that many: merged, the slot lists one pack in their place.).
         - When the small is non-empty and `!over(round)`:
-          - Sets the by name to whether `new Map<string, PackEntry>()`.
+          - Sets the by name to `new Map<string, PackEntry>()`.
           - Awaits `recall(round, small, (entries) => { for (const entry of entries) byName.set(entry.name,…` (Reads this box's own packs back, two at a time: hands the entries of each the store still has to `take` in `refs` order, and returns the refs that were read or are gone for good.).
           - Sets the whole to whether the settled's length is the small's length and the by name's size exceeds `0 ? await store(round, [...byName.…`.
           - When the whole exists or the settled's length is the small's length and the by name's size is 0:
-            - Calls `small.filter((ref) => ref.sha256 !== whole?.sha256)`.
+            - Filters the small to items where its sha256 is not the whole's sha256.
             - Calls `settle(gone)`.
             - Walks through each reference in the gone:
               - Adds its sha256 to the retired.

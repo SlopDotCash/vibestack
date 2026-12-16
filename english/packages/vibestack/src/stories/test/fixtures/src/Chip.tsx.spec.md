@@ -6,7 +6,7 @@
 
 ### `Chip(text, on?)`
 
-*Accepts props `text` (`string | number`) and optional `on` (`boolean`).*
+*Accepts props `text` (text or number) and optional `on` (yes/no flag).*
 
 Renders a layout.
 

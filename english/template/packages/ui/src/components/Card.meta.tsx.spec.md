@@ -6,8 +6,9 @@
 
 ### `meta`
 
-*Returns `ComponentMeta<any>`.*
-
-Sets the metadata to whether `{ args: { children: ( <> <CardTitle>Order 1042</CardTitle> <Progress value={2} max=…`.
+| Key | Value |
+| :--- | :--- |
+| `args` | { children: ( <> <CardTitle>Order 1042</CardTitle> <Progress value=… |
+| `examples` | { AsChild: { asChild: true, children: <a href="#order-1042"><CardTi… |
 
 *Source: [Card.meta.tsx:6–20](../../../../../../template/packages/ui/src/components/Card.meta.tsx#L6-L20)*

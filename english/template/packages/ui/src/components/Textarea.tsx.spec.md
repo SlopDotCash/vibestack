@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/Textarea.tsx](../../../../../../template/packages/ui/src/components/Textarea.tsx) · TypeScript · rev `920b14865bea`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`TextareaProps`** *(type)* — Omit<ComponentProps<"textarea">, "children"> & { /** Marks the value as refused, visibly and through `aria-invalid`. */ invalid?: boolean; } · [Textarea.tsx:4–7](../../../../../../template/packages/ui/src/components/Textarea.tsx#L4-L7)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TextareaProps`** | type | `Omit<ComponentProps<"textarea">, "children"> & { /** Marks the value as refused, visibly and through `aria-invalid`. */ invalid?: boolean; }` | [Textarea.tsx:4–7](../../../../../../template/packages/ui/src/components/Textarea.tsx#L4-L7) |
 
 ## Behavior
 

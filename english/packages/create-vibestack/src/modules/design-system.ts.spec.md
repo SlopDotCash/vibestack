@@ -6,7 +6,7 @@
 
 ### `stripDesignSystemFromPackageJson(pkgPath)`
 
-*Takes `pkgPath` (`string`).*
+*Takes `pkgPath` (text).*
 
 Calls `stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"])`.
 
@@ -14,7 +14,32 @@ Calls `stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"])`.
 
 ### `applyDesignSystemModule(targetDir, plan)`
 
-*Takes `targetDir` (`string`) and `plan` (`ScaffoldPlan`).*
+*Takes `targetDir` (text) and `plan` (`ScaffoldPlan`).*
+
+```mermaid
+flowchart TD
+    s1(["applyDesignSystemModule"])
+    s2{"plan.withoutModules.includes(design-system)?"}
+    s1 --> s2
+    s3["fs.rmSync(path.join(targetDir, packages, de…"]
+    s2 -- "Yes" --> s3
+    s4{"!plan.modules.includes(design-system) or pl…?"}
+    s2 --> s4
+    s5["Return void"]
+    s4 -- "Yes" --> s5
+    s6["Builds path from targetDir / packages / desig…"]
+    s4 --> s6
+    s7{"!fs.existsSync(dsDir)?"}
+    s6 --> s7
+    s8["Creates directory dsDir"]
+    s7 -- "Yes" --> s8
+    s9["Builds path from targetDir / pnpm-workspace.y…"]
+    s7 --> s9
+    s10{"fs.existsSync(wsPath)?"}
+    s9 --> s10
+    s11["Reads file wsPath"]
+    s10 -- "Yes" --> s11
+```
 
 - When `plan.withoutModules.includes("design-system")`:
   - Calls `fs.rmSync(path.join(targetDir, "packages", "design-system"), { recursive: true, force: …`.
@@ -27,14 +52,14 @@ Calls `stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"])`.
   - Calls `updateTextFile( path.join(targetDir, "eslint.config.js"), (content) => content.replace(…`.
   - Returns.
 - Returns if `!plan.modules.includes("design-system")` or `plan.usesDefaultOmakase`.
-- Calls `path.join(targetDir, "packages", "design-system")`.
+- Builds a temporary path alongside the destination.
 - When `!fs.existsSync(dsDir)`:
-  - Calls `fs.mkdirSync(dsDir, { recursive: true })`.
-  - Calls `fs.writeFileSync( path.join(dsDir, "package.json"), json({ name: `${workspacePackagePre…`.
-  - Calls `fs.writeFileSync( path.join(dsDir, "tokens.json"), json({ color: { surface: { $type: "c…`.
-- Calls `path.join(targetDir, "pnpm-workspace.yaml")`.
+  - Creates directory `dsDir`.
+  - Writes file `path.join(dsDir, "package.json")`.
+  - Writes file `path.join(dsDir, "tokens.json")`.
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(wsPath)`:
-  - Calls `fs.readFileSync(wsPath, "utf8")`.
-  - If `!current.includes("packages/*")`, calls `fs.writeFileSync(wsPath, `${current.trimEnd()}\n - packages/*\n`)`.
+  - Reads file `wsPath`.
+  - If `!current.includes("packages/*")`, writes file `wsPath`.
 
 *Source: [design-system.ts:31–96](../../../../../packages/create-vibestack/src/modules/design-system.ts#L31-L96)*

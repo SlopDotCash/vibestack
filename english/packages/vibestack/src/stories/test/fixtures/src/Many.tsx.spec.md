@@ -6,7 +6,7 @@
 
 ### `Many(shade, hue?, dense?)`
 
-*Accepts props `shade` (`Shade`), optional `hue` (`Hue`), and optional `dense` (`boolean`).*
+*Accepts props `shade` (`Shade`), optional `hue` (`Hue`), and optional `dense` (yes/no flag).*
 
 Renders a layout.
 

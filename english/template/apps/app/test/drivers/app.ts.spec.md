@@ -2,9 +2,29 @@
 
 *Source: [template/apps/app/test/drivers/app.ts](../../../../../../template/apps/app/test/drivers/app.ts) · TypeScript · rev `6dfe8a210b31`*
 
-## Types & Contracts
+## Overview
 
-- **`Said`** *(service)* — extends Context.Service<Said, Ref.Ref<Greeted["out"]>>()("Said") · [app.ts:11](../../../../../../template/apps/app/test/drivers/app.ts#L11)
+```mermaid
+flowchart LR
+    saidLayer["saidLayer"]
+    Said[("Said")]
+    refused["refused"]
+    receive["receive"]
+    driver["driver"]
+    saidLayer --> Said
+    refused --> Said
+    receive --> Said
+    receive --> refused
+    driver --> Said
+```
+
+## Data Shapes & Contracts
+
+### Services
+
+| Service | Purpose / Operations | Source |
+| :--- | :--- | :--- |
+| **`Said`** | extends Context.Service<Said, Ref.Ref<Greeted["out"]>>()("Said") | [app.ts:11](../../../../../../template/apps/app/test/drivers/app.ts#L11) |
 
 ## Behavior
 
@@ -28,7 +48,7 @@ Runs `Said.use((said) => Ref.set(said, []))` through `Effect.as("refused" as con
 
 What the shell did with `input` from `by`: a refusal by the rules or the decoder is "refused", any other failure stays one.
 
-*Takes `_key` (`string`), `input`, and optional `by`.*
+*Takes `_key` (text), `input`, and optional `by`.*
 
 Runs `(by === "Linked" ? linked : typed)(input)` through `Effect.flatMap(({ out }) => Said.use((said) => Ref.set(said, ou… → Effect.catchTags({ Rejected: refused, NotAnEvent: refused })`.
 
@@ -54,8 +74,9 @@ Calls `effectDriver<Event, Greeter | null, Machine | KeyValueStore.KeyValueStore
 
 One greeter, so one key; the initial greeter is the empty store.
 
-*Returns `Options<any>`.*
-
-Sets the options to `{ keys: ["greeter"], view: (g) => g.count === 0 ? null : g }`.
+| Key | Value |
+| :--- | :--- |
+| `keys` | ["greeter"] |
+| `view` | (g) => g.count === 0 ? null : g |
 
 *Source: [app.ts:31](../../../../../../template/apps/app/test/drivers/app.ts#L31)*

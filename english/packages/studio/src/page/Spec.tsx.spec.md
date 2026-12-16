@@ -2,9 +2,45 @@
 
 *Source: [packages/studio/src/page/Spec.tsx](../../../../../packages/studio/src/page/Spec.tsx) · TypeScript · rev `6649fa6876f2`*
 
-## Types & Contracts
+## Overview
 
-- **`Drop`** *(type)* — "before" | "after" | "into" | null · [Spec.tsx:19](../../../../../packages/studio/src/page/Spec.tsx#L19)
+```mermaid
+flowchart LR
+    Failure["Failure"]
+    Status["Status"]
+    StoryEditor["StoryEditor"]
+    TextBox["TextBox"]
+    DoneButton["DoneButton"]
+    RuleEditor["RuleEditor"]
+    RuleGlyph["RuleGlyph"]
+    ComponentPeek["ComponentPeek"]
+    Conflict["Conflict"]
+    keys["keys"]
+    HeadEditor["HeadEditor"]
+    Spec["Spec"]
+    Failure --> Status
+    StoryEditor --> TextBox
+    StoryEditor --> Status
+    StoryEditor --> DoneButton
+    RuleEditor --> RuleGlyph
+    RuleEditor --> TextBox
+    RuleEditor --> DoneButton
+    ComponentPeek --> RuleGlyph
+    Conflict --> keys
+    HeadEditor --> TextBox
+    HeadEditor --> DoneButton
+    Spec --> Failure
+    Spec --> Conflict
+    Spec --> HeadEditor
+```
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Drop`** | type | "before", "after", or "into" | [Spec.tsx:19](../../../../../packages/studio/src/page/Spec.tsx#L19) |
 
 ## Behavior
 
@@ -12,21 +48,31 @@
 
 Drag a story or rule, and drop one before or after it, or a rule into a story.
 
-*Takes `uid` (`string`), `kind` (`"story" | "rule"`), and `accepts` (`(kind: string) => boolean`); returns `{ drop: any; lifted: any; props: { draggable: boolean; onDragStart: (e: DragEvent) => void; onDragEnd: () => void; onDragOver: (e: DragEvent) => void; onDragLeave: () => any; onDr…`.*
+*Takes `uid` (text), `kind` ("story" or "rule"), and `accepts` (function returning yes/no flag); returns `{ drop: any; lifted: any; props: { draggable: boolean; onDragStart: (e: DragEvent) => void; onDragEnd: () => void; onDragOver: (e: DragEvent) => void; onDragLeave: () => any; onDr…`.*
 
 - Tracks UI state `drop` (initially `null`).
 - Tracks UI state `lifted` (initially `false`).
-- Calls `useRef(0)`.
-- Calls `useEffect(() => () => { if (liftRafRef.current) cancelAnimationFrame(liftRafRef.current…`.
-- Returns `{ drop, lifted, props: { draggable: true, onDragStart: (e: DragEvent) => { e.stopPropagat…`.
+- Keeps a mutable reference `liftRafRef` across renders (starting at `0`).
+- Within a managed resource scope (on mount/change of []):
+- Returns an object containing `drop`, `props`, `draggable`, and `onDragStart`.
 
 *Source: [Spec.tsx:22–62](../../../../../packages/studio/src/page/Spec.tsx#L22-L62)*
 
+### `DROP`
+
+| Key | Value |
+| :--- | :--- |
+| `before` | "border-t-2 border-t-primary" |
+| `after` | "border-b-2 border-b-primary" |
+| `into` | "outline-2 outline-dashed outline-primary" |
+
+*Source: [Spec.tsx:63](../../../../../packages/studio/src/page/Spec.tsx#L63)*
+
 ### `RuleGlyph(role)`
 
-*Accepts props `role` (`RuleRole | undefined`).*
+*Accepts props `role` (optional `RuleRole`).*
 
-Sets the g to `ROLE_GLYPH_META[role ?? "domain"]`, then renders a `Tooltip` component.
+Sets `g` to `ROLE_GLYPH_META[role ?? "domain"]`, then renders a `Tooltip` component.
 
 *Source: [Spec.tsx:65–72](../../../../../packages/studio/src/page/Spec.tsx#L65-L72)*
 
@@ -34,7 +80,7 @@ Sets the g to `ROLE_GLYPH_META[role ?? "domain"]`, then renders a `Tooltip` comp
 
 The keys on a focused story or rule, beside opening it: move up or down with Alt, delete with Ctrl or ⌘.
 
-*Takes `e` (`KeyboardEvent`) and `id` (`string`).*
+*Takes `e` (`KeyboardEvent`) and `id` (text).*
 
 - When `e.altKey` and the e's key is "ArrowUp":
   - Calls `e.preventDefault()`.
@@ -54,9 +100,9 @@ The keys on a focused story or rule, beside opening it: move up or down with Alt
 
 "Move to…": every story of every spec for a rule, every other spec for a story. Keyboard users' drag and drop.
 
-*Accepts props `id` (`string`) and `kind` (`"story" | "rule"`).*
+*Accepts props `id` (text) and `kind` ("story" or "rule").*
 
-Calls `useStudioSelector(structureVersion)`, sets the home to `find(id)?.spec.file`, calls `S.specs.filter((s) => !s.deleted)`, and renders a "Move to" layout, iterating over `spec.outline.stories`.
+Calls `useStudioSelector(structureVersion)`, sets the home to `find(id)?.spec.file`, filters the s' specs to items where its deleted is missing, and renders a "Move to" layout, iterating over `spec.outline.stories`.
 
 *Source: [Spec.tsx:82–96](../../../../../packages/studio/src/page/Spec.tsx#L82-L96)*
 
@@ -64,7 +110,7 @@ Calls `useStudioSelector(structureVersion)`, sets the home to `find(id)?.spec.fi
 
 A text box that grows with what it holds; in code, Tab indents.
 
-*Accepts props `value` (`string`), `onChange` (`(v: string) => void`), optional `code` (`boolean`), optional `placeholder` (`string`), `label` (`string`), and optional `className` (`string`).*
+*Accepts props `value` (text), `onChange` (function returning nothing), optional `code` (yes/no flag), optional `placeholder` (text), `label` (text), and optional `className` (text).*
 
 Renders a `Textarea` component.
 
@@ -72,7 +118,7 @@ Renders a `Textarea` component.
 
 ### `Status(mark, children)`
 
-*Accepts props `mark` (`"review" | "bad"`) and `children` (`ReactNode`).*
+*Accepts props `mark` ("review" or "bad") and `children` (`ReactNode`).*
 
 Renders a layout.
 
@@ -92,7 +138,7 @@ Renders a layout, composed of `Status`, `Code`.
 
 The mark a story or rule carries: failing a check, waiting for review, or unpublished.
 
-*Takes `changed` (`boolean`), `fails` (`Result[] | undefined`), and `review` (`string | undefined`); returns `[Mark, string]`.*
+*Takes `changed` (yes/no flag), `fails` (optional list of `Result`), and `review` (optional text); returns `[Mark, string]`.*
 
 Returns `fails?.length ? ["bad", fails.map((r) => `${r.stage}: ${r.summary}`).join("\n")] : review…`.
 
@@ -102,7 +148,7 @@ Returns `fails?.length ? ["bad", fails.map((r) => `${r.stage}: ${r.summary}`).jo
 
 Quiet inline Model & UI Summary Strip beneath the spec title and intro.
 
-*Accepts props `spec` (`Working`), `graph` (`SpecModelGraph | undefined`), and `failingCount` (`number`).*
+*Accepts props `spec` (`Working`), `graph` (optional `SpecModelGraph`), and `failingCount` (number).*
 
 - Returns nothing (`null`) if the graph is missing.
 - Sets the has content to whether the graph's nodes is non-empty or the graph's roles is non-empty or the graph's components is non-empty or `…`.
@@ -118,7 +164,42 @@ Quiet inline Model & UI Summary Strip beneath the spec title and intro.
 
 Quiet Story Trace Strip summarizing state path, transitions, rule counts, tests, and review/proof status.
 
-*Accepts props `spec` (`Working`), `meta` (`StoryMeta | undefined`), and `review` (`string | undefined`).*
+*Accepts props `spec` (`Working`), `meta` (optional `StoryMeta`), and `review` (optional text).*
+
+```mermaid
+flowchart TD
+    s1(["StoryTraceStrip"])
+    s2{"the metadata is missing?"}
+    s1 --> s2
+    s3["Return null"]
+    s2 -- "Yes" --> s3
+    s4["Set parts"]
+    s2 --> s4
+    s5{"meta.counts.invariants?"}
+    s4 --> s5
+    s6["Appends ${meta.counts.invariants} invariant…"]
+    s5 -- "Yes" --> s6
+    s7{"meta.counts.goals?"}
+    s5 --> s7
+    s8["Appends ${meta.counts.goals} goal${meta.cou…"]
+    s7 -- "Yes" --> s8
+    s9{"meta.counts.steps?"}
+    s7 --> s9
+    s10["Appends ${meta.counts.steps} step${meta.cou…"]
+    s9 -- "Yes" --> s10
+    s11{"meta.counts.liveness?"}
+    s9 --> s11
+    s12["Appends ${meta.counts.liveness} liveness to…"]
+    s11 -- "Yes" --> s12
+    s13["Set has data"]
+    s11 --> s13
+    s14{"the has data is missing?"}
+    s13 --> s14
+    s15["Return null"]
+    s14 -- "Yes" --> s15
+    s16["renders a layout, iterating over meta.transit…"]
+    s14 --> s16
+```
 
 - Returns nothing (`null`) if the metadata is missing.
 - Sets the parts to an empty list.
@@ -134,7 +215,7 @@ Quiet Story Trace Strip summarizing state path, transitions, rule counts, tests,
 
 ### `DoneButton(id)`
 
-*Accepts props `id` (`string`).*
+*Accepts props `id` (text).*
 
 Renders a `Tooltip` component, composed of `Button`, `Icon`.
 
@@ -154,7 +235,7 @@ Renders a `Tooltip` component, composed of `Button`, `Icon`.
 
 True in-place story editor (replaces the story heading and narrative without duplicating a header row).
 
-*Accepts props `id` (`string`), `story` (`Story`), and `review` (`string | undefined`).*
+*Accepts props `id` (text), `story` (`Story`), and `review` (optional text).*
 
 Tracks UI state `draftBody` (initially `() => stripQuote(story.body)`), sets the use quote to whether the story's title starts with "Story:" or `story.body.trim().startsWith("` exceeds `")`, and renders a "Story: As a … I want …" layout, composed of `Input`, `DoneButton`, `TextBox`, `Status`.
 
@@ -176,9 +257,15 @@ Calls `memo(function RuleItem({ spec, was: _was, story, rule, r, byKey, ruleMeta
 
 True in-place rule editor inside a single primary-accented card, with integrated Quint micro-toolbar.
 
-*Accepts props `id` (`string`), `rule` (`Rule`), and `role` (`RuleRole | undefined`).*
+*Accepts props `id` (text), `rule` (`Rule`), and `role` (optional `RuleRole`).*
 
-Calls `useMemo<EditableItem[]>(() => { const parsed = itemsOf(rule.body); return parsed.length…`, sets the items to `S.items.get(id) ?? fallback`, sets the set to `(next: EditableItem[]) => { S.items.set(id, next); editRule(id, rule.title, next); …`, and renders a "One checkable sentence" layout, composed of `RuleGlyph`, `Input`, `DoneButton`, `IconButton`, `TextBox`, `Button`, iterating over `items`.
+- Helper **`fallback (memoized on [rule.body])`** — Calls `itemsOf(rule.body)`, then returns `parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text)) : [makeEdit…`.
+- Sets the items to `S.items.get(id)` (falling back to the fallback).
+- Helper **`set(next)`:**
+  - Saves the ID in the s' items.
+  - Calls `editRule(id, rule.title, next)`.
+  - Calls `redraw()`.
+- Renders a "One checkable sentence" layout, composed of `RuleGlyph`, `Input`, `DoneButton`, `IconButton`, `TextBox`, `Button`, iterating over `items`.
 
 *Source: [Spec.tsx:432–478](../../../../../packages/studio/src/page/Spec.tsx#L432-L478)*
 
@@ -186,7 +273,7 @@ Calls `useMemo<EditableItem[]>(() => { const parsed = itemsOf(rule.body); return
 
 On-demand right Component Peek Drawer showing live story states, wired guards, and linked rules.
 
-*Accepts props `component` (`Component`), `spec` (`Working`), and `graph` (`SpecModelGraph | undefined`).*
+*Accepts props `component` (`Component`), `spec` (`Working`), and `graph` (optional `SpecModelGraph`).*
 
 Sets the wired rules to `graph ? Object.values(graph.rules).filter((rm) => rm.components.some((c) => c.name …`, then renders a "Component peek" layout, composed of `IconButton`, `InlineMarkdown`, `RuleGlyph`, iterating over `component.stories.slice(0, 6)`, `component.uses`, and `wiredRules`.
 
@@ -199,9 +286,9 @@ A spec changed on disk while this page edits it: what changed there, so that kee
 *Accepts props `spec` (`Working`).*
 
 - Finds the entry in `S.snap!.specs` whose file matches the spec's file.
-- Sets the titles to `(o: Outline) => new Map(nodesOfOutline(spec.file, o).map((n) => [n.key, (n.rule ?? …`.
+- Helper **`titles(o)`** — Returns `new Map(nodesOfOutline(spec.file, o).map((n) => [n.key, (n.rule ?? n.story).body]))`.
 - Calls `titles(spec.was)`.
-- Sets the now to `titles(fresh.outline)` when the fresh exists, otherwise whether `new Map<string, string>()`.
+- Sets the now to `titles(fresh.outline)` when the fresh exists, otherwise `new Map<string, string>()`.
 - Calls `[...now].filter(([k, v]) => was.get(k) !== v).map(([k]) => k).concat([...was.keys()].fi…`.
 - Renders a `Alert` component, composed of `Button`.
 
@@ -209,9 +296,9 @@ A spec changed on disk while this page edits it: what changed there, so that kee
 
 ### `HeadEditor(headId, spec)`
 
-*Accepts props `headId` (`string`) and `spec` (`Working`).*
+*Accepts props `headId` (text) and `spec` (`Working`).*
 
-Sets the o to the spec's outline, tracks UI state `draftBody` (initially `() => o.body.trim()`), and renders a "Title" layout, composed of `Input`, `DoneButton`, `TextBox`.
+Sets `o` to the spec's outline, tracks UI state `draftBody` (initially `() => o.body.trim()`), and renders a "Title" layout, composed of `Input`, `DoneButton`, `TextBox`.
 
 *Source: [Spec.tsx:567–582](../../../../../packages/studio/src/page/Spec.tsx#L567-L582)*
 
@@ -220,14 +307,14 @@ Sets the o to the spec's outline, tracks UI state `draftBody` (initially `() => 
 *Accepts props `spec` (`Working`).*
 
 - Calls `failures()`.
-- Sets the o to the spec's outline.
+- Sets `o` to the spec's outline.
 - Calls `ui(spec.file, "head")`.
-- Calls `bySpec.get(spec.file)?.filter((r) => !r.rules?.length)`.
-- Sets the all spec fails to `bySpec.get(spec.file)?.length ?? 0`.
+- Filters `bySpec.get(spec.file)` to items where `!r.rules?.length`.
+- Sets the all spec fails to `bySpec.get(spec.file)?.length` (falling back to 0).
 - Calls `graphOf(spec.file)`.
 - Sets the peeked to `S.peekComponent ? S.components?.components.find((c) => c.name === S.peekComponent |…`.
 - Sets the all open to `o.stories.length > 0 && o.stories.every((s) => S.open.has(ui(spec.file, s.id)))`.
-- Calls `o.stories.some((s) => S.open.has(ui(spec.file, s.id)))`.
+- Checks whether any item in the o's stories satisfies `S.open.has(ui(spec.file, s.id))`.
 - Renders a layout, composed of `Conflict`, `Failure`, `Alert`, `Button`, `HeadEditor`, `IconButton`, iterating over `specFails` and `o.stories`.
 
 *Source: [Spec.tsx:584–643](../../../../../packages/studio/src/page/Spec.tsx#L584-L643)*

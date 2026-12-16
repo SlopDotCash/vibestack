@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/Alert.tsx](../../../../../../template/packages/ui/src/components/Alert.tsx) · TypeScript · rev `027dde6f38c6`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`AlertProps`** *(type)* — ComponentProps<"div"> & VariantProps<typeof alertVariants> · [Alert.tsx:10](../../../../../../template/packages/ui/src/components/Alert.tsx#L10)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`AlertProps`** | type | `ComponentProps<"div"> & VariantProps<typeof alertVariants>` | [Alert.tsx:10](../../../../../../template/packages/ui/src/components/Alert.tsx#L10) |
 
 ## Behavior
 

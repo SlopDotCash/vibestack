@@ -6,15 +6,15 @@
 
 ### `emitAndPrepareRustRoot(root, specs, models, needed, namespace)`
 
-*Takes `root` (`string`), `specs` (`Spec[]`), `models` (`Map<string, Model>`), `needed` (`readonly string[]`), and `namespace` (`string`); returns `string`.*
+*Takes `root` (text), `specs` (list of `Spec`), `models` (map from text to `Model`), `needed` (list of text), and `namespace` (text); returns text.*
 
-Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("rust", "ca…`, calls `path.join(root, "gen")`, calls `writeEmittedFiles(genDir, emitted.files)`, and returns the gen directory.
+Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("rust", "ca…`, builds a temporary path alongside the destination, calls `writeEmittedFiles(genDir, emitted.files)`, and returns the gen directory.
 
 *Source: [_wire.ts:9–28](../../../../../../packages/vibestack/src/targets/test/_wire.ts#L9-L28)*
 
 ### `emitAndRunPythonScript(root, specs, models, needed, namespace, script, extraArgs, errorLabel)`
 
-*Takes `root` (`string`), `specs` (`Spec[]`), `models` (`Map<string, Model>`), `needed` (`readonly string[]`), `namespace` (`string`), `script` (`string`), `extraArgs` (`string[]`), and `errorLabel` (`string`); returns `string`.*
+*Takes `root` (text), `specs` (list of `Spec`), `models` (map from text to `Model`), `needed` (list of text), `namespace` (text), `script` (text), `extraArgs` (list of text), and `errorLabel` (text); returns text.*
 
 - Calls `emitPythonOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("python",…`.
 - Calls `writeEmittedFiles(path.join(root, "gen"), emitted.files)`.

@@ -22,7 +22,7 @@ Delegates to `Effect.succeed("refused" as const)`.
 
 What the book did with `input` from `by`, as the network would send it: any failure but a refusal stays a failure.
 
-*Takes `id` (`string`), `input`, and `by`; returns `Promise<unknown>`.*
+*Takes `id` (text), `input`, and `by`; asynchronously returns any value.*
 
 Delegates to `book.runPromise(OrderBook.use((b) => b.dispatch(id, input, signedIn(by as Role))).pipe(…`.
 

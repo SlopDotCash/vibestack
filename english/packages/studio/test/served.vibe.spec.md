@@ -8,7 +8,7 @@
 
 A stand-in for an agent's command line, at its boundary: it runs `script` in the project with the prompt on standard input.
 
-*Takes `label` (`string`) and `script` (`string`); returns `Agent`.*
+*Takes `label` (text) and `script` (text); returns `Agent`.*
 
 Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
@@ -16,9 +16,11 @@ Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
 ### `agents`
 
-*Returns `{ fake: Agent; ledgerEdit: Agent; invalidState: Agent; }`.*
-
-Sets the agents to `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
+| Key | Value |
+| :--- | :--- |
+| `fake` | agent("Fake", `let p = ""; process.stdin.on("data", (d) => (p += d)… |
+| `ledgerEdit` | agent("Ledger writer", "require('node:fs').appendFileSync('spec/loc… |
+| `invalidState` | agent("State writer", "const fs = require('node:fs'); fs.rmSync('.s… |
 
 *Source: [served.vibe:11–17](../../../../packages/studio/test/served.vibe#L11-L17)*
 
@@ -26,13 +28,13 @@ Sets the agents to `{ // It keeps the prompt it was given and answers as Claude 
 
 A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.
 
-*Takes `files` (`Record<string, string>`).*
+*Takes `files` (map from text to text).*
 
 - Obtains the `FileSystem.FileSystem` service.
 - Obtains the `Path.Path` service.
 - Runs `fs.realPath( try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))`.
 - Sets the configured to the files when `"vibestack.json" in files` or `"package.json" in files`, otherwise `{ "vibestack.json": …`.
-- For each `[file, text]` in `(yield* $each(Object.entries(configured)))`:
+- Walks through each entry (`file` and `text`) in `(yield* $each(Object.entries(configured)))`:
   - Runs `fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })`.
   - Runs `fs.writeFileString(path.join(root, file), text)`.
 - Returns the root.
@@ -43,14 +45,14 @@ A scratch project holding the given files, removed with the scope; one without a
 
 The door, from the fixtures, as a scratch project's only spec.
 
-*Takes optional `files` (`Record<string, string>`).*
+*Takes optional `files` (map from text to text).*
 
-Runs `scratch({ "spec/door.md": (yield* $run($try((try FileSystem.FileSystem).readFileString(…`.
+Runs `scratch({ "spec/door.md": (try (try FileSystem.FileSystem).readFileString(`${REPO_ROOT}…`.
 
 *Source: [served.vibe:33–35](../../../../packages/studio/test/served.vibe#L33-L35)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (import.meta.main) NodeRuntime.runMain(Effect.provide(scoped(()=> { return $gen(function* () { c…`.
+If `import.meta.main`, calls `NodeRuntime.runMain(Effect.provide(scoped(()=> { return $gen(function* () { const { url…`.
 
 *Source: [served.vibe:37–41](../../../../packages/studio/test/served.vibe#L37-L41)*

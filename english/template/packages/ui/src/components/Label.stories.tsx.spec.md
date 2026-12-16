@@ -14,16 +14,18 @@ Calls `fn()`.
 
 A label names the control it wraps, which no value of `children` derived from its type shows.
 
-*Returns `{ args: { children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`.*
-
-Sets `Default` to whether `{ args: { children: <><Checkbox onCheckedChange={checked} />Gift wrap</> }, play: a…`.
+| Key | Value |
+| :--- | :--- |
+| `args` | { children: <><Checkbox onCheckedChange={checked} />Gift wrap</> } |
+| `play` | async ({ canvasElement }: { canvasElement: HTMLElement }) => { chec… |
 
 *Source: [Label.stories.tsx:11–24](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L11-L24)*
 
 ### `WithInput`
 
-*Returns `{ args: { htmlFor: string; children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`.*
-
-Sets `WithInput` to whether `{ args: { htmlFor: "quantity", children: <>Quantity<Input id="quantity" /></> }, pl…`.
+| Key | Value |
+| :--- | :--- |
+| `args` | { htmlFor: "quantity", children: <>Quantity<Input id="quantity" /><… |
+| `play` | async ({ canvasElement }: { canvasElement: HTMLElement }) => { cons… |
 
 *Source: [Label.stories.tsx:26–34](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L26-L34)*

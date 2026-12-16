@@ -6,7 +6,7 @@
 
 ### `decimalInt(_key, value)`
 
-*Takes `_key` (`string`) and `value`.*
+*Takes `_key` (text) and `value`.*
 
 Returns whether `typeof value` is `"bigint" ? value.toString() : value`.
 
@@ -14,7 +14,7 @@ Returns whether `typeof value` is `"bigint" ? value.toString() : value`.
 
 ### `problemText(text)`
 
-*Takes `text` (`string`); returns `string`.*
+*Takes `text` (text); returns text.*
 
 Returns text.trim() ? text : "the driver failed without an error message.
 
@@ -22,12 +22,27 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 ### `errorDetail(value)`
 
-*Takes `value`; returns `string`.*
+*Takes `value`; returns text.*
+
+```mermaid
+flowchart TD
+    s1(["errorDetail"])
+    s2{"the value is a string?"}
+    s1 --> s2
+    s3["Return value"]
+    s2 -- "Yes" --> s3
+    s4{"the value is a number or the value is a boo…?"}
+    s2 --> s4
+    s5["String(value)"]
+    s4 -- "Yes" --> s5
+    s6["Protected scope + error handlers"]
+    s4 --> s6
+```
 
 - Returns the value if the value is a string.
 - If the value is a number or the value is a boolean, delegates to `String(value)`.
 - Tries the following:
-  - Calls `JSON.stringify(value, decimalInt)`.
+  - Serializes `value` to JSON.
   - Returns whether the text exists and the text's length is at most `160 ? text : `${(text ?? String(value)).slice(0, 157)}...``.
   On failure:
     - Delegates to `String(value)`.
@@ -36,14 +51,28 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 ### `errorText(error)`
 
-*Takes `error`; returns `string`.*
+*Takes `error`; returns text.*
+
+```mermaid
+flowchart TD
+    s1(["errorText"])
+    s2{"error instanceof Error?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4["String(error)"]
+    s2 --> s4
+```
 
 - When `error instanceof Error`:
   - Returns the error's message if `error.message.trim()`.
   - Sets the tag to _tag" in error && typeof error._tag === "string" && error._tag.trim() ? error._tag….
   - Sets the label to whether the tag exists or `error.name` and the error's name is not "Error" ? error.name : "".
   - Returns "" if the label is missing.
-  - Calls `Object.entries(error) .filter(([key, value]) => key !== "_tag" && key !== "message" && …`.
+  - Joins `Object.entries(error)
+      .filter(([key, value]) => key !== "_tag" && key !== "message" && !(key === "name" && (!tag || value === tag || value === "Error")) && value !== undefined)
+      .slice(0, 4)
+      .map(([key, value]) => `${key}=${errorDetail(value)}`)` with ", ".
   - Returns `details ? `${label}: ${details}` : label`.
 - Delegates to `String(error)`.
 
@@ -51,7 +80,32 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 ### `main(name, foundInput, mode)`
 
-*Takes `name` (`string`), `foundInput` (`string`), and `mode` (`TestProfile`); asynchronously returns `Promise<string>`.*
+*Takes `name` (text), `foundInput` (text), and `mode` (`TestProfile`); asynchronously returns text.*
+
+```mermaid
+flowchart TD
+    s1(["main"])
+    s2["process.cwd()"]
+    s1 --> s2
+    s3["Set saved"]
+    s2 --> s3
+    s4["Set found"]
+    s3 --> s4
+    s5["import(pathToFileURL(path.join(root, gen, ${n…"]
+    s4 --> s5
+    s6["import(pathToFileURL(path.join(root, DRIVERS,…"]
+    s5 --> s6
+    s7{"the driver is missing?"}
+    s6 --> s7
+    s8["Fail: an error"]
+    s7 -- "Yes" --> s8
+    s9["profile(mode)"]
+    s7 --> s9
+    s10["takes the smaller of options.walks ?? Infinit…"]
+    s9 --> s10
+    s11["Protected scope + error handlers"]
+    s10 --> s11
+```
 
 - Calls `process.cwd()`.
 - Sets the saved to ``${COUNTEREXAMPLES}/${name}``.
@@ -60,9 +114,9 @@ Returns text.trim() ? text : "the driver failed without an error message.
 - Awaits `import(pathToFileURL(path.join(root, DRIVERS, `${name}.ts`)).href)`.
 - Throws an error if the driver is missing.
 - Calls `profile(mode)`.
-- Calls `Math.min(options.walks ?? Infinity, runs)`.
+- Takes the smaller of `options.walks ?? Infinity` and `runs`.
 - Tries the following:
-  - Calls `path.join(root, saved)`.
+  - Builds a temporary path alongside the destination.
   - Sets the files to `fs.existsSync(savedDir) ? fs.readdirSync(savedDir).filter((f) => f.endsWith(".json"…`.
   - Walks through each file in the files:
     - Awaits `replay(oracle, found, driver, JSON.parse(fs.readFileSync(path.join(savedDir, file), "ut…`.
@@ -73,8 +127,8 @@ Returns text.trim() ? text : "the driver failed without an error message.
   If `error (error)` occurs:
     - Throws `error` if `!(error instanceof ConformanceError)` or the error's origin is "replay".
     - Sets the file to ``${saved}/${createHash("sha256").update(JSON.stringify(error.trace, decimalInt)).di…`.
-    - Calls `fs.mkdirSync(path.join(root, saved), { recursive: true })`.
-    - Calls `fs.writeFileSync(path.join(root, file), `${JSON.stringify({ origin: error.origin, seed,…`.
+    - Creates directory `path.join(root, saved)`.
+    - Writes file `path.join(root, file)`.
     - Throws an error.
   Always afterwards:
     - When `typeof driver[Symbol.asyncDispose]` is "function":
@@ -84,8 +138,11 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 *Source: [conform-worker.ts:44–79](../../../../packages/vibestack/src/conform-worker.ts#L44-L79)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (import.meta.main) { const verdict = await main(process.argv[2], process.argv[3], process.argv[4…`.
+- When `import.meta.main`:
+  - Awaits `main(process.argv[2], process.argv[3], process.argv[4] === "nightly" ? "nightly" : "nor…`.
+  - If `"problem" in verdict`, updates `process.exitCode ||= 1`.
+  - Helper **`process.stderr.write("")`** — Calls `process.stdout.write(`\n${JSON.stringify(verdict)}\n`, () => process.exit())`.
 
 *Source: [conform-worker.ts:81–88](../../../../packages/vibestack/src/conform-worker.ts#L81-L88)*

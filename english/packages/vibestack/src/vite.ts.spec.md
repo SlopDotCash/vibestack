@@ -2,24 +2,74 @@
 
 *Source: [packages/vibestack/src/vite.ts](../../../../packages/vibestack/src/vite.ts) · TypeScript · rev `3db876d60b1b`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`VibelangHmrGuardOptions`** *(interface)* — `enabled?: boolean` · [vite.ts:40–43](../../../../packages/vibestack/src/vite.ts#L40-L43)
-- **`DesignTokensOptions`** *(interface)* — `tokens?: string` · [vite.ts:45–48](../../../../packages/vibestack/src/vite.ts#L45-L48)
-- **`MobileHmrOptions`** *(interface)* — `safeAreaOverlay?: boolean`, `wakeReconnect?: boolean`, `allowedHosts?: string[]`, `warmup?: string[] | false`, `optimizeDeps?: string[] | false` · [vite.ts:50–61](../../../../packages/vibestack/src/vite.ts#L50-L61)
-- **`VibestackViteOptions`** *(interface)* — `vibelangHmr?: VibelangHmrGuardOptions | false`, `tokens?: DesignTokensOptions | false`, `mobile?: MobileHmrOptions | false` · [vite.ts:63–70](../../../../packages/vibestack/src/vite.ts#L63-L70)
-- **`AnyModuleNode`** *(type)* — ModuleNode | EnvironmentModuleNode · [vite.ts:208](../../../../packages/vibestack/src/vite.ts#L208)
-- **`CachedDep`** *(interface)* — readonly `file: string`, readonly `paths: readonly string[]` · [vite.ts:210–213](../../../../packages/vibestack/src/vite.ts#L210-L213)
-- **`DepCacheEntry`** *(interface)* — readonly `stamp: string`, readonly `deps: readonly CachedDep[]` · [vite.ts:215–218](../../../../packages/vibestack/src/vite.ts#L215-L218)
-- **`VibeLoadResult`** *(type)* — { code?: string; map?: unknown } | string | null | undefined · [vite.ts:328](../../../../packages/vibestack/src/vite.ts#L328)
-- **`ChannelListener`** *(type)* — (payload: unknown) => void · [vite.ts:329](../../../../packages/vibestack/src/vite.ts#L329)
-- **`EnvVibeState`** *(interface)* — `compileRev: number`, `lastVibeFailed: boolean`, `compiledCode: Map<string, string>`, `prefetchedLoad: Map<string, { rev: number; result: VibeLoadResult; watchFiles: string[]…` · [vite.ts:402–407](../../../../packages/vibestack/src/vite.ts#L402-L407)
+### `VibelangHmrGuardOptions` *(Data Shape)* · [vite.ts:40–43](../../../../packages/vibestack/src/vite.ts#L40-L43)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **enabled** | yes/no flag | optional |
+
+### `DesignTokensOptions` *(Data Shape)* · [vite.ts:45–48](../../../../packages/vibestack/src/vite.ts#L45-L48)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **tokens** | text | optional |
+
+### `MobileHmrOptions` *(Data Shape)* · [vite.ts:50–61](../../../../packages/vibestack/src/vite.ts#L50-L61)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **safeAreaOverlay** | yes/no flag | optional |
+| **wakeReconnect** | yes/no flag | optional |
+| **allowedHosts** | list of text | optional |
+| **warmup** | list of text or `false` | optional |
+| **optimizeDeps** | list of text or `false` | optional |
+
+### `VibestackViteOptions` *(Data Shape)* · [vite.ts:63–70](../../../../packages/vibestack/src/vite.ts#L63-L70)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **vibelangHmr** | `VibelangHmrGuardOptions` or `false` | optional |
+| **tokens** | `DesignTokensOptions` or `false` | optional |
+| **mobile** | `MobileHmrOptions` or `false` | optional |
+
+### `CachedDep` *(Data Shape)* · [vite.ts:210–213](../../../../packages/vibestack/src/vite.ts#L210-L213)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **file** | text | required, read-only |
+| **paths** | list of text | required, read-only |
+
+### `DepCacheEntry` *(Data Shape)* · [vite.ts:215–218](../../../../packages/vibestack/src/vite.ts#L215-L218)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **stamp** | text | required, read-only |
+| **deps** | list of `CachedDep` | required, read-only |
+
+### `EnvVibeState` *(Data Shape)* · [vite.ts:402–407](../../../../packages/vibestack/src/vite.ts#L402-L407)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **compileRev** | number | required |
+| **lastVibeFailed** | yes/no flag | required |
+| **compiledCode** | map from text to text | required |
+| **prefetchedLoad** | `Map<string, { rev: number; result: VibeLoadResult; watchFiles: string[]…` | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`AnyModuleNode`** | type | `ModuleNode` or `EnvironmentModuleNode` | [vite.ts:208](../../../../packages/vibestack/src/vite.ts#L208) |
+| **`VibeLoadResult`** | type | `{ code?: string; map?: unknown } \| string \| null \| undefined` | [vite.ts:328](../../../../packages/vibestack/src/vite.ts#L328) |
+| **`ChannelListener`** | type | function returning nothing | [vite.ts:329](../../../../packages/vibestack/src/vite.ts#L329) |
 
 ## Behavior
 
 ### `slash(filePath)`
 
-*Takes `filePath` (`string`); returns `string`.*
+*Takes `filePath` (text); returns text.*
 
 Delegates to `filePath.replaceAll("\\", "/")`.
 
@@ -27,7 +77,7 @@ Delegates to `filePath.replaceAll("\\", "/")`.
 
 ### `cleanId(id)`
 
-*Takes `id` (`string`); returns `string`.*
+*Takes `id` (text); returns text.*
 
 Calls `id.indexOf("?")`, then returns whether the index is below `0 ? id : id.slice(0, idx)`.
 
@@ -35,7 +85,7 @@ Calls `id.indexOf("?")`, then returns whether the index is below `0 ? id : id.sl
 
 ### `canonicalPaths(filePath)`
 
-*Takes `filePath` (`string`); returns `string[]`.*
+*Takes `filePath` (text); returns list of text.*
 
 - Calls `slash(path.resolve(filePath))`.
 - Tries the following:
@@ -48,7 +98,7 @@ Calls `id.indexOf("?")`, then returns whether the index is below `0 ? id : id.sl
 
 ### `isVibeFile(filePath)`
 
-*Takes `filePath` (`string`); returns `boolean`.*
+*Takes `filePath` (text); returns yes/no flag.*
 
 Calls `slash(filePath)`, then returns whether `VIBE_EXT.test(normalized)` or `VIBE_MODULE_OUTPUT.test(normalized)`.
 
@@ -56,7 +106,7 @@ Calls `slash(filePath)`, then returns whether `VIBE_EXT.test(normalized)` or `VI
 
 ### `vibeCacheKey(idOrFile)`
 
-*Takes `idOrFile` (`string`); returns `string`.*
+*Takes `idOrFile` (text); returns text.*
 
 Calls `cleanId(idOrFile)`, sets the source to whether the cleaned ends with ".vibex.jsx" and `!fs.existsSync(cleaned)` and `fs.existsSync(cleaned.…`, and delegates to `slash(path.resolve(source))`.
 
@@ -64,7 +114,7 @@ Calls `cleanId(idOrFile)`, sets the source to whether the cleaned ends with ".vi
 
 ### `isNativeVibeDecl(filePath, specifier)`
 
-*Takes `filePath` (`string`) and `specifier` (`string`); returns `boolean`.*
+*Takes `filePath` (text) and `specifier` (text); returns yes/no flag.*
 
 - Sets the text to nothing (`undefined`).
 - Tries to updates the text to `fs.readFileSync(filePath, "utf8")`; if that fails, returns false.
@@ -75,7 +125,28 @@ Calls `cleanId(idOrFile)`, sets the source to whether the cleaned ends with ".vi
 
 ### `isGeneratedVibeDecl(filePath)`
 
-*Takes `filePath` (`string`); returns `boolean`.*
+*Takes `filePath` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["isGeneratedVibeDecl"])
+    s2["slash(filePath)"]
+    s1 --> s2
+    s3{"VIBE_DECL_DIR.test(normalized) or VIBE_SIDE…?"}
+    s2 --> s3
+    s4["Return true"]
+    s3 -- "Yes" --> s4
+    s5{"the normalized ends with .d.vibe.ts or the …?"}
+    s3 --> s5
+    s6["Return true"]
+    s5 -- "Yes" --> s6
+    s7{"the normalized ends with .d.ts and !/\.d\.[…?"}
+    s5 --> s7
+    s8["filePath.slice(0, -.d.ts.length)"]
+    s7 -- "Yes" --> s8
+    s9(["Return false"])
+    s7 --> s9
+```
 
 - Calls `slash(filePath)`.
 - Returns true if `VIBE_DECL_DIR.test(normalized)` or `VIBE_SIDECAR_TMP.test(normalized)`.
@@ -90,7 +161,7 @@ Calls `cleanId(idOrFile)`, sets the source to whether the cleaned ends with ".vi
 
 ### `isCompilerCacheFile(filePath)`
 
-*Takes `filePath` (`string`); returns `boolean`.*
+*Takes `filePath` (text); returns yes/no flag.*
 
 Sets the directory to the process's environment vibelang cache directory, then returns whether `Boolean(dir)` and `path.dirname(path.resolve(filePath)) === path.resolve(dir!)` and `/^[A-Za-z0…`.
 
@@ -98,10 +169,35 @@ Sets the directory to the process's environment vibelang cache directory, then r
 
 ### `resolveRelativeImport(fromFile, specifier)`
 
-*Takes `fromFile` (`string`) and `specifier` (`string`); returns `string | undefined`.*
+*Takes `fromFile` (text) and `specifier` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["resolveRelativeImport"])
+    s2{"the specifier does not start with .?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["Resolves path from path.dirname(fromFile) / s…"]
+    s2 --> s4
+    s5["Set candidates"]
+    s4 --> s5
+    s6{"/\.[cm]?jsx?$/.test(base)?"}
+    s5 --> s6
+    s7["base.replace(/\.[cm]?jsx?$/, )"]
+    s6 -- "Yes" --> s7
+    s8["For each ext in RESOLVE_EXTS"]
+    s6 --> s8
+    s9["For each index in INDEX_FILES"]
+    s8 --> s9
+    s10["For each candidate in candidates"]
+    s9 --> s10
+    s11(["Return undefined"])
+    s10 --> s11
+```
 
 - Returns nothing (`undefined`) if the specifier does not start with ".".
-- Calls `path.resolve(path.dirname(fromFile), specifier)`.
+- Resolves path from `path.dirname(fromFile)` / `specifier`.
 - Sets the candidates to an empty list.
 - When `/\.[cm]?jsx?$/.test(base)`:
   - Calls `base.replace(/\.[cm]?jsx?$/, "")`.
@@ -119,9 +215,20 @@ Sets the directory to the process's environment vibelang cache directory, then r
 
 ### `extractRelativeSpecifiers(text)`
 
-*Takes `text` (`string`); returns `string[]`.*
+*Takes `text` (text); returns list of text.*
 
-- Sets the specs to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["extractRelativeSpecifiers"])
+    s2["Set specs"]
+    s1 --> s2
+    s3["For each re in [SIDE_EFFECT_IMPORT, FROM_IMPO…"]
+    s2 --> s3
+    s4(["Return [...specs]"])
+    s3 --> s4
+```
+
+- Sets the specs to `new Set<string>()`.
 - Walks through each re in `[SIDE_EFFECT_IMPORT, FROM_IMPORT, DYNAMIC_IMPORT]`:
   - Updates `re.lastIndex = 0`.
   - Sets the match to nothing (`undefined`).
@@ -136,7 +243,20 @@ Sets the directory to the process's environment vibelang cache directory, then r
 
 *Returns `{ isTransitiveDep: (vibeFiles: Iterable<string>, targetPaths: ReadonlySet<string>) => boolean; }`.*
 
-- Sets the cache to whether `new Map<string, DepCacheEntry>()`.
+```mermaid
+flowchart TD
+    s1(["createVibeDepTracker"])
+    s2["Set cache"]
+    s1 --> s2
+    s3["Set directDeps(filePath)"]
+    s2 --> s3
+    s4["Set isTransitiveDep(vibeFiles, targetPaths)"]
+    s3 --> s4
+    s5(["Return { isTransitiveDep }"])
+    s4 --> s5
+```
+
+- Sets the cache to `new Map<string, DepCacheEntry>()`.
 - Helper **`directDeps(filePath)`:**
   - Sets the stamp to nothing (`undefined`).
   - Tries the following:
@@ -152,20 +272,20 @@ Sets the directory to the process's environment vibelang cache directory, then r
   - Sets the deps to an empty list.
   - Walks through each spec in `extractRelativeSpecifiers(text)`:
     - Calls `resolveRelativeImport(filePath, spec)`.
-    - If the resolved exists, appends `{ file: resolved, paths: canonicalPaths(resolved) }` to the deps.
+    - If the resolved exists, appends an object containing `file` and `paths` to the deps.
   - If the cache's size is at least the dep cache limit (`DEP_CACHE_LIMIT`), calls `cache.clear()`.
   - Saves the file path in the cache.
   - Returns the deps.
 - Helper **`isTransitiveDep(vibeFiles, targetPaths)`:**
-  - Sets the visited to whether `new Set<string>()`.
+  - Sets the visited to `new Set<string>()`.
   - Sets the queue to an empty list.
   - Walks through each file in the vibe files:
     - Appends the file to the queue.
   - While the queue is non-empty:
     - Calls `queue.pop()`.
     - Walks through each dep in `directDeps(current)`:
-      - Walks through each p in its paths:
-        - Returns true if the target paths already contains the p.
+      - Walks through each `p` in its paths:
+        - Returns true if the target paths already contains `p`.
       - Sets the key to `dep.paths[0]`.
       - When the visited does not contain the key:
         - Adds the key to the visited.
@@ -177,16 +297,29 @@ Sets the directory to the process's environment vibelang cache directory, then r
 
 ### `hasVibeImporter(modules)`
 
-*Takes `modules` (`readonly AnyModuleNode[]`); returns `boolean`.*
+*Takes `modules` (list of `AnyModuleNode`); returns yes/no flag.*
 
-- Sets the visited to whether `new Set<AnyModuleNode>()`.
+```mermaid
+flowchart TD
+    s1(["hasVibeImporter"])
+    s2["Set visited"]
+    s1 --> s2
+    s3["Set stack"]
+    s2 --> s3
+    s4["For stack.length 0"]
+    s3 --> s4
+    s5(["Return false"])
+    s4 --> s5
+```
+
+- Sets the visited to `new Set<AnyModuleNode>()`.
 - Sets the stack to `[...modules]`.
 - While the stack is non-empty:
   - Calls `stack.pop()`.
   - When `!(visited.has(mod))`:
     - Adds the mod to the visited.
     - Walks through each importer in the mod's importers:
-      - Returns true if `importer.file` and `isVibeFile(importer.file)`.
+      - Returns true if `importer.file` and its file is a vibe file.
       - Appends the importer to the stack.
 - Returns false.
 
@@ -194,19 +327,34 @@ Sets the directory to the process's environment vibelang cache directory, then r
 
 ### `loadedVibeFiles(graph)`
 
-*Takes `graph` (`{ idToModuleMap: Map<string, AnyModuleNode> } | undefined`); returns `string[]`.*
+*Takes `graph` (optional `{ idToModuleMap: Map<string, AnyModuleNode> }`); returns list of text.*
+
+```mermaid
+flowchart TD
+    s1(["loadedVibeFiles"])
+    s2{"the graph is missing?"}
+    s1 --> s2
+    s3["Return []"]
+    s2 -- "Yes" --> s3
+    s4["Set files"]
+    s2 --> s4
+    s5["For each mod in graph.idToModuleMap.values()"]
+    s4 --> s5
+    s6(["Return [...files]"])
+    s5 --> s6
+```
 
 - Returns an empty list if the graph is missing.
-- Sets the files to whether `new Set<string>()`.
+- Sets the files to `new Set<string>()`.
 - Walks through each mod in `graph.idToModuleMap.values()`:
-  - If `mod.file` and `isVibeFile(mod.file)`, adds its file to the files.
+  - If `mod.file` and its file is a vibe file, adds its file to the files.
 - Returns `[...files]`.
 
 *Source: [vite.ts:301–308](../../../../packages/vibestack/src/vite.ts#L301-L308)*
 
 ### `extractHook(hook)`
 
-*Takes `hook` (`Fn | { handler: Fn } | undefined`); returns `Fn | undefined`.*
+*Takes `hook` (`Fn | { handler: Fn } | undefined`); returns optional `Fn`.*
 
 Returns nothing (`undefined`) when the hook is missing, otherwise returns whether `typeof hook` is `"function" ? hook : hook.handler`.
 
@@ -214,7 +362,7 @@ Returns nothing (`undefined`) when the hook is missing, otherwise returns whethe
 
 ### `replaceHook(target, key, wrapped)`
 
-*Takes `target` (`Record<string, unknown>`), `key` (`string`), and `wrapped` (`Fn`).*
+*Takes `target` (map from text to any value), `key` (text), and `wrapped` (`Fn`).*
 
 - Sets the existing to the entry for the key in target.
 - When the existing is an object and the existing is set and `"handler" in existing`:
@@ -226,7 +374,24 @@ Returns nothing (`undefined`) when the hook is missing, otherwise returns whethe
 
 ### `runWithVibeErrorSpy(channel, work, onError)`
 
-*Takes `channel` (`{ send?: (payload: unknown) => void } | undefined`), `work` (`() => Promise<T>`), and `onError` (`() => void`); asynchronously returns `Promise<{ result: T; sentVibeError: boolean; }>`.*
+*Takes `channel` (optional `{ send?: (payload: unknown) => void }`), `work` (function returning async `T`), and `onError` (function returning nothing); asynchronously returns `{ result: T; sentVibeError: boolean; }`.*
+
+```mermaid
+flowchart TD
+    s1(["runWithVibeErrorSpy"])
+    s2["Set sent vibe error"]
+    s1 --> s2
+    s3["Set listeners"]
+    s2 --> s3
+    s4["Set on send"]
+    s3 --> s4
+    s5{"the channel exists and the channel's send i…?"}
+    s4 --> s5
+    s6["listeners = channelListeners.get(channel)"]
+    s5 -- "Yes" --> s6
+    s7["Protected scope + error handlers"]
+    s5 --> s7
+```
 
 - Sets the sent vibe error to false.
 - Sets the listeners to nothing (`undefined`).
@@ -253,7 +418,28 @@ Returns nothing (`undefined`) when the hook is missing, otherwise returns whethe
 
 ### `hasCustomVibeQuery(id)`
 
-*Takes `id` (`string`); returns `boolean`.*
+*Takes `id` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["hasCustomVibeQuery"])
+    s2["id.indexOf(?)"]
+    s1 --> s2
+    s3{"the query index is below 0?"}
+    s2 --> s3
+    s4["Return false"]
+    s3 -- "Yes" --> s4
+    s5["id.slice(queryIndex + 1)"]
+    s3 --> s5
+    s6{"the raw query is missing?"}
+    s5 --> s6
+    s7["Return false"]
+    s6 -- "Yes" --> s7
+    s8["For each part in rawQuery.split(&)"]
+    s6 --> s8
+    s9(["Return false"])
+    s8 --> s9
+```
 
 - Calls `id.indexOf("?")`.
 - Returns false if the query index is below 0.
@@ -272,7 +458,7 @@ Returns nothing (`undefined`) when the hook is missing, otherwise returns whethe
 
 *Takes `result` (`VibeLoadResult`); returns `VibeLoadResult`.*
 
-Returns the result if the result is a string or the result is missing, sets the map to `{ ...result.map }` when `result.map` and the result's map is an object, otherwise the result's map, and returns whether `{ ...result, ...(map` is not `undefined ? { map } : {}) }`.
+Returns the result if the result is a string or the result is missing, sets the map to `{ ...result.map }` when `result.map` and the result's map is an object, otherwise the result's map, and returns `{ ...result, ...(map !== undefined ? { map } : {}) }`.
 
 *Source: [vite.ts:396–400](../../../../packages/vibestack/src/vite.ts#L396-L400)*
 
@@ -282,25 +468,60 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 *Takes optional `options` (`VibelangHmrGuardOptions`); returns `Plugin`.*
 
-- Sets the enabled to `options.enabled ?? true`.
+```mermaid
+flowchart TD
+    s1(["vibelangHmrGuard"])
+    s2["Set enabled"]
+    s1 --> s2
+    s3["createVibeDepTracker()"]
+    s2 --> s3
+    s4["Set environment states"]
+    s3 --> s4
+    s5["Set getEnvState(name)"]
+    s4 --> s5
+    s6["Set anyEnvFailed()"]
+    s5 --> s6
+    s7["Set bumpAllEnvs()"]
+    s6 --> s7
+    s8["Set last graph"]
+    s7 --> s8
+    s9["Set isRelevantToVibe(file, modules, graph, fa…"]
+    s8 --> s9
+    s10["service_impl"]
+    s9 --> s10
+```
+
+- Sets the enabled to the options' enabled (falling back to true).
 - Calls `createVibeDepTracker()`.
-- Sets the environment states to whether `new Map<string, EnvVibeState>()`.
-- Sets the get environment state to `(name?: string): EnvVibeState => { const key = name ?? "client"; let state = envSta…`.
-- Sets the any environment failed to `() => { for (const state of envStates.values()) if (state.lastVibeFailed) return tr…`.
-- Sets the bump all envs to `() => { for (const state of envStates.values()) { state.compileRev++; state.prefetc…`.
+- Sets the environment states to `new Map<string, EnvVibeState>()`.
+- Helper **`getEnvState(name)`:**
+  - Sets the key to name ?? "client.
+  - Looks up the key in the environment states.
+  - When the state is missing:
+    - Updates the state to an object containing `compileRev`, `lastVibeFailed`, and `compiledCode`.
+    - Saves the key in the environment states.
+  - Returns the state.
+- Helper **`anyEnvFailed()`:**
+  - Walks through each state in `envStates.values()`:
+    - Returns true if `state.lastVibeFailed`.
+  - Returns false.
+- Helper **`bumpAllEnvs()`:**
+  - Walks through each state in `envStates.values()`:
+    - Increments its compile rev.
+    - Calls `state.prefetchedLoad.clear()`.
 - Sets the last graph to nothing (`undefined`).
 - Helper **`isRelevantToVibe(file, modules, graph, failed)`:**
   - Calls `slash(file)`.
   - Returns false if `NON_VIBE_FILE.test(normalized)` or `IGNORED_JSON.test(normalized)`.
   - Returns true if the failed exists.
-  - Returns true if `isVibeFile(normalized)` or `CONFIG_JSON.test(normalized)`.
+  - Returns true if the normalized is a vibe file or `CONFIG_JSON.test(normalized)`.
   - Returns false if `!WATCHED_SCRIPT.test(normalized)` and the normalized does not end with ".json".
-  - Returns true if the modules is non-empty and `hasVibeImporter(modules)`.
+  - Returns true if the modules is non-empty and the modules has vibe importer.
   - Calls `loadedVibeFiles(graph)`.
   - Returns false if the vibes is empty.
   - Sets the target paths to `new Set(canonicalPaths(file))`.
   - Delegates to `depTracker.isTransitiveDep(vibes, targetPaths)`.
-- **`configureServer(server)`** — Updates the last graph to `server.environments?.client?.moduleGraph ?? server.moduleGr…`.
+- **`configureServer(server)`** — Updates the last graph to `server.environments?.client?.moduleGraph` (falling back to `server.moduleGr…`).
 - **`configResolved(config)`:**
   - Returns if the enabled is missing.
   - Finds the entry in the config's plugins whose name matches "vibelang".
@@ -337,10 +558,10 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
     - Sets the kept to an empty list.
     - Sets the changed vibe count to 0.
     - Walks through each mod in the returned:
-      - When its file is missing or `!isVibeFile(mod.file)`:
+      - When its file is missing or its file is not a vibe file:
         - Appends the mod to the kept.
         - Skips to the next iteration.
-      - Sets the mod ID to `mod.id ?? mod.file`.
+      - Sets the mod ID to its ID (falling back to its file).
       - Calls `vibeCacheKey(modId)`.
       - Sets the is edited to whether the edited is vibe exists and `(editedCanonical.has(modKey) || editedCanonical.has(slash(path.reso…`.
       - Sets the previous to nothing (`undefined`) when the is edited exists, otherwise `env.compiledCode.get(modKey)`.
@@ -360,7 +581,7 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
       - Increments the changed vibe count.
     - Returns whether the context modules' length exceeds `0 ? undefined : kept` when the edited is vibe is missing and the changed vibe count is 0, otherwise returns the kept.
   - Helper **`runGuardedHotUpdate(envName, file, contextModules, graph, channel, pluginCtx, invokeOrig)`:**
-    - Returns an empty list if `isCompilerCacheFile(file)` or `isGeneratedVibeDecl(file)`.
+    - Returns an empty list if the file is a compiler cache file or the file is generated vibe decl.
     - Returns an empty list if the environment name is not "client" and the context modules is empty.
     - If the graph exists, updates the last graph to the graph.
     - Calls `getEnvState(envName)`.
@@ -376,19 +597,34 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `discoverTokensFile(root, configured?)`
 
-*Takes `root` (`string`) and optional `configured` (`string`); returns `string | undefined`.*
+*Takes `root` (text) and optional `configured` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["discoverTokensFile"])
+    s2{"the configured exists?"}
+    s1 --> s2
+    s3["Resolves path from root / configured"]
+    s2 -- "Yes" --> s3
+    s4["Resolves path from root"]
+    s2 --> s4
+    s5["For let depth = 0; depth 4; depth++"]
+    s4 --> s5
+    s6(["Return undefined"])
+    s5 --> s6
+```
 
 - When the configured exists:
-  - Calls `path.resolve(root, configured)`.
+  - Resolves path from `root` / `configured`.
   - When `fs.existsSync(resolved)` and `fs.statSync(resolved).isDirectory()`:
-    - Calls `path.join(resolved, "tokens.json")`.
+    - Builds a temporary path alongside the destination.
     - Returns `fs.existsSync(nested) ? nested : undefined`.
   - Returns `fs.existsSync(resolved) ? resolved : undefined`.
-- Calls `path.resolve(root)`.
+- Resolves path from `root`.
 - For let depth = 0; depth < 4; depth++:
   - Walks through each candidate in `[ path.join(dir, "tokens.json"), path.join(dir, "packages",…`:
     - Returns the candidate if `fs.existsSync(candidate)`.
-  - Calls `path.dirname(dir)`.
+  - Gets the parent directory of `dir`.
   - If the parent is the directory, exits the loop.
   - Updates the directory to the parent.
 - Returns nothing (`undefined`).
@@ -397,20 +633,41 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `readTextOrUndefined(file)`
 
-*Takes `file` (`string`); returns `string | undefined`.*
+*Takes `file` (text); returns optional text.*
 
-- Tries to delegates to `fs.readFileSync(file, "utf8")`; if that fails, returns nothing (`undefined`).
+- Tries to read file `file`; if that fails, returns nothing (`undefined`).
 
 *Source: [vite.ts:682–688](../../../../packages/vibestack/src/vite.ts#L682-L688)*
 
 ### `writeFileAtomicIfChanged(file, text, shouldCommit, beforeRename?)`
 
-*Takes `file` (`string`), `text` (`string`), `shouldCommit` (`() => boolean`), and optional `beforeRename` (`() => void`).*
+*Takes `file` (text), `text` (text), `shouldCommit` (function returning yes/no flag), and optional `beforeRename` (function returning nothing).*
+
+```mermaid
+flowchart TD
+    s1(["writeFileAtomicIfChanged"])
+    s2{"!shouldCommit()?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["fsp.readFile(file, utf8).catch(() = undefined)"]
+    s2 --> s4
+    s5{"the existing is the text?"}
+    s4 --> s5
+    s6["Return void"]
+    s5 -- "Yes" --> s6
+    s7["Creates directory path.dirname(file)"]
+    s5 --> s7
+    s8["Set temporary"]
+    s7 --> s8
+    s9["Protected scope + error handlers"]
+    s8 --> s9
+```
 
 - Returns if `!shouldCommit()`.
 - Awaits `fsp.readFile(file, "utf8").catch(() => undefined)`.
 - Returns if the existing is the text.
-- Awaits `fsp.mkdir(path.dirname(file), { recursive: true })`.
+- Creates directory `path.dirname(file)`.
 - Sets the temporary to ``${file}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp``.
 - Tries the following:
   - Writes the content (text) to the fsp.
@@ -427,20 +684,99 @@ Guards `vibelang-vite` during `vite` dev so edits to unrelated `.tsx`/`.ts` file
 
 ### `designTokensClientSource(initialCss)`
 
-*Takes `initialCss` (`string`); returns `string`.*
+*Takes `initialCss` (text); returns text.*
 
-Delegates to `[ `const INITIAL_TOKENS_CSS = ${JSON.stringify(initialCss)};`, `let pendingObserver = n…`.
+Joins `[
+    `const INITIAL_TOKENS_CSS = ${JSON.stringify(initialCss)};`,
+    `let pendingObserver = null;`,
+    `function findTokenAnchor() {`,
+    `  const styles = document.querySelectorAll("style[data-vite-dev-id]");`,
+    `  for (const s of styles) {`,
+    `    const id = s.getAttribute("data-vite-dev-id") || "";`,
+    `    if (/(?:tokens|theme|main|styles)\\.css(?:$|\\?)/i.test(id)) return s;`,
+    `  }`,
+    `  return null;`,
+    `}`,
+    `function placeTokenStyle(el) {`,
+    `  const anchor = findTokenAnchor();`,
+    `  if (anchor) {`,
+    `    if (anchor.nextSibling !== el) anchor.insertAdjacentElement("afterend", el);`,
+    `    return true;`,
+    `  }`,
+    `  if (!el.isConnected) document.head.appendChild(el);`,
+    `  return false;`,
+    `}`,
+    `function applyTokensCss(css) {`,
+    `  if (pendingObserver) { pendingObserver.disconnect(); pendingObserver = null; }`,
+    `  const existing = document.querySelector("style[data-vibestack-tokens]");`,
+    `  if (!css) { existing?.remove(); return; }`,
+    `  const el = existing ?? document.createElement("style");`,
+    `  if (!existing) el.setAttribute("data-vibestack-tokens", "1");`,
+    `  el.textContent = css;`,
+    `  if (!placeTokenStyle(el) && typeof MutationObserver === "function") {`,
+    `    pendingObserver = new MutationObserver(() => {`,
+    `      if (placeTokenStyle(el) && pendingObserver) { pendingObserver.disconnect(); pendingObserver = null; }`,
+    `    });`,
+    `    pendingObserver.observe(document.head, { childList: true });`,
+    `  }`,
+    `}`,
+    `if (INITIAL_TOKENS_CSS) applyTokensCss(INITIAL_TOKENS_CSS);`,
+    `if (import.meta.hot) {`,
+    `  import.meta.hot.on("vibestack:tokens", (data) => {`,
+    `    if (data && typeof data.css === "string") applyTokensCss(data.css);`,
+    `  });`,
+    `  import.meta.hot.dispose(() => {`,
+    `    if (pendingObserver) { pendingObserver.disconnect(); pendingObserver = null; }`,
+    `  });`,
+    `}`,
+    "",
+  ]` with "\n".
 
 *Source: [vite.ts:710–756](../../../../packages/vibestack/src/vite.ts#L710-L756)*
 
 ### `invalidateGeneratedCss(server, targetFiles, broadcast?)`
 
-*Takes `server` (`ViteDevServer`), `targetFiles` (`ReadonlySet<string>`), and optional `broadcast` (`boolean`).*
+*Takes `server` (`ViteDevServer`), `targetFiles` (set of text), and optional `broadcast` (yes/no flag).*
 
-- Sets the graph to `server.environments?.client?.moduleGraph ?? server.moduleGraph`.
+```mermaid
+flowchart TD
+    s1(["invalidateGeneratedCss"])
+    s2["Set graph"]
+    s1 --> s2
+    s3["Date.now()"]
+    s2 --> s3
+    s4["Set to update"]
+    s3 --> s4
+    s5["Set visitCssImporters(mod)"]
+    s4 --> s5
+    s6["For each target in targetFiles"]
+    s5 --> s6
+    s7{"the to update's size is 0?"}
+    s6 --> s7
+    s8["Handle branch"]
+    s7 -- "Yes" --> s8
+    s9["For each mod in toUpdate"]
+    s7 --> s9
+    s10{"the broadcast is missing?"}
+    s9 --> s10
+    s11["Return void"]
+    s10 -- "Yes" --> s11
+    s12["Maps each item of [...toUpdate] .filter((mod)…"]
+    s10 --> s12
+    s13{"the updates is non-empty?"}
+    s12 --> s13
+    s14["Handle branch"]
+    s13 -- "Yes" --> s14
+```
+
+- Sets the graph to `server.environments?.client?.moduleGraph` (falling back to the server's module graph).
 - Calls `Date.now()`.
-- Sets the to update to whether `new Set<AnyModuleNode>()`.
-- Sets the visit css importers to `(mod: AnyModuleNode) => { if (toUpdate.has(mod)) return; toUpdate.add(mod); for (co…`.
+- Sets the to update to `new Set<AnyModuleNode>()`.
+- Helper **`visitCssImporters(mod)`:**
+  - Returns if the to update already contains the mod.
+  - Adds the mod to the to update.
+  - Walks through each importer in the mod's importers:
+    - If `importer.file` and `/\.css$/i.test(importer.file)`, calls `visitCssImporters(importer)`.
 - Walks through each target in the target files:
   - Calls `graph.getModulesByFile(target)`.
   - When the mods exists:
@@ -455,28 +791,93 @@ Delegates to `[ `const INITIAL_TOKENS_CSS = ${JSON.stringify(initialCss)};`, `le
   - Otherwise:
     - Calls `server.moduleGraph.invalidateModule(mod as ModuleNode, undefined, now, true)`.
 - Returns if the broadcast is missing.
-- Calls `[...toUpdate] .filter((mod) => { if (!mod.url || !/\.css(?:\?|$)/i.test(mod.url) || mod…`.
+- Transforms each item of `[...toUpdate]
+    .filter((mod) => {
+      if (!mod.url || !/\.css(?:\?|$)/i.test(mod.url) || mod.type === "asset") return false;
+      for (const importer of mod.importers) {
+        if (importer.file && /\.css$/i.test(importer.file)) return false;
+      }
+      return true;
+    })`.
 - When the updates is non-empty:
-  - Sets the channel to `server.environments?.client?.hot ?? server.ws`.
+  - Sets the channel to `server.environments?.client?.hot` (falling back to the server's ws).
   - Calls `channel.send({ type: "update", updates })`.
 
 *Source: [vite.ts:758–807](../../../../packages/vibestack/src/vite.ts#L758-L807)*
 
 ### `watchTokensPath(file, onTrigger)`
 
-*Takes `file` (`string`) and `onTrigger` (`() => void`); returns `() => void`.*
+*Takes `file` (text) and `onTrigger` (function returning nothing); returns function returning nothing.*
 
-- Calls `path.dirname(file)`.
-- Calls `path.basename(file)`.
+```mermaid
+flowchart TD
+    s1(["watchTokensPath"])
+    s2["Gets the parent directory of file"]
+    s1 --> s2
+    s3["Gets the file name of file"]
+    s2 --> s3
+    s4["Set directory watcher"]
+    s3 --> s4
+    s5["Set file watcher"]
+    s4 --> s5
+    s6["Set retry timer"]
+    s5 --> s6
+    s7["Set closed"]
+    s6 --> s7
+    s8["Set scheduleReattach(attempt)"]
+    s7 --> s8
+    s9["Set attachFile(attempt)"]
+    s8 --> s9
+    s10["Protected scope + error handlers"]
+    s9 --> s10
+    s11["attachFile(0)"]
+    s10 --> s11
+    s12["closed = true"]
+    s11 --> s12
+    s13{"the retry timer exists?"}
+    s12 --> s13
+    s14["clearTimeout(retryTimer)"]
+    s13 -- "Yes" --> s14
+    s15["Closes dirWatcher"]
+    s13 --> s15
+    s16["dirWatcher = undefined"]
+    s15 --> s16
+    s17["Closes fileWatcher"]
+    s16 --> s17
+    s18["fileWatcher = undefined"]
+    s17 --> s18
+```
+
+- Gets the parent directory of `file`.
+- Gets the file name of `file`.
 - Sets the directory watcher to nothing (`undefined`).
 - Sets the file watcher to nothing (`undefined`).
 - Sets the retry timer to nothing (`undefined`).
 - Sets the closed to false.
-- Sets the schedule reattach to `(attempt = 0) => { if (closed || attempt > 4) return; if (retryTimer) clearTimeout(…`.
-- Sets the attach file to `(attempt = 0) => { if (closed) return; fileWatcher?.close(); fileWatcher = undefine…`.
+- Helper **`scheduleReattach(attempt)`:**
+  - Returns if the closed exists or the attempt exceeds 4.
+  - If the retry timer exists, calls `clearTimeout(retryTimer)`.
+  - Updates the retry timer to `setTimeout(() => { retryTimer = undefined; if (!closed) att…`.
+  - Calls `retryTimer.unref?.()`.
+- Helper **`attachFile(attempt)`:**
+  - Returns if the closed exists.
+  - Closes the file watcher.
+  - Updates the file watcher to nothing (`undefined`).
+  - When `!fs.existsSync(file)`:
+    - Calls `scheduleReattach(attempt)`.
+    - Returns.
+  - Tries the following:
+    - Updates the file watcher to `fs.watch(file, { persistent: false }, (eventType) => { if (…`.
+    - Helper **`fileWatcher.on("error")`:**
+      - Closes the file watcher.
+      - Updates the file watcher to nothing (`undefined`).
+      - Calls `scheduleReattach(0)`.
+    On failure:
+      - Updates the file watcher to nothing (`undefined`).
+      - Calls `scheduleReattach(attempt)`.
 - Tries the following:
   - Updates the directory watcher to `fs.watch(dir, { persistent: false }, (_eventType, filename)…`.
-  - Calls `dirWatcher.on("error", () => { dirWatcher?.close(); dirWatcher = undefined; })`.
+  - Helper **`dirWatcher.on("error")`** — Closes the directory watcher, then updates the directory watcher to nothing (`undefined`).
   On failure:
     - Updates the directory watcher to nothing (`undefined`).
 - Calls `attachFile(0)`.
@@ -503,10 +904,10 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
 - Sets the tokens directory to nothing (`undefined`).
 - Sets the generated tokens file to nothing (`undefined`).
 - Sets the generated theme file to nothing (`undefined`).
-- Sets the tokens canonical to whether `new Set<string>()`.
-- Sets the generated tokens canonical to whether `new Set<string>()`.
-- Sets the generated theme canonical to whether `new Set<string>()`.
-- Sets the generated css canonical to whether `new Set<string>()`.
+- Sets the tokens canonical to `new Set<string>()`.
+- Sets the generated tokens canonical to `new Set<string>()`.
+- Sets the generated theme canonical to `new Set<string>()`.
+- Sets the generated css canonical to `new Set<string>()`.
 - Sets the error shown to false.
 - Sets the last error stamp to nothing (`undefined`).
 - Sets the last built content to nothing (`undefined`).
@@ -514,7 +915,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
 - Sets the last theme css to nothing (`undefined`).
 - Sets the last tokens css to nothing (`undefined`).
 - Sets the fast path css to "".
-- Sets the generated writes to whether `new Map<string, string>()`.
+- Sets the generated writes to `new Map<string, string>()`.
 - Sets the persist gen to 0.
 - Calls `Promise.resolve()`.
 - Sets the enoent retry to nothing (`undefined`).
@@ -533,7 +934,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
     - Updates the generated css canonical to `new Set()`.
     - Returns.
   - Updates the tokens directory to `path.dirname(tokensFile)`.
-  - Calls `path.join(tokensDir, "generated")`.
+  - Builds a temporary path alongside the destination.
   - Updates the generated tokens file to `path.join(generatedDir, "tokens.css")`.
   - Updates the generated theme file to `path.join(generatedDir, "theme.css")`.
   - Updates the tokens canonical to `new Set(canonicalPaths(tokensFile))`.
@@ -551,9 +952,9 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
   - Calls `server.moduleGraph.getModuleById(RESOLVED_TOKENS_HMR)`.
   - If the mod exists, calls `server.moduleGraph.invalidateModule(mod, undefined, Date.now(), true)`.
 - Helper **`persistFastPath(server, dir, tokensCssText, tokens, gen)`:**
-  - Calls `path.join(dir, "generated", "tokens.css")`.
-  - Calls `path.join(dir, "design.md")`.
-  - Sets the still current to `() => gen === persistGen`.
+  - Builds a temporary path alongside the destination.
+  - Builds a temporary path alongside the destination.
+  - Helper **`stillCurrent()`** — Returns whether the gen is the persist gen.
   - Updates the persist queue to `persistQueue.then(async () => { if (!stillCurrent()) return…`.
 - Helper **`rebuildTokens(server, allowTransientRetry)`:**
   - Returns false if the tokens file is missing or the tokens directory is missing.
@@ -563,13 +964,13 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
     - Sets the stamp to ``${stat.mtimeMs}:${stat.ctimeMs}:${stat.size}``.
     - Updates the current stamp to the stamp.
     - Returns false if the stamp is the last built stamp.
-    - Calls `fs.readFileSync(tokensFile, "utf8")`.
+    - Reads file `tokensFile`.
     - Updates the last built stamp to the stamp.
     - Returns false if the text is the last built content and the error shown is missing.
     - Calls `parseTokens(JSON.parse(text))`.
     - Calls `tokensCss(tokens)`.
     - Calls `themeCss(tokens)`.
-    - Sets the channel to `server.environments?.client?.hot ?? server.ws`.
+    - Sets the channel to `server.environments?.client?.hot` (falling back to the server's ws).
     - Sets the gen to `++persistGen`.
     - Updates the last error stamp to nothing (`undefined`).
     - When the error shown is missing and the last theme css is present and the next theme css is the last theme css:
@@ -607,7 +1008,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
       - Updates the last error stamp to the current stamp.
       - Sets the message to the error's message when `error instanceof Error`, otherwise `String(error)`.
       - Calls `server.config.logger.error(`[vibestack:design-tokens] ${message}`)`.
-      - Sets the channel to `server.environments?.client?.hot ?? server.ws`.
+      - Sets the channel to `server.environments?.client?.hot` (falling back to the server's ws).
       - Calls `channel.send({ type: "error", err: { message: `Design tokens error: ${message}`, stack:…`.
       - Returns false.
 - **`configResolved(config)`** — Updates the base to whether `normalizeBasePrefix(config.base || "/")`, then calls `resolveTokens(config.root)`.
@@ -617,12 +1018,12 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
   - Calls `resolveTokens(server.config.root)`.
   - Returns if the tokens file is missing.
   - Calls `server.watcher.add(tokensFile)`.
-  - Sets the on change to `(file: string) => { if (canonicalPaths(file).some((p) => tokensCanonical.has(p))) r…`.
+  - Helper **`onChange(file)`** — If `canonicalPaths(file).some((p) => tokensCanonical.has(p))`, calls `rebuildTokens(server)`.
   - Calls `server.watcher.on("change", onChange)`.
   - Calls `server.watcher.on("add", onChange)`.
   - Calls `watchTokensPath(tokensFile, () => rebuildTokens(server))`.
   - Updates the detach watcher to `() => { if (enoentRetry) { clearTimeout(enoentRetry); enoen…`.
-  - Calls `server.httpServer?.once("close", () => { detachWatcher?.(); detachWatcher = undefined; …`.
+  - Helper **`server.httpServer?.once("close")`** — Calls `detachWatcher?.()`, then updates the detach watcher to nothing (`undefined`).
 - **`closeWatcher()`** — Calls `detachWatcher?.()`, then updates the detach watcher to nothing (`undefined`).
 - **`resolveId(id)`** — Returns the resolved tokens hmr (`RESOLVED_TOKENS_HMR`) when the tokens file exists and the ID is the virtual tokens hmr (`VIRTUAL_TOKENS_HMR`) or the ID is `${base}${VIRTUAL_TOKENS_HMR}`, otherwise returns nothing (`undefined`).
 - **`load(id)`** — Returns nothing (`undefined`) if the ID is not the resolved tokens hmr (`RESOLVED_TOKENS_HMR`), then delegates to `designTokensClientSource(fastPathCss)`.
@@ -646,7 +1047,7 @@ Watches `tokens.json` during `vite` dev and regenerates `generated/{tokens,theme
 
 ### `normalizeBasePrefix(rawBase)`
 
-*Takes `rawBase` (`string`); returns `string`.*
+*Takes `rawBase` (text); returns text.*
 
 Returns "" if the raw base is missing or the raw base is "/" or the raw base starts with ".", then delegates to `rawBase.replace(/\/$/, "")`.
 
@@ -654,7 +1055,30 @@ Returns "" if the raw base is missing or the raw base is "/" or the raw base sta
 
 ### `mobileHmrClientSource(epoch, safeAreaOverlay, wakeReconnect, basePrefix)`
 
-*Takes `epoch` (`string`), `safeAreaOverlay` (`boolean`), `wakeReconnect` (`boolean`), and `basePrefix` (`string`); returns `string`.*
+*Takes `epoch` (text), `safeAreaOverlay` (yes/no flag), `wakeReconnect` (yes/no flag), and `basePrefix` (text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["mobileHmrClientSource"])
+    s2["Set epoch URL"]
+    s1 --> s2
+    s3["Set lines"]
+    s2 --> s3
+    s4{"the safe area overlay exists?"}
+    s3 --> s4
+    s5["Appends const OVERLAY_CSS = \.backdrop { pa…"]
+    s4 -- "Yes" --> s5
+    s6{"the wake reconnect exists?"}
+    s4 --> s6
+    s7["Appends const INITIAL_EPOCH = ${JSON.string…"]
+    s6 -- "Yes" --> s7
+    s8{"the safe area overlay exists or the wake re…?"}
+    s6 --> s8
+    s9["Appends if (import.meta.hot) { to lines"]
+    s8 -- "Yes" --> s9
+    s10(["Return ${lines.join(\n)}\n"])
+    s8 --> s10
+```
 
 - Sets the epoch URL to ``${basePrefix}${HMR_EPOCH_PATH}``.
 - Sets the lines to an empty list.
@@ -667,18 +1091,18 @@ Returns "" if the raw base is missing or the raw base is "/" or the raw base sta
 
 ### `packageNameOf(spec)`
 
-*Takes `spec` (`string`); returns `string`.*
+*Takes `spec` (text); returns text.*
 
-Calls `spec.split("/")`, then returns `spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]`.
+Splits `spec` on "/", then returns `spec.startsWith("@") ? parts.slice(0, 2).join("/") : parts[0]`.
 
 *Source: [vite.ts:1252–1255](../../../../packages/vibestack/src/vite.ts#L1252-L1255)*
 
 ### `readDeclaredDeps(pkgJsonPath)`
 
-*Takes `pkgJsonPath` (`string`); returns `Record<string, string>`.*
+*Takes `pkgJsonPath` (text); returns map from text to text.*
 
 - Tries the following:
-  - Calls `JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"))`.
+  - Parses `fs.readFileSync(pkgJsonPath, "utf8")` as JSON.
   - Returns `{ ...raw.dependencies, ...raw.devDependencies }`.
   On failure:
     - Returns an empty object.
@@ -687,14 +1111,14 @@ Calls `spec.split("/")`, then returns `spec.startsWith("@") ? parts.slice(0, 2).
 
 ### `findWorkspacePackageJson(root, name)`
 
-*Takes `root` (`string`) and `name` (`string`); returns `string | undefined`.*
+*Takes `root` (text) and `name` (text); returns optional text.*
 
-- Calls `path.resolve(root)`.
+- Resolves path from `root`.
 - For ; ; :
-  - Calls `path.join(dir, "node_modules", ...name.split("/"), "package.json")`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(candidate)`:
     - Tries to delegates to `fs.realpathSync(candidate)`; if that fails, returns the candidate.
-  - Calls `path.dirname(dir)`.
+  - Gets the parent directory of `dir`.
   - Returns nothing (`undefined`) if the parent is the directory.
   - Updates the directory to the parent.
 
@@ -702,17 +1126,40 @@ Calls `spec.split("/")`, then returns `spec.startsWith("@") ? parts.slice(0, 2).
 
 ### `resolvableDeps(root, candidates)`
 
-*Takes `root` (`string`) and `candidates` (`readonly string[]`); returns `string[]`.*
+*Takes `root` (text) and `candidates` (list of text); returns list of text.*
 
-- Calls `path.join(root, "package.json")`.
+```mermaid
+flowchart TD
+    s1(["resolvableDeps"])
+    s2["Builds path from root / package.json"]
+    s1 --> s2
+    s3["createRequire(pkgJsonPath)"]
+    s2 --> s3
+    s4["readDeclaredDeps(pkgJsonPath)"]
+    s3 --> s4
+    s5["Set has package JSON"]
+    s4 --> s5
+    s6["Set workspace reqs"]
+    s5 --> s6
+    s7["For each [name, version] in Object.entries(de…"]
+    s6 --> s7
+    s8["Set found"]
+    s7 --> s8
+    s9["For each dep in candidates"]
+    s8 --> s9
+    s10(["Return found"])
+    s9 --> s10
+```
+
+- Builds a temporary path alongside the destination.
 - Calls `createRequire(pkgJsonPath)`.
 - Calls `readDeclaredDeps(pkgJsonPath)`.
 - Sets the has package JSON to whether `Object.keys(declared).length` exceeds 0.
 - Sets the workspace reqs to an empty list.
-- For each `[name, version]` in `Object.entries(declared)`:
+- Walks through each entry (`name` and `version`) in `Object.entries(declared)`:
   - When `!(typeof version !== "string" || !version.startsWith("workspace:"))`:
     - Calls `findWorkspacePackageJson(root, name)`.
-    - If the ws package path exists, appends `{ name, req: createRequire(wsPkgPath), deps: readDeclaredDe…` to the workspace reqs.
+    - If the ws package path exists, appends an object containing `name` and `deps` to the workspace reqs.
 - Sets the found to an empty list.
 - Walks through each dep in the candidates:
   - Calls `packageNameOf(dep)`.
@@ -737,9 +1184,9 @@ Calls `spec.split("/")`, then returns `spec.startsWith("@") ? parts.slice(0, 2).
 
 ### `existingWarmupFiles(root, candidates)`
 
-*Takes `root` (`string`) and `candidates` (`readonly string[]`); returns `string[]`.*
+*Takes `root` (text) and `candidates` (list of text); returns list of text.*
 
-Delegates to `candidates.filter((rel) => fs.existsSync(path.resolve(root, rel)))`.
+Filters the candidates to items where `fs.existsSync(path.resolve(root, rel))`.
 
 *Source: [vite.ts:1326–1328](../../../../packages/vibestack/src/vite.ts#L1326-L1328)*
 
@@ -749,30 +1196,30 @@ Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `
 
 *Takes optional `options` (`MobileHmrOptions`); returns `Plugin`.*
 
-- Sets the safe area overlay to `options.safeAreaOverlay ?? true`.
-- Sets the wake reconnect to `options.wakeReconnect ?? true`.
-- Sets the extra hosts to `options.allowedHosts ?? [".local"]`.
+- Sets the safe area overlay to the options' safe area overlay (falling back to true).
+- Sets the wake reconnect to the options' wake reconnect (falling back to true).
+- Sets the extra hosts to the options' allowed hosts (falling back to `[".local"]`).
 - Calls `crypto.randomUUID()`.
 - Sets the base to "".
 - **`config(userConfig)`:**
-  - Calls `path.resolve(userConfig.root ?? process.cwd())`.
+  - Resolves path from `userConfig.root ?? process.cwd()`.
   - Sets the out to an empty object.
   - Sets the server to an empty object.
   - When the user config's server allowed hosts is not true:
-    - Sets the existing to the user config's server allowed hosts when `Array.isArray(userConfig.server?.allowedHosts)`, otherwise an empty list.
-    - Calls `extraHosts.filter((host) => !existing.includes(host))`.
+    - Sets the existing to the user config's server allowed hosts when the user config's server allowed hosts is an array, otherwise an empty list.
+    - Filters the extra hosts to items where `!existing.includes(host)`.
     - If the missing is non-empty, updates `server.allowedHosts = missing`.
   - If the user config's server cors is undefined, updates `server.cors = { origin: [LOCAL_AND_LAN_ORIGIN, CAPACITOR_ORIGIN] }`.
   - When the options' warmup is not false:
-    - Sets the warmup candidates to `options.warmup ?? existingWarmupFiles(root, DEFAULT_WARMUP_FILES)`.
-    - Sets the existing warmup to `userConfig.server?.warmup?.clientFiles ?? []`.
-    - Calls `warmupCandidates.filter((file) => !existingWarmup.includes(file))`.
+    - Sets the warmup candidates to the options' warmup (falling back to `existingWarmupFiles(root, DEFAULT_WARMUP_FILES)`).
+    - Sets the existing warmup to `userConfig.server?.warmup?.clientFiles` (falling back to an empty list).
+    - Filters the warmup candidates to items where `!existingWarmup.includes(file)`.
     - If the missing warmup is non-empty, updates `server.warmup = { clientFiles: missingWarmup }`.
   - If `Object.keys(server).length` exceeds 0, updates `out.server = server`.
   - When the options' optimize deps is not false:
-    - Sets the dep candidates to `options.optimizeDeps ?? resolvableDeps(root, CORE_OPTIMIZE_DEPS)`.
-    - Sets the existing include to `userConfig.optimizeDeps?.include ?? []`.
-    - Calls `depCandidates.filter((dep) => !existingInclude.includes(dep))`.
+    - Sets the dep candidates to the options' optimize deps (falling back to `resolvableDeps(root, CORE_OPTIMIZE_DEPS)`).
+    - Sets the existing include to `userConfig.optimizeDeps?.include` (falling back to an empty list).
+    - Filters the dep candidates to items where `!existingInclude.includes(dep)`.
     - If the missing include is non-empty, updates `out.optimizeDeps = { include: missingInclude }`.
   - Returns the out.
 - **`configResolved(config)`** — Updates the base to whether `normalizeBasePrefix(config.base || "/")`.
@@ -806,7 +1253,28 @@ Adds mobile WebView and attached-device HMR resilience: - Merges `.local` into `
 
 Composable Vibestack Vite dev preset combining `vibelangHmrGuard`, `designTokens`, and `mobileHmr`, with `answerAppDir` so Studio and `pnpm cli device` find the server.
 
-*Takes optional `options` (`VibestackViteOptions`); returns `Plugin[]`.*
+*Takes optional `options` (`VibestackViteOptions`); returns list of `Plugin`.*
+
+```mermaid
+flowchart TD
+    s1(["vibestackVite"])
+    s2["Set plugins"]
+    s1 --> s2
+    s3{"the options' vibelang hmr is not false?"}
+    s2 --> s3
+    s4["Appends vibelangHmrGuard(options.vibelangHm…"]
+    s3 -- "Yes" --> s4
+    s5{"the options' tokens is not false?"}
+    s3 --> s5
+    s6["Appends designTokens(options.tokens) to plu…"]
+    s5 -- "Yes" --> s6
+    s7{"the options' mobile is not false?"}
+    s5 --> s7
+    s8["Appends mobileHmr(options.mobile) to plugins"]
+    s7 -- "Yes" --> s8
+    s9(["Return plugins"])
+    s7 --> s9
+```
 
 - Sets the plugins to `[answerAppDir(), previewBuild()]`.
 - If the options' vibelang hmr is not false, appends `vibelangHmrGuard(options.vibelangHmr)` to the plugins.

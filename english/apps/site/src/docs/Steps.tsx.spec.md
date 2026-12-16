@@ -2,15 +2,21 @@
 
 *Source: [apps/site/src/docs/Steps.tsx](../../../../../apps/site/src/docs/Steps.tsx) · TypeScript · rev `cce1b5611785`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`Step`** *(interface)* — readonly `id: string`, readonly `label: string`, readonly `content: ReactNode` · [Steps.tsx:4–8](../../../../../apps/site/src/docs/Steps.tsx#L4-L8)
+### `Step` *(Data Shape)* · [Steps.tsx:4–8](../../../../../apps/site/src/docs/Steps.tsx#L4-L8)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required, read-only |
+| **label** | text | required, read-only |
+| **content** | `ReactNode` | required, read-only |
 
 ## Behavior
 
 ### `Arrow(flip?)`
 
-*Accepts props optional `flip` (`boolean`).*
+*Accepts props optional `flip` (yes/no flag).*
 
 Renders a layout.
 
@@ -18,7 +24,7 @@ Renders a layout.
 
 ### `Steps(label, steps)`
 
-*Accepts props `label` (`string`) and `steps` (`readonly Step[]`).*
+*Accepts props `label` (text) and `steps` (list of `Step`).*
 
 - Tracks UI state `at` (initially `0`).
 - Sets the current to the entry for the at in steps.

@@ -6,34 +6,43 @@
 
 ### `dir`
 
-*Returns `string | null`.*
+*Returns text or none.*
 
 Calls `new URL(import.meta.url).searchParams.get("dir")`.
 
 *Source: [memory-preload.ts:7](../../../../packages/vibestack/src/memory-preload.ts#L7)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (dir) process.env[MEMORY_DIR] = dir;`.
+If the directory exists, updates `process.env[MEMORY_DIR] = dir`.
 
 *Source: [memory-preload.ts:8](../../../../packages/vibestack/src/memory-preload.ts#L8)*
 
 ### `options`
 
-*Returns `string | undefined`.*
+*Returns optional text.*
 
 Calls `withoutPreload(process.env.NODE_OPTIONS, import.meta.url)`.
 
 *Source: [memory-preload.ts:9](../../../../packages/vibestack/src/memory-preload.ts#L9)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (options === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = options;`.
+- When the options is missing:
+  - Reads `delete process.env.NODE_OPTIONS`.
+- Otherwise:
+  - Updates `process.env.NODE_OPTIONS = options`.
 
 *Source: [memory-preload.ts:10–11](../../../../packages/vibestack/src/memory-preload.ts#L10-L11)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (process.env.TURBO_HASH && !process.env.VIBESTACK_TASK) { process.env.VIBESTACK_TASK = "1"; try …`.
+- When `process.env.TURBO_HASH` and the process's environment vibestack task is missing:
+  - Updates `process.env.VIBESTACK_TASK = "1"`.
+  - Tries the following:
+    - Awaits `lease(taskKeyHere(process.cwd(), process.argv))`.
+    - Calls `held.track(process.pid)`.
+    - Calls `process.once("exit", () => held.release())`.
+    On failure: handles it with ``.
 
 *Source: [memory-preload.ts:13–20](../../../../packages/vibestack/src/memory-preload.ts#L13-L20)*

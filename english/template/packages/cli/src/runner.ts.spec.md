@@ -2,19 +2,121 @@
 
 *Source: [template/packages/cli/src/runner.ts](../../../../../template/packages/cli/src/runner.ts) · TypeScript · rev `d6ca84f9b44b`*
 
-## Types & Contracts
+## Overview
 
-- **`FlagKind`** *(type)* — "boolean" | "string" · [runner.ts:3](../../../../../template/packages/cli/src/runner.ts#L3)
-- **`FlagSpec`** *(interface)* — readonly `kind: FlagKind`, readonly `short?: string`, readonly `multiple?: boolean`, readonly `description: string` · [runner.ts:5–10](../../../../../template/packages/cli/src/runner.ts#L5-L10)
-- **`FlagSpecs`** *(type)* — Readonly<Record<string, FlagSpec>> · [runner.ts:12](../../../../../template/packages/cli/src/runner.ts#L12)
-- **`FlagValues`** *(type)* — { readonly [K in keyof F]: F[K]["multiple"] extends true ? F[K]["kind"] extends "boolean" ? readonly boolean[] : readonly string[] : F[K]["kind"] extends "bool… · [runner.ts:14–22](../../../../../template/packages/cli/src/runner.ts#L14-L22)
-- **`CliIo`** *(interface)* — readonly `writeOut: (text: string) => void`, readonly `writeErr: (text: string) => void` · [runner.ts:24–27](../../../../../template/packages/cli/src/runner.ts#L24-L27)
-- **`CliContext`** *(interface)* — readonly `rootDir: string`, readonly `cwd: string`, readonly `json: boolean`, readonly `io: CliIo` · [runner.ts:29–34](../../../../../template/packages/cli/src/runner.ts#L29-L34)
-- **`CommandResult`** *(type)* — { readonly ok: true; readonly data: T; readonly lines?: readonly string[] } | { readonly ok: false; readonly message: string; readonly exitCode?: number; readonly da… · [runner.ts:36–38](../../../../../template/packages/cli/src/runner.ts#L36-L38)
-- **`CommandSpec`** *(interface)* — readonly `name: string`, readonly `summary: string`, readonly `usage?: string`, readonly `flags?: F`, readonly `run: ( args: { readonly flags: FlagValues<F>; readonly positionals: readonly…` · [runner.ts:40–49](../../../../../template/packages/cli/src/runner.ts#L40-L49)
-- **`LazyCommandSpec`** *(interface)* — readonly `name: string`, readonly `summary: string`, readonly `usage?: string`, readonly `flags?: F`, readonly `load: () => Promise<CommandSpec<F>["run"]>` · [runner.ts:51–57](../../../../../template/packages/cli/src/runner.ts#L51-L57)
-- **`RegisteredCommand`** *(interface)* — readonly `name: string`, readonly `summary: string`, readonly `usage?: string`, readonly `flags: FlagSpecs`, readonly `execute: (argv: readonly string[], ctx: CliContext) => Promise<CommandResult>`, readonly `parse?: (argv: readonly string[]) => | { readonly kind: "ok"; readonly json: bo…` · [runner.ts:59–68](../../../../../template/packages/cli/src/runner.ts#L59-L68)
-- **`RunCliOptions`** *(interface)* — readonly `argv: readonly string[]`, readonly `commands: readonly RegisteredCommand[]`, readonly `rootDir: string`, readonly `cwd: string`, readonly `io: CliIo` · [runner.ts:70–76](../../../../../template/packages/cli/src/runner.ts#L70-L76)
+```mermaid
+flowchart LR
+    registerCommand["registerCommand"]
+    validateFlagSpecs["validateFlagSpecs"]
+    buildParseConfig["buildParseConfig"]
+    extractFlags["extractFlags"]
+    defineCommand["defineCommand"]
+    defineLazyCommand["defineLazyCommand"]
+    emitHelp["emitHelp"]
+    commandManifest["commandManifest"]
+    emitJson["emitJson"]
+    formatGlobalHelp["formatGlobalHelp"]
+    formatCommandHelp["formatCommandHelp"]
+    emitFailure["emitFailure"]
+    detectCommandGlobalFlags["detectCommandGlobalFlags"]
+    runCli["runCli"]
+    indexCommands["indexCommands"]
+    extractLeadingGlobalFlags["extractLeadingGlobalFlags"]
+    registerCommand --> validateFlagSpecs
+    registerCommand --> buildParseConfig
+    registerCommand --> extractFlags
+    defineCommand --> registerCommand
+    defineLazyCommand --> registerCommand
+    emitHelp --> commandManifest
+    emitHelp --> emitJson
+    emitHelp --> formatGlobalHelp
+    emitHelp --> formatCommandHelp
+    emitFailure --> emitJson
+    detectCommandGlobalFlags --> buildParseConfig
+    runCli --> indexCommands
+    runCli --> extractLeadingGlobalFlags
+    runCli --> emitHelp
+    runCli --> detectCommandGlobalFlags
+    runCli --> emitFailure
+    runCli --> emitJson
+```
+
+## Data Shapes & Contracts
+
+### `FlagSpec` *(Data Shape)* · [runner.ts:5–10](../../../../../template/packages/cli/src/runner.ts#L5-L10)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **kind** | `FlagKind` | required, read-only |
+| **short** | text | optional, read-only |
+| **multiple** | yes/no flag | optional, read-only |
+| **description** | text | required, read-only |
+
+### `CliIo` *(Data Shape)* · [runner.ts:24–27](../../../../../template/packages/cli/src/runner.ts#L24-L27)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **writeOut** | function returning nothing | required, read-only |
+| **writeErr** | function returning nothing | required, read-only |
+
+### `CliContext` *(Data Shape)* · [runner.ts:29–34](../../../../../template/packages/cli/src/runner.ts#L29-L34)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **rootDir** | text | required, read-only |
+| **cwd** | text | required, read-only |
+| **json** | yes/no flag | required, read-only |
+| **io** | `CliIo` | required, read-only |
+
+### `CommandSpec` *(Data Shape)* · [runner.ts:40–49](../../../../../template/packages/cli/src/runner.ts#L40-L49)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **summary** | text | required, read-only |
+| **usage** | text | optional, read-only |
+| **flags** | `F` | optional, read-only |
+| **run** | `( args: { readonly flags: FlagValues<F>; readonly positionals: readonly…` | required, read-only |
+
+### `LazyCommandSpec` *(Data Shape)* · [runner.ts:51–57](../../../../../template/packages/cli/src/runner.ts#L51-L57)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **summary** | text | required, read-only |
+| **usage** | text | optional, read-only |
+| **flags** | `F` | optional, read-only |
+| **load** | function returning async `CommandSpec<F>["run"]` | required, read-only |
+
+### `RegisteredCommand` *(Data Shape)* · [runner.ts:59–68](../../../../../template/packages/cli/src/runner.ts#L59-L68)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **summary** | text | required, read-only |
+| **usage** | text | optional, read-only |
+| **flags** | `FlagSpecs` | required, read-only |
+| **execute** | function returning async `CommandResult` | required, read-only |
+| **parse** | function returning `\| { readonly kind: "ok"; readonly json: bo…` | optional, read-only |
+
+### `RunCliOptions` *(Data Shape)* · [runner.ts:70–76](../../../../../template/packages/cli/src/runner.ts#L70-L76)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **argv** | list of text | required, read-only |
+| **commands** | list of `RegisteredCommand` | required, read-only |
+| **rootDir** | text | required, read-only |
+| **cwd** | text | required, read-only |
+| **io** | `CliIo` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`FlagKind`** | type | "boolean" or "string" | [runner.ts:3](../../../../../template/packages/cli/src/runner.ts#L3) |
+| **`FlagSpecs`** | type | `Readonly<Record<string, FlagSpec>>` | [runner.ts:12](../../../../../template/packages/cli/src/runner.ts#L12) |
+| **`FlagValues`** | type | `{ readonly [K in keyof F]: F[K]["multiple"] extends true ? F[K]["kind"] extends "boolean" ? readonly boolean[] : readonly string[] : F[K]["kind"] extends "bool…` | [runner.ts:14–22](../../../../../template/packages/cli/src/runner.ts#L14-L22) |
+| **`CommandResult`** | type | `{ readonly ok: true; readonly data: T; readonly lines?: readonly string[] } \| { readonly ok: false; readonly message: string; readonly exitCode?: number; readonly da…` | [runner.ts:36–38](../../../../../template/packages/cli/src/runner.ts#L36-L38) |
 
 ## Behavior
 
@@ -22,8 +124,8 @@
 
 *Takes `flags` (`FlagSpecs`); returns `ParseArgsOptionsConfig`.*
 
-- Sets the config to `{ json: { type: "boolean" }, help: { type: "boolean", short: "h" }, }`.
-- For each `[name, spec]` in `Object.entries(flags)`:
+- Sets the config to an object containing `json`, `help`, and `short`.
+- Walks through each entry (`name` and `spec`) in `Object.entries(flags)`:
   - Updates `config[name] = { type: spec.kind, ...(spec.short !== undefined ? { short: …`.
 - Returns the config.
 
@@ -33,8 +135,8 @@
 
 *Takes `flags` (`FlagSpecs`).*
 
-- Sets the shorts to whether `new Set<string>(["h"])`.
-- For each `[name, spec]` in `Object.entries(flags)`:
+- Sets the shorts to `new Set<string>(["h"])`.
+- Walks through each entry (`name` and `spec`) in `Object.entries(flags)`:
   - Throws an error (`Flag "--${name}" is reserved by the CLI runner.`) if the name is "help" or the name is "json".
   - When the spec's short is present:
     - Throws an error (`Short flag "-${spec.short}" is duplicated or reserved.`) if the shorts already contains the spec's short.
@@ -46,8 +148,19 @@
 
 *Takes `specs` (`F`) and `values` (`Record<string, string | boolean | (string | boolean)[] | un…`); returns `FlagValues<F>`.*
 
+```mermaid
+flowchart TD
+    s1(["extractFlags"])
+    s2["Set parsed"]
+    s1 --> s2
+    s3["For each [name, spec] in Object.entries(specs)"]
+    s2 --> s3
+    s4(["Return parsed"])
+    s3 --> s4
+```
+
 - Sets the parsed to an empty object.
-- For each `[name, spec]` in `Object.entries(specs)`:
+- Walks through each entry (`name` and `spec`) in `Object.entries(specs)`:
   - Sets the raw to the entry for the name in values.
   - When the spec's multiple is true:
     - When the spec is a boolean:
@@ -68,10 +181,15 @@
 *Takes `meta` (`{ readonly name: string; readonly summary: string; readonly…`) and `invoke` (`(args: { readonly flags: FlagValues<F>; readonly positional…`); returns `RegisteredCommand`.*
 
 - Throws an error ('Command name "help" is reserved.') if the metadata's name is "help".
-- Sets the flags to `meta.flags ?? {}`.
+- Sets the flags to the metadata's flags (falling back to an empty object).
 - Calls `validateFlagSpecs(flags)`.
 - Calls `buildParseConfig(flags)`.
-- Sets the run parsed to whether `async ( parsed: ReturnType<typeof parseArgs>, ctx: CliContext, ): Promise<CommandRe…`.
+- Helper **`runParsed(parsed, ctx)`:**
+  - Tries the following:
+    - Delegates to `invoke( { flags: extractFlags(flags, parsed.values), positionals: parsed.positionals, }…`.
+    If `error (error)` occurs:
+      - Sets the message to the error's message when `error instanceof Error`, otherwise `String(error)`.
+      - Returns `{ ok: false, message, exitCode: 1 }`.
 - **`parse(argv)`:**
   - Tries the following:
     - Calls `parseArgs({ args: [...argv], options: parseConfig, allowPositionals: true, strict: true…`.
@@ -79,7 +197,7 @@
     If `error (error)` occurs:
       - Calls `parseArgs({ args: [...argv], options: parseConfig, allowPositionals: true, strict: fals…`.
       - Sets the message to the error's message when `error instanceof Error`, otherwise `String(error)`.
-      - Returns whether `{ kind: "error", json: loose.values.json === true, help: loose.values.help === true, mess…`.
+      - Returns a `"error"` record with `json` and `help`.
 - **`execute(argv, ctx)`:**
   - Sets the parsed to nothing (`undefined`).
   - Tries the following:
@@ -109,7 +227,7 @@ Delegates to `registerCommand(spec, async (args, ctx) => { const run = await spe
 
 ### `describeFlag(name, spec)`
 
-*Takes `name` (`string`) and `spec` (`FlagSpec`); returns `string`.*
+*Takes `name` (text) and `spec` (`FlagSpec`); returns text.*
 
 Sets the short prefix to ``-${spec.short}, `` when `spec.short`, otherwise " ", sets the value suffix to " <value>" when the spec is a string, otherwise "", and returns `` ${shortPrefix}--${name}${valueSuffix}``.
 
@@ -117,21 +235,21 @@ Sets the short prefix to ``-${spec.short}, `` when `spec.short`, otherwise " ", 
 
 ### `formatGlobalHelp(commands)`
 
-*Takes `commands` (`readonly RegisteredCommand[]`); returns `string`.*
+*Takes `commands` (list of `RegisteredCommand`); returns text.*
 
-Sets the width to `Math.max(4, ...commands.map((cmd) => cmd.name.length)) + 2`, sets the lines to whether `[ "Usage: pnpm cli <command> [options]", "", "Commands:", ` ${"help".padEnd(width)}…`, and delegates to `lines.join("\n")`.
+Sets the width to `Math.max(4, ...commands.map((cmd) => cmd.name.length)) + 2`, sets the lines to `[ "Usage: pnpm cli <command> [options]", "", "Commands:", ` ${"help".padEnd(width)}…`, and joins `lines` with "\n".
 
 *Source: [runner.ts:233–248](../../../../../template/packages/cli/src/runner.ts#L233-L248)*
 
 ### `formatCommandHelp(command)`
 
-*Takes `command` (`RegisteredCommand`); returns `string`.*
+*Takes `command` (`RegisteredCommand`); returns text.*
 
-- Calls `Object.entries(command.flags)`.
+- Lists the entries of `command.flags`.
 - Sets the flag rows to `[ ...flagEntries.map(([name, spec]): [string, string] => [describeFlag(name, spec),…`.
 - Sets the width to `Math.max(...flagRows.map(([label]) => label.length)) + 2`.
 - Sets the lines to `[ `Usage: ${command.usage ?? `pnpm cli ${command.name} [options]`}`, "", command.su…`.
-- Delegates to `lines.join("\n")`.
+- Joins `lines` with "\n".
 
 *Source: [runner.ts:250–268](../../../../../template/packages/cli/src/runner.ts#L250-L268)*
 
@@ -139,7 +257,7 @@ Sets the width to `Math.max(4, ...commands.map((cmd) => cmd.name.length)) + 2`, 
 
 *Takes `command` (`RegisteredCommand`); returns `{ name: string; summary: string; usage: string; flags: Readonly<Record<string, FlagSpec>>; }`.*
 
-Returns `{ name: command.name, summary: command.summary, usage: command.usage ?? `pnpm cli ${comma…`.
+Returns an object containing `name`, `summary`, and `usage`.
 
 *Source: [runner.ts:270–277](../../../../../template/packages/cli/src/runner.ts#L270-L277)*
 
@@ -153,7 +271,7 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 ### `emitHelp(io, json, commands, target?)`
 
-*Takes `io` (`CliIo`), `json` (`boolean`), `commands` (`readonly RegisteredCommand[]`), and optional `target` (`RegisteredCommand`).*
+*Takes `io` (`CliIo`), `json` (yes/no flag), `commands` (list of `RegisteredCommand`), and optional `target` (`RegisteredCommand`).*
 
 - When the JSON exists:
   - Calls `emitJson(io, { ok: true, command: "help", data: target ? commandManifest(target) : { co…`.
@@ -164,7 +282,7 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 ### `emitFailure(io, json, command, message, data?)`
 
-*Takes `io` (`CliIo`), `json` (`boolean`), `command` (`string | undefined`), `message` (`string`), and optional `data`.*
+*Takes `io` (`CliIo`), `json` (yes/no flag), `command` (optional text), `message` (text), and optional `data`.*
 
 - When the JSON exists:
   - Calls `emitJson(io, { ok: false, ...(command !== undefined ? { command } : {}), error: message…`.
@@ -175,9 +293,20 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 ### `indexCommands(commands)`
 
-*Takes `commands` (`readonly RegisteredCommand[]`); returns `ReadonlyMap<string, RegisteredCommand>`.*
+*Takes `commands` (list of `RegisteredCommand`); returns `ReadonlyMap<string, RegisteredCommand>`.*
 
-- Sets the by name to whether `new Map<string, RegisteredCommand>()`.
+```mermaid
+flowchart TD
+    s1(["indexCommands"])
+    s2["Set by name"]
+    s1 --> s2
+    s3["For each cmd in commands"]
+    s2 --> s3
+    s4(["Return byName"])
+    s3 --> s4
+```
+
+- Sets the by name to `new Map<string, RegisteredCommand>()`.
 - Walks through each cmd in the commands:
   - Throws an error ('Command name "help" is reserved.') if its name is "help".
   - Throws an error (`Duplicate CLI command "${cmd.name}".`) if the by name already contains its name.
@@ -188,7 +317,22 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 ### `extractLeadingGlobalFlags(argv)`
 
-*Takes `argv` (`readonly string[]`); returns `{ readonly json: boolean; readonly help: boolean; readonly rest: readonly string[]; }`.*
+*Takes `argv` (list of text); returns `{ readonly json: boolean; readonly help: boolean; readonly rest: readonly string[]; }`.*
+
+```mermaid
+flowchart TD
+    s1(["extractLeadingGlobalFlags"])
+    s2["Set JSON"]
+    s1 --> s2
+    s3["Set help"]
+    s2 --> s3
+    s4["Set index"]
+    s3 --> s4
+    s5["For index argv.length"]
+    s4 --> s5
+    s6(["Return { json, help, rest: argv.slice(inde…"])
+    s5 --> s6
+```
 
 - Sets the JSON to false.
 - Sets the help to false.
@@ -210,15 +354,58 @@ Calls `io.writeOut(`${JSON.stringify(payload, null, 2)}\n`)`.
 
 ### `detectCommandGlobalFlags(flags, argv)`
 
-*Takes `flags` (`FlagSpecs`) and `argv` (`readonly string[]`); returns `{ readonly json: boolean; readonly help: boolean; readonly positionals: readonly string[]; }`.*
+*Takes `flags` (`FlagSpecs`) and `argv` (list of text); returns `{ readonly json: boolean; readonly help: boolean; readonly positionals: readonly string[]; }`.*
 
-Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPositionals: true, …`, then returns whether `{ json: parsed.values.json === true, help: parsed.values.help === true, positionals: pars…`.
+Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPositionals: true, …`, then returns an object containing `json`, `help`, and `positionals`.
 
 *Source: [runner.ts:352–367](../../../../../template/packages/cli/src/runner.ts#L352-L367)*
 
 ### `runCli(options)`
 
-*Takes `options` (`RunCliOptions`); asynchronously returns `Promise<number>`.*
+*Takes `options` (`RunCliOptions`); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["runCli"])
+    s2["indexCommands(options.commands)"]
+    s1 --> s2
+    s3["extractLeadingGlobalFlags(options.argv)"]
+    s2 --> s3
+    s4["Set [first, ...tail]"]
+    s3 --> s4
+    s5{"the first is missing?"}
+    s4 --> s5
+    s6["emitHelp(options.io, leading.json, options.…"]
+    s5 -- "Yes" --> s6
+    s7{"the first is help?"}
+    s5 --> s7
+    s8["detectCommandGlobalFlags({}, tail)"]
+    s7 -- "Yes" --> s8
+    s9["byName.get(first)"]
+    s7 --> s9
+    s10{"the command is missing?"}
+    s9 --> s10
+    s11["detectCommandGlobalFlags({}, tail)"]
+    s10 -- "Yes" --> s11
+    s12["Set JSON"]
+    s10 --> s12
+    s13["Set result"]
+    s12 --> s13
+    s14{"command.parse?"}
+    s13 --> s14
+    s15["command.parse(tail)"]
+    s14 -- "Yes" --> s15
+    s16{"the result's ok is missing?"}
+    s14 --> s16
+    s17["emitFailure(options.io, json, command.name,…"]
+    s16 -- "Yes" --> s17
+    s18{"the JSON exists?"}
+    s16 --> s18
+    s19["emitJson(options.io, { ok: true, command: c…"]
+    s18 -- "Yes" --> s19
+    s20(["Return 0"])
+    s18 --> s20
+```
 
 - Calls `indexCommands(options.commands)`.
 - Calls `extractLeadingGlobalFlags(options.argv)`.
@@ -268,7 +455,7 @@ Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPosit
   - Updates the result to `await command.execute(tail, { rootDir: options.rootDir, cwd…`.
 - When the result's ok is missing:
   - Calls `emitFailure(options.io, json, command.name, result.message, result.data)`.
-  - Returns `result.exitCode ?? 1`.
+  - Returns the result's exit code (falling back to 1).
 - When the JSON exists:
   - Calls `emitJson(options.io, { ok: true, command: command.name, data: result.data })`.
 - Otherwise:

@@ -6,7 +6,7 @@
 
 ### `excludedEntry(name)`
 
-*Takes `name` (`string`); returns `boolean`.*
+*Takes `name` (text); returns yes/no flag.*
 
 Returns whether the excluded entries (`EXCLUDED_ENTRIES`) already contains the name or the name starts with ".coverage." or `name.endsWith(".egg-info")…`.
 

@@ -2,16 +2,41 @@
 
 *Source: [packages/vibestack/src/testing/python-evidence.ts](../../../../../packages/vibestack/src/testing/python-evidence.ts) · TypeScript · rev `f3812e4c2306`*
 
-## Types & Contracts
+## Overview
 
-- **`PythonSource`** *(interface)* — `code: string[]`, `comments: [number, number][]`, `docstrings: [number, number][]` · [python-evidence.ts:5–9](../../../../../packages/vibestack/src/testing/python-evidence.ts#L5-L9)
-- **`PythonTestSpan`** *(interface)* — `name: string`, `startLine: number`, `endLine: number`, `inactive?: boolean` · [python-evidence.ts:80–85](../../../../../packages/vibestack/src/testing/python-evidence.ts#L80-L85)
+```mermaid
+flowchart LR
+    scanPythonTestDefs["scanPythonTestDefs"]
+    pythonStatements["pythonStatements"]
+    indentation["indentation"]
+    scanPythonTestDefs --> pythonStatements
+    scanPythonTestDefs --> indentation
+```
+
+## Data Shapes & Contracts
+
+### `PythonSource` *(Data Shape)* · [python-evidence.ts:5–9](../../../../../packages/vibestack/src/testing/python-evidence.ts#L5-L9)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **code** | list of text | required |
+| **comments** | list of `[number, number]` | required |
+| **docstrings** | list of `[number, number]` | required |
+
+### `PythonTestSpan` *(Data Shape)* · [python-evidence.ts:80–85](../../../../../packages/vibestack/src/testing/python-evidence.ts#L80-L85)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required |
+| **startLine** | number | required |
+| **endLine** | number | required |
+| **inactive** | yes/no flag | optional |
 
 ## Behavior
 
 ### `PYTEST_CONFIG_FILES`
 
-*Returns `ReadonlySet<string>`.*
+*Returns set of text.*
 
 Sets the pytest config files (`PYTEST_CONFIG_FILES`) to `new Set([ "pytest.toml", ".pytest.toml", "pytest.ini", ".pytest.ini", "pyproject.to…`.
 
@@ -19,7 +44,28 @@ Sets the pytest config files (`PYTEST_CONFIG_FILES`) to `new Set([ "pytest.toml"
 
 ### `scanPythonLines(lines)`
 
-*Takes `lines` (`readonly string[]`); returns `PythonSource`.*
+*Takes `lines` (list of text); returns `PythonSource`.*
+
+```mermaid
+flowchart TD
+    s1(["scanPythonLines"])
+    s2["Set result"]
+    s1 --> s2
+    s3["Set quote"]
+    s2 --> s3
+    s4["Set doc start"]
+    s3 --> s4
+    s5["Set allows doc"]
+    s4 --> s5
+    s6["Set offset"]
+    s5 --> s6
+    s7["Set header"]
+    s6 --> s7
+    s8["For each raw in lines"]
+    s7 --> s8
+    s9(["Return result"])
+    s8 --> s9
+```
 
 - Sets the result to `{ code: [], comments: [], docstrings: [] }`.
 - Sets the quote to "".
@@ -30,13 +76,13 @@ Sets the pytest config files (`PYTEST_CONFIG_FILES`) to `new Set([ "pytest.toml"
 - Walks through each raw in the lines:
   - Sets the code to "".
   - For let i = 0; i < raw.length; :
-    - Sets the ch to the entry for the i in raw.
+    - Sets the ch to the entry for `i` in raw.
     - When the quote exists:
       - When the ch is "\\":
         - Updates `i += 2`.
         - Skips to the next iteration.
       - When the raw does not start with quote, i:
-        - Increments the i.
+        - Increments `i`.
         - Skips to the next iteration.
       - Updates `i += quote.length`.
       - If the doc start is present and `/^\s*(?:#.*)?$/.test(raw.slice(i))`, appends `[docStart, offset + i]` to the result's docstrings.
@@ -54,7 +100,7 @@ Sets the pytest config files (`PYTEST_CONFIG_FILES`) to `new Set([ "pytest.toml"
       - Updates `i += quote.length`.
       - Skips to the next iteration.
     - Updates `code += ch`.
-    - Increments the i.
+    - Increments `i`.
   - When `code.trim()`:
     - When `/^(?:async\s+)?(?:def|class)\s/.test(code.trim())`:
       - Updates the header to `code.trim()`.
@@ -70,7 +116,24 @@ Sets the pytest config files (`PYTEST_CONFIG_FILES`) to `new Set([ "pytest.toml"
 
 ### `pythonStatements(code)`
 
-*Takes `code` (`readonly string[]`); returns `{ line: number; end: number; text: string; }[]`.*
+*Takes `code` (list of text); returns list of `{ line: number; end: number; text: string; }`.*
+
+```mermaid
+flowchart TD
+    s1(["pythonStatements"])
+    s2["Set statements"]
+    s1 --> s2
+    s3["Set depth"]
+    s2 --> s3
+    s4["Set text"]
+    s3 --> s4
+    s5["Set line"]
+    s4 --> s5
+    s6["For let i = 0; i code.length; i++"]
+    s5 --> s6
+    s7(["Return statements"])
+    s6 --> s7
+```
 
 - Sets the statements to an empty list.
 - Sets the depth to 0.
@@ -94,7 +157,7 @@ Sets the pytest config files (`PYTEST_CONFIG_FILES`) to `new Set([ "pytest.toml"
 
 ### `indentation(text)`
 
-*Takes `text` (`string`); returns `number`.*
+*Takes `text` (text); returns number.*
 
 Returns `text.length - text.trimStart().length`.
 
@@ -102,40 +165,51 @@ Returns `text.length - text.trimStart().length`.
 
 ### `inlineBody(definition)`
 
-*Takes `definition` (`string`); returns `string`.*
+*Takes `definition` (text); returns text.*
+
+```mermaid
+flowchart TD
+    s1(["inlineBody"])
+    s2["Set depth"]
+    s1 --> s2
+    s3["For let i = 0; i definition.length; i++"]
+    s2 --> s3
+    s4(["Return "])
+    s3 --> s4
+```
 
 - Sets the depth to 0.
 - For let i = 0; i < definition.length; i++:
-  - Sets the ch to the entry for the i in definition.
+  - Sets the ch to the entry for `i` in definition.
   - When `"([{".includes(ch)`:
     - Increments the depth.
   - Otherwise:
     - When `")]}".includes(ch)`:
       - Decrements the depth.
     - Otherwise:
-      - If the depth is missing and the ch is ":", delegates to `definition.slice(i + 1).trim()`.
+      - If the depth is missing and the ch is ":", trims whitespace from `definition.slice(i + 1)`.
 - Returns "".
 
 *Source: [python-evidence.ts:92–101](../../../../../packages/vibestack/src/testing/python-evidence.ts#L92-L101)*
 
 ### `scanPythonTestDefs(lines, code?)`
 
-*Takes `lines` (`readonly string[]`) and optional `code` (`readonly string[]`); returns `PythonTestSpan[]`.*
+*Takes `lines` (list of text) and optional `code` (list of text); returns list of `PythonTestSpan`.*
 
 - Calls `pythonStatements(code)`.
 - Sets the spans to an empty list.
 - Sets the parents to an empty list.
-- Sets the aliases to whether `new Map<string, string>()`.
-- For each `{ line, module, member, bindi…` in `pythonImports(code)`:
+- Sets the aliases to `new Map<string, string>()`.
+- Walks through each item in `pythonImports(code)`:
   - If `/^(?:pytest|pytest_asyncio|unittest)$/.test(module)` or `indentation(code[line - 1]!)`, saves the binding in the aliases.
-- Sets the canonical to `(s: string) => aliases.size ? s.replace(/(?<![.\w])[A-Za-z_]\w*/g, (name) => aliase…`.
+- Helper **`canonical(s)`** — Returns `aliases.size ? s.replace(/(?<![.\w])[A-Za-z_]\w*/g, (name) => aliases.get(name) ?? name) …`.
 - Sets the decorator start to nothing (`undefined`).
 - Sets the disabled to false.
 - Sets the fixture to false.
 - Sets the module disabled to false.
-- Sets the declared to whether `new Map<string, PythonTestSpan>()`.
+- Sets the declared to `new Map<string, PythonTestSpan>()`.
 - For let i = 0; i < statements.length; i++:
-  - Sets `{ line, end, text }` to the entry for the i in statements.
+  - Sets `{ line, end, text }` to the entry for `i` in statements.
   - Calls `indentation(text)`.
   - Calls `text.trimStart()`.
   - While `parents.length` and `parents.at(-1)!.indent >= indent`:
@@ -149,7 +223,7 @@ Returns `text.length - text.trimStart().length`.
   - Calls `/^(?:(\w+(?:\.\w+)*)\.)?__test__\s*=\s*False\b/.exec(trimmed)`.
   - Sets the mark to `/^pytestmark\s*=\s*(.*)/.exec(trimmed)?.[1]`.
   - When the flag exists or the mark exists and `inactiveMark.test(canonical(mark))`:
-    - Calls `parents.map((p) => p.name)`.
+    - Extracts each item's name from the parents.
     - When `flag?.[1]`:
       - Appends `...flag[1].split(".")` to the scope.
     - Otherwise:
@@ -157,14 +231,14 @@ Returns `text.length - text.trimStart().length`.
         - Updates `parents.at(-1)!.inactive = true`.
       - Otherwise:
         - Updates the module disabled to true.
-    - Calls `scope.join("::")`.
+    - Joins `scope` with "::".
     - Walks through each span in the spans:
       - If the prefix is missing or its name is the prefix or its name starts with prefix + "::", updates `span.inactive = true`.
   - When `/^if\s+(?:False|0|(?:typing\.)?TYPE_CHECKING)\s*:/.test(trimmed)`:
     - While `i + 1` is below the statements' length and `indentation(statements[i + 1]!…`:
-      - Increments the i.
+      - Increments `i`.
     - Skips to the next iteration.
-  - Sets the start line to `decoratorStart ?? line`.
+  - Sets the start line to the decorator start (falling back to the line).
   - Sets the is fixture to the fixture.
   - Updates the fixture to false.
   - Sets the inactive to `disabled || moduleDisabled || parents.some((p) => p.inactive)`.
@@ -172,7 +246,7 @@ Returns `text.length - text.trimStart().length`.
   - Updates the disabled to false.
   - Calls `/^class\s+([A-Za-z_]\w*)/.exec(trimmed)`.
   - When the cls exists:
-    - Appends whether `{ indent, name: cls[1]!, inactive: inactive || (!cls[1]!.st…` to the parents.
+    - Appends an object containing `indent` and `inactive` to the parents.
     - Skips to the next iteration.
   - Calls `/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/.exec(trimmed)`.
   - When the function exists:
@@ -188,15 +262,15 @@ Returns `text.length - text.trimStart().length`.
       - Sets the statement to `statements[j]!.text`.
       - Appends `statement.trim()` to the parts.
       - If `indentation(statement)` is the body indent, updates `skipped ||= skipsTest.test(canonical(statement))`.
-      - Updates the i to the j.
+      - Updates `i` to `j`.
     - While the end line is below the lines' length and `indentation(lines[endLine]!) > in…`:
       - Increments the end line.
-    - Calls `parts.filter(Boolean)`.
-    - Calls `body.every((s) => /^(?:pass|\.\.\.|return(?: None)?|assert\s+True(?:\s*,.*)?|assert\s+(…`.
-    - Calls `[...parents.map((p) => p.name), fn[1]!].join("::")`.
+    - Filters the parts to items `Boolean`.
+    - Checks whether every item in the body satisfies `/^(?:pass|\.\.\.|return(?: None)?|assert\s+True(?:\s…`.
+    - Joins `[...parents.map((p) => p.name), fn[1]!]` with "::".
     - Looks up the name in the declared.
     - If the previous exists, updates `previous.inactive = true`.
-    - Sets the span to whether `{ name, startLine, endLine, ...(inactive || empty || skipped ? { inactive: true } :…`.
+    - Sets the span to an object containing `name`, `endLine`, and `inactive`.
     - Saves the name in the declared.
     - Appends the span to the spans.
 - Returns the spans.
@@ -205,36 +279,62 @@ Returns `text.length - text.trimStart().length`.
 
 ### `pythonImports(code)`
 
-*Takes `code` (`readonly string[]`); returns `{ line: number; module: string; binding: string; member?: string; }[]`.*
+*Takes `code` (list of text); returns list of `{ line: number; module: string; binding: string; member?: string; }`.*
+
+```mermaid
+flowchart TD
+    s1(["pythonImports"])
+    s2["Set imports"]
+    s1 --> s2
+    s3["For each { line, text } in pythonStatements(c…"]
+    s2 --> s3
+    s4(["Return imports"])
+    s3 --> s4
+```
 
 - Sets the imports to an empty list.
-- For each `{ line, text }` in `pythonStatements(code)`:
+- Walks through each item in `pythonStatements(code)`:
   - Walks through each piece in `text.split(";")`:
     - Calls `/(?:^|:)\s*(?:from\s+([.\w\s]+?)\s+)?import\b\s*(.+)$/.exec(piece)`.
     - When the statement exists:
       - Calls `statement[1]?.replace(/\s+/g, "")`.
       - Walks through each item in `statement[2]!.replace(/[()]/g, "").split(",")`:
-        - Calls `item.trim().replace(/\s*\.\s*/g, ".").split(/\s+as\s+/)`.
+        - Splits `item.trim().replace(/\s*\.\s*/g, ".")` on /\s+as\s+/.
         - When the name exists:
-          - Sets the module to ``gen.${name}`` when the from is "gen", otherwise `from ?? name`.
-          - Appends `{ line, module, binding: alias ?? (from ? name : name.split…` to the imports.
+          - Sets the module to ``gen.${name}`` when the from is "gen", otherwise the from (falling back to the name).
+          - Appends an object containing `line` and `binding` to the imports.
 - Returns the imports.
 
 *Source: [python-evidence.ts:185–204](../../../../../packages/vibestack/src/testing/python-evidence.ts#L185-L204)*
 
 ### `pytestPlugins(lines, code)`
 
-*Takes `lines` (`readonly string[]`) and `code` (`readonly string[]`); returns `{ modules: string[]; dynamic: boolean; }`.*
+*Takes `lines` (list of text) and `code` (list of text); returns `{ modules: string[]; dynamic: boolean; }`.*
+
+```mermaid
+flowchart TD
+    s1(["pytestPlugins"])
+    s2["Set modules"]
+    s1 --> s2
+    s3["Set dynamic"]
+    s2 --> s3
+    s4{"code.some((s) = s.includes(pytest_plugins))?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6(["Return { modules, dynamic }"])
+    s4 --> s6
+```
 
 - Sets the modules to an empty list.
 - Sets the dynamic to false.
 - When `code.some((s) => s.includes("pytest_plugins"))`:
-  - For each `{ line, end, text }` in `pythonStatements(code)`:
+  - Walks through each item in `pythonStatements(code)`:
     - When `/\bpytest_plugins\b/.test(text)`:
       - When `!/^\s*pytest_plugins\s*(?::[^=]+)?=\s*[[\](),\s]*$/.test(text)`:
         - Updates the dynamic to true.
         - Skips to the next iteration.
-      - Calls `lines.slice(line - 1, end).map((s) => s.split("#", 1)[0]!).join(" ")`.
+      - Joins `lines.slice(line - 1, end).map((s) => s.split("#", 1)[0]!)` with " ".
       - Calls `raw.slice(raw.indexOf("=") + 1)`.
       - If `/["']\s*["']/.test(expression)`, updates the dynamic to true.
       - Calls `expression.replace(/(["'])([\w.,\s]+)\1/g, (_, _quote, value: string) => { modules.push…`.
@@ -245,30 +345,53 @@ Returns `text.length - text.trimStart().length`.
 
 ### `pythonTestReach(code, ignored)`
 
-*Takes `code` (`readonly string[]`) and `ignored` (`ReadonlySet<string>`); returns `(first: number, last: number) => boolean`.*
+*Takes `code` (list of text) and `ignored` (set of text); returns function returning yes/no flag.*
 
-- Sets the bindings to whether `new Map<string, "gen" | "app">()`.
-- For each `{ module, binding }` in `pythonImports(code)`:
+```mermaid
+flowchart TD
+    s1(["pythonTestReach"])
+    s2["Set bindings"]
+    s1 --> s2
+    s3["For each { module, binding } in pythonImports…"]
+    s2 --> s3
+    s4["Set helpers"]
+    s3 --> s4
+    s5["For let i = 0; i code.length; i++"]
+    s4 --> s5
+    s6["Set gen"]
+    s5 --> s6
+    s7["Set seen"]
+    s6 --> s7
+    s8["Set ranges"]
+    s7 --> s8
+    s9["For each [start, end] in ranges"]
+    s8 --> s9
+    s10(["Return gen"])
+    s9 --> s10
+```
+
+- Sets the bindings to `new Map<string, "gen" | "app">()`.
+- Walks through each item in `pythonImports(code)`:
   - Sets the top to `module.split(".")[0]`.
   - When the top is "gen":
     - Saves the binding in the bindings.
   - Otherwise:
     - If the ignored does not contain the top, saves the binding in the bindings.
-- Sets the helpers to whether `new Map<string, [number, number]>()`.
+- Sets the helpers to `new Map<string, [number, number]>()`.
 - For let i = 0; i < code.length; i++:
   - Sets the name to `/^(?:async\s+)?(?:def|class)\s+(\w+)/.exec(code[i]!)?.[1]`.
   - When the name exists or the name starts with "test":
-    - Sets the j to `i + 1`.
-    - While the j is below the code's length and `(!code[j]!.trim() || indentation(code[j]…`:
-      - Increments the j.
+    - Sets `j` to `i + 1`.
+    - While `j` is below the code's length and `(!code[j]!.trim() || indentation(code[j]…`:
+      - Increments `j`.
     - Saves the name in the helpers.
 - Sets the gen to false.
-- Sets the seen to whether `new Set<string>()`.
+- Sets the seen to `new Set<string>()`.
 - Sets the ranges to `[[first, last]]`.
-- For each `[start, end]` in `ranges`:
+- Walks through each entry (`start` and `end`) in the ranges:
   - Walks through each line in `code.slice(start - 1, end)`:
     - When `!(/^\s*(?:from|import)\b/.test(line))`:
-      - For each `[name]` in `line.matchAll(/(?<![.\w])[A-Za-z_]\w*/g)`:
+      - Walks through each entry (, and `name`) in `line.matchAll(/(?<![.\w])[A-Za-z_]\w*/g)`:
         - When `!(seen.has(name))`:
           - Adds the name to the seen.
           - Looks up the name in the bindings.

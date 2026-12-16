@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/Checkbox.tsx](../../../../../../template/packages/ui/src/components/Checkbox.tsx) · TypeScript · rev `d78551668bd7`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`CheckboxProps`** *(type)* — Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> & { /** Marks the choice as refused, visibly and through `aria-invalid`. */ invalid?: boolean; } · [Checkbox.tsx:5–8](../../../../../../template/packages/ui/src/components/Checkbox.tsx#L5-L8)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CheckboxProps`** | type | `Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> & { /** Marks the choice as refused, visibly and through `aria-invalid`. */ invalid?: boolean; }` | [Checkbox.tsx:5–8](../../../../../../template/packages/ui/src/components/Checkbox.tsx#L5-L8) |
 
 ## Behavior
 

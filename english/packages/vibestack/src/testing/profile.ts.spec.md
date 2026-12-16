@@ -2,9 +2,13 @@
 
 *Source: [packages/vibestack/src/testing/profile.ts](../../../../../packages/vibestack/src/testing/profile.ts) · TypeScript · rev `26ca2773f919`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`TestProfile`** *(type)* — Fixed exploration profiles shared by Vitest and the spec command. `explore` is the seconds Bombadil runs on a page, Chrome's start included. ("normal" | "nightly") · [profile.ts:2](../../../../../packages/vibestack/src/testing/profile.ts#L2)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TestProfile`** | type | Fixed exploration profiles shared by Vitest and the spec command. `explore` is the seconds Bombadil runs on a page, Chrome's start included. ("normal" or "nightly") | [profile.ts:2](../../../../../packages/vibestack/src/testing/profile.ts#L2) |
 
 ## Behavior
 

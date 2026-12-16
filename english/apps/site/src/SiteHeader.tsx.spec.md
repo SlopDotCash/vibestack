@@ -2,11 +2,26 @@
 
 *Source: [apps/site/src/SiteHeader.tsx](../../../../apps/site/src/SiteHeader.tsx) · TypeScript · rev `417303325513`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    SiteHeader["SiteHeader"]
+    VibestackLogo["VibestackLogo"]
+    GitHubMark["GitHubMark"]
+    StarMark["StarMark"]
+    ThemeMarks["ThemeMarks"]
+    SiteHeader --> VibestackLogo
+    SiteHeader --> GitHubMark
+    SiteHeader --> StarMark
+    SiteHeader --> ThemeMarks
+```
+
 ## Behavior
 
 ### `VibestackLogo(className?)`
 
-*Accepts props optional `className` (`string`).*
+*Accepts props optional `className` (text).*
 
 Renders a layout.
 
@@ -43,7 +58,7 @@ Renders a UI section.
 
 ### `SiteHeader(inDocs?)`
 
-*Accepts props optional `inDocs` (`boolean`).*
+*Accepts props optional `inDocs` (yes/no flag).*
 
 Renders a "Vibestack home" layout, composed of `VibestackLogo`, `Button`, `ThemeMarks`, `GitHubMark`, `StarMark`.
 

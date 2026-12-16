@@ -2,10 +2,14 @@
 
 *Source: [examples/assistant/alchemy.run.ts](../../../examples/assistant/alchemy.run.ts) · TypeScript · rev `179666935cf8`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`SenderTokens`** *(type)* — Effect.Success<typeof makeSenderTokens> · [alchemy.run.ts:27](../../../examples/assistant/alchemy.run.ts#L27)
-- **`AssistantWorkerEnv`** *(type)* — Workers.InferEnv<ReturnType<typeof assistantWorker>> · [alchemy.run.ts:51](../../../examples/assistant/alchemy.run.ts#L51)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`SenderTokens`** | type | `Effect.Success<typeof makeSenderTokens>` | [alchemy.run.ts:27](../../../examples/assistant/alchemy.run.ts#L27) |
+| **`AssistantWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof assistantWorker>>` | [alchemy.run.ts:51](../../../examples/assistant/alchemy.run.ts#L51) |
 
 ## Behavior
 
@@ -27,9 +31,9 @@ Delegates to `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", wo
 
 ### `requestTextAndJson(url, method, options?)`
 
-*Takes `url` (`string`), `method` (`"GET" | "POST" | "DELETE"`), and optional `options` (`{ readonly body?: unknown; readonly token?: Redacted.Redact…`); returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (text), `method` ("GET", "POST", or "DELETE"), and optional `options` (`{ readonly body?: unknown; readonly token?: Redacted.Redact…`); returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-Sets the headers to `{ authorization: `Bearer ${Redacted.value(options.token)}` }` when `options.token`, otherwise an empty object, sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`, runs `response.text`, and returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
+Sets the headers to `{ authorization: `Bearer ${Redacted.value(options.token)}` }` when `options.token`, otherwise an empty object, sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`, runs `response.text`, and returns an object containing `status` and `text`.
 
 *Source: [alchemy.run.ts:53–71](../../../examples/assistant/alchemy.run.ts#L53-L71)*
 

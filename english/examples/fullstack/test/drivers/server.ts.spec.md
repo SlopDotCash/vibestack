@@ -2,6 +2,19 @@
 
 *Source: [examples/fullstack/test/drivers/server.ts](../../../../../examples/fullstack/test/drivers/server.ts) · TypeScript · rev `f5e7b98ee291`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    file["file"]
+    directory["directory"]
+    start["start"]
+    app["app"]
+    file --> directory
+    start --> file
+    app --> start
+```
+
 ## Behavior
 
 ### `directory`
@@ -30,7 +43,13 @@ Calls `start()`.
 
 ### `driver`
 
-Sets the driver to `{ reset: async () => { await app.dispose(); runs++; app = start(); }, dispatch: (_k…`.
+| Key | Value |
+| :--- | :--- |
+| `reset` | async () => { await app.dispose(); runs++; app = start(); } |
+| `dispatch` | (_key, event) => app.runPromise(outcome(file(), event)) |
+| `receive` | (_key, raw) => app.runPromise(outcome(file(), raw)) |
+| `observe` | () => app.runPromise(savedIn(file())) |
+| `[Symbol.asyncDispose]` | async () => { await app.dispose(); rmSync(directory, { recursive: t… |
 
 *Source: [server.ts:18–31](../../../../../examples/fullstack/test/drivers/server.ts#L18-L31)*
 
@@ -38,8 +57,10 @@ Sets the driver to `{ reset: async () => { await app.dispose(); runs++; app = st
 
 One server, so one key; a write to disk per request keeps the walks few.
 
-*Returns `Options`.*
-
-Sets the options to `{ keys: ["server"], walks: 20, steps: 12 }`.
+| Key | Value |
+| :--- | :--- |
+| `keys` | ["server"] |
+| `walks` | 20 |
+| `steps` | 12 |
 
 *Source: [server.ts:34](../../../../../examples/fullstack/test/drivers/server.ts#L34)*

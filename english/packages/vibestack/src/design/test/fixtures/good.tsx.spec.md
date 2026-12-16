@@ -4,6 +4,16 @@
 
 ## Behavior
 
+### `outside`
+
+| Key | Value |
+| :--- | :--- |
+| `border` | "1px solid var(--border)" |
+| `title` | "Order #1042" |
+| `variant` | "red" |
+
+*Source: [good.tsx:1](../../../../../../../packages/vibestack/src/design/test/fixtures/good.tsx#L1)*
+
 ### `Good()`
 
 Renders a layout, with a link to `#feed`.

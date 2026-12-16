@@ -2,12 +2,40 @@
 
 *Source: [examples/order/src/kinds/endpoint.vibe](../../../../../examples/order/src/kinds/endpoint.vibe) · VibeLang · rev `9778cf138a80`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`NotThisSender`** *(error)* — The caller is signed in as someone other than the one this route is sent as. (payload `{ path: string; as: string }`) · [endpoint.vibe:14](../../../../../examples/order/src/kinds/endpoint.vibe#L14)
-- **`Endpoint`** *(interface)* — An instance of the Endpoint kind, as gen writes one into gen/<name>.ts. (readonly `method: "Get" | "Post" | "Put" | "Patch" | "Delete"`, readonly `path: string`, readonly `does: string`, readonly `as: string`, readonly `machine: { readonly spec: string }`) · [endpoint.vibe:5–11](../../../../../examples/order/src/kinds/endpoint.vibe#L5-L11)
-- **`Sends`** *(type)* — The event an endpoint sends: the one of its machine's that its step names. (Extract<Ev, { readonly type: I["does"] }>) · [endpoint.vibe:17](../../../../../examples/order/src/kinds/endpoint.vibe#L17)
-- **`Route`** *(interface)* — A route of the program: an endpoint of the spec, and what a request to it does. (readonly `endpoint: I`, readonly `answer: (id: string, body: unknown, by: Sender<string>) => Effect.Effect<Proof,…`) · [endpoint.vibe:20–24](../../../../../examples/order/src/kinds/endpoint.vibe#L20-L24)
+### `Endpoint` *(Data Shape)* · [endpoint.vibe:5–11](../../../../../examples/order/src/kinds/endpoint.vibe#L5-L11)
+
+An instance of the Endpoint kind, as gen writes one into gen/<name>.ts.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **method** | `"Get" \| "Post" \| "Put" \| "Patch" \| "Delete"` | required, read-only |
+| **path** | text | required, read-only |
+| **does** | text | required, read-only |
+| **as** | text | required, read-only |
+| **machine** | `{ readonly spec: string }` | required, read-only |
+
+### `Route` *(Data Shape)* · [endpoint.vibe:20–24](../../../../../examples/order/src/kinds/endpoint.vibe#L20-L24)
+
+A route of the program: an endpoint of the spec, and what a request to it does.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **endpoint** | `I` | required, read-only |
+| **answer** | function returning `Effect.Effect<Proof,…` | required, read-only |
+
+### Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`NotThisSender`** | The caller is signed in as someone other than the one this route is sent as. (payload `{ path: string; as: string }`) | [endpoint.vibe:14](../../../../../examples/order/src/kinds/endpoint.vibe#L14) |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Sends`** | type | The event an endpoint sends: the one of its machine's that its step names. (`Extract<Ev, { readonly type: I["does"] }>`) | [endpoint.vibe:17](../../../../../examples/order/src/kinds/endpoint.vibe#L17) |
 
 ## Behavior
 
@@ -15,14 +43,14 @@
 
 The route of one endpoint. `send` is given only that endpoint's event and a sender of the endpoint's own, and must return the proof that its step was taken: a route cannot answer with the proof of another step, nor send as another.
 
-*Takes `bound` (`Bound<I, In, Ev>`), `decode` (`(input: unknown) => Effect.Effect<Ev, Undecoded, never>`), and `send` (`(id: string, event: Sends<I, Ev>, by: Sender<I["as"]>) => E…`); returns `Route<I, Proof, Undecoded | Refused, Needs>`.*
+*Takes `bound` (`Bound<I, In, Ev>`), `decode` (function returning `Effect.Effect<Ev, Undecoded, never>`), and `send` (function returning `E…`); returns `Route<I, Proof, Undecoded` or `Refused, Needs>`.*
 
 - Sets the endpoint to the bound's instance.
-- Sets the sends to `(event: Ev): event is Sends<I, Ev> => event.type === endpoint.does`.
-- Sets the sent as to `(by: Sender<string>): by is Sender<I["as"]> => by === endpoint.as`.
+- Helper **`sends(event)`** — Returns whether the event's type is the endpoint's does.
+- Helper **`sentAs(by)`** — Returns whether the by is the endpoint's as.
 - **`answer(id, body, by)`:**
   - Fails with `NotThisSender` if `!sentAs(by)`.
-  - When the body is set and the body is not an object or the body is not set or `Array.isArray(body)`:
+  - When the body is set and the body is not an object or the body is not set or the body is an array:
     - Runs `decode(body)`.
     - Runs `die(`${endpoint.path} accepted non-object body`)`.
   - Runs `decode({ ...body, type: endpoint.does })`.
@@ -32,9 +60,9 @@ The route of one endpoint. `send` is given only that endpoint's event and a send
 
 ### `idOn(endpoint, pathname)`
 
-*Takes `endpoint` (`Endpoint`) and `pathname` (`string`); returns `string | undefined`.*
+*Takes `endpoint` (`Endpoint`) and `pathname` (text); returns optional text.*
 
-- Calls `endpoint.path.split(":id")`.
+- Splits `endpoint.path` on ":id".
 - Returns nothing (`undefined`) if the parts' length is not 2.
 - Sets `[before, after]` to the parts.
 - Returns nothing (`undefined`) if the pathname does not start with before or the pathname does not end with after or the pathname's length is at most `before.length + after.length`.

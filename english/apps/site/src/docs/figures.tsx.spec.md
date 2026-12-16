@@ -36,8 +36,11 @@ Renders a "Which rules a rule relies on" layout, iterating over `RELIES.nodes` a
 
 ### `FIGURES`
 
-*Returns `Readonly<Partial<Record<`${DocFile}#${string}`, ComponentType>>>`.*
-
-Sets the figures (`FIGURES`) to `{ "README.md#from-a-story-to-a-running-app": PipelineFigure, "README.md#what-pnpm-c…`.
+| Key | Value |
+| :--- | :--- |
+| `README.md#from-a-story-to-a-running-app` | PipelineFigure |
+| `README.md#what-pnpm-check-runs` | CheckStagesFigure |
+| `README.md#studio` | DeferredStatesFigure |
+| `SPEC.md#review` | ReliesFigure |
 
 *Source: [figures.tsx:109–114](../../../../../apps/site/src/docs/figures.tsx#L109-L114)*

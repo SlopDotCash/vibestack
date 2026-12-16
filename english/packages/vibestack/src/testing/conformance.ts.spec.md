@@ -2,9 +2,19 @@
 
 *Source: [packages/vibestack/src/testing/conformance.ts](../../../../../packages/vibestack/src/testing/conformance.ts) · TypeScript · rev `c77161e7bbcc`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`EffectDriver`** *(interface)* — How an application written with Effect is reached; `R` is what `layer` provides. (`dispatch: Effect.Effect<Outcome, unknown, R>`, `observe: Effect.Effect<V, unknown, R>`, `observeOutput?: Effect.Effect<unknown, unknown, R>`, `observeReceipts?: Effect.Effect<readonly Filed[], unknown, R>`, `receive?: Effect.Effect<Outcome, unknown, R>`) · [conformance.ts:7–13](../../../../../packages/vibestack/src/testing/conformance.ts#L7-L13)
+### `EffectDriver` *(Data Shape)* · [conformance.ts:7–13](../../../../../packages/vibestack/src/testing/conformance.ts#L7-L13)
+
+How an application written with Effect is reached; `R` is what `layer` provides.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dispatch** | `Effect.Effect<Outcome, unknown, R>` | required |
+| **observe** | `Effect.Effect<V, unknown, R>` | required |
+| **observeOutput** | `Effect.Effect<unknown, unknown, R>` | optional |
+| **observeReceipts** | `Effect.Effect<readonly Filed[], unknown, R>` | optional |
+| **receive** | `Effect.Effect<Outcome, unknown, R>` | optional |
 
 ## Behavior
 

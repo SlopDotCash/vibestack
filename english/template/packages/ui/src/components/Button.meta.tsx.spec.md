@@ -2,13 +2,24 @@
 
 *Source: [template/packages/ui/src/components/Button.meta.tsx](../../../../../../template/packages/ui/src/components/Button.meta.tsx) · TypeScript · rev `9ebbac8a4ad6`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    disabledLink["disabledLink"]
+    link["link"]
+    loadingLink["loadingLink"]
+    disabledLink --> link
+    loadingLink --> link
+```
+
 ## Behavior
 
 ### `link()`
 
 *Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-Calls `fn()`, then returns whether `{ asChild: true, onClick, children: <a href="#orders" onClick={onClick}>Orders</a> }`.
+Calls `fn()`, then returns an object containing `asChild`, `onClick`, and `onClick`.
 
 *Source: [Button.meta.tsx:5–8](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L5-L8)*
 
@@ -38,8 +49,9 @@ Awaits `userEvent.click(anchor, { pointerEventsCheck: 0 })`, calls `anchor.focus
 
 ### `meta`
 
-*Returns `ComponentMeta<any>`.*
-
-Sets the metadata to `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
+| Key | Value |
+| :--- | :--- |
+| `examples` | { // `asChild` needs an element to become, which no type can supply… |
+| `play` | { AsChild: async ({ args, canvasElement }: { args: ButtonProps; can… |
 
 *Source: [Button.meta.tsx:19–49](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L19-L49)*

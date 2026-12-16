@@ -2,13 +2,27 @@
 
 *Source: [packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts) · TypeScript · rev `7a5270f266e6`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    clamped["clamped"]
+    clamp["clamp"]
+    halved["halved"]
+    even["even"]
+    undeclared["undeclared"]
+    clamped --> clamp
+    halved --> even
+    undeclared --> clamp
+```
+
 ## Behavior
 
 ### `clamp(n)`
 
-*Takes `n` (`number`); returns `number`.*
+*Takes `n` (number); returns number.*
 
-Delegates to `Math.min(10, Math.max(0, n))`.
+Takes the smaller of `10` and `Math.max(0, n)`.
 
 *Source: [math.contract.ts:5](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L5)*
 

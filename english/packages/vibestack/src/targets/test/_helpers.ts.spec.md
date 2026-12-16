@@ -2,11 +2,22 @@
 
 *Source: [packages/vibestack/src/targets/test/_helpers.ts](../../../../../../packages/vibestack/src/targets/test/_helpers.ts) · TypeScript · rev `d217575f039e`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    compileSpecsWithQuint["compileSpecsWithQuint"]
+    typecheckSpecsWithQuint["typecheckSpecsWithQuint"]
+    compileSpecMarkdown["compileSpecMarkdown"]
+    compileSpecsWithQuint --> typecheckSpecsWithQuint
+    compileSpecMarkdown --> compileSpecsWithQuint
+```
+
 ## Behavior
 
 ### `fixtureCitation(spec, heading)`
 
-*Takes `spec` (`string`) and `heading` (`string`); returns `string`.*
+*Takes `spec` (text) and `heading` (text); returns text.*
 
 Returns ``${spec}, ${JSON.stringify(heading)}``.
 
@@ -14,12 +25,12 @@ Returns ``${spec}, ${JSON.stringify(heading)}``.
 
 ### `writeTestFiles(root, files)`
 
-*Takes `root` (`string`) and `files` (`Record<string, string>`).*
+*Takes `root` (text) and `files` (map from text to text).*
 
-- For each `[rel, content]` in `Object.entries(files)`:
-  - Calls `path.join(root, rel)`.
-  - Calls `fs.mkdirSync(path.dirname(dest), { recursive: true })`.
-  - Calls `fs.writeFileSync(dest, content, "utf8")`.
+- Walks through each entry (`rel` and `content`) in `Object.entries(files)`:
+  - Builds a temporary path alongside the destination.
+  - Creates directory `path.dirname(dest)`.
+  - Writes file `dest`.
 
 *Source: [_helpers.ts:18–24](../../../../../../packages/vibestack/src/targets/test/_helpers.ts#L18-L24)*
 
@@ -40,9 +51,9 @@ Returns ``${spec}, ${JSON.stringify(heading)}``.
 
 ### `makeTestMemory(root)`
 
-*Takes `root` (`string`); returns `Memory`.*
+*Takes `root` (text); returns `Memory`.*
 
-Returns whether `{ root, fresh: false, used: new Set<string>() }`.
+Returns `{ root, fresh: false, used: new Set<string>() }`.
 
 *Source: [_helpers.ts:42–44](../../../../../../packages/vibestack/src/targets/test/_helpers.ts#L42-L44)*
 
@@ -50,33 +61,71 @@ Returns whether `{ root, fresh: false, used: new Set<string>() }`.
 
 *Takes `lang` (`TargetLang`), `types` (`Exclude<TypesStageMode, "auto">`), `tests` (`Exclude<TestsStageMode, "auto">`), and optional `overrides` (`Partial<ResolvedOwnerConfig>`); returns `ResolvedOwnerConfig`.*
 
-Returns `{ area: "", dir: "", lang, targets: [lang], runtime: "plain", faces: { effect: false, sto…`.
+Returns an object containing `area`, `dir`, `lang`, `runtime`, and `faces`.
 
 *Source: [_helpers.ts:46–63](../../../../../../packages/vibestack/src/targets/test/_helpers.ts#L46-L63)*
 
 ### `canonicalWireJson(value)`
 
-*Takes `value`; returns `string`.*
+*Takes `value`; returns text.*
 
-- If the value is a bigint, delegates to `JSON.stringify(value.toString())`.
-- If the value is not an object, delegates to `JSON.stringify(Object.is(value, -0) ? 0 : value)`.
-- Returns ``[${value.map((x) => canonicalWireJson(x)).join(",")}]`` if `Array.isArray(value)`.
+```mermaid
+flowchart TD
+    s1(["canonicalWireJson"])
+    s2{"the value is a bigint?"}
+    s1 --> s2
+    s3["Serializes value.toString() to JSON"]
+    s2 -- "Yes" --> s3
+    s4{"the value is not an object?"}
+    s2 --> s4
+    s5["Serializes Object.is(value, -0) ? 0 : value…"]
+    s4 -- "Yes" --> s5
+    s6{"the value is an array?"}
+    s4 --> s6
+    s7["Return [${value.map((x) = canonicalWireJson…"]
+    s6 -- "Yes" --> s7
+    s8["Set rec"]
+    s6 --> s8
+    s9["Sorts Object.keys(rec)"]
+    s8 --> s9
+    s10(["Return {${keys.map((k) = ${JSON.stringify(…"])
+    s9 --> s10
+```
+
+- If the value is a bigint, serializes `value.toString()` to JSON.
+- If the value is not an object, serializes `Object.is(value, -0) ? 0 : value` to JSON.
+- Returns ``[${value.map((x) => canonicalWireJson(x)).join(",")}]`` if the value is an array.
 - Sets the rec to the value.
-- Calls `Object.keys(rec).sort()`.
+- Sorts `Object.keys(rec)`.
 - Returns ``{${keys.map((k) => `${JSON.stringify(k)}:${canonicalWireJson(rec[k])}`).join(",")}}``.
 
 *Source: [_helpers.ts:65–74](../../../../../../packages/vibestack/src/targets/test/_helpers.ts#L65-L74)*
 
 ### `typecheckSpecsWithQuint(specs, dir, options?)`
 
-*Takes `specs` (`Spec[]`), `dir` (`string`), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `Promise<{ irs: Map<string, any>; mainTyped: any; }>`.*
+*Takes `specs` (list of `Spec`), `dir` (text), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `{ irs: Map<string, any>; mainTyped: any; }`.*
 
-- Walks through each s in the specs:
-  - Calls `fs.writeFileSync(path.join(dir, `${s.name}.qnt`), s.qnt, "utf8")`.
-- Sets the irs to whether `new Map<string, any>()`.
+```mermaid
+flowchart TD
+    s1(["typecheckSpecsWithQuint"])
+    s2["For each s in specs"]
+    s1 --> s2
+    s3["Set irs"]
+    s2 --> s3
+    s4["Set main typed"]
+    s3 --> s4
+    s5["For each s in specs"]
+    s4 --> s5
+    s6(["Return { irs, mainTyped }"])
+    s5 --> s6
+```
+
+- Walks through each `s` in the specs:
+  - Writes file `path.join(dir, `${s.name}.qnt`)`.
+- Sets the irs to `new Map<string, any>()`.
 - Sets the main typed to nothing (`undefined`).
-- Walks through each s in the specs:
-  - Calls `path.join(dir, `${s.name}.qnt`)`.
+- Walks through each `s` in the specs:
+  - Builds a temporary path alongside the destination.
   - Awaits `quintCli.load({ input, verbosity: 0, main: options?.passMain ? s.name : undefined })`.
   - Awaits `loaded.asyncChain(quintCli.parse)`.
   - Awaits `parsed.asyncChain(quintCli.typecheck)`.
@@ -90,15 +139,28 @@ Returns `{ area: "", dir: "", lang, targets: [lang], runtime: "plain", faces: { 
 
 ### `compileSpecsWithQuint(specs, dir, options?)`
 
-*Takes `specs` (`Spec[]`), `dir` (`string`), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `Promise<{ models: Map<string, Model>; mainTyped: any; }>`.*
+*Takes `specs` (list of `Spec`), `dir` (text), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `{ models: Map<string, Model>; mainTyped: any; }`.*
+
+```mermaid
+flowchart TD
+    s1(["compileSpecsWithQuint"])
+    s2["typecheckSpecsWithQuint(specs, dir, options)"]
+    s1 --> s2
+    s3["Set models"]
+    s2 --> s3
+    s4["For each s in specs"]
+    s3 --> s4
+    s5(["Return { models, mainTyped }"])
+    s4 --> s5
+```
 
 - Awaits `typecheckSpecsWithQuint(specs, dir, options)`.
-- Sets the models to whether `new Map<string, Model>()`.
-- Walks through each s in the specs:
-  - Sets the origins to whether `new Map<string, { rule: string; line: number }>()`.
-  - Walks through each r in its rules:
-    - Walks through each d in its defs:
-      - Saves the d in the origins.
+- Sets the models to `new Map<string, Model>()`.
+- Walks through each `s` in the specs:
+  - Sets the origins to `new Map<string, { rule: string; line: number }>()`.
+  - Walks through each `r` in its rules:
+    - Walks through each `d` in its defs:
+      - Saves `d` in the origins.
   - Saves its name in the models.
 - Returns `models` and `mainTyped`.
 
@@ -106,7 +168,7 @@ Returns `{ area: "", dir: "", lang, targets: [lang], runtime: "plain", faces: { 
 
 ### `compileSpecMarkdown(makeTempDir, specName, specMd, prefix, relFile?)`
 
-*Takes `makeTempDir` (`(prefix: string) => string`), `specName` (`string`), `specMd` (`string`), `prefix` (`string`), and optional `relFile` (`string`); asynchronously returns `Promise<{ specs: Spec[]; models: Map<string, Model>; model: Model; }>`.*
+*Takes `makeTempDir` (function returning text), `specName` (text), `specMd` (text), `prefix` (text), and optional `relFile` (text); asynchronously returns `{ specs: Spec[]; models: Map<string, Model>; model: Model; }`.*
 
 - Calls `makeTempDir(`${prefix}-root-`)`.
 - Calls `readSpecs(root, { [relFile]: specMd })`.
@@ -121,30 +183,30 @@ Returns `{ area: "", dir: "", lang, targets: [lang], runtime: "plain", faces: { 
 
 ### `writeEmittedFiles(genDir, files)`
 
-*Takes `genDir` (`string`) and `files` (`readonly { path: string; content: string }[]`).*
+*Takes `genDir` (text) and `files` (list of `{ path: string; content: string }`).*
 
-- Walks through each f in the files:
-  - Calls `path.join(genDir, f.path)`.
-  - Calls `fs.mkdirSync(path.dirname(target), { recursive: true })`.
-  - Calls `fs.writeFileSync(target, f.content, "utf8")`.
+- Walks through each `f` in the files:
+  - Builds a temporary path alongside the destination.
+  - Creates directory `path.dirname(target)`.
+  - Writes file `target`.
 
 *Source: [_helpers.ts:131–137](../../../../../../packages/vibestack/src/targets/test/_helpers.ts#L131-L137)*
 
 ### `loadGeneratedTsModule(dir, models, mainModule)`
 
-*Takes `dir` (`string`), `models` (`Map<string, Model>`), and `mainModule` (`string`); asynchronously returns `Promise<Record<string, unknown>>`.*
+*Takes `dir` (text), `models` (map from text to `Model`), and `mainModule` (text); asynchronously returns map from text to any value.*
 
-- Calls `fs.writeFileSync(path.join(dir, "package.json"), `${JSON.stringify({ type: "module" })}…`.
-- Calls `fs.writeFileSync( path.join(dir, "_machine.ts"), fs.readFileSync(path.join(import.meta.…`.
-- For each `[name, model]` in `models`:
-  - Calls `fs.writeFileSync(path.join(dir, `${name}.ts`), model.ts, "utf8")`.
+- Writes file `path.join(dir, "package.json")`.
+- Writes file `path.join(dir, "_machine.ts")`.
+- Walks through each entry (`name` and `model`) in the models:
+  - Writes file `path.join(dir, `${name}.ts`)`.
 - Delegates to `import(`${pathToFileURL(path.join(dir, `${mainModule}.ts`)).href}?t=${Date.now()}`)`.
 
 *Source: [_helpers.ts:139–154](../../../../../../packages/vibestack/src/targets/test/_helpers.ts#L139-L154)*
 
 ### `runCargoTestWithFallback(root, manifest, testName, targetDir, errorLabel)`
 
-*Takes `root` (`string`), `manifest` (`string`), `testName` (`string`), `targetDir` (`string`), and `errorLabel` (`string`).*
+*Takes `root` (text), `manifest` (text), `testName` (text), `targetDir` (text), and `errorLabel` (text).*
 
 - Sets the environment to `{ ...process.env, CARGO_TARGET_DIR: targetDir }`.
 - Sets the arguments to `["test", "--manifest-path", manifest, "--test", testName, "--quiet"]`.

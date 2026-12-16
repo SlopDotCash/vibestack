@@ -6,7 +6,7 @@
 
 ### `matchesGenerated(crate, generated?)`
 
-*Takes `crate` (`string`) and optional `generated` (`string`); returns `boolean`.*
+*Takes `crate` (text) and optional `generated` (text); returns yes/no flag.*
 
 Returns whether the crate is "gen" or the crate is the generated or the crate ends with "_gen".
 
@@ -14,10 +14,25 @@ Returns whether the crate is "gen" or the crate is the generated or the crate en
 
 ### `rustOracleIssues(code, generated?)`
 
-*Takes `code` (`readonly string[]`) and optional `generated` (`string`); returns `string[]`.*
+*Takes `code` (list of text) and optional `generated` (text); returns list of text.*
 
-- Calls `code.join("\n")`.
-- Sets the issues to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["rustOracleIssues"])
+    s2["Joins code with \n"]
+    s1 --> s2
+    s3["Set issues"]
+    s2 --> s3
+    s4["Set check(parts, line)"]
+    s3 --> s4
+    s5["For each item in rustPaths(source, true)"]
+    s4 --> s5
+    s6(["Return [...issues]"])
+    s5 --> s6
+```
+
+- Joins `code` with "\n".
+- Sets the issues to `new Set<string>()`.
 - Helper **`check(parts, line)`:**
   - Sets `[crate, mod]` to the parts.
   - Returns if the crate is missing or `!matchesGenerated(crate, generated)`.
@@ -33,9 +48,34 @@ Returns whether the crate is "gen" or the crate is the generated or the crate en
 
 ### `rustTestReach(code, generated, appCrates, ignored, inlineModules)`
 
-*Takes `code` (`readonly string[]`), `generated` (`string | undefined`), `appCrates` (`ReadonlySet<string>`), `ignored` (`ReadonlySet<string>`), and `inlineModules` (`readonly { body: number; end: number }[]`); returns `(start: number, end: number) => boolean`.*
+*Takes `code` (list of text), `generated` (optional text), `appCrates` (set of text), `ignored` (set of text), and `inlineModules` (list of `{ body: number; end: number }`); returns function returning yes/no flag.*
 
-- Sets the model to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["rustTestReach"])
+    s2["Set model"]
+    s1 --> s2
+    s3["Set shell"]
+    s2 --> s3
+    s4["For each item in rustPaths(code.join(\n), fal…"]
+    s3 --> s4
+    s5["Set helpers"]
+    s4 --> s5
+    s6["For let i = 0; i code.length; i++"]
+    s5 --> s6
+    s7["Set uses gen"]
+    s6 --> s7
+    s8["Set seen"]
+    s7 --> s8
+    s9["Set ranges"]
+    s8 --> s9
+    s10["For each [from, to] in ranges"]
+    s9 --> s10
+    s11(["Return usesGen"])
+    s10 --> s11
+```
+
+- Sets the model to `new Set<string>()`.
 - Sets the shell to `new Set([...appCrates, "crate", "super"])`.
 - Walks through each item in `rustPaths(code.join("\n"), false)`:
   - Sets the crate to `item.path[0]`.
@@ -43,14 +83,14 @@ Returns whether the crate is "gen" or the crate is the generated or the crate en
     - Adds its name to the model.
   - Otherwise:
     - If the shell already contains the crate or the ignored does not contain the crate, adds its name to the shell.
-- Sets the helpers to whether `new Map<string, [number, number]>()`.
+- Sets the helpers to `new Map<string, [number, number]>()`.
 - For let i = 0; i < code.length; i++:
   - Sets the name to `/^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)\s*\(/.exec(code[i]!)?.[1]`.
   - If the name exists, saves the name in the helpers.
 - Sets the uses gen to false.
-- Sets the seen to whether `new Set<string>()`.
+- Sets the seen to `new Set<string>()`.
 - Sets the ranges to `[[start, end]]`.
-- For each `[from, to]` in `ranges`:
+- Walks through each entry (`from` and `to`) in the ranges:
   - Finds the entry in the inline modules where the from is at least its body and the from is at most its end.
   - Calls `code.slice(from - 1, to).join("\n").replace(/\buse\s+[^;]+;/g, "")`.
   - Calls `text.slice(text.indexOf("{") + 1).replace(/\br#(?=[A-Za-z_])/g, "")`.

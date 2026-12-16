@@ -6,9 +6,9 @@
 
 ### `env.requestedPort()`
 
-*Returns `number | undefined`.*
+*Returns optional number.*
 
-Sets the raw to the process's environment port, returns nothing (`undefined`) if the raw is missing or the raw is "", parses the raw as a number, and returns whether `Number.isInteger(parsed)` and the parsed is at least 0 and the parsed is at most `65535 ? parsed : undefined`.
+Sets the raw to the process's environment port, returns nothing (`undefined`) if the raw is missing or the raw is "", parses the raw as a number, and returns whether the parsed is an integer and the parsed is at least 0 and the parsed is at most `65535 ? parsed : undefined`.
 
 *Source: [main.vibe:8–13](../../../../examples/fullstack/src/main.vibe#L8-L13)*
 

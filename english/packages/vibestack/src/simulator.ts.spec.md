@@ -2,10 +2,58 @@
 
 *Source: [packages/vibestack/src/simulator.ts](../../../../packages/vibestack/src/simulator.ts) · TypeScript · rev `2018b1afdaf7`*
 
-## Types & Contracts
+## Overview
 
-- **`Job`** *(interface)* — What a job is asked of this process (run.ts, `serve`): a command and its arguments, in a directory that holds its files. (`cwd: string`, `args: string[]`) · [simulator.ts:17](../../../../packages/vibestack/src/simulator.ts#L17)
-- **`Said`** *(type)* — What this process says while it runs: that it is ready, what a job writes, and how the job ended. ({ ready: true } | { stream: "stdout" | "stderr"; chunk: string } | { status: number; retire?: true }) · [simulator.ts:19](../../../../packages/vibestack/src/simulator.ts#L19)
+```mermaid
+flowchart LR
+    typecheck["typecheck"]
+    loadParser["loadParser"]
+    compile["compile"]
+    compiledAs["compiledAs"]
+    TABLE["TABLE"]
+    evaluate["evaluate"]
+    VALUES["VALUES"]
+    normalizeItf["normalizeItf"]
+    bigIntText["bigIntText"]
+    run["run"]
+    readTableBuffer["readTableBuffer"]
+    answer["answer"]
+    expandOutItf["expandOutItf"]
+    typecheck --> loadParser
+    compile --> loadParser
+    compile --> typecheck
+    compile --> compiledAs
+    compile --> TABLE
+    evaluate --> loadParser
+    evaluate --> VALUES
+    normalizeItf --> bigIntText
+    run --> TABLE
+    run --> readTableBuffer
+    run --> answer
+    run --> normalizeItf
+    run --> expandOutItf
+    answer --> typecheck
+    answer --> compile
+    answer --> evaluate
+    answer --> run
+```
+
+## Data Shapes & Contracts
+
+### `Job` *(Data Shape)* · [simulator.ts:17](../../../../packages/vibestack/src/simulator.ts#L17)
+
+What a job is asked of this process (run.ts, `serve`): a command and its arguments, in a directory that holds its files.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **cwd** | text | required |
+| **args** | list of text | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Said`** | type | What this process says while it runs: that it is ready, what a job writes, and how the job ended. (`{ ready: true } \| { stream: "stdout" \| "stderr"; chunk: string } \| { status: number; retire?: true }`) | [simulator.ts:19](../../../../packages/vibestack/src/simulator.ts#L19) |
 
 ## Behavior
 
@@ -19,7 +67,7 @@ Sets the table (`TABLE`) to "table.json".
 
 ### `compiledAs(name)`
 
-*Takes `name` (`string`); returns `string`.*
+*Takes `name` (text); returns text.*
 
 Returns ``${name}.expr.json``.
 
@@ -27,7 +75,7 @@ Returns ``${name}.expr.json``.
 
 ### `UNSERIALIZABLE`
 
-*Returns `typeof UNSERIALIZABLE`.*
+*Returns same type as `UNSERIALIZABLE`.*
 
 Calls `Symbol("unserializable")`.
 
@@ -35,7 +83,30 @@ Calls `Symbol("unserializable")`.
 
 ### `readTableBuffer(file)`
 
-*Takes `file` (`string`); returns `Buffer`.*
+*Takes `file` (text); returns `Buffer`.*
+
+```mermaid
+flowchart TD
+    s1(["readTableBuffer"])
+    s2["fs.statSync(file, { bigint: true })"]
+    s1 --> s2
+    s3["Set key"]
+    s2 --> s3
+    s4["tableCache.get(key)"]
+    s3 --> s4
+    s5{"the hit exists?"}
+    s4 --> s5
+    s6["Removes key from tableCache"]
+    s5 -- "Yes" --> s6
+    s7["Reads file file"]
+    s5 --> s7
+    s8{"the buf's length is at most the table cache…?"}
+    s7 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10(["Return buf"])
+    s8 --> s10
+```
 
 - Calls `fs.statSync(file, { bigint: true })`.
 - Sets the key to ``${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}``.
@@ -44,7 +115,7 @@ Calls `Symbol("unserializable")`.
   - Removes the key from the table cache.
   - Saves the key in the table cache.
   - Returns the hit.
-- Calls `fs.readFileSync(file)`.
+- Reads file `file`.
 - When the buf's length is at most the table cache maximum bytes (`TABLE_CACHE_MAX_BYTES`):
   - While the table cache's size is at least the table cache maximum entries (`TABLE_CACHE_MAX_ENTRIES`) or `tableCacheByt…`:
     - Sets the oldest to `tableCache.keys().next().value`.
@@ -59,7 +130,7 @@ Calls `Symbol("unserializable")`.
 
 ### `loadParser`
 
-*Returns `() => Promise<{ load: typeof CliCommands.load; parse: typeof CliCommands.parse; typecheck: typeof CliCommands.typecheck; toExpr: typeof CliHelpers.toExpr; writeOutputToJson: typeo…`.*
+*Returns function returning `Promise<{ load: typeof CliCommands.load; parse: typeof CliCommands.parse; typecheck: typeof CliCommands.typecheck; toExpr: typeof CliHelpers.toExpr; writeOutputToJson: typeo…`.*
 
 Calls `(() => { let pending: Promise<{ load: typeof CliCommands.load; parse: typeof CliCommand…`.
 
@@ -67,7 +138,7 @@ Calls `(() => { let pending: Promise<{ load: typeof CliCommands.load; parse: typ
 
 ### `loadJsonBig`
 
-*Returns `() => Promise<any>`.*
+*Returns function returning async any value.*
 
 Calls `(() => { let pending: Promise<typeof JsonHelper.parseJsonBig> | undefined; return () =>…`.
 
@@ -75,7 +146,7 @@ Calls `(() => { let pending: Promise<typeof JsonHelper.parseJsonBig> | undefined
 
 ### `getEvaluatorPath`
 
-*Returns `() => Promise<string>`.*
+*Returns function returning async text.*
 
 Calls `(() => { let binaryManager: Promise<typeof BinaryManager> | undefined; let cachedPath: …`.
 
@@ -85,7 +156,7 @@ Calls `(() => { let binaryManager: Promise<typeof BinaryManager> | undefined; le
 
 `quint typecheck --out <out> <input>`: the IR, or the errors, written where the CLI writes them.
 
-*Takes `input` (`string`) and `out` (`string`); asynchronously returns `Promise<1 | 0>`.*
+*Takes `input` (text) and `out` (text); asynchronously returns `1` or `0`.*
 
 Awaits `loadParser()`, awaits `(await (await quint.load({ input, out })).asyncChain(quint.parse)).asyncChain(quint.typ…`, calls `quint.writeOutputToJson(out, typed.isRight() ? typed.value : typed.value.stage)`, and returns `typed.isRight() ? 0 : 1`.
 
@@ -93,14 +164,14 @@ Awaits `loadParser()`, awaits `(await (await quint.load({ input, out })).asyncCh
 
 ### `compile(input, main)`
 
-*Takes `input` (`string`) and `main` (`string`); asynchronously returns `Promise<number>`.*
+*Takes `input` (text) and `main` (text); asynchronously returns number.*
 
 - Awaits `loadParser()`.
 - Calls `(await quint.typecheck((await quint.parse((await quint.load({ input, main })).unwrap())…`.
 - Sets the names to `typed.modules.find((m) => m.name === main)?.declarations.flatMap((d) => (d.kind ===…`.
 - Walks through each name in the names:
-  - Calls `fs.writeFileSync(compiledAs(name), quint.json.stringify(quint.toExpr(typed, name).unwra…`.
-- Calls `fs.writeFileSync(TABLE, quint.json.stringify(typed.resolver.table, quint.bigintCheckerR…`.
+  - Writes file `compiledAs(name)`.
+- Writes file `TABLE`.
 - Returns 0.
 
 *Source: [simulator.ts:106–114](../../../../packages/vibestack/src/simulator.ts#L106-L114)*
@@ -119,7 +190,58 @@ Sets the values (`VALUES`) to "values.itf.json".
 
 `evaluate <input> --main <module> --out <ir>`: the IR of a typecheck, or its errors, where a typecheck writes them; and, where there is no error, the value of every `pure val` of the module named `eval_…`, as one state of a trace. Quint evaluates them here, in this process: nothing is simulated.
 
-*Takes `input` (`string`), `main` (`string`), and `out` (`string`); asynchronously returns `Promise<1 | 0 | 2>`.*
+*Takes `input` (text), `main` (text), and `out` (text); asynchronously returns `1` or `0` or `2`.*
+
+```mermaid
+flowchart TD
+    s1(["evaluate"])
+    s2["loadParser()"]
+    s1 --> s2
+    s3["(await (await quint.load({ input, main, out }…"]
+    s2 --> s3
+    s4["quint.writeOutputToJson(out, typed.isRight() …"]
+    s3 --> s4
+    s5{"typed.isLeft()?"}
+    s4 --> s5
+    s6["Return 1"]
+    s5 -- "Yes" --> s6
+    s7["Set names"]
+    s5 --> s7
+    s8["concurrent"]
+    s7 --> s8
+    s9["newRng(1n)"]
+    s8 --> s9
+    s10["Set evaluator"]
+    s9 --> s10
+    s11["quint.toExpr(typed.value, { ${names.map((name…"]
+    s10 --> s11
+    s12["evaluator.evaluate(asked)"]
+    s11 --> s12
+    s13{"state.isLeft()?"}
+    s12 --> s13
+    s14["Handle branch"]
+    s13 -- "Yes" --> s14
+    s15["toItf(names, [state.value])"]
+    s13 --> s15
+    s16{"trace.isLeft()?"}
+    s15 --> s16
+    s17["console.error(error: ${trace.value})"]
+    s16 -- "Yes" --> s17
+    s18["Set record"]
+    s16 --> s18
+    s19{"the record is not an app or the record's op…?"}
+    s18 --> s19
+    s20["Fail: an error (Quint did not return the re…"]
+    s19 -- "Yes" --> s20
+    s21["Set literals"]
+    s19 --> s21
+    s22["For let i = 0; i record.args.length; i += 2"]
+    s21 --> s22
+    s23["Writes file VALUES"]
+    s22 --> s23
+    s24(["Return 0"])
+    s23 --> s24
+```
 
 - Awaits `loadParser()`.
 - Awaits `(await (await quint.load({ input, main, out })).asyncChain(quint.parse)).asyncChain(qui…`.
@@ -147,27 +269,50 @@ Sets the values (`VALUES`) to "values.itf.json".
   - Sets the field to `record.args[i]`.
   - Throws an error ("Quint returned an unnamed result") if the field is not a str.
   - Updates `literals[field.value] = expressionToString(record.args[i + 1])`.
-- Calls `fs.writeFileSync(VALUES, quint.json.stringify({ ...trace.value, literals }, quint.bigin…`.
+- Writes file `VALUES`.
 - Returns 0.
 
 *Source: [simulator.ts:124–164](../../../../packages/vibestack/src/simulator.ts#L124-L164)*
 
 ### `expandOutItf(template, index, autoAppend)`
 
-*Takes `template` (`string`), `index` (`number`), and `autoAppend` (`boolean`); returns `string`.*
+*Takes `template` (text), `index` (number), and `autoAppend` (yes/no flag); returns text.*
 
 - If `template.includes("{seq}")`, delegates to `template.replaceAll("{seq}", String(index))`.
 - When the auto append exists:
-  - Calls `template.split(".")`.
+  - Splits `template` on ".".
   - Updates `parts[0] += `${index}``.
-  - Delegates to `parts.join(".")`.
+  - Joins `parts` with ".".
 - Returns the template.
 
 *Source: [simulator.ts:166–174](../../../../packages/vibestack/src/simulator.ts#L166-L174)*
 
 ### `bigIntText(value)`
 
-*Takes `value`; returns `string | undefined`.*
+*Takes `value`; returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["bigIntText"])
+    s2{"the value is a bigint?"}
+    s1 --> s2
+    s3["value.toString()"]
+    s2 -- "Yes" --> s3
+    s4{"the value is a number?"}
+    s2 --> s4
+    s5["Return ${BigInt(value)}"]
+    s4 -- "Yes" --> s5
+    s6{"the value is a string?"}
+    s4 --> s6
+    s7["Return ${BigInt(value)}"]
+    s6 -- "Yes" --> s7
+    s8{"the value is set and the value is an object?"}
+    s6 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10(["Return undefined"])
+    s8 --> s10
+```
 
 - If the value is a bigint, delegates to `value.toString()`.
 - Returns ``${BigInt(value)}`` if the value is a number.
@@ -185,7 +330,7 @@ Sets the values (`VALUES`) to "values.itf.json".
 
 - Returns the value if the value is a boolean or the value is a string.
 - Returns `{ "#bigint": `${BigInt(value)}` }` if the value is a number or the value is a bigint.
-- When `Array.isArray(value)`:
+- When the value is an array:
   - Sets the out to `new Array(value.length)`.
   - For let i = 0; i < value.length; i++:
     - Calls `normalizeItf(value[i])`.
@@ -223,10 +368,10 @@ Sets the values (`VALUES`) to "values.itf.json".
     - For let i = 0; i < pairs.length; i++:
       - Calls `normalizeItf(pairs[i][0])`.
       - Calls `normalizeItf(pairs[i][1])`.
-      - Returns the unserializable (`UNSERIALIZABLE`) if the k is the unserializable (`UNSERIALIZABLE`) or the v is the unserializable (`UNSERIALIZABLE`).
+      - Returns the unserializable (`UNSERIALIZABLE`) if `k` is the unserializable (`UNSERIALIZABLE`) or `v` is the unserializable (`UNSERIALIZABLE`).
       - Updates `out[i] = [k, v]`.
     - Returns `{ "#map": out }`.
-  - Calls `Object.keys(obj)`.
+  - Lists the keys of `obj`.
   - When the keys' length is 1 and the object's tag is present:
     - Returns `{ "#tup": [] }` if the object's tag is "UNIT".
     - Calls `normalizeItf(obj.tag)`.
@@ -237,10 +382,10 @@ Sets the values (`VALUES`) to "values.itf.json".
     - Returns whether the tag is the unserializable (`UNSERIALIZABLE`) or the value is `UNSERIALIZABLE ? UNSERIALIZABLE : { tag, value: val }`.
   - Sets the out to an empty object.
   - For let i = 0; i < keys.length; i++:
-    - Sets the k to the entry for the i in keys.
-    - When the k is not "#meta" or the k starts with "__":
+    - Sets `k` to the entry for `i` in keys.
+    - When `k` is not "#meta" or `k` starts with "__":
       - Calls `normalizeItf(obj[k])`.
-      - Returns the unserializable (`UNSERIALIZABLE`) if the v is the unserializable (`UNSERIALIZABLE`).
+      - Returns the unserializable (`UNSERIALIZABLE`) if `v` is the unserializable (`UNSERIALIZABLE`).
       - Updates `out[k] = v`.
   - Returns the out.
 - Throws an error (`internal error: unhandled ITF value ${String(value)}`).
@@ -251,24 +396,35 @@ Sets the values (`VALUES`) to "values.itf.json".
 
 What `quint run` does with the compiled harness: Quint's evaluator is given the table and expressions as compile wrote them, in the input Quint's own wrapper writes, and the traces it finds are written as `quint run --out-itf` writes them.
 
-*Takes `input` (`string`) and `o` (`{ main: string; step: string; invariant: string; samples: n…`); asynchronously returns `Promise<1 | 0 | 2>`.*
+*Takes `input` (text) and `o` (`{ main: string; step: string; invariant: string; samples: n…`); asynchronously returns `1` or `0` or `2`.*
 
-- Sets the text to `(file: string) => fs.readFileSync(file, "utf8")`.
+- Helper **`text(file)`** — Reads file `file`.
 - Calls `readTableBuffer(TABLE)`.
 - Sets the prefix to ``{"parsed":{"modules":[],"table":``.
 - Sets the suffix to ``,"main":${JSON.stringify(o.main)},"init":${text(compiledAs("init"))},"step":${text…`.
 - Sets the evaluator to `evaluating = spawn(await getEvaluatorPath(), ["simulate-from-stdin"], { stdio: ["pi…`.
-- Calls `evaluator.stdin!.on("error", () => {})`.
+- Helper **`evaluator.stdin!.on("error")`** — 
 - Calls `evaluator.stdin!.write(prefix)`.
 - Calls `evaluator.stdin!.write(tableBuf)`.
 - Calls `evaluator.stdin!.end(suffix)`.
 - Sets the stdout chunks to an empty list.
 - Sets the stdout bytes to 0.
 - Sets the stdout overflow to false.
-- Calls `evaluator.stdout!.on("data", (chunk: Buffer) => { stdoutBytes += chunk.length; if (stdo…`.
+- Helper **`evaluator.stdout!.on("data")`:**
+  - Updates `stdoutBytes += chunk.length`.
+  - When the stdout bytes exceeds the maximum evaluator stdout bytes (`MAX_EVALUATOR_STDOUT_BYTES`):
+    - When the stdout overflow is missing:
+      - Updates the stdout overflow to true.
+      - Calls `evaluator.kill("SIGKILL")`.
+    - Returns.
+  - Appends the chunk to the stdout chunks.
 - Sets the stderr chunks to an empty list.
 - Sets the stderr bytes to 0.
-- Calls `evaluator.stderr!.on("data", (chunk: Buffer) => { if (stderrBytes >= MAX_EVALUATOR_STDE…`.
+- Helper **`evaluator.stderr!.on("data")`:**
+  - Returns if the stderr bytes is at least the maximum evaluator stderr bytes (`MAX_EVALUATOR_STDERR_BYTES`).
+  - Calls `chunk.subarray(0, MAX_EVALUATOR_STDERR_BYTES - stderrBytes)`.
+  - Appends the keep to the stderr chunks.
+  - Updates `stderrBytes += keep.length`.
 - Sets `[code, killed]` to `new Promise<[number | null, NodeJS.Signals | null]>((settle) => { evaluator.once("e…`.
 - Updates the evaluating to nothing (`undefined`).
 - When the stdout overflow exists:
@@ -297,8 +453,8 @@ What `quint run` does with the compiled harness: Quint's evaluator is given the 
 - Sets the first to `bestTraces[0]?.states.states[0]`.
 - When the first exists and `o.itf`:
   - Calls `normalizeItf(first)`.
-  - When the first normalized is not the unserializable (`UNSERIALIZABLE`) and the first normalized is set and the first normalized is an object and `!Array.isArray(firstNormalized)`:
-    - Calls `Object.keys(firstNormalized)`.
+  - When the first normalized is not the unserializable (`UNSERIALIZABLE`) and the first normalized is set and the first normalized is an object and the first normalized is not an array:
+    - Lists the keys of `firstNormalized`.
     - Sets the vars to `[...baseVars, "mbt::actionTaken", "mbt::nondetPicks"]` when `o.mbt`, otherwise the base vars.
     - Calls `process.cwd()`.
     - Sets the description to ``Created by Quint on ${new Date().toString()}``.
@@ -311,20 +467,20 @@ What `quint run` does with the compiled harness: Quint's evaluator is given the 
       - Sets the states to an empty list.
       - Sets the ok to true.
       - For let i = 0; i < rawStates.length; i++:
-        - Sets the norm to the first normalized when the index is 0 and the i is 0, otherwise `normalizeItf(rawStates[i])`.
-        - When the norm is the unserializable (`UNSERIALIZABLE`) or the norm is not set or the norm is not an object or `Array.isArray(norm)`:
+        - Sets the norm to the first normalized when the index is 0 and `i` is 0, otherwise `normalizeItf(rawStates[i])`.
+        - When the norm is the unserializable (`UNSERIALIZABLE`) or the norm is not set or the norm is not an object or the norm is an array:
           - Calls `console.error(`ITF conversion failed on ${index}: Unexpected expression`)`.
           - Updates the ok to false.
           - Exits the loop.
-        - Appends whether `{ "#meta": { index: i }, ...(norm as Record` is below `string, unknown…` to the states.
+        - Appends `{ "#meta": { index: i }, ...(norm as Record<string, unknown…` to the states.
       - When the ok exists:
         - Sets the payload to `{ "#meta": { format: "ITF", "format-description": "https://apalache-mc.org/docs/adr…`.
         - When the bundle mode exists:
           - Appends the payload to the bundled payloads.
         - Otherwise:
           - Calls `expandOutItf(o.itf, index, o.traces > 1)`.
-          - Calls `fs.writeFileSync(path.resolve(cwd, filename), JSON.stringify(payload))`.
-    - If the bundle mode exists and the bundled payloads is non-empty, calls `fs.writeFileSync(path.resolve(cwd, o.itf), JSON.stringify(bundledPayloads))`.
+          - Writes file `path.resolve(cwd, filename)`.
+    - If the bundle mode exists and the bundled payloads is non-empty, writes file `path.resolve(cwd, o.itf)`.
 - If the result's status is "violation", calls `console.error("error: Invariant violated")`.
 - Returns whether `result.status === "ok" ? 0 : result.status === "violation" ? 1 : 2`.
 
@@ -332,9 +488,32 @@ What `quint run` does with the compiled harness: Quint's evaluator is given the 
 
 ### `answer(args)`
 
-*Takes `args` (`string[]`); returns `Promise<number>`.*
+*Takes `args` (list of text); asynchronously returns number.*
 
-- Sets the text to `{ type: "string", default: "" }`.
+```mermaid
+flowchart TD
+    s1(["answer"])
+    s2["Set text"]
+    s1 --> s2
+    s3["parseArgs({ args, allowPositionals: true, opt…"]
+    s2 --> s3
+    s4{"the command is typecheck?"}
+    s3 --> s4
+    s5["typecheck(input, values.out)"]
+    s4 -- "Yes" --> s5
+    s6{"the command is compile?"}
+    s4 --> s6
+    s7["compile(input, values.main)"]
+    s6 -- "Yes" --> s7
+    s8{"the command is evaluate?"}
+    s6 --> s8
+    s9["evaluate(input, values.main, values.out)"]
+    s8 -- "Yes" --> s9
+    s10["run(input, { main: values.main, step: values.…"]
+    s8 --> s10
+```
+
+- Sets the text to a `"string"` record with `default`.
 - Calls `parseArgs({ args, allowPositionals: true, options: { out: text, main: text, step: text,…`.
 - If the command is "typecheck", delegates to `typecheck(input, values.out)` (`quint typecheck --out <out> <input>`: the IR, or the errors, written where the CLI writes them.).
 - If the command is "compile", delegates to `compile(input, values.main)`.
@@ -343,8 +522,24 @@ What `quint run` does with the compiled harness: Quint's evaluator is given the 
 
 *Source: [simulator.ts:389–396](../../../../packages/vibestack/src/simulator.ts#L389-L396)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (import.meta.main) { const say = (said: Said) => process.send!(said); for (const stream of ["std…`.
+- When `import.meta.main`:
+  - Helper **`say(said)`** — Delegates to `process.send!(said)`.
+  - Walks through each stream in `["stdout", "stderr"] as const`:
+    - Updates `process[stream].write = (chunk: string | Uint8Array, ...rest: unknown[]) => { say({…`.
+  - Helper **`process.once("disconnect")`** — Calls `evaluating?.kill("SIGKILL")`, then calls `process.exit()`.
+  - Calls `process.cwd()`.
+  - Helper **`process.on("message")`:**
+    - Sets the status to nothing (`undefined`).
+    - Tries the following:
+      - Calls `process.chdir(cwd)`.
+      - Updates the status to `await answer(args)`.
+      If `error (error)` occurs:
+        - Calls `console.error(error instanceof Error ? error.stack : String(error))`.
+        - Updates the status to 1.
+      Always afterwards: calls `process.chdir(home)`.
+    - Calls `say({ status })`.
+  - Calls `say({ ready: true })`.
 
 *Source: [simulator.ts:398–427](../../../../packages/vibestack/src/simulator.ts#L398-L427)*

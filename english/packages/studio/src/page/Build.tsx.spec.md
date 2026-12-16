@@ -2,17 +2,49 @@
 
 *Source: [packages/studio/src/page/Build.tsx](../../../../../packages/studio/src/page/Build.tsx) · TypeScript · rev `e00c7515c677`*
 
-## Types & Contracts
+## Overview
 
-- **`PaletteItem`** *(interface)* — `id: string`, `kind: string`, `title: string`, `detail: string`, `run: () => void` · [Build.tsx:307](../../../../../packages/studio/src/page/Build.tsx#L307)
+```mermaid
+flowchart LR
+    Devices["Devices"]
+    QrCode["QrCode"]
+    PublishDialog["PublishDialog"]
+    Ask["Ask"]
+    ReviewDialog["ReviewDialog"]
+    BuildDrawer["BuildDrawer"]
+    Stage["Stage"]
+    BuildOverlays["BuildOverlays"]
+    CommandPalette["CommandPalette"]
+    Devices --> QrCode
+    PublishDialog --> Ask
+    ReviewDialog --> Ask
+    BuildDrawer --> Stage
+    BuildOverlays --> Ask
+    BuildOverlays --> PublishDialog
+    BuildOverlays --> ReviewDialog
+    BuildOverlays --> BuildDrawer
+    BuildOverlays --> CommandPalette
+```
+
+## Data Shapes & Contracts
+
+### `PaletteItem` *(Data Shape)* · [Build.tsx:307](../../../../../packages/studio/src/page/Build.tsx#L307)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required |
+| **kind** | text | required |
+| **title** | text | required |
+| **detail** | text | required |
+| **run** | function returning nothing | required |
 
 ## Behavior
 
 ### `elapsed(job, now)`
 
-*Takes `job` (`JobView`) and `now` (`number`); returns `string`.*
+*Takes `job` (`JobView`) and `now` (number); returns text.*
 
-Calls `Math.round(((job.finished ?? now) - job.started) / 1000)`, then returns whether the s is below `60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s``.
+Calls `Math.round(((job.finished ?? now) - job.started) / 1000)`, then returns whether `s` is below `60 ? `${s}s` : `${Math.floor(s / 60)}m ${s % 60}s``.
 
 *Source: [Build.tsx:17](../../../../../packages/studio/src/page/Build.tsx#L17)*
 
@@ -22,23 +54,51 @@ A running job's time, ticking.
 
 *Accepts props `job` (`JobView`).*
 
-Tracks UI state `now` (initially `() => Date.now()`), calls `useEffect(() => { if (job.status !== "running") return; const t = setInterval(() => set…`, and renders a layout.
+- Tracks UI state `now` (initially `() => Date.now()`).
+- Within a managed resource scope (on mount/change of [job.status]):
+  - Returns if the job's status is not "running".
+  - Calls `setInterval(() => setNow(Date.now()), 1000)`.
+  - Returns `() => clearInterval(t)`.
+- Renders a layout.
 
 *Source: [Build.tsx:19–23](../../../../../packages/studio/src/page/Build.tsx#L19-L23)*
 
+### `NODE`
+
+| Key | Value |
+| :--- | :--- |
+| `idle` | "border-border" |
+| `todo` | "border-warn text-warn" |
+| `active` | "border-primary bg-primary text-primary-foreground" |
+| `ok` | "border-ok bg-ok text-card" |
+| `bad` | "border-destructive bg-destructive text-card" |
+
+*Source: [Build.tsx:25–28](../../../../../packages/studio/src/page/Build.tsx#L25-L28)*
+
 ### `Stage(name, state, mark, label)`
 
-*Accepts props `name` (`string`), `state` (`StageState`), `mark` (`string | number`), and `label` (`string`).*
+*Accepts props `name` (text), `state` (`StageState`), `mark` (text or number), and `label` (text).*
 
 Renders a layout, composed of `Spinner`.
 
 *Source: [Build.tsx:30–36](../../../../../packages/studio/src/page/Build.tsx#L30-L36)*
 
+### `MARK`
+
+| Key | Value |
+| :--- | :--- |
+| `passed` | ["✓", "text-ok"] |
+| `failed` | ["✗", "text-destructive"] |
+| `skipped` | ["–", "text-muted-foreground"] |
+| `` | ["·", "text-muted-foreground"] |
+
+*Source: [Build.tsx:38](../../../../../packages/studio/src/page/Build.tsx#L38)*
+
 ### `Stages(running)`
 
 The stages of the last check, or the one running, as one row of marks.
 
-*Accepts props `running` (`boolean`).*
+*Accepts props `running` (yes/no flag).*
 
 Renders a "Stages" layout, composed of `Spinner`, iterating over `stagesOf(S.snap?.check?.results ?? [], …`.
 
@@ -48,11 +108,21 @@ Renders a "Stages" layout, composed of `Spinner`, iterating over `stagesOf(S.sna
 
 `text` drawn as the QR code `qr` the server made of it, its dark modules dark in either theme.
 
-*Accepts props `text` (`string`) and `qr` (`QrModules`).*
+*Accepts props `text` (text) and `qr` (`QrModules`).*
 
 Renders a layout.
 
 *Source: [Build.tsx:55–61](../../../../../packages/studio/src/page/Build.tsx#L55-L61)*
+
+### `DEVICE_NAMES`
+
+| Key | Value |
+| :--- | :--- |
+| `phone` | "Phone on this Wi-Fi" |
+| `ios` | "iOS Simulator" |
+| `android` | "Android emulator" |
+
+*Source: [Build.tsx:63](../../../../../packages/studio/src/page/Build.tsx#L63)*
 
 ### `Devices(device)`
 
@@ -60,7 +130,9 @@ Where a phone, simulator or emulator opens the app: its address on the network, 
 
 *Accepts props `device` (`DeviceView`).*
 
-Sets the copy to `(command: string) => { navigator.clipboard.writeText(command).then(() => toast("Com…`, returns nothing (`null`) if the device's network is missing and the device's commands is empty, and renders a "On a device" layout, composed of `QrCode`, `IconButton`, iterating over `device.network.urls` and `device.commands`.
+- Helper **`copy(command)`** — Calls `navigator.clipboard.writeText(command).then(() => toast("Command copied"), () => toast(…`.
+- Returns nothing (`null`) if the device's network is missing and the device's commands is empty.
+- Renders a "On a device" layout, composed of `QrCode`, `IconButton`, iterating over `device.network.urls` and `device.commands`.
 
 *Source: [Build.tsx:66–91](../../../../../packages/studio/src/page/Build.tsx#L66-L91)*
 
@@ -68,9 +140,9 @@ Sets the copy to `(command: string) => { navigator.clipboard.writeText(command).
 
 Line diff (../markdown.ts, `edits`), with three lines of context around each change.
 
-*Takes `a` (`string`) and `b` (`string`); returns `any[]`.*
+*Takes `a` (text) and `b` (text); returns list of any value.*
 
-Calls `edits(a.split("\n"), b.split("\n"))`, calls `ops.map((_, k) => ops.slice(Math.max(0, k - 3), k + 4).some(({ op }) => op !== " "))`, and delegates to `ops.flatMap(({ op, item, at }, k) => near[k] ? [<div key={at} className={cn("px-2.5 whi…`.
+Calls `edits(a.split("\n"), b.split("\n"))`, transforms each item of the ops, and delegates to `ops.flatMap(({ op, item, at }, k) => near[k] ? [<div key={at} className={cn("px-2.5 whi…`.
 
 *Source: [Build.tsx:94–99](../../../../../packages/studio/src/page/Build.tsx#L94-L99)*
 
@@ -88,13 +160,13 @@ Renders a `Dialog` component, composed of `DialogContent`, `DialogTitle`, `Dialo
 
 What publishing writes: each changed spec's diff. Refused while a spec has a heading that is empty or not unique.
 
-*Accepts props `open` (`boolean`) and `onOpenChange` (`(open: boolean) => void`).*
+*Accepts props `open` (yes/no flag) and `onOpenChange` (function returning nothing).*
 
 - Sets the dirty to `dirtySpecs()` when the open exists, otherwise an empty list.
 - Sets the dirty key to `open ? dirty.map((s) => `${s.file}\0${s.deleted}\0${s.orig ?? ""}\0${publishedText(…`.
-- Calls `useMemo(() => { if (!dirtyKey) return []; return dirtySpecs().map((spec) => ({ file: sp…`.
+- Helper **`diffs (memoized on [dirtyKey])`** — Returns an empty list if the dirty key is missing, then transforms each item of `dirtySpecs()`.
 - Returns nothing (`null`) if the open is missing.
-- Calls `dirty.filter((s) => !s.deleted && !headingsAreSound(s.outline)).map((s) => s.file)`.
+- Extracts each item's file from `dirty.filter((s) => !s.deleted && !headingsAreSound(s.outline))`.
 - Renders a `Ask` component, composed of `Alert`, iterating over `diffs`.
 
 *Source: [Build.tsx:119–144](../../../../../packages/studio/src/page/Build.tsx#L119-L144)*
@@ -103,9 +175,9 @@ What publishing writes: each changed spec's diff. Refused while a spec has a hea
 
 Everything a sign-off records, to read before it does, or that the next check records where the project needs no sign-off (spec/index.md, "Story: Sign off").
 
-*Accepts props `open` (`boolean`) and `onOpenChange` (`(open: boolean) => void`).*
+*Accepts props `open` (yes/no flag) and `onOpenChange` (function returning nothing).*
 
-Returns nothing (`null`) if the open is missing, sets the review to `S.snap?.review ?? []`, sets the sign off to `S.snap?.signOff`, and renders a `Ask` component, composed of `Markdown`, `Quint`, iterating over `review`.
+Returns nothing (`null`) if the open is missing, sets the review to `S.snap?.review` (falling back to an empty list), sets the sign off to `S.snap?.signOff`, and renders a `Ask` component, composed of `Markdown`, `Quint`, iterating over `review`.
 
 *Source: [Build.tsx:147–163](../../../../../packages/studio/src/page/Build.tsx#L147-L163)*
 
@@ -113,12 +185,56 @@ Returns nothing (`null`) if the open is missing, sets the review to `S.snap?.rev
 
 On-demand right Activity Drawer holding Build, Sync, Check stages, App controls, and live Job logs.
 
-- Calls `useRef<HTMLPreElement>(null)`.
+```mermaid
+flowchart TD
+    s1(["BuildDrawer"])
+    s2["keeps a mutable reference logRef across rende…"]
+    s1 --> s2
+    s3["Set snap"]
+    s2 --> s3
+    s4["Set job"]
+    s3 --> s4
+    s5["Set drawer"]
+    s4 --> s5
+    s6["Set log length"]
+    s5 --> s6
+    s7["on mount/change of [drawer, logLength, job?.s…"]
+    s6 --> s7
+    s8{"the drawer is missing?"}
+    s7 --> s8
+    s9["Return null"]
+    s8 -- "Yes" --> s9
+    s10{"the snap is missing?"}
+    s8 --> s10
+    s11["renders a Build layout, composed of Skeleton"]
+    s10 -- "Yes" --> s11
+    s12["Set { job: running }"]
+    s10 --> s12
+    s13["Set { jobs, check, manifest }"]
+    s12 --> s13
+    s14["failing(check?.results)"]
+    s13 --> s14
+    s15["Set review"]
+    s14 --> s15
+    s16["pipelineSteps()"]
+    s15 --> s16
+    s17["Set copyPrompt()"]
+    s16 --> s17
+    s18["Set app URL"]
+    s17 --> s18
+    s19["Set elsewhere"]
+    s18 --> s19
+    s20["renders a Build layout, composed of IconButto…"]
+    s19 --> s20
+```
+
+- Keeps a mutable reference `logRef` across renders (starting at `null`).
 - Sets the snap to the s' snap.
 - Sets the job to `snap ? [snap.jobs.agent, snap.jobs.accept, snap.jobs.build].filter((j): j is JobVie…`.
 - Sets the drawer to the s' drawer.
-- Sets the log length to `job?.log.length ?? 0`.
-- Calls `useEffect(() => { if (drawer && logRef.current) logRef.current.scrollTop = logRef.curre…`.
+- Sets the log length to `job?.log.length` (falling back to 0).
+- Within a managed resource scope (on mount/change of [drawer, logLength, job?.started]):
+  - If the drawer exists and `logRef.current`, updates `logRef.current.scrollTop = logRef.current.scrollHeight`.
 - Returns nothing (`null`) if the drawer is missing.
 - If the snap is missing, renders a "Build" layout, composed of `Skeleton`.
 - Sets `{ job: running }` to the snap's session.
@@ -126,7 +242,7 @@ On-demand right Activity Drawer holding Build, Sync, Check stages, App controls,
 - Calls `failing(check?.results)`.
 - Sets the review to the snap's review length.
 - Calls `pipelineSteps()`.
-- Sets the copy prompt to `() => { navigator.clipboard.writeText(snap.prompt).then(() => toast("Sync prompt co…`.
+- Helper **`copyPrompt()`** — Calls `navigator.clipboard.writeText(snap.prompt).then(() => toast("Sync prompt copied"), () =…`.
 - Sets the app URL to `(snap.session.previewing ? snap.app.url : undefined) ?? S.device?.local ?? S.device…`.
 - Sets the elsewhere to whether the snap's session previewing is missing and the app URL is present.
 - Renders a "Build" layout, composed of `IconButton`, `Stage`, `Button`, `Icon`, `Tooltip`, `Dot`, iterating over `steps`, `manifest.changes`, `snap.agents`, and `blocking`.
@@ -135,31 +251,48 @@ On-demand right Activity Drawer holding Build, Sync, Check stages, App controls,
 
 ### `paletteItems(_ver)`
 
-*Takes `_ver` (`number`); returns `PaletteItem[]`.*
+*Takes `_ver` (number); returns list of `PaletteItem`.*
+
+```mermaid
+flowchart TD
+    s1(["paletteItems"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For each spec in S.specs"]
+    s2 --> s3
+    s4["For each c in S.components?.components ?? []"]
+    s3 --> s4
+    s5["For each proto in S.prototypes?.files ?? []"]
+    s4 --> s5
+    s6["For each note in S.prototypes?.notes ?? []"]
+    s5 --> s6
+    s7(["Return out"])
+    s6 --> s7
+```
 
 - Sets the out to an empty list.
 - Walks through each spec in the s' specs:
   - When `!(spec.deleted)`:
     - Calls `specLabel(spec.file)`.
-    - Appends `{ id: `spec:${spec.file}`, kind: "Spec", title: spec.outlin…` to the out.
+    - Appends an object containing `id` and `title` to the out.
     - Walks through each node in `nodesOfOutline(spec.file, spec.outline)`:
-      - Calls `(node.rule ?? node.story).title.trim()`.
+      - Trims whitespace from `(node.rule ?? node.story).title`.
       - If the title exists, appends `{ id: `node:${node.id}`, kind: node.rule ? "Rule" : "Story"…` to the out.
     - Calls `graphOf(spec.file)`.
     - When the graph exists:
-      - Walks through each n in the graph's nodes:
-        - Appends `{ id: `state:${spec.file}:${n.id}`, kind: "State", title: n…` to the out.
-      - Sets the seen edges to whether `new Set<string>()`.
-      - Walks through each e in the graph's edges:
+      - Walks through each `n` in the graph's nodes:
+        - Appends an object containing `id` and `title` to the out.
+      - Sets the seen edges to `new Set<string>()`.
+      - Walks through each `e` in the graph's edges:
         - When `!(seenEdges.has(e.name))`:
           - Adds its name to the seen edges.
           - Appends `{ id: `edge:${spec.file}:${e.id}`, kind: "Transition", titl…` to the out.
-- Walks through each c in `S.components?.components ?? []`:
-  - Appends `{ id: `comp:${c.id}`, kind: "Component", title: c.name, det…` to the out.
+- Walks through each `c` in `S.components?.components ?? []`:
+  - Appends an object containing `id` and `title` to the out.
 - Walks through each prototype in `S.prototypes?.files ?? []`:
-  - Appends `{ id: `proto:${proto.file}`, kind: "Prototype", title: prot…` to the out.
+  - Appends an object containing `id` and `title` to the out.
 - Walks through each note in `S.prototypes?.notes ?? []`:
-  - Appends `{ id: `protonote:${note.id}`, kind: "Note", title: note.not…` to the out.
+  - Appends an object containing `id` and `title` to the out.
 - Returns the out.
 
 *Source: [Build.tsx:309–361](../../../../../packages/studio/src/page/Build.tsx#L309-L361)*
@@ -173,14 +306,20 @@ On-demand right Activity Drawer holding Build, Sync, Check stages, App controls,
 - Calls `useId()`.
 - Calls `studioVersion()`.
 - Sets the open to the s' cmd open.
-- Calls `useMemo(() => (open ? paletteItems(ver) : []), [open, ver])`.
+- Memoizes `allItems` when [open, ver] changes.
 - Returns nothing (`null`) if the open is missing.
-- Calls `query.trim().toLowerCase().split(/\s+/).filter(Boolean)`.
+- Filters `query.trim().toLowerCase().split(/\s+/)` to items `Boolean`.
 - Calls `allItems.filter((item) => words.every((w) => `${item.kind} ${item.title} ${item.detail}…`.
-- Calls `Math.min(cursor, Math.max(0, items.length - 1))`.
+- Takes the smaller of `cursor` and `Math.max(0, items.length - 1)`.
 - Sets the active option ID to ``${listboxId}-${active}`` when `items[active]`, otherwise nothing (`undefined`).
-- Sets the close to `() => { setQuery(""); setCursor(0); setCmdOpen(false); }`.
-- Sets the pick to `(item: PaletteItem | undefined) => { if (!item) return; close(); item.run(); }`.
+- Helper **`close()`:**
+  - Calls `setQuery("")`.
+  - Calls `setCursor(0)`.
+  - Calls `setCmdOpen(false)`.
+- Helper **`pick(item)`:**
+  - Returns if the item is missing.
+  - Calls `close()`.
+  - Calls `item.run()`.
 - Renders a `Dialog` component, composed of `DialogContent`, `DialogTitle`, `Icon`, `Input`.
 
 *Source: [Build.tsx:364–410](../../../../../packages/studio/src/page/Build.tsx#L364-L410)*
@@ -189,7 +328,7 @@ On-demand right Activity Drawer holding Build, Sync, Check stages, App controls,
 
 Lazy-loaded overlay bundle: Activity Drawer, Command Palette, and Publish/Review/Confirm Dialogs.
 
-*Accepts props `publishing` (`boolean`), `setPublishing` (`(open: boolean) => void`), `discarding` (`boolean`), and `setDiscarding` (`(open: boolean) => void`).*
+*Accepts props `publishing` (yes/no flag), `setPublishing` (function returning nothing), `discarding` (yes/no flag), and `setDiscarding` (function returning nothing).*
 
 Sets the dirty to `dirtySpecs()` when the discarding exists, otherwise an empty list, then renders a UI section, composed of `BuildDrawer`, `CommandPalette`, `PublishDialog`, `ReviewDialog`, `Ask`.
 

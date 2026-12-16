@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/Button.tsx](../../../../../../template/packages/ui/src/components/Button.tsx) · TypeScript · rev `5bfa6a44053e`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`ButtonProps`** *(type)* — ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { /** Shows a spinner and refuses clicks while work is in flight. */ loading?: boolean; /** Re… · [Button.tsx:24–30](../../../../../../template/packages/ui/src/components/Button.tsx#L24-L30)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ButtonProps`** | type | `ComponentProps<"button"> & VariantProps<typeof buttonVariants> & { /** Shows a spinner and refuses clicks while work is in flight. */ loading?: boolean; /** Re…` | [Button.tsx:24–30](../../../../../../template/packages/ui/src/components/Button.tsx#L24-L30) |
 
 ## Behavior
 

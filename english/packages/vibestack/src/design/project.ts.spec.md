@@ -2,13 +2,29 @@
 
 *Source: [packages/vibestack/src/design/project.ts](../../../../../packages/vibestack/src/design/project.ts) · TypeScript · rev `57455cdace09`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    loadTokens["loadTokens"]
+    read["read"]
+    buildTokenProject["buildTokenProject"]
+    writeTextIfChanged["writeTextIfChanged"]
+    checkTokenProject["checkTokenProject"]
+    loadTokens --> read
+    buildTokenProject --> read
+    buildTokenProject --> writeTextIfChanged
+    checkTokenProject --> read
+    checkTokenProject --> loadTokens
+```
+
 ## Behavior
 
 ### `read(file)`
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
-Delegates to `readFileSync(file, "utf8")`.
+Reads file `file`.
 
 *Source: [project.ts:7](../../../../../packages/vibestack/src/design/project.ts#L7)*
 
@@ -16,7 +32,7 @@ Delegates to `readFileSync(file, "utf8")`.
 
 Writes `text` unless the file already holds it, and says whether it wrote.
 
-*Takes `file` (`string`) and `text` (`string`); returns `boolean`.*
+*Takes `file` (text) and `text` (text); returns yes/no flag.*
 
 Returns false if `existsSync(file)` and `read(file)` is the text, calls `writeWhole(file, text)`, and returns true.
 
@@ -24,7 +40,7 @@ Returns false if `existsSync(file)` and `read(file)` is the text, calls `writeWh
 
 ### `loadTokens(directory)`
 
-*Takes `directory` (`string`); returns `Tokens`.*
+*Takes `directory` (text); returns `Tokens`.*
 
 Delegates to `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
 
@@ -34,20 +50,20 @@ Delegates to `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
 
 Brings the generated CSS and design.md up to date with the tokens, and returns the files it rewrote.
 
-*Takes `directory` (`string`) and optional `tokens` (`Tokens`); returns `string[]`.*
+*Takes `directory` (text) and optional `tokens` (`Tokens`); returns list of text.*
 
 - Builds a temporary path alongside the destination.
-- Calls `mkdirSync(generated, { recursive: true })`.
+- Creates directory `generated`.
 - Builds a temporary path alongside the destination.
 - Sets the outputs to `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
 - If `existsSync(design)`, appends `[design, syncDoc(read(design), tokens)]` to the outputs.
-- Delegates to `outputs.filter(([file, text]) => writeTextIfChanged(file, text)).map(([file]) => file)`.
+- Transforms each item of `outputs.filter(([file, text]) => writeTextIfChanged(file, text))`.
 
 *Source: [project.ts:21–31](../../../../../packages/vibestack/src/design/project.ts#L21-L31)*
 
 ### `checkTokenProject(directory)`
 
-*Takes `directory` (`string`); returns `string[]`.*
+*Takes `directory` (text); returns list of text.*
 
 Delegates to `check(loadTokens(directory), read(join(directory, "design.md")))`.
 

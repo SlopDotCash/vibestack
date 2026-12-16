@@ -2,13 +2,35 @@
 
 *Source: [packages/studio/src/page/Rail.tsx](../../../../../packages/studio/src/page/Rail.tsx) · TypeScript · rev `42bc2f0463c1`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    ComponentTree["ComponentTree"]
+    TreeHeader["TreeHeader"]
+    PrototypeTree["PrototypeTree"]
+    Rail["Rail"]
+    StoryToc["StoryToc"]
+    StateToc["StateToc"]
+    ComponentTree --> TreeHeader
+    PrototypeTree --> TreeHeader
+    Rail --> StoryToc
+    Rail --> StateToc
+```
+
 ## Behavior
 
 ### `StoryToc(spec)`
 
 *Accepts props `spec` (`Working`).*
 
-Returns nothing (`null`) if the spec's outline stories length is missing, sets the jump to `(storyId: number) => { const id = ui(spec.file, storyId); S.open.add(id); redraw();…`, and renders a layout, iterating over `spec.outline.stories`.
+- Returns nothing (`null`) if the spec's outline stories length is missing.
+- Helper **`jump(storyId)`:**
+  - Calls `ui(spec.file, storyId)`.
+  - Calls `S.open.add(id)`.
+  - Calls `redraw()`.
+  - Calls `requestAnimationFrame(() => document.querySelector(`[data-uid="${cssEscape(id)}"]`)?.sc…`.
+- Renders a layout, iterating over `spec.outline.stories`.
 
 *Source: [Rail.tsx:14–39](../../../../../packages/studio/src/page/Rail.tsx#L14-L39)*
 
@@ -20,15 +42,15 @@ Returns nothing (`null`) if the spec's outline stories length is missing, sets t
 - Tracks UI state `edgesOpen` (initially `true`).
 - Calls `graphOf(spec.file)`.
 - Returns nothing (`null`) if the graph is missing or the graph's nodes length is missing.
-- Sets the seen to whether `new Set<string>()`.
-- Calls `graph.edges.filter((e) => { if (seen.has(e.name)) return false; seen.add(e.name); retur…`.
+- Sets the seen to `new Set<string>()`.
+- Filters the graph's edges to items where `{ if (seen.has(e.name)) return false; seen.add(e.nam…`.
 - Renders a layout, composed of `Icon`, `Dot`.
 
 *Source: [Rail.tsx:41–88](../../../../../packages/studio/src/page/Rail.tsx#L41-L88)*
 
 ### `TreeHeader(title, open, onToggle, current, onOpen, count, children?)`
 
-*Accepts props `title` (`string`), `open` (`boolean`), `onToggle` (`() => void`), `current` (`boolean`), `onOpen` (`() => void`), `count` (`ReactNode`), and optional `children` (`ReactNode`).*
+*Accepts props `title` (text), `open` (yes/no flag), `onToggle` (function returning nothing), `current` (yes/no flag), `onOpen` (function returning nothing), `count` (`ReactNode`), and optional `children` (`ReactNode`).*
 
 Renders a layout, composed of `Icon`.
 
@@ -41,20 +63,20 @@ Renders a layout, composed of `Icon`.
 - Tracks UI state `open` (initially `true`).
 - Tracks UI state `searching` (initially `false`).
 - Tracks UI state `filter` (initially `""`).
-- Calls `useMemo(() => splitComponents(index), [index])`.
+- Memoizes `{ layouts, primitives }` when [index] changes.
 - Sets the in components to S.view === "components" || S.view === "split.
-- Calls `filter.trim().toLowerCase().split(/\s+/).filter(Boolean)`.
-- Sets the matches to `(c: Component) => !words.length || words.every((w) => `${c.name} ${c.package} ${c.m…`.
-- Calls `layouts.filter(({ component }) => matches(component))`.
-- Calls `primitives.filter(({ component }) => matches(component))`.
-- Sets the render section to `(title: string, children: ReactNode) => ( <div className="flex flex-col gap-0.5"> <…`.
+- Filters `filter.trim().toLowerCase().split(/\s+/)` to items `Boolean`.
+- Helper **`matches(c)`** — Returns `!words.length || words.every((w) => `${c.name} ${c.package} ${c.model?.spec ?? ""}`.toLow…`.
+- Filters the layouts to items `({ component }) => matches(component)`.
+- Filters the primitives to items `({ component }) => matches(component)`.
+- Helper **`renderSection(title, children)`** — Renders a layout.
 - Renders a "Filter components" layout, composed of `TreeHeader`, `IconButton`, `Input`.
 
 *Source: [Rail.tsx:109–176](../../../../../packages/studio/src/page/Rail.tsx#L109-L176)*
 
 ### `PrototypeTree()`
 
-Tracks UI state `open` (initially `true`), sets the files to `S.prototypes?.files ?? []`, sets the total notes to `S.prototypes?.notes.length ?? 0`, and renders a layout, composed of `TreeHeader`, iterating over `files`.
+Tracks UI state `open` (initially `true`), sets the files to `S.prototypes?.files` (falling back to an empty list), sets the total notes to `S.prototypes?.notes.length` (falling back to 0), and renders a layout, composed of `TreeHeader`, iterating over `files`.
 
 *Source: [Rail.tsx:178–224](../../../../../packages/studio/src/page/Rail.tsx#L178-L224)*
 
@@ -65,7 +87,11 @@ Tracks UI state `open` (initially `true`), sets the files to `S.prototypes?.file
 - Tracks UI state `name` (initially `""`).
 - Tracks UI state `adding` (initially `false`).
 - Tracks UI state `over` (initially `""`).
-- Sets the create to `() => { if (!name.trim()) return; newSpec(name.trim()); setName(""); setAdding(fals…`.
+- Helper **`create()`:**
+  - Returns if `!name.trim()`.
+  - Calls `newSpec(name.trim())`.
+  - Calls `setName("")`.
+  - Calls `setAdding(false)`.
 - Sets the show new spec to whether the adding exists or `!!S.snap` and the s' specs is empty.
 - Sets the verdict to `S.snap?.session.verdict`.
 - Renders a "Specs" layout, composed of `Icon`, `IconButton`, `Skeleton`, `Dot`, `StoryToc`, `StateToc`, iterating over `S.specs`.

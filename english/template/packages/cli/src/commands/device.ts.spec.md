@@ -2,34 +2,157 @@
 
 *Source: [template/packages/cli/src/commands/device.ts](../../../../../../template/packages/cli/src/commands/device.ts) · TypeScript · rev `f5ac8868d9af`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`NonEmpty`** *(type)* — readonly [T, ...T[]] · [device.ts:15](../../../../../../template/packages/cli/src/commands/device.ts#L15)
-- **`DeviceFlags`** *(interface)* — readonly `app: string | undefined`, readonly `port: string | undefined`, readonly `host: string | undefined`, readonly `ios: boolean`, readonly `android: boolean`, readonly `capacitor: boolean`, readonly `target: string | undefined`, readonly `https: boolean` · [device.ts:17–26](../../../../../../template/packages/cli/src/commands/device.ts#L17-L26)
-- **`UsbForward`** *(interface)* — readonly `command: string`, readonly `url: string` · [device.ts:28–31](../../../../../../template/packages/cli/src/commands/device.ts#L28-L31)
-- **`Forwarded`** *(interface)* — readonly `serial: string`, readonly `ports: NonEmpty<number>`, readonly `url: string` · [device.ts:33–37](../../../../../../template/packages/cli/src/commands/device.ts#L33-L37)
-- **`Platform`** *(type)* — "ios" | "android" · [device.ts:39](../../../../../../template/packages/cli/src/commands/device.ts#L39)
-- **`Opened`** *(interface)* — readonly `platform: Platform`, readonly `device: string`, readonly `name: string`, readonly `booted: boolean`, readonly `url: string` · [device.ts:41–47](../../../../../../template/packages/cli/src/commands/device.ts#L41-L47)
-- **`DeviceServer`** *(interface)* — readonly `app: string`, readonly `reused: boolean`, readonly `port: number`, readonly `urls: NonEmpty<string>`, readonly `capacitor?: boolean`, readonly `bonjour?: string`, readonly `warning?: string`, readonly `forwarded?: NonEmpty<Forwarded>`, readonly `usb?: UsbForward`, readonly `opened?: NonEmpty<Opened>` · [device.ts:49–60](../../../../../../template/packages/cli/src/commands/device.ts#L49-L60)
-- **`Simulator`** *(interface)* — readonly `udid: string`, readonly `name: string`, readonly `booted: boolean` · [device.ts:62–66](../../../../../../template/packages/cli/src/commands/device.ts#L62-L66)
-- **`AndroidSdk`** *(interface)* — readonly `adb: string`, readonly `emulator: string` · [device.ts:68–71](../../../../../../template/packages/cli/src/commands/device.ts#L68-L71)
-- **`AndroidChoice`** *(type)* — { readonly kind: "attached"; readonly serial: string; readonly name: string } | { readonly kind: "avd"; readonly name: string } · [device.ts:73–75](../../../../../../template/packages/cli/src/commands/device.ts#L73-L75)
-- **`Choice`** *(type)* — { readonly platform: "ios"; readonly simulator: Simulator } | { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: AndroidChoic… · [device.ts:77–79](../../../../../../template/packages/cli/src/commands/device.ts#L77-L79)
-- **`Booted`** *(type)* — { readonly platform: "ios"; readonly device: string; readonly name: string; readonly bo… | { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: string; read… · [device.ts:81–83](../../../../../../template/packages/cli/src/commands/device.ts#L81-L83)
-- **`Forwarding`** *(interface)* — readonly `sdk: AndroidSdk`, readonly `ports: NonEmpty<number>`, readonly `present: ReadonlySet<string>` · [device.ts:85–89](../../../../../../template/packages/cli/src/commands/device.ts#L85-L89)
-- **`Certificate`** *(interface)* — readonly `key: Buffer`, readonly `cert: Buffer` · [device.ts:91–94](../../../../../../template/packages/cli/src/commands/device.ts#L91-L94)
-- **`Shown`** *(interface)* — readonly `qr: string`, readonly `again: string`, readonly `hints: boolean`, readonly `watched: string | undefined` · [device.ts:96–101](../../../../../../template/packages/cli/src/commands/device.ts#L96-L101)
-- **`Owned`** *(interface)* — readonly `stop: () => Promise<void>`, readonly `track: (complain: (msg: string) => void) => void`, readonly `watched: string | undefined` · [device.ts:103–107](../../../../../../template/packages/cli/src/commands/device.ts#L103-L107)
-- **`Ran`** *(interface)* — readonly `ok: boolean`, readonly `out: string`, readonly `err: string` · [device.ts:109–113](../../../../../../template/packages/cli/src/commands/device.ts#L109-L113)
-- **`Refusal`** *(class)* — extends Error · [device.ts:115–121](../../../../../../template/packages/cli/src/commands/device.ts#L115-L121)
-- **`PortState`** *(type)* — "ours" | "exposed" | "taken" | "free" · [device.ts:123](../../../../../../template/packages/cli/src/commands/device.ts#L123)
-- **`Picked`** *(type)* — { readonly kind: "chosen"; readonly port: number; readonly reused: boolean } | { readonly kind: "none"; readonly states: readonly PortState[] } · [device.ts:125–127](../../../../../../template/packages/cli/src/commands/device.ts#L125-L127)
+### `DeviceFlags` *(Data Shape)* · [device.ts:17–26](../../../../../../template/packages/cli/src/commands/device.ts#L17-L26)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **app** | optional text | required, read-only |
+| **port** | optional text | required, read-only |
+| **host** | optional text | required, read-only |
+| **ios** | yes/no flag | required, read-only |
+| **android** | yes/no flag | required, read-only |
+| **capacitor** | yes/no flag | required, read-only |
+| **target** | optional text | required, read-only |
+| **https** | yes/no flag | required, read-only |
+
+### `UsbForward` *(Data Shape)* · [device.ts:28–31](../../../../../../template/packages/cli/src/commands/device.ts#L28-L31)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **command** | text | required, read-only |
+| **url** | text | required, read-only |
+
+### `Forwarded` *(Data Shape)* · [device.ts:33–37](../../../../../../template/packages/cli/src/commands/device.ts#L33-L37)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **serial** | text | required, read-only |
+| **ports** | `NonEmpty<number>` | required, read-only |
+| **url** | text | required, read-only |
+
+### `Opened` *(Data Shape)* · [device.ts:41–47](../../../../../../template/packages/cli/src/commands/device.ts#L41-L47)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **platform** | `Platform` | required, read-only |
+| **device** | text | required, read-only |
+| **name** | text | required, read-only |
+| **booted** | yes/no flag | required, read-only |
+| **url** | text | required, read-only |
+
+### `DeviceServer` *(Data Shape)* · [device.ts:49–60](../../../../../../template/packages/cli/src/commands/device.ts#L49-L60)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **app** | text | required, read-only |
+| **reused** | yes/no flag | required, read-only |
+| **port** | number | required, read-only |
+| **urls** | `NonEmpty<string>` | required, read-only |
+| **capacitor** | yes/no flag | optional, read-only |
+| **bonjour** | text | optional, read-only |
+| **warning** | text | optional, read-only |
+| **forwarded** | `NonEmpty<Forwarded>` | optional, read-only |
+| **usb** | `UsbForward` | optional, read-only |
+| **opened** | `NonEmpty<Opened>` | optional, read-only |
+
+### `Simulator` *(Data Shape)* · [device.ts:62–66](../../../../../../template/packages/cli/src/commands/device.ts#L62-L66)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **udid** | text | required, read-only |
+| **name** | text | required, read-only |
+| **booted** | yes/no flag | required, read-only |
+
+### `AndroidSdk` *(Data Shape)* · [device.ts:68–71](../../../../../../template/packages/cli/src/commands/device.ts#L68-L71)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **adb** | text | required, read-only |
+| **emulator** | text | required, read-only |
+
+### `Forwarding` *(Data Shape)* · [device.ts:85–89](../../../../../../template/packages/cli/src/commands/device.ts#L85-L89)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **sdk** | `AndroidSdk` | required, read-only |
+| **ports** | `NonEmpty<number>` | required, read-only |
+| **present** | set of text | required, read-only |
+
+### `Certificate` *(Data Shape)* · [device.ts:91–94](../../../../../../template/packages/cli/src/commands/device.ts#L91-L94)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **key** | `Buffer` | required, read-only |
+| **cert** | `Buffer` | required, read-only |
+
+### `Shown` *(Data Shape)* · [device.ts:96–101](../../../../../../template/packages/cli/src/commands/device.ts#L96-L101)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **qr** | text | required, read-only |
+| **again** | text | required, read-only |
+| **hints** | yes/no flag | required, read-only |
+| **watched** | optional text | required, read-only |
+
+### `Owned` *(Data Shape)* · [device.ts:103–107](../../../../../../template/packages/cli/src/commands/device.ts#L103-L107)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **stop** | function returning async completion | required, read-only |
+| **track** | function returning `void) => void` | required, read-only |
+| **watched** | optional text | required, read-only |
+
+### `Ran` *(Data Shape)* · [device.ts:109–113](../../../../../../template/packages/cli/src/commands/device.ts#L109-L113)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **ok** | yes/no flag | required, read-only |
+| **out** | text | required, read-only |
+| **err** | text | required, read-only |
+
+### `Refusal` *(Class)* · [device.ts:115–121](../../../../../../template/packages/cli/src/commands/device.ts#L115-L121)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **exitCode** | `1` or `2` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`NonEmpty`** | type | `[T, ...T[]]` | [device.ts:15](../../../../../../template/packages/cli/src/commands/device.ts#L15) |
+| **`Platform`** | type | "ios" or "android" | [device.ts:39](../../../../../../template/packages/cli/src/commands/device.ts#L39) |
+| **`AndroidChoice`** | type | `{ readonly kind: "attached"; readonly serial: string; readonly name: string } \| { readonly kind: "avd"; readonly name: string }` | [device.ts:73–75](../../../../../../template/packages/cli/src/commands/device.ts#L73-L75) |
+| **`Choice`** | type | `{ readonly platform: "ios"; readonly simulator: Simulator } \| { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: AndroidChoic…` | [device.ts:77–79](../../../../../../template/packages/cli/src/commands/device.ts#L77-L79) |
+| **`Booted`** | type | `{ readonly platform: "ios"; readonly device: string; readonly name: string; readonly bo… \| { readonly platform: "android"; readonly sdk: AndroidSdk; readonly device: string; read…` | [device.ts:81–83](../../../../../../template/packages/cli/src/commands/device.ts#L81-L83) |
+| **`PortState`** | type | "ours", "exposed", "taken", or "free" | [device.ts:123](../../../../../../template/packages/cli/src/commands/device.ts#L123) |
+| **`Picked`** | type | `{ readonly kind: "chosen"; readonly port: number; readonly reused: boolean } \| { readonly kind: "none"; readonly states: readonly PortState[] }` | [device.ts:125–127](../../../../../../template/packages/cli/src/commands/device.ts#L125-L127) |
 
 ## Behavior
 
+### `CONSOLE_PORTS`
+
+| Key | Value |
+| :--- | :--- |
+| `first` | 5554 |
+| `last` | 5584 |
+
+*Source: [device.ts:137](../../../../../../template/packages/cli/src/commands/device.ts#L137)*
+
+### `PLATFORM_NAMES`
+
+| Key | Value |
+| :--- | :--- |
+| `ios` | "iOS Simulator" |
+| `android` | "Android emulator" |
+
+*Source: [device.ts:143](../../../../../../template/packages/cli/src/commands/device.ts#L143)*
+
 ### `answersLoopback(host)`
 
-*Takes `host` (`string`); returns `boolean`.*
+*Takes `host` (text); returns yes/no flag.*
 
 Returns host.startsWith("127.") || host === "0.0.0.0.
 
@@ -37,7 +160,7 @@ Returns host.startsWith("127.") || host === "0.0.0.0.
 
 ### `loopbackOnly(host)`
 
-*Takes `host` (`string`); returns `string`.*
+*Takes `host` (text); returns text.*
 
 Returns ``--ios and --android open the app at localhost, which a server on --host ${host} does not…`.
 
@@ -45,7 +168,7 @@ Returns ``--ios and --android open the app at localhost, which a server on --hos
 
 ### `executable(binary)`
 
-*Takes `binary` (`string`); returns `string`.*
+*Takes `binary` (text); returns text.*
 
 Returns whether the process' platform is `"win32" ? `${binary}.exe` : binary`.
 
@@ -53,9 +176,9 @@ Returns whether the process' platform is `"win32" ? `${binary}.exe` : binary`.
 
 ### `onPath(binary)`
 
-*Takes `binary` (`string`); returns `boolean`.*
+*Takes `binary` (text); returns yes/no flag.*
 
-Delegates to `(process.env.PATH ?? "").split(path.delimiter).some((dir) => dir !== "" && fs.existsSyn…`.
+Checks whether any item in `(process.env.PATH ?? "").split(path.delimiter)` satisfies the directory is not "" and `fs.existsSync(path.join(dir, executa…`.
 
 *Source: [device.ts:158–160](../../../../../../template/packages/cli/src/commands/device.ts#L158-L160)*
 
@@ -63,13 +186,15 @@ Delegates to `(process.env.PATH ?? "").split(path.delimiter).some((dir) => dir !
 
 *Returns `AndroidSdk`.*
 
-Sets the sdk to whether `process.env.ANDROID_HOME` or `process.env.ANDROID_SDK_ROOT` or `path.join(os.homedir(),…`, sets the tool to `(dir: string, binary: string) => { const inSdk = path.join(sdk, dir, executable(bin…`, and returns `{ adb: tool("platform-tools", "adb"), emulator: tool("emulator", "emulator") }`.
+- Sets the sdk to whether `process.env.ANDROID_HOME` or `process.env.ANDROID_SDK_ROOT` or `path.join(os.homedir(),…`.
+- Helper **`tool(dir, binary)`** — Builds a temporary path alongside the destination, then returns `fs.existsSync(inSdk) ? inSdk : binary`.
+- Returns an object containing `adb` and `emulator`.
 
 *Source: [device.ts:162–169](../../../../../../template/packages/cli/src/commands/device.ts#L162-L169)*
 
 ### `execute(file, args, options?)`
 
-*Takes `file` (`string`), `args` (`readonly string[]`), and optional `options` (`{ readonly cwd?: string; readonly maxBuffer?: number; reado…`); returns `Promise<Ran>`.*
+*Takes `file` (text), `args` (list of text), and optional `options` (`{ readonly cwd?: string; readonly maxBuffer?: number; reado…`); asynchronously returns `Ran`.*
 
 Returns `new Promise((resolve) => { execFile(file, args, { encoding: "utf8", ...options, timeout: …`.
 
@@ -77,7 +202,7 @@ Returns `new Promise((resolve) => { execFile(file, args, { encoding: "utf8", ...
 
 ### `must(file, args, timeout?)`
 
-*Takes `file` (`string`), `args` (`readonly string[]`), and optional `timeout` (`number`); asynchronously returns `Promise<string>`.*
+*Takes `file` (text), `args` (list of text), and optional `timeout` (number); asynchronously returns text.*
 
 Awaits `execute(file, args, timeout === undefined ? {} : { timeout })`, throws `Refusal` if the ran's ok is missing, and returns the ran's out.
 
@@ -85,23 +210,23 @@ Awaits `execute(file, args, timeout === undefined ? {} : { timeout })`, throws `
 
 ### `lines(content)`
 
-*Takes `content` (`string`); returns `string[]`.*
+*Takes `content` (text); returns list of text.*
 
-Delegates to `content.split("\n").map((line) => line.trim()).filter((line) => line !== "")`.
+Filters `content.split("\n").map((line) => line.trim())` to items where the line is not "".
 
 *Source: [device.ts:185–187](../../../../../../template/packages/cli/src/commands/device.ts#L185-L187)*
 
 ### `serialsIn(listing, states)`
 
-*Takes `listing` (`string`) and `states` (`readonly string[]`); returns `string[]`.*
+*Takes `listing` (text) and `states` (list of text); returns list of text.*
 
-Delegates to `lines(listing).map((line) => line.split(/\s+/)).filter(([, state = ""]) => states.inclu…`.
+Transforms each item of `lines(listing).map((line) => line.split(/\s+/)).filter(([, state = ""]) => states.includes(state))`.
 
 *Source: [device.ts:189–191](../../../../../../template/packages/cli/src/commands/device.ts#L189-L191)*
 
 ### `reverseArgs(serial, port)`
 
-*Takes `serial` (`string`) and `port` (`number`); returns `string[]`.*
+*Takes `serial` (text) and `port` (number); returns list of text.*
 
 Returns `["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]`.
 
@@ -109,9 +234,9 @@ Returns `["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]
 
 ### `forwardAttached(sdk, ports, serials, already, complain)`
 
-*Takes `sdk` (`AndroidSdk`), `ports` (`NonEmpty<number>`), `serials` (`readonly string[]`), `already` (`ReadonlySet<string>`), and `complain` (`(msg: string) => void`); asynchronously returns `Promise<Set<string>>`.*
+*Takes `sdk` (`AndroidSdk`), `ports` (`NonEmpty<number>`), `serials` (list of text), `already` (set of text), and `complain` (function returning nothing); asynchronously returns set of text.*
 
-- Sets the forwarded to whether `new Set<string>()`.
+- Sets the forwarded to `new Set<string>()`.
 - Walks through each serial in the serials:
   - Sets the failed to nothing (`undefined`) when the already already contains the serial, otherwise `(await Promise.all(ports.map((port) => execute(sd…`.
   - When the failed is missing:
@@ -124,7 +249,7 @@ Returns `["-s", serial, "reverse", `tcp:${String(port)}`, `tcp:${String(port)}`]
 
 ### `quoteShellArg(value)`
 
-*Takes `value` (`string`); returns `string`.*
+*Takes `value` (text); returns text.*
 
 Returns `SAFE_ADB_SHELL_WORD.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'``.
 
@@ -132,7 +257,22 @@ Returns `SAFE_ADB_SHELL_WORD.test(value) ? value : `'${value.replaceAll("'", "'\
 
 ### `trackedListings()`
 
-*Returns `(chunk: string) => string[]`.*
+*Returns function returning list of text.*
+
+```mermaid
+flowchart TD
+    s1(["trackedListings"])
+    s2["Set pending"]
+    s1 --> s2
+    s3["pending += chunk"]
+    s2 --> s3
+    s4["Set whole"]
+    s3 --> s4
+    s5["For pending.length = 4"]
+    s4 --> s5
+    s6(["Return whole"])
+    s5 --> s6
+```
 
 - Sets the pending to "".
 - Updates `pending += chunk`.
@@ -154,7 +294,7 @@ Returns `SAFE_ADB_SHELL_WORD.test(value) ? value : `'${value.replaceAll("'", "'\
 
 ### `proxyPorts(proxy)`
 
-*Takes `proxy` (`ViteDevServer["config"]["server"]["proxy"]`); returns `number[]`.*
+*Takes `proxy` (`ViteDevServer["config"]["server"]["proxy"]`); returns list of number.*
 
 Returns `[...new Set(Object.values(proxy ?? {}).flatMap((entry) => { const target = typeof entry =…`.
 
@@ -162,23 +302,57 @@ Returns `[...new Set(Object.values(proxy ?? {}).flatMap((entry) => { const targe
 
 ### `simulators(listed)`
 
-*Takes `listed`; returns `readonly Simulator[]`.*
+*Takes `listed`; returns list of `Simulator`.*
 
-Sets the devices to whether the listed is an object and the listed is set and `"devices" in listed` and `typeof list…`, then delegates to `Object.entries(devices) .flatMap(([runtime, entries]: [string, unknown]) => { const ver…`.
+Sets the devices to whether the listed is an object and the listed is set and `"devices" in listed` and `typeof list…`, then transforms each item of `Object.entries(devices)
+    .flatMap(([runtime, entries]: [string, unknown]) => {
+      const version = /SimRuntime\.iOS-(\d+)-(\d+)$/.exec(runtime);
+      if (version === null || !Array.isArray(entries)) return [];
+      return entries.flatMap((entry: unknown) => {
+        const { udid, name, state } = typeof entry === "object" && entry !== null ? entry as Record<string, unknown> : {};
+        return typeof udid === "string" && typeof name === "string" ? [{ udid, name, booted: state === "Booted", ios: Number(version[1]) * 1000 + Number(version[2]) }] : [];
+      });
+    })
+    .sort((a, b) => b.ios - a.ios)`.
 
 *Source: [device.ts:246–259](../../../../../../template/packages/cli/src/commands/device.ts#L246-L259)*
 
 ### `chooseSimulator(available, current, target)`
 
-*Takes `available` (`readonly Simulator[]`), `current` (`string | undefined`), and `target` (`string | undefined`); returns `Simulator`.*
+*Takes `available` (list of `Simulator`), `current` (optional text), and `target` (optional text); returns `Simulator`.*
 
-- Sets the named to `(list: readonly Simulator[]) => list.map((simulator) => `${simulator.name} (${simul…`.
+```mermaid
+flowchart TD
+    s1(["chooseSimulator"])
+    s2["Set named(list)"]
+    s1 --> s2
+    s3{"the target is present?"}
+    s2 --> s3
+    s4["Filters available ((simulator) = simulator.…"]
+    s3 -- "Yes" --> s4
+    s5["Filters available ((simulator) = simulator.bo…"]
+    s3 --> s5
+    s6{"the booted's length exceeds 1?"}
+    s5 --> s6
+    s7["Fail: Refusal"]
+    s6 -- "Yes" --> s7
+    s8["Set found"]
+    s6 --> s8
+    s9{"the found is missing?"}
+    s8 --> s9
+    s10["Fail: Refusal"]
+    s9 -- "Yes" --> s10
+    s11(["Return found"])
+    s9 --> s11
+```
+
+- Helper **`named(list)`** — Joins `list.map((simulator) => `${simulator.name} (${simulator.udid})`)` with ", ".
 - When the target is present:
-  - Calls `available.filter((simulator) => simulator.udid === target || simulator.name === target)`.
-  - Sets the found to `matches.find((simulator) => simulator.booted) ?? matches[0]`.
+  - Filters the available to items whose udid matches `target || simulator.name …`.
+  - Sets the found to `matches.find((simulator) => simulator.booted)` (falling back to the first item in the matches).
   - Throws `Refusal` if the found is missing.
   - Returns the found.
-- Calls `available.filter((simulator) => simulator.booted)`.
+- Filters the available to items where `simulator.booted`.
 - Throws `Refusal` if the booted's length exceeds 1.
 - Sets the found to `booted[0] ?? available.find((simulator) => simulator.udid === current) ?? available…`.
 - Throws `Refusal` if the found is missing.
@@ -188,7 +362,7 @@ Sets the devices to whether the listed is an object and the listed is set and `"
 
 ### `chooseIos(target)`
 
-*Takes `target` (`string | undefined`); asynchronously returns `Promise<Choice>`.*
+*Takes `target` (optional text); asynchronously returns `Choice`.*
 
 - Awaits `execute("xcrun", ["simctl", "list", "devices", "available", "--json"])`.
 - Throws `Refusal` if the listed's ok is missing.
@@ -199,21 +373,76 @@ Sets the devices to whether the listed is an object and the listed is set and `"
     - Sets the detail to the error's message when `error instanceof Error`, otherwise `String(error)`.
     - Throws `Refusal`.
 - Sets the current to whether the target is `undefined ? (await execute("defaults", ["read", "com.apple.iphonesimulat…`.
-- Returns whether `{ platform: "ios", simulator: chooseSimulator(simulators(parsed), current || undefined, t…`.
+- Returns an object containing `platform` and `simulator`.
 
 *Source: [device.ts:276–288](../../../../../../template/packages/cli/src/commands/device.ts#L276-L288)*
 
 ### `chooseAndroid(target)`
 
-*Takes `target` (`string | undefined`); asynchronously returns `Promise<Choice>`.*
+*Takes `target` (optional text); asynchronously returns `Choice`.*
+
+```mermaid
+flowchart TD
+    s1(["chooseAndroid"])
+    s2["androidSdk()"]
+    s1 --> s2
+    s3["execute(sdk.adb, [devices])"]
+    s2 --> s3
+    s4{"the listed's ok is missing?"}
+    s3 --> s4
+    s5["Fail: Refusal"]
+    s4 -- "Yes" --> s5
+    s6["serialsIn(listed.out, [device, offline])"]
+    s4 --> s6
+    s7["concurrent"]
+    s6 --> s7
+    s8["Filters lines((await execute(sdk.emulator, [-…"]
+    s7 --> s8
+    s9["Set choose(device)"]
+    s8 --> s9
+    s10["Finds the matching item in attached ((device)…"]
+    s9 --> s10
+    s11{"the running is present?"}
+    s10 --> s11
+    s12["choose({ kind: attached, serial: running.se…"]
+    s11 -- "Yes" --> s12
+    s13["Finds the matching item in attached ((device)…"]
+    s11 --> s13
+    s14{"the target is present and avds.includes(tar…?"}
+    s13 --> s14
+    s15["Fail: Refusal"]
+    s14 -- "Yes" --> s15
+    s16{"the target is set and avds.includes(target)?"}
+    s14 --> s16
+    s17["choose({ kind: avd, name: target })"]
+    s16 -- "Yes" --> s17
+    s18["Set listing"]
+    s16 --> s18
+    s19{"the target is present?"}
+    s18 --> s19
+    s20["Fail: Refusal"]
+    s19 -- "Yes" --> s20
+    s21["Set [only, ...more]"]
+    s19 --> s21
+    s22{"the only is present and the more is empty?"}
+    s21 --> s22
+    s23["choose({ kind: attached, serial: only.seria…"]
+    s22 -- "Yes" --> s23
+    s24["Set [avd, ...moreAvds]"]
+    s22 --> s24
+    s25{"the only is missing and the avd is present …?"}
+    s24 --> s25
+    s26["choose({ kind: avd, name: avd })"]
+    s25 -- "Yes" --> s26
+```
 
 - Calls `androidSdk()`.
 - Awaits `execute(sdk.adb, ["devices"])`.
 - Throws `Refusal` if the listed's ok is missing.
 - Calls `serialsIn(listed.out, ["device", "offline"])`.
 - Runs `serials.map(async (serial) => { if (!serial.startsWith("emu…` concurrently.
-- Calls `lines((await execute(sdk.emulator, ["-list-avds"])).out).filter((line) => /^[\w.-]+$/.t…`.
-- Sets the choose to `(device: AndroidChoice): Choice => ({ platform: "android", sdk, device })`.
+- Filters `lines((await execute(sdk.emulator, ["-list-avds"])).out)` to items where `/^[\w.-]+$/.test(line)`.
+- Helper **`choose(device)`** — Returns `{ platform: "android", sdk, device }`.
 - Finds the entry in the attached whose serial matches `target || device.name === tar…`.
 - If the running is present, delegates to `choose({ kind: "attached", serial: running.serial, name: running.name ?? running.serial…`.
 - Finds the entry in the attached whose name matches undefined.
@@ -232,7 +461,7 @@ Sets the devices to whether the listed is an object and the listed is set and `"
 
 ### `freeConsolePort()`
 
-*Asynchronously returns `Promise<number>`.*
+*Asynchronously returns number.*
 
 - For let port = CONSOLE_PORTS.first; port <= CONSOLE_PORTS.last; port += 2:
   - Returns the port if `!(await accepts("127.0.0.1", port))` and `!(await accepts("127.0.0.1", port + 1))`.
@@ -242,17 +471,64 @@ Sets the devices to whether the listed is an object and the listed is set and `"
 
 ### `bootAvd(sdk, name)`
 
-*Takes `sdk` (`AndroidSdk`) and `name` (`string`); asynchronously returns `Promise<string>`.*
+*Takes `sdk` (`AndroidSdk`) and `name` (text); asynchronously returns text.*
+
+```mermaid
+flowchart TD
+    s1(["bootAvd"])
+    s2["freeConsolePort()"]
+    s1 --> s2
+    s3["Set serial"]
+    s2 --> s3
+    s4["Builds path from fs.mkdtempSync(path.join(os.…"]
+    s3 --> s4
+    s5["fs.openSync(log, wx)"]
+    s4 --> s5
+    s6["spawn(sdk.emulator, [-avd, name, -port, Strin…"]
+    s5 --> s6
+    s7["fs.closeSync(output)"]
+    s6 --> s7
+    s8["emulator.unref()"]
+    s7 --> s8
+    s9["Set stop()"]
+    s8 --> s9
+    s10["Set failSpawn()"]
+    s9 --> s10
+    s11["Set ended"]
+    s10 --> s11
+    s12["emulator.once(exit, stop)"]
+    s11 --> s12
+    s13["emulator.once(error, failSpawn)"]
+    s12 --> s13
+    s14["Set waiting"]
+    s13 --> s14
+    s15["concurrent"]
+    s14 --> s15
+    s16["emulator.off(exit, stop)"]
+    s15 --> s16
+    s17["emulator.off(error, failSpawn)"]
+    s16 --> s17
+    s18{"kind in booted?"}
+    s17 --> s18
+    s19["waiting.abort()"]
+    s18 -- "Yes" --> s19
+    s20{"the booted's ok is missing?"}
+    s18 --> s20
+    s21["Fail: Refusal"]
+    s20 -- "Yes" --> s21
+    s22(["Return serial"])
+    s20 --> s22
+```
 
 - Awaits `freeConsolePort()`.
 - Sets the serial to ``emulator-${String(port)}``.
-- Calls `path.join(fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-emulator-")), `${name}.log`)`.
+- Builds a temporary path alongside the destination.
 - Calls `fs.openSync(log, "wx")`.
 - Calls `spawn(sdk.emulator, ["-avd", name, "-port", String(port)], { detached: true, stdio: ["i…`.
 - Calls `fs.closeSync(output)`.
 - Calls `emulator.unref()`.
-- Sets the stop to `() => undefined`.
-- Sets the fail spawn to `() => undefined`.
+- Helper **`stop()`** — Returns nothing (`undefined`).
+- Helper **`failSpawn()`** — Returns nothing (`undefined`).
 - Sets the ended to whether `new Promise` is below `{ readonly kind: "stopped" } | { readonly kind: "error"; readonly error…`.
 - Calls `emulator.once("exit", stop)`.
 - Calls `emulator.once("error", failSpawn)`.
@@ -271,7 +547,7 @@ Sets the devices to whether the listed is an object and the listed is set and `"
 
 ### `unlockByLaunching(udid, app)`
 
-*Takes `udid` (`string`) and `app` (`string`); returns `Promise<string>`.*
+*Takes `udid` (text) and `app` (text); asynchronously returns text.*
 
 Delegates to `must("xcrun", ["simctl", "launch", udid, app])`.
 
@@ -279,23 +555,34 @@ Delegates to `must("xcrun", ["simctl", "launch", udid, app])`.
 
 ### `boot(choice)`
 
-*Takes `choice` (`Choice`); asynchronously returns `Promise<Booted>`.*
+*Takes `choice` (`Choice`); asynchronously returns `Booted`.*
 
 - When the choice's platform is "ios":
   - Sets `{ udid, name, booted }` to the choice's simulator.
   - Awaits `must("xcrun", ["simctl", "bootstatus", udid, "-b"], BOOT_MS)`.
   - Awaits `must("open", ["-a", "Simulator", "--args", "-CurrentDeviceUDID", udid])`.
-  - Returns `{ platform: "ios", device: udid, name, booted: !booted }`.
+  - Returns an object containing `platform`, `device`, and `name`.
 - Sets `{ sdk, device }` to the choice.
-- Returns `{ platform: "android", sdk, device: await bootAvd(sdk, device.name), name: device.name, b…` if the device is an avd.
+- Returns an object containing `platform`, `sdk`, and `name` if the device is an avd.
 - Awaits `must(sdk.adb, ["-s", device.serial, "wait-for-device", "shell", ANDROID_BOOTED], BOOT_M…`.
-- Returns `{ platform: "android", sdk, device: device.serial, name: device.name, booted: false }`.
+- Returns an object containing `platform`, `sdk`, `name`, and `booted`.
 
 *Source: [device.ts:359–370](../../../../../../template/packages/cli/src/commands/device.ts#L359-L370)*
 
 ### `show(booted, ports, url)`
 
-*Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), and `url` (`string`); asynchronously returns `Promise<Opened>`.*
+*Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), and `url` (text); asynchronously returns `Opened`.*
+
+```mermaid
+flowchart TD
+    s1(["show"])
+    s2{"the booted's platform is ios?"}
+    s1 --> s2
+    s3["unlockByLaunching(booted.device, IOS_BROWSE…"]
+    s2 -- "Yes" --> s3
+    s4(["Return { platform: booted.platform, device…"])
+    s2 --> s4
+```
 
 - When the booted's platform is "ios":
   - Awaits `unlockByLaunching(booted.device, IOS_BROWSER)`.
@@ -305,21 +592,57 @@ Delegates to `must("xcrun", ["simctl", "launch", udid, app])`.
     - Awaits `must(booted.sdk.adb, reverseArgs(booted.device, port))`.
   - Awaits `must(booted.sdk.adb, ["-s", booted.device, "shell", "am", "start", "-a", "android.inten…`.
   - Throws `Refusal` if `started.includes("Error")`.
-- Returns `{ platform: booted.platform, device: booted.device, name: booted.name, booted: booted.boo…`.
+- Returns an object containing `platform`, `device`, `name`, and `booted`.
 
 *Source: [device.ts:372–382](../../../../../../template/packages/cli/src/commands/device.ts#L372-L382)*
 
 ### `validateCapacitor(flags, app, appDir, platforms)`
 
-*Takes `flags` (`DeviceFlags`), `app` (`string`), `appDir` (`string`), and `platforms` (`readonly Platform[]`); returns `CommandResult | undefined`.*
+*Takes `flags` (`DeviceFlags`), `app` (text), `appDir` (text), and `platforms` (list of `Platform`); returns optional `CommandResult`.*
 
-Returns nothing (`undefined`) if the flags' capacitor is missing, returns `{ ok: false, message: "--capacitor requires --ios or --android.", exitCode: 2 }` if the platforms is empty, returns `{ ok: false, message: `No Capacitor config (capacitor.config.{ts,js,json}) found in ${app…` if `detectNativeMode(appDir)` is not "capacitor", and returns `{ ok: false, message: "Capacitor --ios requires macOS with Xcode.", exitCode: 2 }` when `flags.ios` and the process' platform is not "darwin", otherwise returns nothing (`undefined`).
+```mermaid
+flowchart TD
+    s1(["validateCapacitor"])
+    s2{"the flags' capacitor is missing?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4{"the platforms is empty?"}
+    s2 --> s4
+    s5["Return { ok: false, message: --capacitor re…"]
+    s4 -- "Yes" --> s5
+    s6{"detectNativeMode(appDir) is not capacitor?"}
+    s4 --> s6
+    s7["Return { ok: false, message: No Capacitor c…"]
+    s6 -- "Yes" --> s7
+    s8{"flags.ios and the process' platform is not …?"}
+    s6 --> s8
+    s9["Return { ok: false, message: Capacitor --io…"]
+    s8 -- "Yes" --> s9
+    s10(["Return undefined"])
+    s8 --> s10
+```
+
+Returns nothing (`undefined`) if the flags' capacitor is missing, returns an object containing `ok`, `message`, and `exitCode` if the platforms is empty, returns an object containing `ok`, `message`, `ts`, and `json` if `detectNativeMode(appDir)` is not "capacitor", and returns an object containing `ok`, `message`, and `exitCode` when `flags.ios` and the process' platform is not "darwin", otherwise returns nothing (`undefined`).
 
 *Source: [device.ts:384–390](../../../../../../template/packages/cli/src/commands/device.ts#L384-L390)*
 
 ### `showCapacitor(booted, ports, url, appDir, rootDir, host)`
 
-*Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), `url` (`string`), `appDir` (`string`), `rootDir` (`string`), and `host` (`string | undefined`); asynchronously returns `Promise<Opened>`.*
+*Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), `url` (text), `appDir` (text), `rootDir` (text), and `host` (optional text); asynchronously returns `Opened`.*
+
+```mermaid
+flowchart TD
+    s1(["showCapacitor"])
+    s2{"the booted's platform is android?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4["Protected scope + error handlers"]
+    s2 --> s4
+    s5(["Return { platform: booted.platform, device…"])
+    s4 --> s5
+```
 
 - When the booted's platform is "android":
   - Walks through each port in the ports:
@@ -329,13 +652,32 @@ Returns nothing (`undefined`) if the flags' capacitor is missing, returns `{ ok:
   If `error (error)` occurs:
     - Throws `Refusal` if `error instanceof NativeDeviceError`.
     - Throws `error`.
-- Returns `{ platform: booted.platform, device: booted.device, name: booted.name, booted: booted.boo…`.
+- Returns an object containing `platform`, `device`, `name`, and `booted`.
 
 *Source: [device.ts:392–420](../../../../../../template/packages/cli/src/commands/device.ts#L392-L420)*
 
 ### `portState(baseUrl, host, port, root)`
 
-*Takes `baseUrl` (`string`), `host` (`string`), `port` (`number`), and `root` (`string`); asynchronously returns `Promise<PortState>`.*
+*Takes `baseUrl` (text), `host` (text), `port` (number), and `root` (text); asynchronously returns `PortState`.*
+
+```mermaid
+flowchart TD
+    s1(["portState"])
+    s2{"!(await accepts(host, port))?"}
+    s1 --> s2
+    s3["Return (await accepts(localhost, port)) ? t…"]
+    s2 -- "Yes" --> s3
+    s4{"(await appDirAt(baseUrl)) is not the root?"}
+    s2 --> s4
+    s5["Return taken"]
+    s4 -- "Yes" --> s5
+    s6{"the host does not start with 127.?"}
+    s4 --> s6
+    s7["Return ours"]
+    s6 -- "Yes" --> s7
+    s8(["Return (await Promise.all(lanAddresses().m…"])
+    s6 --> s8
+```
 
 Returns (await accepts("localhost", port)) ? "taken" : "free if `!(await accepts(host, port))`, returns "taken" if `(await appDirAt(baseUrl))` is not the root, and returns "ours" when the host does not start with "127.", otherwise returns `(await Promise.all(lanAddresses().map((address) => accepts(address, port)))).some(Boolean…`.
 
@@ -343,11 +685,11 @@ Returns (await accepts("localhost", port)) ? "taken" : "free if `!(await accepts
 
 ### `choosePort(candidates, state)`
 
-*Takes `candidates` (`readonly number[]`) and `state` (`(port: number) => Promise<PortState>`); asynchronously returns `Promise<Picked>`.*
+*Takes `candidates` (list of number) and `state` (function returning async `PortState`); asynchronously returns `Picked`.*
 
 - Runs `candidates.map(state)` concurrently.
 - Sets the ours to `candidates[settled.indexOf("ours")]`.
-- Returns `{ kind: "chosen", port: ours, reused: true }` if the ours is present.
+- Returns a `"chosen"` record with `port` and `reused` if the ours is present.
 - Sets the free to `candidates[settled.indexOf("free")]`.
 - Returns whether the free is `undefined ? { kind: "none", states: settled } : { kind: "chosen", port: free, re…`.
 
@@ -355,7 +697,7 @@ Returns (await accepts("localhost", port)) ? "taken" : "free if `!(await accepts
 
 ### `bonjourName()`
 
-*Asynchronously returns `Promise<string | undefined>`.*
+*Asynchronously returns optional text.*
 
 Sets the named to whether the process' platform is `"darwin" ? (await execute("scutil", ["--get", "LocalHostName"]…`, then returns `SAFE_BONJOUR_LABEL.test(named) ? `${named}.local` : undefined`.
 
@@ -363,21 +705,56 @@ Sets the named to whether the process' platform is `"darwin" ? (await execute("s
 
 ### `certificate(rootDir, names)`
 
-*Takes `rootDir` (`string`) and `names` (`readonly string[]`); asynchronously returns `Promise<Certificate>`.*
+*Takes `rootDir` (text) and `names` (list of text); asynchronously returns `Certificate`.*
 
-- Calls `path.join(rootDir, ".cache", "device-tls")`.
-- Calls `path.join(dir, "key.pem")`.
-- Calls `path.join(dir, "cert.pem")`.
-- Sets the read to `(): Certificate => ({ key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile…`.
-- Sets the covers to `(made: X509Certificate) => made.ca && made.validToDate.getTime() > Date.now() + CER…`.
+```mermaid
+flowchart TD
+    s1(["certificate"])
+    s2["Builds path from rootDir / .cache / device-tls"]
+    s1 --> s2
+    s3["Builds path from dir / key.pem"]
+    s2 --> s3
+    s4["Builds path from dir / cert.pem"]
+    s3 --> s4
+    s5["Set read()"]
+    s4 --> s5
+    s6["Set covers(made)"]
+    s5 --> s6
+    s7{"fs.existsSync(keyFile) and fs.existsSync(ce…?"}
+    s6 --> s7
+    s8["Handle branch"]
+    s7 -- "Yes" --> s8
+    s9["Creates directory dir"]
+    s7 --> s9
+    s10["Joins names.map((name) = ${net.isIPv4(name) ?…"]
+    s9 --> s10
+    s11["execute(openssl, [ req, -x509, -newkey, ec, -…"]
+    s10 --> s11
+    s12{"the made's ok is missing?"}
+    s11 --> s12
+    s13["Fail: Refusal"]
+    s12 -- "Yes" --> s13
+    s14{"the process' platform is not win32?"}
+    s12 --> s14
+    s15["fs.chmodSync(keyFile, 0o600)"]
+    s14 -- "Yes" --> s15
+    s16["read()"]
+    s14 --> s16
+```
+
+- Builds a temporary path alongside the destination.
+- Builds a temporary path alongside the destination.
+- Builds a temporary path alongside the destination.
+- Helper **`read()`** — Returns an object containing `key` and `cert`.
+- Helper **`covers(made)`** — Returns whether `made.ca` and `made.validToDate.getTime()` exceeds `Date.now() + CERT_RENEW_MARGIN_MS` and `names.every(…`.
 - When `fs.existsSync(keyFile)` and `fs.existsSync(certFile)`:
   - Sets the reusable to nothing (`undefined`).
   - Tries to updates the reusable to `covers(new X509Certificate(fs.readFileSync(certFile)))`; if that fails, updates the reusable to false.
   - When the reusable exists:
     - If the process' platform is not "win32", calls `fs.chmodSync(keyFile, 0o600)`.
     - Delegates to `read()`.
-- Calls `fs.mkdirSync(dir, { recursive: true, mode: 0o700 })`.
-- Calls `names.map((name) => `${net.isIPv4(name) ? "IP" : "DNS"}:${name}`).join(",")`.
+- Creates directory `dir`.
+- Joins `names.map((name) => `${net.isIPv4(name) ? "IP" : "DNS"}:${name}`)` with ",".
 - Awaits `execute("openssl", [ "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:pr…`.
 - Throws `Refusal` if the made's ok is missing.
 - If the process' platform is not "win32", calls `fs.chmodSync(keyFile, 0o600)`.
@@ -387,7 +764,7 @@ Sets the named to whether the process' platform is `"darwin" ? (await execute("s
 
 ### `buildDependencies(rootDir, name)`
 
-*Takes `rootDir` (`string`) and `name` (`string`); asynchronously returns `Promise<string | undefined>`.*
+*Takes `rootDir` (text) and `name` (text); asynchronously returns optional text.*
 
 - Calls `createRequire(path.join(rootDir, "package.json")).resolve("turbo/bin/turbo")`.
 - Sets the tasks to `readJsonRecord(path.join(rootDir, "turbo.json"))?.tasks`.
@@ -399,7 +776,7 @@ Sets the named to whether the process' platform is `"darwin" ? (await execute("s
 
 ### `fileDigest(file)`
 
-*Takes `file` (`string`); returns `string | undefined`.*
+*Takes `file` (text); returns optional text.*
 
 - Tries the following:
   - Returns nothing (`undefined`) if `!fs.statSync(file).isFile()`.
@@ -411,20 +788,31 @@ Sets the named to whether the process' platform is `"darwin" ? (await execute("s
 
 ### `isWatchedSpecRelative(relative)`
 
-*Takes `relative` (`string`); returns `boolean`.*
+*Takes `relative` (text); returns yes/no flag.*
 
-Returns whether the relative is not "" and the relative does not start with ".." and `!path.isAbsolute(relative)` and `relative !…`.
+Returns whether the relative is not "" and the relative does not start with ".." and the relative is not absolute and `relative !…`.
 
 *Source: [device.ts:510–516](../../../../../../template/packages/cli/src/commands/device.ts#L510-L516)*
 
 ### `snapshotSpecDigests(specs)`
 
-*Takes `specs` (`string`); returns `Map<string, string>`.*
+*Takes `specs` (text); returns map from text to text.*
 
-- Sets the digests to whether `new Map<string, string>()`.
+```mermaid
+flowchart TD
+    s1(["snapshotSpecDigests"])
+    s2["Set digests"]
+    s1 --> s2
+    s3["For each rel in fs.globSync(**/*, { cwd: spec…"]
+    s2 --> s3
+    s4(["Return digests"])
+    s3 --> s4
+```
+
+- Sets the digests to `new Map<string, string>()`.
 - Walks through each direction in `fs.globSync("**/*", { cwd: specs })`:
-  - Calls `rel.split(path.sep).join("/")`.
-  - When `isWatchedSpecRelative(normalized)`:
+  - Joins `rel.split(path.sep)` with "/".
+  - When the normalized is watched spec relative:
     - Calls `fileDigest(path.join(specs, rel))`.
     - If the digest is present, saves the normalized in the digests.
 - Returns the digests.
@@ -433,20 +821,66 @@ Returns whether the relative is not "" and the relative does not start with ".."
 
 ### `regenerateOnSave(rootDir, dir, complain)`
 
-*Takes `rootDir` (`string`), `dir` (`string`), and `complain` (`(msg: string) => void`); returns `{ readonly dir: string; readonly stop: () => void; } | undefined`.*
+*Takes `rootDir` (text), `dir` (text), and `complain` (function returning nothing); returns optional `{ readonly dir: string; readonly stop: () => void; }`.*
 
-- Calls `path.join(rootDir, dir)`.
+```mermaid
+flowchart TD
+    s1(["regenerateOnSave"])
+    s2["Builds path from rootDir / dir"]
+    s1 --> s2
+    s3["resolveBinCommand(rootDir, spec, vibestack)"]
+    s2 --> s3
+    s4{"the spec is missing or !fs.existsSync(specs)?"}
+    s3 --> s4
+    s5["Return undefined"]
+    s4 -- "Yes" --> s5
+    s6["Set running"]
+    s4 --> s6
+    s7["Set queued"]
+    s6 --> s7
+    s8["Set generate()"]
+    s7 --> s8
+    s9["snapshotSpecDigests(specs)"]
+    s8 --> s9
+    s10["Set pending"]
+    s9 --> s10
+    s11["Set cancel"]
+    s10 --> s11
+    s12["Effect.sync(() = { const [relative] = pending…"]
+    s11 --> s12
+    s13["fs.watch(specs, { recursive: true, persistent…"]
+    s12 --> s13
+    s14["Set watcher.on(error)"]
+    s13 --> s14
+    s15["service_impl"]
+    s14 --> s15
+```
+
+- Builds a temporary path alongside the destination.
 - Calls `resolveBinCommand(rootDir, "spec", "vibestack")`.
 - Returns nothing (`undefined`) if the spec is missing or `!fs.existsSync(specs)`.
 - Sets the running to nothing (`undefined`).
 - Sets the queued to false.
-- Sets the generate to `() => { if (running !== undefined) { queued = true; return; } const generating = sp…`.
+- Helper **`generate()`:**
+  - When the running is present:
+    - Updates the queued to true.
+    - Returns.
+  - Calls `spawn(spec.command, [...spec.prefixArgs, "gen", "--if-valid"], { cwd: rootDir, stdio: […`.
+  - Updates the running to the generating.
+  - Calls `text(generating.stderr)`.
+  - Helper **`generating.once("error")`** — Calls `complain(`spec gen did not start: ${error.message}\n`)`.
+  - Helper **`generating.once("close")`:**
+    - Updates the running to nothing (`undefined`).
+    - If the code is set and the code exceeds 0, reads `void said.then((err) => { complain(`spec gen: ${err.trim()}\n`); })`.
+    - Returns if the queued is missing.
+    - Updates the queued to false.
+    - Calls `generate()`.
 - Calls `snapshotSpecDigests(specs)`.
-- Sets the pending to whether `new Set<string | undefined>()`.
+- Sets the pending to `new Set<string | undefined>()`.
 - Sets the cancel to nothing (`undefined`).
 - Calls `Effect.sync(() => { const [relative] = pending.size === 1 ? pending : []; pending.clear…`.
 - Calls `fs.watch(specs, { recursive: true, persistent: false }, (event, file) => { const relati…`.
-- Calls `watcher.on("error", (error) => { complain(`spec watch: ${error.message}\n`); })`.
+- Helper **`watcher.on("error")`** — Calls `complain(`spec watch: ${error.message}\n`)`.
 - **`stop()`:**
   - Closes the watcher.
   - Calls `cancel?.()`.
@@ -467,16 +901,18 @@ Returns whether the relative is not "" and the relative does not start with ".."
 
 ### `keepForwarding(sdk, ports, present, complain)`
 
-*Accepts props `sdk`, `ports`, `present`, and `complain` (`(msg: string) => void`); returns `() => Promise<void>`.*
+*Accepts props `sdk`, `ports`, `present`, and `complain` (function returning nothing); returns function returning async completion.*
 
 - Calls `Promise.resolve(present)`.
 - Sets the stopped to false.
 - Sets the why to "".
 - Calls `trackedListings()`.
 - Calls `spawn(sdk.adb, ["track-devices"], { stdio: ["ignore", "pipe", "ignore"] })`.
-- Calls `tracker.once("error", (error) => { why = `: ${error.message}`; })`.
-- Calls `tracker.once("close", () => { if (!stopped) complain(`adb track-devices stopped, so a p…`.
-- Calls `tracker.stdout.setEncoding("utf8").on("data", (chunk: string) => { for (const listing o…`.
+- Helper **`tracker.once("error")`** — Updates the why to ``: ${error.message}``.
+- Helper **`tracker.once("close")`** — If the stopped is missing, calls `complain(`adb track-devices stopped, so a phone attached from now on is not forwarded${…`.
+- Helper **`tracker.stdout.setEncoding("utf8").on("data")`:**
+  - Walks through each listing in `listings(chunk)`:
+    - Updates the forwards to `forwards.then((already) => (stopped ? already : forwardAtta…`.
 - Updates the stopped to true.
 - Calls `tracker.kill()`.
 - Delegates to `forwards.then((last) => { unforward(sdk, ports, last); })`.
@@ -485,14 +921,43 @@ Returns whether the relative is not "" and the relative does not start with ".."
 
 ### `own(ctx, inline, specDir, forwarding)`
 
-*Takes `ctx` (`CliContext`), `inline` (`InlineConfig`), `specDir` (`string`), and `forwarding` (`Forwarding`); asynchronously returns `Promise<Owned>`.*
+*Takes `ctx` (`CliContext`), `inline` (`InlineConfig`), `specDir` (text), and `forwarding` (`Forwarding`); asynchronously returns `Owned`.*
+
+```mermaid
+flowchart TD
+    s1(["own"])
+    s2["import(vite)"]
+    s1 --> s2
+    s3["createServer(inline)"]
+    s2 --> s3
+    s4["Set generating"]
+    s3 --> s4
+    s5["Set forget()"]
+    s4 --> s5
+    s6["Set stop()"]
+    s5 --> s6
+    s7["Set stopAndExit()"]
+    s6 --> s7
+    s8["Protected scope + error handlers"]
+    s7 --> s8
+    s9["For each signal in SIGNALS"]
+    s8 --> s9
+    s10["service_impl"]
+    s9 --> s10
+```
 
 - Awaits `import("vite")`.
 - Awaits `createServer(inline)`.
 - Sets the generating to nothing (`undefined`).
-- Sets the forget to `() => { unforward(forwarding.sdk, forwarding.ports, forwarding.present); }`.
-- Sets the stop to `async () => { for (const signal of SIGNALS) process.off(signal, stopAndExit); gener…`.
-- Sets the stop and exit to `() => { void stop().finally(() => { process.exit(0); }); }`.
+- Helper **`forget()`** — Calls `unforward(forwarding.sdk, forwarding.ports, forwarding.present)`.
+- Helper **`stop()`:**
+  - Walks through each signal in the signals (`SIGNALS`):
+    - Calls `process.off(signal, stopAndExit)`.
+  - Calls `generating?.stop()`.
+  - Runs with guaranteed cleanup:
+    - Awaits `forget()`.
+    Always afterwards: closes the server.
+- Helper **`stopAndExit()`** — Reads `void stop().finally(() => { process.exit(0); })`.
 - Tries the following:
   - Updates the generating to `regenerateOnSave(ctx.rootDir, specDir, ctx.io.writeErr)`.
   - Awaits `server.listen()`.
@@ -507,27 +972,27 @@ Returns whether the relative is not "" and the relative does not start with ".."
 
 ### `formatDevice(server, shown)`
 
-*Takes `server` (`DeviceServer`) and `shown` (`Shown`); returns `readonly string[]`.*
+*Takes `server` (`DeviceServer`) and `shown` (`Shown`); returns list of text.*
 
-Sets the hinted to `shown.hints ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platfor…`, then returns whether `[ shown.qr, "", ...server.urls, ...(server.bonjour` is `undefined ? [] : [`By this compute…`.
+Sets the hinted to `shown.hints ? PLATFORMS.filter((platform) => (platform !== "ios" || process.platfor…`, then returns `[ shown.qr, "", ...server.urls, ...(server.bonjour === undefined ? [] : [`By this compute…`.
 
 *Source: [device.ts:650–666](../../../../../../template/packages/cli/src/commands/device.ts#L650-L666)*
 
 ### `serve(flags, ctx)`
 
-*Takes `flags` (`DeviceFlags`) and `ctx` (`CliContext`); asynchronously returns `Promise<CommandResult>`.*
+*Takes `flags` (`DeviceFlags`) and `ctx` (`CliContext`); asynchronously returns `CommandResult`.*
 
 - Sets the app to flags.app ?? "apps/app.
-- Calls `path.resolve(ctx.rootDir, app)`.
+- Resolves path from `ctx.rootDir` / `app`.
 - Sets the port to nothing (`undefined`) when the flags' port is missing, otherwise `Number(flags.port)`.
-- Returns `{ ok: false, message: `--port takes a port number, not "${String(flags.port)}".`, exitCod…` if the port is set and `!(Number.isInteger(port) && port > 0 && port < 65536)`.
-- Returns `{ ok: false, message: `--host takes an IPv4 address, not "${flags.host}".`, exitCode: 2 }` if the flags' host is present and `!net.isIPv4(flags.host)`.
+- Returns an object containing `ok` and `message` if the port is set and `!(Number.isInteger(port) && port > 0 && port < 65536)`.
+- Returns an object containing `ok`, `message`, and `exitCode` if the flags' host is present and the flags' host is not an i pv4.
 - Sets the name to `readJsonRecord(path.join(appDir, "package.json"))?.name`.
-- Returns `{ ok: false, message: `No app package at ${app}.`, exitCode: 2 }` if the name is not a string.
-- Calls `PLATFORMS.filter((platform) => flags[platform])`.
-- Returns `{ ok: false, message: "--target names one device: pass it with --ios or with --android.",…` if the flags' target is present and the platforms' length is not 1.
-- Returns `{ ok: false, message: loopbackOnly(flags.host), exitCode: 2 }` if the platforms is non-empty and the flags' host is present and `!answersLoopback(flags.host)`.
-- Returns `{ ok: false, message: "--ios and --android open localhost, which a browser already treats…` if the platforms is non-empty and `flags.https`.
+- Returns an object containing `ok`, `message`, `app`, and `exitCode` if the name is not a string.
+- Filters the platforms (`PLATFORMS`) to items where `flags[platform]`.
+- Returns an object containing `ok` and `message` if the flags' target is present and the platforms' length is not 1.
+- Returns an object containing `ok`, `message`, and `exitCode` if the platforms is non-empty and the flags' host is present and `!answersLoopback(flags.host)`.
+- Returns an object containing `ok` and `message` if the platforms is non-empty and `flags.https`.
 - Calls `validateCapacitor(flags, app, appDir, platforms)`.
 - Returns the cap error if the cap error is present.
 - Sets the spec directory to `(await import("vibestack/config")).loadConfig(ctx.rootDir).spec.dir`.
@@ -538,34 +1003,34 @@ Sets the hinted to `shown.hints ? PLATFORMS.filter((platform) => (platform !== "
 - Sets the everywhere to whether the flags' host is missing or the flags' host is the every address (`EVERY_ADDRESS`).
 - Sets the hosts to `lanAddresses()` when the everywhere exists, otherwise `[flags.host]`.
 - Sets `[firstHost = "127.0.0.1", ...otherHosts]` to the hosts.
-- Sets the bind host to whether `flags.host ?? (hosts.length` is `0 ? "127.0.0.1" : EVERY_ADDRESS)`.
+- Sets the bind host to the flags' host (falling back to whether the hosts' length is `0 ? "127.0.0.1" : EVERY_ADDRESS`).
 - Sets the exposed to `!bindHost.startsWith("127.")`.
 - Calls `fs.realpathSync(appDir)`.
 - Sets the log level to "warn" when `ctx.json`, otherwise "info".
 - Awaits `(await import("vite")).resolveConfig({ root, logLevel }, "serve")`.
 - Calls `answerAppDir()`.
 - Sets the protocol to "https" when `flags.https` or `config.server.https`, otherwise "http".
-- Sets the URL to `(host: string, at: number) => `${protocol}://${host}:${String(at)}${config.base}``.
-- Calls `Math.min(config.server.port + PORTS_TRIED - 1, LAST_PORT)`.
+- Helper **`url(host, at)`** — Returns ``${protocol}://${host}:${String(at)}${config.base}``.
+- Takes the smaller of `config.server.port + PORTS_TRIED - 1` and `LAST_PORT`.
 - Sets the candidates to whether the port is `undefined ? Array.from({ length: lastTried - config.server.port + 1 }, (_,…`.
 - Awaits `choosePort(candidates, (at) => portState(url(firstHost, at), firstHost, at, root))`.
 - When the chosen is a none:
-  - Returns `{ ok: false, message: `The server on port ${String(port)} serves this app on every networ…` if the port is present and `chosen.states[0]` is "exposed".
+  - Returns an object containing `ok` and `message` if the port is present and `chosen.states[0]` is "exposed".
   - Sets the tried to whether the port is `undefined ? `ports ${String(config.server.port)} to ${String(lastTried)} a…`.
-  - Returns `{ ok: false, message: `${tried} in use by another server: pass a free --port.`, exitCode:…`.
+  - Returns an object containing `ok`, `message`, `tried`, and `exitCode`.
 - Sets the loopback to `await accepts("127.0.0.1", chosen.port)` when `chosen.reused`, otherwise whether the flags' host is `undefined …`.
-- Returns `{ ok: false, message: `The server already on port ${String(chosen.port)} answers only ${f…` if the choices is non-empty and the loopback is missing.
+- Returns an object containing `ok` and `message` if the choices is non-empty and the loopback is missing.
 - Calls `url("localhost", chosen.port)`.
 - Sets the ports to `[chosen.port, ...proxyPorts(config.server.proxy).filter((proxied) => proxied !== ch…`.
 - Calls `androidSdk()`.
-- Sets the usb to whether the loopback exists and `path.isAbsolute(sdk.adb)` or `onPath(sdk.adb)`.
+- Sets the usb to whether the loopback exists and the sdk's adb is absolute or `onPath(sdk.adb)`.
 - Sets the bonjour to `await bonjourName()` when the everywhere exists and the exposed exists, otherwise nothing (`undefined`).
 - Sets the secured to nothing (`undefined`).
 - When the chosen's reused is missing:
   - Updates the secured to `flags.https ? await certificate(ctx.rootDir, [...new Set(["…`.
   - If the ctx's JSON is missing, calls `ctx.io.writeErr(`Building what ${app} uses...\n`)`.
   - Awaits `buildDependencies(ctx.rootDir, name)`.
-  - Returns `{ ok: false, message: `Building what ${app} uses failed:\n${failed}`, exitCode: 1 }` if the failed is present.
+  - Returns an object containing `ok`, `message`, `app`, `failed`, and `exitCode` if the failed is present.
 - Sets the devices to an empty list.
 - Walks through each choice in the choices:
   - Appends `await boot(choice)` to the devices.
@@ -581,12 +1046,12 @@ Sets the hinted to `shown.hints ? PLATFORMS.filter((platform) => (platform !== "
     - Adds the serial to the made.
   - If the usb exists, calls `owned?.track(ctx.io.writeErr)`.
   - Sets `[first, ...moreOpened]` to the opened.
-  - Calls `[...made].map((serial): Forwarded => ({ serial, ports, url: local }))`.
+  - Transforms each item of `[...made]`.
   - Calls `quoteShellArg(sdk.adb)`.
-  - Calls `ports.map((p) => `${adbCmd} reverse tcp:${String(p)} tcp:${String(p)}`).join(" && ")`.
-  - Sets the data to `{ app, reused: chosen.reused, port: chosen.port, urls: [url(firstHost, chosen.port)…`.
-  - Calls `[...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.po…`.
-  - Returns `{ ok: true, data, lines: formatDevice(data, { qr: renderUnicodeCompact(data.urls[0]), aga…`.
+  - Joins `ports.map((p) => `${adbCmd} reverse tcp:${String(p)} tcp:${String(p)}`)` with " && ".
+  - Sets the data to an object containing `app`, `port`, and `urls`.
+  - Joins `[...(flags.app === undefined ? [] : [`--app ${flags.app}`]), `--port ${String(chosen.port)}`, ...(flags.host === undefined ? [] : [`--host ${flags.host}`]), ...(flags.capacitor ? ["--capacitor"] : [])]` with " ".
+  - Returns an object containing `ok`, `data`, and `qr`.
   If `error (error)` occurs:
     - Awaits `owned?.stop()`.
     - Throws `error`.
@@ -595,7 +1060,7 @@ Sets the hinted to `shown.hints ? PLATFORMS.filter((platform) => (platform !== "
 
 ### `runDevice(flags, ctx)`
 
-*Accepts props `flags` (`DeviceFlags`) and `ctx` (`CliContext`); returns `Promise<CommandResult>`.*
+*Accepts props `flags` (`DeviceFlags`) and `ctx` (`CliContext`); asynchronously returns `CommandResult`.*
 
 Delegates to `serve(flags, ctx).catch((error: unknown) => { if (error instanceof Refusal) return { ok…`.
 

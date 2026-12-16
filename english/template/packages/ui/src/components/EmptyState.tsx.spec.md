@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/EmptyState.tsx](../../../../../../template/packages/ui/src/components/EmptyState.tsx) · TypeScript · rev `4e25d02bfff2`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`EmptyStateProps`** *(type)* — Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what is missing; decorative, so hidden from as… · [EmptyState.tsx:4–11](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L4-L11)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`EmptyStateProps`** | type | `Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what is missing; decorative, so hidden from as…` | [EmptyState.tsx:4–11](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L4-L11) |
 
 ## Behavior
 

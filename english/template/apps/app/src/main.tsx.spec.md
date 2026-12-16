@@ -2,23 +2,42 @@
 
 *Source: [template/apps/app/src/main.tsx](../../../../../template/apps/app/src/main.tsx) · TypeScript · rev `7371b9d21307`*
 
-## Types & Contracts
+## Overview
 
-- **`Greeter`** *(type)* — ReturnType<typeof runtimeOf> · [main.tsx:17](../../../../../template/apps/app/src/main.tsx#L17)
+```mermaid
+flowchart LR
+    container["container"]
+    root["root"]
+    latest["latest"]
+    runtimeOf["runtimeOf"]
+    show["show"]
+    container --> root
+    root --> container
+    latest --> runtimeOf
+    show --> root
+```
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Greeter`** | type | `ReturnType<typeof runtimeOf>` | [main.tsx:17](../../../../../template/apps/app/src/main.tsx#L17) |
 
 ## Behavior
 
 ### `container`
 
-*Returns `HTMLElement | null`.*
+*Returns `HTMLElement` or none.*
 
 Calls `document.getElementById("root")`.
 
 *Source: [main.tsx:13](../../../../../template/apps/app/src/main.tsx#L13)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (!container) throw new Error("index.html has no #root");`.
+Throws an error ("index.html has no #root") if the container is missing.
 
 *Source: [main.tsx:14](../../../../../template/apps/app/src/main.tsx#L14)*
 
@@ -30,7 +49,7 @@ Calls `createRoot(container)`.
 
 ### `runtimeOf(layer)`
 
-*Takes `layer` (`typeof greeter`).*
+*Takes `layer` (same type as `greeter`).*
 
 Delegates to `ManagedRuntime.make(Layer.provide(layer, KeyValueStore.layerStorage(() => localStorage)…`.
 
@@ -44,7 +63,7 @@ Calls `runtimeOf(greeter)`.
 
 ### `carried`
 
-*Returns `string`.*
+*Returns text.*
 
 Calls `nameIn(location.search)`.
 
@@ -72,6 +91,10 @@ Reads `void show(latest)`.
 
 ### `(module top-level)`
 
-Calls `import.meta.hot?.accept("./greeter.vibe", (saved) => { if (saved === undefined) return;…`.
+- Helper **`import.meta.hot?.accept("./greeter.vibe")`:**
+  - Returns if the saved is missing.
+  - If the saved's greeter is not a layer, delegates to `import.meta.hot?.invalidate("greeter.vibe no longer exports greeter")`.
+  - Updates the latest to `runtimeOf(saved.greeter as typeof greeter)`.
+  - Reads `void show(latest)`.
 
 *Source: [main.tsx:37–42](../../../../../template/apps/app/src/main.tsx#L37-L42)*

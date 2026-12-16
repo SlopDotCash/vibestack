@@ -2,9 +2,13 @@
 
 *Source: [packages/vibestack/src/stories/test/fixtures/src/Tag.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx) · TypeScript · rev `75ffbfbcb5a9`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`TagProps`** *(type)* — ComponentProps<"span"> & VariantProps<typeof tagVariants> · [Tag.tsx:9](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L9)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TagProps`** | type | `ComponentProps<"span"> & VariantProps<typeof tagVariants>` | [Tag.tsx:9](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L9) |
 
 ## Behavior
 

@@ -2,23 +2,56 @@
 
 *Source: [examples/fullstack/src/server.vibe](../../../../examples/fullstack/src/server.vibe) · VibeLang · rev `6b3c0c307bb3`*
 
-## Types & Contracts
+## Overview
 
-- **`NotAStateFile`** *(error)* — payload `{ file: string; cause: unknown }` · [server.vibe:78](../../../../examples/fullstack/src/server.vibe#L78)
+```mermaid
+flowchart LR
+    postEvent["postEvent"]
+    answer["answer"]
+    getSnapshot["getSnapshot"]
+    snapshot["snapshot"]
+    getStream["getStream"]
+    toJson["toJson"]
+    server["server"]
+    Api["Api"]
+    postEvent --> answer
+    getSnapshot --> snapshot
+    getStream --> snapshot
+    getStream --> toJson
+    server --> Api
+```
+
+## Data Shapes & Contracts
+
+### Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`NotAStateFile`** | payload `{ file: string; cause: unknown }` | [server.vibe:78](../../../../examples/fullstack/src/server.vibe#L78) |
 
 ## Behavior
 
 ### `node.listening(port, create?)`
 
-*Takes `port` (`number`) and optional `create`.*
+*Takes `port` (number) and optional `create`.*
 
 Delegates to `NodeHttpServer.layer(create, { port, host: "127.0.0.1", gracefulShutdownTimeout: 0 })`.
 
 *Source: [server.vibe:10–12](../../../../examples/fullstack/src/server.vibe#L10-L12)*
 
+### `securityHeaders`
+
+| Key | Value |
+| :--- | :--- |
+| `x-content-type-options` | "nosniff" |
+| `x-frame-options` | "DENY" |
+| `referrer-policy` | "strict-origin-when-cross-origin" |
+
+*Source: [server.vibe:18–22](../../../../examples/fullstack/src/server.vibe#L18-L22)*
+
 ### `isJsonContentType(header)`
 
-*Takes `header` (`string | undefined`); returns `boolean`.*
+*Takes `header` (optional text); returns yes/no flag.*
 
 Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized is "application/json" or the normalized starts with "application/json;".
 
@@ -40,7 +73,7 @@ spec/system.md, "Story: The server answers every request once"; spec/system.md, 
 
 - Sets `{ client, seq, op }` to the request.
 - Tries to call `Machine.send(request)` on the `Machine` service; if that fails, returns `rejected.state`.
-- Returns `{ ok: acceptedAs(s, client, seq, op), seq, ...snapshot(s) }`.
+- Returns an object containing `ok`, `client`, and `seq`.
 
 *Source: [server.vibe:38–42](../../../../examples/fullstack/src/server.vibe#L38-L42)*
 
@@ -48,7 +81,7 @@ spec/system.md, "Story: The server answers every request once"; spec/system.md, 
 
 - Tries the following:
   - Obtains the `HttpServerRequest.HttpServerRequest` service.
-  - If `!isJsonContentType(request.headers["content-type"])`, responds with JSON `{ error: "send application/json" }` ({ status: 415, headers: noStore }).
+  - If the `content-type` header is not a JSON content type, responds with JSON `{ error: "send application/json" }` ({ status: 415, headers: noStore }).
   - Runs `decodeEvent((yield* $run($catch(request.json, ($catchError => Effect.succeed((<$catchRe…`.
   - Responds with JSON `try answer(event)` ({ headers: noStore }).
   On failure:
@@ -58,15 +91,15 @@ spec/system.md, "Story: The server answers every request once"; spec/system.md, 
 
 ### `getSnapshot()`
 
-Responds with JSON `snapshot( (yield* $run($try((try Machine).get()))…` ({ headers: noStore }).
+Responds with JSON `snapshot( (try (try Machine).get()))))` ({ headers: noStore }).
 
 *Source: [server.vibe:58–60](../../../../examples/fullstack/src/server.vibe#L58-L60)*
 
 ### `toJson(value)`
 
-*Takes `value`; returns `string`.*
+*Takes `value`; returns text.*
 
-- Tries to delegates to `JSON.stringify(value)`; if that fails, returns "null".
+- Tries to serializes `value` to JSON; if that fails, returns "null".
 
 *Source: [server.vibe:62](../../../../examples/fullstack/src/server.vibe#L62)*
 
@@ -85,11 +118,11 @@ Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provide
 ### `randomHex16()`
 
 - Runs `Effect.serviceOption(SecureRandom.SecureRandom)`.
-- If `Option.isSome(secure)`, runs `secure.value.uuidV4()`.
+- If the secure is present, runs `secure.value.uuidV4()`.
 - Sets the parts to an empty list.
 - For let i = 0; i < 4; i += 1:
   - Appends `( try Random.nextIntBetween(0, 0x100000000)).toString(16).p…` to the parts.
-- Delegates to `parts.join("")`.
+- Joins `parts` with "".
 
 *Source: [server.vibe:80–88](../../../../examples/fullstack/src/server.vibe#L80-L88)*
 
@@ -97,7 +130,7 @@ Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provide
 
 spec/server.md, "Story: A to-do keeps its id for ever"
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
 Delegates to `Layer.effect(Machine, ()=> { return $gen(function* () { const fs = try FileSystem.FileS…`.
 
@@ -105,7 +138,7 @@ Delegates to `Layer.effect(Machine, ()=> { return $gen(function* () { const fs =
 
 ### `server(web, listener, file)`
 
-*Takes `web` (`string`), `listener` (`ReturnType<typeof listening>`), and `file` (`string`).*
+*Takes `web` (text), `listener` (`ReturnType<typeof listening>`), and `file` (text).*
 
 Calls `Layer.mergeAll(Api, HttpStaticServer.layer({ root: web }))`, then delegates to `Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true …`.
 

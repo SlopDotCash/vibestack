@@ -8,7 +8,7 @@
 
 What an order came to.
 
-*Accepts props `order` (`Order`) and optional `compact` (`boolean`).*
+*Accepts props `order` (`Order`) and optional `compact` (yes/no flag).*
 
 Renders a layout.
 

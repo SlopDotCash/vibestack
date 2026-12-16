@@ -2,35 +2,100 @@
 
 *Source: [packages/create-vibestack/src/skeletons/shared.ts](../../../../../packages/create-vibestack/src/skeletons/shared.ts) · TypeScript · rev `ba97e0286b06`*
 
-## Types & Contracts
+## Overview
 
-- **`RustWorkflowConfig`** *(interface)* — readonly `targetDirs: readonly string[]`, readonly `modelDir?: "apps/api"` · [shared.ts:312–315](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L312-L315)
-- **`PythonWorkflowConfig`** *(interface)* — readonly `dir: string` · [shared.ts:317–319](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L317-L319)
-- **`EvmWorkflowConfig`** *(interface)* — readonly `contractsDir: string`, readonly `halmos?: boolean` · [shared.ts:321–324](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L321-L324)
-- **`SolanaWorkflowConfig`** *(interface)* — readonly `anchorToml: string` · [shared.ts:326–328](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L326-L328)
-- **`CheckWorkflowOptions`** *(interface)* — readonly `node: boolean`, readonly `vibestackVersion?: string`, readonly `bombadil?: boolean`, readonly `ignoreScripts?: boolean`, readonly `rust?: RustWorkflowConfig`, readonly `python?: PythonWorkflowConfig`, readonly `evm?: EvmWorkflowConfig`, readonly `solana?: SolanaWorkflowConfig`, readonly `extraSpecCachePaths?: readonly string[]`, readonly `runCommand?: string`, readonly `beforeCheck?: readonly string[]`, readonly `afterCheck?: readonly string[]` · [shared.ts:330–344](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L330-L344)
+```mermaid
+flowchart LR
+    stripWorkspaceCatalogKeys["stripWorkspaceCatalogKeys"]
+    updateTextFile["updateTextFile"]
+    polyglotRootPackageJson["polyglotRootPackageJson"]
+    json["json"]
+    reactWebPackageJson["reactWebPackageJson"]
+    webPackageName["webPackageName"]
+    buildBaseTsconfig["buildBaseTsconfig"]
+    BASE_TSCONFIG["BASE_TSCONFIG"]
+    baseCheckWorkflow["baseCheckWorkflow"]
+    formatBrowserSetupSteps["formatBrowserSetupSteps"]
+    formatRustSetupSteps["formatRustSetupSteps"]
+    formatPythonSyncStep["formatPythonSyncStep"]
+    stripWorkspaceCatalogKeys --> updateTextFile
+    polyglotRootPackageJson --> json
+    reactWebPackageJson --> webPackageName
+    reactWebPackageJson --> json
+    buildBaseTsconfig --> json
+    BASE_TSCONFIG --> buildBaseTsconfig
+    baseCheckWorkflow --> json
+    baseCheckWorkflow --> formatBrowserSetupSteps
+    baseCheckWorkflow --> formatRustSetupSteps
+    baseCheckWorkflow --> formatPythonSyncStep
+```
+
+## Data Shapes & Contracts
+
+### `RustWorkflowConfig` *(Data Shape)* · [shared.ts:312–315](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L312-L315)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **targetDirs** | list of text | required, read-only |
+| **modelDir** | `"apps/api"` | optional, read-only |
+
+### `PythonWorkflowConfig` *(Data Shape)* · [shared.ts:317–319](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L317-L319)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dir** | text | required, read-only |
+
+### `EvmWorkflowConfig` *(Data Shape)* · [shared.ts:321–324](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L321-L324)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **contractsDir** | text | required, read-only |
+| **halmos** | yes/no flag | optional, read-only |
+
+### `SolanaWorkflowConfig` *(Data Shape)* · [shared.ts:326–328](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L326-L328)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **anchorToml** | text | required, read-only |
+
+### `CheckWorkflowOptions` *(Data Shape)* · [shared.ts:330–344](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L330-L344)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **node** | yes/no flag | required, read-only |
+| **vibestackVersion** | text | optional, read-only |
+| **bombadil** | yes/no flag | optional, read-only |
+| **ignoreScripts** | yes/no flag | optional, read-only |
+| **rust** | `RustWorkflowConfig` | optional, read-only |
+| **python** | `PythonWorkflowConfig` | optional, read-only |
+| **evm** | `EvmWorkflowConfig` | optional, read-only |
+| **solana** | `SolanaWorkflowConfig` | optional, read-only |
+| **extraSpecCachePaths** | list of text | optional, read-only |
+| **runCommand** | text | optional, read-only |
+| **beforeCheck** | list of text | optional, read-only |
+| **afterCheck** | list of text | optional, read-only |
 
 ## Behavior
 
 ### `isPlainRecord(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
+Returns whether the value is an object and the value is set and the value is not an array.
 
 *Source: [shared.ts:6–8](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L6-L8)*
 
 ### `updateTextFile(filePath, transform)`
 
-*Takes `filePath` (`string`) and `transform` (`(content: string) => string`).*
+*Takes `filePath` (text) and `transform` (function returning text).*
 
-Returns if `!fs.existsSync(filePath)`, calls `fs.readFileSync(filePath, "utf8")`, calls `transform(current)`, and if the updated is not the current, calls `fs.writeFileSync(filePath, updated)`.
+Returns if `!fs.existsSync(filePath)`, reads file `filePath`, calls `transform(current)`, and if the updated is not the current, writes file `filePath`.
 
 *Source: [shared.ts:10–15](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L10-L15)*
 
 ### `stripWorkspaceCatalogKeys(workspacePath, keys)`
 
-*Takes `workspacePath` (`string`) and `keys` (`readonly string[]`).*
+*Takes `workspacePath` (text) and `keys` (list of text).*
 
 Sets the key set to `new Set(keys)`, then calls `updateTextFile(workspacePath, (current) => { let inCatalog = false; return current .spl…`.
 
@@ -38,43 +103,91 @@ Sets the key set to `new Set(keys)`, then calls `updateTextFile(workspacePath, (
 
 ### `stripTurboReferences(turboPath, options)`
 
-*Takes `turboPath` (`string`) and `options` (`{ readonly removeTasks?: readonly string[]; readonly remove…`).*
+*Takes `turboPath` (text) and `options` (`{ readonly removeTasks?: readonly string[]; readonly remove…`).*
+
+```mermaid
+flowchart TD
+    s1(["stripTurboReferences"])
+    s2{"!fs.existsSync(turboPath)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["Parses fs.readFileSync(turboPath, utf8) as JS…"]
+    s2 --> s4
+    s5{"the parsed is not a plain record?"}
+    s4 --> s5
+    s6["Return void"]
+    s5 -- "Yes" --> s6
+    s7{"options.removeGlobalEnv and the parsed's gl…?"}
+    s5 --> s7
+    s8["Handle branch"]
+    s7 -- "Yes" --> s8
+    s9{"the parsed's tasks is a plain record?"}
+    s7 --> s9
+    s10["Handle branch"]
+    s9 -- "Yes" --> s10
+    s11["Writes file turboPath"]
+    s9 --> s11
+```
 
 - Returns if `!fs.existsSync(turboPath)`.
-- Calls `JSON.parse(fs.readFileSync(turboPath, "utf8"))`.
-- Returns if `!isPlainRecord(parsed)`.
-- When `options.removeGlobalEnv` and `Array.isArray(parsed.globalPassThroughEnv)`:
+- Parses `fs.readFileSync(turboPath, "utf8")` as JSON.
+- Returns if the parsed is not a plain record.
+- When `options.removeGlobalEnv` and the parsed's global pass through environment is an array:
   - Sets the drop environment to `new Set(options.removeGlobalEnv)`.
   - Updates `parsed.globalPassThroughEnv = parsed.globalPassThroughEnv.filter( (entry) => typeof entry…`.
-- When `isPlainRecord(parsed.tasks)`:
+- When the parsed's tasks is a plain record:
   - Walks through each task name in `options.removeTasks ?? []`:
     - Reads `delete parsed.tasks[taskName]`.
   - Sets the drop inputs to `new Set(options.removeInputs ?? [])`.
   - Sets the drop deps to `new Set(options.removeDependsOn ?? [])`.
   - Walks through each task in `Object.values(parsed.tasks)`:
-    - When `isPlainRecord(task)`:
-      - If the drop inputs' size exceeds 0 and `Array.isArray(task.inputs)`, updates `task.inputs = task.inputs.filter((entry) => typeof entry !== "string" || …`.
-      - If the drop deps' size exceeds 0 and `Array.isArray(task.dependsOn)`, updates `task.dependsOn = task.dependsOn.filter((entry) => typeof entry !== "string" …`.
-- Calls `fs.writeFileSync(turboPath, `${JSON.stringify(parsed, null, 2)}\n`)`.
+    - When the task is a plain record:
+      - If the drop inputs' size exceeds 0 and its inputs is an array, updates `task.inputs = task.inputs.filter((entry) => typeof entry !== "string" || …`.
+      - If the drop deps' size exceeds 0 and its depends on is an array, updates `task.dependsOn = task.dependsOn.filter((entry) => typeof entry !== "string" …`.
+- Writes file `turboPath`.
 
 *Source: [shared.ts:42–75](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L42-L75)*
 
 ### `stripPackageJsonEntries(pkgPath, depKeys, scriptKeys?)`
 
-*Takes `pkgPath` (`string`), `depKeys` (`readonly string[]`), and optional `scriptKeys` (`readonly string[]`).*
+*Takes `pkgPath` (text), `depKeys` (list of text), and optional `scriptKeys` (list of text).*
+
+```mermaid
+flowchart TD
+    s1(["stripPackageJsonEntries"])
+    s2{"!fs.existsSync(pkgPath)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["Parses fs.readFileSync(pkgPath, utf8) as JSON"]
+    s2 --> s4
+    s5{"the parsed is not a plain record?"}
+    s4 --> s5
+    s6["Return void"]
+    s5 -- "Yes" --> s6
+    s7["For each field in [dependencies, devDependenc…"]
+    s5 --> s7
+    s8{"the script keys is non-empty and the parsed…?"}
+    s7 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10["Writes file pkgPath"]
+    s8 --> s10
+```
 
 - Returns if `!fs.existsSync(pkgPath)`.
-- Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))`.
-- Returns if `!isPlainRecord(parsed)`.
+- Parses `fs.readFileSync(pkgPath, "utf8")` as JSON.
+- Returns if the parsed is not a plain record.
 - Walks through each field in `["dependencies", "devDependencies"] as const`:
   - Sets the group to the entry for the field in parsed.
-  - When `isPlainRecord(group)`:
+  - When the group is a plain record:
     - Walks through each key in the dep keys:
       - Reads `delete group[key]`.
-- When the script keys is non-empty and `isPlainRecord(parsed.scripts)`:
+- When the script keys is non-empty and the parsed's scripts is a plain record:
   - Walks through each key in the script keys:
     - Reads `delete parsed.scripts[key]`.
-- Calls `fs.writeFileSync(pkgPath, `${JSON.stringify(parsed, null, 2)}\n`)`.
+- Writes file `pkgPath`.
 
 *Source: [shared.ts:77–94](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L77-L94)*
 
@@ -82,13 +195,13 @@ Sets the key set to `new Set(keys)`, then calls `updateTextFile(workspacePath, (
 
 *Takes `runtime` (`ScaffoldPlan["runtime"]`); returns `{ dir: string; lang: "ts"; runtime: "effect" | "plain"; faces: { effect: boolean; store: boolean; react: boolean; }; }`.*
 
-Returns whether `{ dir: "apps/web", lang: "ts" as const, runtime, faces: { effect: runtime` is `"effect", s…`.
+Returns an object containing `dir`, `lang`, `runtime`, and `effect`.
 
 *Source: [shared.ts:96–103](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L96-L103)*
 
 ### `webPackageName(plan)`
 
-*Takes `plan` (`ScaffoldPlan`); returns `string`.*
+*Takes `plan` (`ScaffoldPlan`); returns text.*
 
 Returns ``${workspacePackagePrefix(plan)}web``.
 
@@ -96,7 +209,7 @@ Returns ``${workspacePackagePrefix(plan)}web``.
 
 ### `polyglotRootPackageJson(plan, extraDevDependencies?, extraScripts?)`
 
-*Takes `plan` (`ScaffoldPlan`), optional `extraDevDependencies` (`Readonly<Record<string, string>>`), and optional `extraScripts` (`Readonly<Record<string, string>>`); returns `string`.*
+*Takes `plan` (`ScaffoldPlan`), optional `extraDevDependencies` (`Readonly<Record<string, string>>`), and optional `extraScripts` (`Readonly<Record<string, string>>`); returns text.*
 
 Delegates to `json({ name: plan.projectName, private: true, type: "module", engines: { node: ">=26" }…`.
 
@@ -112,7 +225,7 @@ Sets the react vite config (`REACT_VITE_CONFIG`) to ``import react from "@vitejs
 
 ### `reactWebPackageJson(plan, extraDependencies?)`
 
-*Takes `plan` (`ScaffoldPlan`) and optional `extraDependencies` (`Readonly<Record<string, string>>`); returns `string`.*
+*Takes `plan` (`ScaffoldPlan`) and optional `extraDependencies` (`Readonly<Record<string, string>>`); returns text.*
 
 Delegates to `json({ name: webPackageName(plan), version: "0.1.0", private: true, type: "module", scr…`.
 
@@ -120,18 +233,18 @@ Delegates to `json({ name: webPackageName(plan), version: "0.1.0", private: true
 
 ### `writeFiles(root, files)`
 
-*Takes `root` (`string`) and `files` (`Readonly<Record<string, string>>`).*
+*Takes `root` (text) and `files` (`Readonly<Record<string, string>>`).*
 
-- For each `[rel, content]` in `Object.entries(files)`:
-  - Calls `path.join(root, rel)`.
-  - Calls `fs.mkdirSync(path.dirname(abs), { recursive: true })`.
-  - Calls `fs.writeFileSync(abs, content)`.
+- Walks through each entry (`rel` and `content`) in `Object.entries(files)`:
+  - Builds a temporary path alongside the destination.
+  - Creates directory `path.dirname(abs)`.
+  - Writes file `abs`.
 
 *Source: [shared.ts:179–185](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L179-L185)*
 
 ### `json(value)`
 
-*Takes `value`; returns `string`.*
+*Takes `value`; returns text.*
 
 Returns ``${JSON.stringify(value, null, 2)}\n``.
 
@@ -139,7 +252,7 @@ Returns ``${JSON.stringify(value, null, 2)}\n``.
 
 ### `toIdent(projectName)`
 
-*Takes `projectName` (`string`); returns `string`.*
+*Takes `projectName` (text); returns text.*
 
 Calls `projectName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase()`, then returns "app" when the cleaned is missing, otherwise returns `/^[a-z]/.test(cleaned) ? cleaned : `app_${cleaned}``.
 
@@ -147,9 +260,9 @@ Calls `projectName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowe
 
 ### `toPascal(name)`
 
-*Takes `name` (`string`); returns `string`.*
+*Takes `name` (text); returns text.*
 
-Calls `name.split(/[^a-zA-Z0-9]+/).filter((part) => part.length > 0)`, returns "App" if the parts is empty, calls `parts.map((p) => p[0]!.toUpperCase() + p.slice(1)).join("")`, and returns `/^[A-Za-z]/.test(joined) ? joined : `App${joined}``.
+Filters `name.split(/[^a-zA-Z0-9]+/)` to items where the part is non-empty, returns "App" if the parts is empty, joins `parts.map((p) => p[0]!.toUpperCase() + p.slice(1))` with "", and returns `/^[A-Za-z]/.test(joined) ? joined : `App${joined}``.
 
 *Source: [shared.ts:197–202](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L197-L202)*
 
@@ -195,7 +308,7 @@ Sets the ts eslint config js (`TS_ESLINT_CONFIG_JS`) to ``import js from "@eslin
 
 ### `buildBaseTsconfig(options?)`
 
-*Takes optional `options` (`{ readonly jsx?: boolean; readonly include?: readonly strin…`); returns `string`.*
+*Takes optional `options` (`{ readonly jsx?: boolean; readonly include?: readonly strin…`); returns text.*
 
 Delegates to `json({ compilerOptions: { target: "es2023", module: "esnext", moduleResolution: "bundle…`.
 
@@ -203,7 +316,7 @@ Delegates to `json({ compilerOptions: { target: "es2023", module: "esnext", modu
 
 ### `BASE_TSCONFIG`
 
-*Returns `string`.*
+*Returns text.*
 
 Calls `buildBaseTsconfig({ jsx: true })`.
 
@@ -211,10 +324,10 @@ Calls `buildBaseTsconfig({ jsx: true })`.
 
 ### `resolveCiVibestackSpec(version)`
 
-*Takes `version` (`string | undefined`); returns `{ readonly spec: string; readonly cacheTag: string; }`.*
+*Takes `version` (optional text); returns `{ readonly spec: string; readonly cacheTag: string; }`.*
 
 - Sets the raw to version?.trim() ?? ".
-- Returns `{ spec: VIBESTACK_LATEST_TARBALL, cacheTag: "latest" }` if the raw is empty or `/^(?:file|link|workspace):/i.test(raw)` or the raw starts with "." or the raw starts with "/".
+- Returns an object containing `spec` and `cacheTag` if the raw is empty or `/^(?:file|link|workspace):/i.test(raw)` or the raw starts with "." or the raw starts with "/".
 - When `/^https?:\/\//i.test(raw)`:
   - Calls `/\/v(\d+[0-9A-Za-z._-]*)\//.exec(raw)`.
   - Sets the cache tag to ``v${versionMatch[1]}`` when `versionMatch?.[1]`, otherwise "tarball".
@@ -227,23 +340,23 @@ Calls `buildBaseTsconfig({ jsx: true })`.
 
 ### `formatIndentedPaths(paths, indent)`
 
-*Takes `paths` (`readonly string[]`) and `indent` (`string`); returns `string`.*
+*Takes `paths` (list of text) and `indent` (text); returns text.*
 
-Delegates to `paths.map((entry) => `${indent}${entry}`).join("\n")`.
+Joins `paths.map((entry) => `${indent}${entry}`)` with "\n".
 
 *Source: [shared.ts:363–365](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L363-L365)*
 
 ### `formatHashFiles(patterns)`
 
-*Takes `patterns` (`readonly string[]`); returns `string`.*
+*Takes `patterns` (list of text); returns text.*
 
-Delegates to `patterns.map((pattern) => `'${pattern}'`).join(", ")`.
+Joins `patterns.map((pattern) => `'${pattern}'`)` with ", ".
 
 *Source: [shared.ts:367–369](../../../../../packages/create-vibestack/src/skeletons/shared.ts#L367-L369)*
 
 ### `formatRustSetupSteps(rust)`
 
-*Takes `rust` (`RustWorkflowConfig`); returns `string[]`.*
+*Takes `rust` (`RustWorkflowConfig`); returns list of text.*
 
 Sets the cargo paths to `[ "~/.cargo/registry/index", "~/.cargo/registry/cache", "~/.cargo/git/db", ...rust.…`, then returns `[ ` - uses: dtolnay/rust-toolchain@stable with: components: clippy, rustfmt`, ` - uses: t…`.
 
@@ -251,7 +364,7 @@ Sets the cargo paths to `[ "~/.cargo/registry/index", "~/.cargo/registry/cache",
 
 ### `formatPythonSyncStep(python)`
 
-*Takes `python` (`PythonWorkflowConfig`); returns `string`.*
+*Takes `python` (`PythonWorkflowConfig`); returns text.*
 
 Sets the lock path to "uv.lock" when the python's directory is ".", otherwise ``${python.dir}/uv.lock``, sets the bin to ``${python.dir}/.venv/bin``, sets the sync prefix to "uv sync" when the python's directory is ".", otherwise ``uv sync --directory ${python.dir}``, and returns `` - name: Sync Python dependencies run: | if [ -f ${lockPath} ]; then ${syncPrefix} --fro…`.
 
@@ -259,7 +372,7 @@ Sets the lock path to "uv.lock" when the python's directory is ".", otherwise ``
 
 ### `formatBrowserSetupSteps()`
 
-*Returns `string[]`.*
+*Returns list of text.*
 
 Sets the version to "0.7.10", then returns `[ ` - uses: actions/cache@v6 continue-on-error: true with: path: | node_modules/@antithes…`.
 
@@ -267,7 +380,7 @@ Sets the version to "0.7.10", then returns `[ ` - uses: actions/cache@v6 continu
 
 ### `baseCheckWorkflow(optionsOrCommand?)`
 
-*Takes optional `optionsOrCommand` (`string | CheckWorkflowOptions`); returns `string`.*
+*Takes optional `optionsOrCommand` (text or `CheckWorkflowOptions`); returns text.*
 
 - Sets the options to whether `typeof optionsOrCommand` is `"string" ? { node: true, ignoreScripts: true, runComman…`.
 - Sets the CLI info to nothing (`undefined`) when `options.node`, otherwise `resolveCiVibestackSpec(options.vibestackVersion)`.

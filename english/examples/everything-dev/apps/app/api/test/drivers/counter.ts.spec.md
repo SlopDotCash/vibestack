@@ -2,10 +2,40 @@
 
 *Source: [examples/everything-dev/apps/app/api/test/drivers/counter.ts](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts) · TypeScript · rev `b5328fa46411`*
 
-## Types & Contracts
+## Overview
 
-- **`CounterServiceInstance`** *(type)* — ReturnType<typeof createCounterService> · [counter.ts:14](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L14)
-- **`TraceScope`** *(service)* — extends Context.Service<TraceScope, { readonly prefix: string; readonly serviceFor: (key: string) => CounterServiceInst… · [counter.ts:16–19](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L16-L19)
+```mermaid
+flowchart LR
+    traceScopeLayer["traceScopeLayer"]
+    TraceScope[("TraceScope")]
+    receive["receive"]
+    authForRole["authForRole"]
+    observe["observe"]
+    sharedStore["sharedStore"]
+    driver["driver"]
+    traceScopeLayer --> TraceScope
+    receive --> TraceScope
+    receive --> authForRole
+    observe --> TraceScope
+    observe --> sharedStore
+    driver --> TraceScope
+    driver --> traceScopeLayer
+    driver --> receive
+```
+
+## Data Shapes & Contracts
+
+### Services
+
+| Service | Purpose / Operations | Source |
+| :--- | :--- | :--- |
+| **`TraceScope`** | extends Context.Service<TraceScope, { readonly prefix: string; readonly serviceFor: (key: string) => CounterServiceInst… | [counter.ts:16–19](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L16-L19) |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CounterServiceInstance`** | type | `ReturnType<typeof createCounterService>` | [counter.ts:14](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L14) |
 
 ## Behavior
 
@@ -29,13 +59,13 @@ Calls `Layer.sync(TraceScope, () => { const prefix = `t${++traceSeq}`; const ser
 
 *Takes `by`; returns `PluginAuthContext`.*
 
-Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" } }` if the by is "Admin", then returns `{ session: { user: { id: "u-member" }, activeOrganizationRole: "member" } }` when the by is "Member", otherwise returns `{ session: null }`.
+Returns an object containing `session`, `user`, `id`, and `activeOrganizationRole` if the by is "Admin", then returns an object containing `session`, `user`, `id`, and `activeOrganizationRole` when the by is "Member", otherwise returns `{ session: null }`.
 
 *Source: [counter.ts:37–45](../../../../../../../../examples/everything-dev/apps/app/api/test/drivers/counter.ts#L37-L45)*
 
 ### `receive(key, input, by?)`
 
-*Takes `key` (`string`), `input`, and optional `by`; returns `"accepted" | "refused"`; requires `TraceScope`.*
+*Takes `key` (text), `input`, and optional `by`; returns "accepted" or "refused"; requires `TraceScope`.*
 
 - Obtains the `TraceScope` service.
 - Calls `scope.serviceFor(key)`.
@@ -47,7 +77,7 @@ Returns `{ session: { user: { id: "u-admin" }, activeOrganizationRole: "admin" }
 
 ### `observe(key)`
 
-*Takes `key` (`string`); returns `State`; requires `TraceScope`.*
+*Takes `key` (text); returns `State`; requires `TraceScope`.*
 
 - Obtains the `TraceScope` service.
 - Runs `Effect.promise(() => scope.serviceFor(key).rpc.get())`.

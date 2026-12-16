@@ -2,9 +2,13 @@
 
 *Source: [examples/fullstack/src/web/components/Checkbox.tsx](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx) · TypeScript · rev `db1c969a8b76`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`CheckboxProps`** *(type)* — Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> · [Checkbox.tsx:5](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx#L5)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CheckboxProps`** | type | `Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children">` | [Checkbox.tsx:5](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx#L5) |
 
 ## Behavior
 

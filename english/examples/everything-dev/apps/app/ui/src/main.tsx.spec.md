@@ -6,14 +6,14 @@
 
 ### `container`
 
-*Returns `HTMLElement | null`.*
+*Returns `HTMLElement` or none.*
 
 Calls `document.getElementById("root")`.
 
 *Source: [main.tsx:7](../../../../../../../examples/everything-dev/apps/app/ui/src/main.tsx#L7)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (container) { createRoot(container).render( <StrictMode> <App /> </StrictMode>, ); }`.
+If the container exists, calls `createRoot(container).render( <StrictMode> <App /> </StrictMode>, )`.
 
 *Source: [main.tsx:8–14](../../../../../../../examples/everything-dev/apps/app/ui/src/main.tsx#L8-L14)*

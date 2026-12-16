@@ -2,9 +2,13 @@
 
 *Source: [examples/fullstack/src/web/components/Button.tsx](../../../../../../examples/fullstack/src/web/components/Button.tsx) · TypeScript · rev `93390b6070fa`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`ButtonProps`** *(type)* — ComponentProps<"button"> & VariantProps<typeof buttonVariants> · [Button.tsx:15](../../../../../../examples/fullstack/src/web/components/Button.tsx#L15)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ButtonProps`** | type | `ComponentProps<"button"> & VariantProps<typeof buttonVariants>` | [Button.tsx:15](../../../../../../examples/fullstack/src/web/components/Button.tsx#L15) |
 
 ## Behavior
 

@@ -2,20 +2,68 @@
 
 *Source: [packages/create-vibestack/scripts/build.mjs](../../../../packages/create-vibestack/scripts/build.mjs) · TypeScript · rev `70505896ed00`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    syncDirectory["syncDirectory"]
+    srcDir["srcDir"]
+    pkgDir["pkgDir"]
+    distDir["distDir"]
+    cacheDir["cacheDir"]
+    buildInfo["buildInfo"]
+    bundledTemplateDir["bundledTemplateDir"]
+    sourceTemplateDir["sourceTemplateDir"]
+    bundledTargetsDir["bundledTargetsDir"]
+    sourceTargetsDir["sourceTargetsDir"]
+    syncDirectory --> srcDir
+    srcDir --> pkgDir
+    distDir --> pkgDir
+    cacheDir --> pkgDir
+    buildInfo --> cacheDir
+    bundledTemplateDir --> pkgDir
+    sourceTemplateDir --> pkgDir
+    bundledTargetsDir --> pkgDir
+    sourceTargetsDir --> pkgDir
+```
+
 ## Behavior
 
 ### `syncDirectory(srcDir, destDir, options?)`
 
-*Takes `srcDir`, `destDir`, and optional `options` (`{}`); returns `boolean`.*
+*Takes `srcDir`, `destDir`, and optional `options` (`{}`); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["syncDirectory"])
+    s2["Set { mapName = (name) = name }"]
+    s1 --> s2
+    s3["Set keep"]
+    s2 --> s3
+    s4["Set ensured directory"]
+    s3 --> s4
+    s5["For each entry in fs.readdirSync(srcDir, { wi…"]
+    s4 --> s5
+    s6{"the keep's size is 0?"}
+    s5 --> s6
+    s7["fs.rmSync(destDir, { recursive: true, force…"]
+    s6 -- "Yes" --> s7
+    s8{"fs.existsSync(destDir)?"}
+    s6 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10(["Return true"])
+    s8 --> s10
+```
 
 - Sets `{ mapName = (name) => name }` to the options.
 - Sets the keep to `new Set()`.
 - Sets the ensured directory to false.
 - Walks through each entry in `fs.readdirSync(srcDir, { withFileTypes: true })`:
   - When `!(excludedEntry(entry.name))`:
-    - Calls `path.join(srcDir, entry.name)`.
+    - Builds a temporary path alongside the destination.
     - Calls `mapName(entry.name)`.
-    - Calls `path.join(destDir, destName)`.
+    - Builds a temporary path alongside the destination.
     - When `entry.isDirectory()`:
       - When `syncDirectory(srcPath, destPath, options)`:
         - Adds the dest name to the keep.
@@ -23,7 +71,7 @@
     - Otherwise:
       - When `entry.isFile()`:
         - When the ensured directory is missing:
-          - Calls `fs.mkdirSync(destDir, { recursive: true })`.
+          - Creates directory `destDir`.
           - Updates the ensured directory to true.
         - Adds the dest name to the keep.
         - Calls `fs.statSync(destPath, { throwIfNoEntry: false })`.
@@ -42,55 +90,55 @@
 
 ### `pkgDir`
 
-Calls `path.resolve(import.meta.dirname, "..")`.
+Resolves path from `import.meta.dirname` / `".."`.
 
 *Source: [build.mjs:51](../../../../packages/create-vibestack/scripts/build.mjs#L51)*
 
 ### `srcDir`
 
-Calls `path.join(pkgDir, "src")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:52](../../../../packages/create-vibestack/scripts/build.mjs#L52)*
 
 ### `distDir`
 
-Calls `path.join(pkgDir, "dist")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:53](../../../../packages/create-vibestack/scripts/build.mjs#L53)*
 
 ### `cacheDir`
 
-Calls `path.join(pkgDir, ".cache")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:54](../../../../packages/create-vibestack/scripts/build.mjs#L54)*
 
 ### `buildInfo`
 
-Calls `path.join(cacheDir, "build.tsbuildinfo")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:55](../../../../packages/create-vibestack/scripts/build.mjs#L55)*
 
 ### `bundledTemplateDir`
 
-Calls `path.join(pkgDir, "template")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:56](../../../../packages/create-vibestack/scripts/build.mjs#L56)*
 
 ### `sourceTemplateDir`
 
-Calls `path.resolve(pkgDir, "..", "..", "template")`.
+Resolves path from `pkgDir` / `".."` / `".."` / `"template"`.
 
 *Source: [build.mjs:57](../../../../packages/create-vibestack/scripts/build.mjs#L57)*
 
 ### `bundledTargetsDir`
 
-Calls `path.join(pkgDir, "targets")`.
+Builds a temporary path alongside the destination.
 
 *Source: [build.mjs:58](../../../../packages/create-vibestack/scripts/build.mjs#L58)*
 
 ### `sourceTargetsDir`
 
-Calls `path.resolve(pkgDir, "..", "..", "targets")`.
+Resolves path from `pkgDir` / `".."` / `".."` / `"targets"`.
 
 *Source: [build.mjs:59](../../../../packages/create-vibestack/scripts/build.mjs#L59)*
 
@@ -105,7 +153,7 @@ Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
 *Takes `dir` and `rootDir`.*
 
 - Walks through each item in `fs.readdirSync(dir, { withFileTypes: true })`:
-  - Calls `path.join(dir, item.name)`.
+  - Builds a temporary path alongside the destination.
   - When `item.isDirectory()`:
     - Calls `removeOrphanedOutputs(abs, rootDir)`.
     - If `fs.readdirSync(abs).length` is 0, calls `fs.rmdirSync(abs)`.
@@ -118,13 +166,13 @@ Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
 
 ### `(module top-level)`
 
-Calls `fs.mkdirSync(distDir, { recursive: true })`.
+Creates directory `distDir`.
 
 *Source: [build.mjs:76](../../../../packages/create-vibestack/scripts/build.mjs#L76)*
 
 ### `(module top-level)`
 
-Calls `fs.mkdirSync(cacheDir, { recursive: true })`.
+Creates directory `cacheDir`.
 
 *Source: [build.mjs:77](../../../../packages/create-vibestack/scripts/build.mjs#L77)*
 
@@ -134,15 +182,15 @@ Calls `removeOrphanedOutputs(distDir, distDir)`.
 
 *Source: [build.mjs:78](../../../../packages/create-vibestack/scripts/build.mjs#L78)*
 
-### `(IfStatement)()`
+### `(module top-level)`
 
-Reads `if (!fs.existsSync(sourceTemplateDir)) { throw new Error(`Starter template directory not found: ${s…`.
+Throws an error (`Starter template directory not found: ${sourceTemplateDir}`) if `!fs.existsSync(sourceTemplateDir)`.
 
 *Source: [build.mjs:80–82](../../../../packages/create-vibestack/scripts/build.mjs#L80-L82)*
 
 ### `runTsc()`
 
-*Returns `Promise<any>`.*
+*Asynchronously returns any value.*
 
 Returns `new Promise((resolve, reject) => { const child = spawn( process.execPath, [ tscBin, "-p",…`.
 

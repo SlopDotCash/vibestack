@@ -4,9 +4,23 @@
 
 ## Behavior
 
+### `events`
+
+| type | qty | amount |
+| :--- | :--- | :--- |
+| "submit" | — | — |
+| "addItem" | 2 | — |
+| "submit" | — | — |
+| "pay" | — | 4 |
+| "pay" | — | 7 |
+| "pay" | — | 6 |
+| "cancel" | — | — |
+
+*Source: [demo.vibe:8–16](../../../../examples/order/src/demo.vibe#L8-L16)*
+
 ### `repeatText(s, n)`
 
-*Takes `s` (`string`) and `n` (`number`); returns `string`.*
+*Takes `s` (text) and `n` (number); returns text.*
 
 - Tries to delegates to `s.repeat(n)`; if that fails, returns "".
 
@@ -14,7 +28,7 @@
 
 ### `paidBar(o)`
 
-*Takes `o` (`Order`); returns `string`.*
+*Takes `o` (`Order`); returns text.*
 
 Sets the filled to `Math.round((10 * o.paid) / o.due)` when `o.due`, otherwise 0, then returns ``${repeatText("█", filled)}${repeatText("░", 10 - filled)} ${o.paid}/${o.due}``.
 

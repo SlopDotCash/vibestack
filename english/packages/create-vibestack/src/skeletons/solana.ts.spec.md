@@ -6,7 +6,7 @@
 
 ### `buildLiteSvmDriverTs(programName)`
 
-*Takes `programName` (`string`); returns `string`.*
+*Takes `programName` (text); returns text.*
 
 Returns ``// spec/vault/index.md, "Story: Deposit and withdraw lamports" import { createHash } fro…`.
 
@@ -14,7 +14,7 @@ Returns ``// spec/vault/index.md, "Story: Deposit and withdraw lamports" import 
 
 ### `buildCodamaIdl(programName)`
 
-*Takes `programName` (`string`); returns `string`.*
+*Takes `programName` (text); returns text.*
 
 Delegates to `json({ kind: "rootNode", standard: "codama", version: "1.0.0", program: { kind: "progra…`.
 
@@ -22,9 +22,9 @@ Delegates to `json({ kind: "rootNode", standard: "codama", version: "1.0.0", pro
 
 ### `buildProgramFiles(programName, programDir, genCrateName)`
 
-*Takes `programName` (`string`), `programDir` (`string`), and `genCrateName` (`string`); returns `Record<string, string>`.*
+*Takes `programName` (text), `programDir` (text), and `genCrateName` (text); returns map from text to text.*
 
-Returns `{ [`${programDir}/Cargo.toml`]: `[package] name = "${programName}" version = "0.1.0" edit…`.
+Returns an object containing `programDir` and `programName`.
 
 *Source: [solana.ts:331–455](../../../../../packages/create-vibestack/src/skeletons/solana.ts#L331-L455)*
 

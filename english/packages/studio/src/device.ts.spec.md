@@ -2,13 +2,67 @@
 
 *Source: [packages/studio/src/device.ts](../../../../packages/studio/src/device.ts) · TypeScript · rev `dfafb07a04f5`*
 
-## Types & Contracts
+## Overview
 
-- **`NonEmpty`** *(type)* — readonly [T, ...T[]] · [device.ts:9](../../../../packages/studio/src/device.ts#L9)
-- **`DeviceCommand`** *(interface)* — A device the app can be opened on, and the project's command that opens it there. (readonly `device: "phone" | "ios" | "android"`, readonly `command: string`) · [device.ts:12](../../../../packages/studio/src/device.ts#L12)
-- **`DeviceView`** *(interface)* — Where a phone, simulator or emulator opens the project's app, as Studio found it answering. (readonly `local?: string`, readonly `network?: { readonly urls: NonEmpty<string>; readonly warning: string; readonly q…`, readonly `commands: readonly DeviceCommand[]`) · [device.ts:15–22](../../../../packages/studio/src/device.ts#L15-L22)
-- **`QrCode`** *(interface)* — The first network address as a QR code: its width in modules, and an SVG path that draws its dark ones. (readonly `size: number`, readonly `modules: string`) · [device.ts:25](../../../../packages/studio/src/device.ts#L25)
-- **`Served`** *(interface)* — readonly `dir: string`, readonly `local?: string`, readonly `network: readonly string[]`, readonly `reusePort?: number` · [device.ts:35](../../../../packages/studio/src/device.ts#L35)
+```mermaid
+flowchart LR
+    detectProjectNative["detectProjectNative"]
+    realDir["realDir"]
+    candidatePortsFor["candidatePortsFor"]
+    dirHasVite["dirHasVite"]
+    deviceView["deviceView"]
+    servedAt["servedAt"]
+    detectProjectNative --> realDir
+    candidatePortsFor --> dirHasVite
+    deviceView --> candidatePortsFor
+    deviceView --> servedAt
+    deviceView --> detectProjectNative
+```
+
+## Data Shapes & Contracts
+
+### `DeviceCommand` *(Data Shape)* · [device.ts:12](../../../../packages/studio/src/device.ts#L12)
+
+A device the app can be opened on, and the project's command that opens it there.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **device** | "phone", "ios", or "android" | required, read-only |
+| **command** | text | required, read-only |
+
+### `DeviceView` *(Data Shape)* · [device.ts:15–22](../../../../packages/studio/src/device.ts#L15-L22)
+
+Where a phone, simulator or emulator opens the project's app, as Studio found it answering.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **local** | text | optional, read-only |
+| **network** | `{ readonly urls: NonEmpty<string>; readonly warning: string; readonly q…` | optional, read-only |
+| **commands** | list of `DeviceCommand` | required, read-only |
+
+### `QrCode` *(Data Shape)* · [device.ts:25](../../../../packages/studio/src/device.ts#L25)
+
+The first network address as a QR code: its width in modules, and an SVG path that draws its dark ones.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **size** | number | required, read-only |
+| **modules** | text | required, read-only |
+
+### `Served` *(Data Shape)* · [device.ts:35](../../../../packages/studio/src/device.ts#L35)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dir** | text | required, read-only |
+| **local** | text | optional, read-only |
+| **network** | list of text | required, read-only |
+| **reusePort** | number | optional, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`NonEmpty`** | type | `[T, ...T[]]` | [device.ts:9](../../../../packages/studio/src/device.ts#L9) |
 
 ## Behavior
 
@@ -16,7 +70,7 @@
 
 `text` as a QR code with a two-module border.
 
-*Takes `text` (`string`); returns `QrCode`.*
+*Takes `text` (text); returns `QrCode`.*
 
 Calls `encode(text, { border: 2 })`, then returns `{ size, modules: data.flatMap((row, y) => row.flatMap((dark, x) => (dark ? [`M${String(x)…`.
 
@@ -24,19 +78,19 @@ Calls `encode(text, { border: 2 })`, then returns `{ size, modules: data.flatMap
 
 ### `parseCommandPort(command)`
 
-*Takes `command` (`string | undefined`); returns `number | undefined`.*
+*Takes `command` (optional text); returns optional number.*
 
 - Returns nothing (`undefined`) if the command is missing.
 - Calls `/(?:^|\s)(?:--port|-p)(?:\s+|=)(\d+)\b/.exec(command)`.
 - Returns nothing (`undefined`) if the match is missing.
 - Parses `match[1]` as a number.
-- Returns whether `Number.isInteger(port)` and the port exceeds 0 and the port is at most `65535 ? port : undefined`.
+- Returns whether the port is an integer and the port exceeds 0 and the port is at most `65535 ? port : undefined`.
 
 *Source: [device.ts:43–49](../../../../packages/studio/src/device.ts#L43-L49)*
 
 ### `shellWord(word)`
 
-*Takes `word` (`string`); returns `string`.*
+*Takes `word` (text); returns text.*
 
 Returns `/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
@@ -44,7 +98,7 @@ Returns `/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
 ### `realDir(dir)`
 
-*Takes `dir` (`string`).*
+*Takes `dir` (text).*
 
 - Tries to delegates to `fs.realpathSync(dir)`; if that fails, returns nothing (`undefined`).
 
@@ -52,42 +106,45 @@ Returns `/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
 ### `inside(root, dir)`
 
-*Takes `root` (`string`) and `dir` (`string`); returns `boolean`.*
+*Takes `root` (text) and `dir` (text); returns yes/no flag.*
 
-Calls `path.relative(root, dir)`, then returns !path.isAbsolute(relative) && relative.split(path.sep)[0] !== "..
+Computes relative path from `root` to `dir`, then returns !path.isAbsolute(relative) && relative.split(path.sep)[0] !== "..
 
 *Source: [device.ts:53](../../../../packages/studio/src/device.ts#L53)*
 
 ### `servedAt(root, port, addresses)`
 
-*Takes `root` (`string`), `port` (`number`), and `addresses` (`readonly string[]`); asynchronously returns `Promise<Served | undefined>`.*
+*Takes `root` (text), `port` (number), and `addresses` (list of text); asynchronously returns optional `Served`.*
 
 - Calls `(await Promise.all(addresses.map(async (host) => (await accepts(host, port)) ? [host] :…`.
 - Sets the reachable to `["localhost", ...reachableLan]`.
 - Walks through each protocol in `["http", "https"]`:
-  - Sets the at to `(host: string) => `${protocol}://${host}:${String(port)}/``.
-  - Sets the folder at to `async (host: string) => { const answered = await appDirAt(at(host)); const parsed =…`.
+  - Helper **`at(host)`** — Returns ``${protocol}://${host}:${String(port)}/``.
+  - Helper **`folderAt(host)`:**
+    - Awaits `appDirAt(at(host))`.
+    - Sets the parsed to nothing (`undefined`) when the answered is missing, otherwise `parseAppDirResponse(answered)`.
+    - Returns whether the parsed is `undefined ? undefined : realDir(parsed.root)`.
   - Calls `(await Promise.all(reachable.map(async (host) => { const dir = await folderAt(host); re…`.
   - Sets the first to the first item in the endpoints.
   - When the first is present:
     - Sets `{ dir }` to the first.
     - Sets the local to `at(first.host)` when the first's host is "localhost", otherwise nothing (`undefined`).
-    - Calls `endpoints.filter((endpoint) => endpoint.dir === dir && endpoint.host !== "localhost").m…`.
+    - Transforms each item of `endpoints.filter((endpoint) => endpoint.dir === dir && endpoint.host !== "localhost")`.
     - Sets the reuse to whether the protocol is "http" and the local is present and the first item in the addresses is not undefined and `network…`.
-    - Returns whether `{ dir, ...(local` is `undefined ? {} : { local }), network, ...(reuse ? { reusePort: port …`.
+    - Returns an object containing `dir`, `local`, `network`, and `reusePort`.
 - Returns nothing (`undefined`).
 
 *Source: [device.ts:55–78](../../../../packages/studio/src/device.ts#L55-L78)*
 
 ### `portOfUrl(raw)`
 
-*Takes `raw` (`string`); returns `number | undefined`.*
+*Takes `raw` (text); returns optional number.*
 
 - Tries the following:
   - Sets the parsed to `new URL(raw)`.
   - When `parsed.port`:
     - Parses the parsed's port as a number.
-    - Returns whether `Number.isInteger(port)` and the port exceeds 0 and the port is below `65536 ? port : undefined`.
+    - Returns whether the port is an integer and the port exceeds 0 and the port is below `65536 ? port : undefined`.
   - Returns whether `parsed.protocol === "https:" ? 443 : parsed.protocol === "http:" ? 80 : undefined`.
   On failure:
     - Returns nothing (`undefined`).
@@ -96,10 +153,39 @@ Calls `path.relative(root, dir)`, then returns !path.isAbsolute(relative) && rel
 
 ### `detectProjectNative(root, servedDir?)`
 
-*Takes `root` (`string`) and optional `servedDir` (`string`); returns `{ mode: Exclude<NativeMode, "web">; relDir: string; } | undefined`.*
+*Takes `root` (text) and optional `servedDir` (text); returns optional `{ mode: Exclude<NativeMode, "web">; relDir: string; }`.*
+
+```mermaid
+flowchart TD
+    s1(["detectProjectNative"])
+    s2["Set candidates"]
+    s1 --> s2
+    s3["Set add(dir)"]
+    s2 --> s3
+    s4{"the served directory exists?"}
+    s3 --> s4
+    s5["add(servedDir)"]
+    s4 -- "Yes" --> s5
+    s6["add(root)"]
+    s4 --> s6
+    s7["add(path.join(root, DEFAULT_APP))"]
+    s6 --> s7
+    s8["Protected scope + error handlers"]
+    s7 --> s8
+    s9["Builds path from root / apps"]
+    s8 --> s9
+    s10{"fs.existsSync(appsDir)?"}
+    s9 --> s10
+    s11["Handle branch"]
+    s10 -- "Yes" --> s11
+    s12["For each dir in candidates"]
+    s10 --> s12
+    s13(["Return undefined"])
+    s12 --> s13
+```
 
 - Sets the candidates to an empty list.
-- Sets the add to `(dir: string) => { const abs = realDir(dir); if (abs !== undefined && inside(root, …`.
+- Helper **`add(dir)`** — Calls `realDir(dir)`, then if the abs is present and `inside(root, abs)` and `!candidates.includes(abs)`, appends the abs to the candidates.
 - If the served directory exists, calls `add(servedDir)`.
 - Calls `add(root)`.
 - Calls `add(path.join(root, DEFAULT_APP))`.
@@ -107,7 +193,7 @@ Calls `path.relative(root, dir)`, then returns !path.isAbsolute(relative) && rel
   - Walks through each direction in `Object.values(loadConfig(root).spec.owners)`:
     - Calls `add(path.join(root, rel))`.
   On failure: handles it with ``.
-- Calls `path.join(root, "apps")`.
+- Builds a temporary path alongside the destination.
 - When `fs.existsSync(appsDir)`:
   - Tries the following:
     - Walks through each entry in `fs.readdirSync(appsDir, { withFileTypes: true }).sort((a, b…`:
@@ -124,14 +210,31 @@ Calls `path.relative(root, dir)`, then returns !path.isAbsolute(relative) && rel
 
 ### `dirHasVite(dir)`
 
-*Takes `dir` (`string`); returns `boolean`.*
+*Takes `dir` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["dirHasVite"])
+    s2{"VITE_CONFIG_FILES.some((f) = fs.existsSync(…?"}
+    s1 --> s2
+    s3["Return true"]
+    s2 -- "Yes" --> s3
+    s4["packageScripts(dir)"]
+    s2 --> s4
+    s5{"the scripts' CLI is present or scripts.dev?…?"}
+    s4 --> s5
+    s6["Return true"]
+    s5 -- "Yes" --> s6
+    s7["Protected scope + error handlers"]
+    s5 --> s7
+```
 
 - Returns true if `VITE_CONFIG_FILES.some((f) => fs.existsSync(path.join(dir, f)))`.
 - Calls `packageScripts(dir)`.
 - Returns true if the scripts' CLI is present or `scripts.dev?.includes("vite")` is true.
 - Tries the following:
-  - Calls `JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))`.
-  - Delegates to `["vite", "vibelang-vite", "react"].some((dep) => raw.dependencies?.[dep] !== undefined …`.
+  - Parses `fs.readFileSync(path.join(dir, "package.json"), "utf8")` as JSON.
+  - Checks whether any item in `["vite", "vibelang-vite", "react"]` satisfies `raw.dependencies?.[dep]` is not undefined or `raw.devDe…`.
   On failure:
     - Returns false.
 
@@ -141,46 +244,46 @@ Calls `path.relative(root, dir)`, then returns !path.isAbsolute(relative) && rel
 
 Ports relevant to `project` for device preview probing, scoped by configured command or active ecosystem.
 
-*Takes `project` (`string`) and optional `started` (`string`); returns `number[]`.*
+*Takes `project` (text) and optional `started` (text); returns list of number.*
 
-- Sets the root to `realDir(project) ?? project`.
+- Sets the root to `realDir(project)` (falling back to the project).
 - Sets the studio dev to nothing (`undefined`).
 - Sets the explore command to nothing (`undefined`).
 - Sets the explore URL to nothing (`undefined`).
-- Sets the langs to whether `new Set<string>()`.
+- Sets the langs to `new Set<string>()`.
 - Sets the owner dirs to an empty list.
 - Tries the following:
   - Calls `loadConfig(root)`.
   - Updates the studio dev to the config's studio dev.
   - Updates the explore command to `config.explore?.command`.
   - Updates the explore URL to `config.explore?.url`.
-  - Calls `Object.values(config.spec.ownerConfigs)`.
+  - Lists the values of `config.spec.ownerConfigs`.
   - When the owner configs is non-empty:
     - Walks through each owner in the owner configs:
-      - Walks through each t in its targets:
-        - Adds the t to the langs.
+      - Walks through each `t` in its targets:
+        - Adds `t` to the langs.
       - Appends `owner.dir ? path.join(root, owner.dir) : root` to the owner dirs.
   - Otherwise:
     - If `fs.existsSync(path.join(root, "vibestack.json"))`, adds the config's defaults language to the langs.
   On failure: handles it with ``.
 - Sets the started port to nothing (`undefined`) when the started is missing, otherwise `portOfUrl(started)`.
 - Sets the configured port to `parseCommandPort(studioDev) ?? parseCommandPort(exploreCommand) ?? (exploreUrl ? po…`.
-- Returns whether `[...new Set([ ...(startedPort` is not `undefined ? [startedPort] : []), configuredPort, ])]` if the configured port is present.
+- Returns `[...new Set([ ...(startedPort !== undefined ? [startedPort] : []), configuredPort, ])]` if the configured port is present.
 - Sets the has node to whether `fs.existsSync(path.join(root, "package.json"))` or `fs.existsSync(path.join(root, "pn…`.
 - Sets the has python to whether `fs.existsSync(path.join(root, "pyproject.toml"))` or the langs already contains "python".
-- Calls `fs.existsSync(path.join(root, "Anchor.toml"))`.
+- Checks whether `path.join(root, "Anchor.toml")` exists.
 - Sets the has rust to whether `fs.existsSync(path.join(root, "Cargo.toml"))` and the has anchor is missing or the langs already contains "rust".
 - Sets the ports to an empty list.
 - If the started port is present, appends the started port to the ports.
 - When the has node exists:
   - Sets the app dirs to `[root, path.join(root, DEFAULT_APP), ...ownerDirs]`.
-  - Calls `path.join(root, "apps")`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(appsDir)`:
     - Tries the following:
       - Walks through each entry in `fs.readdirSync(appsDir, { withFileTypes: true })`:
         - If `entry.isDirectory()`, appends `path.join(appsDir, entry.name)` to the app dirs.
       On failure: handles it with ``.
-  - Calls `appDirs.some((dir) => dirHasVite(dir))`.
+  - Checks whether any item in the app dirs satisfies `dirHasVite(dir)`.
   - When the is vite exists:
     - Appends `...Array.from({ length: VITE_PORTS_TRIED }, (_, offset) => …` to the ports.
   - Otherwise:
@@ -195,10 +298,51 @@ Ports relevant to `project` for device preview probing, scoped by configured com
 
 Where an app of `project` answers, on ecosystem-scoped ports or at `started`, the address of the app Studio runs.
 
-*Takes `project` (`string`), optional `started` (`string`), and optional `options` (`{ platform?: NodeJS.Platform }`); asynchronously returns `Promise<DeviceView>`.*
+*Takes `project` (text), optional `started` (text), and optional `options` (`{ platform?: NodeJS.Platform }`); asynchronously returns `DeviceView`.*
 
-- Sets the root to `realDir(project) ?? project`.
-- Sets the platform to `options?.platform ?? process.platform`.
+```mermaid
+flowchart TD
+    s1(["deviceView"])
+    s2["Set root"]
+    s1 --> s2
+    s3["Set platform"]
+    s2 --> s3
+    s4["Set studio dev"]
+    s3 --> s4
+    s5["Set explore command"]
+    s4 --> s5
+    s6["Protected scope + error handlers"]
+    s5 --> s6
+    s7["candidatePortsFor(root, started)"]
+    s6 --> s7
+    s8["Set addresses"]
+    s7 --> s8
+    s9["Filters (await Promise.all(ports.map((port) =…"]
+    s8 --> s9
+    s10["Finds the matching item in found ((served) = …"]
+    s9 --> s10
+    s11["Set app"]
+    s10 --> s11
+    s12["Set served"]
+    s11 --> s12
+    s13["Set has CLI"]
+    s12 --> s13
+    s14["detectProjectNative(root, served?.dir)"]
+    s13 --> s14
+    s15["Set commands"]
+    s14 --> s15
+    s16{"the native is present?"}
+    s15 --> s16
+    s17["Handle branch"]
+    s16 -- "Yes" --> s17
+    s18["Set [first, ...more]"]
+    s16 --> s18
+    s19(["Return { ...(app?.local === undefined ? {}…"])
+    s18 --> s19
+```
+
+- Sets the root to `realDir(project)` (falling back to the project).
+- Sets the platform to `options?.platform` (falling back to the process' platform).
 - Sets the studio dev to nothing (`undefined`).
 - Sets the explore command to nothing (`undefined`).
 - Tries the following:
@@ -208,10 +352,10 @@ Where an app of `project` answers, on ecosystem-scoped ports or at `started`, th
   On failure: handles it with ``.
 - Calls `candidatePortsFor(root, started)` (Ports relevant to `project` for device preview probing, scoped by configured command or active ecosystem.).
 - Sets the addresses to `lanAddresses()` when the ports is non-empty, otherwise an empty list.
-- Calls `(await Promise.all(ports.map((port) => servedAt(root, port, addresses)))).filter((serve…`.
+- Filters `(await Promise.all(ports.map((port) => servedAt(root, port, addresses))))` to items where the served is present.
 - Finds the entry in the found where its network is non-empty.
 - Sets the app to `found.find((served) => served.network.length === 0 && (shared === undefined || serv…`.
-- Sets the served to `shared ?? app`.
+- Sets the served to the shared (falling back to the app).
 - Sets the has CLI to whether `packageScripts(root).cli` is not undefined.
 - Calls `detectProjectNative(root, served?.dir)`.
 - Sets the commands to nothing (`undefined`).
@@ -223,13 +367,13 @@ Where an app of `project` answers, on ecosystem-scoped ports or at `started`, th
     - Sets the chosen to "" when the app direction is the default app (`DEFAULT_APP`), otherwise whether `(appRel === "." && !hasCli ? "" : ` --app ${shellWord…`.
     - Sets the simulated to `` --host 127.0.0.1${chosen}`` when the shared's reuse port is undefined, otherwise ``${chosen} --port …`.
     - Sets the base to "pnpm cli device" when the has CLI exists, otherwise "vibestack device".
-    - Updates the commands to whether `[ ...(hasCli && shared` is `undefined ? [{ device: "phone" a…`.
+    - Updates the commands to `[ ...(hasCli && shared === undefined ? [{ device: "phone" a…`.
   - Otherwise:
     - When the native's mode is "tauri":
       - Sets the base to "pnpm cli device" when the has CLI exists, otherwise "vibestack device".
-      - Updates the commands to whether `[ ...(platform` is `"darwin" ? [{ device: "ios" as const, co…`.
+      - Updates the commands to `[ ...(platform === "darwin" ? [{ device: "ios" as const, co…`.
     - Otherwise:
-      - Updates the commands to whether `[ ...(platform` is `"darwin" ? [{ device: "ios" as const, co…`.
+      - Updates the commands to `[ ...(platform === "darwin" ? [{ device: "ios" as const, co…`.
 - Otherwise:
   - When the has CLI is missing:
     - Sets the has web server to whether the served is present or `Boolean(studioDev)` or `Boolean(exploreCommand)`.
@@ -237,13 +381,13 @@ Where an app of `project` answers, on ecosystem-scoped ports or at `started`, th
       - Updates the commands to an empty list.
     - Otherwise:
       - Sets the port flag to `` --port ${String(shared.reusePort)}`` when the shared's reuse port is not undefined, otherwise "".
-      - Updates the commands to whether `[ ...(shared` is `undefined ? [{ device: "phone" as const, c…`.
+      - Updates the commands to `[ ...(shared === undefined ? [{ device: "phone" as const, c…`.
   - Otherwise:
     - Sets the named to whether the served is `undefined ? (fs.existsSync(path.join(root, DEFAULT_APP, "package.json"))…`.
     - Sets the chosen to "" when the named is missing or the named is the default app (`DEFAULT_APP`), otherwise `` --app ${shellWord(named)}``.
     - Sets the simulated to `` --host 127.0.0.1${chosen}`` when the shared's reuse port is undefined, otherwise ``${chosen} --port …`.
     - Updates the commands to whether `named === undefined ? [] : [ ...(shared === undefined ? [{ …`.
-- Sets `[first, ...more]` to `shared?.network ?? []`.
-- Returns whether `{ ...(app?.local === undefined ? {} : { local: app.local }), ...(first === undefined ? {}…`.
+- Sets `[first, ...more]` to `shared?.network` (falling back to an empty list).
+- Returns `{ ...(app?.local === undefined ? {} : { local: app.local }), ...(first === undefined ? {}…`.
 
 *Source: [device.ts:207–285](../../../../packages/studio/src/device.ts#L207-L285)*

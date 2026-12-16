@@ -2,33 +2,86 @@
 
 *Source: [packages/create-vibestack/src/cli.ts](../../../../packages/create-vibestack/src/cli.ts) · TypeScript · rev `836ad978a09b`*
 
-## Types & Contracts
+## Overview
 
-- **`Repository`** *(type)* — { readonly kind: "made" } | { readonly kind: "enclosing"; readonly root: string } | { readonly kind: "none" } · [cli.ts:85–88](../../../../packages/create-vibestack/src/cli.ts#L85-L88)
-- **`VibestackRunner`** *(interface)* — readonly `bin: string`, readonly `prefixArgs: readonly string[]`, readonly `label: string` · [cli.ts:118–122](../../../../packages/create-vibestack/src/cli.ts#L118-L122)
-- **`DevServes`** *(type)* — "studio-and-app" | "studio" | "app" | "none" · [cli.ts:290](../../../../packages/create-vibestack/src/cli.ts#L290)
+```mermaid
+flowchart LR
+    runPnpmAsync["runPnpmAsync"]
+    runCommandAsync["runCommandAsync"]
+    runEcosystemSetup["runEcosystemSetup"]
+    installNonNodeEcosystems["installNonNodeEcosystems"]
+    installAndSetup["installAndSetup"]
+    resolveVibestackCommand["resolveVibestackCommand"]
+    PACKAGE_VERSION["PACKAGE_VERSION"]
+    readPackageVersion["readPackageVersion"]
+    PACKAGE_ROOT["PACKAGE_ROOT"]
+    main["main"]
+    refuseOlderNode["refuseOlderNode"]
+    validateTargetDir["validateTargetDir"]
+    initRepository["initRepository"]
+    commitProject["commitProject"]
+    devServes["devServes"]
+    printNextSteps["printNextSteps"]
+    runDev["runDev"]
+    runPnpmAsync --> runCommandAsync
+    runEcosystemSetup --> runCommandAsync
+    installNonNodeEcosystems --> runEcosystemSetup
+    installAndSetup --> runPnpmAsync
+    installAndSetup --> resolveVibestackCommand
+    installAndSetup --> runEcosystemSetup
+    installAndSetup --> installNonNodeEcosystems
+    PACKAGE_VERSION --> readPackageVersion
+    PACKAGE_VERSION --> PACKAGE_ROOT
+    main --> PACKAGE_VERSION
+    main --> refuseOlderNode
+    main --> validateTargetDir
+    main --> PACKAGE_ROOT
+    main --> initRepository
+    main --> installAndSetup
+    main --> commitProject
+    main --> devServes
+    main --> printNextSteps
+    main --> runDev
+```
+
+## Data Shapes & Contracts
+
+### `VibestackRunner` *(Data Shape)* · [cli.ts:118–122](../../../../packages/create-vibestack/src/cli.ts#L118-L122)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **bin** | text | required, read-only |
+| **prefixArgs** | list of text | required, read-only |
+| **label** | text | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Repository`** | type | `{ readonly kind: "made" } \| { readonly kind: "enclosing"; readonly root: string } \| { readonly kind: "none" }` | [cli.ts:85–88](../../../../packages/create-vibestack/src/cli.ts#L85-L88) |
+| **`DevServes`** | type | "studio-and-app", "studio", "app", or "none" | [cli.ts:290](../../../../packages/create-vibestack/src/cli.ts#L290) |
 
 ## Behavior
 
 ### `isRecord(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
+Returns whether the value is an object and the value is set and the value is not an array.
 
 *Source: [cli.ts:33–35](../../../../packages/create-vibestack/src/cli.ts#L33-L35)*
 
 ### `readPackageVersion(packageRoot)`
 
-*Takes `packageRoot` (`string`); returns `string`.*
+*Takes `packageRoot` (text); returns text.*
 
-Calls `JSON.parse(fs.readFileSync(path.join(packageRoot, "package.json"), "utf8"))`, then returns the raw's version when `isRecord(raw)` and the raw's version is a string and the raw's version is non-empty, otherwise returns "0.2.0".
+Parses `fs.readFileSync(path.join(packageRoot, "package.json"), "ut…` as JSON, then returns the raw's version when the raw is a record and the raw's version is a string and the raw's version is non-empty, otherwise returns "0.2.0".
 
 *Source: [cli.ts:37–43](../../../../packages/create-vibestack/src/cli.ts#L37-L43)*
 
 ### `refuseOlderNode(version)`
 
-*Takes `version` (`string`).*
+*Takes `version` (text).*
 
 Returns if `Number(version.split(".")[0])` is at least the minimum node (`MIN_NODE`), then throws an error.
 
@@ -36,11 +89,32 @@ Returns if `Number(version.split(".")[0])` is at least the minimum node (`MIN_NO
 
 ### `validateTargetDir(targetDir)`
 
-*Takes `targetDir` (`string`); returns `boolean`.*
+*Takes `targetDir` (text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["validateTargetDir"])
+    s2{"!fs.existsSync(targetDir)?"}
+    s1 --> s2
+    s3["Creates directory path.dirname(targetDir)"]
+    s2 -- "Yes" --> s3
+    s4["fs.statSync(targetDir)"]
+    s2 --> s4
+    s5{"!stats.isDirectory()?"}
+    s4 --> s5
+    s6["Fail: an error (Target path exists and is n…"]
+    s5 -- "Yes" --> s6
+    s7{"fs.readdirSync(targetDir).length exceeds 0?"}
+    s5 --> s7
+    s8["Fail: an error (Target directory is not emp…"]
+    s7 -- "Yes" --> s8
+    s9(["Return false"])
+    s7 --> s9
+```
 
 - When `!fs.existsSync(targetDir)`:
-  - Calls `fs.mkdirSync(path.dirname(targetDir), { recursive: true })`.
-  - Calls `fs.mkdirSync(targetDir)`.
+  - Creates directory `path.dirname(targetDir)`.
+  - Creates directory `targetDir`.
   - Returns true.
 - Calls `fs.statSync(targetDir)`.
 - Throws an error (`Target path exists and is not a directory: ${targetDir}`) if `!stats.isDirectory()`.
@@ -53,15 +127,15 @@ Returns if `Number(version.split(".")[0])` is at least the minimum node (`MIN_NO
 
 Whether `targetDir` is an everything.dev app whose UI's API types `bos types gen` writes (types:gen).
 
-*Takes `targetDir` (`string`); returns `boolean`.*
+*Takes `targetDir` (text); returns yes/no flag.*
 
-Returns false if `!fs.existsSync(path.join(targetDir, "bos.app.ts"))`, calls `JSON.parse(fs.readFileSync(path.join(targetDir, "package.json"), "utf8"))`, and returns whether `isRecord(parsed)` and `isRecord(parsed.scripts)` and `typeof parsed.scripts["types:gen"]` is `"s…`.
+Returns false if `!fs.existsSync(path.join(targetDir, "bos.app.ts"))`, parses `fs.readFileSync(path.join(targetDir, "package.json"), "utf8…` as JSON, and returns whether the parsed is a record and the parsed's scripts is a record and `typeof parsed.scripts["types:gen"]` is `"s…`.
 
 *Source: [cli.ts:67–71](../../../../packages/create-vibestack/src/cli.ts#L67-L71)*
 
 ### `runCommandAsync(bin, args, cwd)`
 
-*Takes `bin` (`string`), `args` (`readonly string[]`), and `cwd` (`string`); returns `Promise<number>`.*
+*Takes `bin` (text), `args` (list of text), and `cwd` (text); asynchronously returns number.*
 
 Calls `spawn(...commandSpec(bin, args), { cwd, stdio: "inherit", shell: THROUGH_SHELL })`, then returns `new Promise((resolve, reject) => { child.once("error", reject); child.once("exit", (code,…`.
 
@@ -69,7 +143,7 @@ Calls `spawn(...commandSpec(bin, args), { cwd, stdio: "inherit", shell: THROUGH_
 
 ### `runPnpmAsync(args, cwd)`
 
-*Takes `args` (`readonly string[]`) and `cwd` (`string`); returns `Promise<number>`.*
+*Takes `args` (list of text) and `cwd` (text); asynchronously returns number.*
 
 Delegates to `runCommandAsync("pnpm", args, cwd)`.
 
@@ -77,18 +151,18 @@ Delegates to `runCommandAsync("pnpm", args, cwd)`.
 
 ### `initRepository(targetDir)`
 
-*Takes `targetDir` (`string`); returns `Repository`.*
+*Takes `targetDir` (text); returns `Repository`.*
 
-Calls `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, encoding: "utf8", …`, returns `{ kind: "none" }` if `enclosing.error`, and returns `{ kind: "enclosing", root: enclosing.stdout.trim() }` when the enclosing's status is 0, otherwise returns whether `spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status` is `0 ?…`.
+Calls `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, encoding: "utf8", …`, returns a `"none"` record if `enclosing.error`, and returns a `"enclosing"` record with `root` when the enclosing's status is 0, otherwise returns whether `spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status` is `0 ?…`.
 
 *Source: [cli.ts:90–95](../../../../packages/create-vibestack/src/cli.ts#L90-L95)*
 
 ### `enclosingRepositoryCi(targetDir, repository, hasNodeManifest)`
 
-*Takes `targetDir` (`string`), `repository` (`Repository`), and `hasNodeManifest` (`boolean`); returns `readonly string[]`.*
+*Takes `targetDir` (text), `repository` (`Repository`), and `hasNodeManifest` (yes/no flag); returns list of text.*
 
 - Returns an empty list if the repository is not an enclosing.
-- Calls `path.relative(repository.root, fs.realpathSync(targetDir))`.
+- Computes relative path from `repository.root` to `fs.realpathSync(targetDir)`.
 - Sets the command to ``${INSTALL_TOOLS_COMMAND} and pnpm check --frozen`` when the has node manifest exists, otherwise vibestack d….
 - Sets the guidance to ``have that repository's CI run ${command} in ${shellWord(project)}.``.
 - Sets the enclosing to ``This project is inside the git repository at ${repository.root}``.
@@ -98,36 +172,71 @@ Calls `spawnSync("git", ["rev-parse", "--show-toplevel"], { cwd: targetDir, enco
 
 ### `commitProject(targetDir, projectName)`
 
-*Takes `targetDir` (`string`) and `projectName` (`string`).*
+*Takes `targetDir` (text) and `projectName` (text).*
 
-Sets the git to `(args: readonly string[]) => spawnSync("git", args, { cwd: targetDir, encoding: "ut…`, finds the matching item in `[["add", "--all"], ["commit", "--quiet", "--message", `Create ${projectName} with create-vibestack`]]
-    .map((args) => git(args))` ((result) => result.status !== 0), and if the failed exists, calls `process.stderr.write(`\nWarning: git could not make the project's first commit: ${faile…`.
+- Helper **`git(args)`** — Delegates to `spawnSync("git", args, { cwd: targetDir, encoding: "utf8", stdio: ["ignore", "ignore", …`.
+- Finds the matching item in `[["add", "--all"], ["commit", "--quiet", "--message", `Create ${projectName} with create-vibestack`]]
+    .map((args) => git(args))` ((result) => result.status !== 0).
+- If the failed exists, calls `process.stderr.write(`\nWarning: git could not make the project's first commit: ${faile…`.
 
 *Source: [cli.ts:108–116](../../../../packages/create-vibestack/src/cli.ts#L108-L116)*
 
 ### `resolveVibestackCommand(version)`
 
-*Takes `version` (`string`); returns `VibestackRunner | undefined`.*
+*Takes `version` (text); returns optional `VibestackRunner`.*
 
-Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: [], label: "vibestack" }` if `commandExists("vibestack")`, returns `{ bin: "pnpm", prefixArgs: ["dlx", `--package=${vibestackVersion}`, "vibestack"], label: …` if `commandExists("pnpm")`, and returns `{ bin: "npx", prefixArgs: ["--yes", "--package", vibestackVersion, "vibestack"], label: `…` when `commandExists("npx")`, otherwise returns nothing (`undefined`).
+```mermaid
+flowchart TD
+    s1(["resolveVibestackCommand"])
+    s2["vibestackPackageSpec(version)"]
+    s1 --> s2
+    s3{"commandExists(vibestack)?"}
+    s2 --> s3
+    s4["Return { bin: vibestack, prefixArgs: [], la…"]
+    s3 -- "Yes" --> s4
+    s5{"commandExists(pnpm)?"}
+    s3 --> s5
+    s6["Return { bin: pnpm, prefixArgs: [dlx, --pac…"]
+    s5 -- "Yes" --> s6
+    s7{"commandExists(npx)?"}
+    s5 --> s7
+    s8["Return { bin: npx, prefixArgs: [--yes, --pa…"]
+    s7 -- "Yes" --> s8
+    s9(["Return undefined"])
+    s7 --> s9
+```
+
+Calls `vibestackPackageSpec(version)`, returns an object containing `bin`, `prefixArgs`, and `label` if `commandExists("vibestack")`, returns an object containing `bin`, `prefixArgs`, `vibestackVersion`, and `label` if `commandExists("pnpm")`, and returns an object containing `bin`, `prefixArgs`, `vibestackVersion`, and `label` when `commandExists("npx")`, otherwise returns nothing (`undefined`).
 
 *Source: [cli.ts:124–144](../../../../packages/create-vibestack/src/cli.ts#L124-L144)*
 
 ### `parseWorkspaceMembers(cargoToml)`
 
-*Takes `cargoToml` (`string`); returns `readonly string[]`.*
+*Takes `cargoToml` (text); returns list of text.*
 
 - Sets the workspace section to `/(?:^|\n)\[workspace\]([\s\S]*?)(?=\n\[|$)/.exec(cargoToml)?.[1]`.
 - Returns an empty list if the workspace section is missing.
 - Calls `/\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(workspaceSection)`.
 - Returns an empty list if the members match is missing.
-- Delegates to `[...membersMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)] .map((m) => (m[1] ?? m[2] ?? "")…`.
+- Filters `[...membersMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)]
+    .map((m) => (m[1] ?? m[2] ?? "").replace(/^\.\//, "").replace(/\/+$/, ""))` to items where the entry is non-empty.
 
 *Source: [cli.ts:146–154](../../../../packages/create-vibestack/src/cli.ts#L146-L154)*
 
 ### `matchesWorkspaceMember(crateDir, memberPatterns)`
 
-*Takes `crateDir` (`string`) and `memberPatterns` (`readonly string[]`); returns `boolean`.*
+*Takes `crateDir` (text) and `memberPatterns` (list of text); returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["matchesWorkspaceMember"])
+    s2["crateDir.replace(/^\.\//, ).replace(/\/+$/, )"]
+    s1 --> s2
+    s3["For each pattern in memberPatterns"]
+    s2 --> s3
+    s4(["Return false"])
+    s3 --> s4
+```
 
 - Calls `crateDir.replace(/^\.\//, "").replace(/\/+$/, "")`.
 - Walks through each pattern in the member patterns:
@@ -141,29 +250,54 @@ Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: 
 
 ### `discoverCargoManifests(targetDir)`
 
-*Takes `targetDir` (`string`); returns `string[]`.*
+*Takes `targetDir` (text); returns list of text.*
 
-- Calls `path.join(targetDir, "Cargo.toml")`.
-- Calls `fs.existsSync(rootCargoPath)`.
+```mermaid
+flowchart TD
+    s1(["discoverCargoManifests"])
+    s2["Builds path from targetDir / Cargo.toml"]
+    s1 --> s2
+    s3["Checks whether rootCargoPath exists"]
+    s2 --> s3
+    s4["Set workspace members"]
+    s3 --> s4
+    s5["Set candidates"]
+    s4 --> s5
+    s6["Set addIfExists(rel)"]
+    s5 --> s6
+    s7["addIfExists(Cargo.toml)"]
+    s6 --> s7
+    s8["addIfExists(apps/api/Cargo.toml)"]
+    s7 --> s8
+    s9["addIfExists(src-tauri/Cargo.toml)"]
+    s8 --> s9
+    s10["For each parent in [crates, programs]"]
+    s9 --> s10
+    s11["Filters candidates ((rel) = { if (rel === Car…"]
+    s10 --> s11
+```
+
+- Builds a temporary path alongside the destination.
+- Checks whether `rootCargoPath` exists.
 - Sets the workspace members to `parseWorkspaceMembers(fs.readFileSync(rootCargoPath, "utf8"))` when the has root cargo exists, otherwise an empty list.
 - Sets the candidates to an empty list.
-- Sets the add if exists to `(rel: string): void => { if (fs.existsSync(path.join(targetDir, rel)) && !candidate…`.
+- Helper **`addIfExists(rel)`** — If `fs.existsSync(path.join(targetDir, rel))` and `!candidates.includes(rel)`, appends the direction to the candidates.
 - Calls `addIfExists("Cargo.toml")`.
 - Calls `addIfExists("apps/api/Cargo.toml")`.
 - Calls `addIfExists("src-tauri/Cargo.toml")`.
 - Walks through each parent in `["crates", "programs"]`:
-  - Calls `path.join(targetDir, parent)`.
+  - Builds a temporary path alongside the destination.
   - When `fs.existsSync(parentAbs)` or `!fs.statSync(parentAbs).isDirectory()`:
-    - Calls `fs.readdirSync(parentAbs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(…`.
+    - Sorts `fs.readdirSync(parentAbs, { withFileTypes: true })`.
     - Walks through each entry in the entries:
       - If `entry.isDirectory()`, calls `addIfExists(`${parent}/${entry.name}/Cargo.toml`)`.
-- Delegates to `candidates.filter((rel) => { if (rel === "Cargo.toml" || workspaceMembers.length === 0)…`.
+- Filters the candidates to items where `{ if (rel` is `"Cargo.toml" || workspaceMembers.len…`.
 
 *Source: [cli.ts:168–202](../../../../packages/create-vibestack/src/cli.ts#L168-L202)*
 
 ### `runEcosystemSetup(bin, args, cwd, label)`
 
-*Takes `bin` (`string`), `args` (`readonly string[]`), `cwd` (`string`), and `label` (`string`).*
+*Takes `bin` (text), `args` (list of text), `cwd` (text), and `label` (text).*
 
 - Tries the following:
   - Awaits `runCommandAsync(bin, args, cwd)`.
@@ -175,18 +309,29 @@ Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: 
 
 ### `installNonNodeEcosystems(targetDir)`
 
-*Takes `targetDir` (`string`).*
+*Takes `targetDir` (text).*
+
+```mermaid
+flowchart TD
+    s1(["installNonNodeEcosystems"])
+    s2["For each rel in discoverCargoManifests(target…"]
+    s1 --> s2
+    s3["For each rel in [., apps/api]"]
+    s2 --> s3
+    s4["For each rel in [., contracts]"]
+    s3 --> s4
+```
 
 - Walks through each direction in `discoverCargoManifests(targetDir)`:
-  - Calls `path.join(targetDir, rel)`.
+  - Builds a temporary path alongside the destination.
   - Awaits `runEcosystemSetup("cargo", ["fetch", "--manifest-path", manifest], targetDir, `cargo fe…`.
 - Walks through each direction in `[".", "apps/api"]`:
   - When `fs.existsSync(path.join(targetDir, rel, "pyproject.toml"))`:
-    - Calls `path.join(targetDir, rel)`.
+    - Builds a temporary path alongside the destination.
     - Awaits `runEcosystemSetup("uv", ["sync"], cwd, rel === "." ? "uv sync" : `uv sync (in ${rel})`)`.
 - Walks through each direction in `[".", "contracts"]`:
   - When `fs.existsSync(path.join(targetDir, rel, "foundry.toml"))`:
-    - Calls `path.join(targetDir, rel)`.
+    - Builds a temporary path alongside the destination.
     - Awaits `runEcosystemSetup("forge", ["install", "--no-git"], cwd, rel === "." ? "forge install" …`.
 
 *Source: [cli.ts:215–232](../../../../packages/create-vibestack/src/cli.ts#L215-L232)*
@@ -195,13 +340,28 @@ Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: 
 
 *Takes `command` (`CreateCommand`).*
 
+```mermaid
+flowchart TD
+    s1(["installAndSetup"])
+    s2["Set { targetDir, vibestackVersion }"]
+    s1 --> s2
+    s3["Checks whether path.join(targetDir, package.j…"]
+    s2 --> s3
+    s4{"the has node manifest exists?"}
+    s3 --> s4
+    s5["Checks whether path.join(targetDir, pnpm-wo…"]
+    s4 -- "Yes" --> s5
+    s6["installNonNodeEcosystems(targetDir)"]
+    s4 --> s6
+```
+
 - Sets `{ targetDir, vibestackVersion }` to the command.
-- Calls `fs.existsSync(path.join(targetDir, "package.json"))`.
+- Checks whether `path.join(targetDir, "package.json")` exists.
 - When the has node manifest exists:
-  - Calls `fs.existsSync(path.join(targetDir, "pnpm-workspace.yaml"))`.
+  - Checks whether `path.join(targetDir, "pnpm-workspace.yaml")` exists.
   - Sets the install arguments to `["install", "--no-frozen-lockfile", ...(hasWorkspace ? [] : ["--ignore-workspace"])]`.
-  - Sets the install to `async (): Promise<void> => { const installStatus = await runPnpmAsync(installArgs, …`.
-  - Sets the manifest to `(): string => fs.readFileSync(path.join(targetDir, "package.json"), "utf8")`.
+  - Helper **`install()`** — Awaits `runPnpmAsync(installArgs, targetDir)`, then throws an error (`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`) if the install status is not 0.
+  - Helper **`manifest()`** — Reads file `path.join(targetDir, "package.json")`.
   - Awaits `install()`.
   - Calls `manifest()`.
   - Awaits `runPnpmAsync(INIT, targetDir)`.
@@ -210,7 +370,7 @@ Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: 
   - When `generatesBosTypes(targetDir)`:
     - Awaits `runPnpmAsync(BOS_TYPES, targetDir)`.
     - If the types status is not 0, calls `process.stderr.write(`\nWarning: ${BOS_TYPES_COMMAND} exited with status ${typesStatus}…`.
-  - Calls `fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"))`.
+  - Checks whether `path.join(targetDir, "packages", "design-system", "tokens.j…` exists.
   - Sets the build tokens to `["--filter", `${workspacePackagePrefix(command)}design-system`, "build"]`.
   - Runs `hasTokens ? runPnpmAsync(buildTokens, targetDir) : Promise.…` and `runPnpmAsync(INSTALL_TOOLS, targetDir)` concurrently.
   - Throws an error (`pnpm ${buildTokens.join(" ")} exited with status ${tokensStatus}.`) if the tokens status is not 0.
@@ -228,12 +388,39 @@ Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: 
 
 ### `devServes(targetDir)`
 
-*Takes `targetDir` (`string`); returns `DevServes`.*
+*Takes `targetDir` (text); returns `DevServes`.*
 
-- Calls `path.join(targetDir, "package.json")`.
+```mermaid
+flowchart TD
+    s1(["devServes"])
+    s2["Builds path from targetDir / package.json"]
+    s1 --> s2
+    s3{"!fs.existsSync(pkgPath)?"}
+    s2 --> s3
+    s4["Return none"]
+    s3 -- "Yes" --> s4
+    s5["Parses fs.readFileSync(pkgPath, utf8) as JSON"]
+    s3 --> s5
+    s6["Set dev"]
+    s5 --> s6
+    s7{"the dev is not a string?"}
+    s6 --> s7
+    s8["Return none"]
+    s7 -- "Yes" --> s8
+    s9["/\/\/#studio\b/\b(?:spec/vibestack) studio\b/…"]
+    s7 --> s9
+    s10{"the studio is missing?"}
+    s9 --> s10
+    s11["Return app"]
+    s10 -- "Yes" --> s11
+    s12(["Return /\bturbo run dev\b/.test(dev) ? stu…"])
+    s10 --> s12
+```
+
+- Builds a temporary path alongside the destination.
 - Returns "none" if `!fs.existsSync(pkgPath)`.
-- Calls `JSON.parse(fs.readFileSync(pkgPath, "utf8"))`.
-- Sets the dev to the parsed's scripts dev when `isRecord(parsed)` and `isRecord(parsed.scripts)`, otherwise nothing (`undefined`).
+- Parses `fs.readFileSync(pkgPath, "utf8")` as JSON.
+- Sets the dev to the parsed's scripts dev when the parsed is a record and the parsed's scripts is a record, otherwise nothing (`undefined`).
 - Returns "none" if the dev is not a string.
 - Calls `/\/\/#studio\b|\b(?:spec|vibestack) studio\b|\bvibestack-studio\b/.test(dev)`.
 - Returns "app" when the studio is missing, otherwise returns /\bturbo run dev\b/.test(dev) ? "studio-and-app" : "studio.
@@ -242,21 +429,32 @@ Calls `vibestackPackageSpec(version)`, returns `{ bin: "vibestack", prefixArgs: 
 
 ### `PACKAGE_ROOT`
 
-Calls `path.dirname(path.dirname(fileURLToPath(import.meta.url)))`.
+Gets the parent directory of `path.dirname(fileURLToPath(import.meta.url))`.
 
 *Source: [cli.ts:303](../../../../packages/create-vibestack/src/cli.ts#L303)*
 
 ### `PACKAGE_VERSION`
 
-*Returns `string`.*
+*Returns text.*
 
 Calls `readPackageVersion(PACKAGE_ROOT)`.
 
 *Source: [cli.ts:304](../../../../packages/create-vibestack/src/cli.ts#L304)*
 
+### `SERVES`
+
+| Key | Value |
+| :--- | :--- |
+| `studio-and-app` | { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} a… |
+| `studio` | { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (… |
+| `app` | { run: "pnpm dev", says: `pnpm dev starts the app's dev server. ${S… |
+| `none` | { run: STUDIO_ALONE, says: `That serves Studio on ${STUDIO_URL} (or… |
+
+*Source: [cli.ts:307–312](../../../../packages/create-vibestack/src/cli.ts#L307-L312)*
+
 ### `shellWord(word)`
 
-*Takes `word` (`string`); returns `string`.*
+*Takes `word` (text); returns text.*
 
 Returns `/^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&")}"``.
 
@@ -266,7 +464,7 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&"
 
 *Takes `command` (`CreateCommand`), `serves` (`DevServes`), and `repository` (`Repository`).*
 
-- Calls `fs.existsSync(path.join(command.targetDir, "package.json"))`.
+- Checks whether `path.join(command.targetDir, "package.json")` exists.
 - Sets `{ run, says }` to the entry for the serves in SERVES.
 - Sets the runner to "pnpm exec vibestack" when the has node manifest exists, otherwise `resolveVibestackCommand(command.vibestack…`.
 - Sets the check to "pnpm check" when the has node manifest exists, otherwise ``${runner} check``.
@@ -278,7 +476,7 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&"
 
 ### `confirmDev(serves)`
 
-*Takes `serves` (`DevServes`); asynchronously returns `Promise<boolean>`.*
+*Takes `serves` (`DevServes`); asynchronously returns yes/no flag.*
 
 - Returns false if the process's stdin is tty is missing or the process's stdout is tty is missing or `process.env.CI`.
 - Calls `readline.createInterface({ input: process.stdin, output: process.stdout })`.
@@ -294,7 +492,18 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&"
 
 ### `wantsDev(command, serves)`
 
-*Takes `command` (`CreateCommand`) and `serves` (`DevServes`); asynchronously returns `Promise<boolean>`.*
+*Takes `command` (`CreateCommand`) and `serves` (`DevServes`); asynchronously returns yes/no flag.*
+
+```mermaid
+flowchart TD
+    s1(["wantsDev"])
+    s2{"the serves is none?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4["match"]
+    s2 --> s4
+```
 
 - When the serves is "none":
   - When the command's dev is "start":
@@ -316,11 +525,11 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&"
 
 ### `runDev(targetDir)`
 
-*Takes `targetDir` (`string`); returns `Promise<number>`.*
+*Takes `targetDir` (text); asynchronously returns number.*
 
 - Calls `process.stdout.write(`\nRunning pnpm dev in ${targetDir}; Ctrl-C stops it.\n\n`)`.
 - Sets the stopped to false.
-- Calls `process.on("SIGINT", () => { stopped = true; })`.
+- Helper **`process.on("SIGINT")`** — Updates the stopped to true.
 - Calls `spawn(...commandSpec("pnpm", ["dev"]), { cwd: targetDir, stdio: "inherit", shell: THROU…`.
 - Returns `new Promise((resolve, reject) => { child.once("error", reject); child.once("exit", (code,…`.
 
@@ -328,8 +537,25 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"${word.replace(/[\\"$`]/g, "\\$&"
 
 ### `main()`
 
+```mermaid
+flowchart TD
+    s1(["main"])
+    s2["Set targets root"]
+    s1 --> s2
+    s3["Set parse options"]
+    s2 --> s3
+    s4["discoverDirectoryTargets(parseOptions)"]
+    s3 --> s4
+    s5["formatUsage(discoveredTargets)"]
+    s4 --> s5
+    s6["parseArgs(process.argv.slice(2), process.cwd(…"]
+    s5 --> s6
+    s7["match"]
+    s6 --> s7
+```
+
 - Sets the targets root to whether `process.env[TARGETS_DIR_ENV]?.trim()` or undefined exists.
-- Sets the parse options to `{ packageRoot: PACKAGE_ROOT, ...(targetsRoot ? { targetsRoot } : {}), }`.
+- Sets the parse options to an object containing `packageRoot` and `targetsRoot`.
 - Calls `discoverDirectoryTargets(parseOptions)`.
 - Calls `formatUsage(discoveredTargets)`.
 - Calls `parseArgs(process.argv.slice(2), process.cwd(), PACKAGE_VERSION, parseOptions)`.

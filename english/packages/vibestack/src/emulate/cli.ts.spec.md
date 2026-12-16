@@ -2,11 +2,70 @@
 
 *Source: [packages/vibestack/src/emulate/cli.ts](../../../../../packages/vibestack/src/emulate/cli.ts) · TypeScript · rev `8be85e1e7d56`*
 
-## Types & Contracts
+## Overview
 
-- **`EmulateCliIo`** *(interface)* — Injectable I/O hooks for testing {@link runEmulateCommand} cleanly. (readonly `stdout?: (chunk: string) => void`, readonly `stderr?: (chunk: string) => void`, readonly `fetchImpl?: typeof fetch`) · [cli.ts:31–35](../../../../../packages/vibestack/src/emulate/cli.ts#L31-L35)
-- **`CliUsageError`** *(class)* — extends Error · [cli.ts:69–74](../../../../../packages/vibestack/src/emulate/cli.ts#L69-L74)
-- **`ParsedFlags`** *(interface)* — readonly `positionals: string[]`, readonly `booleans: Set<string>`, readonly `values: Map<string, string[]>` · [cli.ts:76–80](../../../../../packages/vibestack/src/emulate/cli.ts#L76-L80)
+```mermaid
+flowchart LR
+    parseFlags["parseFlags"]
+    CliUsageError["CliUsageError"]
+    twinBaseUrl["twinBaseUrl"]
+    getFlag["getFlag"]
+    defaultCaptureFile["defaultCaptureFile"]
+    sanitizeFilenameSegment["sanitizeFilenameSegment"]
+    runVerifySubcommand["runVerifySubcommand"]
+    getAllFlags["getAllFlags"]
+    parseHeaderFlags["parseHeaderFlags"]
+    parseBodyFlag["parseBodyFlag"]
+    loadAndValidateCapture["loadAndValidateCapture"]
+    resolveEmulatorTarget["resolveEmulatorTarget"]
+    runEmulateCommand["runEmulateCommand"]
+    EMULATE_USAGE["EMULATE_USAGE"]
+    parseFlags --> CliUsageError
+    twinBaseUrl --> getFlag
+    twinBaseUrl --> CliUsageError
+    defaultCaptureFile --> sanitizeFilenameSegment
+    runVerifySubcommand --> getFlag
+    runVerifySubcommand --> getAllFlags
+    runVerifySubcommand --> parseHeaderFlags
+    runVerifySubcommand --> parseBodyFlag
+    runVerifySubcommand --> loadAndValidateCapture
+    runVerifySubcommand --> resolveEmulatorTarget
+    runEmulateCommand --> EMULATE_USAGE
+    runEmulateCommand --> parseFlags
+    runEmulateCommand --> CliUsageError
+    runEmulateCommand --> twinBaseUrl
+    runEmulateCommand --> getFlag
+    runEmulateCommand --> getAllFlags
+    runEmulateCommand --> parseHeaderFlags
+    runEmulateCommand --> parseBodyFlag
+    runEmulateCommand --> runVerifySubcommand
+```
+
+## Data Shapes & Contracts
+
+### `EmulateCliIo` *(Data Shape)* · [cli.ts:31–35](../../../../../packages/vibestack/src/emulate/cli.ts#L31-L35)
+
+Injectable I/O hooks for testing {@link runEmulateCommand} cleanly.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **stdout** | function returning nothing | optional, read-only |
+| **stderr** | function returning nothing | optional, read-only |
+| **fetchImpl** | same type as `fetch` | optional, read-only |
+
+### `ParsedFlags` *(Data Shape)* · [cli.ts:76–80](../../../../../packages/vibestack/src/emulate/cli.ts#L76-L80)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **positionals** | list of text | required, read-only |
+| **booleans** | set of text | required, read-only |
+| **values** | map from text to list of text | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CliUsageError`** | class | `extends Error` | [cli.ts:69–74](../../../../../packages/vibestack/src/emulate/cli.ts#L69-L74) |
 
 ## Behavior
 
@@ -14,20 +73,40 @@
 
 *Returns `"usage: vibestack emulate <command> [options]\n\nManage, audit, capture, and verify stateful external-service emulators.\n\nCommands:\n audit [--manifest <path>] [--json]\n Scan s…`.*
 
-Sets the emulate usage (`EMULATE_USAGE`) to whether ``usage: vibestack emulate <command> [options] Manage, audit, capture, and verify st…`.
+Sets the emulate usage (`EMULATE_USAGE`) to ``usage: vibestack emulate <command> [options] Manage, audit, capture, and verify st…`.
 
 *Source: [cli.ts:37–67](../../../../../packages/vibestack/src/emulate/cli.ts#L37-L67)*
 
 ### `parseFlags(args)`
 
-*Takes `args` (`readonly string[]`); returns `ParsedFlags`.*
+*Takes `args` (list of text); returns `ParsedFlags`.*
+
+```mermaid
+flowchart TD
+    s1(["parseFlags"])
+    s2["Set positionals"]
+    s1 --> s2
+    s3["Set booleans"]
+    s2 --> s3
+    s4["Set values"]
+    s3 --> s4
+    s5["Set pushValue(key, val)"]
+    s4 --> s5
+    s6["For let i = 0; i args.length; i += 1"]
+    s5 --> s6
+    s7(["Return { positionals, booleans, values }"])
+    s6 --> s7
+```
 
 - Sets the positionals to an empty list.
-- Sets the booleans to whether `new Set<string>()`.
-- Sets the values to whether `new Map<string, string[]>()`.
-- Sets the push value to `(key: string, val: string): void => { const list = values.get(key) ?? []; list.push…`.
+- Sets the booleans to `new Set<string>()`.
+- Sets the values to `new Map<string, string[]>()`.
+- Helper **`pushValue(key, val)`:**
+  - Sets the list to `values.get(key)` (falling back to an empty list).
+  - Appends the value to the list.
+  - Saves the key in the values.
 - For let i = 0; i < args.length; i += 1:
-  - Sets the argument to the entry for the i in args.
+  - Sets the argument to the entry for `i` in args.
   - When the argument is "--":
     - Appends `...args.slice(i + 1)` to the positionals.
     - Exits the loop.
@@ -62,7 +141,7 @@ Sets the emulate usage (`EMULATE_USAGE`) to whether ``usage: vibestack emulate <
 
 ### `getFlag(parsed, name)`
 
-*Takes `parsed` (`ParsedFlags`) and `name` (`string`); returns `string | undefined`.*
+*Takes `parsed` (`ParsedFlags`) and `name` (text); returns optional text.*
 
 Calls `parsed.values.get(name)`, then returns whether the list exists and the list's length exceeds `0 ? list[list.length - 1] : undefined`.
 
@@ -70,14 +149,51 @@ Calls `parsed.values.get(name)`, then returns whether the list exists and the li
 
 ### `twinBaseUrl(root, parsed, manifestPath)`
 
-*Takes `root` (`string`), `parsed` (`ParsedFlags`), and `manifestPath` (`string`); returns `string | undefined`.*
+*Takes `root` (text), `parsed` (`ParsedFlags`), and `manifestPath` (text); returns optional text.*
+
+```mermaid
+flowchart TD
+    s1(["twinBaseUrl"])
+    s2["getFlag(parsed, service)"]
+    s1 --> s2
+    s3["getFlag(parsed, url)"]
+    s2 --> s3
+    s4{"the URL is present?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6["Filters loadManifest(root, manifestPath).entr…"]
+    s4 --> s6
+    s7{"the entries' length exceeds 1?"}
+    s6 --> s7
+    s8["Fail: an error (Select one website emulator…"]
+    s7 -- "Yes" --> s8
+    s9["Set entry"]
+    s7 --> s9
+    s10{"the entry is missing?"}
+    s9 --> s10
+    s11["Handle branch"]
+    s10 -- "Yes" --> s11
+    s12["Set configured"]
+    s10 --> s12
+    s13{"the configured is present?"}
+    s12 --> s13
+    s14["Return configured"]
+    s13 -- "Yes" --> s14
+    s15{"the entry's port is missing?"}
+    s13 --> s15
+    s16["Fail: an error (Set ${entry.baseUrlEnv} or …"]
+    s15 -- "Yes" --> s16
+    s17(["Return http://127.0.0.1:${entry.port}"])
+    s15 --> s17
+```
 
 - Calls `getFlag(parsed, "service")`.
 - Calls `getFlag(parsed, "url")`.
 - When the URL is present:
   - Throws an error ("twins takes either --url or --service") if the service is present.
   - Returns the URL.
-- Calls `loadManifest(root, manifestPath).entries.filter((entry) => service === undefined ? entr…`.
+- Filters `loadManifest(root, manifestPath).entries` to items where `service === undefined ? entry.kind === "website"…`.
 - Throws an error ("Select one website emulator with --service <name>") if the entries' length exceeds 1.
 - Sets the entry to the first item in the entries.
 - When the entry is missing:
@@ -92,22 +208,33 @@ Calls `parsed.values.get(name)`, then returns whether the list exists and the li
 
 ### `getAllFlags(parsed, name)`
 
-*Takes `parsed` (`ParsedFlags`) and `name` (`string`); returns `readonly string[]`.*
+*Takes `parsed` (`ParsedFlags`) and `name` (text); returns list of text.*
 
-Returns `parsed.values.get(name) ?? []`.
+Returns `parsed.values.get(name)` (falling back to an empty list).
 
 *Source: [cli.ts:186–188](../../../../../packages/vibestack/src/emulate/cli.ts#L186-L188)*
 
 ### `parseHeaderFlags(rawHeaders)`
 
-*Takes `rawHeaders` (`readonly string[]`); returns `Record<string, string>`.*
+*Takes `rawHeaders` (list of text); returns map from text to text.*
+
+```mermaid
+flowchart TD
+    s1(["parseHeaderFlags"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For each raw in rawHeaders"]
+    s2 --> s3
+    s4(["Return out"])
+    s3 --> s4
+```
 
 - Sets the out to an empty object.
 - Walks through each raw in the raw headers:
   - Calls `raw.indexOf(":")`.
   - Throws an error ('Invalid --header flag: expected "Key: Value"') if the colon is at most 0.
-  - Calls `raw.slice(0, colon).trim()`.
-  - Calls `raw.slice(colon + 1).trim()`.
+  - Trims whitespace from `raw.slice(0, colon)`.
+  - Trims whitespace from `raw.slice(colon + 1)`.
   - Throws an error ("Invalid --header flag: header name cannot be empty") if the key is missing.
   - Updates `out[key] = val`.
 - Returns the out.
@@ -116,7 +243,7 @@ Returns `parsed.values.get(name) ?? []`.
 
 ### `parseBodyFlag(raw)`
 
-*Takes `raw` (`string | undefined`).*
+*Takes `raw` (optional text).*
 
 Returns nothing (`undefined`) if the raw is missing or `raw.trim()` is "", then delegates to `tryParseJsonHeuristic(raw, { primitives: true })`.
 
@@ -124,7 +251,7 @@ Returns nothing (`undefined`) if the raw is missing or `raw.trim()` is "", then 
 
 ### `sanitizeFilenameSegment(input)`
 
-*Takes `input` (`string`); returns `string`.*
+*Takes `input` (text); returns text.*
 
 Returns input .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|-+$/g, "") || "root.
 
@@ -132,7 +259,7 @@ Returns input .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|-+$/g, "
 
 ### `defaultCaptureFile(service, method, rawUrl)`
 
-*Takes `service` (`string`), `method` (`string`), and `rawUrl` (`string`); returns `string`.*
+*Takes `service` (text), `method` (text), and `rawUrl` (text); returns text.*
 
 - Sets the path slug to nothing (`undefined`).
 - Tries the following:
@@ -146,11 +273,30 @@ Returns input .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|-+$/g, "
 
 ### `resolveEmulatorTarget(emulatorUrl, explicitPath, captureUrl)`
 
-*Takes `emulatorUrl` (`string`), `explicitPath` (`string | undefined`), and `captureUrl` (`string`); returns `{ readonly origin: string; readonly requestPath: string; }`.*
+*Takes `emulatorUrl` (text), `explicitPath` (optional text), and `captureUrl` (text); returns `{ readonly origin: string; readonly requestPath: string; }`.*
+
+```mermaid
+flowchart TD
+    s1(["resolveEmulatorTarget"])
+    s2["Set parsed emu"]
+    s1 --> s2
+    s3["Set origin"]
+    s2 --> s3
+    s4{"the explicit path exists?"}
+    s3 --> s4
+    s5["Return { origin, requestPath: explicitPath.…"]
+    s4 -- "Yes" --> s5
+    s6{"parsedEmu.pathname and the parsed emu's pat…?"}
+    s4 --> s6
+    s7["Return { origin, requestPath: ${parsedEmu.p…"]
+    s6 -- "Yes" --> s7
+    s8["Protected scope + error handlers"]
+    s6 --> s8
+```
 
 - Sets the parsed emu to `new URL(emulatorUrl)`.
 - Sets the origin to the parsed emu's origin.
-- Returns `{ origin, requestPath: explicitPath.startsWith("/") ? explicitPath : `/${explicitPath}` }` if the explicit path exists.
+- Returns an object containing `origin` and `explicitPath` if the explicit path exists.
 - Returns `{ origin, requestPath: `${parsedEmu.pathname}${parsedEmu.search}` }` if `parsedEmu.pathname` and the parsed emu's pathname is not "/".
 - Tries the following:
   - Sets the parsed capture to `new URL(captureUrl)`.
@@ -162,7 +308,7 @@ Returns input .toLowerCase() .replace(/[^a-z0-9]+/g, "-") .replace(/^-+|-+$/g, "
 
 ### `envNameForService(service)`
 
-*Takes `service` (`string`); returns `string`.*
+*Takes `service` (text); returns text.*
 
 Returns ``${service.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_BASE_URL``.
 
@@ -170,15 +316,37 @@ Returns ``${service.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_BASE_URL``.
 
 ### `collectCaptureFiles(dirPath)`
 
-*Takes `dirPath` (`string`); returns `string[]`.*
+*Takes `dirPath` (text); returns list of text.*
 
-Sets the out to an empty list, sets the walk to `(dir: string): void => { for (const entry of fs.readdirSync(dir, { withFileTypes: t…`, calls `walk(dirPath)`, and delegates to `out.sort()`.
+```mermaid
+flowchart TD
+    s1(["collectCaptureFiles"])
+    s2["Set out"]
+    s1 --> s2
+    s3["Set walk(dir)"]
+    s2 --> s3
+    s4["walk(dirPath)"]
+    s3 --> s4
+    s5["Sorts out"]
+    s4 --> s5
+```
+
+- Sets the out to an empty list.
+- Helper **`walk(dir)`:**
+  - Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
+    - Builds a temporary path alongside the destination.
+    - When `entry.isDirectory()`:
+      - Calls `walk(full)`.
+    - Otherwise:
+      - If `entry.isFile()` and its name ends with ".json", appends the full to the out.
+- Calls `walk(dirPath)`.
+- Sorts `out`.
 
 *Source: [cli.ts:253–264](../../../../../packages/vibestack/src/emulate/cli.ts#L253-L264)*
 
 ### `loadAndValidateCapture(filePath, displayLabel)`
 
-*Takes `filePath` (`string`) and `displayLabel` (`string`); returns `CapturedExchange`.*
+*Takes `filePath` (text) and `displayLabel` (text); returns `CapturedExchange`.*
 
 - Sets the raw to nothing (`undefined`).
 - Tries to updates the raw to `JSON.parse(fs.readFileSync(filePath, "utf8")) as unknown`; if that fails, throws an error.
@@ -188,7 +356,7 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
 
 ### `runVerifySubcommand(parsed, resolvedRoot, manifestPath, json, out, fetchImpl?)`
 
-*Takes `parsed` (`ParsedFlags`), `resolvedRoot` (`string`), `manifestPath` (`string`), `json` (`boolean`), `out` (`(line: string) => void`), and optional `fetchImpl` (`typeof fetch`); asynchronously returns `Promise<number>`.*
+*Takes `parsed` (`ParsedFlags`), `resolvedRoot` (text), `manifestPath` (text), `json` (yes/no flag), `out` (function returning nothing), and optional `fetchImpl` (same type as `fetch`); asynchronously returns number.*
 
 - Calls `getFlag(parsed, "service")`.
 - Calls `getFlag(parsed, "capture")`.
@@ -196,7 +364,7 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
 - Throws an error ("verify requires --service <name>") if the service is missing.
 - Throws an error ("verify requires --capture <file|dir>") if the capture flag is missing.
 - Throws an error ("verify requires --emulator-url <url>") if the emulator URL is missing.
-- Calls `path.resolve(resolvedRoot, captureFlag)`.
+- Resolves path from `resolvedRoot` / `captureFlag`.
 - Calls `fs.statSync(captureAbs, { throwIfNoEntry: false })`.
 - Throws an error (`Capture path not found: ${captureFlag}`) if the capture stat is missing.
 - Calls `captureStat.isDirectory()`.
@@ -215,23 +383,25 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
   - Calls `resolveEmulatorTarget( emulatorUrl, explicitPath, realCapture.request.url, )`.
   - Calls `(explicitMethod ?? realCapture.request.method ?? "GET").toUpperCase()`.
   - Awaits `verifyEmulatorParity({ realCapture, emulatorOrigin: origin, path: requestPath, method, …`.
-  - Appends `{ file: displayLabel, method, requestPath, parity }` to the runs.
-- Calls `runs.every((r) => r.parity.ok)`.
+  - Appends an object containing `file`, `method`, and `parity` to the runs.
+- Checks whether every item in the runs satisfies `r.parity.ok`.
 - Sets the latest verified at to `runs[runs.length - 1]!.parity.verifiedAt`.
 - Sets the stamped entry to nothing (`undefined`).
 - Sets the manifest warning to nothing (`undefined`).
 - When the all ok exists:
   - Calls `loadManifest(resolvedRoot, manifestPath)`.
   - Finds the entry in the manifest's entries whose service matches the service.
-  - Sets the files to `existing?.files ?? []`.
+  - Sets the files to `existing?.files` (falling back to an empty list).
   - When the files is empty:
     - Updates the manifest warning to ``not stamped verified in ${manifestPath}: emulator entry "$…`.
   - Otherwise:
     - Calls `computeContractHash(resolvedRoot, files)`.
-    - Calls `runs.map((r) => `${r.method} ${r.requestPath.split("?")[0]}`)`.
-    - Calls `[...new Set([...(existing?.verifiedEndpoints ?? []), ...newEndpoints])].sort()`.
-    - Calls `path .relative(resolvedRoot, isDir ? captureAbs : path.dirname(captureAbs)) .split(path…`.
-    - Updates the stamped entry to `{ service, kind: existing?.kind ?? "http", provider: existi…`.
+    - Transforms each item of the runs.
+    - Sorts `[...new Set([...(existing?.verifiedEndpoints ?? []), ...newEndpoints])]`.
+    - Joins `path
+        .relative(resolvedRoot, isDir ? captureAbs : path.dirname(captureAbs))
+        .split(path.sep)` with "/".
+    - Updates the stamped entry to an object containing `service` and `provider`.
     - Calls `saveManifest(resolvedRoot, upsertManifestEntry(manifest, stampedEntry), manifestPath)`.
 - When the is directory is missing:
   - Sets the single to the first item in the runs.
@@ -253,7 +423,7 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
 - When the JSON exists:
   - Calls `out( JSON.stringify( { ok: allOk, service, captureDir: path.relative(resolvedRoot, capt…`.
 - Otherwise:
-  - Walks through each r in the runs:
+  - Walks through each `r` in the runs:
     - When `r.parity.ok`:
       - Calls `out(`✓ Verified ${service} (${r.method} ${r.requestPath}) against ${r.file}`)`.
     - Otherwise:
@@ -271,18 +441,24 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
 
 ### `runEmulateCommand(args, root, io?)`
 
-*Takes `args` (`readonly string[]`), `root` (`string`), and optional `io` (`EmulateCliIo`); asynchronously returns `Promise<number>`.*
+*Takes `args` (list of text), `root` (text), and optional `io` (`EmulateCliIo`); asynchronously returns number.*
 
-- Sets the write out to `io?.stdout ?? ((text: string) => { process.stdout.write(text); })`.
-- Sets the write error to `io?.stderr ?? ((text: string) => { process.stderr.write(text); })`.
-- Sets the out to `(line: string): void => { writeOut(`${line}\n`); }`.
-- Sets the error to `(line: string): void => { writeErr(`${line}\n`); }`.
-- Calls `path.resolve(root)`.
+- Sets the write out to `io?.stdout` (falling back to `((text: string) => { process.stdout.write(text); })`).
+- Sets the write error to `io?.stderr` (falling back to `((text: string) => { process.stderr.write(text); })`).
+- Helper **`out(line)`** — Calls `writeOut(`${line}\n`)`.
+- Helper **`err(line)`** — Calls `writeErr(`${line}\n`)`.
+- Resolves path from `root`.
 - Sets `[subcommand, ...rest]` to the arguments.
 - When the subcommand is missing or the subcommand is "--help" or the subcommand is "-h" or the subcommand is "help":
   - Calls `out(EMULATE_USAGE)`.
   - Returns 0.
-- Sets the fail to `(error: unknown, json: boolean, exitCode = 1): number => { const message = redactSt…`.
+- Helper **`fail(error, json, exitCode)`:**
+  - Calls `redactStringSecrets(error instanceof Error ? error.message : String(error))`.
+  - When the JSON exists:
+    - Calls `out(JSON.stringify({ ok: false, error: message }))`.
+  - Otherwise:
+    - Calls `err(message)`.
+  - Returns the exit code.
 - Calls `rest.includes("--json")`.
 - Sets the parsed to nothing (`undefined`).
 - Tries to updates the parsed to `parseFlags(rest)`; if that fails, delegates to `fail(error, wantsJson, error instanceof CliUsageError ? 2 : 1)`.
@@ -290,7 +466,7 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
   - Calls `out(EMULATE_USAGE)`.
   - Returns 0.
 - Calls `parsed.booleans.has("json")`.
-- Sets the manifest path to `getFlag(parsed, "manifest") ?? DEFAULT_MANIFEST_PATH`.
+- Sets the manifest path to `getFlag(parsed, "manifest")` (falling back to the default manifest path (`DEFAULT_MANIFEST_PATH`)).
 - Tries the following:
   - When the subcommand is "audit":
     - Calls `auditExternalServices(resolvedRoot, { manifestPath })`.
@@ -347,11 +523,11 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
     - Calls `(getFlag(parsed, "method") ?? "GET").toUpperCase()`.
     - Calls `parseHeaderFlags(getAllFlags(parsed, "header"))`.
     - Calls `parseBodyFlag(getFlag(parsed, "body"))`.
-    - Sets the out direction to `getFlag(parsed, "out") ?? defaultCaptureFile(service, method, url)`.
-    - Calls `path.resolve(resolvedRoot, outRel)`.
+    - Sets the out direction to `getFlag(parsed, "out")` (falling back to `defaultCaptureFile(service, method, url)`).
+    - Resolves path from `resolvedRoot` / `outRel`.
     - Awaits `captureExchange({ method, url, headers, body, fetchImpl: io?.fetchImpl, })`.
     - Calls `saveCapture(outAbs, exchange)`.
-    - Sets the result to `{ ok: true, service, outFile: path.relative(resolvedRoot, outAbs).split(path.sep).j…`.
+    - Sets the result to an object containing `ok` and `service`.
     - When the JSON exists:
       - Calls `out(JSON.stringify(result, null, 2))`.
     - Otherwise:
@@ -360,12 +536,12 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
     - Returns 0.
   - If the subcommand is "verify", delegates to `runVerifySubcommand(parsed, resolvedRoot, manifestPath, json, out, io?.fetchImpl)`.
   - When the subcommand is "start" or the subcommand is "stop":
-    - Sets the service to `getFlag(parsed, "service") ?? parsed.positionals[0]`.
+    - Sets the service to `getFlag(parsed, "service")` (falling back to `parsed.positionals[0]`).
     - Calls `getFlag(parsed, "timeout")`.
     - Sets the timeout milliseconds to nothing (`undefined`).
     - When the timeout raw is present:
       - Calls `Number.parseInt(timeoutRaw, 10)`.
-      - Throws an error (`--timeout must be a positive integer (got ${timeoutRaw})`) if the parsed timeout is not a valid number or the parsed timeout is at most 0.
+      - Throws an error (`--timeout must be a positive integer (got ${timeoutRaw})`) if the parsed timeout is not finite or the parsed timeout is at most 0.
       - Updates the timeout milliseconds to the parsed timeout.
     - When the subcommand is "start":
       - Awaits `startEmulators(resolvedRoot, { service, manifestPath, timeoutMs, fetchImpl: io?.fetchIm…`.
@@ -394,7 +570,7 @@ Sets the out to an empty list, sets the walk to `(dir: string): void => { for (c
               - Calls `out(`- ${item.service} is not running`)`.
     - Returns 0.
   - When the subcommand is "ps":
-    - Sets the service to `getFlag(parsed, "service") ?? parsed.positionals[0]`.
+    - Sets the service to `getFlag(parsed, "service")` (falling back to `parsed.positionals[0]`).
     - Awaits `listEmulatorProcesses(resolvedRoot, { service, fetchImpl: io?.fetchImpl })`.
     - When the JSON exists:
       - Calls `out( JSON.stringify( { ok: true, total: status.running.length, running: status.running,…`.

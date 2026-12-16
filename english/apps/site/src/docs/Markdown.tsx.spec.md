@@ -2,6 +2,17 @@
 
 *Source: [apps/site/src/docs/Markdown.tsx](../../../../../apps/site/src/docs/Markdown.tsx) · TypeScript · rev `cb9913e35f29`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    MarkdownBlock["MarkdownBlock"]
+    Inlines["Inlines"]
+    CodeBlock["CodeBlock"]
+    MarkdownBlock --> Inlines
+    MarkdownBlock --> CodeBlock
+```
+
 ## Behavior
 
 ### `linkClass`
@@ -12,15 +23,15 @@ Calls `cn(focusRing, "rounded-sm text-primary underline underline-offset-4 decor
 
 ### `Inlines(inlines)`
 
-*Accepts props `inlines` (`readonly Inline[]`); returns `any[]`.*
+*Accepts props `inlines` (list of `Inline`); returns list of any value.*
 
-Delegates to `inlines.map((inline, index) => { switch (inline.kind) { case "text": return inline.text…`.
+Transforms each item of the inlines.
 
 *Source: [Markdown.tsx:8–69](../../../../../apps/site/src/docs/Markdown.tsx#L8-L69)*
 
 ### `alignClass(align)`
 
-*Takes `align` (`Align`); returns `"text-center" | "text-right" | "text-left"`.*
+*Takes `align` (`Align`); returns "text-center", "text-right", or "text-left".*
 
 Returns align === "center" ? "text-center" : align === "right" ? "text-right" : "text-left.
 
@@ -28,7 +39,7 @@ Returns align === "center" ? "text-center" : align === "right" ? "text-right" : 
 
 ### `CodeBlock(text)`
 
-*Accepts props `text` (`string`).*
+*Accepts props `text` (text).*
 
 Renders a layout.
 

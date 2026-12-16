@@ -38,7 +38,7 @@ Calls `defineLazyCommand({ name: "qa", summary: "Plan, run, record, or inspect c
 
 ### `commands`
 
-*Returns `readonly RegisteredCommand[]`.*
+*Returns list of `RegisteredCommand`.*
 
 Sets the commands to `[ statusCommand, deployCommand, deviceCommand, emulateCommand, qaCommand, ]`.
 

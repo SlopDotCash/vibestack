@@ -2,10 +2,14 @@
 
 *Source: [template/packages/ui/src/components/Card.tsx](../../../../../../template/packages/ui/src/components/Card.tsx) · TypeScript · rev `a9bbf1828afa`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`CardProps`** *(type)* — ComponentProps<"div"> & { /** Renders the single child element with the card's styles, for a card that is a link as a whole. */ asChild?: boolean; } · [Card.tsx:5–8](../../../../../../template/packages/ui/src/components/Card.tsx#L5-L8)
-- **`CardTitleProps`** *(type)* — ComponentProps<"h3"> · [Card.tsx:9](../../../../../../template/packages/ui/src/components/Card.tsx#L9)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CardProps`** | type | `ComponentProps<"div"> & { /** Renders the single child element with the card's styles, for a card that is a link as a whole. */ asChild?: boolean; }` | [Card.tsx:5–8](../../../../../../template/packages/ui/src/components/Card.tsx#L5-L8) |
+| **`CardTitleProps`** | type | `ComponentProps<"h3">` | [Card.tsx:9](../../../../../../template/packages/ui/src/components/Card.tsx#L9) |
 
 ## Behavior
 

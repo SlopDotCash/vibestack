@@ -2,10 +2,14 @@
 
 *Source: [examples/dashboard/alchemy.run.ts](../../../examples/dashboard/alchemy.run.ts) · TypeScript · rev `ecb18722acf9`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`SenderTokens`** *(type)* — Effect.Success<typeof SenderTokens> · [alchemy.run.ts:27](../../../examples/dashboard/alchemy.run.ts#L27)
-- **`DashboardWorkerEnv`** *(type)* — Workers.InferEnv<ReturnType<typeof DashboardWorker>> · [alchemy.run.ts:52](../../../examples/dashboard/alchemy.run.ts#L52)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`SenderTokens`** | type | `Effect.Success<typeof SenderTokens>` | [alchemy.run.ts:27](../../../examples/dashboard/alchemy.run.ts#L27) |
+| **`DashboardWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof DashboardWorker>>` | [alchemy.run.ts:52](../../../examples/dashboard/alchemy.run.ts#L52) |
 
 ## Behavior
 
@@ -27,9 +31,9 @@ Delegates to `Workers.Worker("DashboardWorker", { main: "./deploy/worker.ts", wo
 
 ### `requestJson(url, options?)`
 
-*Takes `url` (`string`) and optional `options` (`{ readonly method?: "GET" | "POST" | "DELETE"; readonly tok…`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
+*Takes `url` (text) and optional `options` (`{ readonly method?: "GET" | "POST" | "DELETE"; readonly tok…`); returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-- Sets the method to whether `options?.method ?? (options?.body` is not `undefined ? "POST" : "GET")`.
+- Sets the method to `options?.method` (falling back to whether the options' body is not `undefined ? "POST" : "GET"`).
 - Sets the headers to an empty object when the options' token is undefined, otherwise `{ authorization: `Bearer ${Redacted.value(optio…`.
 - Sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`.
 - Runs `response.json`.

@@ -2,6 +2,18 @@
 
 *Source: [template/apps/app/test/bombadil.ts](../../../../../template/apps/app/test/bombadil.ts) · TypeScript · rev `bd4b6ffa3c64`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    greetingsAreNeverLost["greetingsAreNeverLost"]
+    greetings["greetings"]
+    emptyNameCannotBeGreeted["emptyNameCannotBeGreeted"]
+    emptyNameRefused["emptyNameRefused"]
+    greetingsAreNeverLost --> greetings
+    emptyNameCannotBeGreeted --> emptyNameRefused
+```
+
 ## Behavior
 
 ### `greetings`

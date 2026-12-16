@@ -6,7 +6,7 @@
 
 ### `here`
 
-Calls `path.dirname(fileURLToPath(import.meta.url))`.
+Gets the parent directory of `fileURLToPath(import.meta.url)`.
 
 *Source: [everything-dev-fixture.mjs:10](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L10)*
 
@@ -16,27 +16,32 @@ Reads `delete process.env[BOS_ENV]`.
 
 *Source: [everything-dev-fixture.mjs:24](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L24)*
 
-### `(TryStatement)()`
+### `(module top-level)`
 
-Reads `try { for (const rel of RECORDED) { const file = path.join(shell, rel); if (!fs.existsSync(file)) t…`.
+- Runs with guaranteed cleanup:
+  - Walks through each direction in the recorded (`RECORDED`):
+    - Builds a temporary path alongside the destination.
+    - Throws an error (`${shell} has no ${rel}`) if `!fs.existsSync(file)`.
+    - Updates `files[rel] = fs.readFileSync(file, "utf8")`.
+  Always afterwards: calls `stage?.dispose()`.
 
 *Source: [everything-dev-fixture.mjs:28–36](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L28-L36)*
 
 ### `out`
 
-Calls `path.join(here, "../test/fixtures/everything-dev-shell.json")`.
+Builds a temporary path alongside the destination.
 
 *Source: [everything-dev-fixture.mjs:37](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L37)*
 
 ### `(module top-level)`
 
-Calls `fs.mkdirSync(path.dirname(out), { recursive: true })`.
+Creates directory `path.dirname(out)`.
 
 *Source: [everything-dev-fixture.mjs:38](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L38)*
 
 ### `(module top-level)`
 
-Calls `fs.writeFileSync(out, `${JSON.stringify({ args: bosInitArgs("my-counter"), files }, nul…`.
+Writes file `out`.
 
 *Source: [everything-dev-fixture.mjs:39](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L39)*
 

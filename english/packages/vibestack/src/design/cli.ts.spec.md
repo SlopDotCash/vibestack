@@ -6,9 +6,9 @@
 
 ### `read(file)`
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
-Delegates to `readFileSync(file, "utf8")`.
+Reads file `file`.
 
 *Source: [cli.ts:8](../../../../../packages/vibestack/src/design/cli.ts#L8)*
 
@@ -24,8 +24,28 @@ Finds the entry in the rest where the word does not start with "--".
 
 *Source: [cli.ts:11](../../../../../packages/vibestack/src/design/cli.ts#L11)*
 
-### `(TryStatement)()`
+### `(module top-level)`
 
-Reads `try { if (command === "build") buildTokenProject(directory) else if (command === "check") { const i…`.
+- Tries the following:
+  - When the command is "build":
+    - Calls `buildTokenProject(directory)`.
+  - Otherwise:
+    - When the command is "check":
+      - Calls `checkTokenProject(directory)`.
+      - Throws an error if `issues.length`.
+    - Otherwise:
+      - When the command is "apply" and the file exists:
+        - Calls `applyChanges(loadTokens(directory), JSON.parse(read(file)))`.
+        - Calls `console.log(diff)`.
+        - When `rest.includes("--write")`:
+          - Calls `writeWhole("tokens.json", `${JSON.stringify(tokens, null, 2)}\n`)`.
+          - Calls `buildTokenProject(directory, tokens)`.
+        - Otherwise:
+          - Calls `console.log("Not written. Pass --write to apply.")`.
+      - Otherwise:
+        - Throws an error ("usage: cli.ts build | check | apply <changes.json> [--write]").
+  If `error (error)` occurs:
+    - Calls `console.error(error instanceof Error ? error.message : error)`.
+    - Updates `process.exitCode = 1`.
 
 *Source: [cli.ts:12–28](../../../../../packages/vibestack/src/design/cli.ts#L12-L28)*

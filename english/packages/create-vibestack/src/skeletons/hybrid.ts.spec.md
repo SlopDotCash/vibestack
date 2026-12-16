@@ -6,13 +6,13 @@
 
 ### `scaffoldHybrid(plan, backend)`
 
-*Takes `plan` (`ScaffoldPlan`) and `backend` (`"rust" | "python"`).*
+*Takes `plan` (`ScaffoldPlan`) and `backend` ("rust" or "python").*
 
 - Calls `toIdent(plan.projectName)`.
 - Sets the API package to ``${apiIdent}_api``.
 - Sets the API owner to whether the backend is `"rust" ? { dir: "apps/api", lang: "rust" as const, targets: ["rust" as …`.
 - Sets the backend ignore to "target/\n" when the backend is "rust", otherwise the python gitignore (`PYTHON_GITIGNORE`).
-- Sets the files to `{ ".gitignore": `${DEFAULT_GITIGNORE}${backendIgnore}`, ".nvmrc": "26.13.0\n", ".gi…`.
+- Sets the files to an object containing `DEFAULT_GITIGNORE` and `backendIgnore`.
 - When the backend is "rust":
   - Sets the gen crate name to "apps_api_gen".
   - Updates `files["rust-toolchain.toml"] = RUST_TOOLCHAIN_TOML`.

@@ -2,11 +2,15 @@
 
 *Source: [template/packages/ui/src/components/Dialog.tsx](../../../../../../template/packages/ui/src/components/Dialog.tsx) · TypeScript · rev `0bc8002e1a5f`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`DialogProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Root> · [Dialog.tsx:5](../../../../../../template/packages/ui/src/components/Dialog.tsx#L5)
-- **`DialogContentProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Content> & { /** The accessible name of the close button. */ closeLabel?: string; } · [Dialog.tsx:6–9](../../../../../../template/packages/ui/src/components/Dialog.tsx#L6-L9)
-- **`DialogTitleProps`** *(type)* — ComponentProps<typeof DialogPrimitive.Title> · [Dialog.tsx:10](../../../../../../template/packages/ui/src/components/Dialog.tsx#L10)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`DialogProps`** | type | `ComponentProps<typeof DialogPrimitive.Root>` | [Dialog.tsx:5](../../../../../../template/packages/ui/src/components/Dialog.tsx#L5) |
+| **`DialogContentProps`** | type | `ComponentProps<typeof DialogPrimitive.Content> & { /** The accessible name of the close button. */ closeLabel?: string; }` | [Dialog.tsx:6–9](../../../../../../template/packages/ui/src/components/Dialog.tsx#L6-L9) |
+| **`DialogTitleProps`** | type | `ComponentProps<typeof DialogPrimitive.Title>` | [Dialog.tsx:10](../../../../../../template/packages/ui/src/components/Dialog.tsx#L10) |
 
 ## Behavior
 

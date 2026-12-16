@@ -2,9 +2,13 @@
 
 *Source: [template/packages/ui/src/components/Spinner.tsx](../../../../../../template/packages/ui/src/components/Spinner.tsx) · TypeScript · rev `4a0460bffe03`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`SpinnerProps`** *(type)* — Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive technology. */ label?: string; } · [Spinner.tsx:10–14](../../../../../../template/packages/ui/src/components/Spinner.tsx#L10-L14)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`SpinnerProps`** | type | `Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive technology. */ label?: string; }` | [Spinner.tsx:10–14](../../../../../../template/packages/ui/src/components/Spinner.tsx#L10-L14) |
 
 ## Behavior
 

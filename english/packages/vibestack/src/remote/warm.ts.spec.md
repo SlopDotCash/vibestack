@@ -2,42 +2,113 @@
 
 *Source: [packages/vibestack/src/remote/warm.ts](../../../../../packages/vibestack/src/remote/warm.ts) · TypeScript · rev `df52dd8ebdde`*
 
-## Types & Contracts
+## Overview
 
-- **`WarmReport`** *(interface)* — What the pool did for one run; kept in its RunRecord. (readonly `seeded: number`, readonly `harvested: number`, readonly `pulled: number`, readonly `pulledBytes: number`, readonly `pushed: number`, readonly `pushedBytes: number`, readonly `rejected: number`, readonly `store: "linked" | "copied"`) · [warm.ts:28–37](../../../../../packages/vibestack/src/remote/warm.ts#L28-L37)
-- **`ShareTotals`** *(type)* — What the exchanges of one run did, summed, with the first trouble any of them had. (Omit<Exchanged, "ledger">) · [warm.ts:213](../../../../../packages/vibestack/src/remote/warm.ts#L213)
-- **`WarmWant`** *(interface)* — readonly `depot: Depot`, readonly `repoKey: string`, readonly `worktree: string`, readonly `node: string`, readonly `packs: PackRemote | null`, readonly `seeded: number`, readonly `initial?: ShareTotals`, readonly `say: (text: string) => void` · [warm.ts:220–232](../../../../../packages/vibestack/src/remote/warm.ts#L220-L232)
-- **`Warming`** *(interface)* — readonly `report: Promise<WarmReport>`, readonly `shared: Promise<void>` · [warm.ts:234–239](../../../../../packages/vibestack/src/remote/warm.ts#L234-L239)
+```mermaid
+flowchart LR
+    place["place"]
+    giveTimes["giveTimes"]
+    seedPool["seedPool"]
+    namesIn["namesIn"]
+    readLedger["readLedger"]
+    parseLedger["parseLedger"]
+    updateLedger["updateLedger"]
+    writtenFormat["writtenFormat"]
+    statOf["statOf"]
+    recentPool["recentPool"]
+    entriesIn["entriesIn"]
+    harvest["harvest"]
+    pullPool["pullPool"]
+    swapPacks["swapPacks"]
+    around["around"]
+    WarmReport["WarmReport"]
+    place --> giveTimes
+    seedPool --> namesIn
+    readLedger --> parseLedger
+    updateLedger --> readLedger
+    writtenFormat --> statOf
+    recentPool --> entriesIn
+    harvest --> entriesIn
+    harvest --> namesIn
+    harvest --> statOf
+    harvest --> giveTimes
+    harvest --> updateLedger
+    pullPool --> swapPacks
+    around --> WarmReport
+```
+
+## Data Shapes & Contracts
+
+### `WarmReport` *(Data Shape)* · [warm.ts:28–37](../../../../../packages/vibestack/src/remote/warm.ts#L28-L37)
+
+What the pool did for one run; kept in its RunRecord.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **seeded** | number | required, read-only |
+| **harvested** | number | required, read-only |
+| **pulled** | number | required, read-only |
+| **pulledBytes** | number | required, read-only |
+| **pushed** | number | required, read-only |
+| **pushedBytes** | number | required, read-only |
+| **rejected** | number | required, read-only |
+| **store** | "linked" or "copied" | required, read-only |
+
+### `WarmWant` *(Data Shape)* · [warm.ts:220–232](../../../../../packages/vibestack/src/remote/warm.ts#L220-L232)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **depot** | `Depot` | required, read-only |
+| **repoKey** | text | required, read-only |
+| **worktree** | text | required, read-only |
+| **node** | text | required, read-only |
+| **packs** | `PackRemote` or none | required, read-only |
+| **seeded** | number | required, read-only |
+| **initial** | `ShareTotals` | optional, read-only |
+| **say** | function returning nothing | required, read-only |
+
+### `Warming` *(Data Shape)* · [warm.ts:234–239](../../../../../packages/vibestack/src/remote/warm.ts#L234-L239)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **report** | async `WarmReport` | required, read-only |
+| **shared** | async completion | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ShareTotals`** | type | What the exchanges of one run did, summed, with the first trouble any of them had. (`Omit<Exchanged, "ledger">`) | [warm.ts:213](../../../../../packages/vibestack/src/remote/warm.ts#L213) |
 
 ## Behavior
 
 ### `entriesIn(dir)`
 
-*Takes `dir` (`string`).*
+*Takes `dir` (text).*
 
-- Tries to delegates to `fs.readdirSync(dir).filter((name) => ENTRY_FILE.test(name))`; if that fails, returns an empty list.
+- Tries to filters `fs.readdirSync(dir)` to items where `ENTRY_FILE.test(name)`; if that fails, returns an empty list.
 
 *Source: [warm.ts:39](../../../../../packages/vibestack/src/remote/warm.ts#L39)*
 
 ### `namesIn(dir)`
 
-*Takes `dir` (`string`); returns `Set<unknown>`.*
+*Takes `dir` (text); returns set of any value.*
 
-- Tries to returns `new Set(fs.readdirSync(dir))`; if that fails, returns whether `new Set<string>()`.
+- Tries to returns `new Set(fs.readdirSync(dir))`; if that fails, returns `new Set<string>()`.
 
 *Source: [warm.ts:40](../../../../../packages/vibestack/src/remote/warm.ts#L40)*
 
 ### `statOf(file)`
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
-Returns `fs.statSync(file, { throwIfNoEntry: false }) ?? null`.
+Returns `fs.statSync(file, { throwIfNoEntry: false })` (falling back to nothing (`null`)).
 
 *Source: [warm.ts:41](../../../../../packages/vibestack/src/remote/warm.ts#L41)*
 
 ### `giveTimes(file, of)`
 
-*Takes `file` (`string`) and `of` (`fs.Stats`).*
+*Takes `file` (text) and `of` (`fs.Stats`).*
 
 - Tries to call `fs.utimesSync(file, of.atimeMs / 1000, of.mtimeMs / 1000)`; if that fails, handles it with ``.
 
@@ -47,9 +118,20 @@ Returns `fs.statSync(file, { throwIfNoEntry: false }) ?? null`.
 
 Puts `from` at `to` whole, never in part: a hard link, or a copy with the same times where the depot is on another device, made under another name and renamed when it copies or replaces. False when it could not, or when `to` was there and `how.replace` is off.
 
-*Takes `from` (`string`), `to` (`string`), and `how` (`{ readonly store: Depot["store"]; readonly replace: boolean…`); returns `boolean`.*
+*Takes `from` (text), `to` (text), and `how` (`{ readonly store: Depot["store"]; readonly replace: boolean…`); returns yes/no flag.*
 
-- Sets the cross device to (error: unknown) => (error as NodeJS.ErrnoException).code === "EXDEV.
+```mermaid
+flowchart TD
+    s1(["place"])
+    s2["Set crossDevice(error)"]
+    s1 --> s2
+    s3["Set staged"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+```
+
+- Helper **`crossDevice(error)`** — Returns (error as NodeJS.ErrnoException).code === "EXDEV.
 - Sets the staged to ``${to}.${process.pid}.${randomBytes(4).toString("hex")}.part``.
 - Tries the following:
   - Sets the copy to how.store === "copied.
@@ -84,17 +166,28 @@ Puts `from` at `to` whole, never in part: a hard link, or a copy with the same t
 
 Places each pool entry a worktree's spec cache directories lack, creating a `.spec-cache` a new worktree has not made yet wherever the directory that holds it exists: a package this branch lacks gets none. Returns how many it placed.
 
-*Takes `pool` (`string`), `worktree` (`string`), and `store` (`Depot["store"]`); returns `number`.*
+*Takes `pool` (text), `worktree` (text), and `store` (`Depot["store"]`); returns number.*
+
+```mermaid
+flowchart TD
+    s1(["seedPool"])
+    s2["Set seeded"]
+    s1 --> s2
+    s3["For each slug in namesIn(pool)"]
+    s2 --> s3
+    s4(["Return seeded"])
+    s3 --> s4
+```
 
 - Sets the seeded to 0.
 - Walks through each slug in `namesIn(pool)`:
   - Calls `dirOfSlug(slug)`.
   - Sets the names to `entriesIn(path.join(pool, slug))` when the directory exists, otherwise an empty list.
   - When the directory exists or the names is empty:
-    - Calls `dir.split("/")`.
+    - Splits `dir` on "/".
     - When `statOf(path.join(worktree, ...parts.slice(0, parts.indexOf(SPEC_CACHE))))?.isDirectory()`:
-      - Calls `path.join(worktree, dir)`.
-      - Tries to call `fs.mkdirSync(to, { recursive: true })`; if that fails, skips to the next iteration.
+      - Builds a temporary path alongside the destination.
+      - Tries to creates directory `to`; if that fails, skips to the next iteration.
       - Calls `namesIn(to)`.
       - Walks through each name in the names:
         - If the have does not contain the name and `place(path.join(pool, slug, name), path.join(to, name), { store, replace: false })`, increments the seeded.
@@ -106,9 +199,20 @@ Places each pool entry a worktree's spec cache directories lack, creating a `.sp
 
 The worktree's spec cache directories, worktree-relative: every `.spec-cache` down to SPEC_DEPTH, and its subdirectories, outside node_modules and hidden directories: `.cache/selftest/.spec-cache` is a test's scratch.
 
-*Takes `worktree` (`string`); returns `string[]`.*
+*Takes `worktree` (text); returns list of text.*
 
-- Sets the found to whether `new Set<string>()`.
+```mermaid
+flowchart TD
+    s1(["specDirs"])
+    s2["Set found"]
+    s1 --> s2
+    s3["For each dir in dirsUnder(worktree, SPEC_DEPT…"]
+    s2 --> s3
+    s4(["Return [...found]"])
+    s3 --> s4
+```
+
+- Sets the found to `new Set<string>()`.
 - Walks through each directory in `dirsUnder(worktree, SPEC_DEPTH, specPathPart)`:
   - When `path.basename(dir)` is the spec cache (`SPEC_CACHE`):
     - Walks through each sub in `dirsUnder(path.join(worktree, dir), SPEC_SUBDIR_DEPTH, spec…`:
@@ -119,17 +223,17 @@ The worktree's spec cache directories, worktree-relative: every `.spec-cache` do
 
 ### `isFormat(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Delegates to `ENTRY_FORMATS.some((format) => format === value)`.
+Checks whether any item in the entry formats (`ENTRY_FORMATS`) satisfies the format is the value.
 
 *Source: [warm.ts:112](../../../../../packages/vibestack/src/remote/warm.ts#L112)*
 
 ### `isObject(value)`
 
-*Takes `value`; returns `boolean`.*
+*Takes `value`; returns yes/no flag.*
 
-Returns whether the value is an object and the value is set and `!Array.isArray(value)`.
+Returns whether the value is an object and the value is set and the value is not an array.
 
 *Source: [warm.ts:113](../../../../../packages/vibestack/src/remote/warm.ts#L113)*
 
@@ -137,18 +241,45 @@ Returns whether the value is an object and the value is set and `!Array.isArray(
 
 *Takes `value`; returns `Ledger`.*
 
-- Returns the empty ledger if `!isObject(value)`.
+```mermaid
+flowchart TD
+    s1(["parseLedger"])
+    s2{"the value is not an object?"}
+    s1 --> s2
+    s3["Return emptyLedger"]
+    s2 -- "Yes" --> s3
+    s4["Set { box, imported, published, fresh, read…"]
+    s2 --> s4
+    s5["Set isPublished(ref)"]
+    s4 --> s5
+    s6{"the box is not a string or the imported is …?"}
+    s5 --> s6
+    s7["Return emptyLedger"]
+    s6 -- "Yes" --> s7
+    s8{"the published is not an array or !published…?"}
+    s6 --> s8
+    s9["Return emptyLedger"]
+    s8 -- "Yes" --> s9
+    s10{"the reads is not an object or !Object.value…?"}
+    s8 --> s10
+    s11["Return emptyLedger"]
+    s10 -- "Yes" --> s11
+    s12(["Return { box, imported: imported as Record…"])
+    s10 --> s12
+```
+
+- Returns the empty ledger if the value is not an object.
 - Sets `{ box, imported, published, fresh, read…` to the value.
-- Sets the is published to `(ref: unknown) => isObject(ref) && typeof ref.sha256 === "string" && typeof ref.byt…`.
-- Returns the empty ledger if the box is not a string or `!isObject(imported)` or `!Object.values(imported).every((at) => typeof at === "string")`.
-- Returns the empty ledger if `!Array.isArray(published)` or `!published.every(isPublished)` or `!Array.isArray(fresh)` or `!fresh.every((item) => typeof item === "string")`.
-- Returns the empty ledger when `!isObject(reads)` or `!Object.values(reads).every(isFormat)`, otherwise returns whether `{ box, imported: imported as Record<string, string>, published: published as Published[],…`.
+- Helper **`isPublished(ref)`** — Returns whether the reference is an object and the reference's sha256 is a string and the reference's bytes is a number and `typeo…`.
+- Returns the empty ledger if the box is not a string or the imported is not an object or `!Object.values(imported).every((at) => typeof at === "string")`.
+- Returns the empty ledger if the published is not an array or `!published.every(isPublished)` or the fresh is not an array or `!fresh.every((item) => typeof item === "string")`.
+- Returns the empty ledger when the reads is not an object or `!Object.values(reads).every(isFormat)`, otherwise returns an object containing `box` and `published`.
 
 *Source: [warm.ts:115–124](../../../../../packages/vibestack/src/remote/warm.ts#L115-L124)*
 
 ### `readLedger(file)`
 
-*Takes `file` (`string`); returns `Ledger`.*
+*Takes `file` (text); returns `Ledger`.*
 
 - Tries to delegates to `parseLedger(JSON.parse(fs.readFileSync(file, "utf8")))`; if that fails, returns the empty ledger.
 
@@ -158,7 +289,7 @@ Returns whether the value is an object and the value is set and `!Array.isArray(
 
 Rewrites the ledger under its lock, unless `change` hands back the ledger it was given: every worktree of the box harvests into it.
 
-*Takes `file` (`string`) and `change` (`(ledger: Ledger) => Ledger`).*
+*Takes `file` (text) and `change` (function returning `Ledger`).*
 
 Delegates to `withLock(`${file}.lock`, () => { const before = readLedger(file); const after = change(…`.
 
@@ -168,10 +299,21 @@ Delegates to `withLock(`${file}.lock`, () => { const before = readLedger(file); 
 
 The format of the newest of `names` in `dir` that is an entry at all: what the cache.ts serving that directory writes now.
 
-*Takes `dir` (`string`) and `names` (`readonly string[]`); returns `EntryFormat | null`.*
+*Takes `dir` (text) and `names` (list of text); returns `EntryFormat` or none.*
 
-- Calls `names.map((name) => ({ name, at: statOf(path.join(dir, name))?.mtimeMs ?? 0 })).sort((a…`.
-- For each `{ name }` in `newestFirst.slice(0, 3)`:
+```mermaid
+flowchart TD
+    s1(["writtenFormat"])
+    s2["Sorts names.map((name) = ({ name, at: statOf(…"]
+    s1 --> s2
+    s3["For each { name } in newestFirst.slice(0, 3)"]
+    s2 --> s3
+    s4(["Return null"])
+    s3 --> s4
+```
+
+- Sorts `names.map((name) => ({ name, at: statOf(path.join(dir, name))?.mtimeMs ?? 0 }))`.
+- Walks through each item in `newestFirst.slice(0, 3)`:
   - Tries the following:
     - Calls `entryFormat(name, fs.readFileSync(path.join(dir, name)))`.
     - Returns the format if the format exists.
@@ -184,7 +326,7 @@ The format of the newest of `names` in `dir` that is an entry at all: what the c
 
 The pool's entries used within SPEC_KEEP_MS, as "<slug>/<name>".
 
-*Takes `pool` (`string`) and `now` (`number`); returns `string[]`.*
+*Takes `pool` (text) and `now` (number); returns list of text.*
 
 - Sets the slugs to nothing (`undefined`).
 - Tries to updates the slugs to `fs.readdirSync(pool).filter((slug) => dirOfSlug(slug) !== n…`; if that fails, returns an empty list.
@@ -196,7 +338,24 @@ The pool's entries used within SPEC_KEEP_MS, as "<slug>/<name>".
 
 Places the worktree's entries the pool lacks, and those the worktree made again since (a newer file that is not the pool's own): the worktree's cache deletes a copy it cannot read and recomputes it. An entry unused for SPEC_KEEP_MS stays out. With `sharing`, the ledger learns the format each directory with such entries writes, and with "rw" the entries new to the pool, and replacements of another size, once each, as fresh: without a store to publish to nothing would ever take them off that list. A box with no ledger it can read (one upgraded from an older ledger, or sharing for the first time) lists the pool's recent entries too, once: harvests never find them new. Returns how many were new.
 
-*Takes `paths` (`DepotPaths`), `worktree` (`string`), `store` (`Depot["store"]`), `sharing` (`PackRemote["mode"] | null`), and optional `now` (`number`); asynchronously returns `Promise<number>`.*
+*Takes `paths` (`DepotPaths`), `worktree` (text), `store` (`Depot["store"]`), `sharing` (`PackRemote["mode"]` or none), and optional `now` (number); asynchronously returns number.*
+
+```mermaid
+flowchart TD
+    s1(["harvest"])
+    s2["Set fresh"]
+    s1 --> s2
+    s3["Set written"]
+    s2 --> s3
+    s4["For each dir in specDirs(worktree)"]
+    s3 --> s4
+    s5{"the sharing exists?"}
+    s4 --> s5
+    s6["updateLedger(paths.ledger, (ledger) = { con…"]
+    s5 -- "Yes" --> s6
+    s7(["Return fresh.length"])
+    s5 --> s7
+```
 
 - Sets the fresh to an empty list.
 - Sets the written to an empty object.
@@ -204,12 +363,12 @@ Places the worktree's entries the pool lacks, and those the worktree made again 
   - Calls `entriesIn(path.join(worktree, dir))`.
   - When the names is non-empty:
     - Calls `slugOf(dir)`.
-    - Calls `path.join(paths.pool, slug)`.
-    - Calls `fs.mkdirSync(to, { recursive: true })`.
+    - Builds a temporary path alongside the destination.
+    - Creates directory `to`.
     - Calls `namesIn(to)`.
     - Sets the made to an empty list.
     - Walks through each name in the names:
-      - Calls `path.join(worktree, dir, name)`.
+      - Builds a temporary path alongside the destination.
       - Calls `statOf(from)`.
       - Sets the held to `statOf(path.join(to, name))` when the mine exists and the have already contains the name, otherwise nothing (`null`).
       - When the mine exists or `(held ? Math.floor(mine.mtimeMs) <= Math.floor(held.mtimeMs) || (mine.dev === held.dev && mine.ino === held.ino) : now - mine.mtim…`:
@@ -235,11 +394,26 @@ Sets the known to `new Set(before.fresh)`, then returns `{ ...returned, fresh: [
 
 *Source: [warm.ts:207–210](../../../../../packages/vibestack/src/remote/warm.ts#L207-L210)*
 
+### `NOTHING_SHARED`
+
+| Key | Value |
+| :--- | :--- |
+| `pulled` | 0 |
+| `pulledBytes` | 0 |
+| `pushed` | 0 |
+| `pushedBytes` | 0 |
+| `rejected` | 0 |
+| `landed` | 0 |
+| `merged` | 0 |
+| `trouble` | null |
+
+*Source: [warm.ts:214](../../../../../packages/vibestack/src/remote/warm.ts#L214)*
+
 ### `plus(a, b)`
 
 *Takes `a` (`ShareTotals`) and `b` (`ShareTotals`); returns `ShareTotals`.*
 
-Returns `{ pulled: a.pulled + b.pulled, pulledBytes: a.pulledBytes + b.pulledBytes, pushed: a.push…`.
+Returns an object containing `pulled`, `pulledBytes`, and `pushed`.
 
 *Source: [warm.ts:215–218](../../../../../packages/vibestack/src/remote/warm.ts#L215-L218)*
 
@@ -247,7 +421,7 @@ Returns `{ pulled: a.pulled + b.pulled, pulledBytes: a.pulledBytes + b.pulledByt
 
 One exchange for a repository, done by `deadline` (epoch ms) whether it waits for another run's exchange or runs: null when that one held its turn past the deadline.
 
-*Takes `paths` (`DepotPaths`), `repoKey` (`string`), `node` (`string`), `packs` (`PackRemote`), and `deadline` (`number`); returns `Promise<ShareTotals | null>`.*
+*Takes `paths` (`DepotPaths`), `repoKey` (text), `node` (text), `packs` (`PackRemote`), and `deadline` (number); asynchronously returns `ShareTotals` or none.*
 
 Delegates to `withLockBy(`${paths.ledger}.exchange`, deadline, async () => { const before = readLedge…`.
 
@@ -257,7 +431,7 @@ Delegates to `withLockBy(`${paths.ledger}.exchange`, deadline, async () => { con
 
 One exchange before seeding, so a fresh box starts with other boxes' spec results: over within `ms` however long another run holds the exchange, and at once when `cancelled` resolves. Never throws: what went wrong is its `trouble`.
 
-*Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancelled` (`Promise<unknown>`), and optional `ms` (`number`); asynchronously returns `Promise<ShareTotals>`.*
+*Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancelled` (async any value), and optional `ms` (number); asynchronously returns `ShareTotals`.*
 
 Sets `{ packs }` to the want, returns the nothing shared (`NOTHING_SHARED`) if the packs is missing, calls `swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, packs, Date.no…`, and races `[swapped, cancelled.then(() => NOTHING_SHARED)]` and takes whichever finishes first.
 
@@ -267,19 +441,19 @@ Sets `{ packs }` to the want, returns the nothing shared (`NOTHING_SHARED`) if t
 
 Runs for as long as `child` does: every `everyMs`, and once after it exits whatever its exit code, harvests the worktree into the pool and, with a PackRemote, exchanges packs. Harvests never wait for an exchange; exchanges of one repository take turns across the box's runs, each over within `everyMs`, the last within LAST_SHARE_MS. The run gets one line for all of it once the command is over, with the first thing that went wrong, and none when nothing was seeded, harvested or exchanged.
 
-*Takes `want` (`WarmWant`), `child` (`{ readonly exited: Promise<unknown> }`), and optional `everyMs` (`number`); returns `Warming`.*
+*Takes `want` (`WarmWant`), `child` (`{ readonly exited: Promise<unknown> }`), and optional `everyMs` (number); returns `Warming`.*
 
 - Calls `depotPaths(want.depot, want.repoKey)`.
-- Sets the sharing to `want.packs?.mode ?? null`.
+- Sets the sharing to `want.packs?.mode` (falling back to nothing (`null`)).
 - Sets the harvested to 0.
-- Sets the shared to `want.initial ?? NOTHING_SHARED`.
+- Sets the shared to the want's initial (falling back to the nothing shared (`NOTHING_SHARED`)).
 - Sets the failure to nothing (`null`).
-- Sets the failed to `(error: unknown) => { failure ??= (error as Error).message; }`.
+- Helper **`failed(error)`** — Updates `failure ??= (error as Error).message`.
 - Calls `Promise.resolve()`.
 - Calls `Promise.resolve()`.
 - Sets the over to false.
-- Sets the gather to `() => (harvests = harvests.then(async () => { harvested += await harvest(paths, wan…`.
-- Sets the share to `(ms: number) => { const { packs } = want; if (!packs) return exchanges; return (exc…`.
+- Helper **`gather()`** — Returns `harvests = harvests.then(async () => { harvested += await harvest(paths, want.worktree, w…`.
+- Helper **`share(ms)`** — Sets `{ packs }` to the want, then returns the exchanges when the packs is missing, otherwise returns `exchanges = exchanges.then(async () => { shared = plus(shared, await swapPacks(paths, wan…`.
 - Calls `setInterval(() => { void gather().then(() => (over ? undefined : share(everyMs))); }, e…`.
 - Calls `child.exited.catch(() => undefined).then(() => { over = true; clearInterval(timer); ret…`.
 - Calls `gathered.then((): WarmReport => { const { pulled, pulledBytes, pushed, pushedBytes, rej…`.

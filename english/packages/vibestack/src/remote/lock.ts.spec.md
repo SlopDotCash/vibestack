@@ -2,11 +2,46 @@
 
 *Source: [packages/vibestack/src/remote/lock.ts](../../../../../packages/vibestack/src/remote/lock.ts) · TypeScript · rev `22f6f999b41a`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    appendJsonlRotated["appendJsonlRotated"]
+    withLock["withLock"]
+    withBreakerLock["withBreakerLock"]
+    sleep["sleep"]
+    acquire["acquire"]
+    unique["unique"]
+    staleness["staleness"]
+    touch["touch"]
+    removeUnchecked["removeUnchecked"]
+    holding["holding"]
+    refreshMsOf["refreshMsOf"]
+    readOwner["readOwner"]
+    withLockBy["withLockBy"]
+    appendJsonlRotated --> withLock
+    withBreakerLock --> sleep
+    acquire --> unique
+    acquire --> staleness
+    acquire --> touch
+    acquire --> sleep
+    acquire --> removeUnchecked
+    acquire --> withBreakerLock
+    holding --> refreshMsOf
+    holding --> touch
+    holding --> readOwner
+    holding --> removeUnchecked
+    holding --> withBreakerLock
+    withLock --> acquire
+    withLock --> holding
+    withLockBy --> acquire
+```
+
 ## Behavior
 
 ### `sleep(ms)`
 
-*Takes `ms` (`number`); returns `Promise<unknown>`.*
+*Takes `ms` (number); asynchronously returns any value.*
 
 Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
@@ -14,7 +49,7 @@ Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
 
 ### `unique(lock)`
 
-*Takes `lock` (`string`); returns `string`.*
+*Takes `lock` (text); returns text.*
 
 Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
@@ -22,12 +57,12 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 ### `writeAtomically(file, content, options?)`
 
-*Takes `file` (`string`), `content` (`string | Buffer`), and optional `options` (`{ mode?: number; dirMode?: number }`).*
+*Takes `file` (text), `content` (text or `Buffer`), and optional `options` (`{ mode?: number; dirMode?: number }`).*
 
-- Calls `fs.mkdirSync(path.dirname(file), { recursive: true, ...(options.dirMode !== undefined ?…`.
+- Creates directory `path.dirname(file)`.
 - Sets the scratch to ``${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp``.
 - Tries the following:
-  - Calls `fs.writeFileSync(scratch, content, options.mode !== undefined ? { mode: options.mode } …`.
+  - Writes file `scratch`.
   - If the options' mode is present, calls `fs.chmodSync(scratch, options.mode)`.
   - Calls `fs.renameSync(scratch, file)`.
   If `error (error)` occurs:
@@ -38,9 +73,9 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 ### `appendJsonlRotated(file, entry, lockPath, maxBytes?, keepLines?)`
 
-*Takes `file` (`string`), `entry`, `lockPath` (`string`), optional `maxBytes` (`number`), and optional `keepLines` (`number`).*
+*Takes `file` (text), `entry`, `lockPath` (text), optional `maxBytes` (number), and optional `keepLines` (number).*
 
-- Calls `fs.mkdirSync(path.dirname(file), { recursive: true })`.
+- Creates directory `path.dirname(file)`.
 - Calls `fs.appendFileSync(file, JSON.stringify(entry) + "\n")`.
 - Tries the following:
   - Returns if `fs.statSync(file).size` is at most the maximum bytes.
@@ -51,9 +86,9 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 ### `read(file)`
 
-*Takes `file` (`string`).*
+*Takes `file` (text).*
 
-- Tries to delegates to `fs.readFileSync(file, "utf8").trim()`; if that fails, returns nothing (`null`).
+- Tries to trims whitespace from `fs.readFileSync(file, "utf8")`; if that fails, returns nothing (`null`).
 
 *Source: [lock.ts:47](../../../../../packages/vibestack/src/remote/lock.ts#L47)*
 
@@ -61,7 +96,7 @@ Returns ``${lock}.${process.pid}.${randomBytes(4).toString("hex")}``.
 
 Marks a lock as held now: a waiter takes its lock with the time it last waited, not the time it began to.
 
-*Takes `dir` (`string`).*
+*Takes `dir` (text).*
 
 - Sets the at to `new Date()`.
 - Tries to call `fs.utimesSync(dir, at, at)`; if that fails, handles it with ``.
@@ -70,9 +105,9 @@ Marks a lock as held now: a waiter takes its lock with the time it last waited, 
 
 ### `holderAlive(pid)`
 
-*Takes `pid` (`number`); returns `boolean`.*
+*Takes `pid` (number); returns yes/no flag.*
 
-- Returns false if `!Number.isSafeInteger(pid)` or the pid is at most 0.
+- Returns false if the pid is not safe integer or the pid is at most 0.
 - Tries the following:
   - Calls `process.kill(pid, 0)`.
   - Returns true.
@@ -83,7 +118,7 @@ Marks a lock as held now: a waiter takes its lock with the time it last waited, 
 
 ### `isContentionError(error)`
 
-*Takes `error`; returns `boolean`.*
+*Takes `error`; returns yes/no flag.*
 
 Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`, returns false if the code is missing, and returns true when the contention codes (`CONTENTION_CODES`) already contains the code, otherwise returns whether the process' platform is "win32" and the code is "EPERM" or the code is "EACCES".
 
@@ -91,7 +126,7 @@ Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`, returns f
 
 ### `removeUnchecked(lock)`
 
-*Takes `lock` (`string`).*
+*Takes `lock` (text).*
 
 - Sets the aside to ``${unique(lock)}.gone``.
 - Tries to call `fs.renameSync(lock, aside)`; if that fails, returns.
@@ -101,21 +136,34 @@ Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`, returns f
 
 ### `readOwner(lock)`
 
-*Takes `lock` (`string`); returns `string | undefined`.*
+*Takes `lock` (text); returns optional text.*
 
-- Tries to delegates to `fs.readFileSync(path.join(lock, "owner"), "utf8")`; if that fails, returns nothing (`undefined`).
+- Tries to read file `path.join(lock, "owner")`; if that fails, returns nothing (`undefined`).
 
 *Source: [lock.ts:77–79](../../../../../packages/vibestack/src/remote/lock.ts#L77-L79)*
 
 ### `withBreakerLock(lock, body)`
 
-*Takes `lock` (`string`) and `body` (`() => void`).*
+*Takes `lock` (text) and `body` (function returning nothing).*
+
+```mermaid
+flowchart TD
+    s1(["withBreakerLock"])
+    s2["Set breaker"]
+    s1 --> s2
+    s3["Set untouched"]
+    s2 --> s3
+    s4["For ; ;"]
+    s3 --> s4
+    s5["Guaranteed cleanup block"]
+    s4 --> s5
+```
 
 - Sets the breaker to ``${lock}.break``.
 - Sets the untouched to nothing (`null`).
 - For ; ; :
   - Tries the following:
-    - Calls `fs.mkdirSync(breaker)`.
+    - Creates directory `breaker`.
     - Exits the loop.
     If `error (error)` occurs:
       - Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`.
@@ -137,9 +185,9 @@ Sets the code to `(error as NodeJS.ErrnoException | undefined)?.code`, returns f
 
 How often a holder touches its lock.
 
-*Takes `staleMs` (`number`); returns `number`.*
+*Takes `staleMs` (number); returns number.*
 
-Delegates to `Math.min(60_000, Math.max(10, Math.floor(staleMs / 4)))`.
+Takes the smaller of `60_000` and `Math.max(10, Math.floor(staleMs / 4))`.
 
 *Source: [lock.ts:109](../../../../../packages/vibestack/src/remote/lock.ts#L109)*
 
@@ -147,11 +195,11 @@ Delegates to `Math.min(60_000, Math.max(10, Math.floor(staleMs / 4)))`.
 
 One waiter's view of a lock: true when it may take it over, false while its holder lives, null when it vanished. A live holder's lock older than `staleMs` is taken over only once it stayed untouched for two of the holder's touches by this waiter's awake clock: after a machine resumes from a suspend every lock looks old until its holder, resumed too, touches it again.
 
-*Takes `lock` (`string`) and `staleMs` (`number`); returns `() => boolean | null`.*
+*Takes `lock` (text) and `staleMs` (number); returns function returning yes/no flag or none.*
 
 - Sets the untouched to nothing (`null`).
 - Tries the following:
-  - Calls `fs.readFileSync(path.join(lock, "pid"), "utf8").trim()`.
+  - Trims whitespace from `fs.readFileSync(path.join(lock, "pid"), "utf8")`.
   - Sets the holder to `Number(rawPid)` when `/^\d+$/.test(rawPid)`, otherwise `NaN`.
   - Returns true if `(read(path.join(lock, "boot")) ?? BOOT)` is not the boot (`BOOT`) or `!holderAlive(holder)`.
   - Calls `fs.statSync(lock)`.
@@ -169,15 +217,42 @@ One waiter's view of a lock: true when it may take it over, false while its hold
 
 Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock.
 
-*Takes `lock` (`string`), `staleMs` (`number`), and `deadline` (`number`); asynchronously returns `Promise<string | null>`.*
+*Takes `lock` (text), `staleMs` (number), and `deadline` (number); asynchronously returns text or none.*
 
-- Calls `fs.mkdirSync(path.dirname(lock), { recursive: true })`.
+```mermaid
+flowchart TD
+    s1(["acquire"])
+    s2["Creates directory path.dirname(lock)"]
+    s1 --> s2
+    s3["unique(lock)"]
+    s2 --> s3
+    s4["Set owner"]
+    s3 --> s4
+    s5["Creates directory scratch"]
+    s4 --> s5
+    s6["Writes file path.join(scratch, pid)"]
+    s5 --> s6
+    s7["Writes file path.join(scratch, owner)"]
+    s6 --> s7
+    s8["Writes file path.join(scratch, boot)"]
+    s7 --> s8
+    s9["Set acquired"]
+    s8 --> s9
+    s10["Set wait milliseconds"]
+    s9 --> s10
+    s11["staleness(lock, staleMs)"]
+    s10 --> s11
+    s12["Guaranteed cleanup block"]
+    s11 --> s12
+```
+
+- Creates directory `path.dirname(lock)`.
 - Calls `unique(lock)`.
 - Sets the owner to ``${process.pid}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}``.
-- Calls `fs.mkdirSync(scratch)`.
-- Calls `fs.writeFileSync(path.join(scratch, "pid"), String(process.pid))`.
-- Calls `fs.writeFileSync(path.join(scratch, "owner"), owner)`.
-- Calls `fs.writeFileSync(path.join(scratch, "boot"), BOOT)`.
+- Creates directory `scratch`.
+- Writes file `path.join(scratch, "pid")`.
+- Writes file `path.join(scratch, "owner")`.
+- Writes file `path.join(scratch, "boot")`.
 - Sets the acquired to false.
 - Sets the wait milliseconds to 25.
 - Calls `staleness(lock, staleMs)` (One waiter's view of a lock: true when it may take it over, false while its holder lives, null when it vanished. A live holder's lock older than `staleMs` is taken over only once it stayed untouched for two of the holder's touches by this waiter's awake clock: after a machine resumes from a suspend every lock looks old until its holder, resumed too, touches it again.).
@@ -189,7 +264,7 @@ Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns
       - Updates the acquired to true.
       - Returns the owner.
       If `error (error)` occurs:
-        - Throws `error` if `!isContentionError(error)`.
+        - Throws `error` if the error is not a contention error.
     - Returns nothing (`null`) if the current time is at least the deadline.
     - Calls `isStale()`.
     - When the stale is not set:
@@ -208,7 +283,7 @@ Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns
 
 ### `holding(lock, owner, staleMs, body)`
 
-*Takes `lock` (`string`), `owner` (`string`), `staleMs` (`number`), and `body` (`() => T | Promise<T>`); asynchronously returns `Promise<T>`.*
+*Takes `lock` (text), `owner` (text), `staleMs` (number), and `body` (function returning `T` or async `T`); asynchronously returns `T`.*
 
 - Calls `refreshMsOf(staleMs)` (How often a holder touches its lock.).
 - Calls `setInterval(() => { try { if (readOwner(lock) === owner) touch(lock); } catch { /* lock…`.
@@ -223,7 +298,7 @@ Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns
 
 ### `withLock(lock, body, staleMs?)`
 
-*Takes `lock` (`string`), `body` (`() => T | Promise<T>`), and optional `staleMs` (`number`); asynchronously returns `Promise<T>`.*
+*Takes `lock` (text), `body` (function returning `T` or async `T`), and optional `staleMs` (number); asynchronously returns `T`.*
 
 Awaits `acquire(lock, staleMs, Infinity)` (Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock.), then delegates to `holding(lock, owner!, staleMs, body)`.
 
@@ -233,7 +308,7 @@ Awaits `acquire(lock, staleMs, Infinity)` (Takes `lock`, waiting for a live hold
 
 withLock for a caller with a deadline (epoch ms): `missed` when a live holder kept the lock past it, and `body` never ran.
 
-*Takes `lock` (`string`), `deadline` (`number`), `body` (`() => T | Promise<T>`), `missed` (`M`), and optional `staleMs` (`number`); asynchronously returns `Promise<T | M>`.*
+*Takes `lock` (text), `deadline` (number), `body` (function returning `T` or async `T`), `missed` (`M`), and optional `staleMs` (number); asynchronously returns `T` or `M`.*
 
 Awaits `acquire(lock, staleMs, deadline)` (Takes `lock`, waiting for a live holder until `deadline` (epoch ms), and returns the token that marks this holder; null when the deadline passed first. Throws when the lock can never be taken: its directory is gone or its path is not a lock.), then returns whether the owner is `null ? missed : holding(lock, owner, staleMs, body)`.
 

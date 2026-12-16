@@ -2,15 +2,19 @@
 
 *Source: [template/apps/app/src/echo.vibe](../../../../../template/apps/app/src/echo.vibe) · VibeLang · rev `76d796b66d86`*
 
-## Types & Contracts
+## Data Shapes & Contracts
 
-- **`Answer`** *(schema)* — `readonly id: number; readonly reply: string` · [echo.vibe:4](../../../../../template/apps/app/src/echo.vibe#L4)
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Answer`** | schema | ``readonly id: number; readonly reply: string`` | [echo.vibe:4](../../../../../template/apps/app/src/echo.vibe#L4) |
 
 ## Behavior
 
 ### `request(id)`
 
-*Takes `id` (`number`).*
+*Takes `id` (number).*
 
 Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)`, runs `client.get(`/echo/${id}.json`)`, runs `Schema.decodeUnknownEffect(Answer)(try response.json)`, and returns whether the answer's ID is the ID and the answer's reply is not `"" ? answer.reply : undefined`.
 
@@ -18,7 +22,7 @@ Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)`, runs `client.get(`
 
 ### `hear(sent, reply)`
 
-*Takes `sent` (`Echo`) and `reply` (`string`).*
+*Takes `sent` (`Echo`) and `reply` (text).*
 
 - Sets the previous to the opaque's reply.
 - Runs with guaranteed cleanup:
@@ -30,7 +34,7 @@ Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)`, runs `client.get(`
 
 ### `hearBack(name, previous?)`
 
-*Takes `name` (`string`) and optional `previous` (`Echo`).*
+*Takes `name` (text) and optional `previous` (`Echo`).*
 
 Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…`, runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…`, and delegates to `$unboxed($c)`.
 

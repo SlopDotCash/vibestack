@@ -8,7 +8,7 @@
 
 box.ts from source, box.js from the published dist.
 
-*Returns `"box.ts" | "box.js"`.*
+*Returns "box.ts" or "box.js".*
 
 Sets the agent entry (`AGENT_ENTRY`) to "box.ts" when `fs.existsSync(path.join(HERE, "box.ts"))`, otherwise "box.js".
 
@@ -18,15 +18,17 @@ Sets the agent entry (`AGENT_ENTRY`) to "box.ts" when `fs.existsSync(path.join(H
 
 Absolute paths of the agent's files: this directory's modules and bootstrap.sh, without tests or declarations.
 
-*Returns `string[]`.*
+*Returns list of text.*
 
-Delegates to `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith("…`.
+Transforms each item of `fs.readdirSync(HERE)
+    .filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith(".d.ts") && name !== "shim.sh")
+    .sort()`.
 
 *Source: [agent.ts:13–18](../../../../../packages/vibestack/src/remote/agent.ts#L13-L18)*
 
 ### `agentDigest(files)`
 
-*Takes `files` (`readonly string[]`); returns `string`.*
+*Takes `files` (list of text); returns text.*
 
 - Calls `createHash("sha256")`.
 - Walks through each file in the files:
@@ -37,7 +39,7 @@ Delegates to `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.test(name
 
 ### `bootstrapDigest(files)`
 
-*Takes `files` (`readonly string[]`); returns `string`.*
+*Takes `files` (list of text); returns text.*
 
 Finds the entry in the files where `path.basename(file)` is "bootstrap.sh", then returns `bootstrap ? createHash("sha256").update(fs.readFileSync(bootstrap)).digest("hex").slice(0…`.
 

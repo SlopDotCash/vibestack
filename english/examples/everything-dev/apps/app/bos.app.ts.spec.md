@@ -8,6 +8,6 @@
 
 *Returns `{ readonly id: "everything-dev"; readonly apiDir: "./api"; readonly uiDir: "./ui"; readonly mounts: any; readonly endpoints: any; readonly declaredMounts: any; readonly contract: …`.*
 
-Sets the bos app to `{ id: "everything-dev", apiDir: "./api", uiDir: "./ui", mounts: assertEveryMounts([…`.
+Sets the bos app to an object containing `id`, `apiDir`, `uiDir`, and `mounts`.
 
 *Source: [bos.app.ts:6–16](../../../../../examples/everything-dev/apps/app/bos.app.ts#L6-L16)*

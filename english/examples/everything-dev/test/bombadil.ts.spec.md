@@ -2,6 +2,20 @@
 
 *Source: [examples/everything-dev/test/bombadil.ts](../../../../examples/everything-dev/test/bombadil.ts) · TypeScript · rev `27760d27bdc0`*
 
+## Overview
+
+```mermaid
+flowchart LR
+    journeyMatchesTheModel["journeyMatchesTheModel"]
+    journeyBound["journeyBound"]
+    counterIsNeverNegative["counterIsNeverNegative"]
+    counterReading["counterReading"]
+    totalUpdatesIsNeverNegative["totalUpdatesIsNeverNegative"]
+    journeyMatchesTheModel --> journeyBound
+    counterIsNeverNegative --> counterReading
+    totalUpdatesIsNeverNegative --> counterReading
+```
+
 ## Behavior
 
 ### `journeyBound`
