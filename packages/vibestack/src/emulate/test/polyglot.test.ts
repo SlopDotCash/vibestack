@@ -8,6 +8,7 @@ import {
   captureExchange,
   computeContractHash,
   createEmulatorServer,
+  emulatorStartTimeoutMs,
   findSecrets,
   loadManifest,
   REDACTED,
@@ -477,6 +478,12 @@ describe("redact/polyglot & web3 secret redaction", () => {
   });
 
   it("manages emulator process lifecycle via vibestack emulate start, ps, and stop with readiness probes", async () => {
+    expect(emulatorStartTimeoutMs("website")).toBe(180_000);
+    expect(emulatorStartTimeoutMs("website", 500)).toBe(500);
+    for (const kind of ["http", "ws", "grpc", "llm", "voice", "image", "maps", "custom"] as const) {
+      expect(emulatorStartTimeoutMs(kind)).toBe(10_000);
+      expect(emulatorStartTimeoutMs(kind, 120_000)).toBe(120_000);
+    }
     const net = await import("node:net");
     const freePort = await new Promise<number>((resolve, reject) => {
       const s = net.createServer();
@@ -530,6 +537,11 @@ describe("redact/polyglot & web3 secret redaction", () => {
       return { code, stdout, stderr };
     };
 
+    for (const timeout of ["0", "-1", "1.5", "15s", "1e3", "9007199254740992"]) {
+      const rejected = await runCli(["start", "telemetry", "--timeout", timeout, "--json"]);
+      expect(rejected.code).toBe(2);
+      expect(rejected.stdout).toContain("--timeout");
+    }
     const startRes = await runCli(["start", "telemetry", "--json"]);
     expect(startRes.code, startRes.stderr).toBe(0);
     const startJson = JSON.parse(startRes.stdout) as { ok: boolean; started: Array<{ service: string; pid: number; healthy: boolean; alreadyRunning: boolean; url: string }> };
@@ -561,6 +573,8 @@ describe("redact/polyglot & web3 secret redaction", () => {
     expect(psJson.running[0]).toMatchObject({ service: "telemetry", running: true, healthy: true });
 
     // stop shuts it down and cleans PID state
+    expect((await runCli(["stop", "telemetry", "--timeout", "1", "--timeout", "2"])).code).toBe(2);
+    expect((await runCli(["ps", "--timeout", "1000"])).code).toBe(2);
     const stopRes = await runCli(["stop", "telemetry", "--json"]);
     expect(stopRes.code).toBe(0);
     const stopJson = JSON.parse(stopRes.stdout) as { ok: boolean; stopped: Array<{ service: string; stopped: boolean; wasRunning: boolean }> };
@@ -570,5 +584,7 @@ describe("redact/polyglot & web3 secret redaction", () => {
     const psAfter = await runCli(["ps", "--json"]);
     expect(psAfter.code).toBe(0);
     expect((JSON.parse(psAfter.stdout) as { total: number }).total).toBe(0);
+    expect((await runCli(["start", "telemetry", "--timeout", "180000", "--json"])).code).toBe(0);
+    expect((await runCli(["stop", "telemetry", "--timeout", "3000", "--json"])).code).toBe(0);
   });
 });

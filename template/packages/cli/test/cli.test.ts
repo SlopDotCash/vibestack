@@ -264,17 +264,20 @@ describe("project CLI", () => {
             summary: "Audit and manage emulators, discover website twins, capture API shapes or verify parity",
             usage: "pnpm cli emulate <audit|status|twins|bindings|capture|verify|start|stop|ps> [options] [--json]",
             flags: {
-              manifest: { kind: "string", description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
+              manifest: { kind: "string", multiple: true, description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
               "strict-verified": { kind: "boolean", description: "Fail status if any emulator is unverified or stale" },
-              service: { kind: "string", description: "Registered emulator service name" },
-              url: { kind: "string", description: "Live URL for capture or loopback catalog origin for twins and bindings" },
-              run: { kind: "string", description: "Isolated run name for website twins" },
+              service: { kind: "string", multiple: true, description: "Registered emulator service name" },
+              timeout: { kind: "string", multiple: true, description: "Milliseconds to wait for each emulator to start or stop" },
+              url: { kind: "string", multiple: true, description: "Live URL for capture or loopback catalog origin for twins and bindings" },
+              run: { kind: "string", multiple: true, description: "Isolated run name for website twins" },
+              tasks: { kind: "boolean", description: "Read local website practice tasks and completion for this run" },
+              providers: { kind: "boolean", description: "List native website API methods and example URLs without opening them" },
               method: { kind: "string", description: "HTTP method for capture or verify" },
               header: { kind: "string", multiple: true, description: "HTTP header in Key: Value format for capture or verify" },
               body: { kind: "string", description: "JSON or text request body for capture or verify" },
               out: { kind: "string", description: "Output file path for redacted capture" },
               capture: { kind: "string", description: "Path to redacted real-API capture file for verify" },
-              "emulator-url": { kind: "string", description: "Local emulator URL for verify or provider origin for bindings" },
+              "emulator-url": { kind: "string", multiple: true, description: "Local emulator URL for verify or provider origin for bindings" },
               path: { kind: "string", description: "Request path override on the emulator for verify" },
               "allow-extra-keys": { kind: "boolean", description: "Allow extra keys in emulator responses during verify" },
               "ignore-key": { kind: "string", multiple: true, description: "Response key to ignore during shape diffing" },
@@ -907,6 +910,27 @@ describe("project CLI", () => {
       },
     });
 
+    const invoke = async (args: string[], code: number) => {
+      const result = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", ...args, "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: result.io,
+      })).toBe(code);
+      return parseJson(result.out());
+    };
+    expect(await invoke(["stop", "unregistered-test-twin", "--timeout", "3000"], 0)).toMatchObject({
+      ok: true, data: { stopped: [{ service: "unregistered-test-twin", wasRunning: false }] },
+    });
+    for (const args of [
+      ["start", "twins", "--timeout", "0"],
+      ["stop", "twins", "--timeout", "15s"],
+      ["stop", "twins", "--timeout", "1200", "--timeout", "3000"],
+      ["twins", "--timeout", "1200"],
+    ]) {
+      const refused = await invoke(args, 2) as { readonly ok: boolean; readonly error: string };
+      expect(refused.ok).toBe(false);
+      expect(refused.error).toContain("--timeout");
+    }
+
     const qaRes = createRecorder();
     expect(await runCli({
       argv: ["qa", "plan", "--all", "--json"],
@@ -966,9 +990,15 @@ describe("project CLI", () => {
           'document.querySelector("output").dataset.endpoint = api.environment.INBOX_API_URL;',
           'const found = await discoverWebsiteTwins({ baseUrl: location.origin, site: "mail", run: "case-7" });',
           'document.querySelector("output").textContent = found.sites[0].stateUrl;',
+          'const { discoverWebsiteTasks } = await import("./twins.js");',
+          'const { tasks } = await discoverWebsiteTasks({ baseUrl: location.origin, site: "mail", run: "case-7" });',
+          'document.querySelector("output").dataset.task = tasks[0].completed ? "done" : "open";',
         ].join("\n"),
       },
       initial: () => ({ replies: 0, query: "" }),
+      task: (state, { site }) => site.id === "mail"
+        ? { instruction: "Reply to mail.", completed: state.replies > 0, requiresConfirmation: true }
+        : { instruction: "Read a book.", completed: false, requiresConfirmation: false },
       render: (state, page) => `<main>Replies ${state.replies}</main>
         <form method="post" action="${page.url}"><button name="operation" value="reply">Reply</button></form>
         <form role="search" method="post" action="${page.url}">
@@ -1012,6 +1042,18 @@ describe("project CLI", () => {
         data: { service: "inbox", environment: { INBOX_ORIGIN: server.origin, INBOX_API_URL: server.origin + "/api/inbox" } },
       });
       const site = result.data.sites[0];
+      const readTask = async (run: string) => {
+        const task = createRecorder();
+        expect(await runCli({
+          argv: ["emulate", "twins", "mail", "--tasks", "--url", server.origin, "--run", run, "--json"],
+          commands, rootDir: templateRoot, cwd: templateRoot, io: task.io,
+        })).toBe(0);
+        return parseJson(task.out());
+      };
+      const expectedTask = { id: "mail", url: site.url, instruction: "Reply to mail.", requiresConfirmation: true };
+      expect(await readTask("case-7")).toMatchObject({
+        ok: true, data: { tasks: [{ ...expectedTask, completed: false }] },
+      });
       const browser = await chromium.launch();
       try {
         const page = await browser.newPage();
@@ -1019,10 +1061,14 @@ describe("project CLI", () => {
         await page.getByText(site.stateUrl, { exact: true }).waitFor();
         expect(await page.locator("output").getAttribute("data-endpoint")).toBe(server.origin + "/api/inbox");
         expect(await page.evaluate(() => document.forms[0]?.action)).toBe(site.url);
+        await page.locator('output[data-task="open"]').waitFor();
         await page.getByRole("button", { name: "Reply", exact: true }).click();
         await page.getByText("Replies 1", { exact: true }).waitFor();
         await page.reload();
         expect(page.url()).toBe(site.url);
+        await page.locator('output[data-task="done"]').waitFor();
+        expect(await readTask("case-7")).toMatchObject({ data: { tasks: [{ ...expectedTask, completed: true }] } });
+        expect(await readTask("case-8")).toMatchObject({ data: { tasks: [{ id: "mail", completed: false }] } });
         expect(await page.getByRole("main").innerText()).toBe("Replies 1");
         const saved = { site: "mail", run: "case-7", replies: 1, query: "" };
         expect(await (await fetch(site.stateUrl)).json()).toEqual(saved);
@@ -1039,6 +1085,55 @@ describe("project CLI", () => {
       } finally {
         await browser.close();
       }
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test("keeps website providers and tasks in the same run and refuses ambiguous project flags", async () => {
+    const { createEmulatorServer, sendJson } = await import("vibestack/emulate");
+    const server = await createEmulatorServer({
+      createInitial: () => ({}),
+      onRequest: (req, res) => {
+        const run = req.headers["x-vibestack-namespace"];
+        const site = { id: "mail", title: "Mail", path: "/mail", apiPath: "/api/mail", actions: ["read"] };
+        if (req.pathname === "/api/catalog") return sendJson(res, 200, { version: 1, sites: [{ ...site, readOnly: true }] });
+        if (req.pathname === "/api/tasks") return sendJson(res, 200, { version: 1, run: req.query.run, tasks: [{
+          id: site.id, title: site.title, startPath: site.path + "?run=" + run,
+          instruction: "Read a reply.", completed: false, requiresConfirmation: false,
+        }] });
+        if (req.pathname === "/api/providers") return sendJson(res, 200, { version: 1, run, routes: [{
+          id: site.id, base: "/inbox", methods: ["GET"], example: "/inbox", source: "https://docs.example.invalid", scope: "Read mail",
+        }] });
+        sendJson(res, 404, {});
+      },
+    });
+    try {
+      const args = ["emulate", "twins", "mail", "--providers", "--url", server.origin, "--run", "read-42", "--json"];
+      const invoke = async (extra: string[], code: number) => {
+        const rec = createRecorder();
+        expect(await runCli({
+          argv: [...args, ...extra], commands, rootDir: templateRoot, cwd: templateRoot, io: rec.io,
+        })).toBe(code);
+        return parseJson(rec.out());
+      };
+      const route = { id: "mail", exampleUrl: server.origin + "/inbox?run=read-42", readOnly: true };
+      expect(await invoke([], 0)).toMatchObject({ ok: true, data: { run: "read-42", routes: [route] } });
+      expect(await invoke(["--tasks"], 0)).toMatchObject({
+        ok: true, data: { routes: [route], tasks: [{ id: "mail", url: server.origin + "/mail?run=read-42", readOnly: true }] },
+      });
+      for (const conflict of [["--url", server.origin], ["--run", "changed"], ["--service", "second"], ["--manifest", "other"]]) {
+        expect(await invoke(conflict, 2)).toMatchObject({ ok: false });
+      }
+      const repeated = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", "bindings", "mail", "--url", server.origin, "--emulator-url", server.origin, "--emulator-url", server.origin, "--json"],
+        commands, rootDir: templateRoot, cwd: templateRoot, io: repeated.io,
+      })).toBe(2);
+      expect(repeated.out()).toContain("repeated bindings option --emulator-url");
+      expect(server.requests.list().map((r) => r.path)).toEqual([
+        "/api/catalog", "/api/providers", "/api/catalog", "/api/tasks", "/api/providers",
+      ]);
     } finally {
       await server.stop();
     }

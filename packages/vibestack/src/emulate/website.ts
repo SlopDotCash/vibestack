@@ -4,7 +4,9 @@ import {
   type EmulatorOptions, type RunningEmulator,
 } from "./server.ts";
 import { parseEmulatorLaunchCatalog, type EmulatorLaunchCatalog } from "./bindings.ts";
-import { isWebsiteTwinName, parseWebsiteTwinCatalog, type WebsiteTwin } from "./twins.ts";
+import {
+  isWebsiteTwinName, parseWebsiteTaskStatus, parseWebsiteTwinCatalog, type WebsiteTaskStatus, type WebsiteTwin,
+} from "./twins.ts";
 
 export interface WebsiteTwinPage {
   readonly site: WebsiteTwin;
@@ -18,6 +20,7 @@ export interface WebsiteTwinServerConfig<S extends object> {
   readonly emulators?: EmulatorLaunchCatalog;
   readonly assets?: Readonly<Record<string, string | Uint8Array>>;
   readonly initial: (page: WebsiteTwinPage) => S;
+  readonly task?: (state: Readonly<S>, page: WebsiteTwinPage) => WebsiteTaskStatus;
   readonly render: (state: Readonly<S>, page: WebsiteTwinPage) => string;
   readonly apply: (
     state: Readonly<S>, action: string, fields: Readonly<Record<string, unknown>>, page: WebsiteTwinPage,
@@ -101,6 +104,10 @@ export async function createWebsiteTwinServer<S extends object>(
       const runs = url.searchParams.getAll("run");
       const run = runs[0] ?? "default";
       if (runs.length > 1 || !isWebsiteTwinName(run)) return false;
+      if (config.task && url.pathname === "/api/tasks") {
+        const scope = req.headers["x-vibestack-namespace"];
+        if (scope !== undefined && scope !== run) return false;
+      }
       if (url.pathname.startsWith("/__control/")) return { log: "metadata" };
       const site = routes.get(url.pathname);
       return { namespace: site ? `${site.id}:${run}` : defaultNamespace, log: "metadata" };
@@ -110,6 +117,20 @@ export async function createWebsiteTwinServer<S extends object>(
       const json = (status: number, data: unknown) => sendJson(res, status, data, headers);
       const path = req.pathname;
       if (req.method === "GET") {
+        const task = config.task;
+        if (path === "/api/tasks" && task) {
+          const run = req.query.run ?? "default";
+          const existing = new Set(ctx.listNamespaces());
+          const tasks = catalog.sites.map(({ id, title }) => {
+            const namespace = id + ":" + run;
+            const page = structuredClone(pageFor(namespace));
+            const startPath = page.url;
+            const state = existing.has(namespace) ? ctx.getState(namespace) : config.initial(page);
+            const status = parseWebsiteTaskStatus(task(structuredClone(state), page));
+            return { id, title, startPath, ...status };
+          });
+          return json(200, { version: 1, run, tasks });
+        }
         if (path === "/health") return json(200, { ok: true, version: 1 });
         if (path === "/api/catalog") return json(200, catalog);
         if (path === "/api/emulators" && emulators) return json(200, emulators);

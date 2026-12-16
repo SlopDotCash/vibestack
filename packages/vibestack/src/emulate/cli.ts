@@ -12,7 +12,7 @@ import {
 } from "./registry.ts";
 import { tryParseJsonHeuristic } from "./server.ts";
 import { discoverEmulatorBindings } from "./bindings.ts";
-import { discoverWebsiteTwins } from "./twins.ts";
+import { discoverWebsiteDirectory, type WebsiteDirectory } from "./twins.ts";
 import {
   listEmulatorProcesses,
   startEmulators,
@@ -48,8 +48,10 @@ Commands:
       Show emulator verification status (verified, unverified, stale).
       Exits 0 by default (warnings on unverified/stale); exits 1 with --strict-verified.
 
-  twins [site] [--run <name>] [--url <origin> | --service <name>] [--manifest <path>] [--json]
+  twins [site] [--tasks] [--providers] [--run <name>] [--url <origin> | --service <name>] [--manifest <path>] [--json]
       Discover local website twins and their browser and API URLs for the same isolated run.
+      With --tasks, read practice instructions, confirmation requirements and completion without performing actions.
+      With --providers, list native API methods and sample URLs without opening them. Can be combined with --tasks.
       Defaults to VIBESTACK_TWINS_URL or http://127.0.0.1:4319 when no website is registered.
 
   bindings <provider> [--url <origin> | --service <website>] [--manifest <path>] [--emulator-url <origin>] [--json]
@@ -64,6 +66,7 @@ Commands:
 
   start [service] [--service <name>] [--manifest <path>] [--timeout <ms>] [--json]
       Start one registered emulator (or all emulators with startCommand) and wait for readiness; tracked under .spec-cache/emulate/.
+      Wait up to 180000 ms per website and 10000 ms per other emulator. Return as soon as each is ready.
 
   stop [service] [--service <name>] [--timeout <ms>] [--json]
       Stop one running emulator (or all tracked emulators) cleanly.
@@ -102,6 +105,8 @@ const VALUE_FLAGS = new Set([
 
 const BOOLEAN_FLAGS = new Set([
   "json",
+  "tasks",
+  "providers",
   "strict-verified",
   "allow-extra-keys",
   "help",
@@ -207,6 +212,65 @@ function bindingOptions(root: string, parsed: ParsedFlags, manifestPath: string)
 
 function getAllFlags(parsed: ParsedFlags, name: string): readonly string[] {
   return parsed.values.get(name) ?? [];
+}
+
+async function runTwinCommand(
+  root: string, parsed: ParsedFlags, manifestPath: string, out: (line: string) => void, fetchImpl?: typeof fetch,
+): Promise<void> {
+  const json = parsed.booleans.has("json");
+  const tasks = parsed.booleans.has("tasks");
+  const providers = parsed.booleans.has("providers");
+  if (tasks || providers) {
+    for (const [flag, values] of parsed.values) {
+      if (!["url", "service", "manifest", "run"].includes(flag) || values.length !== 1) {
+        throw new CliUsageError("Unexpected or repeated twins option --" + flag);
+      }
+    }
+    for (const flag of parsed.booleans) {
+      if (!["json", "tasks", "providers", "help"].includes(flag)) throw new CliUsageError("Unexpected twins option --" + flag);
+    }
+    if (parsed.values.has("manifest") && parsed.values.has("url")) throw new CliUsageError("Use --manifest or --url");
+  }
+  if (parsed.positionals.length > 1) throw new CliUsageError("twins takes at most one site name");
+  const result = await discoverWebsiteDirectory({
+    baseUrl: twinBaseUrl(root, parsed, manifestPath),
+    run: getFlag(parsed, "run"),
+    site: parsed.positionals[0],
+    fetchImpl,
+    tasks,
+    providers,
+  });
+  if (json) out(JSON.stringify({ ok: true, ...result }, null, 2));
+  else printWebsiteDirectory(result, out);
+}
+
+function printWebsiteDirectory(result: WebsiteDirectory, out: (line: string) => void): void {
+  if (result.tasks) {
+    out(`Website tasks for run "${result.run}"`);
+    for (const task of result.tasks) {
+      const status = task.completed ? "[done]" : "[open]";
+      const policy = task.readOnly ? " [read-only]" : task.requiresConfirmation ? " [confirmation required]" : "";
+      out(`  ${task.id} ${status}${policy}  ${task.url}`);
+      out("    " + task.instruction);
+    }
+  } else {
+    out(`Website twins for run "${result.run}"`);
+    for (const site of result.sites) {
+      out(`  ${site.id} (${site.title})${site.readOnly ? " [read-only]" : ""}  ${site.url}`);
+      if (site.search) out(`    ${site.search.label} (name=${site.search.field})`);
+      out(`    GET ${site.stateUrl}`);
+      out(`    POST ${site.actionsUrl}  ${site.actions.join(", ")}`);
+      out(`    POST ${site.resetUrl}`);
+    }
+  }
+  if (result.routes) {
+    out(`Native website APIs for run "${result.run}"`);
+    for (const route of result.routes) {
+      out(`  ${route.id}${route.readOnly ? " [read-only]" : ""}  ${result.origin}${route.base}`);
+      for (const method of route.methods) out("    " + method);
+      if (route.exampleUrl) out("    GET " + route.exampleUrl);
+    }
+  }
 }
 
 function parseHeaderFlags(rawHeaders: readonly string[]): Record<string, string> {
@@ -515,6 +579,12 @@ export async function runEmulateCommand(
   let parsed: ParsedFlags;
   try {
     parsed = parseFlags(rest);
+    for (const flag of ["tasks", "providers"]) {
+      if (parsed.booleans.has(flag) && subcommand !== "twins") throw new CliUsageError("--" + flag + " is only available for twins");
+    }
+    if (parsed.values.has("timeout") && subcommand !== "start" && subcommand !== "stop") {
+      throw new CliUsageError("--timeout is only available for start and stop");
+    }
   } catch (error) {
     return fail(error, wantsJson, error instanceof CliUsageError ? 2 : 1);
   }
@@ -605,25 +675,7 @@ export async function runEmulateCommand(
     }
 
     if (subcommand === "twins") {
-      if (parsed.positionals.length > 1) throw new CliUsageError("twins takes at most one site name");
-      const result = await discoverWebsiteTwins({
-        baseUrl: twinBaseUrl(resolvedRoot, parsed, manifestPath),
-        run: getFlag(parsed, "run"),
-        site: parsed.positionals[0],
-        fetchImpl: io?.fetchImpl,
-      });
-      if (json) {
-        out(JSON.stringify({ ok: true, ...result }, null, 2));
-      } else {
-        out(`Website twins for run "${result.run}"`);
-        for (const site of result.sites) {
-          out(`  ${site.id} (${site.title})${site.readOnly ? " [read-only]" : ""}  ${site.url}`);
-          if (site.search) out(`    ${site.search.label} (name=${site.search.field})`);
-          out(`    GET ${site.stateUrl}`);
-          out(`    POST ${site.actionsUrl}  ${site.actions.join(", ")}`);
-          out(`    POST ${site.resetUrl}`);
-        }
-      }
+      await runTwinCommand(resolvedRoot, parsed, manifestPath, out, io?.fetchImpl);
       return 0;
     }
 
@@ -671,14 +723,14 @@ export async function runEmulateCommand(
 
     if (subcommand === "start" || subcommand === "stop") {
       const service = getFlag(parsed, "service") ?? parsed.positionals[0];
-      const timeoutRaw = getFlag(parsed, "timeout");
+      const timeouts = parsed.values.get("timeout");
       let timeoutMs: number | undefined;
-      if (timeoutRaw !== undefined) {
-        const parsedTimeout = Number.parseInt(timeoutRaw, 10);
-        if (!Number.isFinite(parsedTimeout) || parsedTimeout <= 0) {
-          throw new CliUsageError(`--timeout must be a positive integer (got ${timeoutRaw})`);
+      if (timeouts) {
+        const raw = timeouts[0]!;
+        timeoutMs = Number(raw);
+        if (timeouts.length !== 1 || !/^\d+$/.test(raw) || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
+          throw new CliUsageError("--timeout must be a single positive integer in milliseconds");
         }
-        timeoutMs = parsedTimeout;
       }
       if (subcommand === "start") {
         const started = await startEmulators(resolvedRoot, {

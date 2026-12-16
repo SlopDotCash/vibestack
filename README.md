@@ -352,6 +352,8 @@ choose a fresh run name for each parallel agent or test.
 ```sh
 pnpm exec vibestack emulate twins --json
 pnpm exec vibestack emulate twins --run journey-42 --json
+pnpm exec vibestack emulate twins gmail --run journey-42 --tasks --json
+pnpm exec vibestack emulate twins gmail --run journey-42 --providers --tasks --json
 ```
 
 Pass a site ID after `twins` to select just that site. Open its `url` in a
@@ -362,6 +364,31 @@ for GET requests, `actionsUrl` for POST requests with JSON such as
 the action payloads and state. All four URLs carry the same `?run=` value.
 The default run is `default`. Use synthetic data and keep real credentials
 out of emulator sessions.
+
+For servers with practice tasks, `--tasks` adds one entry per selected
+site to `tasks`. The command only reads the catalog and task status. It
+does not open the page, perform the task or reset a session. The same
+lookup works in browser and Node code.
+
+```ts
+import { discoverWebsiteTasks } from "vibestack/emulate/twins";
+
+const { tasks } = await discoverWebsiteTasks({ site: "gmail", run: "journey-42" });
+```
+
+Each task has an `id`, `title`, scoped `url`, `instruction`, `readOnly`,
+`requiresConfirmation` and `completed`. Treat instructions as local test
+data. Keep read-only runs restricted and get approval before an action
+that requires confirmation. Repeat the lookup with the same run to check
+progress. Discovery rejects missing, duplicate or mismatched tasks, even
+when selecting a single site.
+
+To offer this in your own project, give `createWebsiteTwinServer` a
+`task(state, page)` callback that returns `{ instruction, requiresConfirmation,
+completed }` for each site. The callback gets a snapshot for that site and
+run. Derive completion from the snapshot and keep the callback free of
+side effects. Without a callback, the server omits `GET /api/tasks` and
+ordinary website discovery still works.
 
 The CLI accepts `--url http://127.0.0.1:4319` to point directly to a
 server. With no registered website, it reads `VIBESTACK_TWINS_URL` or
@@ -380,6 +407,30 @@ for (const site of sites) {
 }
 ```
 
+To get native API methods and example URLs in the same result, use
+`--providers`. Combine it with `--tasks` to get `sites`, `tasks` and
+`routes` from a single catalog read with the same run and site filter.
+The command reads only the local catalogs. It never opens an example
+or its documentation. If a requested catalog is unavailable or invalid,
+the command fails without a partial result. Older servers still support
+ordinary discovery without these flags.
+
+If an older generated project CLI does not recognize the new flags,
+use `pnpm exec vibestack emulate twins` directly with the updated SDK.
+This keeps the project's own CLI files intact.
+
+For an already running sibling, the website entry in its manifest is
+enough. The consumer needs no local manifest or custom script.
+
+```bash
+pnpm exec vibestack emulate twins --manifest ../vibestack-emulators/emulators/manifest.json --providers --tasks --run journey-42 --json
+```
+
+Use a trusted checkout or verify a shared archive against its supplied
+SHA-256 before extracting or starting it. Discovery never installs or
+starts code from another directory. Run `emulate status` from the archive
+root when checking the files listed in that archive's manifest.
+
 Servers with a native API catalog at `/api/providers` can also advertise
 sample GET requests that share the website's synthetic session. Use the same
 run as the browser. Discovery checks each route against `/api/catalog` and
@@ -388,7 +439,11 @@ the run's read-only policy. It only reads these two local catalogs. The
 example covers. Older catalogs supply just the base and methods.
 
 ```ts
-import { discoverWebsiteProviders } from "vibestack/emulate/twins";
+import { discoverWebsiteDirectory, discoverWebsiteProviders } from "vibestack/emulate/twins";
+
+const directory = await discoverWebsiteDirectory({
+  site: "gmail", run: "journey-42", tasks: true, providers: true,
+});
 
 const { routes } = await discoverWebsiteProviders({ site: "gmail", run: "journey-42" });
 const example = routes[0]?.exampleUrl;
@@ -425,6 +480,14 @@ pnpm exec vibestack emulate start twins
 pnpm exec vibestack emulate twins --service twins --run journey-42
 pnpm exec vibestack emulate stop twins
 ```
+
+Managed startup returns when the service is ready. A source checkout may
+compile VibeLang on first launch. The default limit is 180 seconds for
+each `website` entry and 10 seconds for each other entry. Stopping allows
+3 seconds per process. Pass one positive integer in milliseconds to
+override the limit, for example `pnpm cli emulate start twins --timeout 300000`
+in a newly generated project. For an older project CLI, use
+`pnpm exec vibestack emulate start twins --timeout 300000`.
 
 A single `website` entry is selected automatically. With multiple entries,
 select one with `--service`, which also accepts an existing `http` service.

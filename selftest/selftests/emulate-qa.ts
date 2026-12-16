@@ -72,6 +72,17 @@ function startResponsesFixture(response: { id: string; output_text: string }) {
         });
         return;
       }
+      if (req.method === "GET" && req.pathname === "/api/tasks") {
+        const run = req.query.run;
+        sendJson(res, 200, {
+          version: 1, run: req.headers["x-vibestack-namespace"],
+          tasks: [{
+            id: "assistant", title: "Assistant", startPath: "/assistant/?run=" + run,
+            instruction: "Read the reply.", requiresConfirmation: false, completed: run === "invalid-task" ? "false" : false,
+          }],
+        });
+        return;
+      }
       sendJson(res, 404, { error: "not found" });
     },
   });
@@ -150,7 +161,20 @@ export async function verifyEmulateAndQaCli() {
       }, null, 2) + "\n",
     });
 
-    const twins = await runCli(root, "emulate", "twins", "assistant", "--url", localEmulator.origin, "--run", "qa-1", "--json");
+    for (const args of [
+      ["start", "openai", "--timeout", "5s"],
+      ["stop", "openai", "--timeout", "1", "--timeout", "2"],
+      ["twins", "--timeout", "3000"],
+    ]) {
+      const refused = await runCli(root, "emulate", ...args, "--json");
+      assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+      assert.match(refused.stdout, /--timeout/);
+    }
+    const stopped = await runCli(root, "emulate", "stop", "openai", "--timeout", "3000", "--json");
+    assert.equal(stopped.status, 0, stopped.stdout + stopped.stderr);
+    assert.equal(JSON.parse(stopped.stdout).stopped[0].wasRunning, false);
+    const options = { baseUrl: localEmulator.origin, site: "assistant" };
+    const twins = await runCli(root, "emulate", "twins", options.site, "--url", options.baseUrl, "--run", "qa-1", "--json");
     assert.equal(twins.status, 0, twins.stdout + twins.stderr);
     const discovery = JSON.parse(twins.stdout) as {
       sites: { url: string; actionsUrl: string; readOnly?: boolean; actions: string[]; search?: unknown }[];
@@ -160,6 +184,16 @@ export async function verifyEmulateAndQaCli() {
     assert.deepEqual(discovery.sites[0]?.actions, ["read"]);
     assert.equal(discovery.sites[0]?.url, `${localEmulator.origin}/assistant/?run=qa-1`);
     assert.equal(discovery.sites[0]?.actionsUrl, `${localEmulator.origin}/api/assistant/actions?run=qa-1`);
+    const tasks = (run: string) => runCli(root, "emulate", "twins", "--tasks", "--url", options.baseUrl, "--run", run, "--json");
+    const practice = await tasks("qa-1");
+    assert.equal(practice.status, 0, practice.stdout + practice.stderr);
+    assert.deepEqual(JSON.parse(practice.stdout).tasks, [{
+      id: "assistant", title: "Assistant", url: discovery.sites[0]?.url, readOnly: true,
+      instruction: "Read the reply.", requiresConfirmation: false, completed: false,
+    }]);
+    const rejected = await tasks("invalid-task");
+    assert.equal(rejected.status, 1, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stdout, /completion status/);
     const invalid = await runCli(root, "emulate", "twins", "--url", localEmulator.origin, "--run", "invalid-field", "--json");
     assert.equal(invalid.status, 1, invalid.stdout + invalid.stderr);
     assert.match(invalid.stdout, /search requires a field name/);
@@ -170,7 +204,6 @@ export async function verifyEmulateAndQaCli() {
     assert.equal(badRun.status, 1, badRun.stdout + badRun.stderr);
     assert.match(badRun.stdout, /Twin run/);
 
-    const options = { baseUrl: localEmulator.origin, site: "assistant" };
     const { routes } = await discoverWebsiteProviders({ ...options, run: "qa-1" });
     assert.deepEqual(routes[0]?.methods, ["GET /{id}"]);
     assert.equal(routes[0]?.readOnly, true);
@@ -178,6 +211,19 @@ export async function verifyEmulateAndQaCli() {
     assert.equal(example, localEmulator.origin + "/v1/responses/42?run=qa-1");
     assert.equal((await (await fetch(example)).json() as { run: string }).run, "qa-1");
     await assert.rejects(discoverWebsiteProviders({ ...options, run: "invalid-example" }), /declared GET/);
+    const directory = ["emulate", "twins", "assistant", "--tasks", "--providers", "--url", localEmulator.origin, "--json", "--run"];
+    const lookup = await runCli(root, ...directory, "qa-1");
+    assert.equal(lookup.status, 0, lookup.stdout + lookup.stderr);
+    assert.deepEqual(JSON.parse(lookup.stdout), { ...JSON.parse(practice.stdout), routes });
+    for (const run of ["invalid-task", "invalid-example"]) {
+      const error = await runCli(root, ...directory, run);
+      assert.equal(error.status, 1, error.stdout + error.stderr);
+      assert.match(error.stdout, run === "invalid-task" ? /completion status/ : /declared GET/);
+      assert.equal("routes" in JSON.parse(error.stdout), false);
+    }
+    const duplicateRun = await runCli(root, ...directory, "qa-1", "--run", "different");
+    assert.equal(duplicateRun.status, 2, duplicateRun.stdout + duplicateRun.stderr);
+    assert.match(duplicateRun.stdout, /repeated twins option/);
 
     const bind = ["emulate", "bindings", "assistant", "--url", localEmulator.origin, "--json"];
     const bindings = await runCli(root, ...bind, "--emulator-url", liveStub.origin);
