@@ -1,315 +1,153 @@
-# Module Specification: `build.mjs`
+# build.mjs
 
-- **Source:** `packages/create-vibestack/scripts/build.mjs` (TypeScript, rev `70505896ed00`)
-- **Coverage:** 17 explained · 0 partial · 1 opaque (18 declarations)
+*Source: [packages/create-vibestack/scripts/build.mjs](../../../../packages/create-vibestack/scripts/build.mjs) · TypeScript · rev `70505896ed00`*
 
-## Behaviors
+## Behavior
 
-### `syncDirectory` (function)
+### `syncDirectory(srcDir, destDir, options)`
 
-- **Inputs:** `srcDir: any`, `destDir: any`, `options: {}`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `options: {}`; returns `boolean`.*
 
-**Execution sequence:**
-1. Sets `{ mapName = (name) => name }` to `options`.
-2. Sets `keep` to `new Set()`.
-3. Sets `ensuredDir` to `false`.
-4. **Loops (for-of)** over `const entry of fs.readdirSync(srcDir, { withFileTypes: true })`:
-   1. **If** `excludedEntry(entry.name)`:
-      1. **[Opaque expression]** `continue;` (`build.mjs:L13`).
-   2. Stores as `srcPath`: Calls `path.join(srcDir, entry.name)`.
-   3. Stores as `destName`: Calls `mapName(entry.name)`.
-   4. Stores as `destPath`: Calls `path.join(destDir, destName)`.
-   5. **If** `entry.isDirectory()`:
-      1. **If** `syncDirectory(srcPath, destPath, options)`:
-         1. Calls `keep.add(destName)`.
-         2. Mutates state: ensuredDir = true.
-      **Otherwise:**
-         1. **If** `entry.isFile()`:
-            1. **If** `!ensuredDir`:
-               1. Calls `fs.mkdirSync(destDir, { recursive: true })`.
-               2. Mutates state: ensuredDir = true.
-            2. Calls `keep.add(destName)`.
-            3. Stores as `destStat`: Calls `fs.statSync(destPath, { throwIfNoEntry: false })`.
-            4. Stores as `srcStat`: Calls `fs.statSync(srcPath)`.
-            5. Sets `same` to `destStat !== undefined && destStat.isFile() && destStat.size === srcStat.size && fs…`.
-            6. **If** `!same`:
-               1. Calls `fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE)`.
-5. **If** `keep.size === 0`:
-   1. Calls `fs.rmSync(destDir, { recursive: true, force: true })`.
-   2. Returns `false`.
-6. **If** `fs.existsSync(destDir)`:
-   1. **Loops (for-of)** over `const existing of fs.readdirSync(destDir, { withFileTypes: true })`:
-      1. **If** `!keep.has(existing.name)`:
-         1. Calls `fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true })`.
-7. Returns `true`.
+- Computes `{ mapName = (name) => name }` as `options`.
+- Computes `keep` as `new Set()`.
+- Computes `ensuredDir` as `false`.
+- **For const entry of fs.readdirSync(srcDir, { withFileTypes: true }):**
+  - If `excludedEntry(entry.name)`, reads `continue;`.
+  - Calls `path.join(srcDir, entry.name)` (as `srcPath`).
+  - Calls `mapName(entry.name)` (as `destName`).
+  - Calls `path.join(destDir, destName)` (as `destPath`).
+  - **If** `entry.isDirectory()`:
+    - **If** `syncDirectory(srcPath, destPath, options)`:
+      - Calls `keep.add(destName)`.
+      - Updates `ensuredDir = true`.
+  - **Otherwise:**
+    - **If** `entry.isFile()`:
+      - **If** `ensuredDir` is missing or false:
+        - Calls `fs.mkdirSync(destDir, { recursive: true })`.
+        - Updates `ensuredDir = true`.
+      - Calls `keep.add(destName)`.
+      - Calls `fs.statSync(destPath, { throwIfNoEntry: false })` (as `destStat`).
+      - Calls `fs.statSync(srcPath)` (as `srcStat`).
+      - Computes `same` as `destStat !== undefined && destStat.isFile() && destStat.size === srcStat.size && fs…`.
+      - If `same` is missing or false, calls `fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE)`.
+- **If** `keep.size` is `0`:
+  - Calls `fs.rmSync(destDir, { recursive: true, force: true })`.
+  - Returns `false`.
+- **If** `fs.existsSync(destDir)`:
+  - **For const existing of fs.readdirSync(destDir, { withFileTypes: true }):**
+    - If `keep` does not contain `existing.name`, calls `fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true })`.
+- Returns `true`.
 
-<details>
-<summary>Details & Provenance (`build.mjs:L8-L49`, status: explained)</summary>
+*Source: [build.mjs:8–49](../../../../packages/create-vibestack/scripts/build.mjs#L8-L49)*
 
-- Raw return type: `boolean`
-- Source span: `packages/create-vibestack/scripts/build.mjs:8-49` (offsets `234..1743`, hash `f4fe2c3b1fc9`)
+### `pkgDir`
 
-</details>
+Calls `path.resolve(import.meta.dirname, "..")` (as `pkgDir`).
 
-### `pkgDir` (value)
+*Source: [build.mjs:51](../../../../packages/create-vibestack/scripts/build.mjs#L51)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `srcDir`
 
-**Execution sequence:**
-1. Stores as `pkgDir`: Calls `path.resolve(import.meta.dirname, "..")`.
+Calls `path.join(pkgDir, "src")` (as `srcDir`).
 
-<details>
-<summary>Details & Provenance (`build.mjs:L51`, status: explained)</summary>
+*Source: [build.mjs:52](../../../../packages/create-vibestack/scripts/build.mjs#L52)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:51-51` (offsets `1745..1800`, hash `a3bb4c4e78c8`)
+### `distDir`
 
-</details>
+Calls `path.join(pkgDir, "dist")` (as `distDir`).
 
-### `srcDir` (value)
+*Source: [build.mjs:53](../../../../packages/create-vibestack/scripts/build.mjs#L53)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `cacheDir`
 
-**Execution sequence:**
-1. Stores as `srcDir`: Calls `path.join(pkgDir, "src")`.
+Calls `path.join(pkgDir, ".cache")` (as `cacheDir`).
 
-<details>
-<summary>Details & Provenance (`build.mjs:L52`, status: explained)</summary>
+*Source: [build.mjs:54](../../../../packages/create-vibestack/scripts/build.mjs#L54)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:52-52` (offsets `1801..1841`, hash `bbb730ff70c8`)
+### `buildInfo`
 
-</details>
+Calls `path.join(cacheDir, "build.tsbuildinfo")` (as `buildInfo`).
 
-### `distDir` (value)
+*Source: [build.mjs:55](../../../../packages/create-vibestack/scripts/build.mjs#L55)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `bundledTemplateDir`
 
-**Execution sequence:**
-1. Stores as `distDir`: Calls `path.join(pkgDir, "dist")`.
+Calls `path.join(pkgDir, "template")` (as `bundledTemplateDir`).
 
-<details>
-<summary>Details & Provenance (`build.mjs:L53`, status: explained)</summary>
+*Source: [build.mjs:56](../../../../packages/create-vibestack/scripts/build.mjs#L56)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:53-53` (offsets `1842..1884`, hash `37f7dbc9ea44`)
+### `sourceTemplateDir`
 
-</details>
+Calls `path.resolve(pkgDir, "..", "..", "template")` (as `sourceTemplateDir`).
 
-### `cacheDir` (value)
+*Source: [build.mjs:57](../../../../packages/create-vibestack/scripts/build.mjs#L57)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `bundledTargetsDir`
 
-**Execution sequence:**
-1. Stores as `cacheDir`: Calls `path.join(pkgDir, ".cache")`.
+Calls `path.join(pkgDir, "targets")` (as `bundledTargetsDir`).
 
-<details>
-<summary>Details & Provenance (`build.mjs:L54`, status: explained)</summary>
+*Source: [build.mjs:58](../../../../packages/create-vibestack/scripts/build.mjs#L58)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:54-54` (offsets `1885..1930`, hash `5cc170b37f19`)
+### `sourceTargetsDir`
 
-</details>
+Calls `path.resolve(pkgDir, "..", "..", "targets")` (as `sourceTargetsDir`).
 
-### `buildInfo` (value)
+*Source: [build.mjs:59](../../../../packages/create-vibestack/scripts/build.mjs#L59)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `tscBin`
 
-**Execution sequence:**
-1. Stores as `buildInfo`: Calls `path.join(cacheDir, "build.tsbuildinfo")`.
+Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")` (as `tscBin`).
 
-<details>
-<summary>Details & Provenance (`build.mjs:L55`, status: explained)</summary>
+*Source: [build.mjs:60](../../../../packages/create-vibestack/scripts/build.mjs#L60)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:55-55` (offsets `1931..1990`, hash `28e2b81da9f9`)
+### `removeOrphanedOutputs(dir, rootDir)`
 
-</details>
+- **For const item of fs.readdirSync(dir, { withFileTypes: true }):**
+  - Calls `path.join(dir, item.name)` (as `abs`).
+  - **If** `item.isDirectory()`:
+    - Calls `removeOrphanedOutputs(abs, rootDir)`.
+    - If `fs.readdirSync(abs).length` is `0`, calls `fs.rmdirSync(abs)`.
+    - Reads `continue;`.
+  - If `!/\.(?:js|d\.ts)$/.test(item.name)`, reads `continue;`.
+  - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts")` (as `sourceRel`).
+  - If `!fs.existsSync(path.join(srcDir, sourceRel))`, calls `fs.rmSync(abs, { force: true })`.
 
-### `bundledTemplateDir` (value)
+*Source: [build.mjs:62–74](../../../../packages/create-vibestack/scripts/build.mjs#L62-L74)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `(module top-level)`
 
-**Execution sequence:**
-1. Stores as `bundledTemplateDir`: Calls `path.join(pkgDir, "template")`.
+Calls `fs.mkdirSync(distDir, { recursive: true })`.
 
-<details>
-<summary>Details & Provenance (`build.mjs:L56`, status: explained)</summary>
+*Source: [build.mjs:76](../../../../packages/create-vibestack/scripts/build.mjs#L76)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:56-56` (offsets `1991..2048`, hash `4f6306591ebf`)
+### `(module top-level)`
 
-</details>
+Calls `fs.mkdirSync(cacheDir, { recursive: true })`.
 
-### `sourceTemplateDir` (value)
+*Source: [build.mjs:77](../../../../packages/create-vibestack/scripts/build.mjs#L77)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `(module top-level)`
 
-**Execution sequence:**
-1. Stores as `sourceTemplateDir`: Calls `path.resolve(pkgDir, "..", "..", "template")`.
+Calls `removeOrphanedOutputs(distDir, distDir)`.
 
-<details>
-<summary>Details & Provenance (`build.mjs:L57`, status: explained)</summary>
+*Source: [build.mjs:78](../../../../packages/create-vibestack/scripts/build.mjs#L78)*
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:57-57` (offsets `2049..2120`, hash `705533569177`)
+### `(IfStatement)()`
 
-</details>
+Reads `if (!fs.existsSync(sourceTemplateDir)) { throw new Error(`Starter template directory not found: ${s…`.
 
-### `bundledTargetsDir` (value)
+*Source: [build.mjs:80–82](../../../../packages/create-vibestack/scripts/build.mjs#L80-L82)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `runTsc()`
 
-**Execution sequence:**
-1. Stores as `bundledTargetsDir`: Calls `path.join(pkgDir, "targets")`.
+*Returns `Promise<any>`.*
 
-<details>
-<summary>Details & Provenance (`build.mjs:L58`, status: explained)</summary>
+Returns `new Promise((resolve, reject) => { const child = spawn( process.execPath, [ tscBin, "-p",…`.
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:58-58` (offsets `2121..2176`, hash `581644007542`)
+*Source: [build.mjs:84–104](../../../../packages/create-vibestack/scripts/build.mjs#L84-L104)*
 
-</details>
+### `(module top-level)`
 
-### `sourceTargetsDir` (value)
+Runs `runTsc().then(() => { const cliOut = path.join(distDir, "cl…` and `Promise.resolve().then(() => { syncDirectory(sourceTemplate…` and `Promise.resolve().then(() => { if (fs.existsSync(sourceTarg…` concurrently.
 
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Stores as `sourceTargetsDir`: Calls `path.resolve(pkgDir, "..", "..", "targets")`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L59`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:59-59` (offsets `2177..2246`, hash `62b8410c867d`)
-
-</details>
-
-### `tscBin` (value)
-
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Stores as `tscBin`: Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L60`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/build.mjs:60-60` (offsets `2247..2323`, hash `9cb39fdc8807`)
-
-</details>
-
-### `removeOrphanedOutputs` (function)
-
-- **Inputs:** `dir: any`, `rootDir: any`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. **Loops (for-of)** over `const item of fs.readdirSync(dir, { withFileTypes: true })`:
-   1. Stores as `abs`: Calls `path.join(dir, item.name)`.
-   2. **If** `item.isDirectory()`:
-      1. Calls `removeOrphanedOutputs(abs, rootDir)`.
-      2. **If** `fs.readdirSync(abs).length === 0`:
-         1. Calls `fs.rmdirSync(abs)`.
-      3. **[Opaque expression]** `continue;` (`build.mjs:L68`).
-   3. **If** `!/\.(?:js|d\.ts)$/.test(item.name)`:
-      1. **[Opaque expression]** `continue;` (`build.mjs:L70`).
-   4. Stores as `sourceRel`: Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts")`.
-   5. **If** `!fs.existsSync(path.join(srcDir, sourceRel))`:
-      1. Calls `fs.rmSync(abs, { force: true })`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L62-L74`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/create-vibestack/scripts/build.mjs:62-74` (offsets `2325..2875`, hash `b0e6197103a7`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `fs.mkdirSync(distDir, { recursive: true })`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L76`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/build.mjs:76-76` (offsets `2877..2920`, hash `c06b002718b3`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `fs.mkdirSync(cacheDir, { recursive: true })`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L77`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/build.mjs:77-77` (offsets `2921..2965`, hash `54b5bf198ff3`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `removeOrphanedOutputs(distDir, distDir)`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L78`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/build.mjs:78-78` (offsets `2966..3006`, hash `d89e0924cd64`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if (!fs.existsSync(sourceTemplateDir)) { throw new Error(`Starter template directory not found: ${s…` (`build.mjs:L80-L82`).
-
-<details>
-<summary>Details & Provenance (`build.mjs:L80-L82`, status: opaque)</summary>
-
-- Source span: `packages/create-vibestack/scripts/build.mjs:80-82` (offsets `3008..3131`, hash `6f5b4287de18`)
-
-</details>
-
-### `runTsc` (function)
-
-- **Contract (declared/inferred):** Returns `Promise<any>`
-
-**Execution sequence:**
-1. Returns `new Promise((resolve, reject) => { const child = spawn( process.execPath, [ tscBin, "-p",…`.
-
-<details>
-<summary>Details & Provenance (`build.mjs:L84-L104`, status: explained)</summary>
-
-- Raw return type: `Promise<any>`
-- Source span: `packages/create-vibestack/scripts/build.mjs:84-104` (offsets `3133..3642`, hash `723e0819ebcd`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **Runs concurrently**: `runTsc().then(() => { const cliOut = path.join(distDir, "cl…`, `Promise.resolve().then(() => { syncDirectory(sourceTemplate…`, `Promise.resolve().then(() => { if (fs.existsSync(sourceTarg…`
-
-<details>
-<summary>Details & Provenance (`build.mjs:L106-L127`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/build.mjs:106-127` (offsets `3644..4382`, hash `38a9954c1069`)
-
-</details>
+*Source: [build.mjs:106–127](../../../../packages/create-vibestack/scripts/build.mjs#L106-L127)*

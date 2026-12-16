@@ -1,1563 +1,960 @@
-# Module Specification: `skill-links.ts`
+# skill-links.ts
 
-- **Source:** `packages/vibestack/src/skill-links.ts` (TypeScript, rev `8e1e05c60c61`)
-- **Coverage:** 85 explained · 0 partial · 1 opaque (86 declarations)
+*Source: [packages/vibestack/src/skill-links.ts](../../../../packages/vibestack/src/skill-links.ts) · TypeScript · rev `8e1e05c60c61`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `PackageAssets` | `pkgRoot: string`, `version: string`, `agentsMd: string`, `specMd: string`, `claudeSettings: string`, `templateWorkspace: string`, `skillsDirs: string[]`, `packageJson: Record<string, unknown>` | `skill-links.ts:L30-L40` |
-| export type | `AgentHost` | keyof typeof AGENT_HOOKS | `skill-links.ts:L319` |
-| type | `HookPlace` | NonNullable<ReturnType<typeof hookPlace>> | `skill-links.ts:L468` |
+- **`PackageAssets`** *(interface)* — `pkgRoot: string`, `version: string`, `agentsMd: string`, `specMd: string`, `claudeSettings: string`, `templateWorkspace: string`, `skillsDirs: string[]`, `packageJson: Record<string, unknown>` · [skill-links.ts:30–40](../../../../packages/vibestack/src/skill-links.ts#L30-L40)
+- **`AgentHost`** *(type)* — keyof typeof AGENT_HOOKS · [skill-links.ts:319](../../../../packages/vibestack/src/skill-links.ts#L319)
+- **`HookPlace`** *(type)* — NonNullable<ReturnType<typeof hookPlace>> · [skill-links.ts:468](../../../../packages/vibestack/src/skill-links.ts#L468)
 
-## Behaviors
+## Behavior
 
-### `isRecord` (function)
+### `isRecord(value)`
 
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `boolean`
+*Returns `boolean`.*
 
-**Execution sequence:**
-1. Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
+Returns `typeof value === "object" && value !== null && !Array.isArray(value)`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L6-L7`, status: explained)</summary>
+*Source: [skill-links.ts:6–7](../../../../packages/vibestack/src/skill-links.ts#L6-L7)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:6-7` (offsets `153..295`, hash `933d63632be5`)
+### `shellQuote(word)`
 
-</details>
+Single-quote a word for POSIX shells when it contains anything outside safe filename/flag characters.
 
-### `shellQuote` (exported function)
+*Takes `word: string`; returns `string`.*
 
-- **Author intent (jsdoc):** Single-quote a word for POSIX shells when it contains anything outside safe filename/flag characters.
-- **Inputs:** `word: string`
-- **Contract (declared/inferred):** Returns `string`
+Returns `/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
 
-**Execution sequence:**
-1. Returns `/^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'``.
+*Source: [skill-links.ts:10](../../../../packages/vibestack/src/skill-links.ts#L10)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L10`, status: explained)</summary>
+### `SKILL_ROOT`
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:10-10` (offsets `406..536`, hash `5ad616136f69`)
+*Returns `".agents/skills"`.*
 
-</details>
+Computes `SKILL_ROOT` as `".agents/skills"`.
 
-### `SKILL_ROOT` (exported value)
+*Source: [skill-links.ts:12](../../../../packages/vibestack/src/skill-links.ts#L12)*
 
-- **Contract (declared/inferred):** Returns `".agents/skills"`
+### `vibestackCommand(args)`
 
-**Execution sequence:**
-1. Sets `SKILL_ROOT` to `".agents/skills"`.
+A Vibestack command as every hint names it: through pnpm, since a project's `vibestack` is a dependency's bin and not on PATH.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L12`, status: explained)</summary>
+*Takes `args: string`; returns `string`.*
 
-- Raw return type: `".agents/skills"`
-- Source span: `packages/vibestack/src/skill-links.ts:12-12` (offsets `538..581`, hash `ad351fe0dcde`)
+Returns ``pnpm exec vibestack ${args}``.
 
-</details>
+*Source: [skill-links.ts:15–17](../../../../packages/vibestack/src/skill-links.ts#L15-L17)*
 
-### `vibestackCommand` (exported function)
+### `WORKTREE_DIR`
 
-- **Author intent (jsdoc):** A Vibestack command as every hint names it: through pnpm, since a project's `vibestack` is a dependency's bin and not on PATH.
-- **Inputs:** `args: string`
-- **Contract (declared/inferred):** Returns `string`
+Where `vibestack worktrees add` puts a worktree, under the main worktree's root.
 
-**Execution sequence:**
-1. Returns ``pnpm exec vibestack ${args}``.
+*Returns `".worktrees"`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L15-L17`, status: explained)</summary>
+Computes `WORKTREE_DIR` as `".worktrees"`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:15-17` (offsets `717..815`, hash `92d7da83f4ee`)
+*Source: [skill-links.ts:20](../../../../packages/vibestack/src/skill-links.ts#L20)*
 
-</details>
+### `REGISTRY`
 
-### `WORKTREE_DIR` (exported value)
+The worktree registry, at the main worktree's root and ignored by git.
 
-- **Author intent (jsdoc):** Where `vibestack worktrees add` puts a worktree, under the main worktree's root.
-- **Contract (declared/inferred):** Returns `".worktrees"`
+*Returns `".worktrees.json"`.*
 
-**Execution sequence:**
-1. Sets `WORKTREE_DIR` to `".worktrees"`.
+Computes `REGISTRY` as `".worktrees.json"`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L20`, status: explained)</summary>
+*Source: [skill-links.ts:22](../../../../packages/vibestack/src/skill-links.ts#L22)*
 
-- Raw return type: `".worktrees"`
-- Source span: `packages/vibestack/src/skill-links.ts:20-20` (offsets `905..946`, hash `586c9a4db206`)
+### `TOOL_IGNORE_DIRS`
 
-</details>
+*Returns `readonly ["gen", ".spec-cache", ".studio", "dist", ".vibe", ".cache", ".turbo", ".alchemy", ".wrangler", ".worktrees"]`.*
 
-### `REGISTRY` (exported value)
+Computes `TOOL_IGNORE_DIRS` as `["gen", ".spec-cache", ".studio", "dist", ".vibe", ".cache", ".turbo", ".alchemy", …`.
 
-- **Author intent (jsdoc):** The worktree registry, at the main worktree's root and ignored by git.
-- **Contract (declared/inferred):** Returns `".worktrees.json"`
+*Source: [skill-links.ts:23](../../../../packages/vibestack/src/skill-links.ts#L23)*
 
-**Execution sequence:**
-1. Sets `REGISTRY` to `".worktrees.json"`.
+### `GENERATED_AGENT_DIRECTORIES`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L22`, status: explained)</summary>
+*Returns `string[]`.*
 
-- Raw return type: `".worktrees.json"`
-- Source span: `packages/vibestack/src/skill-links.ts:22-22` (offsets `1025..1067`, hash `3fa2f5a1039b`)
+Computes `GENERATED_AGENT_DIRECTORIES` as `[".claude", ".codex", ".cursor", ".droid", ".factory", ".gemini", ".grok", ".grokbo…`.
 
-</details>
+*Source: [skill-links.ts:24](../../../../packages/vibestack/src/skill-links.ts#L24)*
 
-### `TOOL_IGNORE_DIRS` (exported value)
+### `IN_REPO_WORKTREES`
 
-- **Contract (declared/inferred):** Returns `readonly ["gen", ".spec-cache", ".studio", "dist", ".vibe", ".cache", ".turbo", ".alchemy", ".wrangler", ".worktrees"]`
+Where agents keep worktrees inside the repository, under the main worktree's root.
 
-**Execution sequence:**
-1. Sets `TOOL_IGNORE_DIRS` to `["gen", ".spec-cache", ".studio", "dist", ".vibe", ".cache", ".turbo", ".alchemy", …`.
+*Returns `{ readonly claude: ".claude/worktrees"; readonly muse: ".muse/worktrees"; }`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L23`, status: explained)</summary>
+Computes `IN_REPO_WORKTREES` as `{ claude: ".claude/worktrees", muse: ".muse/worktrees" }`.
 
-- Raw return type: `readonly ["gen", ".spec-cache", ".studio", "dist", ".vibe", ".cache", ".turbo", ".alchemy", ".wrangler", ".worktrees"]`
-- Source span: `packages/vibestack/src/skill-links.ts:23-23` (offsets `1068..1219`, hash `d6b32224bbb0`)
+*Source: [skill-links.ts:26](../../../../packages/vibestack/src/skill-links.ts#L26)*
 
-</details>
+### `GENERATED_AGENT_IGNORES`
 
-### `GENERATED_AGENT_DIRECTORIES` (exported value)
+What git ignores of the agents' directories: the links `link` makes, Claude Code's local settings, and the worktrees an agent keeps in the repository; never the project's own Claude Code settings, commands or instructions.
 
-- **Contract (declared/inferred):** Returns `string[]`
+*Returns `string[]`.*
 
-**Execution sequence:**
-1. Sets `GENERATED_AGENT_DIRECTORIES` to `[".claude", ".codex", ".cursor", ".droid", ".factory", ".gemini", ".grok", ".grokbo…`.
+Computes `GENERATED_AGENT_IGNORES` as `["/.claude/skills", "/.claude/settings.json", "/.claude/settings.local.json", `/${I…`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L24`, status: explained)</summary>
+*Source: [skill-links.ts:28](../../../../packages/vibestack/src/skill-links.ts#L28)*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:24-24` (offsets `1220..1366`, hash `0129d3650018`)
+### `resolvePackageAssets(basePkgDir)`
 
-</details>
+Locate bundled Vibestack assets, checking `assets/` in the package first and falling back to the monorepo root in dev.
 
-### `IN_REPO_WORKTREES` (exported value)
+*Returns `PackageAssets`.*
 
-- **Author intent (jsdoc):** Where agents keep worktrees inside the repository, under the main worktree's root.
-- **Contract (declared/inferred):** Returns `{ readonly claude: ".claude/worktrees"; readonly muse: ".muse/worktrees"; }`
+- Computes `pkgRoot` as `fs.existsSync(path.join(basePkgDir, "package.json")) ? basePkgDir : path.resolve(im…`.
+- Calls `path.join(pkgRoot, "assets")` (as `assetsDir`).
+- Calls `fs.existsSync(assetsDir)` (as `hasAssets`).
+- Computes `repoRoot` as `!hasAssets && path.basename(path.dirname(pkgRoot)) === "packages" ? path.resolve(pk…`.
+- Calls `JSON.parse(fs.readFileSync(path.join(pkgRoot, "package.json"), "utf8"))` (as `pkgJson`).
+- Computes `pickFile` as `(inAssets: string, inRepo: string) => { const inAssetsPath = path.join(assetsDir, i…`.
+- Calls `path.join(assetsDir, "skills")` (as `assetSkills`).
+- Calls `path.join(pkgRoot, SKILL_ROOT)` (as `pkgSkills`).
+- Computes `repoSkills` as `repoRoot ? path.join(repoRoot, SKILL_ROOT) : undefined`.
+- Computes `skillsDirs` as `[]`.
+- **If** `hasAssets`:
+  - If `fs.existsSync(assetSkills)`, calls `skillsDirs.push(assetSkills)`.
+- **Otherwise:**
+  - If `repoSkills` and `fs.existsSync(repoSkills)` and `repoRoot` is not `pkgRoot`, calls `skillsDirs.push(repoSkills)`.
+  - If `fs.existsSync(pkgSkills)`, calls `skillsDirs.push(pkgSkills)`.
+- Returns `{ pkgRoot, version: typeof pkgJson.version === "string" ? pkgJson.version : "0.0.0", agen…`.
 
-**Execution sequence:**
-1. Sets `IN_REPO_WORKTREES` to `{ claude: ".claude/worktrees", muse: ".muse/worktrees" }`.
+*Source: [skill-links.ts:43–79](../../../../packages/vibestack/src/skill-links.ts#L43-L79)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L26`, status: explained)</summary>
+### `availableDirectory(directory, warn)`
 
-- Raw return type: `{ readonly claude: ".claude/worktrees"; readonly muse: ".muse/worktrees"; }`
-- Source span: `packages/vibestack/src/skill-links.ts:26-26` (offsets `1457..1556`, hash `d7f046669b68`)
+*Takes `directory: string`, `warn: (message: string) => void`; returns `boolean`.*
 
-</details>
+Calls `fs.lstatSync(directory, { throwIfNoEntry: false })` (as `entry`), returns `true` if `entry` is missing or false or `entry.isDirectory()`, calls `warn(`Preserved ${directory}. Expected a project directory.`)`, and returns `false`.
 
-### `GENERATED_AGENT_IGNORES` (exported value)
+*Source: [skill-links.ts:81–86](../../../../packages/vibestack/src/skill-links.ts#L81-L86)*
 
-- **Author intent (jsdoc):** What git ignores of the agents' directories: the links `link` makes, Claude Code's local settings, and the worktrees an agent keeps in the repository; never the project's own Claude Code settings, commands or instructions.
-- **Contract (declared/inferred):** Returns `string[]`
+### `pointsTo(destination, source)`
 
-**Execution sequence:**
-1. Sets `GENERATED_AGENT_IGNORES` to `["/.claude/skills", "/.claude/settings.json", "/.claude/settings.local.json", `/${I…`.
+*Takes `destination: string`, `source: string`; returns `boolean`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L28`, status: explained)</summary>
+Calls `fs.lstatSync(destination, { bigint: true, throwIfNoEntry: false })` (as `entry`), returns `path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === source` if `entry?.isSymbolicLink()`, computes `target` as `entry?.isFile() && entry.nlink > 1n ? fs.statSync(source, { bigint: true, throwIfNo…`, and returns `target !== undefined && target.ino === entry!.ino && target.dev === entry!.dev`.
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:28-28` (offsets `1787..2088`, hash `2fc12e5e84aa`)
+*Source: [skill-links.ts:88–93](../../../../packages/vibestack/src/skill-links.ts#L88-L93)*
 
-</details>
+### `copied(destination, source)`
 
-### `resolvePackageAssets` (exported function)
+*Takes `destination: string`, `source: string`.*
 
-- **Author intent (jsdoc):** Locate bundled Vibestack assets, checking `assets/` in the package first and falling back to the monorepo root in dev.
-- **Inputs:** `basePkgDir: any`
-- **Contract (declared/inferred):** Returns `PackageAssets`
+Returns `fs.lstatSync(destination, { throwIfNoEntry: false })?.isFile() === true && fs.statSync(so…`.
 
-**Execution sequence:**
-1. Sets `pkgRoot` to `fs.existsSync(path.join(basePkgDir, "package.json")) ? basePkgDir : path.resolve(im…`.
-2. Stores as `assetsDir`: Calls `path.join(pkgRoot, "assets")`.
-3. Stores as `hasAssets`: Calls `fs.existsSync(assetsDir)`.
-4. Sets `repoRoot` to `!hasAssets && path.basename(path.dirname(pkgRoot)) === "packages" ? path.resolve(pk…`.
-5. Stores as `pkgJson`: Calls `JSON.parse(fs.readFileSync(path.join(pkgRoot, "package.json"), "utf8"))`.
-6. Sets `pickFile` to `(inAssets: string, inRepo: string) => { const inAssetsPath = path.join(assetsDir, i…`.
-7. Stores as `assetSkills`: Calls `path.join(assetsDir, "skills")`.
-8. Stores as `pkgSkills`: Calls `path.join(pkgRoot, SKILL_ROOT)`.
-9. Sets `repoSkills` to `repoRoot ? path.join(repoRoot, SKILL_ROOT) : undefined`.
-10. Sets `skillsDirs` to `[]`.
-11. **If** `hasAssets`:
-   1. **If** `fs.existsSync(assetSkills)`:
-      1. Calls `skillsDirs.push(assetSkills)`.
-   **Otherwise:**
-      1. **If** `repoSkills && fs.existsSync(repoSkills) && repoRoot !== pkgRoot`:
-         1. Calls `skillsDirs.push(repoSkills)`.
-      2. **If** `fs.existsSync(pkgSkills)`:
-         1. Calls `skillsDirs.push(pkgSkills)`.
-12. Returns `{ pkgRoot, version: typeof pkgJson.version === "string" ? pkgJson.version : "0.0.0", agen…`.
+*Source: [skill-links.ts:95–96](../../../../packages/vibestack/src/skill-links.ts#L95-L96)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L43-L79`, status: explained)</summary>
+### `link(source, destination, type)`
 
-- Raw return type: `PackageAssets`
-- Source span: `packages/vibestack/src/skill-links.ts:43-79` (offsets `2559..4389`, hash `1e4eb878b375`)
+*Takes `source: string`, `destination: string`, `type: "dir" | "file"`.*
 
-</details>
+- **Tries the following:**
+  - Calls `fs.symlinkSync(path.relative(path.dirname(destination), source), destination, type)`.
+  **If `error (error)` occurs:**
+    - Throws `error` if `!(error instanceof Error && "code" in error && error.code === "EPERM")`.
+    - **If** `type` is "dir":
+      - Calls `fs.symlinkSync(source, destination, "junction")`.
+    - **Otherwise:**
+      - Tries to call `fs.linkSync(source, destination)`; if that fails, calls `fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL)`.
 
-### `availableDirectory` (function)
+*Source: [skill-links.ts:98–106](../../../../packages/vibestack/src/skill-links.ts#L98-L106)*
 
-- **Inputs:** `directory: string`, `warn: (message: string) => void`
-- **Contract (declared/inferred):** Returns `boolean`
+### `realPath(file)`
 
-**Execution sequence:**
-1. Stores as `entry`: Calls `fs.lstatSync(directory, { throwIfNoEntry: false })`.
-2. **If** `!entry || entry.isDirectory()`:
-   1. Returns `true`.
-3. Calls `warn(`Preserved ${directory}. Expected a project directory.`)`.
-4. Returns `false`.
+*Takes `file: string`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L81-L86`, status: explained)</summary>
+- Tries to returns the result of `fs.realpathSync(file)`; if that fails, returns `undefined`.
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:81-86` (offsets `4391..4682`, hash `419f2ac140ae`)
+*Source: [skill-links.ts:108](../../../../packages/vibestack/src/skill-links.ts#L108)*
 
-</details>
+### `withoutMarkers(text)`
 
-### `pointsTo` (exported function)
+A Markdown text without the lines that mark Vibestack's block, its line endings made one and its ends trimmed: a copy that only one of two files marked is the same text.
 
-- **Inputs:** `destination: string`, `source: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `text: string`; returns `string`.*
 
-**Execution sequence:**
-1. Stores as `entry`: Calls `fs.lstatSync(destination, { bigint: true, throwIfNoEntry: false })`.
-2. **If** `entry?.isSymbolicLink()`:
-   1. Returns `path.resolve(path.dirname(destination), fs.readlinkSync(destination)) === source`.
-3. Sets `target` to `entry?.isFile() && entry.nlink > 1n ? fs.statSync(source, { bigint: true, throwIfNo…`.
-4. Returns `target !== undefined && target.ino === entry!.ino && target.dev === entry!.dev`.
+Returns the result of `text.replace(/\r\n/g, "\n").split("\n").filter((line) => !/^<!-- vibestack:(?:start|end…`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L88-L93`, status: explained)</summary>
+*Source: [skill-links.ts:111](../../../../packages/vibestack/src/skill-links.ts#L111)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:88-93` (offsets `4684..5180`, hash `643f75ec2fbd`)
+### `holdsMarkedBlock(text)`
 
-</details>
+Whether a CLAUDE.md holds Vibestack's marked block, as one that copied AGENTS.md before AGENTS.md changed does.
 
-### `copied` (function)
+*Takes `text: string | undefined`; returns `boolean`.*
 
-- **Inputs:** `destination: string`, `source: string`
-- **Contract (declared/inferred):** Returns `any`
+Returns `text !== undefined && MARKED_BLOCK.test(text)`.
 
-**Execution sequence:**
-1. Returns `fs.lstatSync(destination, { throwIfNoEntry: false })?.isFile() === true && fs.statSync(so…`.
+*Source: [skill-links.ts:117](../../../../packages/vibestack/src/skill-links.ts#L117)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L95-L96`, status: explained)</summary>
+### `claudeMdReads(project)`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/skill-links.ts:95-96` (offsets `5182..5445`, hash `8846aac20bf9`)
+How the project's CLAUDE.md brings Claude Code the AGENTS.md beside it: it is absent, it reads it (a link to it, the file AGENTS.md links to, a copy of it, or a file that imports it), it is the project's own and does not, or it links elsewhere.
 
-</details>
+*Takes `project: string`; returns `"own" | "absent" | "reads" | "elsewhere"`.*
 
-### `link` (function)
+- Calls `path.join(project, "CLAUDE.md")` (as `claude`).
+- Calls `path.join(project, "AGENTS.md")` (as `agents`).
+- Calls `fs.lstatSync(claude, { throwIfNoEntry: false })` (as `entry`).
+- Returns `"absent"` if `entry` is missing or false.
+- Calls `readText(claude)` (as `text`).
+- Calls `readText(agents)` (as `agentsText`).
+- Returns `"reads"` if `pointsTo(claude, agents)` or `realPath(claude)` is not `undefined` and `realPath(claude)` is `realPath(agents)` or `(text` is not `undefined && agentsText …`.
+- **If** `entry.isSymbolicLink()`:
+  - Calls `realPath(claude)` (as `target`).
+  - Returns `text !== undefined && target !== undefined && importsAgentsMd(text, [path.dirname(target)…`.
+- Returns `text !== undefined && importsAgentsMd(text, [project], agents) ? "reads" : "own"`.
 
-- **Inputs:** `source: string`, `destination: string`, `type: "dir" | "file"`
-- **Contract (declared/inferred):** Returns `void`
+*Source: [skill-links.ts:123–136](../../../../packages/vibestack/src/skill-links.ts#L123-L136)*
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Calls `fs.symlinkSync(path.relative(path.dirname(destination), source), destination, type)`.
-   **On failure** (`error (error)`):
-      1. **If** `!(error instanceof Error && "code" in error && error.code === "EPERM")`:
-         1. **Throws** `error`.
-      2. **If** `type === "dir"`:
-         1. Calls `fs.symlinkSync(source, destination, "junction")`.
-         **Otherwise:**
-            1. **Runs protected scope** with failure handling:
-               1. Calls `fs.linkSync(source, destination)`.
-               **On failure** (`any exception`):
-                  1. Calls `fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL)`.
+### `claudeMdImportsOldBlock(project)`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L98-L106`, status: explained)</summary>
+Whether the project's CLAUDE.md is a file of its own that imports AGENTS.md but still holds an older copy of Vibestack's marked block, as init wrote one that copied AGENTS.md, so Claude Code reads both; a copy of AGENTS.md is upgrade's.
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/skill-links.ts:98-106` (offsets `5447..5937`, hash `ffd7613bb377`)
+*Takes `project: string`; returns `boolean`.*
 
-</details>
+Calls `path.join(project, "CLAUDE.md")` (as `claude`), computes `text` as `fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() ? readText(claude) : unde…`, calls `readText(path.join(project, "AGENTS.md"))` (as `agentsText`), and returns `holdsMarkedBlock(text) && agentsText !== undefined && realPath(claude) !== realPath(path.…`.
 
-### `realPath` (function)
+*Source: [skill-links.ts:142–148](../../../../packages/vibestack/src/skill-links.ts#L142-L148)*
 
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `any`
+### `agentsImportFor(project)`
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `fs.realpathSync(file)`.
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
+The import line that brings AGENTS.md into the file the project's CLAUDE.md links to, written from that file's directory.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L108`, status: explained)</summary>
+*Takes `project: string`; returns `string`.*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/skill-links.ts:108-108` (offsets `5939..6044`, hash `c7110cbf2146`)
+Calls `realPath(path.join(project, "CLAUDE.md"))` (as `target`), calls `path.join(project, "AGENTS.md")` (as `agents`), and returns ``@${target === undefined ? "AGENTS.md" : path.relative(path.dirname(target), realPath(age…`.
 
-</details>
+*Source: [skill-links.ts:151–155](../../../../packages/vibestack/src/skill-links.ts#L151-L155)*
 
-### `withoutMarkers` (exported function)
+### `importsAgentsMd(text, bases, agents)`
 
-- **Author intent (jsdoc):** A Markdown text without the lines that mark Vibestack's block, its line endings made one and its ends trimmed: a copy that only one of two files marked is the same text.
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `string`
+Whether a CLAUDE.md imports AGENTS.md as Claude Code reads an import: `@` and a path naming an AGENTS.md that, from one of `bases`, is the project's, after a space or at a line's start, in a sentence or on its own line, outside code.
 
-**Execution sequence:**
-1. Returns result of: Calls `text.replace(/\r\n/g, "\n").split("\n").filter((line) => !/^<!-- vibestack:(?:start|end…`.
+*Takes `text: string`, `bases: readonly string[]`, `agents: string`; returns `boolean`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L111`, status: explained)</summary>
+Calls `text.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, "…` (as `prose`), calls `realPath(agents)` (as `real`), and returns the result of `[...prose.matchAll(/(?:^|\s)@((?:[^\s@()[\]]*\/)?AGENTS\.md)(?=$|\s|[.,;:!?)\]])/gm)] .…`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:111-111` (offsets `6223..6403`, hash `f6de88e9e4d9`)
+*Source: [skill-links.ts:161–166](../../../../packages/vibestack/src/skill-links.ts#L161-L166)*
 
-</details>
+### `linkProjectAgents(project, warn)`
 
-### `holdsMarkedBlock` (exported function)
+Fast, postinstall-safe symlink refresher (`vibestack link`). Creates/updates only gitignored local links for AI coding agents and CLAUDE.md. Never mutates package.json, .gitignore, or any tracked project file.
 
-- **Author intent (jsdoc):** Whether a CLAUDE.md holds Vibestack's marked block, as one that copied AGENTS.md before AGENTS.md changed does.
-- **Inputs:** `text: string | undefined`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `project: string`, `warn: (message: string) => void`; returns `string[]`.*
 
-**Execution sequence:**
-1. Returns `text !== undefined && MARKED_BLOCK.test(text)`.
+- Calls `path.join(project, SKILL_ROOT)` (as `canonical`).
+- Computes `linked` as `[]`.
+- Computes `record` as `(file: string) => linked.push(path.relative(project, file).split(path.sep).join("/"…`.
+- Helper **`ensureLink(source, destination, type, preserved)`:**
+  - Computes `note` as `() => { if (preserved) warn(preserved); }`.
+  - Computes `holds` as `() => pointsTo(destination, source) || (type === "file" && copied(destination, sour…`.
+  - Returns if `holds()`.
+  - If `source` is `canonical` and `pointsTo(destination, path.join(project, ".claude/skills"))`, calls `fs.unlinkSync(destination)`.
+  - **If** `!fs.lstatSync(destination, { throwIfNoEntry: false })`:
+    - Calls `path.dirname(destination)` (as `parent`).
+    - Calls `fs.mkdirSync(parent, { recursive: true })`.
+    - **Tries the following:**
+      - Calls `link(source, destination, type)`.
+      - Calls `record(destination)`.
+      **If `error (error)` occurs:**
+        - Throws `error` if `!(error instanceof Error && "code" in error && error.code === "EEXIST")`.
+        - If `!holds()`, calls `note()`.
+  - **Otherwise:**
+    - Calls `note()`.
+- **If** `fs.lstatSync(canonical, { throwIfNoEntry: false })?.isDirectory()`:
+  - Calls `fs.readdirSync(canonical, { withFileTypes: true }) .filter((entry) => entry.isDirectory…` (as `skills`).
+  - Calls `path.join(project, ".agents/claude-settings.json")` (as `settingsPath`).
+  - **For const agent of GENERATED_AGENT_DIRECTORIES:**
+    - Calls `path.join(project, agent)` (as `parent`).
+    - If `!availableDirectory(parent, warn)`, reads `continue;`.
+    - Calls `path.join(parent, "skills")` (as `destination`).
+    - **If** `fs.lstatSync(destination, { throwIfNoEntry: false })?.isDirectory()`:
+      - **For const entry of fs.readdirSync(destination, { withFileTypes: true…:**
+        - Calls `path.join(destination, entry.name)` (as `link`).
+        - Computes `target` as `entry.isSymbolicLink() ? path.resolve(destination, fs.readlinkSync(link)) : undefin…`.
+        - If `target` and `path.dirname(target)` is `canonical` and `!fs.existsSync(target)`, calls `fs.unlinkSync(link)`.
+      - **For const name of skills:**
+        - Calls `ensureLink(path.join(canonical, name), path.join(destination, name), "dir")`.
+    - **Otherwise:**
+      - Calls `ensureLink(canonical, destination, "dir")`.
+    - **If** `agent` is ".claude" and `fs.existsSync(settingsPath)`:
+      - Calls `path.join(parent, "settings.json")` (as `own`).
+      - Calls `ownClaudeSettingsHold(project)` — What the project's own .claude/settings.json holds of what .agents/claude-settings.json gives Claude Code: Vibestack's SessionStart entry and the guard for every guarded tool, and every deny and ask rule. (as `holds`).
+      - Computes `missing` as `[...holds.hooks ? [] : [`Vibestack's hooks are in ${CLAUDE_LOCAL_SETTINGS}`], ...ho…`.
+      - Calls `ensureLink(settingsPath, own, "file", missing.length ? `Preserved ${own}, so ${missing.…`.
+  - If `!claudeSettingsGenerated(project)` and `!optedOut(project)`, calls `linked.push(...editAgentHooks(project, warn, false, ["claude"], CLAUDE_LOCAL_SETTINGS))`.
+- Calls `path.join(project, "AGENTS.md")` (as `agentsFile`).
+- Calls `path.join(project, "CLAUDE.md")` (as `claudeFile`).
+- **If** `fs.existsSync(agentsFile)`:
+  - Calls `fs.lstatSync(claudeFile, { throwIfNoEntry: false })` (as `existing`).
+  - **If** `existing` is missing or false:
+    - **Tries the following:**
+      - Calls `link(agentsFile, claudeFile, "file")`.
+      - Calls `linked.push("CLAUDE.md")`.
+      **If `error (error)` occurs:**
+        - Throws `error` if `!(error instanceof Error && "code" in error && error.code === "EEXIST")`.
+        - If `!pointsTo(claudeFile, agentsFile)`, calls `warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`)`.
+  - **Otherwise:**
+    - If `existing.isSymbolicLink()` and `claudeMdReads(project)` is "elsewhere", calls `warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`)`.
+- Calls `linked.push(...linkWorktreeHook(project))`.
+- Returns `linked`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L117`, status: explained)</summary>
+*Source: [skill-links.ts:173–243](../../../../packages/vibestack/src/skill-links.ts#L173-L243)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:117-117` (offsets `6697..6805`, hash `f629f46f0273`)
+### `projectClaudeSettings(assets)`
 
-</details>
+The Claude Code settings a project gets: the bundled permissions, less the rules for Vibestack's own directories, and the worktree hook.
 
-### `claudeMdReads` (exported function)
+*Takes `assets: PackageAssets`; returns `string`.*
 
-- **Author intent (jsdoc):** How the project's CLAUDE.md brings Claude Code the AGENTS.md beside it: it is absent, it reads it (a link to it, the file AGENTS.md links to, a copy of it, or a file that imports it), it is the project's own and does not, or it links elsewhere.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `"own" | "absent" | "reads" | "elsewhere"`
+Calls `JSON.parse(fs.readFileSync(assets.claudeSettings, "utf8"))` (as `{ permissions, hooks }`), calls `permissions.deny.filter((rule) => !/\/(?:vibestack|packages\/studio|template|examples)\…` (as `deny`), and returns `JSON.stringify({ permissions: { ...permissions, deny }, ...(hooks ? { hooks } : {}) }, nu…`.
 
-**Execution sequence:**
-1. Stores as `claude`: Calls `path.join(project, "CLAUDE.md")`.
-2. Stores as `agents`: Calls `path.join(project, "AGENTS.md")`.
-3. Stores as `entry`: Calls `fs.lstatSync(claude, { throwIfNoEntry: false })`.
-4. **If** `!entry`:
-   1. Returns `"absent"`.
-5. Stores as `text`: Calls `readText(claude)`.
-6. Stores as `agentsText`: Calls `readText(agents)`.
-7. **If** `pointsTo(claude, agents) || (realPath(claude) !== undefined && realPath(claude)…`:
-   1. Returns `"reads"`.
-8. **If** `entry.isSymbolicLink()`:
-   1. Stores as `target`: Calls `realPath(claude)`.
-   2. Returns `text !== undefined && target !== undefined && importsAgentsMd(text, [path.dirname(target)…`.
-9. Returns `text !== undefined && importsAgentsMd(text, [project], agents) ? "reads" : "own"`.
+*Source: [skill-links.ts:246–250](../../../../packages/vibestack/src/skill-links.ts#L246-L250)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L123-L136`, status: explained)</summary>
+### `quote(text)`
 
-- Raw return type: `"own" | "absent" | "reads" | "elsewhere"`
-- Source span: `packages/vibestack/src/skill-links.ts:123-136` (offsets `7066..7967`, hash `e9cadad2fa7c`)
+*Takes `text: string`; returns `string`.*
 
-</details>
+Returns ``'${text.replaceAll("'", "'\\''")}'``.
 
-### `claudeMdImportsOldBlock` (exported function)
+*Source: [skill-links.ts:264](../../../../packages/vibestack/src/skill-links.ts#L264)*
 
-- **Author intent (jsdoc):** Whether the project's CLAUDE.md is a file of its own that imports AGENTS.md but still holds an older copy of Vibestack's marked block, as init wrote one that copied AGENTS.md, so Claude Code reads both; a copy of AGENTS.md is upgrade's.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `boolean`
+### `throughLauncher(args)`
 
-**Execution sequence:**
-1. Stores as `claude`: Calls `path.join(project, "CLAUDE.md")`.
-2. Sets `text` to `fs.lstatSync(claude, { throwIfNoEntry: false })?.isFile() ? readText(claude) : unde…`.
-3. Stores as `agentsText`: Calls `readText(path.join(project, "AGENTS.md"))`.
-4. Returns `holdsMarkedBlock(text) && agentsText !== undefined && realPath(claude) !== realPath(path.…`.
+A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L142-L148`, status: explained)</summary>
+*Takes `args: string`; returns `string`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:142-148` (offsets `8220..8733`, hash `8c106f9c7fd4`)
+Returns ``f="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/${LAUNCHER}"; [ …`.
 
-</details>
+*Source: [skill-links.ts:267–268](../../../../packages/vibestack/src/skill-links.ts#L267-L268)*
 
-### `agentsImportFor` (exported function)
+### `POST_CHECKOUT_LINE`
 
-- **Author intent (jsdoc):** The import line that brings AGENTS.md into the file the project's CLAUDE.md links to, written from that file's directory.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `string`
+What git runs after a checkout: the hook script's one line, the config hook's command, to which git appends `"$@"`, and the line for another tool's hook.
 
-**Execution sequence:**
-1. Stores as `target`: Calls `realPath(path.join(project, "CLAUDE.md"))`.
-2. Stores as `agents`: Calls `path.join(project, "AGENTS.md")`.
-3. Returns ``@${target === undefined ? "AGENTS.md" : path.relative(path.dirname(target), realPath(age…`.
+*Returns `string`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L151-L155`, status: explained)</summary>
+Calls `throughLauncher(`worktrees hook post-checkout "$@"`)` — A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone. (as `POST_CHECKOUT_LINE`).
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:151-155` (offsets `8864..9177`, hash `d199c8c3c798`)
+*Source: [skill-links.ts:271](../../../../packages/vibestack/src/skill-links.ts#L271)*
 
-</details>
+### `sessionStartCommand(host)`
 
-### `importsAgentsMd` (function)
+*Takes `host: AgentHost`; returns `string`.*
 
-- **Author intent (jsdoc):** Whether a CLAUDE.md imports AGENTS.md as Claude Code reads an import: `@` and a path naming an AGENTS.md that, from one of `bases`, is the project's, after a space or at a line's start, in a sentence or on its own line, outside code.
-- **Inputs:** `text: string`, `bases: readonly string[]`, `agents: string`
-- **Contract (declared/inferred):** Returns `boolean`
+Returns the result of `throughLauncher(`worktrees hook session-start --host ${host}`)` — A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.
 
-**Execution sequence:**
-1. Stores as `prose`: Calls `text.replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, "…`.
-2. Stores as `real`: Calls `realPath(agents)`.
-3. Returns result of: Calls `[...prose.matchAll(/(?:^|\s)@((?:[^\s@()[\]]*\/)?AGENTS\.md)(?=$|\s|[.,;:!?)\]])/gm)] .…`.
+*Source: [skill-links.ts:276](../../../../packages/vibestack/src/skill-links.ts#L276)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L161-L166`, status: explained)</summary>
+### `PRE_TOOL_COMMAND`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:161-166` (offsets `9427..9879`, hash `d7f8027643fc`)
+The guard every tool call passes first (guard.ts): it refuses edits to what the tools own and new Markdown documents, and asks before `accept unproved`.
 
-</details>
+*Returns `string`.*
 
-### `linkProjectAgents` (exported function)
+Calls `throughLauncher("worktrees hook pre-tool")` — A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone. (as `PRE_TOOL_COMMAND`).
 
-- **Author intent (jsdoc):** Fast, postinstall-safe symlink refresher (`vibestack link`). Creates/updates only gitignored local links for AI coding agents and CLAUDE.md. Never mutates package.json, .gitignore, or any tracked project file.
-- **Inputs:** `project: string`, `warn: (message: string) => void`
-- **Contract (declared/inferred):** Returns `string[]`
+*Source: [skill-links.ts:278](../../../../packages/vibestack/src/skill-links.ts#L278)*
 
-**Execution sequence:**
-1. Stores as `canonical`: Calls `path.join(project, SKILL_ROOT)`.
-2. Sets `linked` to `[]`.
-3. Sets `record` to `(file: string) => linked.push(path.relative(project, file).split(path.sep).join("/"…`.
-4. **Defines helper** `ensureLink(source, destination, type, preserved)`:
-   1. Sets `note` to `() => { if (preserved) warn(preserved); }`.
-   2. Sets `holds` to `() => pointsTo(destination, source) || (type === "file" && copied(destination, sour…`.
-   3. **If** `holds()`:
-      1. Returns `void`.
-   4. **If** `source === canonical && pointsTo(destination, path.join(project, ".claude/skill…`:
-      1. Calls `fs.unlinkSync(destination)`.
-   5. **If** `!fs.lstatSync(destination, { throwIfNoEntry: false })`:
-      1. Stores as `parent`: Calls `path.dirname(destination)`.
-      2. Calls `fs.mkdirSync(parent, { recursive: true })`.
-      3. **Runs protected scope** with failure handling:
-         1. Calls `link(source, destination, type)`.
-         2. Calls `record(destination)`.
-         **On failure** (`error (error)`):
-            1. **If** `!(error instanceof Error && "code" in error && error.code === "EEXIST")`:
-               1. **Throws** `error`.
-            2. **If** `!holds()`:
-               1. Calls `note()`.
-      **Otherwise:**
-         1. Calls `note()`.
-5. **If** `fs.lstatSync(canonical, { throwIfNoEntry: false })?.isDirectory()`:
-   1. Stores as `skills`: Calls `fs.readdirSync(canonical, { withFileTypes: true }) .filter((entry) => entry.isDirectory…`.
-   2. Stores as `settingsPath`: Calls `path.join(project, ".agents/claude-settings.json")`.
-   3. **Loops (for-of)** over `const agent of GENERATED_AGENT_DIRECTORIES`:
-      1. Stores as `parent`: Calls `path.join(project, agent)`.
-      2. **If** `!availableDirectory(parent, warn)`:
-         1. **[Opaque expression]** `continue;` (`skill-links.ts:L204`).
-      3. Stores as `destination`: Calls `path.join(parent, "skills")`.
-      4. **If** `fs.lstatSync(destination, { throwIfNoEntry: false })?.isDirectory()`:
-         1. **Loops (for-of)** over `const entry of fs.readdirSync(destination, { withFileTypes: true…`:
-            1. Stores as `link`: Calls `path.join(destination, entry.name)`.
-            2. Sets `target` to `entry.isSymbolicLink() ? path.resolve(destination, fs.readlinkSync(link)) : undefin…`.
-            3. **If** `target && path.dirname(target) === canonical && !fs.existsSync(target)`:
-               1. Calls `fs.unlinkSync(link)`.
-         2. **Loops (for-of)** over `const name of skills`:
-            1. Calls `ensureLink(path.join(canonical, name), path.join(destination, name), "dir")`.
-         **Otherwise:**
-            1. Calls `ensureLink(canonical, destination, "dir")`.
-      5. **If** `agent === ".claude" && fs.existsSync(settingsPath)`:
-         1. Stores as `own`: Calls `path.join(parent, "settings.json")`.
-         2. Stores as `holds`: Calls `ownClaudeSettingsHold(project)`. *(callee intent: What the project's own .claude/settings.json holds of what .agents/claude-settings.json gives Claude Code: Vibestack's SessionStart entry and the guard for every guarded tool, and every deny and ask rule.)*
-         3. Sets `missing` to `[...holds.hooks ? [] : [`Vibestack's hooks are in ${CLAUDE_LOCAL_SETTINGS}`], ...ho…`.
-         4. Calls `ensureLink(settingsPath, own, "file", missing.length ? `Preserved ${own}, so ${missing.…`.
-   4. **If** `!claudeSettingsGenerated(project) && !optedOut(project)`:
-      1. Calls `linked.push(...editAgentHooks(project, warn, false, ["claude"], CLAUDE_LOCAL_SETTINGS))`.
-6. Stores as `agentsFile`: Calls `path.join(project, "AGENTS.md")`.
-7. Stores as `claudeFile`: Calls `path.join(project, "CLAUDE.md")`.
-8. **If** `fs.existsSync(agentsFile)`:
-   1. Stores as `existing`: Calls `fs.lstatSync(claudeFile, { throwIfNoEntry: false })`.
-   2. **If** `!existing`:
-      1. **Runs protected scope** with failure handling:
-         1. Calls `link(agentsFile, claudeFile, "file")`.
-         2. Calls `linked.push("CLAUDE.md")`.
-         **On failure** (`error (error)`):
-            1. **If** `!(error instanceof Error && "code" in error && error.code === "EEXIST")`:
-               1. **Throws** `error`.
-            2. **If** `!pointsTo(claudeFile, agentsFile)`:
-               1. Calls `warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`)`.
-      **Otherwise:**
-         1. **If** `existing.isSymbolicLink() && claudeMdReads(project) === "elsewhere"`:
-            1. Calls `warn(`Preserved ${claudeFile}. Expected a link to AGENTS.md.`)`.
-9. Calls `linked.push(...linkWorktreeHook(project))`.
-10. Returns `linked`.
+### `launcherText(entry)`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L173-L243`, status: explained)</summary>
+The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that Vibestack or any Node is gone. A `post-checkout` that made no worktree ends in the shell, and one that did runs silently and never fails git.
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:173-243` (offsets `10108..14122`, hash `f8e74e483042`)
+*Takes `entry: string`; returns `string`.*
 
-</details>
+Returns ``#!/bin/sh node=${quote(process.execPath)} [ -x "$node" ] || node=node entry=${quote(entr…`.
 
-### `projectClaudeSettings` (exported function)
+*Source: [skill-links.ts:287–302](../../../../packages/vibestack/src/skill-links.ts#L287-L302)*
 
-- **Author intent (jsdoc):** The Claude Code settings a project gets: the bundled permissions, less the rules for Vibestack's own directories, and the worktree hook.
-- **Inputs:** `assets: PackageAssets`
-- **Contract (declared/inferred):** Returns `string`
+### `commandHook(command)`
 
-**Execution sequence:**
-1. Stores as `{ permissions, hooks }`: Calls `JSON.parse(fs.readFileSync(assets.claudeSettings, "utf8"))`.
-2. Stores as `deny`: Calls `permissions.deny.filter((rule) => !/\/(?:vibestack|packages\/studio|template|examples)\…`.
-3. Returns `JSON.stringify({ permissions: { ...permissions, deny }, ...(hooks ? { hooks } : {}) }, nu…`.
+*Takes `command: string`; returns `{ hooks: { type: string; command: string; timeout: number; }[]; }`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L246-L250`, status: explained)</summary>
+Returns `{ hooks: [{ type: "command", command, timeout: 30 }] }`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:246-250` (offsets `14268..14735`, hash `3c09bd481cdc`)
+*Source: [skill-links.ts:304](../../../../packages/vibestack/src/skill-links.ts#L304)*
 
-</details>
+### `preToolHook()`
 
-### `quote` (function)
+*Returns `{ matcher: string; hooks: { type: string; command: string; timeout: number; }[]; }`.*
 
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `string`
+Returns `{ matcher: GUARDED_TOOLS, hooks: [{ type: "command", command: PRE_TOOL_COMMAND, timeout: …`.
 
-**Execution sequence:**
-1. Returns ``'${text.replaceAll("'", "'\\''")}'``.
+*Source: [skill-links.ts:318](../../../../packages/vibestack/src/skill-links.ts#L318)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L264`, status: explained)</summary>
+### `AGENT_HOSTS`
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:264-264` (offsets `15562..15631`, hash `6b011ec5076e`)
+*Returns `("claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid")[]`.*
 
-</details>
+Calls `Object.keys(AGENT_HOOKS)` (as `AGENT_HOSTS`).
 
-### `throughLauncher` (function)
+*Source: [skill-links.ts:320](../../../../packages/vibestack/src/skill-links.ts#L320)*
 
-- **Author intent (jsdoc):** A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.
-- **Inputs:** `args: string`
-- **Contract (declared/inferred):** Returns `string`
+### `readText(file)`
 
-**Execution sequence:**
-1. Returns ``f="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/${LAUNCHER}"; [ …`.
+*Takes `file: string`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L267-L268`, status: explained)</summary>
+- Tries to returns the result of `fs.readFileSync(file, "utf8")`; if that fails, returns `undefined`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:267-268` (offsets `15760..15928`, hash `fb5081931bb1`)
+*Source: [skill-links.ts:324](../../../../packages/vibestack/src/skill-links.ts#L324)*
 
-</details>
+### `git(cwd, args)`
 
-### `POST_CHECKOUT_LINE` (value)
+*Takes `cwd: string`, `args: string[]`; returns `string | undefined`.*
 
-- **Author intent (jsdoc):** What git runs after a checkout: the hook script's one line, the config hook's command, to which git appends `"$@"`, and the line for another tool's hook.
-- **Contract (declared/inferred):** Returns `string`
+- Tries to returns the result of `execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] …`; if that fails, returns `undefined`.
 
-**Execution sequence:**
-1. Stores as `POST_CHECKOUT_LINE`: Calls `throughLauncher(`worktrees hook post-checkout "$@"`)`. *(callee intent: A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.)*
+*Source: [skill-links.ts:326–328](../../../../packages/vibestack/src/skill-links.ts#L326-L328)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L271`, status: explained)</summary>
+### `optedOut(project)`
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:271-271` (offsets `16091..16171`, hash `c787d7af48f2`)
+*Takes `project: string`; returns `boolean`.*
 
-</details>
+Returns `git(project, ["config", "--local", "--type=bool", "--get", OPT_OUT]) === "false"`.
 
-### `sessionStartCommand` (function)
+*Source: [skill-links.ts:330](../../../../packages/vibestack/src/skill-links.ts#L330)*
 
-- **Inputs:** `host: AgentHost`
-- **Contract (declared/inferred):** Returns `string`
+### `isOurHook(hook)`
 
-**Execution sequence:**
-1. Returns result of: Calls `throughLauncher(`worktrees hook session-start --host ${host}`)`. *(callee intent: A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.)*
+*Returns `boolean`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L276`, status: explained)</summary>
+Returns `isObject(hook) && typeof hook.command === "string" && hook.command.includes(LAUNCHER)`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:276-276` (offsets `16374..16486`, hash `14d95d4c51d6`)
+*Source: [skill-links.ts:332](../../../../packages/vibestack/src/skill-links.ts#L332)*
 
-</details>
+### `placeOurHook(items, fresh)`
 
-### `PRE_TOOL_COMMAND` (value)
+Vibestack's command in a host's hook list made current in place, or with `fresh` undefined taken out, touching no other command: a group that held only Vibestack's goes with it, and the command is appended when the list lacks it.
 
-- **Author intent (jsdoc):** The guard every tool call passes first (guard.ts): it refuses edits to what the tools own and new Markdown documents, and asks before `accept unproved`.
-- **Contract (declared/inferred):** Returns `string`
+*Takes `items: unknown[]`, `fresh: Record<string, unknown> | undefined`; returns `unknown[]`.*
 
-**Execution sequence:**
-1. Stores as `PRE_TOOL_COMMAND`: Calls `throughLauncher("worktrees hook pre-tool")`. *(callee intent: A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.)*
+- Computes `placed` as `!fresh`.
+- Computes `once` as `(hook: unknown) => placed ? [] : (placed = true, [hook])`.
+- Computes `inner` as `fresh && Array.isArray(fresh.hooks) ? fresh.hooks[0] as unknown : fresh`.
+- Calls `items.flatMap((item) => { if (isOurHook(item)) return once(fresh); if (!isObject(item) …` (as `kept`).
+- Returns `placed ? kept : [...kept, fresh]`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L278`, status: explained)</summary>
+*Source: [skill-links.ts:338–349](../../../../packages/vibestack/src/skill-links.ts#L338-L349)*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:278-278` (offsets `16647..16715`, hash `d6de5483e976`)
+### `claudeSettingsGenerated(project)`
 
-</details>
+Whether .claude/settings.json is what `link` makes, or nothing yet: not a file of the project's own.
 
-### `launcherText` (function)
+*Takes `project: string`; returns `boolean`.*
 
-- **Author intent (jsdoc):** The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that Vibestack or any Node is gone. A `post-checkout` that made no worktree ends in the shell, and one that did runs silently and never fails git.
-- **Inputs:** `entry: string`
-- **Contract (declared/inferred):** Returns `string`
+Calls `path.join(project, ".claude/settings.json")` (as `settings`), then returns `!fs.lstatSync(settings, { throwIfNoEntry: false }) || pointsTo(settings, path.join(projec…`.
 
-**Execution sequence:**
-1. Returns ``#!/bin/sh node=${quote(process.execPath)} [ -x "$node" ] || node=node entry=${quote(entr…`.
+*Source: [skill-links.ts:355–358](../../../../packages/vibestack/src/skill-links.ts#L355-L358)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L287-L302`, status: explained)</summary>
+### `ownClaudeSettingsHold(project)`
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:287-302` (offsets `17229..17736`, hash `130e8e2f860e`)
+What the project's own .claude/settings.json holds of what .agents/claude-settings.json gives Claude Code: Vibestack's SessionStart entry and the guard for every guarded tool, and every deny and ask rule.
 
-</details>
+*Takes `project: string`; returns `{ hooks: boolean; permissions: boolean; }`.*
 
-### `commandHook` (function)
+- Computes `own` as `undefined`.
+- Computes `given` as `undefined`.
+- Tries to updates `own = JSON.parse(readText(path.join(project, ".claude/settings.js…`; if that fails, returns `{ hooks: false, permissions: false }`.
+- Tries to updates `given = JSON.parse(readText(path.join(project, AGENT_HOOKS.claude.f…`; if that fails, updates `given = {}`.
+- Computes `listAt` as `(json: unknown, group: string, key: string) => isObject(json) && isObject(json[grou…`.
+- Calls `listAt(own, "hooks", "SessionStart").some((item) => isOurHook(item) || (isObject(item) …` (as `starts`).
+- Calls `["deny", "ask"].every((key) => listAt(given, "permissions", key).every((rule) => listAt…` (as `permissions`).
+- Returns `{ hooks: starts && guards(project, ".claude/settings.json") === "all", permissions }`.
 
-- **Inputs:** `command: string`
-- **Contract (declared/inferred):** Returns `{ hooks: { type: string; command: string; timeout: number; }[]; }`
+*Source: [skill-links.ts:364–373](../../../../packages/vibestack/src/skill-links.ts#L364-L373)*
 
-**Execution sequence:**
-1. Returns `{ hooks: [{ type: "command", command, timeout: 30 }] }`.
+### `claudeHookFile(project)`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L304`, status: explained)</summary>
+The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link `link` makes, or where the project's own .claude/settings.json already holds them, else the local settings beside it.
 
-- Raw return type: `{ hooks: { type: string; command: string; timeout: number; }[]; }`
-- Source span: `packages/vibestack/src/skill-links.ts:304-304` (offsets `17738..17836`, hash `45e0a6426307`)
+*Takes `project: string`; returns `string`.*
 
-</details>
+Calls `path.join(project, ".claude/settings.json")` (as `settings`), computes `own` as `fs.lstatSync(path.join(project, ".claude"), { throwIfNoEntry: false })?.isDirectory…`, and returns `own && !ownClaudeSettingsHold(project).hooks ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude…`.
 
-### `preToolHook` (function)
+*Source: [skill-links.ts:379–384](../../../../packages/vibestack/src/skill-links.ts#L379-L384)*
 
-- **Contract (declared/inferred):** Returns `{ matcher: string; hooks: { type: string; command: string; timeout: number; }[]; }`
+### `agentDirectoryNotOwn(project, agent)`
 
-**Execution sequence:**
-1. Returns `{ matcher: GUARDED_TOOLS, hooks: [{ type: "command", command: PRE_TOOL_COMMAND, timeout: …`.
+The directory an agent's directory is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L318`, status: explained)</summary>
+*Takes `project: string`, `agent: string`; returns `string | undefined`.*
 
-- Raw return type: `{ matcher: string; hooks: { type: string; command: string; timeout: number; }[]; }`
-- Source span: `packages/vibestack/src/skill-links.ts:318-318` (offsets `18951..19076`, hash `dab7f0b51868`)
+Calls `path.join(project, agent)` (as `directory`), calls `fs.lstatSync(directory, { throwIfNoEntry: false })` (as `entry`), returns `undefined` if `entry` is missing or false or `entry.isDirectory()`, and returns `entry.isSymbolicLink() ? realPath(directory) ?? path.resolve(project, fs.readlinkSync(dir…`.
 
-</details>
+*Source: [skill-links.ts:387–392](../../../../packages/vibestack/src/skill-links.ts#L387-L392)*
 
-### `AGENT_HOSTS` (exported value)
+### `claudeNotDirectory(project)`
 
-- **Contract (declared/inferred):** Returns `("claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid")[]`
+The directory .claude is a link to, or a file at its place.
 
-**Execution sequence:**
-1. Stores as `AGENT_HOSTS`: Calls `Object.keys(AGENT_HOOKS)`.
+*Takes `project: string`; returns `string | undefined`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L320`, status: explained)</summary>
+Returns the result of `agentDirectoryNotOwn(project, ".claude")` — The directory an agent's directory is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it.
 
-- Raw return type: `("claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid")[]`
-- Source span: `packages/vibestack/src/skill-links.ts:320-320` (offsets `19127..19194`, hash `5cf0f47375a6`)
+*Source: [skill-links.ts:395](../../../../packages/vibestack/src/skill-links.ts#L395)*
 
-</details>
+### `hookFiles(project, remove, hosts)`
 
-### `readText` (function)
+Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`; none in an agent's directory that is not the project's own.
 
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `project: string`, `remove: boolean`, `hosts: readonly AgentHost[]`; returns `["claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid", string, boolean][]`.*
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `fs.readFileSync(file, "utf8")`.
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
+Returns the result of `hosts.flatMap((host): [AgentHost, string, boolean][] => { if (host !== "claude") return…`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L324`, status: explained)</summary>
+*Source: [skill-links.ts:401–410](../../../../packages/vibestack/src/skill-links.ts#L401-L410)*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/skill-links.ts:324-324` (offsets `19224..19337`, hash `1fc6ebcf0ffd`)
+### `editAgentHooks(project, warn, remove, hosts, only?)`
 
-</details>
+Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out, in `only` that file when it is given; the files changed.
 
-### `git` (function)
+*Takes `project: string`, `warn: (message: string) => void`, `remove: boolean`, `hosts: readonly AgentHost[]`, `only: string`; returns `string[]`.*
 
-- **Inputs:** `cwd: string`, `args: string[]`
-- **Contract (declared/inferred):** Returns `string | undefined`
+- Computes `changed` as `[]`.
+- **For const [host, file, take] of hookFiles(project, remove, hosts).filter(([, file…:**
+  - Computes `{ group, event, entry }` as `AGENT_HOOKS[host]`.
+  - Calls `path.join(project, file)` (as `where`).
+  - Calls `readText(where)` (as `text`).
+  - If `text` is missing and `take`, reads `continue;`.
+  - Computes `json` as `undefined`.
+  - Tries to updates `json = text === undefined ? (host === "cursor" ? { version: 1 } : …`; if that fails, updates `json = undefined`.
+  - Computes `holder` as `!isObject(json) ? undefined : group === undefined ? json : json[group] ?? {}`.
+  - **If** `!isObject(json)` or `!isObject(holder)` or `!(holder[event] === undefined || Array.isArray(holder[event]))`:
+    - Calls `warn(`Preserved ${file}. Expected a JSON object with a list at ${group === undefined ? …`.
+    - Reads `continue;`.
+  - Calls `JSON.stringify(json)` (as `before`).
+  - Computes `events` as `[[event, entry(sessionStartCommand(host))]]`.
+  - If `AGENT_HOOKS[host].guarded`, calls `events.push(["PreToolUse", preToolHook()])`.
+  - **If** `events.some(([name]) => !(holder[name] === undefined || Array.isArray(holder[name])))`:
+    - Calls `warn(`Preserved ${file}. Expected a list at each of ${events.map(([name]) => name).join…`.
+    - Reads `continue;`.
+  - **For const [name, fresh] of events:**
+    - Calls `placeOurHook((holder[name] ?? []) as unknown[], take ? undefined : fresh)` — Vibestack's command in a host's hook list made current in place, or with `fresh` undefined taken out, touching no other command: a group that held only Vibestack's goes with it, and the command is appended when the list lacks it. (as `kept`).
+    - **If** `kept.length`:
+      - Updates `holder[name] = kept`.
+    - **Otherwise:**
+      - Reads `delete holder[name]`.
+  - **If** `group` is present and `Object.keys(holder).length`:
+    - Updates `json[group] = holder`.
+  - **Otherwise:**
+    - If `group` is present, reads `delete json[group]`.
+  - If `text` is present and `JSON.stringify(json)` is `before`, reads `continue;`.
+  - **If** `Object.keys(json).every((key) => key === "version")`:
+    - Calls `fs.rmSync(where)`.
+  - **Otherwise:**
+    - Calls `fs.mkdirSync(path.dirname(where), { recursive: true })`.
+    - Calls `fs.writeFileSync(where, JSON.stringify(json, null, 2) + "\n")`.
+  - Calls `changed.push(file)`.
+- Returns `changed`.
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] …`.
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
+*Source: [skill-links.ts:416–453](../../../../packages/vibestack/src/skill-links.ts#L416-L453)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L326-L328`, status: explained)</summary>
+### `linkAgentHooks(project, warn)`
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:326-328` (offsets `19339..19547`, hash `395b70f34402`)
+Give each agent that reads hooks from the project the SessionStart hook that records its session and asks for a worktree's purpose; nothing in a clone that opted out.
 
-</details>
+*Takes `project: string`, `warn: (message: string) => void`; returns `string[]`.*
 
-### `optedOut` (function)
+Returns `optedOut(project) ? [] : editAgentHooks(project, warn, false)`.
 
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [skill-links.ts:459](../../../../packages/vibestack/src/skill-links.ts#L459)*
 
-**Execution sequence:**
-1. Returns `git(project, ["config", "--local", "--type=bool", "--get", OPT_OUT]) === "false"`.
+### `hookPlace(project)`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L330`, status: explained)</summary>
+Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:330-330` (offsets `19549..19668`, hash `b0360987b711`)
+*Takes `project: string`; returns `{ inMain: boolean; common: string; hooks: string; inside: boolean; launcher: any; } | undefined`.*
 
-</details>
+Computes `[gitDir, common, hooks]` as `git(project, ["rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-c…`, returns `undefined` if `hooks` is missing or false, calls `path.relative(common, hooks)` (as `relative`), and returns `{ inMain: gitDir === common, common, hooks, inside: !relative.startsWith("..") && !path.i…`.
 
-### `isOurHook` (function)
+*Source: [skill-links.ts:462–467](../../../../packages/vibestack/src/skill-links.ts#L462-L467)*
 
-- **Inputs:** `hook: unknown`
-- **Contract (declared/inferred):** Returns `boolean`
+### `noteCommand(common, worktree)`
 
-**Execution sequence:**
-1. Returns `isObject(hook) && typeof hook.command === "string" && hook.command.includes(LAUNCHER)`.
+The command that records a worktree's purpose through the clone's launcher, from its git common directory: it runs with nothing installed in the worktree.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L332`, status: explained)</summary>
+*Takes `common: string`, `worktree: string`; returns `string`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:332-332` (offsets `19670..19793`, hash `9dc8082acefd`)
+Returns ``${quote(path.join(common, LAUNCHER))} worktrees note ${quote(worktree)} "<purpose>"``.
 
-</details>
+*Source: [skill-links.ts:471](../../../../packages/vibestack/src/skill-links.ts#L471)*
 
-### `placeOurHook` (function)
+### `configHook(project)`
 
-- **Author intent (jsdoc):** Vibestack's command in a host's hook list made current in place, or with `fresh` undefined taken out, touching no other command: a group that held only Vibestack's goes with it, and the command is appended when the list lacks it.
-- **Inputs:** `items: unknown[]`, `fresh: Record<string, unknown> | undefined`
-- **Contract (declared/inferred):** Returns `unknown[]`
+*Takes `project: string`; returns `string | undefined`.*
 
-**Execution sequence:**
-1. Sets `placed` to `!fresh`.
-2. Sets `once` to `(hook: unknown) => placed ? [] : (placed = true, [hook])`.
-3. Sets `inner` to `fresh && Array.isArray(fresh.hooks) ? fresh.hooks[0] as unknown : fresh`.
-4. Stores as `kept`: Calls `items.flatMap((item) => { if (isOurHook(item)) return once(fresh); if (!isObject(item) …`.
-5. Returns `placed ? kept : [...kept, fresh]`.
+Returns the result of `git(project, ["config", "--local", "--get", `${CONFIG_HOOK}.command`])`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L338-L349`, status: explained)</summary>
+*Source: [skill-links.ts:473](../../../../packages/vibestack/src/skill-links.ts#L473)*
 
-- Raw return type: `unknown[]`
-- Source span: `packages/vibestack/src/skill-links.ts:338-349` (offsets `20039..20767`, hash `8b282c457011`)
+### `configHooks(project)`
 
-</details>
+Whether this git runs hooks defined in config, which came in git 2.54.
 
-### `claudeSettingsGenerated` (exported function)
+*Takes `project: string`; returns `boolean`.*
 
-- **Author intent (jsdoc):** Whether .claude/settings.json is what `link` makes, or nothing yet: not a file of the project's own.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `boolean`
+Calls `(/(\d+)\.(\d+)/.exec(git(project, ["version"]) ?? "") ?? []).slice(1).map(Number)` (as `[major = 0, minor = 0]`), then returns `major > 2 || (major === 2 && minor >= 54)`.
 
-**Execution sequence:**
-1. Stores as `settings`: Calls `path.join(project, ".claude/settings.json")`.
-2. Returns `!fs.lstatSync(settings, { throwIfNoEntry: false }) || pointsTo(settings, path.join(projec…`.
+*Source: [skill-links.ts:476–479](../../../../packages/vibestack/src/skill-links.ts#L476-L479)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L355-L358`, status: explained)</summary>
+### `writeExecutable(file, text)`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:355-358` (offsets `21108..21369`, hash `1d3e671152fd`)
+*Takes `file: string`, `text: string`; returns `boolean`.*
 
-</details>
+- Calls `readText(file)` (as `current`).
+- Computes `mode` as `current === text ? fs.statSync(file, { throwIfNoEntry: false })?.mode : undefined`.
+- Returns `false` if `current` is `text` and `mode` is present and `(mode & 0o111)` is not `0`.
+- Calls `path.dirname(file)` (as `dir`).
+- Calls `fs.mkdirSync(dir, { recursive: true })`.
+- Calls `path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(4).toString…` (as `tmp`).
+- **Tries the following:**
+  - Calls `fs.writeFileSync(tmp, text, { mode: 0o755 })`.
+  - Calls `fs.chmodSync(tmp, 0o755)`.
+  - Calls `fs.renameSync(tmp, file)`.
+  **If `error (error)` occurs:**
+    - Calls `fs.rmSync(tmp, { force: true })`.
+    - Throws `error`.
+- Returns `true`.
 
-### `ownClaudeSettingsHold` (function)
+*Source: [skill-links.ts:481–497](../../../../packages/vibestack/src/skill-links.ts#L481-L497)*
 
-- **Author intent (jsdoc):** What the project's own .claude/settings.json holds of what .agents/claude-settings.json gives Claude Code: Vibestack's SessionStart entry and the guard for every guarded tool, and every deny and ask rule.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `{ hooks: boolean; permissions: boolean; }`
+### `launcherEntry(launcher)`
 
-**Execution sequence:**
-1. Sets `own` to `undefined`.
-2. Sets `given` to `undefined`.
-3. **Runs protected scope** with failure handling:
-   1. Mutates state: own = JSON.parse(readText(path.join(project, ".claude/settings.js….
-   **On failure** (`any exception`):
-      1. Returns `{ hooks: false, permissions: false }`.
-4. **Runs protected scope** with failure handling:
-   1. Mutates state: given = JSON.parse(readText(path.join(project, AGENT_HOOKS.claude.f….
-   **On failure** (`any exception`):
-      1. Mutates state: given = {}.
-5. Sets `listAt` to `(json: unknown, group: string, key: string) => isObject(json) && isObject(json[grou…`.
-6. Stores as `starts`: Calls `listAt(own, "hooks", "SessionStart").some((item) => isOurHook(item) || (isObject(item) …`.
-7. Stores as `permissions`: Calls `["deny", "ask"].every((key) => listAt(given, "permissions", key).every((rule) => listAt…`.
-8. Returns `{ hooks: starts && guards(project, ".claude/settings.json") === "all", permissions }`.
+The Vibestack entry the clone's launcher runs, when that file is there.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L364-L373`, status: explained)</summary>
+*Takes `launcher: string`; returns `string | undefined`.*
 
-- Raw return type: `{ hooks: boolean; permissions: boolean; }`
-- Source span: `packages/vibestack/src/skill-links.ts:364-373` (offsets `21590..22575`, hash `101f467246d7`)
+Computes `quoted` as `/^entry=('(?:[^']|'\\'')*')$/m.exec(readText(launcher) ?? "")?.[1]`, calls `quoted?.slice(1, -1).replaceAll("'\\''", "'")` (as `entry`), and returns `entry && fs.existsSync(entry) ? entry : undefined`.
 
-</details>
+*Source: [skill-links.ts:500–504](../../../../packages/vibestack/src/skill-links.ts#L500-L504)*
 
-### `claudeHookFile` (function)
+### `ownEntry()`
 
-- **Author intent (jsdoc):** The file Claude Code reads Vibestack's hooks from: .agents/claude-settings.json through the link `link` makes, or where the project's own .claude/settings.json already holds them, else the local settings beside it.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `string`
+The command-line entry of the Vibestack package this module is part of, or nothing when another program bundled the module.
 
-**Execution sequence:**
-1. Stores as `settings`: Calls `path.join(project, ".claude/settings.json")`.
-2. Sets `own` to `fs.lstatSync(path.join(project, ".claude"), { throwIfNoEntry: false })?.isDirectory…`.
-3. Returns `own && !ownClaudeSettingsHold(project).hooks ? CLAUDE_LOCAL_SETTINGS : AGENT_HOOKS.claude…`.
+*Returns `string | undefined`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L379-L384`, status: explained)</summary>
+Calls `path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`)` (as `entry`), calls `readText(path.join(import.meta.dirname, "../package.json"))` (as `manifest`), and returns `fs.existsSync(entry) && manifest !== undefined && (JSON.parse(manifest) as { name?: unkno…`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:379-384` (offsets `22806..23253`, hash `c2f3fcd01656`)
+*Source: [skill-links.ts:507–511](../../../../packages/vibestack/src/skill-links.ts#L507-L511)*
 
-</details>
+### `runsHook(entry)`
 
-### `agentDirectoryNotOwn` (exported function)
+Whether the Vibestack at `entry` has the worktree hook and the tool guard: a `post-checkout` told of no checkout and a `pre-tool` given no call do nothing there, and fail in a Vibestack from before them, or one built before them.
 
-- **Author intent (jsdoc):** The directory an agent's directory is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it.
-- **Inputs:** `project: string`, `agent: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Takes `entry: string`; returns `boolean`.*
 
-**Execution sequence:**
-1. Stores as `directory`: Calls `path.join(project, agent)`.
-2. Stores as `entry`: Calls `fs.lstatSync(directory, { throwIfNoEntry: false })`.
-3. **If** `!entry || entry.isDirectory()`:
-   1. Returns `undefined`.
-4. Returns `entry.isSymbolicLink() ? realPath(directory) ?? path.resolve(project, fs.readlinkSync(dir…`.
+- Computes `key` as ``${entry}\0${fs.statSync(entry, { throwIfNoEntry: false })?.mtimeMs}``.
+- Calls `hookRuns.get(key)` (as `known`).
+- Returns `known` if `known` is present.
+- Calls `["post-checkout", "pre-tool"].every((hook) => spawnSync(process.execPath, [entry, "work…` (as `runs`).
+- Saves `key` in `hookRuns`.
+- Returns `runs`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L387-L392`, status: explained)</summary>
+*Source: [skill-links.ts:520–528](../../../../packages/vibestack/src/skill-links.ts#L520-L528)*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:387-392` (offsets `23423..23805`, hash `92a9c8ab355b`)
+### `wantedLauncher(place)`
 
-</details>
+The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, also when the launcher names it already, as an older link wrote it.
 
-### `claudeNotDirectory` (exported function)
+*Takes `place: HookPlace`; returns `string | undefined`.*
 
-- **Author intent (jsdoc):** The directory .claude is a link to, or a file at its place.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+- Calls `path.join(path.dirname(place.common), "node_modules/vibestack/bin/spec.js")` (as `installed`).
+- If `path.basename(place.common)` is ".git" and `fs.existsSync(installed)` and `runsHook(installed)`, returns the result of `launcherText(installed)` — The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that Vibestack or any Node is gone. A `post-checkout` that made no worktree ends in the shell, and one that did runs silently and never fails git..
+- Calls `launcherEntry(place.launcher)` — The Vibestack entry the clone's launcher runs, when that file is there. (as `current`).
+- Computes `own` as `place.inMain || !current || !runsHook(current) ? ownEntry() : undefined`.
+- Returns `own && launcherText(own)`.
 
-**Execution sequence:**
-1. Returns result of: Calls `agentDirectoryNotOwn(project, ".claude")`. *(callee intent: The directory an agent's directory is a link to, or a file at its place: what `link` leaves alone and writes nothing through, since other projects may share it.)*
+*Source: [skill-links.ts:536–542](../../../../packages/vibestack/src/skill-links.ts#L536-L542)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L395`, status: explained)</summary>
+### `marked(file)`
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:395-395` (offsets `23874..23970`, hash `c9f4d7913121`)
+*Takes `file: string`; returns `boolean`.*
 
-</details>
+Returns `readText(file)?.includes(HOOK_MARKER) === true`.
 
-### `hookFiles` (function)
+*Source: [skill-links.ts:544](../../../../packages/vibestack/src/skill-links.ts#L544)*
 
-- **Author intent (jsdoc):** Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`; none in an agent's directory that is not the project's own.
-- **Inputs:** `project: string`, `remove: boolean`, `hosts: readonly AgentHost[]`
-- **Contract (declared/inferred):** Returns `["claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid", string, boolean][]`
+### `withOurLines(text, ours)`
 
-**Execution sequence:**
-1. Returns result of: Calls `hosts.flatMap((host): [AgentHost, string, boolean][] => { if (host !== "claude") return…`.
+A marked hook script with Vibestack's lines, the marker and each one that runs the launcher, replaced by `ours`. Every other line is the user's and stays; nothing when all that is left is a shebang.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L401-L410`, status: explained)</summary>
+*Takes `text: string`, `ours: string[]`; returns `string | undefined`.*
 
-- Raw return type: `["claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid", string, boolean][]`
-- Source span: `packages/vibestack/src/skill-links.ts:401-410` (offsets `24222..24943`, hash `d3b038672d46`)
+Calls `text.split("\n").flatMap((line) => line.includes(LAUNCHER) ? [] : line.includes(HOOK_MA…` (as `lines`), then returns `lines.every((line) => line.trim() === "" || line.startsWith("#!")) ? undefined : lines.jo…`.
 
-</details>
+*Source: [skill-links.ts:550–553](../../../../packages/vibestack/src/skill-links.ts#L550-L553)*
 
-### `editAgentHooks` (function)
+### `scriptText(file)`
 
-- **Author intent (jsdoc):** Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out, in `only` that file when it is given; the files changed.
-- **Inputs:** `project: string`, `warn: (message: string) => void`, `remove: boolean`, `hosts: readonly AgentHost[]`, `only?: string`
-- **Contract (declared/inferred):** Returns `string[]`
+What the hook script at `file` should hold: Vibestack's lines made current, beside any lines the user added.
 
-**Execution sequence:**
-1. Sets `changed` to `[]`.
-2. **Loops (for-of)** over `const [host, file, take] of hookFiles(project, remove, hosts).filter(([, file…`:
-   1. Sets `{ group, event, entry }` to `AGENT_HOOKS[host]`.
-   2. Stores as `where`: Calls `path.join(project, file)`.
-   3. Stores as `text`: Calls `readText(where)`.
-   4. **If** `text === undefined && take`:
-      1. **[Opaque expression]** `continue;` (`skill-links.ts:L422`).
-   5. Sets `json` to `undefined`.
-   6. **Runs protected scope** with failure handling:
-      1. Mutates state: json = text === undefined ? (host === "cursor" ? { version: 1 } : ….
-      **On failure** (`any exception`):
-         1. Mutates state: json = undefined.
-   7. Sets `holder` to `!isObject(json) ? undefined : group === undefined ? json : json[group] ?? {}`.
-   8. **If** `!isObject(json) || !isObject(holder) || !(holder[event] === undefined || Array.…`:
-      1. Calls `warn(`Preserved ${file}. Expected a JSON object with a list at ${group === undefined ? …`.
-      2. **[Opaque expression]** `continue;` (`skill-links.ts:L428`).
-   9. Stores as `before`: Calls `JSON.stringify(json)`.
-   10. Sets `events` to `[[event, entry(sessionStartCommand(host))]]`.
-   11. **If** `AGENT_HOOKS[host].guarded`:
-      1. Calls `events.push(["PreToolUse", preToolHook()])`.
-   12. **If** `events.some(([name]) => !(holder[name] === undefined || Array.isArray(holder[na…`:
-      1. Calls `warn(`Preserved ${file}. Expected a list at each of ${events.map(([name]) => name).join…`.
-      2. **[Opaque expression]** `continue;` (`skill-links.ts:L435`).
-   13. **Loops (for-of)** over `const [name, fresh] of events`:
-      1. Stores as `kept`: Calls `placeOurHook((holder[name] ?? []) as unknown[], take ? undefined : fresh)`. *(callee intent: Vibestack's command in a host's hook list made current in place, or with `fresh` undefined taken out, touching no other command: a group that held only Vibestack's goes with it, and the command is appended when the list lacks it.)*
-      2. **If** `kept.length`:
-         1. Mutates state: holder[name] = kept.
-         **Otherwise:**
-            1. **[Opaque expression]** `delete holder[name]` (`skill-links.ts:L440`).
-   14. **If** `group !== undefined && Object.keys(holder).length`:
-      1. Mutates state: json[group] = holder.
-      **Otherwise:**
-         1. **If** `group !== undefined`:
-            1. **[Opaque expression]** `delete json[group]` (`skill-links.ts:L443`).
-   15. **If** `text !== undefined && JSON.stringify(json) === before`:
-      1. **[Opaque expression]** `continue;` (`skill-links.ts:L444`).
-   16. **If** `Object.keys(json).every((key) => key === "version")`:
-      1. Calls `fs.rmSync(where)`.
-      **Otherwise:**
-         1. Calls `fs.mkdirSync(path.dirname(where), { recursive: true })`.
-         2. Calls `fs.writeFileSync(where, JSON.stringify(json, null, 2) + "\n")`.
-   17. Calls `changed.push(file)`.
-3. Returns `changed`.
+*Takes `file: string`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L416-L453`, status: explained)</summary>
+Returns `withOurLines(readText(file) ?? POST_CHECKOUT, OUR_LINES) ?? POST_CHECKOUT`.
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:416-453` (offsets `25175..27390`, hash `edee4c363d92`)
+*Source: [skill-links.ts:556](../../../../packages/vibestack/src/skill-links.ts#L556)*
 
-</details>
+### `scripts(place)`
 
-### `linkAgentHooks` (exported function)
+The `post-checkout` git runs from a hooks directory inside the git directory, then the copy of one that pre-commit's hook runs.
 
-- **Author intent (jsdoc):** Give each agent that reads hooks from the project the SessionStart hook that records its session and asks for a worktree's purpose; nothing in a clone that opted out.
-- **Inputs:** `project: string`, `warn: (message: string) => void`
-- **Contract (declared/inferred):** Returns `string[]`
+*Takes `place: HookPlace`; returns `any[]`.*
 
-**Execution sequence:**
-1. Returns `optedOut(project) ? [] : editAgentHooks(project, warn, false)`.
+Returns `place.inside ? ["post-checkout", PRE_COMMIT_COPY].map((name) => path.join(place.hooks, na…`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L459`, status: explained)</summary>
+*Source: [skill-links.ts:559](../../../../packages/vibestack/src/skill-links.ts#L559)*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:459-459` (offsets `27573..27719`, hash `088d8baf84f0`)
+### `ownScript(place)`
 
-</details>
+The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is.
 
-### `hookPlace` (function)
+*Takes `place: HookPlace`; returns `string | undefined`.*
 
-- **Author intent (jsdoc):** Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `{ inMain: boolean; common: string; hooks: string; inside: boolean; launcher: any; } | undefined`
+Calls `scripts(place)` — The `post-checkout` git runs from a hooks directory inside the git directory, then the copy of one that pre-commit's hook runs. (as `[hook, copy]`), returns `undefined` if `hook` is missing or false, returns `hook` if `!fs.lstatSync(hook, { throwIfNoEntry: false })` or `marked(hook)`, and returns `readText(hook)?.includes(PRE_COMMIT_SIGN) && marked(copy) ? copy : undefined`.
 
-**Execution sequence:**
-1. Sets `[gitDir, common, hooks]` to `git(project, ["rev-parse", "--path-format=absolute", "--absolute-git-dir", "--git-c…`.
-2. **If** `!hooks`:
-   1. Returns `undefined`.
-3. Stores as `relative`: Calls `path.relative(common, hooks)`.
-4. Returns `{ inMain: gitDir === common, common, hooks, inside: !relative.startsWith("..") && !path.i…`.
+*Source: [skill-links.ts:566–571](../../../../packages/vibestack/src/skill-links.ts#L566-L571)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L462-L467`, status: explained)</summary>
+### `theirScript(place)`
 
-- Raw return type: `{ inMain: boolean; common: string; hooks: string; inside: boolean; launcher: any; } | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:462-467` (offsets `27872..28325`, hash `907b2c62d313`)
+The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs.
 
-</details>
+*Takes `place: HookPlace`.*
 
-### `noteCommand` (exported function)
+Returns the result of `path.join(place.hooks, path.basename(place.hooks) === "_" ? ".." : "", "post-checkout")`.
 
-- **Author intent (jsdoc):** The command that records a worktree's purpose through the clone's launcher, from its git common directory: it runs with nothing installed in the worktree.
-- **Inputs:** `common: string`, `worktree: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [skill-links.ts:574](../../../../packages/vibestack/src/skill-links.ts#L574)*
 
-**Execution sequence:**
-1. Returns ``${quote(path.join(common, LAUNCHER))} worktrees note ${quote(worktree)} "<purpose>"``.
+### `removeScripts(place)`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L471`, status: explained)</summary>
+Take Vibestack's lines out of each marked script, and the script away when they were all it held; the names changed.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:471-471` (offsets `28549..28700`, hash `5b74993bedd9`)
+*Takes `place: HookPlace`; returns `string[]`.*
 
-</details>
+- Calls `scripts(place).filter(marked)` (as `ours`).
+- **For const file of ours:**
+  - Calls `withOurLines(fs.readFileSync(file, "utf8"), [])` — A marked hook script with Vibestack's lines, the marker and each one that runs the launcher, replaced by `ours`. Every other line is the user's and stays; nothing when all that is left is a shebang. (as `rest`).
+  - **If** `rest` is missing:
+    - Calls `fs.rmSync(file)`.
+  - **Otherwise:**
+    - Calls `fs.writeFileSync(file, rest)`.
+- Returns the result of `ours.map((file) => path.basename(file))`.
 
-### `configHook` (function)
+*Source: [skill-links.ts:577–585](../../../../packages/vibestack/src/skill-links.ts#L577-L585)*
 
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+### `linkWorktreeHook(project)`
 
-**Execution sequence:**
-1. Returns result of: Calls `git(project, ["config", "--local", "--get", `${CONFIG_HOOK}.command`])`.
+Install the git `post-checkout` hook that records each `git worktree add` in the registry, whichever agent or person runs it: the launcher, then on git 2.54 or later a config hook, which runs beside any hook script, and on older git the hook script, only where none is or in place of the lines of an older copy of Vibestack's own. Another tool's hook is never moved or changed, nor a line the user added to Vibestack's. Idempotent; nothing outside a git repository or in a clone that opted out.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L473`, status: explained)</summary>
+*Takes `project: string`; returns `string[]`.*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:473-473` (offsets `28702..28813`, hash `6b4b410a5d6f`)
+- Calls `hookPlace(project)` — Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory. (as `place`).
+- Returns `[]` if `place` is missing or false or `optedOut(project)`.
+- Computes `changed` as `[]`.
+- Calls `wantedLauncher(place)` — The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, also when the launcher names it already, as an older link wrote it. (as `launcher`).
+- If `launcher` and `writeExecutable(place.launcher, launcher)`, calls `changed.push(`${LAUNCHER} (worktree hook launcher)`)`.
+- **If** `configHooks(project)`:
+  - **If** `configHook(project)` is not `POST_CHECKOUT_LINE`:
+    - Calls `git(project, ["config", "--local", `${CONFIG_HOOK}.event`, "post-checkout"])`.
+    - Calls `git(project, ["config", "--local", `${CONFIG_HOOK}.command`, POST_CHECKOUT_LINE])`.
+    - Calls `changed.push(`${CONFIG_HOOK} (worktree hook)`)`.
+  - Returns `[...changed, ...removeScripts(place).map((name) => `${name} (removed: the config hook run…`.
+- Calls `ownScript(place)` — The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is. (as `script`).
+- **If** `script`:
+  - Calls `fs.mkdirSync(place.hooks, { recursive: true })`.
+  - If `writeExecutable(script, scriptText(script))`, calls `changed.push(`${path.basename(script)} (worktree hook)`)`.
+- Returns `changed`.
 
-</details>
+*Source: [skill-links.ts:594–614](../../../../packages/vibestack/src/skill-links.ts#L594-L614)*
 
-### `configHooks` (function)
+### `worktreeHookStatus(project)`
 
-- **Author intent (jsdoc):** Whether this git runs hooks defined in config, which came in git 2.54.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `boolean`
+Whether git runs the worktree hook in this clone, and if not, what installs it; nothing outside a git repository.
 
-**Execution sequence:**
-1. Stores as `[major = 0, minor = 0]`: Calls `(/(\d+)\.(\d+)/.exec(git(project, ["version"]) ?? "") ?? []).slice(1).map(Number)`.
-2. Returns `major > 2 || (major === 2 && minor >= 54)`.
+*Takes `project: string`; returns `{ ok: boolean; detail: string; } | undefined`.*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L476-L479`, status: explained)</summary>
+- Calls `hookPlace(project)` — Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory. (as `place`).
+- Returns `undefined` if `place` is missing or false.
+- Returns `{ ok: true, detail: `off (${OPT_OUT}=false): \`git config --local --unset ${OPT_OUT}\` an…` if `optedOut(project)`.
+- Computes `registered` as `{ ok: true, detail: "each `git worktree add` is registered" }`.
+- Computes `absent` as `{ ok: false, detail: `not installed: run \`${vibestackCommand("link")}\`` }`.
+- Returns `absent` if `!fs.existsSync(place.launcher)`.
+- Calls `launcherEntry(place.launcher)` — The Vibestack entry the clone's launcher runs, when that file is there. (as `entry`).
+- Returns `{ ok: false, detail: `${place.launcher} runs a Vibestack that is not there: run \`${vibes…` if `entry` is missing or false.
+- Calls `ownEntry()` — The command-line entry of the Vibestack package this module is part of, or nothing when another program bundled the module. (as `self`).
+- Returns `{ ok: false, detail: `${place.launcher} runs a Vibestack without the worktree hook or the…` if `entry` is not `self` and `!runsHook(entry)`.
+- Returns `configHook(project) === POST_CHECKOUT_LINE ? registered : absent` if `configHooks(project)`.
+- Calls `ownScript(place)` — The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is. (as `script`).
+- Returns `readText(script) === scriptText(script) ? registered : absent` if `script`.
+- Calls `theirScript(place)` — The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs. (as `theirs`).
+- Returns `registered` if `readText(theirs)?.includes(LAUNCHER)`.
+- Returns `{ ok: false, detail: `${place.inside ? `${theirs} is another tool's` : `core.hooksPath is…`.
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:476-479` (offsets `28893..29111`, hash `ca82dc3d93af`)
+*Source: [skill-links.ts:617–637](../../../../packages/vibestack/src/skill-links.ts#L617-L637)*
 
-</details>
+### `guards(project, file)`
 
-### `writeExecutable` (function)
+Whether Vibestack's PreToolUse entry for every guarded tool is in the Claude Code settings file `file`, read through any link.
 
-- **Inputs:** `file: string`, `text: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `project: string`, `file: string`; returns `"some" | "all" | undefined`.*
 
-**Execution sequence:**
-1. Stores as `current`: Calls `readText(file)`.
-2. Sets `mode` to `current === text ? fs.statSync(file, { throwIfNoEntry: false })?.mode : undefined`.
-3. **If** `current === text && mode !== undefined && (mode & 0o111) !== 0`:
-   1. Returns `false`.
-4. Stores as `dir`: Calls `path.dirname(file)`.
-5. Calls `fs.mkdirSync(dir, { recursive: true })`.
-6. Stores as `tmp`: Calls `path.join(dir, `.${path.basename(file)}.${process.pid}.${crypto.randomBytes(4).toString…`.
-7. **Runs protected scope** with failure handling:
-   1. Calls `fs.writeFileSync(tmp, text, { mode: 0o755 })`.
-   2. Calls `fs.chmodSync(tmp, 0o755)`.
-   3. Calls `fs.renameSync(tmp, file)`.
-   **On failure** (`error (error)`):
-      1. Calls `fs.rmSync(tmp, { force: true })`.
-      2. **Throws** `error`.
-8. Returns `true`.
+- Computes `json` as `undefined`.
+- Tries to updates `json = JSON.parse(readText(path.join(project, file)) ?? "")`; if that fails, returns `undefined`.
+- Computes `list` as `isObject(json) && isObject(json.hooks) && Array.isArray(json.hooks.PreToolUse) ? js…`.
+- Calls `list.filter((item) => isObject(item) && Array.isArray(item.hooks) && item.hooks.some(is…` (as `ours`).
+- Returns `ours.some((item) => item.matcher === GUARDED_TOOLS) ? "all" : ours.length ? "some" : unde…`.
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L481-L497`, status: explained)</summary>
+*Source: [skill-links.ts:640–646](../../../../packages/vibestack/src/skill-links.ts#L640-L646)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:481-497` (offsets `29113..29798`, hash `fc405e6fa14e`)
+### `toolGuardStatus(project)`
 
-</details>
+Whether Claude Code passes each tool call through the guard in this project, and if not, what puts it there; nothing outside a git repository, before init, or in a clone that opted out.
 
-### `launcherEntry` (function)
+*Takes `project: string`; returns `{ ok: boolean; detail: string; } | undefined`.*
 
-- **Author intent (jsdoc):** The Vibestack entry the clone's launcher runs, when that file is there.
-- **Inputs:** `launcher: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+- Returns `undefined` if `!hookPlace(project)` or `optedOut(project)` or `!fs.lstatSync(path.join(project, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()`.
+- Calls `[".claude/settings.json", CLAUDE_LOCAL_SETTINGS].map((file) => guards(project, file))` (as `found`).
+- Returns `{ ok: true, detail: "Claude Code passes each tool call through it" }` if `found.includes("all")`.
+- Calls `path.join(project, ".claude")` (as `directory`).
+- Computes `linkedTo` as `fs.lstatSync(directory, { throwIfNoEntry: false })?.isSymbolicLink() ? realPath(dir…`.
+- Computes `local` as `claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS`.
+- Computes `command` as `local || guards(project, AGENT_HOOKS.claude.file) === "all" ? vibestackCommand("lin…`.
+- Computes `fix` as `linkedTo === undefined ? `run \`${command}\`` : `.claude is a link to ${linkedTo}, …`.
+- Computes `where` as `local ? `.claude/settings.json or ${CLAUDE_LOCAL_SETTINGS}` : ".claude/settings.jso…`.
+- Returns `{ ok: false, detail: found.includes("some") ? `the tool guard in ${where} misses tools th…`.
 
-**Execution sequence:**
-1. Sets `quoted` to `/^entry=('(?:[^']|'\\'')*')$/m.exec(readText(launcher) ?? "")?.[1]`.
-2. Stores as `entry`: Calls `quoted?.slice(1, -1).replaceAll("'\\''", "'")`.
-3. Returns `entry && fs.existsSync(entry) ? entry : undefined`.
+*Source: [skill-links.ts:649–661](../../../../packages/vibestack/src/skill-links.ts#L649-L661)*
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L500-L504`, status: explained)</summary>
+### `unlinkWorktreeHook(project, warn)`
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:500-504` (offsets `29879..30151`, hash `db7d6692bfbb`)
+Remove the worktree hook from this clone and record that `link` installs it no more, then take Vibestack's SessionStart entries out of the project's agent hook files.
 
-</details>
+*Takes `project: string`, `warn: (message: string) => void`; returns `string[]`.*
 
-### `ownEntry` (function)
+- Calls `hookPlace(project)` — Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory. (as `place`).
+- Computes `removed` as `[]`.
+- **If** `place`:
+  - Calls `removed.push(...removeScripts(place).map((name) => `${name} (worktree hook)`))`.
+  - **If** `configHook(project)` is not `undefined`:
+    - Calls `git(project, ["config", "--local", "--remove-section", CONFIG_HOOK])`.
+    - Calls `removed.push(CONFIG_HOOK)`.
+  - **If** `fs.existsSync(place.launcher)`:
+    - Calls `fs.rmSync(place.launcher)`.
+    - Calls `removed.push(LAUNCHER)`.
+  - **If** `!optedOut(project)`:
+    - Calls `git(project, ["config", "--local", OPT_OUT, "false"])`.
+    - Calls `removed.push(`${OPT_OUT}=false (link installs it no more)`)`.
+- Returns `[...removed, ...editAgentHooks(project, warn, true)]`.
 
-- **Author intent (jsdoc):** The command-line entry of the Vibestack package this module is part of, or nothing when another program bundled the module.
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [skill-links.ts:664–683](../../../../packages/vibestack/src/skill-links.ts#L664-L683)*
 
-**Execution sequence:**
-1. Stores as `entry`: Calls `path.join(import.meta.dirname, `spec${path.extname(import.meta.filename)}`)`.
-2. Stores as `manifest`: Calls `readText(path.join(import.meta.dirname, "../package.json"))`.
-3. Returns `fs.existsSync(entry) && manifest !== undefined && (JSON.parse(manifest) as { name?: unkno…`.
+### `setupProjectAgents(project, warn)`
 
-<details>
-<summary>Details & Provenance (`skill-links.ts:L507-L511`, status: explained)</summary>
+*Takes `project: string`, `warn: (message: string) => void`; returns `string[]`.*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:507-511` (offsets `30284..30646`, hash `44189c3dbb95`)
+- Calls `resolvePackageAssets()` — Locate bundled Vibestack assets, checking `assets/` in the package first and falling back to the monorepo root in dev. (as `assets`).
+- Calls `path.join(project, SKILL_ROOT)` (as `canonical`).
+- Computes `added` as `[]`.
+- Computes `record` as `(file: string) => added.push(path.relative(project, file).split(path.sep).join("/"))`.
+- Helper **`migrate(source, destination)`:**
+  - Returns if `pointsTo(source, destination)` and `fs.existsSync(destination)`.
+  - **If** `fs.lstatSync(source).isSymbolicLink()`:
+    - Calls `warn(`Preserved ${source}. Expected skill content, not a redirected path.`)`.
+    - Returns.
+  - If `pointsTo(destination, source)`, calls `fs.unlinkSync(destination)`.
+  - Calls `fs.lstatSync(destination, { throwIfNoEntry: false })` (as `existing`).
+  - **If** `existing` is missing or false:
+    - Calls `fs.renameSync(source, destination)`.
+    - Calls `record(destination)`.
+  - **Otherwise:**
+    - Calls `fs.lstatSync(source)` (as `entry`).
+    - **If** `entry.isDirectory()` and `existing.isDirectory()`:
+      - **For const name of fs.readdirSync(source):**
+        - Calls `migrate(path.join(source, name), path.join(destination, name))`.
+      - If `!fs.readdirSync(source).length`, calls `fs.rmdirSync(source)`.
+    - **Otherwise:**
+      - **If** `entry.isFile()` and `existing.isFile()` and `fs.readFileSync(source).equals(fs.readFileSync(destination))`:
+        - Calls `fs.unlinkSync(source)`.
+      - **Otherwise:**
+        - Calls `warn(`Preserved ${source} and ${destination}. Conflicting skill content.`)`.
+- Helper **`addSkillsFrom(sourceBase, rel)`:**
+  - Computes `source` as `rel ? path.join(sourceBase, rel) : sourceBase`.
+  - Computes `destination` as `rel ? path.join(canonical, rel) : canonical`.
+  - Returns if `source` is `destination` or `!fs.existsSync(source)`.
+  - Calls `fs.lstatSync(destination, { throwIfNoEntry: false })` (as `existing`).
+  - Returns if `existing` and `!existing.isDirectory()`.
+  - **For const entry of fs.readdirSync(source, { withFileTypes: true }):**
+    - If `entry.name` is ".DS_Store", reads `continue;`.
+    - Computes `nextRel` as `rel ? path.join(rel, entry.name) : entry.name`.
+    - **If** `entry.isDirectory()`:
+      - Calls `addSkillsFrom(sourceBase, nextRel)`.
+    - **Otherwise:**
+      - **If** `entry.isFile()` and `!fs.lstatSync(path.join(canonical, nextRel), { throwIfNoEntry: false })`:
+        - Calls `fs.mkdirSync(destination, { recursive: true })`.
+        - Calls `fs.copyFileSync(path.join(source, entry.name), path.join(canonical, nextRel))`.
+        - Calls `record(path.join(canonical, nextRel))`.
+- Calls `path.join(project, ".claude")` (as `claudeDirectory`).
+- Calls `path.join(claudeDirectory, "skills")` (as `prevSkills`).
+- Calls `availableDirectory(path.dirname(canonical), warn)` (as `hasAgents`).
+- **If** `hasAgents` and `pointsTo(canonical, prevSkills)` and `fs.lstatSync(claudeDirectory, { throwIfNoEntry: false })?.isDirectory()` and `fs.lstatSync(pre…`:
+  - Calls `fs.unlinkSync(canonical)`.
+  - Calls `fs.renameSync(prevSkills, canonical)`.
+  - Calls `record(canonical)`.
+- Computes `hasCanonical` as `hasAgents && availableDirectory(canonical, warn)`.
+- **If** `hasCanonical`:
+  - Calls `fs.mkdirSync(canonical, { recursive: true })`.
+  - **If** `fs.lstatSync(claudeDirectory, { throwIfNoEntry: false })?.isDirectory()` and `fs.lstatSync(prevSkills, { throwIfNoEntry: false })?.isDirectory…`:
+    - **For const name of fs.readdirSync(prevSkills):**
+      - Calls `migrate(path.join(prevSkills, name), path.join(canonical, name))`.
+    - Calls `fs.readdirSync(prevSkills)` (as `remaining`).
+    - **If** `remaining.every((name) => pointsTo(path.join(prevSkills, name), path.join(canonical, name)))`:
+      - **For const name of remaining:**
+        - Calls `fs.unlinkSync(path.join(prevSkills, name))`.
+      - Calls `fs.rmdirSync(prevSkills)`.
+  - **For const name of fs.readdirSync(canonical):**
+    - Calls `path.join(canonical, name)` (as `destination`).
+    - Calls `path.join(prevSkills, name)` (as `source`).
+    - If `pointsTo(destination, source)` and `!fs.existsSync(source)`, calls `fs.unlinkSync(destination)`.
+  - **For const dir of assets.skillsDirs:**
+    - Calls `addSkillsFrom(dir)`.
+  - Computes `settings` as `".agents/claude-settings.json"`.
+  - **If** `!fs.lstatSync(path.join(project, settings), { throwIfNoEntry: false })` and `fs.existsSync(assets.claudeSettings)`:
+    - Calls `fs.writeFileSync(path.join(project, settings), projectClaudeSettings(assets))`.
+    - Calls `added.push(settings)`.
+  - Calls `added.push(...linkAgentHooks(project, warn))`.
+- Calls `path.join(project, "CLAUDE.md")` (as `claude`).
+- Calls `fs.lstatSync(claude, { throwIfNoEntry: false })` (as `entry`).
+- Computes `own` as `entry?.isFile() ? fs.readFileSync(claude, "utf8") : undefined`.
+- **If** `fs.existsSync(path.join(project, "AGENTS.md"))` and `realPath(claude)` is not `realPath(path.join(project, "AGENTS.md"))`:
+  - **If** `own` is present and `claudeMdImportsOldBlock(project)` and `own.replace(MARKED_BLOCK, "").trim()` is not "@AGENTS.md":
+    - Calls `fs.writeFileSync(claude, own.replace(MARKED_BLOCK, ""))`.
+    - Calls `added.push("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)")`.
+  - **Otherwise:**
+    - **If** `own?.trim()` is "" or `own?.trim()` is "@AGENTS.md" or `own` is present and `claudeMdImportsOldBlock(project)`:
+      - Calls `fs.unlinkSync(claude)`.
+      - Calls `link(path.join(project, "AGENTS.md"), claude, "file")`.
+      - Calls `added.push("CLAUDE.md (symlink to AGENTS.md)")`.
+    - **Otherwise:**
+      - **If** `own` is present and `claudeMdReads(project)` is "own":
+        - Computes `eol` as `own.includes("\r\n") ? "\r\n" : "\n"`.
+        - Calls `own.replace(MARKED_BLOCK, "").trimEnd()` (as `kept`).
+        - Calls `fs.writeFileSync(claude, `${kept}${kept ? eol + eol : ""}@AGENTS.md${eol}`)`.
+        - Calls `added.push(holdsMarkedBlock(own) ? "CLAUDE.md (imports AGENTS.md in place of its older …`.
+- Calls `added.push(...linkProjectAgents(project, warn))`.
+- Returns `added`.
 
-</details>
+*Source: [skill-links.ts:685–785](../../../../packages/vibestack/src/skill-links.ts#L685-L785)*
 
-### `runsHook` (function)
+### `(IfStatement)()`
 
-- **Author intent (jsdoc):** Whether the Vibestack at `entry` has the worktree hook and the tool guard: a `post-checkout` told of no checkout and a `pre-tool` given no call do nothing there, and fail in a Vibestack from before them, or one built before them.
-- **Inputs:** `entry: string`
-- **Contract (declared/inferred):** Returns `boolean`
+Reads `if (import.meta.main) { const cwd = process.cwd(); const target = fs.existsSync(path.join(cwd, ".ag…`.
 
-**Execution sequence:**
-1. Sets `key` to ``${entry}\0${fs.statSync(entry, { throwIfNoEntry: false })?.mtimeMs}``.
-2. Stores as `known`: Calls `hookRuns.get(key)`.
-3. **If** `known !== undefined`:
-   1. Returns `known`.
-4. Stores as `runs`: Calls `["post-checkout", "pre-tool"].every((hook) => spawnSync(process.execPath, [entry, "work…`.
-5. Mutates state: Stores `key` → `runs` in `hookRuns`.
-6. Returns `runs`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L520-L528`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:520-528` (offsets `31022..31478`, hash `78d20f9d8dbb`)
-
-</details>
-
-### `wantedLauncher` (function)
-
-- **Author intent (jsdoc):** The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, also when the launcher names it already, as an older link wrote it.
-- **Inputs:** `place: HookPlace`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. Stores as `installed`: Calls `path.join(path.dirname(place.common), "node_modules/vibestack/bin/spec.js")`.
-2. **If** `path.basename(place.common) === ".git" && fs.existsSync(installed) && runsHook(…`:
-   1. Returns result of: Calls `launcherText(installed)`. *(callee intent: The launcher: any `vibestack` command through this clone's Node and Vibestack. A hook's call does nothing where that Vibestack or any Node is gone. A `post-checkout` that made no worktree ends in the shell, and one that did runs silently and never fails git.)*
-3. Stores as `current`: Calls `launcherEntry(place.launcher)`. *(callee intent: The Vibestack entry the clone's launcher runs, when that file is there.)*
-4. Sets `own` to `place.inMain || !current || !runsHook(current) ? ownEntry() : undefined`.
-5. Returns `own && launcherText(own)`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L536-L542`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:536-542` (offsets `31944..32406`, hash `32527c3f158d`)
-
-</details>
-
-### `marked` (function)
-
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Returns `readText(file)?.includes(HOOK_MARKER) === true`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L544`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/skill-links.ts:544-544` (offsets `32408..32488`, hash `a19d8a1929ee`)
-
-</details>
-
-### `withOurLines` (function)
-
-- **Author intent (jsdoc):** A marked hook script with Vibestack's lines, the marker and each one that runs the launcher, replaced by `ours`. Every other line is the user's and stays; nothing when all that is left is a shebang.
-- **Inputs:** `text: string`, `ours: string[]`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. Stores as `lines`: Calls `text.split("\n").flatMap((line) => line.includes(LAUNCHER) ? [] : line.includes(HOOK_MA…`.
-2. Returns `lines.every((line) => line.trim() === "" || line.startsWith("#!")) ? undefined : lines.jo…`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L550-L553`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:550-553` (offsets `32703..33013`, hash `0f6b357bb72a`)
-
-</details>
-
-### `scriptText` (function)
-
-- **Author intent (jsdoc):** What the hook script at `file` should hold: Vibestack's lines made current, beside any lines the user added.
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns `withOurLines(readText(file) ?? POST_CHECKOUT, OUR_LINES) ?? POST_CHECKOUT`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L556`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/skill-links.ts:556-556` (offsets `33131..33242`, hash `dc108b46a308`)
-
-</details>
-
-### `scripts` (function)
-
-- **Author intent (jsdoc):** The `post-checkout` git runs from a hooks directory inside the git directory, then the copy of one that pre-commit's hook runs.
-- **Inputs:** `place: HookPlace`
-- **Contract (declared/inferred):** Returns `any[]`
-
-**Execution sequence:**
-1. Returns `place.inside ? ["post-checkout", PRE_COMMIT_COPY].map((name) => path.join(place.hooks, na…`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L559`, status: explained)</summary>
-
-- Raw return type: `any[]`
-- Source span: `packages/vibestack/src/skill-links.ts:559-559` (offsets `33379..33516`, hash `b3d73d3bce29`)
-
-</details>
-
-### `ownScript` (function)
-
-- **Author intent (jsdoc):** The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is.
-- **Inputs:** `place: HookPlace`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. Stores as `[hook, copy]`: Calls `scripts(place)`. *(callee intent: The `post-checkout` git runs from a hooks directory inside the git directory, then the copy of one that pre-commit's hook runs.)*
-2. **If** `!hook`:
-   1. Returns `undefined`.
-3. **If** `!fs.lstatSync(hook, { throwIfNoEntry: false }) || marked(hook)`:
-   1. Returns `hook`.
-4. Returns `readText(hook)?.includes(PRE_COMMIT_SIGN) && marked(copy) ? copy : undefined`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L566-L571`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:566-571` (offsets `33836..34136`, hash `0d7299fa176b`)
-
-</details>
-
-### `theirScript` (function)
-
-- **Author intent (jsdoc):** The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs.
-- **Inputs:** `place: HookPlace`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Returns result of: Calls `path.join(place.hooks, path.basename(place.hooks) === "_" ? ".." : "", "post-checkout")`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L574`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/skill-links.ts:574-574` (offsets `34281..34411`, hash `e77863586dc8`)
-
-</details>
-
-### `removeScripts` (function)
-
-- **Author intent (jsdoc):** Take Vibestack's lines out of each marked script, and the script away when they were all it held; the names changed.
-- **Inputs:** `place: HookPlace`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `ours`: Calls `scripts(place).filter(marked)`.
-2. **Loops (for-of)** over `const file of ours`:
-   1. Stores as `rest`: Calls `withOurLines(fs.readFileSync(file, "utf8"), [])`. *(callee intent: A marked hook script with Vibestack's lines, the marker and each one that runs the launcher, replaced by `ours`. Every other line is the user's and stays; nothing when all that is left is a shebang.)*
-   2. **If** `rest === undefined`:
-      1. Calls `fs.rmSync(file)`.
-      **Otherwise:**
-         1. Calls `fs.writeFileSync(file, rest)`.
-3. Returns result of: Calls `ours.map((file) => path.basename(file))`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L577-L585`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:577-585` (offsets `34537..34870`, hash `6f9315964df1`)
-
-</details>
-
-### `linkWorktreeHook` (function)
-
-- **Author intent (jsdoc):** Install the git `post-checkout` hook that records each `git worktree add` in the registry, whichever agent or person runs it: the launcher, then on git 2.54 or later a config hook, which runs beside any hook script, and on older git the hook script, only where none is or in place of the lines of an older copy of Vibestack's own. Another tool's hook is never moved or changed, nor a line the user added to Vibestack's. Idempotent; nothing outside a git repository or in a clone that opted out.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `place`: Calls `hookPlace(project)`. *(callee intent: Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.)*
-2. **If** `!place || optedOut(project)`:
-   1. Returns `[]`.
-3. Sets `changed` to `[]`.
-4. Stores as `launcher`: Calls `wantedLauncher(place)`. *(callee intent: The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, also when the launcher names it already, as an older link wrote it.)*
-5. **If** `launcher && writeExecutable(place.launcher, launcher)`:
-   1. Calls `changed.push(`${LAUNCHER} (worktree hook launcher)`)`.
-6. **If** `configHooks(project)`:
-   1. **If** `configHook(project) !== POST_CHECKOUT_LINE`:
-      1. Calls `git(project, ["config", "--local", `${CONFIG_HOOK}.event`, "post-checkout"])`.
-      2. Calls `git(project, ["config", "--local", `${CONFIG_HOOK}.command`, POST_CHECKOUT_LINE])`.
-      3. Calls `changed.push(`${CONFIG_HOOK} (worktree hook)`)`.
-   2. Returns `[...changed, ...removeScripts(place).map((name) => `${name} (removed: the config hook run…`.
-7. Stores as `script`: Calls `ownScript(place)`. *(callee intent: The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is.)*
-8. **If** `script`:
-   1. Calls `fs.mkdirSync(place.hooks, { recursive: true })`.
-   2. **If** `writeExecutable(script, scriptText(script))`:
-      1. Calls `changed.push(`${path.basename(script)} (worktree hook)`)`.
-9. Returns `changed`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L594-L614`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:594-614` (offsets `35390..36394`, hash `dda5358bb19d`)
-
-</details>
-
-### `worktreeHookStatus` (exported function)
-
-- **Author intent (jsdoc):** Whether git runs the worktree hook in this clone, and if not, what installs it; nothing outside a git repository.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `{ ok: boolean; detail: string; } | undefined`
-
-**Execution sequence:**
-1. Stores as `place`: Calls `hookPlace(project)`. *(callee intent: Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.)*
-2. **If** `!place`:
-   1. Returns `undefined`.
-3. **If** `optedOut(project)`:
-   1. Returns `{ ok: true, detail: `off (${OPT_OUT}=false): \`git config --local --unset ${OPT_OUT}\` an…`.
-4. Sets `registered` to `{ ok: true, detail: "each `git worktree add` is registered" }`.
-5. Sets `absent` to `{ ok: false, detail: `not installed: run \`${vibestackCommand("link")}\`` }`.
-6. **If** `!fs.existsSync(place.launcher)`:
-   1. Returns `absent`.
-7. Stores as `entry`: Calls `launcherEntry(place.launcher)`. *(callee intent: The Vibestack entry the clone's launcher runs, when that file is there.)*
-8. **If** `!entry`:
-   1. Returns `{ ok: false, detail: `${place.launcher} runs a Vibestack that is not there: run \`${vibes…`.
-9. Stores as `self`: Calls `ownEntry()`. *(callee intent: The command-line entry of the Vibestack package this module is part of, or nothing when another program bundled the module.)*
-10. **If** `entry !== self && !runsHook(entry)`:
-   1. Returns `{ ok: false, detail: `${place.launcher} runs a Vibestack without the worktree hook or the…`.
-11. **If** `configHooks(project)`:
-   1. Returns `configHook(project) === POST_CHECKOUT_LINE ? registered : absent`.
-12. Stores as `script`: Calls `ownScript(place)`. *(callee intent: The hook script that holds Vibestack's lines: git's own where there is none or it is marked, else pre-commit's copy when that is marked and the hook in front is pre-commit's, which runs it. Another tool's hook, a copy no hook runs, or a hook in a `core.hooksPath` outside the git directory, never is.)*
-13. **If** `script`:
-   1. Returns `readText(script) === scriptText(script) ? registered : absent`.
-14. Stores as `theirs`: Calls `theirScript(place)`. *(callee intent: The `post-checkout` a person edits where the script is not Vibestack's to write: husky keeps its own beside the `_` directory git runs.)*
-15. **If** `readText(theirs)?.includes(LAUNCHER)`:
-   1. Returns `registered`.
-16. Returns `{ ok: false, detail: `${place.inside ? `${theirs} is another tool's` : `core.hooksPath is…`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L617-L637`, status: explained)</summary>
-
-- Raw return type: `{ ok: boolean; detail: string; } | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:617-637` (offsets `36517..38151`, hash `4256b1e409cd`)
-
-</details>
-
-### `guards` (function)
-
-- **Author intent (jsdoc):** Whether Vibestack's PreToolUse entry for every guarded tool is in the Claude Code settings file `file`, read through any link.
-- **Inputs:** `project: string`, `file: string`
-- **Contract (declared/inferred):** Returns `"some" | "all" | undefined`
-
-**Execution sequence:**
-1. Sets `json` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: json = JSON.parse(readText(path.join(project, file)) ?? "").
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
-3. Sets `list` to `isObject(json) && isObject(json.hooks) && Array.isArray(json.hooks.PreToolUse) ? js…`.
-4. Stores as `ours`: Calls `list.filter((item) => isObject(item) && Array.isArray(item.hooks) && item.hooks.some(is…`.
-5. Returns `ours.some((item) => item.matcher === GUARDED_TOOLS) ? "all" : ours.length ? "some" : unde…`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L640-L646`, status: explained)</summary>
-
-- Raw return type: `"some" | "all" | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:640-646` (offsets `38287..38869`, hash `31c12efc1b3d`)
-
-</details>
-
-### `toolGuardStatus` (exported function)
-
-- **Author intent (jsdoc):** Whether Claude Code passes each tool call through the guard in this project, and if not, what puts it there; nothing outside a git repository, before init, or in a clone that opted out.
-- **Inputs:** `project: string`
-- **Contract (declared/inferred):** Returns `{ ok: boolean; detail: string; } | undefined`
-
-**Execution sequence:**
-1. **If** `!hookPlace(project) || optedOut(project) || !fs.lstatSync(path.join(project, SK…`:
-   1. Returns `undefined`.
-2. Stores as `found`: Calls `[".claude/settings.json", CLAUDE_LOCAL_SETTINGS].map((file) => guards(project, file))`.
-3. **If** `found.includes("all")`:
-   1. Returns `{ ok: true, detail: "Claude Code passes each tool call through it" }`.
-4. Stores as `directory`: Calls `path.join(project, ".claude")`.
-5. Sets `linkedTo` to `fs.lstatSync(directory, { throwIfNoEntry: false })?.isSymbolicLink() ? realPath(dir…`.
-6. Sets `local` to `claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS`.
-7. Sets `command` to `local || guards(project, AGENT_HOOKS.claude.file) === "all" ? vibestackCommand("lin…`.
-8. Sets `fix` to `linkedTo === undefined ? `run \`${command}\`` : `.claude is a link to ${linkedTo}, …`.
-9. Sets `where` to `local ? `.claude/settings.json or ${CLAUDE_LOCAL_SETTINGS}` : ".claude/settings.jso…`.
-10. Returns `{ ok: false, detail: found.includes("some") ? `the tool guard in ${where} misses tools th…`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L649-L661`, status: explained)</summary>
-
-- Raw return type: `{ ok: boolean; detail: string; } | undefined`
-- Source span: `packages/vibestack/src/skill-links.ts:649-661` (offsets `39064..40616`, hash `d279ce1ff0f8`)
-
-</details>
-
-### `unlinkWorktreeHook` (exported function)
-
-- **Author intent (jsdoc):** Remove the worktree hook from this clone and record that `link` installs it no more, then take Vibestack's SessionStart entries out of the project's agent hook files.
-- **Inputs:** `project: string`, `warn: (message: string) => void`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `place`: Calls `hookPlace(project)`. *(callee intent: Where this clone keeps the worktree hook: its git common directory, the hooks directory git runs, and whether that is inside the git directory.)*
-2. Sets `removed` to `[]`.
-3. **If** `place`:
-   1. Calls `removed.push(...removeScripts(place).map((name) => `${name} (worktree hook)`))`.
-   2. **If** `configHook(project) !== undefined`:
-      1. Calls `git(project, ["config", "--local", "--remove-section", CONFIG_HOOK])`.
-      2. Calls `removed.push(CONFIG_HOOK)`.
-   3. **If** `fs.existsSync(place.launcher)`:
-      1. Calls `fs.rmSync(place.launcher)`.
-      2. Calls `removed.push(LAUNCHER)`.
-   4. **If** `!optedOut(project)`:
-      1. Calls `git(project, ["config", "--local", OPT_OUT, "false"])`.
-      2. Calls `removed.push(`${OPT_OUT}=false (link installs it no more)`)`.
-4. Returns `[...removed, ...editAgentHooks(project, warn, true)]`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L664-L683`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:664-683` (offsets `40792..41558`, hash `d8da85b2d037`)
-
-</details>
-
-### `setupProjectAgents` (exported function)
-
-- **Inputs:** `project: string`, `warn: (message: string) => void`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `assets`: Calls `resolvePackageAssets()`. *(callee intent: Locate bundled Vibestack assets, checking `assets/` in the package first and falling back to the monorepo root in dev.)*
-2. Stores as `canonical`: Calls `path.join(project, SKILL_ROOT)`.
-3. Sets `added` to `[]`.
-4. Sets `record` to `(file: string) => added.push(path.relative(project, file).split(path.sep).join("/"))`.
-5. **Defines helper** `migrate(source, destination)`:
-   1. **If** `pointsTo(source, destination) && fs.existsSync(destination)`:
-      1. Returns `void`.
-   2. **If** `fs.lstatSync(source).isSymbolicLink()`:
-      1. Calls `warn(`Preserved ${source}. Expected skill content, not a redirected path.`)`.
-      2. Returns `void`.
-   3. **If** `pointsTo(destination, source)`:
-      1. Calls `fs.unlinkSync(destination)`.
-   4. Stores as `existing`: Calls `fs.lstatSync(destination, { throwIfNoEntry: false })`.
-   5. **If** `!existing`:
-      1. Calls `fs.renameSync(source, destination)`.
-      2. Calls `record(destination)`.
-      **Otherwise:**
-         1. Stores as `entry`: Calls `fs.lstatSync(source)`.
-         2. **If** `entry.isDirectory() && existing.isDirectory()`:
-            1. **Loops (for-of)** over `const name of fs.readdirSync(source)`:
-               1. Calls `migrate(path.join(source, name), path.join(destination, name))`.
-            2. **If** `!fs.readdirSync(source).length`:
-               1. Calls `fs.rmdirSync(source)`.
-            **Otherwise:**
-               1. **If** `entry.isFile() && existing.isFile() && fs.readFileSync(source).equals(fs.readFi…`:
-                  1. Calls `fs.unlinkSync(source)`.
-                  **Otherwise:**
-                     1. Calls `warn(`Preserved ${source} and ${destination}. Conflicting skill content.`)`.
-6. **Defines helper** `addSkillsFrom(sourceBase, rel)`:
-   1. Sets `source` to `rel ? path.join(sourceBase, rel) : sourceBase`.
-   2. Sets `destination` to `rel ? path.join(canonical, rel) : canonical`.
-   3. **If** `source === destination || !fs.existsSync(source)`:
-      1. Returns `void`.
-   4. Stores as `existing`: Calls `fs.lstatSync(destination, { throwIfNoEntry: false })`.
-   5. **If** `existing && !existing.isDirectory()`:
-      1. Returns `void`.
-   6. **Loops (for-of)** over `const entry of fs.readdirSync(source, { withFileTypes: true })`:
-      1. **If** `entry.name === ".DS_Store"`:
-         1. **[Opaque expression]** `continue;` (`skill-links.ts:L719`).
-      2. Sets `nextRel` to `rel ? path.join(rel, entry.name) : entry.name`.
-      3. **If** `entry.isDirectory()`:
-         1. Calls `addSkillsFrom(sourceBase, nextRel)`.
-         **Otherwise:**
-            1. **If** `entry.isFile() && !fs.lstatSync(path.join(canonical, nextRel), { throwIfNoEntry…`:
-               1. Calls `fs.mkdirSync(destination, { recursive: true })`.
-               2. Calls `fs.copyFileSync(path.join(source, entry.name), path.join(canonical, nextRel))`.
-               3. Calls `record(path.join(canonical, nextRel))`.
-7. Stores as `claudeDirectory`: Calls `path.join(project, ".claude")`.
-8. Stores as `prevSkills`: Calls `path.join(claudeDirectory, "skills")`.
-9. Stores as `hasAgents`: Calls `availableDirectory(path.dirname(canonical), warn)`.
-10. **If** `hasAgents && pointsTo(canonical, prevSkills) && fs.lstatSync(claudeDirectory, {…`:
-   1. Calls `fs.unlinkSync(canonical)`.
-   2. Calls `fs.renameSync(prevSkills, canonical)`.
-   3. Calls `record(canonical)`.
-11. Sets `hasCanonical` to `hasAgents && availableDirectory(canonical, warn)`.
-12. **If** `hasCanonical`:
-   1. Calls `fs.mkdirSync(canonical, { recursive: true })`.
-   2. **If** `fs.lstatSync(claudeDirectory, { throwIfNoEntry: false })?.isDirectory() && fs.l…`:
-      1. **Loops (for-of)** over `const name of fs.readdirSync(prevSkills)`:
-         1. Calls `migrate(path.join(prevSkills, name), path.join(canonical, name))`.
-      2. Stores as `remaining`: Calls `fs.readdirSync(prevSkills)`.
-      3. **If** `remaining.every((name) => pointsTo(path.join(prevSkills, name), path.join(canon…`:
-         1. **Loops (for-of)** over `const name of remaining`:
-            1. Calls `fs.unlinkSync(path.join(prevSkills, name))`.
-         2. Calls `fs.rmdirSync(prevSkills)`.
-   3. **Loops (for-of)** over `const name of fs.readdirSync(canonical)`:
-      1. Stores as `destination`: Calls `path.join(canonical, name)`.
-      2. Stores as `source`: Calls `path.join(prevSkills, name)`.
-      3. **If** `pointsTo(destination, source) && !fs.existsSync(source)`:
-         1. Calls `fs.unlinkSync(destination)`.
-   4. **Loops (for-of)** over `const dir of assets.skillsDirs`:
-      1. Calls `addSkillsFrom(dir)`.
-   5. Sets `settings` to `".agents/claude-settings.json"`.
-   6. **If** `!fs.lstatSync(path.join(project, settings), { throwIfNoEntry: false }) && fs.ex…`:
-      1. Calls `fs.writeFileSync(path.join(project, settings), projectClaudeSettings(assets))`.
-      2. Calls `added.push(settings)`.
-   7. Calls `added.push(...linkAgentHooks(project, warn))`.
-13. Stores as `claude`: Calls `path.join(project, "CLAUDE.md")`.
-14. Stores as `entry`: Calls `fs.lstatSync(claude, { throwIfNoEntry: false })`.
-15. Sets `own` to `entry?.isFile() ? fs.readFileSync(claude, "utf8") : undefined`.
-16. **If** `fs.existsSync(path.join(project, "AGENTS.md")) && realPath(claude) !== realPath…`:
-   1. **If** `own !== undefined && claudeMdImportsOldBlock(project) && own.replace(MARKED_BLO…`:
-      1. Calls `fs.writeFileSync(claude, own.replace(MARKED_BLOCK, ""))`.
-      2. Calls `added.push("CLAUDE.md (imports AGENTS.md in place of its older Vibestack instructions)")`.
-      **Otherwise:**
-         1. **If** `own?.trim() === "" || own?.trim() === "@AGENTS.md" || (own !== undefined && cla…`:
-            1. Calls `fs.unlinkSync(claude)`.
-            2. Calls `link(path.join(project, "AGENTS.md"), claude, "file")`.
-            3. Calls `added.push("CLAUDE.md (symlink to AGENTS.md)")`.
-            **Otherwise:**
-               1. **If** `own !== undefined && claudeMdReads(project) === "own"`:
-                  1. Sets `eol` to `own.includes("\r\n") ? "\r\n" : "\n"`.
-                  2. Stores as `kept`: Calls `own.replace(MARKED_BLOCK, "").trimEnd()`.
-                  3. Calls `fs.writeFileSync(claude, `${kept}${kept ? eol + eol : ""}@AGENTS.md${eol}`)`.
-                  4. Calls `added.push(holdsMarkedBlock(own) ? "CLAUDE.md (imports AGENTS.md in place of its older …`.
-17. Calls `added.push(...linkProjectAgents(project, warn))`.
-18. Returns `added`.
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L685-L785`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/skill-links.ts:685-785` (offsets `41560..47131`, hash `5d5b7e659aa3`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if (import.meta.main) { const cwd = process.cwd(); const target = fs.existsSync(path.join(cwd, ".ag…` (`skill-links.ts:L787-L791`).
-
-<details>
-<summary>Details & Provenance (`skill-links.ts:L787-L791`, status: opaque)</summary>
-
-- Source span: `packages/vibestack/src/skill-links.ts:787-791` (offsets `47133..47400`, hash `03e48fe491f7`)
-
-</details>
+*Source: [skill-links.ts:787–791](../../../../packages/vibestack/src/skill-links.ts#L787-L791)*

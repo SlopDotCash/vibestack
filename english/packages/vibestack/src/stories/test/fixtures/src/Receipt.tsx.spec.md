@@ -1,23 +1,15 @@
-# Module Specification: `Receipt.tsx`
+# Receipt.tsx
 
-- **Source:** `packages/vibestack/src/stories/test/fixtures/src/Receipt.tsx` (TypeScript, rev `9d8c58271f0b`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [packages/vibestack/src/stories/test/fixtures/src/Receipt.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Receipt.tsx) · TypeScript · rev `9d8c58271f0b`*
 
-## Behaviors
+## Behavior
 
-### `Receipt` (exported function)
+### `Receipt({ order, compact })`
 
-- **Author intent (jsdoc):** What an order came to.
-- **Inputs:** `{ order, compact }: { order: Order; compact?: boolean }`
-- **Contract (declared/inferred):** Returns `any`
+What an order came to.
 
-**Execution sequence:**
-1. Returns `<p data-compact={compact}>{order.status}: {order.units}</p>`.
+*Takes `{ order, compact }: { order: Order; compact?: boolean }`.*
 
-<details>
-<summary>Details & Provenance (`Receipt.tsx:L8-L10`, status: explained)</summary>
+Returns `<p data-compact={compact}>{order.status}: {order.units}</p>`.
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Receipt.tsx:8-10` (offsets `134..288`, hash `a2338d781fa4`)
-
-</details>
+*Source: [Receipt.tsx:8–10](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Receipt.tsx#L8-L10)*

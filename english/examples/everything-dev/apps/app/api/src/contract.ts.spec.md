@@ -1,51 +1,25 @@
-# Module Specification: `contract.ts`
+# contract.ts
 
-- **Source:** `examples/everything-dev/apps/app/api/src/contract.ts` (TypeScript, rev `f76ec9ecfae8`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [examples/everything-dev/apps/app/api/src/contract.ts](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts) · TypeScript · rev `f76ec9ecfae8`*
 
-## Behaviors
+## Behavior
 
-### `counterProcedures` (exported value)
+### `counterProcedures`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `bindEveryEndpoints({ [counter.getEndpoint.procedure]: oc.output(StandardSchemas.State),…` (as `counterProcedures`).
 
-**Execution sequence:**
-1. Stores as `counterProcedures`: Calls `bindEveryEndpoints({ [counter.getEndpoint.procedure]: oc.output(StandardSchemas.State),…`.
+*Source: [contract.ts:7–12](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts#L7-L12)*
 
-<details>
-<summary>Details & Provenance (`contract.ts:L7-L12`, status: explained)</summary>
+### `counterContract`
 
-- Raw return type: `any`
-- Source span: `examples/everything-dev/apps/app/api/src/contract.ts:7-12` (offsets `321..726`, hash `34d930e9eb1b`)
+*Returns `{ readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }`.*
 
-</details>
+Computes `counterContract` as `{ counter: { get: counterProcedures[counter.getEndpoint.procedure], increment: coun…`.
 
-### `counterContract` (exported value)
+*Source: [contract.ts:14–21](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts#L14-L21)*
 
-- **Contract (declared/inferred):** Returns `{ readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }`
+### `openApiSchemas`
 
-**Execution sequence:**
-1. Sets `counterContract` to `{ counter: { get: counterProcedures[counter.getEndpoint.procedure], increment: coun…`.
+Computes `openApiSchemas` as `StandardJsonSchemas`.
 
-<details>
-<summary>Details & Provenance (`contract.ts:L14-L21`, status: explained)</summary>
-
-- Raw return type: `{ readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }`
-- Source span: `examples/everything-dev/apps/app/api/src/contract.ts:14-21` (offsets `728..1054`, hash `5c8c25daa3bf`)
-
-</details>
-
-### `openApiSchemas` (exported value)
-
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Sets `openApiSchemas` to `StandardJsonSchemas`.
-
-<details>
-<summary>Details & Provenance (`contract.ts:L24`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/everything-dev/apps/app/api/src/contract.ts:24-24` (offsets `1098..1148`, hash `d27ab4d2f9eb`)
-
-</details>
+*Source: [contract.ts:24](../../../../../../../examples/everything-dev/apps/app/api/src/contract.ts#L24)*

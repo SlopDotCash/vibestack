@@ -1,84 +1,43 @@
-# Module Specification: `trace-values.ts`
+# trace-values.ts
 
-- **Source:** `packages/vibestack/src/trace-values.ts` (TypeScript, rev `1c96af3f06a4`)
-- **Coverage:** 7 explained · 0 partial · 0 opaque (7 declarations)
+*Source: [packages/vibestack/src/trace-values.ts](../../../../packages/vibestack/src/trace-values.ts) · TypeScript · rev `1c96af3f06a4`*
 
-## Behaviors
+## Behavior
 
-### `encodeCachedValue` (exported function)
+### `encodeCachedValue(value)`
 
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `unknown`
+- Returns `{ [BIGINT_TAG]: value.toString() }` if `value` is a bigint.
+- If `Array.isArray(value)`, returns the result of `value.map(encodeCachedValue)`.
+- Returns `{ [MAP_TAG]: [...value.entries()].map(([k, v]) => [encodeCachedValue(k), encodeCachedValu…` if `value instanceof Map`.
+- Returns `{ [SET_TAG]: [...value.values()].map(encodeCachedValue) }` if `value instanceof Set`.
+- **If** `value` is not null and `value` is an object:
+  - Calls `Object.entries(value).filter(([, v]) => v !== undefined)` (as `entries`).
+  - Calls `Object.fromEntries(entries.map(([k, v]) => [k, encodeCachedValue(v)]))` (as `out`).
+  - Returns `{ [OBJ_TAG]: out }` if `entries.length` is `1` and `(entries[0]![0] === BIGINT_TAG || entries[0]![0] === MAP_TAG || entries[0]![0] === SET_TAG || entries[0]![0] === OB…`.
+  - Returns `out`.
+- Returns `value`.
 
-**Execution sequence:**
-1. **If** `typeof value === "bigint"`:
-   1. Returns `{ [BIGINT_TAG]: value.toString() }`.
-2. **If** `Array.isArray(value)`:
-   1. Returns result of: Calls `value.map(encodeCachedValue)`.
-3. **If** `value instanceof Map`:
-   1. Returns `{ [MAP_TAG]: [...value.entries()].map(([k, v]) => [encodeCachedValue(k), encodeCachedValu…`.
-4. **If** `value instanceof Set`:
-   1. Returns `{ [SET_TAG]: [...value.values()].map(encodeCachedValue) }`.
-5. **If** `value !== null && typeof value === "object"`:
-   1. Stores as `entries`: Calls `Object.entries(value).filter(([, v]) => v !== undefined)`.
-   2. Stores as `out`: Calls `Object.fromEntries(entries.map(([k, v]) => [k, encodeCachedValue(v)]))`.
-   3. **If** `entries.length === 1 && (entries[0]![0] === BIGINT_TAG || entries[0]![0] === MA…`:
-      1. Returns `{ [OBJ_TAG]: out }`.
-   4. Returns `out`.
-6. Returns `value`.
+*Source: [trace-values.ts:8–26](../../../../packages/vibestack/src/trace-values.ts#L8-L26)*
 
-<details>
-<summary>Details & Provenance (`trace-values.ts:L8-L26`, status: explained)</summary>
+### `decodeCachedValue(value)`
 
-- Raw return type: `unknown`
-- Source span: `packages/vibestack/src/trace-values.ts:8-26` (offsets `148..1050`, hash `5b8ae13a345d`)
+- If `Array.isArray(value)`, returns the result of `value.map(decodeCachedValue)`.
+- **If** `value` is not null and `value` is an object:
+  - Computes `rec` as `value`.
+  - Calls `Object.keys(rec)` (as `keys`).
+  - **If** `keys.length` is `1`:
+    - Computes `only` as `keys[0]`.
+    - If `only` is `BIGINT_TAG` and `typeof rec[only]` is "string", returns the result of `BigInt(rec[only])`.
+    - Returns `new Map((rec[only] as [unknown, unknown][]).map(([k, v]) => [decodeCachedValue(k), decode…` if `only` is `MAP_TAG` and `Array.isArray(rec[only])`.
+    - Returns `new Set((rec[only] as unknown[]).map(decodeCachedValue))` if `only` is `SET_TAG` and `Array.isArray(rec[only])`.
+    - If `only` is `OBJ_TAG` and `rec[only]` is not `null` and `typeof rec[only]` is "object", returns the result of `Object.fromEntries(Object.entries(rec[only]).map(([k, v]) => [k, decodeCachedValue(v)]))`.
+  - Returns the result of `Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, decodeCachedValue(v)]))`.
+- Returns `value`.
 
-</details>
+*Source: [trace-values.ts:28–49](../../../../packages/vibestack/src/trace-values.ts#L28-L49)*
 
-### `decodeCachedValue` (exported function)
+### `traceDigest(value)`
 
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `unknown`
+Returns the result of `digest(JSON.stringify(encodeCachedValue(value)))`.
 
-**Execution sequence:**
-1. **If** `Array.isArray(value)`:
-   1. Returns result of: Calls `value.map(decodeCachedValue)`.
-2. **If** `value !== null && typeof value === "object"`:
-   1. Sets `rec` to `value`.
-   2. Stores as `keys`: Calls `Object.keys(rec)`.
-   3. **If** `keys.length === 1`:
-      1. Sets `only` to `keys[0]`.
-      2. **If** `only === BIGINT_TAG && typeof rec[only] === "string"`:
-         1. Returns result of: Calls `BigInt(rec[only])`.
-      3. **If** `only === MAP_TAG && Array.isArray(rec[only])`:
-         1. Returns `new Map((rec[only] as [unknown, unknown][]).map(([k, v]) => [decodeCachedValue(k), decode…`.
-      4. **If** `only === SET_TAG && Array.isArray(rec[only])`:
-         1. Returns `new Set((rec[only] as unknown[]).map(decodeCachedValue))`.
-      5. **If** `only === OBJ_TAG && rec[only] !== null && typeof rec[only] === "object"`:
-         1. Returns result of: Calls `Object.fromEntries(Object.entries(rec[only]).map(([k, v]) => [k, decodeCachedValue(v)]))`.
-   4. Returns result of: Calls `Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, decodeCachedValue(v)]))`.
-3. Returns `value`.
-
-<details>
-<summary>Details & Provenance (`trace-values.ts:L28-L49`, status: explained)</summary>
-
-- Raw return type: `unknown`
-- Source span: `packages/vibestack/src/trace-values.ts:28-49` (offsets `1052..2112`, hash `f9f2382bfb0a`)
-
-</details>
-
-### `traceDigest` (exported function)
-
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Returns result of: Calls `digest(JSON.stringify(encodeCachedValue(value)))`.
-
-<details>
-<summary>Details & Provenance (`trace-values.ts:L51`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/trace-values.ts:51-51` (offsets `2114..2210`, hash `d0c3155caf24`)
-
-</details>
+*Source: [trace-values.ts:51](../../../../packages/vibestack/src/trace-values.ts#L51)*

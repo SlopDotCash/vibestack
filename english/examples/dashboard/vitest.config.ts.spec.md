@@ -1,4 +1,3 @@
-# Module Specification: `vitest.config.ts`
+# vitest.config.ts
 
-- **Source:** `examples/dashboard/vitest.config.ts` (TypeScript, rev `0a742a00c7de`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [examples/dashboard/vitest.config.ts](../../../examples/dashboard/vitest.config.ts) · TypeScript · rev `0a742a00c7de`*

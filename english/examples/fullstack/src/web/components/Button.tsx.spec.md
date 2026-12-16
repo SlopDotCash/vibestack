@@ -1,44 +1,25 @@
-# Module Specification: `Button.tsx`
+# Button.tsx
 
-- **Source:** `examples/fullstack/src/web/components/Button.tsx` (TypeScript, rev `93390b6070fa`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [examples/fullstack/src/web/components/Button.tsx](../../../../../../examples/fullstack/src/web/components/Button.tsx) · TypeScript · rev `93390b6070fa`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `ButtonProps` | ComponentProps<"button"> & VariantProps<typeof buttonVariants> | `Button.tsx:L15` |
+- **`ButtonProps`** *(type)* — ComponentProps<"button"> & VariantProps<typeof buttonVariants> · [Button.tsx:15](../../../../../../examples/fullstack/src/web/components/Button.tsx#L15)
 
-## Behaviors
+## Behavior
 
-### `buttonVariants` (value)
+### `buttonVariants`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `cva([focusRing, "inline-flex size-9 shrink-0 items-center justify-center rounded-md tex…` (as `buttonVariants`).
 
-**Execution sequence:**
-1. Stores as `buttonVariants`: Calls `cva([focusRing, "inline-flex size-9 shrink-0 items-center justify-center rounded-md tex…`.
+*Source: [Button.tsx:5–13](../../../../../../examples/fullstack/src/web/components/Button.tsx#L5-L13)*
 
-<details>
-<summary>Details & Provenance (`Button.tsx:L5-L13`, status: explained)</summary>
+### `Button({ variant, type = "button", cla…)`
 
-- Raw return type: `any`
-- Source span: `examples/fullstack/src/web/components/Button.tsx:5-13` (offsets `159..579`, hash `3ce6db2a971d`)
+A square action showing one sign, named by its `aria-label`.
 
-</details>
+*Takes `{ variant, type = "button", cla…: ButtonProps`.*
 
-### `Button` (exported function)
+Returns `<button type={type} className={cn(buttonVariants({ variant }), className)} {...props} />`.
 
-- **Author intent (jsdoc):** A square action showing one sign, named by its `aria-label`.
-- **Inputs:** `{ variant, type = "button", cla…: ButtonProps`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Returns `<button type={type} className={cn(buttonVariants({ variant }), className)} {...props} />`.
-
-<details>
-<summary>Details & Provenance (`Button.tsx:L18-L20`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/fullstack/src/web/components/Button.tsx:18-20` (offsets `740..929`, hash `41ee14d2f11f`)
-
-</details>
+*Source: [Button.tsx:18–20](../../../../../../examples/fullstack/src/web/components/Button.tsx#L18-L20)*

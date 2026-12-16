@@ -1,106 +1,47 @@
-# Module Specification: `everything-dev-fixture.mjs`
+# everything-dev-fixture.mjs
 
-- **Source:** `packages/create-vibestack/scripts/everything-dev-fixture.mjs` (TypeScript, rev `2fde03b04d37`)
-- **Coverage:** 9 explained · 0 partial · 3 opaque (12 declarations)
+*Source: [packages/create-vibestack/scripts/everything-dev-fixture.mjs](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs) · TypeScript · rev `2fde03b04d37`*
 
-## Behaviors
+## Behavior
 
-### `here` (value)
+### `here`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `path.dirname(fileURLToPath(import.meta.url))` (as `here`).
 
-**Execution sequence:**
-1. Stores as `here`: Calls `path.dirname(fileURLToPath(import.meta.url))`.
+*Source: [everything-dev-fixture.mjs:10](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L10)*
 
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L10`, status: explained)</summary>
+### `(module top-level)`
 
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:10-10` (offsets `569..627`, hash `c8104fd6fdb6`)
+Reads `delete process.env[BOS_ENV]`.
 
-</details>
+*Source: [everything-dev-fixture.mjs:24](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L24)*
 
-### `(module top-level)` (entrypoint)
+### `(TryStatement)()`
 
-- **Contract (declared/inferred):** Type not resolved
+Reads `try { for (const rel of RECORDED) { const file = path.join(shell, rel); if (!fs.existsSync(file)) t…`.
 
-**Execution sequence:**
-1. **[Opaque expression]** `delete process.env[BOS_ENV]` (`everything-dev-fixture.mjs:L24`).
+*Source: [everything-dev-fixture.mjs:28–36](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L28-L36)*
 
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L24`, status: opaque)</summary>
+### `out`
 
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:24-24` (offsets `1044..1072`, hash `4325236df3cb`)
+Calls `path.join(here, "../test/fixtures/everything-dev-shell.json")` (as `out`).
 
-</details>
+*Source: [everything-dev-fixture.mjs:37](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L37)*
 
-### `(TryStatement)` (opaque)
+### `(module top-level)`
 
-- **Contract (declared/inferred):** Type not resolved
+Calls `fs.mkdirSync(path.dirname(out), { recursive: true })`.
 
-**Execution sequence:**
-1. **[Opaque expression]** `try { for (const rel of RECORDED) { const file = path.join(shell, rel); if (!fs.existsSync(file)) t…` (`everything-dev-fixture.mjs:L28-L36`).
+*Source: [everything-dev-fixture.mjs:38](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L38)*
 
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L28-L36`, status: opaque)</summary>
+### `(module top-level)`
 
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:28-36` (offsets `1239..1475`, hash `1d0d7bd63d7d`)
+Calls `fs.writeFileSync(out, `${JSON.stringify({ args: bosInitArgs("my-counter"), files }, nul…`.
 
-</details>
+*Source: [everything-dev-fixture.mjs:39](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L39)*
 
-### `out` (value)
+### `(module top-level)`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `process.stdout.write(`Recorded ${Object.keys(files).length} files in ${path.relative(pr…`.
 
-**Execution sequence:**
-1. Stores as `out`: Calls `path.join(here, "../test/fixtures/everything-dev-shell.json")`.
-
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L37`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:37-37` (offsets `1476..1550`, hash `92d77f19c900`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `fs.mkdirSync(path.dirname(out), { recursive: true })`.
-
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L38`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:38-38` (offsets `1551..1604`, hash `b1a853ced403`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `fs.writeFileSync(out, `${JSON.stringify({ args: bosInitArgs("my-counter"), files }, nul…`.
-
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L39`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:39-39` (offsets `1605..1703`, hash `37fc4f8c7120`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `process.stdout.write(`Recorded ${Object.keys(files).length} files in ${path.relative(pr…`.
-
-<details>
-<summary>Details & Provenance (`everything-dev-fixture.mjs:L40`, status: explained)</summary>
-
-- Source span: `packages/create-vibestack/scripts/everything-dev-fixture.mjs:40-40` (offsets `1704..1814`, hash `88b10f6c9f2e`)
-
-</details>
+*Source: [everything-dev-fixture.mjs:40](../../../../packages/create-vibestack/scripts/everything-dev-fixture.mjs#L40)*

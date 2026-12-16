@@ -1,21 +1,13 @@
-# Module Specification: `Progress.meta.tsx`
+# Progress.meta.tsx
 
-- **Source:** `template/packages/ui/src/components/Progress.meta.tsx` (TypeScript, rev `9c1acb694eb6`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [template/packages/ui/src/components/Progress.meta.tsx](../../../../../../template/packages/ui/src/components/Progress.meta.tsx) · TypeScript · rev `9c1acb694eb6`*
 
-## Behaviors
+## Behavior
 
-### `meta` (exported value)
+### `meta`
 
-- **Contract (declared/inferred):** Returns `ComponentMeta<ProgressProps>`
+*Returns `ComponentMeta<ProgressProps>`.*
 
-**Execution sequence:**
-1. Sets `meta` to `{ args: { value: 60, "aria-label": "Upload" }, examples: { Empty: { value: 0 }, Don…`.
+Computes `meta` as `{ args: { value: 60, "aria-label": "Upload" }, examples: { Empty: { value: 0 }, Don…`.
 
-<details>
-<summary>Details & Provenance (`Progress.meta.tsx:L4-L7`, status: explained)</summary>
-
-- Raw return type: `ComponentMeta<ProgressProps>`
-- Source span: `template/packages/ui/src/components/Progress.meta.tsx:4-7` (offsets `110..296`, hash `f15faa89f0f1`)
-
-</details>
+*Source: [Progress.meta.tsx:4–7](../../../../../../template/packages/ui/src/components/Progress.meta.tsx#L4-L7)*

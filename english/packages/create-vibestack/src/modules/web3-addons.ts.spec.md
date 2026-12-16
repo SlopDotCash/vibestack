@@ -1,45 +1,26 @@
-# Module Specification: `web3-addons.ts`
+# web3-addons.ts
 
-- **Source:** `packages/create-vibestack/src/modules/web3-addons.ts` (TypeScript, rev `28e408a1a365`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [packages/create-vibestack/src/modules/web3-addons.ts](../../../../../packages/create-vibestack/src/modules/web3-addons.ts) · TypeScript · rev `28e408a1a365`*
 
-## Behaviors
+## Behavior
 
-### `buildRevmDriverMainRs` (function)
+### `buildRevmDriverMainRs(contractName)`
 
-- **Inputs:** `contractName: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `contractName: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns ``#![forbid(unsafe_code)] // spec/vault/index.md, "Story: Deposit and withdraw" use revm::…`.
+Returns ``#![forbid(unsafe_code)] // spec/vault/index.md, "Story: Deposit and withdraw" use revm::…`.
 
-<details>
-<summary>Details & Provenance (`web3-addons.ts:L263-L279`, status: explained)</summary>
+*Source: [web3-addons.ts:263–279](../../../../../packages/create-vibestack/src/modules/web3-addons.ts#L263-L279)*
 
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/modules/web3-addons.ts:263-279` (offsets `9464..10058`, hash `0afa6f3c0e2d`)
+### `applyWeb3Addons(targetDir, plan)`
 
-</details>
+*Takes `targetDir: string`, `plan: ScaffoldPlan`.*
 
-### `applyWeb3Addons` (exported function)
+- Calls `toPascal(plan.projectName)` (as `contractName`).
+- If `plan.modules.includes("halmos")`, calls `writeFiles(targetDir, { [`contracts/test/${contractName}.halmos.t.sol`]: `// SPDX-Licen…`.
+- If `plan.modules.includes("revm")`, calls `writeFiles(targetDir, { "crates/driver-revm/Cargo.toml": `[package] name = "${toIdent(p…`.
+- **If** `plan.modules.includes("trident")`:
+  - Calls `toIdent(plan.projectName)` (as `programName`).
+  - Calls `writeFiles(targetDir, { "trident-tests/Cargo.toml": `[package] name = "${programName}_t…`.
 
-- **Inputs:** `targetDir: string`, `plan: ScaffoldPlan`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `contractName`: Calls `toPascal(plan.projectName)`.
-2. **If** `plan.modules.includes("halmos")`:
-   1. Calls `writeFiles(targetDir, { [`contracts/test/${contractName}.halmos.t.sol`]: `// SPDX-Licen…`.
-3. **If** `plan.modules.includes("revm")`:
-   1. Calls `writeFiles(targetDir, { "crates/driver-revm/Cargo.toml": `[package] name = "${toIdent(p…`.
-4. **If** `plan.modules.includes("trident")`:
-   1. Stores as `programName`: Calls `toIdent(plan.projectName)`.
-   2. Calls `writeFiles(targetDir, { "trident-tests/Cargo.toml": `[package] name = "${programName}_t…`.
-
-<details>
-<summary>Details & Provenance (`web3-addons.ts:L281-L343`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/create-vibestack/src/modules/web3-addons.ts:281-343` (offsets `10060..11801`, hash `43b30209d8b8`)
-
-</details>
+*Source: [web3-addons.ts:281–343](../../../../../packages/create-vibestack/src/modules/web3-addons.ts#L281-L343)*

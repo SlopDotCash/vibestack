@@ -1,70 +1,37 @@
-# Module Specification: `echo.vibe`
+# echo.vibe
 
-- **Source:** `template/apps/app/src/echo.vibe` (VibeLang (`.vibe` pre-lowering), rev `76d796b66d86`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [template/apps/app/src/echo.vibe](../../../../../template/apps/app/src/echo.vibe) · VibeLang · rev `76d796b66d86`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| schema | `Answer` | `readonly id: number; readonly reply: string` | `echo.vibe:L4` |
+- **`Answer`** *(schema)* — `readonly id: number; readonly reply: string` · [echo.vibe:4](../../../../../template/apps/app/src/echo.vibe#L4)
 
-## Behaviors
+## Behavior
 
-### `request` (effect_function)
+### `request(id)`
 
-- **Inputs:** `id: number`
-- **Contract (declared/inferred):** Returns `any`; no typed Effect failures
+*Takes `id: number`.*
 
-**Execution sequence:**
-1. Stores as `client`: Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)`.
-2. Stores as `response`: Runs `client.get(`/echo/${id}.json`)`.
-3. Stores as `answer`: Runs `Schema.decodeUnknownEffect(Answer)(try response.json)`.
-4. Returns `answer.id === id && answer.reply !== "" ? answer.reply : undefined`.
+Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)` (as `client`), runs `client.get(`/echo/${id}.json`)` (as `response`), runs `Schema.decodeUnknownEffect(Answer)(try response.json)` (as `answer`), and returns `answer.id === id && answer.reply !== "" ? answer.reply : undefined`.
 
-<details>
-<summary>Details & Provenance (`echo.vibe:L6-L11`, status: explained)</summary>
+*Source: [echo.vibe:6–11](../../../../../template/apps/app/src/echo.vibe#L6-L11)*
 
-- Raw Effect type: `Effect<any, never, never>`
-- Source span: `template/apps/app/src/echo.vibe:6-11` (offsets `211..518`, hash `115e3e18c68e`)
+### `hear(sent, reply)`
 
-</details>
+*Takes `sent: Echo`, `reply: string`.*
 
-### `hear` (function)
+- Computes `previous` as `opaque.reply`.
+- **Runs with guaranteed cleanup:**
+  - Updates `opaque.reply = () => reply`.
+  - Returns the result of `step(sent, { type: "deliver", i: 0 })`.
+  **Always afterwards:** updates `opaque.reply = previous`.
 
-- **Inputs:** `sent: Echo`, `reply: string`
-- **Contract (declared/inferred):** Returns `any`
+*Source: [echo.vibe:13–21](../../../../../template/apps/app/src/echo.vibe#L13-L21)*
 
-**Execution sequence:**
-1. Sets `previous` to `opaque.reply`.
-2. **Ensures cleanup afterwards** around:
-   1. Mutates state: opaque.reply = () => reply.
-   2. Returns result of: Calls `step(sent, { type: "deliver", i: 0 })`.
-   **Always afterwards (finally):**
-      1. Mutates state: opaque.reply = previous.
+### `hearBack(name, previous?)`
 
-<details>
-<summary>Details & Provenance (`echo.vibe:L13-L21`, status: explained)</summary>
+*Takes `name: string`, `previous: Echo`.*
 
-- Raw return type: `any`
-- Source span: `template/apps/app/src/echo.vibe:13-21` (offsets `520..730`, hash `2318ede28c56`)
+Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…` (as `options`), runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…` (as `$c`), and returns the result of `$unboxed($c)`.
 
-</details>
-
-### `hearBack` (exported effect_function)
-
-- **Inputs:** `name: string`, `previous?: Echo`
-- **Contract (declared/inferred):** Returns `any`; may fail with `any`; requires `any`
-
-**Execution sequence:**
-1. Stores as `options`: Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…`.
-2. Stores as `$c`: Runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…`.
-3. Returns result of: Calls `$unboxed($c)`.
-
-<details>
-<summary>Details & Provenance (`echo.vibe:L23-L41`, status: explained)</summary>
-
-- Raw Effect type: `Effect<any, any, any>`
-- Source span: `template/apps/app/src/echo.vibe:23-41` (offsets `732..1593`, hash `0c8653126a82`)
-
-</details>
+*Source: [echo.vibe:23–41](../../../../../template/apps/app/src/echo.vibe#L23-L41)*

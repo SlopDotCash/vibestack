@@ -1,604 +1,331 @@
-# Module Specification: `machine.ts`
+# machine.ts
 
-- **Source:** `packages/vibestack/src/remote/machine.ts` (TypeScript, rev `81c05ea18f72`)
-- **Coverage:** 40 explained · 0 partial · 0 opaque (40 declarations)
+*Source: [packages/vibestack/src/remote/machine.ts](../../../../../packages/vibestack/src/remote/machine.ts) · TypeScript · rev `81c05ea18f72`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `Worktree` | readonly `path: string`, readonly `gitDir: string`, readonly `commonDir: string`, readonly `repoKey: string`, readonly `key: string`, readonly `origin: string \| null` | `machine.ts:L15-L26` |
-| export interface | `PoolBox` | `name: string`, `host: string`, `user?: string`, `port?: number`, `identityFile?: string`, `knownHostsFile?: string` | `machine.ts:L28` |
-| export type | `BoatType` | "small" \| "default" \| "large" \| "xlarge" | `machine.ts:L29` |
-| export type | `SpecSharing` | PackRemote["mode"] \| "off" — *Intent: What boxes may do with the shared store of spec results: publish and import, import only, or neither.* | `machine.ts:L31` |
-| export type | `ProviderConfig` | \| { kind: "ssh"; boxes: PoolBox[] } \| { kind: "boat"; idleMinutes?: number; /** Hours a vibestack sandbox may stay stop… | `machine.ts:L38-L48` |
-| export interface | `MachineConfig` | `defaultProvider: string`, `providers: Record<string, ProviderConfig>`, `homeFiles: string[]`, `onUnavailable: "fail" \| "local"`, `sharedCache?: { spec: SpecSharing }` | `machine.ts:L50-L59` |
-| export interface | `RepoMarker` | `provider?: string`, `box?: string`, `project?: RemoteProject` — *Intent: The per-repository opt-in, in the git common dir so every worktree (and branch) sees it.* | `machine.ts:L62-L67` |
+- **`Worktree`** *(interface)* — readonly `path: string`, readonly `gitDir: string`, readonly `commonDir: string`, readonly `repoKey: string`, readonly `key: string`, readonly `origin: string | null` · [machine.ts:15–26](../../../../../packages/vibestack/src/remote/machine.ts#L15-L26)
+- **`PoolBox`** *(interface)* — `name: string`, `host: string`, `user?: string`, `port?: number`, `identityFile?: string`, `knownHostsFile?: string` · [machine.ts:28](../../../../../packages/vibestack/src/remote/machine.ts#L28)
+- **`BoatType`** *(type)* — "small" | "default" | "large" | "xlarge" · [machine.ts:29](../../../../../packages/vibestack/src/remote/machine.ts#L29)
+- **`SpecSharing`** *(type)* — What boxes may do with the shared store of spec results: publish and import, import only, or neither. (PackRemote["mode"] | "off") · [machine.ts:31](../../../../../packages/vibestack/src/remote/machine.ts#L31)
+- **`ProviderConfig`** *(type)* — | { kind: "ssh"; boxes: PoolBox[] } | { kind: "boat"; idleMinutes?: number; /** Hours a vibestack sandbox may stay stop… · [machine.ts:38–48](../../../../../packages/vibestack/src/remote/machine.ts#L38-L48)
+- **`MachineConfig`** *(interface)* — `defaultProvider: string`, `providers: Record<string, ProviderConfig>`, `homeFiles: string[]`, `onUnavailable: "fail" | "local"`, `sharedCache?: { spec: SpecSharing }` · [machine.ts:50–59](../../../../../packages/vibestack/src/remote/machine.ts#L50-L59)
+- **`RepoMarker`** *(interface)* — The per-repository opt-in, in the git common dir so every worktree (and branch) sees it. (`provider?: string`, `box?: string`, `project?: RemoteProject`) · [machine.ts:62–67](../../../../../packages/vibestack/src/remote/machine.ts#L62-L67)
 
-## Behaviors
+## Behavior
 
-### `BOAT_TYPES` (exported value)
+### `BOAT_TYPES`
 
-- **Contract (declared/inferred):** Returns `readonly { type: BoatType; memoryGb: number; cpus: number; rate?: number; }[]`
+*Returns `readonly { type: BoatType; memoryGb: number; cpus: number; rate?: number; }[]`.*
 
-**Execution sequence:**
-1. Sets `BOAT_TYPES` to `[ { type: "small", memoryGb: 4, cpus: 2, rate: 0.5 }, { type: "default", memoryGb: …`.
+Computes `BOAT_TYPES` as `[ { type: "small", memoryGb: 4, cpus: 2, rate: 0.5 }, { type: "default", memoryGb: …`.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L32-L37`, status: explained)</summary>
+*Source: [machine.ts:32–37](../../../../../packages/vibestack/src/remote/machine.ts#L32-L37)*
 
-- Raw return type: `readonly { type: BoatType; memoryGb: number; cpus: number; rate?: number; }[]`
-- Source span: `packages/vibestack/src/remote/machine.ts:32-37` (offsets `1474..1789`, hash `5c3c112d61ff`)
+### `MARKER`
 
-</details>
+*Returns `"vibestack-remote.json"`.*
 
-### `MARKER` (exported value)
+Computes `MARKER` as `"vibestack-remote.json"`.
 
-- **Contract (declared/inferred):** Returns `"vibestack-remote.json"`
+*Source: [machine.ts:69](../../../../../packages/vibestack/src/remote/machine.ts#L69)*
 
-**Execution sequence:**
-1. Sets `MARKER` to `"vibestack-remote.json"`.
+### `EXIT_UNAVAILABLE`
 
-<details>
-<summary>Details & Provenance (`machine.ts:L69`, status: explained)</summary>
+*Returns `75`.*
 
-- Raw return type: `"vibestack-remote.json"`
-- Source span: `packages/vibestack/src/remote/machine.ts:69-69` (offsets `2960..3006`, hash `4848ab9fdaa1`)
+Computes `EXIT_UNAVAILABLE` as `75`.
 
-</details>
+*Source: [machine.ts:70](../../../../../packages/vibestack/src/remote/machine.ts#L70)*
 
-### `EXIT_UNAVAILABLE` (exported value)
+### `home()`
 
-- **Contract (declared/inferred):** Returns `75`
+Returns the result of `os.homedir()`.
 
-**Execution sequence:**
-1. Sets `EXIT_UNAVAILABLE` to `75`.
+*Source: [machine.ts:72](../../../../../packages/vibestack/src/remote/machine.ts#L72)*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L70`, status: explained)</summary>
+### `configDir()`
 
-- Raw return type: `75`
-- Source span: `packages/vibestack/src/remote/machine.ts:70-70` (offsets `3007..3042`, hash `28f7688fc48e`)
+Returns the result of `path.join(process.env.XDG_CONFIG_HOME || path.join(home(), ".config"), "vibestack")`.
 
-</details>
+*Source: [machine.ts:73](../../../../../packages/vibestack/src/remote/machine.ts#L73)*
 
-### `home` (function)
+### `cacheDir()`
 
-- **Contract (declared/inferred):** Returns `any`
+Returns the result of `path.join(process.env.XDG_CACHE_HOME || path.join(home(), ".cache"), "vibestack", "remo…`.
 
-**Execution sequence:**
-1. Returns result of: Calls `os.homedir()`.
+*Source: [machine.ts:74](../../../../../packages/vibestack/src/remote/machine.ts#L74)*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L72`, status: explained)</summary>
+### `controlDir()`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/machine.ts:72-72` (offsets `3044..3076`, hash `e477ace7b057`)
+Short on purpose: unix socket paths are limited to ~104 bytes.
 
-</details>
+Returns the result of `path.join(home(), ".cache", "vibestack", "cm")`.
 
-### `configDir` (exported function)
+*Source: [machine.ts:76](../../../../../packages/vibestack/src/remote/machine.ts#L76)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `machineConfigFile()`
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(process.env.XDG_CONFIG_HOME || path.join(home(), ".config"), "vibestack")`.
+Returns the result of `path.join(configDir(), "remote.json")`.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L73`, status: explained)</summary>
+*Source: [machine.ts:77](../../../../../packages/vibestack/src/remote/machine.ts#L77)*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/machine.ts:73-73` (offsets `3077..3192`, hash `ca77c504044e`)
+### `ensureDir(dir, mode)`
 
-</details>
+*Takes `dir: string`, `mode: number`; returns `string`.*
 
-### `cacheDir` (exported function)
+Calls `fs.mkdirSync(dir, { recursive: true, mode })`, then returns `dir`.
 
-- **Contract (declared/inferred):** Returns `any`
+*Source: [machine.ts:79–82](../../../../../packages/vibestack/src/remote/machine.ts#L79-L82)*
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(process.env.XDG_CACHE_HOME || path.join(home(), ".cache"), "vibestack", "remo…`.
+### `digest(value, length)`
 
-<details>
-<summary>Details & Provenance (`machine.ts:L74`, status: explained)</summary>
+*Takes `value: string | Buffer`, `length: number`.*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/machine.ts:74-74` (offsets `3193..3315`, hash `8bf137a7f745`)
+Returns the result of `createHash("sha256").update(value).digest("hex").slice(0, length)`.
 
-</details>
+*Source: [machine.ts:84](../../../../../packages/vibestack/src/remote/machine.ts#L84)*
 
-### `controlDir` (exported function)
+### `slug(value)`
 
-- **Author intent (jsdoc):** Short on purpose: unix socket paths are limited to ~104 bytes.
-- **Contract (declared/inferred):** Returns `any`
+*Takes `value: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(home(), ".cache", "vibestack", "cm")`.
+Returns `value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "").slice(0, 60) || "repo"`.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L76`, status: explained)</summary>
+*Source: [machine.ts:86](../../../../../packages/vibestack/src/remote/machine.ts#L86)*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/machine.ts:76-76` (offsets `3386..3465`, hash `2829081f1ebe`)
+### `normalizeOrigin(url)`
 
-</details>
+github.com/owner/name, without credentials or .git, for keys and seeding.
 
-### `machineConfigFile` (exported function)
+*Takes `url: string`; returns `{ key: string; https: string | null; } | null`.*
 
-- **Contract (declared/inferred):** Returns `any`
+- Calls `url.match(/^(?:ssh:\/\/)?[^@/]+@([^:/]+)[:/](.+?)(?:\.git)?\/?$/)` (as `ssh`).
+- Calls `url.match(/^https?:\/\/(?:[^@/]+@)?([^/]+)\/(.+?)(?:\.git)?\/?$/)` (as `http`).
+- Computes `match` as `http ?? ssh`.
+- Returns `null` if `match` is missing or false.
+- Computes `[, host, repoPath]` as `match`.
+- Returns `{ key: `${host}/${repoPath}`, https: `https://${host}/${repoPath}` }`.
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(configDir(), "remote.json")`.
+*Source: [machine.ts:89–96](../../../../../packages/vibestack/src/remote/machine.ts#L89-L96)*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L77`, status: explained)</summary>
+### `findWorktree(cwd)`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/machine.ts:77-77` (offsets `3466..3543`, hash `0fe1e698091c`)
+*Takes `cwd: string`; returns `Worktree | null`.*
 
-</details>
+- Computes `out` as `undefined`.
+- Tries to updates `out = execFileSync("git", ["rev-parse", "--path-format=absolute",…`; if that fails, returns `null`.
+- Calls `out.trim().split("\n")` (as `[root, gitDir, commonDir]`).
+- Calls `originOf(commonDir)` — remote.origin.url from the repository's config file, without spawning git. (as `origin`).
+- Computes `normalized` as `origin ? normalizeOrigin(origin) : null`.
+- Computes `repoKey` as `normalized ? `${slug(normalized.key.split("/").slice(1).join("-"))}-${digest(normal…`.
+- Returns `{ path: root, gitDir, commonDir, repoKey, key: `${slug(path.basename(root))}-${digest(`${…`.
 
-### `ensureDir` (exported function)
+*Source: [machine.ts:98–114](../../../../../packages/vibestack/src/remote/machine.ts#L98-L114)*
 
-- **Inputs:** `dir: string`, `mode: number`
-- **Contract (declared/inferred):** Returns `string`
+### `originOf(commonDir)`
 
-**Execution sequence:**
-1. Calls `fs.mkdirSync(dir, { recursive: true, mode })`.
-2. Returns `dir`.
+remote.origin.url from the repository's config file, without spawning git.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L79-L82`, status: explained)</summary>
+*Takes `commonDir: string`; returns `string | null`.*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/remote/machine.ts:79-82` (offsets `3545..3671`, hash `e1cf7f998005`)
+- Computes `config` as `undefined`.
+- Tries to updates `config = fs.readFileSync(path.join(commonDir, "config"), "utf8")`; if that fails, returns `null`.
+- Calls `config.split(/^\s*\[/m).find((block) => /^remote\s+"origin"\s*\]/.test(block))` (as `section`).
+- Returns `section?.match(/^\s*url\s*=\s*(.+?)\s*$/m)?.[1] ?? null`.
 
-</details>
+*Source: [machine.ts:117–122](../../../../../packages/vibestack/src/remote/machine.ts#L117-L122)*
 
-### `digest` (exported function)
+### `readMarker(worktree)`
 
-- **Inputs:** `value: string | Buffer`, `length: number`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `worktree: Pick<Worktree, "commonDir">`; returns `RepoMarker | null`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `createHash("sha256").update(value).digest("hex").slice(0, length)`.
+- Calls `path.join(worktree.commonDir, MARKER)` (as `file`).
+- Returns `null` if `!fs.existsSync(file)`.
+- Calls `JSON.parse(fs.readFileSync(file, "utf8") || "{}")` (as `raw`).
+- Returns `{}` if `raw` is not an object or `raw` is null.
+- Computes `marker` as `raw`.
+- Returns `{ ...(typeof marker.provider === "string" ? { provider: marker.provider } : {}), ...(type…`.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L84`, status: explained)</summary>
+*Source: [machine.ts:124–135](../../../../../packages/vibestack/src/remote/machine.ts#L124-L135)*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/machine.ts:84-84` (offsets `3673..3802`, hash `136ea4000241`)
+### `writeMarker(worktree, marker)`
 
-</details>
+*Takes `worktree: Pick<Worktree, "commonDir">`, `marker: RepoMarker | null`.*
 
-### `slug` (function)
+- Calls `path.join(worktree.commonDir, MARKER)` (as `file`).
+- **If** `marker` is null:
+  - Calls `fs.rmSync(file, { force: true })`.
+- **Otherwise:**
+  - Calls `fs.writeFileSync(file, JSON.stringify(marker, null, 2) + "\n")`.
 
-- **Inputs:** `value: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [machine.ts:137–141](../../../../../packages/vibestack/src/remote/machine.ts#L137-L141)*
 
-**Execution sequence:**
-1. Returns `value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|-+$/g, "").slice(0, 60) || "repo"`.
+### `readProject(root)`
 
-<details>
-<summary>Details & Provenance (`machine.ts:L86`, status: explained)</summary>
+vibestack.json#remote, or package.json#vibestack.remote, read leniently.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/remote/machine.ts:86-86` (offsets `3804..3926`, hash `2376b5d462c6`)
+*Takes `root: string`; returns `RemoteProject | null`.*
 
-</details>
+- **For const [file, pick] of [["vibestack.json", (v: Record<string, unknown>) …:**
+  - Calls `path.join(root, file)` (as `full`).
+  - If `!fs.existsSync(full)`, reads `continue;`.
+  - **Tries the following:**
+    - Calls `pick(JSON.parse(fs.readFileSync(full, "utf8")) as Record<string, unknown>)` (as `value`).
+    - If `value` is present, returns the result of `parseRemoteProject(value, `${file}: remote`, "lenient")`.
+    **If `error (error)` occurs:**
+      - Throws `Error`.
+- Returns `null`.
 
-### `normalizeOrigin` (exported function)
+*Source: [machine.ts:144–156](../../../../../packages/vibestack/src/remote/machine.ts#L144-L156)*
 
-- **Author intent (jsdoc):** github.com/owner/name, without credentials or .git, for keys and seeding.
-- **Inputs:** `url: string`
-- **Contract (declared/inferred):** Returns `{ key: string; https: string | null; } | null`
+### `readProjectLayers(worktree, defaultProvision?)`
 
-**Execution sequence:**
-1. Stores as `ssh`: Calls `url.match(/^(?:ssh:\/\/)?[^@/]+@([^:/]+)[:/](.+?)(?:\.git)?\/?$/)`.
-2. Stores as `http`: Calls `url.match(/^https?:\/\/(?:[^@/]+@)?([^/]+)\/(.+?)(?:\.git)?\/?$/)`.
-3. Sets `match` to `http ?? ssh`.
-4. **If** `!match`:
-   1. Returns `null`.
-5. Sets `[, host, repoPath]` to `match`.
-6. Returns `{ key: `${host}/${repoPath}`, https: `https://${host}/${repoPath}` }`.
+*Takes `worktree: Pick<Worktree, "path" | "commonDir">`, `defaultProvision: (root: string) => readonly string[]`; returns `RemoteProject[]`.*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L89-L96`, status: explained)</summary>
+Returns the result of `resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree…`.
 
-- Raw return type: `{ key: string; https: string | null; } | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:89-96` (offsets `4009..4476`, hash `05cb64d9278e`)
+*Source: [machine.ts:158–163](../../../../../packages/vibestack/src/remote/machine.ts#L158-L163)*
 
-</details>
+### `loadMachine()`
 
-### `findWorktree` (exported function)
+*Returns `MachineConfig`.*
 
-- **Inputs:** `cwd: string`
-- **Contract (declared/inferred):** Returns `Worktree | null`
+Calls `machineConfigFile()` (as `file`), if `!fs.existsSync(file)`, returns the result of `structuredClone(DEFAULT_MACHINE)`, calls `JSON.parse(fs.readFileSync(file, "utf8"))` (as `raw`), and returns `{ defaultProvider: typeof raw.defaultProvider === "string" ? raw.defaultProvider : "", pr…`.
 
-**Execution sequence:**
-1. Sets `out` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: out = execFileSync("git", ["rev-parse", "--path-format=absolute",….
-   **On failure** (`any exception`):
-      1. Returns `null`.
-3. Stores as `[root, gitDir, commonDir]`: Calls `out.trim().split("\n")`.
-4. Stores as `origin`: Calls `originOf(commonDir)`. *(callee intent: remote.origin.url from the repository's config file, without spawning git.)*
-5. Sets `normalized` to `origin ? normalizeOrigin(origin) : null`.
-6. Sets `repoKey` to `normalized ? `${slug(normalized.key.split("/").slice(1).join("-"))}-${digest(normal…`.
-7. Returns `{ path: root, gitDir, commonDir, repoKey, key: `${slug(path.basename(root))}-${digest(`${…`.
+*Source: [machine.ts:173–184](../../../../../packages/vibestack/src/remote/machine.ts#L173-L184)*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L98-L114`, status: explained)</summary>
+### `sharedCacheOf(raw, source)`
 
-- Raw return type: `Worktree | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:98-114` (offsets `4478..5332`, hash `44d11ff8b24f`)
+The machine's grant for sharing spec results between boxes. Absent means the default; anything but `{ "spec": "rw" | "r" | "off" }` is an error naming the file, never a grant: a mistyped "off" must not publish.
 
-</details>
+*Takes `source: string`; returns `Pick<MachineConfig, "sharedCache">`.*
 
-### `originOf` (exported function)
+- Returns `{}` if `raw` is missing.
+- Computes `isObject` as `typeof raw === "object" && raw !== null && !Array.isArray(raw)`.
+- Computes `spec` as `isObject && Object.keys(raw).every((key) => key === "spec") ? (raw as { spec?: unkn…`.
+- Returns `{}` if `spec` is missing.
+- Throws `Error` if `spec` is not "rw" and `spec` is not "r" and `spec` is not "off".
+- Returns `{ sharedCache: { spec } }`.
 
-- **Author intent (jsdoc):** remote.origin.url from the repository's config file, without spawning git.
-- **Inputs:** `commonDir: string`
-- **Contract (declared/inferred):** Returns `string | null`
+*Source: [machine.ts:190–197](../../../../../packages/vibestack/src/remote/machine.ts#L190-L197)*
 
-**Execution sequence:**
-1. Sets `config` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: config = fs.readFileSync(path.join(commonDir, "config"), "utf8").
-   **On failure** (`any exception`):
-      1. Returns `null`.
-3. Stores as `section`: Calls `config.split(/^\s*\[/m).find((block) => /^remote\s+"origin"\s*\]/.test(block))`.
-4. Returns `section?.match(/^\s*url\s*=\s*(.+?)\s*$/m)?.[1] ?? null`.
+### `boxHomeFiles(machine, homeDir)`
 
-<details>
-<summary>Details & Provenance (`machine.ts:L117-L122`, status: explained)</summary>
+The machine's home files as a box receives them, [name, contents]. A turbo-cache.json with a `boxToken` travels as its `apiUrl` and `boxToken` alone, so the write token never reaches a box; one that does not parse is not sent.
 
-- Raw return type: `string | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:117-122` (offsets `5416..5763`, hash `4b297d9d4d38`)
+*Takes `machine: Pick<MachineConfig, "homeFiles">`; returns `[string, Buffer][]`.*
 
-</details>
+Calls `path.resolve(homeDir)` (as `resolvedHome`), then returns the result of `machine.homeFiles.flatMap((file): [string, Buffer][] => { const normalized = file.repla…`.
 
-### `readMarker` (exported function)
+*Source: [machine.ts:203–218](../../../../../packages/vibestack/src/remote/machine.ts#L203-L218)*
 
-- **Inputs:** `worktree: Pick<Worktree, "commonDir">`
-- **Contract (declared/inferred):** Returns `RepoMarker | null`
+### `packRemote(machine, homeDir)`
 
-**Execution sequence:**
-1. Stores as `file`: Calls `path.join(worktree.commonDir, MARKER)`.
-2. **If** `!fs.existsSync(file)`:
-   1. Returns `null`.
-3. Stores as `raw`: Calls `JSON.parse(fs.readFileSync(file, "utf8") || "{}")`.
-4. **If** `typeof raw !== "object" || raw === null`:
-   1. Returns `{}`.
-5. Sets `marker` to `raw`.
-6. Returns `{ ...(typeof marker.provider === "string" ? { provider: marker.provider } : {}), ...(type…`.
+The shared spec-result store a run's box may use: this machine's Turbo cache with its box token, as sharedCache.spec allows.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L124-L135`, status: explained)</summary>
+*Takes `machine: Pick<MachineConfig, "sharedCache">`; returns `PackRemote | null`.*
 
-- Raw return type: `RepoMarker | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:124-135` (offsets `5765..6423`, hash `13fd08304328`)
+- Computes `cache` as `undefined`.
+- Tries to updates `cache = JSON.parse(fs.readFileSync(path.join(homeDir, TURBO_CACHE),…`; if that fails, returns `null`.
+- Computes `{ apiUrl, boxToken }` as `typeof cache === "object" && cache !== null ? cache as Record<string, unknown> : {}`.
+- Computes `mode` as `machine.sharedCache?.spec ?? "rw"`.
+- Returns `typeof apiUrl === "string" && typeof boxToken === "string" && mode !== "off" ? { apiUrl, …`.
 
-</details>
+*Source: [machine.ts:221–227](../../../../../packages/vibestack/src/remote/machine.ts#L221-L227)*
 
-### `writeMarker` (exported function)
+### `saveMachine(config)`
 
-- **Inputs:** `worktree: Pick<Worktree, "commonDir">`, `marker: RepoMarker | null`
-- **Contract (declared/inferred):** Returns `void`
+*Takes `config: MachineConfig`.*
 
-**Execution sequence:**
-1. Stores as `file`: Calls `path.join(worktree.commonDir, MARKER)`.
-2. **If** `marker === null`:
-   1. Calls `fs.rmSync(file, { force: true })`.
-   **Otherwise:**
-      1. Calls `fs.writeFileSync(file, JSON.stringify(marker, null, 2) + "\n")`.
+Calls `ensureDir(configDir())`, then calls `writeAtomically(machineConfigFile(), JSON.stringify(config, null, 2) + "\n", { mode: 0o…`.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L137-L141`, status: explained)</summary>
+*Source: [machine.ts:229–232](../../../../../packages/vibestack/src/remote/machine.ts#L229-L232)*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/machine.ts:137-141` (offsets `6425..6704`, hash `62c93951af21`)
+### `stateFile(kind, key)`
 
-</details>
+Per-worktree local state that is a cache only: safe to lose.
 
-### `readProject` (exported function)
+*Takes `kind: string`, `key: string`; returns `string`.*
 
-- **Author intent (jsdoc):** vibestack.json#remote, or package.json#vibestack.remote, read leniently.
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `RemoteProject | null`
+Returns the result of `path.join(ensureDir(path.join(cacheDir(), kind)), `${key}.json`)`.
 
-**Execution sequence:**
-1. **Loops (for-of)** over `const [file, pick] of [["vibestack.json", (v: Record<string, unknown>) …`:
-   1. Stores as `full`: Calls `path.join(root, file)`.
-   2. **If** `!fs.existsSync(full)`:
-      1. **[Opaque expression]** `continue;` (`machine.ts:L147`).
-   3. **Runs protected scope** with failure handling:
-      1. Stores as `value`: Calls `pick(JSON.parse(fs.readFileSync(full, "utf8")) as Record<string, unknown>)`.
-      2. **If** `value !== undefined`:
-         1. Returns result of: Calls `parseRemoteProject(value, `${file}: remote`, "lenient")`.
-      **On failure** (`error (error)`):
-         1. **Throws** `new Error(`${full}: ${(error as Error).message}`, { cause: error })`.
-2. Returns `null`.
+*Source: [machine.ts:235–237](../../../../../packages/vibestack/src/remote/machine.ts#L235-L237)*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L144-L156`, status: explained)</summary>
+### `readState(kind, key)`
 
-- Raw return type: `RemoteProject | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:144-156` (offsets `6786..7478`, hash `1d8d73455de6`)
+*Takes `kind: string`, `key: string`; returns `T | null`.*
 
-</details>
+- Tries to returns the result of `JSON.parse(fs.readFileSync(path.join(cacheDir(), kind, `${key}.json`), "utf8"))`; if that fails, returns `null`.
 
-### `readProjectLayers` (exported function)
+*Source: [machine.ts:239–241](../../../../../packages/vibestack/src/remote/machine.ts#L239-L241)*
 
-- **Inputs:** `worktree: Pick<Worktree, "path" | "commonDir">`, `defaultProvision?: (root: string) => readonly string[]`
-- **Contract (declared/inferred):** Returns `RemoteProject[]`
+### `writeState(kind, key, value)`
 
-**Execution sequence:**
-1. Returns result of: Calls `resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree…`.
+*Takes `kind: string`, `key: string`.*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L158-L163`, status: explained)</summary>
+Calls `writeAtomically(stateFile(kind, key), JSON.stringify(value) + "\n", { mode: 0o600 })`.
 
-- Raw return type: `RemoteProject[]`
-- Source span: `packages/vibestack/src/remote/machine.ts:158-163` (offsets `7480..7768`, hash `37ca4dc73c0b`)
+*Source: [machine.ts:243–245](../../../../../packages/vibestack/src/remote/machine.ts#L243-L245)*
 
-</details>
+### `withLocalLock(name, body)`
 
-### `loadMachine` (exported function)
+A per-machine lock for slow provider steps (creating or resuming a sandbox).
 
-- **Contract (declared/inferred):** Returns `MachineConfig`
+*Takes `name: string`, `body: () => T | Promise<T>`; returns `Promise<T>`.*
 
-**Execution sequence:**
-1. Stores as `file`: Calls `machineConfigFile()`.
-2. **If** `!fs.existsSync(file)`:
-   1. Returns result of: Calls `structuredClone(DEFAULT_MACHINE)`.
-3. Stores as `raw`: Calls `JSON.parse(fs.readFileSync(file, "utf8"))`.
-4. Returns `{ defaultProvider: typeof raw.defaultProvider === "string" ? raw.defaultProvider : "", pr…`.
+Returns the result of `withLock(path.join(cacheDir(), "locks", name), body, 15 * 60_000)`.
 
-<details>
-<summary>Details & Provenance (`machine.ts:L173-L184`, status: explained)</summary>
+*Source: [machine.ts:248](../../../../../packages/vibestack/src/remote/machine.ts#L248)*
 
-- Raw return type: `MachineConfig`
-- Source span: `packages/vibestack/src/remote/machine.ts:173-184` (offsets `7966..8598`, hash `a2f1c820cf5d`)
+### `realBinary(tool)`
 
-</details>
+The real binary for a shimmed tool: the next one on PATH after the shim's directory.
 
-### `sharedCacheOf` (exported function)
+*Takes `tool: string`; returns `string | null`.*
 
-- **Author intent (jsdoc):** The machine's grant for sharing spec results between boxes. Absent means the default; anything but `{ "spec": "rw" | "r" | "off" }` is an error naming the file, never a grant: a mistyped "off" must not publish.
-- **Inputs:** `raw: unknown`, `source: string`
-- **Contract (declared/inferred):** Returns `Pick<MachineConfig, "sharedCache">`
+- Computes `shimDir` as `process.env.VIBESTACK_SHIM_DIR`.
+- Computes `resolvedShimDir` as `shimDir ? path.resolve(shimDir) : null`.
+- Computes `realShimDir` as `null`.
+- **If** `shimDir`:
+  - Tries to updates `realShimDir = fs.realpathSync(shimDir)`; if that fails, updates `realShimDir = null`.
+- **For const dir of (process.env.PATH ?? "").split(path.delimiter):**
+  - If `dir` is missing or false or `resolvedShimDir` and `path.resolve(dir)` is `resolvedShimDir`, reads `continue;`.
+  - Calls `path.join(dir, tool)` (as `candidate`).
+  - **Tries the following:**
+    - Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
+    - Calls `fs.realpathSync(candidate)` (as `real`).
+    - If `realShimDir` and `real` is `realShimDir` or `real.startsWith(realShimDir + path.sep)`, reads `continue;`.
+    - Returns `candidate`.
+    **On failure:** handles it with ``.
+- Returns `null`.
 
-**Execution sequence:**
-1. **If** `raw === undefined`:
-   1. Returns `{}`.
-2. Sets `isObject` to `typeof raw === "object" && raw !== null && !Array.isArray(raw)`.
-3. Sets `spec` to `isObject && Object.keys(raw).every((key) => key === "spec") ? (raw as { spec?: unkn…`.
-4. **If** `spec === undefined`:
-   1. Returns `{}`.
-5. **If** `spec !== "rw" && spec !== "r" && spec !== "off"`:
-   1. **Throws** `new Error(`${source}: sharedCache must be { "spec": "rw" | "r" | "off" }, not $…`.
-6. Returns `{ sharedCache: { spec } }`.
+*Source: [machine.ts:251–269](../../../../../packages/vibestack/src/remote/machine.ts#L251-L269)*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L190-L197`, status: explained)</summary>
+### `REMOTE_OFF_PATH`
 
-- Raw return type: `Pick<MachineConfig, "sharedCache">`
-- Source span: `packages/vibestack/src/remote/machine.ts:190-197` (offsets `8825..9408`, hash `b040774691c3`)
+A directory that does not exist, first on PATH where remote runs are off: task runners that drop other variables pass PATH on.
 
-</details>
+*Returns `"/vibestack-remote-off"`.*
 
-### `boxHomeFiles` (exported function)
+Computes `REMOTE_OFF_PATH` as `"/vibestack-remote-off"`.
 
-- **Author intent (jsdoc):** The machine's home files as a box receives them, [name, contents]. A turbo-cache.json with a `boxToken` travels as its `apiUrl` and `boxToken` alone, so the write token never reaches a box; one that does not parse is not sent.
-- **Inputs:** `machine: Pick<MachineConfig, "homeFiles">`, `homeDir: any`
-- **Contract (declared/inferred):** Returns `[string, Buffer][]`
+*Source: [machine.ts:272](../../../../../packages/vibestack/src/remote/machine.ts#L272)*
 
-**Execution sequence:**
-1. Stores as `resolvedHome`: Calls `path.resolve(homeDir)`.
-2. Returns result of: Calls `machine.homeFiles.flatMap((file): [string, Buffer][] => { const normalized = file.repla…`.
+### `remoteOff(env)`
 
-<details>
-<summary>Details & Provenance (`machine.ts:L203-L218`, status: explained)</summary>
+Whether this process runs its commands here: `VIBESTACK_REMOTE=off`, on the box, or below a command that ran here and a task runner that dropped the variable.
 
-- Raw return type: `[string, Buffer][]`
-- Source span: `packages/vibestack/src/remote/machine.ts:203-218` (offsets `9651..10638`, hash `7fa4b3319b93`)
+*Takes `env: NodeJS.ProcessEnv`; returns `boolean`.*
 
-</details>
+Returns `Boolean(env.VIBESTACK_REMOTE_SIDE) || (env.VIBESTACK_REMOTE === undefined ? (env.PATH ?? …`.
 
-### `packRemote` (exported function)
+*Source: [machine.ts:275–278](../../../../../packages/vibestack/src/remote/machine.ts#L275-L278)*
 
-- **Author intent (jsdoc):** The shared spec-result store a run's box may use: this machine's Turbo cache with its box token, as sharedCache.spec allows.
-- **Inputs:** `machine: Pick<MachineConfig, "sharedCache">`, `homeDir: any`
-- **Contract (declared/inferred):** Returns `PackRemote | null`
+### `runLocal(argv, cwd)`
 
-**Execution sequence:**
-1. Sets `cache` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: cache = JSON.parse(fs.readFileSync(path.join(homeDir, TURBO_CACHE),….
-   **On failure** (`any exception`):
-      1. Returns `null`.
-3. Sets `{ apiUrl, boxToken }` to `typeof cache === "object" && cache !== null ? cache as Record<string, unknown> : {}`.
-4. Sets `mode` to `machine.sharedCache?.spec ?? "rw"`.
-5. Returns `typeof apiUrl === "string" && typeof boxToken === "string" && mode !== "off" ? { apiUrl, …`.
+*Takes `argv: readonly string[]`, `cwd: string`; returns `Promise<number>`.*
 
-<details>
-<summary>Details & Provenance (`machine.ts:L221-L227`, status: explained)</summary>
+Computes `binary` as `realBinary(argv[0]!) ?? argv[0]!`, computes `PATH` as `(process.env.PATH ?? "").split(path.delimiter).includes(REMOTE_OFF_PATH) ? process.…`, and returns `new Promise((resolve) => { const child = spawn(binary, argv.slice(1), { cwd, stdio: "inhe…`.
 
-- Raw return type: `PackRemote | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:221-227` (offsets `10772..11313`, hash `a881fb0d3e48`)
-
-</details>
-
-### `saveMachine` (exported function)
-
-- **Inputs:** `config: MachineConfig`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Calls `ensureDir(configDir())`.
-2. Calls `writeAtomically(machineConfigFile(), JSON.stringify(config, null, 2) + "\n", { mode: 0o…`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L229-L232`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/machine.ts:229-232` (offsets `11315..11492`, hash `71c274bfcf74`)
-
-</details>
-
-### `stateFile` (exported function)
-
-- **Author intent (jsdoc):** Per-worktree local state that is a cache only: safe to lose.
-- **Inputs:** `kind: string`, `key: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns result of: Calls `path.join(ensureDir(path.join(cacheDir(), kind)), `${key}.json`)`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L235-L237`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/remote/machine.ts:235-237` (offsets `11562..11701`, hash `e18d80a1b695`)
-
-</details>
-
-### `readState` (exported function)
-
-- **Inputs:** `kind: string`, `key: string`
-- **Contract (declared/inferred):** Returns `T | null`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `JSON.parse(fs.readFileSync(path.join(cacheDir(), kind, `${key}.json`), "utf8"))`.
-   **On failure** (`any exception`):
-      1. Returns `null`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L239-L241`, status: explained)</summary>
-
-- Raw return type: `T | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:239-241` (offsets `11703..11898`, hash `b76807b408ca`)
-
-</details>
-
-### `writeState` (exported function)
-
-- **Inputs:** `kind: string`, `key: string`, `value: unknown`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Calls `writeAtomically(stateFile(kind, key), JSON.stringify(value) + "\n", { mode: 0o600 })`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L243-L245`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/machine.ts:243-245` (offsets `11900..12061`, hash `44c6e0d9a802`)
-
-</details>
-
-### `withLocalLock` (exported function)
-
-- **Author intent (jsdoc):** A per-machine lock for slow provider steps (creating or resuming a sandbox).
-- **Inputs:** `name: string`, `body: () => T | Promise<T>`
-- **Contract (declared/inferred):** Returns `Promise<T>`
-
-**Execution sequence:**
-1. Returns result of: Calls `withLock(path.join(cacheDir(), "locks", name), body, 15 * 60_000)`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L248`, status: explained)</summary>
-
-- Raw return type: `Promise<T>`
-- Source span: `packages/vibestack/src/remote/machine.ts:248-248` (offsets `12147..12291`, hash `954726e09a91`)
-
-</details>
-
-### `realBinary` (function)
-
-- **Author intent (jsdoc):** The real binary for a shimmed tool: the next one on PATH after the shim's directory.
-- **Inputs:** `tool: string`
-- **Contract (declared/inferred):** Returns `string | null`
-
-**Execution sequence:**
-1. Sets `shimDir` to `process.env.VIBESTACK_SHIM_DIR`.
-2. Sets `resolvedShimDir` to `shimDir ? path.resolve(shimDir) : null`.
-3. Sets `realShimDir` to `null`.
-4. **If** `shimDir`:
-   1. **Runs protected scope** with failure handling:
-      1. Mutates state: realShimDir = fs.realpathSync(shimDir).
-      **On failure** (`any exception`):
-         1. Mutates state: realShimDir = null.
-5. **Loops (for-of)** over `const dir of (process.env.PATH ?? "").split(path.delimiter)`:
-   1. **If** `!dir || (resolvedShimDir && path.resolve(dir) === resolvedShimDir)`:
-      1. **[Opaque expression]** `continue;` (`machine.ts:L259`).
-   2. Stores as `candidate`: Calls `path.join(dir, tool)`.
-   3. **Runs protected scope** with failure handling:
-      1. Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
-      2. Stores as `real`: Calls `fs.realpathSync(candidate)`.
-      3. **If** `realShimDir && (real === realShimDir || real.startsWith(realShimDir + path.sep))`:
-         1. **[Opaque expression]** `continue;` (`machine.ts:L264`).
-      4. Returns `candidate`.
-      **On failure** (`any exception`): handles via `undefined`.
-6. Returns `null`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L251-L269`, status: explained)</summary>
-
-- Raw return type: `string | null`
-- Source span: `packages/vibestack/src/remote/machine.ts:251-269` (offsets `12385..13181`, hash `dd63ec884278`)
-
-</details>
-
-### `REMOTE_OFF_PATH` (exported value)
-
-- **Author intent (jsdoc):** A directory that does not exist, first on PATH where remote runs are off: task runners that drop other variables pass PATH on.
-- **Contract (declared/inferred):** Returns `"/vibestack-remote-off"`
-
-**Execution sequence:**
-1. Sets `REMOTE_OFF_PATH` to `"/vibestack-remote-off"`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L272`, status: explained)</summary>
-
-- Raw return type: `"/vibestack-remote-off"`
-- Source span: `packages/vibestack/src/remote/machine.ts:272-272` (offsets `13317..13372`, hash `77840e8fb555`)
-
-</details>
-
-### `remoteOff` (exported function)
-
-- **Author intent (jsdoc):** Whether this process runs its commands here: `VIBESTACK_REMOTE=off`, on the box, or below a command that ran here and a task runner that dropped the variable.
-- **Inputs:** `env: NodeJS.ProcessEnv`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Returns `Boolean(env.VIBESTACK_REMOTE_SIDE) || (env.VIBESTACK_REMOTE === undefined ? (env.PATH ?? …`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L275-L278`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/machine.ts:275-278` (offsets `13540..13820`, hash `6e00eeb9e21d`)
-
-</details>
-
-### `runLocal` (exported function)
-
-- **Inputs:** `argv: readonly string[]`, `cwd: string`
-- **Contract (declared/inferred):** Returns `Promise<number>`
-
-**Execution sequence:**
-1. Sets `binary` to `realBinary(argv[0]!) ?? argv[0]!`.
-2. Sets `PATH` to `(process.env.PATH ?? "").split(path.delimiter).includes(REMOTE_OFF_PATH) ? process.…`.
-3. Returns `new Promise((resolve) => { const child = spawn(binary, argv.slice(1), { cwd, stdio: "inhe…`.
-
-<details>
-<summary>Details & Provenance (`machine.ts:L280-L295`, status: explained)</summary>
-
-- Raw return type: `Promise<number>`
-- Source span: `packages/vibestack/src/remote/machine.ts:280-295` (offsets `13822..14917`, hash `f0dcdbbaee55`)
-
-</details>
+*Source: [machine.ts:280–295](../../../../../packages/vibestack/src/remote/machine.ts#L280-L295)*

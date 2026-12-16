@@ -1,41 +1,27 @@
-# Module Specification: `link.ts`
+# link.ts
 
-- **Source:** `template/apps/app/src/link.ts` (TypeScript, rev `ba9eb68a50e1`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
-- **Author intent (jsdoc):** The address, relative to the page, of a link that greets `name`.
+The address, relative to the page, of a link that greets `name`.
 
-## Behaviors
+*Source: [template/apps/app/src/link.ts](../../../../../template/apps/app/src/link.ts) · TypeScript · rev `ba9eb68a50e1`*
 
-### `linkTo` (exported function)
+## Behavior
 
-- **Author intent (jsdoc):** The address, relative to the page, of a link that greets `name`.
-- **Inputs:** `name: string`
-- **Contract (declared/inferred):** Returns `string`
+### `linkTo(name)`
 
-**Execution sequence:**
-1. Returns ``?${new URLSearchParams({ name })}``.
+The address, relative to the page, of a link that greets `name`.
 
-<details>
-<summary>Details & Provenance (`link.ts:L5`, status: explained)</summary>
+*Takes `name: string`; returns `string`.*
 
-- Raw return type: `string`
-- Source span: `template/apps/app/src/link.ts:5-5` (offsets `245..321`, hash `5c3a54310f85`)
+Returns ``?${new URLSearchParams({ name })}``.
 
-</details>
+*Source: [link.ts:5](../../../../../template/apps/app/src/link.ts#L5)*
 
-### `nameIn` (exported function)
+### `nameIn(search)`
 
-- **Author intent (jsdoc):** The name a link carries, or "" where it carries none.
-- **Inputs:** `search: string`
-- **Contract (declared/inferred):** Returns `string`
+The name a link carries, or "" where it carries none.
 
-**Execution sequence:**
-1. Returns `new URLSearchParams(search).get("name") ?? ""`.
+*Takes `search: string`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`link.ts:L8`, status: explained)</summary>
+Returns `new URLSearchParams(search).get("name") ?? ""`.
 
-- Raw return type: `string`
-- Source span: `template/apps/app/src/link.ts:8-8` (offsets `384..472`, hash `0906bffe7d17`)
-
-</details>
+*Source: [link.ts:8](../../../../../template/apps/app/src/link.ts#L8)*

@@ -1,101 +1,53 @@
-# Module Specification: `python.ts`
+# python.ts
 
-- **Source:** `packages/create-vibestack/src/skeletons/python.ts` (TypeScript, rev `c13fb647edb4`)
-- **Coverage:** 6 explained · 0 partial · 0 opaque (6 declarations)
+*Source: [packages/create-vibestack/src/skeletons/python.ts](../../../../../packages/create-vibestack/src/skeletons/python.ts) · TypeScript · rev `c13fb647edb4`*
 
-## Behaviors
+## Behavior
 
-### `buildPythonPyproject` (exported function)
+### `buildPythonPyproject(projectName, pkgName)`
 
-- **Inputs:** `projectName: string`, `pkgName: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `projectName: string`, `pkgName: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns ``[project] name = "${projectName}" version = "0.1.0" requires-python = ">=3.12" dependenc…`.
+Returns ``[project] name = "${projectName}" version = "0.1.0" requires-python = ">=3.12" dependenc…`.
 
-<details>
-<summary>Details & Provenance (`python.ts:L4-L55`, status: explained)</summary>
+*Source: [python.ts:4–55](../../../../../packages/create-vibestack/src/skeletons/python.ts#L4-L55)*
 
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/skeletons/python.ts:4-55` (offsets `202..1282`, hash `8105ca1d5679`)
+### `buildPythonCounterInit()`
 
-</details>
+*Returns `string`.*
 
-### `buildPythonCounterInit` (exported function)
+Returns ``from .service import CounterService\n\n__all__ = ["CounterService"]\n``.
 
-- **Contract (declared/inferred):** Returns `string`
+*Source: [python.ts:57–59](../../../../../packages/create-vibestack/src/skeletons/python.ts#L57-L59)*
 
-**Execution sequence:**
-1. Returns ``from .service import CounterService\n\n__all__ = ["CounterService"]\n``.
+### `buildPythonCounterService()`
 
-<details>
-<summary>Details & Provenance (`python.ts:L57-L59`, status: explained)</summary>
+*Returns `string`.*
 
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/skeletons/python.ts:57-59` (offsets `1284..1418`, hash `148cbbc7de85`)
+Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
 
-</details>
+*Source: [python.ts:61–111](../../../../../packages/create-vibestack/src/skeletons/python.ts#L61-L111)*
 
-### `buildPythonCounterService` (exported function)
+### `buildPythonCounterTest(pkgName)`
 
-- **Contract (declared/inferred):** Returns `string`
+*Takes `pkgName: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
+Returns ``from __future__ import annotations ${["from gen.counter_machine import Err, Ok", `from $…`.
 
-<details>
-<summary>Details & Provenance (`python.ts:L61-L111`, status: explained)</summary>
+*Source: [python.ts:113–138](../../../../../packages/create-vibestack/src/skeletons/python.ts#L113-L138)*
 
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/skeletons/python.ts:61-111` (offsets `1420..2840`, hash `037a7622e1e1`)
+### `buildPythonCounterDriver(pkgName)`
 
-</details>
+*Takes `pkgName: string`; returns `string`.*
 
-### `buildPythonCounterTest` (exported function)
+Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
 
-- **Inputs:** `pkgName: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [python.ts:140–186](../../../../../packages/create-vibestack/src/skeletons/python.ts#L140-L186)*
 
-**Execution sequence:**
-1. Returns ``from __future__ import annotations ${["from gen.counter_machine import Err, Ok", `from $…`.
+### `scaffoldPython(plan)`
 
-<details>
-<summary>Details & Provenance (`python.ts:L113-L138`, status: explained)</summary>
+*Takes `plan: ScaffoldPlan`.*
 
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/skeletons/python.ts:113-138` (offsets `2842..3711`, hash `1c32768a0ad1`)
+Calls `toIdent(plan.projectName)` (as `pkgName`), then calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}${PYTHON_GITIGNORE}`, "…`.
 
-</details>
-
-### `buildPythonCounterDriver` (exported function)
-
-- **Inputs:** `pkgName: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns ``# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…`.
-
-<details>
-<summary>Details & Provenance (`python.ts:L140-L186`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/skeletons/python.ts:140-186` (offsets `3713..5167`, hash `7c95f9e26bc8`)
-
-</details>
-
-### `scaffoldPython` (exported function)
-
-- **Inputs:** `plan: ScaffoldPlan`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `pkgName`: Calls `toIdent(plan.projectName)`.
-2. Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}${PYTHON_GITIGNORE}`, "…`.
-
-<details>
-<summary>Details & Provenance (`python.ts:L188-L246`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/create-vibestack/src/skeletons/python.ts:188-246` (offsets `5169..7308`, hash `2722b2681206`)
-
-</details>
+*Source: [python.ts:188–246](../../../../../packages/create-vibestack/src/skeletons/python.ts#L188-L246)*

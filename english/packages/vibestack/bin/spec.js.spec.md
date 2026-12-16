@@ -1,64 +1,29 @@
-# Module Specification: `spec.js`
+# spec.js
 
-- **Source:** `packages/vibestack/bin/spec.js` (TypeScript, rev `7e7122f65dcb`)
-- **Coverage:** 3 explained · 0 partial · 1 opaque (4 declarations)
+*Source: [packages/vibestack/bin/spec.js](../../../../packages/vibestack/bin/spec.js) · TypeScript · rev `7e7122f65dcb`*
 
-## Behaviors
+## Behavior
 
-### `compiled` (value)
+### `compiled`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `module.enableCompileCache?.()` (as `compiled`).
 
-**Execution sequence:**
-1. Stores as `compiled`: Calls `module.enableCompileCache?.()`.
+*Source: [spec.js:7](../../../../packages/vibestack/bin/spec.js#L7)*
 
-<details>
-<summary>Details & Provenance (`spec.js:L7`, status: explained)</summary>
+### `(IfStatement)()`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/bin/spec.js:7-7` (offsets `147..194`, hash `347cd5277269`)
+Reads `if (compiled?.directory) process.env.NODE_COMPILE_CACHE ??= compiled.directory;`.
 
-</details>
+*Source: [spec.js:8](../../../../packages/vibestack/bin/spec.js#L8)*
 
-### `(IfStatement)` (opaque)
+### `dist`
 
-- **Contract (declared/inferred):** Type not resolved
+Calls `path.resolve(import.meta.dirname, "../dist/spec.js")` (as `dist`).
 
-**Execution sequence:**
-1. **[Opaque expression]** `if (compiled?.directory) process.env.NODE_COMPILE_CACHE ??= compiled.directory;` (`spec.js:L8`).
+*Source: [spec.js:9](../../../../packages/vibestack/bin/spec.js#L9)*
 
-<details>
-<summary>Details & Provenance (`spec.js:L8`, status: opaque)</summary>
+### `(module top-level)`
 
-- Source span: `packages/vibestack/bin/spec.js:8-8` (offsets `195..274`, hash `dd8b7e153598`)
+Awaits `import(process.env.VIBESTACK_DEV !== "1" && fs.existsSync(dist) ? "../dist/spec.js" : "…`.
 
-</details>
-
-### `dist` (value)
-
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Stores as `dist`: Calls `path.resolve(import.meta.dirname, "../dist/spec.js")`.
-
-<details>
-<summary>Details & Provenance (`spec.js:L9`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/bin/spec.js:9-9` (offsets `275..341`, hash `de9f321b93f4`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Awaits `import(process.env.VIBESTACK_DEV !== "1" && fs.existsSync(dist) ? "../dist/spec.js" : "…`.
-
-<details>
-<summary>Details & Provenance (`spec.js:L10`, status: explained)</summary>
-
-- Source span: `packages/vibestack/bin/spec.js:10-10` (offsets `342..452`, hash `fc215627b440`)
-
-</details>
+*Source: [spec.js:10](../../../../packages/vibestack/bin/spec.js#L10)*

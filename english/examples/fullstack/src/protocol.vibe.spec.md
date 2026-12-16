@@ -1,12 +1,9 @@
-# Module Specification: `protocol.vibe`
+# protocol.vibe
 
-- **Source:** `examples/fullstack/src/protocol.vibe` (VibeLang (`.vibe` pre-lowering), rev `7b0e15d14099`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [examples/fullstack/src/protocol.vibe](../../../../examples/fullstack/src/protocol.vibe) · VibeLang · rev `7b0e15d14099`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `Request` | Event — *Intent: What a client asks the server to do: one queued edit, under the client's name and number for it.* | `protocol.vibe:L7` |
-| export interface | `Answer` | `ok: boolean`, `seq: number`, `version: number`, `todos: Todo[]` — *Intent: The server's answer to one request: was it applied, and the list as it now is.* | `protocol.vibe:L10` |
-| export interface | `Snapshot` | `version: number`, `todos: Todo[]` — *Intent: The list at a version, as `GET /api/snapshot` returns it and `GET /api/stream` pushes it.* | `protocol.vibe:L13` |
+- **`Request`** *(type)* — What a client asks the server to do: one queued edit, under the client's name and number for it. (Event) · [protocol.vibe:7](../../../../examples/fullstack/src/protocol.vibe#L7)
+- **`Answer`** *(interface)* — The server's answer to one request: was it applied, and the list as it now is. (`ok: boolean`, `seq: number`, `version: number`, `todos: Todo[]`) · [protocol.vibe:10](../../../../examples/fullstack/src/protocol.vibe#L10)
+- **`Snapshot`** *(interface)* — The list at a version, as `GET /api/snapshot` returns it and `GET /api/stream` pushes it. (`version: number`, `todos: Todo[]`) · [protocol.vibe:13](../../../../examples/fullstack/src/protocol.vibe#L13)

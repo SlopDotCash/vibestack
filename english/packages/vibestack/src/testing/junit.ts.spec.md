@@ -1,93 +1,66 @@
-# Module Specification: `junit.ts`
+# junit.ts
 
-- **Source:** `packages/vibestack/src/testing/junit.ts` (TypeScript, rev `56afb07e21ad`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [packages/vibestack/src/testing/junit.ts](../../../../../packages/vibestack/src/testing/junit.ts) · TypeScript · rev `56afb07e21ad`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `ParsedJunitTestCase` | readonly `classname: string`, readonly `name: string`, readonly `file?: string`, readonly `status: "passed" \| "failed" \| "skipped"`, readonly `durationMs: number`, readonly `failureMessages: readonly string[]` | `junit.ts:L1-L8` |
+- **`ParsedJunitTestCase`** *(interface)* — readonly `classname: string`, readonly `name: string`, readonly `file?: string`, readonly `status: "passed" | "failed" | "skipped"`, readonly `durationMs: number`, readonly `failureMessages: readonly string[]` · [junit.ts:1–8](../../../../../packages/vibestack/src/testing/junit.ts#L1-L8)
 
-## Behaviors
+## Behavior
 
-### `decodeXmlEntities` (function)
+### `decodeXmlEntities(text)`
 
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `text: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `text .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") .replace(/&#x([0-9a-fA-F]+);/g, (_, …`.
+Returns the result of `text .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1") .replace(/&#x([0-9a-fA-F]+);/g, (_, …`.
 
-<details>
-<summary>Details & Provenance (`junit.ts:L10-L26`, status: explained)</summary>
+*Source: [junit.ts:10–26](../../../../../packages/vibestack/src/testing/junit.ts#L10-L26)*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/testing/junit.ts:10-26` (offsets `253..873`, hash `2a808a326373`)
+### `parseXmlAttributes(rawAttrs)`
 
-</details>
+*Takes `rawAttrs: string`; returns `Record<string, string>`.*
 
-### `parseXmlAttributes` (function)
+- Computes `attrs` as `{}`.
+- Computes `attrRe` as `/([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g`.
+- **For const match of rawAttrs.matchAll(attrRe):**
+  - Computes `key` as `match[1]`.
+  - Computes `val` as `match[2] ?? match[3] ?? ""`.
+  - Updates `attrs[key] = decodeXmlEntities(val)`.
+- Returns `attrs`.
 
-- **Inputs:** `rawAttrs: string`
-- **Contract (declared/inferred):** Returns `Record<string, string>`
+*Source: [junit.ts:28–37](../../../../../packages/vibestack/src/testing/junit.ts#L28-L37)*
 
-**Execution sequence:**
-1. Sets `attrs` to `{}`.
-2. Sets `attrRe` to `/([A-Za-z_][A-Za-z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g`.
-3. **Loops (for-of)** over `const match of rawAttrs.matchAll(attrRe)`:
-   1. Sets `key` to `match[1]`.
-   2. Sets `val` to `match[2] ?? match[3] ?? ""`.
-   3. Mutates state: attrs[key] = decodeXmlEntities(val).
-4. Returns `attrs`.
+### `parseJunitXml(xml)`
 
-<details>
-<summary>Details & Provenance (`junit.ts:L28-L37`, status: explained)</summary>
+Zero-dependency JUnit / xUnit XML parser shared by pytest, Swift, and Gradle QA runners.
 
-- Raw return type: `Record<string, string>`
-- Source span: `packages/vibestack/src/testing/junit.ts:28-37` (offsets `875..1254`, hash `9537d684673d`)
+*Takes `xml: string`; returns `ParsedJunitTestCase[]`.*
 
-</details>
+- Computes `cases` as `[]`.
+- Computes `testcaseRe` as `/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g`.
+- **For const match of xml.matchAll(testcaseRe):**
+  - Calls `parseXmlAttributes(match[1] ?? "")` (as `attrs`).
+  - Computes `body` as `match[2] ?? ""`.
+  - Computes `classname` as `attrs.classname ?? ""`.
+  - Computes `name` as `attrs.name ?? "test"`.
+  - Computes `file` as `attrs.file`.
+  - Computes `rawTime` as `attrs.time ? Number.parseFloat(attrs.time) : 0`.
+  - Computes `durationMs` as `Number.isFinite(rawTime) && rawTime >= 0 ? Math.round(rawTime * 1000) : 0`.
+  - Computes `failureMessages` as `[]`.
+  - Computes `status` as `"passed"`.
+  - Computes `failRe` as `/<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g`.
+  - **For const fMatch of body.matchAll(failRe):**
+    - Updates `status = "failed"`.
+    - Calls `parseXmlAttributes(fMatch[2] ?? "")` (as `fAttrs`).
+    - Calls `(fAttrs.message ?? "").trim()` (as `msg`).
+    - Calls `decodeXmlEntities((fMatch[3] ?? "").trim()).trim()` (as `inner`).
+    - Calls `[msg, inner].filter(Boolean).join("\n")` (as `combined`).
+    - **If** `combined`:
+      - Calls `failureMessages.push(combined)`.
+    - **Otherwise:**
+      - Calls `failureMessages.push(`${classname ? `${classname}.` : ""}${name} failed`)`.
+  - If `status` is not "failed" and `/` is below `skipped\b/.test(body)`, updates `status = "skipped"`.
+  - Calls `cases.push({ classname, name, ...(file ? { file } : {}), status, durationMs, failureMes…`.
+- Returns `cases`.
 
-### `parseJunitXml` (exported function)
-
-- **Author intent (jsdoc):** Zero-dependency JUnit / xUnit XML parser shared by pytest, Swift, and Gradle QA runners.
-- **Inputs:** `xml: string`
-- **Contract (declared/inferred):** Returns `ParsedJunitTestCase[]`
-
-**Execution sequence:**
-1. Sets `cases` to `[]`.
-2. Sets `testcaseRe` to `/<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g`.
-3. **Loops (for-of)** over `const match of xml.matchAll(testcaseRe)`:
-   1. Stores as `attrs`: Calls `parseXmlAttributes(match[1] ?? "")`.
-   2. Sets `body` to `match[2] ?? ""`.
-   3. Sets `classname` to `attrs.classname ?? ""`.
-   4. Sets `name` to `attrs.name ?? "test"`.
-   5. Sets `file` to `attrs.file`.
-   6. Sets `rawTime` to `attrs.time ? Number.parseFloat(attrs.time) : 0`.
-   7. Sets `durationMs` to `Number.isFinite(rawTime) && rawTime >= 0 ? Math.round(rawTime * 1000) : 0`.
-   8. Sets `failureMessages` to `[]`.
-   9. Sets `status` to `"passed"`.
-   10. Sets `failRe` to `/<(failure|error)\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1>)/g`.
-   11. **Loops (for-of)** over `const fMatch of body.matchAll(failRe)`:
-      1. Mutates state: status = "failed".
-      2. Stores as `fAttrs`: Calls `parseXmlAttributes(fMatch[2] ?? "")`.
-      3. Stores as `msg`: Calls `(fAttrs.message ?? "").trim()`.
-      4. Stores as `inner`: Calls `decodeXmlEntities((fMatch[3] ?? "").trim()).trim()`.
-      5. Stores as `combined`: Calls `[msg, inner].filter(Boolean).join("\n")`.
-      6. **If** `combined`:
-         1. Calls `failureMessages.push(combined)`.
-         **Otherwise:**
-            1. Calls `failureMessages.push(`${classname ? `${classname}.` : ""}${name} failed`)`.
-   12. **If** `status !== "failed" && /<skipped\b/.test(body)`:
-      1. Mutates state: status = "skipped".
-   13. Calls `cases.push({ classname, name, ...(file ? { file } : {}), status, durationMs, failureMes…`.
-4. Returns `cases`.
-
-<details>
-<summary>Details & Provenance (`junit.ts:L40-L82`, status: explained)</summary>
-
-- Raw return type: `ParsedJunitTestCase[]`
-- Source span: `packages/vibestack/src/testing/junit.ts:40-82` (offsets `1352..2853`, hash `f93f260a54c5`)
-
-</details>
+*Source: [junit.ts:40–82](../../../../../packages/vibestack/src/testing/junit.ts#L40-L82)*

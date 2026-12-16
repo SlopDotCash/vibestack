@@ -1,39 +1,25 @@
-# Module Specification: `cn.ts`
+# cn.ts
 
-- **Source:** `examples/fullstack/src/web/lib/cn.ts` (TypeScript, rev `e4f514c3ffc4`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [examples/fullstack/src/web/lib/cn.ts](../../../../../../examples/fullstack/src/web/lib/cn.ts) · TypeScript · rev `e4f514c3ffc4`*
 
-## Behaviors
+## Behavior
 
-### `cn` (exported function)
+### `cn(inputs)`
 
-- **Author intent (jsdoc):** Joins class names; a later Tailwind utility replaces an earlier one it conflicts with.
-- **Inputs:** `inputs: ClassValue[]`
-- **Contract (declared/inferred):** Returns `any`
+Joins class names; a later Tailwind utility replaces an earlier one it conflicts with.
 
-**Execution sequence:**
-1. Returns result of: Calls `twMerge(clsx(inputs))`.
+*Takes `inputs: ClassValue[]`.*
 
-<details>
-<summary>Details & Provenance (`cn.ts:L5`, status: explained)</summary>
+Returns the result of `twMerge(clsx(inputs))`.
 
-- Raw return type: `any`
-- Source span: `examples/fullstack/src/web/lib/cn.ts:5-5` (offsets `183..252`, hash `1419f5308646`)
+*Source: [cn.ts:5](../../../../../../examples/fullstack/src/web/lib/cn.ts#L5)*
 
-</details>
+### `focusRing`
 
-### `focusRing` (exported value)
+The ring every control shows under keyboard focus.
 
-- **Author intent (jsdoc):** The ring every control shows under keyboard focus.
-- **Contract (declared/inferred):** Returns `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`
+*Returns `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.*
 
-**Execution sequence:**
-1. Sets `focusRing` to `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.
+Computes `focusRing` as `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`.
 
-<details>
-<summary>Details & Provenance (`cn.ts:L8`, status: explained)</summary>
-
-- Raw return type: `"outline-none focus-visible:ring-2 focus-visible:ring-ring"`
-- Source span: `examples/fullstack/src/web/lib/cn.ts:8-8` (offsets `312..397`, hash `91be077b2121`)
-
-</details>
+*Source: [cn.ts:8](../../../../../../examples/fullstack/src/web/lib/cn.ts#L8)*

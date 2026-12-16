@@ -1,45 +1,25 @@
-# Module Specification: `Alert.tsx`
+# Alert.tsx
 
-- **Source:** `template/packages/ui/src/components/Alert.tsx` (TypeScript, rev `027dde6f38c6`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [template/packages/ui/src/components/Alert.tsx](../../../../../../template/packages/ui/src/components/Alert.tsx) · TypeScript · rev `027dde6f38c6`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `AlertProps` | ComponentProps<"div"> & VariantProps<typeof alertVariants> | `Alert.tsx:L10` |
+- **`AlertProps`** *(type)* — ComponentProps<"div"> & VariantProps<typeof alertVariants> · [Alert.tsx:10](../../../../../../template/packages/ui/src/components/Alert.tsx#L10)
 
-## Behaviors
+## Behavior
 
-### `alertVariants` (value)
+### `alertVariants`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `cva("rounded-md border-l-4 bg-muted px-4 py-3 text-sm text-foreground", { variants: { v…` (as `alertVariants`).
 
-**Execution sequence:**
-1. Stores as `alertVariants`: Calls `cva("rounded-md border-l-4 bg-muted px-4 py-3 text-sm text-foreground", { variants: { v…`.
+*Source: [Alert.tsx:5–8](../../../../../../template/packages/ui/src/components/Alert.tsx#L5-L8)*
 
-<details>
-<summary>Details & Provenance (`Alert.tsx:L5-L8`, status: explained)</summary>
+### `Alert({ variant, className, ...props })`
 
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Alert.tsx:5-8` (offsets `148..410`, hash `ea0d8aaf9da0`)
+A message about what just happened. `warn` and `destructive` interrupt a screen reader; the others wait their turn.
 
-</details>
+*Takes `{ variant, className, ...props }: AlertProps`.*
 
-### `Alert` (exported function)
+Computes `urgent` as `variant === "warn" || variant === "destructive"`, then returns `<div role={urgent ? "alert" : "status"} className={cn(alertVariants({ variant }), classNa…`.
 
-- **Author intent (jsdoc):** A message about what just happened. `warn` and `destructive` interrupt a screen reader; the others wait their turn.
-- **Inputs:** `{ variant, className, ...props }: AlertProps`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Sets `urgent` to `variant === "warn" || variant === "destructive"`.
-2. Returns `<div role={urgent ? "alert" : "status"} className={cn(alertVariants({ variant }), classNa…`.
-
-<details>
-<summary>Details & Provenance (`Alert.tsx:L13-L16`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Alert.tsx:13-16` (offsets `621..876`, hash `f104d14b08e7`)
-
-</details>
+*Source: [Alert.tsx:13–16](../../../../../../template/packages/ui/src/components/Alert.tsx#L13-L16)*

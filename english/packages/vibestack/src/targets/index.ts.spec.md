@@ -1,258 +1,140 @@
-# Module Specification: `index.ts`
+# index.ts
 
-- **Source:** `packages/vibestack/src/targets/index.ts` (TypeScript, rev `f2e0d720d2bf`)
-- **Coverage:** 22 explained · 0 partial · 0 opaque (22 declarations)
+*Source: [packages/vibestack/src/targets/index.ts](../../../../../packages/vibestack/src/targets/index.ts) · TypeScript · rev `f2e0d720d2bf`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `BuiltinTargetLang` | (typeof REGISTERED_TARGET_LANGS)[number] | `index.ts:L18` |
+- **`BuiltinTargetLang`** *(type)* — (typeof REGISTERED_TARGET_LANGS)[number] · [index.ts:18](../../../../../packages/vibestack/src/targets/index.ts#L18)
 
-## Behaviors
+## Behavior
 
-### `REGISTERED_TARGET_LANGS` (exported value)
+### `REGISTERED_TARGET_LANGS`
 
-- **Contract (declared/inferred):** Returns `readonly ["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin"]`
+*Returns `readonly ["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin"]`.*
 
-**Execution sequence:**
-1. Sets `REGISTERED_TARGET_LANGS` to `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
+Computes `REGISTERED_TARGET_LANGS` as `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
 
-<details>
-<summary>Details & Provenance (`index.ts:L7-L16`, status: explained)</summary>
+*Source: [index.ts:7–16](../../../../../packages/vibestack/src/targets/index.ts#L7-L16)*
 
-- Raw return type: `readonly ["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin"]`
-- Source span: `packages/vibestack/src/targets/index.ts:7-16` (offsets `177..322`, hash `7f296ce70af1`)
+### `TARGET_LABELS`
 
-</details>
+*Returns `Readonly<Record<"vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin", string>>`.*
 
-### `TARGET_LABELS` (exported value)
+Computes `TARGET_LABELS` as `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust", python: "Python", solidity:…`.
 
-- **Contract (declared/inferred):** Returns `Readonly<Record<"vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin", string>>`
+*Source: [index.ts:20–29](../../../../../packages/vibestack/src/targets/index.ts#L20-L29)*
 
-**Execution sequence:**
-1. Sets `TARGET_LABELS` to `{ vibelang: "VibeLang", ts: "TypeScript", rust: "Rust", python: "Python", solidity:…`.
+### `isBuiltinTargetLang(id)`
 
-<details>
-<summary>Details & Provenance (`index.ts:L20-L29`, status: explained)</summary>
+*Takes `id: TargetLang`; returns `boolean`.*
 
-- Raw return type: `Readonly<Record<"vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin", string>>`
-- Source span: `packages/vibestack/src/targets/index.ts:20-29` (offsets `399..667`, hash `156550faaeb3`)
+Returns the result of `Object.hasOwn(TARGET_LOADERS, id)`.
 
-</details>
+*Source: [index.ts:57–59](../../../../../packages/vibestack/src/targets/index.ts#L57-L59)*
 
-### `isBuiltinTargetLang` (function)
+### `hasTarget(id)`
 
-- **Inputs:** `id: TargetLang`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `id: TargetLang`; returns `boolean`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `Object.hasOwn(TARGET_LOADERS, id)`.
+Returns `registry.has(id) || isBuiltinTargetLang(id)`.
 
-<details>
-<summary>Details & Provenance (`index.ts:L57-L59`, status: explained)</summary>
+*Source: [index.ts:61–63](../../../../../packages/vibestack/src/targets/index.ts#L61-L63)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/targets/index.ts:57-59` (offsets `1897..2014`, hash `ce95e00533e4`)
+### `registerTarget(backend)`
 
-</details>
+*Takes `backend: TargetBackend`.*
 
-### `hasTarget` (exported function)
+Saves `backend.id` in `registry`.
 
-- **Inputs:** `id: TargetLang`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [index.ts:65–67](../../../../../packages/vibestack/src/targets/index.ts#L65-L67)*
 
-**Execution sequence:**
-1. Returns `registry.has(id) || isBuiltinTargetLang(id)`.
+### `unregisterTarget(id)`
 
-<details>
-<summary>Details & Provenance (`index.ts:L61-L63`, status: explained)</summary>
+*Takes `id: TargetLang`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/targets/index.ts:61-63` (offsets `2016..2124`, hash `103dd4101032`)
+Removes `id` from `registry`.
 
-</details>
+*Source: [index.ts:69–71](../../../../../packages/vibestack/src/targets/index.ts#L69-L71)*
 
-### `registerTarget` (exported function)
+### `getTarget(id)`
 
-- **Inputs:** `backend: TargetBackend`
-- **Contract (declared/inferred):** Returns `void`
+*Takes `id: TargetLang`; returns `TargetBackend | undefined`.*
 
-**Execution sequence:**
-1. Mutates state: Stores `backend.id` → `backend` in `registry`.
+Returns the result of `registry.get(id)`.
 
-<details>
-<summary>Details & Provenance (`index.ts:L65-L67`, status: explained)</summary>
+*Source: [index.ts:73–75](../../../../../packages/vibestack/src/targets/index.ts#L73-L75)*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/targets/index.ts:65-67` (offsets `2126..2227`, hash `bb118ba7d701`)
+### `requireTarget(id)`
 
-</details>
+*Takes `id: TargetLang`; returns `TargetBackend`.*
 
-### `unregisterTarget` (exported function)
+Calls `registry.get(id)` (as `found`), returns `found` if `found`, throws `Error` if `isBuiltinTargetLang(id)`, and throws `Error`.
 
-- **Inputs:** `id: TargetLang`
-- **Contract (declared/inferred):** Returns `void`
+*Source: [index.ts:77–84](../../../../../packages/vibestack/src/targets/index.ts#L77-L84)*
 
-**Execution sequence:**
-1. Mutates state: Removes `id` from `registry`.
+### `loadTarget(id)`
 
-<details>
-<summary>Details & Provenance (`index.ts:L69-L71`, status: explained)</summary>
+*Takes `id: TargetLang`; asynchronously returns `Promise<TargetBackend | undefined>`.*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/targets/index.ts:69-71` (offsets `2229..2310`, hash `486711f45c0d`)
+- Calls `registry.get(id)` (as `cached`).
+- Returns `cached` if `cached`.
+- Returns `undefined` if `!isBuiltinTargetLang(id)`.
+- Calls `pendingLoads.get(id)` (as `inflight`).
+- **If** `inflight` is missing or false:
+  - Updates `inflight = TARGET_LOADERS[id]() .then((backend) => { if (!registry.has…`.
+  - Saves `id` in `pendingLoads`.
+- Returns `inflight`.
 
-</details>
+*Source: [index.ts:86–103](../../../../../packages/vibestack/src/targets/index.ts#L86-L103)*
 
-### `getTarget` (exported function)
+### `ensureTargetsLoaded(langs)`
 
-- **Inputs:** `id: TargetLang`
-- **Contract (declared/inferred):** Returns `TargetBackend | undefined`
+*Takes `langs: Iterable<TargetLang>`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `registry.get(id)`.
+- Computes `needed` as `new Set<TargetLang>()`.
+- **For const lang of langs:**
+  - If `registry` does not contain `lang` and `isBuiltinTargetLang(lang)`, calls `needed.add(lang)`.
+- Returns if `needed.size` is missing or false.
+- Runs `[...needed].map((lang) => loadTarget(lang))` concurrently.
 
-<details>
-<summary>Details & Provenance (`index.ts:L73-L75`, status: explained)</summary>
+*Source: [index.ts:105–112](../../../../../packages/vibestack/src/targets/index.ts#L105-L112)*
 
-- Raw return type: `TargetBackend | undefined`
-- Source span: `packages/vibestack/src/targets/index.ts:73-75` (offsets `2312..2411`, hash `0e5673d06ed3`)
+### `listTargets()`
 
-</details>
+*Returns `readonly TargetBackend[]`.*
 
-### `requireTarget` (exported function)
+Returns `[...registry.values()]`.
 
-- **Inputs:** `id: TargetLang`
-- **Contract (declared/inferred):** Returns `TargetBackend`
+*Source: [index.ts:114–116](../../../../../packages/vibestack/src/targets/index.ts#L114-L116)*
 
-**Execution sequence:**
-1. Stores as `found`: Calls `registry.get(id)`.
-2. **If** `found`:
-   1. Returns `found`.
-3. **If** `isBuiltinTargetLang(id)`:
-   1. **Throws** `new Error(`target backend "${id}" is not loaded yet; call loadTarget("${id}") f…`.
-4. **Throws** `new Error(`unsupported Vibestack target language "${id}"`)`.
+### `allTargets()`
 
-<details>
-<summary>Details & Provenance (`index.ts:L77-L84`, status: explained)</summary>
+*Returns `readonly TargetBackend[]`.*
 
-- Raw return type: `TargetBackend`
-- Source span: `packages/vibestack/src/targets/index.ts:77-84` (offsets `2413..2740`, hash `376fd486c536`)
+Returns the result of `listTargets()`.
 
-</details>
+*Source: [index.ts:118–120](../../../../../packages/vibestack/src/targets/index.ts#L118-L120)*
 
-### `loadTarget` (exported function)
+### `allCodeExtensions()`
 
-- **Inputs:** `id: TargetLang`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<TargetBackend | undefined>`
+*Returns `ReadonlySet<string>`.*
 
-**Execution sequence:**
-1. Stores as `cached`: Calls `registry.get(id)`.
-2. **If** `cached`:
-   1. Returns `cached`.
-3. **If** `!isBuiltinTargetLang(id)`:
-   1. Returns `undefined`.
-4. Stores as `inflight`: Calls `pendingLoads.get(id)`.
-5. **If** `!inflight`:
-   1. Mutates state: inflight = TARGET_LOADERS[id]() .then((backend) => { if (!registry.has….
-   2. Mutates state: Stores `id` → `inflight` in `pendingLoads`.
-6. Returns `inflight`.
+- Computes `exts` as `new Set<string>(BASE_CODE_EXTENSIONS)`.
+- **For const backend of registry.values():**
+  - **For const ext of backend.extensions:**
+    - Calls `exts.add(ext)`.
+- Returns `exts`.
 
-<details>
-<summary>Details & Provenance (`index.ts:L86-L103`, status: explained)</summary>
+*Source: [index.ts:122–128](../../../../../packages/vibestack/src/targets/index.ts#L122-L128)*
 
-- Raw return type: `Promise<TargetBackend | undefined>`
-- Source span: `packages/vibestack/src/targets/index.ts:86-103` (offsets `2742..3290`, hash `96224819d1db`)
+### `allIgnoreDirs()`
 
-</details>
+*Returns `ReadonlySet<string>`.*
 
-### `ensureTargetsLoaded` (exported function)
+- Computes `dirs` as `new Set<string>(BASE_IGNORE_DIRS)`.
+- **For const backend of registry.values():**
+  - **For const dir of backend.ignoreDirs:**
+    - Calls `dirs.add(dir)`.
+- Returns `dirs`.
 
-- **Inputs:** `langs: Iterable<TargetLang>`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<void>`
-
-**Execution sequence:**
-1. Sets `needed` to `new Set<TargetLang>()`.
-2. **Loops (for-of)** over `const lang of langs`:
-   1. **If** `!registry.has(lang) && isBuiltinTargetLang(lang)`:
-      1. Calls `needed.add(lang)`.
-3. **If** `!needed.size`:
-   1. Returns `void`.
-4. **Runs concurrently**: `[...needed].map((lang) => loadTarget(lang))`
-
-<details>
-<summary>Details & Provenance (`index.ts:L105-L112`, status: explained)</summary>
-
-- Raw return type: `Promise<void>`
-- Source span: `packages/vibestack/src/targets/index.ts:105-112` (offsets `3292..3625`, hash `fcd7c6e7deb7`)
-
-</details>
-
-### `listTargets` (exported function)
-
-- **Contract (declared/inferred):** Returns `readonly TargetBackend[]`
-
-**Execution sequence:**
-1. Returns `[...registry.values()]`.
-
-<details>
-<summary>Details & Provenance (`index.ts:L114-L116`, status: explained)</summary>
-
-- Raw return type: `readonly TargetBackend[]`
-- Source span: `packages/vibestack/src/targets/index.ts:114-116` (offsets `3627..3719`, hash `34b17a6e683f`)
-
-</details>
-
-### `allTargets` (exported function)
-
-- **Contract (declared/inferred):** Returns `readonly TargetBackend[]`
-
-**Execution sequence:**
-1. Returns result of: Calls `listTargets()`.
-
-<details>
-<summary>Details & Provenance (`index.ts:L118-L120`, status: explained)</summary>
-
-- Raw return type: `readonly TargetBackend[]`
-- Source span: `packages/vibestack/src/targets/index.ts:118-120` (offsets `3721..3803`, hash `caffebafc8b8`)
-
-</details>
-
-### `allCodeExtensions` (exported function)
-
-- **Contract (declared/inferred):** Returns `ReadonlySet<string>`
-
-**Execution sequence:**
-1. Sets `exts` to `new Set<string>(BASE_CODE_EXTENSIONS)`.
-2. **Loops (for-of)** over `const backend of registry.values()`:
-   1. **Loops (for-of)** over `const ext of backend.extensions`:
-      1. Calls `exts.add(ext)`.
-3. Returns `exts`.
-
-<details>
-<summary>Details & Provenance (`index.ts:L122-L128`, status: explained)</summary>
-
-- Raw return type: `ReadonlySet<string>`
-- Source span: `packages/vibestack/src/targets/index.ts:122-128` (offsets `3805..4040`, hash `015595dc3d56`)
-
-</details>
-
-### `allIgnoreDirs` (exported function)
-
-- **Contract (declared/inferred):** Returns `ReadonlySet<string>`
-
-**Execution sequence:**
-1. Sets `dirs` to `new Set<string>(BASE_IGNORE_DIRS)`.
-2. **Loops (for-of)** over `const backend of registry.values()`:
-   1. **Loops (for-of)** over `const dir of backend.ignoreDirs`:
-      1. Calls `dirs.add(dir)`.
-3. Returns `dirs`.
-
-<details>
-<summary>Details & Provenance (`index.ts:L130-L136`, status: explained)</summary>
-
-- Raw return type: `ReadonlySet<string>`
-- Source span: `packages/vibestack/src/targets/index.ts:130-136` (offsets `4042..4269`, hash `a58755a11e54`)
-
-</details>
+*Source: [index.ts:130–136](../../../../../packages/vibestack/src/targets/index.ts#L130-L136)*

@@ -1,43 +1,23 @@
-# Module Specification: `Tag.tsx`
+# Tag.tsx
 
-- **Source:** `packages/vibestack/src/stories/test/fixtures/src/Tag.tsx` (TypeScript, rev `75ffbfbcb5a9`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [packages/vibestack/src/stories/test/fixtures/src/Tag.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx) · TypeScript · rev `75ffbfbcb5a9`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `TagProps` | ComponentProps<"span"> & VariantProps<typeof tagVariants> | `Tag.tsx:L9` |
+- **`TagProps`** *(type)* — ComponentProps<"span"> & VariantProps<typeof tagVariants> · [Tag.tsx:9](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L9)
 
-## Behaviors
+## Behavior
 
-### `tagVariants` (value)
+### `tagVariants`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `cva("tag", { variants: { size: { sm: "s", md: "m", lg: "l" }, tone: { quiet: "q", loud:…` (as `tagVariants`).
 
-**Execution sequence:**
-1. Stores as `tagVariants`: Calls `cva("tag", { variants: { size: { sm: "s", md: "m", lg: "l" }, tone: { quiet: "q", loud:…`.
+*Source: [Tag.tsx:4–7](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L4-L7)*
 
-<details>
-<summary>Details & Provenance (`Tag.tsx:L4-L7`, status: explained)</summary>
+### `Tag({ translate, size, tone, classN…)`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Tag.tsx:4-7` (offsets `113..285`, hash `300f5807fba4`)
+*Takes `{ translate, size, tone, classN…: TagProps`.*
 
-</details>
+Returns `<span translate={translate} className={tagVariants({ size, tone, className })} {...props}…`.
 
-### `Tag` (exported function)
-
-- **Inputs:** `{ translate, size, tone, classN…: TagProps`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Returns `<span translate={translate} className={tagVariants({ size, tone, className })} {...props}…`.
-
-<details>
-<summary>Details & Provenance (`Tag.tsx:L11-L13`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Tag.tsx:11-13` (offsets `370..554`, hash `fe7e5e9e8abf`)
-
-</details>
+*Source: [Tag.tsx:11–13](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Tag.tsx#L11-L13)*

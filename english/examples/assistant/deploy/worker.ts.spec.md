@@ -1,304 +1,186 @@
-# Module Specification: `worker.ts`
-
-- **Source:** `examples/assistant/deploy/worker.ts` (TypeScript, rev `5b149304839a`)
-- **Coverage:** 11 explained · 0 partial · 0 opaque (11 declarations)
-
-## Contracts & Domain Vocabulary
-
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| type | `HearResult` | \| { readonly ok: true; readonly state: PublicAssistantState; readonly refused: readonly string[]; } \| { readonly ok: fa… | `worker.ts:L18-L28` |
-| export class | `AssistantDO` | extends DurableObject | `worker.ts:L126-L307` |
+# worker.ts
 
-## Behaviors
+*Source: [examples/assistant/deploy/worker.ts](../../../../examples/assistant/deploy/worker.ts) · TypeScript · rev `5b149304839a`*
 
-### `jsonResponse` (function)
+## Types & Contracts
+
+- **`HearResult`** *(type)* — | { readonly ok: true; readonly state: PublicAssistantState; readonly refused: readonly string[]; } | { readonly ok: fa… · [worker.ts:18–28](../../../../examples/assistant/deploy/worker.ts#L18-L28)
+- **`AssistantDO`** *(class)* — extends DurableObject · [worker.ts:126–307](../../../../examples/assistant/deploy/worker.ts#L126-L307)
 
-- **Inputs:** `body: unknown`, `status: number`
-- **Contract (declared/inferred):** Returns `Response`
+## Behavior
 
-**Execution sequence:**
-1. Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
+### `jsonResponse(body, status)`
 
-<details>
-<summary>Details & Provenance (`worker.ts:L50-L51`, status: explained)</summary>
+*Takes `status: number`; returns `Response`.*
 
-- Raw return type: `Response`
-- Source span: `examples/assistant/deploy/worker.ts:50-51` (offsets `1139..1264`, hash `a7f4b89dddaf`)
+Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
-</details>
+*Source: [worker.ts:50–51](../../../../examples/assistant/deploy/worker.ts#L50-L51)*
 
-### `refusal` (function)
+### `refusal(state, type, by)`
 
-- **Inputs:** `state: Model.Assistant`, `type: Model.Event["type"]`, `by: Model.Actor`
-- **Contract (declared/inferred):** Returns `HearResult`
+*Takes `state: Model.Assistant`, `type: Model.Event["type"]`, `by: Model.Actor`; returns `HearResult`.*
+
+Returns `{ ok: false, status: 409, error: `${by} may not ${type} in phase ${state.phase}`, }`.
 
-**Execution sequence:**
-1. Returns `{ ok: false, status: 409, error: `${by} may not ${type} in phase ${state.phase}`, }`.
+*Source: [worker.ts:76–80](../../../../examples/assistant/deploy/worker.ts#L76-L80)*
 
-<details>
-<summary>Details & Provenance (`worker.ts:L76-L80`, status: explained)</summary>
+### `readJsonBounded(request, maxBytes)`
 
-- Raw return type: `HearResult`
-- Source span: `examples/assistant/deploy/worker.ts:76-80` (offsets `2353..2545`, hash `8ad7880be2c5`)
+*Takes `request: Request`, `maxBytes: number`; asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`.*
 
-</details>
+- Calls `request.headers.get("content-length")` (as `contentLength`).
+- **If** `contentLength` is not null:
+  - Calls `Number(contentLength)` (as `parsedLength`).
+  - Returns `{ ok: false, status: 413, error: "request body too large" }` if `parsedLength` is a finite number and `parsedLength` exceeds `maxBytes`.
+- Returns `{ ok: false, status: 400, error: "invalid JSON body" }` if `request.body` is missing or false.
+- Calls `request.body.getReader()` (as `reader`).
+- Computes `chunks` as `[]`.
+- Computes `total` as `0`.
+- **Tries the following:**
+  - **For ; ; :**
+    - Awaits `reader.read()` (as `{ done, value }`).
+    - If `done`, reads `break;`.
+    - Updates `total += value.byteLength`.
+    - **If** `total` exceeds `maxBytes`:
+      - Awaits `reader.cancel().catch(() => undefined)`.
+      - Returns `{ ok: false, status: 413, error: "request body too large" }`.
+    - Calls `chunks.push(value)`.
+  **On failure:**
+    - Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
+- Computes `merged` as `new Uint8Array(total)`.
+- Computes `offset` as `0`.
+- **For const chunk of chunks:**
+  - Saves `chunk` in `merged`.
+  - Updates `offset += chunk.byteLength`.
+- Tries to returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`; if that fails, returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
 
-### `readJsonBounded` (function)
+*Source: [worker.ts:82–124](../../../../examples/assistant/deploy/worker.ts#L82-L124)*
 
-- **Inputs:** `request: Request`, `maxBytes: number`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`
-
-**Execution sequence:**
-1. Stores as `contentLength`: Calls `request.headers.get("content-length")`.
-2. **If** `contentLength !== null`:
-   1. Stores as `parsedLength`: Calls `Number(contentLength)`.
-   2. **If** `Number.isFinite(parsedLength) && parsedLength > maxBytes`:
-      1. Returns `{ ok: false, status: 413, error: "request body too large" }`.
-3. **If** `!request.body`:
-   1. Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-4. Stores as `reader`: Calls `request.body.getReader()`.
-5. Sets `chunks` to `[]`.
-6. Sets `total` to `0`.
-7. **Runs protected scope** with failure handling:
-   1. **Loops (for)** over `; ; `:
-      1. Stores as `{ done, value }`: Awaits `reader.read()`.
-      2. **If** `done`:
-         1. **[Opaque expression]** `break;` (`worker.ts:L102`).
-      3. Mutates state: total += value.byteLength.
-      4. **If** `total > maxBytes`:
-         1. Awaits `reader.cancel().catch(() => undefined)`.
-         2. Returns `{ ok: false, status: 413, error: "request body too large" }`.
-      5. Calls `chunks.push(value)`.
-   **On failure** (`any exception`):
-      1. Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-8. Sets `merged` to `new Uint8Array(total)`.
-9. Sets `offset` to `0`.
-10. **Loops (for-of)** over `const chunk of chunks`:
-   1. Mutates state: Stores `chunk` → `offset` in `merged`.
-   2. Mutates state: offset += chunk.byteLength.
-11. **Runs protected scope** with failure handling:
-   1. Returns `{ ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown }`.
-   **On failure** (`any exception`):
-      1. Returns `{ ok: false, status: 400, error: "invalid JSON body" }`.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L82-L124`, status: explained)</summary>
-
-- Raw return type: `Promise<{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }>`
-- Source span: `examples/assistant/deploy/worker.ts:82-124` (offsets `2547..3994`, hash `a39c3ec9c0ca`)
-
-</details>
-
-### `AssistantDO.hasTables` (exported method)
-
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. **If** `this.tablesReady`:
-   1. Returns `true`.
-2. Stores as `found`: Calls `this.ctx.storage.sql .exec<{ name: string }>( "SELECT name FROM sqlite_master WHERE typ…`.
-3. **If** `found.length === 2`:
-   1. Mutates state: this.tablesReady = true.
-   2. Returns `true`.
-4. Returns `false`.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L130-L142`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `examples/assistant/deploy/worker.ts:130-142` (offsets `4172..4561`, hash `111fc683b0c2`)
-
-</details>
-
-### `AssistantDO.ensureTables` (exported method)
-
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. **If** `this.tablesReady`:
-   1. Returns `void`.
-2. Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_done (seq INTEGER PRIM…`.
-3. Calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_receipts (delivery INT…`.
-4. Mutates state: this.tablesReady = true.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L144-L153`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `examples/assistant/deploy/worker.ts:144-153` (offsets `4565..4936`, hash `9148ea747a0f`)
-
-</details>
+### `AssistantDO.hasTables()`
 
-### `AssistantDO.ensureLoaded` (exported method)
+*Returns `boolean`.*
 
-- **Inputs:** `createIfMissing: boolean`
-- **Contract (declared/inferred):** Returns `{ state: Model.Assistant; done: RedactedEffect[]; receipts: Set<number>; }`
+- Returns `true` if `this.tablesReady`.
+- Calls `this.ctx.storage.sql .exec<{ name: string }>( "SELECT name FROM sqlite_master WHERE typ…` (as `found`).
+- **If** `found.length` is `2`:
+  - Updates `this.tablesReady = true`.
+  - Returns `true`.
+- Returns `false`.
 
-**Execution sequence:**
-1. **If** `this.cache`:
-   1. Returns `this.cache`.
-2. Stores as `tablesExist`: Calls `this.hasTables()`.
-3. Stores as `rawState`: Calls `this.ctx.storage.kv.get<unknown>("state")`.
-4. Stores as `legacyDone`: Calls `this.ctx.storage.kv.get<unknown>("done")`.
-5. Stores as `legacyReceipts`: Calls `this.ctx.storage.kv.get<unknown>("receipts")`.
-6. Sets `hasLegacy` to `legacyDone !== undefined || legacyReceipts !== undefined`.
-7. **If** `!tablesExist && rawState === undefined && !hasLegacy`:
-   1. **If** `!createIfMissing`:
-      1. Returns `{ state: Model.initial, done: [], receipts: new Set() }`.
-   2. Calls `this.ensureTables()`.
-   3. Mutates state: this.cache = { state: Model.initial, done: [], receipts: new Set() }.
-   4. Returns `this.cache`.
-8. **If** `createIfMissing || hasLegacy`:
-   1. Calls `this.ensureTables()`.
-9. Sets `doneRows` to `tablesExist ? this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM assis…`.
-10. Sets `receiptRows` to `tablesExist ? this.ctx.storage.sql.exec<{ delivery: number }>("SELECT delivery FROM…`.
-11. Stores as `loaded`: Calls `loadAssistantColdStateStrict(rawState, doneRows, receiptRows, legacyDone, legacyReceipt…`.
-12. **If** `hasLegacy || loaded.restarted`:
-   1. Calls `this.ensureTables()`.
-   2. Calls `this.ctx.storage.transactionSync(() => { if (loaded.restarted) { this.ctx.storage.kv.pu…`.
-   3. Calls `loaded.done.push(...loaded.migratedDone)`.
-   4. **Loops (for-of)** over `const delivery of loaded.migratedReceipts`:
-      1. Calls `loaded.receipts.add(delivery)`.
-13. Mutates state: this.cache = { state: loaded.state, done: loaded.done, receipts: loaded.….
-14. Returns `this.cache`.
+*Source: [worker.ts:130–142](../../../../examples/assistant/deploy/worker.ts#L130-L142)*
 
-<details>
-<summary>Details & Provenance (`worker.ts:L155-L203`, status: explained)</summary>
+### `AssistantDO.ensureTables()`
 
-- Raw return type: `{ state: Model.Assistant; done: RedactedEffect[]; receipts: Set<number>; }`
-- Source span: `examples/assistant/deploy/worker.ts:155-203` (offsets `4940..7224`, hash `f257b87159ae`)
-
-</details>
-
-### `AssistantDO.commit` (exported method)
-
-- **Inputs:** `nextState: Model.Assistant`, `addedDone: readonly RedactedEffect[]`, `addedReceipts: readonly number[]`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `current`: Calls `this.ensureLoaded(true)`.
-2. **Runs protected scope** with failure handling:
-   1. Calls `this.ctx.storage.transactionSync(() => { this.ctx.storage.kv.put("state", nextState); f…`.
-   **On failure** (`error (error)`):
-      1. Mutates state: this.cache = undefined.
-      2. **Throws** `error`.
-3. Sets `nextDone` to `addedDone.length > 0 ? [...current.done, ...addedDone] : current.done`.
-4. Sets `nextReceipts` to `new Set(current.receipts)`.
-5. **Loops (for-of)** over `const delivery of addedReceipts`:
-   1. Calls `nextReceipts.add(delivery)`.
-6. Mutates state: this.cache = { state: nextState, done: nextDone, receipts: nextReceipts }.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L205-L229`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `examples/assistant/deploy/worker.ts:205-229` (offsets `7228..8237`, hash `39cc03bd8eb2`)
-
-</details>
-
-### `AssistantDO.getState` (exported method)
-
-- **Contract (declared/inferred):** Asynchronously returns `Promise<PublicAssistantState>`
-
-**Execution sequence:**
-1. Stores as `current`: Calls `this.ensureLoaded(false)`.
-2. Returns result of: Calls `toPublicState(current.state, current.done)`.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L231-L234`, status: explained)</summary>
-
-- Raw return type: `Promise<PublicAssistantState>`
-- Source span: `examples/assistant/deploy/worker.ts:231-234` (offsets `8241..8395`, hash `2b2036fbb876`)
-
-</details>
-
-### `AssistantDO.purgeSmoke` (exported method)
-
-- **Contract (declared/inferred):** Asynchronously returns `Promise<void>`
-
-**Execution sequence:**
-1. Mutates state: this.cache = undefined.
-2. Mutates state: this.tablesReady = false.
-3. Awaits `this.ctx.storage.deleteAll()`.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L236-L240`, status: explained)</summary>
-
-- Raw return type: `Promise<void>`
-- Source span: `examples/assistant/deploy/worker.ts:236-240` (offsets `8399..8536`, hash `520595b2d63b`)
-
-</details>
-
-### `AssistantDO.alarm` (exported method)
-
-- **Contract (declared/inferred):** Asynchronously returns `Promise<void>`
-
-**Execution sequence:**
-1. Mutates state: this.cache = undefined.
-2. Mutates state: this.tablesReady = false.
-3. Awaits `this.ctx.storage.deleteAll()`.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L242-L246`, status: explained)</summary>
-
-- Raw return type: `Promise<void>`
-- Source span: `examples/assistant/deploy/worker.ts:242-246` (offsets `8540..8672`, hash `4436ff7e6e8e`)
-
-</details>
-
-### `AssistantDO.hear` (exported method)
-
-- **Inputs:** `session: string`, `payload: unknown`, `by: Model.Actor`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<HearResult>`
-
-**Execution sequence:**
-1. Stores as `validated`: Calls `validateHearPayload(payload)`.
-2. **If** `!validated.ok`:
-   1. Returns `{ ok: false, status: validated.status, error: validated.error }`.
-3. Sets `{ event, saveCard, said }` to `validated.input`.
-4. Stores as `loaded`: Calls `this.ensureLoaded(true)`.
-5. Sets `state` to `loaded.state`.
-6. Sets `seenReceipts` to `new Set(loaded.receipts)`.
-7. Sets `addedDone` to `[]`.
-8. Sets `addedReceipts` to `[]`.
-9. **If** `event !== undefined`:
-   1. **If** `!Model.enabled(state, event, by)`:
-      1. Returns result of: Calls `refusal(state, event.type, by)`.
-   2. **If** `event.type === "acknowledge"`:
-      1. Sets `carried` to `state.pending[0]`.
-      2. **If** `carried && !seenReceipts.has(event.delivery)`:
-         1. Calls `addedDone.push(redactEffect(carried))`.
-         2. Calls `seenReceipts.add(event.delivery)`.
-         3. Calls `addedReceipts.push(event.delivery)`.
-   3. Mutates state: state = Model.step(state, event, by).state.
-   4. Calls `this.commit(state, addedDone, addedReceipts)`.
-   5. **If** `session.startsWith("smoke-")`:
-      1. Awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
-   6. Stores as `committed`: Calls `this.ensureLoaded(true)`.
-   7. Returns `{ ok: true, state: toPublicState(committed.state, committed.done), refused: [] }`.
-10. **If** `saveCard !== undefined`:
-   1. Stores as `saveEvent`: Calls `Model.parseEvent({ type: "saveCard", card: saveCard })`.
-   2. **If** `saveEvent === undefined`:
-      1. Returns `{ ok: false, status: 400, error: "saveCard must be a non-empty string" }`.
-   3. **If** `!Model.enabled(state, saveEvent, by)`:
-      1. Returns result of: Calls `refusal(state, saveEvent.type, by)`.
-   4. Mutates state: state = Model.step(state, saveEvent, by).state.
-11. **If** `said !== undefined`:
-   1. Sets `saidEvent` to `{ type: said }`.
-   2. **If** `!Model.enabled(state, saidEvent, by)`:
-      1. Returns result of: Calls `refusal(state, saidEvent.type, by)`.
-   3. Mutates state: state = Model.step(state, saidEvent, by).state.
-12. Calls `this.commit(state, addedDone, addedReceipts)`.
-13. **If** `session.startsWith("smoke-")`:
-   1. Awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
-14. Stores as `committed`: Calls `this.ensureLoaded(true)`.
-15. Returns `{ ok: true, state: toPublicState(committed.state, committed.done), refused: [] }`.
-
-<details>
-<summary>Details & Provenance (`worker.ts:L248-L306`, status: explained)</summary>
-
-- Raw return type: `Promise<HearResult>`
-- Source span: `examples/assistant/deploy/worker.ts:248-306` (offsets `8676..10968`, hash `d8126ee0f4df`)
-
-</details>
+Returns if `this.tablesReady`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_done (seq INTEGER PRIM…`, calls `this.ctx.storage.sql.exec( "CREATE TABLE IF NOT EXISTS assistant_receipts (delivery INT…`, and updates `this.tablesReady = true`.
+
+*Source: [worker.ts:144–153](../../../../examples/assistant/deploy/worker.ts#L144-L153)*
+
+### `AssistantDO.ensureLoaded(createIfMissing)`
+
+*Takes `createIfMissing: boolean`; returns `{ state: Model.Assistant; done: RedactedEffect[]; receipts: Set<number>; }`.*
+
+- Returns `this.cache` if `this.cache`.
+- Calls `this.hasTables()` (as `tablesExist`).
+- Calls `this.ctx.storage.kv.get<unknown>("state")` (as `rawState`).
+- Calls `this.ctx.storage.kv.get<unknown>("done")` (as `legacyDone`).
+- Calls `this.ctx.storage.kv.get<unknown>("receipts")` (as `legacyReceipts`).
+- Computes `hasLegacy` as `legacyDone !== undefined || legacyReceipts !== undefined`.
+- **If** `tablesExist` is missing or false and `rawState` is missing and `hasLegacy` is missing or false:
+  - Returns `{ state: Model.initial, done: [], receipts: new Set() }` if `createIfMissing` is missing or false.
+  - Calls `this.ensureTables()`.
+  - Updates `this.cache = { state: Model.initial, done: [], receipts: new Set() }`.
+  - Returns `this.cache`.
+- If `createIfMissing` or `hasLegacy`, calls `this.ensureTables()`.
+- Computes `doneRows` as `tablesExist ? this.ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM assis…`.
+- Computes `receiptRows` as `tablesExist ? this.ctx.storage.sql.exec<{ delivery: number }>("SELECT delivery FROM…`.
+- Calls `loadAssistantColdStateStrict(rawState, doneRows, receiptRows, legacyDone, legacyReceipt…` (as `loaded`).
+- **If** `hasLegacy` or `loaded.restarted`:
+  - Calls `this.ensureTables()`.
+  - Calls `this.ctx.storage.transactionSync(() => { if (loaded.restarted) { this.ctx.storage.kv.pu…`.
+  - Calls `loaded.done.push(...loaded.migratedDone)`.
+  - **For const delivery of loaded.migratedReceipts:**
+    - Calls `loaded.receipts.add(delivery)`.
+- Updates `this.cache = { state: loaded.state, done: loaded.done, receipts: loaded.…`.
+- Returns `this.cache`.
+
+*Source: [worker.ts:155–203](../../../../examples/assistant/deploy/worker.ts#L155-L203)*
+
+### `AssistantDO.commit(nextState, addedDone, addedReceipts)`
+
+*Takes `nextState: Model.Assistant`, `addedDone: readonly RedactedEffect[]`, `addedReceipts: readonly number[]`.*
+
+- Calls `this.ensureLoaded(true)` (as `current`).
+- **Tries the following:**
+  - Calls `this.ctx.storage.transactionSync(() => { this.ctx.storage.kv.put("state", nextState); f…`.
+  **If `error (error)` occurs:**
+    - Updates `this.cache = undefined`.
+    - Throws `error`.
+- Computes `nextDone` as `addedDone.length > 0 ? [...current.done, ...addedDone] : current.done`.
+- Computes `nextReceipts` as `new Set(current.receipts)`.
+- **For const delivery of addedReceipts:**
+  - Calls `nextReceipts.add(delivery)`.
+- Updates `this.cache = { state: nextState, done: nextDone, receipts: nextReceipts }`.
+
+*Source: [worker.ts:205–229](../../../../examples/assistant/deploy/worker.ts#L205-L229)*
+
+### `AssistantDO.getState()`
+
+*Asynchronously returns `Promise<PublicAssistantState>`.*
+
+Calls `this.ensureLoaded(false)` (as `current`), then returns the result of `toPublicState(current.state, current.done)`.
+
+*Source: [worker.ts:231–234](../../../../examples/assistant/deploy/worker.ts#L231-L234)*
+
+### `AssistantDO.purgeSmoke()`
+
+Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits `this.ctx.storage.deleteAll()`.
+
+*Source: [worker.ts:236–240](../../../../examples/assistant/deploy/worker.ts#L236-L240)*
+
+### `AssistantDO.alarm()`
+
+Updates `this.cache = undefined`, updates `this.tablesReady = false`, and awaits `this.ctx.storage.deleteAll()`.
+
+*Source: [worker.ts:242–246](../../../../examples/assistant/deploy/worker.ts#L242-L246)*
+
+### `AssistantDO.hear(session, payload, by)`
+
+*Takes `session: string`, `by: Model.Actor`; asynchronously returns `Promise<HearResult>`.*
+
+- Calls `validateHearPayload(payload)` (as `validated`).
+- Returns `{ ok: false, status: validated.status, error: validated.error }` if `validated.ok` is missing or false.
+- Computes `{ event, saveCard, said }` as `validated.input`.
+- Calls `this.ensureLoaded(true)` (as `loaded`).
+- Computes `state` as `loaded.state`.
+- Computes `seenReceipts` as `new Set(loaded.receipts)`.
+- Computes `addedDone` as `[]`.
+- Computes `addedReceipts` as `[]`.
+- **If** `event` is present:
+  - If `!Model.enabled(state, event, by)`, returns the result of `refusal(state, event.type, by)`.
+  - **If** `event.type` is "acknowledge":
+    - Computes `carried` as `state.pending[0]`.
+    - **If** `carried` and `seenReceipts` does not contain `event.delivery`:
+      - Calls `addedDone.push(redactEffect(carried))`.
+      - Calls `seenReceipts.add(event.delivery)`.
+      - Calls `addedReceipts.push(event.delivery)`.
+  - Updates `state = Model.step(state, event, by).state`.
+  - Calls `this.commit(state, addedDone, addedReceipts)`.
+  - If `session.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+  - Calls `this.ensureLoaded(true)` (as `committed`).
+  - Returns `{ ok: true, state: toPublicState(committed.state, committed.done), refused: [] }`.
+- **If** `saveCard` is present:
+  - Calls `Model.parseEvent({ type: "saveCard", card: saveCard })` (as `saveEvent`).
+  - Returns `{ ok: false, status: 400, error: "saveCard must be a non-empty string" }` if `saveEvent` is missing.
+  - If `!Model.enabled(state, saveEvent, by)`, returns the result of `refusal(state, saveEvent.type, by)`.
+  - Updates `state = Model.step(state, saveEvent, by).state`.
+- **If** `said` is present:
+  - Computes `saidEvent` as `{ type: said }`.
+  - If `!Model.enabled(state, saidEvent, by)`, returns the result of `refusal(state, saidEvent.type, by)`.
+  - Updates `state = Model.step(state, saidEvent, by).state`.
+- Calls `this.commit(state, addedDone, addedReceipts)`.
+- If `session.startsWith("smoke-")`, awaits `this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS)`.
+- Calls `this.ensureLoaded(true)` (as `committed`).
+- Returns `{ ok: true, state: toPublicState(committed.state, committed.done), refused: [] }`.
+
+*Source: [worker.ts:248–306](../../../../examples/assistant/deploy/worker.ts#L248-L306)*

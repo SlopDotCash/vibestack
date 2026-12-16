@@ -1,153 +1,94 @@
-# Module Specification: `markup.ts`
+# markup.ts
 
-- **Source:** `packages/vibestack/src/qa/markup.ts` (TypeScript, rev `d69b7fb4f8f0`)
-- **Coverage:** 9 explained · 0 partial · 0 opaque (9 declarations)
+*Source: [packages/vibestack/src/qa/markup.ts](../../../../../packages/vibestack/src/qa/markup.ts) · TypeScript · rev `d69b7fb4f8f0`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `StoryBinding` | `file: string`, `line: number`, `id: string`, `quint?: string` | `markup.ts:L7-L12` |
-| export interface | `StoryMarkup` | `bindings: StoryBinding[]`, `errors: string[]`, `hiddenUi?: Set<string>` | `markup.ts:L14-L18` |
+- **`StoryBinding`** *(interface)* — `file: string`, `line: number`, `id: string`, `quint?: string` · [markup.ts:7–12](../../../../../packages/vibestack/src/qa/markup.ts#L7-L12)
+- **`StoryMarkup`** *(interface)* — `bindings: StoryBinding[]`, `errors: string[]`, `hiddenUi?: Set<string>` · [markup.ts:14–18](../../../../../packages/vibestack/src/qa/markup.ts#L14-L18)
 
-## Behaviors
+## Behavior
 
-### `isPrototype` (exported function)
+### `isPrototype(file)`
 
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `file: string`; returns `boolean`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `/(?:^|\/)prototype\//.test(file)`.
+Returns the result of `/(?:^|\/)prototype\//.test(file)`.
 
-<details>
-<summary>Details & Provenance (`markup.ts:L20`, status: explained)</summary>
+*Source: [markup.ts:20](../../../../../packages/vibestack/src/qa/markup.ts#L20)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/qa/markup.ts:20-20` (offsets `425..503`, hash `dd4f550ba9cd`)
+### `displayNone(style)`
 
-</details>
+*Takes `style: string`; returns `boolean`.*
 
-### `displayNone` (function)
+- Computes `hidden` as `false`.
+- Computes `important` as `false`.
+- **For const declaration of style.replace(/\/\*[\s\S]*?\*\//g, " ").split(";"):**
+  - Calls `/^\s*display\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration)` (as `display`).
+  - If `display` is missing or false or `important` and `!display[2]`, reads `continue;`.
+  - Updates `important = !!display[2]`.
+  - Updates `hidden = display[1].trim().toLowerCase() === "none"`.
+- Returns `hidden`.
 
-- **Inputs:** `style: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [markup.ts:24–34](../../../../../packages/vibestack/src/qa/markup.ts#L24-L34)*
 
-**Execution sequence:**
-1. Sets `hidden` to `false`.
-2. Sets `important` to `false`.
-3. **Loops (for-of)** over `const declaration of style.replace(/\/\*[\s\S]*?\*\//g, " ").split(";")`:
-   1. Stores as `display`: Calls `/^\s*display\s*:\s*([^!]+?)(?:\s*(!\s*important))?\s*$/i.exec(declaration)`.
-   2. **If** `!display || important && !display[2]`:
-      1. **[Opaque expression]** `continue;` (`markup.ts:L29`).
-   3. Mutates state: important = !!display[2].
-   4. Mutates state: hidden = display[1].trim().toLowerCase() === "none".
-4. Returns `hidden`.
+### `bind(result, mark, hidden)`
 
-<details>
-<summary>Details & Provenance (`markup.ts:L24-L34`, status: explained)</summary>
+*Takes `result: StoryMarkup`, `mark: StoryBinding`, `hidden: boolean`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/qa/markup.ts:24-34` (offsets `594..1022`, hash `5636dd0d129f`)
+- **If** `hidden` is missing or false:
+  - Calls `result.bindings.push(mark)`.
+- **Otherwise:**
+  - If `!isPrototype(mark.file)`, calls `(result.hiddenUi ??= new Set()).add(mark.id)`.
 
-</details>
+*Source: [markup.ts:36–39](../../../../../packages/vibestack/src/qa/markup.ts#L36-L39)*
 
-### `bind` (function)
+### `htmlBindings(file, text, result)`
 
-- **Inputs:** `result: StoryMarkup`, `mark: StoryBinding`, `hidden: boolean`
-- **Contract (declared/inferred):** Returns `void`
+*Takes `file: string`, `text: string`, `result: StoryMarkup`.*
 
-**Execution sequence:**
-1. **If** `!hidden`:
-   1. Calls `result.bindings.push(mark)`.
-   **Otherwise:**
-      1. **If** `!isPrototype(mark.file)`:
-         1. Calls `(result.hiddenUi ??= new Set()).add(mark.id)`.
+Calls `parse(text, { sourceCodeLocationInfo: true, onParseError: (error) => { if (error.code =…` (as `doc`), computes `visit` as `(node: DefaultTreeAdapterMap["node"], inactive = false) => { if ("attrs" in node &&…`, and calls `visit(doc)`.
 
-<details>
-<summary>Details & Provenance (`markup.ts:L36-L39`, status: explained)</summary>
+*Source: [markup.ts:41–64](../../../../../packages/vibestack/src/qa/markup.ts#L41-L64)*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/qa/markup.ts:36-39` (offsets `1024..1224`, hash `096d5e17a17e`)
+### `jsxBindings(file, text, result)`
 
-</details>
+*Takes `file: string`, `text: string`, `result: StoryMarkup`.*
 
-### `htmlBindings` (exported function)
+- Calls `tsApi()` (as `ts`).
+- Calls `ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)` (as `source`).
+- Computes `unwrap` as `(node: TS.Node | undefined) => { while (node && (ts.isParenthesizedExpression(node)…`.
+- Computes `literal` as `(node: TS.Node | undefined): string | boolean | undefined => { const expr = unwrap(…`.
+- Computes `props` as `(node: TS.Node | undefined, values: Map<string, TS.Node>) => { const obj = unwrap(n…`.
+- Computes `hidden` as `(tag: TS.JsxOpeningLikeElement) => { const name = tag.tagName.getText(source); if (…`.
+- Computes `visit` as `(node: TS.Node, inactive = false) => { if (!inactive && (ts.isConditionalExpression…`.
+- Calls `visit(source)`.
 
-- **Inputs:** `file: string`, `text: string`, `result: StoryMarkup`
-- **Contract (declared/inferred):** Returns `void`
+*Source: [markup.ts:66–150](../../../../../packages/vibestack/src/qa/markup.ts#L66-L150)*
 
-**Execution sequence:**
-1. Stores as `doc`: Calls `parse(text, { sourceCodeLocationInfo: true, onParseError: (error) => { if (error.code =…`.
-2. Sets `visit` to `(node: DefaultTreeAdapterMap["node"], inactive = false) => { if ("attrs" in node &&…`.
-3. Calls `visit(doc)`.
+### `readStoryMarkup(root, dirs)`
 
-<details>
-<summary>Details & Provenance (`markup.ts:L41-L64`, status: explained)</summary>
+*Takes `root: string`, `dirs: readonly string[]`; returns `StoryMarkup`.*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/qa/markup.ts:41-64` (offsets `1226..2520`, hash `4c4abd941c1c`)
+- Computes `result` as `{ bindings: [], errors: [] }`.
+- Computes `seen` as `new Set<string>()`.
+- **For const dir of new Set(["", ...dirs]):**
+  - Calls `path.join(root, dir)` (as `base`).
+  - If `!fs.existsSync(base)`, reads `continue;`.
+  - Calls `packageFiles(base, (f) => /\.(?:html?|[cm]?[jt]sx|vibex)$/i.test(f) && !isTestFile(f) &…` (as `files`).
+  - **For const rel of files:**
+    - Computes `file` as `dir + rel`.
+    - If `seen` already contains `file`, reads `continue;`.
+    - Calls `seen.add(file)`.
+    - Computes `prototype` as `isPrototype(file) && /\.html?$/i.test(file)`.
+    - Calls `fs.readFileSync(path.join(root, file), "utf8")` (as `text`).
+    - If `prototype` is missing or false and `!/data-(?:story|quint)/i.test(text)`, reads `continue;`.
+    - Computes `before` as `result.bindings.length`.
+    - **If** `/\.html?$/i.test(file)`:
+      - Calls `htmlBindings(file, text, result)`.
+    - **Otherwise:**
+      - Calls `jsxBindings(file, text, result)`.
+    - If `prototype` and `result.bindings.length` is `before`, calls `result.errors.push(file + ':1 add data-story to a visible element, for example data-sto…`.
+- Returns `result`.
 
-</details>
-
-### `jsxBindings` (function)
-
-- **Inputs:** `file: string`, `text: string`, `result: StoryMarkup`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `ts`: Calls `tsApi()`.
-2. Stores as `source`: Calls `ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX)`.
-3. Sets `unwrap` to `(node: TS.Node | undefined) => { while (node && (ts.isParenthesizedExpression(node)…`.
-4. Sets `literal` to `(node: TS.Node | undefined): string | boolean | undefined => { const expr = unwrap(…`.
-5. Sets `props` to `(node: TS.Node | undefined, values: Map<string, TS.Node>) => { const obj = unwrap(n…`.
-6. Sets `hidden` to `(tag: TS.JsxOpeningLikeElement) => { const name = tag.tagName.getText(source); if (…`.
-7. Sets `visit` to `(node: TS.Node, inactive = false) => { if (!inactive && (ts.isConditionalExpression…`.
-8. Calls `visit(source)`.
-
-<details>
-<summary>Details & Provenance (`markup.ts:L66-L150`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/qa/markup.ts:66-150` (offsets `2522..6845`, hash `012cca3b9d6d`)
-
-</details>
-
-### `readStoryMarkup` (exported function)
-
-- **Inputs:** `root: string`, `dirs: readonly string[]`
-- **Contract (declared/inferred):** Returns `StoryMarkup`
-
-**Execution sequence:**
-1. Sets `result` to `{ bindings: [], errors: [] }`.
-2. Sets `seen` to `new Set<string>()`.
-3. **Loops (for-of)** over `const dir of new Set(["", ...dirs])`:
-   1. Stores as `base`: Calls `path.join(root, dir)`.
-   2. **If** `!fs.existsSync(base)`:
-      1. **[Opaque expression]** `continue;` (`markup.ts:L157`).
-   3. Stores as `files`: Calls `packageFiles(base, (f) => /\.(?:html?|[cm]?[jt]sx|vibex)$/i.test(f) && !isTestFile(f) &…`.
-   4. **Loops (for-of)** over `const rel of files`:
-      1. Sets `file` to `dir + rel`.
-      2. **If** `seen.has(file)`:
-         1. **[Opaque expression]** `continue;` (`markup.ts:L162`).
-      3. Calls `seen.add(file)`.
-      4. Sets `prototype` to `isPrototype(file) && /\.html?$/i.test(file)`.
-      5. Stores as `text`: Calls `fs.readFileSync(path.join(root, file), "utf8")`.
-      6. **If** `!prototype && !/data-(?:story|quint)/i.test(text)`:
-         1. **[Opaque expression]** `continue;` (`markup.ts:L166`).
-      7. Sets `before` to `result.bindings.length`.
-      8. **If** `/\.html?$/i.test(file)`:
-         1. Calls `htmlBindings(file, text, result)`.
-         **Otherwise:**
-            1. Calls `jsxBindings(file, text, result)`.
-      9. **If** `prototype && result.bindings.length === before`:
-         1. Calls `result.errors.push(file + ':1 add data-story to a visible element, for example data-sto…`.
-4. Returns `result`.
-
-<details>
-<summary>Details & Provenance (`markup.ts:L152-L174`, status: explained)</summary>
-
-- Raw return type: `StoryMarkup`
-- Source span: `packages/vibestack/src/qa/markup.ts:152-174` (offsets `6847..8039`, hash `13c4d7f89644`)
-
-</details>
+*Source: [markup.ts:152–174](../../../../../packages/vibestack/src/qa/markup.ts#L152-L174)*

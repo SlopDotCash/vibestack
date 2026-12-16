@@ -1,32 +1,19 @@
-# Module Specification: `TodoList.tsx`
+# TodoList.tsx
 
-- **Source:** `examples/fullstack/src/web/components/TodoList.tsx` (TypeScript, rev `5214b1b41baa`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [examples/fullstack/src/web/components/TodoList.tsx](../../../../../../examples/fullstack/src/web/components/TodoList.tsx) · TypeScript · rev `5214b1b41baa`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `TodoListProps` | `client: Client`, `todos?: Todo[]`, `pendingIds?: ReadonlySet<string>`, `onEdit: (edit: Op) => void` | `TodoList.tsx:L8-L17` |
+- **`TodoListProps`** *(interface)* — `client: Client`, `todos?: Todo[]`, `pendingIds?: ReadonlySet<string>`, `onEdit: (edit: Op) => void` · [TodoList.tsx:8–17](../../../../../../examples/fullstack/src/web/components/TodoList.tsx#L8-L17)
 
-## Behaviors
+## Behavior
 
-### `TodoList` (exported function)
+### `TodoList({ client, todos: providedTodos,…)`
 
-- **Author intent (jsdoc):** The to-dos the user sees.
-- **Inputs:** `{ client, todos: providedTodos,…: TodoListProps`
-- **Contract (declared/inferred):** Returns `any`
+The to-dos the user sees.
 
-**Execution sequence:**
-1. Stores as `todos`: Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])`.
-2. Stores as `pendingIds`: Calls `useMemo( () => providedPending ?? new Set(client.pending.map((p) => p.op.id)), [provide…`.
-3. Stores as `liveTodos`: Calls `useMemo(() => todos.filter((todo) => !todo.deleted), [todos])`.
-4. Returns `<ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visibl…`.
+*Takes `{ client, todos: providedTodos,…: TodoListProps`.*
 
-<details>
-<summary>Details & Provenance (`TodoList.tsx:L23-L45`, status: explained)</summary>
+Calls `useMemo(() => providedTodos ?? view(client), [providedTodos, client])` (as `todos`), calls `useMemo( () => providedPending ?? new Set(client.pending.map((p) => p.op.id)), [provide…` (as `pendingIds`), calls `useMemo(() => todos.filter((todo) => !todo.deleted), [todos])` (as `liveTodos`), and returns `<ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visibl…`.
 
-- Raw return type: `any`
-- Source span: `examples/fullstack/src/web/components/TodoList.tsx:23-45` (offsets `779..1601`, hash `e8606107f9dd`)
-
-</details>
+*Source: [TodoList.tsx:23–45](../../../../../../examples/fullstack/src/web/components/TodoList.tsx#L23-L45)*

@@ -1,93 +1,56 @@
-# Module Specification: `served.vibe`
+# served.vibe
 
-- **Source:** `packages/studio/test/served.vibe` (VibeLang (`.vibe` pre-lowering), rev `315daf12b124`)
-- **Coverage:** 4 explained · 0 partial · 1 opaque (5 declarations)
+*Source: [packages/studio/test/served.vibe](../../../../packages/studio/test/served.vibe) · VibeLang · rev `315daf12b124`*
 
-## Behaviors
+## Behavior
 
-### `agent` (function)
+### `agent(label, script)`
 
-- **Author intent (jsdoc):** A stand-in for an agent's command line, at its boundary: it runs `script` in the project with the prompt on standard input.
-- **Inputs:** `label: string`, `script: string`
-- **Contract (declared/inferred):** Returns `Agent`
+A stand-in for an agent's command line, at its boundary: it runs `script` in the project with the prompt on standard input.
 
-**Execution sequence:**
-1. Returns `{ label, command: () => [NODE, ["-e", script]] }`.
+*Takes `label: string`, `script: string`; returns `Agent`.*
 
-<details>
-<summary>Details & Provenance (`served.vibe:L10`, status: explained)</summary>
+Returns `{ label, command: () => [NODE, ["-e", script]] }`.
 
-- Raw return type: `Agent`
-- Source span: `packages/studio/test/served.vibe:10-10` (offsets `690..796`, hash `2eaa5042e33a`)
+*Source: [served.vibe:10](../../../../packages/studio/test/served.vibe#L10)*
 
-</details>
+### `agents`
 
-### `agents` (exported value)
+*Returns `{ fake: Agent; ledgerEdit: Agent; invalidState: Agent; }`.*
 
-- **Contract (declared/inferred):** Returns `{ fake: Agent; ledgerEdit: Agent; invalidState: Agent; }`
+Computes `agents` as `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
 
-**Execution sequence:**
-1. Sets `agents` to `{ // It keeps the prompt it was given and answers as Claude Code does. fake: agent(…`.
+*Source: [served.vibe:11–17](../../../../packages/studio/test/served.vibe#L11-L17)*
 
-<details>
-<summary>Details & Provenance (`served.vibe:L11-L17`, status: explained)</summary>
+### `scratch(files)`
 
-- Raw return type: `{ fake: Agent; ledgerEdit: Agent; invalidState: Agent; }`
-- Source span: `packages/studio/test/served.vibe:11-17` (offsets `797..1497`, hash `b6163451ed9b`)
+A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.
 
-</details>
+*Takes `files: Record<string, string>`.*
 
-### `scratch` (exported effect_function)
+- Gets the `FileSystem.FileSystem` service (as `fs`).
+- Gets the `Path.Path` service (as `path`).
+- Runs `fs.realPath( try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))` (as `root`).
+- Computes `configured` as `"vibestack.json" in files || "package.json" in files ? files : { "vibestack.json": …`.
+- **For const [file, text] of (yield* $each(Object.entries(configured))):**
+  - Runs `fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })`.
+  - Runs `fs.writeFileString(path.join(root, file), text)`.
+- Returns `root`.
 
-- **Author intent (jsdoc):** A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.
-- **Inputs:** `files: Record<string, string>`
-- **Contract (declared/inferred):** Returns `any`; no typed Effect failures
+*Source: [served.vibe:20–30](../../../../packages/studio/test/served.vibe#L20-L30)*
 
-**Execution sequence:**
-1. Stores as `fs`: Acquires service `FileSystem.FileSystem`.
-2. Stores as `path`: Acquires service `Path.Path`.
-3. Stores as `root`: Runs `fs.realPath( try fs.makeTempDirectoryScoped({ prefix: "studio-test-" }))`.
-4. Sets `configured` to `"vibestack.json" in files || "package.json" in files ? files : { "vibestack.json": …`.
-5. **Loops (for-of)** over `const [file, text] of (yield* $each(Object.entries(configured)))`:
-   1. Runs `fs.makeDirectory(path.dirname(path.join(root, file)), { recursive: true })`.
-   2. Runs `fs.writeFileString(path.join(root, file), text)`.
-6. Returns `root`.
+### `scratchDoor(files)`
 
-<details>
-<summary>Details & Provenance (`served.vibe:L20-L30`, status: explained)</summary>
+The door, from the fixtures, as a scratch project's only spec.
 
-- Raw Effect type: `Effect<any, never, never>`
-- Source span: `packages/studio/test/served.vibe:20-30` (offsets `1637..2249`, hash `8b90bfe0a043`)
+*Takes `files: Record<string, string>`.*
 
-</details>
+Runs `scratch({ "spec/door.md": (yield* $run($try((try FileSystem.FileSystem).readFileString(…`.
 
-### `scratchDoor` (effect_function)
+*Source: [served.vibe:33–35](../../../../packages/studio/test/served.vibe#L33-L35)*
 
-- **Author intent (jsdoc):** The door, from the fixtures, as a scratch project's only spec.
-- **Inputs:** `files: Record<string, string>`
-- **Contract (declared/inferred):** Returns `any`; no typed Effect failures
+### `(IfStatement)()`
 
-**Execution sequence:**
-1. Returns result of: Runs `scratch({ "spec/door.md": (yield* $run($try((try FileSystem.FileSystem).readFileString(…`. *(callee intent: A scratch project holding the given files, removed with the scope; one without a configuration of its own signs off with `accept`.)*
+Reads `if (import.meta.main) NodeRuntime.runMain(Effect.provide(scoped(()=> { return $gen(function* () { c…`.
 
-<details>
-<summary>Details & Provenance (`served.vibe:L33-L35`, status: explained)</summary>
-
-- Raw Effect type: `Effect<any, never, never>`
-- Source span: `packages/studio/test/served.vibe:33-35` (offsets `2328..2529`, hash `196509a92491`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if (import.meta.main) NodeRuntime.runMain(Effect.provide(scoped(()=> { return $gen(function* () { c…` (`served.vibe:L37-L41`).
-
-<details>
-<summary>Details & Provenance (`served.vibe:L37-L41`, status: opaque)</summary>
-
-- Source span: `packages/studio/test/served.vibe:37-41` (offsets `2531..2843`, hash `ec2c89f5556b`)
-
-</details>
+*Source: [served.vibe:37–41](../../../../packages/studio/test/served.vibe#L37-L41)*

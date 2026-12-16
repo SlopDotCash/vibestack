@@ -1,97 +1,54 @@
-# Module Specification: `project.ts`
+# project.ts
 
-- **Source:** `packages/vibestack/src/design/project.ts` (TypeScript, rev `57455cdace09`)
-- **Coverage:** 5 explained · 0 partial · 0 opaque (5 declarations)
+*Source: [packages/vibestack/src/design/project.ts](../../../../../packages/vibestack/src/design/project.ts) · TypeScript · rev `57455cdace09`*
 
-## Behaviors
+## Behavior
 
-### `read` (function)
+### `read(file)`
 
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `file: string`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `readFileSync(file, "utf8")`.
+Returns the result of `readFileSync(file, "utf8")`.
 
-<details>
-<summary>Details & Provenance (`project.ts:L7`, status: explained)</summary>
+*Source: [project.ts:7](../../../../../packages/vibestack/src/design/project.ts#L7)*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/design/project.ts:7-7` (offsets `245..302`, hash `283b2b794bf0`)
+### `writeTextIfChanged(file, text)`
 
-</details>
+Writes `text` unless the file already holds it, and says whether it wrote.
 
-### `writeTextIfChanged` (exported function)
+*Takes `file: string`, `text: string`; returns `boolean`.*
 
-- **Author intent (jsdoc):** Writes `text` unless the file already holds it, and says whether it wrote.
-- **Inputs:** `file: string`, `text: string`
-- **Contract (declared/inferred):** Returns `boolean`
+Returns `false` if `existsSync(file)` and `read(file)` is `text`, calls `writeWhole(file, text)`, and returns `true`.
 
-**Execution sequence:**
-1. **If** `existsSync(file) && read(file) === text`:
-   1. Returns `false`.
-2. Calls `writeWhole(file, text)`.
-3. Returns `true`.
+*Source: [project.ts:10–14](../../../../../packages/vibestack/src/design/project.ts#L10-L14)*
 
-<details>
-<summary>Details & Provenance (`project.ts:L10-L14`, status: explained)</summary>
+### `loadTokens(directory)`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/design/project.ts:10-14` (offsets `386..560`, hash `665e67774dcf`)
+*Takes `directory: string`; returns `Tokens`.*
 
-</details>
+Returns the result of `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
 
-### `loadTokens` (exported function)
+*Source: [project.ts:16–18](../../../../../packages/vibestack/src/design/project.ts#L16-L18)*
 
-- **Inputs:** `directory: string`
-- **Contract (declared/inferred):** Returns `Tokens`
+### `buildTokenProject(directory, tokens)`
 
-**Execution sequence:**
-1. Returns result of: Calls `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
+Brings the generated CSS and design.md up to date with the tokens, and returns the files it rewrote.
 
-<details>
-<summary>Details & Provenance (`project.ts:L16-L18`, status: explained)</summary>
+*Takes `directory: string`, `tokens: Tokens`; returns `string[]`.*
 
-- Raw return type: `Tokens`
-- Source span: `packages/vibestack/src/design/project.ts:16-18` (offsets `562..682`, hash `d9b7746689da`)
+- Builds path from `directory` / `"generated"` (as `generated`).
+- Calls `mkdirSync(generated, { recursive: true })`.
+- Builds path from `directory` / `"design.md"` (as `design`).
+- Computes `outputs` as `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
+- If `existsSync(design)`, calls `outputs.push([design, syncDoc(read(design), tokens)])`.
+- Returns the result of `outputs.filter(([file, text]) => writeTextIfChanged(file, text)).map(([file]) => file)`.
 
-</details>
+*Source: [project.ts:21–31](../../../../../packages/vibestack/src/design/project.ts#L21-L31)*
 
-### `buildTokenProject` (exported function)
+### `checkTokenProject(directory)`
 
-- **Author intent (jsdoc):** Brings the generated CSS and design.md up to date with the tokens, and returns the files it rewrote.
-- **Inputs:** `directory: string`, `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `string[]`
+*Takes `directory: string`; returns `string[]`.*
 
-**Execution sequence:**
-1. Stores as `generated`: Builds path from `directory` / `"generated"`.
-2. Calls `mkdirSync(generated, { recursive: true })`.
-3. Stores as `design`: Builds path from `directory` / `"design.md"`.
-4. Sets `outputs` to `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
-5. **If** `existsSync(design)`:
-   1. Calls `outputs.push([design, syncDoc(read(design), tokens)])`.
-6. Returns result of: Calls `outputs.filter(([file, text]) => writeTextIfChanged(file, text)).map(([file]) => file)`.
+Returns the result of `check(loadTokens(directory), read(join(directory, "design.md")))`.
 
-<details>
-<summary>Details & Provenance (`project.ts:L21-L31`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/project.ts:21-31` (offsets `792..1359`, hash `18c7858f21e7`)
-
-</details>
-
-### `checkTokenProject` (exported function)
-
-- **Inputs:** `directory: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Returns result of: Calls `check(loadTokens(directory), read(join(directory, "design.md")))`.
-
-<details>
-<summary>Details & Provenance (`project.ts:L33-L35`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/project.ts:33-35` (offsets `1361..1501`, hash `37bdf0935f51`)
-
-</details>
+*Source: [project.ts:33–35](../../../../../packages/vibestack/src/design/project.ts#L33-L35)*

@@ -1,110 +1,68 @@
-# Module Specification: `prototype-notes.ts`
+# prototype-notes.ts
 
-- **Source:** `packages/vibestack/src/prototype-notes.ts` (TypeScript, rev `81ac8744e7df`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [packages/vibestack/src/prototype-notes.ts](../../../../packages/vibestack/src/prototype-notes.ts) · TypeScript · rev `81ac8744e7df`*
 
-## Behaviors
+## Behavior
 
-### `PROTOTYPE_NOTES` (exported value)
+### `PROTOTYPE_NOTES`
 
-- **Author intent (jsdoc):** Where Studio keeps the notes a person leaves on a prototype, relative to the project root.
-- **Contract (declared/inferred):** Returns `"prototype/.notes.json"`
+Where Studio keeps the notes a person leaves on a prototype, relative to the project root.
 
-**Execution sequence:**
-1. Sets `PROTOTYPE_NOTES` to `"prototype/.notes.json"`.
+*Returns `"prototype/.notes.json"`.*
 
-<details>
-<summary>Details & Provenance (`prototype-notes.ts:L5`, status: explained)</summary>
+Computes `PROTOTYPE_NOTES` as `"prototype/.notes.json"`.
 
-- Raw return type: `"prototype/.notes.json"`
-- Source span: `packages/vibestack/src/prototype-notes.ts:5-5` (offsets `155..210`, hash `7243fab7b41e`)
+*Source: [prototype-notes.ts:5](../../../../packages/vibestack/src/prototype-notes.ts#L5)*
 
-</details>
+### `pendingNotes(root)`
 
-### `pendingNotes` (exported function)
+The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes.
 
-- **Author intent (jsdoc):** The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes.
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `{ readonly notes: readonly string[]; } | { readonly unreadable: string; } | undefined`
+*Takes `root: string`; returns `{ readonly notes: readonly string[]; } | { readonly unreadable: string; } | undefined`.*
 
-**Execution sequence:**
-1. Stores as `file`: Calls `path.join(root, PROTOTYPE_NOTES)`.
-2. Sets `stat` to `undefined`.
-3. **Runs protected scope** with failure handling:
-   1. Mutates state: stat = fs.lstatSync(file).
-   **On failure** (`error (error)`):
-      1. Sets `code` to `(error as NodeJS.ErrnoException).code`.
-      2. **If** `code === "ENOENT" || code === "ENOTDIR"`:
-         1. Returns `undefined`.
-      3. Returns `{ unreadable: `it cannot be read (${code ?? String(error)})` }`.
-4. **If** `stat.isSymbolicLink() || !stat.isFile()`:
-   1. Returns `{ unreadable: "it is not a regular file" }`.
-5. Sets `text` to `undefined`.
-6. **Runs protected scope** with failure handling:
-   1. Mutates state: text = fs.readFileSync(file, "utf8").
-   **On failure** (`error (error)`):
-      1. Returns `{ unreadable: `it cannot be read (${(error as NodeJS.ErrnoException).code ?? String(error…`.
-7. Sets `parsed` to `undefined`.
-8. **Runs protected scope** with failure handling:
-   1. Mutates state: parsed = JSON.parse(text).
-   **On failure** (`any exception`):
-      1. Returns `{ unreadable: "it is not valid JSON" }`.
-9. Sets `notes` to `typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) && (parsed …`.
-10. **If** `!Array.isArray(notes)`:
-   1. Returns `{ unreadable: "it does not hold v: 1 and a notes array" }`.
-11. **If** `notes.length === 0`:
-   1. Returns `undefined`.
-12. Returns `{ notes: notes.map((entry: unknown) => { const { file: on, note } = typeof entry === "obj…`.
+- Calls `path.join(root, PROTOTYPE_NOTES)` (as `file`).
+- Computes `stat` as `undefined`.
+- **Tries the following:**
+  - Updates `stat = fs.lstatSync(file)`.
+  **If `error (error)` occurs:**
+    - Computes `code` as `(error as NodeJS.ErrnoException).code`.
+    - Returns `undefined` if `code` is "ENOENT" or `code` is "ENOTDIR".
+    - Returns `{ unreadable: `it cannot be read (${code ?? String(error)})` }`.
+- Returns `{ unreadable: "it is not a regular file" }` if `stat.isSymbolicLink()` or `!stat.isFile()`.
+- Computes `text` as `undefined`.
+- Tries to updates `text = fs.readFileSync(file, "utf8")`; if that fails, returns `{ unreadable: `it cannot be read (${(error as NodeJS.ErrnoException).code ?? String(error…`.
+- Computes `parsed` as `undefined`.
+- Tries to updates `parsed = JSON.parse(text)`; if that fails, returns `{ unreadable: "it is not valid JSON" }`.
+- Computes `notes` as `typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) && (parsed …`.
+- Returns `{ unreadable: "it does not hold v: 1 and a notes array" }` if `!Array.isArray(notes)`.
+- Returns `undefined` if `notes` is empty.
+- Returns `{ notes: notes.map((entry: unknown) => { const { file: on, note } = typeof entry === "obj…`.
 
-<details>
-<summary>Details & Provenance (`prototype-notes.ts:L8-L41`, status: explained)</summary>
+*Source: [prototype-notes.ts:8–41](../../../../packages/vibestack/src/prototype-notes.ts#L8-L41)*
 
-- Raw return type: `{ readonly notes: readonly string[]; } | { readonly unreadable: string; } | undefined`
-- Source span: `packages/vibestack/src/prototype-notes.ts:8-41` (offsets `423..2034`, hash `50d5a1829919`)
+### `notesLine(root, shown)`
 
-</details>
+What an agent is told about notes still waiting in Studio, naming the file as `shown`, or nothing when none wait.
 
-### `notesLine` (exported function)
+*Takes `root: string`, `shown: string`; returns `string | undefined`.*
 
-- **Author intent (jsdoc):** What an agent is told about notes still waiting in Studio, naming the file as `shown`, or nothing when none wait.
-- **Inputs:** `root: string`, `shown: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+- Calls `pendingNotes(root)` — The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes. (as `pending`).
+- Returns `undefined` if `pending` is missing or false.
+- Returns ``Studio cannot read ${shown}: ${pending.unreadable}. Write it as {"v":1,"notes":[…]}, or …` if `"unreadable" in pending`.
+- Computes `waiting` as `pending.notes.length === 1 ? "1 note a person left in Studio waits" : `${pending.no…`.
+- Returns ``${waiting} in ${shown}: apply each to the prototype and the spec, then remove it from th…`.
 
-**Execution sequence:**
-1. Stores as `pending`: Calls `pendingNotes(root)`. *(callee intent: The notes a person left in Studio and no one has applied yet: one line each, or why Studio could not read the file. Nothing when there is no file, or no prototype directory for one, or it holds no notes.)*
-2. **If** `!pending`:
-   1. Returns `undefined`.
-3. **If** `"unreadable" in pending`:
-   1. Returns ``Studio cannot read ${shown}: ${pending.unreadable}. Write it as {"v":1,"notes":[…]}, or …`.
-4. Sets `waiting` to `pending.notes.length === 1 ? "1 note a person left in Studio waits" : `${pending.no…`.
-5. Returns ``${waiting} in ${shown}: apply each to the prototype and the spec, then remove it from th…`.
+*Source: [prototype-notes.ts:44–50](../../../../packages/vibestack/src/prototype-notes.ts#L44-L50)*
 
-<details>
-<summary>Details & Provenance (`prototype-notes.ts:L44-L50`, status: explained)</summary>
+### `notesLineAbove(cwd)`
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/prototype-notes.ts:44-50` (offsets `2157..2751`, hash `2f46e2e4d87e`)
+The notes line for the nearest directory at or above `cwd`, up to its repository's root, whose prototype/ holds notes.
 
-</details>
+*Takes `cwd: string`; returns `string | undefined`.*
 
-### `notesLineAbove` (exported function)
+- **For let dir = path.resolve(cwd); ; dir = path.dirname(dir):**
+  - Calls `notesLine(dir, path.join(dir, PROTOTYPE_NOTES))` — What an agent is told about notes still waiting in Studio, naming the file as `shown`, or nothing when none wait. (as `line`).
+  - Returns `line` if `line`.
+  - Returns `undefined` if `fs.existsSync(path.join(dir, ".git"))` or `path.dirname(dir)` is `dir`.
 
-- **Author intent (jsdoc):** The notes line for the nearest directory at or above `cwd`, up to its repository's root, whose prototype/ holds notes.
-- **Inputs:** `cwd: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. **Loops (for)** over `let dir = path.resolve(cwd); ; dir = path.dirname(dir)`:
-   1. Stores as `line`: Calls `notesLine(dir, path.join(dir, PROTOTYPE_NOTES))`. *(callee intent: What an agent is told about notes still waiting in Studio, naming the file as `shown`, or nothing when none wait.)*
-   2. **If** `line`:
-      1. Returns `line`.
-   3. **If** `fs.existsSync(path.join(dir, ".git")) || path.dirname(dir) === dir`:
-      1. Returns `undefined`.
-
-<details>
-<summary>Details & Provenance (`prototype-notes.ts:L53-L59`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/prototype-notes.ts:53-59` (offsets `2879..3202`, hash `e13653a0a2a7`)
-
-</details>
+*Source: [prototype-notes.ts:53–59](../../../../packages/vibestack/src/prototype-notes.ts#L53-L59)*

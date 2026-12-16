@@ -1,46 +1,25 @@
-# Module Specification: `_wire.ts`
+# _wire.ts
 
-- **Source:** `packages/vibestack/src/targets/test/_wire.ts` (TypeScript, rev `3fab640293bf`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [packages/vibestack/src/targets/test/_wire.ts](../../../../../../packages/vibestack/src/targets/test/_wire.ts) · TypeScript · rev `3fab640293bf`*
 
-## Behaviors
+## Behavior
 
-### `emitAndPrepareRustRoot` (exported function)
+### `emitAndPrepareRustRoot(root, specs, models, needed, namespace)`
 
-- **Inputs:** `root: string`, `specs: Spec[]`, `models: Map<string, Model>`, `needed: readonly string[]`, `namespace: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `root: string`, `specs: Spec[]`, `models: Map<string, Model>`, `needed: readonly string[]`, `namespace: string`; returns `string`.*
 
-**Execution sequence:**
-1. Stores as `emitted`: Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("rust", "ca…`.
-2. Stores as `genDir`: Calls `path.join(root, "gen")`.
-3. Calls `writeEmittedFiles(genDir, emitted.files)`.
-4. Returns `genDir`.
+Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("rust", "ca…` (as `emitted`), calls `path.join(root, "gen")` (as `genDir`), calls `writeEmittedFiles(genDir, emitted.files)`, and returns `genDir`.
 
-<details>
-<summary>Details & Provenance (`_wire.ts:L9-L28`, status: explained)</summary>
+*Source: [_wire.ts:9–28](../../../../../../packages/vibestack/src/targets/test/_wire.ts#L9-L28)*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/targets/test/_wire.ts:9-28` (offsets `344..790`, hash `c1d8fd88de59`)
+### `emitAndRunPythonScript(root, specs, models, needed, namespace, script, extraArgs, errorLabel)`
 
-</details>
+*Takes `root: string`, `specs: Spec[]`, `models: Map<string, Model>`, `needed: readonly string[]`, `namespace: string`, `script: string`, `extraArgs: string[]`, `errorLabel: string`; returns `string`.*
 
-### `emitAndRunPythonScript` (exported function)
+- Calls `emitPythonOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("python",…` (as `emitted`).
+- Calls `writeEmittedFiles(path.join(root, "gen"), emitted.files)`.
+- Calls `spawnSync("python3", ["-c", script, ...extraArgs], { cwd: root, encoding: "utf8", env: …` (as `r`).
+- Throws `Error` if `r.status` is not `0`.
+- Returns `r.stdout`.
 
-- **Inputs:** `root: string`, `specs: Spec[]`, `models: Map<string, Model>`, `needed: readonly string[]`, `namespace: string`, `script: string`, `extraArgs: string[]`, `errorLabel: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `emitted`: Calls `emitPythonOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("python",…`.
-2. Calls `writeEmittedFiles(path.join(root, "gen"), emitted.files)`.
-3. Stores as `r`: Calls `spawnSync("python3", ["-c", script, ...extraArgs], { cwd: root, encoding: "utf8", env: …`.
-4. **If** `r.status !== 0`:
-   1. **Throws** `new Error(`${errorLabel} (exit ${r.status}):\nSTDOUT:\n${r.stdout}\nSTDERR:\n${…`.
-5. Returns `r.stdout`.
-
-<details>
-<summary>Details & Provenance (`_wire.ts:L30-L59`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/targets/test/_wire.ts:30-59` (offsets `792..1600`, hash `82293ab2ea05`)
-
-</details>
+*Source: [_wire.ts:30–59](../../../../../../packages/vibestack/src/targets/test/_wire.ts#L30-L59)*

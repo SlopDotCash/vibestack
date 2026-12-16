@@ -1,43 +1,25 @@
-# Module Specification: `profile.ts`
+# profile.ts
 
-- **Source:** `packages/vibestack/src/testing/profile.ts` (TypeScript, rev `26ca2773f919`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [packages/vibestack/src/testing/profile.ts](../../../../../packages/vibestack/src/testing/profile.ts) · TypeScript · rev `26ca2773f919`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `TestProfile` | "normal" \| "nightly" — *Intent: Fixed exploration profiles shared by Vitest and the spec command. `explore` is the seconds Bombadil runs on a page, Chrome's start included.* | `profile.ts:L2` |
+- **`TestProfile`** *(type)* — Fixed exploration profiles shared by Vitest and the spec command. `explore` is the seconds Bombadil runs on a page, Chrome's start included. ("normal" | "nightly") · [profile.ts:2](../../../../../packages/vibestack/src/testing/profile.ts#L2)
 
-## Behaviors
+## Behavior
 
-### `profiles` (exported value)
+### `profiles`
 
-- **Contract (declared/inferred):** Returns `Readonly<{ normal: Readonly<{ runs: 1000; seed: 1; explore: 60; }>; nightly: Readonly<{ runs: 20000; seed: 2; explore: 300; }>; }>`
+*Returns `Readonly<{ normal: Readonly<{ runs: 1000; seed: 1; explore: 60; }>; nightly: Readonly<{ runs: 20000; seed: 2; explore: 300; }>; }>`.*
 
-**Execution sequence:**
-1. Stores as `profiles`: Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60 }), nightly: …`.
+Calls `Object.freeze({ normal: Object.freeze({ runs: 1_000, seed: 1, explore: 60 }), nightly: …` (as `profiles`).
 
-<details>
-<summary>Details & Provenance (`profile.ts:L4-L7`, status: explained)</summary>
+*Source: [profile.ts:4–7](../../../../../packages/vibestack/src/testing/profile.ts#L4-L7)*
 
-- Raw return type: `Readonly<{ normal: Readonly<{ runs: 1000; seed: 1; explore: 60; }>; nightly: Readonly<{ runs: 20000; seed: 2; explore: 300; }>; }>`
-- Source span: `packages/vibestack/src/testing/profile.ts:4-7` (offsets `197..371`, hash `908c7dfcede3`)
+### `profile(name)`
 
-</details>
+*Takes `name: TestProfile`; returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.*
 
-### `profile` (exported function)
+Returns `profiles[name]`.
 
-- **Inputs:** `name: TestProfile`
-- **Contract (declared/inferred):** Returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`
-
-**Execution sequence:**
-1. Returns `profiles[name]`.
-
-<details>
-<summary>Details & Provenance (`profile.ts:L9`, status: explained)</summary>
-
-- Raw return type: `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`
-- Source span: `packages/vibestack/src/testing/profile.ts:9-9` (offsets `373..445`, hash `f1f1ae0ef32e`)
-
-</details>
+*Source: [profile.ts:9](../../../../../packages/vibestack/src/testing/profile.ts#L9)*

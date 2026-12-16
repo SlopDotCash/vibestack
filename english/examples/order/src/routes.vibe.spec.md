@@ -1,65 +1,40 @@
-# Module Specification: `routes.vibe`
+# routes.vibe
 
-- **Source:** `examples/order/src/routes.vibe` (VibeLang (`.vibe` pre-lowering), rev `fb7c172b1c0c`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [examples/order/src/routes.vibe](../../../../examples/order/src/routes.vibe) · VibeLang · rev `fb7c172b1c0c`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export error | `NoRoute` | payload `{ path: string }` — *Intent: No route of the shop is posted to at this path.* | `routes.vibe:L26` |
+- **`NoRoute`** *(error)* — No route of the shop is posted to at this path. (payload `{ path: string }`) · [routes.vibe:26](../../../../examples/order/src/routes.vibe#L26)
 
-## Behaviors
+## Behavior
 
-### `send` (effect_function)
+### `send(id, event, by)`
 
-- **Inputs:** `id: string`, `event: E`, `by: Sender<(typeof admits)[E["type"]][number]>`
-- **Contract (declared/inferred):** Returns `any`; no typed Effect failures
+*Takes `id: string`, `event: E`, `by: Sender<(typeof admits)[E["type"]][number]>`.*
 
-**Execution sequence:**
-1. Returns result of: Acquires service `OrderBook` and runs `OrderBook.send(id, event, by)`.
+Calls `OrderBook.send(id, event, by)` on the `OrderBook` service.
 
-<details>
-<summary>Details & Provenance (`routes.vibe:L10-L12`, status: explained)</summary>
+*Source: [routes.vibe:10–12](../../../../examples/order/src/routes.vibe#L10-L12)*
 
-- Raw Effect type: `Effect<any, never, never>`
-- Source span: `examples/order/src/routes.vibe:10-12` (offsets `428..581`, hash `f17e2e020927`)
+### `routes`
 
-</details>
+One route for each thing that can be done to an order, each sent as the spec says (spec/index.md, "Story: Reach the shop over HTTP").
 
-### `routes` (exported value)
+*Returns `any[]`.*
 
-- **Author intent (jsdoc):** One route for each thing that can be done to an order, each sent as the spec says (spec/index.md, "Story: Reach the shop over HTTP").
-- **Contract (declared/inferred):** Returns `any[]`
+Computes `routes` as `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
 
-**Execution sequence:**
-1. Sets `routes` to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
+*Source: [routes.vibe:15–23](../../../../examples/order/src/routes.vibe#L15-L23)*
 
-<details>
-<summary>Details & Provenance (`routes.vibe:L15-L23`, status: explained)</summary>
+### `posted(pathname, body, by)`
 
-- Raw return type: `any[]`
-- Source span: `examples/order/src/routes.vibe:15-23` (offsets `724..1483`, hash `8b1120a34466`)
+What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
 
-</details>
+*Takes `pathname: string`, `by: Sender<Role>`; can fail with `NoRoute`.*
 
-### `posted` (exported effect_function)
+- **For const { endpoint, answer } of (yield* $each(routes)):**
+  - Calls `idOn(endpoint, pathname)` (as `id`).
+  - If `id` is present, runs `answer(id, body, by)`.
+- Fails with `NoRoute` (`{ path: pathname }`).
 
-- **Author intent (jsdoc):** What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
-- **Inputs:** `pathname: string`, `body: unknown`, `by: Sender<Role>`
-- **Contract (declared/inferred):** Returns `any`; may fail with `NoRoute`
-
-**Execution sequence:**
-1. **Loops (for-of)** over `const { endpoint, answer } of (yield* $each(routes))`:
-   1. Stores as `id`: Calls `idOn(endpoint, pathname)`.
-   2. **If** `id !== undefined`:
-      1. Returns result of: Runs `answer(id, body, by)`.
-2. **Fails (typed)** with `new NoRoute({ path: pathname })`.
-
-<details>
-<summary>Details & Provenance (`routes.vibe:L29-L35`, status: explained)</summary>
-
-- Raw Effect type: `Effect<any, NoRoute, never>`
-- Source span: `examples/order/src/routes.vibe:29-35` (offsets `1679..1952`, hash `37bafe28d4aa`)
-
-</details>
+*Source: [routes.vibe:29–35](../../../../examples/order/src/routes.vibe#L29-L35)*

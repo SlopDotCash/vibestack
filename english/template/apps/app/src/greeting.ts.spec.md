@@ -1,25 +1,15 @@
-# Module Specification: `greeting.ts`
+# greeting.ts
 
-- **Source:** `template/apps/app/src/greeting.ts` (TypeScript, rev `ae92e4d28f44`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [template/apps/app/src/greeting.ts](../../../../../template/apps/app/src/greeting.ts) · TypeScript · rev `ae92e4d28f44`*
 
-## Behaviors
+## Behavior
 
-### `greeting` (exported function)
+### `greeting(g)`
 
-- **Author intent (jsdoc):** What the page says: an invitation until someone is greeted, then a greeting for the last name.
-- **Inputs:** `g: Greeter`
-- **Contract (declared/inferred):** Returns `string`
+What the page says: an invitation until someone is greeted, then a greeting for the last name.
 
-**Execution sequence:**
-1. **If** `g.count > 0`:
-   1. Returns `"Hello, " + g.name + "!"`.
-2. Returns `"Who should I greet?"`.
+*Takes `g: Greeter`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`greeting.ts:L6-L11`, status: explained)</summary>
+Returns `"Hello, " + g.name + "!"` if `g.count` exceeds `0`, then returns `"Who should I greet?"`.
 
-- Raw return type: `string`
-- Source span: `template/apps/app/src/greeting.ts:6-11` (offsets `247..438`, hash `a7286273c20d`)
-
-</details>
+*Source: [greeting.ts:6–11](../../../../../template/apps/app/src/greeting.ts#L6-L11)*

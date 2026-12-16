@@ -1,23 +1,15 @@
-# Module Specification: `actors.auth.vibe`
+# actors.auth.vibe
 
-- **Source:** `examples/assistant/src/actors.auth.vibe` (VibeLang (`.vibe` pre-lowering), rev `fd446cade2c0`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [examples/assistant/src/actors.auth.vibe](../../../../examples/assistant/src/actors.auth.vibe) · VibeLang · rev `fd446cade2c0`*
 
-## Behaviors
+## Behavior
 
-### `sentBy` (exported function)
+### `sentBy(actor)`
 
-- **Author intent (jsdoc):** Who an event is from: the one place this package makes a sender. The program knows it from the service the event came through, the person's interface, the model or the outside world, and never from what was said.
-- **Inputs:** `actor: By`
-- **Contract (declared/inferred):** Returns `Sender<By>`
+Who an event is from: the one place this package makes a sender. The program knows it from the service the event came through, the person's interface, the model or the outside world, and never from what was said.
 
-**Execution sequence:**
-1. Returns result of: Calls `authenticated(actor)`.
+*Takes `actor: By`; returns `Sender<By>`.*
 
-<details>
-<summary>Details & Provenance (`actors.auth.vibe:L9`, status: explained)</summary>
+Returns the result of `authenticated(actor)`.
 
-- Raw return type: `Sender<By>`
-- Source span: `examples/assistant/src/actors.auth.vibe:9-9` (offsets `393..494`, hash `6a25759aae31`)
-
-</details>
+*Source: [actors.auth.vibe:9](../../../../examples/assistant/src/actors.auth.vibe#L9)*

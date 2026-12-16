@@ -1,103 +1,57 @@
-# Module Specification: `links.ts`
+# links.ts
 
-- **Source:** `apps/site/src/links.ts` (TypeScript, rev `3cb6183dc073`)
-- **Coverage:** 7 explained · 0 partial · 0 opaque (7 declarations)
+*Source: [apps/site/src/links.ts](../../../../apps/site/src/links.ts) · TypeScript · rev `3cb6183dc073`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `ThemeChoice` | "light" \| "dark" | `links.ts:L7` |
+- **`ThemeChoice`** *(type)* — "light" | "dark" · [links.ts:7](../../../../apps/site/src/links.ts#L7)
 
-## Behaviors
+## Behavior
 
-### `GITHUB_URL` (exported value)
+### `GITHUB_URL`
 
-- **Contract (declared/inferred):** Returns `"https://github.com/lalalune/vibestack"`
+*Returns `"https://github.com/lalalune/vibestack"`.*
 
-**Execution sequence:**
-1. Sets `GITHUB_URL` to `"https://github.com/lalalune/vibestack"`.
+Computes `GITHUB_URL` as `"https://github.com/lalalune/vibestack"`.
 
-<details>
-<summary>Details & Provenance (`links.ts:L1`, status: explained)</summary>
+*Source: [links.ts:1](../../../../apps/site/src/links.ts#L1)*
 
-- Raw return type: `"https://github.com/lalalune/vibestack"`
-- Source span: `apps/site/src/links.ts:1-1` (offsets `0..66`, hash `5b36dc18dcc3`)
+### `SKILL_URL`
 
-</details>
+*Returns `"https://vibestack.fun/SKILL.md"`.*
 
-### `SKILL_URL` (exported value)
+Computes `SKILL_URL` as `"https://vibestack.fun/SKILL.md"`.
 
-- **Contract (declared/inferred):** Returns `"https://vibestack.fun/SKILL.md"`
+*Source: [links.ts:2](../../../../apps/site/src/links.ts#L2)*
 
-**Execution sequence:**
-1. Sets `SKILL_URL` to `"https://vibestack.fun/SKILL.md"`.
+### `SHAW_URL`
 
-<details>
-<summary>Details & Provenance (`links.ts:L2`, status: explained)</summary>
+*Returns `"https://x.com/shawmakesmagic"`.*
 
-- Raw return type: `"https://vibestack.fun/SKILL.md"`
-- Source span: `apps/site/src/links.ts:2-2` (offsets `67..125`, hash `42d0ae46efb0`)
+Computes `SHAW_URL` as `"https://x.com/shawmakesmagic"`.
 
-</details>
+*Source: [links.ts:3](../../../../apps/site/src/links.ts#L3)*
 
-### `SHAW_URL` (exported value)
+### `EXPLAINER_ID`
 
-- **Contract (declared/inferred):** Returns `"https://x.com/shawmakesmagic"`
+*Returns `"explainer"`.*
 
-**Execution sequence:**
-1. Sets `SHAW_URL` to `"https://x.com/shawmakesmagic"`.
+Computes `EXPLAINER_ID` as `"explainer"`.
 
-<details>
-<summary>Details & Provenance (`links.ts:L3`, status: explained)</summary>
+*Source: [links.ts:4](../../../../apps/site/src/links.ts#L4)*
 
-- Raw return type: `"https://x.com/shawmakesmagic"`
-- Source span: `apps/site/src/links.ts:3-3` (offsets `126..181`, hash `e375feb62da9`)
+### `EXPLAINER_URL`
 
-</details>
+*Returns `"https://vibestack.fun/#explainer"`.*
 
-### `EXPLAINER_ID` (exported value)
+Computes `EXPLAINER_URL` as ``https://vibestack.fun/#${EXPLAINER_ID}``.
 
-- **Contract (declared/inferred):** Returns `"explainer"`
+*Source: [links.ts:5](../../../../apps/site/src/links.ts#L5)*
 
-**Execution sequence:**
-1. Sets `EXPLAINER_ID` to `"explainer"`.
+### `repositoryFileUrl(path)`
 
-<details>
-<summary>Details & Provenance (`links.ts:L4`, status: explained)</summary>
+*Takes `path: string`; returns `string`.*
 
-- Raw return type: `"explainer"`
-- Source span: `apps/site/src/links.ts:4-4` (offsets `182..222`, hash `d1595888f50d`)
+Returns ``${GITHUB_URL}/blob/HEAD/${path}``.
 
-</details>
-
-### `EXPLAINER_URL` (exported value)
-
-- **Contract (declared/inferred):** Returns `"https://vibestack.fun/#explainer"`
-
-**Execution sequence:**
-1. Sets `EXPLAINER_URL` to ``https://vibestack.fun/#${EXPLAINER_ID}``.
-
-<details>
-<summary>Details & Provenance (`links.ts:L5`, status: explained)</summary>
-
-- Raw return type: `"https://vibestack.fun/#explainer"`
-- Source span: `apps/site/src/links.ts:5-5` (offsets `223..293`, hash `a848f59d0074`)
-
-</details>
-
-### `repositoryFileUrl` (exported function)
-
-- **Inputs:** `path: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns ``${GITHUB_URL}/blob/HEAD/${path}``.
-
-<details>
-<summary>Details & Provenance (`links.ts:L9`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `apps/site/src/links.ts:9-9` (offsets `340..433`, hash `f445be408af3`)
-
-</details>
+*Source: [links.ts:9](../../../../apps/site/src/links.ts#L9)*

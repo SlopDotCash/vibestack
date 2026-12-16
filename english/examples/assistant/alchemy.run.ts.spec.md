@@ -1,78 +1,40 @@
-# Module Specification: `alchemy.run.ts`
+# alchemy.run.ts
 
-- **Source:** `examples/assistant/alchemy.run.ts` (TypeScript, rev `179666935cf8`)
-- **Coverage:** 9 explained · 0 partial · 0 opaque (9 declarations)
+*Source: [examples/assistant/alchemy.run.ts](../../../examples/assistant/alchemy.run.ts) · TypeScript · rev `179666935cf8`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| type | `SenderTokens` | Effect.Success<typeof makeSenderTokens> | `alchemy.run.ts:L27` |
-| export type | `AssistantWorkerEnv` | Workers.InferEnv<ReturnType<typeof assistantWorker>> | `alchemy.run.ts:L51` |
+- **`SenderTokens`** *(type)* — Effect.Success<typeof makeSenderTokens> · [alchemy.run.ts:27](../../../examples/assistant/alchemy.run.ts#L27)
+- **`AssistantWorkerEnv`** *(type)* — Workers.InferEnv<ReturnType<typeof assistantWorker>> · [alchemy.run.ts:51](../../../examples/assistant/alchemy.run.ts#L51)
 
-## Behaviors
+## Behavior
 
-### `makeSenderTokens` (value)
+### `makeSenderTokens`
 
-- **Contract (declared/inferred):** Returns `{ Person: unknown; Agent: unknown; World: unknown; }`; may fail with `any`; requires `any`
+*Returns `{ Person: unknown; Agent: unknown; World: unknown; }`.*
 
-**Execution sequence:**
-1. Stores as `makeSenderTokens`: **Runs concurrently**: `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…`
+Runs `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…` concurrently (as `makeSenderTokens`).
 
-<details>
-<summary>Details & Provenance (`alchemy.run.ts:L21-L25`, status: explained)</summary>
+*Source: [alchemy.run.ts:21–25](../../../examples/assistant/alchemy.run.ts#L21-L25)*
 
-- Raw Effect type: `Effect.Effect<{ Person: unknown; Agent: unknown; World: unknown; }, any, any>`
-- Source span: `examples/assistant/alchemy.run.ts:21-25` (offsets `796..1001`, hash `dbe7e58fbb47`)
+### `assistantWorker(tokens)`
 
-</details>
+*Takes `tokens: SenderTokens`.*
 
-### `assistantWorker` (function)
+Returns the result of `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
 
-- **Inputs:** `tokens: SenderTokens`
-- **Contract (declared/inferred):** Returns `any`
+*Source: [alchemy.run.ts:29–49](../../../examples/assistant/alchemy.run.ts#L29-L49)*
 
-**Execution sequence:**
-1. Returns result of: Calls `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
+### `requestTextAndJson(url, method, options)`
 
-<details>
-<summary>Details & Provenance (`alchemy.run.ts:L29-L49`, status: explained)</summary>
+*Takes `url: string`, `method: "GET" | "POST" | "DELETE"`, `options: { readonly body?: unknown; readonly token?: Red…`; returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.*
 
-- Raw return type: `any`
-- Source span: `examples/assistant/alchemy.run.ts:29-49` (offsets `1065..1720`, hash `d71d4e93c1ad`)
+Computes `headers` as `options.token ? { authorization: `Bearer ${Redacted.value(options.token)}` } : {}`, computes `response` as `method === "GET" ? yield* HttpClient.get(url, { headers }) : method === "DELETE" ? …`, runs `response.text` (as `text`), and returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
 
-</details>
+*Source: [alchemy.run.ts:53–71](../../../examples/assistant/alchemy.run.ts#L53-L71)*
 
-### `requestTextAndJson` (effect_function)
+### `VerifyAssistantDeploy`
 
-- **Inputs:** `url: string`, `method: "GET" | "POST" | "DELETE"`, `options: { readonly body?: unknown; readonly token?: Red…`
-- **Contract (declared/inferred):** Returns `{ status: number; text: string; data: unknown; }`; may fail with `HttpClientError`; requires `HttpClient.HttpClient`
+Calls `Alchemy.Action( "VerifyAssistantDeploy", (input: { url: string; workerName: string; per…` (as `VerifyAssistantDeploy`).
 
-**Execution sequence:**
-1. Sets `headers` to `options.token ? { authorization: `Bearer ${Redacted.value(options.token)}` } : {}`.
-2. Sets `response` to `method === "GET" ? yield* HttpClient.get(url, { headers }) : method === "DELETE" ? …`.
-3. Stores as `text`: Runs `response.text`.
-4. Returns `{ status: response.status, text, data: JSON.parse(text) as unknown }`.
-
-<details>
-<summary>Details & Provenance (`alchemy.run.ts:L53-L71`, status: explained)</summary>
-
-- Raw Effect type: `Effect.Effect<{ status: number; text: string; data: unknown; }, HttpClientError, HttpClient.HttpClient>`
-- Source span: `examples/assistant/alchemy.run.ts:53-71` (offsets `1810..2553`, hash `90231af6a3e6`)
-
-</details>
-
-### `VerifyAssistantDeploy` (value)
-
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Stores as `VerifyAssistantDeploy`: Calls `Alchemy.Action( "VerifyAssistantDeploy", (input: { url: string; workerName: string; per…`.
-
-<details>
-<summary>Details & Provenance (`alchemy.run.ts:L73-L179`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/assistant/alchemy.run.ts:73-179` (offsets `2555..6952`, hash `54de1d88480b`)
-
-</details>
+*Source: [alchemy.run.ts:73–179](../../../examples/assistant/alchemy.run.ts#L73-L179)*

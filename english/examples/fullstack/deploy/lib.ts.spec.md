@@ -1,125 +1,64 @@
-# Module Specification: `lib.ts`
+# lib.ts
 
-- **Source:** `examples/fullstack/deploy/lib.ts` (TypeScript, rev `e66ab8a5172e`)
-- **Coverage:** 9 explained · 0 partial · 0 opaque (9 declarations)
+*Source: [examples/fullstack/deploy/lib.ts](../../../../examples/fullstack/deploy/lib.ts) · TypeScript · rev `e66ab8a5172e`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export class | `CorruptStateError` | extends Error | `lib.ts:L7-L12` |
-| export interface | `TodoMetaRow` | readonly `version: number`, readonly `todos: string` | `lib.ts:L19-L22` |
-| export interface | `TodoLogRow` | readonly `client: string`, readonly `seq: number`, readonly `op: string`, readonly `ok: number` | `lib.ts:L24-L29` |
+- **`CorruptStateError`** *(class)* — extends Error · [lib.ts:7–12](../../../../examples/fullstack/deploy/lib.ts#L7-L12)
+- **`TodoMetaRow`** *(interface)* — readonly `version: number`, readonly `todos: string` · [lib.ts:19–22](../../../../examples/fullstack/deploy/lib.ts#L19-L22)
+- **`TodoLogRow`** *(interface)* — readonly `client: string`, readonly `seq: number`, readonly `op: string`, readonly `ok: number` · [lib.ts:24–29](../../../../examples/fullstack/deploy/lib.ts#L24-L29)
 
-## Behaviors
+## Behavior
 
-### `MAX_EVENT_BODY_BYTES` (exported value)
+### `MAX_EVENT_BODY_BYTES`
 
-- **Contract (declared/inferred):** Returns `65536`
+*Returns `65536`.*
 
-**Execution sequence:**
-1. Sets `MAX_EVENT_BODY_BYTES` to `65_536`.
+Computes `MAX_EVENT_BODY_BYTES` as `65_536`.
 
-<details>
-<summary>Details & Provenance (`lib.ts:L3`, status: explained)</summary>
+*Source: [lib.ts:3](../../../../examples/fullstack/deploy/lib.ts#L3)*
 
-- Raw return type: `65536`
-- Source span: `examples/fullstack/deploy/lib.ts:3-3` (offsets `61..104`, hash `2758bc4f10e6`)
+### `MAX_SUBSCRIBERS`
 
-</details>
+*Returns `128`.*
 
-### `MAX_SUBSCRIBERS` (exported value)
+Computes `MAX_SUBSCRIBERS` as `128`.
 
-- **Contract (declared/inferred):** Returns `128`
+*Source: [lib.ts:4](../../../../examples/fullstack/deploy/lib.ts#L4)*
 
-**Execution sequence:**
-1. Sets `MAX_SUBSCRIBERS` to `128`.
+### `SAFE_ROOM`
 
-<details>
-<summary>Details & Provenance (`lib.ts:L4`, status: explained)</summary>
+*Returns `RegExp`.*
 
-- Raw return type: `128`
-- Source span: `examples/fullstack/deploy/lib.ts:4-4` (offsets `105..140`, hash `0f88bb1556c7`)
+Computes `SAFE_ROOM` as `/^[a-zA-Z0-9._-]{1,64}$/`.
 
-</details>
+*Source: [lib.ts:5](../../../../examples/fullstack/deploy/lib.ts#L5)*
 
-### `SAFE_ROOM` (exported value)
+### `isJsonContentType(header)`
 
-- **Contract (declared/inferred):** Returns `RegExp`
+*Takes `header: string | null`; returns `boolean`.*
 
-**Execution sequence:**
-1. Sets `SAFE_ROOM` to `/^[a-zA-Z0-9._-]{1,64}$/`.
+Calls `(header ?? "").trim().toLowerCase()` (as `normalized`), then returns `normalized === "application/json" || normalized.startsWith("application/json;")`.
 
-<details>
-<summary>Details & Provenance (`lib.ts:L5`, status: explained)</summary>
+*Source: [lib.ts:14–17](../../../../examples/fullstack/deploy/lib.ts#L14-L17)*
 
-- Raw return type: `RegExp`
-- Source span: `examples/fullstack/deploy/lib.ts:5-5` (offsets `141..191`, hash `68742786dfaa`)
+### `parseTodoSqlStrict(meta, logRows)`
 
-</details>
+*Takes `meta: TodoMetaRow | undefined`, `logRows: readonly TodoLogRow[]`.*
 
-### `isJsonContentType` (exported function)
+- **If** `meta` is missing or false:
+  - Throws `CorruptStateError` ("persisted todo_log rows exist without todo_meta") if `logRows` is non-empty.
+  - Returns `undefined`.
+- Computes `raw` as `undefined`.
+- Tries to updates `raw = { version: meta.version, todos: JSON.parse(meta.todos) as u…`; if that fails, throws `CorruptStateError` ("persisted todo SQLite row contains invalid JSON").
+- Calls `parseState(raw)` (as `parsed`).
+- Throws `CorruptStateError` ("persisted todo SQLite state failed validation") if `parsed` is missing.
+- Returns `parsed`.
 
-- **Inputs:** `header: string | null`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [lib.ts:31–61](../../../../examples/fullstack/deploy/lib.ts#L31-L61)*
 
-**Execution sequence:**
-1. Stores as `normalized`: Calls `(header ?? "").trim().toLowerCase()`.
-2. Returns `normalized === "application/json" || normalized.startsWith("application/json;")`.
+### `parseLegacyTodoStrict(rawLegacy)`
 
-<details>
-<summary>Details & Provenance (`lib.ts:L14-L17`, status: explained)</summary>
+Returns `undefined` if `rawLegacy` is missing, calls `parseState(rawLegacy)` (as `parsed`), throws `CorruptStateError` ("persisted legacy todo KV state failed validation") if `parsed` is missing, and returns `parsed`.
 
-- Raw return type: `boolean`
-- Source span: `examples/fullstack/deploy/lib.ts:14-17` (offsets `337..558`, hash `8120e5250984`)
-
-</details>
-
-### `parseTodoSqlStrict` (exported function)
-
-- **Inputs:** `meta: TodoMetaRow | undefined`, `logRows: readonly TodoLogRow[]`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. **If** `!meta`:
-   1. **If** `logRows.length > 0`:
-      1. **Throws** `new CorruptStateError("persisted todo_log rows exist without todo_meta")`.
-   2. Returns `undefined`.
-2. Sets `raw` to `undefined`.
-3. **Runs protected scope** with failure handling:
-   1. Mutates state: raw = { version: meta.version, todos: JSON.parse(meta.todos) as u….
-   **On failure** (`any exception`):
-      1. **Throws** `new CorruptStateError("persisted todo SQLite row contains invalid JSON")`.
-4. Stores as `parsed`: Calls `parseState(raw)`.
-5. **If** `parsed === undefined`:
-   1. **Throws** `new CorruptStateError("persisted todo SQLite state failed validation")`.
-6. Returns `parsed`.
-
-<details>
-<summary>Details & Provenance (`lib.ts:L31-L61`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/fullstack/deploy/lib.ts:31-61` (offsets `778..1629`, hash `80e6707e1176`)
-
-</details>
-
-### `parseLegacyTodoStrict` (exported function)
-
-- **Inputs:** `rawLegacy: unknown`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. **If** `rawLegacy === undefined`:
-   1. Returns `undefined`.
-2. Stores as `parsed`: Calls `parseState(rawLegacy)`.
-3. **If** `parsed === undefined`:
-   1. **Throws** `new CorruptStateError("persisted legacy todo KV state failed validation")`.
-4. Returns `parsed`.
-
-<details>
-<summary>Details & Provenance (`lib.ts:L63-L70`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/fullstack/deploy/lib.ts:63-70` (offsets `1631..1941`, hash `cf5a48312a3f`)
-
-</details>
+*Source: [lib.ts:63–70](../../../../examples/fullstack/deploy/lib.ts#L63-L70)*

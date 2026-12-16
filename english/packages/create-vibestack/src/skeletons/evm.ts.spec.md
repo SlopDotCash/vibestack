@@ -1,57 +1,29 @@
-# Module Specification: `evm.ts`
+# evm.ts
 
-- **Source:** `packages/create-vibestack/src/skeletons/evm.ts` (TypeScript, rev `c45afedfa378`)
-- **Coverage:** 6 explained · 0 partial · 0 opaque (6 declarations)
+*Source: [packages/create-vibestack/src/skeletons/evm.ts](../../../../../packages/create-vibestack/src/skeletons/evm.ts) · TypeScript · rev `c45afedfa378`*
 
-## Behaviors
+## Behavior
 
-### `buildAnvilDriverTs` (function)
+### `buildAnvilDriverTs(contractName)`
 
-- **Inputs:** `contractName: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `contractName: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns ``${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.stringify(contractName)}…`.
+Returns ``${ANVIL_DRIVER_TYPES_AND_BOOTSTRAP}const CONTRACT_NAME = ${JSON.stringify(contractName)}…`.
 
-<details>
-<summary>Details & Provenance (`evm.ts:L329-L331`, status: explained)</summary>
+*Source: [evm.ts:329–331](../../../../../packages/create-vibestack/src/skeletons/evm.ts#L329-L331)*
 
-- Raw return type: `string`
-- Source span: `packages/create-vibestack/src/skeletons/evm.ts:329-331` (offsets `11518..11811`, hash `82a16cb217e8`)
+### `buildContractFiles(contractName)`
 
-</details>
+*Takes `contractName: string`; returns `Record<string, string>`.*
 
-### `buildContractFiles` (function)
+Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test" script = "script…`.
 
-- **Inputs:** `contractName: string`
-- **Contract (declared/inferred):** Returns `Record<string, string>`
+*Source: [evm.ts:333–473](../../../../../packages/create-vibestack/src/skeletons/evm.ts#L333-L473)*
 
-**Execution sequence:**
-1. Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test" script = "script…`.
+### `scaffoldEvm(plan)`
 
-<details>
-<summary>Details & Provenance (`evm.ts:L333-L473`, status: explained)</summary>
+*Takes `plan: ScaffoldPlan`.*
 
-- Raw return type: `Record<string, string>`
-- Source span: `packages/create-vibestack/src/skeletons/evm.ts:333-473` (offsets `11813..16134`, hash `893fbdc5481e`)
+Calls `toPascal(plan.projectName)` (as `contractName`), calls `plan.modules.includes("halmos")` (as `hasHalmos`), calls `plan.modules.includes("revm")` (as `hasRevm`), and calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontrac…`.
 
-</details>
-
-### `scaffoldEvm` (exported function)
-
-- **Inputs:** `plan: ScaffoldPlan`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `contractName`: Calls `toPascal(plan.projectName)`.
-2. Stores as `hasHalmos`: Calls `plan.modules.includes("halmos")`.
-3. Stores as `hasRevm`: Calls `plan.modules.includes("revm")`.
-4. Calls `writeFiles(plan.targetDir, { ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontrac…`.
-
-<details>
-<summary>Details & Provenance (`evm.ts:L475-L573`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/create-vibestack/src/skeletons/evm.ts:475-573` (offsets `16136..20235`, hash `61d795df55d0`)
-
-</details>
+*Source: [evm.ts:475–573](../../../../../packages/create-vibestack/src/skeletons/evm.ts#L475-L573)*

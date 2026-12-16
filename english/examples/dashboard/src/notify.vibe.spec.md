@@ -1,116 +1,71 @@
-# Module Specification: `notify.vibe`
+# notify.vibe
 
-- **Source:** `examples/dashboard/src/notify.vibe` (VibeLang (`.vibe` pre-lowering), rev `6fe955843b0b`)
-- **Coverage:** 6 explained · 1 partial · 0 opaque (7 declarations)
+*Source: [examples/dashboard/src/notify.vibe](../../../../examples/dashboard/src/notify.vibe) · VibeLang · rev `6fe955843b0b`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export error | `Undelivered` | payload `{ handle: string; cause: unknown; retryAfterSeconds?: number }` | `notify.vibe:L33` |
-| export service | `Chat` | `post(handle: string, text: string): void!Undelivered` | `notify.vibe:L35-L37` |
-| export interface | `Message` | `to: string`, `handle: string`, `text: string` | `notify.vibe:L7` |
+- **`Undelivered`** *(error)* — payload `{ handle: string; cause: unknown; retryAfterSeconds?: number }` · [notify.vibe:33](../../../../examples/dashboard/src/notify.vibe#L33)
+- **`Chat`** *(service)* — `post(handle: string, text: string): void!Undelivered` · [notify.vibe:35–37](../../../../examples/dashboard/src/notify.vibe#L35-L37)
+- **`Message`** *(interface)* — `to: string`, `handle: string`, `text: string` · [notify.vibe:7](../../../../examples/dashboard/src/notify.vibe#L7)
 
-## Behaviors
+## Behavior
 
-### `line` (function)
+### `line(n)`
 
-- **Author intent (comment):** spec/kernel.md, "Story: Owners hear about an edit once it has settled"; spec/kernel.md, "Story: A due date is reminded about once"
-- **Inputs:** `n: Note`
-- **Contract (declared/inferred):** Returns `string`
+spec/kernel.md, "Story: Owners hear about an edit once it has settled"; spec/kernel.md, "Story: A due date is reminded about once"
 
-**Execution sequence:**
-1. **[Opaque expression]** `void n.kind` (`notify.vibe:L1-L11`).
-2. **If** `n.kind === "Update"`:
-   1. Returns ``✎ #${n.task} changed``.
-3. **If** `n.kind === "Soon"`:
-   1. Returns ``⏳ #${n.task} due day ${n.version}``.
-4. **If** `n.kind === "Today"`:
-   1. Returns ``⚠ #${n.task} due today``.
-5. Returns result of: Calls `$noMatch(n.kind)`.
+*Takes `n: Note`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`notify.vibe:L10-L14`, status: partial)</summary>
+Reads `void n.kind`, returns ``✎ #${n.task} changed`` if `n.kind` is "Update", returns ``⏳ #${n.task} due day ${n.version}`` if `n.kind` is "Soon", and returns ``⚠ #${n.task} due today`` if `n.kind` is "Today".
 
-- Raw return type: `string`
-- Source span: `examples/dashboard/src/notify.vibe:10-14` (offsets `692..870`, hash `4865545018e6`)
+*Source: [notify.vibe:10–14](../../../../examples/dashboard/src/notify.vibe#L10-L14)*
 
-</details>
+### `messages(notes, handles)`
 
-### `messages` (exported function)
+One message per person with a chat handle, in the order people first appear.
 
-- **Author intent (jsdoc):** One message per person with a chat handle, in the order people first appear.
-- **Inputs:** `notes: Note[]`, `handles: Record<string, string>`
-- **Contract (declared/inferred):** Returns `Message[]`
+*Takes `notes: Note[]`, `handles: Record<string, string>`; returns `Message[]`.*
 
-**Execution sequence:**
-1. Sets `byPerson` to `new Map<string, string[]>()`.
-2. **Loops (for-of)** over `const n of notes`:
-   1. **If** `!Object.hasOwn(handles, n.to)`:
-      1. **[Opaque expression]** `continue` (`notify.vibe:L22`).
-   2. Stores as `list`: Calls `byPerson.get(n.to)`.
-   3. **If** `!list`:
-      1. Mutates state: list = [].
-      2. Mutates state: Stores `n.to` → `list` in `byPerson`.
-   4. Calls `list.push(line(n))`.
-3. Returns result of: Calls `[...byPerson].map(([to, lines]) => ({ to, handle: handles[to]!, text: lines.join("\n") …`.
+- Computes `byPerson` as `new Map<string, string[]>()`.
+- **For const n of notes:**
+  - If `!Object.hasOwn(handles, n.to)`, reads `continue`.
+  - Calls `byPerson.get(n.to)` (as `list`).
+  - **If** `list` is missing or false:
+    - Updates `list = []`.
+    - Saves `n.to` in `byPerson`.
+  - Calls `list.push(line(n))`.
+- Returns the result of `[...byPerson].map(([to, lines]) => ({ to, handle: handles[to]!, text: lines.join("\n") …`.
 
-<details>
-<summary>Details & Provenance (`notify.vibe:L19-L31`, status: explained)</summary>
+*Source: [notify.vibe:19–31](../../../../examples/dashboard/src/notify.vibe#L19-L31)*
 
-- Raw return type: `Message[]`
-- Source span: `examples/dashboard/src/notify.vibe:19-31` (offsets `983..1423`, hash `194ff3b8acc7`)
+### `deliverOne(chat, m)`
 
-</details>
+*Takes `chat: Chat.Shape`, `m: Message`; returns `boolean`.*
 
-### `deliverOne` (effect_function)
+- **For let attempt = 0; attempt <= MAX_RETRIES; attempt += 1:**
+  - Tries to run `$gen(function* () { const $topic = chat.post(m.handle, m.text); return as($topic, undef…` (as `failed`); if that fails, returns `Effect.succeed(((e) => (() => { void e; { if (e is Undelivered) { return e; } } return $noMatch(e); })(…`.
+  - Returns `true` if `failed` is missing.
+  - **If** `attempt` is below `MAX_RETRIES`:
+    - Computes `rawSeconds` as `failed.retryAfterSeconds`.
+    - Computes `seconds` as `typeof rawSeconds === "number" && Number.isFinite(rawSeconds) && rawSeconds > 0 ? M…`.
+    - Waits `${seconds} seconds`.
+- Returns `false`.
 
-- **Inputs:** `chat: Chat.Shape`, `m: Message`
-- **Contract (declared/inferred):** Returns `boolean`; no typed Effect failures
+*Source: [notify.vibe:39–60](../../../../examples/dashboard/src/notify.vibe#L39-L60)*
 
-**Execution sequence:**
-1. **Loops (for)** over `let attempt = 0; attempt <= MAX_RETRIES; attempt += 1`:
-   1. Stores as `failed`: **Runs protected scope** with failure handling:
-      1. Runs `$gen(function* () { const $topic = chat.post(m.handle, m.text); return as($topic, undef…`.
-      **On failure** (`any failure`): handles via `($catchError => Effect.succeed(((e) => (() => { void e; { if (e is Undelivered) { return e; } } return $noMatch(e); })(…`.
-   2. **If** `failed === undefined`:
-      1. Returns `true`.
-   3. **If** `attempt < MAX_RETRIES`:
-      1. Sets `rawSeconds` to `failed.retryAfterSeconds`.
-      2. Sets `seconds` to `typeof rawSeconds === "number" && Number.isFinite(rawSeconds) && rawSeconds > 0 ? M…`.
-      3. Waits for `${seconds} seconds`.
-2. Returns `false`.
+### `pass(handles)`
 
-<details>
-<summary>Details & Provenance (`notify.vibe:L39-L60`, status: explained)</summary>
+*Takes `handles: Record<string, string>`; returns `Message[]`; can fail with `Rejected`.*
 
-- Raw Effect type: `Effect<boolean, never, never>`
-- Source span: `examples/dashboard/src/notify.vibe:39-60` (offsets `1597..2326`, hash `c5a569945043`)
+- Gets the `Machine` service (as `tracker`).
+- Gets the `Chat` service (as `chat`).
+- Runs `tracker.send({ type: "notify" }, signedIn("notifier"))` (as `{ out }`).
+- Calls `messages(out, handles)` — One message per person with a chat handle, in the order people first appear. (as `outgoing`).
+- **For each item of outgoing:**
+  - Reads `(m) => deliverOne(chat, m)`.
+- Computes `undelivered` as `[]`.
+- **For let i = 0; i < outgoing.length; i += 1:**
+  - If `!results[i]`, calls `undelivered.push(outgoing[i]!)`.
+- Returns `undelivered`.
 
-</details>
-
-### `pass` (exported effect_function)
-
-- **Inputs:** `handles: Record<string, string>`
-- **Contract (declared/inferred):** Returns `Message[]`; may fail with `Rejected`; requires `any`
-
-**Execution sequence:**
-1. Stores as `tracker`: Acquires service `Machine`.
-2. Stores as `chat`: Acquires service `Chat`.
-3. Stores as `{ out }`: Runs `tracker.send({ type: "notify" }, signedIn("notifier"))`.
-4. Stores as `outgoing`: Calls `messages(out, handles)`. *(callee intent: One message per person with a chat handle, in the order people first appear.)*
-5. **Loops (forEach)** over `each item of outgoing`:
-   1. **[Opaque expression]** `(m) => deliverOne(chat, m)` (`notify.vibe:L65`).
-6. Sets `undelivered` to `[]`.
-7. **Loops (for)** over `let i = 0; i < outgoing.length; i += 1`:
-   1. **If** `!results[i]`:
-      1. Calls `undelivered.push(outgoing[i]!)`.
-8. Returns `undelivered`.
-
-<details>
-<summary>Details & Provenance (`notify.vibe:L60-L72`, status: explained)</summary>
-
-- Raw Effect type: `Effect<Message[], Rejected, any>`
-- Source span: `examples/dashboard/src/notify.vibe:60-72` (offsets `2328..2858`, hash `b62ac336a5ec`)
-
-</details>
+*Source: [notify.vibe:60–72](../../../../examples/dashboard/src/notify.vibe#L60-L72)*

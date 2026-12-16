@@ -1,21 +1,11 @@
-# Module Specification: `good.tsx`
+# good.tsx
 
-- **Source:** `packages/vibestack/src/design/test/fixtures/good.tsx` (TypeScript, rev `b78ef125b2f1`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [packages/vibestack/src/design/test/fixtures/good.tsx](../../../../../../../packages/vibestack/src/design/test/fixtures/good.tsx) · TypeScript · rev `b78ef125b2f1`*
 
-## Behaviors
+## Behavior
 
-### `Good` (exported function)
+### `Good()`
 
-- **Contract (declared/inferred):** Returns `any`
+Returns `<div className="rounded-md bg-primary text-primary-foreground shadow-sm" style={outside}>…`.
 
-**Execution sequence:**
-1. Returns `<div className="rounded-md bg-primary text-primary-foreground shadow-sm" style={outside}>…`.
-
-<details>
-<summary>Details & Provenance (`good.tsx:L2-L9`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/design/test/fixtures/good.tsx:2-9` (offsets `92..560`, hash `f937ccfe3f59`)
-
-</details>
+*Source: [good.tsx:2–9](../../../../../../../packages/vibestack/src/design/test/fixtures/good.tsx#L2-L9)*

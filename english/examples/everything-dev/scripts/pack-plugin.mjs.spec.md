@@ -1,107 +1,47 @@
-# Module Specification: `pack-plugin.mjs`
+# pack-plugin.mjs
 
-- **Source:** `examples/everything-dev/scripts/pack-plugin.mjs` (TypeScript, rev `aec6fb335d0d`)
-- **Coverage:** 6 explained · 0 partial · 3 opaque (9 declarations)
+*Source: [examples/everything-dev/scripts/pack-plugin.mjs](../../../../examples/everything-dev/scripts/pack-plugin.mjs) · TypeScript · rev `aec6fb335d0d`*
 
-## Behaviors
+## Behavior
 
-### `root` (value)
+### `root`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")` (as `root`).
 
-**Execution sequence:**
-1. Stores as `root`: Calls `path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")`.
+*Source: [pack-plugin.mjs:6](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L6)*
 
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L6`, status: explained)</summary>
+### `uiIndex`
 
-- Raw return type: `any`
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:6-6` (offsets `150..228`, hash `b2ed8f15fd80`)
+Calls `path.join(root, "apps", "app", "ui", "dist", "index.html")` (as `uiIndex`).
 
-</details>
+*Source: [pack-plugin.mjs:7](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L7)*
 
-### `uiIndex` (value)
+### `(IfStatement)()`
 
-- **Contract (declared/inferred):** Returns `any`
+Reads `if (!fs.existsSync(uiIndex)) { throw new Error(`Missing built UI bundle at ${uiIndex}. Run \`pnpm b…`.
 
-**Execution sequence:**
-1. Stores as `uiIndex`: Calls `path.join(root, "apps", "app", "ui", "dist", "index.html")`.
+*Source: [pack-plugin.mjs:8–10](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L8-L10)*
 
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L7`, status: explained)</summary>
+### `manifestPath`
 
-- Raw return type: `any`
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:7-7` (offsets `229..304`, hash `777d4b4768c6`)
+Calls `path.join(root, "apps", "app", "bos.app.ts")` (as `manifestPath`).
 
-</details>
+*Source: [pack-plugin.mjs:12](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L12)*
 
-### `(IfStatement)` (opaque)
+### `(IfStatement)()`
 
-- **Contract (declared/inferred):** Type not resolved
+Reads `if (!fs.existsSync(manifestPath)) { throw new Error(`Missing plugin manifest at ${manifestPath}.`);…`.
 
-**Execution sequence:**
-1. **[Opaque expression]** `if (!fs.existsSync(uiIndex)) { throw new Error(`Missing built UI bundle at ${uiIndex}. Run \`pnpm b…` (`pack-plugin.mjs:L8-L10`).
+*Source: [pack-plugin.mjs:13–15](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L13-L15)*
 
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L8-L10`, status: opaque)</summary>
+### `(IfStatement)()`
 
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:8-10` (offsets `305..424`, hash `0ba021d67ddf`)
+Reads `if ( !manifest || typeof manifest.id !== "string" || manifest.id.length === 0 || !Array.isArray(man…`.
 
-</details>
+*Source: [pack-plugin.mjs:19–28](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L19-L28)*
 
-### `manifestPath` (value)
+### `(module top-level)`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `process.stdout.write( `${JSON.stringify({ ok: true, id: manifest.id, mounts: manifest.m…`.
 
-**Execution sequence:**
-1. Stores as `manifestPath`: Calls `path.join(root, "apps", "app", "bos.app.ts")`.
-
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L12`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:12-12` (offsets `426..492`, hash `ad7de9ef9341`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if (!fs.existsSync(manifestPath)) { throw new Error(`Missing plugin manifest at ${manifestPath}.`);…` (`pack-plugin.mjs:L13-L15`).
-
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L13-L15`, status: opaque)</summary>
-
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:13-15` (offsets `493..596`, hash `0d3bd9b6e444`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if ( !manifest || typeof manifest.id !== "string" || manifest.id.length === 0 || !Array.isArray(man…` (`pack-plugin.mjs:L19-L28`).
-
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L19-L28`, status: opaque)</summary>
-
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:19-28` (offsets `687..963`, hash `1f6bc3c0cd1d`)
-
-</details>
-
-### `(module top-level)` (entrypoint)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. Calls `process.stdout.write( `${JSON.stringify({ ok: true, id: manifest.id, mounts: manifest.m…`.
-
-<details>
-<summary>Details & Provenance (`pack-plugin.mjs:L30-L32`, status: explained)</summary>
-
-- Source span: `examples/everything-dev/scripts/pack-plugin.mjs:30-32` (offsets `965..1117`, hash `2751ebb69807`)
-
-</details>
+*Source: [pack-plugin.mjs:30–32](../../../../examples/everything-dev/scripts/pack-plugin.mjs#L30-L32)*

@@ -1,28 +1,17 @@
-# Module Specification: `Table.tsx`
+# Table.tsx
 
-- **Source:** `packages/vibestack/src/stories/test/fixtures/src/Table.tsx` (TypeScript, rev `8f99f160535c`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [packages/vibestack/src/stories/test/fixtures/src/Table.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Table.tsx) · TypeScript · rev `8f99f160535c`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `Row` | `id: number` | `Table.tsx:L1` |
+- **`Row`** *(interface)* — `id: number` · [Table.tsx:1](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Table.tsx#L1)
 
-## Behaviors
+## Behavior
 
-### `Table` (exported function)
+### `Table({ rows, sort })`
 
-- **Inputs:** `{ rows, sort }: { rows: Row[]; sort: { by: string } }`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `{ rows, sort }: { rows: Row[]; sort: { by: string } }`.*
 
-**Execution sequence:**
-1. Returns `<table data-sort={sort.by}>{rows.map((row) => <tr key={row.id} />)}</table>`.
+Returns `<table data-sort={sort.by}>{rows.map((row) => <tr key={row.id} />)}</table>`.
 
-<details>
-<summary>Details & Provenance (`Table.tsx:L3-L5`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Table.tsx:3-5` (offsets `37..203`, hash `287f67beae77`)
-
-</details>
+*Source: [Table.tsx:3–5](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Table.tsx#L3-L5)*

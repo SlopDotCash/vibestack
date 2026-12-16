@@ -1,21 +1,13 @@
-# Module Specification: `EmptyState.meta.tsx`
+# EmptyState.meta.tsx
 
-- **Source:** `template/packages/ui/src/components/EmptyState.meta.tsx` (TypeScript, rev `1dce9b62e419`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [template/packages/ui/src/components/EmptyState.meta.tsx](../../../../../../template/packages/ui/src/components/EmptyState.meta.tsx) · TypeScript · rev `1dce9b62e419`*
 
-## Behaviors
+## Behavior
 
-### `meta` (exported value)
+### `meta`
 
-- **Contract (declared/inferred):** Returns `ComponentMeta<EmptyStateProps>`
+*Returns `ComponentMeta<EmptyStateProps>`.*
 
-**Execution sequence:**
-1. Sets `meta` to `{ args: { title: "No orders", children: <Button>New order</Button> }, }`.
+Computes `meta` as `{ args: { title: "No orders", children: <Button>New order</Button> }, }`.
 
-<details>
-<summary>Details & Provenance (`EmptyState.meta.tsx:L5-L7`, status: explained)</summary>
-
-- Raw return type: `ComponentMeta<EmptyStateProps>`
-- Source span: `template/packages/ui/src/components/EmptyState.meta.tsx:5-7` (offsets `153..279`, hash `f7b685d37431`)
-
-</details>
+*Source: [EmptyState.meta.tsx:5–7](../../../../../../template/packages/ui/src/components/EmptyState.meta.tsx#L5-L7)*

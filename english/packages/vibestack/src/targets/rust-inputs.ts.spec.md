@@ -1,151 +1,85 @@
-# Module Specification: `rust-inputs.ts`
+# rust-inputs.ts
 
-- **Source:** `packages/vibestack/src/targets/rust-inputs.ts` (TypeScript, rev `10953ef7dc59`)
-- **Coverage:** 7 explained · 0 partial · 0 opaque (7 declarations)
+*Source: [packages/vibestack/src/targets/rust-inputs.ts](../../../../../packages/vibestack/src/targets/rust-inputs.ts) · TypeScript · rev `10953ef7dc59`*
 
-## Behaviors
+## Behavior
 
-### `RUST_SKIPPED_DIRS` (exported value)
+### `RUST_SKIPPED_DIRS`
 
-- **Contract (declared/inferred):** Returns `Set<string>`
+*Returns `Set<string>`.*
 
-**Execution sequence:**
-1. Sets `RUST_SKIPPED_DIRS` to `new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"])`.
+Computes `RUST_SKIPPED_DIRS` as `new Set(["target", ".git", "node_modules", ".spec-cache", ".turbo"])`.
 
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L8`, status: explained)</summary>
+*Source: [rust-inputs.ts:8](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L8)*
 
-- Raw return type: `Set<string>`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:8-8` (offsets `278..380`, hash `abdc7656a982`)
+### `dynamicBuildScript(code, text)`
 
-</details>
+*Takes `code: string`, `text: string`; returns `boolean`.*
 
-### `dynamicBuildScript` (function)
+Calls `code.replace(/\bfn\s+main\s*\(\s*\)/, "") .replace(/\b(?:print(?:ln)?|concat|include_st…` (as `remaining`), then returns `/\b(?:use|mod|extern|env)\b|::|#|!|\b\w+\s*\(/.test(remaining) || /rerun-if-(?:env-)?chan…`.
 
-- **Inputs:** `code: string`, `text: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [rust-inputs.ts:10–14](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L10-L14)*
 
-**Execution sequence:**
-1. Stores as `remaining`: Calls `code.replace(/\bfn\s+main\s*\(\s*\)/, "") .replace(/\b(?:print(?:ln)?|concat|include_st…`.
-2. Returns `/\b(?:use|mod|extern|env)\b|::|#|!|\b\w+\s*\(/.test(remaining) || /rerun-if-(?:env-)?chan…`.
+### `rustSourceInputs(file)`
 
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L10-L14`, status: explained)</summary>
+*Takes `file: string`; returns `{ includes: ReturnType<typeof rustIncludes>; dynamic: "build" | "environment" | undefined; }`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:10-14` (offsets `382..720`, hash `d2cc0bc39fa6`)
+Returns the result of `cachedFileData(file, "rustInputs", (bytes) => { const text = bytes.toString("utf8"); co…`.
 
-</details>
+*Source: [rust-inputs.ts:16–31](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L16-L31)*
 
-### `rustSourceInputs` (exported function)
+### `table(value)`
 
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `{ includes: ReturnType<typeof rustIncludes>; dynamic: "build" | "environment" | undefined; }`
+*Returns `Record<string, unknown>`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `cachedFileData(file, "rustInputs", (bytes) => { const text = bytes.toString("utf8"); co…`.
+Returns `isRecord(value) ? value : {}`.
 
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L16-L31`, status: explained)</summary>
+*Source: [rust-inputs.ts:33](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L33)*
 
-- Raw return type: `{ includes: ReturnType<typeof rustIncludes>; dynamic: "build" | "environment" | undefined; }`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:16-31` (offsets `722..1621`, hash `5bcad7c8b287`)
+### `cargoInputs(file)`
 
-</details>
+*Takes `file: string`; returns `{ paths: string[]; inherited: boolean; workspace: boolean; customBuild: boolean; library: string; sources: string[]; localPatch: boolean; localSource: boolean; configInclude: bool…`.*
 
-### `table` (function)
+Returns the result of `cachedFileData(file, "cargoInputs", (bytes) => { const manifest = parseToml(bytes.toStr…`.
 
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `Record<string, unknown>`
+*Source: [rust-inputs.ts:35–74](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L35-L74)*
 
-**Execution sequence:**
-1. Returns `isRecord(value) ? value : {}`.
+### `trackedFile(root, file)`
 
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L33`, status: explained)</summary>
+*Takes `root: string`, `file: string`; returns `boolean`.*
 
-- Raw return type: `Record<string, unknown>`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:33-33` (offsets `1623..1711`, hash `3d6a5e5cc610`)
+Calls `path.relative(root, file)` (as `rel`), returns `false` if `path.isAbsolute(rel)` or `rel.split(path.sep).some((part) => part === ".." || RUST_SKIPPED_DIRS.has(part))`, and returns `fs.realpathSync.native(file) === path.join(fs.realpathSync.native(root), rel)`.
 
-</details>
+*Source: [rust-inputs.ts:76–80](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L76-L80)*
 
-### `cargoInputs` (exported function)
+### `untrackedRustInput(ownerDir, file, replay)`
 
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `{ paths: string[]; inherited: boolean; workspace: boolean; customBuild: boolean; library: string; sources: string[]; localPatch: boolean; localSource: boolean; configInclude: bool…`
+*Takes `ownerDir: string`, `file: string`, `replay: boolean`; returns `string | undefined`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `cachedFileData(file, "cargoInputs", (bytes) => { const manifest = parseToml(bytes.toStr…`.
+- Updates `ownerDir = path.resolve(ownerDir)`.
+- Updates `file = path.resolve(file)`.
+- Calls `path.relative(ownerDir, file)` (as `rel`).
+- Computes `manifest` as `path.basename(file) === "Cargo.toml"`.
+- Computes `config` as `/^config(?:\.toml)?$/.test(path.basename(file)) && (path.basename(path.dirname(file…`.
+- **Tries the following:**
+  - **If** `manifest` is missing or false and `config` is missing or false:
+    - Computes `dynamic` as `file.endsWith(".rs") && rustSourceInputs(file).dynamic`.
+    - Returns `dynamic ? `untracked Rust ${dynamic} input in ${rel}` : undefined`.
+  - Calls `cargoInputs(file)` (as `inputs`).
+  - Returns ``custom Cargo build script in ${rel}`` if `inputs.customBuild`.
+  - Returns ``untracked Cargo source or included config in ${rel}`` if `config` and `inputs.localSource` or `inputs.configInclude`.
+  - Returns ``local Cargo override in ${rel}`` if `replay` and `inputs.localPatch` or `config` and `inputs.paths.length`.
+  - Computes `base` as `config ? path.dirname(path.dirname(file)) : path.dirname(file)`.
+  - Returns ``external Cargo dependency in ${rel}`` if `inputs.paths.some((dir) => !trackedFile(ownerDir, path.resolve(base, dir, "Cargo.toml")))`.
+  - Returns ``untracked Cargo source in ${rel}`` if `inputs.sources.some((src) => !src.endsWith(".rs") || !trackedFile(ownerDir, path.resolve(base, src)))`.
+  - **If** `inputs.inherited` and `inputs.workspace` is missing or false:
+    - **For let dir = base; dir !== ownerDir && dir !== p…; :**
+      - Updates `dir = path.dirname(dir)`.
+      - Calls `path.join(dir, "Cargo.toml")` (as `parent`).
+      - If `fs.existsSync(parent)` and `cargoInputs(parent).workspace`, returns the result of `untrackedRustInput(ownerDir, parent)`.
+    - Returns ``untracked Cargo workspace in ${rel}``.
+  **On failure:**
+    - Returns ``cannot resolve Rust inputs in ${rel}``.
+- Returns `undefined`.
 
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L35-L74`, status: explained)</summary>
-
-- Raw return type: `{ paths: string[]; inherited: boolean; workspace: boolean; customBuild: boolean; library: string; sources: string[]; localPatch: boolean; localSource: boolean; configInclude: bool…`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:35-74` (offsets `1713..3941`, hash `4854eeeaa407`)
-
-</details>
-
-### `trackedFile` (function)
-
-- **Inputs:** `root: string`, `file: string`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Stores as `rel`: Calls `path.relative(root, file)`.
-2. **If** `path.isAbsolute(rel) || rel.split(path.sep).some((part) => part === ".." || RUS…`:
-   1. Returns `false`.
-3. Returns `fs.realpathSync.native(file) === path.join(fs.realpathSync.native(root), rel)`.
-
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L76-L80`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:76-80` (offsets `3943..4259`, hash `6231f0983065`)
-
-</details>
-
-### `untrackedRustInput` (exported function)
-
-- **Inputs:** `ownerDir: string`, `file: string`, `replay: boolean`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. Mutates state: ownerDir = path.resolve(ownerDir).
-2. Mutates state: file = path.resolve(file).
-3. Stores as `rel`: Calls `path.relative(ownerDir, file)`.
-4. Sets `manifest` to `path.basename(file) === "Cargo.toml"`.
-5. Sets `config` to `/^config(?:\.toml)?$/.test(path.basename(file)) && (path.basename(path.dirname(file…`.
-6. **Runs protected scope** with failure handling:
-   1. **If** `!manifest && !config`:
-      1. Sets `dynamic` to `file.endsWith(".rs") && rustSourceInputs(file).dynamic`.
-      2. Returns `dynamic ? `untracked Rust ${dynamic} input in ${rel}` : undefined`.
-   2. Stores as `inputs`: Calls `cargoInputs(file)`.
-   3. **If** `inputs.customBuild`:
-      1. Returns ``custom Cargo build script in ${rel}``.
-   4. **If** `config && (inputs.localSource || inputs.configInclude)`:
-      1. Returns ``untracked Cargo source or included config in ${rel}``.
-   5. **If** `replay && (inputs.localPatch || (config && inputs.paths.length))`:
-      1. Returns ``local Cargo override in ${rel}``.
-   6. Sets `base` to `config ? path.dirname(path.dirname(file)) : path.dirname(file)`.
-   7. **If** `inputs.paths.some((dir) => !trackedFile(ownerDir, path.resolve(base, dir, "Carg…`:
-      1. Returns ``external Cargo dependency in ${rel}``.
-   8. **If** `inputs.sources.some((src) => !src.endsWith(".rs") || !trackedFile(ownerDir, pat…`:
-      1. Returns ``untracked Cargo source in ${rel}``.
-   9. **If** `inputs.inherited && !inputs.workspace`:
-      1. **Loops (for)** over `let dir = base; dir !== ownerDir && dir !== p…; `:
-         1. Mutates state: dir = path.dirname(dir).
-         2. Stores as `parent`: Calls `path.join(dir, "Cargo.toml")`.
-         3. **If** `fs.existsSync(parent) && cargoInputs(parent).workspace`:
-            1. Returns result of: Calls `untrackedRustInput(ownerDir, parent)`.
-      2. Returns ``untracked Cargo workspace in ${rel}``.
-   **On failure** (`any exception`):
-      1. Returns ``cannot resolve Rust inputs in ${rel}``.
-7. Returns `undefined`.
-
-<details>
-<summary>Details & Provenance (`rust-inputs.ts:L82-L113`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/targets/rust-inputs.ts:82-113` (offsets `4261..6163`, hash `230db830660c`)
-
-</details>
+*Source: [rust-inputs.ts:82–113](../../../../../packages/vibestack/src/targets/rust-inputs.ts#L82-L113)*

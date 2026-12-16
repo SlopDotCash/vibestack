@@ -1,159 +1,95 @@
-# Module Specification: `status.ts`
+# status.ts
 
-- **Source:** `template/packages/cli/src/commands/status.ts` (TypeScript, rev `d43fa6e57dce`)
-- **Coverage:** 8 explained · 0 partial · 0 opaque (8 declarations)
+*Source: [template/packages/cli/src/commands/status.ts](../../../../../../template/packages/cli/src/commands/status.ts) · TypeScript · rev `d43fa6e57dce`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| interface | `PackageSummary` | readonly `name: string`, readonly `path: string`, readonly `scripts: readonly string[]`, readonly `hasGen: boolean` | `status.ts:L6-L11` |
-| interface | `WorkspaceStatus` | readonly `project: string`, readonly `rootGen: boolean`, readonly `specs: readonly string[]`, readonly `packages: readonly PackageSummary[]` | `status.ts:L13-L18` |
+- **`PackageSummary`** *(interface)* — readonly `name: string`, readonly `path: string`, readonly `scripts: readonly string[]`, readonly `hasGen: boolean` · [status.ts:6–11](../../../../../../template/packages/cli/src/commands/status.ts#L6-L11)
+- **`WorkspaceStatus`** *(interface)* — readonly `project: string`, readonly `rootGen: boolean`, readonly `specs: readonly string[]`, readonly `packages: readonly PackageSummary[]` · [status.ts:13–18](../../../../../../template/packages/cli/src/commands/status.ts#L13-L18)
 
-## Behaviors
+## Behavior
 
-### `readScriptNames` (function)
+### `readScriptNames(manifest)`
 
-- **Inputs:** `manifest: Record<string, unknown>`
-- **Contract (declared/inferred):** Returns `readonly string[]`
+*Takes `manifest: Record<string, unknown>`; returns `readonly string[]`.*
 
-**Execution sequence:**
-1. Sets `scripts` to `manifest.scripts`.
-2. **If** `typeof scripts !== "object" || scripts === null || Array.isArray(scripts)`:
-   1. Returns `[]`.
-3. Returns result of: Calls `Object.keys(scripts).sort()`.
+Computes `scripts` as `manifest.scripts`, returns `[]` if `scripts` is not an object or `scripts` is null or `Array.isArray(scripts)`, and returns the result of `Object.keys(scripts).sort()`.
 
-<details>
-<summary>Details & Provenance (`status.ts:L20-L24`, status: explained)</summary>
+*Source: [status.ts:20–24](../../../../../../template/packages/cli/src/commands/status.ts#L20-L24)*
 
-- Raw return type: `readonly string[]`
-- Source span: `template/packages/cli/src/commands/status.ts:20-24` (offsets `473..721`, hash `2531895f9ab9`)
+### `listSpecs(rootDir)`
 
-</details>
+*Takes `rootDir: string`; returns `readonly string[]`.*
 
-### `listSpecs` (function)
+Calls `path.join(rootDir, "spec")` (as `specDir`), returns `[]` if `!fs.existsSync(specDir)`, and returns the result of `fs .globSync("**/*.md", { cwd: specDir }) .map((rel) => `spec/${rel.split(path.sep).joi…`.
 
-- **Inputs:** `rootDir: string`
-- **Contract (declared/inferred):** Returns `readonly string[]`
+*Source: [status.ts:26–33](../../../../../../template/packages/cli/src/commands/status.ts#L26-L33)*
 
-**Execution sequence:**
-1. Stores as `specDir`: Calls `path.join(rootDir, "spec")`.
-2. **If** `!fs.existsSync(specDir)`:
-   1. Returns `[]`.
-3. Returns result of: Calls `fs .globSync("**/*.md", { cwd: specDir }) .map((rel) => `spec/${rel.split(path.sep).joi…`.
+### `readWorkspacePatterns(rootDir)`
 
-<details>
-<summary>Details & Provenance (`status.ts:L26-L33`, status: explained)</summary>
+*Takes `rootDir: string`; returns `readonly string[]`.*
 
-- Raw return type: `readonly string[]`
-- Source span: `template/packages/cli/src/commands/status.ts:26-33` (offsets `723..996`, hash `f7db563ecade`)
+- Calls `path.join(rootDir, "pnpm-workspace.yaml")` (as `workspaceFile`).
+- Returns `["apps/*", "packages/*"]` if `!fs.existsSync(workspaceFile)`.
+- Calls `fs.readFileSync(workspaceFile, "utf8")` (as `content`).
+- Computes `patterns` as `[]`.
+- Computes `inPackages` as `false`.
+- **For const rawLine of content.split(/\r?\n/):**
+  - Calls `rawLine.replace(/#.*$/, "")` (as `stripped`).
+  - **If** `inPackages` is missing or false:
+    - If `/^packages\s*:\s*$/.test(stripped)`, updates `inPackages = true`.
+    - Reads `continue;`.
+  - If `/^\S/.test(stripped)`, reads `break;`.
+  - Calls `/^\s*-\s+(.+?)\s*$/.exec(stripped)` (as `item`).
+  - If `item` is missing or false, reads `continue;`.
+  - Calls `item[1].replace(/^["']|["']$/g, "")` (as `value`).
+  - If `value` is non-empty, calls `patterns.push(value)`.
+- Returns `patterns.length > 0 ? patterns : ["apps/*", "packages/*"]`.
 
-</details>
+*Source: [status.ts:35–54](../../../../../../template/packages/cli/src/commands/status.ts#L35-L54)*
 
-### `readWorkspacePatterns` (function)
+### `listWorkspacePackages(rootDir)`
 
-- **Inputs:** `rootDir: string`
-- **Contract (declared/inferred):** Returns `readonly string[]`
+*Takes `rootDir: string`; returns `readonly PackageSummary[]`.*
 
-**Execution sequence:**
-1. Stores as `workspaceFile`: Calls `path.join(rootDir, "pnpm-workspace.yaml")`.
-2. **If** `!fs.existsSync(workspaceFile)`:
-   1. Returns `["apps/*", "packages/*"]`.
-3. Stores as `content`: Calls `fs.readFileSync(workspaceFile, "utf8")`.
-4. Sets `patterns` to `[]`.
-5. Sets `inPackages` to `false`.
-6. **Loops (for-of)** over `const rawLine of content.split(/\r?\n/)`:
-   1. Stores as `stripped`: Calls `rawLine.replace(/#.*$/, "")`.
-   2. **If** `!inPackages`:
-      1. **If** `/^packages\s*:\s*$/.test(stripped)`:
-         1. Mutates state: inPackages = true.
-      2. **[Opaque expression]** `continue;` (`status.ts:L45`).
-   3. **If** `/^\S/.test(stripped)`:
-      1. **[Opaque expression]** `break;` (`status.ts:L47`).
-   4. Stores as `item`: Calls `/^\s*-\s+(.+?)\s*$/.exec(stripped)`.
-   5. **If** `!item`:
-      1. **[Opaque expression]** `continue;` (`status.ts:L49`).
-   6. Stores as `value`: Calls `item[1].replace(/^["']|["']$/g, "")`.
-   7. **If** `value.length > 0`:
-      1. Calls `patterns.push(value)`.
-7. Returns `patterns.length > 0 ? patterns : ["apps/*", "packages/*"]`.
+- Calls `readWorkspacePatterns(rootDir)` (as `patterns`).
+- Calls `patterns.filter((pattern) => !pattern.startsWith("!"))` (as `includes`).
+- Calls `patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => pattern.slice(1))` (as `excludes`).
+- Computes `matched` as `new Set<string>()`.
+- **For const pattern of includes:**
+  - **For const rel of fs.globSync(pattern, { cwd: rootDir, exclude: exc…:**
+    - Calls `rel.split(path.sep).join("/").replace(/\/+$/, "")` (as `normalized`).
+    - If `normalized` is non-empty and `normalized` is not ".", calls `matched.add(normalized)`.
+- Computes `results` as `[]`.
+- **For const relPath of [...matched].sort((a, b) => a.localeCompare(b)):**
+  - Calls `path.join(rootDir, relPath)` (as `pkgDir`).
+  - If `!fs.statSync(pkgDir, { throwIfNoEntry: false })?.isDirectory()`, reads `continue;`.
+  - Calls `readJsonRecord(path.join(pkgDir, "package.json"))` (as `manifest`).
+  - If `manifest` is missing or false, reads `continue;`.
+  - Computes `name` as `typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : rel…`.
+  - Calls `results.push({ name, path: relPath, scripts: readScriptNames(manifest), hasGen: fs.exis…`.
+- Returns `results`.
 
-<details>
-<summary>Details & Provenance (`status.ts:L35-L54`, status: explained)</summary>
+*Source: [status.ts:56–82](../../../../../../template/packages/cli/src/commands/status.ts#L56-L82)*
 
-- Raw return type: `readonly string[]`
-- Source span: `template/packages/cli/src/commands/status.ts:35-54` (offsets `998..1822`, hash `55a53318754a`)
+### `formatStatus(status)`
 
-</details>
+*Takes `status: WorkspaceStatus`; returns `readonly string[]`.*
 
-### `listWorkspacePackages` (function)
+- Computes `nameWidth` as `Math.max(7, ...status.packages.map((pkg) => pkg.name.length)) + 2`.
+- Computes `pathWidth` as `Math.max(4, ...status.packages.map((pkg) => pkg.path.length)) + 2`.
+- Computes `lines` as `[ `${status.project} specs:${String(status.specs.length)} packages:${String(status.…`.
+- **For const pkg of status.packages:**
+  - Computes `scripts` as `pkg.scripts.length > 0 ? pkg.scripts.join(", ") : "-"`.
+  - Calls `lines.push(` ${pkg.name.padEnd(nameWidth)}${pkg.path.padEnd(pathWidth)}[${scripts}]`)`.
+- Returns `lines`.
 
-- **Inputs:** `rootDir: string`
-- **Contract (declared/inferred):** Returns `readonly PackageSummary[]`
+*Source: [status.ts:84–95](../../../../../../template/packages/cli/src/commands/status.ts#L84-L95)*
 
-**Execution sequence:**
-1. Stores as `patterns`: Calls `readWorkspacePatterns(rootDir)`.
-2. Stores as `includes`: Calls `patterns.filter((pattern) => !pattern.startsWith("!"))`.
-3. Stores as `excludes`: Calls `patterns.filter((pattern) => pattern.startsWith("!")).map((pattern) => pattern.slice(1))`.
-4. Sets `matched` to `new Set<string>()`.
-5. **Loops (for-of)** over `const pattern of includes`:
-   1. **Loops (for-of)** over `const rel of fs.globSync(pattern, { cwd: rootDir, exclude: exc…`:
-      1. Stores as `normalized`: Calls `rel.split(path.sep).join("/").replace(/\/+$/, "")`.
-      2. **If** `normalized.length > 0 && normalized !== "."`:
-         1. Calls `matched.add(normalized)`.
-6. Sets `results` to `[]`.
-7. **Loops (for-of)** over `const relPath of [...matched].sort((a, b) => a.localeCompare(b))`:
-   1. Stores as `pkgDir`: Calls `path.join(rootDir, relPath)`.
-   2. **If** `!fs.statSync(pkgDir, { throwIfNoEntry: false })?.isDirectory()`:
-      1. **[Opaque expression]** `continue;` (`status.ts:L70`).
-   3. Stores as `manifest`: Calls `readJsonRecord(path.join(pkgDir, "package.json"))`.
-   4. **If** `!manifest`:
-      1. **[Opaque expression]** `continue;` (`status.ts:L72`).
-   5. Sets `name` to `typeof manifest.name === "string" && manifest.name.length > 0 ? manifest.name : rel…`.
-   6. Calls `results.push({ name, path: relPath, scripts: readScriptNames(manifest), hasGen: fs.exis…`.
-8. Returns `results`.
+### `statusCommand`
 
-<details>
-<summary>Details & Provenance (`status.ts:L56-L82`, status: explained)</summary>
+*Returns `RegisteredCommand`.*
 
-- Raw return type: `readonly PackageSummary[]`
-- Source span: `template/packages/cli/src/commands/status.ts:56-82` (offsets `1824..3090`, hash `238e6cc1a0d7`)
+Calls `defineCommand({ name: "status", summary: "Inspect workspace packages, specs, and genera…` (as `statusCommand`).
 
-</details>
-
-### `formatStatus` (function)
-
-- **Inputs:** `status: WorkspaceStatus`
-- **Contract (declared/inferred):** Returns `readonly string[]`
-
-**Execution sequence:**
-1. Sets `nameWidth` to `Math.max(7, ...status.packages.map((pkg) => pkg.name.length)) + 2`.
-2. Sets `pathWidth` to `Math.max(4, ...status.packages.map((pkg) => pkg.path.length)) + 2`.
-3. Sets `lines` to `[ `${status.project} specs:${String(status.specs.length)} packages:${String(status.…`.
-4. **Loops (for-of)** over `const pkg of status.packages`:
-   1. Sets `scripts` to `pkg.scripts.length > 0 ? pkg.scripts.join(", ") : "-"`.
-   2. Calls `lines.push(` ${pkg.name.padEnd(nameWidth)}${pkg.path.padEnd(pathWidth)}[${scripts}]`)`.
-5. Returns `lines`.
-
-<details>
-<summary>Details & Provenance (`status.ts:L84-L95`, status: explained)</summary>
-
-- Raw return type: `readonly string[]`
-- Source span: `template/packages/cli/src/commands/status.ts:84-95` (offsets `3092..3737`, hash `06ca3a55fcdb`)
-
-</details>
-
-### `statusCommand` (exported value)
-
-- **Contract (declared/inferred):** Returns `RegisteredCommand`
-
-**Execution sequence:**
-1. Stores as `statusCommand`: Calls `defineCommand({ name: "status", summary: "Inspect workspace packages, specs, and genera…`.
-
-<details>
-<summary>Details & Provenance (`status.ts:L97-L132`, status: explained)</summary>
-
-- Raw return type: `RegisteredCommand`
-- Source span: `template/packages/cli/src/commands/status.ts:97-132` (offsets `3739..5031`, hash `c43612f4454d`)
-
-</details>
+*Source: [status.ts:97–132](../../../../../../template/packages/cli/src/commands/status.ts#L97-L132)*

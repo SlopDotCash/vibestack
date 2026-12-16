@@ -1,10 +1,7 @@
-# Module Specification: `point.vibe`
+# point.vibe
 
-- **Source:** `packages/vibestack/src/testing/test/fixture/good/src/point.vibe` (VibeLang (`.vibe` pre-lowering), rev `511cc2714b87`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [packages/vibestack/src/testing/test/fixture/good/src/point.vibe](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/point.vibe) · VibeLang · rev `511cc2714b87`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export schema | `Point` | Schema.Struct({ x: Schema.Int, y: Schema.Int }) | `point.vibe:L4` |
+- **`Point`** *(schema)* — Schema.Struct({ x: Schema.Int, y: Schema.Int }) · [point.vibe:4](../../../../../../../../../packages/vibestack/src/testing/test/fixture/good/src/point.vibe#L4)

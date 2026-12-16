@@ -1,4 +1,3 @@
-# Module Specification: `index.ts`
+# index.ts
 
-- **Source:** `template/packages/ui/src/index.ts` (TypeScript, rev `41f27907299a`)
-- **Coverage:** 13 explained · 0 partial · 0 opaque (13 declarations)
+*Source: [template/packages/ui/src/index.ts](../../../../../template/packages/ui/src/index.ts) · TypeScript · rev `41f27907299a`*

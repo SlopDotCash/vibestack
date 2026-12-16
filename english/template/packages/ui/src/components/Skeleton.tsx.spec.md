@@ -1,29 +1,19 @@
-# Module Specification: `Skeleton.tsx`
+# Skeleton.tsx
 
-- **Source:** `template/packages/ui/src/components/Skeleton.tsx` (TypeScript, rev `fb402949e6b7`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [template/packages/ui/src/components/Skeleton.tsx](../../../../../../template/packages/ui/src/components/Skeleton.tsx) · TypeScript · rev `fb402949e6b7`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `SkeletonProps` | Omit<ComponentProps<"div">, "children"> | `Skeleton.tsx:L4` |
+- **`SkeletonProps`** *(type)* — Omit<ComponentProps<"div">, "children"> · [Skeleton.tsx:4](../../../../../../template/packages/ui/src/components/Skeleton.tsx#L4)
 
-## Behaviors
+## Behavior
 
-### `Skeleton` (exported function)
+### `Skeleton({ className, ...props })`
 
-- **Author intent (jsdoc):** A placeholder in the shape of content still loading; size it with `className`.
-- **Inputs:** `{ className, ...props }: SkeletonProps`
-- **Contract (declared/inferred):** Returns `any`
+A placeholder in the shape of content still loading; size it with `className`.
 
-**Execution sequence:**
-1. Returns `<div aria-hidden className={cn("h-4 w-full animate-pulse rounded-md bg-muted motion-reduc…`.
+*Takes `{ className, ...props }: SkeletonProps`.*
 
-<details>
-<summary>Details & Provenance (`Skeleton.tsx:L7-L9`, status: explained)</summary>
+Returns `<div aria-hidden className={cn("h-4 w-full animate-pulse rounded-md bg-muted motion-reduc…`.
 
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Skeleton.tsx:7-9` (offsets `237..447`, hash `12ed6570e90d`)
-
-</details>
+*Source: [Skeleton.tsx:7–9](../../../../../../template/packages/ui/src/components/Skeleton.tsx#L7-L9)*

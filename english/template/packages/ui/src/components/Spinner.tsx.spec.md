@@ -1,45 +1,25 @@
-# Module Specification: `Spinner.tsx`
+# Spinner.tsx
 
-- **Source:** `template/packages/ui/src/components/Spinner.tsx` (TypeScript, rev `4a0460bffe03`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [template/packages/ui/src/components/Spinner.tsx](../../../../../../template/packages/ui/src/components/Spinner.tsx) · TypeScript · rev `4a0460bffe03`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `SpinnerProps` | Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive t… | `Spinner.tsx:L10-L14` |
+- **`SpinnerProps`** *(type)* — Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive t… · [Spinner.tsx:10–14](../../../../../../template/packages/ui/src/components/Spinner.tsx#L10-L14)
 
-## Behaviors
+## Behavior
 
-### `spinnerVariants` (value)
+### `spinnerVariants`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `cva("animate-spin motion-reduce:animate-none", { variants: { size: { sm: "size-4", md: …` (as `spinnerVariants`).
 
-**Execution sequence:**
-1. Stores as `spinnerVariants`: Calls `cva("animate-spin motion-reduce:animate-none", { variants: { size: { sm: "size-4", md: …`.
+*Source: [Spinner.tsx:5–8](../../../../../../template/packages/ui/src/components/Spinner.tsx#L5-L8)*
 
-<details>
-<summary>Details & Provenance (`Spinner.tsx:L5-L8`, status: explained)</summary>
+### `Spinner({ size, label = "Loading", clas…)`
 
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Spinner.tsx:5-8` (offsets `148..327`, hash `273bd8ee40c8`)
+A turning ring for work whose length is unknown.
 
-</details>
+*Takes `{ size, label = "Loading", clas…: SpinnerProps`.*
 
-### `Spinner` (exported function)
+Computes `hidden` as `props["aria-hidden"] === true || props["aria-hidden"] === "true"`, then returns `<svg role={hidden ? undefined : "status"} aria-label={hidden ? undefined : label} viewBox…`.
 
-- **Author intent (jsdoc):** A turning ring for work whose length is unknown.
-- **Inputs:** `{ size, label = "Loading", clas…: SpinnerProps`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Sets `hidden` to `props["aria-hidden"] === true || props["aria-hidden"] === "true"`.
-2. Returns `<svg role={hidden ? undefined : "status"} aria-label={hidden ? undefined : label} viewBox…`.
-
-<details>
-<summary>Details & Provenance (`Spinner.tsx:L17-L35`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Spinner.tsx:17-35` (offsets `577..1182`, hash `40479c183f8d`)
-
-</details>
+*Source: [Spinner.tsx:17–35](../../../../../../template/packages/ui/src/components/Spinner.tsx#L17-L35)*

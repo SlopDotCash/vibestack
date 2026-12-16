@@ -1,27 +1,19 @@
-# Module Specification: `files.ts`
+# files.ts
 
-- **Source:** `packages/vibestack/src/remote/test/files.ts` (TypeScript, rev `6f4f7cfd548b`)
-- **Coverage:** 1 explained · 0 partial · 0 opaque (1 declarations)
+*Source: [packages/vibestack/src/remote/test/files.ts](../../../../../../packages/vibestack/src/remote/test/files.ts) · TypeScript · rev `6f4f7cfd548b`*
 
-## Behaviors
+## Behavior
 
-### `writeFiles` (exported function)
+### `writeFiles(dir, files)`
 
-- **Author intent (jsdoc):** Writes `files` (relative path -> contents) under `dir`, creating directories; returns `dir`.
-- **Inputs:** `dir: string`, `files: Record<string, string>`
-- **Contract (declared/inferred):** Returns `string`
+Writes `files` (relative path -> contents) under `dir`, creating directories; returns `dir`.
 
-**Execution sequence:**
-1. Calls `fs.mkdirSync(dir, { recursive: true })`.
-2. **Loops (for-of)** over `const [file, body] of Object.entries(files)`:
-   1. Calls `fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })`.
-   2. Calls `fs.writeFileSync(path.join(dir, file), body)`.
-3. Returns `dir`.
+*Takes `dir: string`, `files: Record<string, string>`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`files.ts:L5-L12`, status: explained)</summary>
+- Calls `fs.mkdirSync(dir, { recursive: true })`.
+- **For const [file, body] of Object.entries(files):**
+  - Calls `fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })`.
+  - Calls `fs.writeFileSync(path.join(dir, file), body)`.
+- Returns `dir`.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/remote/test/files.ts:5-12` (offsets `157..478`, hash `054de7181c85`)
-
-</details>
+*Source: [files.ts:5–12](../../../../../../packages/vibestack/src/remote/test/files.ts#L5-L12)*

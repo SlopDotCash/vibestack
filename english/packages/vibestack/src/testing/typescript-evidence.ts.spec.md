@@ -1,131 +1,95 @@
-# Module Specification: `typescript-evidence.ts`
+# typescript-evidence.ts
 
-- **Source:** `packages/vibestack/src/testing/typescript-evidence.ts` (TypeScript, rev `3f84aa963dab`)
-- **Coverage:** 4 explained · 1 partial · 0 opaque (5 declarations)
+*Source: [packages/vibestack/src/testing/typescript-evidence.ts](../../../../../packages/vibestack/src/testing/typescript-evidence.ts) · TypeScript · rev `3f84aa963dab`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| type | `Tokens` | NonNullable<ReturnType<typeof tokenize>> | `typescript-evidence.ts:L24` |
-| export type | `ScriptRegistration` | { tokens: Tokens; blocks: ReturnType<typeof scriptTests>["blocks"] } | `typescript-evidence.ts:L228` |
+- **`Tokens`** *(type)* — NonNullable<ReturnType<typeof tokenize>> · [typescript-evidence.ts:24](../../../../../packages/vibestack/src/testing/typescript-evidence.ts#L24)
+- **`ScriptRegistration`** *(type)* — { tokens: Tokens; blocks: ReturnType<typeof scriptTests>["blocks"] } · [typescript-evidence.ts:228](../../../../../packages/vibestack/src/testing/typescript-evidence.ts#L228)
 
-## Behaviors
+## Behavior
 
-### `SUBDIR_VITEST_CONFIG_NAMES` (exported value)
+### `SUBDIR_VITEST_CONFIG_NAMES`
 
-- **Contract (declared/inferred):** Returns `string[]`
+*Returns `string[]`.*
 
-**Execution sequence:**
-1. Sets `SUBDIR_VITEST_CONFIG_NAMES` to `[ "vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js",…`.
+Computes `SUBDIR_VITEST_CONFIG_NAMES` as `[ "vitest.config.ts", "vitest.config.mts", "vitest.config.cts", "vitest.config.js",…`.
 
-<details>
-<summary>Details & Provenance (`typescript-evidence.ts:L3-L10`, status: explained)</summary>
+*Source: [typescript-evidence.ts:3–10](../../../../../packages/vibestack/src/testing/typescript-evidence.ts#L3-L10)*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/testing/typescript-evidence.ts:3-10` (offsets `45..227`, hash `7179d4e238dd`)
+### `VITEST_CONFIG_NAMES`
 
-</details>
+*Returns `string[]`.*
 
-### `VITEST_CONFIG_NAMES` (exported value)
+Computes `VITEST_CONFIG_NAMES` as `[ ...SUBDIR_VITEST_CONFIG_NAMES, "vitest.workspace.ts", "vitest.workspace.js", "vit…`.
 
-- **Contract (declared/inferred):** Returns `string[]`
+*Source: [typescript-evidence.ts:12–22](../../../../../packages/vibestack/src/testing/typescript-evidence.ts#L12-L22)*
 
-**Execution sequence:**
-1. Sets `VITEST_CONFIG_NAMES` to `[ ...SUBDIR_VITEST_CONFIG_NAMES, "vitest.workspace.ts", "vitest.workspace.js", "vit…`.
+### `scriptTests(tokens)`
 
-<details>
-<summary>Details & Provenance (`typescript-evidence.ts:L12-L22`, status: explained)</summary>
+*Takes `tokens: Tokens`; returns `{ blocks: Block[]; close: (i: number) => number; statements: { from: number; to: number; }[]; }`.*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/testing/typescript-evidence.ts:12-22` (offsets `229..475`, hash `fa4c0960c37d`)
+- Computes `word` as `(i: number) => /^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "")`.
+- Calls `new Int32Array(tokens.length).fill(-1)` (as `closing`).
+- Computes `openAt` as `[]`.
+- Computes `mentions` as `new Map<string, number>()`.
+- **For let i = 0; i < tokens.length; i++:**
+  - **For openAt.length && tokens[openAt.at(-1)!].depth >= tokens[i].…:**
+    - Updates `closing[openAt.pop()!] = i`.
+  - Calls `openAt.push(i)`.
+  - If `word(i)`, saves `tokens[i].text` in `mentions`.
+- Computes `close` as `(i: number) => closing[i]`.
+- Calls `tokens.flatMap((t, i) => t.depth === 0 && (i === 0 || (t.fresh || tokens[i - 1].text ==…` (as `starts`).
+- Calls `starts.map((from, n) => ({ from, to: (starts[n + 1] ?? tokens.length) - 1 }))` (as `statements`).
+- Computes `runners` as `new Set(["it", "test"])`.
+- Computes `suites` as `new Set(["describe", "suite", "layer"])`.
+- Computes `runnerNamespaces` as `new Set<string>()`.
+- Computes `layers` as `new Set(["layer"])`.
+- **For const { from: i, to } of statements:**
+  - If `tokens[i].text` is not "import" or `tokens[i + 1]?.text` is "type", reads `continue;`.
+  - Computes `fromAt` as `i + 1`.
+  - **For fromAt < to && (tokens[fromAt].depth !== 0 || tokens[fromAt…:**
+    - Increments `fromAt`.
+  - If `fromAt` is at least `to` or `!/^["'](?:vitest|@effect\/vitest|node:test)["']$/.test(tokens[fromAt + 1].text)`, reads `continue;`.
+  - **If** `tokens[i + 1]?.text` is "*" and `tokens[i + 2]?.text` is "as" and `tokens[i + 3]`:
+    - Calls `runnerNamespaces.add(tokens[i + 3].text)`.
+  - **Otherwise:**
+    - If `word(i + 1)`, calls `runners.add(tokens[i + 1].text)`.
+  - **For let j = i + 1; j < fromAt; j++:**
+    - **If** `["it", "test", "describe", "suite", "layer"].includes(tokens[j].text)` and `!["type", "as"].includes(tokens[j - 1]?.text)`:
+      - Computes `local` as `tokens[j + 1]?.text === "as" ? tokens[j + 2]?.text : tokens[j].text`.
+      - If `local`, calls `(suites.has(tokens[j].text) ? suites : runners).add(local)`.
+      - If `local` and `tokens[j].text` is "layer", calls `layers.add(local)`.
+- Reads `type Block = { from: number; to: number; open: number; suite: boolean; skipped: boolean…`.
+- Computes `blocks` as `[]`.
+- Computes `member` as `(j: number): [string, number] | undefined => { if (tokens[j]?.text === "." && word(…`.
+- Computes `argumentEnd` as `(from: number, end: number) => { for (let i = from; i < end; i++) if (tokens[i].dep…`.
+- Computes `unwrap` as `(from: number, end: number): [number, number] => { while (from < end) { if (tokens[…`.
+- Computes `condition` as `(from: number, end: number): boolean | undefined => { let negate = false; for (;;) …`.
+- Computes `noOperation` as `(from: number, end: number) => { while (from < end && tokens[from].text === ";") fr…`.
+- Computes `bodyOf` as `(start: number, end: number) => { for (let k = start; k < end; k++) { if (tokens[k]…`.
+- Computes `emptyHelpers` as `new Set<string>()`.
+- Computes `inactive` as `new Map<number, number>()`.
+- **For const { from, to } of statements:**
+  - Computes `i` as `from`.
+  - **For i < to && ["export", "default", "async", "effect"].includes…:**
+    - Increments `i`.
+  - Computes `variable` as `tokens[i].text === "const" && tokens[i + 2]?.text === "="`.
+  - If `!word(i + 1)` or `variable` is missing or false and `tokens[i].text` is not "function", reads `continue;`.
+  - Computes `name` as `tokens[i + 1].text`.
+  - Computes `start` as `variable ? i + 3 : i`.
+  - **If** `variable`:
+    - Computes `receiver` as `tokens[start]?.text`.
+    - Computes `access` as `runnerNamespaces.has(receiver) ? member(start + 1) : undefined`.
+    - If `runners` already contains `access?.[0] ?? receiver` and `member(access?.[1] ?? start + 1)?.[0]` is "extend", calls `runners.add(name)`.
+  - Calls `bodyOf(start, to + 1)` (as `body`).
+  - If `body` is missing or false, reads `continue;`.
+  - If `mentions.get(name)` is `1`, saves `body[0]` in `inactive`.
+  - If `noOperation(...body)`, calls `emptyHelpers.add(name)`.
+- Computes `callback` as `(open: number, end: number) => { let start = argumentEnd(open + 1, end) + 1; let sk…`.
+- Computes `layerRunners` as `new Map<string, number>()`.
+- Computes `inactiveUntil` as `-1`.
+- Calls `tokens.forEach((t, i) => { let j = i + 1; if (inactive.has(i)) inactiveUntil = Math.max…`.
+- Returns `{ blocks, close, statements }`.
 
-</details>
-
-### `scriptTests` (exported function)
-
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `{ blocks: Block[]; close: (i: number) => number; statements: { from: number; to: number; }[]; }`
-
-**Execution sequence:**
-1. Sets `word` to `(i: number) => /^[A-Za-z_$][\w$]*$/.test(tokens[i]?.text ?? "")`.
-2. Stores as `closing`: Calls `new Int32Array(tokens.length).fill(-1)`.
-3. Sets `openAt` to `[]`.
-4. Sets `mentions` to `new Map<string, number>()`.
-5. **Loops (for)** over `let i = 0; i < tokens.length; i++`:
-   1. **Loops (while)** over `openAt.length && tokens[openAt.at(-1)!].depth >= tokens[i].…`:
-      1. Mutates state: closing[openAt.pop()!] = i.
-   2. Calls `openAt.push(i)`.
-   3. **If** `word(i)`:
-      1. Mutates state: Stores `tokens[i].text` → `(mentions.get(tokens[i].text) ?? 0) + 1` in `mentions`.
-6. Sets `close` to `(i: number) => closing[i]`.
-7. Stores as `starts`: Calls `tokens.flatMap((t, i) => t.depth === 0 && (i === 0 || (t.fresh || tokens[i - 1].text ==…`.
-8. Stores as `statements`: Calls `starts.map((from, n) => ({ from, to: (starts[n + 1] ?? tokens.length) - 1 }))`.
-9. Sets `runners` to `new Set(["it", "test"])`.
-10. Sets `suites` to `new Set(["describe", "suite", "layer"])`.
-11. Sets `runnerNamespaces` to `new Set<string>()`.
-12. Sets `layers` to `new Set(["layer"])`.
-13. **Loops (for-of)** over `const { from: i, to } of statements`:
-   1. **If** `tokens[i].text !== "import" || tokens[i + 1]?.text === "type"`:
-      1. **[Opaque expression]** `continue;` (`typescript-evidence.ts:L44`).
-   2. Sets `fromAt` to `i + 1`.
-   3. **Loops (while)** over `fromAt < to && (tokens[fromAt].depth !== 0 || tokens[fromAt…`:
-      1. Mutates state: Increments `fromAt`.
-   4. **If** `fromAt >= to || !/^["'](?:vitest|@effect\/vitest|node:test)["']$/.test(tokens[f…`:
-      1. **[Opaque expression]** `continue;` (`typescript-evidence.ts:L47`).
-   5. **If** `tokens[i + 1]?.text === "*" && tokens[i + 2]?.text === "as" && tokens[i + 3]`:
-      1. Calls `runnerNamespaces.add(tokens[i + 3].text)`.
-      **Otherwise:**
-         1. **If** `word(i + 1)`:
-            1. Calls `runners.add(tokens[i + 1].text)`.
-   6. **Loops (for)** over `let j = i + 1; j < fromAt; j++`:
-      1. **If** `["it", "test", "describe", "suite", "layer"].includes(tokens[j].text) && !["typ…`:
-         1. Sets `local` to `tokens[j + 1]?.text === "as" ? tokens[j + 2]?.text : tokens[j].text`.
-         2. **If** `local`:
-            1. Calls `(suites.has(tokens[j].text) ? suites : runners).add(local)`.
-         3. **If** `local && tokens[j].text === "layer"`:
-            1. Calls `layers.add(local)`.
-14. **[Opaque expression]** `type Block = { from: number; to: number; open: number; suite: boolean; skipped: boolean…` (`typescript-evidence.ts:L56`).
-15. Sets `blocks` to `[]`.
-16. Sets `member` to `(j: number): [string, number] | undefined => { if (tokens[j]?.text === "." && word(…`.
-17. Sets `argumentEnd` to `(from: number, end: number) => { for (let i = from; i < end; i++) if (tokens[i].dep…`.
-18. Sets `unwrap` to `(from: number, end: number): [number, number] => { while (from < end) { if (tokens[…`.
-19. Sets `condition` to `(from: number, end: number): boolean | undefined => { let negate = false; for (;;) …`.
-20. Sets `noOperation` to `(from: number, end: number) => { while (from < end && tokens[from].text === ";") fr…`.
-21. Sets `bodyOf` to `(start: number, end: number) => { for (let k = start; k < end; k++) { if (tokens[k]…`.
-22. Sets `emptyHelpers` to `new Set<string>()`.
-23. Sets `inactive` to `new Map<number, number>()`.
-24. **Loops (for-of)** over `const { from, to } of statements`:
-   1. Sets `i` to `from`.
-   2. **Loops (while)** over `i < to && ["export", "default", "async", "effect"].includes…`:
-      1. Mutates state: Increments `i`.
-   3. Sets `variable` to `tokens[i].text === "const" && tokens[i + 2]?.text === "="`.
-   4. **If** `!word(i + 1) || (!variable && tokens[i].text !== "function")`:
-      1. **[Opaque expression]** `continue;` (`typescript-evidence.ts:L119`).
-   5. Sets `name` to `tokens[i + 1].text`.
-   6. Sets `start` to `variable ? i + 3 : i`.
-   7. **If** `variable`:
-      1. Sets `receiver` to `tokens[start]?.text`.
-      2. Sets `access` to `runnerNamespaces.has(receiver) ? member(start + 1) : undefined`.
-      3. **If** `runners.has(access?.[0] ?? receiver) && member(access?.[1] ?? start + 1)?.[0] =…`:
-         1. Calls `runners.add(name)`.
-   8. Stores as `body`: Calls `bodyOf(start, to + 1)`.
-   9. **If** `!body`:
-      1. **[Opaque expression]** `continue;` (`typescript-evidence.ts:L128`).
-   10. **If** `mentions.get(name) === 1`:
-      1. Mutates state: Stores `body[0]` → `body[1]` in `inactive`.
-   11. **If** `noOperation(...body)`:
-      1. Calls `emptyHelpers.add(name)`.
-25. Sets `callback` to `(open: number, end: number) => { let start = argumentEnd(open + 1, end) + 1; let sk…`.
-26. Sets `layerRunners` to `new Map<string, number>()`.
-27. Sets `inactiveUntil` to `-1`.
-28. Calls `tokens.forEach((t, i) => { let j = i + 1; if (inactive.has(i)) inactiveUntil = Math.max…`.
-29. Returns `{ blocks, close, statements }`.
-
-<details>
-<summary>Details & Provenance (`typescript-evidence.ts:L26-L226`, status: partial)</summary>
-
-- Raw return type: `{ blocks: Block[]; close: (i: number) => number; statements: { from: number; to: number; }[]; }`
-- Source span: `packages/vibestack/src/testing/typescript-evidence.ts:26-226` (offsets `534..10509`, hash `7da4b6275808`)
-
-</details>
+*Source: [typescript-evidence.ts:26–226](../../../../../packages/vibestack/src/testing/typescript-evidence.ts#L26-L226)*

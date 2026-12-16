@@ -1,45 +1,26 @@
-# Module Specification: `markdown.ts`
+# markdown.ts
 
-- **Source:** `apps/site/src/docs/markdown.ts` (TypeScript, rev `4fa76b9de594`)
-- **Coverage:** 5 explained · 0 partial · 0 opaque (5 declarations)
+*Source: [apps/site/src/docs/markdown.ts](../../../../../apps/site/src/docs/markdown.ts) · TypeScript · rev `4fa76b9de594`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `Target` | readonly `href: string`, readonly `external: boolean` | `markdown.ts:L5-L8` |
-| export interface | `Resolve` | readonly `link: (href: string) => Target`, readonly `image: (src: string) => { readonly src: string; readonly width?: number; reado…` | `markdown.ts:L10-L13` |
+- **`Target`** *(interface)* — readonly `href: string`, readonly `external: boolean` · [markdown.ts:5–8](../../../../../apps/site/src/docs/markdown.ts#L5-L8)
+- **`Resolve`** *(interface)* — readonly `link: (href: string) => Target`, readonly `image: (src: string) => { readonly src: string; readonly width?: number; reado…` · [markdown.ts:10–13](../../../../../apps/site/src/docs/markdown.ts#L10-L13)
 
-## Behaviors
+## Behavior
 
-### `slugOf` (exported function)
+### `slugOf(text)`
 
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `text: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .trim() .replace(/\s/g, "-")`.
+Returns the result of `text .toLowerCase() .replace(/[^\p{L}\p{N}\s_-]/gu, "") .trim() .replace(/\s/g, "-")`.
 
-<details>
-<summary>Details & Provenance (`markdown.ts:L15-L21`, status: explained)</summary>
+*Source: [markdown.ts:15–21](../../../../../apps/site/src/docs/markdown.ts#L15-L21)*
 
-- Raw return type: `string`
-- Source span: `apps/site/src/docs/markdown.ts:15-21` (offsets `372..531`, hash `a7c43b296115`)
+### `plainText(inlines)`
 
-</details>
+*Takes `inlines: readonly Inline[]`; returns `string`.*
 
-### `plainText` (exported function)
+Returns the result of `inlines .map((inline) => { switch (inline.kind) { case "text": case "code": return inli…`.
 
-- **Inputs:** `inlines: readonly Inline[]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns result of: Calls `inlines .map((inline) => { switch (inline.kind) { case "text": case "code": return inli…`.
-
-<details>
-<summary>Details & Provenance (`markdown.ts:L23-L42`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `apps/site/src/docs/markdown.ts:23-42` (offsets `533..992`, hash `fc98d2b1e4d6`)
-
-</details>
+*Source: [markdown.ts:23–42](../../../../../apps/site/src/docs/markdown.ts#L23-L42)*

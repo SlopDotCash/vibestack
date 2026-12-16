@@ -1,28 +1,17 @@
-# Module Specification: `TodoRow.tsx`
+# TodoRow.tsx
 
-- **Source:** `examples/fullstack/src/web/components/TodoRow.tsx` (TypeScript, rev `bc4707875c30`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [examples/fullstack/src/web/components/TodoRow.tsx](../../../../../../examples/fullstack/src/web/components/TodoRow.tsx) · TypeScript · rev `bc4707875c30`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `TodoRowProps` | `client?: Client`, `todos?: Todo[]`, `todo: Todo`, `isPending?: boolean`, `canTick?: boolean`, `canRename?: boolean`, `canRemove?: boolean`, `onEdit: (edit: Op) => void` | `TodoRow.tsx:L10-L19` |
+- **`TodoRowProps`** *(interface)* — `client?: Client`, `todos?: Todo[]`, `todo: Todo`, `isPending?: boolean`, `canTick?: boolean`, `canRename?: boolean`, `canRemove?: boolean`, `onEdit: (edit: Op) => void` · [TodoRow.tsx:10–19](../../../../../../examples/fullstack/src/web/components/TodoRow.tsx#L10-L19)
 
-## Behaviors
+## Behavior
 
-### `TodoRow` (exported value)
+### `TodoRow`
 
-- **Author intent (jsdoc):** One to-do: tick it, rename it in place by its title, or remove it. Faint while the server has not answered an edit of it.
-- **Contract (declared/inferred):** Returns `any`
+One to-do: tick it, rename it in place by its title, or remove it. Faint while the server has not answered an edit of it.
 
-**Execution sequence:**
-1. Stores as `TodoRow`: Calls `memo(function TodoRow({ client, todos: providedTodos, isPending, canTick: providedCanTi…`.
+Calls `memo(function TodoRow({ client, todos: providedTodos, isPending, canTick: providedCanTi…` (as `TodoRow`).
 
-<details>
-<summary>Details & Provenance (`TodoRow.tsx:L25-L101`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/fullstack/src/web/components/TodoRow.tsx:25-101` (offsets `828..4273`, hash `27cbcd6b9c46`)
-
-</details>
+*Source: [TodoRow.tsx:25–101](../../../../../../examples/fullstack/src/web/components/TodoRow.tsx#L25-L101)*

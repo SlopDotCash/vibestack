@@ -1,52 +1,29 @@
-# Module Specification: `Label.stories.tsx`
+# Label.stories.tsx
 
-- **Source:** `template/packages/ui/src/components/Label.stories.tsx` (TypeScript, rev `dae1a9181e45`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [template/packages/ui/src/components/Label.stories.tsx](../../../../../../template/packages/ui/src/components/Label.stories.tsx) · TypeScript · rev `dae1a9181e45`*
 
-## Behaviors
+## Behavior
 
-### `checked` (value)
+### `checked`
 
-- **Contract (declared/inferred):** Returns `any`
+Calls `fn()` (as `checked`).
 
-**Execution sequence:**
-1. Stores as `checked`: Calls `fn()`.
+*Source: [Label.stories.tsx:8](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L8)*
 
-<details>
-<summary>Details & Provenance (`Label.stories.tsx:L8`, status: explained)</summary>
+### `Default`
 
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Label.stories.tsx:8-8` (offsets `239..260`, hash `d014dc8ba51d`)
+A label names the control it wraps, which no value of `children` derived from its type shows.
 
-</details>
+*Returns `{ args: { children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`.*
 
-### `Default` (exported value)
+Computes `Default` as `{ args: { children: <><Checkbox onCheckedChange={checked} />Gift wrap</> }, play: a…`.
 
-- **Author intent (jsdoc):** A label names the control it wraps, which no value of `children` derived from its type shows.
-- **Contract (declared/inferred):** Returns `{ args: { children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`
+*Source: [Label.stories.tsx:11–24](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L11-L24)*
 
-**Execution sequence:**
-1. Sets `Default` to `{ args: { children: <><Checkbox onCheckedChange={checked} />Gift wrap</> }, play: a…`.
+### `WithInput`
 
-<details>
-<summary>Details & Provenance (`Label.stories.tsx:L11-L24`, status: explained)</summary>
+*Returns `{ args: { htmlFor: string; children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`.*
 
-- Raw return type: `{ args: { children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`
-- Source span: `template/packages/ui/src/components/Label.stories.tsx:11-24` (offsets `363..1004`, hash `a899c26dd105`)
+Computes `WithInput` as `{ args: { htmlFor: "quantity", children: <>Quantity<Input id="quantity" /></> }, pl…`.
 
-</details>
-
-### `WithInput` (exported value)
-
-- **Contract (declared/inferred):** Returns `{ args: { htmlFor: string; children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`
-
-**Execution sequence:**
-1. Sets `WithInput` to `{ args: { htmlFor: "quantity", children: <>Quantity<Input id="quantity" /></> }, pl…`.
-
-<details>
-<summary>Details & Provenance (`Label.stories.tsx:L26-L34`, status: explained)</summary>
-
-- Raw return type: `{ args: { htmlFor: string; children: any; }; play: ({ canvasElement }: { canvasElement: HTMLElement; }) => Promise<void>; }`
-- Source span: `template/packages/ui/src/components/Label.stories.tsx:26-34` (offsets `1006..1431`, hash `f1919a7249ca`)
-
-</details>
+*Source: [Label.stories.tsx:26–34](../../../../../../template/packages/ui/src/components/Label.stories.tsx#L26-L34)*

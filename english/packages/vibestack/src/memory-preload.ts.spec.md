@@ -1,78 +1,39 @@
-# Module Specification: `memory-preload.ts`
+# memory-preload.ts
 
-- **Source:** `packages/vibestack/src/memory-preload.ts` (TypeScript, rev `01a8b2f80704`)
-- **Coverage:** 2 explained · 0 partial · 3 opaque (5 declarations)
+*Source: [packages/vibestack/src/memory-preload.ts](../../../../packages/vibestack/src/memory-preload.ts) · TypeScript · rev `01a8b2f80704`*
 
-## Behaviors
+## Behavior
 
-### `dir` (value)
+### `dir`
 
-- **Contract (declared/inferred):** Returns `string | null`
+*Returns `string | null`.*
 
-**Execution sequence:**
-1. Stores as `dir`: Calls `new URL(import.meta.url).searchParams.get("dir")`.
+Calls `new URL(import.meta.url).searchParams.get("dir")` (as `dir`).
 
-<details>
-<summary>Details & Provenance (`memory-preload.ts:L7`, status: explained)</summary>
+*Source: [memory-preload.ts:7](../../../../packages/vibestack/src/memory-preload.ts#L7)*
 
-- Raw return type: `string | null`
-- Source span: `packages/vibestack/src/memory-preload.ts:7-7` (offsets `549..610`, hash `3b15b2bccc4b`)
+### `(IfStatement)()`
 
-</details>
+Reads `if (dir) process.env[MEMORY_DIR] = dir;`.
 
-### `(IfStatement)` (opaque)
+*Source: [memory-preload.ts:8](../../../../packages/vibestack/src/memory-preload.ts#L8)*
 
-- **Contract (declared/inferred):** Type not resolved
+### `options`
 
-**Execution sequence:**
-1. **[Opaque expression]** `if (dir) process.env[MEMORY_DIR] = dir;` (`memory-preload.ts:L8`).
+*Returns `string | undefined`.*
 
-<details>
-<summary>Details & Provenance (`memory-preload.ts:L8`, status: opaque)</summary>
+Calls `withoutPreload(process.env.NODE_OPTIONS, import.meta.url)` (as `options`).
 
-- Source span: `packages/vibestack/src/memory-preload.ts:8-8` (offsets `611..650`, hash `9717a7371925`)
+*Source: [memory-preload.ts:9](../../../../packages/vibestack/src/memory-preload.ts#L9)*
 
-</details>
+### `(IfStatement)()`
 
-### `options` (value)
+Reads `if (options === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = options;`.
 
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [memory-preload.ts:10–11](../../../../packages/vibestack/src/memory-preload.ts#L10-L11)*
 
-**Execution sequence:**
-1. Stores as `options`: Calls `withoutPreload(process.env.NODE_OPTIONS, import.meta.url)`.
+### `(IfStatement)()`
 
-<details>
-<summary>Details & Provenance (`memory-preload.ts:L9`, status: explained)</summary>
+Reads `if (process.env.TURBO_HASH && !process.env.VIBESTACK_TASK) { process.env.VIBESTACK_TASK = "1"; try …`.
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/memory-preload.ts:9-9` (offsets `651..725`, hash `4652e84b44ae`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if (options === undefined) delete process.env.NODE_OPTIONS; else process.env.NODE_OPTIONS = options;` (`memory-preload.ts:L10-L11`).
-
-<details>
-<summary>Details & Provenance (`memory-preload.ts:L10-L11`, status: opaque)</summary>
-
-- Source span: `packages/vibestack/src/memory-preload.ts:10-11` (offsets `726..826`, hash `a8dc790a8eaa`)
-
-</details>
-
-### `(IfStatement)` (opaque)
-
-- **Contract (declared/inferred):** Type not resolved
-
-**Execution sequence:**
-1. **[Opaque expression]** `if (process.env.TURBO_HASH && !process.env.VIBESTACK_TASK) { process.env.VIBESTACK_TASK = "1"; try …` (`memory-preload.ts:L13-L20`).
-
-<details>
-<summary>Details & Provenance (`memory-preload.ts:L13-L20`, status: opaque)</summary>
-
-- Source span: `packages/vibestack/src/memory-preload.ts:13-20` (offsets `828..1144`, hash `aee5ce352718`)
-
-</details>
+*Source: [memory-preload.ts:13–20](../../../../packages/vibestack/src/memory-preload.ts#L13-L20)*

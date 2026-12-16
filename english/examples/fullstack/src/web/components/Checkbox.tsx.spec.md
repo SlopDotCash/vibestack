@@ -1,29 +1,19 @@
-# Module Specification: `Checkbox.tsx`
+# Checkbox.tsx
 
-- **Source:** `examples/fullstack/src/web/components/Checkbox.tsx` (TypeScript, rev `db1c969a8b76`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [examples/fullstack/src/web/components/Checkbox.tsx](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx) · TypeScript · rev `db1c969a8b76`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `CheckboxProps` | Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> | `Checkbox.tsx:L5` |
+- **`CheckboxProps`** *(type)* — Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children"> · [Checkbox.tsx:5](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx#L5)
 
-## Behaviors
+## Behavior
 
-### `Checkbox` (exported function)
+### `Checkbox({ className, ...props })`
 
-- **Author intent (jsdoc):** A yes-or-no choice. Name it with `aria-label`.
-- **Inputs:** `{ className, ...props }: CheckboxProps`
-- **Contract (declared/inferred):** Returns `any`
+A yes-or-no choice. Name it with `aria-label`.
 
-**Execution sequence:**
-1. Returns `<CheckboxPrimitive.Root className={cn(focusRing, "relative inline-flex size-5 shrink-0 it…`.
+*Takes `{ className, ...props }: CheckboxProps`.*
 
-<details>
-<summary>Details & Provenance (`Checkbox.tsx:L8-L21`, status: explained)</summary>
+Returns `<CheckboxPrimitive.Root className={cn(focusRing, "relative inline-flex size-5 shrink-0 it…`.
 
-- Raw return type: `any`
-- Source span: `examples/fullstack/src/web/components/Checkbox.tsx:8-21` (offsets `303..1103`, hash `f8fa29e03169`)
-
-</details>
+*Source: [Checkbox.tsx:8–21](../../../../../../examples/fullstack/src/web/components/Checkbox.tsx#L8-L21)*

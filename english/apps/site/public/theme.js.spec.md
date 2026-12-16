@@ -1,20 +1,11 @@
-# Module Specification: `theme.js`
+# theme.js
 
-- **Source:** `apps/site/public/theme.js` (TypeScript, rev `51384da460ad`)
-- **Coverage:** 0 explained · 0 partial · 1 opaque (1 declarations)
+*Source: [apps/site/public/theme.js](../../../../apps/site/public/theme.js) · TypeScript · rev `51384da460ad`*
 
-## Behaviors
+## Behavior
 
-### `(TryStatement)` (opaque)
+### `(TryStatement)()`
 
-- **Contract (declared/inferred):** Type not resolved
+Reads `try { const theme = globalThis.localStorage.getItem("vibestack-theme"); if (theme === "dark" || the…`.
 
-**Execution sequence:**
-1. **[Opaque expression]** `try { const theme = globalThis.localStorage.getItem("vibestack-theme"); if (theme === "dark" || the…` (`theme.js:L1-L6`).
-
-<details>
-<summary>Details & Provenance (`theme.js:L1-L6`, status: opaque)</summary>
-
-- Source span: `apps/site/public/theme.js:1-6` (offsets `0..198`, hash `5a6c465bfd50`)
-
-</details>
+*Source: [theme.js:1–6](../../../../apps/site/public/theme.js#L1-L6)*

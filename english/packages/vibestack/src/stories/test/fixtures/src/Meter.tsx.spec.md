@@ -1,28 +1,17 @@
-# Module Specification: `Meter.tsx`
+# Meter.tsx
 
-- **Source:** `packages/vibestack/src/stories/test/fixtures/src/Meter.tsx` (TypeScript, rev `1a3086e71201`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [packages/vibestack/src/stories/test/fixtures/src/Meter.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx) · TypeScript · rev `1a3086e71201`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `MeterProps` | `value: number`, `unit: "kb" \| "mb"`, `loading?: boolean`, `error?: string` | `Meter.tsx:L1-L6` |
+- **`MeterProps`** *(interface)* — `value: number`, `unit: "kb" | "mb"`, `loading?: boolean`, `error?: string` · [Meter.tsx:1–6](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx#L1-L6)
 
-## Behaviors
+## Behavior
 
-### `Meter` (exported function)
+### `Meter({ value, unit, loading, error })`
 
-- **Inputs:** `{ value, unit, loading, error }: MeterProps`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `{ value, unit, loading, error }: MeterProps`.*
 
-**Execution sequence:**
-1. Returns `<output aria-busy={loading}>{error ?? `${value} ${unit}`}</output>`.
+Returns `<output aria-busy={loading}>{error ?? `${value} ${unit}`}</output>`.
 
-<details>
-<summary>Details & Provenance (`Meter.tsx:L8`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Meter.tsx:8-8` (offsets `110..247`, hash `b20378a48a47`)
-
-</details>
+*Source: [Meter.tsx:8](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Meter.tsx#L8)*

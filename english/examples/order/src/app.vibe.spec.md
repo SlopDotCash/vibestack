@@ -1,94 +1,56 @@
-# Module Specification: `app.vibe`
+# app.vibe
 
-- **Source:** `examples/order/src/app.vibe` (VibeLang (`.vibe` pre-lowering), rev `74208954e8a0`)
-- **Coverage:** 4 explained · 1 partial · 0 opaque (5 declarations)
+*Source: [examples/order/src/app.vibe](../../../../examples/order/src/app.vibe) · VibeLang · rev `74208954e8a0`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export service | `OrderBook` | `get(id: string): Order!!`; `dispatch(id: string, input: unknown, by: Sender<Role>): Order!(NotAnEvent \| Rejected)`; `send<E extends Event>(id: string, event: E, by: Sender<(typeof admits)[E["type"]][numbe…`; `balance(id: string): number!!` — *Intent: An event-sourced order book. Only events the rules allow are ever stored.* | `app.vibe:L19-L30` |
+- **`OrderBook`** *(service)* — An event-sourced order book. Only events the rules allow are ever stored. (`get(id: string): Order!!`; `dispatch(id: string, input: unknown, by: Sender<Role>): Order!(NotAnEvent | Rejected)`; `send<E extends Event>(id: string, event: E, by: Sender<(typeof admits)[E["type"]][numbe…`; `balance(id: string): number!!`) · [app.vibe:19–30](../../../../examples/order/src/app.vibe#L19-L30)
 
-## Behaviors
+## Behavior
 
-### `ledger.replay` (exported module_function)
+### `ledger.replay(log)`
 
-- **Author intent (comment):** src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
-- **Inputs:** `log: L.Sent[]`
-- **Contract (declared/inferred):** Returns `Order`
+src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
 
-**Execution sequence:**
-1. Returns result of: Calls `L.replay(log)`.
+*Takes `log: L.Sent[]`; returns `Order`.*
 
-<details>
-<summary>Details & Provenance (`app.vibe:L11`, status: explained)</summary>
+Returns the result of `L.replay(log)`.
 
-- Raw return type: `Order`
-- Source span: `examples/order/src/app.vibe:11-11` (offsets `564..633`, hash `d66a2f559dfe`)
+*Source: [app.vibe:11](../../../../examples/order/src/app.vibe#L11)*
 
-</details>
+### `ledger.balance(order)`
 
-### `ledger.balance` (exported module_function)
+src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
 
-- **Author intent (comment):** src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
-- **Inputs:** `order: Order`
-- **Contract (declared/inferred):** Returns `number`
+*Takes `order: Order`; returns `number`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `L.balance(order)`.
+Returns the result of `L.balance(order)`.
 
-<details>
-<summary>Details & Provenance (`app.vibe:L13`, status: explained)</summary>
+*Source: [app.vibe:13](../../../../examples/order/src/app.vibe#L13)*
 
-- Raw return type: `number`
-- Source span: `examples/order/src/app.vibe:13-13` (offsets `661..734`, hash `1eea1e6ffed4`)
+### `OrderBookMemory`
 
-</details>
+- Calls `replay([])` (as `empty`).
+- Runs `SynchronizedRef.make(HashMap.empty<string, { readonly order: Order; readonly log: Sent[…` (as `orders`).
+- Computes `entry` as `(all: HashMap.HashMap<string, { readonly order: Order; readonly log: Sent[] }>, id:…`.
+- Helper **`get(id)`** — Returns `entry( try SynchronizedRef.get(orders), id).order`.
+- Helper **`send(id, event, by)`:**
+  - **Atomically updates `orders`:**
+    - Calls `entry(all, id)` (as `current`).
+    - Runs `apply(current.order, event, by)` (as `order`).
+    - Returns `[order, HashMap.set(all, id, { order, log: [...current.log, { event, by }] })]`.
+- **`dispatch(id, input, by)`** — Runs `send(id, try decodeEvent(input), by)`.
+- **`balance(id)`** — Returns the result of `balance( try get(id))`.
 
-### `OrderBookMemory` (exported layer)
+*Source: [app.vibe:32–51](../../../../examples/order/src/app.vibe#L32-L51)*
 
-- **Contract (declared/inferred):** Provides `unknown` (requires `unknown`); may fail with `unknown`
+### `reason(error)`
 
-**Execution sequence:**
-1. Stores as `empty`: Calls `replay([])`.
-2. Stores as `orders`: Runs `SynchronizedRef.make(HashMap.empty<string, { readonly order: Order; readonly log: Sent[…`.
-3. Sets `entry` to `(all: HashMap.HashMap<string, { readonly order: Order; readonly log: Sent[] }>, id:…`.
-4. **Defines helper** `get(id)`:
-   1. Returns `entry( try SynchronizedRef.get(orders), id).order`.
-5. **Defines helper** `send(id, event, by)`:
-   1. Returns result of: Runs `SynchronizedRef.modifyEffect(orders, (all) => { return $gen(function* () { const curren…`.
-6. **Implements service methods:**
-   **Method** `dispatch(id, input, by)`:
-      1. Returns result of: Runs `send(id, try decodeEvent(input), by)`.
-   **Method** `balance(id)`:
-      1. Returns result of: Calls `balance( try get(id))`.
+Why the book did not take an input, for the person who sent it.
 
-<details>
-<summary>Details & Provenance (`app.vibe:L32-L51`, status: explained)</summary>
+*Takes `error: NotAnEvent | Rejected`; returns `string`.*
 
-- Raw Effect type: `Layer.Layer<unknown, unknown, unknown>`
-- Source span: `examples/order/src/app.vibe:32-51` (offsets `1617..2719`, hash `788a0effa064`)
+- **When `error` is `NotAnEvent`**, returns `"not a well-formed event"`.
+- **When `error` is `Rejected`**, returns ``${error.event.type} is not allowed for a ${error.state.status} order``.
 
-</details>
-
-### `reason` (exported function)
-
-- **Author intent (jsdoc):** Why the book did not take an input, for the person who sent it.
-- **Inputs:** `error: NotAnEvent | Rejected`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. **[Opaque expression]** `void error` (`app.vibe:L51-L55`).
-2. **If** `error is NotAnEvent`:
-   1. Returns `"not a well-formed event"`.
-3. **If** `error is Rejected`:
-   1. Returns ``${error.event.type} is not allowed for a ${error.state.status} order``.
-4. Returns result of: Calls `$noMatch(error)`.
-
-<details>
-<summary>Details & Provenance (`app.vibe:L54-L59`, status: partial)</summary>
-
-- Raw return type: `string`
-- Source span: `examples/order/src/app.vibe:54-59` (offsets `2792..3024`, hash `86608cca1a4a`)
-
-</details>
+*Source: [app.vibe:54–59](../../../../examples/order/src/app.vibe#L54-L59)*

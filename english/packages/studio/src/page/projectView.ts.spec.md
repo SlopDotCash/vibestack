@@ -1,67 +1,42 @@
-# Module Specification: `projectView.ts`
+# projectView.ts
 
-- **Source:** `packages/studio/src/page/projectView.ts` (TypeScript, rev `2d2bf1619e30`)
-- **Coverage:** 5 explained · 0 partial · 0 opaque (5 declarations)
+*Source: [packages/studio/src/page/projectView.ts](../../../../../packages/studio/src/page/projectView.ts) · TypeScript · rev `2d2bf1619e30`*
 
-## Behaviors
+## Behavior
 
-### `formatAppCommand` (exported function)
+### `formatAppCommand(script)`
 
-- **Author intent (jsdoc):** Display a package.json script with `pnpm ` and a full configured `studio.dev` command as-is.
-- **Inputs:** `script: string`
-- **Contract (declared/inferred):** Returns `string`
+Display a package.json script with `pnpm ` and a full configured `studio.dev` command as-is.
 
-**Execution sequence:**
-1. Stores as `trimmed`: Calls `script.trim()`.
-2. Returns `/[\s=/]/.test(trimmed) ? trimmed : `pnpm ${trimmed}``.
+*Takes `script: string`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`projectView.ts:L7-L10`, status: explained)</summary>
+Calls `script.trim()` (as `trimmed`), then returns `/[\s=/]/.test(trimmed) ? trimmed : `pnpm ${trimmed}``.
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/page/projectView.ts:7-10` (offsets `326..482`, hash `35ff53c9b9b2`)
+*Source: [projectView.ts:7–10](../../../../../packages/studio/src/page/projectView.ts#L7-L10)*
 
-</details>
+### `shouldFetchComponents(snap)`
 
-### `shouldFetchComponents` (exported function)
+Whether Studio should request `/api/components` for `snap` (false for non-React repos or projects known to lack a catalog).
 
-- **Author intent (jsdoc):** Whether Studio should request `/api/components` for `snap` (false for non-React repos or projects known to lack a catalog).
-- **Inputs:** `snap: Snapshot`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `snap: Snapshot`; returns `boolean`.*
 
-**Execution sequence:**
-1. Sets `projectId` to `snap.project.id`.
-2. **If** `Object.values(snap.graphs).some((graph) => graph.components.length > 0)`:
-   1. Mutates state: Removes `projectId` from `missingComponentsProjects`.
-   2. Returns `true`.
-3. **If** `missingComponentsProjects.has(projectId)`:
-   1. Returns `false`.
-4. Stores as `script`: Calls `snap.app.script?.trim()`.
-5. **If** `script && NON_REACT_APP_COMMAND.test(script)`:
-   1. Returns `false`.
-6. Returns `true`.
+- Computes `projectId` as `snap.project.id`.
+- **If** `Object.values(snap.graphs).some((graph) => graph.components.length > 0)`:
+  - Removes `projectId` from `missingComponentsProjects`.
+  - Returns `true`.
+- Returns `false` if `missingComponentsProjects` already contains `projectId`.
+- Calls `snap.app.script?.trim()` (as `script`).
+- Returns `false` if `script` and `NON_REACT_APP_COMMAND.test(script)`.
+- Returns `true`.
 
-<details>
-<summary>Details & Provenance (`projectView.ts:L13-L23`, status: explained)</summary>
+*Source: [projectView.ts:13–23](../../../../../packages/studio/src/page/projectView.ts#L13-L23)*
 
-- Raw return type: `boolean`
-- Source span: `packages/studio/src/page/projectView.ts:13-23` (offsets `615..1054`, hash `062e8958abe9`)
+### `markComponentsUnavailable(projectId)`
 
-</details>
+Remember that `projectId` returned 404 for `/api/components` so later refreshes do not re-poll it.
 
-### `markComponentsUnavailable` (exported function)
+*Takes `projectId: string`.*
 
-- **Author intent (jsdoc):** Remember that `projectId` returned 404 for `/api/components` so later refreshes do not re-poll it.
-- **Inputs:** `projectId: string`
-- **Contract (declared/inferred):** Returns `void`
+Calls `missingComponentsProjects.add(projectId)`.
 
-**Execution sequence:**
-1. Calls `missingComponentsProjects.add(projectId)`.
-
-<details>
-<summary>Details & Provenance (`projectView.ts:L26-L28`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/studio/src/page/projectView.ts:26-28` (offsets `1162..1276`, hash `32e56e6b468a`)
-
-</details>
+*Source: [projectView.ts:26–28](../../../../../packages/studio/src/page/projectView.ts#L26-L28)*

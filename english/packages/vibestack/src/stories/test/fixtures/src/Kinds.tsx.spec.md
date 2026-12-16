@@ -1,59 +1,35 @@
-# Module Specification: `Kinds.tsx`
+# Kinds.tsx
 
-- **Source:** `packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx` (TypeScript, rev `c7f37575d71a`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx) · TypeScript · rev `c7f37575d71a`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `KindsProps` | `label: string`, `flag?: boolean`, `count?: number`, `tone?: "info" \| "warn" \| "bad"`, `onPick?: (id: string) => void`, `icon?: ReactNode`, `box?: { width: number }`, `items?: string[]`, `anything?: unknown` | `Kinds.tsx:L3-L14` |
+- **`KindsProps`** *(interface)* — `label: string`, `flag?: boolean`, `count?: number`, `tone?: "info" | "warn" | "bad"`, `onPick?: (id: string) => void`, `icon?: ReactNode`, `box?: { width: number }`, `items?: string[]`, `anything?: unknown` · [Kinds.tsx:3–14](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L3-L14)
 
-## Behaviors
+## Behavior
 
-### `Kinds` (exported function)
+### `Kinds({ label, flag, count = 2, tone …)`
 
-- **Author intent (jsdoc):** One prop of every kind.
-- **Inputs:** `{ label, flag, count = 2, tone …: KindsProps`
-- **Contract (declared/inferred):** Returns `any`
+One prop of every kind.
 
-**Execution sequence:**
-1. Returns `<button data-tone={tone} data-flag={flag} onClick={() => onPick?.(label)}> {icon} {label}…`.
+*Takes `{ label, flag, count = 2, tone …: KindsProps`.*
 
-<details>
-<summary>Details & Provenance (`Kinds.tsx:L17-L24`, status: explained)</summary>
+Returns `<button data-tone={tone} data-flag={flag} onClick={() => onPick?.(label)}> {icon} {label}…`.
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx:17-24` (offsets `342..610`, hash `ca608e987dda`)
+*Source: [Kinds.tsx:17–24](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L17-L24)*
 
-</details>
+### `helper`
 
-### `helper` (exported value)
+*Returns `1`.*
 
-- **Contract (declared/inferred):** Returns `1`
+Computes `helper` as `1`.
 
-**Execution sequence:**
-1. Sets `helper` to `1`.
+*Source: [Kinds.tsx:26](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L26)*
 
-<details>
-<summary>Details & Provenance (`Kinds.tsx:L26`, status: explained)</summary>
+### `notAComponent()`
 
-- Raw return type: `1`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx:26-26` (offsets `612..636`, hash `6e5c2b1c7b7b`)
+*Returns `number`.*
 
-</details>
+Returns `1`.
 
-### `notAComponent` (exported function)
-
-- **Contract (declared/inferred):** Returns `number`
-
-**Execution sequence:**
-1. Returns `1`.
-
-<details>
-<summary>Details & Provenance (`Kinds.tsx:L27-L29`, status: explained)</summary>
-
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx:27-29` (offsets `637..692`, hash `a0862b2ef003`)
-
-</details>
+*Source: [Kinds.tsx:27–29](../../../../../../../../packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L27-L29)*

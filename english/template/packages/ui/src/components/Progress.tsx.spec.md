@@ -1,33 +1,23 @@
-# Module Specification: `Progress.tsx`
+# Progress.tsx
 
-- **Source:** `template/packages/ui/src/components/Progress.tsx` (TypeScript, rev `860227ed409d`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [template/packages/ui/src/components/Progress.tsx](../../../../../../template/packages/ui/src/components/Progress.tsx) · TypeScript · rev `860227ed409d`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `ProgressProps` | Omit<ComponentProps<typeof ProgressPrimitive.Root>, "children"> & { /** How much is done, from 0 to `max`; leave out wh… | `Progress.tsx:L5-L10` |
+- **`ProgressProps`** *(type)* — Omit<ComponentProps<typeof ProgressPrimitive.Root>, "children"> & { /** How much is done, from 0 to `max`; leave out wh… · [Progress.tsx:5–10](../../../../../../template/packages/ui/src/components/Progress.tsx#L5-L10)
 
-## Behaviors
+## Behavior
 
-### `Progress` (exported function)
+### `Progress({ value, max = 100, className, …)`
 
-- **Author intent (jsdoc):** A bar for work whose length is known. Name it with `aria-label`.
-- **Inputs:** `{ value, max = 100, className, …: ProgressProps`
-- **Contract (declared/inferred):** Returns `any`
+A bar for work whose length is known. Name it with `aria-label`.
 
-**Execution sequence:**
-1. Sets `validMax` to `Number.isFinite(max) && max > 0`.
-2. Sets `safeMax` to `validMax ? max : 100`.
-3. Sets `done` to `value == null || !Number.isFinite(value) ? null : validMax ? Math.min(Math.max(valu…`.
-4. Sets `ratio` to `done === null || !validMax ? 0 : done / max`.
-5. Returns `<ProgressPrimitive.Root value={done} max={safeMax} className={cn("h-2 w-full overflow-hid…`.
+*Takes `{ value, max = 100, className, …: ProgressProps`.*
 
-<details>
-<summary>Details & Provenance (`Progress.tsx:L13-L27`, status: explained)</summary>
+- Computes `validMax` as `Number.isFinite(max) && max > 0`.
+- Computes `safeMax` as `validMax ? max : 100`.
+- Computes `done` as `value == null || !Number.isFinite(value) ? null : validMax ? Math.min(Math.max(valu…`.
+- Computes `ratio` as `done === null || !validMax ? 0 : done / max`.
+- Returns `<ProgressPrimitive.Root value={done} max={safeMax} className={cn("h-2 w-full overflow-hid…`.
 
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/Progress.tsx:13-27` (offsets `476..1410`, hash `d92deffa260b`)
-
-</details>
+*Source: [Progress.tsx:13–27](../../../../../../template/packages/ui/src/components/Progress.tsx#L13-L27)*

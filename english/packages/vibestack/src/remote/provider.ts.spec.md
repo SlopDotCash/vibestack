@@ -1,78 +1,44 @@
-# Module Specification: `provider.ts`
+# provider.ts
 
-- **Source:** `packages/vibestack/src/remote/provider.ts` (TypeScript, rev `c80f8ea79eaf`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [packages/vibestack/src/remote/provider.ts](../../../../../packages/vibestack/src/remote/provider.ts) · TypeScript · rev `c80f8ea79eaf`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| interface | `Assignment` | `box: string` | `provider.ts:L8` |
+- **`Assignment`** *(interface)* — `box: string` · [provider.ts:8](../../../../../packages/vibestack/src/remote/provider.ts#L8)
 
-## Behaviors
+## Behavior
 
-### `poolProvider` (function)
+### `poolProvider(name, config)`
 
-- **Inputs:** `name: string`, `config: Extract<ProviderConfig, { kind: "ssh" }>`
-- **Contract (declared/inferred):** Returns `Provider`
+*Takes `name: string`, `config: Extract<ProviderConfig, { kind: "ssh" }>`; returns `Provider`.*
 
-**Execution sequence:**
-1. Sets `targetOf` to `(box: PoolBox): Box => ({ name: box.name, ssh: { host: box.host, port: box.port ?? …`.
-2. Sets `byName` to `(boxName: string) => { const box = config.boxes.find((candidate) => candidate.name …`.
-3. Sets `freeMemory` to `async (box: Box) => { const { code, stdout } = await sshRun(box.ssh, "awk '/MemAvai…`.
-4. **Implements service methods:**
-   **Method** `acquire(want)`:
-      1. **If** `config.boxes.length === 0`:
-         1. **Throws** `new Error(`provider ${name} lists no boxes; add one with \`vibestack-remote add…`.
-      2. **If** `want.pinned`:
-         1. Returns result of: Calls `byName(want.pinned)`.
-      3. Stores as `assigned`: Calls `readState<Assignment>("assign", want.worktree.key)`.
-      4. **If** `assigned && config.boxes.some((box) => box.name === assigned.box)`:
-         1. Returns result of: Calls `byName(assigned.box)`.
-      5. Stores as `boxes`: Calls `config.boxes.map(targetOf)`.
-      6. Sets `free` to `boxes.length === 1 ? [0] : await Promise.all(boxes.map(freeMemory))`.
-      7. Sets `best` to `boxes[free.indexOf(Math.max(...free))] ?? boxes[0]!`.
-      8. Calls `writeState("assign", want.worktree.key, { box: best.name } satisfies Assignment)`.
-      9. Returns `best`.
-   **Method** `existing(want)`:
-      1. Returns `{ kind: "box", box: await this.acquire(want) }`.
-   **Method** `recover(_want, failed)`:
-      1. Awaits `sshControl(failed.ssh, "exit")`.
-      2. Returns `failed`.
-   **Method** `keepAlive()`:
-   **Method** `stayOn()`:
-      1. Returns `null`.
-   **Method** `list()`:
-      1. Returns result of: **Runs concurrently**: `config.boxes.map(async (box) => { const target = targetOf(b…`
-   **Method** `stop()`:
-      1. Returns result of: Calls `Promise.reject(new Error("ssh boxes are always on; stop them with your hosting provider…`.
-   **Method** `destroy()`:
-      1. Returns result of: Calls `Promise.reject(new Error("ssh boxes are not created by vibestack; remove them from ~/.c…`.
+- Computes `targetOf` as `(box: PoolBox): Box => ({ name: box.name, ssh: { host: box.host, port: box.port ?? …`.
+- Computes `byName` as `(boxName: string) => { const box = config.boxes.find((candidate) => candidate.name …`.
+- Computes `freeMemory` as `async (box: Box) => { const { code, stdout } = await sshRun(box.ssh, "awk '/MemAvai…`.
+- **`acquire(want)`:**
+  - Throws `Error` if `config.boxes` is empty.
+  - If `want.pinned`, returns the result of `byName(want.pinned)`.
+  - Calls `readState<Assignment>("assign", want.worktree.key)` (as `assigned`).
+  - If `assigned` and `config.boxes.some((box) => box.name === assigned.box)`, returns the result of `byName(assigned.box)`.
+  - Calls `config.boxes.map(targetOf)` (as `boxes`).
+  - Computes `free` as `boxes.length === 1 ? [0] : await Promise.all(boxes.map(freeMemory))`.
+  - Computes `best` as `boxes[free.indexOf(Math.max(...free))] ?? boxes[0]!`.
+  - Calls `writeState("assign", want.worktree.key, { box: best.name } satisfies Assignment)`.
+  - Returns `best`.
+- **`existing(want)`** — Returns `{ kind: "box", box: await this.acquire(want) }`.
+- **`recover(_want, failed)`** — Awaits `sshControl(failed.ssh, "exit")`, then returns `failed`.
+- **`keepAlive()`** — 
+- **`stayOn()`** — Returns `null`.
+- **`list()`** — Runs `config.boxes.map(async (box) => { const target = targetOf(b…` concurrently.
+- **`stop()`** — Returns the result of `Promise.reject(new Error("ssh boxes are always on; stop them with your hosting provider…`.
+- **`destroy()`** — Returns the result of `Promise.reject(new Error("ssh boxes are not created by vibestack; remove them from ~/.c…`.
 
-<details>
-<summary>Details & Provenance (`provider.ts:L10-L56`, status: explained)</summary>
+*Source: [provider.ts:10–56](../../../../../packages/vibestack/src/remote/provider.ts#L10-L56)*
 
-- Raw return type: `Provider`
-- Source span: `packages/vibestack/src/remote/provider.ts:10-56` (offsets `517..2970`, hash `3fe1af6291db`)
+### `providerFor(machine, marker)`
 
-</details>
+*Takes `machine: MachineConfig`, `marker: RepoMarker | null`; returns `Provider`.*
 
-### `providerFor` (exported function)
+Computes `name` as `marker?.provider || machine.defaultProvider || Object.keys(machine.providers)[0]`, computes `config` as `name ? machine.providers[name] : undefined`, throws `Error` if `name` is missing or false or `config` is missing or false, and returns `config.kind === "boat" ? boatProvider(name, config) : poolProvider(name, config)`.
 
-- **Inputs:** `machine: MachineConfig`, `marker: RepoMarker | null`
-- **Contract (declared/inferred):** Returns `Provider`
-
-**Execution sequence:**
-1. Sets `name` to `marker?.provider || machine.defaultProvider || Object.keys(machine.providers)[0]`.
-2. Sets `config` to `name ? machine.providers[name] : undefined`.
-3. **If** `!name || !config`:
-   1. **Throws** `new Error("no remote provider is configured; run `vibestack-remote add boat` or…`.
-4. Returns `config.kind === "boat" ? boatProvider(name, config) : poolProvider(name, config)`.
-
-<details>
-<summary>Details & Provenance (`provider.ts:L58-L63`, status: explained)</summary>
-
-- Raw return type: `Provider`
-- Source span: `packages/vibestack/src/remote/provider.ts:58-63` (offsets `2972..3460`, hash `9f18d2d82ee8`)
-
-</details>
+*Source: [provider.ts:58–63](../../../../../packages/vibestack/src/remote/provider.ts#L58-L63)*

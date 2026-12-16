@@ -1,1585 +1,1113 @@
-# Module Specification: `registry.ts`
-
-- **Source:** `packages/vibestack/src/emulate/registry.ts` (TypeScript, rev `e12dcfdc461d`)
-- **Coverage:** 86 explained · 0 partial · 0 opaque (86 declarations)
-
-## Contracts & Domain Vocabulary
-
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `EmulatorKind` | "http" \| "website" \| "ws" \| "grpc" \| "llm" \| "voice" \| "image" \| "maps" \| "custom" | `registry.ts:L23` |
-| export type | `EmulatorProvider` | "emulate-builtin" \| "vibestack-custom" \| "local-model" \| "canned-fixture" | `registry.ts:L24` |
-| export type | `EmulatorVerificationStatus` | "verified" \| "unverified" \| "stale" | `registry.ts:L25` |
-| export interface | `EmulatorEntry` | readonly `service: string`, readonly `kind: EmulatorKind`, readonly `provider: EmulatorProvider`, readonly `baseUrlEnv: string`, readonly `docsUrl?: string`, readonly `files: readonly string[]`, readonly `status: EmulatorVerificationStatus`, readonly `contractHash: string`, readonly `verifiedAt?: string`, readonly `verifiedEndpoints?: readonly string[]`, readonly `capturesDir?: string`, readonly `notes?: string`, readonly `startCommand?: string`, readonly `port?: number`, readonly `healthPath?: string` — *Intent: Single emulated external service entry recorded in `emulators/manifest.json`.* | `registry.ts:L28-L44` |
-| export interface | `EmulatorManifest` | readonly `version: 1`, readonly `entries: readonly EmulatorEntry[]`, readonly `ignoreHosts?: readonly string[]`, readonly `ignoreDirs?: readonly string[]` — *Intent: Root manifest schema persisted at `emulators/manifest.json`.* | `registry.ts:L47-L54` |
-| export interface | `ResolvedEmulatorEntry` | readonly `currentContractHash: string`, readonly `effectiveStatus: EmulatorVerificationStatus`, readonly `missingFiles: readonly string[]`, readonly `reason?: string` — *Intent: Entry decorated with live hash resolution and staleness diagnostics.* | `registry.ts:L57-L62` |
-| export interface | `ResolvedManifestStatus` | readonly `manifestPath: string`, readonly `exists: boolean`, readonly `entries: readonly ResolvedEmulatorEntry[]`, readonly `summary: { readonly total: number; readonly verified: number; readonly unverifie…` — *Intent: Summary of resolved verification statuses across all manifest entries.* | `registry.ts:L65-L75` |
-| export interface | `ExternalServiceReference` | readonly `kind: "url" \| "env" \| "sdk" \| "http-client"`, readonly `service: string`, readonly `value: string`, readonly `file: string`, readonly `line: number` — *Intent: Single external-service reference discovered in source code.* | `registry.ts:L358-L364` |
-| export interface | `AuditedExternalService` | readonly `service: string`, readonly `covered: boolean`, readonly `manifestEntry?: ResolvedEmulatorEntry`, readonly `references: readonly ExternalServiceReference[]` — *Intent: Aggregated external service finding cross-referenced against `emulators/manifest.json`.* | `registry.ts:L367-L372` |
-| export interface | `ExternalServiceAudit` | readonly `ok: boolean`, readonly `root: string`, readonly `scannedFiles: number`, readonly `manifest: ResolvedManifestStatus`, readonly `services: readonly AuditedExternalService[]`, readonly `covered: readonly AuditedExternalService[]`, readonly `uncovered: readonly AuditedExternalService[]`, readonly `httpClients: readonly ExternalServiceReference[]`, readonly `warnings: readonly string[]` — *Intent: Full result returned by {@link auditExternalServices}.* | `registry.ts:L375-L385` |
-| export interface | `AuditExternalServicesOptions` | readonly `manifestPath?: string`, readonly `scanDirs?: readonly string[]`, readonly `ignoreHosts?: readonly string[]`, readonly `ignoreDirs?: readonly string[]` — *Intent: Options for {@link auditExternalServices}.* | `registry.ts:L388-L396` |
-| export interface | `FetchEmulatorLike` | readonly `name?: string`, `fetch: Response \| Promise<Response>`, `reset?: void \| Promise<void>`, `snapshot?: unknown \| Promise<unknown>`, `restore?: void \| Promise<void>` — *Intent: Minimal Fetch-compatible handler interface matching `@emulators/core` and Web Fetch emulators.* | `registry.ts:L1653-L1659` |
-| export type | `EmulateServiceInput` | ((request: Request) => Response \| Promise<Response>) \| FetchEmulatorLike — *Intent: Function or object accepted by {@link wrapEmulateService}.* | `registry.ts:L1662` |
-| export interface | `WrapEmulateServiceOptions` | readonly `service: string`, readonly `target: EmulateServiceInput`, readonly `options?: EmulatorOptions` — *Intent: Options for {@link wrapEmulateService}.* | `registry.ts:L1665-L1669` |
-| export interface | `WrappedEmulateService` | readonly `service: string` — *Intent: Running Vibestack-wrapped server over an external Fetch/`vercel-labs/emulate` handler.* | `registry.ts:L1672-L1674` |
-
-## Behaviors
-
-### `DEFAULT_MANIFEST_PATH` (exported value)
-
-- **Author intent (jsdoc):** Default manifest location relative to project root.
-- **Contract (declared/inferred):** Returns `"emulators/manifest.json"`
-
-**Execution sequence:**
-1. Sets `DEFAULT_MANIFEST_PATH` to `"emulators/manifest.json"`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L21`, status: explained)</summary>
-
-- Raw return type: `"emulators/manifest.json"`
-- Source span: `packages/vibestack/src/emulate/registry.ts:21-21` (offsets `682..745`, hash `e7dbe1c2136c`)
-
-</details>
-
-### `normalizeRelPosix` (function)
-
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns result of: Calls `file.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L81-L83`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:81-83` (offsets `3158..3288`, hash `1075a98c2e5f`)
-
-</details>
-
-### `validateEntry` (function)
-
-- **Inputs:** `raw: unknown`, `index: number`, `source: string`
-- **Contract (declared/inferred):** Returns `EmulatorEntry`
-
-**Execution sequence:**
-1. **If** `typeof raw !== "object" || raw === null || Array.isArray(raw)`:
-   1. **Throws** `new Error(`${source}: entries[${index}] must be an object`)`.
-2. Sets `rec` to `raw`.
-3. **If** `typeof rec.service !== "string" || !rec.service.trim()`:
-   1. **Throws** `new Error(`${source}: entries[${index}].service must be a non-empty string`)`.
-4. **If** `typeof rec.kind !== "string" || !VALID_KINDS.has(rec.kind)`:
-   1. **Throws** `new Error(`${source}: entries[${index}].kind must be one of ${[...VALID_KINDS].…`.
-5. **If** `typeof rec.provider !== "string" || !VALID_PROVIDERS.has(rec.provider)`:
-   1. **Throws** `new Error(`${source}: entries[${index}].provider must be one of ${[...VALID_PRO…`.
-6. **If** `typeof rec.baseUrlEnv !== "string"`:
-   1. **Throws** `new Error(`${source}: entries[${index}].baseUrlEnv must be a string`)`.
-7. **If** `!Array.isArray(rec.files) || rec.files.some((f) => typeof f !== "string")`:
-   1. **Throws** `new Error(`${source}: entries[${index}].files must be a string array`)`.
-8. **If** `typeof rec.status !== "string" || !VALID_STATUSES.has(rec.status)`:
-   1. **Throws** `new Error(`${source}: entries[${index}].status must be one of ${[...VALID_STATU…`.
-9. **If** `typeof rec.contractHash !== "string"`:
-   1. **Throws** `new Error(`${source}: entries[${index}].contractHash must be a string`)`.
-10. Sets `verifiedEndpoints` to `Array.isArray(rec.verifiedEndpoints) ? rec.verifiedEndpoints.filter((ep): ep is str…`.
-11. Sets `startCommand` to `undefined`.
-12. **If** `rec.startCommand !== undefined`:
-   1. **If** `typeof rec.startCommand !== "string" || !rec.startCommand.trim()`:
-      1. **Throws** `new Error(`${source}: entries[${index}].startCommand must be a non-empty string…`.
-   2. Mutates state: startCommand = rec.startCommand.trim().
-13. Sets `port` to `undefined`.
-14. **If** `rec.port !== undefined`:
-   1. **If** `typeof rec.port !== "number" || !Number.isInteger(rec.port) || rec.port < 1 || …`:
-      1. **Throws** `new Error(`${source}: entries[${index}].port must be an integer between 1 and 6…`.
-   2. Mutates state: port = rec.port.
-15. Sets `healthPath` to `undefined`.
-16. **If** `rec.healthPath !== undefined`:
-   1. **If** `typeof rec.healthPath !== "string" || !rec.healthPath.trim()`:
-      1. **Throws** `new Error(`${source}: entries[${index}].healthPath must be a non-empty string`)`.
-   2. Stores as `trimmedHealth`: Calls `rec.healthPath.trim()`.
-   3. Mutates state: healthPath = trimmedHealth.startsWith("/") ? trimmedHealth : `/${trimmed….
-17. Returns `{ service: rec.service.trim(), kind: rec.kind as EmulatorKind, provider: rec.provider as …`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L85-L154`, status: explained)</summary>
+# registry.ts
 
-- Raw return type: `EmulatorEntry`
-- Source span: `packages/vibestack/src/emulate/registry.ts:85-154` (offsets `3290..6693`, hash `fad4867322ad`)
+*Source: [packages/vibestack/src/emulate/registry.ts](../../../../../packages/vibestack/src/emulate/registry.ts) · TypeScript · rev `e12dcfdc461d`*
 
-</details>
+## Types & Contracts
 
-### `normalizeOptionalStringList` (function)
+- **`EmulatorKind`** *(type)* — "http" | "website" | "ws" | "grpc" | "llm" | "voice" | "image" | "maps" | "custom" · [registry.ts:23](../../../../../packages/vibestack/src/emulate/registry.ts#L23)
+- **`EmulatorProvider`** *(type)* — "emulate-builtin" | "vibestack-custom" | "local-model" | "canned-fixture" · [registry.ts:24](../../../../../packages/vibestack/src/emulate/registry.ts#L24)
+- **`EmulatorVerificationStatus`** *(type)* — "verified" | "unverified" | "stale" · [registry.ts:25](../../../../../packages/vibestack/src/emulate/registry.ts#L25)
+- **`EmulatorEntry`** *(interface)* — Single emulated external service entry recorded in `emulators/manifest.json`. (readonly `service: string`, readonly `kind: EmulatorKind`, readonly `provider: EmulatorProvider`, readonly `baseUrlEnv: string`, readonly `docsUrl?: string`, readonly `files: readonly string[]`, readonly `status: EmulatorVerificationStatus`, readonly `contractHash: string`, readonly `verifiedAt?: string`, readonly `verifiedEndpoints?: readonly string[]`, readonly `capturesDir?: string`, readonly `notes?: string`, readonly `startCommand?: string`, readonly `port?: number`, readonly `healthPath?: string`) · [registry.ts:28–44](../../../../../packages/vibestack/src/emulate/registry.ts#L28-L44)
+- **`EmulatorManifest`** *(interface)* — Root manifest schema persisted at `emulators/manifest.json`. (readonly `version: 1`, readonly `entries: readonly EmulatorEntry[]`, readonly `ignoreHosts?: readonly string[]`, readonly `ignoreDirs?: readonly string[]`) · [registry.ts:47–54](../../../../../packages/vibestack/src/emulate/registry.ts#L47-L54)
+- **`ResolvedEmulatorEntry`** *(interface)* — Entry decorated with live hash resolution and staleness diagnostics. (readonly `currentContractHash: string`, readonly `effectiveStatus: EmulatorVerificationStatus`, readonly `missingFiles: readonly string[]`, readonly `reason?: string`) · [registry.ts:57–62](../../../../../packages/vibestack/src/emulate/registry.ts#L57-L62)
+- **`ResolvedManifestStatus`** *(interface)* — Summary of resolved verification statuses across all manifest entries. (readonly `manifestPath: string`, readonly `exists: boolean`, readonly `entries: readonly ResolvedEmulatorEntry[]`, readonly `summary: { readonly total: number; readonly verified: number; readonly unverifie…`) · [registry.ts:65–75](../../../../../packages/vibestack/src/emulate/registry.ts#L65-L75)
+- **`ExternalServiceReference`** *(interface)* — Single external-service reference discovered in source code. (readonly `kind: "url" | "env" | "sdk" | "http-client"`, readonly `service: string`, readonly `value: string`, readonly `file: string`, readonly `line: number`) · [registry.ts:358–364](../../../../../packages/vibestack/src/emulate/registry.ts#L358-L364)
+- **`AuditedExternalService`** *(interface)* — Aggregated external service finding cross-referenced against `emulators/manifest.json`. (readonly `service: string`, readonly `covered: boolean`, readonly `manifestEntry?: ResolvedEmulatorEntry`, readonly `references: readonly ExternalServiceReference[]`) · [registry.ts:367–372](../../../../../packages/vibestack/src/emulate/registry.ts#L367-L372)
+- **`ExternalServiceAudit`** *(interface)* — Full result returned by {@link auditExternalServices}. (readonly `ok: boolean`, readonly `root: string`, readonly `scannedFiles: number`, readonly `manifest: ResolvedManifestStatus`, readonly `services: readonly AuditedExternalService[]`, readonly `covered: readonly AuditedExternalService[]`, readonly `uncovered: readonly AuditedExternalService[]`, readonly `httpClients: readonly ExternalServiceReference[]`, readonly `warnings: readonly string[]`) · [registry.ts:375–385](../../../../../packages/vibestack/src/emulate/registry.ts#L375-L385)
+- **`AuditExternalServicesOptions`** *(interface)* — Options for {@link auditExternalServices}. (readonly `manifestPath?: string`, readonly `scanDirs?: readonly string[]`, readonly `ignoreHosts?: readonly string[]`, readonly `ignoreDirs?: readonly string[]`) · [registry.ts:388–396](../../../../../packages/vibestack/src/emulate/registry.ts#L388-L396)
+- **`FetchEmulatorLike`** *(interface)* — Minimal Fetch-compatible handler interface matching `@emulators/core` and Web Fetch emulators. (readonly `name?: string`, `fetch: Response | Promise<Response>`, `reset?: void | Promise<void>`, `snapshot?: unknown | Promise<unknown>`, `restore?: void | Promise<void>`) · [registry.ts:1653–1659](../../../../../packages/vibestack/src/emulate/registry.ts#L1653-L1659)
+- **`EmulateServiceInput`** *(type)* — Function or object accepted by {@link wrapEmulateService}. (((request: Request) => Response | Promise<Response>) | FetchEmulatorLike) · [registry.ts:1662](../../../../../packages/vibestack/src/emulate/registry.ts#L1662)
+- **`WrapEmulateServiceOptions`** *(interface)* — Options for {@link wrapEmulateService}. (readonly `service: string`, readonly `target: EmulateServiceInput`, readonly `options?: EmulatorOptions`) · [registry.ts:1665–1669](../../../../../packages/vibestack/src/emulate/registry.ts#L1665-L1669)
+- **`WrappedEmulateService`** *(interface)* — Running Vibestack-wrapped server over an external Fetch/`vercel-labs/emulate` handler. (readonly `service: string`) · [registry.ts:1672–1674](../../../../../packages/vibestack/src/emulate/registry.ts#L1672-L1674)
 
-- **Inputs:** `raw: unknown`, `fieldName: string`, `source: string`, `transform: (item: string) => string`
-- **Contract (declared/inferred):** Returns `readonly string[] | undefined`
+## Behavior
 
-**Execution sequence:**
-1. **If** `raw === undefined`:
-   1. Returns `undefined`.
-2. **If** `!Array.isArray(raw) || raw.some((item) => typeof item !== "string")`:
-   1. **Throws** `new Error(`${source}: ${fieldName} must be a string array`)`.
-3. Stores as `normalized`: Calls `[...new Set(raw.map((item) => transform(item.trim())).filter(Boolean))].sort()`.
-4. Returns `normalized.length > 0 ? normalized : undefined`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L156-L168`, status: explained)</summary>
-
-- Raw return type: `readonly string[] | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:156-168` (offsets `6695..7216`, hash `eeb6a2183e2c`)
-
-</details>
-
-### `loadManifest` (exported function)
-
-- **Author intent (jsdoc):** Load and validate `emulators/manifest.json` (returning an empty manifest if absent).
-- **Inputs:** `root: string`, `manifestPath: string`
-- **Contract (declared/inferred):** Returns `EmulatorManifest`
-
-**Execution sequence:**
-1. Stores as `fullPath`: Calls `path.resolve(root, manifestPath)`.
-2. **If** `!fs.existsSync(fullPath)`:
-   1. Returns `{ version: 1, entries: [] }`.
-3. Stores as `raw`: Calls `JSON.parse(fs.readFileSync(fullPath, "utf8"))`.
-4. **If** `typeof raw !== "object" || raw === null || Array.isArray(raw)`:
-   1. **Throws** `new Error(`${manifestPath}: manifest must be a JSON object`)`.
-5. Sets `rec` to `raw`.
-6. **If** `rec.version !== 1`:
-   1. **Throws** `new Error(`${manifestPath}: unsupported manifest version ${String(rec.version)}…`.
-7. **If** `!Array.isArray(rec.entries)`:
-   1. **Throws** `new Error(`${manifestPath}: entries must be an array`)`.
-8. Stores as `ignoreHosts`: Calls `normalizeOptionalStringList(rec.ignoreHosts, "ignoreHosts", manifestPath, (h) => h.toLo…`.
-9. Stores as `ignoreDirs`: Calls `normalizeOptionalStringList(rec.ignoreDirs, "ignoreDirs", manifestPath, normalizeRelPos…`.
-10. Returns `{ version: 1, entries: rec.entries.map((entry, idx) => validateEntry(entry, idx, manifest…`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L171-L195`, status: explained)</summary>
-
-- Raw return type: `EmulatorManifest`
-- Source span: `packages/vibestack/src/emulate/registry.ts:171-195` (offsets `7310..8478`, hash `b57dd80bfefe`)
-
-</details>
-
-### `saveManifest` (exported function)
-
-- **Author intent (jsdoc):** Atomically write `emulators/manifest.json` with deterministically sorted entries.
-- **Inputs:** `root: string`, `manifest: EmulatorManifest`, `manifestPath: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `fullPath`: Calls `path.resolve(root, manifestPath)`.
-2. Sets `ignoreHosts` to `manifest.ignoreHosts ? [...new Set(manifest.ignoreHosts.map((h) => h.trim().toLower…`.
-3. Sets `ignoreDirs` to `manifest.ignoreDirs ? [...new Set(manifest.ignoreDirs.map((d) => normalizeRelPosix(…`.
-4. Sets `sorted` to `{ version: 1, entries: [...manifest.entries].sort((a, b) => a.service.localeCompare…`.
-5. Calls `saveJsonAtomic(fullPath, sorted)`.
-6. Returns `fullPath`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L198-L214`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:198-214` (offsets `8569..9401`, hash `bb4158290756`)
-
-</details>
-
-### `upsertManifestEntry` (exported function)
-
-- **Author intent (jsdoc):** Return a new manifest with `entry` inserted or replacing the existing entry for `entry.service`.
-- **Inputs:** `manifest: EmulatorManifest`, `entry: EmulatorEntry`
-- **Contract (declared/inferred):** Returns `EmulatorManifest`
+### `DEFAULT_MANIFEST_PATH`
 
-**Execution sequence:**
-1. Stores as `filtered`: Calls `manifest.entries.filter((e) => e.service !== entry.service)`.
-2. Calls `filtered.push(entry)`.
-3. Calls `filtered.sort((a, b) => a.service.localeCompare(b.service))`.
-4. Returns `{ version: 1, entries: filtered, ...(manifest.ignoreHosts ? { ignoreHosts: manifest.ignor…`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L217-L227`, status: explained)</summary>
-
-- Raw return type: `EmulatorManifest`
-- Source span: `packages/vibestack/src/emulate/registry.ts:217-227` (offsets `9507..9985`, hash `2c82b09a6387`)
-
-</details>
-
-### `resolveSafeContractPath` (function)
-
-- **Inputs:** `resolvedRoot: string`, `rel: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. **If** `path.isAbsolute(rel)`:
-   1. **Throws** `new Error(`Emulator contract file must be relative to project root: ${rel}`)`.
-2. Sets `canonicalRoot` to `fs.existsSync(resolvedRoot) ? fs.realpathSync(resolvedRoot) : resolvedRoot`.
-3. Stores as `abs`: Calls `path.resolve(canonicalRoot, rel)`.
-4. Stores as `relative`: Calls `path.relative(canonicalRoot, abs)`.
-5. **If** `relative === "" || relative.startsWith("..") || path.isAbsolute(relative)`:
-   1. **Throws** `new Error(`Emulator contract file escapes project root: ${rel}`)`.
-6. **If** `fs.existsSync(abs)`:
-   1. Stores as `realAbs`: Calls `fs.realpathSync(abs)`.
-   2. Stores as `realRel`: Calls `path.relative(canonicalRoot, realAbs)`.
-   3. **If** `realRel === "" || realRel.startsWith("..") || path.isAbsolute(realRel)`:
-      1. **Throws** `new Error(`Emulator contract file escapes project root via symlink: ${rel}`)`.
-   4. Returns `realAbs`.
-7. Stores as `lstat`: Calls `fs.lstatSync(abs, { throwIfNoEntry: false })`.
-8. **If** `lstat?.isSymbolicLink()`:
-   1. Stores as `target`: Calls `path.resolve(path.dirname(abs), fs.readlinkSync(abs))`.
-   2. Stores as `targetRel`: Calls `path.relative(canonicalRoot, target)`.
-   3. **If** `targetRel === "" || targetRel.startsWith("..") || path.isAbsolute(targetRel)`:
-      1. **Throws** `new Error(`Emulator contract file escapes project root via symlink: ${rel}`)`.
-9. Returns `abs`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L229-L256`, status: explained)</summary>
+Default manifest location relative to project root.
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:229-256` (offsets `9987..11315`, hash `b7729c37abb5`)
+*Returns `"emulators/manifest.json"`.*
 
-</details>
+Computes `DEFAULT_MANIFEST_PATH` as `"emulators/manifest.json"`.
 
-### `inspectContractFiles` (function)
+*Source: [registry.ts:21](../../../../../packages/vibestack/src/emulate/registry.ts#L21)*
 
-- **Inputs:** `root: string`, `files: readonly string[]`
-- **Contract (declared/inferred):** Returns `{ readonly contractHash: string; readonly missingFiles: readonly string[]; }`
+### `normalizeRelPosix(file)`
 
-**Execution sequence:**
-1. Stores as `resolvedRoot`: Calls `path.resolve(root)`.
-2. Stores as `hash`: Calls `createHash("sha256")`.
-3. Calls `hash.update("vibestack-emulator-contract-v1\0")`.
-4. Stores as `normalized`: Calls `[...new Set(files.map(normalizeRelPosix))].sort()`.
-5. Sets `missingFiles` to `[]`.
-6. **Loops (for-of)** over `const rel of normalized`:
-   1. Stores as `abs`: Calls `resolveSafeContractPath(resolvedRoot, rel)`.
-   2. Calls `hash.update(`F:${rel}\0`)`.
-   3. Stores as `stat`: Calls `fs.statSync(abs, { throwIfNoEntry: false })`.
-   4. **If** `stat?.isFile()`:
-      1. Calls `hash.update(fs.readFileSync(abs))`.
-      **Otherwise:**
-         1. Calls `missingFiles.push(rel)`.
-         2. Calls `hash.update("<missing>")`.
-   5. Calls `hash.update("\0")`.
-7. Returns `{ contractHash: hash.digest("hex"), missingFiles }`.
+*Takes `file: string`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`registry.ts:L258-L280`, status: explained)</summary>
+Returns the result of `file.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")`.
 
-- Raw return type: `{ readonly contractHash: string; readonly missingFiles: readonly string[]; }`
-- Source span: `packages/vibestack/src/emulate/registry.ts:258-280` (offsets `11317..12137`, hash `de3054b5e89f`)
+*Source: [registry.ts:81–83](../../../../../packages/vibestack/src/emulate/registry.ts#L81-L83)*
 
-</details>
+### `validateEntry(raw, index, source)`
 
-### `computeContractHash` (exported function)
+*Takes `index: number`, `source: string`; returns `EmulatorEntry`.*
 
-- **Author intent (jsdoc):** Compute deterministic SHA-256 hash over an emulator's source/fixture files relative to `root`.
-- **Inputs:** `root: string`, `files: readonly string[]`
-- **Contract (declared/inferred):** Returns `string`
+- Throws `Error` if `raw` is not an object or `raw` is null or `Array.isArray(raw)`.
+- Computes `rec` as `raw`.
+- Throws `Error` if `rec.service` is not a string or `!rec.service.trim()`.
+- Throws `Error` if `rec.kind` is not a string or `VALID_KINDS` does not contain `rec.kind`.
+- Throws `Error` if `rec.provider` is not a string or `VALID_PROVIDERS` does not contain `rec.provider`.
+- Throws `Error` if `rec.baseUrlEnv` is not a string.
+- Throws `Error` if `!Array.isArray(rec.files)` or `rec.files.some((f) => typeof f !== "string")`.
+- Throws `Error` if `rec.status` is not a string or `VALID_STATUSES` does not contain `rec.status`.
+- Throws `Error` if `rec.contractHash` is not a string.
+- Computes `verifiedEndpoints` as `Array.isArray(rec.verifiedEndpoints) ? rec.verifiedEndpoints.filter((ep): ep is str…`.
+- Computes `startCommand` as `undefined`.
+- **If** `rec.startCommand` is present:
+  - Throws `Error` if `rec.startCommand` is not a string or `!rec.startCommand.trim()`.
+  - Updates `startCommand = rec.startCommand.trim()`.
+- Computes `port` as `undefined`.
+- **If** `rec.port` is present:
+  - Throws `Error` if `rec.port` is not a number or `!Number.isInteger(rec.port)` or `rec.port` is below `1` or `rec.port` exceeds `65535`.
+  - Updates `port = rec.port`.
+- Computes `healthPath` as `undefined`.
+- **If** `rec.healthPath` is present:
+  - Throws `Error` if `rec.healthPath` is not a string or `!rec.healthPath.trim()`.
+  - Calls `rec.healthPath.trim()` (as `trimmedHealth`).
+  - Updates `healthPath = trimmedHealth.startsWith("/") ? trimmedHealth : `/${trimmed…`.
+- Returns `{ service: rec.service.trim(), kind: rec.kind as EmulatorKind, provider: rec.provider as …`.
 
-**Execution sequence:**
-1. Returns `inspectContractFiles(root, files).contractHash`.
+*Source: [registry.ts:85–154](../../../../../packages/vibestack/src/emulate/registry.ts#L85-L154)*
 
-<details>
-<summary>Details & Provenance (`registry.ts:L283-L285`, status: explained)</summary>
+### `normalizeOptionalStringList(raw, fieldName, source, transform)`
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:283-285` (offsets `12241..12385`, hash `f505f558621b`)
+*Takes `fieldName: string`, `source: string`, `transform: (item: string) => string`; returns `readonly string[] | undefined`.*
 
-</details>
+Returns `undefined` if `raw` is missing, throws `Error` if `!Array.isArray(raw)` or `raw.some((item) => typeof item !== "string")`, calls `[...new Set(raw.map((item) => transform(item.trim())).filter(Boolean))].sort()` (as `normalized`), and returns `normalized.length > 0 ? normalized : undefined`.
 
-### `resolveManifestStatus` (exported function)
+*Source: [registry.ts:156–168](../../../../../packages/vibestack/src/emulate/registry.ts#L156-L168)*
 
-- **Author intent (jsdoc):** Resolve every manifest entry against current files on disk. Any `"verified"` entry whose current `contractHash` differs from its stored `contractHash` (or whose referenced files are missing) automatically resolves to `"stale"`.
-- **Inputs:** `root: string`, `manifest: EmulatorManifest`, `manifestPath: string`
-- **Contract (declared/inferred):** Returns `ResolvedManifestStatus`
+### `loadManifest(root, manifestPath)`
 
-**Execution sequence:**
-1. Stores as `fullPath`: Calls `path.resolve(root, manifestPath)`.
-2. Stores as `exists`: Calls `fs.existsSync(fullPath)`.
-3. Sets `verified` to `0`.
-4. Sets `unverified` to `0`.
-5. Sets `stale` to `0`.
-6. Stores as `entries`: Calls `manifest.entries.map((entry) => { const { contractHash: currentContractHash, missingFil…`.
-7. Returns `{ manifestPath: normalizeRelPosix(manifestPath), exists, entries, summary: { total: entri…`.
+Load and validate `emulators/manifest.json` (returning an empty manifest if absent).
 
-<details>
-<summary>Details & Provenance (`registry.ts:L292-L351`, status: explained)</summary>
+*Takes `root: string`, `manifestPath: string`; returns `EmulatorManifest`.*
 
-- Raw return type: `ResolvedManifestStatus`
-- Source span: `packages/vibestack/src/emulate/registry.ts:292-351` (offsets `12632..14409`, hash `0d58a98231d1`)
+- Calls `path.resolve(root, manifestPath)` (as `fullPath`).
+- Returns `{ version: 1, entries: [] }` if `!fs.existsSync(fullPath)`.
+- Calls `JSON.parse(fs.readFileSync(fullPath, "utf8"))` (as `raw`).
+- Throws `Error` if `raw` is not an object or `raw` is null or `Array.isArray(raw)`.
+- Computes `rec` as `raw`.
+- Throws `Error` if `rec.version` is not `1`.
+- Throws `Error` if `!Array.isArray(rec.entries)`.
+- Calls `normalizeOptionalStringList(rec.ignoreHosts, "ignoreHosts", manifestPath, (h) => h.toLo…` (as `ignoreHosts`).
+- Calls `normalizeOptionalStringList(rec.ignoreDirs, "ignoreDirs", manifestPath, normalizeRelPos…` (as `ignoreDirs`).
+- Returns `{ version: 1, entries: rec.entries.map((entry, idx) => validateEntry(entry, idx, manifest…`.
 
-</details>
+*Source: [registry.ts:171–195](../../../../../packages/vibestack/src/emulate/registry.ts#L171-L195)*
 
-### `inferPythonOutboundClient` (function)
+### `saveManifest(root, manifest, manifestPath)`
 
-- **Inputs:** `modPath: string`, `imported?: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+Atomically write `emulators/manifest.json` with deterministically sorted entries.
 
-**Execution sequence:**
-1. **If** `modPath === "urllib.request" || modPath.startsWith("urllib.request.")`:
-   1. Returns `"urllib.request"`.
-2. **If** `modPath === "urllib" && imported && /\brequest\b/.test(imported)`:
-   1. Returns `"urllib.request"`.
-3. Sets `top` to `modPath.split(".")[0]`.
-4. **If** `PYTHON_HTTP_CLIENTS.has(top)`:
-   1. Returns `top`.
-5. Returns `undefined`.
+*Takes `root: string`, `manifest: EmulatorManifest`, `manifestPath: string`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`registry.ts:L543-L549`, status: explained)</summary>
+- Calls `path.resolve(root, manifestPath)` (as `fullPath`).
+- Computes `ignoreHosts` as `manifest.ignoreHosts ? [...new Set(manifest.ignoreHosts.map((h) => h.trim().toLower…`.
+- Computes `ignoreDirs` as `manifest.ignoreDirs ? [...new Set(manifest.ignoreDirs.map((d) => normalizeRelPosix(…`.
+- Computes `sorted` as `{ version: 1, entries: [...manifest.entries].sort((a, b) => a.service.localeCompare…`.
+- Calls `saveJsonAtomic(fullPath, sorted)`.
+- Returns `fullPath`.
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:543-549` (offsets `20175..20574`, hash `3c149a7248af`)
+*Source: [registry.ts:198–214](../../../../../packages/vibestack/src/emulate/registry.ts#L198-L214)*
 
-</details>
+### `upsertManifestEntry(manifest, entry)`
 
-### `normalizeServiceSlug` (function)
+Return a new manifest with `entry` inserted or replacing the existing entry for `entry.service`.
 
-- **Inputs:** `raw: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `manifest: EmulatorManifest`, `entry: EmulatorEntry`; returns `EmulatorManifest`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `raw .toLowerCase() .replaceAll("_", "-") .replace(/[^a-z0-9-]+/g, "-") .replace(/^-+|-+…`.
+Calls `manifest.entries.filter((e) => e.service !== entry.service)` (as `filtered`), calls `filtered.push(entry)`, calls `filtered.sort((a, b) => a.service.localeCompare(b.service))`, and returns `{ version: 1, entries: filtered, ...(manifest.ignoreHosts ? { ignoreHosts: manifest.ignor…`.
 
-<details>
-<summary>Details & Provenance (`registry.ts:L560-L566`, status: explained)</summary>
+*Source: [registry.ts:217–227](../../../../../packages/vibestack/src/emulate/registry.ts#L217-L227)*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:560-566` (offsets `21195..21371`, hash `4be62c04cead`)
+### `resolveSafeContractPath(resolvedRoot, rel)`
 
-</details>
+*Takes `resolvedRoot: string`, `rel: string`; returns `string`.*
 
-### `inferServiceFromSdk` (function)
+- Throws `Error` if `path.isAbsolute(rel)`.
+- Computes `canonicalRoot` as `fs.existsSync(resolvedRoot) ? fs.realpathSync(resolvedRoot) : resolvedRoot`.
+- Calls `path.resolve(canonicalRoot, rel)` (as `abs`).
+- Calls `path.relative(canonicalRoot, abs)` (as `relative`).
+- Throws `Error` if `relative` is "" or `relative.startsWith("..")` or `path.isAbsolute(relative)`.
+- **If** `fs.existsSync(abs)`:
+  - Calls `fs.realpathSync(abs)` (as `realAbs`).
+  - Calls `path.relative(canonicalRoot, realAbs)` (as `realRel`).
+  - Throws `Error` if `realRel` is "" or `realRel.startsWith("..")` or `path.isAbsolute(realRel)`.
+  - Returns `realAbs`.
+- Calls `fs.lstatSync(abs, { throwIfNoEntry: false })` (as `lstat`).
+- **If** `lstat?.isSymbolicLink()`:
+  - Calls `path.resolve(path.dirname(abs), fs.readlinkSync(abs))` (as `target`).
+  - Calls `path.relative(canonicalRoot, target)` (as `targetRel`).
+  - Throws `Error` if `targetRel` is "" or `targetRel.startsWith("..")` or `path.isAbsolute(targetRel)`.
+- Returns `abs`.
 
-- **Inputs:** `specifier: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [registry.ts:229–256](../../../../../packages/vibestack/src/emulate/registry.ts#L229-L256)*
 
-**Execution sequence:**
-1. **If** `specifier.startsWith(".") || specifier.startsWith("/") || specifier.startsWith(…`:
-   1. Returns `undefined`.
-2. Stores as `parts`: Calls `specifier.split("/")`.
-3. Sets `pkgName` to `specifier.startsWith("@") && parts.length >= 2 ? `${parts[0]}/${parts[1]}` : parts[…`.
-4. **If** `Object.hasOwn(KNOWN_SDK_TO_SERVICE, pkgName)`:
-   1. Returns `KNOWN_SDK_TO_SERVICE[pkgName]`.
-5. **If** `pkgName.startsWith("@aws-sdk/")`:
-   1. Returns `"aws"`.
-6. **If** `pkgName.startsWith("@octokit/")`:
-   1. Returns `"github"`.
-7. Returns `undefined`.
+### `inspectContractFiles(root, files)`
 
-<details>
-<summary>Details & Provenance (`registry.ts:L568-L576`, status: explained)</summary>
+*Takes `root: string`, `files: readonly string[]`; returns `{ readonly contractHash: string; readonly missingFiles: readonly string[]; }`.*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:568-576` (offsets `21373..21920`, hash `05f2534aa2c6`)
+- Calls `path.resolve(root)` (as `resolvedRoot`).
+- Calls `createHash("sha256")` (as `hash`).
+- Calls `hash.update("vibestack-emulator-contract-v1\0")`.
+- Calls `[...new Set(files.map(normalizeRelPosix))].sort()` (as `normalized`).
+- Computes `missingFiles` as `[]`.
+- **For const rel of normalized:**
+  - Calls `resolveSafeContractPath(resolvedRoot, rel)` (as `abs`).
+  - Calls `hash.update(`F:${rel}\0`)`.
+  - Calls `fs.statSync(abs, { throwIfNoEntry: false })` (as `stat`).
+  - **If** `stat?.isFile()`:
+    - Calls `hash.update(fs.readFileSync(abs))`.
+  - **Otherwise:**
+    - Calls `missingFiles.push(rel)`.
+    - Calls `hash.update("<missing>")`.
+  - Calls `hash.update("\0")`.
+- Returns `{ contractHash: hash.digest("hex"), missingFiles }`.
 
-</details>
+*Source: [registry.ts:258–280](../../../../../packages/vibestack/src/emulate/registry.ts#L258-L280)*
 
-### `inferServiceFromRustCrate` (function)
+### `computeContractHash(root, files)`
 
-- **Inputs:** `crateName: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+Compute deterministic SHA-256 hash over an emulator's source/fixture files relative to `root`.
 
-**Execution sequence:**
-1. **If** `Object.hasOwn(RUST_SDK_TO_SERVICE, crateName)`:
-   1. Returns `RUST_SDK_TO_SERVICE[crateName]`.
-2. **If** `crateName.startsWith("aws_sdk_")`:
-   1. Returns `"aws"`.
-3. Returns `undefined`.
+*Takes `root: string`, `files: readonly string[]`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`registry.ts:L578-L582`, status: explained)</summary>
+Returns `inspectContractFiles(root, files).contractHash`.
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:578-582` (offsets `21922..22165`, hash `c1c3027bb6cf`)
+*Source: [registry.ts:283–285](../../../../../packages/vibestack/src/emulate/registry.ts#L283-L285)*
 
-</details>
+### `resolveManifestStatus(root, manifest, manifestPath)`
 
-### `inferServiceFromPythonModule` (function)
+Resolve every manifest entry against current files on disk. Any `"verified"` entry whose current `contractHash` differs from its stored `contractHash` (or whose referenced files are missing) automatically resolves to `"stale"`.
 
-- **Inputs:** `modPath: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Takes `root: string`, `manifest: EmulatorManifest`, `manifestPath: string`; returns `ResolvedManifestStatus`.*
 
-**Execution sequence:**
-1. **If** `Object.hasOwn(PYTHON_SDK_TO_SERVICE, modPath)`:
-   1. Returns `PYTHON_SDK_TO_SERVICE[modPath]`.
-2. Stores as `segments`: Calls `modPath.split(".")`.
-3. **If** `segments.length >= 2`:
-   1. Sets `two` to ``${segments[0]}.${segments[1]}``.
-   2. **If** `Object.hasOwn(PYTHON_SDK_TO_SERVICE, two)`:
-      1. Returns `PYTHON_SDK_TO_SERVICE[two]`.
-4. Sets `top` to `segments[0]`.
-5. **If** `Object.hasOwn(PYTHON_SDK_TO_SERVICE, top)`:
-   1. Returns `PYTHON_SDK_TO_SERVICE[top]`.
-6. Returns `undefined`.
+- Calls `path.resolve(root, manifestPath)` (as `fullPath`).
+- Calls `fs.existsSync(fullPath)` (as `exists`).
+- Computes `verified` as `0`.
+- Computes `unverified` as `0`.
+- Computes `stale` as `0`.
+- Calls `manifest.entries.map((entry) => { const { contractHash: currentContractHash, missingFil…` (as `entries`).
+- Returns `{ manifestPath: normalizeRelPosix(manifestPath), exists, entries, summary: { total: entri…`.
 
-<details>
-<summary>Details & Provenance (`registry.ts:L584-L594`, status: explained)</summary>
+*Source: [registry.ts:292–351](../../../../../packages/vibestack/src/emulate/registry.ts#L292-L351)*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:584-594` (offsets `22167..22677`, hash `e6a72118bcbc`)
+### `inferPythonOutboundClient(modPath, imported?)`
 
-</details>
+*Takes `modPath: string`, `imported: string`; returns `string | undefined`.*
 
-### `inferServiceFromKotlinImport` (function)
+- Returns `"urllib.request"` if `modPath` is "urllib.request" or `modPath.startsWith("urllib.request.")`.
+- Returns `"urllib.request"` if `modPath` is "urllib" and `imported` and `/\brequest\b/.test(imported)`.
+- Computes `top` as `modPath.split(".")[0]`.
+- Returns `top` if `PYTHON_HTTP_CLIENTS` already contains `top`.
+- Returns `undefined`.
 
-- **Inputs:** `importPath: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [registry.ts:543–549](../../../../../packages/vibestack/src/emulate/registry.ts#L543-L549)*
 
-**Execution sequence:**
-1. **Loops (for-of)** over `const [prefix, service] of KOTLIN_SDK_PREFIX_TO_SERVICE`:
-   1. **If** `importPath === prefix || importPath.startsWith(`${prefix}.`)`:
-      1. Returns `service`.
-2. Returns `undefined`.
+### `normalizeServiceSlug(raw)`
 
-<details>
-<summary>Details & Provenance (`registry.ts:L596-L601`, status: explained)</summary>
+*Takes `raw: string`; returns `string`.*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:596-601` (offsets `22679..22936`, hash `64d530d6b961`)
+Returns the result of `raw .toLowerCase() .replaceAll("_", "-") .replace(/[^a-z0-9-]+/g, "-") .replace(/^-+|-+…`.
 
-</details>
+*Source: [registry.ts:560–566](../../../../../packages/vibestack/src/emulate/registry.ts#L560-L566)*
 
-### `inferHttpClientFromKotlinImport` (function)
+### `inferServiceFromSdk(specifier)`
 
-- **Inputs:** `importPath: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Takes `specifier: string`; returns `string | undefined`.*
 
-**Execution sequence:**
-1. **If** `importPath === "okhttp3" || importPath.startsWith("okhttp3.")`:
-   1. Returns `"okhttp3"`.
-2. **If** `importPath === "io.ktor.client" || importPath.startsWith("io.ktor.client.")`:
-   1. Returns `"ktor"`.
-3. **If** `importPath === "retrofit2" || importPath.startsWith("retrofit2.")`:
-   1. Returns `"retrofit2"`.
-4. Returns `undefined`.
+- Returns `undefined` if `specifier.startsWith(".")` or `specifier.startsWith("/")` or `specifier.startsWith("node:")`.
+- Calls `specifier.split("/")` (as `parts`).
+- Computes `pkgName` as `specifier.startsWith("@") && parts.length >= 2 ? `${parts[0]}/${parts[1]}` : parts[…`.
+- Returns `KNOWN_SDK_TO_SERVICE[pkgName]` if `Object.hasOwn(KNOWN_SDK_TO_SERVICE, pkgName)`.
+- Returns `"aws"` if `pkgName.startsWith("@aws-sdk/")`.
+- Returns `"github"` if `pkgName.startsWith("@octokit/")`.
+- Returns `undefined`.
 
-<details>
-<summary>Details & Provenance (`registry.ts:L603-L608`, status: explained)</summary>
+*Source: [registry.ts:568–576](../../../../../packages/vibestack/src/emulate/registry.ts#L568-L576)*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:603-608` (offsets `22938..23320`, hash `7efe3f9e9b57`)
+### `inferServiceFromRustCrate(crateName)`
 
-</details>
+*Takes `crateName: string`; returns `string | undefined`.*
 
-### `isReservedRfc2606Host` (function)
+Returns `RUST_SDK_TO_SERVICE[crateName]` if `Object.hasOwn(RUST_SDK_TO_SERVICE, crateName)`, returns `"aws"` if `crateName.startsWith("aws_sdk_")`, and returns `undefined`.
 
-- **Inputs:** `lowerHost: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [registry.ts:578–582](../../../../../packages/vibestack/src/emulate/registry.ts#L578-L582)*
 
-**Execution sequence:**
-1. Returns `lowerHost === "invalid" || lowerHost.endsWith(".invalid") || lowerHost === "example" || l…`.
+### `inferServiceFromPythonModule(modPath)`
 
-<details>
-<summary>Details & Provenance (`registry.ts:L612-L630`, status: explained)</summary>
+*Takes `modPath: string`; returns `string | undefined`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/emulate/registry.ts:612-630` (offsets `23390..24006`, hash `d43114abaa99`)
+- Returns `PYTHON_SDK_TO_SERVICE[modPath]` if `Object.hasOwn(PYTHON_SDK_TO_SERVICE, modPath)`.
+- Calls `modPath.split(".")` (as `segments`).
+- **If** `segments.length` is at least `2`:
+  - Computes `two` as ``${segments[0]}.${segments[1]}``.
+  - Returns `PYTHON_SDK_TO_SERVICE[two]` if `Object.hasOwn(PYTHON_SDK_TO_SERVICE, two)`.
+- Computes `top` as `segments[0]`.
+- Returns `PYTHON_SDK_TO_SERVICE[top]` if `Object.hasOwn(PYTHON_SDK_TO_SERVICE, top)`.
+- Returns `undefined`.
 
-</details>
+*Source: [registry.ts:584–594](../../../../../packages/vibestack/src/emulate/registry.ts#L584-L594)*
 
-### `isIgnoredHost` (function)
+### `inferServiceFromKotlinImport(importPath)`
 
-- **Inputs:** `lowerHost: string`, `ignoreHosts: readonly string[]`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `importPath: string`; returns `string | undefined`.*
 
-**Execution sequence:**
-1. **Loops (for-of)** over `const pattern of ignoreHosts`:
-   1. Sets `clean` to `pattern.startsWith("*.") ? pattern.slice(2) : pattern`.
-   2. **If** `!clean`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L635`).
-   3. **If** `lowerHost === clean || lowerHost.endsWith(`.${clean}`)`:
-      1. Returns `true`.
-2. Returns `false`.
+- **For const [prefix, service] of KOTLIN_SDK_PREFIX_TO_SERVICE:**
+  - Returns `service` if `importPath` is `prefix` or `importPath.startsWith(`${prefix}.`)`.
+- Returns `undefined`.
 
-<details>
-<summary>Details & Provenance (`registry.ts:L632-L639`, status: explained)</summary>
+*Source: [registry.ts:596–601](../../../../../packages/vibestack/src/emulate/registry.ts#L596-L601)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/emulate/registry.ts:632-639` (offsets `24008..24329`, hash `44a8e62e3734`)
+### `inferHttpClientFromKotlinImport(importPath)`
 
-</details>
+*Takes `importPath: string`; returns `string | undefined`.*
 
-### `isIgnoredDir` (function)
+Returns `"okhttp3"` if `importPath` is "okhttp3" or `importPath.startsWith("okhttp3.")`, returns `"ktor"` if `importPath` is "io.ktor.client" or `importPath.startsWith("io.ktor.client.")`, returns `"retrofit2"` if `importPath` is "retrofit2" or `importPath.startsWith("retrofit2.")`, and returns `undefined`.
 
-- **Inputs:** `relPath: string`, `ignoreDirs: readonly string[]`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [registry.ts:603–608](../../../../../packages/vibestack/src/emulate/registry.ts#L603-L608)*
 
-**Execution sequence:**
-1. Stores as `norm`: Calls `normalizeRelPosix(relPath)`.
-2. **Loops (for-of)** over `const dir of ignoreDirs`:
-   1. **If** `norm === dir || norm.startsWith(`${dir}/`)`:
-      1. Returns `true`.
-3. Returns `false`.
+### `isReservedRfc2606Host(lowerHost)`
 
-<details>
-<summary>Details & Provenance (`registry.ts:L641-L647`, status: explained)</summary>
+*Takes `lowerHost: string`; returns `boolean`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/emulate/registry.ts:641-647` (offsets `24331..24575`, hash `1747ba2fc11e`)
+Returns `lowerHost === "invalid" || lowerHost.endsWith(".invalid") || lowerHost === "example" || l…`.
 
-</details>
+*Source: [registry.ts:612–630](../../../../../packages/vibestack/src/emulate/registry.ts#L612-L630)*
 
-### `inferServiceFromHost` (function)
+### `isIgnoredHost(lowerHost, ignoreHosts)`
 
-- **Inputs:** `hostname: string`, `pathname: string`, `ignoreHosts: readonly string[]`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Takes `lowerHost: string`, `ignoreHosts: readonly string[]`; returns `boolean`.*
 
-**Execution sequence:**
-1. Stores as `lower`: Calls `hostname.toLowerCase()`.
-2. **If** `IGNORED_URL_HOSTS.has(lower) || isReservedRfc2606Host(lower) || isIgnoredHost(l…`:
-   1. Returns `undefined`.
-3. **If** `lower === "maps.googleapis.com" || (lower.endsWith("googleapis.com") && pathnam…`:
-   1. Returns `"google-maps"`.
-4. **Loops (for-of)** over `const [regex, service] of KNOWN_HOST_TO_SERVICE`:
-   1. **If** `regex.test(lower)`:
-      1. Returns `service`.
-5. Stores as `labels`: Calls `lower.split(".").filter(Boolean)`.
-6. **If** `labels.length >= 2`:
-   1. Sets `core` to `labels[labels.length - 2]`.
-   2. **If** `core && core !== "co" && core !== "com"`:
-      1. Returns result of: Calls `normalizeServiceSlug(core)`.
-7. Returns result of: Calls `normalizeServiceSlug(lower)`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L649-L664`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:649-664` (offsets `24577..25355`, hash `8f70d8303e9a`)
-
-</details>
-
-### `inferServiceFromEnv` (function)
+- **For const pattern of ignoreHosts:**
+  - Computes `clean` as `pattern.startsWith("*.") ? pattern.slice(2) : pattern`.
+  - If `clean` is missing or false, reads `continue;`.
+  - Returns `true` if `lowerHost` is `clean` or `lowerHost.endsWith(`.${clean}`)`.
+- Returns `false`.
 
-- **Inputs:** `envVar: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [registry.ts:632–639](../../../../../packages/vibestack/src/emulate/registry.ts#L632-L639)*
 
-**Execution sequence:**
-1. Stores as `stripped`: Calls `envVar .replace(/^(?:VITE|NEXT_PUBLIC|PUBLIC)_/, "") .replace( /_(?:API_KEY|BASE_URL|AP…`.
-2. Returns result of: Calls `normalizeServiceSlug(stripped)`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L666-L674`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:666-674` (offsets `25357..25650`, hash `aecc4f4a6010`)
-
-</details>
-
-### `parsePnpmWorkspaceGlobs` (function)
-
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `{ readonly includes: string[]; readonly excludes: string[]; } | undefined`
-
-**Execution sequence:**
-1. Stores as `wsFile`: Calls `path.join(root, "pnpm-workspace.yaml")`.
-2. **If** `!fs.existsSync(wsFile)`:
-   1. Returns `undefined`.
-3. Stores as `content`: Calls `fs.readFileSync(wsFile, "utf8")`.
-4. Sets `includes` to `[]`.
-5. Sets `excludes` to `[]`.
-6. Sets `inPackages` to `false`.
-7. **Loops (for-of)** over `const rawLine of content.split(/\r?\n/)`:
-   1. Stores as `noComment`: Calls `rawLine.replace(/#.*$/, "")`.
-   2. **If** `!noComment.trim()`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L685`).
-   3. **If** `/^\s*packages\s*:\s*$/.test(noComment)`:
-      1. Mutates state: inPackages = true.
-      2. **[Opaque expression]** `continue;` (`registry.ts:L688`).
-   4. **If** `inPackages`:
-      1. **If** `!/^\s/.test(noComment)`:
-         1. Mutates state: inPackages = false.
-         2. **[Opaque expression]** `continue;` (`registry.ts:L693`).
-      2. Stores as `itemMatch`: Calls `/^\s*-\s*(.+?)\s*$/.exec(noComment)`.
-      3. **If** `!itemMatch`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L696`).
-      4. Stores as `val`: Calls `itemMatch[1]!.trim()`.
-      5. **If** `(val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsW…`:
-         1. Mutates state: val = val.slice(1, -1).
-      6. Mutates state: val = val.trim().
-      7. **If** `!val`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L702`).
-      8. **If** `val.startsWith("!")`:
-         1. Calls `excludes.push(normalizeRelPosix(val.slice(1)))`.
-         **Otherwise:**
-            1. Calls `includes.push(normalizeRelPosix(val))`.
-8. Returns `includes.length > 0 ? { includes, excludes } : undefined`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L676-L708`, status: explained)</summary>
-
-- Raw return type: `{ readonly includes: string[]; readonly excludes: string[]; } | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:676-708` (offsets `25652..26900`, hash `824619062d7d`)
-
-</details>
-
-### `expandWorkspacePattern` (function)
-
-- **Inputs:** `root: string`, `pattern: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `clean`: Calls `normalizeRelPosix(pattern)`.
-2. **If** `!clean`:
-   1. Returns `[]`.
-3. **If** `!clean.includes("*") && !clean.includes("?") && !clean.includes("[")`:
-   1. Stores as `full`: Calls `path.join(root, clean)`.
-   2. Returns `fs.statSync(full, { throwIfNoEntry: false })?.isDirectory() ? [clean] : []`.
-4. Sets `results` to `[]`.
-5. **Runs protected scope** with failure handling:
-   1. **Loops (for-of)** over `const match of fs.globSync(clean, { cwd: root })`:
-      1. Stores as `norm`: Calls `normalizeRelPosix(match)`.
-      2. **If** `!norm`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L721`).
-      3. **If** `norm.split("/").some((seg) => SKIP_DIR_NAMES.has(seg))`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L722`).
-      4. **If** `fs.statSync(path.join(root, norm), { throwIfNoEntry: false })?.isDirectory()`:
-         1. Calls `results.push(norm)`.
-   **On failure** (`any exception`):
-      1. Returns `[]`.
-6. Returns result of: Calls `results.sort()`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L710-L731`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/emulate/registry.ts:710-731` (offsets `26902..27694`, hash `c2b87d875e48`)
-
-</details>
-
-### `readPnpmWorkspaceDirs` (exported function)
-
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `string[] | undefined`
-
-**Execution sequence:**
-1. Stores as `ws`: Calls `parsePnpmWorkspaceGlobs(root)`.
-2. **If** `!ws`:
-   1. Returns `undefined`.
-3. Sets `excluded` to `new Set<string>()`.
-4. **Loops (for-of)** over `const pat of ws.excludes`:
-   1. **Loops (for-of)** over `const expanded of expandWorkspacePattern(root, pat)`:
-      1. Calls `excluded.add(expanded)`.
-5. Sets `isExcluded` to `(pkgDir: string): boolean => { if (excluded.has(pkgDir)) return true; for (const ex…`.
-6. Sets `dirs` to `new Set<string>()`.
-7. **Loops (for-of)** over `const pat of ws.includes`:
-   1. **Loops (for-of)** over `const pkgDir of expandWorkspacePattern(root, pat)`:
-      1. **If** `!isExcluded(pkgDir)`:
-         1. Calls `dirs.add(pkgDir)`.
-8. Returns result of: Calls `[...dirs].sort()`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L733-L754`, status: explained)</summary>
-
-- Raw return type: `string[] | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:733-754` (offsets `27696..28435`, hash `fc395ed397bb`)
-
-</details>
-
-### `parseFoundrySrcDir` (function)
-
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `foundryPath`: Calls `path.join(root, "foundry.toml")`.
-2. **If** `!fs.existsSync(foundryPath)`:
-   1. Returns `"src"`.
-3. **Runs protected scope** with failure handling:
-   1. Stores as `text`: Calls `fs.readFileSync(foundryPath, "utf8")`.
-   2. Stores as `match`: Calls `/^\s*src\s*=\s*["']([^"']+)["']/m.exec(text)`.
-   3. **If** `match?.[1]?.trim()`:
-      1. Returns result of: Calls `normalizeRelPosix(match[1].trim())`.
-   **On failure** (`any exception`): handles via `undefined`.
-4. Returns `"src"`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L756-L765`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/emulate/registry.ts:756-765` (offsets `28437..28859`, hash `bb0da167bbee`)
-
-</details>
-
-### `parseGradleIncludedModules` (function)
-
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Sets `modules` to `[]`.
-2. **Loops (for-of)** over `const name of ["settings.gradle.kts", "settings.gradle"]`:
-   1. Stores as `filePath`: Calls `path.join(root, name)`.
-   2. **If** `!fs.existsSync(filePath)`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L771`).
-   3. **Runs protected scope** with failure handling:
-      1. Stores as `text`: Calls `fs.readFileSync(filePath, "utf8")`.
-      2. **Loops (for-of)** over `const callMatch of text.matchAll(/\binclude\s*(?:\(([^)]*)\)|([^\r\n…`:
-         1. Sets `argList` to `callMatch[1] ?? callMatch[2] ?? ""`.
-         2. **Loops (for-of)** over `const strMatch of argList.matchAll(/["']([^"']+)["']/g)`:
-            1. Stores as `raw`: Calls `strMatch[1]!.trim().replace(/^:+/, "")`.
-            2. **If** `!raw`:
-               1. **[Opaque expression]** `continue;` (`registry.ts:L778`).
-            3. Stores as `rel`: Calls `normalizeRelPosix(raw.replaceAll(":", "/"))`.
-            4. **If** `rel && !rel.startsWith("..")`:
-               1. Calls `modules.push(rel)`.
-      **On failure** (`any exception`): handles via `undefined`.
-3. Returns `[...new Set(modules)]`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L767-L786`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/emulate/registry.ts:767-786` (offsets `28861..29729`, hash `6e792c92b528`)
-
-</details>
-
-### `hasDirectPythonFiles` (function)
-
-- **Inputs:** `dirPath: string`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. **Loops (for-of)** over `const entry of fs.readdirSync(dirPath, { withFileTypes: true })`:
-      1. **If** `entry.isFile() && entry.name.endsWith(".py")`:
-         1. Returns `true`.
-   **On failure** (`any exception`): handles via `undefined`.
-2. Returns `false`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L788-L795`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/emulate/registry.ts:788-795` (offsets `29731..29992`, hash `07829bb26a03`)
-
-</details>
-
-### `discoverSrcDirs` (function)
-
-- **Inputs:** `root: string`, `ignoreDirs: readonly string[]`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Sets `dirs` to `new Set<string>()`.
-2. Sets `candidate` to `(rel: string): void => { const norm = normalizeRelPosix(rel); if (!norm || isIgnore…`.
-3. Sets `addPolyglotDirCandidates` to `(baseRel: string): void => { const prefix = baseRel ? `${normalizeRelPosix(baseRel)…`.
-4. Calls `addPolyglotDirCandidates("")`.
-5. **Runs protected scope** with failure handling:
-   1. Stores as `cfg`: Calls `loadConfig(root)`.
-   2. **Loops (for-of)** over `const ownerDir of Object.values(cfg.spec.owners)`:
-      1. Calls `addPolyglotDirCandidates(ownerDir)`.
-   **On failure** (`any exception`): handles via `undefined`.
-6. **Loops (for-of)** over `const gradleMod of parseGradleIncludedModules(root)`:
-   1. Calls `candidate(`${gradleMod}/src/main`)`.
-7. Stores as `wsDirs`: Calls `readPnpmWorkspaceDirs(root)`.
-8. **If** `wsDirs`:
-   1. **Loops (for-of)** over `const pkgDir of wsDirs`:
-      1. **If** `!isIgnoredDir(pkgDir, ignoreDirs)`:
-         1. Calls `candidate(`${pkgDir}/src`)`.
-   **Otherwise:**
-      1. **Loops (for-of)** over `const group of ["apps", "packages"]`:
-         1. Stores as `groupPath`: Calls `path.join(root, group)`.
-         2. **If** `!fs.statSync(groupPath, { throwIfNoEntry: false })?.isDirectory()`:
-            1. **[Opaque expression]** `continue;` (`registry.ts:L885`).
-         3. **Loops (for-of)** over `const entry of fs.readdirSync(groupPath, { withFileTypes: true })`:
-            1. **If** `entry.isDirectory()`:
-               1. Calls `candidate(`${group}/${entry.name}/src`)`.
-9. Returns result of: Calls `[...dirs].sort()`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L797-L892`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/emulate/registry.ts:797-892` (offsets `29994..33799`, hash `f0ef7065c782`)
-
-</details>
-
-### `walkSourceFiles` (function)
-
-- **Inputs:** `root: string`, `relDir: string`, `ignoreDirs: readonly string[]`, `out: string[]`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `normDir`: Calls `normalizeRelPosix(relDir)`.
-2. **If** `isIgnoredDir(normDir, ignoreDirs)`:
-   1. Returns `void`.
-3. Stores as `fullDir`: Calls `path.resolve(root, normDir)`.
-4. **If** `!fs.existsSync(fullDir)`:
-   1. Returns `void`.
-5. **Loops (for-of)** over `const entry of fs.readdirSync(fullDir, { withFileTypes: true })`:
-   1. **If** `SKIP_DIR_NAMES.has(entry.name)`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L900`).
-   2. Stores as `childRel`: Calls `normalizeRelPosix(path.posix.join(normDir, entry.name))`.
-   3. **If** `entry.isDirectory()`:
-      1. **If** `entry.name === "test" || entry.name === "tests" || entry.name === "__tests__"`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L903`).
-      2. **If** `isIgnoredDir(childRel, ignoreDirs)`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L904`).
-      3. Calls `walkSourceFiles(root, childRel, ignoreDirs, out)`.
-      **Otherwise:**
-         1. **If** `entry.isFile() && SOURCE_FILE_RE.test(entry.name) && !entry.name.endsWith(".d.t…`:
-            1. Calls `out.push(childRel)`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L894-L915`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/emulate/registry.ts:894-915` (offsets `33801..34744`, hash `f68c9da99d8b`)
-
-</details>
-
-### `isPythonDocstringPrefix` (function)
-
-- **Inputs:** `prefixOut: string`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Stores as `trimmed`: Calls `prefixOut.trim()`.
-2. Returns `trimmed === "" || /^[rRuUbBfF]{1,2}$/.test(trimmed)`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L917-L920`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/emulate/registry.ts:917-920` (offsets `34746..34908`, hash `415173c2648c`)
-
-</details>
-
-### `stripPythonCommentsPreservingLines` (function)
-
-- **Inputs:** `content: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `rawLines`: Calls `content.split(/\r?\n/)`.
-2. Sets `result` to `[]`.
-3. Sets `tripleQuote` to `undefined`.
-4. Sets `tripleIsDocstring` to `false`.
-5. Sets `tripleIsRaw` to `false`.
-6. **Loops (for-of)** over `const rawLine of rawLines`:
-   1. Sets `out` to `""`.
-   2. Sets `singleQuote` to `undefined`.
-   3. Sets `singleIsRaw` to `false`.
-   4. Sets `escaped` to `false`.
-   5. **Loops (for)** over `let i = 0; i < rawLine.length; i += 1`:
-      1. Sets `ch` to `rawLine[i]`.
-      2. **If** `tripleQuote`:
-         1. **If** `escaped`:
-            1. Mutates state: escaped = false.
-            2. **If** `!tripleIsDocstring`:
-               1. Mutates state: out += ch.
-            3. **[Opaque expression]** `continue;` (`registry.ts:L942`).
-         2. **If** `!tripleIsRaw && ch === "\\"`:
-            1. Mutates state: escaped = true.
-            2. **If** `!tripleIsDocstring`:
-               1. Mutates state: out += ch.
-            3. **[Opaque expression]** `continue;` (`registry.ts:L947`).
-         3. **If** `rawLine.startsWith(tripleQuote, i)`:
-            1. **If** `!tripleIsDocstring`:
-               1. Mutates state: out += tripleQuote.
-               **Otherwise:**
-                  1. Mutates state: out += " ".
-            2. Mutates state: i += 2.
-            3. Mutates state: tripleQuote = undefined.
-            4. Mutates state: tripleIsDocstring = false.
-            5. Mutates state: tripleIsRaw = false.
-            6. **[Opaque expression]** `continue;` (`registry.ts:L956`).
-         4. **If** `!tripleIsDocstring`:
-            1. Mutates state: out += ch.
-         5. **[Opaque expression]** `continue;` (`registry.ts:L959`).
-      3. **If** `singleQuote`:
-         1. Mutates state: out += ch.
-         2. **If** `escaped`:
-            1. Mutates state: escaped = false.
-            2. **[Opaque expression]** `continue;` (`registry.ts:L966`).
-         3. **If** `!singleIsRaw && ch === "\\"`:
-            1. Mutates state: escaped = true.
-            2. **[Opaque expression]** `continue;` (`registry.ts:L970`).
-         4. **If** `ch === singleQuote`:
-            1. Mutates state: singleQuote = undefined.
-            2. Mutates state: singleIsRaw = false.
-         5. **[Opaque expression]** `continue;` (`registry.ts:L976`).
-      4. **If** `ch === "#"`:
-         1. **[Opaque expression]** `break;` (`registry.ts:L980`).
-      5. **If** `(ch === '"' || ch === "'") && rawLine.startsWith(ch.repeat(3), i)`:
-         1. Stores as `prevSlice`: Calls `rawLine.slice(Math.max(0, i - 2), i)`.
-         2. Sets `isRaw` to `/[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice)`.
-         3. Mutates state: tripleQuote = (ch === '"' ? '"""' : "'''").
-         4. Mutates state: tripleIsDocstring = isPythonDocstringPrefix(out).
-         5. Mutates state: tripleIsRaw = isRaw.
-         6. **If** `tripleIsDocstring`:
-            1. Mutates state: out = "".
-            **Otherwise:**
-               1. Mutates state: out += tripleQuote.
-         7. Mutates state: i += 2.
-         8. **[Opaque expression]** `continue;` (`registry.ts:L995`).
-      6. **If** `ch === '"' || ch === "'"`:
-         1. Stores as `prevSlice`: Calls `rawLine.slice(Math.max(0, i - 2), i)`.
-         2. Mutates state: singleIsRaw = /[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice).
-         3. Mutates state: singleQuote = ch.
-         4. Mutates state: out += ch.
-         5. **[Opaque expression]** `continue;` (`registry.ts:L1003`).
-      7. Mutates state: out += ch.
-   6. Calls `result.push(out)`.
-7. Returns `result`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L922-L1011`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/emulate/registry.ts:922-1011` (offsets `34910..37292`, hash `7feb9415c287`)
-
-</details>
-
-### `matchRustRawStringStart` (function)
-
-- **Inputs:** `line: string`, `idx: number`
-- **Contract (declared/inferred):** Returns `{ hashes: number; quoteIdx: number; } | undefined`
-
-**Execution sequence:**
-1. Sets `ch` to `line[idx]`.
-2. **If** `ch !== "r"`:
-   1. Returns `undefined`.
-3. **If** `idx > 0 && /[A-Za-z0-9_]/.test(line[idx - 1]!)`:
-   1. Sets `prev` to `line[idx - 1]`.
-   2. Sets `beforePrev` to `idx > 1 ? line[idx - 2] : undefined`.
-   3. **If** `!((prev === "b" || prev === "c") && (!beforePrev || !/[A-Za-z0-9_]/.test(before…`:
-      1. Returns `undefined`.
-4. Sets `j` to `idx + 1`.
-5. **Loops (while)** over `j < line.length && line[j] === "#"`:
-   1. Mutates state: j += 1.
-6. **If** `line[j] === '"'`:
-   1. Returns `{ hashes: j - idx - 1, quoteIdx: j }`.
-7. Returns `undefined`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1013-L1029`, status: explained)</summary>
-
-- Raw return type: `{ hashes: number; quoteIdx: number; } | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1013-1029` (offsets `37294..37917`, hash `88dbce16bb97`)
-
-</details>
-
-### `matchCharLiteralEnd` (function)
-
-- **Inputs:** `line: string`, `idx: number`
-- **Contract (declared/inferred):** Returns `number | undefined`
-
-**Execution sequence:**
-1. **If** `line[idx] !== "'"`:
-   1. Returns `undefined`.
-2. Sets `next` to `line[idx + 1]`.
-3. **If** `!next || next === "'"`:
-   1. Returns `undefined`.
-4. **If** `next === "\\"`:
-   1. **If** `line[idx + 2] === "u" && line[idx + 3] === "{"`:
-      1. Stores as `closeBrace`: Calls `line.indexOf("}", idx + 4)`.
-      2. **If** `closeBrace > 0 && line[closeBrace + 1] === "'"`:
-         1. Returns `closeBrace + 1`.
-   2. **If** `line[idx + 2] === "x" && line[idx + 5] === "'"`:
-      1. Returns `idx + 5`.
-   3. **If** `line[idx + 2] && line[idx + 3] === "'"`:
-      1. Returns `idx + 3`.
-   4. Returns `undefined`.
-5. **If** `line[idx + 2] === "'"`:
-   1. Returns `idx + 2`.
-6. Returns `undefined`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1031-L1046`, status: explained)</summary>
-
-- Raw return type: `number | undefined`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1031-1046` (offsets `37919..38566`, hash `f3a6fbf6d45e`)
-
-</details>
-
-### `stripNestedCStyleCommentsPreservingLines` (function)
-
-- **Inputs:** `content: string`, `ext: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `rawLines`: Calls `content.split(/\r?\n/)`.
-2. Sets `result` to `[]`.
-3. Sets `blockDepth` to `0`.
-4. Sets `rustRawHashes` to `undefined`.
-5. Sets `tripleDoubleQuote` to `false`.
-6. Sets `isRust` to `ext === ".rs"`.
-7. Sets `isSwiftOrKotlin` to `ext === ".swift" || ext === ".kt"`.
-8. **Loops (for-of)** over `const rawLine of rawLines`:
-   1. Sets `out` to `""`.
-   2. Sets `inDoubleQuote` to `false`.
-   3. Sets `escaped` to `false`.
-   4. **Loops (for)** over `let i = 0; i < rawLine.length; i += 1`:
-      1. Sets `ch` to `rawLine[i]`.
-      2. Sets `next` to `rawLine[i + 1]`.
-      3. **If** `blockDepth > 0`:
-         1. **If** `ch === "/" && next === "*"`:
-            1. Mutates state: blockDepth += 1.
-            2. Mutates state: i += 1.
-            **Otherwise:**
-               1. **If** `ch === "*" && next === "/"`:
-                  1. Mutates state: blockDepth -= 1.
-                  2. Mutates state: i += 1.
-                  3. **If** `blockDepth === 0`:
-                     1. Mutates state: out += " ".
-         2. **[Opaque expression]** `continue;` (`registry.ts:L1075`).
-      4. **If** `rustRawHashes !== undefined`:
-         1. Mutates state: out += ch.
-         2. **If** `ch === '"'`:
-            1. Sets `matched` to `true`.
-            2. **Loops (for)** over `let h = 0; h < rustRawHashes; h += 1`:
-               1. **If** `rawLine[i + 1 + h] !== "#"`:
-                  1. Mutates state: matched = false.
-                  2. **[Opaque expression]** `break;` (`registry.ts:L1085`).
-            3. **If** `matched`:
-               1. Mutates state: out += "#".repeat(rustRawHashes).
-               2. Mutates state: i += rustRawHashes.
-               3. Mutates state: rustRawHashes = undefined.
-         3. **[Opaque expression]** `continue;` (`registry.ts:L1094`).
-      5. **If** `tripleDoubleQuote`:
-         1. Mutates state: out += ch.
-         2. **If** `rawLine.startsWith('"""', i)`:
-            1. Mutates state: out += '""'.
-            2. Mutates state: i += 2.
-            3. Mutates state: tripleDoubleQuote = false.
-         3. **[Opaque expression]** `continue;` (`registry.ts:L1104`).
-      6. **If** `inDoubleQuote`:
-         1. Mutates state: out += ch.
-         2. **If** `escaped`:
-            1. Mutates state: escaped = false.
-            2. **[Opaque expression]** `continue;` (`registry.ts:L1111`).
-         3. **If** `ch === "\\"`:
-            1. Mutates state: escaped = true.
-            2. **[Opaque expression]** `continue;` (`registry.ts:L1115`).
-         4. **If** `ch === '"'`:
-            1. Mutates state: inDoubleQuote = false.
-         5. **[Opaque expression]** `continue;` (`registry.ts:L1120`).
-      7. **If** `ch === "/" && next === "/"`:
-         1. **[Opaque expression]** `break;` (`registry.ts:L1124`).
-      8. **If** `ch === "/" && next === "*"`:
-         1. Mutates state: blockDepth += 1.
-         2. Mutates state: i += 1.
-         3. Mutates state: out += " ".
-         4. **[Opaque expression]** `continue;` (`registry.ts:L1130`).
-      9. **If** `isRust && ch === "r"`:
-         1. Stores as `rawStart`: Calls `matchRustRawStringStart(rawLine, i)`.
-         2. **If** `rawStart`:
-            1. Mutates state: out += rawLine.slice(i, rawStart.quoteIdx + 1).
-            2. Mutates state: i = rawStart.quoteIdx.
-            3. Mutates state: rustRawHashes = rawStart.hashes.
-            4. **[Opaque expression]** `continue;` (`registry.ts:L1139`).
-      10. **If** `isSwiftOrKotlin && rawLine.startsWith('"""', i)`:
-         1. Mutates state: out += '"""'.
-         2. Mutates state: i += 2.
-         3. Mutates state: tripleDoubleQuote = true.
-         4. **[Opaque expression]** `continue;` (`registry.ts:L1147`).
-      11. **If** `ch === '"'`:
-         1. Mutates state: inDoubleQuote = true.
-         2. Mutates state: out += ch.
-         3. **[Opaque expression]** `continue;` (`registry.ts:L1153`).
-      12. **If** `ch === "'" && (isRust || ext === ".kt")`:
-         1. Stores as `end`: Calls `matchCharLiteralEnd(rawLine, i)`.
-         2. **If** `end !== undefined`:
-            1. Mutates state: out += rawLine.slice(i, end + 1).
-            2. Mutates state: i = end.
-            3. **[Opaque expression]** `continue;` (`registry.ts:L1161`).
-      13. Mutates state: out += ch.
-   5. Calls `result.push(out)`.
-9. Returns `result`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1048-L1170`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1048-1170` (offsets `38568..41493`, hash `731bed4e5a3e`)
-
-</details>
-
-### `stripCommentsPreservingLines` (exported function)
-
-- **Author intent (jsdoc):** Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers.
-- **Inputs:** `content: string`, `ext: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Stores as `lowerExt`: Calls `ext.toLowerCase()`.
-2. **If** `lowerExt === ".py"`:
-   1. Returns result of: Calls `stripPythonCommentsPreservingLines(content)`.
-3. **If** `lowerExt === ".rs" || lowerExt === ".swift" || lowerExt === ".kt"`:
-   1. Returns result of: Calls `stripNestedCStyleCommentsPreservingLines(content, lowerExt)`.
-4. Sets `out` to `""`.
-5. Sets `state` to `"code"`.
-6. Sets `inRegexCharClass` to `false`.
-7. Sets `braceDepth` to `0`.
-8. Sets `templateDepths` to `[]`.
-9. Sets `canStartRegex` to `true`.
-10. **Loops (for)** over `let i = 0; i < content.length; i += 1`:
-   1. Sets `ch` to `content[i]`.
-   2. Sets `next` to `content[i + 1]`.
-   3. **If** `state === "line-comment"`:
-      1. **If** `ch === "\n"`:
-         1. Mutates state: out += "\n".
-         2. Mutates state: state = "code".
-      2. **[Opaque expression]** `continue;` (`registry.ts:L1215`).
-   4. **If** `state === "block-comment"`:
-      1. **If** `ch === "*" && next === "/"`:
-         1. Mutates state: out += " ".
-         2. Mutates state: i += 1.
-         3. Mutates state: state = "code".
-         **Otherwise:**
-            1. **If** `ch === "\n"`:
-               1. Mutates state: out += "\n".
-      2. **[Opaque expression]** `continue;` (`registry.ts:L1226`).
-   5. **If** `state === "single" || state === "double" || state === "template"`:
-      1. **If** `ch === "\\" && i + 1 < content.length`:
-         1. **If** `next === "\r" && content[i + 2] === "\n"`:
-            1. Mutates state: out += "\\\n".
-            2. Mutates state: i += 2.
-            **Otherwise:**
-               1. Mutates state: out += ch + next.
-               2. Mutates state: i += 1.
-         2. **[Opaque expression]** `continue;` (`registry.ts:L1238`).
-      2. **If** `state === "template"`:
-         1. **If** `ch === "`"`:
-            1. Mutates state: out += ch.
-            2. Mutates state: state = "code".
-            3. Mutates state: canStartRegex = false.
-            4. **[Opaque expression]** `continue;` (`registry.ts:L1245`).
-         2. **If** `ch === "$" && next === "{"`:
-            1. Mutates state: out += "${".
-            2. Mutates state: i += 1.
-            3. Calls `templateDepths.push(braceDepth)`.
-            4. Mutates state: braceDepth += 1.
-            5. Mutates state: state = "code".
-            6. Mutates state: canStartRegex = true.
-            7. **[Opaque expression]** `continue;` (`registry.ts:L1254`).
-         **Otherwise:**
-            1. Sets `delim` to `state === "single" ? "'" : '"'`.
-            2. **If** `ch === delim`:
-               1. Mutates state: out += ch.
-               2. Mutates state: state = "code".
-               3. Mutates state: canStartRegex = false.
-               4. **[Opaque expression]** `continue;` (`registry.ts:L1262`).
-            3. **If** `ch === "\n"`:
-               1. Mutates state: out += "\n".
-               2. Mutates state: state = "code".
-               3. Mutates state: canStartRegex = true.
-               4. **[Opaque expression]** `continue;` (`registry.ts:L1268`).
-      3. **If** `ch !== "\r"`:
-         1. Mutates state: out += ch.
-      4. **[Opaque expression]** `continue;` (`registry.ts:L1272`).
-   6. **If** `state === "regex"`:
-      1. **If** `ch === "\\" && i + 1 < content.length && next !== "\n" && next !== "\r"`:
-         1. Mutates state: out += ch + next.
-         2. Mutates state: i += 1.
-         3. **[Opaque expression]** `continue;` (`registry.ts:L1279`).
-      2. **If** `ch === "["`:
-         1. Mutates state: inRegexCharClass = true.
-         2. Mutates state: out += ch.
-         3. **[Opaque expression]** `continue;` (`registry.ts:L1284`).
-      3. **If** `ch === "]"`:
-         1. Mutates state: inRegexCharClass = false.
-         2. Mutates state: out += ch.
-         3. **[Opaque expression]** `continue;` (`registry.ts:L1289`).
-      4. **If** `ch === "/" && !inRegexCharClass`:
-         1. Mutates state: out += ch.
-         2. Mutates state: state = "code".
-         3. Mutates state: canStartRegex = false.
-         4. **[Opaque expression]** `continue;` (`registry.ts:L1295`).
-      5. **If** `ch === "\n"`:
-         1. Mutates state: inRegexCharClass = false.
-         2. Mutates state: out += "\n".
-         3. Mutates state: state = "code".
-         4. Mutates state: canStartRegex = true.
-         5. **[Opaque expression]** `continue;` (`registry.ts:L1302`).
-      6. **If** `ch !== "\r"`:
-         1. Mutates state: out += ch.
-      7. **[Opaque expression]** `continue;` (`registry.ts:L1305`).
-   7. **If** `ch === "\r"`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L1308`).
-   8. **If** `ch === "/" && next === "/"`:
-      1. Mutates state: state = "line-comment".
-      2. Mutates state: i += 1.
-      3. **[Opaque expression]** `continue;` (`registry.ts:L1312`).
-   9. **If** `ch === "/" && next === "*"`:
-      1. Mutates state: state = "block-comment".
-      2. Mutates state: out += " ".
-      3. Mutates state: i += 1.
-      4. **[Opaque expression]** `continue;` (`registry.ts:L1318`).
-   10. **If** `ch === "/" && canStartRegex`:
-      1. Mutates state: state = "regex".
-      2. Mutates state: inRegexCharClass = false.
-      3. Mutates state: out += ch.
-      4. **[Opaque expression]** `continue;` (`registry.ts:L1324`).
-   11. **If** `ch === "'"`:
-      1. Mutates state: state = "single".
-      2. Mutates state: out += ch.
-      3. **[Opaque expression]** `continue;` (`registry.ts:L1329`).
-   12. **If** `ch === '"'`:
-      1. Mutates state: state = "double".
-      2. Mutates state: out += ch.
-      3. **[Opaque expression]** `continue;` (`registry.ts:L1334`).
-   13. **If** `ch === "`"`:
-      1. Mutates state: state = "template".
-      2. Mutates state: out += ch.
-      3. **[Opaque expression]** `continue;` (`registry.ts:L1339`).
-   14. **If** `ch === "{"`:
-      1. Mutates state: braceDepth += 1.
-      2. Mutates state: out += ch.
-      3. Mutates state: canStartRegex = true.
-      4. **[Opaque expression]** `continue;` (`registry.ts:L1345`).
-   15. **If** `ch === "}"`:
-      1. Mutates state: braceDepth = Math.max(0, braceDepth - 1).
-      2. Mutates state: out += ch.
-      3. **If** `templateDepths.length > 0 && templateDepths[templateDepths.length - 1] === brac…`:
-         1. Calls `templateDepths.pop()`.
-         2. Mutates state: state = "template".
-         **Otherwise:**
-            1. Mutates state: canStartRegex = true.
-      4. **[Opaque expression]** `continue;` (`registry.ts:L1356`).
-   16. **If** `/[A-Za-z_$]/.test(ch)`:
-      1. Sets `end` to `i + 1`.
-      2. **Loops (while)** over `end < content.length && /[A-Za-z0-9_$]/.test(content[end]!)`:
-         1. Mutates state: end += 1.
-      3. Stores as `word`: Calls `content.slice(i, end)`.
-      4. Mutates state: out += word.
-      5. Mutates state: i = end - 1.
-      6. Mutates state: canStartRegex = REGEX_PRECEDING_KEYWORDS.has(word).
-      7. **[Opaque expression]** `continue;` (`registry.ts:L1365`).
-   17. **If** `/[0-9]/.test(ch)`:
-      1. Sets `end` to `i + 1`.
-      2. **Loops (while)** over `end < content.length && /[0-9A-Za-z_.]/.test(content[end]!)`:
-         1. Mutates state: end += 1.
-      3. Mutates state: out += content.slice(i, end).
-      4. Mutates state: i = end - 1.
-      5. Mutates state: canStartRegex = false.
-      6. **[Opaque expression]** `continue;` (`registry.ts:L1373`).
-   18. **If** `/\s/.test(ch)`:
-      1. Mutates state: out += ch.
-      2. **[Opaque expression]** `continue;` (`registry.ts:L1377`).
-   19. **If** `ch === ")" || ch === "]"`:
-      1. Mutates state: out += ch.
-      2. Mutates state: canStartRegex = false.
-      3. **[Opaque expression]** `continue;` (`registry.ts:L1382`).
-   20. **If** `(ch === "+" && next === "+") || (ch === "-" && next === "-")`:
-      1. Mutates state: out += ch + next.
-      2. Mutates state: i += 1.
-      3. Mutates state: canStartRegex = false.
-      4. **[Opaque expression]** `continue;` (`registry.ts:L1388`).
-   21. Mutates state: out += ch.
-   22. Mutates state: canStartRegex = true.
-11. Returns result of: Calls `out.split("\n")`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1192-L1395`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1192-1395` (offsets `41815..46803`, hash `cd818d8142f9`)
-
-</details>
-
-### `entryCoversService` (function)
-
-- **Inputs:** `entry: ResolvedEmulatorEntry`, `service: string`, `refs: readonly ExternalServiceReference[]`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Stores as `entrySlug`: Calls `normalizeServiceSlug(entry.service)`.
-2. **If** `entrySlug === service`:
-   1. Returns `true`.
-3. **If** `entry.baseUrlEnv`:
-   1. **If** `inferServiceFromEnv(entry.baseUrlEnv) === service`:
-      1. Returns `true`.
-   2. **Loops (for-of)** over `const ref of refs`:
-      1. **If** `ref.kind === "env" && ref.value === entry.baseUrlEnv`:
-         1. Returns `true`.
-4. Returns `false`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1397-L1407`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1397-1407` (offsets `46805..47265`, hash `6d32f620d666`)
-
-</details>
-
-### `auditExternalServices` (exported function)
-
-- **Author intent (jsdoc):** Scan workspace source files across TS/JS/VibeLang/Rust/Python/Solidity/Swift/Kotlin for external URLs, `*_API_KEY`/`*_BASE_URL` env patterns, external SDK imports, and generic HTTP clients, cross-referencing against `emulators/manifest.json` to flag uncovered external services.
-- **Inputs:** `root: string`, `options?: AuditExternalServicesOptions`
-- **Contract (declared/inferred):** Returns `ExternalServiceAudit`
-
-**Execution sequence:**
-1. Stores as `resolvedRoot`: Calls `path.resolve(root)`.
-2. Sets `manifestPath` to `options?.manifestPath ?? DEFAULT_MANIFEST_PATH`.
-3. Stores as `manifestData`: Calls `loadManifest(resolvedRoot, manifestPath)`. *(callee intent: Load and validate `emulators/manifest.json` (returning an empty manifest if absent).)*
-4. Stores as `resolvedManifest`: Calls `resolveManifestStatus(resolvedRoot, manifestData, manifestPath)`. *(callee intent: Resolve every manifest entry against current files on disk. Any `"verified"` entry whose current `contractHash` differs from its stored `contractHash` (or whose referenced files are missing) automatically resolves to `"stale"`.)*
-5. Sets `ignoreHosts` to `[ ...(manifestData.ignoreHosts ?? []), ...(options?.ignoreHosts ?? []).map((h) => h…`.
-6. Sets `ignoreDirs` to `[ ...(manifestData.ignoreDirs ?? []), ...(options?.ignoreDirs ?? []).map((d) => nor…`.
-7. Sets `scanDirs` to `options?.scanDirs ? [...options.scanDirs] : discoverSrcDirs(resolvedRoot, ignoreDir…`.
-8. Sets `rawFiles` to `[]`.
-9. **Loops (for-of)** over `const dir of scanDirs`:
-   1. Calls `walkSourceFiles(resolvedRoot, dir, ignoreDirs, rawFiles)`.
-10. Stores as `files`: Calls `[...new Set(rawFiles)].sort()`.
-11. Sets `byService` to `new Map<string, ExternalServiceReference[]>()`.
-12. Sets `httpClients` to `[]`.
-13. Sets `fileHttpClients` to `new Map<string, Set<string>>()`.
-14. Sets `fileServices` to `new Map<string, Set<string>>()`.
-15. Sets `fileHasBaseUrlEnv` to `new Set<string>()`.
-16. Sets `record` to `(ref: ExternalServiceReference): void => { const list = byService.get(ref.service) …`.
-17. Sets `recordHttpClient` to `(client: string, value: string, file: string, line: number): void => { if (!httpCli…`.
-18. **Loops (for-of)** over `const relFile of files`:
-   1. Stores as `ext`: Calls `path.extname(relFile).toLowerCase()`.
-   2. Stores as `content`: Calls `fs.readFileSync(path.join(resolvedRoot, relFile), "utf8")`.
-   3. Stores as `lines`: Calls `stripCommentsPreservingLines(content, ext)`. *(callee intent: Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers.)*
-   4. **Loops (for)** over `let i = 0; i < lines.length; i += 1`:
-      1. Sets `line` to `lines[i]`.
-      2. **If** `!line.trim()`:
-         1. **[Opaque expression]** `continue;` (`registry.ts:L1472`).
-      3. Sets `lineNo` to `i + 1`.
-      4. **If** `ext === ".rs"`:
-         1. **If** `line.includes("use ") || line.includes("extern ")`:
-            1. Mutates state: RUST_USE_OR_EXTERN_RE.lastIndex = 0.
-            2. **Loops (for-of)** over `const match of line.matchAll(RUST_USE_OR_EXTERN_RE)`:
-               1. Sets `crateName` to `match[1]`.
-               2. Stores as `service`: Calls `inferServiceFromRustCrate(crateName)`.
-               3. **If** `service`:
-                  1. Calls `record({ kind: "sdk", service, value: crateName, file: relFile, line: lineNo })`.
-               4. **If** `RUST_HTTP_CLIENTS.has(crateName)`:
-                  1. Calls `recordHttpClient(crateName, crateName, relFile, lineNo)`.
-         2. **If** `line.includes("::")`:
-            1. Mutates state: RUST_QUALIFIED_HTTP_RE.lastIndex = 0.
-            2. **Loops (for-of)** over `const match of line.matchAll(RUST_QUALIFIED_HTTP_RE)`:
-               1. Sets `client` to `match[1]`.
-               2. Calls `recordHttpClient(client, `${client}::`, relFile, lineNo)`.
-         **Otherwise:**
-            1. **If** `ext === ".py"`:
-               1. Sets `effectiveLine` to `line`.
-               2. **If** `/^\s*(?:from\s+[A-Za-z0-9_.]+\s+import\b|import\s+)/.test(line)`:
-                  1. Sets `openParens` to `(line.match(/\(/g)?.length ?? 0) - (line.match(/\)/g)?.length ?? 0)`.
-                  2. Sets `needsContinuation` to `openParens > 0 || line.trimEnd().endsWith("\\")`.
-                  3. Sets `nextIdx` to `i`.
-                  4. Sets `joinedParts` to `[line.trimEnd().replace(/\\$/, "")]`.
-                  5. **Loops (while)** over `needsContinuation && nextIdx + 1 < lines.length`:
-                     1. Mutates state: nextIdx += 1.
-                     2. Sets `cont` to `lines[nextIdx]`.
-                     3. Mutates state: openParens += (cont.match(/\(/g)?.length ?? 0) - (cont.match(/\)/g)?.leng….
-                     4. Calls `joinedParts.push(cont.trim().replace(/\\$/, ""))`.
-                     5. Mutates state: needsContinuation = openParens > 0 || cont.trimEnd().endsWith("\\").
-                  6. Mutates state: effectiveLine = joinedParts.join(" ").replace(/[()]/g, " ").
-                  7. Mutates state: i = nextIdx.
-               3. Stores as `fromMatch`: Calls `PY_FROM_IMPORT_RE.exec(effectiveLine)`.
-               4. **If** `fromMatch`:
-                  1. Sets `modPath` to `fromMatch[1]`.
-                  2. Sets `imported` to `fromMatch[2]`.
-                  3. Stores as `service`: Calls `inferServiceFromPythonModule(modPath)`.
-                  4. **If** `!service && modPath === "google" && /\bgenai\b/.test(imported)`:
-                     1. Mutates state: service = "google-ai".
-                  5. **If** `service`:
-                     1. Calls `record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo })`.
-                  6. Stores as `pyClient`: Calls `inferPythonOutboundClient(modPath, imported)`.
-                  7. **If** `pyClient`:
-                     1. Calls `recordHttpClient(pyClient, modPath, relFile, lineNo)`.
-                  **Otherwise:**
-                     1. Stores as `impMatch`: Calls `PY_IMPORT_RE.exec(effectiveLine)`.
-                     2. **If** `impMatch`:
-                        1. **Loops (for-of)** over `const rawPart of impMatch[1]!.split(",")`:
-                           1. Stores as `modPath`: Calls `rawPart.trim().split(/\s+as\s+/i, 1)[0]?.trim()`.
-                           2. **If** `!modPath`:
-                              1. **[Opaque expression]** `continue;` (`registry.ts:L1525`).
-                           3. Stores as `service`: Calls `inferServiceFromPythonModule(modPath)`.
-                           4. **If** `service`:
-                              1. Calls `record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo })`.
-                           5. Stores as `pyClient`: Calls `inferPythonOutboundClient(modPath)`.
-                           6. **If** `pyClient`:
-                              1. Calls `recordHttpClient(pyClient, modPath, relFile, lineNo)`.
-               **Otherwise:**
-                  1. **If** `ext === ".swift"`:
-                     1. Stores as `swiftMatch`: Calls `SWIFT_IMPORT_RE.exec(line)`.
-                     2. **If** `swiftMatch`:
-                        1. Sets `mod` to `swiftMatch[1]`.
-                        2. **If** `Object.hasOwn(SWIFT_SDK_TO_SERVICE, mod)`:
-                           1. Calls `record({ kind: "sdk", service: SWIFT_SDK_TO_SERVICE[mod]!, value: mod, file: relFile, l…`.
-                     3. **If** `line.includes("URLSession")`:
-                        1. Mutates state: SWIFT_HTTP_RE.lastIndex = 0.
-                        2. **Loops (for-of)** over `const match of line.matchAll(SWIFT_HTTP_RE)`:
-                           1. Calls `recordHttpClient("URLSession", match[1]!, relFile, lineNo)`.
-                     **Otherwise:**
-                        1. **If** `ext === ".kt"`:
-                           1. Stores as `ktMatch`: Calls `KOTLIN_IMPORT_RE.exec(line)`.
-                           2. **If** `ktMatch`:
-                              1. Sets `impPath` to `ktMatch[1]`.
-                              2. Stores as `service`: Calls `inferServiceFromKotlinImport(impPath)`.
-                              3. **If** `service`:
-                                 1. Calls `record({ kind: "sdk", service, value: impPath, file: relFile, line: lineNo })`.
-                              4. Stores as `httpClient`: Calls `inferHttpClientFromKotlinImport(impPath)`.
-                              5. **If** `httpClient`:
-                                 1. Calls `recordHttpClient(httpClient, impPath, relFile, lineNo)`.
-                           3. **If** `line.includes("OkHttpClient")`:
-                              1. Mutates state: KOTLIN_HTTP_RE.lastIndex = 0.
-                              2. **Loops (for-of)** over `const match of line.matchAll(KOTLIN_HTTP_RE)`:
-                                 1. Calls `recordHttpClient("okhttp3", match[1]!, relFile, lineNo)`.
-                           **Otherwise:**
-                              1. **If** `line.includes("from") || line.includes("import") || line.includes("require")`:
-                                 1. Mutates state: IMPORT_SPECIFIER_RE.lastIndex = 0.
-                                 2. **Loops (for-of)** over `const match of line.matchAll(IMPORT_SPECIFIER_RE)`:
-                                    1. Sets `specifier` to `match[1]`.
-                                    2. Stores as `service`: Calls `inferServiceFromSdk(specifier)`.
-                                    3. **If** `service`:
-                                       1. Calls `record({ kind: "sdk", service, value: specifier, file: relFile, line: lineNo })`.
-      5. **If** `line.includes("://")`:
-         1. Mutates state: URL_LITERAL_RE.lastIndex = 0.
-         2. **Loops (for-of)** over `const match of line.matchAll(URL_LITERAL_RE)`:
-            1. Sets `rawUrl` to `match[1]`.
-            2. Stores as `schemeEnd`: Calls `rawUrl.indexOf("://")`.
-            3. Sets `authority` to `schemeEnd >= 0 ? rawUrl.slice(schemeEnd + 3).split(/[/?#]/, 1)[0] ?? "" : ""`.
-            4. **If** `!authority || /[{}$\\]/.test(authority)`:
-               1. **[Opaque expression]** `continue;` (`registry.ts:L1579`).
-            5. **Runs protected scope** with failure handling:
-               1. Sets `parsed` to `new URL(rawUrl.replace(/\$\{[^}]+\}|\{[^}]*\}/g, "placeholder"))`.
-               2. Stores as `service`: Calls `inferServiceFromHost(parsed.hostname, parsed.pathname, ignoreHosts)`.
-               3. **If** `service`:
-                  1. Calls `record({ kind: "url", service, value: rawUrl, file: relFile, line: lineNo })`.
-               **On failure** (`any exception`): handles via `undefined`.
-      6. **If** `line.includes("_")`:
-         1. Mutates state: ENV_PATTERN_RE.lastIndex = 0.
-         2. **Loops (for-of)** over `const match of line.matchAll(ENV_PATTERN_RE)`:
-            1. Sets `envName` to `match[1]`.
-            2. **If** `BASE_URL_ENV_RE.test(envName)`:
-               1. Calls `fileHasBaseUrlEnv.add(relFile)`.
-            3. Stores as `service`: Calls `inferServiceFromEnv(envName)`.
-            4. **If** `service && service !== "app" && service !== "vite" && service !== "public" && s…`:
-               1. Calls `record({ kind: "env", service, value: envName, file: relFile, line: lineNo })`.
-19. Sets `services` to `[]`.
-20. **Loops (for-of)** over `const service of [...byService.keys()].sort()`:
-   1. Stores as `references`: Calls `byService.get(service)`.
-   2. Stores as `manifestEntry`: Calls `resolvedManifest.entries.find((entry) => entryCoversService(entry, service, references))`.
-   3. Calls `services.push({ service, covered: manifestEntry !== undefined, ...(manifestEntry ? { ma…`.
-21. Stores as `covered`: Calls `services.filter((s) => s.covered)`.
-22. Stores as `uncovered`: Calls `services.filter((s) => !s.covered)`.
-23. Sets `coveredServiceSet` to `new Set(covered.map((s) => s.service))`.
-24. Sets `warnings` to `[]`.
-25. **Loops (for-of)** over `const [relFile, clients] of [...fileHttpClients.entries()].sort(([a], [b]) =>…`:
-   1. **If** `fileHasBaseUrlEnv.has(relFile)`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L1624`).
-   2. Stores as `referencedServices`: Calls `fileServices.get(relFile)`.
-   3. Sets `hasCoveredService` to `referencedServices ? [...referencedServices].some((svc) => coveredServiceSet.has(sv…`.
-   4. **If** `hasCoveredService`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L1629`).
-   5. Calls `warnings.push( `${relFile}: imports generic HTTP client (${[...clients].sort().join(", …`.
-26. Returns `{ ok: uncovered.length === 0, root: resolvedRoot, scannedFiles: files.length, manifest: r…`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1414-L1646`, status: explained)</summary>
-
-- Raw return type: `ExternalServiceAudit`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1414-1646` (offsets `47563..57741`, hash `5a74c961175c`)
-
-</details>
-
-### `toFetchHandler` (function)
-
-- **Inputs:** `target: EmulateServiceInput`
-- **Contract (declared/inferred):** Returns `FetchEmulatorLike`
-
-**Execution sequence:**
-1. **If** `typeof target === "function"`:
-   1. Returns `{ fetch: target }`.
-2. Returns `target`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1676-L1681`, status: explained)</summary>
-
-- Raw return type: `FetchEmulatorLike`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1676-1681` (offsets `58960..59124`, hash `cbc4eb01e4b7`)
-
-</details>
-
-### `writeFetchResponse` (function)
-
-- **Inputs:** `fetchRes: Response`, `outgoing: ServerResponse`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<void>`
-
-**Execution sequence:**
-1. **If** `outgoing.writableEnded || outgoing.destroyed`:
-   1. Returns `void`.
-2. Sets `headers` to `{ ...CORS_HEADERS }`.
-3. Sets `setCookies` to `typeof fetchRes.headers.getSetCookie === "function" ? fetchRes.headers.getSetCookie…`.
-4. Calls `fetchRes.headers.forEach((value, key) => { const lower = key.toLowerCase(); if (lower =…`.
-5. **If** `setCookies.length > 0`:
-   1. Mutates state: headers["set-cookie"] = setCookies.
-6. **If** `fetchRes.status === 204 || fetchRes.status === 304 || fetchRes.body === null`:
-   1. Calls `outgoing.writeHead(fetchRes.status, headers)`.
-   2. Calls `outgoing.end()`.
-   3. Returns `void`.
-7. Calls `outgoing.writeHead(fetchRes.status, headers)`.
-8. Calls `outgoing.flushHeaders()`.
-9. Stores as `reader`: Calls `fetchRes.body.getReader()`.
-10. Sets `onClose` to `(): void => { void reader.cancel().catch(() => undefined); }`.
-11. Calls `outgoing.once("close", onClose)`.
-12. **Ensures cleanup afterwards** around:
-   1. **Loops (while)** over `!outgoing.writableEnded && !outgoing.destroyed`:
-      1. Stores as `{ done, value }`: Awaits `reader.read()`.
-      2. **If** `done`:
-         1. **[Opaque expression]** `break;` (`registry.ts:L1712`).
-      3. **If** `value && value.byteLength > 0`:
-         1. Stores as `canContinue`: Calls `outgoing.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength))`.
-         2. **If** `!canContinue && !outgoing.writableEnded && !outgoing.destroyed`:
-            1. **[Opaque expression]** `new Promise<void>((resolve) => { const doneWait = (): void => { outgoing.off("drain…` (`registry.ts:L1716-L1726`).
-   **Always afterwards (finally):**
-      1. Calls `outgoing.off("close", onClose)`.
-      2. **If** `!outgoing.writableEnded && !outgoing.destroyed`:
-         1. Calls `outgoing.end()`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1683-L1736`, status: explained)</summary>
-
-- Raw return type: `Promise<void>`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1683-1736` (offsets `59126..61109`, hash `97d7c3db1396`)
-
-</details>
-
-### `toWebRequest` (function)
-
-- **Inputs:** `parsed: ParsedRequest`, `origin: string`
-- **Contract (declared/inferred):** Returns `Request`
-
-**Execution sequence:**
-1. Sets `effectiveOrigin` to `parsed.headers.host ? `http://${parsed.headers.host}` : origin`.
-2. Sets `url` to `new URL(parsed.url.pathname + parsed.url.search, effectiveOrigin)`.
-3. Sets `headers` to `new Headers()`.
-4. **Loops (for-of)** over `const [k, v] of Object.entries(parsed.headers)`:
-   1. **If** `k === "host" || k === "content-length"`:
-      1. **[Opaque expression]** `continue;` (`registry.ts:L1743`).
-   2. Mutates state: Stores `k` → `v` in `headers`.
-5. Mutates state: Stores `"x-vibestack-namespace"` → `parsed.namespace` in `headers`.
-6. Sets `hasBody` to `parsed.method !== "GET" && parsed.method !== "HEAD" && parsed.rawBytes.byteLength >…`.
-7. Returns `new Request(url.toString(), { method: parsed.method, headers, ...(hasBody ? { body: new U…`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1738-L1753`, status: explained)</summary>
-
-- Raw return type: `Request`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1738-1753` (offsets `61111..61845`, hash `8cabc9bf2dda`)
-
-</details>
-
-### `wrapEmulateService` (exported function)
-
-- **Author intent (jsdoc):** Wrap a `vercel-labs/emulate` (`@emulators/core`) or standard Web Fetch emulator handler inside Vibestack's loopback HTTP server, adding `/__control/*`, `FaultArmory`, `RequestLog`, and namespace headers.
-- **Inputs:** `config: WrapEmulateServiceOptions`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<WrappedEmulateService>`
-
-**Execution sequence:**
-1. Stores as `handler`: Calls `toFetchHandler(config.target)`.
-2. Sets `serviceName` to `config.service || handler.name || "emulate-service"`.
-3. Sets `boundOrigin` to ``http://${config.options?.host ?? "127.0.0.1"}:${config.options?.port ?? 0}``.
-4. Stores as `running`: Awaits `createEmulatorServer<{ readonly service: string; readonly requests: number }>({ options…`.
-5. Mutates state: boundOrigin = running.origin.
-6. Returns `{ ...running, service: serviceName, }`.
-
-<details>
-<summary>Details & Provenance (`registry.ts:L1759-L1784`, status: explained)</summary>
-
-- Raw return type: `Promise<WrappedEmulateService>`
-- Source span: `packages/vibestack/src/emulate/registry.ts:1759-1784` (offsets `62065..63094`, hash `daf13b253a1c`)
-
-</details>
+### `isIgnoredDir(relPath, ignoreDirs)`
+
+*Takes `relPath: string`, `ignoreDirs: readonly string[]`; returns `boolean`.*
+
+- Calls `normalizeRelPosix(relPath)` (as `norm`).
+- **For const dir of ignoreDirs:**
+  - Returns `true` if `norm` is `dir` or `norm.startsWith(`${dir}/`)`.
+- Returns `false`.
+
+*Source: [registry.ts:641–647](../../../../../packages/vibestack/src/emulate/registry.ts#L641-L647)*
+
+### `inferServiceFromHost(hostname, pathname, ignoreHosts)`
+
+*Takes `hostname: string`, `pathname: string`, `ignoreHosts: readonly string[]`; returns `string | undefined`.*
+
+- Calls `hostname.toLowerCase()` (as `lower`).
+- Returns `undefined` if `IGNORED_URL_HOSTS` already contains `lower` or `isReservedRfc2606Host(lower)` or `isIgnoredHost(lower, ignoreHosts)`.
+- Returns `"google-maps"` if `lower` is "maps.googleapis.com" or `lower.endsWith("googleapis.com")` and `pathname.includes("/maps")`.
+- **For const [regex, service] of KNOWN_HOST_TO_SERVICE:**
+  - Returns `service` if `regex.test(lower)`.
+- Calls `lower.split(".").filter(Boolean)` (as `labels`).
+- **If** `labels.length` is at least `2`:
+  - Computes `core` as `labels[labels.length - 2]`.
+  - If `core` and `core` is not "co" and `core` is not "com", returns the result of `normalizeServiceSlug(core)`.
+- Returns the result of `normalizeServiceSlug(lower)`.
+
+*Source: [registry.ts:649–664](../../../../../packages/vibestack/src/emulate/registry.ts#L649-L664)*
+
+### `inferServiceFromEnv(envVar)`
+
+*Takes `envVar: string`; returns `string`.*
+
+Calls `envVar .replace(/^(?:VITE|NEXT_PUBLIC|PUBLIC)_/, "") .replace( /_(?:API_KEY|BASE_URL|AP…` (as `stripped`), then returns the result of `normalizeServiceSlug(stripped)`.
+
+*Source: [registry.ts:666–674](../../../../../packages/vibestack/src/emulate/registry.ts#L666-L674)*
+
+### `parsePnpmWorkspaceGlobs(root)`
+
+*Takes `root: string`; returns `{ readonly includes: string[]; readonly excludes: string[]; } | undefined`.*
+
+- Calls `path.join(root, "pnpm-workspace.yaml")` (as `wsFile`).
+- Returns `undefined` if `!fs.existsSync(wsFile)`.
+- Calls `fs.readFileSync(wsFile, "utf8")` (as `content`).
+- Computes `includes` as `[]`.
+- Computes `excludes` as `[]`.
+- Computes `inPackages` as `false`.
+- **For const rawLine of content.split(/\r?\n/):**
+  - Calls `rawLine.replace(/#.*$/, "")` (as `noComment`).
+  - If `!noComment.trim()`, reads `continue;`.
+  - **If** `/^\s*packages\s*:\s*$/.test(noComment)`:
+    - Updates `inPackages = true`.
+    - Reads `continue;`.
+  - **If** `inPackages`:
+    - **If** `!/^\s/.test(noComment)`:
+      - Updates `inPackages = false`.
+      - Reads `continue;`.
+    - Calls `/^\s*-\s*(.+?)\s*$/.exec(noComment)` (as `itemMatch`).
+    - If `itemMatch` is missing or false, reads `continue;`.
+    - Calls `itemMatch[1]!.trim()` (as `val`).
+    - If `val.startsWith("'")` and `val.endsWith("'")` or `val.startsWith('"')` and `val.endsWith('"')`, updates `val = val.slice(1, -1)`.
+    - Updates `val = val.trim()`.
+    - If `val` is missing or false, reads `continue;`.
+    - **If** `val.startsWith("!")`:
+      - Calls `excludes.push(normalizeRelPosix(val.slice(1)))`.
+    - **Otherwise:**
+      - Calls `includes.push(normalizeRelPosix(val))`.
+- Returns `includes.length > 0 ? { includes, excludes } : undefined`.
+
+*Source: [registry.ts:676–708](../../../../../packages/vibestack/src/emulate/registry.ts#L676-L708)*
+
+### `expandWorkspacePattern(root, pattern)`
+
+*Takes `root: string`, `pattern: string`; returns `string[]`.*
+
+- Calls `normalizeRelPosix(pattern)` (as `clean`).
+- Returns `[]` if `clean` is missing or false.
+- **If** `!clean.includes("*")` and `!clean.includes("?")` and `!clean.includes("[")`:
+  - Calls `path.join(root, clean)` (as `full`).
+  - Returns `fs.statSync(full, { throwIfNoEntry: false })?.isDirectory() ? [clean] : []`.
+- Computes `results` as `[]`.
+- **Tries the following:**
+  - **For const match of fs.globSync(clean, { cwd: root }):**
+    - Calls `normalizeRelPosix(match)` (as `norm`).
+    - If `norm` is missing or false, reads `continue;`.
+    - If `norm.split("/").some((seg) => SKIP_DIR_NAMES.has(seg))`, reads `continue;`.
+    - If `fs.statSync(path.join(root, norm), { throwIfNoEntry: false })?.isDirectory()`, calls `results.push(norm)`.
+  **On failure:**
+    - Returns `[]`.
+- Returns the result of `results.sort()`.
+
+*Source: [registry.ts:710–731](../../../../../packages/vibestack/src/emulate/registry.ts#L710-L731)*
+
+### `readPnpmWorkspaceDirs(root)`
+
+*Takes `root: string`; returns `string[] | undefined`.*
+
+- Calls `parsePnpmWorkspaceGlobs(root)` (as `ws`).
+- Returns `undefined` if `ws` is missing or false.
+- Computes `excluded` as `new Set<string>()`.
+- **For const pat of ws.excludes:**
+  - **For const expanded of expandWorkspacePattern(root, pat):**
+    - Calls `excluded.add(expanded)`.
+- Computes `isExcluded` as `(pkgDir: string): boolean => { if (excluded.has(pkgDir)) return true; for (const ex…`.
+- Computes `dirs` as `new Set<string>()`.
+- **For const pat of ws.includes:**
+  - **For const pkgDir of expandWorkspacePattern(root, pat):**
+    - If `!isExcluded(pkgDir)`, calls `dirs.add(pkgDir)`.
+- Returns the result of `[...dirs].sort()`.
+
+*Source: [registry.ts:733–754](../../../../../packages/vibestack/src/emulate/registry.ts#L733-L754)*
+
+### `parseFoundrySrcDir(root)`
+
+*Takes `root: string`; returns `string`.*
+
+- Calls `path.join(root, "foundry.toml")` (as `foundryPath`).
+- Returns `"src"` if `!fs.existsSync(foundryPath)`.
+- **Tries the following:**
+  - Calls `fs.readFileSync(foundryPath, "utf8")` (as `text`).
+  - Calls `/^\s*src\s*=\s*["']([^"']+)["']/m.exec(text)` (as `match`).
+  - If `match?.[1]?.trim()`, returns the result of `normalizeRelPosix(match[1].trim())`.
+  **On failure:** handles it with ``.
+- Returns `"src"`.
+
+*Source: [registry.ts:756–765](../../../../../packages/vibestack/src/emulate/registry.ts#L756-L765)*
+
+### `parseGradleIncludedModules(root)`
+
+*Takes `root: string`; returns `string[]`.*
+
+- Computes `modules` as `[]`.
+- **For const name of ["settings.gradle.kts", "settings.gradle"]:**
+  - Calls `path.join(root, name)` (as `filePath`).
+  - If `!fs.existsSync(filePath)`, reads `continue;`.
+  - **Tries the following:**
+    - Calls `fs.readFileSync(filePath, "utf8")` (as `text`).
+    - **For const callMatch of text.matchAll(/\binclude\s*(?:\(([^)]*)\)|([^\r\n…:**
+      - Computes `argList` as `callMatch[1] ?? callMatch[2] ?? ""`.
+      - **For const strMatch of argList.matchAll(/["']([^"']+)["']/g):**
+        - Calls `strMatch[1]!.trim().replace(/^:+/, "")` (as `raw`).
+        - If `raw` is missing or false, reads `continue;`.
+        - Calls `normalizeRelPosix(raw.replaceAll(":", "/"))` (as `rel`).
+        - If `rel` and `!rel.startsWith("..")`, calls `modules.push(rel)`.
+    **On failure:** handles it with ``.
+- Returns `[...new Set(modules)]`.
+
+*Source: [registry.ts:767–786](../../../../../packages/vibestack/src/emulate/registry.ts#L767-L786)*
+
+### `hasDirectPythonFiles(dirPath)`
+
+*Takes `dirPath: string`; returns `boolean`.*
+
+- **Tries the following:**
+  - **For const entry of fs.readdirSync(dirPath, { withFileTypes: true }):**
+    - Returns `true` if `entry.isFile()` and `entry.name.endsWith(".py")`.
+  **On failure:** handles it with ``.
+- Returns `false`.
+
+*Source: [registry.ts:788–795](../../../../../packages/vibestack/src/emulate/registry.ts#L788-L795)*
+
+### `discoverSrcDirs(root, ignoreDirs)`
+
+*Takes `root: string`, `ignoreDirs: readonly string[]`; returns `string[]`.*
+
+- Computes `dirs` as `new Set<string>()`.
+- Computes `candidate` as `(rel: string): void => { const norm = normalizeRelPosix(rel); if (!norm || isIgnore…`.
+- Computes `addPolyglotDirCandidates` as `(baseRel: string): void => { const prefix = baseRel ? `${normalizeRelPosix(baseRel)…`.
+- Calls `addPolyglotDirCandidates("")`.
+- **Tries the following:**
+  - Calls `loadConfig(root)` (as `cfg`).
+  - **For const ownerDir of Object.values(cfg.spec.owners):**
+    - Calls `addPolyglotDirCandidates(ownerDir)`.
+  **On failure:** handles it with ``.
+- **For const gradleMod of parseGradleIncludedModules(root):**
+  - Calls `candidate(`${gradleMod}/src/main`)`.
+- Calls `readPnpmWorkspaceDirs(root)` (as `wsDirs`).
+- **If** `wsDirs`:
+  - **For const pkgDir of wsDirs:**
+    - If `!isIgnoredDir(pkgDir, ignoreDirs)`, calls `candidate(`${pkgDir}/src`)`.
+- **Otherwise:**
+  - **For const group of ["apps", "packages"]:**
+    - Calls `path.join(root, group)` (as `groupPath`).
+    - If `!fs.statSync(groupPath, { throwIfNoEntry: false })?.isDirectory()`, reads `continue;`.
+    - **For const entry of fs.readdirSync(groupPath, { withFileTypes: true }):**
+      - If `entry.isDirectory()`, calls `candidate(`${group}/${entry.name}/src`)`.
+- Returns the result of `[...dirs].sort()`.
+
+*Source: [registry.ts:797–892](../../../../../packages/vibestack/src/emulate/registry.ts#L797-L892)*
+
+### `walkSourceFiles(root, relDir, ignoreDirs, out)`
+
+*Takes `root: string`, `relDir: string`, `ignoreDirs: readonly string[]`, `out: string[]`.*
+
+- Calls `normalizeRelPosix(relDir)` (as `normDir`).
+- Returns if `isIgnoredDir(normDir, ignoreDirs)`.
+- Calls `path.resolve(root, normDir)` (as `fullDir`).
+- Returns if `!fs.existsSync(fullDir)`.
+- **For const entry of fs.readdirSync(fullDir, { withFileTypes: true }):**
+  - If `SKIP_DIR_NAMES` already contains `entry.name`, reads `continue;`.
+  - Calls `normalizeRelPosix(path.posix.join(normDir, entry.name))` (as `childRel`).
+  - **If** `entry.isDirectory()`:
+    - If `entry.name` is "test" or `entry.name` is "tests" or `entry.name` is "__tests__", reads `continue;`.
+    - If `isIgnoredDir(childRel, ignoreDirs)`, reads `continue;`.
+    - Calls `walkSourceFiles(root, childRel, ignoreDirs, out)`.
+  - **Otherwise:**
+    - If `entry.isFile()` and `SOURCE_FILE_RE.test(entry.name)` and `!entry.name.endsWith(".d.ts")` and `!SKIP_FIXTURE_FILE_RE.test(entry.name)`, calls `out.push(childRel)`.
+
+*Source: [registry.ts:894–915](../../../../../packages/vibestack/src/emulate/registry.ts#L894-L915)*
+
+### `isPythonDocstringPrefix(prefixOut)`
+
+*Takes `prefixOut: string`; returns `boolean`.*
+
+Calls `prefixOut.trim()` (as `trimmed`), then returns `trimmed === "" || /^[rRuUbBfF]{1,2}$/.test(trimmed)`.
+
+*Source: [registry.ts:917–920](../../../../../packages/vibestack/src/emulate/registry.ts#L917-L920)*
+
+### `stripPythonCommentsPreservingLines(content)`
+
+*Takes `content: string`; returns `string[]`.*
+
+- Calls `content.split(/\r?\n/)` (as `rawLines`).
+- Computes `result` as `[]`.
+- Computes `tripleQuote` as `undefined`.
+- Computes `tripleIsDocstring` as `false`.
+- Computes `tripleIsRaw` as `false`.
+- **For const rawLine of rawLines:**
+  - Computes `out` as `""`.
+  - Computes `singleQuote` as `undefined`.
+  - Computes `singleIsRaw` as `false`.
+  - Computes `escaped` as `false`.
+  - **For let i = 0; i < rawLine.length; i += 1:**
+    - Computes `ch` as `rawLine[i]`.
+    - **If** `tripleQuote`:
+      - **If** `escaped`:
+        - Updates `escaped = false`.
+        - If `tripleIsDocstring` is missing or false, updates `out += ch`.
+        - Reads `continue;`.
+      - **If** `tripleIsRaw` is missing or false and `ch` is "\\":
+        - Updates `escaped = true`.
+        - If `tripleIsDocstring` is missing or false, updates `out += ch`.
+        - Reads `continue;`.
+      - **If** `rawLine.startsWith(tripleQuote, i)`:
+        - **If** `tripleIsDocstring` is missing or false:
+          - Updates `out += tripleQuote`.
+        - **Otherwise:**
+          - Updates `out += " "`.
+        - Updates `i += 2`.
+        - Updates `tripleQuote = undefined`.
+        - Updates `tripleIsDocstring = false`.
+        - Updates `tripleIsRaw = false`.
+        - Reads `continue;`.
+      - If `tripleIsDocstring` is missing or false, updates `out += ch`.
+      - Reads `continue;`.
+    - **If** `singleQuote`:
+      - Updates `out += ch`.
+      - **If** `escaped`:
+        - Updates `escaped = false`.
+        - Reads `continue;`.
+      - **If** `singleIsRaw` is missing or false and `ch` is "\\":
+        - Updates `escaped = true`.
+        - Reads `continue;`.
+      - **If** `ch` is `singleQuote`:
+        - Updates `singleQuote = undefined`.
+        - Updates `singleIsRaw = false`.
+      - Reads `continue;`.
+    - If `ch` is "#", reads `break;`.
+    - **If** `ch` is '"' or `ch` is "'" and `rawLine.startsWith(ch.repeat(3), i)`:
+      - Calls `rawLine.slice(Math.max(0, i - 2), i)` (as `prevSlice`).
+      - Computes `isRaw` as `/[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice)`.
+      - Updates `tripleQuote = (ch === '"' ? '"""' : "'''")`.
+      - Updates `tripleIsDocstring = isPythonDocstringPrefix(out)`.
+      - Updates `tripleIsRaw = isRaw`.
+      - **If** `tripleIsDocstring`:
+        - Updates `out = ""`.
+      - **Otherwise:**
+        - Updates `out += tripleQuote`.
+      - Updates `i += 2`.
+      - Reads `continue;`.
+    - **If** `ch` is '"' or `ch` is "'":
+      - Calls `rawLine.slice(Math.max(0, i - 2), i)` (as `prevSlice`).
+      - Updates `singleIsRaw = /[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice)`.
+      - Updates `singleQuote = ch`.
+      - Updates `out += ch`.
+      - Reads `continue;`.
+    - Updates `out += ch`.
+  - Calls `result.push(out)`.
+- Returns `result`.
+
+*Source: [registry.ts:922–1011](../../../../../packages/vibestack/src/emulate/registry.ts#L922-L1011)*
+
+### `matchRustRawStringStart(line, idx)`
+
+*Takes `line: string`, `idx: number`; returns `{ hashes: number; quoteIdx: number; } | undefined`.*
+
+- Computes `ch` as `line[idx]`.
+- Returns `undefined` if `ch` is not "r".
+- **If** `idx` exceeds `0` and `/[A-Za-z0-9_]/.test(line[idx - 1]!)`:
+  - Computes `prev` as `line[idx - 1]`.
+  - Computes `beforePrev` as `idx > 1 ? line[idx - 2] : undefined`.
+  - Returns `undefined` if `!((prev === "b" || prev === "c") && (!beforePrev || !/[A-Za-z0-9_]/.test(beforePrev)))`.
+- Computes `j` as `idx + 1`.
+- **For j < line.length && line[j] === "#":**
+  - Updates `j += 1`.
+- Returns `{ hashes: j - idx - 1, quoteIdx: j }` if `line[j]` is '"'.
+- Returns `undefined`.
+
+*Source: [registry.ts:1013–1029](../../../../../packages/vibestack/src/emulate/registry.ts#L1013-L1029)*
+
+### `matchCharLiteralEnd(line, idx)`
+
+*Takes `line: string`, `idx: number`; returns `number | undefined`.*
+
+- Returns `undefined` if `line[idx]` is not "'".
+- Computes `next` as `line[idx + 1]`.
+- Returns `undefined` if `next` is missing or false or `next` is "'".
+- **If** `next` is "\\":
+  - **If** `line[idx + 2]` is "u" and `line[idx + 3]` is "{":
+    - Calls `line.indexOf("}", idx + 4)` (as `closeBrace`).
+    - Returns `closeBrace + 1` if `closeBrace` exceeds `0` and `line[closeBrace + 1]` is "'".
+  - Returns `idx + 5` if `line[idx + 2]` is "x" and `line[idx + 5]` is "'".
+  - Returns `idx + 3` if `line[idx + 2]` and `line[idx + 3]` is "'".
+  - Returns `undefined`.
+- Returns `idx + 2` if `line[idx + 2]` is "'".
+- Returns `undefined`.
+
+*Source: [registry.ts:1031–1046](../../../../../packages/vibestack/src/emulate/registry.ts#L1031-L1046)*
+
+### `stripNestedCStyleCommentsPreservingLines(content, ext)`
+
+*Takes `content: string`, `ext: string`; returns `string[]`.*
+
+- Calls `content.split(/\r?\n/)` (as `rawLines`).
+- Computes `result` as `[]`.
+- Computes `blockDepth` as `0`.
+- Computes `rustRawHashes` as `undefined`.
+- Computes `tripleDoubleQuote` as `false`.
+- Computes `isRust` as `ext === ".rs"`.
+- Computes `isSwiftOrKotlin` as `ext === ".swift" || ext === ".kt"`.
+- **For const rawLine of rawLines:**
+  - Computes `out` as `""`.
+  - Computes `inDoubleQuote` as `false`.
+  - Computes `escaped` as `false`.
+  - **For let i = 0; i < rawLine.length; i += 1:**
+    - Computes `ch` as `rawLine[i]`.
+    - Computes `next` as `rawLine[i + 1]`.
+    - **If** `blockDepth` exceeds `0`:
+      - **If** `ch` is "/" and `next` is "*":
+        - Updates `blockDepth += 1`.
+        - Updates `i += 1`.
+      - **Otherwise:**
+        - **If** `ch` is "*" and `next` is "/":
+          - Updates `blockDepth -= 1`.
+          - Updates `i += 1`.
+          - If `blockDepth` is `0`, updates `out += " "`.
+      - Reads `continue;`.
+    - **If** `rustRawHashes` is present:
+      - Updates `out += ch`.
+      - **If** `ch` is '"':
+        - Computes `matched` as `true`.
+        - **For let h = 0; h < rustRawHashes; h += 1:**
+          - **If** `rawLine[i + 1 + h]` is not "#":
+            - Updates `matched = false`.
+            - Reads `break;`.
+        - **If** `matched`:
+          - Updates `out += "#".repeat(rustRawHashes)`.
+          - Updates `i += rustRawHashes`.
+          - Updates `rustRawHashes = undefined`.
+      - Reads `continue;`.
+    - **If** `tripleDoubleQuote`:
+      - Updates `out += ch`.
+      - **If** `rawLine.startsWith('"""', i)`:
+        - Updates `out += '""'`.
+        - Updates `i += 2`.
+        - Updates `tripleDoubleQuote = false`.
+      - Reads `continue;`.
+    - **If** `inDoubleQuote`:
+      - Updates `out += ch`.
+      - **If** `escaped`:
+        - Updates `escaped = false`.
+        - Reads `continue;`.
+      - **If** `ch` is "\\":
+        - Updates `escaped = true`.
+        - Reads `continue;`.
+      - If `ch` is '"', updates `inDoubleQuote = false`.
+      - Reads `continue;`.
+    - If `ch` is "/" and `next` is "/", reads `break;`.
+    - **If** `ch` is "/" and `next` is "*":
+      - Updates `blockDepth += 1`.
+      - Updates `i += 1`.
+      - Updates `out += " "`.
+      - Reads `continue;`.
+    - **If** `isRust` and `ch` is "r":
+      - Calls `matchRustRawStringStart(rawLine, i)` (as `rawStart`).
+      - **If** `rawStart`:
+        - Updates `out += rawLine.slice(i, rawStart.quoteIdx + 1)`.
+        - Updates `i = rawStart.quoteIdx`.
+        - Updates `rustRawHashes = rawStart.hashes`.
+        - Reads `continue;`.
+    - **If** `isSwiftOrKotlin` and `rawLine.startsWith('"""', i)`:
+      - Updates `out += '"""'`.
+      - Updates `i += 2`.
+      - Updates `tripleDoubleQuote = true`.
+      - Reads `continue;`.
+    - **If** `ch` is '"':
+      - Updates `inDoubleQuote = true`.
+      - Updates `out += ch`.
+      - Reads `continue;`.
+    - **If** `ch` is "'" and `isRust` or `ext` is ".kt":
+      - Calls `matchCharLiteralEnd(rawLine, i)` (as `end`).
+      - **If** `end` is present:
+        - Updates `out += rawLine.slice(i, end + 1)`.
+        - Updates `i = end`.
+        - Reads `continue;`.
+    - Updates `out += ch`.
+  - Calls `result.push(out)`.
+- Returns `result`.
+
+*Source: [registry.ts:1048–1170](../../../../../packages/vibestack/src/emulate/registry.ts#L1048-L1170)*
+
+### `stripCommentsPreservingLines(content, ext)`
+
+Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers.
+
+*Takes `content: string`, `ext: string`; returns `string[]`.*
+
+- Calls `ext.toLowerCase()` (as `lowerExt`).
+- If `lowerExt` is ".py", returns the result of `stripPythonCommentsPreservingLines(content)`.
+- If `lowerExt` is ".rs" or `lowerExt` is ".swift" or `lowerExt` is ".kt", returns the result of `stripNestedCStyleCommentsPreservingLines(content, lowerExt)`.
+- Computes `out` as `""`.
+- Computes `state` as `"code"`.
+- Computes `inRegexCharClass` as `false`.
+- Computes `braceDepth` as `0`.
+- Computes `templateDepths` as `[]`.
+- Computes `canStartRegex` as `true`.
+- **For let i = 0; i < content.length; i += 1:**
+  - Computes `ch` as `content[i]`.
+  - Computes `next` as `content[i + 1]`.
+  - **If** `state` is "line-comment":
+    - **If** `ch` is "\n":
+      - Updates `out += "\n"`.
+      - Updates `state = "code"`.
+    - Reads `continue;`.
+  - **If** `state` is "block-comment":
+    - **If** `ch` is "*" and `next` is "/":
+      - Updates `out += " "`.
+      - Updates `i += 1`.
+      - Updates `state = "code"`.
+    - **Otherwise:**
+      - If `ch` is "\n", updates `out += "\n"`.
+    - Reads `continue;`.
+  - **If** `state` is "single" or `state` is "double" or `state` is "template":
+    - **If** `ch` is "\\" and `i + 1` is below `content.length`:
+      - **If** `next` is "\r" and `content[i + 2]` is "\n":
+        - Updates `out += "\\\n"`.
+        - Updates `i += 2`.
+      - **Otherwise:**
+        - Updates `out += ch + next`.
+        - Updates `i += 1`.
+      - Reads `continue;`.
+    - **If** `state` is "template":
+      - **If** `ch` is "`":
+        - Updates `out += ch`.
+        - Updates `state = "code"`.
+        - Updates `canStartRegex = false`.
+        - Reads `continue;`.
+      - **If** `ch` is "$" and `next` is "{":
+        - Updates `out += "${"`.
+        - Updates `i += 1`.
+        - Calls `templateDepths.push(braceDepth)`.
+        - Updates `braceDepth += 1`.
+        - Updates `state = "code"`.
+        - Updates `canStartRegex = true`.
+        - Reads `continue;`.
+    - **Otherwise:**
+      - Computes `delim` as `state === "single" ? "'" : '"'`.
+      - **If** `ch` is `delim`:
+        - Updates `out += ch`.
+        - Updates `state = "code"`.
+        - Updates `canStartRegex = false`.
+        - Reads `continue;`.
+      - **If** `ch` is "\n":
+        - Updates `out += "\n"`.
+        - Updates `state = "code"`.
+        - Updates `canStartRegex = true`.
+        - Reads `continue;`.
+    - If `ch` is not "\r", updates `out += ch`.
+    - Reads `continue;`.
+  - **If** `state` is "regex":
+    - **If** `ch` is "\\" and `i + 1` is below `content.length` and `next` is not "\n" and `next` is not "\r":
+      - Updates `out += ch + next`.
+      - Updates `i += 1`.
+      - Reads `continue;`.
+    - **If** `ch` is "[":
+      - Updates `inRegexCharClass = true`.
+      - Updates `out += ch`.
+      - Reads `continue;`.
+    - **If** `ch` is "]":
+      - Updates `inRegexCharClass = false`.
+      - Updates `out += ch`.
+      - Reads `continue;`.
+    - **If** `ch` is "/" and `inRegexCharClass` is missing or false:
+      - Updates `out += ch`.
+      - Updates `state = "code"`.
+      - Updates `canStartRegex = false`.
+      - Reads `continue;`.
+    - **If** `ch` is "\n":
+      - Updates `inRegexCharClass = false`.
+      - Updates `out += "\n"`.
+      - Updates `state = "code"`.
+      - Updates `canStartRegex = true`.
+      - Reads `continue;`.
+    - If `ch` is not "\r", updates `out += ch`.
+    - Reads `continue;`.
+  - If `ch` is "\r", reads `continue;`.
+  - **If** `ch` is "/" and `next` is "/":
+    - Updates `state = "line-comment"`.
+    - Updates `i += 1`.
+    - Reads `continue;`.
+  - **If** `ch` is "/" and `next` is "*":
+    - Updates `state = "block-comment"`.
+    - Updates `out += " "`.
+    - Updates `i += 1`.
+    - Reads `continue;`.
+  - **If** `ch` is "/" and `canStartRegex`:
+    - Updates `state = "regex"`.
+    - Updates `inRegexCharClass = false`.
+    - Updates `out += ch`.
+    - Reads `continue;`.
+  - **If** `ch` is "'":
+    - Updates `state = "single"`.
+    - Updates `out += ch`.
+    - Reads `continue;`.
+  - **If** `ch` is '"':
+    - Updates `state = "double"`.
+    - Updates `out += ch`.
+    - Reads `continue;`.
+  - **If** `ch` is "`":
+    - Updates `state = "template"`.
+    - Updates `out += ch`.
+    - Reads `continue;`.
+  - **If** `ch` is "{":
+    - Updates `braceDepth += 1`.
+    - Updates `out += ch`.
+    - Updates `canStartRegex = true`.
+    - Reads `continue;`.
+  - **If** `ch` is "}":
+    - Updates `braceDepth = Math.max(0, braceDepth - 1)`.
+    - Updates `out += ch`.
+    - **If** `templateDepths` is non-empty and `templateDepths[templateDepths.length - 1]` is `braceDepth`:
+      - Calls `templateDepths.pop()`.
+      - Updates `state = "template"`.
+    - **Otherwise:**
+      - Updates `canStartRegex = true`.
+    - Reads `continue;`.
+  - **If** `/[A-Za-z_$]/.test(ch)`:
+    - Computes `end` as `i + 1`.
+    - **For end < content.length && /[A-Za-z0-9_$]/.test(content[end]!):**
+      - Updates `end += 1`.
+    - Calls `content.slice(i, end)` (as `word`).
+    - Updates `out += word`.
+    - Updates `i = end - 1`.
+    - Updates `canStartRegex = REGEX_PRECEDING_KEYWORDS.has(word)`.
+    - Reads `continue;`.
+  - **If** `/[0-9]/.test(ch)`:
+    - Computes `end` as `i + 1`.
+    - **For end < content.length && /[0-9A-Za-z_.]/.test(content[end]!):**
+      - Updates `end += 1`.
+    - Updates `out += content.slice(i, end)`.
+    - Updates `i = end - 1`.
+    - Updates `canStartRegex = false`.
+    - Reads `continue;`.
+  - **If** `/\s/.test(ch)`:
+    - Updates `out += ch`.
+    - Reads `continue;`.
+  - **If** `ch` is ")" or `ch` is "]":
+    - Updates `out += ch`.
+    - Updates `canStartRegex = false`.
+    - Reads `continue;`.
+  - **If** `ch` is "+" and `next` is "+" or `ch` is "-" and `next` is "-":
+    - Updates `out += ch + next`.
+    - Updates `i += 1`.
+    - Updates `canStartRegex = false`.
+    - Reads `continue;`.
+  - Updates `out += ch`.
+  - Updates `canStartRegex = true`.
+- Returns the result of `out.split("\n")`.
+
+*Source: [registry.ts:1192–1395](../../../../../packages/vibestack/src/emulate/registry.ts#L1192-L1395)*
+
+### `entryCoversService(entry, service, refs)`
+
+*Takes `entry: ResolvedEmulatorEntry`, `service: string`, `refs: readonly ExternalServiceReference[]`; returns `boolean`.*
+
+- Calls `normalizeServiceSlug(entry.service)` (as `entrySlug`).
+- Returns `true` if `entrySlug` is `service`.
+- **If** `entry.baseUrlEnv`:
+  - Returns `true` if `inferServiceFromEnv(entry.baseUrlEnv)` is `service`.
+  - **For const ref of refs:**
+    - Returns `true` if `ref.kind` is "env" and `ref.value` is `entry.baseUrlEnv`.
+- Returns `false`.
+
+*Source: [registry.ts:1397–1407](../../../../../packages/vibestack/src/emulate/registry.ts#L1397-L1407)*
+
+### `auditExternalServices(root, options?)`
+
+Scan workspace source files across TS/JS/VibeLang/Rust/Python/Solidity/Swift/Kotlin for external URLs, `*_API_KEY`/`*_BASE_URL` env patterns, external SDK imports, and generic HTTP clients, cross-referencing against `emulators/manifest.json` to flag uncovered external services.
+
+*Takes `root: string`, `options: AuditExternalServicesOptions`; returns `ExternalServiceAudit`.*
+
+- Calls `path.resolve(root)` (as `resolvedRoot`).
+- Computes `manifestPath` as `options?.manifestPath ?? DEFAULT_MANIFEST_PATH`.
+- Calls `loadManifest(resolvedRoot, manifestPath)` — Load and validate `emulators/manifest.json` (returning an empty manifest if absent). (as `manifestData`).
+- Calls `resolveManifestStatus(resolvedRoot, manifestData, manifestPath)` — Resolve every manifest entry against current files on disk. Any `"verified"` entry whose current `contractHash` differs from its stored `contractHash` (or whose referenced files are missing) automatically resolves to `"stale"`. (as `resolvedManifest`).
+- Computes `ignoreHosts` as `[ ...(manifestData.ignoreHosts ?? []), ...(options?.ignoreHosts ?? []).map((h) => h…`.
+- Computes `ignoreDirs` as `[ ...(manifestData.ignoreDirs ?? []), ...(options?.ignoreDirs ?? []).map((d) => nor…`.
+- Computes `scanDirs` as `options?.scanDirs ? [...options.scanDirs] : discoverSrcDirs(resolvedRoot, ignoreDir…`.
+- Computes `rawFiles` as `[]`.
+- **For const dir of scanDirs:**
+  - Calls `walkSourceFiles(resolvedRoot, dir, ignoreDirs, rawFiles)`.
+- Calls `[...new Set(rawFiles)].sort()` (as `files`).
+- Computes `byService` as `new Map<string, ExternalServiceReference[]>()`.
+- Computes `httpClients` as `[]`.
+- Computes `fileHttpClients` as `new Map<string, Set<string>>()`.
+- Computes `fileServices` as `new Map<string, Set<string>>()`.
+- Computes `fileHasBaseUrlEnv` as `new Set<string>()`.
+- Computes `record` as `(ref: ExternalServiceReference): void => { const list = byService.get(ref.service) …`.
+- Computes `recordHttpClient` as `(client: string, value: string, file: string, line: number): void => { if (!httpCli…`.
+- **For const relFile of files:**
+  - Calls `path.extname(relFile).toLowerCase()` (as `ext`).
+  - Calls `fs.readFileSync(path.join(resolvedRoot, relFile), "utf8")` (as `content`).
+  - Calls `stripCommentsPreservingLines(content, ext)` — Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers. (as `lines`).
+  - **For let i = 0; i < lines.length; i += 1:**
+    - Computes `line` as `lines[i]`.
+    - If `!line.trim()`, reads `continue;`.
+    - Computes `lineNo` as `i + 1`.
+    - **If** `ext` is ".rs":
+      - **If** `line.includes("use ")` or `line.includes("extern ")`:
+        - Updates `RUST_USE_OR_EXTERN_RE.lastIndex = 0`.
+        - **For const match of line.matchAll(RUST_USE_OR_EXTERN_RE):**
+          - Computes `crateName` as `match[1]`.
+          - Calls `inferServiceFromRustCrate(crateName)` (as `service`).
+          - If `service`, calls `record({ kind: "sdk", service, value: crateName, file: relFile, line: lineNo })`.
+          - If `RUST_HTTP_CLIENTS` already contains `crateName`, calls `recordHttpClient(crateName, crateName, relFile, lineNo)`.
+      - **If** `line.includes("::")`:
+        - Updates `RUST_QUALIFIED_HTTP_RE.lastIndex = 0`.
+        - **For const match of line.matchAll(RUST_QUALIFIED_HTTP_RE):**
+          - Computes `client` as `match[1]`.
+          - Calls `recordHttpClient(client, `${client}::`, relFile, lineNo)`.
+    - **Otherwise:**
+      - **If** `ext` is ".py":
+        - Computes `effectiveLine` as `line`.
+        - **If** `/^\s*(?:from\s+[A-Za-z0-9_.]+\s+import\b|import\s+)/.test(line)`:
+          - Computes `openParens` as `(line.match(/\(/g)?.length ?? 0) - (line.match(/\)/g)?.length ?? 0)`.
+          - Computes `needsContinuation` as `openParens > 0 || line.trimEnd().endsWith("\\")`.
+          - Computes `nextIdx` as `i`.
+          - Computes `joinedParts` as `[line.trimEnd().replace(/\\$/, "")]`.
+          - **For needsContinuation && nextIdx + 1 < lines.length:**
+            - Updates `nextIdx += 1`.
+            - Computes `cont` as `lines[nextIdx]`.
+            - Updates `openParens += (cont.match(/\(/g)?.length ?? 0) - (cont.match(/\)/g)?.leng…`.
+            - Calls `joinedParts.push(cont.trim().replace(/\\$/, ""))`.
+            - Updates `needsContinuation = openParens > 0 || cont.trimEnd().endsWith("\\")`.
+          - Updates `effectiveLine = joinedParts.join(" ").replace(/[()]/g, " ")`.
+          - Updates `i = nextIdx`.
+        - Calls `PY_FROM_IMPORT_RE.exec(effectiveLine)` (as `fromMatch`).
+        - **If** `fromMatch`:
+          - Computes `modPath` as `fromMatch[1]`.
+          - Computes `imported` as `fromMatch[2]`.
+          - Calls `inferServiceFromPythonModule(modPath)` (as `service`).
+          - If `service` is missing or false and `modPath` is "google" and `/\bgenai\b/.test(imported)`, updates `service = "google-ai"`.
+          - If `service`, calls `record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo })`.
+          - Calls `inferPythonOutboundClient(modPath, imported)` (as `pyClient`).
+          - If `pyClient`, calls `recordHttpClient(pyClient, modPath, relFile, lineNo)`.
+        - **Otherwise:**
+          - Calls `PY_IMPORT_RE.exec(effectiveLine)` (as `impMatch`).
+          - **If** `impMatch`:
+            - **For const rawPart of impMatch[1]!.split(","):**
+              - Calls `rawPart.trim().split(/\s+as\s+/i, 1)[0]?.trim()` (as `modPath`).
+              - If `modPath` is missing or false, reads `continue;`.
+              - Calls `inferServiceFromPythonModule(modPath)` (as `service`).
+              - If `service`, calls `record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo })`.
+              - Calls `inferPythonOutboundClient(modPath)` (as `pyClient`).
+              - If `pyClient`, calls `recordHttpClient(pyClient, modPath, relFile, lineNo)`.
+      - **Otherwise:**
+        - **If** `ext` is ".swift":
+          - Calls `SWIFT_IMPORT_RE.exec(line)` (as `swiftMatch`).
+          - **If** `swiftMatch`:
+            - Computes `mod` as `swiftMatch[1]`.
+            - If `Object.hasOwn(SWIFT_SDK_TO_SERVICE, mod)`, calls `record({ kind: "sdk", service: SWIFT_SDK_TO_SERVICE[mod]!, value: mod, file: relFile, l…`.
+          - **If** `line.includes("URLSession")`:
+            - Updates `SWIFT_HTTP_RE.lastIndex = 0`.
+            - **For const match of line.matchAll(SWIFT_HTTP_RE):**
+              - Calls `recordHttpClient("URLSession", match[1]!, relFile, lineNo)`.
+        - **Otherwise:**
+          - **If** `ext` is ".kt":
+            - Calls `KOTLIN_IMPORT_RE.exec(line)` (as `ktMatch`).
+            - **If** `ktMatch`:
+              - Computes `impPath` as `ktMatch[1]`.
+              - Calls `inferServiceFromKotlinImport(impPath)` (as `service`).
+              - If `service`, calls `record({ kind: "sdk", service, value: impPath, file: relFile, line: lineNo })`.
+              - Calls `inferHttpClientFromKotlinImport(impPath)` (as `httpClient`).
+              - If `httpClient`, calls `recordHttpClient(httpClient, impPath, relFile, lineNo)`.
+            - **If** `line.includes("OkHttpClient")`:
+              - Updates `KOTLIN_HTTP_RE.lastIndex = 0`.
+              - **For const match of line.matchAll(KOTLIN_HTTP_RE):**
+                - Calls `recordHttpClient("okhttp3", match[1]!, relFile, lineNo)`.
+          - **Otherwise:**
+            - **If** `line.includes("from")` or `line.includes("import")` or `line.includes("require")`:
+              - Updates `IMPORT_SPECIFIER_RE.lastIndex = 0`.
+              - **For const match of line.matchAll(IMPORT_SPECIFIER_RE):**
+                - Computes `specifier` as `match[1]`.
+                - Calls `inferServiceFromSdk(specifier)` (as `service`).
+                - If `service`, calls `record({ kind: "sdk", service, value: specifier, file: relFile, line: lineNo })`.
+    - **If** `line.includes("://")`:
+      - Updates `URL_LITERAL_RE.lastIndex = 0`.
+      - **For const match of line.matchAll(URL_LITERAL_RE):**
+        - Computes `rawUrl` as `match[1]`.
+        - Calls `rawUrl.indexOf("://")` (as `schemeEnd`).
+        - Computes `authority` as `schemeEnd >= 0 ? rawUrl.slice(schemeEnd + 3).split(/[/?#]/, 1)[0] ?? "" : ""`.
+        - If `authority` is missing or false or `/[{}$\\]/.test(authority)`, reads `continue;`.
+        - **Tries the following:**
+          - Computes `parsed` as `new URL(rawUrl.replace(/\$\{[^}]+\}|\{[^}]*\}/g, "placeholder"))`.
+          - Calls `inferServiceFromHost(parsed.hostname, parsed.pathname, ignoreHosts)` (as `service`).
+          - If `service`, calls `record({ kind: "url", service, value: rawUrl, file: relFile, line: lineNo })`.
+          **On failure:** handles it with ``.
+    - **If** `line.includes("_")`:
+      - Updates `ENV_PATTERN_RE.lastIndex = 0`.
+      - **For const match of line.matchAll(ENV_PATTERN_RE):**
+        - Computes `envName` as `match[1]`.
+        - If `BASE_URL_ENV_RE.test(envName)`, calls `fileHasBaseUrlEnv.add(relFile)`.
+        - Calls `inferServiceFromEnv(envName)` (as `service`).
+        - If `service` and `service` is not "app" and `service` is not "vite" and `service` is not "public" and `service` is not "node", calls `record({ kind: "env", service, value: envName, file: relFile, line: lineNo })`.
+- Computes `services` as `[]`.
+- **For const service of [...byService.keys()].sort():**
+  - Calls `byService.get(service)` (as `references`).
+  - Calls `resolvedManifest.entries.find((entry) => entryCoversService(entry, service, references))` (as `manifestEntry`).
+  - Calls `services.push({ service, covered: manifestEntry !== undefined, ...(manifestEntry ? { ma…`.
+- Calls `services.filter((s) => s.covered)` (as `covered`).
+- Calls `services.filter((s) => !s.covered)` (as `uncovered`).
+- Computes `coveredServiceSet` as `new Set(covered.map((s) => s.service))`.
+- Computes `warnings` as `[]`.
+- **For const [relFile, clients] of [...fileHttpClients.entries()].sort(([a], [b]) =>…:**
+  - If `fileHasBaseUrlEnv` already contains `relFile`, reads `continue;`.
+  - Calls `fileServices.get(relFile)` (as `referencedServices`).
+  - Computes `hasCoveredService` as `referencedServices ? [...referencedServices].some((svc) => coveredServiceSet.has(sv…`.
+  - If `hasCoveredService`, reads `continue;`.
+  - Calls `warnings.push( `${relFile}: imports generic HTTP client (${[...clients].sort().join(", …`.
+- Returns `{ ok: uncovered.length === 0, root: resolvedRoot, scannedFiles: files.length, manifest: r…`.
+
+*Source: [registry.ts:1414–1646](../../../../../packages/vibestack/src/emulate/registry.ts#L1414-L1646)*
+
+### `toFetchHandler(target)`
+
+*Takes `target: EmulateServiceInput`; returns `FetchEmulatorLike`.*
+
+Returns `{ fetch: target }` if `target` is a function, then returns `target`.
+
+*Source: [registry.ts:1676–1681](../../../../../packages/vibestack/src/emulate/registry.ts#L1676-L1681)*
+
+### `writeFetchResponse(fetchRes, outgoing)`
+
+*Takes `fetchRes: Response`, `outgoing: ServerResponse`.*
+
+- Returns if `outgoing.writableEnded` or `outgoing.destroyed`.
+- Computes `headers` as `{ ...CORS_HEADERS }`.
+- Computes `setCookies` as `typeof fetchRes.headers.getSetCookie === "function" ? fetchRes.headers.getSetCookie…`.
+- Calls `fetchRes.headers.forEach((value, key) => { const lower = key.toLowerCase(); if (lower =…`.
+- If `setCookies` is non-empty, updates `headers["set-cookie"] = setCookies`.
+- **If** `fetchRes.status` is `204` or `fetchRes.status` is `304` or `fetchRes.body` is null:
+  - Calls `outgoing.writeHead(fetchRes.status, headers)`.
+  - Calls `outgoing.end()`.
+  - Returns.
+- Calls `outgoing.writeHead(fetchRes.status, headers)`.
+- Calls `outgoing.flushHeaders()`.
+- Calls `fetchRes.body.getReader()` (as `reader`).
+- Computes `onClose` as `(): void => { void reader.cancel().catch(() => undefined); }`.
+- Calls `outgoing.once("close", onClose)`.
+- **Runs with guaranteed cleanup:**
+  - **For !outgoing.writableEnded && !outgoing.destroyed:**
+    - Awaits `reader.read()` (as `{ done, value }`).
+    - If `done`, reads `break;`.
+    - **If** `value` and `value.byteLength` exceeds `0`:
+      - Calls `outgoing.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength))` (as `canContinue`).
+      - If `canContinue` is missing or false and `outgoing.writableEnded` is missing or false and `outgoing.destroyed` is missing or false, reads `new Promise<void>((resolve) => { const doneWait = (): void => { outgoing.off("drain…`.
+  **Always afterwards:**
+    - Calls `outgoing.off("close", onClose)`.
+    - If `outgoing.writableEnded` is missing or false and `outgoing.destroyed` is missing or false, calls `outgoing.end()`.
+
+*Source: [registry.ts:1683–1736](../../../../../packages/vibestack/src/emulate/registry.ts#L1683-L1736)*
+
+### `toWebRequest(parsed, origin)`
+
+*Takes `parsed: ParsedRequest`, `origin: string`; returns `Request`.*
+
+- Computes `effectiveOrigin` as `parsed.headers.host ? `http://${parsed.headers.host}` : origin`.
+- Computes `url` as `new URL(parsed.url.pathname + parsed.url.search, effectiveOrigin)`.
+- Computes `headers` as `new Headers()`.
+- **For const [k, v] of Object.entries(parsed.headers):**
+  - If `k` is "host" or `k` is "content-length", reads `continue;`.
+  - Saves `k` in `headers`.
+- Saves `"x-vibestack-namespace"` in `headers`.
+- Computes `hasBody` as `parsed.method !== "GET" && parsed.method !== "HEAD" && parsed.rawBytes.byteLength >…`.
+- Returns `new Request(url.toString(), { method: parsed.method, headers, ...(hasBody ? { body: new U…`.
+
+*Source: [registry.ts:1738–1753](../../../../../packages/vibestack/src/emulate/registry.ts#L1738-L1753)*
+
+### `wrapEmulateService(config)`
+
+Wrap a `vercel-labs/emulate` (`@emulators/core`) or standard Web Fetch emulator handler inside Vibestack's loopback HTTP server, adding `/__control/*`, `FaultArmory`, `RequestLog`, and namespace headers.
+
+*Takes `config: WrapEmulateServiceOptions`; asynchronously returns `Promise<WrappedEmulateService>`.*
+
+- Calls `toFetchHandler(config.target)` (as `handler`).
+- Computes `serviceName` as `config.service || handler.name || "emulate-service"`.
+- Computes `boundOrigin` as ``http://${config.options?.host ?? "127.0.0.1"}:${config.options?.port ?? 0}``.
+- Awaits `createEmulatorServer<{ readonly service: string; readonly requests: number }>({ options…` (as `running`).
+- Updates `boundOrigin = running.origin`.
+- Returns `{ ...running, service: serviceName, }`.
+
+*Source: [registry.ts:1759–1784](../../../../../packages/vibestack/src/emulate/registry.ts#L1759-L1784)*

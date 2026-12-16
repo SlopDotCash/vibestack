@@ -1,144 +1,91 @@
-# Module Specification: `workspace.ts`
+# workspace.ts
 
-- **Source:** `template/packages/cli/src/workspace.ts` (TypeScript, rev `05ee8f97a49b`)
-- **Coverage:** 8 explained · 0 partial · 0 opaque (8 declarations)
+*Source: [template/packages/cli/src/workspace.ts](../../../../../template/packages/cli/src/workspace.ts) · TypeScript · rev `05ee8f97a49b`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `ResolvedBin` | readonly `command: string`, readonly `prefixArgs: readonly string[]`, readonly `shell?: boolean` | `workspace.ts:L5-L9` |
+- **`ResolvedBin`** *(interface)* — readonly `command: string`, readonly `prefixArgs: readonly string[]`, readonly `shell?: boolean` · [workspace.ts:5–9](../../../../../template/packages/cli/src/workspace.ts#L5-L9)
 
-## Behaviors
+## Behavior
 
-### `findBin` (exported function)
+### `findBin(rootDir, name)`
 
-- **Inputs:** `rootDir: string`, `name: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Takes `rootDir: string`, `name: string`; returns `string | undefined`.*
 
-**Execution sequence:**
-1. Sets `file` to `process.platform === "win32" ? `${name}.cmd` : name`.
-2. **Loops (for)** over `let dir = path.resolve(rootDi…; ; `:
-   1. Stores as `candidate`: Calls `path.join(dir, "node_modules", ".bin", file)`.
-   2. **If** `fs.existsSync(candidate)`:
-      1. Returns `candidate`.
-   3. Stores as `parent`: Calls `path.dirname(dir)`.
-   4. **If** `parent === dir`:
-      1. Returns `undefined`.
-   5. Mutates state: dir = parent.
+- Computes `file` as `process.platform === "win32" ? `${name}.cmd` : name`.
+- **For let dir = path.resolve(rootDi…; ; :**
+  - Calls `path.join(dir, "node_modules", ".bin", file)` (as `candidate`).
+  - Returns `candidate` if `fs.existsSync(candidate)`.
+  - Calls `path.dirname(dir)` (as `parent`).
+  - Returns `undefined` if `parent` is `dir`.
+  - Updates `dir = parent`.
 
-<details>
-<summary>Details & Provenance (`workspace.ts:L14-L23`, status: explained)</summary>
+*Source: [workspace.ts:14–23](../../../../../template/packages/cli/src/workspace.ts#L14-L23)*
 
-- Raw return type: `string | undefined`
-- Source span: `template/packages/cli/src/workspace.ts:14-23` (offsets `315..729`, hash `cbb3665fbc47`)
+### `readPackageBin(manifestPath, pkgName, binName)`
 
-</details>
+*Takes `manifestPath: string`, `pkgName: string`, `binName: string`; returns `string | undefined`.*
 
-### `readPackageBin` (function)
+- **Tries the following:**
+  - Calls `createRequire(manifestPath)` (as `req`).
+  - Calls `req.resolve(`${pkgName}/package.json`)` (as `pkgJsonPath`).
+  - Calls `readJsonRecord(pkgJsonPath)` (as `pkg`).
+  - Computes `bin` as `pkg?.bin`.
+  - Computes `rel` as `typeof bin === "string" ? bin : typeof bin === "object" && bin !== null && !Array.i…`.
+  - **If** `rel` is a string and `rel` is non-empty:
+    - Calls `path.resolve(path.dirname(pkgJsonPath), rel)` (as `entry`).
+    - Returns `entry` if `fs.existsSync(entry)`.
+  **On failure:**
+    - Returns `undefined`.
+- Returns `undefined`.
 
-- **Inputs:** `manifestPath: string`, `pkgName: string`, `binName: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [workspace.ts:25–44](../../../../../template/packages/cli/src/workspace.ts#L25-L44)*
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `req`: Calls `createRequire(manifestPath)`.
-   2. Stores as `pkgJsonPath`: Calls `req.resolve(`${pkgName}/package.json`)`.
-   3. Stores as `pkg`: Calls `readJsonRecord(pkgJsonPath)`.
-   4. Sets `bin` to `pkg?.bin`.
-   5. Sets `rel` to `typeof bin === "string" ? bin : typeof bin === "object" && bin !== null && !Array.i…`.
-   6. **If** `typeof rel === "string" && rel.length > 0`:
-      1. Stores as `entry`: Calls `path.resolve(path.dirname(pkgJsonPath), rel)`.
-      2. **If** `fs.existsSync(entry)`:
-         1. Returns `entry`.
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
-2. Returns `undefined`.
+### `resolvePackageBin(rootDir, pkgName, binName)`
 
-<details>
-<summary>Details & Provenance (`workspace.ts:L25-L44`, status: explained)</summary>
+*Takes `rootDir: string`, `pkgName: string`, `binName: string`; returns `string | undefined`.*
 
-- Raw return type: `string | undefined`
-- Source span: `template/packages/cli/src/workspace.ts:25-44` (offsets `731..1447`, hash `a570a79de756`)
+- **For let dir = path.resolve(rootDi…; ; :**
+  - Calls `path.join(dir, "package.json")` (as `manifestPath`).
+  - **If** `fs.existsSync(manifestPath)`:
+    - Calls `readPackageBin(manifestPath, pkgName, binName)` (as `entry`).
+    - Returns `entry` if `entry` is present.
+  - Calls `path.dirname(dir)` (as `parent`).
+  - Returns `undefined` if `parent` is `dir`.
+  - Updates `dir = parent`.
 
-</details>
+*Source: [workspace.ts:46–57](../../../../../template/packages/cli/src/workspace.ts#L46-L57)*
 
-### `resolvePackageBin` (function)
+### `resolveBinCommand(rootDir, name, pkgName?)`
 
-- **Inputs:** `rootDir: string`, `pkgName: string`, `binName: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Takes `rootDir: string`, `name: string`, `pkgName: string`; returns `ResolvedBin | undefined`.*
 
-**Execution sequence:**
-1. **Loops (for)** over `let dir = path.resolve(rootDi…; ; `:
-   1. Stores as `manifestPath`: Calls `path.join(dir, "package.json")`.
-   2. **If** `fs.existsSync(manifestPath)`:
-      1. Stores as `entry`: Calls `readPackageBin(manifestPath, pkgName, binName)`.
-      2. **If** `entry !== undefined`:
-         1. Returns `entry`.
-   3. Stores as `parent`: Calls `path.dirname(dir)`.
-   4. **If** `parent === dir`:
-      1. Returns `undefined`.
-   5. Mutates state: dir = parent.
+- Calls `findBin(rootDir, name)` (as `bin`).
+- **If** `bin` is present and `!WIN_SHIM_EXT.test(bin)`:
+  - **Tries the following:**
+    - Calls `fs.realpathSync(bin)` (as `real`).
+    - Returns `{ command: process.execPath, prefixArgs: [real] }` if `JS_BIN_EXT.test(real)`.
+    **On failure:**
+      - Returns `{ command: bin, prefixArgs: [] }`.
+  - Returns `{ command: bin, prefixArgs: [] }`.
+- **If** `pkgName` is present:
+  - Calls `resolvePackageBin(rootDir, pkgName, name)` (as `entry`).
+  - Returns `{ command: process.execPath, prefixArgs: [entry] }` if `entry` is present.
+- Returns `{ command: bin, prefixArgs: [], shell: true }` if `bin` is present.
+- Returns `undefined`.
 
-<details>
-<summary>Details & Provenance (`workspace.ts:L46-L57`, status: explained)</summary>
+*Source: [workspace.ts:59–76](../../../../../template/packages/cli/src/workspace.ts#L59-L76)*
 
-- Raw return type: `string | undefined`
-- Source span: `template/packages/cli/src/workspace.ts:46-57` (offsets `1449..1913`, hash `35bff2df6da7`)
+### `readJsonRecord(filePath)`
 
-</details>
+*Takes `filePath: string`; returns `Record<string, unknown> | undefined`.*
 
-### `resolveBinCommand` (exported function)
+- Returns `undefined` if `!fs.existsSync(filePath)`.
+- **Tries the following:**
+  - Calls `JSON.parse(fs.readFileSync(filePath, "utf8"))` (as `parsed`).
+  - Returns `undefined` if `parsed` is not an object or `parsed` is null or `Array.isArray(parsed)`.
+  - Returns `parsed`.
+  **On failure:**
+    - Returns `undefined`.
 
-- **Inputs:** `rootDir: string`, `name: string`, `pkgName?: string`
-- **Contract (declared/inferred):** Returns `ResolvedBin | undefined`
-
-**Execution sequence:**
-1. Stores as `bin`: Calls `findBin(rootDir, name)`.
-2. **If** `bin !== undefined && !WIN_SHIM_EXT.test(bin)`:
-   1. **Runs protected scope** with failure handling:
-      1. Stores as `real`: Calls `fs.realpathSync(bin)`.
-      2. **If** `JS_BIN_EXT.test(real)`:
-         1. Returns `{ command: process.execPath, prefixArgs: [real] }`.
-      **On failure** (`any exception`):
-         1. Returns `{ command: bin, prefixArgs: [] }`.
-   2. Returns `{ command: bin, prefixArgs: [] }`.
-3. **If** `pkgName !== undefined`:
-   1. Stores as `entry`: Calls `resolvePackageBin(rootDir, pkgName, name)`.
-   2. **If** `entry !== undefined`:
-      1. Returns `{ command: process.execPath, prefixArgs: [entry] }`.
-4. **If** `bin !== undefined`:
-   1. Returns `{ command: bin, prefixArgs: [], shell: true }`.
-5. Returns `undefined`.
-
-<details>
-<summary>Details & Provenance (`workspace.ts:L59-L76`, status: explained)</summary>
-
-- Raw return type: `ResolvedBin | undefined`
-- Source span: `template/packages/cli/src/workspace.ts:59-76` (offsets `1915..2659`, hash `482bd8833dcd`)
-
-</details>
-
-### `readJsonRecord` (exported function)
-
-- **Inputs:** `filePath: string`
-- **Contract (declared/inferred):** Returns `Record<string, unknown> | undefined`
-
-**Execution sequence:**
-1. **If** `!fs.existsSync(filePath)`:
-   1. Returns `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Stores as `parsed`: Calls `JSON.parse(fs.readFileSync(filePath, "utf8"))`.
-   2. **If** `typeof parsed !== "object" || parsed === null || Array.isArray(parsed)`:
-      1. Returns `undefined`.
-   3. Returns `parsed`.
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
-
-<details>
-<summary>Details & Provenance (`workspace.ts:L78-L87`, status: explained)</summary>
-
-- Raw return type: `Record<string, unknown> | undefined`
-- Source span: `template/packages/cli/src/workspace.ts:78-87` (offsets `2661..3065`, hash `a6e66d3c77e2`)
-
-</details>
+*Source: [workspace.ts:78–87](../../../../../template/packages/cli/src/workspace.ts#L78-L87)*

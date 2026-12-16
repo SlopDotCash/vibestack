@@ -1,49 +1,29 @@
-# Module Specification: `Steps.tsx`
+# Steps.tsx
 
-- **Source:** `apps/site/src/docs/Steps.tsx` (TypeScript, rev `cce1b5611785`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [apps/site/src/docs/Steps.tsx](../../../../../apps/site/src/docs/Steps.tsx) · TypeScript · rev `cce1b5611785`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `Step` | readonly `id: string`, readonly `label: string`, readonly `content: ReactNode` | `Steps.tsx:L4-L8` |
+- **`Step`** *(interface)* — readonly `id: string`, readonly `label: string`, readonly `content: ReactNode` · [Steps.tsx:4–8](../../../../../apps/site/src/docs/Steps.tsx#L4-L8)
 
-## Behaviors
+## Behavior
 
-### `Arrow` (function)
+### `Arrow({ flip = false })`
 
-- **Inputs:** `{ flip = false }: { readonly flip?: boolean }`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `{ flip = false }: { readonly flip?: boolean }`.*
 
-**Execution sequence:**
-1. Returns `<svg viewBox="0 0 16 16" aria-hidden className={cn("size-4 fill-none stroke-current", fli…`.
+Returns `<svg viewBox="0 0 16 16" aria-hidden className={cn("size-4 fill-none stroke-current", fli…`.
 
-<details>
-<summary>Details & Provenance (`Steps.tsx:L10-L16`, status: explained)</summary>
+*Source: [Steps.tsx:10–16](../../../../../apps/site/src/docs/Steps.tsx#L10-L16)*
 
-- Raw return type: `any`
-- Source span: `apps/site/src/docs/Steps.tsx:10-16` (offsets `208..516`, hash `36f1d58695ce`)
+### `Steps({ label, steps })`
 
-</details>
+*Takes `{ label, steps }: { readonly label: string; readonly steps: reado…`.*
 
-### `Steps` (exported function)
+- Calls `useState(0)` (as `[at, setAt]`).
+- Computes `current` as `steps[at]`.
+- Computes `last` as `steps.length - 1`.
+- Returns `null` if `current` is missing or false.
+- Returns `<figure aria-label={label} className="flex flex-col overflow-hidden rounded-xl border bor…`.
 
-- **Inputs:** `{ label, steps }: { readonly label: string; readonly steps: reado…`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Stores as `[at, setAt]`: Calls `useState(0)`.
-2. Sets `current` to `steps[at]`.
-3. Sets `last` to `steps.length - 1`.
-4. **If** `!current`:
-   1. Returns `null`.
-5. Returns `<figure aria-label={label} className="flex flex-col overflow-hidden rounded-xl border bor…`.
-
-<details>
-<summary>Details & Provenance (`Steps.tsx:L18-L64`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `apps/site/src/docs/Steps.tsx:18-64` (offsets `518..2657`, hash `4a39abf6037e`)
-
-</details>
+*Source: [Steps.tsx:18–64](../../../../../apps/site/src/docs/Steps.tsx#L18-L64)*

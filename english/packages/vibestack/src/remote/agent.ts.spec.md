@@ -1,74 +1,44 @@
-# Module Specification: `agent.ts`
+# agent.ts
 
-- **Source:** `packages/vibestack/src/remote/agent.ts` (TypeScript, rev `de0430b32f74`)
-- **Coverage:** 5 explained · 0 partial · 0 opaque (5 declarations)
+*Source: [packages/vibestack/src/remote/agent.ts](../../../../../packages/vibestack/src/remote/agent.ts) · TypeScript · rev `de0430b32f74`*
 
-## Behaviors
+## Behavior
 
-### `AGENT_ENTRY` (exported value)
+### `AGENT_ENTRY`
 
-- **Author intent (jsdoc):** box.ts from source, box.js from the published dist.
-- **Contract (declared/inferred):** Returns `"box.ts" | "box.js"`
+box.ts from source, box.js from the published dist.
 
-**Execution sequence:**
-1. Sets `AGENT_ENTRY` to `fs.existsSync(path.join(HERE, "box.ts")) ? "box.ts" : "box.js"`.
+*Returns `"box.ts" | "box.js"`.*
 
-<details>
-<summary>Details & Provenance (`agent.ts:L10`, status: explained)</summary>
+Computes `AGENT_ENTRY` as `fs.existsSync(path.join(HERE, "box.ts")) ? "box.ts" : "box.js"`.
 
-- Raw return type: `"box.ts" | "box.js"`
-- Source span: `packages/vibestack/src/remote/agent.ts:10-10` (offsets `405..495`, hash `f3fe342fd3e1`)
+*Source: [agent.ts:10](../../../../../packages/vibestack/src/remote/agent.ts#L10)*
 
-</details>
+### `agentFiles()`
 
-### `agentFiles` (exported function)
+Absolute paths of the agent's files: this directory's modules and bootstrap.sh, without tests or declarations.
 
-- **Author intent (jsdoc):** Absolute paths of the agent's files: this directory's modules and bootstrap.sh, without tests or declarations.
-- **Contract (declared/inferred):** Returns `string[]`
+*Returns `string[]`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith("…`.
+Returns the result of `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith("…`.
 
-<details>
-<summary>Details & Provenance (`agent.ts:L13-L18`, status: explained)</summary>
+*Source: [agent.ts:13–18](../../../../../packages/vibestack/src/remote/agent.ts#L13-L18)*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/remote/agent.ts:13-18` (offsets `615..843`, hash `6819068e7ff7`)
+### `agentDigest(files)`
 
-</details>
+*Takes `files: readonly string[]`; returns `string`.*
 
-### `agentDigest` (exported function)
+- Calls `createHash("sha256")` (as `hash`).
+- **For const file of files:**
+  - Calls `hash.update(path.basename(file)).update("\0").update(fs.readFileSync(file)).update("\0")`.
+- Returns the result of `hash.digest("hex").slice(0, 16)`.
 
-- **Inputs:** `files: readonly string[]`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [agent.ts:20–24](../../../../../packages/vibestack/src/remote/agent.ts#L20-L24)*
 
-**Execution sequence:**
-1. Stores as `hash`: Calls `createHash("sha256")`.
-2. **Loops (for-of)** over `const file of files`:
-   1. Calls `hash.update(path.basename(file)).update("\0").update(fs.readFileSync(file)).update("\0")`.
-3. Returns result of: Calls `hash.digest("hex").slice(0, 16)`.
+### `bootstrapDigest(files)`
 
-<details>
-<summary>Details & Provenance (`agent.ts:L20-L24`, status: explained)</summary>
+*Takes `files: readonly string[]`; returns `string`.*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/remote/agent.ts:20-24` (offsets `845..1107`, hash `d0860a2d7a95`)
+Calls `files.find((file) => path.basename(file) === "bootstrap.sh")` (as `bootstrap`), then returns `bootstrap ? createHash("sha256").update(fs.readFileSync(bootstrap)).digest("hex").slice(0…`.
 
-</details>
-
-### `bootstrapDigest` (exported function)
-
-- **Inputs:** `files: readonly string[]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `bootstrap`: Calls `files.find((file) => path.basename(file) === "bootstrap.sh")`.
-2. Returns `bootstrap ? createHash("sha256").update(fs.readFileSync(bootstrap)).digest("hex").slice(0…`.
-
-<details>
-<summary>Details & Provenance (`agent.ts:L26-L29`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/remote/agent.ts:26-29` (offsets `1109..1370`, hash `1f8c733ee4f7`)
-
-</details>
+*Source: [agent.ts:26–29](../../../../../packages/vibestack/src/remote/agent.ts#L26-L29)*

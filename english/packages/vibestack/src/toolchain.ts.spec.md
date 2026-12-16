@@ -1,857 +1,547 @@
-# Module Specification: `toolchain.ts`
-
-- **Source:** `packages/vibestack/src/toolchain.ts` (TypeScript, rev `9746499d7d7f`)
-- **Coverage:** 40 explained · 0 partial · 0 opaque (40 declarations)
-
-## Contracts & Domain Vocabulary
-
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| type | `Stamps` | Iterable<readonly [string, string]> | `toolchain.ts:L12` |
-| export type | `ParsedStamp` | readonly [file: string, empty: boolean, dev: bigint, ino: bigint, size: bigint, mtimeNs: bigint, ctimeNs: bigint, owner… | `toolchain.ts:L13` |
-| export type | `GroupedStamps` | [dir: string, entries: [name: string, stamp: string][]][] | `toolchain.ts:L14` |
-| export interface | `DafnyInstall` | `launchers: string[]`, `assemblies: string`, `runtime: string[]`, `trees: Map<string, string[]>`, `files: string[]`, `stamps: Map<string, string>`, `at: string`, `unchanged: () => boolean` | `toolchain.ts:L281-L290` |
-| class | `SolverUnavailable` | extends Error | `toolchain.ts:L393` |
-| export interface | `ToolchainFingerprintOptions` | `formal?: boolean`, `root?: string`, `targets?: readonly TargetLang[]`, `resolveTarget?: (lang: TargetLang) => Promise<TargetBackend \| undefined> \| TargetBacken…` | `toolchain.ts:L450-L458` |
-
-## Behaviors
-
-### `encodeStamps` (exported function)
-
-- **Inputs:** `entries: Stamps`
-- **Contract (declared/inferred):** Returns `GroupedStamps`
-
-**Execution sequence:**
-1. Sets `byDir` to `new Map<string, [string, string][]>()`.
-2. **Loops (for-of)** over `const [file, value] of entries`:
-   1. Stores as `dir`: Calls `path.dirname(file)`.
-   2. Stores as `name`: Calls `path.basename(file)`.
-   3. Stores as `list`: Calls `byDir.get(dir)`.
-   4. **If** `list`:
-      1. Calls `list.push([name, value])`.
-      **Otherwise:**
-         1. Mutates state: Stores `dir` → `[[name, value]]` in `byDir`.
-3. Returns `[...byDir.entries()]`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L16-L26`, status: explained)</summary>
-
-- Raw return type: `GroupedStamps`
-- Source span: `packages/vibestack/src/toolchain.ts:16-26` (offsets `931..1315`, hash `efae25a5122c`)
-
-</details>
-
-### `decodeStamps` (exported function)
-
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `[string, string][] | undefined`
-
-**Execution sequence:**
-1. **If** `!Array.isArray(value)`:
-   1. Returns `undefined`.
-2. Sets `out` to `[]`.
-3. **Loops (for-of)** over `const group of value`:
-   1. **If** `!Array.isArray(group) || group.length !== 2 || typeof group[0] !== "string" || …`:
-      1. Returns `undefined`.
-   2. Sets `[dir, entries]` to `group`.
-   3. **Loops (for-of)** over `const item of entries`:
-      1. **If** `!Array.isArray(item) || item.length !== 2 || typeof item[0] !== "string" || typ…`:
-         1. Returns `undefined`.
-      2. Calls `out.push([path.join(dir, item[0]), item[1]])`.
-4. Returns `out`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L28-L40`, status: explained)</summary>
-
-- Raw return type: `[string, string][] | undefined`
-- Source span: `packages/vibestack/src/toolchain.ts:28-40` (offsets `1317..1921`, hash `e5cf3d5ff93b`)
-
-</details>
-
-### `fileStamp` (exported function)
-
-- **Inputs:** `file: string`, `follow: boolean`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `stat`: Calls `(follow ? fs.statSync : fs.lstatSync)(file, { bigint: true, throwIfNoEntry: false })`.
-   2. Returns `stat ? formatStamp(stat) : ""`.
-   **On failure** (`any exception`):
-      1. Returns `""`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L42-L49`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:42-49` (offsets `1923..2173`, hash `e92ca2c7be9c`)
-
-</details>
-
-### `parseStamps` (exported function)
-
-- **Inputs:** `entries: Stamps`
-- **Contract (declared/inferred):** Returns `ParsedStamp[]`
-
-**Execution sequence:**
-1. Sets `out` to `[]`.
-2. **Loops (for-of)** over `const [file, expected] of entries`:
-   1. **If** `!expected`:
-      1. Calls `out.push([file, true, 0n, 0n, 0n, 0n, 0n, 0n])`.
-      2. **[Opaque expression]** `continue;` (`toolchain.ts:L56`).
-   2. Stores as `parts`: Calls `expected.split(":")`.
-   3. **If** `parts.length !== 6`:
-      1. Calls `out.push([file, false, -1n, -1n, -1n, -1n, -1n, -1n])`.
-      2. **[Opaque expression]** `continue;` (`toolchain.ts:L61`).
-   4. **Runs protected scope** with failure handling:
-      1. Calls `out.push([file, false, BigInt(parts[0]), BigInt(parts[1]), BigInt(parts[2]), BigInt(par…`.
-      **On failure** (`any exception`):
-         1. Calls `out.push([file, false, -1n, -1n, -1n, -1n, -1n, -1n])`.
-3. Returns `out`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L51-L70`, status: explained)</summary>
-
-- Raw return type: `ParsedStamp[]`
-- Source span: `packages/vibestack/src/toolchain.ts:51-70` (offsets `2175..2812`, hash `fac6ac12d839`)
-
-</details>
-
-### `sameParsed` (exported function)
-
-- **Inputs:** `entries: readonly ParsedStamp[]`, `follow: boolean`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Sets `statFn` to `follow ? fs.statSync : fs.lstatSync`.
-2. Stores as `allowRestored`: Calls `isRestoredCiCache()`.
-3. **Loops (for)** over `let i = 0; i < entries.length; i++`:
-   1. Sets `[file, empty, dev, ino, size, mtimeNs, …` to `entries[i]`.
-   2. Sets `stat` to `undefined`.
-   3. **Runs protected scope** with failure handling:
-      1. Mutates state: stat = statFn(file, { bigint: true, throwIfNoEntry: false }).
-      **On failure** (`any exception`):
-         1. Mutates state: stat = undefined.
-   4. **If** `empty`:
-      1. **If** `stat !== undefined`:
-         1. Returns `false`.
-      **Otherwise:**
-         1. **If** `!stat || (stat.mode & 0o700n) !== ownerMode`:
-            1. Returns `false`.
-            **Otherwise:**
-               1. **If** `stat.dev === dev && stat.ino === ino`:
-                  1. **If** `stat.size !== size || stat.mtimeNs !== mtimeNs || stat.ctimeNs !== ctimeNs`:
-                     1. Returns `false`.
-                  **Otherwise:**
-                     1. **If** `!allowRestored`:
-                        1. Returns `false`.
-                        **Otherwise:**
-                           1. **If** `stat.size !== size`:
-                              1. Returns `false`.
-                           2. **If** `stat.mtimeNs !== mtimeNs`:
-                              1. Sets `secMatch` to `(stat.mtimeNs % 1_000_000_000n === 0n && stat.mtimeNs === (mtimeNs / 1_000_000_000n…`.
-                              2. **If** `!secMatch`:
-                                 1. Returns `false`.
-4. Returns `true`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L72-L95`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/toolchain.ts:72-95` (offsets `2814..4014`, hash `c5601a226224`)
-
-</details>
-
-### `sameFiles` (exported function)
-
-- **Inputs:** `files: Stamps`, `links: Stamps`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Returns `sameParsed(parseStamps(files), true) && sameParsed(parseStamps(links), false)`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L97`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/toolchain.ts:97-97` (offsets `4016..4153`, hash `38bc569aa51f`)
-
-</details>
-
-### `cacheCredentials` (exported function)
-
-- **Author intent (jsdoc):** `credentials` is turbo-cache.json: a box's copy holds a `boxToken` in place of the machine's `writeToken`.
-- **Inputs:** `env: NodeJS.ProcessEnv`, `args: string[]`, `declared: string | undefined`, `credentials: { apiUrl: string; writeToken?: string; boxToken…`
-- **Contract (declared/inferred):** Returns `NodeJS.ProcessEnv`
-
-**Execution sequence:**
-1. Sets `token` to `credentials.writeToken ?? credentials.boxToken`.
-2. Stores as `options`: Calls `args.slice(0, args.includes("--") ? args.indexOf("--") : args.length)`.
-3. Sets `supplied` to `(name: string) => options.some((arg) => arg === name || arg.startsWith(`${name}=`))`.
-4. Sets `endpoint` to `env.TURBO_API ?? declared`.
-5. **Loops (for-of)** over `const [index, arg] of options.entries()`:
-   1. **If** `arg === "--api"`:
-      1. Mutates state: endpoint = options[index + 1].
-      **Otherwise:**
-         1. **If** `arg.startsWith("--api=")`:
-            1. Mutates state: endpoint = arg.slice("--api=".length).
-6. Returns `{ ...env, ...token !== undefined && env.TURBO_TOKEN === undefined && !supplied("--token")…`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L100-L111`, status: explained)</summary>
-
-- Raw return type: `NodeJS.ProcessEnv`
-- Source span: `packages/vibestack/src/toolchain.ts:100-111` (offsets `4269..5158`, hash `04650aa2e073`)
-
-</details>
-
-### `packageVersion` (exported function)
-
-- **Inputs:** `dep: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `known`: Calls `packageVersions.get(dep)`.
-2. **If** `known`:
-   1. **Runs protected scope** with failure handling:
-      1. **If** `stamp([known.file]) === known.stamp`:
-         1. Returns `known.version`.
-      **On failure** (`any exception`): handles via `undefined`.
-3. **Loops (for)** over `let dir = import.meta.dirname; dir !== path.dirname(dir); dir = path.dirname(dir)`:
-   1. Stores as `file`: Calls `path.join(dir, "node_modules", dep, "package.json")`.
-   2. **If** `fs.existsSync(file)`:
-      1. Sets `version` to ``${dep}@${JSON.parse(fs.readFileSync(file, "utf8")).version}``.
-      2. Mutates state: Stores `dep` → `{ file, stamp: stamp([file]), version }` in `packageVersions`.
-      3. Returns `version`.
-4. Returns `dep`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L114-L130`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:114-130` (offsets `5253..5886`, hash `e964e937465f`)
-
-</details>
-
-### `parsedFromStat` (exported function)
-
-- **Inputs:** `file: string`, `stat: fs.BigIntStats | undefined`
-- **Contract (declared/inferred):** Returns `ParsedStamp`
-
-**Execution sequence:**
-1. Returns `stat ? [file, false, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs, stat.mode…`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L132-L136`, status: explained)</summary>
-
-- Raw return type: `ParsedStamp`
-- Source span: `packages/vibestack/src/toolchain.ts:132-136` (offsets `5888..6140`, hash `e404ef8aaf0f`)
-
-</details>
-
-### `recordStat` (function)
-
-- **Inputs:** `file: string`, `follow: boolean`, `target: Map<string, ParsedStamp>`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Sets `stat` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: stat = (follow ? fs.statSync : fs.lstatSync)(file, { bigint: true,….
-   **On failure** (`any exception`):
-      1. Mutates state: stat = undefined.
-3. Mutates state: Stores `file` → `parsedFromStat(file, stat)` in `target`.
-4. Returns `stat ? formatStamp(stat) : ""`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L138-L143`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:138-143` (offsets `6142..6497`, hash `718e3e46fc9f`)
-
-</details>
-
-### `treeFiles` (function)
-
-- **Inputs:** `directory: string`, `layout?: Map<string, ParsedStamp>`, `layoutHash?: ReturnType<typeof createHash>`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Sets `addLayout` to `(file: string, stat: fs.BigIntStats | undefined) => { if (!layout || layout.has(fil…`.
-2. Stores as `rootReal`: Calls `fs.realpathSync(directory)`.
-3. **If** `layout`:
-   1. Calls `addLayout(directory, fs.lstatSync(directory, { bigint: true, throwIfNoEntry: false }))`.
-   2. **If** `rootReal !== directory`:
-      1. Calls `addLayout(rootReal, fs.lstatSync(rootReal, { bigint: true, throwIfNoEntry: false }))`.
-4. Sets `files` to `[]`.
-5. Sets `walk` to `(dir: string, ancestors: Set<string>) => { for (const entry of fs.readdirSync(dir, …`.
-6. Calls `walk(directory, new Set([rootReal]))`.
-7. Returns result of: Calls `files.sort()`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L145-L194`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/toolchain.ts:145-194` (offsets `6499..8819`, hash `ed95b8d31e07`)
-
-</details>
-
-### `portableStampPart` (function)
-
-- **Inputs:** `raw: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `parts`: Calls `raw.split(":")`.
-2. **If** `parts.length !== 6`:
-   1. Returns `raw`.
-3. **Runs protected scope** with failure handling:
-   1. Returns ``${parts[2]}:${BigInt(parts[3]) / 1_000_000_000n}:${parts[5]}``.
-   **On failure** (`any exception`):
-      1. Returns `raw`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L196-L204`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:196-204` (offsets `8821..9057`, hash `e59c3760f224`)
-
-</details>
-
-### `aggregateRestorableStamp` (function)
-
-- **Inputs:** `anchor: string`, `items: readonly [string, string][]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `exactHash`: Calls `createHash("sha256")`.
-2. Stores as `portableHash`: Calls `createHash("sha256")`.
-3. **Loops (for-of)** over `const [name, raw] of items`:
-   1. Calls `exactHash.update(`${name}\0${raw}\0`)`.
-   2. Calls `portableHash.update(`${name}\0${portableStampPart(raw)}\0`)`.
-4. Stores as `anchorStat`: Calls `fs.statSync(anchor, { bigint: true, throwIfNoEntry: false })`.
-5. Sets `dev` to `anchorStat ? anchorStat.dev : 0n`.
-6. Sets `ino` to `anchorStat ? anchorStat.ino : 0n`.
-7. Returns ``${dev}:${ino}:${portableHash.digest("hex")}:0:${exactHash.digest("hex")}``.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L206-L217`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:206-217` (offsets `9059..9656`, hash `e7ad4ad56422`)
-
-</details>
-
-### `treeDigest` (function)
-
-- **Inputs:** `directory: string`, `files: string[]`, `stamps?: ReadonlyMap<string, string>`, `onCompute?: () => void`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `combined`: Calls `aggregateRestorableStamp(directory, files.map((file): [string, string] => { const full …`.
-2. Stores as `{ value, keep }`: Calls `lasting(`tree-digest ${directory}`, [directory], combined)`.
-3. **If** `value !== undefined`:
-   1. Returns `value`.
-4. Calls `onCompute?.()`.
-5. Stores as `contentHash`: Calls `createHash("sha256")`.
-6. **Loops (for-of)** over `const file of files`:
-   1. Stores as `full`: Calls `path.join(directory, file)`.
-   2. Calls `contentHash.update(`${file}\0${createHash("sha256").update(fs.readFileSync(full)).diges…`.
-7. Returns result of: Calls `keep(contentHash.digest("hex"))`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L219-L233`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:219-233` (offsets `9658..10411`, hash `1ec92fba57c8`)
-
-</details>
-
-### `readShebangHead` (function)
-
-- **Inputs:** `file: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. Stores as `fd`: Calls `fs.openSync(file, "r")`.
-2. **Ensures cleanup afterwards** around:
-   1. Stores as `magic`: Calls `Buffer.allocUnsafe(2)`.
-   2. **If** `fs.readSync(fd, magic, 0, 2, 0) < 2 || magic[0] !== 0x23 || magic[1] !== 0x21`:
-      1. Returns `undefined`.
-   3. Stores as `chunk`: Calls `Buffer.allocUnsafe(4094)`.
-   4. Stores as `read`: Calls `fs.readSync(fd, chunk, 0, chunk.byteLength, 2)`.
-   5. **If** `read < chunk.byteLength`:
-      1. Returns ``#!${chunk.subarray(0, read).toString("utf8")}``.
-   **Always afterwards (finally):**
-      1. Calls `fs.closeSync(fd)`.
-3. Returns result of: Calls `fs.readFileSync(file, "utf8")`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L235-L247`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/vibestack/src/toolchain.ts:235-247` (offsets `10413..10944`, hash `d0d54d89308a`)
-
-</details>
-
-### `followLauncherChain` (function)
-
-- **Inputs:** `real: string`, `selectedFiles: string[]`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Sets `launchers` to `[real]`.
-2. **Loops (for)** over `; ; `:
-   1. Stores as `head`: Calls `readShebangHead(launchers[launchers.length - 1])`.
-   2. Stores as `match`: Calls `head?.match(/\bexec\s+(?:"([^"\n]*[\\/]dotnet(?:\.exe)?)"|'([^'\n]*[\\/]dotnet(?:\.exe)…`.
-   3. Sets `next` to `match?.[1] ?? match?.[2] ?? match?.[3]`.
-   4. **If** `!next`:
-      1. **[Opaque expression]** `break;` (`toolchain.ts:L255`).
-   5. Calls `selectedFiles.push(next)`.
-   6. Calls `launchers.push(fs.realpathSync(next))`.
-   7. Calls `fs.accessSync(launchers[launchers.length - 1], fs.constants.X_OK)`.
-   8. **If** `launchers.length > 5`:
-      1. **Throws** `new Error("Dafny's runtime launcher chain does not terminate")`.
-3. Returns `launchers`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L249-L262`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/toolchain.ts:249-262` (offsets `10946..11630`, hash `10fb3744e49b`)
-
-</details>
-
-### `dafnyInstallation` (function)
-
-- **Inputs:** `knownLauncher: string | undefined`
-- **Contract (declared/inferred):** Returns `{ launcher: string; launchers: string[]; assemblies: any; runtime: any[]; selectedFiles: any[]; }`
-
-**Execution sequence:**
-1. Sets `launcher` to `knownLauncher`.
-2. **If** `!launcher`:
-   1. **Throws** `new Error("Dafny is not on PATH or in ~/.cache/vibestack/dafny/4.11; the task c…`.
-3. Stores as `real`: Calls `fs.realpathSync(launcher)`.
-4. Sets `locations` to `[path.dirname(real), path.resolve(path.dirname(real), "../libexec")]`.
-5. Sets `selectedFiles` to `[launcher, ...locations.map((dir) => path.join(dir, "Dafny.dll"))]`.
-6. Stores as `assemblies`: Calls `locations.find((dir) => fs.existsSync(path.join(dir, "Dafny.dll")))`.
-7. **If** `!assemblies`:
-   1. **Throws** `new Error("Dafny.dll is not beside Dafny or in ../libexec; the task cache canno…`.
-8. Stores as `launchers`: Calls `followLauncherChain(real, selectedFiles)`.
-9. Stores as `runtimeDirs`: Calls `["host", "shared"].map((dir) => path.join(path.dirname(launchers[launchers.length - 1])…`.
-10. Calls `selectedFiles.push(...runtimeDirs)`.
-11. Stores as `runtime`: Calls `runtimeDirs.filter((dir) => fs.existsSync(dir))`.
-12. **If** `!runtime.length && !fs.existsSync(path.join(assemblies, "System.Private.CoreLib…`:
-   1. **Throws** `new Error("Dafny's external .NET runtime cannot be fingerprinted; use a self-co…`.
-13. Returns `{ launcher, launchers, assemblies, runtime, selectedFiles }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L264-L279`, status: explained)</summary>
-
-- Raw return type: `{ launcher: string; launchers: string[]; assemblies: any; runtime: any[]; selectedFiles: any[]; }`
-- Source span: `packages/vibestack/src/toolchain.ts:264-279` (offsets `11632..12908`, hash `c86a1f82a31b`)
-
-</details>
-
-### `dafnySaid` (function)
-
-- **Inputs:** `version: string | undefined`, `stopped?: string`, `out: string`
-- **Contract (declared/inferred):** Returns `{ version: string | undefined; problem: string | undefined; }`
-
-**Execution sequence:**
-1. Sets `problem` to `!version ? `Dafny could not be run (${out.trim().split("\n")[0] || "it printed no v…`.
-2. Returns `{ version, problem: stopped ?? (problem && `${problem}: ${NEEDS_DAFNY}`) }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L292-L296`, status: explained)</summary>
-
-- Raw return type: `{ version: string | undefined; problem: string | undefined; }`
-- Source span: `packages/vibestack/src/toolchain.ts:292-296` (offsets `13135..13530`, hash `ecdac4a80f3b`)
-
-</details>
-
-### `readDafnyInstallation` (exported function)
-
-- **Contract (declared/inferred):** Returns `DafnyInstall | { at: string; files?: undefined; }`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `{ launcher, launchers, assemblies, runt…`: Calls `dafnyInstallation()`.
-   2. Sets `layout` to `new Map<string, ParsedStamp>()`.
-   3. Stores as `atHash`: Calls `createHash("sha256")`.
-   4. **Loops (for-of)** over `const file of selectedFiles`:
-      1. **If** `!layout.has(file)`:
-         1. Calls `atHash.update(`${file}\0${recordStat(file, false, layout)}\0`)`.
-      2. **Loops (for)** over `let dir = path.dirname(file); dir !== path.dirname(dir); dir = path.dirname(dir)`:
-         1. **If** `layout.has(dir)`:
-            1. **[Opaque expression]** `continue;` (`toolchain.ts:L306`).
-         2. Stores as `stat`: Calls `fs.lstatSync(dir, { bigint: true, throwIfNoEntry: false })`.
-         3. **If** `stat?.isSymbolicLink()`:
-            1. Mutates state: Stores `dir` → `parsedFromStat(dir, stat)` in `layout`.
-            2. Calls `atHash.update(`${dir}\0${formatStamp(stat)}\0`)`.
-   5. Sets `trees` to `new Map<string, string[]>([assemblies, ...runtime].map((dir) => [dir, treeFiles(dir…`.
-   6. Sets `files` to `[...launchers, ...[...trees.entries()].flatMap(([dir, entries]) => entries.map((f) …`.
-   7. Sets `stamps` to `new Map<string, string>()`.
-   8. Sets `parsedStamps` to `[]`.
-   9. **Runs protected scope** with failure handling:
-      1. **Loops (for-of)** over `const file of files`:
-         1. Stores as `stat`: Calls `fs.statSync(file, { bigint: true })`.
-         2. Stores as `formatted`: Calls `formatStamp(stat)`.
-         3. Mutates state: Stores `file` → `formatted` in `stamps`.
-         4. Calls `parsedStamps.push(parsedFromStat(file, stat))`.
-         5. Calls `atHash.update(`${file}\0${formatted}\0`)`.
-      2. Sets `parsedLayout` to `[...layout.values()]`.
-      3. **Implements service methods:**
-         **Method** `unchanged()`:
-            1. Returns `findDafny() === launcher && sameParsed(parsedStamps, true) && sameParsed(parsedLayout, fa…`.
-      **On failure** (`error (e)`):
-         1. Returns `{ at: (e as Error).message }`.
-   **On failure** (`any exception`):
-      1. Returns `{ at: "" }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L298-L335`, status: explained)</summary>
-
-- Raw return type: `DafnyInstall | { at: string; files?: undefined; }`
-- Source span: `packages/vibestack/src/toolchain.ts:298-335` (offsets `13532..15349`, hash `e056fce90551`)
-
-</details>
-
-### `queryDafnyVersion` (function)
-
-- **Inputs:** `executable: string`, `installed: ReturnType<typeof lasting> | undefined`, `onCompute?: () => void`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ version?: string; problem?: string; }>`
-
-**Execution sequence:**
-1. **If** `installed?.value`:
-   1. Returns result of: Calls `dafnySaid(installed.value)`.
-2. Calls `onCompute?.()`.
-3. Stores as `r`: Awaits `exec(executable, ["--version"], process.cwd())`.
-4. Sets `version` to `r.status === 0 ? r.stdout.match(/\d+\.\d+\.\d+/)?.[0] : undefined`.
-5. **If** `version && !r.stopped`:
-   1. Calls `installed?.keep(version)`.
-6. Returns result of: Calls `dafnySaid(version, r.stopped, `${r.stdout}${r.stderr}`)`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L337-L344`, status: explained)</summary>
-
-- Raw return type: `Promise<{ version?: string; problem?: string; }>`
-- Source span: `packages/vibestack/src/toolchain.ts:337-344` (offsets `15351..15879`, hash `a0d1deae246f`)
-
-</details>
-
-### `readDafnyVersion` (exported function)
-
-- **Inputs:** `inst: DafnyInstall | undefined`, `onCompute?: () => void`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ version?: string; problem?: string; }>`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Sets `installed` to `undefined`.
-   2. **If** `inst`:
-      1. Stores as `combined`: Calls `aggregateRestorableStamp(inst.files[0], inst.files.map((f): [string, string] => [f, ins…`.
-      2. Mutates state: installed = lasting(`dafny --version ${inst.files[0]}`, [inst.files[0]]….
-   3. Returns result of: Awaits `queryDafnyVersion(inst?.launchers[0] ?? findDafny() ?? "dafny", installed, onCompute)`.
-   **On failure** (`error (e)`):
-      1. Returns `{ problem: `Dafny could not be run (${(e as Error).message}): ${NEEDS_DAFNY}` }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L346-L357`, status: explained)</summary>
-
-- Raw return type: `Promise<{ version?: string; problem?: string; }>`
-- Source span: `packages/vibestack/src/toolchain.ts:346-357` (offsets `15881..16554`, hash `a6ad00634436`)
-
-</details>
-
-### `readDafnyVersionFast` (exported function)
-
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ version?: string; problem?: string; }>`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `launcher`: Calls `findDafny()`.
-   2. **If** `!launcher`:
-      1. Returns result of: Calls `dafnySaid(undefined, undefined, "not found on PATH")`.
-   3. Stores as `real`: Calls `fs.realpathSync(launcher)`.
-   4. Sets `locations` to `[path.dirname(real), path.resolve(path.dirname(real), "../libexec")]`.
-   5. Stores as `dll`: Calls `locations.map((dir) => path.join(dir, "Dafny.dll")).find((file) => fs.existsSync(file))`.
-   6. Sets `watched` to `dll ? [launcher, real, dll] : [launcher, real]`.
-   7. Stores as `chain`: Calls `followLauncherChain(real, watched)`.
-   8. **Loops (for-of)** over `const target of chain.slice(1)`:
-      1. Calls `watched.push(target)`.
-   9. **If** `dll && chain.length === 1`:
-      1. Stores as `dotnet`: Calls `onPath("dotnet")`.
-      2. **If** `dotnet`:
-         1. Calls `watched.push(dotnet)`.
-         2. **Runs protected scope** with failure handling:
-            1. Calls `watched.push(fs.realpathSync(dotnet))`.
-            **On failure** (`any exception`): handles via `undefined`.
-   10. Stores as `installed`: Calls `lasting(`dafny --version-fast ${real}`, [real], stamp(watched))`.
-   11. Returns result of: Awaits `queryDafnyVersion(real, installed)`.
-   **On failure** (`error (e)`):
-      1. Returns `{ problem: `Dafny could not be run (${(e as Error).message}): ${NEEDS_DAFNY}` }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L359-L381`, status: explained)</summary>
-
-- Raw return type: `Promise<{ version?: string; problem?: string; }>`
-- Source span: `packages/vibestack/src/toolchain.ts:359-381` (offsets `16556..17671`, hash `aff52022cc98`)
-
-</details>
-
-### `readDafnyIdentity` (exported function)
-
-- **Inputs:** `inst: DafnyInstall | undefined`, `onCompute?: () => void`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ version: string | undefined; launchers: string[]; assemblies: string; runtime: any[][]; }>`
-
-**Execution sequence:**
-1. Sets `{ launchers, assemblies, runtime }` to `inst ?? dafnyInstallation()`.
-2. Returns `{ version: (await readDafnyVersion(inst, onCompute)).version, launchers: launchers.map((f…`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L383-L391`, status: explained)</summary>
-
-- Raw return type: `Promise<{ version: string | undefined; launchers: string[]; assemblies: string; runtime: any[][]; }>`
-- Source span: `packages/vibestack/src/toolchain.ts:383-391` (offsets `17673..18229`, hash `2e8bf12bc80a`)
-
-</details>
-
-### `solverCandidates` (exported function)
-
-- **Author intent (jsdoc):** The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, `findDafny`), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, `verifierIdentity`).
-- **Inputs:** `knownDafny?: string | null`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Sets `dafny` to `knownDafny === undefined ? findDafny() : knownDafny ?? undefined`.
-2. Stores as `fromPath`: Calls `onPath("z3")`.
-3. **If** `!dafny`:
-   1. Returns `fromPath ? [fromPath] : []`.
-4. Sets `real` to `undefined`.
-5. **Runs protected scope** with failure handling:
-   1. Mutates state: real = fs.realpathSync(dafny).
-   **On failure** (`any exception`):
-      1. Returns `fromPath ? [fromPath] : []`.
-6. Sets `preferred` to `(name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2`.
-7. Stores as `bundled`: Calls `[path.dirname(real), path.join(path.dirname(real), "..", "libexec")].map((dir) => path.…`.
-8. Stores as `beside`: Calls `path.join(path.dirname(dafny), process.platform === "win32" ? "z3.exe" : "z3")`.
-9. Stores as `besideOk`: Calls `(() => { if (!fs.statSync(beside, { throwIfNoEntry: false })?.isFile()) return false; i…`.
-10. Returns `[...bundled, ...(besideOk ? [beside] : []), ...fromPath ? [fromPath] : []]`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L401-L418`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/toolchain.ts:401-418` (offsets `18762..20024`, hash `fa38c6aa7299`)
-
-</details>
-
-### `solverStamp` (exported function)
-
-- **Inputs:** `candidates: string[]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns result of: Calls `JSON.stringify(candidates.map((file) => [file, fileStamp(file), fileStamp(file, false)]…`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L420`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/toolchain.ts:420-420` (offsets `20026..20169`, hash `701ae6fa5625`)
-
-</details>
-
-### `resolveSolver` (exported function)
-
-- **Author intent (jsdoc):** The solver a proof runs: the first of `solverCandidates`, by where it is alone. One that cannot say its version, as a busy machine can make it, stops the proof stage for this check rather than proving with the next one under another identity.
-- **Inputs:** `onCandidates?: (stampText: string) => void`, `onCompute?: () => void`, `knownDafny?: string | null`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ path: string; version: string; }>`
-
-**Execution sequence:**
-1. Stores as `candidates`: Calls `solverCandidates(knownDafny)`. *(callee intent: The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, `findDafny`), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, `verifierIdentity`).)*
-2. Calls `onCandidates?.(solverStamp(candidates))`.
-3. Sets `[chosen]` to `candidates`.
-4. **If** `!chosen`:
-   1. **Throws** `new SolverUnavailable(`the proof stage needs a Z3 solver: none is bundled with …`.
-5. Stores as `real`: Calls `fs.realpathSync(chosen)`.
-6. Stores as `{ value, keep }`: Calls `lasting(`z3 --version ${chosen}`, [chosen, real])`.
-7. **If** `value`:
-   1. Returns `{ path: real, version: value }`.
-8. Calls `onCompute?.()`.
-9. Stores as `result`: Awaits `exec(chosen, ["--version"], path.dirname(chosen)).catch((error: Error) => ({ status: -1…`.
-10. Sets `version` to `result.status === 0 && !result.stopped && result.stdout.match(/Z3 version (\d+\.\d+…`.
-11. **If** `!version`:
-   1. **Throws** `new SolverUnavailable(`${chosen} did not say its version (${(result.stopped ?? …`.
-12. Returns `{ path: real, version: keep(version) }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L426-L439`, status: explained)</summary>
-
-- Raw return type: `Promise<{ path: string; version: string; }>`
-- Source span: `packages/vibestack/src/toolchain.ts:426-439` (offsets `20428..21672`, hash `34e6935c69da`)
-
-</details>
-
-### `findVibelangBinary` (exported function)
-
-- **Contract (declared/inferred):** Asynchronously returns `Promise<string | null>`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `{ findBinary }`: Awaits `import("vibelang/binary")`.
-   2. Returns result of: Calls `findBinary()`.
-   **On failure** (`any exception`):
-      1. Returns `null`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L441-L448`, status: explained)</summary>
-
-- Raw return type: `Promise<string | null>`
-- Source span: `packages/vibestack/src/toolchain.ts:441-448` (offsets `21674..21870`, hash `07b2fd5da14b`)
-
-</details>
-
-### `inferActiveTargets` (function)
-
-- **Inputs:** `root: string | undefined`, `explicit?: readonly TargetLang[]`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ targets: TargetLang[]; resolvedRoot: any; dirsFor: (lang: TargetLang) => any[]; }>`
-
-**Execution sequence:**
-1. Sets `resolvedRoot` to `root ? path.resolve(root) : process.cwd()`.
-2. Sets `byLang` to `new Map<TargetLang, Set<string>>()`.
-3. Sets `add` to `(lang: TargetLang, dir: string) => { const dirs = byLang.get(lang) ?? new Set<strin…`.
-4. **If** `root`:
-   1. Stores as `config`: Calls `loadConfig(resolvedRoot)`.
-   2. Sets `dirs` to `new Set(Object.values(config.spec.owners))`.
-   3. **If** `fs.existsSync(path.join(resolvedRoot, config.spec.dir))`:
-      1. Stores as `{ codeDirs }`: Awaits `import("./util.ts")`.
-      2. **Loops (for-of)** over `const dir of codeDirs(resolvedRoot)`:
-         1. Calls `dirs.add(dir)`.
-   4. Calls `dirs.add("")`.
-   5. **Loops (for-of)** over `const cfg of ownerConfigsFor(resolvedRoot, [...dirs]).values()`:
-      1. **Loops (for-of)** over `const lang of cfg.targets`:
-         1. Calls `add(lang, path.join(resolvedRoot, cfg.dir))`.
-   6. Stores as `detected`: Calls `detectOwnerLang(resolvedRoot)`.
-   7. **If** `detected`:
-      1. Calls `add(detected, resolvedRoot)`.
-5. Stores as `targets`: Calls `[...new Set(explicit ?? (byLang.size ? byLang.keys() : ["vibelang" as TargetLang]))].so…`.
-6. **Implements service methods:**
-   **Method** `dirsFor(lang)`:
-      1. Returns result of: Calls `[...(byLang.get(lang) ?? [resolvedRoot])].sort()`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L476-L500`, status: explained)</summary>
-
-- Raw return type: `Promise<{ targets: TargetLang[]; resolvedRoot: any; dirsFor: (lang: TargetLang) => any[]; }>`
-- Source span: `packages/vibestack/src/toolchain.ts:476-500` (offsets `22949..24147`, hash `ebd5c3719c84`)
-
-</details>
-
-### `fingerprintTargetCached` (function)
-
-- **Inputs:** `lang: TargetLang`, `ownerDir: string`, `backend: TargetBackend`, `root: string`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<TargetFingerprint>`
-
-**Execution sequence:**
-1. Sets `stampEntries` to `[]`.
-2. Sets `watchedFiles` to `[]`.
-3. Sets `extraDirs` to `lang === "python" ? [ownerDir, root].map((dir) => path.join(dir, ".venv", process.p…`.
-4. **If** `lang === "rust" || lang === "solana"`:
-   1. Calls `extraDirs.push(path.join(process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo"), "…`.
-5. **Loops (for-of)** over `const binName of TARGET_TOOL_BINS[lang] ?? []`:
-   1. **Loops (for-of)** over `const dir of extraDirs`:
-      1. Stores as `local`: Calls `path.join(dir, process.platform === "win32" ? `${binName}.exe` : binName)`.
-      2. Calls `stampEntries.push([local, fileStamp(local)])`.
-   2. Stores as `found`: Calls `onPath(binName)`.
-   3. **If** `!found`:
-      1. Calls `stampEntries.push([`bin:${binName}`, ""])`.
-      2. **[Opaque expression]** `continue;` (`toolchain.ts:L521`).
-   4. Sets `real` to `""`.
-   5. **Runs protected scope** with failure handling:
-      1. Mutates state: real = fs.realpathSync(found).
-      **On failure** (`any exception`): handles via `undefined`.
-   6. Calls `stampEntries.push([`bin:${binName}`, `${found}|${fileStamp(found, false)}|${real}|${rea…`.
-   7. **If** `real && watchedFiles.length < 8`:
-      1. Calls `watchedFiles.push(real)`.
-6. **If** `lang === "rust" || lang === "solana"`:
-   1. **Loops (for-of)** over `const file of rustSettingsFiles(ownerDir, true)`:
-      1. Calls `stampEntries.push([file, fileStamp(file)])`.
-7. Sets `manifestNames` to `new Set<string>([ ...backend.manifestFiles, ...backend.lockFiles, ...(TARGET_EXTRA_…`.
-8. **Loops (for-of)** over `const name of [...manifestNames].sort()`:
-   1. Stores as `file`: Calls `path.join(ownerDir, name)`.
-   2. Stores as `s`: Calls `fileStamp(file)`.
-   3. Calls `stampEntries.push([`manifest:${name}`, s])`.
-   4. **If** `s && watchedFiles.length < 8`:
-      1. Calls `watchedFiles.push(file)`.
-9. Stores as `stampDigest`: Calls `createHash("sha256") .update(JSON.stringify([lang, ownerDir, targetEnvironment(lang), s…`.
-10. Stores as `{ value, keep }`: Calls `lasting(`target-toolchain ${lang} ${ownerDir}`, watchedFiles, stampDigest)`.
-11. **If** `value !== undefined`:
-   1. **Runs protected scope** with failure handling:
-      1. Returns result of: Calls `JSON.parse(value)`.
-      **On failure** (`any exception`): handles via `undefined`.
-12. Stores as `fp`: Awaits `backend.fingerprint(ownerDir, root)`.
-13. Calls `keep(JSON.stringify(fp))`.
-14. Returns `fp`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L502-L556`, status: explained)</summary>
-
-- Raw return type: `Promise<TargetFingerprint>`
-- Source span: `packages/vibestack/src/toolchain.ts:502-556` (offsets `24149..26341`, hash `04b914835049`)
-
-</details>
-
-### `runtimeToolchainFrom` (exported function)
-
-- **Inputs:** `full: T`
-- **Contract (declared/inferred):** Returns `T`
-
-**Execution sequence:**
-1. Returns `{ ...full, dafny: null, z3: null }`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L558-L560`, status: explained)</summary>
-
-- Raw return type: `T`
-- Source span: `packages/vibestack/src/toolchain.ts:558-560` (offsets `26343..26483`, hash `1d7f327c47ce`)
-
-</details>
-
-### `toolchainFingerprint` (exported function)
-
-- **Inputs:** `options?: ToolchainFingerprintOptions`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<{ targetToolchains?: Record<string, TargetFingerprint> | undefined; targetEnvironments?: string[] | undefined; platform: any; arch: any; node: { version: any; digest: stri…`
-
-**Execution sequence:**
-1. Sets `includeFormal` to `options?.formal !== false`.
-2. Stores as `{ targets: activeTargets, resolvedRoot,…`: Awaits `inferActiveTargets(options?.root, options?.targets)`.
-3. Stores as `includeVibelang`: Calls `activeTargets.includes("vibelang")`.
-4. Stores as `extraTargets`: Calls `activeTargets .filter((lang) => lang !== "vibelang" && lang !== "ts" && lang !== "specs…`.
-5. Sets `dafnyBin` to `includeFormal ? (findDafny() ?? null) : null`.
-6. Sets `installed` to `undefined`.
-7. Sets `solverAt` to `undefined`.
-8. Sets `computedSolver` to `false`.
-9. Stores as `[z3, compiler]`: **Runs concurrently**: `includeFormal ? resolveSolver((at) => { solverAt = at; }, (…`, `includeVibelang ? findVibelangBinary() : Promise.resolve(nu…`
-10. Calls `fs.accessSync(process.execPath, fs.constants.X_OK)`.
-11. **If** `compiler`:
-   1. Calls `fs.accessSync(compiler, fs.constants.X_OK)`.
-12. **If** `z3`:
-   1. Calls `fs.accessSync(z3.path, fs.constants.X_OK)`.
-13. Sets `computedDafny` to `false`.
-14. Sets `dafny` to `includeFormal && dafnyBin ? await readDafnyIdentity((installed = readDafnyInstallat…`.
-15. **If** `includeFormal && ((installed && (computedDafny || !installed.files) && (install…`:
-   1. **Throws** `new InstallationChanged()`.
-16. Sets `targetToolchains` to `undefined`.
-17. **If** `extraTargets.length > 0`:
-   1. Stores as `entries`: **Runs concurrently**: `extraTargets.map(async (lang) => { const backend = await op…`
-   2. Mutates state: targetToolchains = Object.fromEntries(entries.flat()).
-18. Returns `{ platform: process.platform, arch: process.arch, node: { version: process.versions.node,…`.
-
-<details>
-<summary>Details & Provenance (`toolchain.ts:L562-L617`, status: explained)</summary>
-
-- Raw return type: `Promise<{ targetToolchains?: Record<string, TargetFingerprint> | undefined; targetEnvironments?: string[] | undefined; platform: any; arch: any; node: { version: any; digest: stri…`
-- Source span: `packages/vibestack/src/toolchain.ts:562-617` (offsets `26485..29605`, hash `2957b4be3336`)
-
-</details>
+# toolchain.ts
+
+*Source: [packages/vibestack/src/toolchain.ts](../../../../packages/vibestack/src/toolchain.ts) · TypeScript · rev `9746499d7d7f`*
+
+## Types & Contracts
+
+- **`Stamps`** *(type)* — Iterable<readonly [string, string]> · [toolchain.ts:12](../../../../packages/vibestack/src/toolchain.ts#L12)
+- **`ParsedStamp`** *(type)* — readonly [file: string, empty: boolean, dev: bigint, ino: bigint, size: bigint, mtimeNs: bigint, ctimeNs: bigint, owner… · [toolchain.ts:13](../../../../packages/vibestack/src/toolchain.ts#L13)
+- **`GroupedStamps`** *(type)* — [dir: string, entries: [name: string, stamp: string][]][] · [toolchain.ts:14](../../../../packages/vibestack/src/toolchain.ts#L14)
+- **`DafnyInstall`** *(interface)* — `launchers: string[]`, `assemblies: string`, `runtime: string[]`, `trees: Map<string, string[]>`, `files: string[]`, `stamps: Map<string, string>`, `at: string`, `unchanged: () => boolean` · [toolchain.ts:281–290](../../../../packages/vibestack/src/toolchain.ts#L281-L290)
+- **`SolverUnavailable`** *(class)* — extends Error · [toolchain.ts:393](../../../../packages/vibestack/src/toolchain.ts#L393)
+- **`ToolchainFingerprintOptions`** *(interface)* — `formal?: boolean`, `root?: string`, `targets?: readonly TargetLang[]`, `resolveTarget?: (lang: TargetLang) => Promise<TargetBackend | undefined> | TargetBacken…` · [toolchain.ts:450–458](../../../../packages/vibestack/src/toolchain.ts#L450-L458)
+
+## Behavior
+
+### `encodeStamps(entries)`
+
+*Takes `entries: Stamps`; returns `GroupedStamps`.*
+
+- Computes `byDir` as `new Map<string, [string, string][]>()`.
+- **For const [file, value] of entries:**
+  - Calls `path.dirname(file)` (as `dir`).
+  - Calls `path.basename(file)` (as `name`).
+  - Calls `byDir.get(dir)` (as `list`).
+  - **If** `list`:
+    - Calls `list.push([name, value])`.
+  - **Otherwise:**
+    - Saves `dir` in `byDir`.
+- Returns `[...byDir.entries()]`.
+
+*Source: [toolchain.ts:16–26](../../../../packages/vibestack/src/toolchain.ts#L16-L26)*
+
+### `decodeStamps(value)`
+
+*Returns `[string, string][] | undefined`.*
+
+- Returns `undefined` if `!Array.isArray(value)`.
+- Computes `out` as `[]`.
+- **For const group of value:**
+  - Returns `undefined` if `!Array.isArray(group)` or `group.length` is not `2` or `typeof group[0]` is not "string" or `!Array.isArray(group[1])`.
+  - Computes `[dir, entries]` as `group`.
+  - **For const item of entries:**
+    - Returns `undefined` if `!Array.isArray(item)` or `item.length` is not `2` or `typeof item[0]` is not "string" or `typeof item[1]` is not "string".
+    - Calls `out.push([path.join(dir, item[0]), item[1]])`.
+- Returns `out`.
+
+*Source: [toolchain.ts:28–40](../../../../packages/vibestack/src/toolchain.ts#L28-L40)*
+
+### `fileStamp(file, follow)`
+
+*Takes `file: string`, `follow: boolean`; returns `string`.*
+
+- **Tries the following:**
+  - Calls `(follow ? fs.statSync : fs.lstatSync)(file, { bigint: true, throwIfNoEntry: false })` (as `stat`).
+  - Returns `stat ? formatStamp(stat) : ""`.
+  **On failure:**
+    - Returns `""`.
+
+*Source: [toolchain.ts:42–49](../../../../packages/vibestack/src/toolchain.ts#L42-L49)*
+
+### `parseStamps(entries)`
+
+*Takes `entries: Stamps`; returns `ParsedStamp[]`.*
+
+- Computes `out` as `[]`.
+- **For const [file, expected] of entries:**
+  - **If** `expected` is missing or false:
+    - Calls `out.push([file, true, 0n, 0n, 0n, 0n, 0n, 0n])`.
+    - Reads `continue;`.
+  - Calls `expected.split(":")` (as `parts`).
+  - **If** `parts.length` is not `6`:
+    - Calls `out.push([file, false, -1n, -1n, -1n, -1n, -1n, -1n])`.
+    - Reads `continue;`.
+  - Tries to call `out.push([file, false, BigInt(parts[0]), BigInt(parts[1]), BigInt(parts[2]), BigInt(par…`; if that fails, calls `out.push([file, false, -1n, -1n, -1n, -1n, -1n, -1n])`.
+- Returns `out`.
+
+*Source: [toolchain.ts:51–70](../../../../packages/vibestack/src/toolchain.ts#L51-L70)*
+
+### `sameParsed(entries, follow)`
+
+*Takes `entries: readonly ParsedStamp[]`, `follow: boolean`; returns `boolean`.*
+
+- Computes `statFn` as `follow ? fs.statSync : fs.lstatSync`.
+- Calls `isRestoredCiCache()` (as `allowRestored`).
+- **For let i = 0; i < entries.length; i++:**
+  - Computes `[file, empty, dev, ino, size, mtimeNs, …` as `entries[i]`.
+  - Computes `stat` as `undefined`.
+  - Tries to updates `stat = statFn(file, { bigint: true, throwIfNoEntry: false })`; if that fails, updates `stat = undefined`.
+  - **If** `empty`:
+    - Returns `false` if `stat` is present.
+  - **Otherwise:**
+    - **If** `stat` is missing or false or `(stat.mode & 0o700n)` is not `ownerMode`:
+      - Returns `false`.
+    - **Otherwise:**
+      - **If** `stat.dev` is `dev` and `stat.ino` is `ino`:
+        - Returns `false` if `stat.size` is not `size` or `stat.mtimeNs` is not `mtimeNs` or `stat.ctimeNs` is not `ctimeNs`.
+      - **Otherwise:**
+        - **If** `allowRestored` is missing or false:
+          - Returns `false`.
+        - **Otherwise:**
+          - Returns `false` if `stat.size` is not `size`.
+          - **If** `stat.mtimeNs` is not `mtimeNs`:
+            - Computes `secMatch` as `(stat.mtimeNs % 1_000_000_000n === 0n && stat.mtimeNs === (mtimeNs / 1_000_000_000n…`.
+            - Returns `false` if `secMatch` is missing or false.
+- Returns `true`.
+
+*Source: [toolchain.ts:72–95](../../../../packages/vibestack/src/toolchain.ts#L72-L95)*
+
+### `sameFiles(files, links)`
+
+*Takes `files: Stamps`, `links: Stamps`; returns `boolean`.*
+
+Returns `sameParsed(parseStamps(files), true) && sameParsed(parseStamps(links), false)`.
+
+*Source: [toolchain.ts:97](../../../../packages/vibestack/src/toolchain.ts#L97)*
+
+### `cacheCredentials(env, args, declared, credentials)`
+
+`credentials` is turbo-cache.json: a box's copy holds a `boxToken` in place of the machine's `writeToken`.
+
+*Takes `env: NodeJS.ProcessEnv`, `args: string[]`, `declared: string | undefined`, `credentials: { apiUrl: string; writeToken?: string; boxToken…`; returns `NodeJS.ProcessEnv`.*
+
+- Computes `token` as `credentials.writeToken ?? credentials.boxToken`.
+- Calls `args.slice(0, args.includes("--") ? args.indexOf("--") : args.length)` (as `options`).
+- Computes `supplied` as `(name: string) => options.some((arg) => arg === name || arg.startsWith(`${name}=`))`.
+- Computes `endpoint` as `env.TURBO_API ?? declared`.
+- **For const [index, arg] of options.entries():**
+  - **If** `arg` is "--api":
+    - Updates `endpoint = options[index + 1]`.
+  - **Otherwise:**
+    - If `arg.startsWith("--api=")`, updates `endpoint = arg.slice("--api=".length)`.
+- Returns `{ ...env, ...token !== undefined && env.TURBO_TOKEN === undefined && !supplied("--token")…`.
+
+*Source: [toolchain.ts:100–111](../../../../packages/vibestack/src/toolchain.ts#L100-L111)*
+
+### `packageVersion(dep)`
+
+*Takes `dep: string`; returns `string`.*
+
+- Calls `packageVersions.get(dep)` (as `known`).
+- **If** `known`:
+  - Tries to returns `known.version` if `stamp([known.file])` is `known.stamp`; if that fails, handles it with ``.
+- **For let dir = import.meta.dirname; dir !== path.dirname(dir); dir = path.dirname(dir):**
+  - Calls `path.join(dir, "node_modules", dep, "package.json")` (as `file`).
+  - **If** `fs.existsSync(file)`:
+    - Computes `version` as ``${dep}@${JSON.parse(fs.readFileSync(file, "utf8")).version}``.
+    - Saves `dep` in `packageVersions`.
+    - Returns `version`.
+- Returns `dep`.
+
+*Source: [toolchain.ts:114–130](../../../../packages/vibestack/src/toolchain.ts#L114-L130)*
+
+### `parsedFromStat(file, stat)`
+
+*Takes `file: string`, `stat: fs.BigIntStats | undefined`; returns `ParsedStamp`.*
+
+Returns `stat ? [file, false, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs, stat.mode…`.
+
+*Source: [toolchain.ts:132–136](../../../../packages/vibestack/src/toolchain.ts#L132-L136)*
+
+### `recordStat(file, follow, target)`
+
+*Takes `file: string`, `follow: boolean`, `target: Map<string, ParsedStamp>`; returns `string`.*
+
+- Computes `stat` as `undefined`.
+- Tries to updates `stat = (follow ? fs.statSync : fs.lstatSync)(file, { bigint: true,…`; if that fails, updates `stat = undefined`.
+- Saves `file` in `target`.
+- Returns `stat ? formatStamp(stat) : ""`.
+
+*Source: [toolchain.ts:138–143](../../../../packages/vibestack/src/toolchain.ts#L138-L143)*
+
+### `treeFiles(directory, layout?, layoutHash?)`
+
+*Takes `directory: string`, `layout: Map<string, ParsedStamp>`, `layoutHash: ReturnType<typeof createHash>`; returns `string[]`.*
+
+- Computes `addLayout` as `(file: string, stat: fs.BigIntStats | undefined) => { if (!layout || layout.has(fil…`.
+- Calls `fs.realpathSync(directory)` (as `rootReal`).
+- **If** `layout`:
+  - Calls `addLayout(directory, fs.lstatSync(directory, { bigint: true, throwIfNoEntry: false }))`.
+  - If `rootReal` is not `directory`, calls `addLayout(rootReal, fs.lstatSync(rootReal, { bigint: true, throwIfNoEntry: false }))`.
+- Computes `files` as `[]`.
+- Computes `walk` as `(dir: string, ancestors: Set<string>) => { for (const entry of fs.readdirSync(dir, …`.
+- Calls `walk(directory, new Set([rootReal]))`.
+- Returns the result of `files.sort()`.
+
+*Source: [toolchain.ts:145–194](../../../../packages/vibestack/src/toolchain.ts#L145-L194)*
+
+### `portableStampPart(raw)`
+
+*Takes `raw: string`; returns `string`.*
+
+- Calls `raw.split(":")` (as `parts`).
+- Returns `raw` if `parts.length` is not `6`.
+- Tries to returns ``${parts[2]}:${BigInt(parts[3]) / 1_000_000_000n}:${parts[5]}``; if that fails, returns `raw`.
+
+*Source: [toolchain.ts:196–204](../../../../packages/vibestack/src/toolchain.ts#L196-L204)*
+
+### `aggregateRestorableStamp(anchor, items)`
+
+*Takes `anchor: string`, `items: readonly [string, string][]`; returns `string`.*
+
+- Calls `createHash("sha256")` (as `exactHash`).
+- Calls `createHash("sha256")` (as `portableHash`).
+- **For const [name, raw] of items:**
+  - Calls `exactHash.update(`${name}\0${raw}\0`)`.
+  - Calls `portableHash.update(`${name}\0${portableStampPart(raw)}\0`)`.
+- Calls `fs.statSync(anchor, { bigint: true, throwIfNoEntry: false })` (as `anchorStat`).
+- Computes `dev` as `anchorStat ? anchorStat.dev : 0n`.
+- Computes `ino` as `anchorStat ? anchorStat.ino : 0n`.
+- Returns ``${dev}:${ino}:${portableHash.digest("hex")}:0:${exactHash.digest("hex")}``.
+
+*Source: [toolchain.ts:206–217](../../../../packages/vibestack/src/toolchain.ts#L206-L217)*
+
+### `treeDigest(directory, files, stamps?, onCompute?)`
+
+*Takes `directory: string`, `files: string[]`, `stamps: ReadonlyMap<string, string>`, `onCompute: () => void`; returns `string`.*
+
+- Calls `aggregateRestorableStamp(directory, files.map((file): [string, string] => { const full …` (as `combined`).
+- Calls `lasting(`tree-digest ${directory}`, [directory], combined)` (as `{ value, keep }`).
+- Returns `value` if `value` is present.
+- Calls `onCompute?.()`.
+- Calls `createHash("sha256")` (as `contentHash`).
+- **For const file of files:**
+  - Calls `path.join(directory, file)` (as `full`).
+  - Calls `contentHash.update(`${file}\0${createHash("sha256").update(fs.readFileSync(full)).diges…`.
+- Returns the result of `keep(contentHash.digest("hex"))`.
+
+*Source: [toolchain.ts:219–233](../../../../packages/vibestack/src/toolchain.ts#L219-L233)*
+
+### `readShebangHead(file)`
+
+*Takes `file: string`; returns `string | undefined`.*
+
+- Calls `fs.openSync(file, "r")` (as `fd`).
+- **Runs with guaranteed cleanup:**
+  - Calls `Buffer.allocUnsafe(2)` (as `magic`).
+  - Returns `undefined` if `fs.readSync(fd, magic, 0, 2, 0)` is below `2` or `magic[0]` is not `0x23` or `magic[1]` is not `0x21`.
+  - Calls `Buffer.allocUnsafe(4094)` (as `chunk`).
+  - Calls `fs.readSync(fd, chunk, 0, chunk.byteLength, 2)` (as `read`).
+  - Returns ``#!${chunk.subarray(0, read).toString("utf8")}`` if `read` is below `chunk.byteLength`.
+  **Always afterwards:** calls `fs.closeSync(fd)`.
+- Returns the result of `fs.readFileSync(file, "utf8")`.
+
+*Source: [toolchain.ts:235–247](../../../../packages/vibestack/src/toolchain.ts#L235-L247)*
+
+### `followLauncherChain(real, selectedFiles)`
+
+*Takes `real: string`, `selectedFiles: string[]`; returns `string[]`.*
+
+- Computes `launchers` as `[real]`.
+- **For ; ; :**
+  - Calls `readShebangHead(launchers[launchers.length - 1])` (as `head`).
+  - Calls `head?.match(/\bexec\s+(?:"([^"\n]*[\\/]dotnet(?:\.exe)?)"|'([^'\n]*[\\/]dotnet(?:\.exe)…` (as `match`).
+  - Computes `next` as `match?.[1] ?? match?.[2] ?? match?.[3]`.
+  - If `next` is missing or false, reads `break;`.
+  - Calls `selectedFiles.push(next)`.
+  - Calls `launchers.push(fs.realpathSync(next))`.
+  - Calls `fs.accessSync(launchers[launchers.length - 1], fs.constants.X_OK)`.
+  - Throws `Error` if `launchers.length` exceeds `5`.
+- Returns `launchers`.
+
+*Source: [toolchain.ts:249–262](../../../../packages/vibestack/src/toolchain.ts#L249-L262)*
+
+### `dafnyInstallation(knownLauncher)`
+
+*Takes `knownLauncher: string | undefined`; returns `{ launcher: string; launchers: string[]; assemblies: any; runtime: any[]; selectedFiles: any[]; }`.*
+
+- Computes `launcher` as `knownLauncher`.
+- Throws `Error` if `launcher` is missing or false.
+- Calls `fs.realpathSync(launcher)` (as `real`).
+- Computes `locations` as `[path.dirname(real), path.resolve(path.dirname(real), "../libexec")]`.
+- Computes `selectedFiles` as `[launcher, ...locations.map((dir) => path.join(dir, "Dafny.dll"))]`.
+- Calls `locations.find((dir) => fs.existsSync(path.join(dir, "Dafny.dll")))` (as `assemblies`).
+- Throws `Error` if `assemblies` is missing or false.
+- Calls `followLauncherChain(real, selectedFiles)` (as `launchers`).
+- Calls `["host", "shared"].map((dir) => path.join(path.dirname(launchers[launchers.length - 1])…` (as `runtimeDirs`).
+- Calls `selectedFiles.push(...runtimeDirs)`.
+- Calls `runtimeDirs.filter((dir) => fs.existsSync(dir))` (as `runtime`).
+- Throws `Error` if `runtime.length` is missing or false and `!fs.existsSync(path.join(assemblies, "System.Private.CoreLib.dll"))`.
+- Returns `{ launcher, launchers, assemblies, runtime, selectedFiles }`.
+
+*Source: [toolchain.ts:264–279](../../../../packages/vibestack/src/toolchain.ts#L264-L279)*
+
+### `dafnySaid(version, stopped?, out)`
+
+*Takes `version: string | undefined`, `stopped: string`, `out: string`; returns `{ version: string | undefined; problem: string | undefined; }`.*
+
+Computes `problem` as `!version ? `Dafny could not be run (${out.trim().split("\n")[0] || "it printed no v…`, then returns `{ version, problem: stopped ?? (problem && `${problem}: ${NEEDS_DAFNY}`) }`.
+
+*Source: [toolchain.ts:292–296](../../../../packages/vibestack/src/toolchain.ts#L292-L296)*
+
+### `readDafnyInstallation()`
+
+*Returns `DafnyInstall | { at: string; files?: undefined; }`.*
+
+- **Tries the following:**
+  - Calls `dafnyInstallation()` (as `{ launcher, launchers, assemblies, runt…`).
+  - Computes `layout` as `new Map<string, ParsedStamp>()`.
+  - Calls `createHash("sha256")` (as `atHash`).
+  - **For const file of selectedFiles:**
+    - If `layout` does not contain `file`, calls `atHash.update(`${file}\0${recordStat(file, false, layout)}\0`)`.
+    - **For let dir = path.dirname(file); dir !== path.dirname(dir); dir = path.dirname(dir):**
+      - If `layout` already contains `dir`, reads `continue;`.
+      - Calls `fs.lstatSync(dir, { bigint: true, throwIfNoEntry: false })` (as `stat`).
+      - **If** `stat?.isSymbolicLink()`:
+        - Saves `dir` in `layout`.
+        - Calls `atHash.update(`${dir}\0${formatStamp(stat)}\0`)`.
+  - Computes `trees` as `new Map<string, string[]>([assemblies, ...runtime].map((dir) => [dir, treeFiles(dir…`.
+  - Computes `files` as `[...launchers, ...[...trees.entries()].flatMap(([dir, entries]) => entries.map((f) …`.
+  - Computes `stamps` as `new Map<string, string>()`.
+  - Computes `parsedStamps` as `[]`.
+  - **Tries the following:**
+    - **For const file of files:**
+      - Calls `fs.statSync(file, { bigint: true })` (as `stat`).
+      - Calls `formatStamp(stat)` (as `formatted`).
+      - Saves `file` in `stamps`.
+      - Calls `parsedStamps.push(parsedFromStat(file, stat))`.
+      - Calls `atHash.update(`${file}\0${formatted}\0`)`.
+    - Computes `parsedLayout` as `[...layout.values()]`.
+    - **`unchanged()`** — Returns `findDafny() === launcher && sameParsed(parsedStamps, true) && sameParsed(parsedLayout, fa…`.
+    **If `error (e)` occurs:**
+      - Returns `{ at: (e as Error).message }`.
+  **On failure:**
+    - Returns `{ at: "" }`.
+
+*Source: [toolchain.ts:298–335](../../../../packages/vibestack/src/toolchain.ts#L298-L335)*
+
+### `queryDafnyVersion(executable, installed, onCompute?)`
+
+*Takes `executable: string`, `installed: ReturnType<typeof lasting> | undefined`, `onCompute: () => void`; asynchronously returns `Promise<{ version?: string; problem?: string; }>`.*
+
+- If `installed?.value`, returns the result of `dafnySaid(installed.value)`.
+- Calls `onCompute?.()`.
+- Awaits `exec(executable, ["--version"], process.cwd())` (as `r`).
+- Computes `version` as `r.status === 0 ? r.stdout.match(/\d+\.\d+\.\d+/)?.[0] : undefined`.
+- If `version` and `r.stopped` is missing or false, calls `installed?.keep(version)`.
+- Returns the result of `dafnySaid(version, r.stopped, `${r.stdout}${r.stderr}`)`.
+
+*Source: [toolchain.ts:337–344](../../../../packages/vibestack/src/toolchain.ts#L337-L344)*
+
+### `readDafnyVersion(inst, onCompute?)`
+
+*Takes `inst: DafnyInstall | undefined`, `onCompute: () => void`; asynchronously returns `Promise<{ version?: string; problem?: string; }>`.*
+
+- **Tries the following:**
+  - Computes `installed` as `undefined`.
+  - **If** `inst`:
+    - Calls `aggregateRestorableStamp(inst.files[0], inst.files.map((f): [string, string] => [f, ins…` (as `combined`).
+    - Updates `installed = lasting(`dafny --version ${inst.files[0]}`, [inst.files[0]]…`.
+  - Returns the result of `queryDafnyVersion(inst?.launchers[0] ?? findDafny() ?? "dafny", installed, onCompute)`.
+  **If `error (e)` occurs:**
+    - Returns `{ problem: `Dafny could not be run (${(e as Error).message}): ${NEEDS_DAFNY}` }`.
+
+*Source: [toolchain.ts:346–357](../../../../packages/vibestack/src/toolchain.ts#L346-L357)*
+
+### `readDafnyVersionFast()`
+
+*Asynchronously returns `Promise<{ version?: string; problem?: string; }>`.*
+
+- **Tries the following:**
+  - Calls `findDafny()` (as `launcher`).
+  - If `launcher` is missing or false, returns the result of `dafnySaid(undefined, undefined, "not found on PATH")`.
+  - Calls `fs.realpathSync(launcher)` (as `real`).
+  - Computes `locations` as `[path.dirname(real), path.resolve(path.dirname(real), "../libexec")]`.
+  - Calls `locations.map((dir) => path.join(dir, "Dafny.dll")).find((file) => fs.existsSync(file))` (as `dll`).
+  - Computes `watched` as `dll ? [launcher, real, dll] : [launcher, real]`.
+  - Calls `followLauncherChain(real, watched)` (as `chain`).
+  - **For const target of chain.slice(1):**
+    - Calls `watched.push(target)`.
+  - **If** `dll` and `chain.length` is `1`:
+    - Calls `onPath("dotnet")` (as `dotnet`).
+    - **If** `dotnet`:
+      - Calls `watched.push(dotnet)`.
+      - Tries to call `watched.push(fs.realpathSync(dotnet))`; if that fails, handles it with ``.
+  - Calls `lasting(`dafny --version-fast ${real}`, [real], stamp(watched))` (as `installed`).
+  - Returns the result of `queryDafnyVersion(real, installed)`.
+  **If `error (e)` occurs:**
+    - Returns `{ problem: `Dafny could not be run (${(e as Error).message}): ${NEEDS_DAFNY}` }`.
+
+*Source: [toolchain.ts:359–381](../../../../packages/vibestack/src/toolchain.ts#L359-L381)*
+
+### `readDafnyIdentity(inst, onCompute?)`
+
+*Takes `inst: DafnyInstall | undefined`, `onCompute: () => void`; asynchronously returns `Promise<{ version: string | undefined; launchers: string[]; assemblies: string; runtime: any[][]; }>`.*
+
+Computes `{ launchers, assemblies, runtime }` as `inst ?? dafnyInstallation()`, then returns `{ version: (await readDafnyVersion(inst, onCompute)).version, launchers: launchers.map((f…`.
+
+*Source: [toolchain.ts:383–391](../../../../packages/vibestack/src/toolchain.ts#L383-L391)*
+
+### `solverCandidates(knownDafny?)`
+
+The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, `findDafny`), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, `verifierIdentity`).
+
+*Takes `knownDafny: string | null`; returns `string[]`.*
+
+- Computes `dafny` as `knownDafny === undefined ? findDafny() : knownDafny ?? undefined`.
+- Calls `onPath("z3")` (as `fromPath`).
+- Returns `fromPath ? [fromPath] : []` if `dafny` is missing or false.
+- Computes `real` as `undefined`.
+- Tries to updates `real = fs.realpathSync(dafny)`; if that fails, returns `fromPath ? [fromPath] : []`.
+- Computes `preferred` as `(name: string) => name.includes("4.12.1") ? 0 : name.includes("4.8.5") ? 1 : 2`.
+- Calls `[path.dirname(real), path.join(path.dirname(real), "..", "libexec")].map((dir) => path.…` (as `bundled`).
+- Calls `path.join(path.dirname(dafny), process.platform === "win32" ? "z3.exe" : "z3")` (as `beside`).
+- Calls `(() => { if (!fs.statSync(beside, { throwIfNoEntry: false })?.isFile()) return false; i…` (as `besideOk`).
+- Returns `[...bundled, ...(besideOk ? [beside] : []), ...fromPath ? [fromPath] : []]`.
+
+*Source: [toolchain.ts:401–418](../../../../packages/vibestack/src/toolchain.ts#L401-L418)*
+
+### `solverStamp(candidates)`
+
+*Takes `candidates: string[]`; returns `string`.*
+
+Returns the result of `JSON.stringify(candidates.map((file) => [file, fileStamp(file), fileStamp(file, false)]…`.
+
+*Source: [toolchain.ts:420](../../../../packages/vibestack/src/toolchain.ts#L420)*
+
+### `resolveSolver(onCandidates?, onCompute?, knownDafny?)`
+
+The solver a proof runs: the first of `solverCandidates`, by where it is alone. One that cannot say its version, as a busy machine can make it, stops the proof stage for this check rather than proving with the next one under another identity.
+
+*Takes `onCandidates: (stampText: string) => void`, `onCompute: () => void`, `knownDafny: string | null`; asynchronously returns `Promise<{ path: string; version: string; }>`.*
+
+- Calls `solverCandidates(knownDafny)` — The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, `findDafny`), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, `verifierIdentity`). (as `candidates`).
+- Calls `onCandidates?.(solverStamp(candidates))`.
+- Computes `[chosen]` as `candidates`.
+- Throws `SolverUnavailable` if `chosen` is missing or false.
+- Calls `fs.realpathSync(chosen)` (as `real`).
+- Calls `lasting(`z3 --version ${chosen}`, [chosen, real])` (as `{ value, keep }`).
+- Returns `{ path: real, version: value }` if `value`.
+- Calls `onCompute?.()`.
+- Awaits `exec(chosen, ["--version"], path.dirname(chosen)).catch((error: Error) => ({ status: -1…` (as `result`).
+- Computes `version` as `result.status === 0 && !result.stopped && result.stdout.match(/Z3 version (\d+\.\d+…`.
+- Throws `SolverUnavailable` if `version` is missing or false.
+- Returns `{ path: real, version: keep(version) }`.
+
+*Source: [toolchain.ts:426–439](../../../../packages/vibestack/src/toolchain.ts#L426-L439)*
+
+### `findVibelangBinary()`
+
+*Asynchronously returns `Promise<string | null>`.*
+
+- **Tries the following:**
+  - Awaits `import("vibelang/binary")` (as `{ findBinary }`).
+  - Returns the result of `findBinary()`.
+  **On failure:**
+    - Returns `null`.
+
+*Source: [toolchain.ts:441–448](../../../../packages/vibestack/src/toolchain.ts#L441-L448)*
+
+### `inferActiveTargets(root, explicit?)`
+
+*Takes `root: string | undefined`, `explicit: readonly TargetLang[]`; asynchronously returns `Promise<{ targets: TargetLang[]; resolvedRoot: any; dirsFor: (lang: TargetLang) => any[]; }>`.*
+
+- Computes `resolvedRoot` as `root ? path.resolve(root) : process.cwd()`.
+- Computes `byLang` as `new Map<TargetLang, Set<string>>()`.
+- Computes `add` as `(lang: TargetLang, dir: string) => { const dirs = byLang.get(lang) ?? new Set<strin…`.
+- **If** `root`:
+  - Calls `loadConfig(resolvedRoot)` (as `config`).
+  - Computes `dirs` as `new Set(Object.values(config.spec.owners))`.
+  - **If** `fs.existsSync(path.join(resolvedRoot, config.spec.dir))`:
+    - Awaits `import("./util.ts")` (as `{ codeDirs }`).
+    - **For const dir of codeDirs(resolvedRoot):**
+      - Calls `dirs.add(dir)`.
+  - Calls `dirs.add("")`.
+  - **For const cfg of ownerConfigsFor(resolvedRoot, [...dirs]).values():**
+    - **For const lang of cfg.targets:**
+      - Calls `add(lang, path.join(resolvedRoot, cfg.dir))`.
+  - Calls `detectOwnerLang(resolvedRoot)` (as `detected`).
+  - If `detected`, calls `add(detected, resolvedRoot)`.
+- Calls `[...new Set(explicit ?? (byLang.size ? byLang.keys() : ["vibelang" as TargetLang]))].so…` (as `targets`).
+- **`dirsFor(lang)`** — Returns the result of `[...(byLang.get(lang) ?? [resolvedRoot])].sort()`.
+
+*Source: [toolchain.ts:476–500](../../../../packages/vibestack/src/toolchain.ts#L476-L500)*
+
+### `fingerprintTargetCached(lang, ownerDir, backend, root)`
+
+*Takes `lang: TargetLang`, `ownerDir: string`, `backend: TargetBackend`, `root: string`; asynchronously returns `Promise<TargetFingerprint>`.*
+
+- Computes `stampEntries` as `[]`.
+- Computes `watchedFiles` as `[]`.
+- Computes `extraDirs` as `lang === "python" ? [ownerDir, root].map((dir) => path.join(dir, ".venv", process.p…`.
+- If `lang` is "rust" or `lang` is "solana", calls `extraDirs.push(path.join(process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo"), "…`.
+- **For const binName of TARGET_TOOL_BINS[lang] ?? []:**
+  - **For const dir of extraDirs:**
+    - Calls `path.join(dir, process.platform === "win32" ? `${binName}.exe` : binName)` (as `local`).
+    - Calls `stampEntries.push([local, fileStamp(local)])`.
+  - Calls `onPath(binName)` (as `found`).
+  - **If** `found` is missing or false:
+    - Calls `stampEntries.push([`bin:${binName}`, ""])`.
+    - Reads `continue;`.
+  - Computes `real` as `""`.
+  - Tries to updates `real = fs.realpathSync(found)`; if that fails, handles it with ``.
+  - Calls `stampEntries.push([`bin:${binName}`, `${found}|${fileStamp(found, false)}|${real}|${rea…`.
+  - If `real` and `watchedFiles.length` is below `8`, calls `watchedFiles.push(real)`.
+- **If** `lang` is "rust" or `lang` is "solana":
+  - **For const file of rustSettingsFiles(ownerDir, true):**
+    - Calls `stampEntries.push([file, fileStamp(file)])`.
+- Computes `manifestNames` as `new Set<string>([ ...backend.manifestFiles, ...backend.lockFiles, ...(TARGET_EXTRA_…`.
+- **For const name of [...manifestNames].sort():**
+  - Calls `path.join(ownerDir, name)` (as `file`).
+  - Calls `fileStamp(file)` (as `s`).
+  - Calls `stampEntries.push([`manifest:${name}`, s])`.
+  - If `s` and `watchedFiles.length` is below `8`, calls `watchedFiles.push(file)`.
+- Calls `createHash("sha256") .update(JSON.stringify([lang, ownerDir, targetEnvironment(lang), s…` (as `stampDigest`).
+- Calls `lasting(`target-toolchain ${lang} ${ownerDir}`, watchedFiles, stampDigest)` (as `{ value, keep }`).
+- **If** `value` is present:
+  - Tries to returns the result of `JSON.parse(value)`; if that fails, handles it with ``.
+- Awaits `backend.fingerprint(ownerDir, root)` (as `fp`).
+- Calls `keep(JSON.stringify(fp))`.
+- Returns `fp`.
+
+*Source: [toolchain.ts:502–556](../../../../packages/vibestack/src/toolchain.ts#L502-L556)*
+
+### `runtimeToolchainFrom(full)`
+
+*Takes `full: T`; returns `T`.*
+
+Returns `{ ...full, dafny: null, z3: null }`.
+
+*Source: [toolchain.ts:558–560](../../../../packages/vibestack/src/toolchain.ts#L558-L560)*
+
+### `toolchainFingerprint(options?)`
+
+*Takes `options: ToolchainFingerprintOptions`; asynchronously returns `Promise<{ targetToolchains?: Record<string, TargetFingerprint> | undefined; targetEnvironments?: string[] | undefined; platform: any; arch: any; node: { version: any; digest: stri…`.*
+
+- Computes `includeFormal` as `options?.formal !== false`.
+- Awaits `inferActiveTargets(options?.root, options?.targets)` (as `{ targets: activeTargets, resolvedRoot,…`).
+- Calls `activeTargets.includes("vibelang")` (as `includeVibelang`).
+- Calls `activeTargets .filter((lang) => lang !== "vibelang" && lang !== "ts" && lang !== "specs…` (as `extraTargets`).
+- Computes `dafnyBin` as `includeFormal ? (findDafny() ?? null) : null`.
+- Computes `installed` as `undefined`.
+- Computes `solverAt` as `undefined`.
+- Computes `computedSolver` as `false`.
+- Runs `includeFormal ? resolveSolver((at) => { solverAt = at; }, (…` and `includeVibelang ? findVibelangBinary() : Promise.resolve(nu…` concurrently (as `[z3, compiler]`).
+- Calls `fs.accessSync(process.execPath, fs.constants.X_OK)`.
+- If `compiler`, calls `fs.accessSync(compiler, fs.constants.X_OK)`.
+- If `z3`, calls `fs.accessSync(z3.path, fs.constants.X_OK)`.
+- Computes `computedDafny` as `false`.
+- Computes `dafny` as `includeFormal && dafnyBin ? await readDafnyIdentity((installed = readDafnyInstallat…`.
+- Throws `InstallationChanged` if `includeFormal` and `((installed && (computedDafny || !installed.files) && (installed.files ? !installed.unchanged() : readDafnyInstallation().…`.
+- Computes `targetToolchains` as `undefined`.
+- **If** `extraTargets` is non-empty:
+  - Runs `extraTargets.map(async (lang) => { const backend = await op…` concurrently (as `entries`).
+  - Updates `targetToolchains = Object.fromEntries(entries.flat())`.
+- Returns `{ platform: process.platform, arch: process.arch, node: { version: process.versions.node,…`.
+
+*Source: [toolchain.ts:562–617](../../../../packages/vibestack/src/toolchain.ts#L562-L617)*

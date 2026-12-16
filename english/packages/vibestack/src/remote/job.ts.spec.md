@@ -1,975 +1,562 @@
-# Module Specification: `job.ts`
+# job.ts
 
-- **Source:** `packages/vibestack/src/remote/job.ts` (TypeScript, rev `86fa3e796e4c`)
-- **Coverage:** 66 explained · 0 partial · 0 opaque (66 declarations)
+*Source: [packages/vibestack/src/remote/job.ts](../../../../../packages/vibestack/src/remote/job.ts) · TypeScript · rev `86fa3e796e4c`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `Lifetime` | \| { readonly kind: "result"; readonly ceilingMs: number; readonly stallMs: number } /** A dev server: its value is bein… — *Intent: How a job ends when nobody ends it. Derived from `watch`.* | `job.ts:L25-L29` |
-| export interface | `JobClock` | readonly `startedAt: number`, readonly `commandAt: number \| null`, readonly `lastClientAt: number`, readonly `lastProgressAt: number`, readonly `confirmed: boolean`, readonly `linked: boolean`, readonly `needsClient: boolean`, readonly `listening: boolean` — *Intent: Everything `judge` reads, from the owner's counters.* | `job.ts:L32-L48` |
-| export type | `StopReason` | "orphaned" \| "unclaimed" \| "preparing" \| "ceiling" \| "stalled" \| "listening" — *Intent: `orphaned`: no client confirmed the job, or a dev server's client stayed away. `unclaimed`: it waited for a client's files with no client there. `preparing`: the box did not get to the command in PREPARE_MS. `ceiling`, `stalled`: the command ran too long, or did nothing. `listening`: a server nobody can reach.* | `job.ts:L55` |
-| export type | `Verdict` | { readonly kind: "go" } \| { readonly kind: "stop"; readonly reason: StopReason } | `job.ts:L56` |
-| export interface | `JournalEntry` | readonly `n: number`, readonly `line: string` | `job.ts:L91` |
-| export interface | `Journal` | readonly `last: number`, `append: number`, `read: Iterable<JournalEntry>`, `trims: boolean`, `close: void` — *Intent: The frames of one job on disk, numbered as on the wire: the only replay store. Output frames beyond `limit` bytes are dropped from the middle, keeping the first eighth and the newest; every other frame is kept.* | `job.ts:L98-L107` |
-| interface | `Slot` | readonly `n: number`, readonly `offset: number`, readonly `bytes: number`, readonly `output: boolean` | `job.ts:L109` |
-| export interface | `JobInfo` | readonly `job: JobKey`, readonly `key: string`, readonly `cwd: string`, readonly `script: string \| null`, readonly `argv: readonly string[]`, readonly `tree: Sha`, readonly `kind: Lifetime["kind"]`, readonly `client: string` — *Intent: What a job is, fixed by its start. `client` is the client that started it.* | `job.ts:L258-L267` |
-| export type | `JobState` | \| { readonly s: "live"; readonly startedAt: number; readonly pid: number; readonly boot: string; readonly phase: Exclud… — *Intent: `info` is null until the start frame arrives.* | `job.ts:L270-L279` |
-| export interface | `JobListing` | readonly `runId: string`, readonly `argv: readonly string[]`, readonly `script: string \| null`, readonly `phase: JobPhase`, readonly `startedAt: number`, readonly `exitCode: number \| null` — *Intent: One line of `vibestack-remote runs`.* | `job.ts:L282-L289` |
-| export type | `StopWhy` | "cancelled" \| "superseded" \| "moved" — *Intent: Why another process signals a job's owner: to stop it, or (`moved`) to tell it a start moved its worktree to other files.* | `job.ts:L292` |
-| export type | `Replacing` | Pick<JobInfo, "key" \| "cwd" \| "script" \| "argv" \| "tree" \| "kind"> — *Intent: What of a start decides which older jobs it replaces.* | `job.ts:L425` |
-| export interface | `WorktreeAt` | readonly `state: Sha`, readonly `tree: Sha`, readonly `delivered: Sha \| null`, readonly `runs: readonly string[]` — *Intent: What a box worktree holds: the laptop state last moved into it (`tree` is its files), the result that laptop said it had applied (`delivered`), and the jobs that took these files and run on them (`runs`).* | `job.ts:L503` |
-| export type | `StayedOnBy` | "self" \| "laptop" — *Intent: Who keeps the box on: the box itself, or only the heartbeat of a connected client.* | `job.ts:L544` |
+- **`Lifetime`** *(type)* — How a job ends when nobody ends it. Derived from `watch`. (| { readonly kind: "result"; readonly ceilingMs: number; readonly stallMs: number } /** A dev server: its value is bein…) · [job.ts:25–29](../../../../../packages/vibestack/src/remote/job.ts#L25-L29)
+- **`JobClock`** *(interface)* — Everything `judge` reads, from the owner's counters. (readonly `startedAt: number`, readonly `commandAt: number | null`, readonly `lastClientAt: number`, readonly `lastProgressAt: number`, readonly `confirmed: boolean`, readonly `linked: boolean`, readonly `needsClient: boolean`, readonly `listening: boolean`) · [job.ts:32–48](../../../../../packages/vibestack/src/remote/job.ts#L32-L48)
+- **`StopReason`** *(type)* — `orphaned`: no client confirmed the job, or a dev server's client stayed away. `unclaimed`: it waited for a client's files with no client there. `preparing`: the box did not get to the command in PREPARE_MS. `ceiling`, `stalled`: the command ran too long, or did nothing. `listening`: a server nobody can reach. ("orphaned" | "unclaimed" | "preparing" | "ceiling" | "stalled" | "listening") · [job.ts:55](../../../../../packages/vibestack/src/remote/job.ts#L55)
+- **`Verdict`** *(type)* — { readonly kind: "go" } | { readonly kind: "stop"; readonly reason: StopReason } · [job.ts:56](../../../../../packages/vibestack/src/remote/job.ts#L56)
+- **`JournalEntry`** *(interface)* — readonly `n: number`, readonly `line: string` · [job.ts:91](../../../../../packages/vibestack/src/remote/job.ts#L91)
+- **`Journal`** *(interface)* — The frames of one job on disk, numbered as on the wire: the only replay store. Output frames beyond `limit` bytes are dropped from the middle, keeping the first eighth and the newest; every other frame is kept. (readonly `last: number`, `append: number`, `read: Iterable<JournalEntry>`, `trims: boolean`, `close: void`) · [job.ts:98–107](../../../../../packages/vibestack/src/remote/job.ts#L98-L107)
+- **`Slot`** *(interface)* — readonly `n: number`, readonly `offset: number`, readonly `bytes: number`, readonly `output: boolean` · [job.ts:109](../../../../../packages/vibestack/src/remote/job.ts#L109)
+- **`JobInfo`** *(interface)* — What a job is, fixed by its start. `client` is the client that started it. (readonly `job: JobKey`, readonly `key: string`, readonly `cwd: string`, readonly `script: string | null`, readonly `argv: readonly string[]`, readonly `tree: Sha`, readonly `kind: Lifetime["kind"]`, readonly `client: string`) · [job.ts:258–267](../../../../../packages/vibestack/src/remote/job.ts#L258-L267)
+- **`JobState`** *(type)* — `info` is null until the start frame arrives. (| { readonly s: "live"; readonly startedAt: number; readonly pid: number; readonly boot: string; readonly phase: Exclud…) · [job.ts:270–279](../../../../../packages/vibestack/src/remote/job.ts#L270-L279)
+- **`JobListing`** *(interface)* — One line of `vibestack-remote runs`. (readonly `runId: string`, readonly `argv: readonly string[]`, readonly `script: string | null`, readonly `phase: JobPhase`, readonly `startedAt: number`, readonly `exitCode: number | null`) · [job.ts:282–289](../../../../../packages/vibestack/src/remote/job.ts#L282-L289)
+- **`StopWhy`** *(type)* — Why another process signals a job's owner: to stop it, or (`moved`) to tell it a start moved its worktree to other files. ("cancelled" | "superseded" | "moved") · [job.ts:292](../../../../../packages/vibestack/src/remote/job.ts#L292)
+- **`Replacing`** *(type)* — What of a start decides which older jobs it replaces. (Pick<JobInfo, "key" | "cwd" | "script" | "argv" | "tree" | "kind">) · [job.ts:425](../../../../../packages/vibestack/src/remote/job.ts#L425)
+- **`WorktreeAt`** *(interface)* — What a box worktree holds: the laptop state last moved into it (`tree` is its files), the result that laptop said it had applied (`delivered`), and the jobs that took these files and run on them (`runs`). (readonly `state: Sha`, readonly `tree: Sha`, readonly `delivered: Sha | null`, readonly `runs: readonly string[]`) · [job.ts:503](../../../../../packages/vibestack/src/remote/job.ts#L503)
+- **`StayedOnBy`** *(type)* — Who keeps the box on: the box itself, or only the heartbeat of a connected client. ("self" | "laptop") · [job.ts:544](../../../../../packages/vibestack/src/remote/job.ts#L544)
 
-## Behaviors
+## Behavior
 
-### `PREPARE_MS` (exported value)
+### `PREPARE_MS`
 
-- **Author intent (jsdoc):** What a check may spend before its command starts: history, setup, provision, the wait for the worktree and for memory. Its `timeoutMinutes` count from the command's start.
-- **Contract (declared/inferred):** Returns `number`
+What a check may spend before its command starts: history, setup, provision, the wait for the worktree and for memory. Its `timeoutMinutes` count from the command's start.
 
-**Execution sequence:**
-1. Sets `PREPARE_MS` to `3 * 60 * 60_000`.
+*Returns `number`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L59`, status: explained)</summary>
+Computes `PREPARE_MS` as `3 * 60 * 60_000`.
 
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/remote/job.ts:59-59` (offsets `3474..3516`, hash `d0108c4570d6`)
+*Source: [job.ts:59](../../../../../packages/vibestack/src/remote/job.ts#L59)*
 
-</details>
+### `LISTENER_MS`
 
-### `LISTENER_MS` (exported value)
+A command that is not watched, listens on a port and has no client is a server nobody can reach: it gets this long to do something, when its stall window is longer.
 
-- **Author intent (jsdoc):** A command that is not watched, listens on a port and has no client is a server nobody can reach: it gets this long to do something, when its stall window is longer.
-- **Contract (declared/inferred):** Returns `number`
+*Returns `number`.*
 
-**Execution sequence:**
-1. Sets `LISTENER_MS` to `10 * 60_000`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L61`, status: explained)</summary>
-
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/remote/job.ts:61-61` (offsets `3689..3728`, hash `7698e0b6644f`)
-
-</details>
-
-### `stallCpuMs` (exported function)
-
-- **Author intent (jsdoc):** The CPU time a job's processes must use within its stall window to count as working: 2% of one core, so the timers of a hung process never do.
-- **Inputs:** `stallMs: number`
-- **Contract (declared/inferred):** Returns `number`
-
-**Execution sequence:**
-1. Returns result of: Calls `Math.max(1000, stallMs / 50)`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L63`, status: explained)</summary>
-
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/remote/job.ts:63-63` (offsets `3879..3955`, hash `feedbc2221b4`)
-
-</details>
-
-### `stop` (function)
-
-- **Inputs:** `reason: StopReason`
-- **Contract (declared/inferred):** Returns `Verdict`
-
-**Execution sequence:**
-1. Returns `{ kind: "stop", reason }`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L66`, status: explained)</summary>
-
-- Raw return type: `Verdict`
-- Source span: `packages/vibestack/src/remote/job.ts:66-66` (offsets `3993..4066`, hash `2523366e148e`)
-
-</details>
-
-### `judge` (exported function)
-
-- **Author intent (jsdoc):** Pure. The whole policy for when a job is stopped without being asked.
-- **Inputs:** `clock: JobClock`, `lifetime: Lifetime`, `now: number`
-- **Contract (declared/inferred):** Returns `Verdict`
-
-**Execution sequence:**
-1. **If** `!clock.confirmed`:
-   1. Returns `now - clock.startedAt > LEASE_MS ? stop("orphaned") : GO`.
-2. **If** `clock.needsClient && !clock.linked`:
-   1. Returns `now - clock.lastClientAt > LEASE_MS ? stop("unclaimed") : GO`.
-3. **Matches** `lifetime.kind`:
-   **When** `"result"`:
-      1. **If** `clock.commandAt === null`:
-         1. **If** `now - clock.startedAt > PREPARE_MS`:
-            1. Returns result of: Calls `stop("preparing")`.
-         **Otherwise:**
-            1. **If** `now - clock.commandAt > lifetime.ceilingMs`:
-               1. Returns result of: Calls `stop("ceiling")`.
-      2. Sets `idle` to `now - clock.lastProgressAt`.
-      3. **If** `idle > lifetime.stallMs`:
-         1. Returns result of: Calls `stop("stalled")`.
-      4. Returns `clock.commandAt !== null && clock.listening && !clock.linked && idle > LISTENER_MS ? stop…`.
-   **When** `"service"`:
-      1. Returns `now - clock.lastClientAt > lifetime.orphanMs ? stop("orphaned") : GO`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L69-L84`, status: explained)</summary>
-
-- Raw return type: `Verdict`
-- Source span: `packages/vibestack/src/remote/job.ts:69-84` (offsets `4145..5015`, hash `974cae6fff7c`)
-
-</details>
-
-### `openJournal` (exported function)
-
-- **Author intent (jsdoc):** Opens (or creates) the journal in `dir`; a torn last line from a crash is cut off.
-- **Inputs:** `dir: string`, `limit: number`
-- **Contract (declared/inferred):** Returns `Journal`
-
-**Execution sequence:**
-1. Stores as `file`: Calls `path.join(dir, "journal")`.
-2. Calls `fs.mkdirSync(dir, { recursive: true })`.
-3. Stores as `slots`: Calls `index(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")`.
-4. Sets `end` to `() => (slots.length ? slots.at(-1)!.offset + slots.at(-1)!.bytes : 0)`.
-5. Calls `fs.writeFileSync(file, "", { flag: "a" })`.
-6. Calls `fs.truncateSync(file, end())`.
-7. Stores as `fd`: Calls `fs.openSync(file, "a+")`.
-8. Stores as `outputBytes`: Calls `slots.reduce((sum, slot) => sum + (slot.output ? slot.bytes : 0), 0)`.
-9. Sets `last` to `slots.at(-1)?.n ?? 0`.
-10. Sets `lineOf` to `(slot: Slot) => { const buffer = Buffer.alloc(slot.bytes); fs.readSync(fd, buffer, …`.
-11. Sets `trim` to `() => { const outputs = slots.filter((slot) => slot.output); const keep = new Set<S…`.
-12. Sets `select` to `(seen: number, tail: number | undefined) => { let first = 0; for (let hi = slots.le…`.
-13. **Implements service methods:**
-   **Method** `append(frame)`:
-      1. Stores as `line`: Calls `encode(frame, ++last)`.
-      2. Stores as `bytes`: Calls `Buffer.byteLength(line)`.
-      3. Sets `output` to `frame.t === "out" || frame.t === "err"`.
-      4. Calls `fs.writeSync(fd, line)`.
-      5. Calls `slots.push({ n: last, offset: end(), bytes, output })`.
-      6. **If** `output && (outputBytes += bytes) > limit`:
-         1. Calls `trim()`.
-      7. Returns `last`.
-   **Method** `read(seen, tail)`:
-      1. Stores as `{ shown, skip }`: Calls `select(seen, tail)`.
-      2. **Loops (for-of)** over `const slot of shown`:
-         1. **If** `!skip.has(slot)`:
-            1. **[Opaque expression]** `yield { n: slot.n, line: lineOf(slot) }` (`job.ts:L210`).
-   **Method** `trims(seen, tail)`:
-      1. Returns `select(seen, tail).skip.size > 0`.
-   **Method** `close()`:
-      1. Calls `fs.closeSync(fd)`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L114-L215`, status: explained)</summary>
-
-- Raw return type: `Journal`
-- Source span: `packages/vibestack/src/remote/job.ts:114-215` (offsets `6172..10044`, hash `4d9a7978983d`)
-
-</details>
-
-### `index` (function)
-
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `Slot[]`
-
-**Execution sequence:**
-1. Sets `slots` to `[]`.
-2. Sets `bytesBefore` to `0`.
-3. **Loops (for)** over `let start = 0, newline = text…; newline >= 0; start = newline + 1, newline …`:
-   1. Stores as `line`: Calls `text.slice(start, newline + 1)`.
-   2. Stores as `head`: Calls `FRAME_HEAD.exec(line)`.
-   3. **If** `!head`:
-      1. **[Opaque expression]** `break;` (`job.ts:L223`).
-   4. Stores as `bytes`: Calls `Buffer.byteLength(line)`.
-   5. Calls `slots.push({ n: Number(head[1]), offset: bytesBefore, bytes, output: head[2] === "out" …`.
-   6. Mutates state: bytesBefore += bytes.
-4. Returns `slots`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L217-L229`, status: explained)</summary>
-
-- Raw return type: `Slot[]`
-- Source span: `packages/vibestack/src/remote/job.ts:217-229` (offsets `10046..10579`, hash `ba332a57aaa2`)
-
-</details>
-
-### `newlines` (function)
-
-- **Inputs:** `line: string`
-- **Contract (declared/inferred):** Returns `number`
-
-**Execution sequence:**
-1. Sets `data` to `(JSON.parse(line) as { data?: unknown }).data`.
-2. Returns `typeof data === "string" ? Buffer.from(data, "base64").toString().split("\n").length - 1 …`.
+Computes `LISTENER_MS` as `10 * 60_000`.
 
-<details>
-<summary>Details & Provenance (`job.ts:L231-L234`, status: explained)</summary>
+*Source: [job.ts:61](../../../../../packages/vibestack/src/remote/job.ts#L61)*
 
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/remote/job.ts:231-234` (offsets `10581..10785`, hash `83d12b3984a5`)
+### `stallCpuMs(stallMs)`
 
-</details>
+The CPU time a job's processes must use within its stall window to count as working: 2% of one core, so the timers of a hung process never do.
 
-### `bootId` (exported function)
+*Takes `stallMs: number`; returns `number`.*
 
-- **Author intent (comment):** ------------------------------------------------------------- jobs on disk
-- **Contract (declared/inferred):** Returns `any`
+Returns the result of `Math.max(1000, stallMs / 50)`.
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim()`.
-   **On failure** (`any exception`):
-      1. Returns `""`.
+*Source: [job.ts:63](../../../../../packages/vibestack/src/remote/job.ts#L63)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L238`, status: explained)</summary>
+### `stop(reason)`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:238-238` (offsets `10866..11001`, hash `6adb21a2b061`)
+*Takes `reason: StopReason`; returns `Verdict`.*
 
-</details>
+Returns `{ kind: "stop", reason }`.
 
-### `PROC` (value)
+*Source: [job.ts:66](../../../../../packages/vibestack/src/remote/job.ts#L66)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `judge(clock, lifetime, now)`
 
-**Execution sequence:**
-1. Stores as `PROC`: Calls `fs.existsSync("/proc/self/cmdline")`.
+Pure. The whole policy for when a job is stopped without being asked.
 
-<details>
-<summary>Details & Provenance (`job.ts:L240`, status: explained)</summary>
+*Takes `clock: JobClock`, `lifetime: Lifetime`, `now: number`; returns `Verdict`.*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:240-240` (offsets `11003..11052`, hash `45ff411e26ff`)
+- Returns `now - clock.startedAt > LEASE_MS ? stop("orphaned") : GO` if `clock.confirmed` is missing or false.
+- Returns `now - clock.lastClientAt > LEASE_MS ? stop("unclaimed") : GO` if `clock.needsClient` and `clock.linked` is missing or false.
+- **Branches on `lifetime.kind`:**
+  **When `"result"`:**
+    - **If** `clock.commandAt` is null:
+      - If `now - clock.startedAt` exceeds `PREPARE_MS`, returns the result of `stop("preparing")`.
+    - **Otherwise:**
+      - If `now - clock.commandAt` exceeds `lifetime.ceilingMs`, returns the result of `stop("ceiling")`.
+    - Computes `idle` as `now - clock.lastProgressAt`.
+    - If `idle` exceeds `lifetime.stallMs`, returns the result of `stop("stalled")`.
+    - Returns `clock.commandAt !== null && clock.listening && !clock.linked && idle > LISTENER_MS ? stop…`.
+  **When `"service"`:**
+    - Returns `now - clock.lastClientAt > lifetime.orphanMs ? stop("orphaned") : GO`.
 
-</details>
+*Source: [job.ts:69–84](../../../../../packages/vibestack/src/remote/job.ts#L69-L84)*
 
-### `argvOf` (function)
+### `openJournal(dir, limit)`
 
-- **Author intent (jsdoc):** The arguments a running process was started with, none when it is gone; from `ps` where there is no /proc (a test on macOS).
-- **Inputs:** `pid: number`
-- **Contract (declared/inferred):** Returns `string[]`
+Opens (or creates) the journal in `dir`; a torn last line from a crash is cut off.
 
-**Execution sequence:**
-1. **If** `PROC`:
-   1. **Runs protected scope** with failure handling:
-      1. Returns result of: Calls `fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")`.
-      **On failure** (`any exception`):
-         1. Returns `[]`.
-2. Stores as `ps`: Calls `spawnSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" })`.
-3. Returns `ps.status === 0 ? ps.stdout.trim().split(/\s+/) : []`.
+*Takes `dir: string`, `limit: number`; returns `Journal`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L243-L247`, status: explained)</summary>
+- Calls `path.join(dir, "journal")` (as `file`).
+- Calls `fs.mkdirSync(dir, { recursive: true })`.
+- Calls `index(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")` (as `slots`).
+- Computes `end` as `() => (slots.length ? slots.at(-1)!.offset + slots.at(-1)!.bytes : 0)`.
+- Calls `fs.writeFileSync(file, "", { flag: "a" })`.
+- Calls `fs.truncateSync(file, end())`.
+- Calls `fs.openSync(file, "a+")` (as `fd`).
+- Calls `slots.reduce((sum, slot) => sum + (slot.output ? slot.bytes : 0), 0)` (as `outputBytes`).
+- Computes `last` as `slots.at(-1)?.n ?? 0`.
+- Computes `lineOf` as `(slot: Slot) => { const buffer = Buffer.alloc(slot.bytes); fs.readSync(fd, buffer, …`.
+- Computes `trim` as `() => { const outputs = slots.filter((slot) => slot.output); const keep = new Set<S…`.
+- Computes `select` as `(seen: number, tail: number | undefined) => { let first = 0; for (let hi = slots.le…`.
+- **`append(frame)`:**
+  - Calls `encode(frame, ++last)` (as `line`).
+  - Calls `Buffer.byteLength(line)` (as `bytes`).
+  - Computes `output` as `frame.t === "out" || frame.t === "err"`.
+  - Calls `fs.writeSync(fd, line)`.
+  - Calls `slots.push({ n: last, offset: end(), bytes, output })`.
+  - If `output` and `(outputBytes += bytes) > limit`, calls `trim()`.
+  - Returns `last`.
+- **`read(seen, tail)`:**
+  - Calls `select(seen, tail)` (as `{ shown, skip }`).
+  - **For const slot of shown:**
+    - If `skip` does not contain `slot`, reads `yield { n: slot.n, line: lineOf(slot) }`.
+- **`trims(seen, tail)`** — Returns `select(seen, tail).skip.size > 0`.
+- **`close()`** — Calls `fs.closeSync(fd)`.
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/remote/job.ts:243-247` (offsets `11186..11492`, hash `bbc0f4d6c2c5`)
+*Source: [job.ts:114–215](../../../../../packages/vibestack/src/remote/job.ts#L114-L215)*
 
-</details>
+### `index(text)`
 
-### `runs` (exported function)
+*Takes `text: string`; returns `Slot[]`.*
 
-- **Author intent (jsdoc):** Whether `pid` is a process of the run `runId`: its owner, or the relay that starts it. Another process that got the pid later is not.
-- **Inputs:** `pid: number`, `runId: string`
-- **Contract (declared/inferred):** Returns `boolean`
+- Computes `slots` as `[]`.
+- Computes `bytesBefore` as `0`.
+- **For let start = 0, newline = text…; newline >= 0; start = newline + 1, newline …:**
+  - Calls `text.slice(start, newline + 1)` (as `line`).
+  - Calls `FRAME_HEAD.exec(line)` (as `head`).
+  - If `head` is missing or false, reads `break;`.
+  - Calls `Buffer.byteLength(line)` (as `bytes`).
+  - Calls `slots.push({ n: Number(head[1]), offset: bytesBefore, bytes, output: head[2] === "out" …`.
+  - Updates `bytesBefore += bytes`.
+- Returns `slots`.
 
-**Execution sequence:**
-1. Returns result of: Calls `argvOf(pid).includes(runId)`.
+*Source: [job.ts:217–229](../../../../../packages/vibestack/src/remote/job.ts#L217-L229)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L250`, status: explained)</summary>
+### `newlines(line)`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:250-250` (offsets `11635..11715`, hash `e4c320017c76`)
+*Takes `line: string`; returns `number`.*
 
-</details>
+Computes `data` as `(JSON.parse(line) as { data?: unknown }).data`, then returns `typeof data === "string" ? Buffer.from(data, "base64").toString().split("\n").length - 1 …`.
 
-### `JOIN_FINISHED_MS` (exported value)
+*Source: [job.ts:231–234](../../../../../packages/vibestack/src/remote/job.ts#L231-L234)*
 
-- **Author intent (jsdoc):** A finished job no client took is joined by a start of the same command on the same files for this long; later that start runs anew.
-- **Contract (declared/inferred):** Returns `number`
+### `bootId()`
 
-**Execution sequence:**
-1. Sets `JOIN_FINISHED_MS` to `60 * 60_000`.
+------------------------------------------------------------- jobs on disk
 
-<details>
-<summary>Details & Provenance (`job.ts:L255`, status: explained)</summary>
+- Tries to returns the result of `fs.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim()`; if that fails, returns `""`.
 
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/remote/job.ts:255-255` (offsets `11970..12014`, hash `c2cc004726b0`)
+*Source: [job.ts:238](../../../../../packages/vibestack/src/remote/job.ts#L238)*
 
-</details>
+### `PROC`
 
-### `root` (function)
+Calls `fs.existsSync("/proc/self/cmdline")` (as `PROC`).
 
-- **Contract (declared/inferred):** Returns `any`
+*Source: [job.ts:240](../../../../../packages/vibestack/src/remote/job.ts#L240)*
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(os.homedir(), ".vibestack")`.
+### `argvOf(pid)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L295`, status: explained)</summary>
+The arguments a running process was started with, none when it is gone; from `ps` where there is no /proc (a test on macOS).
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:295-295` (offsets `13604..13661`, hash `556c384112d2`)
+*Takes `pid: number`; returns `string[]`.*
 
-</details>
+- **If** `PROC`:
+  - Tries to returns the result of `fs.readFileSync(`/proc/${pid}/cmdline`, "utf8").split("\0")`; if that fails, returns `[]`.
+- Calls `spawnSync("ps", ["-o", "args=", "-p", String(pid)], { encoding: "utf8" })` (as `ps`).
+- Returns `ps.status === 0 ? ps.stdout.trim().split(/\s+/) : []`.
 
-### `runsDir` (exported function)
+*Source: [job.ts:243–247](../../../../../packages/vibestack/src/remote/job.ts#L243-L247)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `runs(pid, runId)`
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(root(), "runs")`.
+Whether `pid` is a process of the run `runId`: its owner, or the relay that starts it. Another process that got the pid later is not.
 
-<details>
-<summary>Details & Provenance (`job.ts:L296`, status: explained)</summary>
+*Takes `pid: number`, `runId: string`; returns `boolean`.*
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:296-296` (offsets `13662..13717`, hash `a114ad109535`)
+Returns the result of `argvOf(pid).includes(runId)`.
 
-</details>
+*Source: [job.ts:250](../../../../../packages/vibestack/src/remote/job.ts#L250)*
 
-### `jobDir` (exported function)
+### `JOIN_FINISHED_MS`
 
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `any`
+A finished job no client took is joined by a start of the same command on the same files for this long; later that start runs anew.
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(runsDir(), runId)`.
+*Returns `number`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L297`, status: explained)</summary>
+Computes `JOIN_FINISHED_MS` as `60 * 60_000`.
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:297-297` (offsets `13718..13787`, hash `4734f1937cf7`)
+*Source: [job.ts:255](../../../../../packages/vibestack/src/remote/job.ts#L255)*
 
-</details>
+### `root()`
 
-### `byJob` (function)
+Returns the result of `path.join(os.homedir(), ".vibestack")`.
 
-- **Inputs:** `job: JobKey`
-- **Contract (declared/inferred):** Returns `any`
+*Source: [job.ts:295](../../../../../packages/vibestack/src/remote/job.ts#L295)*
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(runsDir(), "by-job", job)`.
+### `runsDir()`
 
-<details>
-<summary>Details & Provenance (`job.ts:L298`, status: explained)</summary>
+Returns the result of `path.join(root(), "runs")`.
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:298-298` (offsets `13788..13855`, hash `dbdc17ae0de2`)
+*Source: [job.ts:296](../../../../../packages/vibestack/src/remote/job.ts#L296)*
 
-</details>
+### `jobDir(runId)`
 
-### `movedMark` (function)
+*Takes `runId: string`.*
 
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `any`
+Returns the result of `path.join(runsDir(), runId)`.
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(jobDir(runId), "moved")`.
+*Source: [job.ts:297](../../../../../packages/vibestack/src/remote/job.ts#L297)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L299`, status: explained)</summary>
+### `byJob(job)`
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:299-299` (offsets `13856..13927`, hash `4b064e5450aa`)
+*Takes `job: JobKey`.*
 
-</details>
+Returns the result of `path.join(runsDir(), "by-job", job)`.
 
-### `stoppedDir` (function)
+*Source: [job.ts:298](../../../../../packages/vibestack/src/remote/job.ts#L298)*
 
-- **Contract (declared/inferred):** Returns `any`
+### `movedMark(runId)`
 
-**Execution sequence:**
-1. Returns result of: Calls `path.join(root(), "stopped")`.
+*Takes `runId: string`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L300`, status: explained)</summary>
+Returns the result of `path.join(jobDir(runId), "moved")`.
 
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:300-300` (offsets `13928..13982`, hash `aa02e77cfc50`)
+*Source: [job.ts:299](../../../../../packages/vibestack/src/remote/job.ts#L299)*
 
-</details>
+### `stoppedDir()`
 
-### `writeAtomically` (function)
+Returns the result of `path.join(root(), "stopped")`.
 
-- **Inputs:** `file: string`, `body: string`
-- **Contract (declared/inferred):** Returns `void`
+*Source: [job.ts:300](../../../../../packages/vibestack/src/remote/job.ts#L300)*
 
-**Execution sequence:**
-1. Returns result of: Calls `writeFileAtomically(file, body, { dirMode: 0o700 })`.
+### `writeAtomically(file, body)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L302`, status: explained)</summary>
+*Takes `file: string`, `body: string`.*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:302-302` (offsets `13984..14092`, hash `437180c5b17e`)
+Returns the result of `writeFileAtomically(file, body, { dirMode: 0o700 })`.
 
-</details>
+*Source: [job.ts:302](../../../../../packages/vibestack/src/remote/job.ts#L302)*
 
-### `readJob` (exported function)
+### `readJob(runId)`
 
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `JobState | null`
+*Takes `runId: string`; returns `JobState | null`.*
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `value`: Calls `JSON.parse(fs.readFileSync(path.join(jobDir(runId), "job.json"), "utf8"))`.
-   2. Returns `value.s === "live" || value.s === "finished" ? value as JobState : null`.
-   **On failure** (`any exception`):
-      1. Returns `null`.
+- **Tries the following:**
+  - Calls `JSON.parse(fs.readFileSync(path.join(jobDir(runId), "job.json"), "utf8"))` (as `value`).
+  - Returns `value.s === "live" || value.s === "finished" ? value as JobState : null`.
+  **On failure:**
+    - Returns `null`.
 
-<details>
-<summary>Details & Provenance (`job.ts:L304-L309`, status: explained)</summary>
+*Source: [job.ts:304–309](../../../../../packages/vibestack/src/remote/job.ts#L304-L309)*
 
-- Raw return type: `JobState | null`
-- Source span: `packages/vibestack/src/remote/job.ts:304-309` (offsets `14094..14384`, hash `11829137975e`)
+### `writeJob(runId, state)`
 
-</details>
+*Takes `runId: string`, `state: JobState`.*
 
-### `writeJob` (exported function)
+Calls `writeAtomically(path.join(jobDir(runId), "job.json"), JSON.stringify(state))`.
 
-- **Inputs:** `runId: string`, `state: JobState`
-- **Contract (declared/inferred):** Returns `void`
+*Source: [job.ts:311–313](../../../../../packages/vibestack/src/remote/job.ts#L311-L313)*
 
-**Execution sequence:**
-1. Calls `writeAtomically(path.join(jobDir(runId), "job.json"), JSON.stringify(state))`.
+### `OWED_MS`
 
-<details>
-<summary>Details & Provenance (`job.ts:L311-L313`, status: explained)</summary>
+A client that followed a job and left it, or lost its link, is expected back for this long: until then another client taking the exit does not forget the job, and such a client still collects it by its id.
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:311-313` (offsets `14386..14526`, hash `33b7e5b992df`)
+*Returns `number`.*
 
-</details>
+Computes `OWED_MS` as `10 * 60_000`.
 
-### `OWED_MS` (exported value)
+*Source: [job.ts:320](../../../../../packages/vibestack/src/remote/job.ts#L320)*
 
-- **Author intent (jsdoc):** A client that followed a job and left it, or lost its link, is expected back for this long: until then another client taking the exit does not forget the job, and such a client still collects it by its id.
-- **Contract (declared/inferred):** Returns `number`
+### `expired(state, now)`
 
-**Execution sequence:**
-1. Sets `OWED_MS` to `10 * 60_000`.
+A finished job whose exit a client took more than OWED_MS ago: nobody is owed it any more.
 
-<details>
-<summary>Details & Provenance (`job.ts:L320`, status: explained)</summary>
+*Takes `state: JobState`, `now: number`; returns `boolean`.*
 
-- Raw return type: `number`
-- Source span: `packages/vibestack/src/remote/job.ts:320-320` (offsets `14809..14844`, hash `66fbb9bf0e51`)
+Returns `state.s === "finished" && typeof state.collectedAt === "number" && now - state.collectedA…`.
 
-</details>
+*Source: [job.ts:323](../../../../../packages/vibestack/src/remote/job.ts#L323)*
 
-### `expired` (function)
+### `isLive(runId, state)`
 
-- **Author intent (jsdoc):** A finished job whose exit a client took more than OWED_MS ago: nobody is owed it any more.
-- **Inputs:** `state: JobState`, `now: number`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `runId: string`, `state: JobState | null`; returns `boolean`.*
 
-**Execution sequence:**
-1. Returns `state.s === "finished" && typeof state.collectedAt === "number" && now - state.collectedA…`.
+Returns `state?.s === "live" && state.boot === bootId() && runs(state.pid, runId)`.
 
-<details>
-<summary>Details & Provenance (`job.ts:L323`, status: explained)</summary>
+*Source: [job.ts:325](../../../../../packages/vibestack/src/remote/job.ts#L325)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:323-323` (offsets `14944..15095`, hash `1b72b4e723f4`)
+### `onItsFiles(runId, state)`
 
-</details>
+Whether a job still stands for its key: the box worktree holds the files it started on and has held them since. A job that has not moved the worktree to its files yet stands for them until it does, and so does a live one whose start frame has not arrived: the key it was claimed for names those files.
 
-### `isLive` (exported function)
+*Takes `runId: string`, `state: JobState`; returns `boolean`.*
 
-- **Inputs:** `runId: string`, `state: JobState | null`
-- **Contract (declared/inferred):** Returns `boolean`
+Returns `false` if `fs.existsSync(movedMark(runId))`, returns `state.s === "live"` if `state.info` is missing or false, calls `worktreeAt(state.info.key)` (as `at`), and returns `at === null || at.tree === state.info.tree || (state.s === "live" && state.phase === "pre…`.
 
-**Execution sequence:**
-1. Returns `state?.s === "live" && state.boot === bootId() && runs(state.pid, runId)`.
+*Source: [job.ts:332–337](../../../../../packages/vibestack/src/remote/job.ts#L332-L337)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L325`, status: explained)</summary>
+### `findJob(job)`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:325-325` (offsets `15097..15244`, hash `c1d86c1d68a2`)
+The job a start with `job` joins: one that is live, or finished within JOIN_FINISHED_MS with a result no client has taken, on the files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every retry is a new client, so one agent that detached and came back would otherwise be served the same result again; the clients still owed it collect it by its id.
 
-</details>
+*Takes `job: JobKey`; returns `{ readonly runId: string; readonly state: JobState; } | null`.*
 
-### `onItsFiles` (function)
+- Computes `runId` as `undefined`.
+- Tries to updates `runId = fs.readFileSync(byJob(job), "utf8")`; if that fails, returns `null`.
+- Calls `readJob(runId)` (as `state`).
+- Returns `{ runId, state }` if `state` and `((state.s === "finished" && (state.collectedAt ?? null) === null && Date.now() - state.at < JOIN_FINISHED_MS) || isLive(runId, sta…`.
+- Calls `forgetKey(job, runId)`.
+- Returns `null`.
 
-- **Author intent (jsdoc):** Whether a job still stands for its key: the box worktree holds the files it started on and has held them since. A job that has not moved the worktree to its files yet stands for them until it does, and so does a live one whose start frame has not arrived: the key it was claimed for names those files.
-- **Inputs:** `runId: string`, `state: JobState`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [job.ts:345–352](../../../../../packages/vibestack/src/remote/job.ts#L345-L352)*
 
-**Execution sequence:**
-1. **If** `fs.existsSync(movedMark(runId))`:
-   1. Returns `false`.
-2. **If** `!state.info`:
-   1. Returns `state.s === "live"`.
-3. Stores as `at`: Calls `worktreeAt(state.info.key)`.
-4. Returns `at === null || at.tree === state.info.tree || (state.s === "live" && state.phase === "pre…`.
+### `claimJob(job, runId)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L332-L337`, status: explained)</summary>
+Names `runId` as the job for `job`; false when another start named one first.
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:332-337` (offsets `15565..15905`, hash `dbf7e2571088`)
+*Takes `job: JobKey`, `runId: string`; returns `boolean`.*
 
-</details>
+- Calls `byJob(job)` (as `entry`).
+- Calls `fs.mkdirSync(path.dirname(entry), { recursive: true, mode: 0o700 })`.
+- Computes `scratch` as ``${entry}.${process.pid}.${randomBytes(4).toString("hex")}``.
+- Calls `fs.writeFileSync(scratch, runId)`.
+- **Tries the following:**
+  - Calls `fs.linkSync(scratch, entry)`.
+  - Returns `true`.
+  **If `error (error)` occurs:**
+    - Returns `false` if `(error as NodeJS.ErrnoException).code` is "EEXIST".
+    - Throws `error`.
+  **Always afterwards:** calls `fs.rmSync(scratch, { force: true })`.
 
-### `findJob` (exported function)
+*Source: [job.ts:355–369](../../../../../packages/vibestack/src/remote/job.ts#L355-L369)*
 
-- **Author intent (jsdoc):** The job a start with `job` joins: one that is live, or finished within JOIN_FINISHED_MS with a result no client has taken, on the files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every retry is a new client, so one agent that detached and came back would otherwise be served the same result again; the clients still owed it collect it by its id.
-- **Inputs:** `job: JobKey`
-- **Contract (declared/inferred):** Returns `{ readonly runId: string; readonly state: JobState; } | null`
+### `forgetKey(job, runId)`
 
-**Execution sequence:**
-1. Sets `runId` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: runId = fs.readFileSync(byJob(job), "utf8").
-   **On failure** (`any exception`):
-      1. Returns `null`.
-3. Stores as `state`: Calls `readJob(runId)`.
-4. **If** `state && ((state.s === "finished" && (state.collectedAt ?? null) === null && Da…`:
-   1. Returns `{ runId, state }`.
-5. Calls `forgetKey(job, runId)`.
-6. Returns `null`.
+*Takes `job: JobKey`, `runId: string`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L345-L352`, status: explained)</summary>
+- Tries to if `fs.readFileSync(byJob(job), "utf8")` is `runId`, calls `fs.rmSync(byJob(job), { force: true })`; if that fails, handles it with ``.
 
-- Raw return type: `{ readonly runId: string; readonly state: JobState; } | null`
-- Source span: `packages/vibestack/src/remote/job.ts:345-352` (offsets `16325..16801`, hash `aca1720576e0`)
+*Source: [job.ts:371–373](../../../../../packages/vibestack/src/remote/job.ts#L371-L373)*
 
-</details>
+### `collected(runId)`
 
-### `claimJob` (exported function)
+A client took a finished job's exit: forgets the job unless other clients that followed it may still come back for it.
 
-- **Author intent (jsdoc):** Names `runId` as the job for `job`; false when another start named one first.
-- **Inputs:** `job: JobKey`, `runId: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Takes `runId: string`.*
 
-**Execution sequence:**
-1. Stores as `entry`: Calls `byJob(job)`.
-2. Calls `fs.mkdirSync(path.dirname(entry), { recursive: true, mode: 0o700 })`.
-3. Sets `scratch` to ``${entry}.${process.pid}.${randomBytes(4).toString("hex")}``.
-4. Calls `fs.writeFileSync(scratch, runId)`.
-5. **Runs protected scope** with failure handling:
-   1. Calls `fs.linkSync(scratch, entry)`.
-   2. Returns `true`.
-   **On failure** (`error (error)`):
-      1. **If** `(error as NodeJS.ErrnoException).code === "EEXIST"`:
-         1. Returns `false`.
-      2. **Throws** `error`.
-   **Always afterwards (finally):**
-      1. Calls `fs.rmSync(scratch, { force: true })`.
+Returns the result of `withLock(`${jobDir(runId)}.collect.lock`, () => { const state = readJob(runId); if (sta…`.
 
-<details>
-<summary>Details & Provenance (`job.ts:L355-L369`, status: explained)</summary>
+*Source: [job.ts:376–384](../../../../../packages/vibestack/src/remote/job.ts#L376-L384)*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:355-369` (offsets `16888..17395`, hash `58c853a11e3f`)
+### `forgetJob(runId)`
 
-</details>
+Removes a job and its key: a client took its result, or nobody can want it.
 
-### `forgetKey` (function)
+*Takes `runId: string`.*
 
-- **Inputs:** `job: JobKey`, `runId: string`
-- **Contract (declared/inferred):** Returns `void`
+Computes `job` as `readJob(runId)?.info?.job`, if `job`, calls `forgetKey(job, runId)`, and calls `fs.rmSync(jobDir(runId), { recursive: true, force: true })`.
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. **If** `fs.readFileSync(byJob(job), "utf8") === runId`:
-      1. Calls `fs.rmSync(byJob(job), { force: true })`.
-   **On failure** (`any exception`): handles via `undefined`.
+*Source: [job.ts:387–391](../../../../../packages/vibestack/src/remote/job.ts#L387-L391)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L371-L373`, status: explained)</summary>
+### `buryJob(runId, why)`
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:371-373` (offsets `17397..17581`, hash `ff538539fbff`)
+Forgets a job the box stopped, leaving one line for a client that comes back for it by its id.
 
-</details>
+*Takes `runId: string`, `why: string`.*
 
-### `collected` (exported function)
+Calls `forgetJob(runId)` — Removes a job and its key: a client took its result, or nobody can want it, then calls `writeAtomically(path.join(stoppedDir(), runId), why)`.
 
-- **Author intent (jsdoc):** A client took a finished job's exit: forgets the job unless other clients that followed it may still come back for it.
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `Promise<void>`
+*Source: [job.ts:394–397](../../../../../packages/vibestack/src/remote/job.ts#L394-L397)*
 
-**Execution sequence:**
-1. Returns result of: Calls `withLock(`${jobDir(runId)}.collect.lock`, () => { const state = readJob(runId); if (sta…`.
+### `epitaph(runId)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L376-L384`, status: explained)</summary>
+Why the box stopped and forgot the job `runId`; null when it did not.
 
-- Raw return type: `Promise<void>`
-- Source span: `packages/vibestack/src/remote/job.ts:376-384` (offsets `17709..18076`, hash `1c33dae31258`)
+*Takes `runId: string`; returns `string | null`.*
 
-</details>
+- Tries to returns the result of `fs.readFileSync(path.join(stoppedDir(), runId), "utf8")`; if that fails, returns `null`.
 
-### `forgetJob` (exported function)
+*Source: [job.ts:400–402](../../../../../packages/vibestack/src/remote/job.ts#L400-L402)*
 
-- **Author intent (jsdoc):** Removes a job and its key: a client took its result, or nobody can want it.
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `void`
+### `listJobs()`
 
-**Execution sequence:**
-1. Sets `job` to `readJob(runId)?.info?.job`.
-2. **If** `job`:
-   1. Calls `forgetKey(job, runId)`.
-3. Calls `fs.rmSync(jobDir(runId), { recursive: true, force: true })`.
+*Returns `{ readonly runId: string; readonly state: JobState; }[]`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L387-L391`, status: explained)</summary>
+- Computes `names` as `undefined`.
+- Tries to updates `names = fs.readdirSync(runsDir(), { withFileTypes: true }).filter((…`; if that fails, returns `[]`.
+- Returns the result of `names.flatMap((runId) => { const state = readJob(runId); return state ? [{ runId, state…`.
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:387-391` (offsets `18161..18342`, hash `478b9397120a`)
+*Source: [job.ts:404–411](../../../../../packages/vibestack/src/remote/job.ts#L404-L411)*
 
-</details>
+### `jobsOf(key)`
 
-### `buryJob` (exported function)
+This worktree's live jobs and the finished ones no client has collected, oldest first.
 
-- **Author intent (jsdoc):** Forgets a job the box stopped, leaving one line for a client that comes back for it by its id.
-- **Inputs:** `runId: string`, `why: string`
-- **Contract (declared/inferred):** Returns `void`
+*Takes `key: string`; returns `JobListing[]`.*
 
-**Execution sequence:**
-1. Calls `forgetJob(runId)`. *(callee intent: Removes a job and its key: a client took its result, or nobody can want it.)*
-2. Calls `writeAtomically(path.join(stoppedDir(), runId), why)`.
+Returns the result of `listJobs() .filter(({ runId, state }) => state.info?.key === key && (state.s === "finis…`.
 
-<details>
-<summary>Details & Provenance (`job.ts:L394-L397`, status: explained)</summary>
+*Source: [job.ts:414–422](../../../../../packages/vibestack/src/remote/job.ts#L414-L422)*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:394-397` (offsets `18446..18577`, hash `fe66417f3c47`)
+### `sameArgv(a, b)`
 
-</details>
+*Takes `a: readonly string[]`, `b: readonly string[]`; returns `boolean`.*
 
-### `epitaph` (exported function)
+Returns `a.length === b.length && a.every((arg, i) => arg === b[i])`.
 
-- **Author intent (jsdoc):** Why the box stopped and forgot the job `runId`; null when it did not.
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `string | null`
+*Source: [job.ts:427](../../../../../packages/vibestack/src/remote/job.ts#L427)*
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `fs.readFileSync(path.join(stoppedDir(), runId), "utf8")`.
-   **On failure** (`any exception`):
-      1. Returns `null`.
+### `replaces(next, job)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L400-L402`, status: explained)</summary>
+Pure. Whether the start `next` replaces the live job `job`, which has no linked client: never unless both are of one worktree, directory and kind. A check replaces the same command on other files: its result would describe files that have changed. A dev server replaces every server of its script, whatever its files and arguments: the ports and memory an abandoned one holds are the new one's.
 
-- Raw return type: `string | null`
-- Source span: `packages/vibestack/src/remote/job.ts:400-402` (offsets `18656..18810`, hash `6289b9a7ed9b`)
+*Takes `next: Replacing`, `job: Replacing`; returns `boolean`.*
 
-</details>
+Returns `false` if `job.key` is not `next.key` or `job.cwd` is not `next.cwd` or `job.kind` is not `next.kind`, returns `job.script === next.script` if `next.kind` is "service" and `next.script` is not null, and returns `sameArgv(job.argv, next.argv) && (next.kind === "service" || job.tree !== next.tree)`.
 
-### `listJobs` (function)
+*Source: [job.ts:435–439](../../../../../packages/vibestack/src/remote/job.ts#L435-L439)*
 
-- **Contract (declared/inferred):** Returns `{ readonly runId: string; readonly state: JobState; }[]`
+### `superseded(self, next)`
 
-**Execution sequence:**
-1. Sets `names` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: names = fs.readdirSync(runsDir(), { withFileTypes: true }).filter((….
-   **On failure** (`any exception`):
-      1. Returns `[]`.
-3. Returns result of: Calls `names.flatMap((runId) => { const state = readJob(runId); return state ? [{ runId, state…`.
+The live jobs with no linked client that the start `next`, running as `self`, replaces. A job whose worktree another start moved runs on a mix of files, which no start's tree names: the same command replaces it whatever its files.
 
-<details>
-<summary>Details & Provenance (`job.ts:L404-L411`, status: explained)</summary>
+*Takes `self: string`, `next: Replacing`; returns `{ readonly runId: string; readonly startedAt: number; }[]`.*
 
-- Raw return type: `{ readonly runId: string; readonly state: JobState; }[]`
-- Source span: `packages/vibestack/src/remote/job.ts:404-411` (offsets `18812..19218`, hash `eb0f10f6dce8`)
+Returns the result of `listJobs().flatMap(({ runId, state }) => { if (runId === self || state.s !== "live" || …`.
 
-</details>
+*Source: [job.ts:445–451](../../../../../packages/vibestack/src/remote/job.ts#L445-L451)*
 
-### `jobsOf` (exported function)
+### `stopJob(runId, why)`
 
-- **Author intent (jsdoc):** This worktree's live jobs and the finished ones no client has collected, oldest first.
-- **Inputs:** `key: string`
-- **Contract (declared/inferred):** Returns `JobListing[]`
+Asks a live job's owner to stop, saying why; a finished job is forgotten. False: no such job.
 
-**Execution sequence:**
-1. Returns result of: Calls `listJobs() .filter(({ runId, state }) => state.info?.key === key && (state.s === "finis…`.
+*Takes `runId: string`, `why: StopWhy`; returns `boolean`.*
 
-<details>
-<summary>Details & Provenance (`job.ts:L414-L422`, status: explained)</summary>
+- Calls `readJob(runId)` (as `state`).
+- **If** `state?.s` is "finished":
+  - Calls `forgetJob(runId)` — Removes a job and its key: a client took its result, or nobody can want it..
+  - Returns `true`.
+- Returns `false` if `!isLive(runId, state)` or `state?.s` is not "live".
+- Calls `jobDir(runId)` (as `dir`).
+- Returns `false` if `!fs.existsSync(dir)`.
+- Calls `path.join(dir, "stop")` (as `stopFile`).
+- **If** `why` is "moved":
+  - Calls `(() => { try { return fs.readFileSync(stopFile, "utf8"); } catch { return ""; } })()` (as `existing`).
+  - **If** `existing` is "cancelled" or `existing` is "superseded":
+    - **Tries the following:**
+      - Calls `process.kill(state.pid, "SIGUSR2")`.
+      - Returns `true`.
+      **On failure:**
+        - Returns `false`.
+- **Tries the following:**
+  - Calls `writeAtomically(stopFile, why)`.
+  **If `error (error)` occurs:**
+    - Returns `false` if `(error as NodeJS.ErrnoException).code` is "ENOENT".
+    - Throws `error`.
+- **Tries the following:**
+  - Calls `process.kill(state.pid, "SIGUSR2")`.
+  - Returns `true`.
+  **On failure:**
+    - Returns `false`.
 
-- Raw return type: `JobListing[]`
-- Source span: `packages/vibestack/src/remote/job.ts:414-422` (offsets `19314..19815`, hash `f00723f0a026`)
+*Source: [job.ts:454–474](../../../../../packages/vibestack/src/remote/job.ts#L454-L474)*
 
-</details>
+### `stopWhy(runId)`
 
-### `sameArgv` (function)
+*Takes `runId: string`; returns `StopWhy`.*
 
-- **Inputs:** `a: readonly string[]`, `b: readonly string[]`
-- **Contract (declared/inferred):** Returns `boolean`
+- **Tries the following:**
+  - Calls `fs.readFileSync(path.join(jobDir(runId), "stop"), "utf8")` (as `why`).
+  - Returns `STOP_WHYS.find((known) => known === why) ?? "cancelled"`.
+  **On failure:**
+    - Returns `"cancelled"`.
 
-**Execution sequence:**
-1. Returns `a.length === b.length && a.every((arg, i) => arg === b[i])`.
+*Source: [job.ts:476–481](../../../../../packages/vibestack/src/remote/job.ts#L476-L481)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L427`, status: explained)</summary>
+### `sweepJobs(now)`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:427-427` (offsets `19971..20095`, hash `65130dc26dac`)
+Forgets finished jobs nobody collected, jobs a restart ended and the lines stopped jobs left, after KEEP_MS.
 
-</details>
+*Takes `now: number`.*
 
-### `replaces` (exported function)
+- **For const { runId, state } of listJobs():**
+  - Computes `since` as `state.s === "finished" ? state.at : state.startedAt`.
+  - If `expired(state, now)` or `now - since` exceeds `KEEP_MS` and `state.s` is "finished" or `!isLive(runId, state)`, calls `forgetJob(runId)` — Removes a job and its key: a client took its result, or nobody can want it..
+- Computes `left` as `undefined`.
+- Tries to updates `left = fs.readdirSync(stoppedDir())`; if that fails, returns.
+- **For const name of left:**
+  - Calls `path.join(stoppedDir(), name)` (as `file`).
+  - Tries to if `now - fs.statSync(file).mtimeMs` exceeds `KEEP_MS`, calls `fs.rmSync(file, { force: true })`; if that fails, handles it with ``.
 
-- **Author intent (jsdoc):** Pure. Whether the start `next` replaces the live job `job`, which has no linked client: never unless both are of one worktree, directory and kind. A check replaces the same command on other files: its result would describe files that have changed. A dev server replaces every server of its script, whatever its files and arguments: the ports and memory an abandoned one holds are the new one's.
-- **Inputs:** `next: Replacing`, `job: Replacing`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [job.ts:484–495](../../../../../packages/vibestack/src/remote/job.ts#L484-L495)*
 
-**Execution sequence:**
-1. **If** `job.key !== next.key || job.cwd !== next.cwd || job.kind !== next.kind`:
-   1. Returns `false`.
-2. **If** `next.kind === "service" && next.script !== null`:
-   1. Returns `job.script === next.script`.
-3. Returns `sameArgv(job.argv, next.argv) && (next.kind === "service" || job.tree !== next.tree)`.
+### `atFile(key)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L435-L439`, status: explained)</summary>
+*Takes `key: string`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:435-439` (offsets `20512..20859`, hash `36192814e8af`)
+Returns the result of `path.join(root(), "state", key, "at.json")`.
 
-</details>
+*Source: [job.ts:505](../../../../../packages/vibestack/src/remote/job.ts#L505)*
 
-### `superseded` (exported function)
+### `worktreeAt(key)`
 
-- **Author intent (jsdoc):** The live jobs with no linked client that the start `next`, running as `self`, replaces. A job whose worktree another start moved runs on a mix of files, which no start's tree names: the same command replaces it whatever its files.
-- **Inputs:** `self: string`, `next: Replacing`
-- **Contract (declared/inferred):** Returns `{ readonly runId: string; readonly startedAt: number; }[]`
+*Takes `key: string`; returns `WorktreeAt | null`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `listJobs().flatMap(({ runId, state }) => { if (runId === self || state.s !== "live" || …`.
+- **Tries the following:**
+  - Calls `JSON.parse(fs.readFileSync(atFile(key), "utf8"))` (as `value`).
+  - Returns `typeof value.state === "string" && typeof value.tree === "string" && Array.isArray(value.…`.
+  **On failure:**
+    - Returns `null`.
 
-<details>
-<summary>Details & Provenance (`job.ts:L445-L451`, status: explained)</summary>
+*Source: [job.ts:507–514](../../../../../packages/vibestack/src/remote/job.ts#L507-L514)*
 
-- Raw return type: `{ readonly runId: string; readonly startedAt: number; }[]`
-- Source span: `packages/vibestack/src/remote/job.ts:445-451` (offsets `21106..21576`, hash `97b7297efd63`)
+### `moveWorktree(key, to, runId)`
 
-</details>
+Records that the job `runId` moved the worktree `key` to `to`; call it under the worktree's lock, with the move. When these are other files than the worktree held, the jobs that ran on those lose their key, so no start joins a job whose result would describe files it did not start on, and each live check is told (`moved`): it goes on, on a mix of both, and its files are not brought back. Only a newer start of the same command stops it (`superseded`).
 
-### `stopJob` (exported function)
+*Takes `key: string`, `to: Omit<WorktreeAt, "runs">`, `runId: string`.*
 
-- **Author intent (jsdoc):** Asks a live job's owner to stop, saying why; a finished job is forgotten. False: no such job.
-- **Inputs:** `runId: string`, `why: StopWhy`
-- **Contract (declared/inferred):** Returns `boolean`
+- Calls `worktreeAt(key)` (as `before`).
+- Computes `same` as `before?.tree === to.tree`.
+- **For const other of same ? [] : before?.runs ?? []:**
+  - Calls `readJob(other)` (as `state`).
+  - If `!state?.info`, reads `continue;`.
+  - Calls `forgetKey(state.info.job, other)`.
+  - If `other` is `runId`, reads `continue;`.
+  - Tries to call `fs.writeFileSync(movedMark(other), "")`; if that fails, reads `continue;`.
+  - If `state.s` is "live" and `state.info.kind` is "result", calls `stopJob(other, "moved")` — Asks a live job's owner to stop, saying why; a finished job is forgotten. False: no such job..
+- Computes `riding` as `same ? before.runs.filter((other) => other !== runId && fs.existsSync(jobDir(other)…`.
+- Calls `writeAtomically(atFile(key), JSON.stringify({ ...to, runs: [...riding, runId] } satisfi…`.
 
-**Execution sequence:**
-1. Stores as `state`: Calls `readJob(runId)`.
-2. **If** `state?.s === "finished"`:
-   1. Calls `forgetJob(runId)`. *(callee intent: Removes a job and its key: a client took its result, or nobody can want it.)*
-   2. Returns `true`.
-3. **If** `!isLive(runId, state) || state?.s !== "live"`:
-   1. Returns `false`.
-4. Stores as `dir`: Calls `jobDir(runId)`.
-5. **If** `!fs.existsSync(dir)`:
-   1. Returns `false`.
-6. Stores as `stopFile`: Calls `path.join(dir, "stop")`.
-7. **If** `why === "moved"`:
-   1. Stores as `existing`: Calls `(() => { try { return fs.readFileSync(stopFile, "utf8"); } catch { return ""; } })()`.
-   2. **If** `existing === "cancelled" || existing === "superseded"`:
-      1. **Runs protected scope** with failure handling:
-         1. Calls `process.kill(state.pid, "SIGUSR2")`.
-         2. Returns `true`.
-         **On failure** (`any exception`):
-            1. Returns `false`.
-8. **Runs protected scope** with failure handling:
-   1. Calls `writeAtomically(stopFile, why)`.
-   **On failure** (`error (error)`):
-      1. **If** `(error as NodeJS.ErrnoException).code === "ENOENT"`:
-         1. Returns `false`.
-      2. **Throws** `error`.
-9. **Runs protected scope** with failure handling:
-   1. Calls `process.kill(state.pid, "SIGUSR2")`.
-   2. Returns `true`.
-   **On failure** (`any exception`):
-      1. Returns `false`.
+*Source: [job.ts:523–536](../../../../../packages/vibestack/src/remote/job.ts#L523-L536)*
 
-<details>
-<summary>Details & Provenance (`job.ts:L454-L474`, status: explained)</summary>
+### `BOAT_ON`
 
-- Raw return type: `boolean`
-- Source span: `packages/vibestack/src/remote/job.ts:454-474` (offsets `21679..22557`, hash `f098b0c6f12a`)
+The states in which boat reports a sandbox on: asked by the laptop, and by the sandbox about itself.
 
-</details>
+*Returns `RegExp`.*
 
-### `stopWhy` (exported function)
+Computes `BOAT_ON` as `/running|ready|idle|provisioned/i`.
 
-- **Inputs:** `runId: string`
-- **Contract (declared/inferred):** Returns `StopWhy`
+*Source: [job.ts:541](../../../../../packages/vibestack/src/remote/job.ts#L541)*
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `why`: Calls `fs.readFileSync(path.join(jobDir(runId), "stop"), "utf8")`.
-   2. Returns `STOP_WHYS.find((known) => known === why) ?? "cancelled"`.
-   **On failure** (`any exception`):
-      1. Returns `"cancelled"`.
+### `renew(stayOn, timeoutMs)`
 
-<details>
-<summary>Details & Provenance (`job.ts:L476-L481`, status: explained)</summary>
+One run of the stay-on command, stopped after `timeoutMs`: null when it worked, else why it did not.
 
-- Raw return type: `StopWhy`
-- Source span: `packages/vibestack/src/remote/job.ts:476-481` (offsets `22559..22795`, hash `d1b437c7cca8`)
+*Takes `stayOn: StayOn`, `timeoutMs: number`; returns `Promise<string | null>`.*
 
-</details>
+Returns `new Promise((resolve) => { const child = spawn(stayOn.argv[0]!, stayOn.argv.slice(1), { s…`.
 
-### `sweepJobs` (exported function)
+*Source: [job.ts:547–558](../../../../../packages/vibestack/src/remote/job.ts#L547-L558)*
 
-- **Author intent (jsdoc):** Forgets finished jobs nobody collected, jobs a restart ended and the lines stopped jobs left, after KEEP_MS.
-- **Inputs:** `now: number`
-- **Contract (declared/inferred):** Returns `void`
+### `keepOn(stayOn, ended, report, timeoutMs)`
 
-**Execution sequence:**
-1. **Loops (for-of)** over `const { runId, state } of listJobs()`:
-   1. Sets `since` to `state.s === "finished" ? state.at : state.startedAt`.
-   2. **If** `expired(state, now) || (now - since > KEEP_MS && (state.s === "finished" || !is…`:
-      1. Calls `forgetJob(runId)`. *(callee intent: Removes a job and its key: a client took its result, or nobody can want it.)*
-2. Sets `left` to `undefined`.
-3. **Runs protected scope** with failure handling:
-   1. Mutates state: left = fs.readdirSync(stoppedDir()).
-   **On failure** (`any exception`):
-      1. Returns `void`.
-4. **Loops (for-of)** over `const name of left`:
-   1. Stores as `file`: Calls `path.join(stoppedDir(), name)`.
-   2. **Runs protected scope** with failure handling:
-      1. **If** `now - fs.statSync(file).mtimeMs > KEEP_MS`:
-         1. Calls `fs.rmSync(file, { force: true })`.
-      **On failure** (`any exception`): handles via `undefined`.
+Runs `stayOn.argv` every `everyMs` until `ended` resolves, and once more then, so the box stops `idleMs` after its last job ended. A renewal that fails, or does not answer within `timeoutMs`, is tried again after a tenth of `everyMs`, for as long as the job lives. `report` hears "laptop" and why when renewals start to fail (a connected client's heartbeat is then all that keeps the box on) and "self" when they work again. Resolves when the last renewal is over. Many owners running it at once is harmless: it sets a remaining lifetime, it does not add to one. The command runs with BOAT_NO_UPDATE=1, so boat's CLI never stops to update itself.
 
-<details>
-<summary>Details & Provenance (`job.ts:L484-L495`, status: explained)</summary>
+*Takes `stayOn: StayOn`, `report: (by: StayedOnBy, why: string) => void`, `timeoutMs: number`.*
 
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:484-495` (offsets `22913..23509`, hash `12c73c177b3e`)
+Returns `new Promise((resolve) => { let over = false; let failing = false; let timer: NodeJS.Timeo…`.
 
-</details>
-
-### `atFile` (function)
-
-- **Inputs:** `key: string`
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Returns result of: Calls `path.join(root(), "state", key, "at.json")`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L505`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/vibestack/src/remote/job.ts:505-505` (offsets `23956..24031`, hash `1d63b0a37ff6`)
-
-</details>
-
-### `worktreeAt` (exported function)
-
-- **Inputs:** `key: string`
-- **Contract (declared/inferred):** Returns `WorktreeAt | null`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Stores as `value`: Calls `JSON.parse(fs.readFileSync(atFile(key), "utf8"))`.
-   2. Returns `typeof value.state === "string" && typeof value.tree === "string" && Array.isArray(value.…`.
-   **On failure** (`any exception`):
-      1. Returns `null`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L507-L514`, status: explained)</summary>
-
-- Raw return type: `WorktreeAt | null`
-- Source span: `packages/vibestack/src/remote/job.ts:507-514` (offsets `24033..24522`, hash `64e0691eba51`)
-
-</details>
-
-### `moveWorktree` (exported function)
-
-- **Author intent (jsdoc):** Records that the job `runId` moved the worktree `key` to `to`; call it under the worktree's lock, with the move. When these are other files than the worktree held, the jobs that ran on those lose their key, so no start joins a job whose result would describe files it did not start on, and each live check is told (`moved`): it goes on, on a mix of both, and its files are not brought back. Only a newer start of the same command stops it (`superseded`).
-- **Inputs:** `key: string`, `to: Omit<WorktreeAt, "runs">`, `runId: string`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Stores as `before`: Calls `worktreeAt(key)`.
-2. Sets `same` to `before?.tree === to.tree`.
-3. **Loops (for-of)** over `const other of same ? [] : before?.runs ?? []`:
-   1. Stores as `state`: Calls `readJob(other)`.
-   2. **If** `!state?.info`:
-      1. **[Opaque expression]** `continue;` (`job.ts:L528`).
-   3. Calls `forgetKey(state.info.job, other)`.
-   4. **If** `other === runId`:
-      1. **[Opaque expression]** `continue;` (`job.ts:L530`).
-   5. **Runs protected scope** with failure handling:
-      1. Calls `fs.writeFileSync(movedMark(other), "")`.
-      **On failure** (`any exception`):
-         1. **[Opaque expression]** `continue;` (`job.ts:L531`).
-   6. **If** `state.s === "live" && state.info.kind === "result"`:
-      1. Calls `stopJob(other, "moved")`. *(callee intent: Asks a live job's owner to stop, saying why; a finished job is forgotten. False: no such job.)*
-4. Sets `riding` to `same ? before.runs.filter((other) => other !== runId && fs.existsSync(jobDir(other)…`.
-5. Calls `writeAtomically(atFile(key), JSON.stringify({ ...to, runs: [...riding, runId] } satisfi…`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L523-L536`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/vibestack/src/remote/job.ts:523-536` (offsets `25002..25738`, hash `4d8799340642`)
-
-</details>
-
-### `BOAT_ON` (exported value)
-
-- **Author intent (jsdoc):** The states in which boat reports a sandbox on: asked by the laptop, and by the sandbox about itself.
-- **Contract (declared/inferred):** Returns `RegExp`
-
-**Execution sequence:**
-1. Sets `BOAT_ON` to `/running|ready|idle|provisioned/i`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L541`, status: explained)</summary>
-
-- Raw return type: `RegExp`
-- Source span: `packages/vibestack/src/remote/job.ts:541-541` (offsets `25925..25982`, hash `16223e93205b`)
-
-</details>
-
-### `renew` (function)
-
-- **Author intent (jsdoc):** One run of the stay-on command, stopped after `timeoutMs`: null when it worked, else why it did not.
-- **Inputs:** `stayOn: StayOn`, `timeoutMs: number`
-- **Contract (declared/inferred):** Returns `Promise<string | null>`
-
-**Execution sequence:**
-1. Returns `new Promise((resolve) => { const child = spawn(stayOn.argv[0]!, stayOn.argv.slice(1), { s…`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L547-L558`, status: explained)</summary>
-
-- Raw return type: `Promise<string | null>`
-- Source span: `packages/vibestack/src/remote/job.ts:547-558` (offsets `26227..26943`, hash `ed76109ebf92`)
-
-</details>
-
-### `keepOn` (exported function)
-
-- **Author intent (jsdoc):** Runs `stayOn.argv` every `everyMs` until `ended` resolves, and once more then, so the box stops `idleMs` after its last job ended. A renewal that fails, or does not answer within `timeoutMs`, is tried again after a tenth of `everyMs`, for as long as the job lives. `report` hears "laptop" and why when renewals start to fail (a connected client's heartbeat is then all that keeps the box on) and "self" when they work again. Resolves when the last renewal is over. Many owners running it at once is harmless: it sets a remaining lifetime, it does not add to one. The command runs with BOAT_NO_UPDATE=1, so boat's CLI never stops to update itself.
-- **Inputs:** `stayOn: StayOn`, `ended: Promise<void>`, `report: (by: StayedOnBy, why: string) => void`, `timeoutMs: number`
-- **Contract (declared/inferred):** Returns `Promise<void>`
-
-**Execution sequence:**
-1. Returns `new Promise((resolve) => { let over = false; let failing = false; let timer: NodeJS.Timeo…`.
-
-<details>
-<summary>Details & Provenance (`job.ts:L571-L593`, status: explained)</summary>
-
-- Raw return type: `Promise<void>`
-- Source span: `packages/vibestack/src/remote/job.ts:571-593` (offsets `27627..28425`, hash `1ffe51fe0cc7`)
-
-</details>
+*Source: [job.ts:571–593](../../../../../packages/vibestack/src/remote/job.ts#L571-L593)*

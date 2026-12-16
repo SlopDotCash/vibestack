@@ -1,21 +1,13 @@
-# Module Specification: `throws.schema.ts`
+# throws.schema.ts
 
-- **Source:** `packages/vibestack/src/testing/test/fixture/broken/src/throws.schema.ts` (TypeScript, rev `c66b5915ff09`)
-- **Coverage:** 0 explained · 0 partial · 1 opaque (1 declarations)
+*Source: [packages/vibestack/src/testing/test/fixture/broken/src/throws.schema.ts](../../../../../../../../../packages/vibestack/src/testing/test/fixture/broken/src/throws.schema.ts) · TypeScript · rev `c66b5915ff09`*
 
-## Behaviors
+## Behavior
 
-### `(ThrowStatement)` (opaque)
+### `(ThrowStatement)()`
 
-- **Author intent (comment):** A module that throws as it loads: reported with its reason, while every other test is still generated.
-- **Contract (declared/inferred):** Type not resolved
+A module that throws as it loads: reported with its reason, while every other test is still generated.
 
-**Execution sequence:**
-1. **[Opaque expression]** `throw new Error("no schema here");` (`throws.schema.ts:L2`).
+Reads `throw new Error("no schema here");`.
 
-<details>
-<summary>Details & Provenance (`throws.schema.ts:L2`, status: opaque)</summary>
-
-- Source span: `packages/vibestack/src/testing/test/fixture/broken/src/throws.schema.ts:2-2` (offsets `106..140`, hash `509f79ac5266`)
-
-</details>
+*Source: [throws.schema.ts:2](../../../../../../../../../packages/vibestack/src/testing/test/fixture/broken/src/throws.schema.ts#L2)*

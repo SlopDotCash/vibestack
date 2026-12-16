@@ -1,415 +1,244 @@
-# Module Specification: `componentsModel.ts`
+# componentsModel.ts
 
-- **Source:** `packages/studio/src/page/componentsModel.ts` (TypeScript, rev `d6aa41928fde`)
-- **Coverage:** 22 explained · 1 partial · 1 opaque (24 declarations)
+*Source: [packages/studio/src/page/componentsModel.ts](../../../../../packages/studio/src/page/componentsModel.ts) · TypeScript · rev `d6aa41928fde`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `Arg` | string \| number \| boolean | `componentsModel.ts:L9` |
-| export type | `PreviewInfo` | PreviewHostInfo | `componentsModel.ts:L10` |
-| export interface | `Hierarchy` | `byId: Map<string, Component>`, `byName: Map<string, Component>`, `parentOf: Map<string, Component>`, `partsOf: Map<string, Component[]>` | `componentsModel.ts:L11-L16` |
-| export interface | `LayoutRow` | `component: Component`, `depth: number` | `componentsModel.ts:L17` |
-| type | `CatalogRuntime` | ReturnType<typeof createCatalogRuntime> | `componentsModel.ts:L82` |
+- **`Arg`** *(type)* — string | number | boolean · [componentsModel.ts:9](../../../../../packages/studio/src/page/componentsModel.ts#L9)
+- **`PreviewInfo`** *(type)* — PreviewHostInfo · [componentsModel.ts:10](../../../../../packages/studio/src/page/componentsModel.ts#L10)
+- **`Hierarchy`** *(interface)* — `byId: Map<string, Component>`, `byName: Map<string, Component>`, `parentOf: Map<string, Component>`, `partsOf: Map<string, Component[]>` · [componentsModel.ts:11–16](../../../../../packages/studio/src/page/componentsModel.ts#L11-L16)
+- **`LayoutRow`** *(interface)* — `component: Component`, `depth: number` · [componentsModel.ts:17](../../../../../packages/studio/src/page/componentsModel.ts#L17)
+- **`CatalogRuntime`** *(type)* — ReturnType<typeof createCatalogRuntime> · [componentsModel.ts:82](../../../../../packages/studio/src/page/componentsModel.ts#L82)
 
-## Behaviors
+## Behavior
 
-### `ROLE_GLYPH_META` (exported value)
+### `ROLE_GLYPH_META`
 
-- **Contract (declared/inferred):** Returns `Record<RuleRole, { symbol: string; title: string; color: string; }>`
+*Returns `Record<RuleRole, { symbol: string; title: string; color: string; }>`.*
 
-**Execution sequence:**
-1. Sets `ROLE_GLYPH_META` to `{ transition: { symbol: "→", title: "Transition", color: "text-primary" }, always: …`.
+Computes `ROLE_GLYPH_META` as `{ transition: { symbol: "→", title: "Transition", color: "text-primary" }, always: …`.
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L19-L29`, status: explained)</summary>
+*Source: [componentsModel.ts:19–29](../../../../../packages/studio/src/page/componentsModel.ts#L19-L29)*
 
-- Raw return type: `Record<RuleRole, { symbol: string; title: string; color: string; }>`
-- Source span: `packages/studio/src/page/componentsModel.ts:19-29` (offsets `862..1643`, hash `79c994e920d8`)
+### `cap(s)`
 
-</details>
+*Takes `s: string`; returns `string`.*
 
-### `cap` (exported function)
+Returns `s ? s[0].toUpperCase() + s.slice(1) : s`.
 
-- **Inputs:** `s: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [componentsModel.ts:31](../../../../../packages/studio/src/page/componentsModel.ts#L31)*
 
-**Execution sequence:**
-1. Returns `s ? s[0].toUpperCase() + s.slice(1) : s`.
+### `transitionNameFromGuard(symbol)`
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L31`, status: explained)</summary>
+*Takes `symbol: string`; returns `string`.*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/page/componentsModel.ts:31-31` (offsets `1645..1721`, hash `f3bbed978058`)
+Calls `/^can([A-Z]\w*)$/.exec(symbol)` (as `m`), then returns `m ? m[1][0].toLowerCase() + m[1].slice(1) : symbol`.
 
-</details>
+*Source: [componentsModel.ts:33–36](../../../../../packages/studio/src/page/componentsModel.ts#L33-L36)*
 
-### `transitionNameFromGuard` (exported function)
+### `formatStateValue(value, compact)`
 
-- **Inputs:** `symbol: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `compact: boolean`; returns `string`.*
 
-**Execution sequence:**
-1. Stores as `m`: Calls `/^can([A-Z]\w*)$/.exec(symbol)`.
-2. Returns `m ? m[1][0].toLowerCase() + m[1].slice(1) : symbol`.
+- Returns `compact ? "" : String(value)` if `value` is null or `value` is missing.
+- If `value` is a boolean or `value` is a number, returns the result of `String(value)`.
+- Returns `compact ? value : clip(value, 25)` if `value` is a string.
+- Returns `compact ? `[${value.length}]` : `${value.length} item${value.length === 1 ? "" : "s"}`` if `Array.isArray(value)`.
+- Returns `compact ? `{${Object.keys(value).length}}` : "{…}"` if `value` is an object.
+- Returns `""`.
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L33-L36`, status: explained)</summary>
+*Source: [componentsModel.ts:38–45](../../../../../packages/studio/src/page/componentsModel.ts#L38-L45)*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/page/componentsModel.ts:33-36` (offsets `1723..1895`, hash `90b90ce5810a`)
+### `splitComponents(index)`
 
-</details>
+*Takes `index: ComponentIndex`; returns `{ layouts: LayoutRow[]; primitives: { component: Component; parts: number; }[]; }`.*
 
-### `formatStateValue` (exported function)
+- Computes `byName` as `new Map<string, Component>()`.
+- **For const c of index.components:**
+  - If `byName` does not contain `c.name`, saves `c.name` in `byName`.
+- Computes `isLayout` as `(c: Component) => !c.part && (Boolean(c.model) || (c.children?.filter((ch) => byNam…`.
+- Calls `index.components.filter(isLayout)` (as `layoutCandidates`).
+- Computes `childNames` as `new Set<string>()`.
+- **For const c of layoutCandidates:**
+  - **For const ch of c.children ?? []:**
+    - Calls `byName.get(ch)` (as `child`).
+    - If `child` and `isLayout(child)`, calls `childNames.add(ch)`.
+- Calls `layoutCandidates.filter((c) => !childNames.has(c.name))` (as `layoutRoots`).
+- Computes `placed` as `new Set<string>()`.
+- Computes `layouts` as `[]`.
+- Computes `visit` as `(comp: Component, depth: number) => { if (placed.has(comp.id) || depth > 3) return;…`.
+- **For const root of layoutRoots:**
+  - Calls `visit(root, 0)`.
+- **For const c of layoutCandidates:**
+  - If `placed` does not contain `c.id`, calls `visit(c, 0)`.
+- Computes `partCounts` as `new Map<string, number>()`.
+- **For const c of index.components:**
+  - If `c.part`, saves `c.part` in `partCounts`.
+- Calls `index.components .filter((c) => !c.part && !placed.has(c.id)) .map((c) => ({ component:…` (as `primitives`).
+- Returns `{ layouts, primitives }`.
 
-- **Inputs:** `value: unknown`, `compact: boolean`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [componentsModel.ts:47–79](../../../../../packages/studio/src/page/componentsModel.ts#L47-L79)*
 
-**Execution sequence:**
-1. **If** `value === null || value === undefined`:
-   1. Returns `compact ? "" : String(value)`.
-2. **If** `typeof value === "boolean" || typeof value === "number"`:
-   1. Returns result of: Calls `String(value)`.
-3. **If** `typeof value === "string"`:
-   1. Returns `compact ? value : clip(value, 25)`.
-4. **If** `Array.isArray(value)`:
-   1. Returns `compact ? `[${value.length}]` : `${value.length} item${value.length === 1 ? "" : "s"}``.
-5. **If** `typeof value === "object"`:
-   1. Returns `compact ? `{${Object.keys(value).length}}` : "{…}"`.
-6. Returns `""`.
+### `createCatalogRuntime()`
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L38-L45`, status: explained)</summary>
+Returns the result of `ManagedRuntime.make(machine())`.
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/page/componentsModel.ts:38-45` (offsets `1897..2444`, hash `1b219f45e4f2`)
+*Source: [componentsModel.ts:81](../../../../../packages/studio/src/page/componentsModel.ts#L81)*
 
-</details>
+### `getCatalog()`
 
-### `splitComponents` (exported function)
+Which component and story the view shows, lazily created on first Components view mount.
 
-- **Inputs:** `index: ComponentIndex`
-- **Contract (declared/inferred):** Returns `{ layouts: LayoutRow[]; primitives: { component: Component; parts: number; }[]; }`
+Returns `catalogRuntime ??= createCatalogRuntime()`.
 
-**Execution sequence:**
-1. Sets `byName` to `new Map<string, Component>()`.
-2. **Loops (for-of)** over `const c of index.components`:
-   1. **If** `!byName.has(c.name)`:
-      1. Mutates state: Stores `c.name` → `c` in `byName`.
-3. Sets `isLayout` to `(c: Component) => !c.part && (Boolean(c.model) || (c.children?.filter((ch) => byNam…`.
-4. Stores as `layoutCandidates`: Calls `index.components.filter(isLayout)`.
-5. Sets `childNames` to `new Set<string>()`.
-6. **Loops (for-of)** over `const c of layoutCandidates`:
-   1. **Loops (for-of)** over `const ch of c.children ?? []`:
-      1. Stores as `child`: Calls `byName.get(ch)`.
-      2. **If** `child && isLayout(child)`:
-         1. Calls `childNames.add(ch)`.
-7. Stores as `layoutRoots`: Calls `layoutCandidates.filter((c) => !childNames.has(c.name))`.
-8. Sets `placed` to `new Set<string>()`.
-9. Sets `layouts` to `[]`.
-10. Sets `visit` to `(comp: Component, depth: number) => { if (placed.has(comp.id) || depth > 3) return;…`.
-11. **Loops (for-of)** over `const root of layoutRoots`:
-   1. Calls `visit(root, 0)`.
-12. **Loops (for-of)** over `const c of layoutCandidates`:
-   1. **If** `!placed.has(c.id)`:
-      1. Calls `visit(c, 0)`.
-13. Sets `partCounts` to `new Map<string, number>()`.
-14. **Loops (for-of)** over `const c of index.components`:
-   1. **If** `c.part`:
-      1. Mutates state: Stores `c.part` → `(partCounts.get(c.part) ?? 0) + 1` in `partCounts`.
-15. Stores as `primitives`: Calls `index.components .filter((c) => !c.part && !placed.has(c.id)) .map((c) => ({ component:…`.
-16. Returns `{ layouts, primitives }`.
+*Source: [componentsModel.ts:87–89](../../../../../packages/studio/src/page/componentsModel.ts#L87-L89)*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L47-L79`, status: explained)</summary>
+### `(IfStatement)()`
 
-- Raw return type: `{ layouts: LayoutRow[]; primitives: { component: Component; parts: number; }[]; }`
-- Source span: `packages/studio/src/page/componentsModel.ts:47-79` (offsets `2446..3993`, hash `63192f0a7308`)
+Reads `if (import.meta.hot) { import.meta.hot.dispose(() => { if (catalogRuntime) { void catalogRuntime.di…`.
 
-</details>
+*Source: [componentsModel.ts:91–98](../../../../../packages/studio/src/page/componentsModel.ts#L91-L98)*
 
-### `createCatalogRuntime` (function)
+### `isLayoutContainer(component, byName)`
 
-- **Contract (declared/inferred):** Returns `ManagedRuntime.ManagedRuntime<unknown, unknown>`
+*Takes `component: Component`, `byName: Map<string, Component>`; returns `boolean`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `ManagedRuntime.make(machine())`.
+Returns `true` if `component.model`, calls `(component.children ?? []).filter((ch) => byName.has(ch))` (as `cataloguedChildren`), and returns `cataloguedChildren.length >= 2`.
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L81`, status: explained)</summary>
+*Source: [componentsModel.ts:100–104](../../../../../packages/studio/src/page/componentsModel.ts#L100-L104)*
 
-- Raw return type: `ManagedRuntime.ManagedRuntime<unknown, unknown>`
-- Source span: `packages/studio/src/page/componentsModel.ts:81-81` (offsets `3995..4061`, hash `ad2188e915c2`)
-
-</details>
+### `buildHierarchy(index)`
 
-### `getCatalog` (exported function)
+*Takes `index: ComponentIndex`; returns `Hierarchy`.*
 
-- **Author intent (jsdoc):** Which component and story the view shows, lazily created on first Components view mount.
-- **Contract (declared/inferred):** Returns `ManagedRuntime.ManagedRuntime<unknown, unknown>`
+- Computes `byId` as `new Map<string, Component>()`.
+- Computes `byName` as `new Map<string, Component>()`.
+- Computes `parentOf` as `new Map<string, Component>()`.
+- Computes `partsOf` as `new Map<string, Component[]>()`.
+- **For const c of index.components:**
+  - Saves `c.id` in `byId`.
+  - If `byName` does not contain `c.name`, saves `c.name` in `byName`.
+  - **If** `c.part`:
+    - Computes `list` as `partsOf.get(c.part) ?? []`.
+    - Calls `list.push(c)`.
+    - Saves `c.part` in `partsOf`.
+- **For const c of index.components:**
+  - If `!isLayoutContainer(c, byName)`, reads `continue;`.
+  - **For const ch of c.children ?? []:**
+    - If `byName` already contains `ch` and `parentOf` does not contain `ch`, saves `ch` in `parentOf`.
+- Returns `{ byId, byName, parentOf, partsOf }`.
 
-**Execution sequence:**
-1. Returns `catalogRuntime ??= createCatalogRuntime()`.
+*Source: [componentsModel.ts:106–127](../../../../../packages/studio/src/page/componentsModel.ts#L106-L127)*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L87-L89`, status: explained)</summary>
+### `breadcrumbOf(component, hierarchy)`
 
-- Raw return type: `ManagedRuntime.ManagedRuntime<unknown, unknown>`
-- Source span: `packages/studio/src/page/componentsModel.ts:87-89` (offsets `4271..4373`, hash `7aeed1a528bd`)
+*Takes `component: Component`, `hierarchy: Hierarchy`; returns `Component[]`.*
 
-</details>
+- Computes `chain` as `[component]`.
+- Computes `seen` as `new Set([component.name])`.
+- Calls `hierarchy.parentOf.get(component.name)` (as `cur`).
+- **For cur && !seen.has(cur.name):**
+  - Calls `chain.unshift(cur)`.
+  - Calls `seen.add(cur.name)`.
+  - Updates `cur = hierarchy.parentOf.get(cur.name)`.
+- Returns `chain`.
 
-### `(IfStatement)` (opaque)
+*Source: [componentsModel.ts:129–139](../../../../../packages/studio/src/page/componentsModel.ts#L129-L139)*
 
-- **Contract (declared/inferred):** Type not resolved
+### `descendantsOf(root, hierarchy)`
 
-**Execution sequence:**
-1. **[Opaque expression]** `if (import.meta.hot) { import.meta.hot.dispose(() => { if (catalogRuntime) { void catalogRuntime.di…` (`componentsModel.ts:L91-L98`).
+*Takes `root: Component`, `hierarchy: Hierarchy`; returns `Component[]`.*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L91-L98`, status: opaque)</summary>
+- Computes `out` as `[]`.
+- Computes `seen` as `new Set([root.name])`.
+- Computes `walk` as `(c: Component) => { for (const name of c.children ?? []) { if (seen.has(name)) cont…`.
+- Calls `walk(root)`.
+- Returns `out`.
 
-- Source span: `packages/studio/src/page/componentsModel.ts:91-98` (offsets `4375..4542`, hash `25520c13c48a`)
+*Source: [componentsModel.ts:141–157](../../../../../packages/studio/src/page/componentsModel.ts#L141-L157)*
 
-</details>
+### `isLayoutComponent(component, hierarchy)`
 
-### `isLayoutContainer` (function)
+*Takes `component: Component`, `hierarchy: Hierarchy`; returns `boolean`.*
 
-- **Inputs:** `component: Component`, `byName: Map<string, Component>`
-- **Contract (declared/inferred):** Returns `boolean`
+Returns `isLayoutContainer(component, hierarchy.byName) || hierarchy.parentOf.has(component.name)`.
 
-**Execution sequence:**
-1. **If** `component.model`:
-   1. Returns `true`.
-2. Stores as `cataloguedChildren`: Calls `(component.children ?? []).filter((ch) => byName.has(ch))`.
-3. Returns `cataloguedChildren.length >= 2`.
+*Source: [componentsModel.ts:159–161](../../../../../packages/studio/src/page/componentsModel.ts#L159-L161)*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L100-L104`, status: explained)</summary>
+### `modelPropName(component)`
 
-- Raw return type: `boolean`
-- Source span: `packages/studio/src/page/componentsModel.ts:100-104` (offsets `4544..4802`, hash `4ba163c505a2`)
+*Takes `component: Component`; returns `string | undefined`.*
 
-</details>
+- Returns `undefined` if `component.model` is missing or false.
+- Calls `component.model.module.toLowerCase()` (as `mod`).
+- Calls `component.model.state.toLowerCase()` (as `st`).
+- Calls `component.props.find((p) => p.name.toLowerCase() === mod || p.name.toLowerCase() === st)` (as `exact`).
+- Returns `exact.name` if `exact`.
+- Calls `component.stories.find((s) => s.kind === "model")` (as `modelStory`).
+- **If** `modelStory`:
+  - Calls `Object.keys(modelStory.args).find((k) => component.props.some((p) => p.name === k && p.…` (as `key`).
+  - Returns `key` if `key`.
+- Returns `component.props.find((p) => p.kind === "object")?.name`.
 
-### `buildHierarchy` (exported function)
+*Source: [componentsModel.ts:163–175](../../../../../packages/studio/src/page/componentsModel.ts#L163-L175)*
 
-- **Inputs:** `index: ComponentIndex`
-- **Contract (declared/inferred):** Returns `Hierarchy`
+### `buildStageArgs(target, story, simState, edits)`
 
-**Execution sequence:**
-1. Sets `byId` to `new Map<string, Component>()`.
-2. Sets `byName` to `new Map<string, Component>()`.
-3. Sets `parentOf` to `new Map<string, Component>()`.
-4. Sets `partsOf` to `new Map<string, Component[]>()`.
-5. **Loops (for-of)** over `const c of index.components`:
-   1. Mutates state: Stores `c.id` → `c` in `byId`.
-   2. **If** `!byName.has(c.name)`:
-      1. Mutates state: Stores `c.name` → `c` in `byName`.
-   3. **If** `c.part`:
-      1. Sets `list` to `partsOf.get(c.part) ?? []`.
-      2. Calls `list.push(c)`.
-      3. Mutates state: Stores `c.part` → `list` in `partsOf`.
-6. **Loops (for-of)** over `const c of index.components`:
-   1. **If** `!isLayoutContainer(c, byName)`:
-      1. **[Opaque expression]** `continue;` (`componentsModel.ts:L121`).
-   2. **Loops (for-of)** over `const ch of c.children ?? []`:
-      1. **If** `byName.has(ch) && !parentOf.has(ch)`:
-         1. Mutates state: Stores `ch` → `c` in `parentOf`.
-7. Returns `{ byId, byName, parentOf, partsOf }`.
+*Takes `target: Component`, `story: Story | undefined`, `edits: Record<string, Arg>`; returns `Record<string, unknown>`.*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L106-L127`, status: explained)</summary>
+- Calls `target.stories.find((s) => s.kind === "model")` (as `modelStory`).
+- Calls `modelPropName(target)` (as `mProp`).
+- Computes `fallbackModel` as `mProp ? modelStory?.args[mProp] : undefined`.
+- Computes `base` as `{ ...(modelStory?.args ?? {}), ...(story?.args ?? {}), }`.
+- **If** `mProp` and `simState` is present:
+  - Updates `base[mProp] = simState`.
+- **Otherwise:**
+  - If `mProp` and `base[mProp]` is `undefined` and `fallbackModel` is present, updates `base[mProp] = fallbackModel`.
+- Returns `{ ...base, ...edits }`.
 
-- Raw return type: `Hierarchy`
-- Source span: `packages/studio/src/page/componentsModel.ts:106-127` (offsets `4804..5555`, hash `a0beb14aaf53`)
+*Source: [componentsModel.ts:177–193](../../../../../packages/studio/src/page/componentsModel.ts#L177-L193)*
 
-</details>
+### `usePreviewHost()`
 
-### `breadcrumbOf` (exported function)
+*Returns `PreviewHostInfo`.*
 
-- **Inputs:** `component: Component`, `hierarchy: Hierarchy`
-- **Contract (declared/inferred):** Returns `Component[]`
+Calls `useState<PreviewInfo>(() => cachedPreview() ?? { url: null, mode: "none" })` (as `[info, setInfo]`), calls `useEffect(() => { let active = true; fetchPreview().then( (res) => { if (active) setInf…`, and returns `info`.
 
-**Execution sequence:**
-1. Sets `chain` to `[component]`.
-2. Sets `seen` to `new Set([component.name])`.
-3. Stores as `cur`: Calls `hierarchy.parentOf.get(component.name)`.
-4. **Loops (while)** over `cur && !seen.has(cur.name)`:
-   1. Calls `chain.unshift(cur)`.
-   2. Calls `seen.add(cur.name)`.
-   3. Mutates state: cur = hierarchy.parentOf.get(cur.name).
-5. Returns `chain`.
+*Source: [componentsModel.ts:195–206](../../../../../packages/studio/src/page/componentsModel.ts#L195-L206)*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L129-L139`, status: explained)</summary>
+### `useModelSim(moduleName, active)`
 
-- Raw return type: `Component[]`
-- Source span: `packages/studio/src/page/componentsModel.ts:129-139` (offsets `5557..5933`, hash `4ca02cc6d02c`)
+*Takes `moduleName: string | undefined`, `active: boolean`; returns `{ sim: any; loading: boolean; busy: boolean; stepCount: any; step: (event: unknown, by?: unknown) => Promise<void>; reset: () => Promise<void>; }`.*
 
-</details>
+- Calls `useState<{ module: string; sim: SimResult; stepCount: number } | undefined>()` (as `[result, setResult]`).
+- Calls `useState<{ module: string; token: object } | undefined>()` (as `[busyState, setBusyState]`).
+- Calls `useRef(0)` (as `reqRef`).
+- Calls `useRef(false)` (as `busyRef`).
+- Calls `useEffect(() => { const req = ++reqRef.current; busyRef.current = false; let cancelled …`.
+- Computes `current` as `moduleName && active && result?.module === moduleName ? result : undefined`.
+- Computes `sim` as `current?.sim`.
+- Computes `stepCount` as `current?.stepCount ?? 0`.
+- Calls `Boolean(moduleName && active && !current)` (as `loading`).
+- Calls `Boolean(moduleName && active && busyState?.module === moduleName)` (as `busy`).
+- Computes `runSimRequest` as `async (body: { module: string; state?: unknown; event?: unknown; by?: unknown }, ne…`.
+- Computes `step` as `async (event: unknown, by?: unknown) => { if (!moduleName || !active || !sim?.avail…`.
+- Computes `reset` as `async () => { if (!moduleName || !active) return; await runSimRequest({ module: mod…`.
+- Returns `{ sim, loading, busy, stepCount, step, reset }`.
 
-### `descendantsOf` (exported function)
+*Source: [componentsModel.ts:208–263](../../../../../packages/studio/src/page/componentsModel.ts#L208-L263)*
 
-- **Inputs:** `root: Component`, `hierarchy: Hierarchy`
-- **Contract (declared/inferred):** Returns `Component[]`
+### `dispatchPreviewAction(prop, actionArgs, sim, step, busy)`
 
-**Execution sequence:**
-1. Sets `out` to `[]`.
-2. Sets `seen` to `new Set([root.name])`.
-3. Sets `walk` to `(c: Component) => { for (const name of c.children ?? []) { if (seen.has(name)) cont…`.
-4. Calls `walk(root)`.
-5. Returns `out`.
+*Takes `prop: string`, `actionArgs: unknown[]`, `sim: SimResult | undefined`, `step: (event: unknown, by?: unknown) => Promise<void>`, `busy: boolean`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L141-L157`, status: explained)</summary>
+- Computes `summary` as ``${prop}(${actionArgs.map((a) => JSON.stringify(a)).join(", ")})``.
+- Returns `summary` if `busy` or `!sim?.available` or `!sim.enabledEvents?.length`.
+- Calls `/^on([A-Z]\w*)$/.exec(prop)` (as `match`).
+- Returns `summary` if `match` is missing or false.
+- Computes `base` as `match[1][0].toLowerCase() + match[1].slice(1)`.
+- Computes `candidates` as `typeof actionArgs[0] === "boolean" ? [actionArgs[0] ? `go${match[1]}` : `goOff${mat…`.
+- Calls `sim.enabledEvents.find((e) => e.allowed && candidates.includes(e.name))` (as `ev`).
+- If `ev`, reads `void step(ev.sampleEvent, ev.sender)`.
+- Returns `summary`.
 
-- Raw return type: `Component[]`
-- Source span: `packages/studio/src/page/componentsModel.ts:141-157` (offsets `5935..6384`, hash `fc78262c54e7`)
-
-</details>
-
-### `isLayoutComponent` (exported function)
-
-- **Inputs:** `component: Component`, `hierarchy: Hierarchy`
-- **Contract (declared/inferred):** Returns `boolean`
-
-**Execution sequence:**
-1. Returns `isLayoutContainer(component, hierarchy.byName) || hierarchy.parentOf.has(component.name)`.
-
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L159-L161`, status: explained)</summary>
-
-- Raw return type: `boolean`
-- Source span: `packages/studio/src/page/componentsModel.ts:159-161` (offsets `6386..6575`, hash `ebe6ebbbb0f4`)
-
-</details>
-
-### `modelPropName` (function)
-
-- **Inputs:** `component: Component`
-- **Contract (declared/inferred):** Returns `string | undefined`
-
-**Execution sequence:**
-1. **If** `!component.model`:
-   1. Returns `undefined`.
-2. Stores as `mod`: Calls `component.model.module.toLowerCase()`.
-3. Stores as `st`: Calls `component.model.state.toLowerCase()`.
-4. Stores as `exact`: Calls `component.props.find((p) => p.name.toLowerCase() === mod || p.name.toLowerCase() === st)`.
-5. **If** `exact`:
-   1. Returns `exact.name`.
-6. Stores as `modelStory`: Calls `component.stories.find((s) => s.kind === "model")`.
-7. **If** `modelStory`:
-   1. Stores as `key`: Calls `Object.keys(modelStory.args).find((k) => component.props.some((p) => p.name === k && p.…`.
-   2. **If** `key`:
-      1. Returns `key`.
-8. Returns `component.props.find((p) => p.kind === "object")?.name`.
-
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L163-L175`, status: explained)</summary>
-
-- Raw return type: `string | undefined`
-- Source span: `packages/studio/src/page/componentsModel.ts:163-175` (offsets `6577..7237`, hash `b41d88635942`)
-
-</details>
-
-### `buildStageArgs` (exported function)
-
-- **Inputs:** `target: Component`, `story: Story | undefined`, `simState: unknown`, `edits: Record<string, Arg>`
-- **Contract (declared/inferred):** Returns `Record<string, unknown>`
-
-**Execution sequence:**
-1. Stores as `modelStory`: Calls `target.stories.find((s) => s.kind === "model")`.
-2. Stores as `mProp`: Calls `modelPropName(target)`.
-3. Sets `fallbackModel` to `mProp ? modelStory?.args[mProp] : undefined`.
-4. Sets `base` to `{ ...(modelStory?.args ?? {}), ...(story?.args ?? {}), }`.
-5. **If** `mProp && simState !== undefined`:
-   1. Mutates state: base[mProp] = simState.
-   **Otherwise:**
-      1. **If** `mProp && base[mProp] === undefined && fallbackModel !== undefined`:
-         1. Mutates state: base[mProp] = fallbackModel.
-6. Returns `{ ...base, ...edits }`.
-
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L177-L193`, status: explained)</summary>
-
-- Raw return type: `Record<string, unknown>`
-- Source span: `packages/studio/src/page/componentsModel.ts:177-193` (offsets `7239..7893`, hash `403551e6a9e0`)
-
-</details>
-
-### `usePreviewHost` (exported function)
-
-- **Contract (declared/inferred):** Returns `PreviewHostInfo`
-
-**Execution sequence:**
-1. Stores as `[info, setInfo]`: Calls `useState<PreviewInfo>(() => cachedPreview() ?? { url: null, mode: "none" })`.
-2. Calls `useEffect(() => { let active = true; fetchPreview().then( (res) => { if (active) setInf…`.
-3. Returns `info`.
-
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L195-L206`, status: explained)</summary>
-
-- Raw return type: `PreviewHostInfo`
-- Source span: `packages/studio/src/page/componentsModel.ts:195-206` (offsets `7895..8298`, hash `be3156bdd0fa`)
-
-</details>
-
-### `useModelSim` (exported function)
-
-- **Inputs:** `moduleName: string | undefined`, `active: boolean`
-- **Contract (declared/inferred):** Returns `{ sim: any; loading: boolean; busy: boolean; stepCount: any; step: (event: unknown, by?: unknown) => Promise<void>; reset: () => Promise<void>; }`
-
-**Execution sequence:**
-1. Stores as `[result, setResult]`: Calls `useState<{ module: string; sim: SimResult; stepCount: number } | undefined>()`.
-2. Stores as `[busyState, setBusyState]`: Calls `useState<{ module: string; token: object } | undefined>()`.
-3. Stores as `reqRef`: Calls `useRef(0)`.
-4. Stores as `busyRef`: Calls `useRef(false)`.
-5. Calls `useEffect(() => { const req = ++reqRef.current; busyRef.current = false; let cancelled …`.
-6. Sets `current` to `moduleName && active && result?.module === moduleName ? result : undefined`.
-7. Sets `sim` to `current?.sim`.
-8. Sets `stepCount` to `current?.stepCount ?? 0`.
-9. Stores as `loading`: Calls `Boolean(moduleName && active && !current)`.
-10. Stores as `busy`: Calls `Boolean(moduleName && active && busyState?.module === moduleName)`.
-11. Sets `runSimRequest` to `async (body: { module: string; state?: unknown; event?: unknown; by?: unknown }, ne…`.
-12. Sets `step` to `async (event: unknown, by?: unknown) => { if (!moduleName || !active || !sim?.avail…`.
-13. Sets `reset` to `async () => { if (!moduleName || !active) return; await runSimRequest({ module: mod…`.
-14. Returns `{ sim, loading, busy, stepCount, step, reset }`.
-
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L208-L263`, status: explained)</summary>
-
-- Raw return type: `{ sim: any; loading: boolean; busy: boolean; stepCount: any; step: (event: unknown, by?: unknown) => Promise<void>; reset: () => Promise<void>; }`
-- Source span: `packages/studio/src/page/componentsModel.ts:208-263` (offsets `8300..10726`, hash `e88e0ba688d5`)
-
-</details>
-
-### `dispatchPreviewAction` (exported function)
-
-- **Inputs:** `prop: string`, `actionArgs: unknown[]`, `sim: SimResult | undefined`, `step: (event: unknown, by?: unknown) => Promise<void>`, `busy: boolean`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Sets `summary` to ``${prop}(${actionArgs.map((a) => JSON.stringify(a)).join(", ")})``.
-2. **If** `busy || !sim?.available || !sim.enabledEvents?.length`:
-   1. Returns `summary`.
-3. Stores as `match`: Calls `/^on([A-Z]\w*)$/.exec(prop)`.
-4. **If** `!match`:
-   1. Returns `summary`.
-5. Sets `base` to `match[1][0].toLowerCase() + match[1].slice(1)`.
-6. Sets `candidates` to `typeof actionArgs[0] === "boolean" ? [actionArgs[0] ? `go${match[1]}` : `goOff${mat…`.
-7. Stores as `ev`: Calls `sim.enabledEvents.find((e) => e.allowed && candidates.includes(e.name))`.
-8. **If** `ev`:
-   1. **[Opaque expression]** `void step(ev.sampleEvent, ev.sender)` (`componentsModel.ts:L281`).
-9. Returns `summary`.
-
-<details>
-<summary>Details & Provenance (`componentsModel.ts:L265-L283`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/studio/src/page/componentsModel.ts:265-283` (offsets `10728..11532`, hash `2a77902700c5`)
-
-</details>
+*Source: [componentsModel.ts:265–283](../../../../../packages/studio/src/page/componentsModel.ts#L265-L283)*

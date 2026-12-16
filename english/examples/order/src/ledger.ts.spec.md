@@ -1,51 +1,34 @@
-# Module Specification: `ledger.ts`
+# ledger.ts
 
-- **Source:** `examples/order/src/ledger.ts` (TypeScript, rev `973e1bc133ec`)
-- **Coverage:** 3 explained · 0 partial · 0 opaque (3 declarations)
+*Source: [examples/order/src/ledger.ts](../../../../examples/order/src/ledger.ts) · TypeScript · rev `973e1bc133ec`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `Sent` | `event: Event`, `by: Role` — *Intent: An event and who sent it, as the order's log keeps them.* | `ledger.ts:L6` |
+- **`Sent`** *(interface)* — An event and who sent it, as the order's log keeps them. (`event: Event`, `by: Role`) · [ledger.ts:6](../../../../examples/order/src/ledger.ts#L6)
 
-## Behaviors
+## Behavior
 
-### `replay` (exported function)
+### `replay(log)`
 
-- **Author intent (jsdoc):** Rebuild an order from its log. Events the rules reject are skipped.
-- **Inputs:** `log: Sent[]`
-- **Contract (declared/inferred):** Returns `Order`
+Rebuild an order from its log. Events the rules reject are skipped.
 
-**Execution sequence:**
-1. Sets `order` to `initial`.
-2. Sets `i` to `0`.
-3. **Loops (while)** over `i < log.length`:
-   1. Mutates state: order = step(order, log[i].event, log[i].by).
-   2. Mutates state: i = i + 1.
-4. Returns `order`.
+*Takes `log: Sent[]`; returns `Order`.*
 
-<details>
-<summary>Details & Provenance (`ledger.ts:L9-L20`, status: explained)</summary>
+- Computes `order` as `initial`.
+- Computes `i` as `0`.
+- **For i < log.length:**
+  - Updates `order = step(order, log[i].event, log[i].by)`.
+  - Updates `i = i + 1`.
+- Returns `order`.
 
-- Raw return type: `Order`
-- Source span: `examples/order/src/ledger.ts:9-20` (offsets `450..751`, hash `1f8217e80458`)
+*Source: [ledger.ts:9–20](../../../../examples/order/src/ledger.ts#L9-L20)*
 
-</details>
+### `balance(order)`
 
-### `balance` (exported function)
+@ pure
 
-- **Author intent (comment):** @ pure
-- **Inputs:** `order: Order`
-- **Contract (declared/inferred):** Returns `number`
+*Takes `order: Order`; returns `number`.*
 
-**Execution sequence:**
-1. Returns `order.due - order.paid`.
+Returns `order.due - order.paid`.
 
-<details>
-<summary>Details & Provenance (`ledger.ts:L24-L30`, status: explained)</summary>
-
-- Raw return type: `number`
-- Source span: `examples/order/src/ledger.ts:24-30` (offsets `798..1077`, hash `cd3c7815cb8b`)
-
-</details>
+*Source: [ledger.ts:24–30](../../../../examples/order/src/ledger.ts#L24-L30)*

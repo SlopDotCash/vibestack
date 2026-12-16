@@ -1,29 +1,19 @@
-# Module Specification: `EmptyState.tsx`
+# EmptyState.tsx
 
-- **Source:** `template/packages/ui/src/components/EmptyState.tsx` (TypeScript, rev `4e25d02bfff2`)
-- **Coverage:** 2 explained · 0 partial · 0 opaque (2 declarations)
+*Source: [template/packages/ui/src/components/EmptyState.tsx](../../../../../../template/packages/ui/src/components/EmptyState.tsx) · TypeScript · rev `4e25d02bfff2`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export type | `EmptyStateProps` | Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what i… | `EmptyState.tsx:L4-L11` |
+- **`EmptyStateProps`** *(type)* — Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what i… · [EmptyState.tsx:4–11](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L4-L11)
 
-## Behaviors
+## Behavior
 
-### `EmptyState` (exported function)
+### `EmptyState({ title, icon, className, child…)`
 
-- **Author intent (jsdoc):** Stands where a list or view has nothing to show yet.
-- **Inputs:** `{ title, icon, className, child…: EmptyStateProps`
-- **Contract (declared/inferred):** Returns `any`
+Stands where a list or view has nothing to show yet.
 
-**Execution sequence:**
-1. Returns `<div className={cn("flex flex-col items-center gap-4 p-8 text-center", className)} {...pr…`.
+*Takes `{ title, icon, className, child…: EmptyStateProps`.*
 
-<details>
-<summary>Details & Provenance (`EmptyState.tsx:L14-L22`, status: explained)</summary>
+Returns `<div className={cn("flex flex-col items-center gap-4 p-8 text-center", className)} {...pr…`.
 
-- Raw return type: `any`
-- Source span: `template/packages/ui/src/components/EmptyState.tsx:14-22` (offsets `485..884`, hash `5af150199863`)
-
-</details>
+*Source: [EmptyState.tsx:14–22](../../../../../../template/packages/ui/src/components/EmptyState.tsx#L14-L22)*

@@ -1,242 +1,134 @@
-# Module Specification: `generate.ts`
+# generate.ts
 
-- **Source:** `packages/vibestack/src/design/generate.ts` (TypeScript, rev `9e1c96df77b9`)
-- **Coverage:** 14 explained · 0 partial · 1 opaque (15 declarations)
+*Source: [packages/vibestack/src/design/generate.ts](../../../../../packages/vibestack/src/design/generate.ts) · TypeScript · rev `9e1c96df77b9`*
 
-## Behaviors
+## Behavior
 
-### `block` (function)
+### `block(selector, lines, indent)`
 
-- **Inputs:** `selector: string`, `lines: string[]`, `indent: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `selector: string`, `lines: string[]`, `indent: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).join("")}${indent}}…`.
+Returns ``${indent}${selector} {\n${lines.map((line) => `${indent} ${line}\n`).join("")}${indent}}…`.
 
-<details>
-<summary>Details & Provenance (`generate.ts:L3-L4`, status: explained)</summary>
+*Source: [generate.ts:3–4](../../../../../packages/vibestack/src/design/generate.ts#L3-L4)*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/design/generate.ts:3-4` (offsets `67..228`, hash `0712c10392bc`)
+### `vars(prefix, values)`
 
-</details>
+*Takes `prefix: string`, `values: Record<string, string>`; returns `string[]`.*
 
-### `vars` (function)
+Returns the result of `Object.entries(values).map(([name, value]) => `--${prefix}${name}: ${value};`)`.
 
-- **Inputs:** `prefix: string`, `values: Record<string, string>`
-- **Contract (declared/inferred):** Returns `string[]`
+*Source: [generate.ts:5](../../../../../packages/vibestack/src/design/generate.ts#L5)*
 
-**Execution sequence:**
-1. Returns result of: Calls `Object.entries(values).map(([name, value]) => `--${prefix}${name}: ${value};`)`.
+### `names(tokens)`
 
-<details>
-<summary>Details & Provenance (`generate.ts:L5`, status: explained)</summary>
+Every color the light theme names, in its order; a color the dark theme leaves out keeps its light value.
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/generate.ts:5-5` (offsets `229..372`, hash `8f93c6d3fe61`)
+*Takes `tokens: Tokens`; returns `string[]`.*
 
-</details>
+Returns the result of `Object.keys(tokens.color.light)`.
 
-### `names` (function)
+*Source: [generate.ts:7](../../../../../packages/vibestack/src/design/generate.ts#L7)*
 
-- **Author intent (comment):** Every color the light theme names, in its order; a color the dark theme leaves out keeps its light value.
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `string[]`
+### `scheme(tokens, theme)`
 
-**Execution sequence:**
-1. Returns result of: Calls `Object.keys(tokens.color.light)`.
+*Takes `tokens: Tokens`, `theme: "light" | "dark"`; returns `string[]`.*
 
-<details>
-<summary>Details & Provenance (`generate.ts:L7`, status: explained)</summary>
+Returns `[`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in tokens.color[theme]…`.
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/generate.ts:7-7` (offsets `482..547`, hash `712eda6364d5`)
+*Source: [generate.ts:8–9](../../../../../packages/vibestack/src/design/generate.ts#L8-L9)*
 
-</details>
+### `sizes(tokens)`
 
-### `scheme` (function)
+A font size, and the line height and letter spacing Tailwind sets with it where the size gives them.
 
-- **Inputs:** `tokens: Tokens`, `theme: "light" | "dark"`
-- **Contract (declared/inferred):** Returns `string[]`
+*Takes `tokens: Tokens`; returns `string[]`.*
 
-**Execution sequence:**
-1. Returns `[`color-scheme: ${theme};`, ...names(tokens).filter((name) => name in tokens.color[theme]…`.
+Returns the result of `Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--…`.
 
-<details>
-<summary>Details & Provenance (`generate.ts:L8-L9`, status: explained)</summary>
+*Source: [generate.ts:11–15](../../../../../packages/vibestack/src/design/generate.ts#L11-L15)*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/generate.ts:8-9` (offsets `548..759`, hash `a78f214f5526`)
+### `focus(tokens)`
 
-</details>
+*Takes `tokens: Tokens`; returns `{ width: string; offset: string; }`.*
 
-### `sizes` (function)
+Returns `{ width: "2px", offset: "2px", ...tokens.focus }`.
 
-- **Author intent (jsdoc):** A font size, and the line height and letter spacing Tailwind sets with it where the size gives them.
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `string[]`
+*Source: [generate.ts:16](../../../../../packages/vibestack/src/design/generate.ts#L16)*
 
-**Execution sequence:**
-1. Returns result of: Calls `Object.entries(tokens.text).flatMap(([name, value]) => typeof value === "string" ? [`--…`.
+### `safe(tokens)`
 
-<details>
-<summary>Details & Provenance (`generate.ts:L11-L15`, status: explained)</summary>
+*Takes `tokens: Tokens`; returns `{ top: string; bottom: string; left: string; right: string; }`.*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/generate.ts:11-15` (offsets `868..1246`, hash `93bf79a185f6`)
+Returns `{ top: "max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px))", bottom: "max(e…`.
 
-</details>
+*Source: [generate.ts:17–23](../../../../../packages/vibestack/src/design/generate.ts#L17-L23)*
 
-### `focus` (function)
+### `fixed(tokens, duration)`
 
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `{ width: string; offset: string; }`
+*Takes `tokens: Tokens`, `duration: string`; returns `string[]`.*
 
-**Execution sequence:**
-1. Returns `{ width: "2px", offset: "2px", ...tokens.focus }`.
+Returns `[ ...vars("font-", tokens.font), ...vars("shadow-", tokens.shadow), ...vars(duration, tok…`.
 
-<details>
-<summary>Details & Provenance (`generate.ts:L16`, status: explained)</summary>
+*Source: [generate.ts:24–27](../../../../../packages/vibestack/src/design/generate.ts#L24-L27)*
 
-- Raw return type: `{ width: string; offset: string; }`
-- Source span: `packages/vibestack/src/design/generate.ts:16-16` (offsets `1247..1331`, hash `757f87b4f0b8`)
+### `tokensCss(tokens)`
 
-</details>
+Plain custom properties, usable without Tailwind.
 
-### `safe` (function)
+*Takes `tokens: Tokens`; returns `string`.*
 
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `{ top: string; bottom: string; left: string; right: string; }`
+Returns `block(":root", [...scheme(tokens, "light"), `--radius: ${tokens.radius};`, ...fixed(token…`.
 
-**Execution sequence:**
-1. Returns `{ top: "max(env(safe-area-inset-top, 0px), var(--native-inset-top, 0px))", bottom: "max(e…`.
+*Source: [generate.ts:30–34](../../../../../packages/vibestack/src/design/generate.ts#L30-L34)*
 
-<details>
-<summary>Details & Provenance (`generate.ts:L17-L23`, status: explained)</summary>
+### `themeCss(tokens)`
 
-- Raw return type: `{ top: string; bottom: string; left: string; right: string; }`
-- Source span: `packages/vibestack/src/design/generate.ts:17-23` (offsets `1332..1706`, hash `a2124194bd78`)
+The Tailwind v4 entry: utilities named after the tokens.
 
-</details>
+*Takes `tokens: Tokens`; returns `string`.*
 
-### `fixed` (function)
+Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css chooses the dark v…`.
 
-- **Inputs:** `tokens: Tokens`, `duration: string`
-- **Contract (declared/inferred):** Returns `string[]`
+*Source: [generate.ts:37–59](../../../../../packages/vibestack/src/design/generate.ts#L37-L59)*
 
-**Execution sequence:**
-1. Returns `[ ...vars("font-", tokens.font), ...vars("shadow-", tokens.shadow), ...vars(duration, tok…`.
+### `cell(value)`
 
-<details>
-<summary>Details & Provenance (`generate.ts:L24-L27`, status: explained)</summary>
+*Takes `value: string`; returns `string`.*
 
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/generate.ts:24-27` (offsets `1707..1913`, hash `b2fab445aa1e`)
+Returns the result of `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
 
-</details>
+*Source: [generate.ts:62](../../../../../packages/vibestack/src/design/generate.ts#L62)*
 
-### `tokensCss` (exported function)
+### `table(head, rows)`
 
-- **Author intent (jsdoc):** Plain custom properties, usable without Tailwind.
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `head: string[]`, `rows: string[][]`; returns `string`.*
 
-**Execution sequence:**
-1. Returns `block(":root", [...scheme(tokens, "light"), `--radius: ${tokens.radius};`, ...fixed(token…`.
+Returns the result of `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)…`.
 
-<details>
-<summary>Details & Provenance (`generate.ts:L30-L34`, status: explained)</summary>
+*Source: [generate.ts:63–64](../../../../../packages/vibestack/src/design/generate.ts#L63-L64)*
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/design/generate.ts:30-34` (offsets `1972..2392`, hash `bc7f32a4bc00`)
+### `syncDoc(doc, tokens)`
 
-</details>
+`design.md` with its token table regenerated; prose outside the markers is kept.
 
-### `themeCss` (exported function)
+*Takes `doc: string`, `tokens: Tokens`; returns `string`.*
 
-- **Author intent (jsdoc):** The Tailwind v4 entry: utilities named after the tokens.
-- **Inputs:** `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `string`
+- Computes `[from, to]` as `[doc.indexOf(start), doc.indexOf(end)]`.
+- Throws `Error` (``design.md needs ${start} and ${end}``) if `from` is below `0` or `to` is below `from`.
+- Computes `{ color, motion, ...rest }` as `tokens`.
+- Calls `leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])` (as `flat`).
+- Computes `tables` as `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
+- Returns ``${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}``.
 
-**Execution sequence:**
-1. Returns ``@import "tailwindcss";\n@import "./tokens.css";\n` + // As tokens.css chooses the dark v…`.
+*Source: [generate.ts:67–77](../../../../../packages/vibestack/src/design/generate.ts#L67-L77)*
 
-<details>
-<summary>Details & Provenance (`generate.ts:L37-L59`, status: explained)</summary>
+### `check(tokens, doc)`
 
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/design/generate.ts:37-59` (offsets `2458..4427`, hash `2fbddb33ea0b`)
+What `check` reports beyond the token shapes: contrast below AA and a stale design.md.
 
-</details>
+*Takes `tokens: Tokens`, `doc: string`; returns `string[]`.*
 
-### `cell` (function)
+Returns `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens) === doc ? [] : ["design.md: the tok…`.
 
-- **Inputs:** `value: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns result of: Calls `value.replace(/\r?\n|\r/g, " ").replaceAll("|", "\\|")`.
-
-<details>
-<summary>Details & Provenance (`generate.ts:L62`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/design/generate.ts:62-62` (offsets `4499..4585`, hash `545582343c90`)
-
-</details>
-
-### `table` (function)
-
-- **Inputs:** `head: string[]`, `rows: string[][]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Returns result of: Calls `[head, head.map(() => "---"), ...rows].map((row) => `| ${row.map(cell).join(" | ")} |`)…`.
-
-<details>
-<summary>Details & Provenance (`generate.ts:L63-L64`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/design/generate.ts:63-64` (offsets `4586..4738`, hash `0bdea557d7df`)
-
-</details>
-
-### `syncDoc` (exported function)
-
-- **Author intent (jsdoc):** `design.md` with its token table regenerated; prose outside the markers is kept.
-- **Inputs:** `doc: string`, `tokens: Tokens`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Sets `[from, to]` to `[doc.indexOf(start), doc.indexOf(end)]`.
-2. **If** `from < 0 || to < from`:
-   1. **Throws** `new Error(`design.md needs ${start} and ${end}`)`.
-3. Sets `{ color, motion, ...rest }` to `tokens`.
-4. Stores as `flat`: Calls `leaves({ ...rest, ...motion }).map(([path, value]) => [`\`${path}\``, String(value)])`.
-5. Sets `tables` to `[ table(["Color", "Light", "Dark"], Object.keys(color.light).map((name) => [`\`${na…`.
-6. Returns ``${doc.slice(0, from)}${start}\n${tables.join("\n\n")}\n${doc.slice(to)}``.
-
-<details>
-<summary>Details & Provenance (`generate.ts:L67-L77`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/vibestack/src/design/generate.ts:67-77` (offsets `4828..5465`, hash `b12abcc7ddca`)
-
-</details>
-
-### `check` (exported function)
-
-- **Author intent (jsdoc):** What `check` reports beyond the token shapes: contrast below AA and a stale design.md.
-- **Inputs:** `tokens: Tokens`, `doc: string`
-- **Contract (declared/inferred):** Returns `string[]`
-
-**Execution sequence:**
-1. Returns `[ ...contrastIssues(tokens), ...(syncDoc(doc, tokens) === doc ? [] : ["design.md: the tok…`.
-
-<details>
-<summary>Details & Provenance (`generate.ts:L80-L83`, status: explained)</summary>
-
-- Raw return type: `string[]`
-- Source span: `packages/vibestack/src/design/generate.ts:80-83` (offsets `5561..5761`, hash `ea7a57e682b0`)
-
-</details>
+*Source: [generate.ts:80–83](../../../../../packages/vibestack/src/design/generate.ts#L80-L83)*

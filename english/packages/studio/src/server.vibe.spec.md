@@ -1,943 +1,597 @@
-# Module Specification: `server.vibe`
-
-- **Source:** `packages/studio/src/server.vibe` (VibeLang (`.vibe` pre-lowering), rev `50e130abc4a0`)
-- **Coverage:** 40 explained · 0 partial · 0 opaque (40 declarations)
-
-## Contracts & Domain Vocabulary
-
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| error | `Refused` | payload `{ status: number; message: string; conflicts?: string[] }` — *Intent: A request this server does not take, with its HTTP status.* | `server.vibe:L59` |
-| error | `NotServing` | payload `{ cause: unknown }` — *Intent: `.studio/serving.json` names no Studio of the project that answers.* | `server.vibe:L764` |
-| export interface | `Project` | `id: string`, `name: string`, `root: string` | `server.vibe:L26` |
-| export interface | `Agent` | `label: string`, `command: (p: { root: string; check: string }) => [string, string[]]`, `link?: (p: { root: string; prompt: string }) => string` — *Intent: An agent the studio can start on the sync prompt, and the link that opens its app on the same prompt.* | `server.vibe:L29-L34` |
-| type | `Kind` | "check" \| "agent" \| "accept" \| "build" | `server.vibe:L54` |
-| interface | `Job` | `fiber?: Fiber.Fiber<void>` — *Intent: The process behind the session's job, and what it printed. The last of each kind is kept, for its log.* | `server.vibe:L56` |
-| type | `SpawnCommand` | [string, string[]] \| ParsedCommand | `server.vibe:L167` |
+# server.vibe
 
-## Behaviors
+*Source: [packages/studio/src/server.vibe](../../../../packages/studio/src/server.vibe) · VibeLang · rev `50e130abc4a0`*
 
-### `encodePart` (function)
+## Types & Contracts
 
-- **Inputs:** `s: string`
-- **Contract (declared/inferred):** Returns `string`
+- **`Refused`** *(error)* — A request this server does not take, with its HTTP status. (payload `{ status: number; message: string; conflicts?: string[] }`) · [server.vibe:59](../../../../packages/studio/src/server.vibe#L59)
+- **`NotServing`** *(error)* — `.studio/serving.json` names no Studio of the project that answers. (payload `{ cause: unknown }`) · [server.vibe:764](../../../../packages/studio/src/server.vibe#L764)
+- **`Project`** *(interface)* — `id: string`, `name: string`, `root: string` · [server.vibe:26](../../../../packages/studio/src/server.vibe#L26)
+- **`Agent`** *(interface)* — An agent the studio can start on the sync prompt, and the link that opens its app on the same prompt. (`label: string`, `command: (p: { root: string; check: string }) => [string, string[]]`, `link?: (p: { root: string; prompt: string }) => string`) · [server.vibe:29–34](../../../../packages/studio/src/server.vibe#L29-L34)
+- **`Kind`** *(type)* — "check" | "agent" | "accept" | "build" · [server.vibe:54](../../../../packages/studio/src/server.vibe#L54)
+- **`Job`** *(interface)* — The process behind the session's job, and what it printed. The last of each kind is kept, for its log. (`fiber?: Fiber.Fiber<void>`) · [server.vibe:56](../../../../packages/studio/src/server.vibe#L56)
+- **`SpawnCommand`** *(type)* — [string, string[]] | ParsedCommand · [server.vibe:167](../../../../packages/studio/src/server.vibe#L167)
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `encodeURIComponent(s)`.
-   **On failure** (`any exception`):
-      1. Returns `s`.
+## Behavior
 
-<details>
-<summary>Details & Provenance (`server.vibe:L35`, status: explained)</summary>
+### `encodePart(s)`
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/server.vibe:35-35` (offsets `2300..2401`, hash `d1e2e59c9f55`)
+*Takes `s: string`; returns `string`.*
 
-</details>
+- Tries to returns the result of `encodeURIComponent(s)`; if that fails, returns `s`.
 
-### `stringifyJson` (function)
+*Source: [server.vibe:35](../../../../packages/studio/src/server.vibe#L35)*
 
-- **Inputs:** `value: unknown`, `space?: number`
-- **Contract (declared/inferred):** Returns `string`
+### `stringifyJson(value, space?)`
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns `JSON.stringify(value, null, space) ?? "null"`.
-   **On failure** (`any exception`):
-      1. Returns `"null"`.
+*Takes `space: number`; returns `string`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L36`, status: explained)</summary>
+- Tries to returns `JSON.stringify(value, null, space) ?? "null"`; if that fails, returns `"null"`.
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/server.vibe:36-36` (offsets `2402..2555`, hash `931e8be9bcd6`)
+*Source: [server.vibe:36](../../../../packages/studio/src/server.vibe#L36)*
 
-</details>
+### `formatUsd(value)`
 
-### `formatUsd` (function)
+*Returns `string`.*
 
-- **Inputs:** `value: unknown`
-- **Contract (declared/inferred):** Returns `string`
+- Tries to returns the result of `Number(value).toFixed(2)`; if that fails, returns the result of `String(value)`.
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `Number(value).toFixed(2)`.
-   **On failure** (`any exception`):
-      1. Returns result of: Calls `String(value)`.
+*Source: [server.vibe:37](../../../../packages/studio/src/server.vibe#L37)*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L37`, status: explained)</summary>
+### `readable(line)`
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/server.vibe:37-37` (offsets `2556..2676`, hash `e8ac3490dea3`)
+A line of an agent's JSON output, as a person would want to read it; undefined for bookkeeping.
 
-</details>
+*Takes `line: string`; returns `string | undefined`.*
 
-### `readable` (function)
+- Computes `e` as `undefined`.
+- Tries to updates `e = JSON.parse(line)`; if that fails, returns `line`.
+- Computes `clip` as `(s: string, n = 600) => { const chars = Array.from(s); return chars.length > n ? ch…`.
+- Returns `(e.message?.content ?? []).map((c: any) => c.type === "text" ? clip(c.text) : c.type === …` if `e.type` is "assistant".
+- Returns ``${e.is_error ? "✗ failed" : "✓ done"}${e.total_cost_usd ? ` · $${formatUsd(e.total_cost_…` if `e.type` is "result".
+- Computes `item` as `e.item`.
+- If `e.type` is "item.completed" and `item?.type` is "agent_message", returns the result of `clip(item.text ?? "")`.
+- Returns ``▸ ${clip(item.command ?? "", 200)}`` if `e.type` is "item.started" and `item?.type` is "command_execution".
+- Returns ``▸ edit ${(item.changes ?? []).map((c: any) => c.path).join(", ")}`` if `e.type` is "item.completed" and `item?.type` is "file_change".
+- Returns ``! ${clip(item.message ?? "")}`` if `e.type` is "item.completed" and `item?.type` is "error".
+- Returns ``✗ ${clip(e.error?.message ?? e.message ?? line)}`` if `e.type` is "turn.failed" or `e.type` is "error".
+- Returns `undefined`.
 
-- **Author intent (jsdoc):** A line of an agent's JSON output, as a person would want to read it; undefined for bookkeeping.
-- **Inputs:** `line: string`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [server.vibe:62–79](../../../../packages/studio/src/server.vibe#L62-L79)*
 
-**Execution sequence:**
-1. Sets `e` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: e = JSON.parse(line).
-   **On failure** (`any exception`):
-      1. Returns `line`.
-3. Sets `clip` to `(s: string, n = 600) => { const chars = Array.from(s); return chars.length > n ? ch…`.
-4. **If** `e.type === "assistant"`:
-   1. Returns `(e.message?.content ?? []).map((c: any) => c.type === "text" ? clip(c.text) : c.type === …`.
-5. **If** `e.type === "result"`:
-   1. Returns ``${e.is_error ? "✗ failed" : "✓ done"}${e.total_cost_usd ? ` · $${formatUsd(e.total_cost_…`.
-6. Sets `item` to `e.item`.
-7. **If** `e.type === "item.completed" && item?.type === "agent_message"`:
-   1. Returns result of: Calls `clip(item.text ?? "")`.
-8. **If** `e.type === "item.started" && item?.type === "command_execution"`:
-   1. Returns ``▸ ${clip(item.command ?? "", 200)}``.
-9. **If** `e.type === "item.completed" && item?.type === "file_change"`:
-   1. Returns ``▸ edit ${(item.changes ?? []).map((c: any) => c.path).join(", ")}``.
-10. **If** `e.type === "item.completed" && item?.type === "error"`:
-   1. Returns ``! ${clip(item.message ?? "")}``.
-11. **If** `e.type === "turn.failed" || e.type === "error"`:
-   1. Returns ``✗ ${clip(e.error?.message ?? e.message ?? line)}``.
-12. Returns `undefined`.
+### `messageOf(e)`
 
-<details>
-<summary>Details & Provenance (`server.vibe:L62-L79`, status: explained)</summary>
+What went wrong, to show.
 
-- Raw return type: `string | undefined`
-- Source span: `packages/studio/src/server.vibe:62-79` (offsets `3957..5407`, hash `3701010005ab`)
+Returns `e instanceof Error || e instanceof Refused ? e.message : String(e)`.
 
-</details>
+*Source: [server.vibe:82](../../../../packages/studio/src/server.vibe#L82)*
 
-### `messageOf` (function)
+### `json(status, body)`
 
-- **Author intent (jsdoc):** What went wrong, to show.
-- **Inputs:** `e: unknown`
-- **Contract (declared/inferred):** Returns `any`
+*Takes `status: number`; returns `HttpServerResponse.HttpServerResponse`.*
 
-**Execution sequence:**
-1. Returns `e instanceof Error || e instanceof Refused ? e.message : String(e)`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L82`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `packages/studio/src/server.vibe:82-82` (offsets `5442..5544`, hash `6701ce03845e`)
-
-</details>
-
-### `json` (function)
-
-- **Inputs:** `status: number`, `body: unknown`
-- **Contract (declared/inferred):** Returns `HttpServerResponse.HttpServerResponse`
-
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `HttpServerResponse.jsonUnsafe(body, { status, headers: { "cache-control": "no-store" } …`.
-   **On failure** (`any exception`):
-      1. Returns result of: Responds with TEXT `stringifyJson(body)` ({ status, headers: { "content-type": "a…).
-
-<details>
-<summary>Details & Provenance (`server.vibe:L84-L87`, status: explained)</summary>
+- Tries to returns the result of `HttpServerResponse.jsonUnsafe(body, { status, headers: { "cache-control": "no-store" } …`; if that fails, Responds with TEXT `stringifyJson(body)` ({ status, headers: { "content-type": "a…).
 
-- Raw return type: `HttpServerResponse.HttpServerResponse`
-- Source span: `packages/studio/src/server.vibe:84-87` (offsets `5546..5873`, hash `73aebbaf5111`)
+*Source: [server.vibe:84–87](../../../../packages/studio/src/server.vibe#L84-L87)*
 
-</details>
-
-### `protoRefused` (function)
+### `protoRefused(e)`
 
-- **Inputs:** `e: unknown`
-- **Contract (declared/inferred):** Returns `Refused`
+*Returns `Refused`.*
 
-**Execution sequence:**
-1. Returns `e instanceof PrototypeError ? new Refused({ status: e.status, message: e.message }) : new…`.
+Returns `e instanceof PrototypeError ? new Refused({ status: e.status, message: e.message }) : new…`.
 
-<details>
-<summary>Details & Provenance (`server.vibe:L94`, status: explained)</summary>
+*Source: [server.vibe:94](../../../../packages/studio/src/server.vibe#L94)*
 
-- Raw return type: `Refused`
-- Source span: `packages/studio/src/server.vibe:94-94` (offsets `6429..6605`, hash `ef23d91ce2ab`)
+### `parseJsonBody(request, maxBytes)`
 
-</details>
+*Takes `request: HttpServerRequest.HttpServerRequest`, `maxBytes: number`; can fail with `Refused`.*
 
-### `parseJsonBody` (effect_function)
+- Fails with `Refused` (HTTP 415: "send application/json") if the `content-type` header is not "application/json".
+- Calls `Number(request.headers["content-length"])` (as `declared`).
+- Fails with `Refused` (HTTP 413: "request body too large") if `declared` is a finite number and `declared` exceeds `maxBytes`.
+- Tries to read `request.text` (as `text`); if that fails, fails with `Refused` (HTTP 400: "could not read request body").
+- Fails with `Refused` (HTTP 413: "request body too large") if the UTF-8 byte size of `text` exceeds `maxBytes`.
+- Computes `body` as `text ? (yield* $run($try(Effect.try({ try: () => JSON.parse(text), catch: () => new…`.
+- Fails with `Refused` (HTTP 400: "the body is not a JSON object") if `body` is null or `body` is not an object.
+- Returns `body`.
 
-- **Inputs:** `request: HttpServerRequest.HttpServerRequest`, `maxBytes: number`
-- **Contract (declared/inferred):** Returns `any`; may fail with `Refused`
+*Source: [server.vibe:98–109](../../../../packages/studio/src/server.vibe#L98-L109)*
 
-**Execution sequence:**
-1. **If** `request.headers["content-type"]?.split(";")[0].trim().toLowerCase() !== "applic…`:
-   1. **Fails (typed)** with `new Refused({ status: 415, message: "send application/json" })`.
-2. Stores as `declared`: Calls `Number(request.headers["content-length"])`.
-3. **If** `Number.isFinite(declared) && declared > maxBytes`:
-   1. **Fails (typed)** with `new Refused({ status: 413, message: "request body too large" })`.
-4. Stores as `text`: **Runs protected scope** with failure handling:
-   1. **[Opaque expression]** `request.text` (`server.vibe:L102`).
-   **On failure** (`any failure`): handles via `() => { return $gen(function* () { return yield* $fail(new Refused({ status: 400, message: "could not read request body…`.
-5. **If** `new TextEncoder().encode(text).length > maxBytes`:
-   1. **Fails (typed)** with `new Refused({ status: 413, message: "request body too large" })`.
-6. Sets `body` to `text ? (yield* $run($try(Effect.try({ try: () => JSON.parse(text), catch: () => new…`.
-7. **If** `body === null || typeof body !== "object"`:
-   1. **Fails (typed)** with `new Refused({ status: 400, message: "the body is not a JSON object" })`.
-8. Returns `body`.
+### `handlePrototypeRequest(projects, protoToken, request, url, host)`
 
-<details>
-<summary>Details & Provenance (`server.vibe:L98-L109`, status: explained)</summary>
+*Takes `projects: readonly Project[]`, `protoToken: string`, `request: HttpServerRequest.HttpServerRequest`, `url: URL`, `host: string`; returns `HttpServerResponse.HttpServerResponse`; can fail with `Refused`.*
 
-- Raw Effect type: `Effect<any, Refused, never>`
-- Source span: `packages/studio/src/server.vibe:98-109` (offsets `6662..7694`, hash `423ff6daeeec`)
+- Fails with `Refused` (HTTP 405: "method not allowed") if `request.method` is not "GET" and `request.method` is not "HEAD".
+- Computes `origin` as `request.headers.origin`.
+- Fails with `Refused` (HTTP 403: "cross-origin requests are not allowed") if `origin` is present and `origin` is not "null" and `origin` is not `http://${host}`.
+- Computes `referer` as `request.headers.referer`.
+- **If** `referer`:
+  - Tries to call `Effect.try(() => new URL(referer).origin)` (as `refererOrigin`); if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+  - Fails with `Refused` (HTTP 403: "cross-site requests are not allowed") if `refererOrigin` is not `http://${host}`.
+- Calls `/^\/prototypes\/([a-f0-9]{32})\/(.*)$/.exec(url.pathname)` (as `tokenMatch`).
+- Fails with `Refused` (HTTP 403: "invalid prototype token") if `tokenMatch` is missing or false or `!matchesProtoToken(tokenMatch[1], protoToken)`.
+- Calls `/^(\d+)\/(.+)$/.exec(tokenMatch[2])` (as `match`).
+- Fails with `Refused` (HTTP 404: "not found") if `match` is missing or false.
+- Calls `Number(match[1])` (as `slot`).
+- Fails with `Refused` (HTTP 404: "no such project") if `!Number.isInteger(slot)` or `slot` is below `0` or `slot` is at least `projects.length` or `String(slot)` is not `match[1]`.
+- Tries to call `match[2].split("/").map((part) => decodeURIComponent(part)).join("/")` (as `relPath`); if that fails, fails with `Refused` (HTTP 400: "invalid prototype URL encoding").
+- Tries to call `resolvePrototypeAsset(projects[slot].root, relPath, `http://${host}`)` (as `asset`); if that fails, handles it with `protoRefused`.
+- Computes `headers` as `asset.isHtml ? { "content-security-policy": `sandbox allow-scripts allow-forms; def…`.
+- If `request.method` is "HEAD", returns the result of `HttpServerResponse.empty({ status: 200, headers: { "content-type": asset.contentType, "…`.
+- Returns the result of `HttpServerResponse.uint8Array(asset.body, { contentType: asset.contentType, headers })`.
 
-</details>
+*Source: [server.vibe:109–149](../../../../packages/studio/src/server.vibe#L109-L149)*
 
-### `handlePrototypeRequest` (effect_function)
+### `handlePrototypeNotePost(root, slot, protoToken, body, protoTouched)`
 
-- **Inputs:** `projects: readonly Project[]`, `protoToken: string`, `request: HttpServerRequest.HttpServerRequest`, `url: URL`, `host: string`
-- **Contract (declared/inferred):** Returns `HttpServerResponse.HttpServerResponse`; may fail with `Refused`
+*Takes `root: string`, `slot: number`, `protoToken: string`, `protoTouched: PubSub.PubSub<void>`; returns `HttpServerResponse.HttpServerResponse`.*
 
-**Execution sequence:**
-1. **If** `request.method !== "GET" && request.method !== "HEAD"`:
-   1. **Fails (typed)** with `new Refused({ status: 405, message: "method not allowed" })`.
-2. Sets `origin` to `request.headers.origin`.
-3. **If** `origin !== undefined && origin !== "null" && origin !== `http://${host}``:
-   1. **Fails (typed)** with `new Refused({ status: 403, message: "cross-origin requests are not allowed" })`.
-4. Sets `referer` to `request.headers.referer`.
-5. **If** `referer`:
-   1. Stores as `refererOrigin`: **Runs protected scope** with failure handling:
-      1. Calls `Effect.try(() => new URL(referer).origin)`.
-      **On failure** (`any failure`): handles via `($catchError => Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
-   2. **If** `refererOrigin !== `http://${host}``:
-      1. **Fails (typed)** with `new Refused({ status: 403, message: "cross-site requests are not allowed" })`.
-6. Stores as `tokenMatch`: Calls `/^\/prototypes\/([a-f0-9]{32})\/(.*)$/.exec(url.pathname)`.
-7. **If** `!tokenMatch || !matchesProtoToken(tokenMatch[1], protoToken)`:
-   1. **Fails (typed)** with `new Refused({ status: 403, message: "invalid prototype token" })`.
-8. Stores as `match`: Calls `/^(\d+)\/(.+)$/.exec(tokenMatch[2])`.
-9. **If** `!match`:
-   1. **Fails (typed)** with `new Refused({ status: 404, message: "not found" })`.
-10. Stores as `slot`: Calls `Number(match[1])`.
-11. **If** `!Number.isInteger(slot) || slot < 0 || slot >= projects.length || String(slot) …`:
-   1. **Fails (typed)** with `new Refused({ status: 404, message: "no such project" })`.
-12. Stores as `relPath`: Runs `Effect.try({ try: () => match[2].split("/").map((part) => decodeURIComponent(part)).joi…`.
-13. Stores as `asset`: Runs `Effect.try({ try: () => resolvePrototypeAsset(projects[slot].root, relPath, `http://${h…`.
-14. Sets `headers` to `asset.isHtml ? { "content-security-policy": `sandbox allow-scripts allow-forms; def…`.
-15. **If** `request.method === "HEAD"`:
-   1. Returns result of: Calls `HttpServerResponse.empty({ status: 200, headers: { "content-type": asset.contentType, "…`.
-16. Returns result of: Calls `HttpServerResponse.uint8Array(asset.body, { contentType: asset.contentType, headers })`.
+- Tries to call `mutateProtoNotes(root, body, slot, protoToken)` (as `result`); if that fails, handles it with `protoRefused`.
+- Runs `PubSub.publish(protoTouched, undefined)`.
+- Returns the result of `json(200, result)`.
 
-<details>
-<summary>Details & Provenance (`server.vibe:L109-L149`, status: explained)</summary>
+*Source: [server.vibe:149–155](../../../../packages/studio/src/server.vibe#L149-L155)*
 
-- Raw Effect type: `Effect<HttpServerResponse.HttpServerResponse, Refused, never>`
-- Source span: `packages/studio/src/server.vibe:109-149` (offsets `7703..10297`, hash `f4316856a622`)
+### `watchPrototypes(root, scope, protoTouched)`
 
-</details>
+*Takes `root: string`, `scope: Scope.Scope`, `protoTouched: PubSub.PubSub<void>`.*
 
-### `handlePrototypeNotePost` (effect_function)
+Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { ;(yield* $run($try(a…` (as `reported`), then starts `()=> { return $gen(function* () { ;(yield* $run($try(Stream.runForEach(Stream.debounce(reported…` in the background.
 
-- **Inputs:** `root: string`, `slot: number`, `protoToken: string`, `body: unknown`, `protoTouched: PubSub.PubSub<void>`
-- **Contract (declared/inferred):** Returns `HttpServerResponse.HttpServerResponse`; no typed Effect failures
+*Source: [server.vibe:155–167](../../../../packages/studio/src/server.vibe#L155-L167)*
 
-**Execution sequence:**
-1. Stores as `result`: Runs `Effect.try({ try: () => mutateProtoNotes(root, body, slot, protoToken), catch: protoRef…`.
-2. Runs `PubSub.publish(protoTouched, undefined)`.
-3. Returns result of: Calls `json(200, result)`.
+### `normalizeCommand(spec)`
 
-<details>
-<summary>Details & Provenance (`server.vibe:L149-L155`, status: explained)</summary>
+*Takes `spec: SpawnCommand`; returns `ParsedCommand`.*
 
-- Raw Effect type: `Effect<HttpServerResponse.HttpServerResponse, never, never>`
-- Source span: `packages/studio/src/server.vibe:149-155` (offsets `10306..10629`, hash `3d53d162c68a`)
+Returns `Array.isArray(spec) ? { command: spec[0], args: spec[1], env: {} } : spec`.
 
-</details>
+*Source: [server.vibe:168–169](../../../../packages/studio/src/server.vibe#L168-L169)*
 
-### `watchPrototypes` (effect_function)
+### `makeSpawner(root)`
 
-- **Inputs:** `root: string`, `scope: Scope.Scope`, `protoTouched: PubSub.PubSub<void>`
-- **Contract (declared/inferred):** Returns `void`; no typed Effect failures
+A runner bound to `root` and the current `ChildProcessSpawner`, colours off.
 
-**Execution sequence:**
-1. Stores as `reported`: Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { ;(yield* $run($try(a…`.
-2. **Forks** `()=> { return $gen(function* () { ;(yield* $run($try(Stream.runForEach(Stream.debounce(reported…` concurrently (scope: `forkIn`).
+*Takes `root: string`; returns `Effect<(spec: SpawnCommand, each: (line: string, out: boolean) => Effect.Effect<void, never, never>, options?: { input?: string; env?: Record<string, string>; }) => Effect<any, ne…`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L155-L167`, status: explained)</summary>
+- Gets the `ChildProcessSpawner` service (as `spawner`).
+- **Within a managed resource scope** (scoped resource lifetime):
+  - Calls `normalizeCommand(spec)` (as `{ command: program, args, env: cmdEnv }`).
+  - Runs `spawner.spawn(ChildProcess.make(program, args, { cwd: root, extendEnv: true, env: { FOR…` (as `child`).
+  - Computes `lines` as `(stream: Stream.Stream<Uint8Array, unknown>, out: boolean) => Stream.runForEach(Str…`.
+  - Runs `lines(child.stdout, true)` and `lines(child.stderr, false)` concurrently (up to "unbounded" at a time).
+  - Runs `child.exitCode`.
 
-- Raw Effect type: `Effect<void, never, never>`
-- Source span: `packages/studio/src/server.vibe:155-167` (offsets `10638..11130`, hash `77a841d24024`)
+*Source: [server.vibe:172–187](../../../../packages/studio/src/server.vibe#L172-L187)*
 
-</details>
+### `handleReadOnlyPost(tree, simulator, route, body)`
 
-### `normalizeCommand` (function)
+Handle read-only POST endpoints that do not mutate session state.
 
-- **Inputs:** `spec: SpawnCommand`
-- **Contract (declared/inferred):** Returns `ParsedCommand`
+*Takes `tree: ProjectTree`, `simulator: Simulator`, `route: string`; returns `HttpServerResponse.HttpServerResponse | undefined`; can fail with `Refused`.*
 
-**Execution sequence:**
-1. Returns `Array.isArray(spec) ? { command: spec[0], args: spec[1], env: {} } : spec`.
+- **If** `route` is "/api/graph":
+  - Fails with `Refused` (HTTP 400: "file and text are required") if `body.file` is not a string or `body.text` is not a string.
+  - Returns the result of `json(200, graphOfDraft(tree, body.file, body.text))`.
+- **If** `route` is "/api/sim":
+  - Fails with `Refused` (HTTP 400: "module is required") if `body.module` is not a string.
+  - Runs `tryPromise({ try: () => simulator.simulate(tree.root, body.module, { state: body.state,…` (as `result`).
+  - Returns the result of `json(200, result)`.
+- Returns `undefined`.
 
-<details>
-<summary>Details & Provenance (`server.vibe:L168-L169`, status: explained)</summary>
+*Source: [server.vibe:188–204](../../../../packages/studio/src/server.vibe#L188-L204)*
 
-- Raw return type: `ParsedCommand`
-- Source span: `packages/studio/src/server.vibe:168-169` (offsets `11182..11321`, hash `49a11770a3d7`)
+### `handleReadOnlyGet(tree, slot, protoToken, method, route, allowedOrigins)`
 
-</details>
+Handle a request other than a POST that needs no session: the Components view's catalog (./page/Components.tsx), absent when the project has none, and the preview; any other is refused.
 
-### `makeSpawner` (function)
+*Takes `tree: ProjectTree`, `slot: number`, `protoToken: string`, `method: string`, `route: string`, `allowedOrigins: readonly string[]`; returns `HttpServerResponse.HttpServerResponse`; can fail with `Refused`.*
 
-- **Author intent (jsdoc):** A runner bound to `root` and the current `ChildProcessSpawner`, colours off.
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `Effect<(spec: SpawnCommand, each: (line: string, out: boolean) => Effect.Effect<void, never, never>, options?: { input?: string; env?: Record<string, string>; }) => Effect<any, ne…`
+- **If** `method` is "GET" and `route` is "/api/components":
+  - Calls `treeComponents(tree)` (as `index`).
+  - Fails with `Refused` (HTTP 404: "no component catalog: run the story generator") if `index` is missing or false.
+  - Returns the result of `json(200, index)`.
+- If `method` is "GET" and `route` is "/api/preview", returns the result of `json(200, (yield* $run($try(tryPromise({ try: () => studioPreview(tree.root, allowedOri…`.
+- If `method` is "GET" and `route` is "/api/prototypes", returns the result of `json(200, (yield* $run($try(Effect.try({ try: () => listPrototypes(tree.root, slot, pro…`.
+- Fails with `Refused` (HTTP 405: "method not allowed").
 
-**Execution sequence:**
-1. Stores as `spawner`: Acquires service `ChildProcessSpawner`.
-2. Returns result of: **Resource scope (scoped)**: scoped resource lifetime.
-   1. Stores as `{ command: program, args, env: cmdEnv }`: Calls `normalizeCommand(spec)`.
-   2. Stores as `child`: Runs `spawner.spawn(ChildProcess.make(program, args, { cwd: root, extendEnv: true, env: { FOR…`.
-   3. Sets `lines` to `(stream: Stream.Stream<Uint8Array, unknown>, out: boolean) => Stream.runForEach(Str…`.
-   4. **Runs concurrently (limit: "unbounded")**: `lines(child.stdout, true)`, `lines(child.stderr, false)`
-   5. Returns result of: Runs `child.exitCode`.
+*Source: [server.vibe:205–220](../../../../packages/studio/src/server.vibe#L205-L220)*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L172-L187`, status: explained)</summary>
+### `appendLog(job, line)`
 
-- Raw return type: `Effect<(spec: SpawnCommand, each: (line: string, out: boolean) => Effect.Effect<void, never, never>, options?: { input?: string; env?: Record<string, string>; }) => Effect<any, ne…`
-- Source span: `packages/studio/src/server.vibe:172-187` (offsets `11414..12338`, hash `1ccf874159b5`)
+*Takes `job: Job`, `line: string`.*
 
-</details>
+Calls `job.log.push(line)`, then if `job.log.length` exceeds `LOG_LIMIT`, calls `job.log.splice(0, job.log.length - LOG_LIMIT)`.
 
-### `handleReadOnlyPost` (effect_function)
+*Source: [server.vibe:222–225](../../../../packages/studio/src/server.vibe#L222-L225)*
 
-- **Author intent (jsdoc):** Handle read-only POST endpoints that do not mutate session state.
-- **Inputs:** `tree: ProjectTree`, `simulator: Simulator`, `route: string`, `body: any`
-- **Contract (declared/inferred):** Returns `HttpServerResponse.HttpServerResponse | undefined`; may fail with `Refused`
+### `appendAppLog(log, line)`
 
-**Execution sequence:**
-1. **If** `route === "/api/graph"`:
-   1. **If** `typeof body.file !== "string" || typeof body.text !== "string"`:
-      1. **Fails (typed)** with `new Refused({ status: 400, message: "file and text are required" })`.
-   2. Returns result of: Calls `json(200, graphOfDraft(tree, body.file, body.text))`.
-2. **If** `route === "/api/sim"`:
-   1. **If** `typeof body.module !== "string"`:
-      1. **Fails (typed)** with `new Refused({ status: 400, message: "module is required" })`.
-   2. Stores as `result`: Runs `tryPromise({ try: () => simulator.simulate(tree.root, body.module, { state: body.state,…`.
-   3. Returns result of: Calls `json(200, result)`.
-3. Returns `undefined`.
+*Takes `log: string[]`, `line: string`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L188-L204`, status: explained)</summary>
+Calls `log.push(line)`, then if `log.length` exceeds `APP_LOG_LIMIT`, calls `log.splice(0, log.length - APP_LOG_LIMIT)`.
 
-- Raw Effect type: `Effect<HttpServerResponse.HttpServerResponse | undefined, Refused, never>`
-- Source span: `packages/studio/src/server.vibe:188-204` (offsets `12410..13176`, hash `fec8b5586345`)
+*Source: [server.vibe:226–229](../../../../packages/studio/src/server.vibe#L226-L229)*
 
-</details>
+### `sseFrame(event, data)`
 
-### `handleReadOnlyGet` (effect_function)
+*Takes `event: string`; returns `string`.*
 
-- **Author intent (jsdoc):** Handle a request other than a POST that needs no session: the Components view's catalog (./page/Components.tsx), absent when the project has none, and the preview; any other is refused.
-- **Inputs:** `tree: ProjectTree`, `slot: number`, `protoToken: string`, `method: string`, `route: string`, `allowedOrigins: readonly string[]`
-- **Contract (declared/inferred):** Returns `HttpServerResponse.HttpServerResponse`; may fail with `Refused`
+Returns ``event: ${event}\ndata: ${stringifyJson(data)}\n\n``.
 
-**Execution sequence:**
-1. **If** `method === "GET" && route === "/api/components"`:
-   1. Stores as `index`: Calls `treeComponents(tree)`.
-   2. **If** `!index`:
-      1. **Fails (typed)** with `new Refused({ status: 404, message: "no component catalog: run the story generator" })`.
-   3. Returns result of: Calls `json(200, index)`.
-2. **If** `method === "GET" && route === "/api/preview"`:
-   1. Returns result of: Calls `json(200, (yield* $run($try(tryPromise({ try: () => studioPreview(tree.root, allowedOri…`.
-3. **If** `method === "GET" && route === "/api/prototypes"`:
-   1. Returns result of: Calls `json(200, (yield* $run($try(Effect.try({ try: () => listPrototypes(tree.root, slot, pro…`.
-4. **Fails (typed)** with `new Refused({ status: 405, message: "method not allowed" })`.
+*Source: [server.vibe:230](../../../../packages/studio/src/server.vibe#L230)*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L205-L220`, status: explained)</summary>
+### `viewJobs(jobs)`
 
-- Raw Effect type: `Effect<HttpServerResponse.HttpServerResponse, Refused, never>`
-- Source span: `packages/studio/src/server.vibe:205-220` (offsets `13376..14231`, hash `47be71afc9a7`)
+*Takes `jobs: Partial<Record<Kind, Job>>`; returns `Partial<Record<Kind, JobView>>`.*
 
-</details>
+Returns the result of `Object.fromEntries(Object.entries(jobs).map(([kind, { fiber: _fiber, ...j }]) => [kind,…`.
 
-### `appendLog` (function)
+*Source: [server.vibe:231–232](../../../../packages/studio/src/server.vibe#L231-L232)*
 
-- **Inputs:** `job: Job`, `line: string`
-- **Contract (declared/inferred):** Returns `void`
+### `parseJsonLine(text)`
 
-**Execution sequence:**
-1. Calls `job.log.push(line)`.
-2. **If** `job.log.length > LOG_LIMIT`:
-   1. Calls `job.log.splice(0, job.log.length - LOG_LIMIT)`.
+*Takes `text: string`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L222-L225`, status: explained)</summary>
+- Tries to returns the result of `JSON.parse(text)`; if that fails, returns `undefined`.
 
-- Raw return type: `void`
-- Source span: `packages/studio/src/server.vibe:222-225` (offsets `14278..14425`, hash `b0228a35be64`)
+*Source: [server.vibe:233](../../../../packages/studio/src/server.vibe#L233)*
 
-</details>
+### `finishCheckResult(found, custom, now, job, signOff)`
 
-### `appendAppLog` (function)
+*Takes `found: Check | undefined`, `custom: boolean`, `now: Check`, `job: Job`, `signOff: boolean`; returns `{ check?: Check; verdict: Verdict; }`.*
 
-- **Inputs:** `log: string[]`, `line: string`
-- **Contract (declared/inferred):** Returns `void`
+- **If** `found?.next` is not `undefined`:
+  - Computes `finished` as `{ results: found.results, ok: found.ok, next: found.next, finished: Date.now() }`.
+  - Calls `appendLog(job, found.next)`.
+  - Calls `verdictOf(finished.results, { signOff })` (as `verdict`).
+  - Updates `job.status = verdict === "Failing" ? "failed" : "passed"`.
+  - Returns `{ check: finished, verdict }`.
+- **If** `custom`:
+  - Computes `passed` as `job.status === "passed"`.
+  - Computes `summary` as `passed ? "passed" : "failed"`.
+  - Returns `{ check: { results: now.results.length ? now.results : [{ stage: "tests", ok: passed, sum…`.
+- Calls `appendLog(job, "the check did not finish")`.
+- Updates `job.status = "failed"`.
+- Returns `{ verdict: "Failing" }`.
 
-**Execution sequence:**
-1. Calls `log.push(line)`.
-2. **If** `log.length > APP_LOG_LIMIT`:
-   1. Calls `log.splice(0, log.length - APP_LOG_LIMIT)`.
+*Source: [server.vibe:235–259](../../../../packages/studio/src/server.vibe#L235-L259)*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L226-L229`, status: explained)</summary>
+### `restoreOwnedFiles(files, path, root, owned, now)`
 
-- Raw return type: `void`
-- Source span: `packages/studio/src/server.vibe:226-229` (offsets `14426..14573`, hash `d8e8eeaacdd4`)
+*Takes `files: FileSystem.FileSystem`, `path: Path.Path`, `root: string`, `owned: Record<string, string>`, `now: Record<string, string>`; returns `string[]`.*
 
-</details>
+- Calls `[...new Set([...Object.keys(owned), ...Object.keys(now)])].filter((f) => owned[f] !== n…` (as `changedFiles`).
+- **For const f of (yield* $each(changedFiles)):**
+  - **If** `!(f in owned)`:
+    - Runs `files.remove(path.join(root, f))`.
+  - **Otherwise:**
+    - Runs `files.makeDirectory(path.dirname(path.join(root, f)), { recursive: true })`.
+    - Runs `files.writeFileString(path.join(root, f), owned[f])`.
+- Returns `changedFiles`.
 
-### `sseFrame` (function)
+*Source: [server.vibe:261–273](../../../../packages/studio/src/server.vibe#L261-L273)*
 
-- **Inputs:** `event: string`, `data: unknown`
-- **Contract (declared/inferred):** Returns `string`
+### `writePublishedFiles(files, path, root, body, disk)`
 
-**Execution sequence:**
-1. Returns ``event: ${event}\ndata: ${stringifyJson(data)}\n\n``.
+*Takes `files: FileSystem.FileSystem`, `path: Path.Path`, `root: string`, `body: Publish`, `disk: Record<string, string>`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L230`, status: explained)</summary>
+- **For const f of (yield* $each(body.files)):**
+  - Waits for background task `root` to finish (as `target`).
+  - **If** `f.text` is null:
+    - **For const ext of (yield* $each([".md", ".proof.dfy"])):**
+      - Runs `files.remove(target.replace(/\.md$/, ext), { force: true })`.
+  - **Otherwise:**
+    - **If** `disk[f.file]` is not `f.text`:
+      - Runs `files.makeDirectory(path.dirname(target), { recursive: true })`.
+      - Runs `files.writeFileString(target, f.text)`.
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/server.vibe:230-230` (offsets `14574..14676`, hash `3b5d6de6d314`)
+*Source: [server.vibe:273–279](../../../../packages/studio/src/server.vibe#L273-L279)*
 
-</details>
+### `savePublishManifest(files, path, root, state, manifest)`
 
-### `viewJobs` (function)
+*Takes `files: FileSystem.FileSystem`, `path: Path.Path`, `root: string`, `manifest: { changes: readonly unknown[] }`.*
 
-- **Inputs:** `jobs: Partial<Record<Kind, Job>>`
-- **Contract (declared/inferred):** Returns `Partial<Record<Kind, JobView>>`
+- **If** `manifest.changes.length` is missing or false:
+  - **For each item of [stateFile(root), manifestFile(root)]:**
+    - Reads `(file) => files.remove(file, { force: true })`.
+- **Otherwise:**
+  - Runs `files.makeDirectory(path.dirname(stateFile(root)), { recursive: true })`.
+  - Runs `files.writeFileString(stateFile(root), stringifyJson(state, 2) + "\n")`.
+  - Runs `files.writeFileString(manifestFile(root), stringifyJson(manifest, 2) + "\n")`.
 
-**Execution sequence:**
-1. Returns result of: Calls `Object.fromEntries(Object.entries(jobs).map(([kind, { fiber: _fiber, ...j }]) => [kind,…`.
+*Source: [server.vibe:284–294](../../../../packages/studio/src/server.vibe#L284-L294)*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L231-L232`, status: explained)</summary>
+### `watchSpecsDir(root, onWatcher, onChange)`
 
-- Raw return type: `Partial<Record<Kind, JobView>>`
-- Source span: `packages/studio/src/server.vibe:231-232` (offsets `14677..14882`, hash `e4760efc64de`)
+*Takes `root: string`, `onWatcher: (handle: SpecTreeWatcher) => void`, `onChange: () => Effect.Effect<void, unknown, never>`.*
 
-</details>
+Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { const handle = (yiel…` (as `reported`), then runs `Stream.runForEach(Stream.debounce(reported, "200 millis"), () => ()=> { return $gen(fun…`.
 
-### `parseJsonLine` (function)
+*Source: [server.vibe:294–302](../../../../packages/studio/src/server.vibe#L294-L302)*
 
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `any`
+### `makePathChecker()`
 
-**Execution sequence:**
-1. **Runs protected scope** with failure handling:
-   1. Returns result of: Calls `JSON.parse(text)`.
-   **On failure** (`any exception`):
-      1. Returns `undefined`.
+*Returns `(program: string) => Effect<boolean, never, never>`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L233`, status: explained)</summary>
+Gets the `ChildProcessSpawner` service (as `spawner`), computes `available` as `new Map<string, boolean>()`, if `available` does not contain `program`, saves `program` in `available`, and returns the result of `available.get(program)`.
 
-- Raw return type: `any`
-- Source span: `packages/studio/src/server.vibe:233-233` (offsets `14883..14990`, hash `068a02eb685c`)
+*Source: [server.vibe:305–314](../../../../packages/studio/src/server.vibe#L305-L314)*
 
-</details>
+### `setDirtyState(session, act, unpublished)`
 
-### `finishCheckResult` (function)
+*Takes `session: { readonly get: () => Effect.Effect<Session, ne…`, `act: (event: Event) => Effect.Effect<Session, Refuse…`; returns `{ session: any; }`; can fail with `Refused`.*
 
-- **Inputs:** `found: Check | undefined`, `custom: boolean`, `now: Check`, `job: Job`, `signOff: boolean`
-- **Contract (declared/inferred):** Returns `{ check?: Check; verdict: Verdict; }`
+- Fails with `Refused` (HTTP 400: "unpublished boolean is required") if `unpublished` is not a boolean.
+- Runs `session.get()` (as `current`).
+- **If** `unpublished` and `current.unpublished` is missing or false:
+  - Runs `act({ type: "edit" })`.
+- **Otherwise:**
+  - If `unpublished` is missing or false and `current.unpublished`, runs `act({ type: "discard" })`.
+- Returns `{ session: try session.get() }`.
 
-**Execution sequence:**
-1. **If** `found?.next !== undefined`:
-   1. Sets `finished` to `{ results: found.results, ok: found.ok, next: found.next, finished: Date.now() }`.
-   2. Calls `appendLog(job, found.next)`.
-   3. Stores as `verdict`: Calls `verdictOf(finished.results, { signOff })`.
-   4. Mutates state: job.status = verdict === "Failing" ? "failed" : "passed".
-   5. Returns `{ check: finished, verdict }`.
-2. **If** `custom`:
-   1. Sets `passed` to `job.status === "passed"`.
-   2. Sets `summary` to `passed ? "passed" : "failed"`.
-   3. Returns `{ check: { results: now.results.length ? now.results : [{ stage: "tests", ok: passed, sum…`.
-3. Calls `appendLog(job, "the check did not finish")`.
-4. Mutates state: job.status = "failed".
-5. Returns `{ verdict: "Failing" }`.
+*Source: [server.vibe:310–326](../../../../packages/studio/src/server.vibe#L310-L326)*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L235-L259`, status: explained)</summary>
+### `buildEventStream(ticks, sessionChanges, touched, protoTouched, jobFrame, onOpen, onClose)`
 
-- Raw return type: `{ check?: Check; verdict: Verdict; }`
-- Source span: `packages/studio/src/server.vibe:235-259` (offsets `14992..15964`, hash `a83270e4bccd`)
+*Takes `ticks: PubSub.PubSub<void>`, `sessionChanges: Stream.Stream<Session>`, `touched: PubSub.PubSub<void>`, `protoTouched: PubSub.PubSub<void>`, `jobFrame: () => Effect.Effect<string, never, never>`, `onOpen: () => Effect.Effect<void, never, never>`, `onClose: () => Effect.Effect<void, never, never>`.*
 
-</details>
+Returns the result of `Stream.unwrap(()=> { return $gen(function* () { ;try onOpen() const jobStream = Stream.…`.
 
-### `restoreOwnedFiles` (effect_function)
+*Source: [server.vibe:326–351](../../../../packages/studio/src/server.vibe#L326-L351)*
 
-- **Inputs:** `files: FileSystem.FileSystem`, `path: Path.Path`, `root: string`, `owned: Record<string, string>`, `now: Record<string, string>`
-- **Contract (declared/inferred):** Returns `string[]`; no typed Effect failures
+### `makeTrackedEventStream(ticks, session, touched, protoTouched, lock, discardIfUnpublished, readPayload)`
 
-**Execution sequence:**
-1. Stores as `changedFiles`: Calls `[...new Set([...Object.keys(owned), ...Object.keys(now)])].filter((f) => owned[f] !== n…`.
-2. **Loops (for-of)** over `const f of (yield* $each(changedFiles))`:
-   1. **If** `!(f in owned)`:
-      1. Runs `files.remove(path.join(root, f))`.
-      **Otherwise:**
-         1. Runs `files.makeDirectory(path.dirname(path.join(root, f)), { recursive: true })`.
-         2. Runs `files.writeFileString(path.join(root, f), owned[f])`.
-3. Returns `changedFiles`.
+*Takes `ticks: PubSub.PubSub<void>`, `session: { readonly get: () => Effect.Effect<Session, ne…`, `touched: PubSub.PubSub<void>`, `protoTouched: PubSub.PubSub<void>`, `lock: Semaphore.Semaphore`, `discardIfUnpublished: () => Effect.Effect<void, never, never>`, `readPayload: () => { revision: number; jobs: Partial<Record<…`.*
 
-<details>
-<summary>Details & Provenance (`server.vibe:L261-L273`, status: explained)</summary>
+- Computes `cachedRevision` as `-1`.
+- Computes `cachedSession` as `undefined`.
+- Computes `cachedFrame` as `""`.
+- Computes `activeClients` as `0`.
+- Returns the result of `buildEventStream( ticks, session.changes, touched, protoTouched, () => ()=> { return $g…`.
 
-- Raw Effect type: `Effect<string[], never, never>`
-- Source span: `packages/studio/src/server.vibe:261-273` (offsets `15973..16527`, hash `6f4e04930ca4`)
+*Source: [server.vibe:351–391](../../../../packages/studio/src/server.vibe#L351-L391)*
 
-</details>
+### `studio(project, slot, agents, tree, protoToken, simulator)`
 
-### `writePublishedFiles` (effect_function)
+One project's studio: its session, its jobs, and the HTTP handler its page talks to. Lives as long as the scope.
 
-- **Inputs:** `files: FileSystem.FileSystem`, `path: Path.Path`, `root: string`, `body: Publish`, `disk: Record<string, string>`
-- **Contract (declared/inferred):** Returns `void`; no typed Effect failures
+*Takes `project: Project`, `slot: number`, `agents: Record<string, Agent>`, `tree: ProjectTree`, `protoToken: string`, `simulator: Simulator`; returns `Effect<{ snapshot: () => Effect.Effect<Snapshot, (PlatformError.PlatformError | Error), never>; handle: (method: string, route: string, request: HttpServerRequest.HttpServerReques…`.*
 
-**Execution sequence:**
-1. **Loops (for-of)** over `const f of (yield* $each(body.files))`:
-   1. Stores as `target`: **Joins** fiber `root`.
-   2. **If** `f.text === null`:
-      1. **Loops (for-of)** over `const ext of (yield* $each([".md", ".proof.dfy"]))`:
-         1. Runs `files.remove(target.replace(/\.md$/, ext), { force: true })`.
-      **Otherwise:**
-         1. **If** `disk[f.file] !== f.text`:
-            1. Runs `files.makeDirectory(path.dirname(target), { recursive: true })`.
-            2. Runs `files.writeFileString(target, f.text)`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L273-L279`, status: explained)</summary>
-
-- Raw Effect type: `Effect<void, never, never>`
-- Source span: `packages/studio/src/server.vibe:273-279` (offsets `16536..17014`, hash `51a93443dfa2`)
-
-</details>
-
-### `savePublishManifest` (effect_function)
-
-- **Inputs:** `files: FileSystem.FileSystem`, `path: Path.Path`, `root: string`, `state: unknown`, `manifest: { changes: readonly unknown[] }`
-- **Contract (declared/inferred):** Returns `void`; no typed Effect failures
-
-**Execution sequence:**
-1. **If** `!manifest.changes.length`:
-   1. **Loops (forEach)** over `each item of [stateFile(root), manifestFile(root)]`:
-      1. **[Opaque expression]** `(file) => files.remove(file, { force: true })` (`server.vibe:L286`).
-   **Otherwise:**
-      1. Runs `files.makeDirectory(path.dirname(stateFile(root)), { recursive: true })`.
-      2. Runs `files.writeFileString(stateFile(root), stringifyJson(state, 2) + "\n")`.
-      3. Runs `files.writeFileString(manifestFile(root), stringifyJson(manifest, 2) + "\n")`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L284-L294`, status: explained)</summary>
-
-- Raw Effect type: `Effect<void, never, never>`
-- Source span: `packages/studio/src/server.vibe:284-294` (offsets `17059..17635`, hash `b348baefb61e`)
-
-</details>
-
-### `watchSpecsDir` (effect_function)
-
-- **Inputs:** `root: string`, `onWatcher: (handle: SpecTreeWatcher) => void`, `onChange: () => Effect.Effect<void, unknown, never>`
-- **Contract (declared/inferred):** Returns `void`; no typed Effect failures
-
-**Execution sequence:**
-1. Stores as `reported`: Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { const handle = (yiel…`.
-2. Runs `Stream.runForEach(Stream.debounce(reported, "200 millis"), () => ()=> { return $gen(fun…`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L294-L302`, status: explained)</summary>
-
-- Raw Effect type: `Effect<void, never, never>`
-- Source span: `packages/studio/src/server.vibe:294-302` (offsets `17641..18135`, hash `4902befc43b8`)
-
-</details>
-
-### `makePathChecker` (effect_function)
-
-- **Contract (declared/inferred):** Returns `(program: string) => Effect<boolean, never, never>`; no typed Effect failures
-
-**Execution sequence:**
-1. Stores as `spawner`: Acquires service `ChildProcessSpawner`.
-2. Sets `available` to `new Map<string, boolean>()`.
-3. **If** `!available.has(program)`:
-   1. Mutates state: Stores `program` → `((yield* $run($catch(spawner.exitCode(ChildProc…` in `available`.
-4. Returns result of: Calls `available.get(program)`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L305-L314`, status: explained)</summary>
-
-- Raw Effect type: `Effect<(program: string) => Effect<boolean, never, never>, never, never>`
-- Source span: `packages/studio/src/server.vibe:305-314` (offsets `18151..18526`, hash `0542e5a50d3f`)
-
-</details>
-
-### `setDirtyState` (effect_function)
-
-- **Inputs:** `session: { readonly get: () => Effect.Effect<Session, ne…`, `act: (event: Event) => Effect.Effect<Session, Refuse…`, `unpublished: unknown`
-- **Contract (declared/inferred):** Returns `{ session: any; }`; may fail with `Refused`
-
-**Execution sequence:**
-1. **If** `typeof unpublished !== "boolean"`:
-   1. **Fails (typed)** with `new Refused({ status: 400, message: "unpublished boolean is required" })`.
-2. Stores as `current`: Runs `session.get()`.
-3. **If** `unpublished && !current.unpublished`:
-   1. Runs `act({ type: "edit" })`.
-   **Otherwise:**
-      1. **If** `!unpublished && current.unpublished`:
-         1. Runs `act({ type: "discard" })`.
-4. Returns `{ session: try session.get() }`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L310-L326`, status: explained)</summary>
-
-- Raw Effect type: `Effect<{ session: any; }, Refused, never>`
-- Source span: `packages/studio/src/server.vibe:310-326` (offsets `18488..19018`, hash `4b0239d956fb`)
-
-</details>
-
-### `buildEventStream` (function)
-
-- **Inputs:** `ticks: PubSub.PubSub<void>`, `sessionChanges: Stream.Stream<Session>`, `touched: PubSub.PubSub<void>`, `protoTouched: PubSub.PubSub<void>`, `jobFrame: () => Effect.Effect<string, never, never>`, `onOpen: () => Effect.Effect<void, never, never>`, `onClose: () => Effect.Effect<void, never, never>`
-- **Contract (declared/inferred):** Returns `Stream.Stream<unknown, unknown, unknown>`
-
-**Execution sequence:**
-1. Returns result of: Calls `Stream.unwrap(()=> { return $gen(function* () { ;try onOpen() const jobStream = Stream.…`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L326-L351`, status: explained)</summary>
-
-- Raw return type: `Stream.Stream<unknown, unknown, unknown>`
-- Source span: `packages/studio/src/server.vibe:326-351` (offsets `19020..20005`, hash `b68244a842c2`)
-
-</details>
-
-### `makeTrackedEventStream` (function)
-
-- **Inputs:** `ticks: PubSub.PubSub<void>`, `session: { readonly get: () => Effect.Effect<Session, ne…`, `touched: PubSub.PubSub<void>`, `protoTouched: PubSub.PubSub<void>`, `lock: Semaphore.Semaphore`, `discardIfUnpublished: () => Effect.Effect<void, never, never>`, `readPayload: () => { revision: number; jobs: Partial<Record<…`
-- **Contract (declared/inferred):** Returns `Stream.Stream<unknown, unknown, unknown>`
-
-**Execution sequence:**
-1. Sets `cachedRevision` to `-1`.
-2. Sets `cachedSession` to `undefined`.
-3. Sets `cachedFrame` to `""`.
-4. Sets `activeClients` to `0`.
-5. Returns result of: Calls `buildEventStream( ticks, session.changes, touched, protoTouched, () => ()=> { return $g…`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L351-L391`, status: explained)</summary>
-
-- Raw return type: `Stream.Stream<unknown, unknown, unknown>`
-- Source span: `packages/studio/src/server.vibe:351-391` (offsets `20007..21367`, hash `ec2873155c52`)
-
-</details>
-
-### `studio` (function)
-
-- **Author intent (jsdoc):** One project's studio: its session, its jobs, and the HTTP handler its page talks to. Lives as long as the scope.
-- **Inputs:** `project: Project`, `slot: number`, `agents: Record<string, Agent>`, `tree: ProjectTree`, `protoToken: string`, `simulator: Simulator`
-- **Contract (declared/inferred):** Returns `Effect<{ snapshot: () => Effect.Effect<Snapshot, (PlatformError.PlatformError | Error), never>; handle: (method: string, route: string, request: HttpServerRequest.HttpServerReques…`
-
-**Execution sequence:**
-1. Sets `{ root }` to `project`.
-2. Stores as `files`: Acquires service `FileSystem.FileSystem`.
-3. Stores as `path`: Acquires service `Path.Path`.
-4. Stores as `scope`: Acquires service `Scope.Scope`.
-5. Stores as `onPath`: Runs `makePathChecker()`.
-6. Runs `Scope.addFinalizer(scope, promise(() => { closeTreeMeta(tree); return closePreview(root…`.
-7. Sets `waiting` to `((yield* $run($catch((()=> { return $gen(function* () { return readManifest(root) }…`.
-8. Stores as `session`: Calls `Context.get( (yield* $run($try(Layer.build(machine())))), Machine)`.
-9. Runs `session.send({ type: "resume", changes: waiting })`.
-10. Sets `jobs` to `{}`.
-11. Sets `check` to `undefined`.
-12. Stores as `lastHeard`: Calls `specStamp(root)`.
-13. Sets `lastNotified` to `lastHeard`.
-14. Sets `specWatcher` to `undefined`.
-15. Sets `jobRevision` to `0`.
-16. Stores as `ticks`: Runs `PubSub.unbounded<void>()`.
-17. Stores as `touched`: Runs `PubSub.unbounded<void>()`.
-18. Stores as `protoTouched`: Runs `PubSub.unbounded<void>()`.
-19. Stores as `lock`: Runs `Semaphore.make(1)`.
-20. Stores as `protoLock`: Runs `Semaphore.make(1)`.
-21. Sets `changed` to `()=> { return $gen(function* () { jobRevision++; ;try PubSub.publish(ticks, undefin…`.
-22. Sets `running` to `() => Object.values(jobs).find((j) => j.status === "running")`.
-23. Sets `failed` to `(job: Job, e: unknown) => { job.status = "failed"; appendLog(job, `✗ ${messageOf(e)…`.
-24. **Defines helper** `halt(job)`:
-   1. Mutates state: job.status = "stopped".
-   2. Mutates state: job.finished = Date.now().
-   3. **If** `job.fiber`:
-      1. Runs `Fiber.interrupt(job.fiber)`.
-25. **Defines helper** `act(event)`:
-   1. Returns result of: **Runs protected scope** with failure handling:
-      1. Calls `session.send(event)`.
-      **On failure** (`any failure`): handles via `() => { return $gen(function* () { return yield* $fail(notNow(event.type)) })}`.
-26. Sets `notNow` to `(what: string) => new Refused({ status: 409, message: running() ? `${running()!.lab…`.
-27. **Loops (forEach)** over `each item of [stateFile(root), manifestFile(root)]`:
-   1. **[Opaque expression]** `(file) => files.remove(file, { force: true })` (`server.vibe:L433`).
-28. Stores as `spawned`: Runs `makeSpawner(root)`. *(callee intent: A runner bound to `root` and the current `ChildProcessSpawner`, colours off.)*
-29. Stores as `appMeta`: Calls `cachedAppMeta(root)`.
-30. Sets `refreshAppMeta` to `() => { appMeta = cachedAppMeta(root) }`.
-31. **Defines helper** `run(kind, label, command, input, read, done)`:
-   1. Sets `job` to `{ label, status: "running", started: Date.now(), log: [] }`.
-   2. Mutates state: jobs[kind] = job.
-   3. Sets `lastOut` to `""`.
-   4. Mutates state: job.fiber = (yield* $run($try(Effect.forkIn(()=> { return $gen(function….
-   5. Runs `changed`.
-32. Sets `app` to `{ log: [], runId: 0 }`.
-33. **Defines helper** `startApp()`:
-   1. Calls `refreshAppMeta()`.
-   2. Stores as `command`: Calls `devCommand(root)`.
-   3. **If** `!command`:
-      1. **Fails (typed)** with `new Refused({ status: 404, message: "the project has no app to run: configure studio.dev in vib…`.
-   4. Runs `act({ type: "preview" })`.
-   5. Sets `runId` to `++app.runId`.
-   6. Mutates state: app.url = undefined.
-   7. Mutates state: app.log = [].
-   8. Mutates state: app.fiber = (yield* $run($try(Effect.forkIn(()=> { return $gen(function….
-34. **Defines helper** `stopApp()`:
-   1. Runs `act({ type: "endPreview" })`.
-   2. Mutates state: Increments `app.runId`.
-   3. **If** `app.fiber`:
-      1. Runs `Fiber.interrupt(app.fiber)`.
-   4. Runs `changed`.
-35. **Defines helper** `runCheck()`:
-   1. **If** `jobs.check?.status === "running"`:
-      1. Runs `halt(jobs.check)`.
-   2. Sets `now` to `{ results: [] }`.
-   3. Mutates state: check = now.
-   4. Mutates state: lastHeard = specStamp(root).
-   5. Mutates state: lastNotified = lastHeard.
-   6. Flushes `specWatcher` to disk (fsync).
-   7. Stores as `{ command: checkCmd, custom }`: Calls `checkRunCommand(root)`.
-   8. Runs `run("check", "check", checkCmd, undefined, (text) => { const result = parseJsonLine(tex…`.
-36. **Defines helper** `snapshot()`:
-   1. Stores as `read`: **Runs protected scope** with failure handling:
-      1. Returns `{ manifest: readManifest(root), ...readTree(tree) }`.
-      **On failure** (`any failure`): handles via `($catchError => Effect.succeed(((e) => ({ problem: e.message, specs: [], review: [], graphs: {}, specDir: specDirOf(roo…`.
-   2. Sets `context` to `{ check: checkCommand(root) }`.
-   3. Stores as `prompt`: Calls `promptFor(read.manifest, context)`.
-   4. Sets `deeplinkPrompt` to `prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLI…`.
-   5. Sets `shown` to `[]`.
-   6. **Loops (for-of)** over `const [id, a] of (yield* $each(Object.entries(agents)))`:
-      1. Calls `shown.push({ id, label: a.label, available: (yield* $run($try(onPath(a.command({ root, …`.
-   7. Stores as `current`: **Resource scope (semaphore)**: holds 1 permit(s) on `lock` (serializing concurrent callers).
-      1. Returns `{ session: try session.get(), heard: specStamp(root) === lastHeard }`.
-   8. Calls `refreshAppMeta()`.
-   9. Returns `{ project, ...current, ...read, signOff: signsOff(root), prompt, check, jobs: viewJobs(jo…`.
-37. **Defines helper** `publish(body)`:
-   1. Stores as `plan`: Calls `planPublish(root, body)`.
-   2. **If** `plan.status !== 200`:
-      1. **Fails (typed)** with `new Refused({ status: plan.status, message: plan.body.error, conflicts: plan.body.conflicts })`.
-   3. Stores as `current`: Runs `session.get()`.
-   4. **If** `!enabled({ ...current, unpublished: true }, { type: "publish", changes: 0 })`:
-      1. **Fails (typed)** with `notNow("publish")`.
-   5. Runs `writePublishedFiles(files, path, root, body, plan.disk)`.
-   6. Sets `{ manifest }` to `plan`.
-   7. Runs `savePublishManifest(files, path, root, plan.state, manifest)`.
-   8. **If** `!current.unpublished`:
-      1. Runs `act({ type: "edit" })`.
-   9. Runs `act({ type: "publish", changes: manifest.changes.length })`.
-   10. Calls `markTreeCitationsDirty(tree)`.
-   11. Runs `runCheck()`.
-   12. Returns `{ manifest: manifest.changes.length ? manifest : undefined }`.
-38. **Defines helper** `sync(name)`:
-   1. Sets `agent` to `typeof name === "string" && Object.hasOwn(agents, name) ? agents[name] : undefined`.
-   2. **If** `!agent`:
-      1. **Fails (typed)** with `new Refused({ status: 400, message: `no agent ${String(name)}` })`.
-   3. Stores as `check`: Calls `checkCommand(root)`.
-   4. Stores as `prompt`: Calls `promptFor(readManifest(root), { check })`.
-   5. Sets `signOff` to `{ signOff: signsOff(root) }`.
-   6. Stores as `owned`: Calls `ownedFiles(root, signOff)`.
-   7. Stores as `command`: Calls `agent.command({ root, check })`.
-   8. Runs `act({ type: "sync" })`.
-   9. Runs `run("agent", agent.label, command, prompt, readable, (job) => ()=> { return $gen(functi…`.
-39. **Defines helper** `post(route, body)`:
-   1. **Matches** `route`:
-      **When** `"/api/dirty"`:
-         1. Returns result of: Runs `setDirtyState(session, act, body.unpublished)`.
-      **When** `"/api/publish"`:
-         1. Returns result of: Runs `publish(body)`.
-      **When** `"/api/build"`:
-         1. Stores as `command`: Calls `buildCommand(root)`.
-         2. **If** `!command`:
-            1. **Fails (typed)** with `new Refused({ status: 404, message: "the project has no build script, and no app under apps/ ha…`.
-         3. Runs `act({ type: "build" })`.
-         4. Runs `run("build", "build", command, undefined, (l) => l, () => ()=> { return $gen(function* …`.
-         5. Returns `{}`.
-      **When** `"/api/check"`:
-         1. Runs `act({ type: "check" })`.
-         2. Runs `runCheck()`.
-         3. Returns `{}`.
-      **When** `"/api/app"`:
-         1. Runs `body.start === true ? startApp() : stopApp()`.
-         2. Returns `{}`.
-      **When** `"/api/agent"`:
-         1. Runs `sync(body.agent)`.
-         2. Returns `{}`.
-      **When** `"/api/accept"`:
-         1. Runs `act({ type: "signOff" })`.
-         2. Runs `run("accept", "sign-off", specCommand(root, ["accept"]), undefined, (l) => l, () => ()=…`.
-         3. Returns `{}`.
-      **When** `"/api/stop"`:
-         1. Runs `act({ type: "stop" })`.
-         2. Stores as `job`: Calls `running()`.
-         3. **If** `job`:
-            1. Runs `halt(job)`.
-         4. Runs `changed`.
-         5. Returns `{}`.
-      **When** `"/api/synced"`:
-         1. Runs `act({ type: "markSynced" })`.
-         2. Runs `clearManifest`.
-         3. Runs `PubSub.publish(touched, undefined)`.
-         4. Returns `{}`.
-      **When** `default`:
-         1. **Fails (typed)** with `new Refused({ status: 404, message: "not found" })`.
-40. **Forks** `watchSpecsDir(root, (handle) => { specWatcher = handle }, () => lock.withPermits(1)(()=> { retu…` concurrently (scope: `forkIn`).
-41. Runs `watchPrototypes(root, scope, protoTouched)`.
-42. Stores as `events`: Calls `makeTrackedEventStream( ticks, session, touched, protoTouched, lock, () => ()=> { retur…`.
-43. **Implements service methods:**
-   **Method** `handle(method, route, request, allowedOrigins)`:
-      1. **If** `route === "/api/events" && method !== "GET"`:
-         1. **Fails (typed)** with `new Refused({ status: 405, message: "method not allowed" })`.
-      2. **If** `route === "/api/events"`:
-         1. Returns result of: Calls `HttpServerResponse.stream(events, { contentType: "text/event-stream", headers: { "cache…`.
-      3. **If** `method === "GET" && route === "/api/project"`:
-         1. Returns result of: Calls `json(200, try snapshot())`.
-      4. **If** `method === "GET" && route === "/api/device"`:
-         1. Returns result of: Calls `json(200, (yield* $run($try(tryPromise({ try: () => deviceView(root, app.url), catch: (…`.
-      5. **If** `method !== "POST"`:
-         1. Returns result of: Runs `handleReadOnlyGet(tree, slot, protoToken, method, route, allowedOrigins)`. *(callee intent: Handle a request other than a POST that needs no session: the Components view's catalog (./page/Components.tsx), absent when the project has none, and the preview; any other is refused.)*
-      6. **If** `route === "/api/prototypes/notes"`:
-         1. Stores as `body`: Runs `parseJsonBody(request, PROTO_NOTES_MAX_BYTES)`.
-         2. Returns result of: **Resource scope (semaphore)**: holds 1 permit(s) on `protoLock` (serializing concurrent callers).
-            1. Calls `handlePrototypeNotePost(root, slot, protoToken, body, protoTouched)`.
-      7. Stores as `body`: Runs `parseJsonBody(request)`.
-      8. Stores as `direct`: Runs `handleReadOnlyPost(tree, simulator, route, body)`. *(callee intent: Handle read-only POST endpoints that do not mutate session state.)*
-      9. **If** `direct`:
-         1. Returns `direct`.
-      10. Returns result of: Calls `json(200, (yield* $run($try(lock.withPermits(1)(post(route, body))))))`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L392-L683`, status: explained)</summary>
-
-- Raw return type: `Effect<{ snapshot: () => Effect.Effect<Snapshot, (PlatformError.PlatformError | Error), never>; handle: (method: string, route: string, request: HttpServerRequest.HttpServerReques…`
-- Source span: `packages/studio/src/server.vibe:392-683` (offsets `21494..35842`, hash `434a2573184f`)
-
-</details>
-
-### `startStudio` (exported effect_function)
-
-- **Author intent (jsdoc):** The studio's HTTP server on 127.0.0.1, at `port` or the next free one after it. `open` is the project shown first.
-- **Inputs:** `{ projects, open = projects[0].…: { projects: Project[]; open?: string; port?: nu…`
-- **Contract (declared/inferred):** Returns `{ url: string; }`; no typed Effect failures
-
-**Execution sequence:**
-1. Stores as `protoToken`: Calls `makeProtoToken()`.
-2. Stores as `simulator`: **Resource scope (acquireRelease)**: acquires sync(() => new Simulator()) and releases via (simulator) => promise(() => simulator.close()).
-3. Sets `lives` to `new Map<string, Effect.Success<ReturnType<typeof studio>>>()`.
-4. **Loops (for-of)** over `const [slot, p] of (yield* $each(projects.entries()))`:
-   1. Mutates state: Stores `p.id` → `try studio(p, slot, agents, { root: p.root }, p…` in `lives`.
-5. Stores as `files`: Acquires service `FileSystem.FileSystem`.
-6. Stores as `path`: Acquires service `Path.Path`.
-7. Runs `tryPromise({ try: () => buildPage(), catch: (e) => new Refused({ status: 500, message: …`.
-8. Stores as `publicRoot`: Runs `files.realPath(PUBLIC)`.
-9. Sets `assetCache` to `new Map<string, { bytes: Uint8Array; contentType: string; etag: string; cache: stri…`.
-10. Sets `serveAsset` to `(entry: { bytes: Uint8Array; contentType: string; etag: string; cache: string }, if…`.
-11. Sets `server` to `undefined`.
-12. **Loops (for)** over `let p = port; !server; p++`:
-   1. Mutates state: server = (yield* $run($catch(NodeHttpServer.make(createServer, { por….
-13. Sets `at` to `"port" in server.address ? server.address.port : port`.
-14. Sets `allowedOrigins` to `[`http://localhost:${at}`, `http://127.0.0.1:${at}`]`.
-15. Sets `app` to `()=> { return $gen(function* () { const request = try HttpServerRequest.HttpServerR…`.
-16. Runs `server.serve(app)`.
-17. Returns `{ url: `http://localhost:${at}` }`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L687-L763`, status: explained)</summary>
-
-- Raw Effect type: `Effect<{ url: string; }, never, never>`
-- Source span: `packages/studio/src/server.vibe:687-763` (offsets `36087..41433`, hash `55a683f7d784`)
-
-</details>
-
-### `servingAt` (exported effect_function)
-
-- **Author intent (jsdoc):** The address `.studio/serving.json` names, when the Studio there answers for `root`.
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `any`; may fail with `NotServing`
-
-**Execution sequence:**
-1. Stores as `files`: Acquires service `FileSystem.FileSystem`.
-2. Stores as `http`: Acquires service `HttpClient.HttpClient`.
-3. Stores as `recorded`: Runs `files.readFileString(servingFile(root))`.
-4. Stores as `url`: Runs `Effect.try({ try: () => JSON.parse(recorded).url, catch: (cause) => new NotServing({ ca…`.
-5. **If** `typeof url !== "string"`:
-   1. **Fails (typed)** with `new NotServing({ cause: "invalid studio address" })`.
-6. Stores as `parsed`: Runs `Effect.try({ try: () => new URL(url), catch: (cause) => new NotServing({ cause }) })`.
-7. **If** `parsed.protocol !== "http:" || !LOOPBACK_HOST.test(parsed.host.toLowerCase())`:
-   1. **Fails (typed)** with `new NotServing({ cause: "non-loopback studio address" })`.
-8. Sets `api` to `Object.assign(new URL("/api/project?project=.", parsed), { hostname: "127.0.0.1" })…`.
-9. Stores as `shown`: **Enforces timeout** ("2 seconds") around:
-   1. Returns result of: Runs `( try http.get(api)).json`.
-10. Returns `shown?.project?.root === root ? parsed.href : undefined`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L767-L780`, status: explained)</summary>
-
-- Raw Effect type: `Effect<any, NotServing, never>`
-- Source span: `packages/studio/src/server.vibe:767-780` (offsets `41636..42569`, hash `371fed78a534`)
-
-</details>
-
-### `serve` (exported effect_function)
-
-- **Author intent (jsdoc):** `spec studio [<directory>] [--port <n>] [--open]`: the selected project's spec tree, open until the program is stopped, its address in `.studio/serving.json` while it serves; opened in the browser from a terminal, or with `--open` (`pnpm dev` under Turborepo). When that file names a Studio of the project that answers, its address is shown and opened, and no second one starts.
-- **Inputs:** `cwd: string`, `argv: string[]`
-- **Contract (declared/inferred):** Returns `void`; may fail with `Refused`
-
-**Execution sequence:**
-1. Sets `opens` to `argv.includes("--open") || interactive()`.
-2. Stores as `args`: Calls `argv.filter((a) => a !== "--open")`.
-3. Stores as `at`: Calls `args.indexOf("--port")`.
-4. Sets `port` to `at < 0 ? undefined : Number(args[at + 1])`.
-5. **If** `port !== undefined && !(Number.isInteger(port) && port >= 0 && port < 65536)`:
-   1. **Fails (typed)** with `new Refused({ status: 400, message: `--port ${args[at + 1]}: not a port` })`.
-6. Sets `dirArg` to `args.find((a, i) => a !== "--port" && (at < 0 || i !== at + 1)) ?? "."`.
-7. Stores as `root`: Calls `studioRoot(cwd, dirArg)`.
-8. Stores as `running`: **Runs protected scope** with failure handling:
-   1. Calls `servingAt(root)`. *(callee intent: The address `.studio/serving.json` names, when the Studio there answers for `root`.)*
-   **On failure** (`any failure`): handles via `($catchError => Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
-9. Sets `url` to `running ?? `${( (yield* $run($try(startStudio({ projects: [{ id: ".", name: project…`.
-10. Stores as `files`: Acquires service `FileSystem.FileSystem`.
-11. Stores as `path`: Acquires service `Path.Path`.
-12. Sets `serving` to `stringifyJson({ url }) + "\n"`.
-13. **If** `!running`:
-   1. **Runs protected scope** with failure handling:
-      1. Runs `files.makeDirectory(path.dirname(servingFile(root)), { recursive: true })`.
-      2. Calls `writeServingFile(root, serving)`.
-      3. Runs `Scope.addFinalizer(try Scope.Scope, Effect.ignore(()=> { return $gen(function* () { if …`.
-      **On failure** (`any failure`): handles via `($catchError => Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
-14. Logs ``studio: ${url}``.
-15. **If** `running`:
-   1. Logs `"studio: already serving this project; …`.
-16. **If** `opens`:
-   1. Calls `openBrowser(url)`.
-17. **If** `!running`:
-   1. Acquires service `Effect.never`.
-
-<details>
-<summary>Details & Provenance (`server.vibe:L786-L808`, status: explained)</summary>
-
-- Raw Effect type: `Effect<void, Refused, never>`
-- Source span: `packages/studio/src/server.vibe:786-808` (offsets `42968..44332`, hash `a99309aafdd1`)
-
-</details>
+- Computes `{ root }` as `project`.
+- Gets the `FileSystem.FileSystem` service (as `files`).
+- Gets the `Path.Path` service (as `path`).
+- Gets the `Scope.Scope` service (as `scope`).
+- Runs `makePathChecker()` (as `onPath`).
+- Runs `Scope.addFinalizer(scope, promise(() => { closeTreeMeta(tree); return closePreview(root…`.
+- Computes `waiting` as `((yield* $run($catch((()=> { return $gen(function* () { return readManifest(root) }…`.
+- Calls `Context.get( (yield* $run($try(Layer.build(machine())))), Machine)` (as `session`).
+- Runs `session.send({ type: "resume", changes: waiting })`.
+- Computes `jobs` as `{}`.
+- Computes `check` as `undefined`.
+- Calls `specStamp(root)` (as `lastHeard`).
+- Computes `lastNotified` as `lastHeard`.
+- Computes `specWatcher` as `undefined`.
+- Computes `jobRevision` as `0`.
+- Runs `PubSub.unbounded<void>()` (as `ticks`).
+- Runs `PubSub.unbounded<void>()` (as `touched`).
+- Runs `PubSub.unbounded<void>()` (as `protoTouched`).
+- Runs `Semaphore.make(1)` (as `lock`).
+- Runs `Semaphore.make(1)` (as `protoLock`).
+- Computes `changed` as `()=> { return $gen(function* () { jobRevision++; ;try PubSub.publish(ticks, undefin…`.
+- Computes `running` as `() => Object.values(jobs).find((j) => j.status === "running")`.
+- Computes `failed` as `(job: Job, e: unknown) => { job.status = "failed"; appendLog(job, `✗ ${messageOf(e)…`.
+- Helper **`halt(job)`:**
+  - Updates `job.status = "stopped"`.
+  - Updates `job.finished = Date.now()`.
+  - If `job.fiber`, runs `Fiber.interrupt(job.fiber)`.
+- Helper **`act(event)`:**
+  - Tries to call `session.send(event)`; if that fails, fails with `notNow(event.type)`.
+- Computes `notNow` as `(what: string) => new Refused({ status: 409, message: running() ? `${running()!.lab…`.
+- **For each item of [stateFile(root), manifestFile(root)]:**
+  - Reads `(file) => files.remove(file, { force: true })`.
+- Runs `makeSpawner(root)` (as `spawned`).
+- Calls `cachedAppMeta(root)` (as `appMeta`).
+- Computes `refreshAppMeta` as `() => { appMeta = cachedAppMeta(root) }`.
+- Helper **`run(kind, label, command, input, read, done)`:**
+  - Computes `job` as `{ label, status: "running", started: Date.now(), log: [] }`.
+  - Updates `jobs[kind] = job`.
+  - Computes `lastOut` as `""`.
+  - Updates `job.fiber = (yield* $run($try(Effect.forkIn(()=> { return $gen(function…`.
+  - Runs `changed`.
+- Computes `app` as `{ log: [], runId: 0 }`.
+- Helper **`startApp()`:**
+  - Calls `refreshAppMeta()`.
+  - Calls `devCommand(root)` (as `command`).
+  - Fails with `Refused` if `command` is missing or false.
+  - Runs `act({ type: "preview" })`.
+  - Computes `runId` as `++app.runId`.
+  - Updates `app.url = undefined`.
+  - Updates `app.log = []`.
+  - Updates `app.fiber = (yield* $run($try(Effect.forkIn(()=> { return $gen(function…`.
+- Helper **`stopApp()`:**
+  - Runs `act({ type: "endPreview" })`.
+  - Increments `app.runId`.
+  - If `app.fiber`, runs `Fiber.interrupt(app.fiber)`.
+  - Runs `changed`.
+- Helper **`runCheck()`:**
+  - If `jobs.check?.status` is "running", runs `halt(jobs.check)`.
+  - Computes `now` as `{ results: [] }`.
+  - Updates `check = now`.
+  - Updates `lastHeard = specStamp(root)`.
+  - Updates `lastNotified = lastHeard`.
+  - Flushes `specWatcher` to disk (fsync).
+  - Calls `checkRunCommand(root)` (as `{ command: checkCmd, custom }`).
+  - Runs `run("check", "check", checkCmd, undefined, (text) => { const result = parseJsonLine(tex…`.
+- Helper **`snapshot()`:**
+  - Tries to returns `{ manifest: readManifest(root), ...readTree(tree) }` (as `read`); if that fails, returns `Effect.succeed(((e) => ({ problem: e.message, specs: [], review: [], graphs: {}, specDir: specDirOf(roo…`.
+  - Computes `context` as `{ check: checkCommand(root) }`.
+  - Calls `promptFor(read.manifest, context)` (as `prompt`).
+  - Computes `deeplinkPrompt` as `prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLI…`.
+  - Computes `shown` as `[]`.
+  - **For const [id, a] of (yield* $each(Object.entries(agents))):**
+    - Calls `shown.push({ id, label: a.label, available: (yield* $run($try(onPath(a.command({ root, …`.
+  - **Serializes concurrent callers** (holds 1 permit on `lock`):
+    - Returns `{ session: try session.get(), heard: specStamp(root) === lastHeard }`.
+  - Calls `refreshAppMeta()`.
+  - Returns `{ project, ...current, ...read, signOff: signsOff(root), prompt, check, jobs: viewJobs(jo…`.
+- Helper **`publish(body)`:**
+  - Calls `planPublish(root, body)` (as `plan`).
+  - Fails with `Refused` if `plan.status` is not `200`.
+  - Runs `session.get()` (as `current`).
+  - Fails with `notNow("publish")` if `!enabled({ ...current, unpublished: true }, { type: "publish", changes: 0 })`.
+  - Runs `writePublishedFiles(files, path, root, body, plan.disk)`.
+  - Computes `{ manifest }` as `plan`.
+  - Runs `savePublishManifest(files, path, root, plan.state, manifest)`.
+  - If `current.unpublished` is missing or false, runs `act({ type: "edit" })`.
+  - Runs `act({ type: "publish", changes: manifest.changes.length })`.
+  - Calls `markTreeCitationsDirty(tree)`.
+  - Runs `runCheck()`.
+  - Returns `{ manifest: manifest.changes.length ? manifest : undefined }`.
+- Helper **`sync(name)`:**
+  - Computes `agent` as `typeof name === "string" && Object.hasOwn(agents, name) ? agents[name] : undefined`.
+  - Fails with `Refused` if `agent` is missing or false.
+  - Calls `checkCommand(root)` (as `check`).
+  - Calls `promptFor(readManifest(root), { check })` (as `prompt`).
+  - Computes `signOff` as `{ signOff: signsOff(root) }`.
+  - Calls `ownedFiles(root, signOff)` (as `owned`).
+  - Calls `agent.command({ root, check })` (as `command`).
+  - Runs `act({ type: "sync" })`.
+  - Runs `run("agent", agent.label, command, prompt, readable, (job) => ()=> { return $gen(functi…`.
+- Helper **`post(route, body)`:**
+  - **Branches on `route`:**
+    **When `"/api/dirty"`:**
+      - Runs `setDirtyState(session, act, body.unpublished)`.
+    **When `"/api/publish"`:**
+      - Runs `publish(body)`.
+    **When `"/api/build"`:**
+      - Calls `buildCommand(root)` (as `command`).
+      - Fails with `Refused` if `command` is missing or false.
+      - Runs `act({ type: "build" })`.
+      - Runs `run("build", "build", command, undefined, (l) => l, () => ()=> { return $gen(function* …`.
+      - Returns `{}`.
+    **When `"/api/check"`:**
+      - Runs `act({ type: "check" })`.
+      - Runs `runCheck()`.
+      - Returns `{}`.
+    **When `"/api/app"`:**
+      - Runs `body.start === true ? startApp() : stopApp()`.
+      - Returns `{}`.
+    **When `"/api/agent"`:**
+      - Runs `sync(body.agent)`.
+      - Returns `{}`.
+    **When `"/api/accept"`:**
+      - Runs `act({ type: "signOff" })`.
+      - Runs `run("accept", "sign-off", specCommand(root, ["accept"]), undefined, (l) => l, () => ()=…`.
+      - Returns `{}`.
+    **When `"/api/stop"`:**
+      - Runs `act({ type: "stop" })`.
+      - Calls `running()` (as `job`).
+      - If `job`, runs `halt(job)`.
+      - Runs `changed`.
+      - Returns `{}`.
+    **When `"/api/synced"`:**
+      - Runs `act({ type: "markSynced" })`.
+      - Runs `clearManifest`.
+      - Runs `PubSub.publish(touched, undefined)`.
+      - Returns `{}`.
+    **Default:**
+      - Fails with `Refused` (HTTP 404: "not found").
+- Starts `watchSpecsDir(root, (handle) => { specWatcher = handle }, () => lock.withPermits(1)(()=> { retu…` in the background.
+- Runs `watchPrototypes(root, scope, protoTouched)`.
+- Calls `makeTrackedEventStream( ticks, session, touched, protoTouched, lock, () => ()=> { retur…` (as `events`).
+- **`handle(method, route, request, allowedOrigins)`:**
+  - Fails with `Refused` (HTTP 405: "method not allowed") if `route` is "/api/events" and `method` is not "GET".
+  - If `route` is "/api/events", returns the result of `HttpServerResponse.stream(events, { contentType: "text/event-stream", headers: { "cache…`.
+  - If `method` is "GET" and `route` is "/api/project", returns the result of `json(200, try snapshot())`.
+  - If `method` is "GET" and `route` is "/api/device", returns the result of `json(200, (yield* $run($try(tryPromise({ try: () => deviceView(root, app.url), catch: (…`.
+  - If `method` is not "POST", runs `handleReadOnlyGet(tree, slot, protoToken, method, route, allowedOrigins)`.
+  - **If** `route` is "/api/prototypes/notes":
+    - Runs `parseJsonBody(request, PROTO_NOTES_MAX_BYTES)` (as `body`).
+    - **Serializes concurrent callers** (holds 1 permit on `protoLock`):
+      - Calls `handlePrototypeNotePost(root, slot, protoToken, body, protoTouched)`.
+  - Runs `parseJsonBody(request)` (as `body`).
+  - Runs `handleReadOnlyPost(tree, simulator, route, body)` (as `direct`).
+  - Returns `direct` if `direct`.
+  - Returns the result of `json(200, (yield* $run($try(lock.withPermits(1)(post(route, body))))))`.
+
+*Source: [server.vibe:392–683](../../../../packages/studio/src/server.vibe#L392-L683)*
+
+### `startStudio({ projects, open = projects[0].…)`
+
+The studio's HTTP server on 127.0.0.1, at `port` or the next free one after it. `open` is the project shown first.
+
+*Takes `{ projects, open = projects[0].…: { projects: Project[]; open?: string; port?: nu…`; returns `{ url: string; }`.*
+
+- Calls `makeProtoToken()` (as `protoToken`).
+- **Within a managed resource scope** (acquires sync(() => new Simulator()) and releases via (simulator) => promise(() => simulator.close())):
+- Computes `lives` as `new Map<string, Effect.Success<ReturnType<typeof studio>>>()`.
+- **For const [slot, p] of (yield* $each(projects.entries())):**
+  - Saves `p.id` in `lives`.
+- Gets the `FileSystem.FileSystem` service (as `files`).
+- Gets the `Path.Path` service (as `path`).
+- Runs `tryPromise({ try: () => buildPage(), catch: (e) => new Refused({ status: 500, message: …`.
+- Runs `files.realPath(PUBLIC)` (as `publicRoot`).
+- Computes `assetCache` as `new Map<string, { bytes: Uint8Array; contentType: string; etag: string; cache: stri…`.
+- Computes `serveAsset` as `(entry: { bytes: Uint8Array; contentType: string; etag: string; cache: string }, if…`.
+- Computes `server` as `undefined`.
+- **For let p = port; !server; p++:**
+  - Updates `server = (yield* $run($catch(NodeHttpServer.make(createServer, { por…`.
+- Computes `at` as `"port" in server.address ? server.address.port : port`.
+- Computes `allowedOrigins` as `[`http://localhost:${at}`, `http://127.0.0.1:${at}`]`.
+- Computes `app` as `()=> { return $gen(function* () { const request = try HttpServerRequest.HttpServerR…`.
+- Runs `server.serve(app)`.
+- Returns `{ url: `http://localhost:${at}` }`.
+
+*Source: [server.vibe:687–763](../../../../packages/studio/src/server.vibe#L687-L763)*
+
+### `servingAt(root)`
+
+The address `.studio/serving.json` names, when the Studio there answers for `root`.
+
+*Takes `root: string`; can fail with `NotServing`.*
+
+- Gets the `FileSystem.FileSystem` service (as `files`).
+- Gets the `HttpClient.HttpClient` service (as `http`).
+- Runs `files.readFileString(servingFile(root))` (as `recorded`).
+- Tries to call `JSON.parse(recorded).url` (as `url`); if that fails, fails with `NotServing` (`{ cause }`).
+- Fails with `NotServing` (`{ cause: "invalid studio address" }`) if `url` is not a string.
+- Tries to call `new URL(url)` (as `parsed`); if that fails, fails with `NotServing` (`{ cause }`).
+- Fails with `NotServing` (`{ cause: "non-loopback studio address" }`) if `parsed.protocol` is not "http:" or `!LOOPBACK_HOST.test(parsed.host.toLowerCase())`.
+- Computes `api` as `Object.assign(new URL("/api/project?project=.", parsed), { hostname: "127.0.0.1" })…`.
+- Runs `( try http.get(api)).json` with a **2 seconds timeout** (as `shown`).
+- Returns `shown?.project?.root === root ? parsed.href : undefined`.
+
+*Source: [server.vibe:767–780](../../../../packages/studio/src/server.vibe#L767-L780)*
+
+### `serve(cwd, argv)`
+
+`spec studio [<directory>] [--port <n>] [--open]`: the selected project's spec tree, open until the program is stopped, its address in `.studio/serving.json` while it serves; opened in the browser from a terminal, or with `--open` (`pnpm dev` under Turborepo). When that file names a Studio of the project that answers, its address is shown and opened, and no second one starts.
+
+*Takes `cwd: string`, `argv: string[]`; can fail with `Refused`.*
+
+- Computes `opens` as `argv.includes("--open") || interactive()`.
+- Calls `argv.filter((a) => a !== "--open")` (as `args`).
+- Calls `args.indexOf("--port")` (as `at`).
+- Computes `port` as `at < 0 ? undefined : Number(args[at + 1])`.
+- Fails with `Refused` if `port` is present and `!(Number.isInteger(port) && port >= 0 && port < 65536)`.
+- Computes `dirArg` as `args.find((a, i) => a !== "--port" && (at < 0 || i !== at + 1)) ?? "."`.
+- Calls `studioRoot(cwd, dirArg)` (as `root`).
+- Tries to call `servingAt(root)` — The address `.studio/serving.json` names, when the Studio there answers for `root`. (as `running`); if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+- Computes `url` as `running ?? `${( (yield* $run($try(startStudio({ projects: [{ id: ".", name: project…`.
+- Gets the `FileSystem.FileSystem` service (as `files`).
+- Gets the `Path.Path` service (as `path`).
+- Computes `serving` as `stringifyJson({ url }) + "\n"`.
+- **If** `running` is missing or false:
+  - **Tries the following:**
+    - Runs `files.makeDirectory(path.dirname(servingFile(root)), { recursive: true })`.
+    - Calls `writeServingFile(root, serving)`.
+    - Runs `Scope.addFinalizer(try Scope.Scope, Effect.ignore(()=> { return $gen(function* () { if …`.
+    **On failure:** returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+- Logs ``studio: ${url}``.
+- If `running`, Logs `"studio: already serving this project; …`.
+- If `opens`, calls `openBrowser(url)`.
+- If `running` is missing or false, gets the `Effect.never` service.
+
+*Source: [server.vibe:786–808](../../../../packages/studio/src/server.vibe#L786-L808)*

@@ -1,813 +1,477 @@
-# Module Specification: `prototypes.ts`
+# prototypes.ts
 
-- **Source:** `packages/studio/src/prototypes.ts` (TypeScript, rev `5b6e13d0eab8`)
-- **Coverage:** 49 explained · 0 partial · 0 opaque (49 declarations)
+*Source: [packages/studio/src/prototypes.ts](../../../../packages/studio/src/prototypes.ts) · TypeScript · rev `5b6e13d0eab8`*
 
-## Contracts & Domain Vocabulary
+## Types & Contracts
 
-| Kind | Name | Summary / Fields | Source |
-| :--- | :--- | :--- | :--- |
-| export interface | `PrototypeStamps` | readonly `combined: string`, readonly `filesStamp: string`, readonly `notesStamp: string` | `prototypes.ts:L54-L58` |
-| export interface | `PrototypeAsset` | readonly `body: Uint8Array`, readonly `contentType: string`, readonly `isHtml: boolean` | `prototypes.ts:L60-L64` |
-| export class | `PrototypeError` | extends Error | `prototypes.ts:L66-L74` |
-| interface | `ScannedFile` | readonly `rel: string`, readonly `real: string`, readonly `stat: fs.BigIntStats` | `prototypes.ts:L179-L183` |
+- **`PrototypeStamps`** *(interface)* — readonly `combined: string`, readonly `filesStamp: string`, readonly `notesStamp: string` · [prototypes.ts:54–58](../../../../packages/studio/src/prototypes.ts#L54-L58)
+- **`PrototypeAsset`** *(interface)* — readonly `body: Uint8Array`, readonly `contentType: string`, readonly `isHtml: boolean` · [prototypes.ts:60–64](../../../../packages/studio/src/prototypes.ts#L60-L64)
+- **`PrototypeError`** *(class)* — extends Error · [prototypes.ts:66–74](../../../../packages/studio/src/prototypes.ts#L66-L74)
+- **`ScannedFile`** *(interface)* — readonly `rel: string`, readonly `real: string`, readonly `stat: fs.BigIntStats` · [prototypes.ts:179–183](../../../../packages/studio/src/prototypes.ts#L179-L183)
 
-## Behaviors
+## Behavior
 
-### `PROTO_NOTES_MAX_BYTES` (exported value)
+### `PROTO_NOTES_MAX_BYTES`
 
-- **Contract (declared/inferred):** Returns `number`
+*Returns `number`.*
 
-**Execution sequence:**
-1. Sets `PROTO_NOTES_MAX_BYTES` to `32 * 1024`.
+Computes `PROTO_NOTES_MAX_BYTES` as `32 * 1024`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L22`, status: explained)</summary>
+*Source: [prototypes.ts:22](../../../../packages/studio/src/prototypes.ts#L22)*
 
-- Raw return type: `number`
-- Source span: `packages/studio/src/prototypes.ts:22-22` (offsets `599..646`, hash `e90d8457cc51`)
+### `shortHash(text)`
 
-</details>
+*Takes `text: string`; returns `string`.*
 
-### `shortHash` (function)
+Returns the result of `createHash("sha256").update(text).digest("hex").slice(0, 12)`.
 
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [prototypes.ts:76–78](../../../../packages/studio/src/prototypes.ts#L76-L78)*
 
-**Execution sequence:**
-1. Returns result of: Calls `createHash("sha256").update(text).digest("hex").slice(0, 12)`.
+### `round1(value)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L76-L78`, status: explained)</summary>
+*Takes `value: number`; returns `number`.*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:76-78` (offsets `1861..1976`, hash `d1dbf32d800f`)
+Returns `Math.round(value * 10) / 10`.
 
-</details>
+*Source: [prototypes.ts:80–82](../../../../packages/studio/src/prototypes.ts#L80-L82)*
 
-### `round1` (function)
+### `parseProtoFile(raw)`
 
-- **Inputs:** `value: number`
-- **Contract (declared/inferred):** Returns `number`
+*Returns `string`.*
 
-**Execution sequence:**
-1. Returns `Math.round(value * 10) / 10`.
+- Throws `PrototypeError` (`400, "invalid prototype file path"`) if `raw` is not a string or `raw` is empty.
+- Throws `PrototypeError` (`400, "invalid prototype file path"`) if `raw.includes("\0")` or `raw.includes("\\")` or `raw.startsWith("/")` or `raw.endsWith("/")`.
+- Calls `raw.split("/")` (as `segments`).
+- **For const segment of segments:**
+  - Throws `PrototypeError` (`400, "invalid prototype file path"`) if `segment` is empty or `segment` is "." or `segment` is ".." or `segment.startsWith(".")`.
+- Returns the result of `segments.join("/")`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L80-L82`, status: explained)</summary>
+*Source: [prototypes.ts:84–98](../../../../packages/studio/src/prototypes.ts#L84-L98)*
 
-- Raw return type: `number`
-- Source span: `packages/studio/src/prototypes.ts:80-82` (offsets `1978..2058`, hash `3616126045b4`)
+### `resolveProtoDir(root)`
 
-</details>
+*Takes `root: string`; returns `{ protoDir: string; realRoot: string; } | undefined`.*
 
-### `parseProtoFile` (exported function)
+- Calls `path.join(root, PROTO_DIR)` (as `protoDir`).
+- Calls `fs.lstatSync(protoDir, { throwIfNoEntry: false })` (as `stat`).
+- Returns `undefined` if `stat` is missing or false.
+- Throws `PrototypeError` if `stat.isSymbolicLink()`.
+- Throws `PrototypeError` (`403, "prototype path is not a directory"`) if `!stat.isDirectory()`.
+- Returns `{ protoDir, realRoot: fs.realpathSync(protoDir) }`.
 
-- **Inputs:** `raw: unknown`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [prototypes.ts:100–111](../../../../packages/studio/src/prototypes.ts#L100-L111)*
 
-**Execution sequence:**
-1. **If** `typeof raw !== "string" || raw.length === 0`:
-   1. **Throws** `new PrototypeError(400, "invalid prototype file path")`.
-2. **If** `raw.includes("\0") || raw.includes("\\") || raw.startsWith("/") || raw.endsWith…`:
-   1. **Throws** `new PrototypeError(400, "invalid prototype file path")`.
-3. Stores as `segments`: Calls `raw.split("/")`.
-4. **Loops (for-of)** over `const segment of segments`:
-   1. **If** `segment.length === 0 || segment === "." || segment === ".." || segment.startsWi…`:
-      1. **Throws** `new PrototypeError(400, "invalid prototype file path")`.
-5. Returns result of: Calls `segments.join("/")`.
+### `containFile(realRoot, relPosix)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L84-L98`, status: explained)</summary>
+*Takes `realRoot: string`, `relPosix: string`; returns `string`.*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:84-98` (offsets `2060..2679`, hash `397936609d9e`)
+- Calls `relPosix.split("/")` (as `segments`).
+- Computes `current` as `realRoot`.
+- **For let i = 0; i < segments.length - 1; i++:**
+  - Updates `current = path.join(current, segments[i])`.
+  - Calls `fs.lstatSync(current, { throwIfNoEntry: false })` (as `dirStat`).
+  - Throws `PrototypeError` (`404, "prototype file not found"`) if `dirStat` is missing or false.
+  - Throws `PrototypeError` (`403, "prototype path is not accessible"`) if `dirStat.isSymbolicLink()` or `!dirStat.isDirectory()`.
+- Calls `path.join(current, segments[segments.length - 1])` (as `candidate`).
+- Calls `fs.lstatSync(candidate, { throwIfNoEntry: false })` (as `stat`).
+- Throws `PrototypeError` (`404, "prototype file not found"`) if `stat` is missing or false.
+- Throws `PrototypeError` (`403, "prototype file is not accessible"`) if `stat.isSymbolicLink()` or `!stat.isFile()`.
+- Calls `fs.realpathSync(candidate)` (as `realFile`).
+- Throws `PrototypeError` (`403, "prototype path escapes prototype/"`) if `!realFile.startsWith(realRoot + path.sep)`.
+- Returns `realFile`.
 
-</details>
+*Source: [prototypes.ts:113–135](../../../../packages/studio/src/prototypes.ts#L113-L135)*
 
-### `resolveProtoDir` (function)
+### `decodeHtmlEntities(text)`
 
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `{ protoDir: string; realRoot: string; } | undefined`
+*Takes `text: string`; returns `string`.*
 
-**Execution sequence:**
-1. Stores as `protoDir`: Calls `path.join(root, PROTO_DIR)`.
-2. Stores as `stat`: Calls `fs.lstatSync(protoDir, { throwIfNoEntry: false })`.
-3. **If** `!stat`:
-   1. Returns `undefined`.
-4. **If** `stat.isSymbolicLink()`:
-   1. **Throws** `new PrototypeError(403, "prototype directory must not be a symlink")`.
-5. **If** `!stat.isDirectory()`:
-   1. **Throws** `new PrototypeError(403, "prototype path is not a directory")`.
-6. Returns `{ protoDir, realRoot: fs.realpathSync(protoDir) }`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L100-L111`, status: explained)</summary>
-
-- Raw return type: `{ protoDir: string; realRoot: string; } | undefined`
-- Source span: `packages/studio/src/prototypes.ts:100-111` (offsets `2681..3199`, hash `316cc2c90a37`)
-
-</details>
-
-### `containFile` (function)
+Returns the result of `text.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-zA-Z]+));/g, (full, dec, hex, named) => {…`.
 
-- **Inputs:** `realRoot: string`, `relPosix: string`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [prototypes.ts:137–150](../../../../packages/studio/src/prototypes.ts#L137-L150)*
 
-**Execution sequence:**
-1. Stores as `segments`: Calls `relPosix.split("/")`.
-2. Sets `current` to `realRoot`.
-3. **Loops (for)** over `let i = 0; i < segments.length - 1; i++`:
-   1. Mutates state: current = path.join(current, segments[i]).
-   2. Stores as `dirStat`: Calls `fs.lstatSync(current, { throwIfNoEntry: false })`.
-   3. **If** `!dirStat`:
-      1. **Throws** `new PrototypeError(404, "prototype file not found")`.
-   4. **If** `dirStat.isSymbolicLink() || !dirStat.isDirectory()`:
-      1. **Throws** `new PrototypeError(403, "prototype path is not accessible")`.
-4. Stores as `candidate`: Calls `path.join(current, segments[segments.length - 1])`.
-5. Stores as `stat`: Calls `fs.lstatSync(candidate, { throwIfNoEntry: false })`.
-6. **If** `!stat`:
-   1. **Throws** `new PrototypeError(404, "prototype file not found")`.
-7. **If** `stat.isSymbolicLink() || !stat.isFile()`:
-   1. **Throws** `new PrototypeError(403, "prototype file is not accessible")`.
-8. Stores as `realFile`: Calls `fs.realpathSync(candidate)`.
-9. **If** `!realFile.startsWith(realRoot + path.sep)`:
-   1. **Throws** `new PrototypeError(403, "prototype path escapes prototype/")`.
-10. Returns `realFile`.
+### `readPrefixUtf8(realFile, maxBytes)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L113-L135`, status: explained)</summary>
+*Takes `realFile: string`, `maxBytes: number`; returns `string`.*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:113-135` (offsets `3201..4251`, hash `804bc2746b24`)
+- Calls `fs.openSync(realFile, "r")` (as `fd`).
+- **Runs with guaranteed cleanup:**
+  - Calls `Buffer.allocUnsafe(maxBytes)` (as `buffer`).
+  - Calls `fs.readSync(fd, buffer, 0, maxBytes, 0)` (as `bytesRead`).
+  - Returns the result of `buffer.subarray(0, bytesRead).toString("utf8")`.
+  **Always afterwards:** calls `fs.closeSync(fd)`.
 
-</details>
+*Source: [prototypes.ts:152–161](../../../../packages/studio/src/prototypes.ts#L152-L161)*
 
-### `decodeHtmlEntities` (function)
+### `extractTitle(realFile, relPosix)`
 
-- **Inputs:** `text: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `realFile: string`, `relPosix: string`; returns `string`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `text.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-zA-Z]+));/g, (full, dec, hex, named) => {…`.
+- Calls `path.posix.basename(relPosix, path.posix.extname(relPosix))` (as `fallback`).
+- **Tries the following:**
+  - Calls `readPrefixUtf8(realFile, TITLE_SCAN_BYTES)` (as `chunk`).
+  - Calls `/<title\b[^>]*>/i.exec(chunk)` (as `openMatch`).
+  - Returns `fallback` if `openMatch` is missing or false.
+  - Computes `start` as `openMatch.index + openMatch[0].length`.
+  - Calls `chunk.slice(start).search(/<\/title\s*>/i)` (as `closeRel`).
+  - Returns `fallback` if `closeRel` is below `0`.
+  - Calls `Array.from(decodeHtmlEntities(chunk.slice(start, start + closeRel)).replace(/\s+/g, " "…` (as `cleaned`).
+  - Returns `cleaned || fallback`.
+  **On failure:**
+    - Returns `fallback`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L137-L150`, status: explained)</summary>
+*Source: [prototypes.ts:163–177](../../../../packages/studio/src/prototypes.ts#L163-L177)*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:137-150` (offsets `4253..4874`, hash `15d33f9a532e`)
+### `walkProtoFiles(realRoot)`
 
-</details>
+*Takes `realRoot: string`; returns `ScannedFile[]`.*
 
-### `readPrefixUtf8` (function)
+- Computes `found` as `[]`.
+- Computes `visit` as `(dir: string, prefix: string) => { const entries = fs.readdirSync(dir, { withFileTy…`.
+- Calls `visit(realRoot, "")`.
+- Calls `found.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0))`.
+- Returns `found`.
 
-- **Inputs:** `realFile: string`, `maxBytes: number`
-- **Contract (declared/inferred):** Returns `string`
+*Source: [prototypes.ts:185–209](../../../../packages/studio/src/prototypes.ts#L185-L209)*
 
-**Execution sequence:**
-1. Stores as `fd`: Calls `fs.openSync(realFile, "r")`.
-2. **Ensures cleanup afterwards** around:
-   1. Stores as `buffer`: Calls `Buffer.allocUnsafe(maxBytes)`.
-   2. Stores as `bytesRead`: Calls `fs.readSync(fd, buffer, 0, maxBytes, 0)`.
-   3. Returns result of: Calls `buffer.subarray(0, bytesRead).toString("utf8")`.
-   **Always afterwards (finally):**
-      1. Calls `fs.closeSync(fd)`.
+### `makeProtoToken()`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L152-L161`, status: explained)</summary>
+*Returns `string`.*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:152-161` (offsets `4876..5207`, hash `2ce3f32ecf22`)
+Returns the result of `randomBytes(16).toString("hex")`.
 
-</details>
+*Source: [prototypes.ts:212–214](../../../../packages/studio/src/prototypes.ts#L212-L214)*
 
-### `extractTitle` (function)
+### `matchesProtoToken(candidate, expected)`
 
-- **Inputs:** `realFile: string`, `relPosix: string`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `candidate: string`, `expected: string`; returns `boolean`.*
 
-**Execution sequence:**
-1. Stores as `fallback`: Calls `path.posix.basename(relPosix, path.posix.extname(relPosix))`.
-2. **Runs protected scope** with failure handling:
-   1. Stores as `chunk`: Calls `readPrefixUtf8(realFile, TITLE_SCAN_BYTES)`.
-   2. Stores as `openMatch`: Calls `/<title\b[^>]*>/i.exec(chunk)`.
-   3. **If** `!openMatch`:
-      1. Returns `fallback`.
-   4. Sets `start` to `openMatch.index + openMatch[0].length`.
-   5. Stores as `closeRel`: Calls `chunk.slice(start).search(/<\/title\s*>/i)`.
-   6. **If** `closeRel < 0`:
-      1. Returns `fallback`.
-   7. Stores as `cleaned`: Calls `Array.from(decodeHtmlEntities(chunk.slice(start, start + closeRel)).replace(/\s+/g, " "…`.
-   8. Returns `cleaned || fallback`.
-   **On failure** (`any exception`):
-      1. Returns `fallback`.
+Calls `Buffer.from(candidate, "utf8")` (as `a`), calls `Buffer.from(expected, "utf8")` (as `b`), and returns `a.byteLength === b.byteLength && timingSafeEqual(a, b)`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L163-L177`, status: explained)</summary>
+*Source: [prototypes.ts:217–221](../../../../packages/studio/src/prototypes.ts#L217-L221)*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:163-177` (offsets `5209..5899`, hash `e81fa7ad2976`)
+### `prototypeInfo(realFile, relPosix, stat)`
 
-</details>
+*Takes `realFile: string`, `relPosix: string`, `stat: fs.BigIntStats`; returns `Pick<PrototypeFile, "stories" | "title">`.*
 
-### `walkProtoFiles` (function)
+- Computes `stamp` as ``${stat.ino}\0${stat.mtimeNs}\0${stat.ctimeNs}\0${stat.size}``.
+- Calls `titleCache.get(realFile)` (as `hit`).
+- Returns `hit.info` if `hit` and `hit.stamp` is `stamp`.
+- Calls `extractTitle(realFile, relPosix)` (as `title`).
+- Computes `markup` as `{ bindings: [], errors: [] }`.
+- Calls `fs.readFileSync(realFile, "utf8")` (as `html`).
+- If `/data-story/i.test(html)`, calls `htmlBindings(relPosix, html, markup)`.
+- Computes `stories` as `[...new Set(markup.bindings.map((link) => link.id).filter(Boolean))]`.
+- Computes `info` as `{ title, ...(stories.length ? { stories } : {}) }`.
+- **If** `titleCache.size` is at least `TITLE_CACHE_LIMIT`:
+  - Computes `oldest` as `titleCache.keys().next().value`.
+  - If `oldest` is present, removes `oldest` from `titleCache`.
+- Saves `realFile` in `titleCache`.
+- Returns `info`.
 
-- **Inputs:** `realRoot: string`
-- **Contract (declared/inferred):** Returns `ScannedFile[]`
+*Source: [prototypes.ts:226–242](../../../../packages/studio/src/prototypes.ts#L226-L242)*
 
-**Execution sequence:**
-1. Sets `found` to `[]`.
-2. Sets `visit` to `(dir: string, prefix: string) => { const entries = fs.readdirSync(dir, { withFileTy…`.
-3. Calls `visit(realRoot, "")`.
-4. Calls `found.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0))`.
-5. Returns `found`.
+### `stampsFromScan(realRoot, files)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L185-L209`, status: explained)</summary>
+*Takes `realRoot: string`, `files: readonly ScannedFile[]`; returns `PrototypeStamps`.*
 
-- Raw return type: `ScannedFile[]`
-- Source span: `packages/studio/src/prototypes.ts:185-209` (offsets `6010..7059`, hash `a41acb3fb26d`)
+- Calls `shortHash( files.map((f) => `${f.rel}\0${f.stat.ino}\0${f.stat.mtimeNs}\0${f.stat.ctime…` (as `filesStamp`).
+- Calls `path.join(realRoot, NOTES_FILE)` (as `notesPath`).
+- Calls `fs.lstatSync(notesPath, { bigint: true, throwIfNoEntry: false })` (as `noteStat`).
+- Computes `notesStamp` as `!noteStat ? "absent" : noteStat.isSymbolicLink() || !noteStat.isFile() ? "invalid" …`.
+- Returns `{ combined: shortHash(`${filesStamp}\0${notesStamp}`), filesStamp, notesStamp }`.
 
-</details>
+*Source: [prototypes.ts:244–256](../../../../packages/studio/src/prototypes.ts#L244-L256)*
 
-### `makeProtoToken` (exported function)
+### `prototypeStamps(root)`
 
-- **Contract (declared/inferred):** Returns `string`
+*Takes `root: string`; returns `PrototypeStamps`.*
 
-**Execution sequence:**
-1. Returns result of: Calls `randomBytes(16).toString("hex")`.
+- Computes `resolved` as `undefined`.
+- Tries to updates `resolved = resolveProtoDir(root)`; if that fails, returns `{ combined: "invalid", filesStamp: "invalid", notesStamp: "invalid" }`.
+- Returns `{ combined: "missing", filesStamp: "missing", notesStamp: "missing" }` if `resolved` is missing or false.
+- Returns the result of `stampsFromScan(resolved.realRoot, walkProtoFiles(resolved.realRoot))`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L212-L214`, status: explained)</summary>
+*Source: [prototypes.ts:258–269](../../../../packages/studio/src/prototypes.ts#L258-L269)*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:212-214` (offsets `7084..7170`, hash `a2bd7ddfbf35`)
+### `collectProtoDirs(realRoot)`
 
-</details>
+*Takes `realRoot: string`; returns `string[]`.*
 
-### `matchesProtoToken` (exported function)
+Computes `dirs` as `[realRoot]`, computes `walk` as `(dir: string) => { let entries: fs.Dirent[]; try { entries = fs.readdirSync(dir, { …`, calls `walk(realRoot)`, and returns `dirs`.
 
-- **Inputs:** `candidate: string`, `expected: string`
-- **Contract (declared/inferred):** Returns `boolean`
+*Source: [prototypes.ts:271–297](../../../../packages/studio/src/prototypes.ts#L271-L297)*
 
-**Execution sequence:**
-1. Stores as `a`: Calls `Buffer.from(candidate, "utf8")`.
-2. Stores as `b`: Calls `Buffer.from(expected, "utf8")`.
-3. Returns `a.byteLength === b.byteLength && timingSafeEqual(a, b)`.
+### `watchPrototypeTree(root, onChange)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L217-L221`, status: explained)</summary>
+*Takes `root: string`, `onChange: () => void`; returns `{ close(): void; }`.*
 
-- Raw return type: `boolean`
-- Source span: `packages/studio/src/prototypes.ts:217-221` (offsets `7195..7430`, hash `1255759b12aa`)
+- Computes `watchers` as `new Map<string, fs.FSWatcher>()`.
+- Computes `parentWatch` as `undefined`.
+- Computes `pollTimer` as `undefined`.
+- Computes `closed` as `false`.
+- Computes `lastStamp` as `prototypeStamps(root).combined`.
+- Computes `checkChanged` as `() => { if (closed) return; syncWatchers(); const next = prototypeStamps(root).comb…`.
+- Computes `closeDirWatchers` as `() => { for (const w of watchers.values()) { try { w.close(); } catch { continue; }…`.
+- Computes `syncWatchers` as `() => { if (closed) return; let resolved: { protoDir: string; realRoot: string } | …`.
+- **Tries the following:**
+  - Updates `parentWatch = fs.watch(root, { recursive: false, persistent: false }, (_e…`.
+  - Calls `parentWatch.on("error", () => { parentWatch?.close(); parentWatch = undefined; })`.
+  **On failure:**
+    - Updates `parentWatch = undefined`.
+- Calls `syncWatchers()`.
+- **`close()`:**
+  - Updates `closed = true`.
+  - **If** `pollTimer`:
+    - Calls `clearInterval(pollTimer)`.
+    - Updates `pollTimer = undefined`.
+  - Closes `parentWatch`.
+  - Updates `parentWatch = undefined`.
+  - Calls `closeDirWatchers()`.
 
-</details>
+*Source: [prototypes.ts:300–395](../../../../packages/studio/src/prototypes.ts#L300-L395)*
 
-### `prototypeInfo` (function)
+### `parsePctPoint(raw, field, status)`
 
-- **Inputs:** `realFile: string`, `relPosix: string`, `stat: fs.BigIntStats`
-- **Contract (declared/inferred):** Returns `Pick<PrototypeFile, "stories" | "title">`
+*Takes `field: string`, `status: number`; returns `PctPoint`.*
 
-**Execution sequence:**
-1. Sets `stamp` to ``${stat.ino}\0${stat.mtimeNs}\0${stat.ctimeNs}\0${stat.size}``.
-2. Stores as `hit`: Calls `titleCache.get(realFile)`.
-3. **If** `hit && hit.stamp === stamp`:
-   1. Returns `hit.info`.
-4. Stores as `title`: Calls `extractTitle(realFile, relPosix)`.
-5. Sets `markup` to `{ bindings: [], errors: [] }`.
-6. Stores as `html`: Calls `fs.readFileSync(realFile, "utf8")`.
-7. **If** `/data-story/i.test(html)`:
-   1. Calls `htmlBindings(relPosix, html, markup)`.
-8. Sets `stories` to `[...new Set(markup.bindings.map((link) => link.id).filter(Boolean))]`.
-9. Sets `info` to `{ title, ...(stories.length ? { stories } : {}) }`.
-10. **If** `titleCache.size >= TITLE_CACHE_LIMIT`:
-   1. Sets `oldest` to `titleCache.keys().next().value`.
-   2. **If** `oldest !== undefined`:
-      1. Mutates state: Removes `oldest` from `titleCache`.
-11. Mutates state: Stores `realFile` → `{ stamp, info }` in `titleCache`.
-12. Returns `info`.
+- Throws `PrototypeError` (`status, `${field} must be a [x, y] pair``) if `!Array.isArray(raw)` or `raw.length` is not `2`.
+- Computes `[x, y]` as `raw`.
+- Throws `PrototypeError` if `x` is not a number or `y` is not a number or `x` is not finite or `y` is not finite.
+- Throws `PrototypeError` if `x` is below `0` or `x` exceeds `100` or `y` is below `0` or `y` exceeds `100`.
+- Returns `[round1(x), round1(y)]`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L226-L242`, status: explained)</summary>
+*Source: [prototypes.ts:397–409](../../../../packages/studio/src/prototypes.ts#L397-L409)*
 
-- Raw return type: `Pick<PrototypeFile, "stories" | "title">`
-- Source span: `packages/studio/src/prototypes.ts:226-242` (offsets `7569..8425`, hash `bf76447d625e`)
+### `parseNoteText(raw, status)`
 
-</details>
+*Takes `status: number`; returns `string`.*
 
-### `stampsFromScan` (function)
+Throws `PrototypeError` (`status, "note must be a string"`) if `raw` is not a string, calls `raw.trim()` (as `trimmed`), throws `PrototypeError` if `trimmed.length` is below `1` or `trimmed.length` exceeds `MAX_NOTE_LEN`, and returns `trimmed`.
 
-- **Inputs:** `realRoot: string`, `files: readonly ScannedFile[]`
-- **Contract (declared/inferred):** Returns `PrototypeStamps`
+*Source: [prototypes.ts:411–420](../../../../packages/studio/src/prototypes.ts#L411-L420)*
 
-**Execution sequence:**
-1. Stores as `filesStamp`: Calls `shortHash( files.map((f) => `${f.rel}\0${f.stat.ino}\0${f.stat.mtimeNs}\0${f.stat.ctime…`.
-2. Stores as `notesPath`: Calls `path.join(realRoot, NOTES_FILE)`.
-3. Stores as `noteStat`: Calls `fs.lstatSync(notesPath, { bigint: true, throwIfNoEntry: false })`.
-4. Sets `notesStamp` to `!noteStat ? "absent" : noteStat.isSymbolicLink() || !noteStat.isFile() ? "invalid" …`.
-5. Returns `{ combined: shortHash(`${filesStamp}\0${notesStamp}`), filesStamp, notesStamp }`.
+### `parseOptionalBounded(raw, maxLen, field, status)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L244-L256`, status: explained)</summary>
+*Takes `maxLen: number`, `field: string`, `status: number`; returns `string | undefined`.*
 
-- Raw return type: `PrototypeStamps`
-- Source span: `packages/studio/src/prototypes.ts:244-256` (offsets `8427..9115`, hash `a80ad428ebff`)
+- Returns `undefined` if `raw` is missing.
+- Throws `PrototypeError` (`status, `${field} must be a string``) if `raw` is not a string.
+- Calls `raw.trim()` (as `trimmed`).
+- Returns `undefined` if `trimmed` is empty.
+- Throws `PrototypeError` if `trimmed.length` exceeds `maxLen`.
+- Returns `trimmed`.
 
-</details>
+*Source: [prototypes.ts:422–433](../../../../packages/studio/src/prototypes.ts#L422-L433)*
 
-### `prototypeStamps` (exported function)
+### `parseOptionalVp(raw, status)`
 
-- **Inputs:** `root: string`
-- **Contract (declared/inferred):** Returns `PrototypeStamps`
+*Takes `status: number`; returns `"m" | undefined`.*
 
-**Execution sequence:**
-1. Sets `resolved` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: resolved = resolveProtoDir(root).
-   **On failure** (`any exception`):
-      1. Returns `{ combined: "invalid", filesStamp: "invalid", notesStamp: "invalid" }`.
-3. **If** `!resolved`:
-   1. Returns `{ combined: "missing", filesStamp: "missing", notesStamp: "missing" }`.
-4. Returns result of: Calls `stampsFromScan(resolved.realRoot, walkProtoFiles(resolved.realRoot))`.
+Returns `undefined` if `raw` is missing, throws `PrototypeError` (`status, "vp must be 'm'"`) if `raw` is not "m", and returns `"m"`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L258-L269`, status: explained)</summary>
+*Source: [prototypes.ts:435–441](../../../../packages/studio/src/prototypes.ts#L435-L441)*
 
-- Raw return type: `PrototypeStamps`
-- Source span: `packages/studio/src/prototypes.ts:258-269` (offsets `9117..9579`, hash `d6e7422bb126`)
+### `canonicalNote(note)`
 
-</details>
+*Takes `note: PrototypeNote`; returns `PrototypeNote`.*
 
-### `collectProtoDirs` (function)
+Returns `{ id: note.id, file: note.file, ...(note.sel !== undefined ? { sel: note.sel } : {}), ...…`.
 
-- **Inputs:** `realRoot: string`
-- **Contract (declared/inferred):** Returns `string[]`
+*Source: [prototypes.ts:443–454](../../../../packages/studio/src/prototypes.ts#L443-L454)*
 
-**Execution sequence:**
-1. Sets `dirs` to `[realRoot]`.
-2. Sets `walk` to `(dir: string) => { let entries: fs.Dirent[]; try { entries = fs.readdirSync(dir, { …`.
-3. Calls `walk(realRoot)`.
-4. Returns `dirs`.
+### `serializeNotes(notes)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L271-L297`, status: explained)</summary>
+*Takes `notes: readonly PrototypeNote[]`; returns `string`.*
 
-- Raw return type: `string[]`
-- Source span: `packages/studio/src/prototypes.ts:271-297` (offsets `9581..10308`, hash `971b2f3408a2`)
+Returns `'{\n "v": 1,\n "notes": []\n}\n'` if `notes` is empty, calls `notes.map((entry) => ` ${JSON.stringify(canonicalNote(entry))}`)` (as `lines`), and returns ``{\n "v": 1,\n "notes": [\n${lines.join(",\n")}\n ]\n}\n``.
 
-</details>
+*Source: [prototypes.ts:456–460](../../../../packages/studio/src/prototypes.ts#L456-L460)*
 
-### `watchPrototypeTree` (exported function)
+### `writeAtomic(file, text)`
 
-- **Inputs:** `root: string`, `onChange: () => void`
-- **Contract (declared/inferred):** Returns `{ close(): void; }`
+*Takes `file: string`, `text: string`.*
 
-**Execution sequence:**
-1. Sets `watchers` to `new Map<string, fs.FSWatcher>()`.
-2. Sets `parentWatch` to `undefined`.
-3. Sets `pollTimer` to `undefined`.
-4. Sets `closed` to `false`.
-5. Sets `lastStamp` to `prototypeStamps(root).combined`.
-6. Sets `checkChanged` to `() => { if (closed) return; syncWatchers(); const next = prototypeStamps(root).comb…`.
-7. Sets `closeDirWatchers` to `() => { for (const w of watchers.values()) { try { w.close(); } catch { continue; }…`.
-8. Sets `syncWatchers` to `() => { if (closed) return; let resolved: { protoDir: string; realRoot: string } | …`.
-9. **Runs protected scope** with failure handling:
-   1. Mutates state: parentWatch = fs.watch(root, { recursive: false, persistent: false }, (_e….
-   2. Calls `parentWatch.on("error", () => { parentWatch?.close(); parentWatch = undefined; })`.
-   **On failure** (`any exception`):
-      1. Mutates state: parentWatch = undefined.
-10. Calls `syncWatchers()`.
-11. **Implements service methods:**
-   **Method** `close()`:
-      1. Mutates state: closed = true.
-      2. **If** `pollTimer`:
-         1. Calls `clearInterval(pollTimer)`.
-         2. Mutates state: pollTimer = undefined.
-      3. Closes `parentWatch`.
-      4. Mutates state: parentWatch = undefined.
-      5. Calls `closeDirWatchers()`.
+- Computes `temporary` as ``${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp``.
+- **Runs with guaranteed cleanup:**
+  - Calls `fs.writeFileSync(temporary, text, "utf8")`.
+  - Calls `fs.renameSync(temporary, file)`.
+  **Always afterwards:** calls `fs.rmSync(temporary, { force: true })`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L300-L395`, status: explained)</summary>
+*Source: [prototypes.ts:462–470](../../../../packages/studio/src/prototypes.ts#L462-L470)*
 
-- Raw return type: `{ close(): void; }`
-- Source span: `packages/studio/src/prototypes.ts:300-395` (offsets `10333..12801`, hash `d3537e177ea3`)
+### `parseStoredNote(raw)`
 
-</details>
+*Returns `PrototypeNote`.*
 
-### `parsePctPoint` (function)
+- Throws `PrototypeError` if `raw` is null or `raw` is not an object or `Array.isArray(raw)`.
+- Computes `rec` as `raw`.
+- Throws `PrototypeError` if `rec.id` is not a string or `rec.id.trim().length` is `0`.
+- Computes `file` as `undefined`.
+- Tries to updates `file = parseProtoFile(rec.file)`; if that fails, throws `PrototypeError`.
+- Calls `parsePctPoint(rec.xy, "xy", 409)` (as `xy`).
+- Calls `parseOptionalBounded(rec.sel, MAX_SEL_LEN, "sel", 409)` (as `sel`).
+- Calls `parseOptionalBounded(rec.txt, MAX_TXT_LEN, "txt", 409)` (as `txt`).
+- Computes `at` as `rec.at === undefined ? undefined : parsePctPoint(rec.at, "at", 409)`.
+- Calls `parseOptionalVp(rec.vp, 409)` (as `vp`).
+- Calls `parseNoteText(rec.note, 409)` (as `note`).
+- Returns the result of `canonicalNote({ id: rec.id.trim(), file, xy, sel, txt, at, vp, note })`.
 
-- **Inputs:** `raw: unknown`, `field: string`, `status: number`
-- **Contract (declared/inferred):** Returns `PctPoint`
+*Source: [prototypes.ts:472–493](../../../../packages/studio/src/prototypes.ts#L472-L493)*
 
-**Execution sequence:**
-1. **If** `!Array.isArray(raw) || raw.length !== 2`:
-   1. **Throws** `new PrototypeError(status, `${field} must be a [x, y] pair`)`.
-2. Sets `[x, y]` to `raw`.
-3. **If** `typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Numbe…`:
-   1. **Throws** `new PrototypeError(status, `${field} coordinates must be finite numbers`)`.
-4. **If** `x < 0 || x > 100 || y < 0 || y > 100`:
-   1. **Throws** `new PrototypeError(status, `${field} coordinates must be between 0 and 100`)`.
-5. Returns `[round1(x), round1(y)]`.
+### `readNotesStrict(realRoot)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L397-L409`, status: explained)</summary>
+*Takes `realRoot: string`; returns `PrototypeNote[]`.*
 
-- Raw return type: `PctPoint`
-- Source span: `packages/studio/src/prototypes.ts:397-409` (offsets `12803..13393`, hash `13de91a6268b`)
+- Calls `path.join(realRoot, NOTES_FILE)` (as `notesPath`).
+- Calls `fs.lstatSync(notesPath, { throwIfNoEntry: false })` (as `stat`).
+- Returns `[]` if `stat` is missing or false.
+- Throws `PrototypeError` if `stat.isSymbolicLink()` or `!stat.isFile()`.
+- Calls `fs.realpathSync(notesPath)` (as `realNotes`).
+- Throws `PrototypeError` if `!realNotes.startsWith(realRoot + path.sep)`.
+- Computes `parsed` as `undefined`.
+- Tries to updates `parsed = JSON.parse(fs.readFileSync(realNotes, "utf8"))`; if that fails, throws `PrototypeError`.
+- Throws `PrototypeError` if `parsed` is null or `parsed` is not an object or `Array.isArray(parsed)`.
+- Computes `doc` as `parsed`.
+- Throws `PrototypeError` if `doc.v` is not `1` or `!Array.isArray(doc.notes)`.
+- Throws `PrototypeError` if `doc.notes.length` exceeds `MAX_NOTES`.
+- Computes `seen` as `new Set<string>()`.
+- Returns the result of `doc.notes.map((entry) => { const parsedNote = parseStoredNote(entry); if (seen.has(pars…`.
 
-</details>
+*Source: [prototypes.ts:495–531](../../../../packages/studio/src/prototypes.ts#L495-L531)*
 
-### `parseNoteText` (function)
+### `nextNoteId(notes)`
 
-- **Inputs:** `raw: unknown`, `status: number`
-- **Contract (declared/inferred):** Returns `string`
+*Takes `notes: readonly PrototypeNote[]`; returns `string`.*
 
-**Execution sequence:**
-1. **If** `typeof raw !== "string"`:
-   1. **Throws** `new PrototypeError(status, "note must be a string")`.
-2. Stores as `trimmed`: Calls `raw.trim()`.
-3. **If** `trimmed.length < 1 || trimmed.length > MAX_NOTE_LEN`:
-   1. **Throws** `new PrototypeError(status, `note must be between 1 and ${MAX_NOTE_LEN} characte…`.
-4. Returns `trimmed`.
+- Computes `used` as `new Set(notes.map((n) => n.id))`.
+- Computes `max` as `0`.
+- **For const n of notes:**
+  - Calls `/^n(\d+)$/.exec(n.id)` (as `match`).
+  - **If** `match`:
+    - Calls `Number.parseInt(match[1], 10)` (as `value`).
+    - If `value` exceeds `max`, updates `max = value`.
+- Computes `candidate` as `max + 1`.
+- **For used.has(`n${candidate}`):**
+  - Increments `candidate`.
+- Returns ``n${candidate}``.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L411-L420`, status: explained)</summary>
+*Source: [prototypes.ts:533–546](../../../../packages/studio/src/prototypes.ts#L533-L546)*
 
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:411-420` (offsets `13395..13767`, hash `7ebd89f59690`)
+### `listPrototypes(root, slot, token)`
 
-</details>
+*Takes `root: string`, `slot: number`, `token: string`; returns `PrototypesSnapshot`.*
 
-### `parseOptionalBounded` (function)
+- Computes `resolved` as `undefined`.
+- **Tries the following:**
+  - Updates `resolved = resolveProtoDir(root)`.
+  **If `error (e)` occurs:**
+    - Computes `message` as `e instanceof Error ? e.message : String(e)`.
+    - Returns `{ slot, token, exists: false, filesStamp: "invalid", notesStamp: "invalid", files: [], no…`.
+- Returns `{ slot, token, exists: false, filesStamp: "missing", notesStamp: "missing", files: [], no…` if `resolved` is missing or false.
+- Calls `walkProtoFiles(resolved.realRoot)` (as `scanned`).
+- Calls `stampsFromScan(resolved.realRoot, scanned)` (as `stamps`).
+- Calls `scanned .filter((f) => /\.html?$/i.test(f.rel)) .sort((a, b) => { if (a.rel === "index.…` (as `htmlFiles`).
+- Computes `notes` as `[]`.
+- Computes `notesError` as `undefined`.
+- Tries to updates `notes = readNotesStrict(resolved.realRoot)`; if that fails, updates `notesError = e instanceof Error ? e.message : String(e)`.
+- Computes `counts` as `new Map<string, number>()`.
+- **For const note of notes:**
+  - Saves `note.file` in `counts`.
+- Calls `htmlFiles.map((f) => ({ file: f.rel, ...prototypeInfo(f.real, f.rel, f.stat), openNotes…` (as `files`).
+- Returns `{ slot, token, exists: true, filesStamp: stamps.filesStamp, notesStamp: stamps.notesStamp…`.
 
-- **Inputs:** `raw: unknown`, `maxLen: number`, `field: string`, `status: number`
-- **Contract (declared/inferred):** Returns `string | undefined`
+*Source: [prototypes.ts:548–611](../../../../packages/studio/src/prototypes.ts#L548-L611)*
 
-**Execution sequence:**
-1. **If** `raw === undefined`:
-   1. Returns `undefined`.
-2. **If** `typeof raw !== "string"`:
-   1. **Throws** `new PrototypeError(status, `${field} must be a string`)`.
-3. Stores as `trimmed`: Calls `raw.trim()`.
-4. **If** `trimmed.length === 0`:
-   1. Returns `undefined`.
-5. **If** `trimmed.length > maxLen`:
-   1. **Throws** `new PrototypeError(status, `${field} must be at most ${maxLen} characters`)`.
-6. Returns `trimmed`.
+### `mutateProtoNotes(root, rawBody, slot, token)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L422-L433`, status: explained)</summary>
+*Takes `root: string`, `slot: number`, `token: string`; returns `ProtoNoteMutationResult`.*
 
-- Raw return type: `string | undefined`
-- Source span: `packages/studio/src/prototypes.ts:422-433` (offsets `13769..14248`, hash `2294bae8a84c`)
+- Throws `PrototypeError` (`400, "request body must be an object"`) if `rawBody` is null or `rawBody` is not an object or `Array.isArray(rawBody)`.
+- Calls `resolveProtoDir(root)` (as `resolved`).
+- Throws `PrototypeError` (`404, "prototype directory does not exist"`) if `resolved` is missing or false.
+- Computes `{ realRoot }` as `resolved`.
+- Calls `path.join(realRoot, NOTES_FILE)` (as `notesPath`).
+- Calls `readNotesStrict(realRoot)` (as `existing`).
+- Computes `body` as `rawBody`.
+- **If** `body.op` is "add":
+  - Throws `PrototypeError` if `existing.length` is at least `MAX_NOTES`.
+  - Calls `parseProtoFile(body.file)` (as `file`).
+  - Throws `PrototypeError` if `!/\.html?$/i.test(file)`.
+  - Calls `containFile(realRoot, file)`.
+  - Calls `parsePctPoint(body.xy, "xy", 400)` (as `xy`).
+  - Calls `parseOptionalBounded(body.sel, MAX_SEL_LEN, "sel", 400)` (as `sel`).
+  - Calls `parseOptionalBounded(body.txt, MAX_TXT_LEN, "txt", 400)` (as `txt`).
+  - Computes `at` as `body.at === undefined ? undefined : parsePctPoint(body.at, "at", 400)`.
+  - Calls `parseOptionalVp(body.vp, 400)` (as `vp`).
+  - Calls `parseNoteText(body.note, 400)` (as `note`).
+  - Calls `nextNoteId(existing)` (as `id`).
+  - Computes `nextNotes` as `[...existing, canonicalNote({ id, file, xy, sel, txt, at, vp, note })]`.
+  - Calls `writeAtomic(notesPath, serializeNotes(nextNotes))`.
+  - Returns `{ id, snapshot: listPrototypes(root, slot, token) }`.
+- **If** `body.op` is "edit":
+  - Throws `PrototypeError` (`400, "note id is required"`) if `body.id` is not a string or `body.id.trim().length` is `0`.
+  - Calls `body.id.trim()` (as `id`).
+  - Calls `parseNoteText(body.note, 400)` (as `note`).
+  - Calls `existing.findIndex((n) => n.id === id)` (as `index`).
+  - Throws `PrototypeError` (`404, "note not found"`) if `index` is below `0`.
+  - Calls `existing.map((entry, idx) => (idx === index ? canonicalNote({ ...entry, note }) : entry…` (as `nextNotes`).
+  - Calls `writeAtomic(notesPath, serializeNotes(nextNotes))`.
+  - Returns `{ id, snapshot: listPrototypes(root, slot, token) }`.
+- **If** `body.op` is "delete":
+  - Throws `PrototypeError` (`400, "note id is required"`) if `body.id` is not a string or `body.id.trim().length` is `0`.
+  - Calls `body.id.trim()` (as `id`).
+  - Calls `existing.findIndex((n) => n.id === id)` (as `index`).
+  - Throws `PrototypeError` (`404, "note not found"`) if `index` is below `0`.
+  - Calls `existing.filter((_, idx) => idx !== index)` (as `nextNotes`).
+  - **If** `nextNotes` is empty:
+    - Calls `fs.rmSync(notesPath, { force: true })`.
+  - **Otherwise:**
+    - Calls `writeAtomic(notesPath, serializeNotes(nextNotes))`.
+  - Returns `{ id, snapshot: listPrototypes(root, slot, token) }`.
+- Throws `PrototypeError` (`400, "invalid prototype note operation"`).
 
-</details>
+*Source: [prototypes.ts:613–677](../../../../packages/studio/src/prototypes.ts#L613-L677)*
 
-### `parseOptionalVp` (function)
+### `findLastClosingTagOutsideRaw(html, tagName)`
 
-- **Inputs:** `raw: unknown`, `status: number`
-- **Contract (declared/inferred):** Returns `"m" | undefined`
+*Takes `html: string`, `tagName: "body" | "html"`; returns `number`.*
 
-**Execution sequence:**
-1. **If** `raw === undefined`:
-   1. Returns `undefined`.
-2. **If** `raw !== "m"`:
-   1. **Throws** `new PrototypeError(status, "vp must be 'm'")`.
-3. Returns `"m"`.
+- Computes `tokenRe` as `/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/styl…`.
+- Computes `last` as `-1`.
+- **For const match of html.matchAll(tokenRe):**
+  - If `match[1]?.toLowerCase()` is `tagName`, updates `last = match.index!`.
+- Returns `last`.
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L435-L441`, status: explained)</summary>
+*Source: [prototypes.ts:973–980](../../../../packages/studio/src/prototypes.ts#L973-L980)*
 
-- Raw return type: `"m" | undefined`
-- Source span: `packages/studio/src/prototypes.ts:435-441` (offsets `14250..14477`, hash `0a8ef9f11c35`)
+### `injectBridge(html, file, studioOrigin)`
 
-</details>
+*Takes `html: string`, `file: string`, `studioOrigin: string`; returns `string`.*
 
-### `canonicalNote` (function)
+- Calls `JSON.stringify({ file, studioOrigin }) .replace(/</g, "\\u003c") .replace(/\u2028/g, "\…` (as `payload`).
+- Computes `script` as ``<script data-vs-proto-bridge>${BRIDGE_SOURCE}(${payload});</script>``.
+- Calls `findLastClosingTagOutsideRaw(html, "body")` (as `bodyIdx`).
+- Returns ``${html.slice(0, bodyIdx)}${script}${html.slice(bodyIdx)}`` if `bodyIdx` is at least `0`.
+- Calls `findLastClosingTagOutsideRaw(html, "html")` (as `htmlIdx`).
+- Returns ``${html.slice(0, htmlIdx)}${script}${html.slice(htmlIdx)}`` if `htmlIdx` is at least `0`.
+- Returns ``${html}${script}``.
 
-- **Inputs:** `note: PrototypeNote`
-- **Contract (declared/inferred):** Returns `PrototypeNote`
+*Source: [prototypes.ts:982–997](../../../../packages/studio/src/prototypes.ts#L982-L997)*
 
-**Execution sequence:**
-1. Returns `{ id: note.id, file: note.file, ...(note.sel !== undefined ? { sel: note.sel } : {}), ...…`.
+### `resolvePrototypeAsset(root, rawRelPath, studioOrigin)`
 
-<details>
-<summary>Details & Provenance (`prototypes.ts:L443-L454`, status: explained)</summary>
+*Takes `root: string`, `rawRelPath: string`, `studioOrigin: string`; returns `PrototypeAsset`.*
 
-- Raw return type: `PrototypeNote`
-- Source span: `packages/studio/src/prototypes.ts:443-454` (offsets `14479..14859`, hash `338a023dcc43`)
+- Calls `parseProtoFile(rawRelPath)` (as `relPath`).
+- Calls `resolveProtoDir(root)` (as `resolved`).
+- Throws `PrototypeError` (`404, "prototype directory does not exist"`) if `resolved` is missing or false.
+- Calls `containFile(resolved.realRoot, relPath)` (as `realFile`).
+- Calls `path.posix.extname(relPath).toLowerCase()` (as `ext`).
+- Computes `contentType` as `MIME_TYPES[ext] ?? "application/octet-stream"`.
+- Computes `isHtml` as `ext === ".html" || ext === ".htm"`.
+- Returns `{ body: fs.readFileSync(realFile), contentType, isHtml: false }` if `isHtml` is missing or false.
+- Calls `fs.readFileSync(realFile, "utf8")` (as `html`).
+- Returns `{ body: Buffer.from(injectBridge(html, relPath, studioOrigin), "utf8"), contentType, isHt…`.
 
-</details>
-
-### `serializeNotes` (function)
-
-- **Inputs:** `notes: readonly PrototypeNote[]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. **If** `notes.length === 0`:
-   1. Returns `'{\n "v": 1,\n "notes": []\n}\n'`.
-2. Stores as `lines`: Calls `notes.map((entry) => ` ${JSON.stringify(canonicalNote(entry))}`)`.
-3. Returns ``{\n "v": 1,\n "notes": [\n${lines.join(",\n")}\n ]\n}\n``.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L456-L460`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:456-460` (offsets `14861..15154`, hash `aa10459fbf32`)
-
-</details>
-
-### `writeAtomic` (function)
-
-- **Inputs:** `file: string`, `text: string`
-- **Contract (declared/inferred):** Returns `void`
-
-**Execution sequence:**
-1. Sets `temporary` to ``${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp``.
-2. **Ensures cleanup afterwards** around:
-   1. Calls `fs.writeFileSync(temporary, text, "utf8")`.
-   2. Calls `fs.renameSync(temporary, file)`.
-   **Always afterwards (finally):**
-      1. Calls `fs.rmSync(temporary, { force: true })`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L462-L470`, status: explained)</summary>
-
-- Raw return type: `void`
-- Source span: `packages/studio/src/prototypes.ts:462-470` (offsets `15156..15450`, hash `e0c9d30193fe`)
-
-</details>
-
-### `parseStoredNote` (function)
-
-- **Inputs:** `raw: unknown`
-- **Contract (declared/inferred):** Returns `PrototypeNote`
-
-**Execution sequence:**
-1. **If** `raw === null || typeof raw !== "object" || Array.isArray(raw)`:
-   1. **Throws** `new PrototypeError(409, "invalid prototype/.notes.json: note entry must be an o…`.
-2. Sets `rec` to `raw`.
-3. **If** `typeof rec.id !== "string" || rec.id.trim().length === 0`:
-   1. **Throws** `new PrototypeError(409, "invalid prototype/.notes.json: note id is required")`.
-4. Sets `file` to `undefined`.
-5. **Runs protected scope** with failure handling:
-   1. Mutates state: file = parseProtoFile(rec.file).
-   **On failure** (`any exception`):
-      1. **Throws** `new PrototypeError(409, "invalid prototype/.notes.json: invalid note file path")`.
-6. Stores as `xy`: Calls `parsePctPoint(rec.xy, "xy", 409)`.
-7. Stores as `sel`: Calls `parseOptionalBounded(rec.sel, MAX_SEL_LEN, "sel", 409)`.
-8. Stores as `txt`: Calls `parseOptionalBounded(rec.txt, MAX_TXT_LEN, "txt", 409)`.
-9. Sets `at` to `rec.at === undefined ? undefined : parsePctPoint(rec.at, "at", 409)`.
-10. Stores as `vp`: Calls `parseOptionalVp(rec.vp, 409)`.
-11. Stores as `note`: Calls `parseNoteText(rec.note, 409)`.
-12. Returns result of: Calls `canonicalNote({ id: rec.id.trim(), file, xy, sel, txt, at, vp, note })`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L472-L493`, status: explained)</summary>
-
-- Raw return type: `PrototypeNote`
-- Source span: `packages/studio/src/prototypes.ts:472-493` (offsets `15452..16498`, hash `fe18168b0002`)
-
-</details>
-
-### `readNotesStrict` (function)
-
-- **Inputs:** `realRoot: string`
-- **Contract (declared/inferred):** Returns `PrototypeNote[]`
-
-**Execution sequence:**
-1. Stores as `notesPath`: Calls `path.join(realRoot, NOTES_FILE)`.
-2. Stores as `stat`: Calls `fs.lstatSync(notesPath, { throwIfNoEntry: false })`.
-3. **If** `!stat`:
-   1. Returns `[]`.
-4. **If** `stat.isSymbolicLink() || !stat.isFile()`:
-   1. **Throws** `new PrototypeError(409, "prototype/.notes.json must be a regular file")`.
-5. Stores as `realNotes`: Calls `fs.realpathSync(notesPath)`.
-6. **If** `!realNotes.startsWith(realRoot + path.sep)`:
-   1. **Throws** `new PrototypeError(409, "prototype/.notes.json escapes prototype/")`.
-7. Sets `parsed` to `undefined`.
-8. **Runs protected scope** with failure handling:
-   1. Mutates state: parsed = JSON.parse(fs.readFileSync(realNotes, "utf8")).
-   **On failure** (`any exception`):
-      1. **Throws** `new PrototypeError(409, "prototype/.notes.json is not valid JSON")`.
-9. **If** `parsed === null || typeof parsed !== "object" || Array.isArray(parsed)`:
-   1. **Throws** `new PrototypeError(409, "prototype/.notes.json must be a JSON object")`.
-10. Sets `doc` to `parsed`.
-11. **If** `doc.v !== 1 || !Array.isArray(doc.notes)`:
-   1. **Throws** `new PrototypeError(409, "prototype/.notes.json must have v: 1 and a notes array…`.
-12. **If** `doc.notes.length > MAX_NOTES`:
-   1. **Throws** `new PrototypeError(409, `prototype/.notes.json exceeds maximum of ${MAX_NOTES} …`.
-13. Sets `seen` to `new Set<string>()`.
-14. Returns result of: Calls `doc.notes.map((entry) => { const parsedNote = parseStoredNote(entry); if (seen.has(pars…`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L495-L531`, status: explained)</summary>
-
-- Raw return type: `PrototypeNote[]`
-- Source span: `packages/studio/src/prototypes.ts:495-531` (offsets `16500..18031`, hash `1df52bb070ea`)
-
-</details>
-
-### `nextNoteId` (function)
-
-- **Inputs:** `notes: readonly PrototypeNote[]`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Sets `used` to `new Set(notes.map((n) => n.id))`.
-2. Sets `max` to `0`.
-3. **Loops (for-of)** over `const n of notes`:
-   1. Stores as `match`: Calls `/^n(\d+)$/.exec(n.id)`.
-   2. **If** `match`:
-      1. Stores as `value`: Calls `Number.parseInt(match[1], 10)`.
-      2. **If** `value > max`:
-         1. Mutates state: max = value.
-4. Sets `candidate` to `max + 1`.
-5. **Loops (while)** over `used.has(`n${candidate}`)`:
-   1. Mutates state: Increments `candidate`.
-6. Returns ``n${candidate}``.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L533-L546`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:533-546` (offsets `18033..18444`, hash `92ce33fcdbd1`)
-
-</details>
-
-### `listPrototypes` (exported function)
-
-- **Inputs:** `root: string`, `slot: number`, `token: string`
-- **Contract (declared/inferred):** Returns `PrototypesSnapshot`
-
-**Execution sequence:**
-1. Sets `resolved` to `undefined`.
-2. **Runs protected scope** with failure handling:
-   1. Mutates state: resolved = resolveProtoDir(root).
-   **On failure** (`error (e)`):
-      1. Sets `message` to `e instanceof Error ? e.message : String(e)`.
-      2. Returns `{ slot, token, exists: false, filesStamp: "invalid", notesStamp: "invalid", files: [], no…`.
-3. **If** `!resolved`:
-   1. Returns `{ slot, token, exists: false, filesStamp: "missing", notesStamp: "missing", files: [], no…`.
-4. Stores as `scanned`: Calls `walkProtoFiles(resolved.realRoot)`.
-5. Stores as `stamps`: Calls `stampsFromScan(resolved.realRoot, scanned)`.
-6. Stores as `htmlFiles`: Calls `scanned .filter((f) => /\.html?$/i.test(f.rel)) .sort((a, b) => { if (a.rel === "index.…`.
-7. Sets `notes` to `[]`.
-8. Sets `notesError` to `undefined`.
-9. **Runs protected scope** with failure handling:
-   1. Mutates state: notes = readNotesStrict(resolved.realRoot).
-   **On failure** (`error (e)`):
-      1. Mutates state: notesError = e instanceof Error ? e.message : String(e).
-10. Sets `counts` to `new Map<string, number>()`.
-11. **Loops (for-of)** over `const note of notes`:
-   1. Mutates state: Stores `note.file` → `(counts.get(note.file) ?? 0) + 1` in `counts`.
-12. Stores as `files`: Calls `htmlFiles.map((f) => ({ file: f.rel, ...prototypeInfo(f.real, f.rel, f.stat), openNotes…`.
-13. Returns `{ slot, token, exists: true, filesStamp: stamps.filesStamp, notesStamp: stamps.notesStamp…`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L548-L611`, status: explained)</summary>
-
-- Raw return type: `PrototypesSnapshot`
-- Source span: `packages/studio/src/prototypes.ts:548-611` (offsets `18446..20184`, hash `7745332af43b`)
-
-</details>
-
-### `mutateProtoNotes` (exported function)
-
-- **Inputs:** `root: string`, `rawBody: unknown`, `slot: number`, `token: string`
-- **Contract (declared/inferred):** Returns `ProtoNoteMutationResult`
-
-**Execution sequence:**
-1. **If** `rawBody === null || typeof rawBody !== "object" || Array.isArray(rawBody)`:
-   1. **Throws** `new PrototypeError(400, "request body must be an object")`.
-2. Stores as `resolved`: Calls `resolveProtoDir(root)`.
-3. **If** `!resolved`:
-   1. **Throws** `new PrototypeError(404, "prototype directory does not exist")`.
-4. Sets `{ realRoot }` to `resolved`.
-5. Stores as `notesPath`: Calls `path.join(realRoot, NOTES_FILE)`.
-6. Stores as `existing`: Calls `readNotesStrict(realRoot)`.
-7. Sets `body` to `rawBody`.
-8. **If** `body.op === "add"`:
-   1. **If** `existing.length >= MAX_NOTES`:
-      1. **Throws** `new PrototypeError(400, `maximum of ${MAX_NOTES} notes reached`)`.
-   2. Stores as `file`: Calls `parseProtoFile(body.file)`.
-   3. **If** `!/\.html?$/i.test(file)`:
-      1. **Throws** `new PrototypeError(400, "prototype note file must be an HTML file")`.
-   4. Calls `containFile(realRoot, file)`.
-   5. Stores as `xy`: Calls `parsePctPoint(body.xy, "xy", 400)`.
-   6. Stores as `sel`: Calls `parseOptionalBounded(body.sel, MAX_SEL_LEN, "sel", 400)`.
-   7. Stores as `txt`: Calls `parseOptionalBounded(body.txt, MAX_TXT_LEN, "txt", 400)`.
-   8. Sets `at` to `body.at === undefined ? undefined : parsePctPoint(body.at, "at", 400)`.
-   9. Stores as `vp`: Calls `parseOptionalVp(body.vp, 400)`.
-   10. Stores as `note`: Calls `parseNoteText(body.note, 400)`.
-   11. Stores as `id`: Calls `nextNoteId(existing)`.
-   12. Sets `nextNotes` to `[...existing, canonicalNote({ id, file, xy, sel, txt, at, vp, note })]`.
-   13. Calls `writeAtomic(notesPath, serializeNotes(nextNotes))`.
-   14. Returns `{ id, snapshot: listPrototypes(root, slot, token) }`.
-9. **If** `body.op === "edit"`:
-   1. **If** `typeof body.id !== "string" || body.id.trim().length === 0`:
-      1. **Throws** `new PrototypeError(400, "note id is required")`.
-   2. Stores as `id`: Calls `body.id.trim()`.
-   3. Stores as `note`: Calls `parseNoteText(body.note, 400)`.
-   4. Stores as `index`: Calls `existing.findIndex((n) => n.id === id)`.
-   5. **If** `index < 0`:
-      1. **Throws** `new PrototypeError(404, "note not found")`.
-   6. Stores as `nextNotes`: Calls `existing.map((entry, idx) => (idx === index ? canonicalNote({ ...entry, note }) : entry…`.
-   7. Calls `writeAtomic(notesPath, serializeNotes(nextNotes))`.
-   8. Returns `{ id, snapshot: listPrototypes(root, slot, token) }`.
-10. **If** `body.op === "delete"`:
-   1. **If** `typeof body.id !== "string" || body.id.trim().length === 0`:
-      1. **Throws** `new PrototypeError(400, "note id is required")`.
-   2. Stores as `id`: Calls `body.id.trim()`.
-   3. Stores as `index`: Calls `existing.findIndex((n) => n.id === id)`.
-   4. **If** `index < 0`:
-      1. **Throws** `new PrototypeError(404, "note not found")`.
-   5. Stores as `nextNotes`: Calls `existing.filter((_, idx) => idx !== index)`.
-   6. **If** `nextNotes.length === 0`:
-      1. Calls `fs.rmSync(notesPath, { force: true })`.
-      **Otherwise:**
-         1. Calls `writeAtomic(notesPath, serializeNotes(nextNotes))`.
-   7. Returns `{ id, snapshot: listPrototypes(root, slot, token) }`.
-11. **Throws** `new PrototypeError(400, "invalid prototype note operation")`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L613-L677`, status: explained)</summary>
-
-- Raw return type: `ProtoNoteMutationResult`
-- Source span: `packages/studio/src/prototypes.ts:613-677` (offsets `20186..23052`, hash `ca5e40cb94c5`)
-
-</details>
-
-### `findLastClosingTagOutsideRaw` (function)
-
-- **Inputs:** `html: string`, `tagName: "body" | "html"`
-- **Contract (declared/inferred):** Returns `number`
-
-**Execution sequence:**
-1. Sets `tokenRe` to `/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/styl…`.
-2. Sets `last` to `-1`.
-3. **Loops (for-of)** over `const match of html.matchAll(tokenRe)`:
-   1. **If** `match[1]?.toLowerCase() === tagName`:
-      1. Mutates state: last = match.index!.
-4. Returns `last`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L973-L980`, status: explained)</summary>
-
-- Raw return type: `number`
-- Source span: `packages/studio/src/prototypes.ts:973-980` (offsets `34774..35143`, hash `c69d12e6f81c`)
-
-</details>
-
-### `injectBridge` (function)
-
-- **Inputs:** `html: string`, `file: string`, `studioOrigin: string`
-- **Contract (declared/inferred):** Returns `string`
-
-**Execution sequence:**
-1. Stores as `payload`: Calls `JSON.stringify({ file, studioOrigin }) .replace(/</g, "\\u003c") .replace(/\u2028/g, "\…`.
-2. Sets `script` to ``<script data-vs-proto-bridge>${BRIDGE_SOURCE}(${payload});</script>``.
-3. Stores as `bodyIdx`: Calls `findLastClosingTagOutsideRaw(html, "body")`.
-4. **If** `bodyIdx >= 0`:
-   1. Returns ``${html.slice(0, bodyIdx)}${script}${html.slice(bodyIdx)}``.
-5. Stores as `htmlIdx`: Calls `findLastClosingTagOutsideRaw(html, "html")`.
-6. **If** `htmlIdx >= 0`:
-   1. Returns ``${html.slice(0, htmlIdx)}${script}${html.slice(htmlIdx)}``.
-7. Returns ``${html}${script}``.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L982-L997`, status: explained)</summary>
-
-- Raw return type: `string`
-- Source span: `packages/studio/src/prototypes.ts:982-997` (offsets `35145..35821`, hash `d77754416341`)
-
-</details>
-
-### `resolvePrototypeAsset` (exported function)
-
-- **Inputs:** `root: string`, `rawRelPath: string`, `studioOrigin: string`
-- **Contract (declared/inferred):** Returns `PrototypeAsset`
-
-**Execution sequence:**
-1. Stores as `relPath`: Calls `parseProtoFile(rawRelPath)`.
-2. Stores as `resolved`: Calls `resolveProtoDir(root)`.
-3. **If** `!resolved`:
-   1. **Throws** `new PrototypeError(404, "prototype directory does not exist")`.
-4. Stores as `realFile`: Calls `containFile(resolved.realRoot, relPath)`.
-5. Stores as `ext`: Calls `path.posix.extname(relPath).toLowerCase()`.
-6. Sets `contentType` to `MIME_TYPES[ext] ?? "application/octet-stream"`.
-7. Sets `isHtml` to `ext === ".html" || ext === ".htm"`.
-8. **If** `!isHtml`:
-   1. Returns `{ body: fs.readFileSync(realFile), contentType, isHtml: false }`.
-9. Stores as `html`: Calls `fs.readFileSync(realFile, "utf8")`.
-10. Returns `{ body: Buffer.from(injectBridge(html, relPath, studioOrigin), "utf8"), contentType, isHt…`.
-
-<details>
-<summary>Details & Provenance (`prototypes.ts:L999-L1014`, status: explained)</summary>
-
-- Raw return type: `PrototypeAsset`
-- Source span: `packages/studio/src/prototypes.ts:999-1014` (offsets `35823..36615`, hash `4152a863f760`)
-
-</details>
+*Source: [prototypes.ts:999–1014](../../../../packages/studio/src/prototypes.ts#L999-L1014)*

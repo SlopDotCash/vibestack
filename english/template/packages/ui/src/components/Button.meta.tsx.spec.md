@@ -1,86 +1,45 @@
-# Module Specification: `Button.meta.tsx`
+# Button.meta.tsx
 
-- **Source:** `template/packages/ui/src/components/Button.meta.tsx` (TypeScript, rev `9ebbac8a4ad6`)
-- **Coverage:** 5 explained · 0 partial · 0 opaque (5 declarations)
+*Source: [template/packages/ui/src/components/Button.meta.tsx](../../../../../../template/packages/ui/src/components/Button.meta.tsx) · TypeScript · rev `9ebbac8a4ad6`*
 
-## Behaviors
+## Behavior
 
-### `link` (function)
+### `link()`
 
-- **Contract (declared/inferred):** Returns `{ asChild: boolean; onClick: any; children: any; }`
+*Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-**Execution sequence:**
-1. Stores as `onClick`: Calls `fn()`.
-2. Returns `{ asChild: true, onClick, children: <a href="#orders" onClick={onClick}>Orders</a> }`.
+Calls `fn()` (as `onClick`), then returns `{ asChild: true, onClick, children: <a href="#orders" onClick={onClick}>Orders</a> }`.
 
-<details>
-<summary>Details & Provenance (`Button.meta.tsx:L5-L8`, status: explained)</summary>
+*Source: [Button.meta.tsx:5–8](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L5-L8)*
 
-- Raw return type: `{ asChild: boolean; onClick: any; children: any; }`
-- Source span: `template/packages/ui/src/components/Button.meta.tsx:5-8` (offsets `170..312`, hash `a41a2e5c8aad`)
+### `disabledLink`
 
-</details>
+*Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-### `disabledLink` (value)
+Calls `link()` (as `disabledLink`).
 
-- **Contract (declared/inferred):** Returns `{ asChild: boolean; onClick: any; children: any; }`
+*Source: [Button.meta.tsx:9](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L9)*
 
-**Execution sequence:**
-1. Stores as `disabledLink`: Calls `link()`.
+### `loadingLink`
 
-<details>
-<summary>Details & Provenance (`Button.meta.tsx:L9`, status: explained)</summary>
+*Returns `{ asChild: boolean; onClick: any; children: any; }`.*
 
-- Raw return type: `{ asChild: boolean; onClick: any; children: any; }`
-- Source span: `template/packages/ui/src/components/Button.meta.tsx:9-9` (offsets `313..341`, hash `3abbddd65445`)
+Calls `link()` (as `loadingLink`).
 
-</details>
+*Source: [Button.meta.tsx:10](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L10)*
 
-### `loadingLink` (value)
+### `refusesChild(anchor, onClick)`
 
-- **Contract (declared/inferred):** Returns `{ asChild: boolean; onClick: any; children: any; }`
+*Takes `anchor: HTMLElement`, `onClick: ReturnType<typeof fn>`.*
 
-**Execution sequence:**
-1. Stores as `loadingLink`: Calls `link()`.
+Awaits `userEvent.click(anchor, { pointerEventsCheck: 0 })`, calls `anchor.focus()`, awaits `userEvent.keyboard("{Enter} ")`, and awaits `expect(onClick).not.toHaveBeenCalled()`.
 
-<details>
-<summary>Details & Provenance (`Button.meta.tsx:L10`, status: explained)</summary>
+*Source: [Button.meta.tsx:12–17](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L12-L17)*
 
-- Raw return type: `{ asChild: boolean; onClick: any; children: any; }`
-- Source span: `template/packages/ui/src/components/Button.meta.tsx:10-10` (offsets `342..369`, hash `58048d9ef553`)
+### `meta`
 
-</details>
+*Returns `ComponentMeta<any>`.*
 
-### `refusesChild` (function)
+Computes `meta` as `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
 
-- **Inputs:** `anchor: HTMLElement`, `onClick: ReturnType<typeof fn>`
-- **Contract (declared/inferred):** Asynchronously returns `Promise<void>`
-
-**Execution sequence:**
-1. Awaits `userEvent.click(anchor, { pointerEventsCheck: 0 })`.
-2. Calls `anchor.focus()`.
-3. Awaits `userEvent.keyboard("{Enter} ")`.
-4. Awaits `expect(onClick).not.toHaveBeenCalled()`.
-
-<details>
-<summary>Details & Provenance (`Button.meta.tsx:L12-L17`, status: explained)</summary>
-
-- Raw return type: `Promise<void>`
-- Source span: `template/packages/ui/src/components/Button.meta.tsx:12-17` (offsets `371..625`, hash `6c9e24eeceae`)
-
-</details>
-
-### `meta` (exported value)
-
-- **Contract (declared/inferred):** Returns `ComponentMeta<any>`
-
-**Execution sequence:**
-1. Sets `meta` to `{ examples: { // `asChild` needs an element to become, which no type can supply. As…`.
-
-<details>
-<summary>Details & Provenance (`Button.meta.tsx:L19-L49`, status: explained)</summary>
-
-- Raw return type: `ComponentMeta<any>`
-- Source span: `template/packages/ui/src/components/Button.meta.tsx:19-49` (offsets `627..2368`, hash `7adb1a18df31`)
-
-</details>
+*Source: [Button.meta.tsx:19–49](../../../../../../template/packages/ui/src/components/Button.meta.tsx#L19-L49)*

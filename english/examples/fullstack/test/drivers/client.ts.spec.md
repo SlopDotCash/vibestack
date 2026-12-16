@@ -1,67 +1,33 @@
-# Module Specification: `client.ts`
+# client.ts
 
-- **Source:** `examples/fullstack/test/drivers/client.ts` (TypeScript, rev `a6e108f5f548`)
-- **Coverage:** 4 explained · 0 partial · 0 opaque (4 declarations)
+*Source: [examples/fullstack/test/drivers/client.ts](../../../../../examples/fullstack/test/drivers/client.ts) · TypeScript · rev `a6e108f5f548`*
 
-## Behaviors
+## Behavior
 
-### `fresh` (function)
+### `fresh()`
 
-- **Contract (declared/inferred):** Returns `ManagedRuntime.ManagedRuntime<unknown, unknown>`
+Returns the result of `ManagedRuntime.make(browser("http://localhost", "ann"))`.
 
-**Execution sequence:**
-1. Returns result of: Calls `ManagedRuntime.make(browser("http://localhost", "ann"))`.
+*Source: [client.ts:8](../../../../../examples/fullstack/test/drivers/client.ts#L8)*
 
-<details>
-<summary>Details & Provenance (`client.ts:L8`, status: explained)</summary>
+### `tab`
 
-- Raw return type: `ManagedRuntime.ManagedRuntime<unknown, unknown>`
-- Source span: `examples/fullstack/test/drivers/client.ts:8-8` (offsets `464..540`, hash `bc0735448b18`)
+Calls `fresh()` (as `tab`).
 
-</details>
+*Source: [client.ts:9](../../../../../examples/fullstack/test/drivers/client.ts#L9)*
 
-### `tab` (value)
+### `driver`
 
-- **Contract (declared/inferred):** Returns `ManagedRuntime.ManagedRuntime<unknown, unknown>`
+Computes `driver` as `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
 
-**Execution sequence:**
-1. Stores as `tab`: Calls `fresh()`.
+*Source: [client.ts:11–20](../../../../../examples/fullstack/test/drivers/client.ts#L11-L20)*
 
-<details>
-<summary>Details & Provenance (`client.ts:L9`, status: explained)</summary>
+### `options`
 
-- Raw return type: `ManagedRuntime.ManagedRuntime<unknown, unknown>`
-- Source span: `examples/fullstack/test/drivers/client.ts:9-9` (offsets `541..559`, hash `8c8ca93fd974`)
+One tab, so one key.
 
-</details>
+*Returns `Options`.*
 
-### `driver` (exported value)
+Computes `options` as `{ keys: ["tab"] }`.
 
-- **Contract (declared/inferred):** Returns `any`
-
-**Execution sequence:**
-1. Sets `driver` to `{ reset: async () => { await tab.dispose(); tab = fresh(); }, // `dispatch` says fa…`.
-
-<details>
-<summary>Details & Provenance (`client.ts:L11-L20`, status: explained)</summary>
-
-- Raw return type: `any`
-- Source span: `examples/fullstack/test/drivers/client.ts:11-20` (offsets `561..1005`, hash `83bce00552e6`)
-
-</details>
-
-### `options` (exported value)
-
-- **Author intent (jsdoc):** One tab, so one key.
-- **Contract (declared/inferred):** Returns `Options`
-
-**Execution sequence:**
-1. Sets `options` to `{ keys: ["tab"] }`.
-
-<details>
-<summary>Details & Provenance (`client.ts:L23`, status: explained)</summary>
-
-- Raw return type: `Options`
-- Source span: `examples/fullstack/test/drivers/client.ts:23-23` (offsets `1035..1085`, hash `c72a972e47d5`)
-
-</details>
+*Source: [client.ts:23](../../../../../examples/fullstack/test/drivers/client.ts#L23)*
