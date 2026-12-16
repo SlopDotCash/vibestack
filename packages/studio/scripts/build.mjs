@@ -19,6 +19,7 @@ const scratchDir = path.join(studioDir, ".vibe", "server-build");
 const compiledOutDir = path.join(scratchDir, "out");
 const declarationsDir = path.join(scratchDir, "declarations");
 const buildTsconfig = path.join(scratchDir, "tsconfig.json");
+const buildInfo = path.join(scratchDir, "build.tsbuildinfo");
 const requireFromStudio = createRequire(path.join(studioDir, "package.json"));
 
 function resolveVibelangBin() {
@@ -43,6 +44,13 @@ function pruneStaleCompiled(dir, rootDir, sourceExts) {
     }
     if (!/\.(?:js|d\.ts|js\.map|d\.ts\.map)$/.test(entry.name)) continue;
     const rel = path.relative(rootDir, abs).replace(/(?:\.d\.ts(?:\.map)?|\.js(?:\.map)?)$/, "");
+    const pureSource = rel.replace(/(\.vibex?)\.pure$/, "$1");
+    if (pureSource !== rel && fs.existsSync(path.join(packagesDir, pureSource))) {
+      if (rootDir === declarationsDir && !fs.existsSync(path.join(compiledOutDir, rel + ".js"))) {
+        fs.rmSync(buildInfo, { force: true });
+      }
+      continue;
+    }
     if (!sourceExts.some((ext) => fs.existsSync(path.join(packagesDir, rel + ext)))) {
       fs.rmSync(abs, { force: true });
     }
@@ -63,7 +71,7 @@ const tsconfig = {
     module: "nodenext",
     strict: true,
     incremental: true,
-    tsBuildInfoFile: path.join(scratchDir, "build.tsbuildinfo"),
+    tsBuildInfoFile: buildInfo,
     outDir: compiledOutDir,
     rootDir: packagesDir,
     rewriteRelativeImportExtensions: true,
