@@ -1,0 +1,170 @@
+---
+title: "workspace.ts"
+description: "Plain-English specification for template/packages/cli/src/workspace.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# workspace.ts
+
+<ModuleBanner {...{"sourcePath":"template/packages/cli/src/workspace.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts","kind":"TypeScript","revision":"05ee8f97a49b","exportedCount":4,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/version-check.ts","route":"/packages/vibestack/src/version-check","symbols":["readJsonRecord"]},{"relFile":"template/packages/cli/src/commands/deploy.ts","route":"/template/packages/cli/src/commands/deploy","symbols":["ResolvedBin","resolveBinCommand"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["readJsonRecord","resolveBinCommand"]},{"relFile":"template/packages/cli/src/commands/status.ts","route":"/template/packages/cli/src/commands/status","symbols":["readJsonRecord"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    readPackageBin["readPackageBin"]
+    readJsonRecord["readJsonRecord"]
+    resolvePackageBin["resolvePackageBin"]
+    resolveBinCommand["resolveBinCommand"]
+    findBin["findBin"]
+    readPackageBin --> readJsonRecord
+    resolvePackageBin --> readPackageBin
+    resolveBinCommand --> findBin
+    resolveBinCommand --> resolvePackageBin
+```
+
+## Data Shapes & Contracts
+
+### ResolvedBin
+
+*Data Shape* · [workspace.ts:5–9](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L5-L9)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **command** | text | required, read-only |
+| **prefixArgs** | list of text | required, read-only |
+| **shell** | yes/no flag | optional, read-only |
+
+## Public API
+
+### findBin
+
+*Exported Function* · [workspace.ts:14–23](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L14-L23)
+
+Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text) and `name` (text); returns optional text.
+
+- Sets the file to ``${name}.cmd`` when the process' platform is "win32", otherwise the name.
+- For let dir = path.resolve(rootDi…; ; :
+  - Builds a temporary path alongside the destination.
+  - Returns the candidate if `fs.existsSync(candidate)`.
+  - Gets the parent directory of `dir`.
+  - Returns nothing (`undefined`) if the parent is the directory.
+  - Updates the directory to the parent.
+
+### resolveBinCommand
+
+*Exported Function* · [workspace.ts:59–76](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L59-L76)
+
+Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text), `name` (text), and optional `pkgName` (text); returns optional [`ResolvedBin`](#resolvedbin).
+
+```mermaid
+flowchart TD
+    s1(["resolveBinCommand"])
+    s2["findBin(rootDir, name)"]
+    s1 --> s2
+    s3{"the bin is set and !WIN_SHIM_EXT.test(bin)?"}
+    s2 --> s3
+    s4["Handle branch"]
+    s3 -- "Yes" --> s4
+    s5{"the package name is present?"}
+    s3 --> s5
+    s6["resolvePackageBin(rootDir, pkgName, name)"]
+    s5 -- "Yes" --> s6
+    s7{"the bin is present?"}
+    s5 --> s7
+    s8["Return { command: bin, prefixArgs: [], shel…"]
+    s7 -- "Yes" --> s8
+    s9(["Return undefined"])
+    s7 --> s9
+```
+
+::::steps
+
+#### Step 1
+
+Calls `findBin(rootDir, name)`.
+
+#### Check condition
+
+When the bin is set and `!WIN_SHIM_EXT.test(bin)`:
+  - Tries the following:
+    - Calls `fs.realpathSync(bin)`.
+    - Returns an object containing `command` and `prefixArgs` if `JS_BIN_EXT.test(real)`.
+    On failure:
+      - Returns `{ command: bin, prefixArgs: [] }`.
+  - Returns `{ command: bin, prefixArgs: [] }`.
+
+#### Check condition
+
+When the package name is present:
+  - Calls `resolvePackageBin(rootDir, pkgName, name)`.
+  - Returns an object containing `command` and `prefixArgs` if the entry is present.
+
+#### Step 4
+
+Returns `{ command: bin, prefixArgs: [], shell: true }` when the bin is present, otherwise returns nothing (`undefined`).
+
+::::
+
+### readJsonRecord
+
+*Exported Function* · [workspace.ts:78–87](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L78-L87)
+
+Takes `filePath` (text); returns optional map from text to any value.
+
+```mermaid
+flowchart TD
+    s1(["readJsonRecord"])
+    s2{"!fs.existsSync(filePath)?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["Protected scope + error handlers"]
+    s2 --> s4
+```
+
+- Returns nothing (`undefined`) if `!fs.existsSync(filePath)`.
+- Tries the following:
+  - Parses `fs.readFileSync(filePath, "utf8")` as JSON.
+  - Returns nothing (`undefined`) when the parsed is not an object or the parsed is not set or the parsed is an array, otherwise returns the parsed.
+  On failure:
+    - Returns nothing (`undefined`).
+
+:::details[Internal helpers & plumbing (2)]
+
+#### readPackageBin
+
+*Internal Helper* · [workspace.ts:25–44](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L25-L44)
+
+Takes [`manifestPath`](/examples/everything-dev/scripts/pack-plugin#manifestpath) (text), `pkgName` (text), and `binName` (text); returns optional text.
+
+- Tries the following:
+  - Calls `createRequire(manifestPath)`.
+  - Calls `req.resolve(`$\{pkgName\}/package.json`)`.
+  - Calls `readJsonRecord(pkgJsonPath)`.
+  - Sets the bin to `pkg?.bin`.
+  - Sets the direction to the bin when the bin is a string, otherwise whether the bin is an object and the bin is set and `!Array.i…`.
+  - When the direction is a string and the direction is non-empty:
+    - Resolves path from `path.dirname(pkgJsonPath)` / `rel`.
+    - Returns the entry if `fs.existsSync(entry)`.
+  On failure:
+    - Returns nothing (`undefined`).
+- Returns nothing (`undefined`).
+
+#### resolvePackageBin
+
+*Internal Helper* · [workspace.ts:46–57](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/workspace.ts#L46-L57)
+
+Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text), `pkgName` (text), and `binName` (text); returns optional text.
+
+- For let dir = path.resolve(rootDi…; ; :
+  - Builds a temporary path alongside the destination.
+  - When `fs.existsSync(manifestPath)`:
+    - Calls `readPackageBin(manifestPath, pkgName, binName)`.
+    - Returns the entry if the entry is present.
+  - Gets the parent directory of `dir`.
+  - Returns nothing (`undefined`) if the parent is the directory.
+  - Updates the directory to the parent.
+
+:::

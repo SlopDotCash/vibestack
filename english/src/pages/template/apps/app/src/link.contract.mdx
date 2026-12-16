@@ -1,0 +1,30 @@
+---
+title: "link.contract.ts"
+description: "Plain-English specification for template/apps/app/src/link.contract.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# link.contract.ts
+
+<ModuleBanner {...{"sourcePath":"template/apps/app/src/link.contract.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/link.contract.ts","kind":"TypeScript","revision":"2b4f27336095","exportedCount":1,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### aLinkCarriesItsName
+
+*Exported Function* · [link.contract.ts:9](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/link.contract.ts#L9)
+
+Calls `contract({ input: typable, run: linkTo, inverse: nameIn, deterministic: true })`.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### typable
+
+*Internal Helper* · [link.contract.ts:7](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/link.contract.ts#L7)
+
+Returns `Arbitrary.Arbitrary<string>`.
+
+Runs `Arbitrary.schema(Schema.String)` through `Arbitrary.map((s) => s.toWellFormed())`.
+
+:::

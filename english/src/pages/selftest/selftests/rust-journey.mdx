@@ -1,0 +1,227 @@
+---
+title: "rust-journey.ts"
+description: "Plain-English specification for selftest/selftests/rust-journey.ts"
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+
+# rust-journey.ts
+
+<ModuleBanner {...{"sourcePath":"selftest/selftests/rust-journey.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts","kind":"TypeScript","revision":"70f0b78c5021","exportedCount":2,"internalCount":9,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"selftest/selftests/prototype-journey.ts","route":"/selftest/selftests/prototype-journey","symbols":["rustJourney","rustPrototype"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    control["control"]
+    actions["actions"]
+    observe["observe"]
+    rustPrototype["rustPrototype"]
+    rustJourney["rustJourney"]
+    checkHud["checkHud"]
+    State["State"]
+    control --> actions
+    observe --> control
+    rustPrototype --> observe
+    rustPrototype --> control
+    rustJourney --> checkHud
+    rustJourney --> observe
+    rustJourney --> control
+    rustJourney --> State
+```
+
+## Public API
+
+### rustPrototype
+
+*Exported Function* · [rust-journey.ts:49–66](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L49-L66)
+
+Takes `page` (`Page`).
+
+- Awaits `observe(page)`.
+- Calls `page.locator("#hud")`.
+- Sets the initial to "Turn 0 · 10/10 HP · 0 pts".
+- Calls `assert.equal(await hud.textContent(), initial)`.
+- Walks through each item in the route:
+  - Calls `assert.equal(await page.locator("button:enabled").count(), 1)`.
+  - Awaits `(await control(page, action)).click()`.
+  - Calls `assert.equal(await hud.textContent(), `Turn $\{turn\} · $\{hp\}/10 HP · $\{score\} pts`)`.
+  - Calls `assert.equal(await page.getByRole("img").getAttribute("aria-label"), `You are at ($\{x\},…\`.
+- Calls `assert.match(await page.getByRole("status").innerText(), /Vault unlocked/)`.
+- Calls `assert.equal(await page.locator("button:enabled").count(), 0)`.
+- Awaits `role.selectOption("Admin")`.
+- Awaits `(await control(page, "resetGame")).click()`.
+- Calls `assert.equal(await hud.textContent(), initial)`.
+- Calls `assert.equal(await role.inputValue(), "Player")`.
+
+### rustJourney
+
+*Exported Function* · [rust-journey.ts:90–153](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L90-L153)
+
+Takes `page` (`Page`).
+
+```mermaid
+sequenceDiagram
+    participant rustJourney as rustJourney
+    participant request as request
+    participant read as read
+    participant response as response
+    participant role as role
+    rustJourney->>request: response
+    rustJourney->>read: json
+    rustJourney->>response: json
+    rustJourney->>role: selectOption
+    rustJourney->>role: selectOption
+```
+
+- Sets the game to `new URL("/api/game", page.url()).href`.
+- Runs `page.waitForRequest(game)` and `page.reload()` concurrently.
+- Awaits `request.response()`.
+- Calls `assert.ok(read)`.
+- Calls `assert.equal(read.status(), 200)`.
+- Calls `assert.equal(read.request().method(), "GET")`.
+- Awaits `read.json()`.
+- Sets the state to the initial.
+- Calls `assert.deepEqual([state.turn, state.hp, state.score, state.phase], [0, 10, 0, "Playing"…`.
+- Awaits `checkHud(page, state)`.
+- Awaits `observe(page)`.
+- Calls `page.getByRole("status")`.
+- Helper **`send(action, dir, mode)`:**
+  - Awaits `control(page, action, dir)`.
+  - Sets the refused to mode === "refused.
+  - Runs `page.waitForResponse(game + actions[action][1])` and `mode === "keyboard" ? button.press("Arrow" + dir) : button.…` concurrently.
+  - Calls `response.request()`.
+  - Calls `assert.equal(request.method(), "POST")`.
+  - Calls `assert.equal(await request.headerValue("x-vaultbound-role"), action === "resetGame" ? "…`.
+  - Calls `assert.deepEqual(request.postDataJSON(), dir ? { dir } : {})`.
+  - Calls `assert.equal(response.status(), refused ? 409 : 200, `$\{action\} $\{dir ?? ""\} on turn $\{…\`.
+  - When the refused exists:
+    - Calls `assert.deepEqual(await response.json(), { code: "rejected", error: "transition rejected…`.
+    - Awaits `status.filter({ hasText: "transition rejected by game rules" }).waitFor()`.
+    - Awaits `page.request.get(game)`.
+    - Calls `assert.deepEqual((await snapshot.json() as { state: State }).state, state)`.
+  - Otherwise:
+    - Awaits `response.json()`.
+    - Sets `[dx, dy]` to the entry for the directory in directions when the action is "movePlayer" and the directory exists, otherwise `[0, 0]`.
+    - When the action is "resetGame":
+      - Calls `assert.deepEqual(next, initial)`.
+    - Otherwise:
+      - Calls `assert.equal(next.turn, state.turn + 1)`.
+      - Calls `assert.deepEqual(next.playerPos, { x: state.playerPos.x + dx, y: state.playerPos.y + dy…`.
+    - Updates the state to the next.
+  - Awaits `checkHud(page, state)`.
+  - If the refused is missing, calls `assert.equal(await status.textContent(), "")`.
+- Awaits `send("movePlayer", "Right", "refused")`.
+- Walks through each directory in `Object.keys(directions) as Direction[]`:
+  - Awaits `send("attack", dir, "refused")`.
+- Walks through each action in `["pickup", "usePotion", "unlockVault"] as const`:
+  - Awaits `send(action, undefined, "refused")`.
+- Walks through each item in the route:
+  - When `moves.length`:
+    - Walks through each directory in the moves:
+      - Awaits `send(action, dir)`.
+  - Otherwise:
+    - Awaits `send(action)`.
+  - Calls `assert.deepEqual([state.turn, state.hp, state.score, state.playerPos.x, state.playerPos…`.
+- Calls `assert.equal(state.phase, "Won")`.
+- Calls `assert.equal(await page.locator("button[data-quint]:enabled").count(), 0)`.
+- Awaits `role.selectOption("Admin")`.
+- Calls `assert.equal(await page.locator("button[data-quint]:enabled").count(), 1)`.
+- Awaits `send("resetGame")`.
+- Awaits `role.selectOption("Player")`.
+- Sets the detour to `["Down", "Down", "Up", "Up", "Up", "Right", "Right", "Right", "Down", "Right", "Dow…`.
+- Walks through each directory in the detour:
+  - Awaits `send("movePlayer", dir, "keyboard")`.
+- Calls `assert.deepEqual([state.turn, state.hp, state.phase], [14, 0, "Lost"])`.
+- Calls `assert.match(await page.getByRole("list", { name: "Combat log" }).innerText(), /Trigger…`.
+- Calls `assert.equal(await page.locator("button[data-quint]:enabled").count(), 0)`.
+
+:::details[Internal types & shapes (4)]
+
+#### State
+
+*Data Shape* · [rust-journey.ts:68–78](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L68-L78)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **turn** | number | required |
+| **hp** | number | required |
+| **score** | number | required |
+| **playerPos** | `{ x: number; y: number }` | required |
+| **guardians** | list of `{ hp: number }` | required |
+| **keys** | number | required |
+| **potions** | number | required |
+| **gold** | number | required |
+| **phase** | text | required |
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Action`** | type | `keyof typeof actions` | [rust-journey.ts:14](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L14) |
+| **`Direction`** | type | `keyof typeof directions` | [rust-journey.ts:17](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L17) |
+| **`Milestone`** | type | `[action: Action, moves: Direction[], turn: number, hp: number, score: number, x: number, y: number, guardians: number]` | [rust-journey.ts:18](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L18) |
+
+:::
+
+:::details[Internal helpers & plumbing (5)]
+
+#### actions
+
+*Configuration Table* · [rust-journey.ts:5–13](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L5-L13)
+
+| Key | Value |
+| :--- | :--- |
+| `readGameRoute` | ["Control and observe the dungeon over HTTP", ""] |
+| `movePlayer` | ["Explore the dungeon and survive traps and guardians", "/move"] |
+| `attack` | [supplies, "/attack"] |
+| `pickup` | [supplies, "/pickup"] |
+| `usePotion` | [supplies, "/potion"] |
+| `unlockVault` | ["Unlock the vault to win and submit a leaderboard score", "/unlock… |
+| `resetGame` | ["Reset the run as admin and preserve turn monotonicity", "/reset"] |
+
+#### directions
+
+*Configuration Table* · [rust-journey.ts:16](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L16)
+
+| Key | Value |
+| :--- | :--- |
+| `Up` | [0, -1] |
+| `Right` | [1, 0] |
+| `Down` | [0, 1] |
+| `Left` | [-1, 0] |
+
+#### control
+
+*Internal Helper* · [rust-journey.ts:32–38](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L32-L38)
+
+Takes `page` (`Page`), `action` ([`Action`](#action)), and optional `dir` ([`Direction`](#direction)); asynchronously returns any value.
+
+- Calls `page.locator(`[data-quint="$\{action\}"]` + (dir ? `[data-dir="$\{dir\}"]` : ""))`.
+- Calls `assert.equal(await element.getAttribute("data-story"), `spec/game.md, "Story: $\{actions…\`.
+- If the directory exists, calls `assert.equal(await element.getAttribute("aria-label"), (action === "attack" ? "Attack "…`.
+- Calls `assert.ok(await element.isVisible())`.
+- Returns the element.
+
+#### observe
+
+*Internal Helper* · [rust-journey.ts:40–47](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L40-L47)
+
+Takes `page` (`Page`); asynchronously returns any value.
+
+- Awaits `control(page, "readGameRoute")`.
+- Awaits `role.selectOption("Spectator")`.
+- Calls `assert.equal(await page.locator("button[data-quint]:enabled").count(), 0)`.
+- Awaits `role.selectOption("Player")`.
+- Calls `assert.ok(await (await control(page, "resetGame")).isDisabled())`.
+- Returns the role.
+
+#### checkHud
+
+*Internal Helper* · [rust-journey.ts:80–88](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/rust-journey.ts#L80-L88)
+
+Takes `page` (`Page`) and `state` ([`State`](#state)).
+
+Awaits `page.getByTestId("turn").filter({ hasText: new RegExp(`^$\{state.turn\}$`) }).waitFor()`, awaits `page.locator("[data-testid]").evaluateAll((rows) => Object.fromEntries(rows.map((el) =>…`, and calls `assert.deepEqual(shown, { phase: state.phase, turn: String(state.turn), hp: String(stat…`.
+
+:::

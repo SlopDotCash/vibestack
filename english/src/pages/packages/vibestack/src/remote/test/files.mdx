@@ -1,0 +1,45 @@
+---
+title: "files.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/test/files.ts"
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
+
+# files.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/test/files.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/files.ts","kind":"TypeScript","revision":"6f4f7cfd548b","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":16,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/modules/web3-addons.ts","route":"/packages/create-vibestack/src/modules/web3-addons","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/hybrid.ts","route":"/packages/create-vibestack/src/skeletons/hybrid","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/native-uniffi.ts","route":"/packages/create-vibestack/src/skeletons/native-uniffi","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/python.ts","route":"/packages/create-vibestack/src/skeletons/python","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/rust.ts","route":"/packages/create-vibestack/src/skeletons/rust","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/solana.ts","route":"/packages/create-vibestack/src/skeletons/solana","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/tauri.ts","route":"/packages/create-vibestack/src/skeletons/tauri","symbols":["writeFiles"]},{"relFile":"packages/create-vibestack/src/skeletons/ts.ts","route":"/packages/create-vibestack/src/skeletons/ts","symbols":["writeFiles"]},{"relFile":"selftest/selftests/emulate-qa.ts","route":"/selftest/selftests/emulate-qa","symbols":["writeFiles"]}]}} />
+
+## Public API
+
+### writeFiles
+
+*Exported Function* · [files.ts:5–12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/files.ts#L5-L12)
+
+Writes `files` (relative path -&gt; contents) under `dir`, creating directories; returns `dir`.
+
+Takes `dir` (text) and `files` (map from text to text); returns text.
+
+::::steps
+
+#### Step 1
+
+Creates directory `dir`.
+
+#### Process each item
+
+Walks through each entry (`file` and `body`) in `Object.entries(files)`:
+  - Creates directory `path.dirname(path.join(dir, file))`.
+  - Writes file `path.join(dir, file)`.
+
+#### Return result
+
+Returns the directory.
+
+::::
+
+<TestSpecs compact title="Tests covering writeFiles" tests={[{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising files.ts" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"history","title":"is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks","file":"packages/vibestack/src/remote/test/client.test.ts","line":68},{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163},{"kind":"it","suite":"expandInclude","title":"finds ignored secrets and outputs at any depth, never inside node_modules, nested repositories, worktrees or submodules","file":"packages/vibestack/src/remote/test/tree.test.ts","line":44},{"kind":"it","suite":"expandInclude","title":"walks caches and build output (.turbo, .spec-cache, dist, gen) only for a glob that names them, and still finds what is tracked there","file":"packages/vibestack/src/remote/test/tree.test.ts","line":50},{"kind":"it","suite":"expandInclude","title":"matches tracked and untracked inputs too, for the box's setup digest, and reads tracked files inside submodules only when asked","file":"packages/vibestack/src/remote/test/tree.test.ts","line":69},{"kind":"it","suite":"expandInclude","title":"feeds a snapshot that git add -f accepts","file":"packages/vibestack/src/remote/test/tree.test.ts","line":76}]} repoUrl={"https://github.com/lalalune/vibestack"} />

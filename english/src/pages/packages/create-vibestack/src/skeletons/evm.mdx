@@ -1,0 +1,40 @@
+---
+title: "evm.ts"
+description: "Plain-English specification for packages/create-vibestack/src/skeletons/evm.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# evm.ts
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/evm.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/evm.ts","kind":"TypeScript","revision":"c45afedfa378","exportedCount":1,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldEvm"]}]}} />
+
+## Public API
+
+### scaffoldEvm
+
+*Exported Function* · [evm.ts:475–573](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/evm.ts#L475-L573)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
+
+Calls `toPascal(plan.projectName)`, calls `plan.modules.includes("halmos")`, calls `plan.modules.includes("revm")`, and calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}contracts/out/\ncontrac…\`.
+
+:::details[Internal helpers & plumbing (2)]
+
+#### buildAnvilDriverTs
+
+*Internal Helper* · [evm.ts:329–331](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/evm.ts#L329-L331)
+
+Takes `contractName` (text); returns text.
+
+Returns \`\`$\{ANVIL_DRIVER_TYPES_AND_BOOTSTRAP\}const CONTRACT_NAME = $\{JSON.stringify(contractName)\}…\`.
+
+#### buildContractFiles
+
+*Internal Helper* · [evm.ts:333–473](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/evm.ts#L333-L473)
+
+Takes `contractName` (text); returns map from text to text.
+
+Returns `{ "contracts/foundry.toml": `[profile.default] src = "src" test = "test" script = "script…\`.
+
+:::

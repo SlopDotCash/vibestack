@@ -1,0 +1,66 @@
+---
+title: "alchemy.run.ts"
+description: "Plain-English specification for examples/fullstack/alchemy.run.ts"
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+
+# alchemy.run.ts
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts","kind":"TypeScript","revision":"1479c37de382","exportedCount":1,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`FullstackWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof makeFullstackWorker>>` | [alchemy.run.ts:42](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L42) |
+
+:::details[Internal helpers & plumbing (5)]
+
+#### webDir
+
+*Internal Helper* · [alchemy.run.ts:22](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L22)
+
+Resolves path from `import.meta.dirname` / `"dist/web"`.
+
+#### makeFullstackWorker
+
+*Internal Helper* · [alchemy.run.ts:25–40](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L25-L40)
+
+Takes `webAssets` ([`HashedAssetDirectory`](/packages/vibestack/src/alchemy#hashedassetdirectory)).
+
+Delegates to `Workers.Worker("FullstackTodoWorker", { main: "./deploy/worker.ts", workersDev: true, a…`.
+
+#### requestJson
+
+*Effect Function* · [alchemy.run.ts:44–54](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L44-L54)
+
+Takes `url` (text), `method` ("GET", "POST", or "DELETE"), and optional `body`; returns `{ status: number; data: Json; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
+
+:::warning[Typed Failures]
+Can fail with `HttpClientError`.
+:::
+
+Sets the response to `yield* HttpClient.get(url)` when the method is "GET", otherwise whether the method is `"DELETE" ? yield* HttpCl…`, runs `response.json`, and returns `{ status: response.status, data }`.
+
+#### requestText
+
+*Effect Function* · [alchemy.run.ts:56–60](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L56-L60)
+
+Takes `url` (text); returns `{ status: number; text: string; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
+
+:::warning[Typed Failures]
+Can fail with `HttpClientError`.
+:::
+
+Runs `HttpClient.get(url)`, then returns an object containing `status` and `text`.
+
+#### VerifyFullstackDeploy
+
+*Internal Helper* · [alchemy.run.ts:62–125](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/alchemy.run.ts#L62-L125)
+
+Calls `Alchemy.Action( "VerifyFullstackDeploy", (input: { url: string; workerName: string }) =…`.
+
+:::

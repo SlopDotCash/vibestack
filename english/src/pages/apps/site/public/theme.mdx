@@ -1,0 +1,22 @@
+---
+title: "theme.js"
+description: "Plain-English specification for apps/site/public/theme.js"
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# theme.js
+
+<ModuleBanner {...{"sourcePath":"apps/site/public/theme.js","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/public/theme.js","kind":"TypeScript","revision":"51384da460ad","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### Module Initialization
+
+*Module Entrypoint* · [theme.js:1–6](https://github.com/lalalune/vibestack/blob/main/apps/site/public/theme.js#L1-L6)
+
+- Tries the following:
+  - Calls `globalThis.localStorage.getItem("vibestack-theme")`.
+  - If the theme is "dark" or the theme is "light", calls `globalThis.document.documentElement.classList.add(theme)`.
+  On failure:
+    - Reads `void 0`.

@@ -1,0 +1,46 @@
+---
+title: "index.ts"
+description: "Plain-English specification for examples/order/test/drivers/index.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# index.ts
+
+<ModuleBanner {...{"sourcePath":"examples/order/test/drivers/index.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts","kind":"TypeScript","revision":"5a9c834c5795","exportedCount":1,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### driver
+
+*Exported Function* · [index.ts:16–25](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L16-L25)
+
+Sets the driver to `{ reset: async () => { await book.dispose(); book = ManagedRuntime.make(OrderBookMe…`.
+
+:::details[Internal helpers & plumbing (3)]
+
+#### book
+
+*Internal Helper* · [index.ts:9](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L9)
+
+Calls `ManagedRuntime.make(OrderBookMemory)`.
+
+#### refused
+
+*Effect Function* · [index.ts:10](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L10)
+
+Returns `"refused"`.
+
+Delegates to `Effect.succeed("refused" as const)`.
+
+#### receive
+
+*Internal Helper* · [index.ts:13–14](https://github.com/lalalune/vibestack/blob/main/examples/order/test/drivers/index.ts#L13-L14)
+
+What the book did with `input` from `by`, as the network would send it: any failure but a refusal stays a failure.
+
+Takes `id` (text), `input`, and `by`; asynchronously returns any value.
+
+Delegates to `book.runPromise(OrderBook.use((b) => b.dispatch(id, input, signedIn(by as Role))).pipe(…`.
+
+:::

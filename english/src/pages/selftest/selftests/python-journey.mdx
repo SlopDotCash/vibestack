@@ -1,0 +1,159 @@
+---
+title: "python-journey.ts"
+description: "Plain-English specification for selftest/selftests/python-journey.ts"
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+
+# python-journey.ts
+
+<ModuleBanner {...{"sourcePath":"selftest/selftests/python-journey.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/python-journey.ts","kind":"TypeScript","revision":"b76f0cc27ff3","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"selftest/selftests/prototype-journey.ts","route":"/selftest/selftests/prototype-journey","symbols":["pythonJourney","pythonPrototype"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    pythonPrototype["pythonPrototype"]
+    controls["controls"]
+    pythonJourney["pythonJourney"]
+    pythonPrototype --> controls
+    pythonJourney --> controls
+```
+
+## Public API
+
+### pythonPrototype
+
+*Exported Function* · [python-journey.ts:33–52](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/python-journey.ts#L33-L52)
+
+Takes `page` (`Page`).
+
+```mermaid
+sequenceDiagram
+    participant pythonPrototype as pythonPrototype
+    participant train as train
+    participant save as save
+    participant send as send
+    participant reset as reset
+    pythonPrototype->>train: click
+    pythonPrototype->>save: click
+    pythonPrototype->>send: click
+    pythonPrototype->>reset: click
+```
+
+- Awaits `controls(page)`.
+- Calls `assert.equal(await page.locator("#phase").innerText(), "Untrained")`.
+- Awaits `train.click()`.
+- Calls `assert.equal(await page.locator("#phase").innerText(), "Ready")`.
+- Calls `assert.match(await page.locator("#loss").innerText(), /^5 steps/)`.
+- Calls `assert.ok(await train.isDisabled())`.
+- Awaits `save.click()`.
+- Calls `assert.match(await page.locator("#checkpoint").innerText(), /Step 5/)`.
+- Calls `assert.ok(await save.isDisabled())`.
+- Awaits `send.click()`.
+- Calls `page.locator("#messages")`.
+- Calls `assert.ok((await messages.innerText()).includes(await prompt.inputValue()))`.
+- Calls `assert.match(await messages.innerText(), /NanoLoom · .+/)`.
+- Calls `assert.ok(await send.isDisabled())`.
+- Awaits `reset.click()`.
+- Calls `assert.match(await messages.innerText(), /Model ready/)`.
+- Calls `assert.match(await page.locator("output").innerText(), /0\/32/)`.
+- Calls `assert.ok(await send.isEnabled())`.
+
+### pythonJourney
+
+*Exported Function* · [python-journey.ts:54–111](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/python-journey.ts#L54-L111)
+
+Takes `page` (`Page`).
+
+- Awaits `controls(page)`.
+- Helper **`post(path, data)`** — Delegates to `page.request.post(new URL(path, page.url()).href, { data })`.
+- Calls `page.getByRole("status")`.
+- Calls `page.locator("#model-phase")`.
+- Calls `page.locator("#transcript")`.
+- Calls `page.locator("#kv-cache")`.
+- Awaits `chat.getByText(/Train the model first/).waitFor()`.
+- Calls `assert.equal(await phase.innerText(), "Untrained")`.
+- Awaits `prompt.fill("what proves safety")`.
+- Calls `assert.ok(await send.isDisabled())`.
+- Calls `assert.equal((await post("/api/checkpoints/save")).status(), 403)`.
+- Awaits `page.request.post(new URL("/api/checkpoints/save", page.url()).href, { headers: { "X-Ac…`.
+- Calls `assert.equal(blocked.status(), 409)`.
+- Calls `assert.equal((await post("/api/chat/stream", { prompt: "not ready" })).status(), 409)`.
+- Awaits `train.click()`.
+- Awaits `status.filter({ hasText: "Training complete at step 5." }).waitFor()`.
+- Awaits `page.locator('#model-phase[data-phase="Ready"]').waitFor()`.
+- Calls `assert.equal(await page.locator("#step-count").innerText(), "Steps: 5")`.
+- Calls `assert.equal((await page.locator("#loss-line").getAttribute("points"))?.split(" ").leng…`.
+- Awaits `save.click()`.
+- Awaits `page.getByText("Step 5 (verified SHA-256)").waitFor()`.
+- Calls `assert.match(await status.innerText(), /^Saved step 5 \([a-f0-9]{12}/)`.
+- Awaits `prompt.fill(" ")`.
+- Calls `assert.ok(await send.isDisabled())`.
+- Awaits `prompt.fill("what proves safety")`.
+- Runs `page.waitForResponse("**/api/chat/stream")` and `send.click()` concurrently.
+- Calls `assert.equal(response.status(), 200)`.
+- Awaits `response.text()`.
+- Sets the tokens to `events.match(/^event: token$/gm)?.length` (falling back to 0).
+- Calls `assert.ok(tokens > 0 && tokens <= 16)`.
+- Calls `assert.equal(events.match(/^event: done$/gm)?.length, 1)`.
+- Awaits `chat.locator(".assistant").waitFor()`.
+- Calls `assert.equal(await chat.locator(".user").innerText(), "what proves safety")`.
+- Calls `assert.ok((await chat.locator(".assistant").innerText()).trim())`.
+- Calls `assert.match(await kv.innerText(), /^KV: (?:[1-9]|[12]\d|3[0-2])\/32$/)`.
+- Calls `assert.equal(await status.innerText(), "Stream complete.")`.
+- Awaits `post("/api/chat/events", { type: "startGeneration", promptTokens: 2, maxTokens: 4 })`.
+- Calls `assert.equal(active.status(), 200)`.
+- Awaits `prompt.fill("second stream")`.
+- Awaits `send.click()`.
+- Awaits `status.filter({ hasText: /Chat refused/ }).waitFor()`.
+- Calls `assert.equal(await chat.locator(".user").count(), 1)`.
+- Awaits `reset.click()`.
+- Awaits `status.filter({ hasText: "Reset refused (409)" }).waitFor()`.
+- Calls `assert.equal((await post("/api/chat/cancel")).status(), 200)`.
+- Calls `assert.equal((await post("/api/chat/cancel")).status(), 409)`.
+- Awaits `reset.click()`.
+- Awaits `chat.getByText(/Model ready/).waitFor()`.
+- Calls `assert.equal(await chat.locator(".msg").count(), 0)`.
+- Calls `assert.equal(await kv.innerText(), "KV: 0/32")`.
+- Calls `assert.equal(await status.innerText(), "Chat session reset.")`.
+
+:::details[Internal helpers & plumbing (2)]
+
+#### actions
+
+*Configuration Table* · [python-journey.ts:4–9](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/python-journey.ts#L4-L9)
+
+| Key | Value |
+| :--- | :--- |
+| `startTraining` | 'spec/model.md, "Story: Train the micro-transformer"' |
+| `saveCheckpoint` | 'spec/model.md, "Story: Save and load verified checkpoints"' |
+| `startGeneration` | 'spec/chat.md, "Story: Stream a bounded chat generation"' |
+| `resetChat` | 'spec/chat.md, "Story: Cancel generation or reset the chat session"' |
+
+#### controls
+
+*Internal Helper* · [python-journey.ts:11–31](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/python-journey.ts#L11-L31)
+
+Takes `page` (`Page`); asynchronously returns `{ train: any; save: any; prompt: any; send: any; reset: any; }`.
+
+- Helper **`action(name)`** — Delegates to `page.locator(`[data-quint="$\{name\}"]`)`.
+- Walks through each entry (`name` and `story`) in `Object.entries(actions)`:
+  - Calls `page.locator(`[data-quint="$\{name\}"]`)`.
+  - Awaits `control.waitFor()`.
+  - Calls `assert.equal(await control.getAttribute("data-story"), story)`.
+- Calls `action("startTraining")`.
+- Calls `action("saveCheckpoint")`.
+- Calls `action("resetChat")`.
+- Calls `action("startGeneration")`.
+- Calls `chat.getByRole("textbox")`.
+- Calls `chat.getByRole("button", { name: /^Send/ })`.
+- Calls `assert.match(await train.innerText(), /train 5 steps/i)`.
+- Calls `assert.match(await save.innerText(), /save checkpoint/i)`.
+- Calls `assert.equal(await reset.innerText(), "Reset")`.
+- Calls `assert.ok(await train.isEnabled())`.
+- Calls `assert.ok(await save.isDisabled())`.
+- Calls `assert.ok(await send.isDisabled())`.
+- Returns `train`, `save`, `prompt`, `send`, and `reset`.
+
+:::

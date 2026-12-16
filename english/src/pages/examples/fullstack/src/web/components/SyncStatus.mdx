@@ -1,0 +1,33 @@
+---
+title: "SyncStatus.tsx"
+description: "Plain-English specification for examples/fullstack/src/web/components/SyncStatus.tsx"
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# SyncStatus.tsx
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/SyncStatus.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/SyncStatus.tsx","kind":"TypeScript","revision":"38f9a575a0cd","exportedCount":2,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/src/web/components/SyncStatus.meta.tsx","route":"/examples/fullstack/src/web/components/SyncStatus.meta","symbols":["SyncStatus","SyncStatusProps"]},{"relFile":"examples/fullstack/src/web/components/TodoPage.tsx","route":"/examples/fullstack/src/web/components/TodoPage","symbols":["SyncStatus","SyncStatusProps"]}]}} />
+
+## Data Shapes & Contracts
+
+### SyncStatusProps
+
+*Data Shape* · [SyncStatus.tsx:5–9](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/SyncStatus.tsx#L5-L9)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **client** | `Client` | required |
+| **onOnline** | function returning nothing | required |
+
+## Public API
+
+### SyncStatus
+
+*Exported Function* · [SyncStatus.tsx:15–44](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/SyncStatus.tsx#L15-L44)
+
+The tab's connection, a dot that is filled while online and switches it, beside the number of edits the server refused.
+
+Takes `client` and `onOnline`.
+
+Sets `{ online, refusals }` to the client, sets the toggle to a `"button"` record with `title`, and renders a layout, with conditional content.

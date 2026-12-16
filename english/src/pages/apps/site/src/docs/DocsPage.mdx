@@ -1,0 +1,147 @@
+---
+title: "DocsPage.tsx"
+description: "Plain-English specification for apps/site/src/docs/DocsPage.tsx"
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# DocsPage.tsx
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/docs/DocsPage.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx","kind":"React UI","revision":"86337acfb7ce","exportedCount":5,"internalCount":3,"uiCount":5,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["DocsPage"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    partsOf["partsOf"]
+    figureFor["figureFor"]
+    Article["Article"]
+    PageLink["PageLink"]
+    DocsPage["DocsPage"]
+    DocsNav["DocsNav"]
+    NotFound["NotFound"]
+    partsOf --> figureFor
+    Article --> partsOf
+    Article --> PageLink
+    DocsPage --> DocsNav
+    DocsPage --> Article
+    DocsPage --> NotFound
+```
+
+## UI Components
+
+### DocsNav
+
+*UI Component* · [DocsPage.tsx:41–88](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L41-L88)
+
+<ComponentPreview spec={{"name":"DocsNav","props":[{"name":"current","type":"DocPage | undefined","optional":false,"humanType":"optional `DocPage`"}],"variants":[],"tree":{"role":"nav","tag":"nav","label":"Docs","children":[{"role":"repeat","collection":"DOC_NAV_GROUPS","sample":null}]}}} />
+
+Takes `current` (optional `DocPage`).
+
+Renders a "Docs" navigation sidebar, iterating over `DOC_NAV_GROUPS`, `group.pages`, and `page.sections`.
+
+### PageLink
+
+*UI Component* · [DocsPage.tsx:90–105](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L90-L105)
+
+<ComponentPreview spec={{"name":"PageLink","props":[{"name":"page","type":"DocNavPage","optional":false,"humanType":"`DocNavPage`"},{"name":"rel","type":"\"prev\" | \"next\"","optional":false,"humanType":"\"prev\" or \"next\""}],"variants":[{"label":"rel=\"prev\"","props":{"rel":"prev"}},{"label":"rel=\"next\"","props":{"rel":"next"}}],"tree":{"role":"link","tag":"a","href":"page.path","children":[{"role":"text","tag":"span","text":"← Previous / Next →"},{"role":"text","tag":"span"}]}}} />
+
+Takes `page` (`DocNavPage`) and `rel` ("prev" or "next").
+
+Renders a link to `page.path`, with conditional content.
+
+### Article
+
+*UI Component* · [DocsPage.tsx:107–135](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L107-L135)
+
+<ComponentPreview spec={{"name":"Article","props":[{"name":"page","type":"DocPage","optional":false,"humanType":"`DocPage`"},{"name":"statesFigure","type":"ComponentType","optional":true,"humanType":"`ComponentType`"}],"variants":[],"tree":{"role":"group","tag":"fragment","children":[{"role":"section","tag":"article","children":[{"role":"heading","tag":"h1","children":[{"role":"component","tag":"Inlines","href":"/apps/site/src/docs/Markdown#inlines"}]},{"role":"repeat","collection":"parts","sample":null}]},{"role":"nav","tag":"nav","label":"Pages","children":[{"role":"conditional","condition":"previous","whenTrue":{"role":"component","tag":"PageLink","href":"#pagelink"},"whenFalse":null},{"role":"conditional","condition":"next","whenTrue":{"role":"component","tag":"PageLink","href":"#pagelink"},"whenFalse":null}]}]}}} />
+
+Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`).
+
+- Finds the position in the doc navigation order (`DOC_NAV_ORDER`) whose path matches the page's path.
+- Sets the previous to the previous entry in the doc navigation order when there is a preceding entry, otherwise nothing (`undefined`).
+- Sets the next to the next entry in the doc navigation order when a matching entry was found, otherwise nothing (`undefined`).
+- Calls `partsOf(page, statesFigure)`.
+- Renders an article view, composed of [`Inlines`](/apps/site/src/docs/Markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/Markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
+
+### NotFound
+
+*UI Component* · [DocsPage.tsx:137–153](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L137-L153)
+
+<ComponentPreview spec={{"name":"NotFound","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"heading","tag":"h1","text":"Page not found"},{"role":"text","tag":"p","text":"or go   .","children":[{"role":"link","tag":"a","text":"Read the docs","href":"/docs"},{"role":"link","tag":"a","text":"home","href":"/"}]}]}}} />
+
+Renders a "Page not found" view, with a link to `/docs`.
+
+### DocsPage
+
+*UI Component* · [DocsPage.tsx:155–200](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L155-L200)
+
+<ComponentPreview spec={{"name":"DocsPage","props":[{"name":"pathname","type":"string","optional":false,"humanType":"text"},{"name":"pages","type":"readonly DocPage[]","optional":false,"humanType":"list of `DocPage`"},{"name":"statesFigure","type":"ComponentType","optional":true,"humanType":"`ComponentType`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"SiteHeader","href":"/apps/site/src/SiteHeader#siteheader"},{"role":"section","tag":"main","children":[{"role":"conditional","condition":"page","whenTrue":{"role":"component","tag":"Article","href":"#article"},"whenFalse":{"role":"component","tag":"NotFound","href":"#notfound"}}]},{"role":"component","tag":"StackFooter","href":"/apps/site/src/StackFooter#stackfooter"}]}}} />
+
+Takes `pathname` (text), `pages` (list of `DocPage`), and optional `statesFigure` (`ComponentType`).
+
+- Tracks UI state `navOpen` (initially `false`).
+- Strips trailing slashes from the pathname.
+- Finds the entry in the pages whose URL-encoded path matches the normalized.
+- Sets the in docs to whether the pathname is inside `/docs`.
+- Renders a layout, composed of [`SiteHeader`](/apps/site/src/SiteHeader#siteheader), [`DocsNav`](#docsnav), [`Article`](#article), [`NotFound`](#notfound), [`StackFooter`](/apps/site/src/StackFooter#stackfooter).
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Part`** | type | `{ readonly kind: "block"; readonly block: Block } \| { readonly kind: "figure"; readonly key: string; readonly Figure: ComponentType }` | [DocsPage.tsx:11–13](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L11-L13) |
+
+:::
+
+:::details[Internal helpers & plumbing (2)]
+
+#### figureFor
+
+*Internal Helper* · [DocsPage.tsx:15–18](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L15-L18)
+
+Takes `key` (``${DocFile}#${string}``) and optional `statesFigure` (`ComponentType`).
+
+Returns the states figure when the key is "README.md#studio" and the states figure exists, otherwise returns the entry for the key in FIGURES.
+
+#### partsOf
+
+*Internal Helper* · [DocsPage.tsx:20–39](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L20-L39)
+
+Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`); returns list of [`Part`](#part).
+
+```mermaid
+flowchart TD
+    s1(["partsOf"])
+    s2["figureFor(${page.file}#${page.slug}, statesFi…"]
+    s1 --> s2
+    s3["Set parts"]
+    s2 --> s3
+    s4["Set figured depth"]
+    s3 --> s4
+    s5["For each block in page.blocks"]
+    s4 --> s5
+    s6(["Return parts"])
+    s5 --> s6
+```
+
+- Calls `figureFor(`$\{page.file\}#$\{page.slug\}`, statesFigure)`.
+- Sets the parts to `[{ kind: "figure", key: page.slug, Figure: PageFigure }]` when `PageFigure` exists, otherwise an empty list.
+- Sets the figured depth to 2 when `PageFigure` exists, otherwise nothing (`null`).
+- Walks through each block in the page's blocks:
+  - When it is a Mermaid code block:
+    - Throws an error if the figured depth is not set.
+    - Skips to the next iteration.
+  - Appends a `"block"` record with `block` to the parts.
+  - When it is a heading:
+    - If the figured depth is set and its depth is at most the figured depth, clears the figured depth.
+    - Calls `figureFor(`$\{page.file\}#$\{block.slug\}`, statesFigure)`.
+    - When `Figure` exists:
+      - Appends a `"figure"` record with `key` and `Figure` to the parts.
+      - Updates the figured depth to its depth.
+- Returns the parts.
+
+:::

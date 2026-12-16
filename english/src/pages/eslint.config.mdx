@@ -1,0 +1,182 @@
+---
+title: "eslint.config.js"
+description: "Plain-English specification for eslint.config.js"
+---
+
+import { ModuleBanner } from '../components/reverse/ModuleBanner'
+
+# eslint.config.js
+
+<ModuleBanner {...{"sourcePath":"eslint.config.js","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/eslint.config.js","kind":"TypeScript","revision":"8ddaec34812b","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### cliTargets
+
+*Internal Helper* · [eslint.config.js:12–32](https://github.com/lalalune/vibestack/blob/main/eslint.config.js#L12-L32)
+
+Returns list of any value or none.
+
+```mermaid
+flowchart TD
+    s1(["cliTargets"])
+    s2["Gets the file name of process.argv[1] ??"]
+    s1 --> s2
+    s3{"the bin does not start with eslint?"}
+    s2 --> s3
+    s4["Return null"]
+    s3 -- "Yes" --> s4
+    s5["Set targets"]
+    s3 --> s5
+    s6["For let i = 2; i process.argv.length; i++"]
+    s5 --> s6
+    s7{"the targets is empty?"}
+    s6 --> s7
+    s8["Return null"]
+    s7 -- "Yes" --> s8
+    s9["process.cwd()"]
+    s7 --> s9
+    s10{"targets.some((target) = path.resolve(cwd, t…?"}
+    s9 --> s10
+    s11["Return null"]
+    s10 -- "Yes" --> s11
+    s12(["Return targets"])
+    s10 --> s12
+```
+
+::::steps
+
+#### Step 1
+
+Gets the file name of `process.argv[1] ?? ""`.
+
+#### Check condition
+
+Returns nothing (`null`) if the bin does not start with "eslint".
+
+#### Step 3
+
+Sets the targets to an empty list.
+
+#### Process each item
+
+For let i = 2; i &lt; process.argv.length; i++:
+  - Sets the argument to `process.argv[i]`.
+  - When the argument is "--":
+    - Appends `...process.argv.slice(i + 1)` to the targets.
+    - Exits the loop.
+  - When the argument starts with "-":
+    - If `!arg.includes("=")` and the value flags (`VALUE_FLAGS`) already contains the argument, increments `i`.
+    - Skips to the next iteration.
+  - Appends the argument to the targets.
+
+#### Check condition
+
+Returns nothing (`null`) if the targets is empty.
+
+#### Step 6
+
+Calls `process.cwd()`.
+
+#### Step 7
+
+Returns nothing (`null`) when `targets.some((target) => path.resolve(cwd, target) === import.meta.dirname)`, otherwise returns the targets.
+
+::::
+
+### detectNeededPlugins
+
+*Internal Helper* · [eslint.config.js:34–55](https://github.com/lalalune/vibestack/blob/main/eslint.config.js#L34-L55)
+
+Takes `targets`; returns `{ needsUi: boolean; needsVibe: boolean; }`.
+
+```mermaid
+flowchart TD
+    s1(["detectNeededPlugins"])
+    s2{"the targets is missing?"}
+    s1 --> s2
+    s3["Return { needsUi: true, needsVibe: true }"]
+    s2 -- "Yes" --> s3
+    s4["process.cwd()"]
+    s2 --> s4
+    s5["Set needs UI"]
+    s4 --> s5
+    s6["Set needs vibe"]
+    s5 --> s6
+    s7["For each target in targets"]
+    s6 --> s7
+    s8(["Return { needsUi, needsVibe }"])
+    s7 --> s8
+```
+
+::::steps
+
+#### Check condition
+
+Returns `{ needsUi: true, needsVibe: true }` if the targets is missing.
+
+#### Step 2
+
+Calls `process.cwd()`.
+
+#### Step 3
+
+Sets the needs UI to false.
+
+#### Step 4
+
+Sets the needs vibe to false.
+
+#### Process each item
+
+Walks through each target in the targets:
+  - Resolves path from `cwd` / `target`.
+  - Calls `fs.statSync(abs, { throwIfNoEntry: false })`.
+  - Returns `{ needsUi: true, needsVibe: true }` if the stat is missing.
+  - When `stat.isFile()`:
+    - If the abs ends with ".tsx" or `path.basename(abs)` is "cn.ts", updates the needs UI to true.
+    - If the abs ends with ".vibe" or the abs ends with ".vibex", updates the needs vibe to true.
+    - Skips to the next iteration.
+  - When `stat.isDirectory()`:
+    - Calls `fs.globSync(["**/*.{tsx,vibe,vibex}", "**/cn.ts"], { cwd: abs, exclude: SCAN_EXCLUDES })`.
+    - If `matched.some((file) => file.endsWith(".tsx") || path.basename(file) === "cn.ts")`, updates the needs UI to true.
+    - If `matched.some((file) => file.endsWith(".vibe") || file.endsWith(".vibex"))`, updates the needs vibe to true.
+
+#### Return result
+
+Returns `needsUi` and `needsVibe`.
+
+::::
+
+### commented
+
+*Configuration Table* · [eslint.config.js:73–92](https://github.com/lalalune/vibestack/blob/main/eslint.config.js#L73-L92)
+
+| Key | Value |
+| :--- | :--- |
+| `template/apps/app/src/App.tsx` | 4 |
+| `template/apps/app/src/greeter.vibe` | 5 |
+| `template/apps/app/src/greeting.ts` | 1 |
+| `template/apps/app/src/link.contract.ts` | 2 |
+| `template/apps/app/src/link.ts` | 3 |
+| `template/apps/app/test/app.browser.test.tsx` | 5 |
+| `template/apps/app/test/app.test.vibe` | 4 |
+| `template/apps/app/test/bombadil.ts` | 4 |
+| `template/apps/app/test/drivers/app.ts` | 5 |
+| `template/packages/ui/.storybook/preview.ts` | 1 |
+| `template/packages/ui/src/components/Button.meta.tsx` | 4 |
+| `template/packages/ui/src/components/Button.tsx` | 1 |
+| `template/packages/ui/src/components/Card.meta.tsx` | 1 |
+| `template/packages/ui/src/components/Dialog.meta.tsx` | 2 |
+| `template/packages/ui/src/components/Progress.tsx` | 1 |
+| `template/packages/ui/src/lib/cn.ts` | 2 |
+| `template/packages/ui/vite.config.ts` | 1 |
+| `template/packages/ui/vitest.config.ts` | 1 |
+
+### loose
+
+*Internal Helper* · [eslint.config.js:93](https://github.com/lalalune/vibestack/blob/main/eslint.config.js#L93)
+
+Returns `{ [k: string]: string; }`.
+
+Calls `Object.fromEntries(["no-explicit-any", "no-unsafe-argument", "no-unsafe-assignment", "n…`.

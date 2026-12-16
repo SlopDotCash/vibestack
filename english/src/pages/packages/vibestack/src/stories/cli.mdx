@@ -1,0 +1,112 @@
+---
+title: "cli.ts"
+description: "Plain-English specification for packages/vibestack/src/stories/cli.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# cli.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts","kind":"TypeScript","revision":"375c100329a0","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":11,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    run["run"]
+    root["root"]
+    once["once"]
+    run --> root
+    once --> run
+```
+
+## Behavior
+
+### Module Initialization
+
+*Module Entrypoint* · [cli.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L7)
+
+Before the TypeScript compiler loads: most of a run that finds nothing changed is compiling it.
+
+Calls `enableCompileCache()`.
+
+### argv
+
+*Internal Helper* · [cli.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L10)
+
+Calls `process.argv.slice(2)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [cli.ts:11–14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L11-L14)
+
+- When the first item in the argv is not "gen":
+  - Calls `console.error("usage: stories gen [--watch] [--check]")`.
+  - Calls `process.exit(2)`.
+
+### root
+
+*Internal Helper* · [cli.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L16)
+
+Calls `process.cwd()`.
+
+### run
+
+*Internal Helper* · [cli.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L17)
+
+Returns function returning `void) => Result`.
+
+Calls `generator({ root })`.
+
+### once
+
+*Internal Helper* · [cli.ts:19–27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L19-L27)
+
+Brings the output up to date and says what changed, if anything did; false when a component could not be given stories.
+
+Takes optional `observe` (function returning nothing); returns yes/no flag.
+
+::::steps
+
+#### Step 1
+
+Calls `performance.now()`.
+
+#### Step 2
+
+Calls `run(observe)`.
+
+#### Step 3
+
+Calls `index.components.reduce((sum, c) => sum + c.stories.length, 0)`.
+
+#### Check condition
+
+If the analyzed exists or `written.length` or `removed.length`, calls `console.log(`$\{index.components.length\} components, $\{stories\} stories: $\{analyzed\} fil…\`.
+
+#### Process each item
+
+Walks through each line in the diagnostics:
+  - Calls `console.error(`✗ $\{line\}`)`.
+
+#### Return result
+
+Returns whether the diagnostics is empty.
+
+::::
+
+### Module Initialization
+
+*Module Entrypoint* · [cli.ts:29–33](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/cli.ts#L29-L33)
+
+- When `argv.includes("--watch")`:
+  - Calls `listener(root, undefined, once)`.
+  - Calls `watch(root, { recursive: true }, (_, file) => changed.change(file ?? undefined))`.
+  - Calls `local.once("close", changed.close)`.
+- Otherwise:
+  - If `!once()` and `argv.includes("--check")`, calls `process.exit(1)`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising cli.ts" tests={[{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32},{"kind":"it","suite":"largestBoat","title":"is the largest type the plan offers within maxType","file":"packages/vibestack/src/remote/test/cli.test.ts","line":39},{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70},{"kind":"it","suite":"stoppedToDelete","title":"deletes stopped vibestack sandboxes whose worktree is gone or that stayed stopped past the window, and never a running one or another tool's","file":"packages/vibestack/src/remote/test/cli.test.ts","line":83},{"kind":"it","suite":"withAgentBlock","title":"tells every agent once, after its own instructions, never to turn the boxes off, and replaces what an older client told it","file":"packages/vibestack/src/remote/test/cli.test.ts","line":97},{"kind":"it","suite":"withShellBlock","title":"sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once","file":"packages/vibestack/src/remote/test/cli.test.ts","line":106}]} repoUrl={"https://github.com/lalalune/vibestack"} />

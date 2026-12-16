@@ -1,0 +1,150 @@
+---
+title: "docs.ts"
+description: "Plain-English specification for selftest/selftests/docs.ts"
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+
+# docs.ts
+
+<ModuleBanner {...{"sourcePath":"selftest/selftests/docs.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts","kind":"TypeScript","revision":"5eaeb7eaa597","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    verifyGenerationInputs["verifyGenerationInputs"]
+    project["project"]
+    read["read"]
+    runPool["runPool"]
+    verifyGenerationInputs --> project
+    verifyGenerationInputs --> read
+    verifyGenerationInputs --> runPool
+```
+
+## Behavior
+
+### project
+
+*Internal Helper* · [docs.ts:14](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L14)
+
+Resolves path from `import.meta.dirname` / `"../.."`.
+
+### read
+
+*Internal Helper* · [docs.ts:15](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L15)
+
+Takes `file` (text) and optional `from`; returns text.
+
+Reads file `path.join(from, file)`.
+
+### runPool
+
+*Internal Helper* · [docs.ts:22–33](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L22-L33)
+
+Takes `limit` (number) and `jobs` (function returning list of `Promise<T>)`); asynchronously returns list of `T`.
+
+::::steps
+
+#### Step 1
+
+Sets the results to `new Array<T>(jobs.length)`.
+
+#### Step 2
+
+Sets the next to 0.
+
+#### Step 3
+
+Helper **`worker()`:**
+  - While the next is below the jobs' length:
+    - Sets the index to `next++`.
+    - Updates `results[index] = await jobs[index]()`.
+
+#### Run concurrently
+
+Runs `Array.from({ length: Math.min(limit, jobs.length) }, worker)` concurrently.
+
+#### Return result
+
+Returns the results.
+
+::::
+
+### Module Initialization
+
+*Module Entrypoint* · [docs.ts:35–815](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L35-L815)
+
+Calls `describe("the documents name what exists", { concurrency: 4 }, () => { const DOCS = ["A…`.
+
+### verifyGenerationInputs
+
+*Internal Helper* · [docs.ts:817–963](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/docs.ts#L817-L963)
+
+Takes `root` (text).
+
+::::steps
+
+#### Step 1
+
+Calls `fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-gen-inputs-")))`.
+
+#### Step 2
+
+Sets the temp dirs to `[base]`.
+
+#### Ensure cleanup
+
+Runs with guaranteed cleanup:
+  - Walks through each file in `[".nvmrc", "tsconfig.base.json"]`:
+    - Calls `fs.cpSync(path.join(root, file), path.join(base, file))`.
+  - Calls `fs.cpSync(path.join(root, "template/package.json"), path.join(base, "package.json"))`.
+  - Calls `fs.cpSync(path.join(root, "template/pnpm-workspace.yaml"), path.join(base, "pnpm-worksp…`.
+  - Calls `fs.cpSync(path.join(root, "template/turbo.json"), path.join(base, "turbo.json"))`.
+  - Creates directory `path.join(base, "spec/kit")`.
+  - Creates directory `path.join(base, "packages/kit")`.
+  - Creates directory `path.join(base, "apps/app")`.
+  - Creates directory `path.join(base, "packages/ui")`.
+  - Writes file `path.join(base, "spec/kit/index.md")`.
+  - Writes file `path.join(base, "spec/kit/index.proof.dfy")`.
+  - Writes file `path.join(base, "packages/kit/package.json")`.
+  - Writes file `path.join(base, "apps/app/package.json")`.
+  - Writes file `path.join(base, "packages/ui/package.json")`.
+  - Calls `fs.cpSync(path.join(root, "packages/vibestack/src"), path.join(base, "packages/vibestac…`.
+  - Calls `fs.symlinkSync(path.join(project, "node_modules"), path.join(base, "node_modules"), "di…`.
+  - Awaits `exec("git", ["init", "-q"], base)`.
+  - Calls `assert.equal(gitInit.status, 0, gitInit.stderr)`.
+  - Awaits `exec("git", ["add", "-A"], base)`.
+  - Calls `assert.equal(gitAdd.status, 0, gitAdd.stderr)`.
+  - Helper **`cloneConsumer()`:**
+    - Calls `fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-gen-inputs-case-")))`.
+    - Appends the directory to the temp dirs.
+    - Calls `fs.cpSync(base, dir, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPY…`.
+    - Returns the directory.
+  - Helper **`generationPlan(consumer, options, env, direct)`:**
+    - Sets the command to `["run"]` when the direct exists, otherwise `[path.join(consumer, "packages/vibestack/src/spec.ts"), "tasks"]`.
+    - Awaits `exec(direct ? bin("turbo", project) : process.execPath, [...command, "//#gen", "@repo/k…`.
+    - Calls `assert.equal(dry.status, 0, dry.stderr)`.
+    - Sets the tasks to `JSON.parse(dry.stdout).tasks`.
+    - Finds the entry in the tasks `({ taskId }) => taskId === "//#gen"`.
+    - Finds the entry in the tasks `({ taskId }) => taskId === "@repo/kit#build"`.
+    - Finds the entry in the tasks `({ taskId }) => taskId === "//#lint:css"`.
+    - Calls `assert.ok(generation && build && css)`.
+    - Calls `assert.ok(build.resolvedTaskDefinition.cache)`.
+    - Returns an object containing `gen`, `build`, `css`, and `cssEnv`.
+  - Helper **`changed(before, after, file)`** — Calls `assert.notEqual(after.gen, before.gen, `generation key for $\{file\}`)`, then calls `assert.notEqual(after.build, before.build, `dependent build key for $\{file\}`)`.
+  - Sets the prior to "prior turbo.jsonc".
+  - Sets the selected to `["--root-turbo-json", prior]`.
+  - Sets the custom environment to `["PRIOR_PROOF_TEST"]`.
+  - Helper **`writePriorConfig(consumer, extraInputs)`:**
+    - Parses `read("turbo.json", consumer)` as JSON.
+    - Appends `...extraInputs` to `config.tasks["//#gen"].inputs`.
+    - Updates `config.tasks["//#lint:css"].env = customEnv`.
+    - Writes file `path.join(consumer, prior)`.
+  - Sets the jobs to `[ ...[true, false].map((direct) => async () => { const consumer = cloneConsumer(); …`.
+  - Awaits `runPool(Math.min(8, Math.max(4, os.availableParallelism() * 2)), jobs)`.
+  Always afterwards:
+    - Walks through each directory in the temp dirs:
+      - Calls `fs.rmSync(dir, { recursive: true, force: true })`.
+
+::::

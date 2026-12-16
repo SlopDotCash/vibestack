@@ -1,0 +1,90 @@
+---
+title: "project.ts"
+description: "Plain-English specification for packages/vibestack/src/design/project.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# project.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts","kind":"TypeScript","revision":"57455cdace09","exportedCount":4,"internalCount":1,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/fullstack/scripts/assets.ts","route":"/examples/fullstack/scripts/assets","symbols":["buildTokenProject"]},{"relFile":"packages/vibestack/src/design/cli.ts","route":"/packages/vibestack/src/design/cli","symbols":["buildTokenProject","checkTokenProject","loadTokens"]},{"relFile":"packages/vibestack/src/vite.ts","route":"/packages/vibestack/src/vite","symbols":["buildTokenProject"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["buildTokenProject"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    loadTokens["loadTokens"]
+    read["read"]
+    buildTokenProject["buildTokenProject"]
+    writeTextIfChanged["writeTextIfChanged"]
+    checkTokenProject["checkTokenProject"]
+    loadTokens --> read
+    buildTokenProject --> read
+    buildTokenProject --> writeTextIfChanged
+    checkTokenProject --> read
+    checkTokenProject --> loadTokens
+```
+
+## Public API
+
+### writeTextIfChanged
+
+*Exported Function* · [project.ts:10–14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L10-L14)
+
+Writes `text` unless the file already holds it, and says whether it wrote.
+
+Takes `file` (text) and `text` (text); returns yes/no flag.
+
+Returns false if `existsSync(file)` and `read(file)` is the text, calls `writeWhole(file, text)`, and returns true.
+
+### loadTokens
+
+*Exported Function* · [project.ts:16–18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L16-L18)
+
+Takes `directory` (text); returns [`Tokens`](/packages/vibestack/src/design/tokens#tokens).
+
+Delegates to `parseTokens(JSON.parse(read(join(directory, "tokens.json"))))`.
+
+### buildTokenProject
+
+*Exported Function* · [project.ts:21–31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L21-L31)
+
+Brings the generated CSS and design.md up to date with the tokens, and returns the files it rewrote.
+
+Takes `directory` (text) and optional `tokens` ([`Tokens`](/packages/vibestack/src/design/tokens#tokens)); returns list of text.
+
+- Builds a temporary path alongside the destination.
+- Creates directory `generated`.
+- Builds a temporary path alongside the destination.
+- Sets the outputs to `[ [join(generated, "tokens.css"), tokensCss(tokens)], [join(generated, "theme.css")…`.
+- If `existsSync(design)`, appends `[design, syncDoc(read(design), tokens)]` to the outputs.
+- Transforms each item of `outputs.filter(([file, text]) => writeTextIfChanged(file, text))`.
+
+<TestSpecs compact title="Tests covering buildTokenProject" tests={[{"kind":"test","suite":null,"title":"check passes on the project's tokens and design.md, and detects a stale design.md","file":"packages/vibestack/src/design/test/design.test.ts","line":183},{"kind":"test","suite":null,"title":"a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes","file":"packages/vibestack/src/design/test/design.test.ts","line":191},{"kind":"test","suite":null,"title":"an obligation whose proof calls a lemma that is not proved is not proved either, the tools' own step body included","file":"selftest/selftest.ts","line":4632},{"kind":"test","suite":null,"title":"vite plugins deliver fast value-only tokens.json HMR and suppress generated .vibe declaration churn","file":"selftest/selftest.ts","line":4643}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### checkTokenProject
+
+*Exported Function* · [project.ts:33–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L33-L35)
+
+Takes `directory` (text); returns list of text.
+
+Delegates to `check(loadTokens(directory), read(join(directory, "design.md")))`.
+
+<TestSpecs compact title="Tests covering checkTokenProject" tests={[{"kind":"test","suite":null,"title":"a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes","file":"packages/vibestack/src/design/test/design.test.ts","line":191}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising project.ts" tests={[{"kind":"test","suite":null,"title":"generated CSS is deterministic and a token change touches only that token's lines","file":"packages/vibestack/src/design/test/design.test.ts","line":35},{"kind":"test","suite":null,"title":"apply accepts a valid change and rejects an unknown path, an invalid color and broken contrast","file":"packages/vibestack/src/design/test/design.test.ts","line":45},{"kind":"test","suite":null,"title":"a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one","file":"packages/vibestack/src/design/test/design.test.ts","line":67},{"kind":"test","suite":null,"title":"a font size may carry its line height and letter spacing; weights, line heights, letter spacing, layers and the focus ring are scales","file":"packages/vibestack/src/design/test/design.test.ts","line":78},{"kind":"test","suite":null,"title":"Tailwind compiles each scale into its utility, and design.md lists each part","file":"packages/vibestack/src/design/test/design.test.ts","line":114},{"kind":"test","suite":null,"title":"a token name Tailwind's utilities already give another meaning is refused, as is one name in two groups that share a utility","file":"packages/vibestack/src/design/test/design.test.ts","line":144},{"kind":"test","suite":null,"title":"check passes on the project's tokens and design.md, and detects a stale design.md","file":"packages/vibestack/src/design/test/design.test.ts","line":183},{"kind":"test","suite":null,"title":"a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes","file":"packages/vibestack/src/design/test/design.test.ts","line":191},{"kind":"test","suite":null,"title":"batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors","file":"selftest/selftest.ts","line":357},{"kind":"test","suite":null,"title":"rules too strict to ever reach a goal are caught by a `sometimes` rule","file":"selftest/selftest.ts","line":395},{"kind":"test","suite":null,"title":"selected simulations warm the ordinary check in another project and reject failed inputs","file":"selftest/selftest.ts","line":401},{"kind":"test","suite":null,"title":"an edit inside a body that leaves a module's signature alone typechecks that module alone, generates what imports it as a fresh generation would and simulates it again; a change to an exported type or effect typechecks it again","file":"selftest/selftest.ts","line":484},{"kind":"test","suite":null,"title":"the Effect adapter exports a Schema of each type, typed by it and tested on generated values; a proof stays with the state send returned, and a receipt carries the event it was accepted with","file":"selftest/selftest.ts","line":524},{"kind":"it.effect","suite":null,"title":"a till","file":"selftest/selftest.ts","line":565},{"kind":"test","suite":null,"title":"a quint block indented inside a list is still part of the model","file":"selftest/selftest.ts","line":589},{"kind":"test","suite":null,"title":"usage lists every command, check --json prints a line for each result and then the whole answer, and gen runs under the project's lock","file":"selftest/selftest.ts","line":594},{"kind":"test","suite":null,"title":"the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed, while another process holds the page's port on [::1]","file":"selftest/selftest.ts","line":779},{"kind":"test","suite":null,"title":"a spec that refines another is held to it on every step, and proved to be","file":"selftest/selftest.ts","line":866},{"kind":"test","suite":null,"title":"the simulator's workers write the IR `quint typecheck` writes, and the traces and verdict `quint run` writes, byte for byte, for order and representative fixtures","file":"selftest/selftest.ts","line":881},{"kind":"test","suite":null,"title":"selected simulations reject broken rules and emit partial receipts that warm the ordinary check","file":"selftest/selftest.ts","line":902},{"kind":"test","suite":null,"title":"an explicitly reached probe goal keeps the independent search that exposes a broken rule","file":"selftest/selftest.ts","line":933},{"kind":"test","suite":null,"title":"gzip cache entries still work, truncated entries are recomputed and generated modules run in a CommonJS project","file":"selftest/selftest.ts","line":951},{"kind":"test","suite":null,"title":"a deeper reachable goal does not preempt a shallow safety counterexample","file":"selftest/selftest.ts","line":978},{"kind":"test","suite":null,"title":"a machine built from a component states and proves a rule that spans two of them","file":"selftest/selftest.ts","line":994}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (1)]
+
+#### read
+
+*Internal Helper* · [project.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/design/project.ts#L7)
+
+Takes `file` (text).
+
+Reads file `file`.
+
+:::

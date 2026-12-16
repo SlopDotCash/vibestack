@@ -1,0 +1,373 @@
+---
+title: "Build.tsx"
+description: "Plain-English specification for packages/studio/src/page/Build.tsx"
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# Build.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Build.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx","kind":"React UI","revision":"e00c7515c677","exportedCount":11,"internalCount":7,"uiCount":11,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["BuildOverlays"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["Ask"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Ask"]},{"relFile":"selftest/selftests/emulate-qa.ts","route":"/selftest/selftests/emulate-qa","symbols":["Ask"]},{"relFile":"selftest/selftests/prototype-journey.ts","route":"/selftest/selftests/prototype-journey","symbols":["Ask"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Devices["Devices"]
+    QrCode["QrCode"]
+    PublishDialog["PublishDialog"]
+    Ask["Ask"]
+    ReviewDialog["ReviewDialog"]
+    BuildDrawer["BuildDrawer"]
+    Stage["Stage"]
+    BuildOverlays["BuildOverlays"]
+    CommandPalette["CommandPalette"]
+    Devices --> QrCode
+    PublishDialog --> Ask
+    ReviewDialog --> Ask
+    BuildDrawer --> Stage
+    BuildOverlays --> Ask
+    BuildOverlays --> PublishDialog
+    BuildOverlays --> ReviewDialog
+    BuildOverlays --> BuildDrawer
+    BuildOverlays --> CommandPalette
+```
+
+## UI Components
+
+### Elapsed
+
+*UI Component* · [Build.tsx:19–23](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L19-L23)
+
+A running job's time, ticking.
+
+<ComponentPreview spec={{"name":"Elapsed","props":[{"name":"job","type":"JobView","optional":false,"humanType":"`JobView`"}],"variants":[],"tree":{"role":"text","tag":"span"}}} />
+
+Takes `job` ([`JobView`](/packages/studio/src/project#jobview)).
+
+- Tracks UI state `now` (initially `() => Date.now()`).
+- Within a managed resource scope (on mount/change of [job.status]):
+  - Returns if its status is not "running".
+  - Calls `setInterval(() => setNow(Date.now()), 1000)`.
+  - Returns `() => clearInterval(t)`.
+- Renders a layout.
+
+### Stage
+
+*UI Component* · [Build.tsx:30–36](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L30-L36)
+
+<ComponentPreview spec={{"name":"Stage","props":[{"name":"name","type":"string","optional":false,"humanType":"text"},{"name":"state","type":"StageState","optional":false,"humanType":"`StageState`"},{"name":"mark","type":"string | number","optional":false,"humanType":"text or number"},{"name":"label","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"conditional","condition":"state === \"running\"","whenTrue":{"role":"component","tag":"Spinner","href":"/template/packages/ui/src/components/Spinner#spinner"},"whenFalse":{"role":"box","tag":"div","label":"`${name}: ${label}`"}}}} />
+
+Takes `name` (text), `state` ([`StageState`](/packages/studio/src/page/studio#stagestate)), `mark` (text or number), and `label` (text).
+
+Renders a layout, composed of [`Spinner`](/template/packages/ui/src/components/Spinner#spinner).
+
+### Stages
+
+*UI Component* · [Build.tsx:40–52](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L40-L52)
+
+The stages of the last check, or the one running, as one row of marks.
+
+<ComponentPreview spec={{"name":"Stages","props":[{"name":"running","type":"boolean","optional":false,"humanType":"yes/no flag"}],"variants":[{"label":"running=true","props":{"running":true}},{"label":"running=false","props":{"running":false}}],"tree":{"role":"list","tag":"ol","label":"Stages","children":[{"role":"repeat","collection":"stagesOf(S.snap?.check?.results ","sample":null}]}}} />
+
+Takes `running` (yes/no flag).
+
+Renders a "Stages" layout, composed of [`Spinner`](/template/packages/ui/src/components/Spinner#spinner), iterating over `stagesOf(S.snap?.check?.results ?? [], …`.
+
+### QrCode
+
+*UI Component* · [Build.tsx:55–61](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L55-L61)
+
+`text` drawn as the QR code `qr` the server made of it, its dark modules dark in either theme.
+
+<ComponentPreview spec={{"name":"QrCode","props":[{"name":"text","type":"string","optional":false,"humanType":"text"},{"name":"qr","type":"QrModules","optional":false,"humanType":"`QrModules`"}],"variants":[],"tree":{"role":"box","tag":"svg","label":"`QR code for ${text}`"}}} />
+
+Takes `text` (text) and `qr` (`QrModules`).
+
+Renders a layout.
+
+### Devices
+
+*UI Component* · [Build.tsx:66–91](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L66-L91)
+
+Where a phone, simulator or emulator opens the app: its address on the network, or the commands that serve it there.
+
+<ComponentPreview spec={{"name":"Devices","props":[{"name":"device","type":"DeviceView","optional":false,"humanType":"`DeviceView`"}],"variants":[],"tree":{"role":"box","tag":"div","label":"On a device","children":[{"role":"repeat","collection":"device.commands","sample":null}]}}} />
+
+Takes `device` ([`DeviceView`](/packages/studio/src/device#deviceview)).
+
+- Helper **`copy(command)`** — Calls `navigator.clipboard.writeText(command).then(() => toast("Command copied"), () => toast(…`.
+- Returns nothing (`null`) if its network is missing and its commands is empty.
+- Renders a "On a device" layout, composed of [`QrCode`](#qrcode), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `device.network.urls` and `device.commands`.
+
+### Ask
+
+*UI Component* · [Build.tsx:102–116](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L102-L116)
+
+A question before acting: what will happen, a way out, and the one action. `wide` for what needs reading.
+
+<ComponentPreview spec={{"name":"Ask","props":[{"name":"open","type":"unknown","optional":false,"humanType":"any value"},{"name":"onOpenChange","type":"unknown","optional":false,"humanType":"any value"},{"name":"title","type":"unknown","optional":false,"humanType":"any value"},{"name":"action","type":"unknown","optional":false,"humanType":"any value"},{"name":"disabled","type":"unknown","optional":true,"humanType":"any value"},{"name":"wide","type":"unknown","optional":true,"humanType":"any value"},{"name":"onConfirm","type":"unknown","optional":false,"humanType":"any value"},{"name":"children","type":"unknown","optional":false,"humanType":"any value"},{"name":"binding","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"component","tag":"Dialog","children":[{"role":"component","tag":"DialogContent","children":[{"role":"component","tag":"DialogTitle","href":"/template/packages/ui/src/components/Dialog#dialogtitle"},{"role":"box","tag":"div","children":[{"role":"component","tag":"DialogClose","children":[{"role":"component","tag":"Button","text":"Cancel / Close","href":"/template/packages/ui/src/components/Button#button"}],"href":"/template/packages/ui/src/components/Dialog#dialogclose"},{"role":"conditional","condition":"action","whenTrue":{"role":"component","tag":"Button","href":"/template/packages/ui/src/components/Button#button"},"whenFalse":null}]}],"href":"/template/packages/ui/src/components/Dialog#dialogcontent"}],"href":"/template/packages/ui/src/components/Dialog#dialog"}}} />
+
+Takes `open`, `onOpenChange`, `title`, `action`, optional `disabled`, optional `wide`, `onConfirm`, `children`, and `binding`.
+
+Renders a [`Dialog`](/template/packages/ui/src/components/Dialog#dialog) component, composed of [`DialogContent`](/template/packages/ui/src/components/Dialog#dialogcontent), [`DialogTitle`](/template/packages/ui/src/components/Dialog#dialogtitle), [`DialogClose`](/template/packages/ui/src/components/Dialog#dialogclose), [`Button`](/template/packages/ui/src/components/Button#button).
+
+### PublishDialog
+
+*UI Component* · [Build.tsx:119–144](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L119-L144)
+
+What publishing writes: each changed spec's diff. Refused while a spec has a heading that is empty or not unique.
+
+<ComponentPreview spec={{"name":"PublishDialog","props":[{"name":"open","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onOpenChange","type":"(open: boolean) => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"open=true","props":{"open":true}},{"label":"open=false","props":{"open":false}}],"tree":{"role":"component","tag":"Ask","children":[{"role":"conditional","condition":"unsound.length > 0","whenTrue":{"role":"component","tag":"Alert","href":"/template/packages/ui/src/components/Alert#alert"},"whenFalse":null},{"role":"repeat","collection":"diffs","sample":null}],"href":"#ask"}}} />
+
+Takes `open` (yes/no flag) and `onOpenChange` (function returning nothing).
+
+- Sets the dirty to `dirtySpecs()` when the open exists, otherwise an empty list.
+- Sets the dirty key to `open ? dirty.map((s) => `$\{s.file\}\0$\{s.deleted\}\0$\{s.orig ?? ""\}\0$\{publishedText(…\`.
+- Helper **`diffs (memoized on [dirtyKey])`** — Returns an empty list if the dirty key is missing, then transforms each item of `dirtySpecs()`.
+- Returns nothing (`null`) if the open is missing.
+- Extracts each item's file from `dirty.filter((s) => !s.deleted && !headingsAreSound(s.outline))`.
+- Renders a [`Ask`](#ask) component, composed of [`Alert`](/template/packages/ui/src/components/Alert#alert), iterating over `diffs`.
+
+### ReviewDialog
+
+*UI Component* · [Build.tsx:147–163](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L147-L163)
+
+Everything a sign-off records, to read before it does, or that the next check records where the project needs no sign-off (spec/index.md, "Story: Sign off").
+
+<ComponentPreview spec={{"name":"ReviewDialog","props":[{"name":"open","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onOpenChange","type":"(open: boolean) => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"open=true","props":{"open":true}},{"label":"open=false","props":{"open":false}}],"tree":{"role":"component","tag":"Ask","children":[{"role":"repeat","collection":"review","sample":null}],"href":"#ask"}}} />
+
+Takes `open` (yes/no flag) and `onOpenChange` (function returning nothing).
+
+Returns nothing (`null`) if the open is missing, sets the review to `S.snap?.review` (falling back to an empty list), sets the sign off to `S.snap?.signOff`, and renders a [`Ask`](#ask) component, composed of [`Markdown`](/packages/studio/src/page/text#markdown), [`Quint`](/packages/studio/src/page/text#quint), iterating over `review`.
+
+### BuildDrawer
+
+*UI Component* · [Build.tsx:166–305](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L166-L305)
+
+On-demand right Activity Drawer holding Build, Sync, Check stages, App controls, and live Job logs.
+
+<ComponentPreview spec={{"name":"BuildDrawer","props":[],"variants":[],"tree":{"role":"box","tag":"aside","label":"Build","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Activity"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]},{"role":"box","tag":"div","label":"Where the project stands","children":[{"role":"repeat","collection":"steps","sample":{"role":"component","tag":"Stage","href":"#stage"}}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Sync agents"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]},{"role":"repeat","collection":"snap.agents","sample":null}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Check"},{"role":"repeat","collection":"blocking","sample":null},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Run check","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Review","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"conditional","condition":"check?.finished !== undefined","whenTrue":{"role":"text","tag":"span"},"whenFalse":null}]}]}]}}} />
+
+```mermaid
+flowchart TD
+    s1(["BuildDrawer"])
+    s2["keeps a mutable reference logRef across rende…"]
+    s1 --> s2
+    s3["Set snap"]
+    s2 --> s3
+    s4["Set job"]
+    s3 --> s4
+    s5["Set drawer"]
+    s4 --> s5
+    s6["Set log length"]
+    s5 --> s6
+    s7["on mount/change of [drawer, logLength, job?.s…"]
+    s6 --> s7
+    s8{"the drawer is missing?"}
+    s7 --> s8
+    s9["Return null"]
+    s8 -- "Yes" --> s9
+    s10{"the snap is missing?"}
+    s8 --> s10
+    s11["renders a Build layout, composed of Skeleton"]
+    s10 -- "Yes" --> s11
+    s12["Set { job: running }"]
+    s10 --> s12
+    s13["Set { jobs, check, manifest }"]
+    s12 --> s13
+    s14["failing(check?.results)"]
+    s13 --> s14
+    s15["Set review"]
+    s14 --> s15
+    s16["pipelineSteps()"]
+    s15 --> s16
+    s17["Set copyPrompt()"]
+    s16 --> s17
+    s18["Set app URL"]
+    s17 --> s18
+    s19["Set elsewhere"]
+    s18 --> s19
+    s20["renders a Build layout, composed of IconButto…"]
+    s19 --> s20
+```
+
+- Keeps a mutable reference `logRef` across renders (starting at `null`).
+- Sets the snap to the s' snap.
+- Sets the job to `snap ? [snap.jobs.agent, snap.jobs.accept, snap.jobs.build].filter((j): j is JobVie…`.
+- Sets the drawer to the s' drawer.
+- Sets the log length to `job?.log.length` (falling back to 0).
+- Within a managed resource scope (on mount/change of [drawer, logLength, job?.started]):
+  - If the drawer exists and `logRef.current`, updates `logRef.current.scrollTop = logRef.current.scrollHeight`.
+- Returns nothing (`null`) if the drawer is missing.
+- If the snap is missing, renders a "Build" layout, composed of [`Skeleton`](/template/packages/ui/src/components/Skeleton#skeleton).
+- Sets `{ job: running }` to the snap's session.
+- Sets `{ jobs, check, manifest }` to the snap.
+- Calls `failing(check?.results)`.
+- Sets the review to the snap's review length.
+- Calls `pipelineSteps()`.
+- Helper **`copyPrompt()`** — Calls `navigator.clipboard.writeText(snap.prompt).then(() => toast("Sync prompt copied"), () =…`.
+- Sets the app URL to `(snap.session.previewing ? snap.app.url : undefined) ?? S.device?.local ?? S.device…`.
+- Sets the elsewhere to whether the snap's session previewing is missing and the app URL is present.
+- Renders a "Build" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Stage`](#stage), [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Dot`](/packages/studio/src/page/text#dot), iterating over `steps`, `manifest.changes`, `snap.agents`, and `blocking`.
+
+### CommandPalette
+
+*UI Component* · [Build.tsx:364–410](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L364-L410)
+
+⌘K Jump Palette across specs, stories, rules, states, transitions, and components.
+
+<ComponentPreview spec={{"name":"CommandPalette","props":[],"variants":[],"tree":{"role":"component","tag":"Dialog","children":[{"role":"component","tag":"DialogContent","children":[{"role":"component","tag":"DialogTitle","text":"Jump to","href":"/template/packages/ui/src/components/Dialog#dialogtitle"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"},{"role":"component","tag":"Input","label":"Jump to spec, story, rule, state, component, or prototype","placeholder":"Jump to spec, story, rule, state, component, or prototype…","href":"/packages/vibestack/src/action#input"}]},{"role":"list","tag":"ul","label":"Matches","children":[{"role":"conditional","condition":"items.length === 0","whenTrue":{"role":"list-item","tag":"li","text":"No matches"},"whenFalse":null}]}],"href":"/template/packages/ui/src/components/Dialog#dialogcontent"}],"href":"/template/packages/ui/src/components/Dialog#dialog"}}} />
+
+- Tracks UI state `query` (initially `""`).
+- Tracks UI state `cursor` (initially `0`).
+- Calls `useId()`.
+- Calls `studioVersion()`.
+- Sets the open to the s' cmd open.
+- Memoizes `allItems` when [open, ver] changes.
+- Returns nothing (`null`) if the open is missing.
+- Filters `query.trim().toLowerCase().split(/\s+/)` to items `Boolean`.
+- Calls `allItems.filter((item) => words.every((w) => `$\{item.kind\} $\{item.title\} $\{item.detail\}…\`.
+- Takes the smaller of `cursor` and `Math.max(0, items.length - 1)`.
+- Sets the active option ID to ``${listboxId}-${active}`` when `items[active]`, otherwise nothing (`undefined`).
+- Helper **`close()`:**
+  - Calls `setQuery("")`.
+  - Calls `setCursor(0)`.
+  - Calls `setCmdOpen(false)`.
+- Helper **`pick(item)`:**
+  - Returns if the item is missing.
+  - Calls `close()`.
+  - Calls `item.run()`.
+- Renders a [`Dialog`](/template/packages/ui/src/components/Dialog#dialog) component, composed of [`DialogContent`](/template/packages/ui/src/components/Dialog#dialogcontent), [`DialogTitle`](/template/packages/ui/src/components/Dialog#dialogtitle), [`Icon`](/packages/studio/src/page/text#icon), [`Input`](/packages/vibestack/src/action#input).
+
+### BuildOverlays
+
+*UI Component* · [Build.tsx:413–439](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L413-L439)
+
+Lazy-loaded overlay bundle: Activity Drawer, Command Palette, and Publish/Review/Confirm Dialogs.
+
+<ComponentPreview spec={{"name":"BuildOverlays","props":[{"name":"publishing","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"setPublishing","type":"(open: boolean) => void","optional":false,"humanType":"function returning nothing"},{"name":"discarding","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"setDiscarding","type":"(open: boolean) => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"publishing=true","props":{"publishing":true}},{"label":"publishing=false","props":{"publishing":false}},{"label":"discarding=true","props":{"discarding":true}},{"label":"discarding=false","props":{"discarding":false}}],"tree":{"role":"group","tag":"fragment","children":[{"role":"component","tag":"BuildDrawer","href":"#builddrawer"},{"role":"component","tag":"CommandPalette","href":"#commandpalette"},{"role":"component","tag":"PublishDialog","href":"#publishdialog"},{"role":"component","tag":"ReviewDialog","href":"#reviewdialog"}]}}} />
+
+Takes `publishing` (yes/no flag), `setPublishing` (function returning nothing), `discarding` (yes/no flag), and `setDiscarding` (function returning nothing).
+
+Sets the dirty to `dirtySpecs()` when the discarding exists, otherwise an empty list, then renders a UI section, composed of [`BuildDrawer`](#builddrawer), [`CommandPalette`](#commandpalette), [`PublishDialog`](#publishdialog), [`ReviewDialog`](#reviewdialog), [`Ask`](#ask).
+
+:::details[Internal types & shapes (1)]
+
+#### PaletteItem
+
+*Data Shape* · [Build.tsx:307](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L307)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | text | required |
+| **kind** | text | required |
+| **title** | text | required |
+| **detail** | text | required |
+| **run** | function returning nothing | required |
+
+:::
+
+:::details[Internal helpers & plumbing (6)]
+
+#### elapsed
+
+*Internal Helper* · [Build.tsx:17](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L17)
+
+Takes `job` ([`JobView`](/packages/studio/src/project#jobview)) and `now` (number); returns text.
+
+Calls `Math.round(((job.finished ?? now) - job.started) / 1000)`, then returns whether `s` is below `60 ? `$\{s\}s` : `$\{Math.floor(s / 60)\}m $\{s % 60\}s\`\`.
+
+#### NODE
+
+*Configuration Table* · [Build.tsx:25–28](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L25-L28)
+
+| Key | Value |
+| :--- | :--- |
+| `idle` | "border-border" |
+| `todo` | "border-warn text-warn" |
+| `active` | "border-primary bg-primary text-primary-foreground" |
+| `ok` | "border-ok bg-ok text-card" |
+| `bad` | "border-destructive bg-destructive text-card" |
+
+#### MARK
+
+*Configuration Table* · [Build.tsx:38](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L38)
+
+| Key | Value |
+| :--- | :--- |
+| `passed` | ["✓", "text-ok"] |
+| `failed` | ["✗", "text-destructive"] |
+| `skipped` | ["–", "text-muted-foreground"] |
+| \`\` | ["·", "text-muted-foreground"] |
+
+#### DEVICE_NAMES
+
+*Configuration Table* · [Build.tsx:63](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L63)
+
+| Key | Value |
+| :--- | :--- |
+| `phone` | "Phone on this Wi-Fi" |
+| `ios` | "iOS Simulator" |
+| `android` | "Android emulator" |
+
+#### diff
+
+*Internal Helper* · [Build.tsx:94–99](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L94-L99)
+
+Line diff (../markdown.ts, `edits`), with three lines of context around each change.
+
+Takes `a` (text) and `b` (text); returns list of any value.
+
+Calls `edits(a.split("\n"), b.split("\n"))`, transforms each item of the ops, and delegates to `ops.flatMap(({ op, item, at }, k) => near[k] ? [<div key={at} className={cn("px-2.5 whi…`.
+
+#### paletteItems
+
+*Internal Helper* · [Build.tsx:309–361](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Build.tsx#L309-L361)
+
+Takes `_ver` (number); returns list of [`PaletteItem`](#paletteitem).
+
+```mermaid
+flowchart TD
+    s1(["paletteItems"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For each spec in S.specs"]
+    s2 --> s3
+    s4["For each c in S.components?.components ?? []"]
+    s3 --> s4
+    s5["For each proto in S.prototypes?.files ?? []"]
+    s4 --> s5
+    s6["For each note in S.prototypes?.notes ?? []"]
+    s5 --> s6
+    s7(["Return out"])
+    s6 --> s7
+```
+
+- Sets the out to an empty list.
+- Walks through each spec in the s' specs:
+  - When `!(spec.deleted)`:
+    - Calls `specLabel(spec.file)`.
+    - Appends an object containing `id` and `title` to the out.
+    - Walks through each node in `nodesOfOutline(spec.file, spec.outline)`:
+      - Trims whitespace from `(node.rule ?? node.story).title`.
+      - If the title exists, appends `{ id: `node:$\{node.id\}`, kind: node.rule ? "Rule" : "Story"…` to the out.
+    - Calls `graphOf(spec.file)`.
+    - When the graph exists:
+      - Walks through each `n` in the graph's nodes:
+        - Appends an object containing `id` and `title` to the out.
+      - Sets the seen edges to `new Set<string>()`.
+      - Walks through each `e` in the graph's edges:
+        - When `!(seenEdges.has(e.name))`:
+          - Adds its name to the seen edges.
+          - Appends `{ id: `edge:$\{spec.file\}:$\{e.id\}`, kind: "Transition", titl…` to the out.
+- Walks through each `c` in `S.components?.components ?? []`:
+  - Appends an object containing `id` and `title` to the out.
+- Walks through each prototype in `S.prototypes?.files ?? []`:
+  - Appends an object containing `id` and `title` to the out.
+- Walks through each note in `S.prototypes?.notes ?? []`:
+  - Appends an object containing `id` and `title` to the out.
+- Returns the out.
+
+:::

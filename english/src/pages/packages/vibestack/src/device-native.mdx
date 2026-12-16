@@ -1,0 +1,985 @@
+---
+title: "device-native.ts"
+description: "Plain-English specification for packages/vibestack/src/device-native.ts"
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# device-native.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/device-native.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts","kind":"TypeScript","revision":"b49cc6722bea","exportedCount":30,"internalCount":19,"uiCount":0,"testCount":8,"usedBy":[{"relFile":"packages/studio/src/device.ts","route":"/packages/studio/src/device","symbols":["NativeMode","detectNativeMode"]},{"relFile":"packages/vibestack/src/device-web.ts","route":"/packages/vibestack/src/device-web","symbols":["NativeCommandExecutor","NativeCommandStep","NativeDeviceError","NativeStepResult","execNativeStep"]},{"relFile":"packages/vibestack/src/package.ts","route":"/packages/vibestack/src/package","symbols":["cargoHasUniffiFeature","detectNativeMode","findUniffiCrateDir"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["NativeDeviceError","detectNativeMode","runNativeDevice"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["NativeDeviceError","detectNativeMode","runNativeDevice"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    hasUdlInSrc["hasUdlInSrc"]
+    isFile["isFile"]
+    cargoHasPackageSection["cargoHasPackageSection"]
+    readCargoTomlText["readCargoTomlText"]
+    cargoHasUniffiDep["cargoHasUniffiDep"]
+    cargoHasUniffiFeature["cargoHasUniffiFeature"]
+    resolveUniffiTargetBase["resolveUniffiTargetBase"]
+    findUniffiCrateDir["findUniffiCrateDir"]
+    isLoopbackHost["isLoopbackHost"]
+    normalizeHost["normalizeHost"]
+    capacitorDepsHash["capacitorDepsHash"]
+    readJsonObject["readJsonObject"]
+    planCapacitorDev["planCapacitorDev"]
+    findCapacitorConfig["findCapacitorConfig"]
+    NativeDeviceError["NativeDeviceError"]
+    readCachedHash["readCachedHash"]
+    requireTauriContext["requireTauriContext"]
+    requireUniffiContext["requireUniffiContext"]
+    planTauriDev["planTauriDev"]
+    planUniffiDev["planUniffiDev"]
+    uniffiAndroidDirs["uniffiAndroidDirs"]
+    planCapacitorRelease["planCapacitorRelease"]
+    planTauriRelease["planTauriRelease"]
+    planUniffiRelease["planUniffiRelease"]
+    runNativeDevice["runNativeDevice"]
+    hasUdlInSrc --> isFile
+    cargoHasPackageSection --> readCargoTomlText
+    cargoHasUniffiDep --> readCargoTomlText
+    cargoHasUniffiFeature --> readCargoTomlText
+    resolveUniffiTargetBase --> readCargoTomlText
+    findUniffiCrateDir --> isFile
+    isLoopbackHost --> normalizeHost
+    capacitorDepsHash --> readJsonObject
+    planCapacitorDev --> findCapacitorConfig
+    planCapacitorDev --> NativeDeviceError
+    planCapacitorDev --> isLoopbackHost
+    planCapacitorDev --> capacitorDepsHash
+    planCapacitorDev --> readCachedHash
+    requireTauriContext --> NativeDeviceError
+    requireUniffiContext --> NativeDeviceError
+    planTauriDev --> requireTauriContext
+    planUniffiDev --> requireUniffiContext
+    planUniffiDev --> resolveUniffiTargetBase
+    planUniffiDev --> uniffiAndroidDirs
+    planCapacitorRelease --> NativeDeviceError
+    planTauriRelease --> requireTauriContext
+    planUniffiRelease --> requireUniffiContext
+    planUniffiRelease --> resolveUniffiTargetBase
+    planUniffiRelease --> uniffiAndroidDirs
+    runNativeDevice --> NativeDeviceError
+    runNativeDevice --> planCapacitorDev
+    runNativeDevice --> planTauriDev
+    runNativeDevice --> planUniffiDev
+```
+
+## Data Shapes & Contracts
+
+### NativeDeviceError
+
+*Class* · [device-native.ts:19–27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L19-L27)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **code** | [`NativeDeviceErrorCode`](#nativedeviceerrorcode) | required, read-only |
+
+### NativeCommandStep
+
+*Data Shape* · [device-native.ts:29–36](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L29-L36)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **label** | text | required, read-only |
+| **command** | text | required, read-only |
+| **args** | list of text | required, read-only |
+| **cwd** | text | required, read-only |
+| **env** | `Readonly<Record<string, string>>` | optional, read-only |
+| **shell** | `false` | required, read-only |
+
+### NativeDevicePlan
+
+*Data Shape* · [device-native.ts:38–49](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L38-L49)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **mode** | `Exclude<NativeMode, "web">` | required, read-only |
+| **platform** | [`NativePlatform`](#nativeplatform) | required, read-only |
+| **appDir** | text | required, read-only |
+| **serverUrl** | text | optional, read-only |
+| **steps** | list of [`NativeCommandStep`](#nativecommandstep) | required, read-only |
+| **ephemeralConfigPath** | text | optional, read-only |
+| **ephemeralConfig** | `Readonly<Record<string, unknown>>` | optional, read-only |
+| **depsHash** | text | optional, read-only |
+| **depsHashPath** | text | optional, read-only |
+| **warning** | text | optional, read-only |
+
+### CapacitorDevOptions
+
+*Data Shape* · [device-native.ts:51–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L51-L61)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **platform** | "ios" or "android" | required, read-only |
+| **serverUrl** | text | required, read-only |
+| **host** | text | optional, read-only |
+| **target** | text | optional, read-only |
+| **allowExposure** | yes/no flag | optional, read-only |
+| **cacheDir** | text | optional, read-only |
+| **capBin** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+
+### TauriDevOptions
+
+*Data Shape* · [device-native.ts:63–71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L63-L71)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **platform** | [`NativePlatform`](#nativeplatform) | optional, read-only |
+| **target** | text | optional, read-only |
+| **ports** | list of number | optional, read-only |
+| **adbBin** | text | optional, read-only |
+| **cargoBin** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+
+### UniffiDevOptions
+
+*Data Shape* · [device-native.ts:73–85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L73-L85)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **platform** | "ios" or "android" | required, read-only |
+| **target** | text | optional, read-only |
+| **scheme** | text | optional, read-only |
+| **bundleId** | text | optional, read-only |
+| **androidActivity** | text | optional, read-only |
+| **libraryName** | text | optional, read-only |
+| **crateDir** | text | optional, read-only |
+| **cargoBin** | text | optional, read-only |
+| **adbBin** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+
+### NativeStepResult
+
+*Data Shape* · [device-native.ts:87–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L87-L93)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **step** | [`NativeCommandStep`](#nativecommandstep) | required, read-only |
+| **ok** | yes/no flag | required, read-only |
+| **exitCode** | number | required, read-only |
+| **stdout** | text | required, read-only |
+| **stderr** | text | required, read-only |
+
+### NativeRunOptions
+
+*Data Shape* · [device-native.ts:99–119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L99-L119)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **mode** | [`NativeMode`](#nativemode) | optional, read-only |
+| **platform** | [`NativePlatform`](#nativeplatform) | optional, read-only |
+| **serverUrl** | text | optional, read-only |
+| **host** | text | optional, read-only |
+| **target** | text | optional, read-only |
+| **ports** | list of number | optional, read-only |
+| **allowExposure** | yes/no flag | optional, read-only |
+| **cacheDir** | text | optional, read-only |
+| **capBin** | text | optional, read-only |
+| **cargoBin** | text | optional, read-only |
+| **adbBin** | text | optional, read-only |
+| **scheme** | text | optional, read-only |
+| **bundleId** | text | optional, read-only |
+| **androidActivity** | text | optional, read-only |
+| **libraryName** | text | optional, read-only |
+| **crateDir** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+| **executor** | [`NativeCommandExecutor`](#nativecommandexecutor) | optional, read-only |
+
+### NativeRunResult
+
+*Data Shape* · [device-native.ts:121–127](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L121-L127)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **mode** | `Exclude<NativeMode, "web">` | required, read-only |
+| **platform** | [`NativePlatform`](#nativeplatform) | required, read-only |
+| **plan** | [`NativeDevicePlan`](#nativedeviceplan) | required, read-only |
+| **results** | list of [`NativeStepResult`](#nativestepresult) | required, read-only |
+| **cleanedEphemeralConfig** | yes/no flag | required, read-only |
+
+### CapacitorReleaseOptions
+
+*Data Shape* · [device-native.ts:673–678](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L673-L678)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **platform** | "ios" or "android" | optional, read-only |
+| **capBin** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+
+### TauriReleaseOptions
+
+*Data Shape* · [device-native.ts:711–716](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L711-L716)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **platform** | [`NativePlatform`](#nativeplatform) | optional, read-only |
+| **cargoBin** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+
+### UniffiReleaseOptions
+
+*Data Shape* · [device-native.ts:745–752](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L745-L752)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **appDir** | text | required, read-only |
+| **platform** | "ios" or "android" | required, read-only |
+| **libraryName** | text | optional, read-only |
+| **crateDir** | text | optional, read-only |
+| **cargoBin** | text | optional, read-only |
+| **runtimePlatform** | `NodeJS.Platform` | optional, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`NativeMode`** | type | "capacitor", "tauri", "uniffi", or "web" | [device-native.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L9) |
+| **`NativePlatform`** | type | "ios", "android", or "desktop" | [device-native.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L10) |
+| **`NativeDeviceErrorCode`** | type | `"NO_CONFIG" \| "UNSUPPORTED_OS" \| "EXPOSURE_REFUSED" \| "UNSUPPORTED_MODE" \| "COMMAND_FAILED" \| "INVALID_OPTION"` | [device-native.ts:11–17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L11-L17) |
+| **`NativeCommandExecutor`** | type | function returning async `Omit<NativeStepResult, "step">` | [device-native.ts:95–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L95-L97) |
+
+## Public API
+
+### EXPOSURE
+
+*Exported Function* · [device-native.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L7)
+
+What serving the app on this computer's networks lets others do.
+
+Returns `"Anyone on this network can open this server and read the project's files through it while it runs."`.
+
+Sets the exposure (`EXPOSURE`) to Anyone on this network can open this server and read the project's files through i….
+
+### cargoHasUniffiFeature
+
+*Exported Function* · [device-native.ts:204–209](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L204-L209)
+
+Takes `dir` (text); returns yes/no flag.
+
+Calls `readCargoTomlText(dir)`, returns false if the text is missing, sets the features block to `/\[features\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`, and delegates to `Boolean(featuresBlock && /^\s*uniffi\s*=/m.test(featuresBlock))`.
+
+### findUniffiCrateDir
+
+*Exported Function* · [device-native.ts:227–256](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L227-L256)
+
+Takes [`appDir`](/template/alchemy.run#appdir) (text); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["findUniffiCrateDir"])
+    s2["isFile(path.join(appDir, uniffi.toml))"]
+    s1 --> s2
+    s3{"the app directory has udl in source or the …?"}
+    s2 --> s3
+    s4["Return appDir"]
+    s3 -- "Yes" --> s4
+    s5["Builds path from appDir / crates"]
+    s3 --> s5
+    s6{"the crates directory is a directory?"}
+    s5 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8{"the has root toml exists?"}
+    s6 --> s8
+    s9["Return appDir"]
+    s8 -- "Yes" --> s9
+    s10(["Return undefined"])
+    s8 --> s10
+```
+
+::::steps
+
+#### Step 1
+
+Calls `isFile(path.join(appDir, "uniffi.toml"))`.
+
+#### Check condition
+
+Returns the app directory if the app directory has udl in source or the has root toml exists and `cargoHasPackageSection(appDir)`.
+
+#### Step 3
+
+Builds a temporary path alongside the destination.
+
+#### Check condition
+
+When the crates directory is a directory:
+  - Sets the entries to nothing (`undefined`).
+  - Tries to updates the entries to `fs.readdirSync(cratesDir, { withFileTypes: true })`; if that fails, updates the entries to an empty list.
+  - Sorts `entries.filter((entry) => entry.isDirectory())`.
+  - Walks through each entry in the sorted:
+    - Builds a temporary path alongside the destination.
+    - Returns the crate directory if `isFile(path.join(crateDir, "uniffi.toml"))` or the crate directory has udl in source.
+  - When the has root toml exists:
+    - Walks through each entry in the sorted:
+      - Builds a temporary path alongside the destination.
+      - Returns the crate directory if `cargoHasUniffiDep(crateDir)`.
+    - Walks through each entry in the sorted:
+      - Builds a temporary path alongside the destination.
+      - Returns the crate directory if `cargoHasPackageSection(crateDir)`.
+
+#### Step 5
+
+Returns the app directory when the has root toml exists, otherwise returns nothing (`undefined`).
+
+::::
+
+<TestSpecs compact title="Tests covering findUniffiCrateDir" tests={[{"kind":"it","suite":"planTauriDev and planUniffiDev","title":"resolves workspace-root uniffi.toml to crates/core with --features uniffi and honors CARGO_TARGET_DIR, Anchor workspace root, Swift/Kotlin, and pnpm exec cap sync in package.ts","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":503}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### isLoopbackHost
+
+*Exported Function* · [device-native.ts:289–292](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L289-L292)
+
+Takes `host` (text); returns yes/no flag.
+
+Calls `normalizeHost(host)`, then returns whether the normalized is "localhost" or the normalized is "::1" or `/^127(?:\.\d{1,3}){3}$/.test(normal…`.
+
+### detectNativeMode
+
+*Exported Function* · [device-native.ts:294–300](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L294-L300)
+
+Takes [`appDir`](/template/alchemy.run#appdir) (text); returns [`NativeMode`](#nativemode).
+
+```mermaid
+flowchart TD
+    s1(["detectNativeMode"])
+    s2["Resolves path from appDir"]
+    s1 --> s2
+    s3{"findCapacitorConfig(resolved) is not undefi…?"}
+    s2 --> s3
+    s4["Return capacitor"]
+    s3 -- "Yes" --> s4
+    s5{"findTauriConfig(resolved) is not undefined?"}
+    s3 --> s5
+    s6["Return tauri"]
+    s5 -- "Yes" --> s6
+    s7{"findUniffiCrateDir(resolved) is not undefin…?"}
+    s5 --> s7
+    s8["Return uniffi"]
+    s7 -- "Yes" --> s8
+    s9(["Return web"])
+    s7 --> s9
+```
+
+Resolves path from [`appDir`](/template/alchemy.run#appdir), returns "capacitor" if `findCapacitorConfig(resolved)` is not undefined, returns "tauri" if `findTauriConfig(resolved)` is not undefined, and returns "uniffi" when `findUniffiCrateDir(resolved)` is not undefined, otherwise returns "web".
+
+### capacitorDepsHash
+
+*Exported Function* · [device-native.ts:310–324](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L310-L324)
+
+Takes [`appDir`](/template/alchemy.run#appdir) (text); returns text.
+
+```mermaid
+flowchart TD
+    s1(["capacitorDepsHash"])
+    s2["readJsonObject(path.join(path.resolve(appDir)…"]
+    s1 --> s2
+    s3["Set entries"]
+    s2 --> s3
+    s4["For each field in [dependencies, devDependenc…"]
+    s3 --> s4
+    s5["Sorts [...entries.entries()]"]
+    s4 --> s5
+    s6["crypto.createHash(sha256).update(JSON.stringi…"]
+    s5 --> s6
+```
+
+::::steps
+
+#### Step 1
+
+Calls `readJsonObject(path.join(path.resolve(appDir), "package.json"))`.
+
+#### Step 2
+
+Sets the entries to `new Map<string, string>()`.
+
+#### Process each item
+
+Walks through each field in `["dependencies", "devDependencies", "optionalDependencies",…`:
+  - Sets the section to `pkg?.[field]`.
+  - When `!(typeof section !== "object" || section === null || Array.isArray(section))`:
+    - Walks through each entry (`dep` and `version`) in `Object.entries(section as Record<string, unknown>)`:
+      - If the dep is a capacitor plugin dep and the version is a string, updates `Stores ``${field}:${dep}`` → `version` in `entries\`\`.
+
+#### Step 4
+
+Sorts `[...entries.entries()]`.
+
+#### Step 5
+
+Delegates to `crypto.createHash("sha256").update(JSON.stringify(canonical)).digest("hex")`.
+
+::::
+
+### planCapacitorDev
+
+*Exported Function* · [device-native.ts:334–425](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L334-L425)
+
+Takes `opts` ([`CapacitorDevOptions`](#capacitordevoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+```mermaid
+flowchart TD
+    s1(["planCapacitorDev"])
+    s2["Resolves path from opts.appDir"]
+    s1 --> s2
+    s3["findCapacitorConfig(appDir)"]
+    s2 --> s3
+    s4{"the config file is missing?"}
+    s3 --> s4
+    s5["Fail: NativeDeviceError"]
+    s4 -- "Yes" --> s5
+    s6["Set runtime platform"]
+    s4 --> s6
+    s7{"the opts' platform is ios and the runtime p…?"}
+    s6 --> s7
+    s8["Fail: NativeDeviceError"]
+    s7 -- "Yes" --> s8
+    s9["Set parsed URL"]
+    s7 --> s9
+    s10["Protected scope + error handlers"]
+    s9 --> s10
+    s11{"the parsed URL's protocol is neither http: …?"}
+    s10 --> s11
+    s12["Fail: NativeDeviceError"]
+    s11 -- "Yes" --> s12
+    s13["Set checked hosts"]
+    s11 --> s13
+    s14["Finds the matching item in checkedHosts ((can…"]
+    s13 --> s14
+    s15{"the exposed host is present and the opts' a…?"}
+    s14 --> s15
+    s16["Fail: NativeDeviceError"]
+    s15 -- "Yes" --> s16
+    s17["Resolves path from opts.cacheDir ?? path.join…"]
+    s15 --> s17
+    s18["Builds path from cacheDir / EPHEMERAL_CAP_CON…"]
+    s17 --> s18
+    s19["Set base config"]
+    s18 --> s19
+    s20["Set existing server"]
+    s19 --> s20
+    s21["Set ephemeral config"]
+    s20 --> s21
+    s22["capacitorDepsHash(appDir)"]
+    s21 --> s22
+    s23["Builds path from cacheDir / CAP_DEPS_HASH_FILE"]
+    s22 --> s23
+    s24["readCachedHash(depsHashPath)"]
+    s23 --> s24
+    s25["Set needs sync"]
+    s24 --> s25
+```
+
+- Resolves path from `opts.appDir`.
+- Calls `findCapacitorConfig(appDir)`.
+- Throws [`NativeDeviceError`](#nativedeviceerror) if the config file is missing.
+- Sets the runtime platform to its runtime platform (falling back to the process' platform).
+- Throws [`NativeDeviceError`](#nativedeviceerror) if its platform is "ios" and the runtime platform is not "darwin".
+- Sets the parsed URL to nothing (`undefined`).
+- Tries to updates the parsed URL to `new URL(opts.serverUrl)`; if that fails, throws [`NativeDeviceError`](#nativedeviceerror).
+- Throws [`NativeDeviceError`](#nativedeviceerror) if the parsed URL's protocol is neither "http:" nor "https:".
+- Sets the checked hosts to `[parsedUrl.hostname, ...(opts.host !== undefined ? [opts.host] : [])]`.
+- Finds the entry in the checked hosts where the candidate is not a loopback host.
+- Throws [`NativeDeviceError`](#nativedeviceerror) if the exposed host is present and its allow exposure is not true.
+- Resolves path from `opts.cacheDir ?? path.join(appDir, ".ca…`.
+- Builds a temporary path alongside the destination.
+- Sets the base config to `(readJsonObject(configFile) ?? {})` when the config file ends with ".json", otherwise an empty object.
+- Sets the existing server to whether the base config's server is an object and the base config's server is set and `!Array.isArr…`.
+- Sets the ephemeral config to an object containing `server`, `url`, and `cleartext`.
+- Calls `capacitorDepsHash(appDir)`.
+- Builds a temporary path alongside the destination.
+- Calls `readCachedHash(depsHashPath)`.
+- Sets the needs sync to whether the previous hash is missing or the previous hash is not the deps hash.
+- Sets the cap bin to opts.capBin ?? "cap.
+- Sets the step environment to an object containing `VIBESTACK_CAP_DEV_URL` and `VIBESTACK_CAP_DEV_CONFIG`.
+- Sets the sync or copy step to `{ label: needsSync ? `capacitor sync ($\{opts.platform\})` : `capacitor copy ($\{opts.…\`.
+- Sets the run arguments to `["run", opts.platform, "--no-sync", ...(opts.target ? ["--target", opts.target] : […`.
+- Sets the run step to an object containing `label`, `command`, `args`, and `cwd`.
+- Returns an object containing `mode`, `platform`, [`appDir`](/template/alchemy.run#appdir), and `steps`.
+
+### planTauriDev
+
+*Exported Function* · [device-native.ts:493–551](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L493-L551)
+
+Takes `opts` ([`TauriDevOptions`](#tauridevoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+```mermaid
+flowchart TD
+    s1(["planTauriDev"])
+    s2["requireTauriContext( opts.appDir, opts.platfo…"]
+    s1 --> s2
+    s3["Set cargo bin"]
+    s2 --> s3
+    s4["Set adb bin"]
+    s3 --> s4
+    s5["Set steps"]
+    s4 --> s5
+    s6{"the platform is desktop?"}
+    s5 --> s6
+    s7["Appends { label: tauri dev (desktop), comma…"]
+    s6 -- "Yes" --> s7
+    s8(["Return { mode: tauri, platform, appDir, st…"])
+    s6 --> s8
+```
+
+::::steps
+
+#### Step 1
+
+Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios req…`.
+
+#### Step 2
+
+Sets the cargo bin to opts.cargoBin ?? "cargo.
+
+#### Step 3
+
+Sets the adb bin to opts.adbBin ?? "adb.
+
+#### Step 4
+
+Sets the steps to an empty list.
+
+#### Check condition
+
+When the platform is "desktop":
+  - Appends an object containing `label`, `command`, and `args` to the steps.
+- Otherwise:
+  - When the platform is "ios":
+    - Appends an object containing `label`, `command`, and `args` to the steps.
+  - Otherwise:
+    - Walks through each port in `opts.ports ?? []`:
+      - Appends an object containing `label` and `command` to the steps.
+    - Appends an object containing `label`, `command`, and `args` to the steps.
+
+#### Return result
+
+Returns `{ mode: "tauri", platform, appDir, steps, }`.
+
+::::
+
+### planUniffiDev
+
+*Exported Function* · [device-native.ts:553–671](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L553-L671)
+
+Takes `opts` ([`UniffiDevOptions`](#uniffidevoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+- Calls `requireUniffiContext( opts.appDir, opts.crateDir, opts.platform, opts.runtimePlatform, …`.
+- Sets the cargo bin to opts.cargoBin ?? "cargo.
+- Sets the adb bin to opts.adbBin ?? "adb.
+- Sets the feature arguments to `["--features", "uniffi"]` when `cargoHasUniffiFeature(detectedCrateDir)`, otherwise an empty list.
+- Calls `resolveUniffiTargetBase(detectedCrateDir, appDir)`.
+- Sets the steps to an empty list.
+- When its platform is "ios":
+  - Sets the scheme to opts.scheme ?? "App.
+  - Sets the bundle ID to opts.bundleId ?? "dev.vibestack.app.
+  - Sets the simulator to opts.target ?? "booted.
+  - Builds a temporary path alongside the destination.
+  - Sets the destination to "platform=iOS Simulator,name=iPhone 16" when the simulator is "booted", otherwise \`\`platform=iOS Si…\`.
+  - Appends an object containing `label`, `command`, and `args` to the steps.
+- Otherwise:
+  - Calls `uniffiAndroidDirs(appDir)`.
+  - Sets the activity to opts.androidActivity ?? "dev.vibestack.app/.MainActivity.
+  - Appends an object containing `label` and `command` to the steps.
+- Returns an object containing `mode`, `platform`, and [`appDir`](/template/alchemy.run#appdir).
+
+### planCapacitorRelease
+
+*Exported Function* · [device-native.ts:680–709](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L680-L709)
+
+Takes `opts` ([`CapacitorReleaseOptions`](#capacitorreleaseoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+- Resolves path from `opts.appDir`.
+- Throws [`NativeDeviceError`](#nativedeviceerror) if `findCapacitorConfig(appDir)` is undefined.
+- Sets the runtime platform to its runtime platform (falling back to the process' platform).
+- Throws [`NativeDeviceError`](#nativedeviceerror) if its platform is "ios" and the runtime platform is not "darwin".
+- Sets the cap bin to opts.capBin ?? "cap.
+- Sets the sync arguments to `["sync", opts.platform]` when `opts.platform`, otherwise `["sync"]`.
+- Returns an object containing `mode`, `platform`, [`appDir`](/template/alchemy.run#appdir), and `label`.
+
+### planTauriRelease
+
+*Exported Function* · [device-native.ts:718–743](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L718-L743)
+
+Takes `opts` ([`TauriReleaseOptions`](#taurireleaseoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+Calls `requireTauriContext( opts.appDir, opts.platform, opts.runtimePlatform, "Tauri --ios rel…`, sets the cargo bin to opts.cargoBin ?? "cargo, sets the arguments to `["tauri", "build"]` when the platform is "desktop", otherwise whether the platform is `"ios" ? ["tauri", "ios",…`, and returns an object containing `mode`, `platform`, `steps`, and `label`.
+
+### planUniffiRelease
+
+*Exported Function* · [device-native.ts:754–825](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L754-L825)
+
+Takes `opts` ([`UniffiReleaseOptions`](#uniffireleaseoptions)); returns [`NativeDevicePlan`](#nativedeviceplan).
+
+::::steps
+
+#### Step 1
+
+Calls `requireUniffiContext( opts.appDir, opts.crateDir, opts.platform, opts.runtimePlatform, …`.
+
+#### Step 2
+
+Sets the cargo bin to opts.cargoBin ?? "cargo.
+
+#### Step 3
+
+Calls `resolveUniffiTargetBase(detectedCrateDir, appDir)`.
+
+#### Step 4
+
+Sets the steps to an empty list.
+
+#### Check condition
+
+When its platform is "ios":
+  - Builds a temporary path alongside the destination.
+  - Builds a temporary path alongside the destination.
+  - Builds a temporary path alongside the destination.
+  - Appends an object containing `label` and `command` to the steps.
+- Otherwise:
+  - Calls `uniffiAndroidDirs(appDir)`.
+  - Appends an object containing `label` and `command` to the steps.
+
+#### Return result
+
+Returns an object containing `mode`, `platform`, and [`appDir`](/template/alchemy.run#appdir).
+
+::::
+
+### execNativeStep
+
+*Exported Function* · [device-native.ts:827–854](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L827-L854)
+
+Takes `step` ([`NativeCommandStep`](#nativecommandstep)); asynchronously returns `Omit<NativeStepResult, "step">`.
+
+Returns `new Promise((resolve) => { execFile( step.command, step.args, { cwd: step.cwd, env: step.…`.
+
+### runNativeDevice
+
+*Exported Function* · [device-native.ts:866–971](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L866-L971)
+
+Takes `opts` ([`NativeRunOptions`](#nativerunoptions)); asynchronously returns [`NativeRunResult`](#nativerunresult).
+
+```mermaid
+flowchart TD
+    s1(["runNativeDevice"])
+    s2["Set mode"]
+    s1 --> s2
+    s3{"the mode is web?"}
+    s2 --> s3
+    s4["Fail: NativeDeviceError"]
+    s3 -- "Yes" --> s4
+    s5["Set plan"]
+    s3 --> s5
+    s6{"the mode is capacitor?"}
+    s5 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8["Set execute"]
+    s6 --> s8
+    s9["Set ephemeral path"]
+    s8 --> s9
+    s10["Set cleaned ephemeral config"]
+    s9 --> s10
+    s11["Set cleanupEphemeral()"]
+    s10 --> s11
+    s12["Set onSignal()"]
+    s11 --> s12
+    s13{"the ephemeral path is present and the plan'…?"}
+    s12 --> s13
+    s14["Creates directory path.dirname(ephemeralPat…"]
+    s13 -- "Yes" --> s14
+    s15["Set results"]
+    s13 --> s15
+    s16["Guaranteed cleanup block"]
+    s15 --> s16
+    s17(["Return { mode: plan.mode, platform: plan.p…"])
+    s16 --> s17
+```
+
+- Sets the mode to its mode (falling back to `detectNativeMode(opts.appDir)`).
+- Throws [`NativeDeviceError`](#nativedeviceerror) if the mode is "web".
+- Sets the plan to nothing (`undefined`).
+- When the mode is "capacitor":
+  - Throws [`NativeDeviceError`](#nativedeviceerror) if its platform is neither "ios" nor "android".
+  - Throws [`NativeDeviceError`](#nativedeviceerror) if its server URL is missing.
+  - Updates the plan to `planCapacitorDev({ appDir: opts.appDir, platform: opts.plat…`.
+- Otherwise:
+  - When the mode is "tauri":
+    - Updates the plan to `planTauriDev({ appDir: opts.appDir, platform: opts.platform…`.
+  - Otherwise:
+    - Throws [`NativeDeviceError`](#nativedeviceerror) if its platform is neither "ios" nor "android".
+    - Updates the plan to `planUniffiDev({ appDir: opts.appDir, platform: opts.platfor…`.
+- Sets the execute to its executor (falling back to the exec native step).
+- Sets the ephemeral path to the plan's ephemeral config path.
+- Sets the cleaned ephemeral config to false.
+- Helper **`cleanupEphemeral()`** — If the ephemeral path is set and `removeFileQuietly(ephemeralPath)`, updates the cleaned ephemeral config to true.
+- Helper **`onSignal()`** — Calls `cleanupEphemeral()`.
+- When the ephemeral path is present and the plan's ephemeral config is present:
+  - Creates directory `path.dirname(ephemeralPath)`.
+  - Writes file `ephemeralPath`.
+  - Walks through each signal in the cleanup signals (`CLEANUP_SIGNALS`):
+    - Calls `process.once(signal, onSignal)`.
+- Sets the results to an empty list.
+- Runs with guaranteed cleanup:
+  - Walks through each step in the plan's steps:
+    - Awaits `execute(step)`.
+    - Sets the step result to `{ step, ...outcome }`.
+    - Appends the step result to the results.
+    - Throws [`NativeDeviceError`](#nativedeviceerror) if the outcome's ok is missing.
+  - When the plan's deps hash is present and the plan's deps hash path is present:
+    - Creates directory `path.dirname(plan.depsHashPath)`.
+    - Writes file `plan.depsHashPath`.
+  Always afterwards:
+    - Walks through each signal in the cleanup signals (`CLEANUP_SIGNALS`):
+      - Calls `process.off(signal, onSignal)`.
+    - Calls `cleanupEphemeral()`.
+- Returns an object containing `mode`, `platform`, `plan`, and `cleanedEphemeralConfig`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising device-native.ts" tests={[{"kind":"it","suite":"std/kinds/nativeBridge.md","title":"parses via readSpecs, typechecks, registers all wf rules, and catches violations in Quint","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":34},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"identifies loopback hosts accurately","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":180},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses non-loopback host or serverUrl without allowExposure, and warns when acknowledged","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":189},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"uses cap sync on first run or plugin dep change, cap copy when unchanged, never mutates capacitor.config.json, and cleans ephemeral config","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":223},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"cleans up ephemeral dev config even when a Capacitor command fails","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":285},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses Capacitor --ios on non-macOS","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":307},{"kind":"it","suite":"planTauriDev and planUniffiDev","title":"plans UniFFI iOS (macOS-only) and Android pipelines with exact arg arrays and shell: false","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":360},{"kind":"it","suite":"planTauriDev and planUniffiDev","title":"resolves workspace-root uniffi.toml to crates/core with --features uniffi and honors CARGO_TARGET_DIR, Anchor workspace root, Swift/Kotlin, and pnpm exec cap sync in package.ts","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":503}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (19)]
+
+#### isFile
+
+*Internal Helper* · [device-native.ts:142–148](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L142-L148)
+
+Takes `filePath` (text); returns yes/no flag.
+
+- Tries to delegates to `fs.statSync(filePath).isFile()`; if that fails, returns false.
+
+#### isDir
+
+*Internal Helper* · [device-native.ts:150–156](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L150-L156)
+
+Takes `dirPath` (text); returns yes/no flag.
+
+- Tries to delegates to `fs.statSync(dirPath).isDirectory()`; if that fails, returns false.
+
+#### findCapacitorConfig
+
+*Internal Helper* · [device-native.ts:158–164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L158-L164)
+
+Takes [`appDir`](/template/alchemy.run#appdir) (text); returns optional text.
+
+- Walks through each name in the capacitor config files (`CAPACITOR_CONFIG_FILES`):
+  - Builds a temporary path alongside the destination.
+  - Returns the candidate if the candidate is a file.
+- Returns nothing (`undefined`).
+
+#### findTauriConfig
+
+*Internal Helper* · [device-native.ts:166–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L166-L172)
+
+Takes [`appDir`](/template/alchemy.run#appdir) (text); returns optional text.
+
+- Walks through each direction in `[path.join("src-tauri", "tauri.conf.json"), "tauri.conf.jso…`:
+  - Builds a temporary path alongside the destination.
+  - Returns the candidate if the candidate is a file.
+- Returns nothing (`undefined`).
+
+#### hasUdlInSrc
+
+*Internal Helper* · [device-native.ts:174–182](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L174-L182)
+
+Takes `dir` (text); returns yes/no flag.
+
+- Builds a temporary path alongside the destination.
+- Returns false if the source directory is not a directory.
+- Tries to checks whether any item in `fs.readdirSync(srcDir)` satisfies the entry ends with ".udl" and `isFile(path.join(srcDi…`; if that fails, returns false.
+
+#### readCargoTomlText
+
+*Internal Helper* · [device-native.ts:184–192](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L184-L192)
+
+Takes `dir` (text); returns optional text.
+
+- Builds a temporary path alongside the destination.
+- Returns nothing (`undefined`) if the cargo toml is not a file.
+- Tries to read file `cargoToml`; if that fails, returns nothing (`undefined`).
+
+#### cargoHasPackageSection
+
+*Internal Helper* · [device-native.ts:194–197](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L194-L197)
+
+Takes `dir` (text); returns yes/no flag.
+
+Calls `readCargoTomlText(dir)`, then delegates to `Boolean(text && /^\s*\[package\]/m.test(text))`.
+
+#### cargoHasUniffiDep
+
+*Internal Helper* · [device-native.ts:199–202](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L199-L202)
+
+Takes `dir` (text); returns yes/no flag.
+
+Calls `readCargoTomlText(dir)`, then delegates to `Boolean(text && /^\s*uniffi\s*=/m.test(text))`.
+
+#### resolveUniffiTargetBase
+
+*Internal Helper* · [device-native.ts:211–225](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L211-L225)
+
+Takes `crateDir` (text) and [`appDir`](/template/alchemy.run#appdir) (text); returns text.
+
+```mermaid
+flowchart TD
+    s1(["resolveUniffiTargetBase"])
+    s2["Trims whitespace from process.env.CARGO_TARGE…"]
+    s1 --> s2
+    s3{"the environment target exists?"}
+    s2 --> s3
+    s4["Return path.isAbsolute(envTarget) ? envTarg…"]
+    s3 -- "Yes" --> s4
+    s5{"the crate directory is not the app directory?"}
+    s3 --> s5
+    s6["readCargoTomlText(appDir)"]
+    s5 -- "Yes" --> s6
+    s7(["Return target"])
+    s5 --> s7
+```
+
+- Trims whitespace from `process.env.CARGO_TARGET_DIR`.
+- Returns `path.isAbsolute(envTarget) ? envTarget : (path.relative(crateDir, path.resolve(crateDir, …` if the environment target exists.
+- When the crate directory is not the app directory:
+  - Calls `readCargoTomlText(appDir)`.
+  - Returns path.relative(crateDir, path.join(appDir, "target")) || "target if the root toml exists and `/^\s*\[workspace\]/m.test(rootToml)`.
+- Returns "target".
+
+#### readJsonObject
+
+*Internal Helper* · [device-native.ts:258–267](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L258-L267)
+
+Takes `filePath` (text); returns optional map from text to any value.
+
+- Tries the following:
+  - Parses `fs.readFileSync(filePath, "utf8")` as JSON.
+  - Returns whether the parsed is an object and the parsed is set and `!Array.isArray(parsed) ? (parsed as Reco…`.
+  On failure:
+    - Returns nothing (`undefined`).
+
+#### readCargoLibName
+
+*Internal Helper* · [device-native.ts:269–283](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L269-L283)
+
+Takes `crateDir` (text); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["readCargoLibName"])
+    s2["Builds path from crateDir / Cargo.toml"]
+    s1 --> s2
+    s3{"the cargo toml is not a file?"}
+    s2 --> s3
+    s4["Return undefined"]
+    s3 -- "Yes" --> s4
+    s5["Protected scope + error handlers"]
+    s3 --> s5
+```
+
+- Builds a temporary path alongside the destination.
+- Returns nothing (`undefined`) if the cargo toml is not a file.
+- Tries the following:
+  - Reads file `cargoToml`.
+  - Sets the lib block to `/\[lib\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
+  - Sets the lib name to `libBlock ? /^\s*name\s*=\s*"([^"]+)"/m.exec(libBlock)?.[1] : undefined`.
+  - If the lib name exists, delegates to `libName.replaceAll("-", "_")`.
+  - Sets the package block to `/\[package\][\s\S]*?(?:\n\[|$)/.exec(text)?.[0]`.
+  - Sets the package name to `pkgBlock ? /^\s*name\s*=\s*"([^"]+)"/m.exec(pkgBlock)?.[1] : undefined`.
+  - Returns `pkgName ? pkgName.replaceAll("-", "_") : undefined`.
+  On failure:
+    - Returns nothing (`undefined`).
+
+#### normalizeHost
+
+*Internal Helper* · [device-native.ts:285–287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L285-L287)
+
+Takes `raw` (text); returns text.
+
+Delegates to `raw.trim().replace(/^\[(.*)\]$/, "$1").toLowerCase()`.
+
+#### isCapacitorPluginDep
+
+*Internal Helper* · [device-native.ts:302–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L302-L308)
+
+Takes `name` (text); returns yes/no flag.
+
+Returns whether the name starts with "@capacitor/" or the name starts with "@capacitor-community/" or `name.starts…`.
+
+#### readCachedHash
+
+*Internal Helper* · [device-native.ts:326–332](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L326-L332)
+
+Takes `hashPath` (text); returns optional text.
+
+- Tries to returns whether `fs.readFileSync(hashPath, "utf8").trim()` or undefined exists; if that fails, returns nothing (`undefined`).
+
+#### requireTauriContext
+
+*Internal Helper* · [device-native.ts:427–442](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L427-L442)
+
+Takes `rawAppDir` (text), `rawPlatform` (optional [`NativePlatform`](#nativeplatform)), `rawRuntimePlatform` (optional `NodeJS.Platform`), and `iosMessage` (text); returns `{ appDir: string; platform: NativePlatform; }`.
+
+- Resolves path from `rawAppDir`.
+- Throws [`NativeDeviceError`](#nativedeviceerror) if `findTauriConfig(appDir)` is undefined.
+- Sets the platform to rawPlatform ?? "desktop.
+- Throws [`NativeDeviceError`](#nativedeviceerror) (`"UNSUPPORTED_OS", iosMessage`) if the platform is "ios" and `(rawRuntimePlatform ?? process.platform)` is not "darwin".
+- Returns [`appDir`](/template/alchemy.run#appdir) and `platform`.
+
+#### requireUniffiContext
+
+*Internal Helper* · [device-native.ts:444–465](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L444-L465)
+
+Takes `rawAppDir` (text), `rawCrateDir` (optional text), `platform` ("ios" or "android"), `rawRuntimePlatform` (optional `NodeJS.Platform`), `rawLibraryName` (optional text), and `iosMessage` (text); returns `{ appDir: string; detectedCrateDir: string; libName: string; }`.
+
+- Resolves path from `rawAppDir`.
+- Sets the detected crate directory to `path.resolve(appDir, rawCrateDir)` when the raw crate directory exists, otherwise `findUniffiCrateDir(appDir)`.
+- Throws [`NativeDeviceError`](#nativedeviceerror) if the detected crate directory is missing.
+- Throws [`NativeDeviceError`](#nativedeviceerror) (`"UNSUPPORTED_OS", iosMessage`) if the platform is "ios" and `(rawRuntimePlatform ?? process.platform)` is not "darwin".
+- Sets the lib name to rawLibraryName ?? readCargoLibName(detectedCrateDir) ?? "core.
+- Returns [`appDir`](/template/alchemy.run#appdir), `detectedCrateDir`, and `libName`.
+
+#### uniffiAndroidDirs
+
+*Internal Helper* · [device-native.ts:467–474](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L467-L474)
+
+Takes [`appDir`](/template/alchemy.run#appdir) (text); returns `{ androidDir: string; jniLibsDir: string; kotlinOutDir: string; }`.
+
+Builds a temporary path alongside the destination, then returns `{ androidDir, jniLibsDir: path.join(androidDir, "app", "src", "main", "jniLibs"), kotlinO…`.
+
+#### uniffiBindgenStep
+
+*Internal Helper* · [device-native.ts:476–491](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L476-L491)
+
+Takes `label` (text), `cargoBin` (text), `detectedCrateDir` (text), `libraryPath` (text), `language` ("swift" or "kotlin"), and `outDir` (text); returns [`NativeCommandStep`](#nativecommandstep).
+
+Returns an object containing `label` and `args`.
+
+#### removeFileQuietly
+
+*Internal Helper* · [device-native.ts:856–864](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-native.ts#L856-L864)
+
+Takes `filePath` (text); returns yes/no flag.
+
+- Tries the following:
+  - Returns false if `!fs.existsSync(filePath)`.
+  - Calls `fs.rmSync(filePath, { force: true })`.
+  - Returns true.
+  On failure:
+    - Returns false.
+
+:::

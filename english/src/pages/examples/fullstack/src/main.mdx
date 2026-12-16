@@ -1,0 +1,51 @@
+---
+title: "main.vibe"
+description: "Plain-English specification for examples/fullstack/src/main.vibe"
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# main.vibe
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/main.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/main.vibe","kind":"VibeLang","revision":"60e09e57f35d","exportedCount":1,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### env.requestedPort
+
+*Exported Function* · [main.vibe:8–13](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/main.vibe#L8-L13)
+
+Returns optional number.
+
+Sets the raw to the process's environment port, returns nothing (`undefined`) if the raw is missing or the raw is "", parses the raw as a number, and returns whether the parsed is an integer and the parsed is at least 0 and the parsed is at most `65535 ? parsed : undefined`.
+
+:::details[Internal helpers & plumbing (2)]
+
+#### main
+
+*Effect Function* · [main.vibe:17–28](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/main.vibe#L17-L28)
+
+```mermaid
+sequenceDiagram
+    participant main as main
+    participant path as path
+    participant Effect as Effect
+    main->>path: fromFileUrl
+    main->>path: fromFileUrl
+    main->>Effect: provide
+```
+
+- Obtains the `Path.Path` service.
+- Runs `path.fromFileUrl(new URL("../web", import.meta.url))`.
+- Runs `path.fromFileUrl(new URL("../todos.json", import.meta.url))`.
+- Calls `requestedPort()`.
+- Sets the listener to `listening(port)` when the port is present, otherwise `Layer.catchTag(listening(3000), "ServeError"…`.
+- Runs `Effect.provide(server(web, listener, list))($gen(function* () { const { address } = try…`.
+
+#### Module Initialization
+
+*Module Entrypoint* · [main.vibe:30](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/main.vibe#L30)
+
+Calls `NodeRuntime.runMain(Effect.provide(main(), NodeServices.layer))`.
+
+:::

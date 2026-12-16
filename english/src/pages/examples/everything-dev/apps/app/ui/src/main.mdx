@@ -1,0 +1,26 @@
+---
+title: "main.tsx"
+description: "Plain-English specification for examples/everything-dev/apps/app/ui/src/main.tsx"
+---
+
+import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
+
+# main.tsx
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/ui/src/main.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/main.tsx","kind":"TypeScript","revision":"3235f8b6f731","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### container
+
+*Internal Helper* · [main.tsx:7](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/main.tsx#L7)
+
+Returns `HTMLElement` or none.
+
+Calls `document.getElementById("root")`.
+
+### Module Initialization
+
+*Module Entrypoint* · [main.tsx:8–14](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/main.tsx#L8-L14)
+
+If the container exists, calls `createRoot(container).render( <StrictMode> <App /> </StrictMode>, )`.

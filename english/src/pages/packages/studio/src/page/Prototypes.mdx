@@ -1,0 +1,186 @@
+---
+title: "Prototypes.tsx"
+description: "Plain-English specification for packages/studio/src/page/Prototypes.tsx"
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# Prototypes.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Prototypes.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx","kind":"React UI","revision":"cb999982d2c1","exportedCount":7,"internalCount":1,"uiCount":7,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["Prototypes"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    NoteComposer["NoteComposer"]
+    AnchorPreview["AnchorPreview"]
+    NoteCard["NoteCard"]
+    NotesPanel["NotesPanel"]
+    PrototypeToolbar["PrototypeToolbar"]
+    StoryLinks["StoryLinks"]
+    Prototypes["Prototypes"]
+    NoteComposer --> AnchorPreview
+    NoteCard --> AnchorPreview
+    NotesPanel --> NoteComposer
+    NotesPanel --> NoteCard
+    PrototypeToolbar --> StoryLinks
+    Prototypes --> NotesPanel
+    Prototypes --> PrototypeToolbar
+```
+
+## UI Components
+
+### AnchorPreview
+
+*UI Component* · [Prototypes.tsx:26–34](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L26-L34)
+
+<ComponentPreview spec={{"name":"AnchorPreview","props":[{"name":"sel","type":"string","optional":true,"humanType":"text"},{"name":"txt","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"conditional","condition":"txt","whenTrue":{"role":"text","tag":"span","text":"“ ”"},"whenFalse":null}}} />
+
+Takes optional `sel` (text) and optional `txt` (text).
+
+Returns nothing (`null`) if the sel is missing and the txt is missing, then renders a layout, with conditional content.
+
+### NoteComposer
+
+*UI Component* · [Prototypes.tsx:36–112](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L36-L112)
+
+<ComponentPreview spec={{"name":"NoteComposer","props":[{"name":"pick","type":"ProtoPickDraft","optional":false,"humanType":"`ProtoPickDraft`"}],"variants":[],"tree":{"role":"box","tag":"form","children":[{"role":"text","tag":"span"},{"role":"component","tag":"AnchorPreview","href":"#anchorpreview"},{"role":"component","tag":"Textarea","label":"Prototype note","placeholder":"Write feedback…","href":"/template/packages/ui/src/components/Textarea#textarea"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Cancel","inputType":"button","href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Save","inputType":"submit","href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
+
+Takes `pick` ([`ProtoPickDraft`](/packages/studio/src/page/studio#protopickdraft)).
+
+- Tracks UI state `text` (initially `""`).
+- Tracks UI state `saving` (initially `false`).
+- Helper **`submit()`:**
+  - Trims whitespace from `text`.
+  - Returns if the trimmed is missing or the saving exists.
+  - Calls `setSaving(true)`.
+  - Awaits `mutatePrototypeNote({ op: "add", file: pick.file, xy: pick.xy, ...(pick.sel ? { sel: pi…`.
+  - Calls `setSaving(false)`.
+  - When the response exists:
+    - Calls `setText("")`.
+    - Calls `clearProtoPick()`.
+- Renders a "Mobile viewport" layout, composed of [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Icon`](/packages/studio/src/page/text#icon), [`AnchorPreview`](#anchorpreview), [`Textarea`](/template/packages/ui/src/components/Textarea#textarea), [`Button`](/template/packages/ui/src/components/Button#button).
+
+### NoteCard
+
+*UI Component* · [Prototypes.tsx:114–234](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L114-L234)
+
+<ComponentPreview spec={{"name":"NoteCard","props":[{"name":"note","type":"PrototypeNote","optional":false,"humanType":"`PrototypeNote`"},{"name":"pinNum","type":"number","optional":false,"humanType":"number"},{"name":"active","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"showFile","type":"boolean","optional":false,"humanType":"yes/no flag"}],"variants":[{"label":"active=true","props":{"active":true}},{"label":"active=false","props":{"active":false}},{"label":"showFile=true","props":{"showFile":true}},{"label":"showFile=false","props":{"showFile":false}}],"tree":{"role":"section","tag":"article","label":"`Note ${pinNum}`","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span"},{"role":"conditional","condition":"showFile","whenTrue":{"role":"text","tag":"span"},"whenFalse":null}]},{"role":"component","tag":"AnchorPreview","href":"#anchorpreview"}]}}} />
+
+Takes `note` ([`PrototypeNote`](/packages/studio/src/prototype-types#prototypenote)), `pinNum` (number), `active` (yes/no flag), and `showFile` (yes/no flag).
+
+```mermaid
+flowchart TD
+    s1(["NoteCard"])
+    s2["tracks UI state editing (initially false)"]
+    s1 --> s2
+    s3["tracks UI state draft (initially note.note)"]
+    s2 --> s3
+    s4["tracks UI state busy (initially false)"]
+    s3 --> s4
+    s5["Set startEdit()"]
+    s4 --> s5
+    s6["Set saveEdit()"]
+    s5 --> s6
+    s7["Set resolve()"]
+    s6 --> s7
+    s8["renders a Mobile viewport layout, composed of…"]
+    s7 --> s8
+```
+
+- Tracks UI state `editing` (initially `false`).
+- Tracks UI state `draft` (initially `note.note`).
+- Tracks UI state `busy` (initially `false`).
+- Helper **`startEdit()`** — Calls `setDraft(note.note)`, then calls `setEditing(true)`.
+- Helper **`saveEdit()`:**
+  - Trims whitespace from `draft`.
+  - Returns if the trimmed is missing or the busy exists.
+  - When the trimmed is the note's note:
+    - Calls `setEditing(false)`.
+    - Returns.
+  - Calls `setBusy(true)`.
+  - Awaits `mutatePrototypeNote({ op: "edit", id: note.id, note: trimmed })`.
+  - Calls `setBusy(false)`.
+  - If the response exists, calls `setEditing(false)`.
+- Helper **`resolve()`:**
+  - Returns if the busy exists.
+  - Calls `setBusy(true)`.
+  - Awaits `mutatePrototypeNote({ op: "delete", id: note.id })`.
+  - Calls `setBusy(false)`.
+- Renders a "Mobile viewport" layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`AnchorPreview`](#anchorpreview), [`Textarea`](/template/packages/ui/src/components/Textarea#textarea), [`Button`](/template/packages/ui/src/components/Button#button).
+
+### NotesPanel
+
+*UI Component* · [Prototypes.tsx:236–327](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L236-L327)
+
+<ComponentPreview spec={{"name":"NotesPanel","props":[{"name":"files","type":"readonly PrototypeFile[]","optional":false,"humanType":"list of `PrototypeFile`"},{"name":"activeFile","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"},{"name":"notes","type":"readonly PrototypeNote[]","optional":false,"humanType":"list of `PrototypeNote`"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Prototype notes","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Notes"},{"role":"component","tag":"Button","text":"Page note","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
+
+Takes `files` (list of [`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)), `activeFile` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)), and `notes` (list of [`PrototypeNote`](/packages/studio/src/prototype-types#prototypenote)).
+
+- Tracks UI state `scope` (initially `"page"`).
+- Sets the effective scope to the scope when the files' length exceeds 1, otherwise "page".
+- Helper **`pinNumbers (memoized on [notes])`:**
+  - Sets the counts to `new Map<string, number>()`.
+  - Sets the map to `new Map<string, number>()`.
+  - Walks through each `n` in the notes:
+    - Sets the next to `(counts.get(n.file) ?? 0) + 1`.
+    - Saves its file in the counts.
+    - Saves its ID in the map.
+  - Returns the map.
+- Memoizes `visibleNotes` when [effectiveScope, notes, activeFile.file] changes.
+- Renders a "Prototype notes" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon), [`NoteComposer`](#notecomposer), [`NoteCard`](#notecard), iterating over `(["page", "all"] as const)`.
+
+### StoryLinks
+
+*UI Component* · [Prototypes.tsx:329–350](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L329-L350)
+
+<ComponentPreview spec={{"name":"StoryLinks","props":[{"name":"file","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"}],"variants":[],"tree":{"role":"input","tag":"select","label":"Open linked story","children":[{"role":"box","tag":"option","text":"linked story / stories"},{"role":"repeat","collection":"found","sample":{"role":"box","tag":"option","text":"·"}}]}}} />
+
+Takes `file` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)).
+
+- Returns nothing (`null`) if `!file.stories?.length`.
+- Sets the links to `new Set(file.stories)`.
+- Calls `S.specs.filter((spec) => !spec.deleted).flatMap((spec) => spec.outline.stories .map((st…`.
+- When the found's length is 1 and the links' size is 1:
+  - Sets the story to the first item in the found.
+  - Renders a layout.
+- Renders a "Open linked story" layout, iterating over `found`.
+
+### PrototypeToolbar
+
+*UI Component* · [Prototypes.tsx:352–435](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L352-L435)
+
+<ComponentPreview spec={{"name":"PrototypeToolbar","props":[{"name":"files","type":"readonly PrototypeFile[]","optional":false,"humanType":"list of `PrototypeFile`"},{"name":"activeFile","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"},{"name":"openTabUrl","type":"string","optional":false,"humanType":"text"},{"name":"totalOpenNotes","type":"number","optional":false,"humanType":"number"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"StoryLinks","href":"#storylinks"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Tooltip","children":[{"role":"box","tag":"div","label":"Prototype mode","children":[{"role":"repeat","collection":"modeItems","sample":null}]}],"href":"/packages/studio/src/page/text#tooltip"},{"role":"component","tag":"ViewportToggle","href":"/packages/studio/src/page/text#viewporttoggle"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"Tooltip","children":[{"role":"component","tag":"Button","children":[{"role":"link","tag":"a","label":"Open in new tab","href":"openTabUrl"}],"href":"/template/packages/ui/src/components/Button#button"}],"href":"/packages/studio/src/page/text#tooltip"},{"role":"component","tag":"InspectorToggle","href":"/packages/studio/src/page/text#inspectortoggle"}]}]}}} />
+
+Takes `files` (list of [`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)), `activeFile` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)), `openTabUrl` (text), and `totalOpenNotes` (number).
+
+Sets the mode items to `[ { id: "interact", label: "Interact" }, { id: "comment", label: "Comment" }, ]`, then renders a "Prototype file" layout, composed of [`StoryLinks`](#storylinks), [`Tooltip`](/packages/studio/src/page/text#tooltip), [`Icon`](/packages/studio/src/page/text#icon), [`ViewportToggle`](/packages/studio/src/page/text#viewporttoggle), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `files` and `modeItems`.
+
+### Prototypes
+
+*UI Component* · [Prototypes.tsx:437–520](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L437-L520)
+
+<ComponentPreview spec={{"name":"Prototypes","props":[],"variants":[],"tree":{"role":"component","tag":"PrototypeToolbar","href":"#prototypetoolbar"}}} />
+
+- Calls `useStudio()`.
+- Sets the snap to the s' prototypes.
+- If the snap is missing, renders a layout, composed of [`Skeleton`](/template/packages/ui/src/components/Skeleton#skeleton).
+- Sets the active file to `snap.files.find((f) => f.file === S.selectedProto)` (falling back to `snap.files[0]`).
+- If the active file is missing, renders a layout, composed of [`Alert`](/template/packages/ui/src/components/Alert#alert), [`EmptyState`](/template/packages/ui/src/components/EmptyState#emptystate).
+- Sets the frame file to `S.protoFrameFile && snap.files.some((f) => f.file === S.protoFrameFile) ? S.protoFr…`.
+- Calls `prototypeUrl(snap.slot, snap.token, frameFile, snap.filesStamp)`.
+- Calls `prototypeUrl(snap.slot, snap.token, activeFile.file, snap.filesStamp)`.
+- Sets the frame key to ``${snap.slot}:${frameFile}:${snap.filesStamp}:${S.protoReloadNonce}``.
+- Renders a layout, composed of [`Alert`](/template/packages/ui/src/components/Alert#alert), [`PrototypeToolbar`](#prototypetoolbar), [`NotesPanel`](#notespanel).
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`NotesScope`** | type | "page" or "all" | [Prototypes.tsx:24](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L24) |
+
+:::

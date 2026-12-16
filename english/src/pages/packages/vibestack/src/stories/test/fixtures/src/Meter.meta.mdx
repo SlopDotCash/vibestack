@@ -1,0 +1,26 @@
+---
+title: "Meter.meta.ts"
+description: "Plain-English specification for packages/vibestack/src/stories/test/fixtures/src/Meter.meta.ts"
+---
+
+import { ModuleBanner } from '../../../../../../../../components/reverse/ModuleBanner'
+
+# Meter.meta.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/test/fixtures/src/Meter.meta.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Meter.meta.ts","kind":"TypeScript","revision":"bbfdd9886f6b","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### meta
+
+*Configuration Table* · [Meter.meta.ts:7–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Meter.meta.ts#L7-L15)
+
+| Key | Value |
+| :--- | :--- |
+| `args` | \{ unit: "mb" \} |
+| `examples` | \{ "Half full": \{ value: 50 \} \} |
+| `states` | \{ Failed: \{ value: 0, unit: "kb", error: "No disk" \} \} |
+| `bounds` | \{ value: [0, full] \} |
+| `schema` | Schema.Struct(\{ value: Schema.Int \}) |
+| `decorator` | (story) =&gt; story() |
+| `play` | \{ "Half full": () =&gt; undefined, Loading: () =&gt; undefined \} |

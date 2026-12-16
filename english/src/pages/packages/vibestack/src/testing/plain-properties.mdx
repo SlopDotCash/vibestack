@@ -1,0 +1,436 @@
+---
+title: "plain-properties.ts"
+description: "Plain-English specification for packages/vibestack/src/testing/plain-properties.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# plain-properties.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/plain-properties.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts","kind":"TypeScript","revision":"203332517a89","exportedCount":5,"internalCount":12,"uiCount":0,"testCount":24,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    generateMalformedPayloads["generateMalformedPayloads"]
+    wireValue["wireValue"]
+    collectParsedUnique["collectParsedUnique"]
+    discoverCandidateEvents["discoverCandidateEvents"]
+    discoverCandidateSenders["discoverCandidateSenders"]
+    generateMalformedPayloads --> wireValue
+    collectParsedUnique --> wireValue
+    discoverCandidateEvents --> collectParsedUnique
+    discoverCandidateSenders --> collectParsedUnique
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class StandardSchemaLike {
+        +~standard
+    }
+    class PlainStoreModule {
+        +initial
+        +step
+        +enabled
+        +inv
+        +parseEvent
+        +parseState
+    }
+    class StorePropertyOptions {
+        +runs
+        +seed
+        +sampleEvents
+        +sampleSenders
+        +maxTraceLength
+    }
+    class SeededRng {
+        +state
+    }
+    PlainStoreModule --> StandardSchemaLike : StandardSchemas
+```
+
+## Data Shapes & Contracts
+
+### StandardSchemaLike
+
+*Data Shape* · [plain-properties.ts:10–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L10-L16)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **"~standard"** | `{ readonly version: 1; readonly vendor: string; readonly validate: (val…` | required, read-only |
+
+### PlainStoreModule
+
+*Data Shape* · [plain-properties.ts:18–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L18-L35)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **initial** | any value | required, read-only |
+| **step** | function returning any value | required, read-only |
+| **enabled** | function returning yes/no flag | required, read-only |
+| **inv** | function returning yes/no flag | optional, read-only |
+| **parseEvent** | function returning any value | required, read-only |
+| **parseState** | function returning any value | required, read-only |
+| **parseSender** | function returning any value | optional, read-only |
+| **decodeEvent** | function returning `PlainResult<any>` | required, read-only |
+| **decodeState** | function returning `PlainResult<any>` | required, read-only |
+| **decodeSender** | function returning `PlainResult<any>` | optional, read-only |
+| **StandardSchemas** | `{ readonly Event?: StandardSchemaLike; readonly State?: StandardSchemaL…` | optional, read-only |
+| **admits** | map from text to list of any value | optional, read-only |
+
+### StorePropertyOptions
+
+*Data Shape* · [plain-properties.ts:37–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L37-L43)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **runs** | number | optional, read-only |
+| **seed** | number | optional, read-only |
+| **sampleEvents** | list of any value | optional, read-only |
+| **sampleSenders** | list of any value | optional, read-only |
+| **maxTraceLength** | number | optional, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`PlainResult`** | type | `{ readonly ok: true; readonly value: A } \| { readonly ok: false; readonly error: E }` | [plain-properties.ts:6–8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L6-L8) |
+
+## Public API
+
+### describeStoreProperties
+
+*Exported Function* · [plain-properties.ts:219–380](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L219-L380)
+
+Zero-Effect property-based test suite for generated plain TypeScript stores (`gen/*.store.ts`). Verifies `parseState`/`decodeState`, `parseEvent`/`decodeEvent`, `parseSender`/`decodeSender`, `StandardSchemas` roundtrips, invalid-input rejection, and `inv(step(s, e))` preservation.
+
+Takes `name` (text), `store` ([`PlainStoreModule`](#plainstoremodule)), and optional `options` ([`StorePropertyOptions`](#storepropertyoptions)).
+
+- Calls `profile(mode)`.
+- Sets the runs to the options' runs (falling back to `Math.min(fuzz.runs, 200)`).
+- Sets the seed to the options' seed (falling back to the fuzz's seed).
+- Sets the maximum trace length to the options' maximum trace length (falling back to 25).
+- Calls `describe(name, () => { it("parseState / decodeState / StandardSchemas.State roundtrip i…`.
+
+<TestSpecs compact title="Tests covering describeStoreProperties" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising plain-properties.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"detects Rust, Python, and Solidity shells","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":946},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1271}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (1)]
+
+#### SeededRng
+
+*Class* · [plain-properties.ts:45–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L45-L67)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **state** | number | required |
+
+:::
+
+:::details[Internal helpers & plumbing (11)]
+
+#### SeededRng.nextUint32
+
+*Internal Helper* · [plain-properties.ts:52–57](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L52-L57)
+
+Returns number.
+
+Sets `t` to `this.state += 0x6d2b79f5`, updates `t` to whether `Math.imul(t ^ (t >>> 15), t | 1)`, updates `t ^= t + Math.imul(t ^ (t >>> 7), t | 61)`, and returns whether `(t ^ (t >>> 14)) >>> 0`.
+
+#### SeededRng.int
+
+*Internal Helper* · [plain-properties.ts:59–62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L59-L62)
+
+Takes `min` (number) and `max` (number); returns number.
+
+Returns the minimum when the maximum is at most the minimum, otherwise returns `min + (this.nextUint32() % (max - min + 1))`.
+
+#### SeededRng.pick
+
+*Internal Helper* · [plain-properties.ts:64–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L64-L66)
+
+Takes `items` (list of `T`); returns `T`.
+
+Returns `items[this.int(0, items.length - 1)]`.
+
+#### wireValue
+
+*Internal Helper* · [plain-properties.ts:69–82](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L69-L82)
+
+Takes `value`.
+
+```mermaid
+flowchart TD
+    s1(["wireValue"])
+    s2{"the value is a bigint?"}
+    s1 --> s2
+    s3["value.toString()"]
+    s2 -- "Yes" --> s3
+    s4{"the value is not an object?"}
+    s2 --> s4
+    s5["Return value"]
+    s4 -- "Yes" --> s5
+    s6{"value instanceof Set?"}
+    s4 --> s6
+    s7["Maps each item of [...value] (wireValue)"]
+    s6 -- "Yes" --> s7
+    s8{"value instanceof Map?"}
+    s6 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10{"the value is an array?"}
+    s8 --> s10
+    s11["Maps each item of value (wireValue)"]
+    s10 -- "Yes" --> s11
+    s12["Set out"]
+    s10 --> s12
+    s13["For each [k, v] in Object.entries(value)"]
+    s12 --> s13
+    s14(["Return out"])
+    s13 --> s14
+```
+
+- If the value is a bigint, delegates to `value.toString()`.
+- Returns the value if the value is not an object.
+- If `value instanceof Set`, transforms each item of `[...value]`.
+- When `value instanceof Map`:
+  - Sets the out to an empty object.
+  - Walks through each entry (`k` and `v`) in `value.entries()`:
+    - Updates `out[String(k)] = wireValue(v)`.
+  - Returns the out.
+- If the value is an array, transforms each item of the value.
+- Sets the out to an empty object.
+- Walks through each entry (`k` and `v`) in `Object.entries(value)`:
+  - Updates `out[k] = wireValue(v)`.
+- Returns the out.
+
+#### deepEqual
+
+*Internal Helper* · [plain-properties.ts:84–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L84-L108)
+
+Takes `a` and `b`; returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["deepEqual"])
+    s2{"Object.is(a, b)?"}
+    s1 --> s2
+    s3["Return true"]
+    s2 -- "Yes" --> s3
+    s4{"typeof a is not typeof b or a is not set or…?"}
+    s2 --> s4
+    s5["Return false"]
+    s4 -- "Yes" --> s5
+    s6{"a is an array or b is an array?"}
+    s4 --> s6
+    s7["Handle branch"]
+    s6 -- "Yes" --> s7
+    s8{"a instanceof Set or b instanceof Set?"}
+    s6 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10{"a instanceof Map or b instanceof Map?"}
+    s8 --> s10
+    s11["Handle branch"]
+    s10 -- "Yes" --> s11
+    s12["Sorts Object.keys(a)"]
+    s10 --> s12
+    s13["Sorts Object.keys(b)"]
+    s12 --> s13
+    s14{"the keys a's length is not the keys b's len…?"}
+    s13 --> s14
+    s15["Return false"]
+    s14 -- "Yes" --> s15
+    s16["Checks whether every item in keysA matches ((…"]
+    s14 --> s16
+```
+
+- Returns true if `Object.is(a, b)`.
+- Returns false if `typeof a` is not `typeof b` or `a` is not set or `b` is not set or `a` is not an object or `b` is not an object.
+- When `a` is an array or `b` is an array:
+  - Returns false if `a` is not an array or `b` is not an array or the a's length is not the b's length.
+  - Checks whether every item in `a` `(item, idx) => deepEqual(item, b[idx])`.
+- When `a instanceof Set` or `b instanceof Set`:
+  - Returns false if `!(a instanceof Set)` or `!(b instanceof Set)` or the a's size is not the b's size.
+  - Sets the array a to `[...a]`.
+  - Sets the array b to `[...b]`.
+  - Checks whether every item in the array a satisfies `arrB.some((other) => deepEqual(item, other))`.
+- When `a instanceof Map` or `b instanceof Map`:
+  - Returns false if `!(a instanceof Map)` or `!(b instanceof Map)` or the a's size is not the b's size.
+  - Walks through each entry (`k` and `v`) in `a.entries()`:
+    - Returns false if `b` does not contain `k` or `!deepEqual(v, b.get(k))`.
+  - Returns true.
+- Sorts `Object.keys(a)`.
+- Sorts `Object.keys(b)`.
+- Returns false if the keys a's length is not the keys b's length.
+- Checks whether every item in the keys a `(k, i) => k === keysB[i] && deepEqual((a as Record<string, …`.
+
+#### isStandardValid
+
+*Internal Helper* · [plain-properties.ts:110–114](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L110-L114)
+
+Takes `schema` ([`StandardSchemaLike`](#standardschemalike)) and `input`; returns `{ ok: true; value: unknown; } | { ok: false; }`.
+
+Calls `schema["~standard"].validate(input)`, then returns `{ ok: false }` when `"issues" in res`, otherwise returns `{ ok: true, value: res.value }`.
+
+#### generateMalformedPayloads
+
+*Internal Helper* · [plain-properties.ts:116–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L116-L166)
+
+Takes `rng` ([`SeededRng`](#seededrng)), `template`, and `count` (number); returns list of any value.
+
+```mermaid
+flowchart TD
+    s1(["generateMalformedPayloads"])
+    s2["Set base"]
+    s1 --> s2
+    s3["Set out"]
+    s2 --> s3
+    s4["Set wrong values"]
+    s3 --> s4
+    s5["wireValue(template)"]
+    s4 --> s5
+    s6["For let i = 0; i count; i += 1"]
+    s5 --> s6
+    s7(["Return out"])
+    s6 --> s7
+```
+
+- Sets the base to `[ undefined, null, true, false, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATI…`.
+- Sets the out to `[...base]`.
+- Sets the wrong values to `[null, undefined, true, "bad", -1, 3.14159, {}, [null, "bad"]]`.
+- Calls `wireValue(template)`.
+- For let i = 0; i &lt; count; i += 1:
+  - When the wired exists and the wired is an object and the wired is not an array:
+    - Sets the object to the wired.
+    - Lists the keys of `obj`.
+    - When the keys is non-empty:
+      - Calls `rng.int(0, 3)`.
+      - Sets the copy to `{ ...obj }`.
+      - When the mode pick is 0:
+        - Reads `delete copy[rng.pick(keys)]`.
+        - Appends the copy to the out.
+      - Otherwise:
+        - When the mode pick is 1:
+          - Calls `rng.pick(keys)`.
+          - Sets the original to the entry for the target key in copy.
+          - Calls `rng.pick(wrongValues.filter((v) => typeof v !== typeof original))`.
+          - Updates `copy[targetKey] = replacement`.
+          - Appends the copy to the out.
+        - Otherwise:
+          - When the mode pick is 2 and `"type" in copy`:
+            - Updates `copy.type = `__invalid_$\{rng.int(1, 9999)\}\`\`.
+            - Appends the copy to the out.
+          - Otherwise:
+            - Appends `{ [`__unexpected_$\{rng.int(1, 999)\}`]: rng.pick(wrongValues…` to the out.
+      - Skips to the next iteration.
+  - Appends `{ [`__malformed_$\{i\}`]: rng.pick(wrongValues) }` to the out.
+- Returns the out.
+
+#### collectParsedUnique
+
+*Internal Helper* · [plain-properties.ts:168–180](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L168-L180)
+
+Takes `candidates` (list of any value) and `parse` (function returning any value); returns list of any value.
+
+```mermaid
+flowchart TD
+    s1(["collectParsedUnique"])
+    s2["Set found"]
+    s1 --> s2
+    s3["Set seen"]
+    s2 --> s3
+    s4["For each candidate in candidates"]
+    s3 --> s4
+    s5(["Return found"])
+    s4 --> s5
+```
+
+- Sets the found to an empty list.
+- Sets the seen to `new Set<string>()`.
+- Walks through each candidate in the candidates:
+  - Calls `parse(candidate)`.
+  - When the parsed is present:
+    - Serializes `wireValue(parsed)` to JSON.
+    - When `!(seen.has(key))`:
+      - Adds the key to the seen.
+      - Appends the parsed to the found.
+- Returns the found.
+
+#### discoverCandidateEvents
+
+*Internal Helper* · [plain-properties.ts:182–193](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L182-L193)
+
+Takes `store` ([`PlainStoreModule`](#plainstoremodule)) and optional `sampleEvents` (list of any value); returns list of any value.
+
+```mermaid
+flowchart TD
+    s1(["discoverCandidateEvents"])
+    s2["Set candidates"]
+    s1 --> s2
+    s3{"store.admits?"}
+    s2 --> s3
+    s4["Handle branch"]
+    s3 -- "Yes" --> s4
+    s5["collectParsedUnique(candidates, (c) = store.p…"]
+    s3 --> s5
+```
+
+- Sets the candidates to `[...(sampleEvents ?? [])]`.
+- When `store.admits`:
+  - Walks through each event type in `Object.keys(store.admits)`:
+    - Appends `{ type: eventType }` to the candidates.
+    - Walks through each `n` in `[0, 1, 2, 5]`:
+      - Appends `{ type: eventType, amount: n }` to the candidates.
+- Delegates to `collectParsedUnique(candidates, (c) => store.parseEvent(c))`.
+
+#### discoverCandidateSenders
+
+*Internal Helper* · [plain-properties.ts:195–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L195-L204)
+
+Takes `store` ([`PlainStoreModule`](#plainstoremodule)) and optional `sampleSenders` (list of any value); returns list of any value.
+
+```mermaid
+flowchart TD
+    s1(["discoverCandidateSenders"])
+    s2{"the store's parse sender is missing?"}
+    s1 --> s2
+    s3["Return []"]
+    s2 -- "Yes" --> s3
+    s4["Set candidates"]
+    s2 --> s4
+    s5{"store.admits?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["collectParsedUnique(candidates, (c) = store.p…"]
+    s5 --> s7
+```
+
+- Returns an empty list if the store's parse sender is missing.
+- Sets the candidates to `[...(sampleSenders ?? [])]`.
+- When `store.admits`:
+  - Walks through each roles in `Object.values(store.admits)`:
+    - Walks through each role in the roles:
+      - Appends the role to the candidates.
+- Delegates to `collectParsedUnique(candidates, (c) => store.parseSender!(c))`.
+
+#### unwrapNextState
+
+*Internal Helper* · [plain-properties.ts:206–212](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/plain-properties.ts#L206-L212)
+
+Takes `store` ([`PlainStoreModule`](#plainstoremodule)) and `stepped`.
+
+- When the stepped exists and the stepped is an object and `"state" in stepped` and `"out" in stepped`:
+  - Sets the candidate to `(stepped as { state: unknown }).state`.
+  - Returns the candidate if `store.parseState(wireValue(candidate))` is not undefined.
+- Returns the stepped.
+
+:::

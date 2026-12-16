@@ -1,0 +1,43 @@
+---
+title: "Spinner.tsx"
+description: "Plain-English specification for template/packages/ui/src/components/Spinner.tsx"
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# Spinner.tsx
+
+<ModuleBanner {...{"sourcePath":"template/packages/ui/src/components/Spinner.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Spinner.tsx","kind":"React UI","revision":"4a0460bffe03","exportedCount":2,"internalCount":1,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Spinner"]},{"relFile":"packages/studio/src/page/TopBar.tsx","route":"/packages/studio/src/page/TopBar","symbols":["Spinner"]},{"relFile":"template/packages/ui/src/components/Button.tsx","route":"/template/packages/ui/src/components/Button","symbols":["Spinner"]}]}} />
+
+## UI Components
+
+### Spinner
+
+*UI Component* · [Spinner.tsx:17–35](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Spinner.tsx#L17-L35)
+
+A turning ring for work whose length is unknown.
+
+<ComponentPreview spec={{"name":"Spinner","props":[{"name":"size","type":"unknown","optional":false,"humanType":"any value"},{"name":"label","type":"unknown","optional":true,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"box","tag":"svg","label":"hidden ? undefined : label"}}} />
+
+Takes `size`, optional `label`, `className`, and `props`.
+
+Sets the hidden to props["aria-hidden"] === true || props["aria-hidden"] === "true, then renders a layout.
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`SpinnerProps`** | type | `Omit<ComponentProps<"svg">, "children"> & VariantProps<typeof spinnerVariants> & { /** What is loading, for assistive technology. */ label?: string; }` | [Spinner.tsx:10–14](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Spinner.tsx#L10-L14) |
+
+:::details[Internal helpers & plumbing (1)]
+
+#### spinnerVariants
+
+*Internal Helper* · [Spinner.tsx:5–8](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Spinner.tsx#L5-L8)
+
+Calls `cva("animate-spin motion-reduce:animate-none", { variants: { size: { sm: "size-4", md: …`.
+
+:::

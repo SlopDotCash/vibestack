@@ -1,0 +1,20 @@
+---
+title: "excluded.ts"
+description: "Plain-English specification for packages/create-vibestack/src/excluded.ts"
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# excluded.ts
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/excluded.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/excluded.ts","kind":"TypeScript","revision":"08e0c8da719c","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/scripts/build.mjs","route":"/packages/create-vibestack/scripts/build","symbols":["excludedEntry"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["excludedEntry"]}]}} />
+
+## Public API
+
+### excludedEntry
+
+*Exported Function* · [excluded.ts:31–38](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/excluded.ts#L31-L38)
+
+Takes `name` (text); returns yes/no flag.
+
+Returns whether the excluded entries (`EXCLUDED_ENTRIES`) already contains the name or the name starts with ".coverage." or `name.endsWith(".egg-info")…`.

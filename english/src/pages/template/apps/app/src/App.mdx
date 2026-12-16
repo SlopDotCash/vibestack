@@ -1,0 +1,115 @@
+---
+title: "App.tsx"
+description: "Plain-English specification for template/apps/app/src/App.tsx"
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# App.tsx
+
+<ModuleBanner {...{"sourcePath":"template/apps/app/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/App.tsx","kind":"React UI","revision":"dd5f26894007","exportedCount":3,"internalCount":0,"uiCount":2,"testCount":3,"usedBy":[]}} />
+
+## UI Components
+
+### Reply
+
+*UI Component* · [App.tsx:14–34](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/App.tsx#L14-L34)
+
+spec/app/echo.md, "Story: Hear back"
+
+<ComponentPreview spec={{"name":"Reply","props":[{"name":"name","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"section","tag":"section","children":[{"role":"text","tag":"p","text":"No reply yet. / Only the hello number is sent. Your name stays here."},{"role":"conditional","condition":"echo","whenTrue":{"role":"component","tag":"Button","text":"Try again","href":"/template/packages/ui/src/components/Button#button"},"whenFalse":{"role":"component","tag":"Button","text":"Ask for a reply","href":"/template/packages/ui/src/components/Button#button"}}]}}} />
+
+Takes `name` (text).
+
+- Tracks UI state `echo` (initially `undefined`).
+- Tracks UI state `sending` (initially `false`).
+- Helper **`ask()`:**
+  - Calls `setSending(true)`.
+  - Runs with guaranteed cleanup:
+    - Calls `setEcho(await Effect.runPromise(hearBack(name, echo)))`.
+    Always afterwards: calls `setSending(false)`.
+- If the echo exists and the echo cannot resend, renders a "Reply" layout.
+- Renders a layout, composed of [`Button`](/template/packages/ui/src/components/Button#button).
+
+### App
+
+*UI Component* · [App.tsx:48–94](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/App.tsx#L48-L94)
+
+The greeter: Greet is offered exactly when the rules allow greeting the name typed, and each greeting, the one a link gave included, is said to a screen reader as the spec's `out` says it.
+
+<ComponentPreview spec={{"name":"App","props":[{"name":"runtime","type":"unknown","optional":false,"humanType":"any value"},{"name":"greeted","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"section","tag":"main","children":[{"role":"heading","tag":"h1"},{"role":"conditional","condition":"state.count > 0","whenTrue":{"role":"link","tag":"a","text":"Link that greets","href":"linkTo(state.name)"},"whenFalse":null},{"role":"box","tag":"output","label":"Greetings"},{"role":"box","tag":"form","children":[{"role":"component","tag":"Input","label":"Name","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"Button","text":"Greet","inputType":"submit","href":"/template/packages/ui/src/components/Button#button"}]},{"role":"conditional","condition":"state.count > 0","whenTrue":{"role":"component","tag":"Reply","href":"#reply"},"whenFalse":null},{"role":"text","tag":"p","children":[{"role":"conditional","condition":"last && Exit.isSuccess(last)","whenTrue":{"role":"text","tag":"span"},"whenFalse":null}]},{"role":"conditional","condition":"last && Exit.isFailure(last) && Caus","whenTrue":{"role":"component","tag":"Alert","text":"Not saved","href":"/template/packages/ui/src/components/Alert#alert"},"whenFalse":null}]}}} />
+
+Takes `runtime` and `greeted`.
+
+```mermaid
+flowchart TD
+    s1(["App"])
+    s2["useMachine(runtime)"]
+    s1 --> s2
+    s3["tracks UI state name (initially )"]
+    s2 --> s3
+    s4["tracks UI state last (initially greeted)"]
+    s3 --> s4
+    s5["tracks UI state announcementId (initially 0)"]
+    s4 --> s5
+    s6["tracks UI state submitting (initially false)"]
+    s5 --> s6
+    s7["keeps a mutable reference submittingRef acros…"]
+    s6 --> s7
+    s8["keeps a mutable reference nameRef across rend…"]
+    s7 --> s8
+    s9{"the cause exists?"}
+    s8 --> s9
+    s10["renders a Alert component"]
+    s9 -- "Yes" --> s10
+    s11{"the state is missing?"}
+    s9 --> s11
+    s12["Return null"]
+    s11 -- "Yes" --> s12
+    s13["Set submit()"]
+    s11 --> s13
+    s14["renders a Greetings layout, composed of Input…"]
+    s13 --> s14
+```
+
+- Calls `useMachine(runtime)`.
+- Tracks UI state `name` (initially `""`).
+- Tracks UI state `last` (initially `greeted`).
+- Tracks UI state `announcementId` (initially `0`).
+- Tracks UI state `submitting` (initially `false`).
+- Keeps a mutable reference `submittingRef` across renders (starting at `false`).
+- Keeps a mutable reference `nameRef` across renders (starting at `null`).
+- If the cause exists, renders a [`Alert`](/template/packages/ui/src/components/Alert#alert) component.
+- Returns nothing (`null`) if the state is missing.
+- Helper **`submit()`:**
+  - Returns if `submittingRef.current`.
+  - Updates `submittingRef.current = true`.
+  - Calls `setSubmitting(true)`.
+  - Runs with guaranteed cleanup:
+    - Awaits `runtime.runPromiseExit(typed({ type: "greet", name }))`.
+    - Calls `setLast(exit)`.
+    - Calls `setAnnouncementId((id) => id + 1)`.
+    - Returns if the exit is a failure.
+    - Calls `setName("")`.
+    - Calls `nameRef.current?.focus()`.
+    Always afterwards:
+      - Updates `submittingRef.current = false`.
+      - Calls `setSubmitting(false)`.
+- Renders a "Greetings" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`Button`](/template/packages/ui/src/components/Button#button), [`Reply`](#reply), [`Alert`](/template/packages/ui/src/components/Alert#alert).
+
+## Data Shapes & Contracts
+
+### AppProps
+
+*Data Shape* · [App.tsx:36–41](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/App.tsx#L36-L41)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **runtime** | `ManagedRuntime.ManagedRuntime<Machine, unknown>` | required |
+| **greeted** | `Exit.Exit<Greeted, unknown>` | optional |
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising App.tsx" tests={[{"kind":"it","suite":null,"title":"Say hello from a link, then one name after another, until the store is full","file":"template/apps/app/test/app.browser.test.tsx","line":73},{"kind":"it","suite":null,"title":"Hear back without changing the greeting, then start a fresh hello","file":"template/apps/app/test/app.browser.test.tsx","line":131},{"kind":"it","suite":null,"title":"Model-based traversal covers typed, linked, and refused greetings","file":"template/apps/app/test/app.browser.test.tsx","line":179}]} repoUrl={"https://github.com/lalalune/vibestack"} />

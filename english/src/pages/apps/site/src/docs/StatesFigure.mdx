@@ -1,0 +1,21 @@
+---
+title: "StatesFigure.tsx"
+description: "Plain-English specification for apps/site/src/docs/StatesFigure.tsx"
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# StatesFigure.tsx
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/docs/StatesFigure.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/StatesFigure.tsx","kind":"React UI","revision":"ce0b3342822d","exportedCount":1,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/figures.tsx","route":"/apps/site/src/docs/figures","symbols":["StatesFigure"]},{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["StatesFigure"]}]}} />
+
+## UI Components
+
+### StatesFigure
+
+*UI Component* · [StatesFigure.tsx:6–34](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/StatesFigure.tsx#L6-L34)
+
+<ComponentPreview spec={{"name":"StatesFigure","props":[],"variants":[],"tree":{"role":"box","tag":"figure","children":[{"role":"box","tag":"figcaption","text":"Studio's state view of a simplified checkout, the one on the home page. "},{"role":"component","tag":"StateCanvas","href":"/apps/site/src/StateCanvas#statecanvas"},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"units= · due= · paid=","children":[{"role":"text","tag":"span"}]},{"role":"component","tag":"Button","text":"Reset","href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
+
+Tracks UI state `cursor` (initially `() => initialCursor(ORDER_SPEC)`), calls `projectStudio(ORDER_SPEC, cursor)`, sets `{ snapshot }` to the cursor, and renders a layout, composed of [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`Button`](/template/packages/ui/src/components/Button#button).

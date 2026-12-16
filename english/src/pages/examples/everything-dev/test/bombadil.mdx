@@ -1,0 +1,62 @@
+---
+title: "bombadil.ts"
+description: "Plain-English specification for examples/everything-dev/test/bombadil.ts"
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# bombadil.ts
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/test/bombadil.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/test/bombadil.ts","kind":"TypeScript","revision":"27760d27bdc0","exportedCount":3,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    journeyMatchesTheModel["journeyMatchesTheModel"]
+    journeyBound["journeyBound"]
+    counterIsNeverNegative["counterIsNeverNegative"]
+    counterReading["counterReading"]
+    totalUpdatesIsNeverNegative["totalUpdatesIsNeverNegative"]
+    journeyMatchesTheModel --> journeyBound
+    counterIsNeverNegative --> counterReading
+    totalUpdatesIsNeverNegative --> counterReading
+```
+
+## Public API
+
+### journeyMatchesTheModel
+
+*Exported Function* · [bombadil.ts:14](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/test/bombadil.ts#L14)
+
+Calls `always(() => journeyBound.current)`.
+
+### counterIsNeverNegative
+
+*Exported Function* · [bombadil.ts:28–30](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/test/bombadil.ts#L28-L30)
+
+Calls `always( () => !counterReading.current.mounted || (Number.isInteger(counterReading.curre…`.
+
+### totalUpdatesIsNeverNegative
+
+*Exported Function* · [bombadil.ts:32–34](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/test/bombadil.ts#L32-L34)
+
+Calls `always( () => !counterReading.current.mounted || (Number.isInteger(counterReading.curre…`.
+
+:::details[Internal helpers & plumbing (2)]
+
+#### journeyBound
+
+*Internal Helper* · [bombadil.ts:7–12](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/test/bombadil.ts#L7-L12)
+
+spec/counter/index.md, "Story: Manage verified plugin counter"
+
+Calls `extract(({ document }) => { const root = document.getElementById("root"); if (!root || …`.
+
+#### counterReading
+
+*Internal Helper* · [bombadil.ts:16–26](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/test/bombadil.ts#L16-L26)
+
+Calls `extract(({ document }) => { const valueEl = document.querySelector<HTMLElement>('output…`.
+
+:::

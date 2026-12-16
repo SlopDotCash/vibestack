@@ -1,0 +1,97 @@
+---
+title: "design-system.ts"
+description: "Plain-English specification for packages/create-vibestack/src/modules/design-system.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# design-system.ts
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/modules/design-system.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/modules/design-system.ts","kind":"TypeScript","revision":"cb37fba53352","exportedCount":1,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["applyDesignSystemModule"]}]}} />
+
+## Public API
+
+### applyDesignSystemModule
+
+*Exported Function* · [design-system.ts:31–96](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/modules/design-system.ts#L31-L96)
+
+Takes `targetDir` (text) and `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
+
+```mermaid
+flowchart TD
+    s1(["applyDesignSystemModule"])
+    s2{"plan.withoutModules.includes(design-system)?"}
+    s1 --> s2
+    s3["fs.rmSync(path.join(targetDir, packages, de…"]
+    s2 -- "Yes" --> s3
+    s4{"!plan.modules.includes(design-system) or pl…?"}
+    s2 --> s4
+    s5["Return void"]
+    s4 -- "Yes" --> s5
+    s6["Builds path from targetDir / packages / desig…"]
+    s4 --> s6
+    s7{"!fs.existsSync(dsDir)?"}
+    s6 --> s7
+    s8["Creates directory dsDir"]
+    s7 -- "Yes" --> s8
+    s9["Builds path from targetDir / pnpm-workspace.y…"]
+    s7 --> s9
+    s10{"fs.existsSync(wsPath)?"}
+    s9 --> s10
+    s11["Reads file wsPath"]
+    s10 -- "Yes" --> s11
+```
+
+::::steps
+
+#### Check condition
+
+When `plan.withoutModules.includes("design-system")`:
+  - Calls `fs.rmSync(path.join(targetDir, "packages", "design-system"), { recursive: true, force: …`.
+  - Calls `fs.rmSync(path.join(targetDir, "packages", "ui"), { recursive: true, force: true })`.
+  - Calls `stripDesignSystemFromPackageJson(path.join(targetDir, "package.json"))`.
+  - Calls `stripDesignSystemFromPackageJson(path.join(targetDir, "apps", "app", "package.json"))`.
+  - Calls `stripWorkspaceCatalogKeys(path.join(targetDir, "pnpm-workspace.yaml"), DESIGN_SYSTEM_CA…`.
+  - Calls `stripTurboReferences(path.join(targetDir, "turbo.json"), { removeTasks: ["@repo/ui#gen"…`.
+  - Calls `updateTextFile( path.join(targetDir, ".github", "workflows", "check.yml"), (content) =>…`.
+  - Calls `updateTextFile( path.join(targetDir, "eslint.config.js"), (content) => content.replace(…`.
+  - Returns.
+
+#### Check condition
+
+Returns if `!plan.modules.includes("design-system")` or `plan.usesDefaultOmakase`.
+
+#### Step 3
+
+Builds a temporary path alongside the destination.
+
+#### Check condition
+
+When `!fs.existsSync(dsDir)`:
+  - Creates directory `dsDir`.
+  - Writes file `path.join(dsDir, "package.json")`.
+  - Writes file `path.join(dsDir, "tokens.json")`.
+
+#### Step 5
+
+Builds a temporary path alongside the destination.
+
+#### Check condition
+
+When `fs.existsSync(wsPath)`:
+  - Reads file `wsPath`.
+  - If `!current.includes("packages/*")`, writes file `wsPath`.
+
+::::
+
+:::details[Internal helpers & plumbing (1)]
+
+#### stripDesignSystemFromPackageJson
+
+*Internal Helper* · [design-system.ts:27–29](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/modules/design-system.ts#L27-L29)
+
+Takes `pkgPath` (text).
+
+Calls `stripPackageJsonEntries(pkgPath, ["@repo/design-system", "@repo/ui"])`.
+
+:::

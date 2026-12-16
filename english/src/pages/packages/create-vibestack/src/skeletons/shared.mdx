@@ -1,0 +1,544 @@
+---
+title: "shared.ts"
+description: "Plain-English specification for packages/create-vibestack/src/skeletons/shared.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# shared.ts
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts","kind":"TypeScript","revision":"ba97e0286b06","exportedCount":27,"internalCount":6,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["baseCheckWorkflow"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["isPlainRecord","stripPackageJsonEntries","stripTurboReferences","stripWorkspaceCatalogKeys","updateTextFile"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["toIdent"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["stripPackageJsonEntries","stripTurboReferences","stripWorkspaceCatalogKeys","updateTextFile"]},{"relFile":"packages/create-vibestack/src/modules/web3-addons.ts","route":"/packages/create-vibestack/src/modules/web3-addons","symbols":["toIdent","toPascal"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["DEFAULT_GITIGNORE","toPascal"]},{"relFile":"packages/create-vibestack/src/skeletons/hybrid.ts","route":"/packages/create-vibestack/src/skeletons/hybrid","symbols":["DEFAULT_GITIGNORE","PYTHON_GITIGNORE","toIdent"]},{"relFile":"packages/create-vibestack/src/skeletons/native-uniffi.ts","route":"/packages/create-vibestack/src/skeletons/native-uniffi","symbols":["DEFAULT_GITIGNORE","toIdent","toPascal"]},{"relFile":"packages/create-vibestack/src/skeletons/python.ts","route":"/packages/create-vibestack/src/skeletons/python","symbols":["DEFAULT_GITIGNORE","PYTHON_GITIGNORE","toIdent"]},{"relFile":"packages/create-vibestack/src/skeletons/rust.ts","route":"/packages/create-vibestack/src/skeletons/rust","symbols":["DEFAULT_GITIGNORE","toIdent"]},{"relFile":"packages/create-vibestack/src/skeletons/solana.ts","route":"/packages/create-vibestack/src/skeletons/solana","symbols":["DEFAULT_GITIGNORE","toIdent"]},{"relFile":"packages/create-vibestack/src/skeletons/tauri.ts","route":"/packages/create-vibestack/src/skeletons/tauri","symbols":["DEFAULT_GITIGNORE","toIdent"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    stripWorkspaceCatalogKeys["stripWorkspaceCatalogKeys"]
+    updateTextFile["updateTextFile"]
+    polyglotRootPackageJson["polyglotRootPackageJson"]
+    json["json"]
+    reactWebPackageJson["reactWebPackageJson"]
+    webPackageName["webPackageName"]
+    buildBaseTsconfig["buildBaseTsconfig"]
+    BASE_TSCONFIG["BASE_TSCONFIG"]
+    baseCheckWorkflow["baseCheckWorkflow"]
+    formatBrowserSetupSteps["formatBrowserSetupSteps"]
+    formatRustSetupSteps["formatRustSetupSteps"]
+    formatPythonSyncStep["formatPythonSyncStep"]
+    stripWorkspaceCatalogKeys --> updateTextFile
+    polyglotRootPackageJson --> json
+    reactWebPackageJson --> webPackageName
+    reactWebPackageJson --> json
+    buildBaseTsconfig --> json
+    BASE_TSCONFIG --> buildBaseTsconfig
+    baseCheckWorkflow --> json
+    baseCheckWorkflow --> formatBrowserSetupSteps
+    baseCheckWorkflow --> formatRustSetupSteps
+    baseCheckWorkflow --> formatPythonSyncStep
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class RustWorkflowConfig {
+        +targetDirs
+        +modelDir
+    }
+    class PythonWorkflowConfig {
+        +dir
+    }
+    class EvmWorkflowConfig {
+        +contractsDir
+        +halmos
+    }
+    class SolanaWorkflowConfig {
+        +anchorToml
+    }
+    class CheckWorkflowOptions {
+        +node
+        +vibestackVersion
+        +bombadil
+        +ignoreScripts
+        +rust
+        +python
+    }
+    CheckWorkflowOptions --> RustWorkflowConfig : rust
+    CheckWorkflowOptions --> PythonWorkflowConfig : python
+    CheckWorkflowOptions --> EvmWorkflowConfig : evm
+    CheckWorkflowOptions --> SolanaWorkflowConfig : solana
+```
+
+## Data Shapes & Contracts
+
+### RustWorkflowConfig
+
+*Data Shape* · [shared.ts:312–315](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L312-L315)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **targetDirs** | list of text | required, read-only |
+| **modelDir** | `"apps/api"` | optional, read-only |
+
+### PythonWorkflowConfig
+
+*Data Shape* · [shared.ts:317–319](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L317-L319)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dir** | text | required, read-only |
+
+### EvmWorkflowConfig
+
+*Data Shape* · [shared.ts:321–324](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L321-L324)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **contractsDir** | text | required, read-only |
+| **halmos** | yes/no flag | optional, read-only |
+
+### SolanaWorkflowConfig
+
+*Data Shape* · [shared.ts:326–328](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L326-L328)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **anchorToml** | text | required, read-only |
+
+### CheckWorkflowOptions
+
+*Data Shape* · [shared.ts:330–344](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L330-L344)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **node** | yes/no flag | required, read-only |
+| **vibestackVersion** | text | optional, read-only |
+| **bombadil** | yes/no flag | optional, read-only |
+| **ignoreScripts** | yes/no flag | optional, read-only |
+| **rust** | [`RustWorkflowConfig`](#rustworkflowconfig) | optional, read-only |
+| **python** | [`PythonWorkflowConfig`](#pythonworkflowconfig) | optional, read-only |
+| **evm** | [`EvmWorkflowConfig`](#evmworkflowconfig) | optional, read-only |
+| **solana** | [`SolanaWorkflowConfig`](#solanaworkflowconfig) | optional, read-only |
+| **extraSpecCachePaths** | list of text | optional, read-only |
+| **runCommand** | text | optional, read-only |
+| **beforeCheck** | list of text | optional, read-only |
+| **afterCheck** | list of text | optional, read-only |
+
+## Public API
+
+### isPlainRecord
+
+*Exported Function* · [shared.ts:6–8](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L6-L8)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is an object and the value is set and the value is not an array.
+
+### updateTextFile
+
+*Exported Function* · [shared.ts:10–15](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L10-L15)
+
+Takes `filePath` (text) and `transform` (function returning text).
+
+Returns if `!fs.existsSync(filePath)`, reads file `filePath`, calls `transform(current)`, and if the updated is not the current, writes file `filePath`.
+
+### stripWorkspaceCatalogKeys
+
+*Exported Function* · [shared.ts:17–40](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L17-L40)
+
+Takes `workspacePath` (text) and `keys` (list of text).
+
+Sets the key set to `new Set(keys)`, then calls `updateTextFile(workspacePath, (current) => { let inCatalog = false; return current .spl…`.
+
+### stripTurboReferences
+
+*Exported Function* · [shared.ts:42–75](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L42-L75)
+
+Takes `turboPath` (text) and `options` (`{ readonly removeTasks?: readonly string[]; readonly remove…`).
+
+```mermaid
+flowchart TD
+    s1(["stripTurboReferences"])
+    s2{"!fs.existsSync(turboPath)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["Parses fs.readFileSync(turboPath, utf8) as JS…"]
+    s2 --> s4
+    s5{"the parsed is not a plain record?"}
+    s4 --> s5
+    s6["Return void"]
+    s5 -- "Yes" --> s6
+    s7{"options.removeGlobalEnv and the parsed's gl…?"}
+    s5 --> s7
+    s8["Handle branch"]
+    s7 -- "Yes" --> s8
+    s9{"the parsed's tasks is a plain record?"}
+    s7 --> s9
+    s10["Handle branch"]
+    s9 -- "Yes" --> s10
+    s11["Writes file turboPath"]
+    s9 --> s11
+```
+
+::::steps
+
+#### Check condition
+
+Returns if `!fs.existsSync(turboPath)`.
+
+#### Step 2
+
+Parses `fs.readFileSync(turboPath, "utf8")` as JSON.
+
+#### Check condition
+
+Returns if the parsed is not a plain record.
+
+#### Check condition
+
+When `options.removeGlobalEnv` and the parsed's global pass through environment is an array:
+  - Sets the drop environment to `new Set(options.removeGlobalEnv)`.
+  - Updates `parsed.globalPassThroughEnv = parsed.globalPassThroughEnv.filter( (entry) => typeof entry…`.
+
+#### Check condition
+
+When the parsed's tasks is a plain record:
+  - Walks through each task name in `options.removeTasks ?? []`:
+    - Reads `delete parsed.tasks[taskName]`.
+  - Sets the drop inputs to `new Set(options.removeInputs ?? [])`.
+  - Sets the drop deps to `new Set(options.removeDependsOn ?? [])`.
+  - Walks through each task in `Object.values(parsed.tasks)`:
+    - When the task is a plain record:
+      - If the drop inputs' size exceeds 0 and its inputs is an array, updates `task.inputs = task.inputs.filter((entry) => typeof entry !== "string" || …`.
+      - If the drop deps' size exceeds 0 and its depends on is an array, updates `task.dependsOn = task.dependsOn.filter((entry) => typeof entry !== "string" …`.
+
+#### Step 6
+
+Writes file `turboPath`.
+
+::::
+
+### stripPackageJsonEntries
+
+*Exported Function* · [shared.ts:77–94](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L77-L94)
+
+Takes `pkgPath` (text), `depKeys` (list of text), and optional `scriptKeys` (list of text).
+
+```mermaid
+flowchart TD
+    s1(["stripPackageJsonEntries"])
+    s2{"!fs.existsSync(pkgPath)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["Parses fs.readFileSync(pkgPath, utf8) as JSON"]
+    s2 --> s4
+    s5{"the parsed is not a plain record?"}
+    s4 --> s5
+    s6["Return void"]
+    s5 -- "Yes" --> s6
+    s7["For each field in [dependencies, devDependenc…"]
+    s5 --> s7
+    s8{"the script keys is non-empty and the parsed…?"}
+    s7 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10["Writes file pkgPath"]
+    s8 --> s10
+```
+
+::::steps
+
+#### Check condition
+
+Returns if `!fs.existsSync(pkgPath)`.
+
+#### Step 2
+
+Parses `fs.readFileSync(pkgPath, "utf8")` as JSON.
+
+#### Check condition
+
+Returns if the parsed is not a plain record.
+
+#### Process each item
+
+Walks through each field in `["dependencies", "devDependencies"] as const`:
+  - Sets the group to the entry for the field in parsed.
+  - When the group is a plain record:
+    - Walks through each key in the dep keys:
+      - Reads `delete group[key]`.
+
+#### Check condition
+
+When the script keys is non-empty and the parsed's scripts is a plain record:
+  - Walks through each key in the script keys:
+    - Reads `delete parsed.scripts[key]`.
+
+#### Step 6
+
+Writes file `pkgPath`.
+
+::::
+
+### webOwnerEntry
+
+*Exported Function* · [shared.ts:96–103](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L96-L103)
+
+Takes `runtime` (`ScaffoldPlan["runtime"]`); returns `{ dir: string; lang: "ts"; runtime: "effect" | "plain"; faces: { effect: boolean; store: boolean; react: boolean; }; }`.
+
+Returns an object containing `dir`, `lang`, `runtime`, and `effect`.
+
+### webPackageName
+
+*Exported Function* · [shared.ts:105–107](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L105-L107)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)); returns text.
+
+Returns ``${workspacePackagePrefix(plan)}web``.
+
+### polyglotRootPackageJson
+
+*Exported Function* · [shared.ts:109–135](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L109-L135)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)), optional `extraDevDependencies` (`Readonly<Record<string, string>>`), and optional `extraScripts` (`Readonly<Record<string, string>>`); returns text.
+
+Delegates to `json({ name: plan.projectName, private: true, type: "module", engines: { node: ">=26" }…`.
+
+### REACT_VITE_CONFIG
+
+*Exported Function* · [shared.ts:137–144](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L137-L144)
+
+Returns `"import react from \"@vitejs/plugin-react\";\nimport { vibestackVite } from \"vibestack/vite\";\nimport { defineConfig } from \"vite\";\n\nexport default defineConfig({\n plugins:…`.
+
+Sets the react vite config (`REACT_VITE_CONFIG`) to \`\`import react from "@vitejs/plugin-react"; import \{ vibestackVite \} from "vibestack…\`.
+
+### reactWebPackageJson
+
+*Exported Function* · [shared.ts:146–177](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L146-L177)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)) and optional `extraDependencies` (`Readonly<Record<string, string>>`); returns text.
+
+Delegates to `json({ name: webPackageName(plan), version: "0.1.0", private: true, type: "module", scr…`.
+
+### writeFiles
+
+*Exported Function* · [shared.ts:179–185](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L179-L185)
+
+Takes `root` (text) and `files` (`Readonly<Record<string, string>>`).
+
+- Walks through each entry (`rel` and `content`) in `Object.entries(files)`:
+  - Builds a temporary path alongside the destination.
+  - Creates directory `path.dirname(abs)`.
+  - Writes file `abs`.
+
+<TestSpecs compact title="Tests covering writeFiles" tests={[{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### json
+
+*Exported Function* · [shared.ts:187–189](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L187-L189)
+
+Takes `value`; returns text.
+
+Returns ``${JSON.stringify(value, null, 2)}\n``.
+
+### toIdent
+
+*Exported Function* · [shared.ts:191–195](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L191-L195)
+
+Takes [`projectName`](/packages/studio/src/project#projectname) (text); returns text.
+
+Calls `projectName.replace(/[^a-zA-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").toLowerCase()`, then returns "app" when the cleaned is missing, otherwise returns `/^[a-z]/.test(cleaned) ? cleaned : `app_$\{cleaned\}\`\`.
+
+### toPascal
+
+*Exported Function* · [shared.ts:197–202](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L197-L202)
+
+Takes `name` (text); returns text.
+
+Filters `name.split(/[^a-zA-Z0-9]+/)` to items where the part is non-empty, returns "App" if the parts is empty, joins `parts.map((p) => p[0]!.toUpperCase() + p.slice(1))` with "", and returns `/^[A-Za-z]/.test(joined) ? joined : `App$\{joined\}\`\`.
+
+### COUNTER_SPEC_MD
+
+*Exported Function* · [shared.ts:204–241](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L204-L241)
+
+Returns `"# Counter\n\nA minimal verified counter machine.\n\n## Story: Count up\n\n> As a user, I want to increment a counter and reset it back to zero so I can track a total reliably.\n\…`.
+
+Sets the counter spec md (`COUNTER_SPEC_MD`) to whether \`\`# Counter A minimal verified counter machine. ## Story: Count up` exceeds `As a user, I wa…\`.
+
+### COUNTER_SPEC_INDEX_MD
+
+*Exported Function* · [shared.ts:243–248](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L243-L248)
+
+Returns \`"# Product\n\nWhat this product must do, area by area.\n\n- [Counter](./counter/)\n"\`.
+
+Sets the counter spec index md (`COUNTER_SPEC_INDEX_MD`) to \`\`# Product What this product must do, area by area. - [Counter](./counter/) \`\`.
+
+### DEFAULT_GITIGNORE
+
+*Exported Function* · [shared.ts:250–264](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L250-L264)
+
+Returns `"node_modules/\ndist/\ngen/\n.cache/\n.spec-cache/\n.studio/\n.lemmascript/\n_apalache-out/\ncoverage/\n**/__traces__/bombadil/\n.env\n.env.*\n!.env.example\n.DS_Store\n"`.
+
+Sets the default gitignore (`DEFAULT_GITIGNORE`) to \`\`node_modules/ dist/ gen/ .cache/ .spec-cache/ .studio/ .lemmascript/ _apalache-out…\`.
+
+### PYTHON_GITIGNORE
+
+*Exported Function* · [shared.ts:266–279](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L266-L279)
+
+Returns `".venv/\n__pycache__/\n*.pyc\n*.pyo\n*.egg-info/\n.pytest_cache/\n.ruff_cache/\n.mypy_cache/\n.ty_cache/\n.hypothesis/\n.coverage\n.coverage.*\nbuild/\n"`.
+
+Sets the python gitignore (`PYTHON_GITIGNORE`) to \`\`.venv/ __pycache__/ *.pyc *.pyo *.egg-info/ .pytest_cache/ .ruff_cache/ .mypy_cach…\`.
+
+### TS_ESLINT_CONFIG_JS
+
+*Exported Function* · [shared.ts:281–290](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L281-L290)
+
+Returns `"import js from \"@eslint/js\";\nimport tseslint from \"typescript-eslint\";\nimport { vibestackConfig } from \"vibestack/eslint\";\n\nexport default vibestackConfig({\n root: imp…`.
+
+Sets the ts eslint config js (`TS_ESLINT_CONFIG_JS`) to \`\`import js from "@eslint/js"; import tseslint from "typescript-eslint"; import \{ vi…\`.
+
+### buildBaseTsconfig
+
+*Exported Function* · [shared.ts:292–308](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L292-L308)
+
+Takes optional `options` (`{ readonly jsx?: boolean; readonly include?: readonly strin…`); returns text.
+
+Delegates to `json({ compilerOptions: { target: "es2023", module: "esnext", moduleResolution: "bundle…`.
+
+### BASE_TSCONFIG
+
+*Exported Function* · [shared.ts:310](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L310)
+
+Returns text.
+
+Calls `buildBaseTsconfig({ jsx: true })`.
+
+### baseCheckWorkflow
+
+*Exported Function* · [shared.ts:475–732](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L475-L732)
+
+Takes optional `optionsOrCommand` (text or [`CheckWorkflowOptions`](#checkworkflowoptions)); returns text.
+
+- Sets the options to whether `typeof optionsOrCommand` is `"string" ? { node: true, ignoreScripts: true, runComman…`.
+- Sets the CLI info to nothing (`undefined`) when `options.node`, otherwise `resolveCiVibestackSpec(options.vibestackVersion)`.
+- Sets the environment lines to an empty list.
+- When `options.rust`:
+  - Appends ' CARGO_INCREMENTAL: "0"' to the environment lines.
+  - Appends " CARGO_TERM_COLOR: always" to the environment lines.
+  - Appends " RUSTC_WRAPPER: sccache" to the environment lines.
+  - Appends ' CARGO_PROFILE_DEV_DEBUG: "0"' to the environment lines.
+- When `options.python`:
+  - Sets the pycache to ".spec-cache/pycache" when the options's python directory is ".", otherwise $\{\{ github.workspace \}\}/.spec….
+  - Appends `` PYTHONPYCACHEPREFIX: ${pycache}`` to the environment lines.
+- Sets the spec cache paths to `[ ...[".spec-cache", ...(options.extraSpecCachePaths ?? [])].flatMap((dir) => dir.e…`.
+- Sets the spec key patterns to an empty list.
+- If `options.node`, appends "pnpm-lock.yaml" to the spec key patterns.
+- If `options.rust`, appends "**/Cargo.lock" to the spec key patterns.
+- If `options.python`, appends "**/uv.lock" to the spec key patterns.
+- If `options.evm`, appends ``${options.evm.contractsDir}/foundry.toml`` to the spec key patterns.
+- If `options.solana`, appends the options's solana anchor toml to the spec key patterns.
+- Appends "vibestack.json" to the spec key patterns.
+- Sets the spec hash expr to ``\${{ hashFiles(${formatHashFiles(specKeyPatterns)}) }}``.
+- Sets the steps to `[ " - uses: actions/checkout@v7", ]`.
+- When `options.node`:
+  - Appends " - uses: pnpm/action-setup@v6" to the steps.
+- Otherwise:
+  - Sets `{ spec, cacheTag }` to the CLI info.
+  - Calls `/^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(cacheTag)`.
+  - Calls `createHash("sha256").update(spec).digest("hex").slice(0, 20)`.
+  - Appends `` - uses: actions/setup-node@v7 with: node-version: "26"`` to the steps.
+  - If `options.bombadil`, appends `...formatBrowserSetupSteps()` to the steps.
+- If `options.rust`, appends `...formatRustSetupSteps(options.rust)` to the steps.
+- When `options.python`:
+  - Appends \`\` - uses: astral-sh/setup-uv@v6 with: enable-cache: true ca…\` to the steps.
+- Otherwise:
+  - If `options.evm?.halmos`, appends `` - uses: astral-sh/setup-uv@v6 with: enable-cache: true`` to the steps.
+- When `options.evm`:
+  - Sets the foundry toml to ``${options.evm.contractsDir}/foundry.toml``.
+  - Appends \`\` - id: foundry-cache continue-on-error: true uses: actions…\` to the steps.
+- If `options.solana`, appends \`\` - uses: actions/cache@v6 continue-on-error: true with: pa…\` to the steps.
+- Sets the formal key to `options.node ? "vibestack-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(…`.
+- Appends \`\` - uses: actions/cache@v6 continue-on-error: true with: pa…\` to the steps.
+- When `options.node`:
+  - When `options.runCommand`:
+    - Appends `` - run: ${options.runCommand}`` to the steps.
+  - Otherwise:
+    - Sets the install cmd to "pnpm install --frozen-lockfile" when the options' ignore scripts is false, otherwise pnpm install ….
+    - Appends `` - run: ${installCmd} --prefer-offline`` to the steps.
+    - If `options.python`, appends `formatPythonSyncStep(options.python)` to the steps.
+    - Appends " - run: pnpm exec vibestack doctor --install" to the steps.
+- Otherwise:
+  - If `options.python`, appends `formatPythonSyncStep(options.python)` to the steps.
+  - Appends " - run: vibestack doctor --install" to the steps.
+- If the options' run command is missing, appends \`\` - run: $\{options.node ? "pnpm exec " : ""\}vibestack qa ru…\` to the steps.
+- If `options.rust`, appends \`\` - name: Prove the generated Rust model if: steps.rust-cac…\` to the steps.
+- Appends whether \`\` - if:` exceeds `- success() && steps.spec-cache.outputs.cache-prim…\` to the steps.
+- Sets the environment block to `` env:\n${envLines.join("\n")}\n`` when the environment lines is non-empty, otherwise "".
+- Returns \`\`name: check on: push: branches: [main] pull_request: concurrency: group: check-\$\{\{ gith…\`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising shared.ts" tests={[{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (6)]
+
+#### resolveCiVibestackSpec
+
+*Internal Helper* · [shared.ts:348–361](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L348-L361)
+
+Takes `version` (optional text); returns `{ readonly spec: string; readonly cacheTag: string; }`.
+
+- Sets the raw to version?.trim() ?? ".
+- Returns an object containing `spec` and `cacheTag` if the raw is empty or `/^(?:file|link|workspace):/i.test(raw)` or the raw starts with "." or the raw starts with "/".
+- When `/^https?:\/\//i.test(raw)`:
+  - Calls `/\/v(\d+[0-9A-Za-z._-]*)\//.exec(raw)`.
+  - Sets the cache tag to ``v${versionMatch[1]}`` when `versionMatch?.[1]`, otherwise "tarball".
+  - Returns `{ spec: raw, cacheTag }`.
+- Calls `vibestackPackageSpec(raw)`.
+- Sets the cache tag to raw.replace(/[^0-9A-Za-z._-]+/g, "-") || "latest.
+- Returns `spec` and `cacheTag`.
+
+#### formatIndentedPaths
+
+*Internal Helper* · [shared.ts:363–365](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L363-L365)
+
+Takes `paths` (list of text) and `indent` (text); returns text.
+
+Joins `paths.map((entry) => `$\{indent\}$\{entry\}`)` with "\n".
+
+#### formatHashFiles
+
+*Internal Helper* · [shared.ts:367–369](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L367-L369)
+
+Takes `patterns` (list of text); returns text.
+
+Joins `patterns.map((pattern) => `'$\{pattern\}'`)` with ", ".
+
+#### formatRustSetupSteps
+
+*Internal Helper* · [shared.ts:371–434](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L371-L434)
+
+Takes `rust` ([`RustWorkflowConfig`](#rustworkflowconfig)); returns list of text.
+
+Sets the cargo paths to `[ "~/.cargo/registry/index", "~/.cargo/registry/cache", "~/.cargo/git/db", ...rust.…`, then returns `[ ` - uses: dtolnay/rust-toolchain@stable with: components: clippy, rustfmt`, ` - uses: t…\`.
+
+#### formatPythonSyncStep
+
+*Internal Helper* · [shared.ts:436–450](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L436-L450)
+
+Takes `python` ([`PythonWorkflowConfig`](#pythonworkflowconfig)); returns text.
+
+Sets the lock path to "uv.lock" when its directory is ".", otherwise ``${python.dir}/uv.lock``, sets the bin to ``${python.dir}/.venv/bin``, sets the sync prefix to "uv sync" when its directory is ".", otherwise ``uv sync --directory ${python.dir}``, and returns \`\` - name: Sync Python dependencies run: | if [ -f $\{lockPath\} ]; then $\{syncPrefix\} --fro…\`.
+
+#### formatBrowserSetupSteps
+
+*Internal Helper* · [shared.ts:452–473](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/shared.ts#L452-L473)
+
+Returns list of text.
+
+Sets the version to "0.7.10", then returns `[ ` - uses: actions/cache@v6 continue-on-error: true with: path: | node_modules/@antithes…\`.
+
+:::

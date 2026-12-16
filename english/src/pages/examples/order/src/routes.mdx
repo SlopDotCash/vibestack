@@ -1,0 +1,64 @@
+---
+title: "routes.vibe"
+description: "Plain-English specification for examples/order/src/routes.vibe"
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# routes.vibe
+
+<ModuleBanner {...{"sourcePath":"examples/order/src/routes.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe","kind":"VibeLang","revision":"fb7c172b1c0c","exportedCount":3,"internalCount":1,"uiCount":0,"testCount":2,"usedBy":[]}} />
+
+## Data Shapes & Contracts
+
+### Typed Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`NoRoute`** | No route of the shop is posted to at this path. (payload `{ path: string }`) | [routes.vibe:26](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L26) |
+
+## Public API
+
+### routes
+
+*Exported Function* · [routes.vibe:15–23](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L15-L23)
+
+One route for each thing that can be done to an order, each sent as the spec says (spec/index.md, "Story: Reach the shop over HTTP").
+
+Returns list of any value.
+
+Sets the routes to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "Story: Change my mind"; …`.
+
+### posted
+
+*Effect Function* · [routes.vibe:29–35](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L29-L35)
+
+What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
+
+Takes `pathname` (text), `body`, and `by` (`Sender<Role>`); can fail with [`NoRoute`](#noroute).
+
+:::warning[Typed Failures]
+Can fail with [`NoRoute`](#noroute).
+:::
+
+- Walks through each item in `(yield* $each(routes))`:
+  - Calls `idOn(endpoint, pathname)`.
+  - If the ID is present, runs `answer(id, body, by)`.
+- Fails with [`NoRoute`](#noroute) (`{ path: pathname }`).
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising routes.vibe" tests={[{"kind":"it.effect","suite":null,"title":"an order is filled, paid in part, cancelled with a refund, reopened and paid off","file":"examples/order/test/app.test.vibe","line":19},{"kind":"it.effect","suite":null,"title":"an order is filled and submitted at the shopper's routes, and held at staff's alone","file":"examples/order/test/app.test.vibe","line":52}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (1)]
+
+#### send
+
+*Effect Function* · [routes.vibe:10–12](https://github.com/lalalune/vibestack/blob/main/examples/order/src/routes.vibe#L10-L12)
+
+Takes `id` (text), `event` (`E`), and `by` (`Sender<(typeof admits)[E["type"]][number]>`).
+
+Calls `OrderBook.send(id, event, by)` on the [`OrderBook`](/examples/order/src/app#orderbook) service.
+
+:::

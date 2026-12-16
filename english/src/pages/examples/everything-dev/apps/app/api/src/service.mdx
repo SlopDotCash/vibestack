@@ -1,0 +1,144 @@
+---
+title: "service.ts"
+description: "Plain-English specification for examples/everything-dev/apps/app/api/src/service.ts"
+---
+
+import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
+
+# service.ts
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/service.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts","kind":"TypeScript","revision":"9d51d3100de2","exportedCount":5,"internalCount":1,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["CounterRefusalError","StorageCorruptionError","createCounterService"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["createCounterService"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    makeSerializedMachineLayer["makeSerializedMachineLayer"]
+    StorageCorruptionError["StorageCorruptionError (error)"]
+    runOrThrow["runOrThrow"]
+    CounterRefusalError["CounterRefusalError"]
+    createCounterService["createCounterService"]
+    makeSerializedMachineLayer --> StorageCorruptionError
+    runOrThrow --> CounterRefusalError
+    createCounterService --> makeSerializedMachineLayer
+    createCounterService --> runOrThrow
+```
+
+## Data Shapes & Contracts
+
+### CounterRefusalError
+
+*Class* · [service.ts:23–31](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L23-L31)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **code** | "REJECTED", "NOT_AN_EVENT", or "PROCEDURE_MISMATCH" | required, read-only |
+
+### CounterServiceOptions
+
+*Data Shape* · [service.ts:33–37](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L33-L37)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **key** | text | optional, read-only |
+| **store** | [`PluginStateStore`](/examples/everything-dev/apps/app/api/src/storage#pluginstatestore) | required, read-only |
+| **webhook** | [`AuditWebhookConfig`](/examples/everything-dev/apps/app/api/src/audit.egress#auditwebhookconfig) | optional, read-only |
+
+### Typed Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`StorageCorruptionError`** | \{ readonly key: string; readonly cause: NotAState; \} | [service.ts:18–21](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L18-L21) |
+
+## Public API
+
+### makeSerializedMachineLayer
+
+*Effect Function* · [service.ts:39–60](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L39-L60)
+
+Takes `key` (text) and `store` ([`PluginStateStore`](/examples/everything-dev/apps/app/api/src/storage#pluginstatestore)); provides [`Machine`](/packages/vibestack/src/conform#machine); can fail with [`StorageCorruptionError`](#storagecorruptionerror).
+
+:::warning[Typed Failures]
+Can fail with [`StorageCorruptionError`](#storagecorruptionerror).
+:::
+
+```mermaid
+sequenceDiagram
+    participant makeSerializedMachineLayer as makeSerializedMachineLayer
+    participant Effect as Effect
+    participant Layer as Layer
+    makeSerializedMachineLayer->>Effect: gen
+    makeSerializedMachineLayer->>Layer: effect
+```
+
+::::steps
+
+#### Step 1
+
+Helper **`load()`** — Delegates to `Effect.gen(function* () { const raw = yield* store.readRaw(key); if (raw === undefined)…`.
+
+#### Step 2
+
+Helper **`keep(next)`** — Delegates to `store.writeRaw(key, JSON.stringify(next))`.
+
+#### Step 3
+
+Delegates to `Layer.effect(Machine, machineOver(load, keep))`.
+
+::::
+
+### createCounterService
+
+*Exported Function* · [service.ts:80–168](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L80-L168)
+
+Takes `options` ([`CounterServiceOptions`](#counterserviceoptions)); returns `{ name: string; contract: { readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }; openApiSchemas: any; layer: Layer.L…`.
+
+- Sets the key to options.key ?? "counter:default.
+- Calls `makeSerializedMachineLayer(key, options.store)`.
+- Helper **`run(effect)`:**
+  - Provides `layer` to:
+    - Reads `effect`.
+- Sets the handlers to `{ get: () => run( Effect.gen(function* () { const machine = yield* Machine; return …`.
+- Calls `implement(counterContract).$context<PluginAuthContext>()`.
+- Calls `os.router({ counter: { get: os.counter.get.handler(() => runOrThrow(handlers.get())), i…`.
+- Sets the rpc to an object containing `get` and `session`.
+- Returns an object containing `name`, `contract`, [`openApiSchemas`](/examples/everything-dev/apps/app/api/src/contract#openapischemas), and `handlers`.
+
+<TestSpecs compact title="Tests covering createCounterService" tests={[{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"runs increment, decrement, and admin reset end-to-end through oRPC and PGlite","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":46},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"enforces Better Auth RBAC and rejects anonymous increments, member resets, and negative decrements","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":63},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"propagates NotAState as StorageCorruptionError without wiping corrupted PGlite rows","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":150},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"delivers redacted audit webhooks to the loopback emulator using the secret token","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising service.ts" tests={[{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"runs increment, decrement, and admin reset end-to-end through oRPC and PGlite","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":46},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"enforces Better Auth RBAC and rejects anonymous increments, member resets, and negative decrements","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":63},{"kind":"it.live","suite":"everything.dev verified counter plugin","title":"keeps each counter control, its displayed result and the saved row aligned across accepted and refused changes","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":77},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"propagates NotAState as StorageCorruptionError without wiping corrupted PGlite rows","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":150},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"validates payloads with Standard Schema v1 and serves live RPC routes","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":173},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"delivers redacted audit webhooks to the loopback emulator using the secret token","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (1)]
+
+#### runOrThrow
+
+*Internal Helper* · [service.ts:62–78](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/service.ts#L62-L78)
+
+Takes `effect` (`Effect.Effect<A, E>`); asynchronously returns `A`.
+
+```mermaid
+sequenceDiagram
+    participant runOrThrow as runOrThrow
+    participant Effect as Effect
+    participant Cause as Cause
+    runOrThrow->>Effect: runPromiseExit
+    runOrThrow->>Cause: squash
+    Note right of runOrThrow: Fail(CounterRefusalError)
+    Note right of runOrThrow: Fail(CounterRefusalError)
+    Note right of runOrThrow: Fail(failure)
+    Note right of runOrThrow: Fail(Error)
+```
+
+- Awaits `Effect.runPromiseExit(effect)`.
+- Returns the exit's value if the exit is a success.
+- Calls `Cause.squash(exit.cause)`.
+- When the failure is an object and the failure is set and `"_tag" in failure`:
+  - Throws [`CounterRefusalError`](#counterrefusalerror) if the failure is `Rejected`.
+  - Throws [`CounterRefusalError`](#counterrefusalerror) if the failure is `NotAnEvent`.
+- Throws `failure` if `failure instanceof Error`.
+- Throws an error ("Unexpected counter machine failure.").
+
+:::

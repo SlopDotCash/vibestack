@@ -1,0 +1,74 @@
+---
+title: "user.schema.ts"
+description: "Plain-English specification for packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts"
+---
+
+import { ModuleBanner } from '../../../../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../../../../components/reverse/TestSpecs'
+
+# user.schema.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts","kind":"TypeScript","revision":"21abf6453a30","exportedCount":8,"internalCount":0,"uiCount":0,"testCount":19,"usedBy":[{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Shape"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Shape"]},{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Refused"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Refused"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["Shape"]}]}} />
+
+## Data Shapes & Contracts
+
+### Tree
+
+*Data Shape* · [user.schema.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L14)
+
+A recursive schema.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **label** | text | required, read-only |
+| **children** | list of `Tree` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Shape`** | schema | A tagged union. (`Schema.Union([ Schema.TaggedStruct("Circle", { radius: Schema.Finite }), Schema.TaggedStruct("Square", { side: Schema.F…`) | [user.schema.ts:8–11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L8-L11) |
+| **`Tree`** | schema | `Schema.Struct({ label: Schema.String, children: Schema.Array(Schema.suspend(() => Tree)) })` | [user.schema.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L15) |
+| **`User`** | schema | A schema whose encoding differs from its type. (`Schema.Struct({ id: UserId, age: Schema.FiniteFromString, shape: Shape })`) | [user.schema.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L18) |
+
+## Public API
+
+### UserId
+
+*Exported Function* · [user.schema.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L5)
+
+A branded value.
+
+Returns `Schema.brand<Schema.Int, "UserId">`.
+
+Runs `Schema.Int.check(Schema.isGreaterThan(0))` through `Schema.brand("UserId")`.
+
+### Opaque
+
+*Exported Function* · [user.schema.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L21)
+
+No value can be generated for a declaration that says nothing of its values: reported, never tested.
+
+Returns `Schema.declare<WeakKey, WeakKey>`.
+
+Calls `Schema.declare((u): u is WeakKey => typeof u === "object" && u !== null)`.
+
+### Refused
+
+*Exported Function* · [user.schema.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L23)
+
+Returns `Schema.Int`.
+
+Calls `Schema.Int.check(Schema.makeFilter(() => false))`.
+
+### limit
+
+*Exported Function* · [user.schema.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/user.schema.ts#L25)
+
+Returns `3`.
+
+Sets the limit to 3.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising user.schema.ts" tests={[{"kind":"it","suite":"Effect drivers","title":"an Effect driver builds its layer again on every reset and releases the last","file":"packages/vibestack/src/testing/test/testing.test.ts","line":23},{"kind":"it","suite":"model-based testing","title":"plans shortest, transition-covering, and simple paths with bounded abstraction and prefix deduplication","file":"packages/vibestack/src/testing/test/testing.test.ts","line":65},{"kind":"it","suite":"model-based testing","title":"handles emitting oracles, verifies state at every step, reports path on failure, and always tears down","file":"packages/vibestack/src/testing/test/testing.test.ts","line":86},{"kind":"it","suite":"model-based testing","title":"preserves a payload field named `by` when the oracle has no parseSender","file":"packages/vibestack/src/testing/test/testing.test.ts","line":162},{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194},{"kind":"it.effect","suite":"properties","title":"${name} is falsified by what breaks it","file":"packages/vibestack/src/testing/test/testing.test.ts","line":204},{"kind":"it.effect","suite":"properties","title":"a property uses its fixed profile unless the property declares its own samples","file":"packages/vibestack/src/testing/test/testing.test.ts","line":208},{"kind":"it.effect","suite":"properties","title":"a falsified property names the seed, the shrunk counterexample and the rerun command","file":"packages/vibestack/src/testing/test/testing.test.ts","line":223},{"kind":"it","suite":"properties","title":"are the same bytes on every run, follow their sources, and pass for a package that keeps its contracts","file":"packages/vibestack/src/testing/test/testing.test.ts","line":252},{"kind":"it","suite":"properties","title":"runs the fixed normal and nightly sample counts despite obsolete environment overrides","file":"packages/vibestack/src/testing/test/testing.test.ts","line":378},{"kind":"it.effect","suite":"properties","title":"uses the selected profile","file":"packages/vibestack/src/testing/test/testing.test.ts","line":387},{"kind":"it","suite":"properties","title":"fail the package's run before any test when a module gets none, and say why","file":"packages/vibestack/src/testing/test/testing.test.ts","line":400},{"kind":"it","suite":"properties","title":"fail with the seed and the shrunk counterexample","file":"packages/vibestack/src/testing/test/testing.test.ts","line":411},{"kind":"it","suite":"properties","title":"loads a workspace dependency's built JavaScript as Node does, unless it reaches a workspace package's source, which stays one instance","file":"packages/vibestack/src/testing/test/testing.test.ts","line":426},{"kind":"it","suite":"properties","title":"built","file":"packages/vibestack/src/testing/test/testing.test.ts","line":444},{"kind":"it","suite":"properties","title":"does not record a passing receipt for positional file filters or unmatched filters","file":"packages/vibestack/src/testing/test/testing.test.ts","line":451},{"kind":"it","suite":"properties","title":"does not certify a smaller suite selected by a Vitest config or test directory override","file":"packages/vibestack/src/testing/test/testing.test.ts","line":479},{"kind":"it","suite":"properties","title":"handles shorthand adapter Schemas, reloads changed transitive ESM imports, and rejects empty exports in built()","file":"packages/vibestack/src/testing/test/testing.test.ts","line":507},{"kind":"it","suite":"properties","title":"handles `import { from }`, unclosed parens in JSX, and stdout/stderr separation in testing/check","file":"packages/vibestack/src/testing/test/testing.test.ts","line":557}]} repoUrl={"https://github.com/lalalune/vibestack"} />

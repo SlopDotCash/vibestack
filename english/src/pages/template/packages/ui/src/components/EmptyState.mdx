@@ -1,0 +1,33 @@
+---
+title: "EmptyState.tsx"
+description: "Plain-English specification for template/packages/ui/src/components/EmptyState.tsx"
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# EmptyState.tsx
+
+<ModuleBanner {...{"sourcePath":"template/packages/ui/src/components/EmptyState.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/EmptyState.tsx","kind":"React UI","revision":"4e25d02bfff2","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["EmptyState"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["EmptyState"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["EmptyState"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["EmptyState"]},{"relFile":"template/packages/ui/src/components/EmptyState.meta.tsx","route":"/template/packages/ui/src/components/EmptyState.meta","symbols":["EmptyState","EmptyStateProps"]}]}} />
+
+## UI Components
+
+### EmptyState
+
+*UI Component* · [EmptyState.tsx:14–22](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/EmptyState.tsx#L14-L22)
+
+Stands where a list or view has nothing to show yet.
+
+<ComponentPreview spec={{"name":"EmptyState","props":[{"name":"title","type":"unknown","optional":false,"humanType":"any value"},{"name":"icon","type":"unknown","optional":false,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"children","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"text","tag":"p"}}} />
+
+Takes `title`, `icon`, `className`, `children`, and `props`.
+
+Renders a layout, with conditional content.
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`EmptyStateProps`** | type | `Omit<ComponentProps<"div">, "title"> & { /** What is missing, in a few words. */ title: string; /** A picture of what is missing; decorative, so hidden from as…` | [EmptyState.tsx:4–11](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/EmptyState.tsx#L4-L11) |

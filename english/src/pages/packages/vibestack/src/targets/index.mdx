@@ -1,0 +1,314 @@
+---
+title: "index.ts"
+description: "Plain-English specification for packages/vibestack/src/targets/index.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# index.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/index.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts","kind":"TypeScript","revision":"f2e0d720d2bf","exportedCount":14,"internalCount":2,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["getTarget","loadTarget"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["TARGET_LABELS","ensureTargetsLoaded","getTarget","loadTarget"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["loadTarget"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["loadTarget"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    isBuiltinTargetLang["isBuiltinTargetLang"]
+    TARGET_LOADERS["TARGET_LOADERS"]
+    requireTarget["requireTarget"]
+    loadTarget["loadTarget"]
+    allTargets["allTargets"]
+    listTargets["listTargets"]
+    isBuiltinTargetLang --> TARGET_LOADERS
+    requireTarget --> loadTarget
+    loadTarget --> TARGET_LOADERS
+    allTargets --> listTargets
+```
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`BuiltinTargetLang`** | type | `(typeof REGISTERED_TARGET_LANGS)[number]` | [index.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L18) |
+
+## Public API
+
+### REGISTERED_TARGET_LANGS
+
+*Exported Function* · [index.ts:7–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L7-L16)
+
+Returns `["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin"]`.
+
+Sets the registered target langs (`REGISTERED_TARGET_LANGS`) to `[ "vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", ]`.
+
+<TestSpecs compact title="Tests covering REGISTERED_TARGET_LANGS" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### TARGET_LABELS
+
+*Configuration Table* · [index.ts:20–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L20-L29)
+
+| Key | Value |
+| :--- | :--- |
+| `vibelang` | "VibeLang" |
+| `ts` | "TypeScript" |
+| `rust` | "Rust" |
+| `python` | "Python" |
+| `solidity` | "Solidity (Foundry)" |
+| `solana` | "Solana (Anchor / Codama)" |
+| `swift` | "Swift" |
+| `kotlin` | "Kotlin" |
+
+### hasTarget
+
+*Exported Function* · [index.ts:61–63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L61-L63)
+
+Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns yes/no flag.
+
+Returns whether the registry already contains the ID or the ID is a builtin target language.
+
+### registerTarget
+
+*Exported Function* · [index.ts:65–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L65-L67)
+
+Takes `backend` ([`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend)).
+
+Saves its ID in the registry.
+
+<TestSpecs compact title="Tests covering registerTarget" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### unregisterTarget
+
+*Exported Function* · [index.ts:69–71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L69-L71)
+
+Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)).
+
+Removes the ID from the registry.
+
+### getTarget
+
+*Exported Function* · [index.ts:73–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L73-L75)
+
+Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns optional [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
+
+Looks up the ID in the registry.
+
+<TestSpecs compact title="Tests covering getTarget" tests={[{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses check --only, filters stages/owners without mutating spec/lock.json, and threads frozen into backends","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":922},{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### requireTarget
+
+*Exported Function* · [index.ts:77–84](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L77-L84)
+
+Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
+
+Looks up the ID in the registry, returns the found if the found exists, throws an error if the ID is a builtin target language, and throws an error (`unsupported Vibestack target language "${id}"`).
+
+<TestSpecs compact title="Tests covering requireTarget" tests={[{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### loadTarget
+
+*Exported Function* · [index.ts:86–103](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L86-L103)
+
+Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); asynchronously returns optional [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
+
+```mermaid
+flowchart TD
+    s1(["loadTarget"])
+    s2["registry.get(id)"]
+    s1 --> s2
+    s3{"the cached exists?"}
+    s2 --> s3
+    s4["Return cached"]
+    s3 -- "Yes" --> s4
+    s5{"the ID is not a builtin target language?"}
+    s3 --> s5
+    s6["Return undefined"]
+    s5 -- "Yes" --> s6
+    s7["pendingLoads.get(id)"]
+    s5 --> s7
+    s8{"the inflight is missing?"}
+    s7 --> s8
+    s9["inflight = TARGET_LOADERS[id]() .then((back…"]
+    s8 -- "Yes" --> s9
+    s10(["Return inflight"])
+    s8 --> s10
+```
+
+::::steps
+
+#### Step 1
+
+Looks up the ID in the registry.
+
+#### Check condition
+
+Returns the cached if the cached exists.
+
+#### Check condition
+
+Returns nothing (`undefined`) if the ID is not a builtin target language.
+
+#### Step 4
+
+Looks up the ID in the pending loads.
+
+#### Check condition
+
+When the inflight is missing:
+  - Updates the inflight to `TARGET_LOADERS[id]() .then((backend) => { if (!registry.has…`.
+  - Saves the ID in the pending loads.
+
+#### Return result
+
+Returns the inflight.
+
+::::
+
+<TestSpecs compact title="Tests covering loadTarget" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### ensureTargetsLoaded
+
+*Exported Function* · [index.ts:105–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L105-L112)
+
+Takes `langs` (`Iterable<TargetLang>`).
+
+```mermaid
+flowchart TD
+    s1(["ensureTargetsLoaded"])
+    s2["Set needed"]
+    s1 --> s2
+    s3["For each lang in langs"]
+    s2 --> s3
+    s4{"the needed's size is missing?"}
+    s3 --> s4
+    s5["Return void"]
+    s4 -- "Yes" --> s5
+    s6["concurrent"]
+    s4 --> s6
+```
+
+::::steps
+
+#### Step 1
+
+Sets the needed to `new Set<TargetLang>()`.
+
+#### Process each item
+
+Walks through each language in the langs:
+  - If the registry does not contain the language and the language is a builtin target language, adds the language to the needed.
+
+#### Check condition
+
+Returns if the needed's size is missing.
+
+#### Run concurrently
+
+Runs `[...needed].map((lang) => loadTarget(lang))` concurrently.
+
+::::
+
+<TestSpecs compact title="Tests covering ensureTargetsLoaded" tests={[{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### listTargets
+
+*Exported Function* · [index.ts:114–116](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L114-L116)
+
+Returns list of [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
+
+Returns `[...registry.values()]`.
+
+### allTargets
+
+*Exported Function* · [index.ts:118–120](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L118-L120)
+
+Returns list of [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
+
+Delegates to `listTargets()`.
+
+<TestSpecs compact title="Tests covering allTargets" tests={[{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### allCodeExtensions
+
+*Exported Function* · [index.ts:122–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L122-L128)
+
+Returns set of text.
+
+::::steps
+
+#### Step 1
+
+Sets the exts to `new Set<string>(BASE_CODE_EXTENSIONS)`.
+
+#### Process each item
+
+Walks through each backend in `registry.values()`:
+  - Walks through each ext in its extensions:
+    - Adds the ext to the exts.
+
+#### Return result
+
+Returns the exts.
+
+::::
+
+<TestSpecs compact title="Tests covering allCodeExtensions" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### allIgnoreDirs
+
+*Exported Function* · [index.ts:130–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L130-L136)
+
+Returns set of text.
+
+::::steps
+
+#### Step 1
+
+Sets the dirs to `new Set<string>(BASE_IGNORE_DIRS)`.
+
+#### Process each item
+
+Walks through each backend in `registry.values()`:
+  - Walks through each directory in its ignore dirs:
+    - Adds the directory to the dirs.
+
+#### Return result
+
+Returns the dirs.
+
+::::
+
+<TestSpecs compact title="Tests covering allIgnoreDirs" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising index.ts" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":401},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"replays original Quint observations for stateless imports in a Python owner on a cold and cached check","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":309},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (2)]
+
+#### TARGET_LOADERS
+
+*Configuration Table* · [index.ts:31–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L31-L40)
+
+| Key | Value |
+| :--- | :--- |
+| `vibelang` | async () =&gt; (await import("./ts.ts")).vibelangTarget |
+| `ts` | async () =&gt; (await import("./ts.ts")).tsTarget |
+| `rust` | async () =&gt; (await import("./rust.ts")).rustTarget |
+| `python` | async () =&gt; (await import("./python.ts")).pythonTarget |
+| `solidity` | async () =&gt; (await import("./solidity.ts")).solidityTarget |
+| `solana` | async () =&gt; (await import("./solana.ts")).solanaTarget |
+| `swift` | async () =&gt; (await import("./swift.ts")).swiftTarget |
+| `kotlin` | async () =&gt; (await import("./kotlin.ts")).kotlinTarget |
+
+#### isBuiltinTargetLang
+
+*Internal Helper* · [index.ts:57–59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/index.ts#L57-L59)
+
+Takes `id` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns yes/no flag.
+
+Delegates to `Object.hasOwn(TARGET_LOADERS, id)`.
+
+:::

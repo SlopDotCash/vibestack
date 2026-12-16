@@ -1,0 +1,1924 @@
+---
+title: "studio.ts"
+description: "Plain-English specification for packages/studio/src/page/studio.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# studio.ts
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/studio.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts","kind":"TypeScript","revision":"25afcacb5b06","exportedCount":105,"internalCount":20,"uiCount":0,"testCount":14,"usedBy":[{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["specDir","storyChanged"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["specDir"]},{"relFile":"packages/studio/src/markdown.ts","route":"/packages/studio/src/markdown","symbols":["specDir"]},{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["dirtySpecs","doneEditing","focusRow","graphOf","setCmdOpen"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["StageState","dirtySpecs","graphOf","pipelineSteps","publishedText"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["graphOf","isDarkTheme","openComponent","useStudioSelector"]},{"relFile":"packages/studio/src/page/componentsModel.ts","route":"/packages/studio/src/page/componentsModel","symbols":["PreviewHostInfo","cachedPreview","fetchPreview","postSim"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["ProtoPickDraft","clearProtoPick","mutatePrototypeNote","prototypeUrl","useStudio"]},{"relFile":"packages/studio/src/page/Rail.tsx","route":"/packages/studio/src/page/Rail","symbols":["Working","cssEscape","graphOf","newSpec"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Working","editRule","graphOf","makeEditableItem","peekComponent"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["Working","graphOf"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["Working","addRuleFromGraph"]}]}} />
+
+## Data Shapes & Contracts
+
+### Working
+
+*Data Shape* · [studio.ts:28](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L28)
+
+One spec as this page holds it: the outline being edited, and what it was when loaded (`base` is its hash on disk).
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **file** | text | required |
+| **base** | text or none | required |
+| **orig** | text or none | required |
+| **was** | `Outline` | required |
+| **outline** | `Outline` | required |
+| **deleted** | yes/no flag | required |
+
+### ProtoPickDraft
+
+*Data Shape* · [studio.ts:34–41](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L34-L41)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **file** | text | required, read-only |
+| **xy** | [`PctPoint`](/packages/studio/src/prototype-types#pctpoint) | required, read-only |
+| **sel** | text | optional, read-only |
+| **txt** | text | optional, read-only |
+| **at** | [`PctPoint`](/packages/studio/src/prototype-types#pctpoint) | optional, read-only |
+| **vp** | [`PrototypeViewport`](/packages/studio/src/prototype-types#prototypeviewport) | optional, read-only |
+
+### EditableItem
+
+*Data Shape* · [studio.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L51)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **key** | number | required |
+
+### DragItem
+
+*Data Shape* · [studio.ts:119](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L119)
+
+What is being dragged, for drop targets across Spec and Rail.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **uid** | text | required |
+| **kind** | "story" or "rule" | required |
+
+### PreviewHostInfo
+
+*Data Shape* · [studio.ts:699](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L699)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **url** | text or none | required |
+| **mode** | "embedded", "storybook", or "none" | required |
+| **error** | text | optional |
+
+### PipelineStep
+
+*Data Shape* · [studio.ts:1138](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1138)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required |
+| **state** | [`StageState`](#stagestate) | required |
+| **count** | number | required |
+| **label** | text | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`StudioView`** | type | `(typeof STUDIO_VIEWS)[number]` | [studio.ts:32](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L32) |
+| **`StageMark`** | type | `"passed" \| "failed" \| "skipped" \| "running" \| ""` | [studio.ts:853](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L853) |
+| **`StageState`** | type | `"idle" \| "todo" \| "active" \| "running" \| "ok" \| "bad"` | [studio.ts:1137](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1137) |
+
+## Public API
+
+### ui
+
+*Exported Function* · [studio.ts:30](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L30)
+
+A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title.
+
+Takes `file` (text) and `id` (number or `"head"`); returns text.
+
+Returns ``${file}#${id}``.
+
+### STUDIO_VIEWS
+
+*Exported Function* · [studio.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L31)
+
+Returns `["specs", "states", "components", "split", "prototypes"]`.
+
+Sets the studio views (`STUDIO_VIEWS`) to `["specs", "states", "components", "split", "prototypes"]`.
+
+### makeEditableItem
+
+*Exported Function* · [studio.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L53)
+
+Takes `quint` (yes/no flag) and `text` (text); returns [`EditableItem`](#editableitem).
+
+Returns `{ quint, text, key: ++nextItemKey }`.
+
+### cssEscape
+
+*Exported Function* · [studio.ts:55–59](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L55-L59)
+
+Takes `value` (text); returns text.
+
+Returns whether the css (`CSS`) is not a undefined and `typeof CSS.escape` is `"function" ? CSS.escape(value) : valu…`.
+
+### S
+
+*Exported Function* · [studio.ts:61–107](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L61-L107)
+
+Returns `{ projects: { id: string; name: string; }[]; project: string; snap: Snapshot | undefined; offline: boolean; specs: Working[]; sel: string; open: Set<string>; collapsedRules: Set<s…`.
+
+Sets `S` to an object containing `projects`, `id`, and `project`.
+
+### studioVersion
+
+*Exported Function* · [studio.ts:115](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L115)
+
+Current render revision of the studio store, incremented on each `redraw()`.
+
+Returns number.
+
+Returns the version.
+
+### structureVersion
+
+*Exported Function* · [studio.ts:117](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L117)
+
+Structural revision of specs & stories (add/remove/move/retitle/merge/undo), excluding rule-body typing and job ticks.
+
+Returns number.
+
+Returns the structure ver.
+
+### dragging
+
+*Exported Function* · [studio.ts:120](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L120)
+
+Returns [`DragItem`](#dragitem) or none.
+
+Sets the dragging to nothing (`null`).
+
+### setDragging
+
+*Exported Function* · [studio.ts:121](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L121)
+
+Takes `next` ([`DragItem`](#dragitem) or none).
+
+Updates the dragging to the next.
+
+### redraw
+
+*Exported Function* · [studio.ts:136](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L136)
+
+Redraw every component that reads the page's state.
+
+Increments the version, calls `syncDirtyState()`, calls `syncProtoBridge()`, and calls `listeners.forEach((l) => l())`.
+
+### useStudio
+
+*Exported Function* · [studio.ts:139–142](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L139-L142)
+
+The page's state, redrawn whenever it changes.
+
+Returns `{ projects: { id: string; name: string; }[]; project: string; snap: Snapshot | undefined; offline: boolean; specs: Working[]; sel: string; open: Set<string>; collapsedRules: Set<s…`.
+
+Calls `useSyncExternalStore(subscribe, () => version)`, then returns `S`.
+
+### useStudioSelector
+
+*Exported Function* · [studio.ts:144–152](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L144-L152)
+
+Subscribe to a derived slice of `S`, re-rendering only when `equals(prev, next)` is false.
+
+Takes `selector` (function returning `T`) and optional `equals` (function returning yes/no flag); returns `T`.
+
+Keeps a mutable reference `ref` across renders (starting at `{ has: false, value: undefined as T }`), then delegates to `useSyncExternalStore(subscribe, () => { const next = selector(); if (ref.current.has &&…`.
+
+### toast
+
+*Exported Function* · [studio.ts:155–160](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L155-L160)
+
+Takes `text` (text) and optional `action` (`{ label: string; run: () => void }`).
+
+Updates `S.toast = { text, action }`, calls `clearTimeout(toastTimer)`, updates the toast timer to `setTimeout(() => { S.toast = undefined; redraw(); }, action…`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setView
+
+*Exported Function* · [studio.ts:164–170](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L164-L170)
+
+--- view, theme and navigation helpers ------------------------------------------------------------------------
+
+Takes `v` ([`StudioView`](#studioview)).
+
+```mermaid
+flowchart TD
+    s1(["setView"])
+    s2{"v is components or v is split and the s' co…?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["S.view = v"]
+    s2 --> s4
+    s5{"v is prototypes and S.selectedProto?"}
+    s4 --> s5
+    s6["S.protoFrameFile = S.selectedProto"]
+    s5 -- "Yes" --> s6
+    s7{"v is not specs?"}
+    s5 --> s7
+    s8["S.peekComponent = undefined"]
+    s7 -- "Yes" --> s8
+    s9["redraw()"]
+    s7 --> s9
+```
+
+- Returns if `v` is "components" or `v` is "split" and the s' components is missing.
+- Updates `S.view = v`.
+- If `v` is "prototypes" and `S.selectedProto`, updates `S.protoFrameFile = S.selectedProto`.
+- If `v` is not "specs", updates `S.peekComponent = undefined`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setDensity
+
+*Exported Function* · [studio.ts:172–176](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L172-L176)
+
+Takes `density` ("prose" or "quint").
+
+Updates `S.density = density`, calls `S.collapsedRules.clear()`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### toggleRail
+
+*Exported Function* · [studio.ts:178–181](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L178-L181)
+
+Updates `S.railCollapsed = !S.railCollapsed`, then calls `redraw()` (Redraw every component that reads the page's state.).
+
+### ruleBodyVisible
+
+*Exported Function* · [studio.ts:183–185](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L183-L185)
+
+Takes `id` (text); returns yes/no flag.
+
+Returns whether `S.density === "quint" ? !S.collapsedRules.has(id) : S.open.has(id)`.
+
+### toggleRuleBody
+
+*Exported Function* · [studio.ts:187–194](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L187-L194)
+
+Takes `id` (text).
+
+```mermaid
+flowchart TD
+    s1(["toggleRuleBody"])
+    s2{"the s' density is quint?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4["redraw()"]
+    s2 --> s4
+```
+
+- When the s' density is "quint":
+  - If `!S.collapsedRules.delete(id)`, calls `S.collapsedRules.add(id)`.
+- Otherwise:
+  - If `!S.open.delete(id)`, calls `S.open.add(id)`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setAllStoriesOpen
+
+*Exported Function* · [studio.ts:196–203](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L196-L203)
+
+Takes `spec` ([`Working`](#working)) and `open` (yes/no flag).
+
+- Walks through each story in the spec's outline stories:
+  - Calls `ui(spec.file, story.id)` (A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title.).
+  - When the open exists:
+    - Calls `S.open.add(id)`.
+  - Otherwise:
+    - Removes the ID from the s' open.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setDrawer
+
+*Exported Function* · [studio.ts:205–210](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L205-L210)
+
+Takes `open` (yes/no flag).
+
+::::steps
+
+#### Step 1
+
+Updates `S.drawer = open`.
+
+#### Check condition
+
+When the open exists:
+  - Calls `findDevice()` (Ask the server where a device opens the app now, showing nothing of an earlier answer and keeping only the latest one.).
+  - Returns.
+
+#### Step 3
+
+Updates `S.device = undefined`.
+
+#### Step 4
+
+Calls `redraw()` (Redraw every component that reads the page's state.).
+
+::::
+
+### findDevice
+
+*Exported Function* · [studio.ts:215–227](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L215-L227)
+
+Ask the server where a device opens the app now, showing nothing of an earlier answer and keeping only the latest one.
+
+Sets the asked to `++deviceAsked`, updates `S.device = undefined`, calls `redraw()` (Redraw every component that reads the page's state.), and calls `(api("device") as Promise<DeviceView>).then((device) => { if (asked !== deviceAsked) re…`.
+
+### setCmdOpen
+
+*Exported Function* · [studio.ts:229–232](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L229-L232)
+
+Takes `open` (yes/no flag).
+
+Updates `S.cmdOpen = open`, then calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setReviewOpen
+
+*Exported Function* · [studio.ts:234–237](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L234-L237)
+
+Takes `open` (yes/no flag).
+
+Updates `S.reviewOpen = open`, then calls `redraw()` (Redraw every component that reads the page's state.).
+
+### openStateFocus
+
+*Exported Function* · [studio.ts:239–246](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L239-L246)
+
+Takes `file` (text) and optional `opts` (`{ node?: string; edge?: string }`).
+
+- Updates `S.sel = file`.
+- Updates `S.view = "states"`.
+- Updates `S.focusNode = opts?.node`.
+- Updates `S.focusEdge = opts?.edge`.
+- Updates `S.peekComponent = undefined`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### openComponent
+
+*Exported Function* · [studio.ts:248–257](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L248-L257)
+
+Takes optional `idOrName` (text).
+
+::::steps
+
+#### Check condition
+
+Returns if the s' components is missing.
+
+#### Check condition
+
+When the ID or name exists:
+  - Finds the entry in the s's components components whose ID matches `idOrName || c.name === idOrName`.
+  - Updates `S.selectedComponentId = match?.id ?? idOrName`.
+
+#### Step 3
+
+Updates `S.view = "components"`.
+
+#### Step 4
+
+Updates `S.peekComponent = undefined`.
+
+#### Step 5
+
+Calls `redraw()` (Redraw every component that reads the page's state.).
+
+::::
+
+### prototypeUrl
+
+*Exported Function* · [studio.ts:259–262](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L259-L262)
+
+Takes `slot` (number), `token` (text), `file` (text), and `filesStamp` (text); returns text.
+
+Joins `file.split("/").map(encodeURIComponent)` with "/", then returns \`\`/prototypes/$\{encodeURIComponent(token)\}/$\{slot\}/$\{encoded\}?h=$\{encodeURIComponent(files…\`.
+
+### attachProtoFrame
+
+*Exported Function* · [studio.ts:354–415](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L354-L415)
+
+Takes `el` (`HTMLIFrameElement` or none); returns optional function returning `void)`.
+
+```mermaid
+flowchart TD
+    s1(["attachProtoFrame"])
+    s2{"the element is missing?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["protoFrame = el"]
+    s2 --> s4
+    s5["protoReady = false"]
+    s4 --> s5
+    s6["protoToken = undefined"]
+    s5 --> s6
+    s7["lastProtoSyncKey ="]
+    s6 --> s7
+    s8["Set onMessage(ev)"]
+    s7 --> s8
+    s9["window.addEventListener(message, onMessage)"]
+    s8 --> s9
+    s10["window.removeEventListener(message, onMessage)"]
+    s9 --> s10
+    s11{"the prototype frame is the element?"}
+    s10 --> s11
+    s12["protoFrame = null"]
+    s11 -- "Yes" --> s12
+```
+
+- Returns if the element is missing.
+- Updates the prototype frame to the element.
+- Updates the prototype ready to false.
+- Updates the prototype token to nothing (`undefined`).
+- Updates the last prototype sync key to "".
+- Helper **`onMessage(ev)`:**
+  - Sets the win to `protoFrame?.contentWindow`.
+  - Returns if the win is missing or the ev's source is not the win or the ev's origin is not "null".
+  - Calls `parseProtoMessage(ev.data)`.
+  - Returns if the message is missing.
+  - When the message's type is "vs-proto:ready":
+    - Updates the prototype token to `crypto.randomUUID()`.
+    - Updates the prototype ready to true.
+    - Updates the last prototype sync key to "".
+    - When `S.prototypes?.files.some((f) => f.file === msg.file)` and the s' selected prototype is not the message's file:
+      - Updates `S.selectedProto = msg.file`.
+      - If `S.protoPick` and the s's prototype pick file is not the message's file, updates `S.protoPick = undefined`.
+    - Calls `redraw()` (Redraw every component that reads the page's state.).
+    - Sets the active file to the s' selected prototype (falling back to the message's file).
+    - When the pending prototype focus exists and the pending prototype focus' file is the active file:
+      - Sets the note to the pending prototype focus.
+      - Updates the pending prototype focus to nothing (`undefined`).
+      - Calls `sendProtoFocus(note)`.
+    - Returns.
+  - Returns if the prototype token is missing or the message's token is not the prototype token.
+  - When the message's type is "vs-proto:pick":
+    - Sets the target file to the message's file when `S.prototypes?.files.some((f) => f.file === msg.file)`, otherwise the s' selected prototype.
+    - Returns if the target file is missing.
+    - Updates `S.protoPick = { file: targetFile, xy: msg.xy, ...(msg.sel ? { sel: msg.se…`.
+    - Updates `S.protoNotesOpen = true`.
+    - Calls `redraw()` (Redraw every component that reads the page's state.).
+    - Returns.
+  - When the message's type is "vs-proto:selectPin":
+    - Updates `S.activeProtoNoteId = msg.id`.
+    - Updates `S.protoNotesOpen = true`.
+    - Calls `redraw()` (Redraw every component that reads the page's state.).
+- Calls `window.addEventListener("message", onMessage)`.
+- Calls `window.removeEventListener("message", onMessage)`.
+- When the prototype frame is the element:
+  - Clears the prototype frame.
+  - Updates the prototype ready to false.
+  - Updates the prototype token to nothing (`undefined`).
+  - Updates the last prototype sync key to "".
+  - If `S.selectedProto`, updates `S.protoFrameFile = S.selectedProto`.
+
+### openPrototype
+
+*Exported Function* · [studio.ts:417–446](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L417-L446)
+
+Takes optional `file` (text) and optional `noteId` (text).
+
+```mermaid
+flowchart TD
+    s1(["openPrototype"])
+    s2["Set was prototypes"]
+    s1 --> s2
+    s3["Set target"]
+    s2 --> s3
+    s4["Boolean(target && target !== S.selectedProto)"]
+    s3 --> s4
+    s5{"the target exists?"}
+    s4 --> s5
+    s6["S.selectedProto = target"]
+    s5 -- "Yes" --> s6
+    s7["Set note"]
+    s5 --> s7
+    s8{"the note ID is present?"}
+    s7 --> s8
+    s9["S.activeProtoNoteId = noteId"]
+    s8 -- "Yes" --> s9
+    s10["S.view = prototypes"]
+    s8 --> s10
+    s11["S.peekComponent = undefined"]
+    s10 --> s11
+    s12{"the note exists?"}
+    s11 --> s12
+    s13["Handle branch"]
+    s12 -- "Yes" --> s13
+    s14["redraw()"]
+    s12 --> s14
+```
+
+- Sets the was prototypes to S.view === "prototypes.
+- Sets the target to `file ?? S.selectedProto ?? S.prototypes?.files[0]?.file`.
+- Calls `Boolean(target && target !== S.selectedProto)`.
+- When the target exists:
+  - Updates `S.selectedProto = target`.
+  - When the was prototypes is missing or the switching exists or the s' prototype frame file is missing:
+    - Updates `S.protoFrameFile = target`.
+    - If the switching exists, increments the s' prototype reload nonce.
+  - If `S.protoPick` and the s's prototype pick file is not the target, updates `S.protoPick = undefined`.
+- Sets the note to `S.prototypes?.notes.find((n) => n.id === noteId)` when the note ID exists, otherwise nothing (`undefined`).
+- When the note ID is present:
+  - Updates `S.activeProtoNoteId = noteId`.
+  - Updates `S.protoNotesOpen = true`.
+- Updates `S.view = "prototypes"`.
+- Updates `S.peekComponent = undefined`.
+- When the note exists:
+  - When the was prototypes exists and the switching is missing and the prototype ready exists:
+    - Updates the pending prototype focus to nothing (`undefined`).
+    - Calls `redraw()` (Redraw every component that reads the page's state.).
+    - Calls `sendProtoFocus(note)`.
+    - Returns.
+  - Updates the pending prototype focus to the note.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### focusProtoNote
+
+*Exported Function* · [studio.ts:448–450](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L448-L450)
+
+Takes `note` ([`PrototypeNote`](/packages/studio/src/prototype-types#prototypenote)).
+
+Calls `openPrototype(note.file, note.id)`.
+
+### setProtoMode
+
+*Exported Function* · [studio.ts:452–456](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L452-L456)
+
+Takes `mode` ([`ProtoMode`](/packages/studio/src/prototype-types#protomode)).
+
+Returns if the s' prototype mode is the mode, updates `S.protoMode = mode`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### toggleProtoMode
+
+*Exported Function* · [studio.ts:458–461](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L458-L461)
+
+Updates `S.protoMode = S.protoMode === "comment" ? "interact" : "comment"`, then calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setProtoViewport
+
+*Exported Function* · [studio.ts:463–467](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L463-L467)
+
+Takes `viewport` ("desktop" or "mobile").
+
+Returns if the s' prototype viewport is the viewport, updates `S.protoViewport = viewport`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### setProtoNotesOpen
+
+*Exported Function* · [studio.ts:469–473](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L469-L473)
+
+Takes `open` (yes/no flag).
+
+Returns if the s' prototype notes open is the open, updates `S.protoNotesOpen = open`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### startProtoPageNote
+
+*Exported Function* · [studio.ts:475–483](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L475-L483)
+
+Takes `file` (text).
+
+Updates `S.protoPick = { file, xy: [50, 8], ...(S.protoViewport === "mobile" ? { v…`, updates `S.protoNotesOpen = true`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### clearProtoPick
+
+*Exported Function* · [studio.ts:485–489](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L485-L489)
+
+Returns if the s' prototype pick is missing, updates `S.protoPick = undefined`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### reloadPrototype
+
+*Exported Function* · [studio.ts:491–497](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L491-L497)
+
+- Sets the active to the s' selected prototype (falling back to `S.prototypes?.files[0]?.file`).
+- Returns if the active is missing.
+- Updates `S.protoFrameFile = active`.
+- Increments the s' prototype reload nonce.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### refreshPrototypes
+
+*Exported Function* · [studio.ts:516–522](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L516-L522)
+
+Asynchronously returns optional [`PrototypesSnapshot`](/packages/studio/src/prototype-types#prototypessnapshot).
+
+- Sets the seq to `++protoReqSeq`.
+- Awaits `api("prototypes")`.
+- Returns nothing (`undefined`) if the seq is not the prototype request seq.
+- Calls `applyPrototypesSnapshot(snap)`.
+- Returns the snap.
+
+### mutatePrototypeNote
+
+*Exported Function* · [studio.ts:524–562](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L524-L562)
+
+Takes `op` ([`ProtoNoteOp`](/packages/studio/src/prototype-types#protonoteop)); asynchronously returns optional [`ProtoNoteMutationResult`](/packages/studio/src/prototype-types#protonotemutationresult).
+
+- Sets the deleted note to `S.prototypes?.notes.find((n) => n.id === op.id)` when its op is "delete", otherwise nothing (`undefined`).
+- Tries the following:
+  - Awaits `api("prototypes/notes", op)`.
+  - Increments the prototype request seq.
+  - When its op is "add" and `res.id`:
+    - Updates `S.activeProtoNoteId = res.id`.
+    - Updates `S.protoNotesOpen = true`.
+  - Calls `applyPrototypesSnapshot(res.snapshot)`.
+  - When its op is "delete" and the deleted note exists:
+    - Sets the undone to false.
+    - Calls `toast("Note resolved", { label: "Undo", run: () => { if (undone) return; undone = true;…`.
+  - Returns the response.
+  If `error (e)` occurs:
+    - Calls `toast(e instanceof Error ? e.message : String(e))`.
+    - Returns nothing (`undefined`).
+
+### peekComponent
+
+*Exported Function* · [studio.ts:564–567](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L564-L567)
+
+Takes optional `name` (text).
+
+Updates `S.peekComponent = !name || S.peekComponent === name ? undefined : name`, then calls `redraw()` (Redraw every component that reads the page's state.).
+
+### isDarkTheme
+
+*Exported Function* · [studio.ts:569–571](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L569-L571)
+
+Returns yes/no flag.
+
+Returns whether the s' theme is "dark" or `(S.theme === "system" && typeof window !== "undefined" && window.ma…`.
+
+### toggleTheme
+
+*Exported Function* · [studio.ts:573–578](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L573-L578)
+
+Updates `S.theme = isDarkTheme() ? "light" : "dark"`, calls `document.documentElement.classList.remove("light", "dark")`, calls `document.documentElement.classList.add(S.theme)`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### stripQuote
+
+*Exported Function* · [studio.ts:581–589](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L581-L589)
+
+Strip leading Markdown blockquote `> ` markers from a story narrative for clean inline editing.
+
+Takes `body` (text); returns text.
+
+- Trims whitespace from `body`.
+- Returns "" if the trimmed is missing.
+- Splits `trimmed` on "\n".
+- If `lines.every((l) => !l.trim() || /^\s*>/.test(l))`, trims whitespace from `lines.map((l) => l.replace(/^\s*>\s?/, "")).join("\n")`.
+- Returns the trimmed.
+
+### quoteBody
+
+*Exported Function* · [studio.ts:592–597](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L592-L597)
+
+Format a story narrative as a Markdown blockquote; empty text becomes a blank line.
+
+Takes `text` (text); returns text.
+
+Trims whitespace from `text`, returns "\n" if the trimmed is missing, joins `trimmed.split("\n").map((l) => (l.trim() ? (l.trimStart().startsWith(">") ? l.trimStart() : `&gt; $\{l\}`) : ">"))` with "\n", and returns ``\n${quoted}\n\n``.
+
+### publishedText
+
+*Exported Function* · [studio.ts:610–615](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L610-L615)
+
+The text a spec would be published as: as it was if nothing changed, tidied if something did.
+
+Takes `spec` ([`Working`](#working)); returns text or none.
+
+Returns nothing (`null`) if `spec.deleted`, sets the text to `written.get(spec.outline)` (falling back to `{ raw: textOf(spec.outline) }`), saves its outline in the written, and returns whether `text.raw === spec.orig ? text.raw : (text.tidy ??= textOf(spec.outline, true))`.
+
+### isDirty
+
+*Exported Function* · [studio.ts:616](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L616)
+
+Takes `spec` ([`Working`](#working)); returns yes/no flag.
+
+Returns whether `spec.deleted` or its orig is not set or `publishedText(spec)` is not its orig.
+
+### dirtySpecs
+
+*Exported Function* · [studio.ts:617](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L617)
+
+Returns list of [`Working`](#working).
+
+Filters the s' specs to items [`isDirty`](#isdirty).
+
+### can
+
+*Exported Function* · [studio.ts:620](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L620)
+
+Takes `event` (`SessionEvent`).
+
+Returns whether `!!S.snap` and `allowed(session(), event)`.
+
+### current
+
+*Exported Function* · [studio.ts:621](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L621)
+
+Returns optional [`Working`](#working).
+
+Finds the entry in the s' specs whose file matches the s' sel.
+
+### specDir
+
+*Exported Function* · [studio.ts:622](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L622)
+
+Returns text.
+
+Returns S.snap?.specDir ?? "spec.
+
+### specLabel
+
+*Exported Function* · [studio.ts:624–628](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L624-L628)
+
+A spec's name in the rail: its path below specDir/, and its directory for an index.
+
+Takes `file` (text); returns text.
+
+Sets the prefix to ``${specDir()}/``, sets the direction to `file.slice(prefix.length)` when the file starts with prefix, otherwise the file, and returns rel.replace(/\.md$/, "").replace(/(^|\/)index$/, "") || "index.
+
+### clip
+
+*Exported Function* · [studio.ts:630–633](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L630-L633)
+
+`text` cut to at most `max` characters, the last an ellipsis, and never between the halves of a surrogate pair.
+
+Takes `text` (text) and `max` (number); returns text.
+
+Calls `Array.from(text)`, then returns whether the chars' length exceeds `max ? `$\{chars.slice(0, max - 1).join("")\}…` : text`.
+
+### graphOf
+
+*Exported Function* · [studio.ts:636–639](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L636-L639)
+
+The state-machine and story-link graph of one spec, preferring a live draft graph for dirty specs.
+
+Takes `file` (text); returns optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph).
+
+Finds the entry in the s' specs whose file matches the file, then returns whether the spec exists and `isDirty(spec) ? S.draftGraphs.get(file) : undefined` (falling back to `S.snap?.graphs?.[file]`).
+
+### storyChanged
+
+*Exported Function* · [studio.ts:642–645](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L642-L645)
+
+Whether a story or rule differs from what was loaded: new, edited, or somewhere else.
+
+Takes `spec` ([`Working`](#working)), `s` ([`Story`](/packages/vibestack/src/parse#story)), and `i` (number); returns yes/no flag.
+
+Finds the position in the spec's was stories whose ID matches the s' ID, then returns whether the was is below 0 or the was is not `i` or `spec.was.stories[was].title` is not the s' title or `spec.was.stories[was].…`.
+
+### ruleChanged
+
+*Exported Function* · [studio.ts:646–650](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L646-L650)
+
+Takes `spec` ([`Working`](#working)), `s` ([`Story`](/packages/vibestack/src/parse#story)), `r` ([`Rule`](/packages/vibestack/src/parse#rule)), and `j` (number); returns yes/no flag.
+
+Finds the entry in the spec's was stories where `x.rules.some((y) => y.id === r.id)`, sets the was to `home?.rules.findIndex((y) => y.id === r.id)` (falling back to -1), and returns whether the home is missing or the home's ID is not the s' ID or the was is not `j` or `home.rules[was].title` is not the r's title or `home.rules…`.
+
+### soleHeading
+
+*Exported Function* · [studio.ts:652](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L652)
+
+Whether `title` is non-empty and appears once among `titles` (spec/outline.md, "Every story and rule needs a heading, unique where it is").
+
+Takes `titles` (list of text) and `title` (text); returns yes/no flag.
+
+Returns `!!title && titles.filter((t) => t === title).length === 1`.
+
+### postSim
+
+*Exported Function* · [studio.ts:695–697](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L695-L697)
+
+Takes `body` (`{ module: string; state?: unknown; event?: unknown; by?: un…`); asynchronously returns [`SimResult`](/packages/studio/src/graph#simresult).
+
+Delegates to `api("sim", body)`.
+
+### clearPreviewCache
+
+*Exported Function* · [studio.ts:702–704](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L702-L704)
+
+Updates the preview cache to nothing (`undefined`).
+
+### cachedPreview
+
+*Exported Function* · [studio.ts:706–708](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L706-L708)
+
+Returns optional [`PreviewHostInfo`](#previewhostinfo).
+
+Returns whether the preview cache exists and the preview cache's project is `S.project ? previewCache.value : undefined`.
+
+### fetchPreview
+
+*Exported Function* · [studio.ts:710–729](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L710-L729)
+
+Asynchronously returns [`PreviewHostInfo`](#previewhostinfo).
+
+- Sets the project to the s' project.
+- Returns the preview cache's promise if the preview cache exists and the preview cache's project is the project.
+- Sets the entry to `{ project, promise: (api("preview") as Promise<PreviewHostInfo>).then( (res) => { i…`.
+- Updates the preview cache to the entry.
+- Returns the entry's promise.
+
+### postGraph
+
+*Exported Function* · [studio.ts:731–733](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L731-L733)
+
+Takes `file` (text) and `text` (text); asynchronously returns [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph).
+
+Delegates to `api("graph", { file, text })`.
+
+### refresh
+
+*Exported Function* · [studio.ts:735–768](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L735-L768)
+
+Takes optional `published` (`{ specs: Map<string, { text: string | null; outline: Outlin…`).
+
+```mermaid
+flowchart TD
+    s1(["refresh"])
+    s2{"S.publishing and the published is missing?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["api(project)"]
+    s2 --> s4
+    s5["Set components"]
+    s4 --> s5
+    s6{"S.publishing and the published is missing?"}
+    s5 --> s6
+    s7["Return void"]
+    s6 -- "Yes" --> s7
+    s8["Set acknowledge(specs)"]
+    s6 --> s8
+    s9{"the published exists?"}
+    s8 --> s9
+    s10["S.specs = acknowledge(S.specs)"]
+    s9 -- "Yes" --> s10
+    s11["Boolean(S.components?.components.length)"]
+    s9 --> s11
+    s12["S.snap = snap"]
+    s11 --> s12
+    s13["lastReportedDirty = snap.session.unpublished"]
+    s12 --> s13
+    s14["S.components = components"]
+    s13 --> s14
+    s15{"the had components is missing and Boolean(c…?"}
+    s14 --> s15
+    s16["clearPreviewCache()"]
+    s15 -- "Yes" --> s16
+    s17{"the components is missing and the s' view i…?"}
+    s15 --> s17
+    s18["S.view = specs"]
+    s17 -- "Yes" --> s18
+    s19["S.specs = merge(snap, S.specs)"]
+    s17 --> s19
+    s20{"!S.specs.some((s) = s.file === S.sel)?"}
+    s19 --> s20
+    s21["S.sel = S.specs[0]?.file ??"]
+    s20 -- "Yes" --> s21
+    s22["redraw()"]
+    s20 --> s22
+```
+
+- Returns if `S.publishing` and the published is missing.
+- Awaits `api("project")`.
+- Sets the components to `shouldFetchComponents(snap) ? await api("components").catch((err: { status?: number…`.
+- Returns if `S.publishing` and the published is missing.
+- Helper **`acknowledge(specs)`** — Filters the specs to items where `{ const sent = published?.specs.get(spec.file); i…`.
+- When the published exists:
+  - Updates `S.specs = acknowledge(S.specs)`.
+  - Updates `S.history = S.history.slice(published.history).map(acknowledge)`.
+- Calls `Boolean(S.components?.components.length)`.
+- Updates `S.snap = snap`.
+- Updates the last reported dirty to the snap's session unpublished.
+- Updates `S.components = components`.
+- If the had components is missing and `Boolean(components?.components.length)`, calls `clearPreviewCache()`.
+- If the components is missing and the s' view is "components" or the s' view is "split", updates `S.view = "specs"`.
+- Updates `S.specs = merge(snap, S.specs)`.
+- If `!S.specs.some((s) => s.file === S.sel)`, updates `S.sel = S.specs[0]?.file ?? ""`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### start
+
+*Exported Function* · [studio.ts:771–773](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L771-L773)
+
+Ask the server to act; what it refuses, the page says.
+
+Takes `route` (text) and optional `body`.
+
+Calls `api(route, body).catch((e: Error) => toast(e.message))`.
+
+### connect
+
+*Exported Function* · [studio.ts:776–799](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L776-L799)
+
+Follow what the server says of the project, loading it all again whenever the connection opens.
+
+Returns function returning nothing.
+
+```mermaid
+flowchart TD
+    s1(["connect"])
+    s2["Set events"]
+    s1 --> s2
+    s3["Set load()"]
+    s2 --> s3
+    s4["events.onopen = () = { S.offline = false; cle…"]
+    s3 --> s4
+    s5["events.onerror = () = { S.offline = true; red…"]
+    s4 --> s5
+    s6["Set events.addEventListener(files)"]
+    s5 --> s6
+    s7["Set events.addEventListener(prototypes)"]
+    s6 --> s7
+    s8["Set events.addEventListener(job)"]
+    s7 --> s8
+    s9(["Return () = events.close()"])
+    s8 --> s9
+```
+
+- Sets the events to `new EventSource(`/api/events$\{query()\}`)`.
+- Helper **`load()`:**
+  - Awaits `api("projects")`.
+  - Updates `S.projects = projects`.
+  - Updates `S.project ||= open`.
+  - Runs `refresh()` and `refreshPrototypes().catch((e: Error) => toast(e.message))` concurrently.
+- Updates `events.onopen = () => { S.offline = false; clearPreviewCache(); load().catc…`.
+- Updates `events.onerror = () => { S.offline = true; redraw(); }`.
+- Helper **`events.addEventListener("files")`** — Calls `refresh().catch((e: Error) => toast(e.message))`.
+- Helper **`events.addEventListener("prototypes")`** — Calls `refreshPrototypes().catch((e: Error) => toast(e.message))`.
+- Helper **`events.addEventListener("job")`:**
+  - Returns if the s' snap is missing.
+  - Parses `(e as MessageEvent).data` as JSON.
+  - Sets the ended to S.snap.session.job !== "Idle" && session.job === "Idle.
+  - Sets the moved to whether the s's snap session previewing is not the session's previewing or the s's snap app URL is not the app's URL.
+  - Calls `Object.assign(S.snap, { session, jobs, check, app })`.
+  - If the moved exists and `S.drawer`, calls `findDevice()` (Ask the server where a device opens the app now, showing nothing of an earlier answer and keeping only the latest one.).
+  - When the ended exists:
+    - Calls `refresh().catch((error: Error) => toast(error.message))`.
+  - Otherwise:
+    - Calls `redraw()` (Redraw every component that reads the page's state.).
+- Returns `() => events.close()`.
+
+### locate
+
+*Exported Function* · [studio.ts:806–809](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L806-L809)
+
+Where on the page a result belongs: the rules it concerns, or else its spec.
+
+Takes `r` ([`Result`](/packages/vibestack/src/gen-fast#result)); returns optional `{ file: string; key?: string; }`.
+
+Calls `specOf(r)` (The spec a result is about, if it is about one.), then returns `r.rules?.[0]` (falling back to `(file ? { file } : undefined)`).
+
+### failing
+
+*Exported Function* · [studio.ts:814–817](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L814-L817)
+
+A check's failing results that stop the work: all but review's, which wait on them or on a sign-off. Where the project needs no sign-off, review's are what stop it once nothing else fails.
+
+Takes optional `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)); returns list of [`Result`](/packages/vibestack/src/gen-fast#result).
+
+Filters the results to items where its ok is missing and its stage is not "review" and its stage is not `"skippe…`, then returns `stopped.length || S.snap?.signOff !== false ? stopped : results.filter((r) => !r.ok && r.…`.
+
+### failures
+
+*Exported Function* · [studio.ts:820–829](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L820-L829)
+
+Failing check results by the rules they concern ([`nodeId`](/packages/studio/src/markdown#nodeid)), and by the specs they concern.
+
+Returns function returning `{ byKey: Map<string, Result[]>; bySpec: Map<string, Result[]>; }`.
+
+Calls `once(() => S.snap?.check, () => { const byKey = new Map<string, Result[]>(); const bySp…` (`work()`, done again only when `key()` is another value.).
+
+### reveal
+
+*Exported Function* · [studio.ts:834–849](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L834-L849)
+
+Show the spec a result is about and open the rule it names.
+
+Takes `file` (text) and optional `key` (text).
+
+- Calls `select(file)`.
+- Finds the entry in the s' specs whose file matches the file.
+- Sets the node to `nodesOfOutline(file, spec.outline).find((n) => n.key === key)` when the spec exists and the key exists, otherwise `undef…`.
+- Returns if the node is missing.
+- Calls `ui(file, (node.rule ?? node.story).id)` (A story or rule on the page: `<file>#<number>`, or `<file>#head` for the title.).
+- Calls `S.open.add(ui(file, node.story.id))`.
+- Calls `S.open.add(id)`.
+- Removes the ID from the s' collapsed rules.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+- If the pending reveal raf exists, calls `cancelAnimationFrame(pendingRevealRaf)`.
+- Updates the pending reveal raf to `requestAnimationFrame(() => { pendingRevealRaf = 0; documen…`.
+
+### stagesOf
+
+*Exported Function* · [studio.ts:859–870](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L859-L870)
+
+Where each stage stands in a check, running or done: failed, passed, skipped (a skipped result names its stages before its reason), or, while it runs, the first stage that has not reported yet. `simulated` counts the proof obligations accepted as simulated only.
+
+Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)) and `running` (yes/no flag); returns `{ stage: "always" | "sometimes" | "review" | "model" | "replay" | "types" | "proof" | "tests" | "traces" | "verify" | "explore" | "prototype"; mark: StageMark; simulated: number; …`.
+
+::::steps
+
+#### Step 1
+
+Helper **`skipped(r)`** — Returns whether the r's stage is `"skipped" ? r.summary.split(/ of |: /)[0].split(/, | and /) : []`.
+
+#### Step 2
+
+Sets the waiting to the running.
+
+#### Step 3
+
+Transforms each item of the stages (`STAGES`).
+
+::::
+
+### reviewOf
+
+*Exported Function* · [studio.ts:872](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L872)
+
+What review asks of a story or rule, if anything.
+
+Takes `spec` ([`Working`](#working)) and `key` (text); returns optional text.
+
+Returns `S.snap?.review.find((r) => r.file === spec.file && r.key === key)?.status`.
+
+### reviewCount
+
+*Exported Function* · [studio.ts:874](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L874)
+
+How much waits for sign-off in one spec.
+
+Takes `file` (text); returns number.
+
+Returns `S.snap?.review.filter((r) => r.file === file).length` (falling back to 0).
+
+### find
+
+*Exported Function* · [studio.ts:879–885](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L879-L885)
+
+Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").
+
+Takes `id` (text); returns `{ spec: Working; s: any; story: any; r?: undefined; rule?: undefined; } | { spec: Working; s: any; story: any; r: any; rule: any; } | undefined`.
+
+- Walks through each spec in the s' specs:
+  - Walks through each entry (`s` and `story`) in `spec.outline.stories.entries()`:
+    - Returns `spec`, `s`, and `story` if `ui(spec.file, story.id)` is the ID.
+    - Finds the position in the story's rules where `ui(spec.file, x.id)` is the ID.
+    - Returns `{ spec, s, story, r, rule: story.rules[r] }` if `r` is at least 0.
+
+### apply
+
+*Exported Function* · [studio.ts:887–897](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L887-L897)
+
+Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.
+
+Takes `spec` ([`Working`](#working)) and `events` (list of `Edit`); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["apply"])
+    s2["Set o"]
+    s1 --> s2
+    s3["For each e in events"]
+    s2 --> s3
+    s4["spec.outline = o"]
+    s3 --> s4
+    s5{"events.some((e) = e.type !== editRule)?"}
+    s4 --> s5
+    s6["Increments structureVer"]
+    s5 -- "Yes" --> s6
+    s7["redraw()"]
+    s5 --> s7
+    s8(["Return true"])
+    s7 --> s8
+```
+
+::::steps
+
+#### Step 1
+
+Sets `o` to the spec's outline.
+
+#### Process each item
+
+Walks through each `e` in the events:
+  - Returns false if `!enabled(o, e)`.
+  - Updates `o` to `step(o, e)`.
+
+#### Step 3
+
+Updates `spec.outline = o`.
+
+#### Check condition
+
+If `events.some((e) => e.type !== "editRule")`, increments the structure ver.
+
+#### Step 5
+
+Calls `redraw()` (Redraw every component that reads the page's state.).
+
+#### Return result
+
+Returns true.
+
+::::
+
+### change
+
+*Exported Function* · [studio.ts:903–909](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L903-L909)
+
+Takes `fn` (function returning yes/no flag or nothing) and optional `message` (text).
+
+::::steps
+
+#### Step 1
+
+Calls `remember()` (Every change but typing is undoable; typing is undone a whole edit at a time. A copy shares its outlines and texts, which no edit changes.).
+
+#### Check condition
+
+When `fn()` is false:
+  - Updates `S.specs = S.history.pop()!`.
+  - Delegates to `toast("The outline does not allow that")`.
+
+#### Step 3
+
+Increments the structure ver.
+
+#### Step 4
+
+Calls `redraw()` (Redraw every component that reads the page's state.).
+
+#### Check condition
+
+If the message exists, calls `toast(message, { label: "Undo", run: undo })`.
+
+::::
+
+### undo
+
+*Exported Function* · [studio.ts:910–919](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L910-L919)
+
+- Calls `S.history.pop()`.
+- Returns if the was is missing.
+- Updates `S.specs = was`.
+- Calls `S.editing.clear()`.
+- Calls `S.items.clear()`.
+- Calls `S.draftGraphs.clear()`.
+- Increments the structure ver.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### focusLater
+
+*Exported Function* · [studio.ts:923–932](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L923-L932)
+
+Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed").
+
+Takes `selector` (text).
+
+If the pending focus raf exists, calls `cancelAnimationFrame(pendingFocusRaf)`, then updates the pending focus raf to `requestAnimationFrame(() => { pendingFocusRaf = 0; const el…`.
+
+### focusRow
+
+*Exported Function* · [studio.ts:934](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L934)
+
+Focus the line of a story or rule (./Spec.tsx, [`Row`](/packages/vibestack/src/stories/test/fixtures/src/Table#row)).
+
+Takes `id` (text).
+
+Delegates to `focusLater(`[data-uid="$\{cssEscape(id)\}"] [data-row]`)` (Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed").).
+
+### editNode
+
+*Exported Function* · [studio.ts:937–948](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L937-L948)
+
+Open a story or rule for editing, as one undoable change.
+
+Takes `id` (text) and optional `undoable` (yes/no flag).
+
+::::steps
+
+#### Check condition
+
+If the undoable exists and the s' editing does not contain the ID, calls `remember()` (Every change but typing is undoable; typing is undone a whole edit at a time. A copy shares its outlines and texts, which no edit changes.).
+
+#### Step 2
+
+Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").).
+
+#### Check condition
+
+When `found?.rule` and the s' items does not contain the ID:
+  - Calls `itemsOf(found.rule.body)`.
+  - Saves the ID in the s' items.
+
+#### Step 4
+
+Calls `S.editing.add(id)`.
+
+#### Step 5
+
+Calls `S.open.add(id)`.
+
+#### Step 6
+
+Calls `redraw()` (Redraw every component that reads the page's state.).
+
+#### Step 7
+
+Calls `focusLater(`[data-uid="$\{cssEscape(id)\}"] input[data-heading]`)` (Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed").).
+
+::::
+
+### doneEditing
+
+*Exported Function* · [studio.ts:950–954](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L950-L954)
+
+Stop editing a story or rule; its edits stay in the working copy.
+
+Takes `id` (text).
+
+Removes the ID from the s' editing, removes the ID from the s' items, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### toggle
+
+*Exported Function* · [studio.ts:955–958](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L955-L958)
+
+Takes `id` (text).
+
+If `!S.open.delete(id)`, calls `S.open.add(id)`, then calls `redraw()` (Redraw every component that reads the page's state.).
+
+### select
+
+*Exported Function* · [studio.ts:959–964](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L959-L964)
+
+Takes `file` (text) and optional `keepView` (yes/no flag).
+
+Updates `S.sel = file`, if the keep view is missing or the s' view is "components" or the s' view is "prototypes", updates `S.view = "specs"`, updates `S.peekComponent = undefined`, and calls `redraw()` (Redraw every component that reads the page's state.).
+
+### addStory
+
+*Exported Function* · [studio.ts:967–970](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L967-L970)
+
+spec/outline.md, "Story: Shape the outline"
+
+Takes `spec` ([`Working`](#working)).
+
+Sets the ID to its outline counter, then calls `change(() => apply(spec, { type: "addStory", at: spec.outline.stories.length, title: "S…`.
+
+### addRule
+
+*Exported Function* · [studio.ts:971–975](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L971-L975)
+
+Takes `spec` ([`Working`](#working)) and `s` (number).
+
+Sets the ID to the spec's outline counter, calls `S.open.add(ui(spec.file, spec.outline.stories[s].id))`, and calls `change(() => apply(spec, { type: "addRule", s, at: spec.outline.stories[s].rules.length…`.
+
+### addRuleFromGraph
+
+*Exported Function* · [studio.ts:977–1006](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L977-L1006)
+
+Add a rule (and its story if missing) from the visual StateGraph editor, as real outline events.
+
+Takes `spec` ([`Working`](#working)), `storyTitle` (text), `heading` (text), `quint` (text), and optional `prose` (text); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["addRuleFromGraph"])
+    s2["Set title"]
+    s1 --> s2
+    s3["Trims whitespace from heading"]
+    s2 --> s3
+    s4{"the rule title is missing?"}
+    s3 --> s4
+    s5["Return false"]
+    s4 -- "Yes" --> s5
+    s6["Set items"]
+    s4 --> s6
+    s7["Set body"]
+    s6 --> s7
+    s8["Set ok"]
+    s7 --> s8
+    s9["change(() = { const existing = spec.outline.s…"]
+    s8 --> s9
+    s10{"the ok exists?"}
+    s9 --> s10
+    s11["publishedText(spec)"]
+    s10 -- "Yes" --> s11
+    s12(["Return ok"])
+    s10 --> s12
+```
+
+- Sets the title to storyTitle.trim() || "Story: Transitions.
+- Trims whitespace from `heading`.
+- Returns false if the rule title is missing.
+- Sets the items to `[ ...(prose.trim() ? [{ quint: false, text: prose.trim() }] : []), ...(quint.trim()…`.
+- Sets the body to `bodyOf(items)` when `items.length`, otherwise "\n".
+- Sets the ok to false.
+- Calls `change(() => { const existing = spec.outline.stories.findIndex((s) => s.title.trim() ==…`.
+- When the ok exists:
+  - Calls `publishedText(spec)` (The text a spec would be published as: as it was if nothing changed, tidied if something did.).
+  - If the text is set, reads `void postGraph(spec.file, text).then((g) => { S.draftGraphs.set(spec.file, g); redr…`.
+- Returns the ok.
+
+### removeNode
+
+*Exported Function* · [studio.ts:1007–1011](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1007-L1011)
+
+Takes `id` (text).
+
+Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), returns if `f` is missing, and calls `change(() => apply(f.spec, f.rule ? { type: "removeRule", s: f.s, r: f.r! } : { type: "…`.
+
+### editStory
+
+*Exported Function* · [studio.ts:1013–1016](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1013-L1016)
+
+A story's heading and text, or a rule's heading and blocks, as one outline event (spec/outline.md).
+
+Takes `id` (text), `title` (text), and `body` (text).
+
+Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), then if `f` exists, calls `apply(f.spec, { type: "editStory", s: f.s, title, body })` (Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.).
+
+### editRule
+
+*Exported Function* · [studio.ts:1017–1020](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1017-L1020)
+
+Takes `id` (text), `title` (text), and optional `items` (list of [`EditableItem`](#editableitem)).
+
+Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), then if `f?.rule`, calls `apply(f.spec, { type: "editRule", s: f.s, r: f.r!, title, body: bodyOf(items) })` (Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.).
+
+### retitle
+
+*Exported Function* · [studio.ts:1021–1023](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1021-L1023)
+
+Takes `spec` ([`Working`](#working)), `title` (text), and `body` (text).
+
+Calls `apply(spec, { type: "retitle", title, body: textBody(body) })` (Apply events to a spec's outline, all or none: false, and nothing changed, if the outline refuses one.).
+
+### move
+
+*Exported Function* · [studio.ts:1053–1082](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1053-L1082)
+
+Move a story or rule before or after another, into a story, or to the end of another spec: one outline event for a move within a spec, and a removal and additions, keeping each one's key, for a move between specs.
+
+Takes `dragged` (text) and `target` (`{ uid?: string; where?: "before" | "after"; spec?: string }`).
+
+Calls `find(dragged)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), returns if the from is missing or the dragged is the target's uid, and calls `change(() => { if (target.spec) { const into = S.specs.find((s) => s.file === target.sp…`.
+
+### nudge
+
+*Exported Function* · [studio.ts:1083–1088](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1083-L1088)
+
+Takes `id` (text) and `by` (number).
+
+Calls `find(id)` (Where a story or rule is now: its spec, and its position (spec/outline.md, "Positions").), returns if `f` is missing, calls `change(() => apply(f.spec, f.rule ? { type: "moveRule", s: f.s, r: f.r!, dest: f.s, at:…`, and calls `focusRow(id)` (Focus the line of a story or rule (./Spec.tsx, [`Row`](/packages/vibestack/src/stories/test/fixtures/src/Table#row)).).
+
+### newSpec
+
+*Exported Function* · [studio.ts:1094–1112](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1094-L1112)
+
+A new spec at `spec/<path>/index.md`, empty and unpublished, linked from the nearest spec above it, so publishing hands both to the agent (spec/index.md, "Story: Edit, then publish").
+
+Takes `path` (text).
+
+- Calls `specDir()`.
+- Sets the file to ``${dir}/${path}/index.md``.
+- If `!/^([a-z][A-Za-z0-9]*\/)*[a-z][A-Za-z0-9]*$/.test(path)`, delegates to `toast("A spec's path is names like billing or billing/payments")`.
+- If `S.specs.some((s) => s.file === file || s.file === `$\{dir\}/$\{path\}.md`)`, delegates to `toast(`$\{file\} already exists`)`.
+- Calls `path.split("/").pop()`.
+- Sets the empty to an object containing `title`, `body`, `stories`, and `counter`.
+- Calls `change(() => { S.specs.push({ file, base: null, orig: null, was: empty, outline: empty,…`.
+
+### deleteSpec
+
+*Exported Function* · [studio.ts:1113](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1113)
+
+Takes `spec` ([`Working`](#working)) and `deleted` (yes/no flag).
+
+Delegates to `change(() => { spec.deleted = deleted; }, deleted ? `$\{spec.file\} will be deleted on pu…\`.
+
+### keepMine
+
+*Exported Function* · [studio.ts:1116–1123](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1116-L1123)
+
+A spec changed on disk while this page edits it: keep these edits over it, or take what is on disk.
+
+Takes `file` (text).
+
+- Finds the entry in `S.snap!.specs` whose file matches the file.
+- Finds the entry in the s' specs whose file matches the file.
+- Updates `mine.base = fresh?.hash ?? null`.
+- Updates `mine.orig = fresh?.text ?? null`.
+- Updates `S.conflicts = S.conflicts.filter((f) => f !== file)`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### takeTheirs
+
+*Exported Function* · [studio.ts:1124–1133](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1124-L1133)
+
+Takes `file` (text).
+
+```mermaid
+flowchart TD
+    s1(["takeTheirs"])
+    s2["Finds the matching item in S.snap!.specs ((s)…"]
+    s1 --> s2
+    s3["S.specs = S.specs.flatMap((s) = (s.file !== f…"]
+    s2 --> s3
+    s4["S.conflicts = S.conflicts.filter((f) = f !== …"]
+    s3 --> s4
+    s5["Set prefix"]
+    s4 --> s5
+    s6["For each id in [...S.editing]"]
+    s5 --> s6
+    s7["For each id in [...S.items.keys()]"]
+    s6 --> s7
+    s8["Removes file from S.draftGraphs"]
+    s7 --> s8
+    s9["redraw()"]
+    s8 --> s9
+```
+
+- Finds the entry in `S.snap!.specs` whose file matches the file.
+- Updates `S.specs = S.specs.flatMap((s) => (s.file !== file ? [s] : fresh ? [wo…`.
+- Updates `S.conflicts = S.conflicts.filter((f) => f !== file)`.
+- Sets the prefix to ``${file}#``.
+- Evicts any entries from the s' editing where the ID starts with prefix.
+- Evicts any entries from the s' items where the ID starts with prefix.
+- Removes the file from the s' draft graphs.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+### discard
+
+*Exported Function* · [studio.ts:1135](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1135)
+
+spec/index.md, "Edits stay in the page until they are published or discarded"
+
+Delegates to `change(() => { S.specs = S.snap!.specs.map(working); S.conflicts = []; S.editing.clear(…`.
+
+### pipelineSteps
+
+*Exported Function* · [studio.ts:1140–1159](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1140-L1159)
+
+Returns list of [`PipelineStep`](#pipelinestep).
+
+- Sets the snap to the s' snap.
+- Sets the dirty to `dirtySpecs().length`.
+- Returns an empty list if the snap is missing.
+- Sets `{ job: running, verdict, waiting }` to the snap's session.
+- Sets the blocking to `failing(snap.check?.results).length`.
+- Sets the review to the snap's review length.
+- Returns `[ { name: "Edit", state: dirty ? "active" : "idle", count: dirty, label: dirty ? `$\{dirty…\`.
+
+### publish
+
+*Exported Function* · [studio.ts:1163–1189](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1163-L1189)
+
+--- publishing ------------------------------------------------------------------------------------------------------
+
+Takes optional `force` (yes/no flag).
+
+```mermaid
+flowchart TD
+    s1(["publish"])
+    s2{"S.publishing?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["dirtySpecs()"]
+    s2 --> s4
+    s5["Set submitted"]
+    s4 --> s5
+    s6["Set history"]
+    s5 --> s6
+    s7["dirty.filter((s) = !s.deleted).flatMap((spec)…"]
+    s6 --> s7
+    s8["S.publishing = true"]
+    s7 --> s8
+    s9["Protected scope + error handlers"]
+    s8 --> s9
+    s10["Protected scope + error handlers"]
+    s9 --> s10
+    s11["S.publishing = false"]
+    s10 --> s11
+    s12["redraw()"]
+    s11 --> s12
+    s13["toast(Published)"]
+    s12 --> s13
+```
+
+- Returns if `S.publishing`.
+- Calls `dirtySpecs()`.
+- Sets the submitted to `new Map(dirty.map((spec) => [spec.file, { text: publishedText(spec), outline: spec.…`.
+- Sets the history to the s's history length.
+- Calls `dirty.filter((s) => !s.deleted).flatMap((spec) => nodesOfOutline(spec.file, spec.outlin…`.
+- Updates `S.publishing = true`.
+- Tries the following:
+  - Awaits `api("publish", { files: dirty.map((s) => ({ file: s.file, base: s.base, text: submitted…`.
+  If `error (e)` occurs:
+    - Updates `S.publishing = false`.
+    - Sets the error to `e`.
+    - If the error's status is not 409 or `!err.body?.conflicts`, delegates to `toast(err.message)`.
+    - Updates `S.overwrite = err.body.conflicts`.
+    - Delegates to `redraw()` (Redraw every component that reads the page's state.).
+- Tries the following:
+  - Awaits `refresh({ specs: submitted, history })`.
+  If `error (e)` occurs:
+    - Updates `S.publishing = false`.
+    - Delegates to `toast(`Published; could not reload: $\{(e as Error).message\}`)`.
+- Updates `S.publishing = false`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+- Calls `toast("Published")`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising studio.ts" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (20)]
+
+#### startupView
+
+*Internal Helper* · [studio.ts:45–49](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L45-L49)
+
+Returns `"specs" | "states" | "components" | "split" | "prototypes"`.
+
+Looks up "view" in the startup parameters, then returns the raw when the raw exists and `(STUDIO_VIEWS as readonly string[]).includes(raw)`, otherwise returns startupProto ? "prototypes" : "specs.
+
+#### syncDirtyState
+
+*Internal Helper* · [studio.ts:123–133](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L123-L133)
+
+- Returns if the s' snap is missing or `S.publishing` or `S.offline`.
+- Sets the dirty to whether `dirtySpecs().length` exceeds 0.
+- Returns if the dirty is the last reported dirty.
+- Updates the last reported dirty to the dirty.
+- Calls `api("dirty", { unpublished: dirty }).then((res) => { if (S.snap && res?.session) S.snap…`.
+
+#### subscribe
+
+*Internal Helper* · [studio.ts:137](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L137)
+
+Takes `l` (function returning nothing); returns function returning yes/no flag.
+
+Adds `l` to the listeners, then returns `() => listeners.delete(l)`.
+
+#### isPctPoint
+
+*Internal Helper* · [studio.ts:271–278](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L271-L278)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is an array and its length is 2 and `typeof value[0]` is "number" and `Number.isFi…`.
+
+#### parseProtoMessage
+
+*Internal Helper* · [studio.ts:280–301](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L280-L301)
+
+Takes `data`; returns optional [`ProtoToParentMessage`](/packages/studio/src/prototype-types#prototoparentmessage).
+
+```mermaid
+flowchart TD
+    s1(["parseProtoMessage"])
+    s2{"the data is missing or the data is not an o…?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["Set raw"]
+    s2 --> s4
+    s5{"the raw's type is vs-proto:ready and the ra…?"}
+    s4 --> s5
+    s6["Return { type: vs-proto:ready, file: raw.fi…"]
+    s5 -- "Yes" --> s6
+    s7{"the raw's type is vs-proto:pick and the raw…?"}
+    s5 --> s7
+    s8["Return { type: vs-proto:pick, token: raw.to…"]
+    s7 -- "Yes" --> s8
+    s9{"the raw's type is vs-proto:selectPin and th…?"}
+    s7 --> s9
+    s10["Return { type: vs-proto:selectPin, token: r…"]
+    s9 -- "Yes" --> s10
+    s11(["Return undefined"])
+    s9 --> s11
+```
+
+- Returns nothing (`undefined`) if the data is missing or the data is not an object.
+- Sets the raw to the data.
+- Returns a `"vs-proto:ready"` record with `file` and `title` if the raw's type is "vs-proto:ready" and the raw's file is a string and the raw's title is a string.
+- Returns a `"vs-proto:pick"` record with `token`, `file` and `xy` if the raw's type is "vs-proto:pick" and the raw's token is a string and the raw's file is a string and the raw's xy is a pct point.
+- Returns a `"vs-proto:selectPin"` record with `token` and `id` when the raw's type is "vs-proto:selectPin" and the raw's token is a string and the raw's ID is a string, otherwise returns nothing (`undefined`).
+
+#### currentProtoPins
+
+*Internal Helper* · [studio.ts:303–318](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L303-L318)
+
+Takes `file` (text); returns list of [`ProtoPin`](/packages/studio/src/prototype-types#protopin).
+
+- Sets the notes to `S.prototypes?.notes` (falling back to an empty list).
+- Sets the pins to an empty list.
+- Walks through each `n` in the notes:
+  - If its file is the file, appends an object containing `id`, `num`, and `xy` to the pins.
+- Returns the pins.
+
+#### postToProto
+
+*Internal Helper* · [studio.ts:320–324](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L320-L324)
+
+Takes `msg` ([`ParentToProtoMessage`](/packages/studio/src/prototype-types#parenttoprotomessage)).
+
+Sets the win to `protoFrame?.contentWindow`, returns if the win is missing, and calls `win.postMessage(msg, "*")`.
+
+#### syncProtoBridge
+
+*Internal Helper* · [studio.ts:326–341](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L326-L341)
+
+```mermaid
+flowchart TD
+    s1(["syncProtoBridge"])
+    s2{"the s' view is not prototypes or the protot…?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["Set file"]
+    s2 --> s4
+    s5{"the file is missing?"}
+    s4 --> s5
+    s6["Return void"]
+    s5 -- "Yes" --> s6
+    s7["Set message"]
+    s5 --> s7
+    s8["Serializes msg to JSON"]
+    s7 --> s8
+    s9{"the key is the last prototype sync key?"}
+    s8 --> s9
+    s10["Return void"]
+    s9 -- "Yes" --> s10
+    s11["lastProtoSyncKey = key"]
+    s9 --> s11
+    s12["postToProto(msg)"]
+    s11 --> s12
+```
+
+- Returns if the s' view is not "prototypes" or the prototype ready is missing or the prototype token is missing or `!protoFrame?.contentWindow`.
+- Sets the file to the s' selected prototype (falling back to `S.prototypes?.files[0]?.file`).
+- Returns if the file is missing.
+- Sets the message to a `"vs-proto:sync"` record with `token`, `mode` and `pins`.
+- Serializes `msg` to JSON.
+- Returns if the key is the last prototype sync key.
+- Updates the last prototype sync key to the key.
+- Calls `postToProto(msg)`.
+
+#### sendProtoFocus
+
+*Internal Helper* · [studio.ts:343–352](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L343-L352)
+
+Takes `note` ([`PrototypeNote`](/packages/studio/src/prototype-types#prototypenote)).
+
+Returns if the prototype ready is missing or the prototype token is missing, then calls `postToProto({ type: "vs-proto:focus", token: protoToken, id: note.id, ...(note.sel ? { …`.
+
+#### applyPrototypesSnapshot
+
+*Internal Helper* · [studio.ts:499–514](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L499-L514)
+
+Takes `snap` ([`PrototypesSnapshot`](/packages/studio/src/prototype-types#prototypessnapshot)).
+
+```mermaid
+flowchart TD
+    s1(["applyPrototypesSnapshot"])
+    s2["Set previous"]
+    s1 --> s2
+    s3["Set files changed"]
+    s2 --> s3
+    s4["S.prototypes = snap"]
+    s3 --> s4
+    s5{"the s' selected prototype is missing or !sn…?"}
+    s4 --> s5
+    s6["S.selectedProto = snap.files[0]?.file"]
+    s5 -- "Yes" --> s6
+    s7{"S.activeProtoNoteId and !snap.notes.some((n…?"}
+    s5 --> s7
+    s8["S.activeProtoNoteId = undefined"]
+    s7 -- "Yes" --> s8
+    s9["redraw()"]
+    s7 --> s9
+```
+
+- Sets the previous to the s' prototypes.
+- Sets the files changed to whether the previous' files stamp is not its files stamp or the previous' slot is not its slot.
+- Updates `S.prototypes = snap`.
+- When the s' selected prototype is missing or `!snap.files.some((f) => f.file === S.selectedProto)`:
+  - Updates `S.selectedProto = snap.files[0]?.file`.
+  - Updates `S.protoFrameFile = S.selectedProto`.
+  - Updates `S.protoPick = undefined`.
+- Otherwise:
+  - If the files changed exists or the s' prototype frame file is missing, updates `S.protoFrameFile = S.selectedProto`.
+- If `S.activeProtoNoteId` and `!snap.notes.some((n) => n.id === S.activeProtoNoteId)`, updates `S.activeProtoNoteId = undefined`.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+
+#### working
+
+*Internal Helper* · [studio.ts:601](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L601)
+
+--- the working copy ------------------------------------------------------------------------------------------
+
+Takes `spec` ([`SpecView`](/packages/studio/src/project#specview)); returns [`Working`](#working).
+
+Returns an object containing `file`, `base`, `orig`, `was`, and `outline`.
+
+#### once
+
+*Internal Helper* · [studio.ts:603–606](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L603-L606)
+
+`work()`, done again only when `key()` is another value.
+
+Takes `key` (function returning any value) and `work` (function returning `T`); returns function returning `T`.
+
+- Sets the at to the once.
+- Sets the value to nothing (`undefined`).
+- Calls `key()`.
+- When `k` is not the at:
+  - Updates the at to `k`.
+  - Updates the value to `work()`.
+- Returns the value.
+
+#### session
+
+*Internal Helper* · [studio.ts:619](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L619)
+
+The session as this page sees it: the server's, and whether there is anything to publish.
+
+Returns [`Session`](/packages/vibestack/src/remote/box#session).
+
+Returns `{ ...S.snap!.session, unpublished: dirtySpecs().length > 0 }`.
+
+#### merge
+
+*Internal Helper* · [studio.ts:655–682](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L655-L682)
+
+The specs on disk, with the ones this page changed kept, and those that changed on disk underneath them noted.
+
+Takes `snap` ([`Snapshot`](/packages/studio/src/project#snapshot)) and `mine` (list of [`Working`](#working)); returns list of [`Working`](#working).
+
+```mermaid
+flowchart TD
+    s1(["merge"])
+    s2["Set keys(specs)"]
+    s1 --> s2
+    s3["keys(mine)"]
+    s2 --> s3
+    s4["Set out"]
+    s3 --> s4
+    s5["S.conflicts = []"]
+    s4 --> s5
+    s6["For each d in mine"]
+    s5 --> s6
+    s7["For each f in snap.specs"]
+    s6 --> s7
+    s8["Sorts out"]
+    s7 --> s8
+    s9["keys(out)"]
+    s8 --> s9
+    s10["Set ID to key"]
+    s9 --> s10
+    s11["For each [k, v] in before"]
+    s10 --> s11
+    s12["Set remap(id)"]
+    s11 --> s12
+    s13["S.open = new Set([...S.open].flatMap((id) = r…"]
+    s12 --> s13
+    s14["S.collapsedRules = new Set([...S.collapsedRul…"]
+    s13 --> s14
+    s15["S.editing = new Set([...S.editing].flatMap((i…"]
+    s14 --> s15
+    s16["S.items = new Map([...S.items].flatMap(([id, …"]
+    s15 --> s16
+    s17["For each f in [...S.draftGraphs.keys()]"]
+    s16 --> s17
+    s18["Increments structureVer"]
+    s17 --> s18
+    s19(["Return out"])
+    s18 --> s19
+```
+
+- Helper **`keys(specs)`** — Returns `new Map(specs.flatMap((w) => nodesOfOutline(w.file, w.outline).map((n) => [n.id, ui(w.fil…`.
+- Calls `keys(mine)`.
+- Sets the out to an empty list.
+- Updates `S.conflicts = []`.
+- Walks through each `d` in the mine:
+  - When `d` is dirty:
+    - If `(snap.specs.find((x) => x.file === d.file)?.hash ?? null) !== d.base`, appends its file to the s' conflicts.
+    - Appends `d` to the out.
+- Walks through each `f` in the snap's specs:
+  - If `!out.some((o) => o.file === f.file)`, appends `working(f)` to the out.
+- Sorts `out`.
+- Calls `keys(out)`.
+- Sets the ID to key to `new Map<string, string>()`.
+- Walks through each entry (`k` and `v`) in the before:
+  - Saves `v` in the ID to key.
+- Helper **`remap(id)`** — Looks up the ID in the ID to key, then returns `key ? after.get(key) : id`.
+- Updates `S.open = new Set([...S.open].flatMap((id) => remap(id) ?? []))`.
+- Updates `S.collapsedRules = new Set([...S.collapsedRules].flatMap((id) => remap(id) ?? …`.
+- Updates `S.editing = new Set([...S.editing].flatMap((id) => remap(id) ?? []))`.
+- Updates `S.items = new Map([...S.items].flatMap(([id, v]) => { const to = rema…`.
+- Evicts any entries from the s' draft graphs where `!out.some((w) => w.file === f && isDirty(w))`.
+- Increments the structure ver.
+- Returns the out.
+
+#### query
+
+*Internal Helper* · [studio.ts:687](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L687)
+
+Which project a request is about; the server's own choice until the page knows.
+
+Returns text.
+
+Returns S.project ? `?project=${encodeURIComponent(S.project)}` : ".
+
+#### api
+
+*Internal Helper* · [studio.ts:688–693](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L688-L693)
+
+Takes `route` (text) and optional `body`; asynchronously returns any value.
+
+Awaits `fetch(`/api/$\{route\}$\{query()\}`, body === undefined ? {} : { method: "POST", headers: {…`, awaits `res.json().catch(() => ({}))`, throws `Object.assign(new Error(json.error ?? res.statusText), { status: res.status, bo…` if the response's ok is missing, and returns the JSON.
+
+#### specOf
+
+*Internal Helper* · [studio.ts:804](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L804)
+
+The spec a result is about, if it is about one.
+
+Takes `r` ([`Result`](/packages/vibestack/src/gen-fast#result)); returns optional text.
+
+Returns `r.where?.startsWith(`$\{specDir()\}/`) ? r.where : S.snap?.specs.find((s) => `$\{s.module\}.t…\`.
+
+#### remember
+
+*Internal Helper* · [studio.ts:899–902](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L899-L902)
+
+Every change but typing is undoable; typing is undone a whole edit at a time. A copy shares its outlines and texts, which no edit changes.
+
+Appends `S.specs.map((s) => ({ ...s }))` to the s' history, then if the s's history length exceeds 50, calls `S.history.shift()`.
+
+#### storyInto
+
+*Internal Helper* · [studio.ts:1026–1029](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1026-L1029)
+
+The events that put a story, and its rules after it, into another spec at position `at`.
+
+Takes `at` (number) and `story` ([`Story`](/packages/vibestack/src/parse#story)); returns list of `Edit`.
+
+Returns `[ { type: "addStory", at, title: story.title, body: story.body, origin: story.origin }, .…`.
+
+#### applyPair
+
+*Internal Helper* · [studio.ts:1031–1047](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L1031-L1047)
+
+Takes `firstSpec` ([`Working`](#working)), `firstEvents` (list of `Edit`), `secondSpec` ([`Working`](#working)), and `secondEvents` (list of `Edit`); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["applyPair"])
+    s2["Set first"]
+    s1 --> s2
+    s3["For each e in firstEvents"]
+    s2 --> s3
+    s4["Set second"]
+    s3 --> s4
+    s5["For each e in secondEvents"]
+    s4 --> s5
+    s6["firstSpec.outline = first"]
+    s5 --> s6
+    s7["secondSpec.outline = second"]
+    s6 --> s7
+    s8["Increments structureVer"]
+    s7 --> s8
+    s9["redraw()"]
+    s8 --> s9
+    s10(["Return true"])
+    s9 --> s10
+```
+
+- Sets the first to the first spec's outline.
+- Walks through each `e` in the first events:
+  - Returns false if `!enabled(first, e)`.
+  - Updates the first to `step(first, e)`.
+- Sets the second to the second spec's outline.
+- Walks through each `e` in the second events:
+  - Returns false if `!enabled(second, e)`.
+  - Updates the second to `step(second, e)`.
+- Updates `firstSpec.outline = first`.
+- Updates `secondSpec.outline = second`.
+- Increments the structure ver.
+- Calls `redraw()` (Redraw every component that reads the page's state.).
+- Returns true.
+
+:::

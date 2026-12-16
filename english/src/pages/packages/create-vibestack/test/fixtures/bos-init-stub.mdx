@@ -1,0 +1,115 @@
+---
+title: "bos-init-stub.mjs"
+description: "Plain-English specification for packages/create-vibestack/test/fixtures/bos-init-stub.mjs"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# bos-init-stub.mjs
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/test/fixtures/bos-init-stub.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs","kind":"TypeScript","revision":"2b7f813c2c85","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    expected["expected"]
+    fixture["fixture"]
+    args["args"]
+    expected --> fixture
+    expected --> args
+```
+
+## Behavior
+
+### fixture
+
+*Internal Helper* · [bos-init-stub.mjs:17](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L17)
+
+Parses `fs.readFileSync(new URL("everything-dev-shell.json", import…` as JSON.
+
+### args
+
+*Internal Helper* · [bos-init-stub.mjs:18](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L18)
+
+Calls `process.argv.slice(2)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:19](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L19)
+
+If `process.env.BOS_STUB_LOG`, calls `fs.appendFileSync(process.env.BOS_STUB_LOG, `$\{JSON.stringify(args)\}\n`)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:20–23](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L20-L23)
+
+- When the process's environment bos no banner is not "1":
+  - Calls `process.stderr.write("bos stub: BOS_NO_BANNER is not 1\n")`.
+  - Calls `process.exit(2)`.
+
+### expected
+
+*Internal Helper* · [bos-init-stub.mjs:25](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L25)
+
+Transforms each item of the fixture's arguments.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:26–29](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L26-L29)
+
+- When `JSON.stringify(args)` is not `JSON.stringify(expected)`:
+  - Calls `process.stderr.write(`bos stub: unexpected arguments $\{JSON.stringify(args)\}\n`)`.
+  - Calls `process.exit(2)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:32–36](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L32-L36)
+
+- When the mode is "fail":
+  - Calls `process.stdout.write("Resolving template from FastKV…\n")`.
+  - Calls `process.stderr.write("TypeError: fetch failed\n cause: Error: getaddrinfo ENOTFOUND api…`.
+  - Calls `process.exit(1)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:37](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L37)
+
+If the mode is "empty", calls `process.exit(0)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:38–43](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L38-L43)
+
+- When the mode is "leave":
+  - Calls `spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" })`.
+  - Calls `fs.appendFileSync(process.env.BOS_STUB_PIDS ?? "/dev/null", `$\{child.pid\}\n`)`.
+  - Calls `child.unref()`.
+  - Calls `process.exit(0)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:44–47](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L44-L47)
+
+- When the mode is "orphan":
+  - Calls `spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" })`.
+  - Calls `fs.appendFileSync(process.env.BOS_STUB_PIDS ?? "/dev/null", `$\{child.pid\}\n`)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [bos-init-stub.mjs:48–63](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/test/fixtures/bos-init-stub.mjs#L48-L63)
+
+- When the mode is "hang" or the mode is "orphan":
+  - Calls `setInterval(() => {}, 1000)`.
+- Otherwise:
+  - Builds a temporary path alongside the destination.
+  - Sets the files to `{ ...fixture.files }`.
+  - Walks through each entry (`rel` and `content`) in `Object.entries(files)`:
+    - Updates `files[rel] = rel === "bos.app.ts" || rel === "package.json" ? content.re…`.
+  - If the mode is "release", updates `files["bos.app.ts"] = files["bos.app.ts"].replace('release: "2.0.0-rc.48"', 'rele…`.
+  - If the mode is "drift", updates `files["api/src/index.ts"] = files["api/src/index.ts"].replace("return DatabaseLive(conf…`.
+  - If the mode is "ships", updates `files["vibestack.json"] = "{}\n"`.
+  - Walks through each entry (`rel` and `content`) in `Object.entries(files)`:
+    - Creates directory `path.dirname(path.join(shell, rel))`.
+    - Writes file `path.join(shell, rel)`.
+  - Calls `process.stdout.write(" Next steps:\n pnpm install\n")`.

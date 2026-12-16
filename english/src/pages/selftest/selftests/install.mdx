@@ -1,0 +1,35 @@
+---
+title: "install.ts"
+description: "Plain-English specification for selftest/selftests/install.ts"
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../components/reverse/TestSpecs'
+
+# install.ts
+
+<ModuleBanner {...{"sourcePath":"selftest/selftests/install.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/install.ts","kind":"TypeScript","revision":"7dc1f7f900ce","exportedCount":2,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["isolatedInstalls"]}]}} />
+
+## Public API
+
+### isolatedInstalls
+
+*Exported Function* · [install.ts:3–6](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/install.ts#L3-L6)
+
+- Walks through each name in `Object.keys(process.env)`:
+  - If `name.toLowerCase().replaceAll("-", "_")` is "npm_config_package_import_method", reads `delete process.env[name]`.
+- Updates `process.env.npm_config_package_import_m… = "clone-or-copy"`.
+
+### hostedCachedFixture
+
+*Exported Function* · [install.ts:8–10](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/install.ts#L8-L10)
+
+Returns yes/no flag.
+
+Returns whether the process's environment github job is "vibestack-fixture-selftests" and `hostedCiWorkspace()` is `proce…`.
+
+<TestSpecs compact title="Tests covering hostedCachedFixture" tests={[{"kind":"test","suite":null,"title":"the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed, while another process holds the page's port on [::1]","file":"selftest/selftest.ts","line":779}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising install.ts" tests={[{"kind":"test","suite":null,"title":"batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors","file":"selftest/selftest.ts","line":357},{"kind":"test","suite":null,"title":"rules too strict to ever reach a goal are caught by a `sometimes` rule","file":"selftest/selftest.ts","line":395},{"kind":"test","suite":null,"title":"selected simulations warm the ordinary check in another project and reject failed inputs","file":"selftest/selftest.ts","line":401},{"kind":"test","suite":null,"title":"an edit inside a body that leaves a module's signature alone typechecks that module alone, generates what imports it as a fresh generation would and simulates it again; a change to an exported type or effect typechecks it again","file":"selftest/selftest.ts","line":484},{"kind":"test","suite":null,"title":"the Effect adapter exports a Schema of each type, typed by it and tested on generated values; a proof stays with the state send returned, and a receipt carries the event it was accepted with","file":"selftest/selftest.ts","line":524},{"kind":"it.effect","suite":null,"title":"a till","file":"selftest/selftest.ts","line":565},{"kind":"test","suite":null,"title":"a quint block indented inside a list is still part of the model","file":"selftest/selftest.ts","line":589},{"kind":"test","suite":null,"title":"usage lists every command, check --json prints a line for each result and then the whole answer, and gen runs under the project's lock","file":"selftest/selftest.ts","line":594},{"kind":"test","suite":null,"title":"the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed, while another process holds the page's port on [::1]","file":"selftest/selftest.ts","line":779},{"kind":"test","suite":null,"title":"a spec that refines another is held to it on every step, and proved to be","file":"selftest/selftest.ts","line":866},{"kind":"test","suite":null,"title":"the simulator's workers write the IR `quint typecheck` writes, and the traces and verdict `quint run` writes, byte for byte, for order and representative fixtures","file":"selftest/selftest.ts","line":881},{"kind":"test","suite":null,"title":"selected simulations reject broken rules and emit partial receipts that warm the ordinary check","file":"selftest/selftest.ts","line":902},{"kind":"test","suite":null,"title":"an explicitly reached probe goal keeps the independent search that exposes a broken rule","file":"selftest/selftest.ts","line":933},{"kind":"test","suite":null,"title":"gzip cache entries still work, truncated entries are recomputed and generated modules run in a CommonJS project","file":"selftest/selftest.ts","line":951},{"kind":"test","suite":null,"title":"a deeper reachable goal does not preempt a shallow safety counterexample","file":"selftest/selftest.ts","line":978},{"kind":"test","suite":null,"title":"a machine built from a component states and proves a rule that spans two of them","file":"selftest/selftest.ts","line":994},{"kind":"test","suite":null,"title":"spec watch tolerates a transiently malformed package.json and recovers once valid, finding each change by its scans when no watcher reports one","file":"selftest/selftest.ts","line":1000},{"kind":"test","suite":null,"title":"the simulator's workers end with the process that started them, one in the middle of a job too, and one that dies in a job is replaced: that job is not remembered and the next runs","file":"selftest/selftest.ts","line":1020},{"kind":"test","suite":null,"title":"a worker leaves each job's directory when the job ends, as Windows removes no directory a process works in","file":"selftest/selftest.ts","line":1071},{"kind":"test","suite":null,"title":"a program in the only command slot can start its child while the next worker waits","file":"selftest/selftest.ts","line":1085},{"kind":"test","suite":null,"title":"a check that is interrupted, or that exits, ends each tool it started and what the tool started, in its process group or out of it, as it ends a tool that writes too much","file":"selftest/selftest.ts","line":1099},{"kind":"test","suite":null,"title":"event weights, fairness and bounds name real events and rules and stay outside generated code; a weight repeats its event in the simulator's choice","file":"selftest/selftest.ts","line":1226},{"kind":"test","suite":null,"title":"simulation and probes preserve guarded transitions and outputs when only the state enables an event","file":"selftest/selftest.ts","line":1247},{"kind":"test","suite":null,"title":"machine-wide slot coordination tracks live peers and reclaims dead-PID slot and peer markers","file":"selftest/selftest.ts","line":1270}]} repoUrl={"https://github.com/lalalune/vibestack"} />

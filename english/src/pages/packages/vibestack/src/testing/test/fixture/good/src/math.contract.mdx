@@ -1,0 +1,70 @@
+---
+title: "math.contract.ts"
+description: "Plain-English specification for packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts"
+---
+
+import { ModuleBanner } from '../../../../../../../../../components/reverse/ModuleBanner'
+
+# math.contract.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts","kind":"TypeScript","revision":"7a5270f266e6","exportedCount":4,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    clamped["clamped"]
+    clamp["clamp"]
+    halved["halved"]
+    even["even"]
+    undeclared["undeclared"]
+    clamped --> clamp
+    halved --> even
+    undeclared --> clamp
+```
+
+## Public API
+
+### clamp
+
+*Exported Function* · [math.contract.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L5)
+
+Takes `n` (number); returns number.
+
+Takes the smaller of `10` and `Math.max(0, n)`.
+
+### clamped
+
+*Exported Function* · [math.contract.ts:6](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L6)
+
+Returns `Contract<number, number>`.
+
+Calls `contract({ input: Schema.Int, run: clamp, deterministic: true, idempotent: true, invari…`.
+
+### halved
+
+*Exported Function* · [math.contract.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L9)
+
+Returns `Contract<number, number>`.
+
+Calls `contract({ input: even, run: (n) => n / 2, inverse: (half) => half * 2 })`.
+
+### undeclared
+
+*Exported Function* · [math.contract.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L11)
+
+Returns `Contract<number, number>`.
+
+Calls `contract({ input: Schema.Int, run: clamp })`.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### even
+
+*Internal Helper* · [math.contract.ts:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts#L8)
+
+Returns `Arbitrary.Arbitrary<number>`.
+
+Runs `Arbitrary.schema(Schema.Int)` through `Arbitrary.map((n) => n * 2)`.
+
+:::

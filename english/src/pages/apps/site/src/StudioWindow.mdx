@@ -1,0 +1,109 @@
+---
+title: "StudioWindow.tsx"
+description: "Plain-English specification for apps/site/src/StudioWindow.tsx"
+---
+
+import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# StudioWindow.tsx
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/StudioWindow.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx","kind":"React UI","revision":"92df7cce6fba","exportedCount":6,"internalCount":1,"uiCount":6,"testCount":0,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["StudioWindow"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    OrderPreviewCard["OrderPreviewCard"]
+    StatusIndicator["StatusIndicator"]
+    StoriesPane["StoriesPane"]
+    QuintSnippet["QuintSnippet"]
+    StatesInspector["StatesInspector"]
+    StudioWindow["StudioWindow"]
+    CompositionBar["CompositionBar"]
+    OrderPreviewCard --> StatusIndicator
+    StoriesPane --> QuintSnippet
+    StatesInspector --> QuintSnippet
+    StudioWindow --> OrderPreviewCard
+    StudioWindow --> CompositionBar
+    StudioWindow --> StoriesPane
+    StudioWindow --> StatesInspector
+```
+
+## UI Components
+
+### StatusIndicator
+
+*UI Component* · [StudioWindow.tsx:91–107](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L91-L107)
+
+<ComponentPreview spec={{"name":"StatusIndicator","props":[{"name":"status","type":"StateId","optional":false,"humanType":"`StateId`"}],"variants":[],"tree":{"role":"text","tag":"span","children":[{"role":"text","tag":"span"}]}}} />
+
+Takes `status` ([`StateId`](/apps/site/src/studioData#stateid)).
+
+Sets the dot color to "bg-ok" when the status is "Paid", otherwise whether `status === "OnHold" ? "bg-warn" : status === "Pending…`, then renders a layout.
+
+### OrderPreviewCard
+
+*UI Component* · [StudioWindow.tsx:109–198](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L109-L198)
+
+<ComponentPreview spec={{"name":"OrderPreviewCard","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"cursor","type":"StudioCursor","optional":false,"humanType":"`StudioCursor`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"},{"name":"onTriggerTransition","type":"(id: TransitionId) => void","optional":false,"humanType":"function returning nothing"},{"name":"onFocusControl","type":"(id: ControlId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"component","tag":"Card","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"CardTitle","text":"Order","href":"/template/packages/ui/src/components/Card#cardtitle"},{"role":"component","tag":"StatusIndicator","href":"#statusindicator"}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","children":[{"role":"text","tag":"span","text":"/"}]},{"role":"text","tag":"span","text":"u"}]},{"role":"component","tag":"Progress","label":"Payment progress","href":"/template/packages/ui/src/components/Progress#progress"}]},{"role":"component","tag":"CardFooter","children":[{"role":"repeat","collection":"spec.controlOrder","sample":null}],"href":"/template/packages/ui/src/components/Card#cardfooter"}],"href":"/template/packages/ui/src/components/Card#card"}}} />
+
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `cursor` ([`StudioCursor`](/apps/site/src/studioData#studiocursor)), `view` ([`StudioProjection`](/apps/site/src/studioData#studioprojection)), `onTriggerTransition` (function returning nothing), and `onFocusControl` (function returning nothing).
+
+Sets `{ snapshot, inspect }` to the cursor, then renders a [`Card`](/template/packages/ui/src/components/Card#card) component, composed of [`CardTitle`](/template/packages/ui/src/components/Card#cardtitle), [`StatusIndicator`](#statusindicator), [`Progress`](/template/packages/ui/src/components/Progress#progress), [`CardFooter`](/template/packages/ui/src/components/Card#cardfooter), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `spec.controlOrder`.
+
+### CompositionBar
+
+*UI Component* · [StudioWindow.tsx:200–240](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L200-L240)
+
+<ComponentPreview spec={{"name":"CompositionBar","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"activePart","type":"LayoutPartId | null","optional":false,"humanType":"`LayoutPartId` or none"},{"name":"onSelectPart","type":"(partId: LayoutPartId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","label":"Component tree","children":[{"role":"repeat","collection":"spec.partOrder","sample":null}]}}} />
+
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `activePart` ([`LayoutPartId`](/apps/site/src/studioData#layoutpartid) or none), and `onSelectPart` (function returning nothing).
+
+Renders a "Component tree" layout, iterating over `spec.partOrder`.
+
+### StoriesPane
+
+*UI Component* · [StudioWindow.tsx:242–305](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L242-L305)
+
+<ComponentPreview spec={{"name":"StoriesPane","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"density","type":"DensityMode","optional":false,"humanType":"`DensityMode`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"},{"name":"onSelectRule","type":"(ruleId: RuleId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"repeat","collection":"spec.storyOrder","sample":null}}} />
+
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `density` ([`DensityMode`](/apps/site/src/studioData#densitymode)), `view` ([`StudioProjection`](/apps/site/src/studioData#studioprojection)), and `onSelectRule` (function returning nothing).
+
+Renders a layout, composed of [`QuintSnippet`](#quintsnippet), iterating over `spec.storyOrder` and `story.rules`.
+
+### StatesInspector
+
+*UI Component* · [StudioWindow.tsx:307–355](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L307-L355)
+
+<ComponentPreview spec={{"name":"StatesInspector","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"cursor","type":"StudioCursor","optional":false,"humanType":"`StudioCursor`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"}],"variants":[],"tree":{"role":"box","tag":"aside","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span"},{"role":"text","tag":"span","text":"→"}]},{"role":"component","tag":"QuintSnippet","href":"#quintsnippet"}]},{"role":"repeat","collection":"view.invariants","sample":null}]}}} />
+
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `cursor` ([`StudioCursor`](/apps/site/src/studioData#studiocursor)), and `view` ([`StudioProjection`](/apps/site/src/studioData#studioprojection)).
+
+Sets the active transition to `spec.transitions[cursor.focus.transitionId]` when the cursor's focus kind is "transition", otherwise `…`, then renders a layout, composed of [`QuintSnippet`](#quintsnippet), iterating over `view.invariants`.
+
+### StudioWindow
+
+*UI Component* · [StudioWindow.tsx:357–578](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L357-L578)
+
+<ComponentPreview spec={{"name":"StudioWindow","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"}],"variants":[],"tree":{"role":"section","tag":"section","label":"Vibestack Studio","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"V"},{"role":"text","tag":"span"},{"role":"text","tag":"span"},{"role":"text","tag":"span","text":"Stories · Layout · States"}]},{"role":"list","tag":"ol","label":"Spec pipeline","children":[{"role":"repeat","collection":"PIPELINE_STEPS","sample":null}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","label":"Spec density","children":[{"role":"repeat","collection":"([\"prose\", \"quint\"] as const)","sample":null}]},{"role":"component","tag":"Button","text":"Inspect","href":"/template/packages/ui/src/components/Button#button"}]}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Stories"},{"role":"text","tag":"span"}]},{"role":"component","tag":"StoriesPane","href":"#storiespane"}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Layout"},{"role":"component","tag":"CompositionBar","href":"#compositionbar"}]},{"role":"component","tag":"OrderPreviewCard","href":"#orderpreviewcard"}]}]},{"role":"text","tag":"span","text":"States ·","children":[{"role":"text","tag":"span"}]}]}}} />
+
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)).
+
+- Tracks UI state `cursor` (initially `() => initialCursor(spec)`).
+- Memoizes `view` when [spec, cursor] changes.
+- Sets the held count to `view.invariants.filter((item) => item.holds).length`.
+- Sets the all invariants hold to whether the held count is the view's invariants length.
+- Helper **`setFocus(focus)`** — Calls `setCursor((prev) => ({ ...prev, focus }))`.
+- Helper **`triggerTransition(id)`** — Calls `setCursor((prev) => stepCursor(spec, prev, id))`.
+- Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline-steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### QuintSnippet
+
+*Internal Helper* · [StudioWindow.tsx:40–89](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StudioWindow.tsx#L40-L89)
+
+Calls `memo(function QuintSnippet({ code }: { readonly code: string }) { const parts = useMemo…`.
+
+:::

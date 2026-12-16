@@ -1,0 +1,264 @@
+---
+title: "ssh.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/ssh.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# ssh.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/ssh.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts","kind":"TypeScript","revision":"805e3e095734","exportedCount":14,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["Box"]},{"relFile":"packages/vibestack/src/alchemy.ts","route":"/packages/vibestack/src/alchemy","symbols":["Provider"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["shellQuote"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["Provider","sshControl"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["BoxStatus","shellQuote","sshOptions","sshRun"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["Box","BoxWant","Provider","gitSshCommand","repoUrl"]},{"relFile":"packages/vibestack/src/remote/image.ts","route":"/packages/vibestack/src/remote/image","symbols":["Box","Provider"]},{"relFile":"packages/vibestack/src/remote/provider.ts","route":"/packages/vibestack/src/remote/provider","symbols":["Provider","sshControl","sshRun"]},{"relFile":"packages/vibestack/src/remote/wire.ts","route":"/packages/vibestack/src/remote/wire","symbols":["Box"]},{"relFile":"packages/vibestack/src/util.ts","route":"/packages/vibestack/src/util","symbols":["shellQuote"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Box"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    shellQuote["shellQuote"]
+    quote["quote"]
+    gitSshCommand["gitSshCommand"]
+    sshOptions["sshOptions"]
+    shellQuote --> quote
+    gitSshCommand --> sshOptions
+    gitSshCommand --> shellQuote
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class SshTarget {
+        +host
+        +port
+        +user
+        +identityFile
+        +hostKeyAlias
+        +knownHostsFile
+    }
+    class Box {
+        +name
+        +ssh
+    }
+    class BoxWant {
+        +worktree
+        +memoryBytes
+        +cpus
+        +pinned
+    }
+    class BoxStatus {
+        +name
+        +state
+        +detail
+        +stoppedAt
+    }
+    class Provider {
+        +name
+        +acquire
+        +existing
+        +recover
+        +keepAlive
+        +stayOn
+    }
+    class ImageStore {
+        +save
+        +remove
+        +list
+    }
+    Box --> SshTarget : ssh
+    Provider --> Box : acquire
+    Provider --> Box : recover
+    Provider --> BoxStatus : list
+    Provider --> ImageStore : images
+```
+
+## Data Shapes & Contracts
+
+### SshTarget
+
+*Data Shape* · [ssh.ts:8–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L8-L16)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **host** | text | required, read-only |
+| **port** | number or none | required, read-only |
+| **user** | text or none | required, read-only |
+| **identityFile** | text or none | required, read-only |
+| **hostKeyAlias** | text or none | required, read-only |
+| **knownHostsFile** | text or none | required, read-only |
+
+### Box
+
+*Data Shape* · [ssh.ts:18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L18)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **ssh** | [`SshTarget`](#sshtarget) | required, read-only |
+
+### BoxWant
+
+*Data Shape* · [ssh.ts:20–25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L20-L25)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **worktree** | [`Worktree`](/packages/vibestack/src/remote/machine#worktree) | required, read-only |
+| **memoryBytes** | number | required, read-only |
+| **cpus** | number | required, read-only |
+| **pinned** | text or none | required, read-only |
+
+### BoxStatus
+
+*Data Shape* · [ssh.ts:28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L28)
+
+`stoppedAt`: when the provider stopped it, for a stopped sandbox it can say so of.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **state** | text | required, read-only |
+| **detail** | text | required, read-only |
+| **stoppedAt** | number | optional, read-only |
+
+### Provider
+
+*Data Shape* · [ssh.ts:33–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L33-L52)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **acquire** | async [`Box`](#box) | required |
+| **existing** | async [`Existing`](#existing) | required |
+| **recover** | async [`Box`](#box) | required |
+| **keepAlive** | async completion | required |
+| **stayOn** | [`StayOn`](/packages/vibestack/src/remote/wire#stayon) or none | required |
+| **list** | async list of [`BoxStatus`](#boxstatus) | required |
+| **stop** | async completion | required |
+| **destroy** | async completion | required |
+| **destroyIfStopped** | async yes/no flag | optional |
+| **images** | [`ImageStore`](#imagestore) or none | required, read-only |
+
+### ImageStore
+
+*Data Shape* · [ssh.ts:55–61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L55-L61)
+
+Saved copies of whole boxes, by name, that the provider starts new boxes from (image.ts).
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **save** | async completion | required |
+| **remove** | async completion | required |
+| **list** | async list of text | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Existing`** | type | The box a worktree already has: reachable, stopped by its provider (`name`), or none yet. (`{ readonly kind: "box"; readonly box: Box } \| { readonly kind: "stopped"; readonly name: string } \| { readonly kind: "none" }`) | [ssh.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L31) |
+
+## Public API
+
+### sshOptions
+
+*Exported Function* · [ssh.ts:63–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L63-L83)
+
+Takes `target` ([`SshTarget`](#sshtarget)); returns list of text.
+
+```mermaid
+flowchart TD
+    s1(["sshOptions"])
+    s2["ensureDir(controlDir())"]
+    s1 --> s2
+    s3["Set options"]
+    s2 --> s3
+    s4{"target.port?"}
+    s3 --> s4
+    s5["Appends -p to options"]
+    s4 -- "Yes" --> s5
+    s6{"target.identityFile?"}
+    s4 --> s6
+    s7["Appends -i to options"]
+    s6 -- "Yes" --> s7
+    s8{"target.hostKeyAlias?"}
+    s6 --> s8
+    s9["Appends -o to options"]
+    s8 -- "Yes" --> s9
+    s10{"target.knownHostsFile?"}
+    s8 --> s10
+    s11["Appends -o to options"]
+    s10 -- "Yes" --> s11
+    s12(["Return options"])
+    s10 --> s12
+```
+
+- Calls `ensureDir(controlDir())`.
+- Sets the options to `[ "-o", "ControlMaster=auto", "-o", `ControlPath=$\{path.join(controlDir(), "%C")\}`,…`.
+- If `target.port`, appends "-p" to the options.
+- If `target.identityFile`, appends "-i" to the options.
+- If `target.hostKeyAlias`, appends "-o" to the options.
+- If `target.knownHostsFile`, appends "-o" to the options.
+- Returns the options.
+
+### destination
+
+*Exported Function* · [ssh.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L85)
+
+Takes `target` ([`SshTarget`](#sshtarget)); returns text.
+
+Returns `target.user ? `$\{target.user\}@$\{target.host\}` : target.host`.
+
+### shellQuote
+
+*Exported Function* · [ssh.ts:88](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L88)
+
+Takes `args` (list of text); returns text.
+
+Joins `args.map(quote)` with " ".
+
+### gitSshCommand
+
+*Exported Function* · [ssh.ts:91](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L91)
+
+For GIT_SSH_COMMAND: git appends the destination and the remote command.
+
+Takes `target` ([`SshTarget`](#sshtarget)); returns text.
+
+Delegates to `shellQuote(["ssh", ...sshOptions(target)])`.
+
+### repoUrl
+
+*Exported Function* · [ssh.ts:93–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L93-L96)
+
+Takes `target` ([`SshTarget`](#sshtarget)) and `repoKey` (text); returns text.
+
+Sets the host to ``[${target.host}]`` when `target.host.includes(":")`, otherwise the target's host, then returns \`\`ssh://$\{target.user ? `${target.user}@` : ""\}$\{host\}$\{target.port ? `:${target.port}` : …\`.
+
+### sshRun
+
+*Exported Function* · [ssh.ts:99–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L99-L128)
+
+Runs one command on the box over the shared connection.
+
+Takes `target` ([`SshTarget`](#sshtarget)), `command` (text), and optional `options` (`{ input?: string | Buffer; timeoutMs?: number }`); asynchronously returns `{ code: number; stdout: Buffer; stderr: string; }`.
+
+Returns `new Promise((resolve) => { const child = spawn("ssh", [...sshOptions(target), destination…`.
+
+### sshControl
+
+*Exported Function* · [ssh.ts:131–135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L131-L135)
+
+ssh -O control commands (forward, cancel, check, exit) on the master connection.
+
+Takes `target` ([`SshTarget`](#sshtarget)), `operation` (text), and optional `extra` (list of text); asynchronously returns yes/no flag.
+
+Returns `new Promise((resolve) => { execFile("ssh", [...sshOptions(target), "-O", operation, ...ex…`.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### quote
+
+*Internal Helper* · [ssh.ts:87](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/ssh.ts#L87)
+
+Takes `arg` (text); returns text.
+
+Returns `/^[A-Za-z0-9_@%+=:,./-]+$/.test(arg) ? arg : `'$\{arg.replaceAll("'", `'\\''`)\}'\`\`.
+
+:::

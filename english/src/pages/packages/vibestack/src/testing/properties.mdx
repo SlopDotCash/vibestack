@@ -1,0 +1,187 @@
+---
+title: "properties.ts"
+description: "Plain-English specification for packages/vibestack/src/testing/properties.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# properties.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/properties.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts","kind":"TypeScript","revision":"b38a5fb2739b","exportedCount":15,"internalCount":0,"uiCount":0,"testCount":1,"usedBy":[{"relFile":"packages/vibestack/src/testing/generate.ts","route":"/packages/vibestack/src/testing/generate","symbols":["isContract"]},{"relFile":"packages/vibestack/src/testing/test/fixture/broken/src/abs.contract.ts","route":"/packages/vibestack/src/testing/test/fixture/broken/src/abs.contract","symbols":["Contract"]},{"relFile":"packages/vibestack/src/testing/test/fixture/good/src/math.contract.ts","route":"/packages/vibestack/src/testing/test/fixture/good/src/math.contract","symbols":["Contract"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["schemaTests"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    contractTest["contractTest"]
+    holds["holds"]
+    declared["declared"]
+    schemaTests["schemaTests"]
+    encodesStably["encodesStably"]
+    contractTest --> holds
+    contractTest --> declared
+    schemaTests --> holds
+    schemaTests --> encodesStably
+```
+
+## Data Shapes & Contracts
+
+### Contract
+
+*Data Shape* · [properties.ts:59–67](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L59-L67)
+
+What a `*.contract.ts` module says of one function: its inputs and the properties that must hold of it.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **input** | `Source<A>` | required |
+| **run** | function returning `B` | required |
+| **deterministic** | yes/no flag | optional |
+| **idempotent** | yes/no flag | optional |
+| **invariant** | function returning yes/no flag | optional |
+| **inverse** | function returning `A` | optional |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Source`** | type | `Schema.Schema<A>` or `Arbitrary.Arbitrary<A>` | [properties.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L10) |
+
+## Public API
+
+### fuzz
+
+*Exported Function* · [properties.ts:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L8)
+
+Returns `Readonly<{ runs: 1000; seed: 1; explore: 60; }> | Readonly<{ runs: 20000; seed: 2; explore: 300; }>`.
+
+Calls `profile(mode)`.
+
+### holds
+
+*Effect Function* · [properties.ts:12–32](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L12-L32)
+
+Takes `source` (`Source<A>`), `property` (function returning yes/no flag), and optional `options` (`Arbitrary.CheckOptions`).
+
+Sets the used to `{ ...fuzz, ...options }`, then runs `Arbitrary.checkEffect( Arbitrary.isArbitrary(sour…` through `Effect.flatMap((result) => { const failure = Arbitrary.formatCh…`.
+
+### roundTrips
+
+*Exported Function* · [properties.ts:35–38](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L35-L38)
+
+Decoding what was encoded gives the value back.
+
+Takes `schema` (`Schema.Codec<A, I>`); returns function returning yes/no flag.
+
+Calls `Schema.toEquivalence(schema)`, calls `Schema.encodeSync(schema)`, calls `Schema.decodeUnknownSync(schema)`, and returns `(value: A) => same(decode(encode(value)), value)`.
+
+<TestSpecs compact title="Tests covering roundTrips" tests={[{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### encodesStably
+
+*Exported Function* · [properties.ts:41–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L41-L44)
+
+Encoding is stable: a value that went through its encoding and back encodes as it did before.
+
+Takes `schema` (`Schema.Codec<A, I>`); returns function returning yes/no flag.
+
+```mermaid
+sequenceDiagram
+    participant encodesStably as encodesStably
+    participant Schema as Schema
+    participant Equal as Equal
+    encodesStably->>Schema: encodeSync
+    encodesStably->>Schema: decodeUnknownSync
+    encodesStably->>Equal: equals
+```
+
+Calls `Schema.encodeSync(schema)`, calls `Schema.decodeUnknownSync(schema)`, calls `encode(value)`, and delegates to `Equal.equals(encode(decode(once)), once)`.
+
+<TestSpecs compact title="Tests covering encodesStably" tests={[{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### idempotent
+
+*Exported Function* · [properties.ts:47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L47)
+
+Applying `f` twice is applying it once.
+
+Takes `f` (function returning `A`); returns function returning yes/no flag.
+
+Calls `f(input)`, then delegates to `Equal.equals(f(once), once)`.
+
+### deterministic
+
+*Exported Function* · [properties.ts:50](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L50)
+
+`f` gives equal outputs for the same input.
+
+Takes `f` (function returning `B`); returns function returning yes/no flag.
+
+Returns `(input: A) => Equal.equals(f(input), f(input))`.
+
+### invariant
+
+*Exported Function* · [properties.ts:53](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L53)
+
+`rule` holds of every input and what `f` makes of it.
+
+Takes `f` (function returning `B`) and `rule` (function returning yes/no flag); returns function returning yes/no flag.
+
+Returns `(input: A) => rule(input, f(input))`.
+
+### inverse
+
+*Exported Function* · [properties.ts:56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L56)
+
+`back` undoes `f`.
+
+Takes `f` (function returning `B`) and `back` (function returning `A`); returns function returning yes/no flag.
+
+Returns `(input: A) => Equal.equals(back(f(input)), input)`.
+
+### contract
+
+*Exported Function* · [properties.ts:70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L70)
+
+Takes [`declared`](#declared) (`Contract<A, B>`); returns `Contract<A, B>`.
+
+Returns `{ ...declared, [CONTRACT]: true }`.
+
+### isContract
+
+*Exported Function* · [properties.ts:71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L71)
+
+Takes `u`; returns yes/no flag.
+
+Returns whether `u` is an object and `u` is set and `CONTRACT in u`.
+
+### declared
+
+*Exported Function* · [properties.ts:74–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L74-L79)
+
+The properties `c` declares, by name: generate.ts writes one [`contractTest`](#contracttest) for each.
+
+Takes `c` (`Contract<A, B>`); returns map from text to optional function returning `boolean)`.
+
+Returns an object containing [`deterministic`](#deterministic) and [`idempotent`](#idempotent).
+
+### contractTest
+
+*Exported Function* · [properties.ts:81–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L81-L83)
+
+Takes `name` (text), `c` (`Contract<A, B>`), and `property` (text).
+
+Calls `it.effect(`$\{name\} is $\{property\}`, () => holds(c.input, declared(c)[property] ?? (() =…`.
+
+### schemaTests
+
+*Exported Function* · [properties.ts:85–89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/properties.ts#L85-L89)
+
+Takes `name` (text) and `schema` (`Schema.Codec<A, I>`).
+
+Calls `Arbitrary.schema(schema)`, calls `it.effect(`$\{name\}: decoding what was encoded gives the value back`, () => holds(arbitr…`, and calls `it.effect(`$\{name\}: encoding is stable`, () => holds(arbitrary, encodesStably(schema)))`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising properties.ts" tests={[{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194}]} repoUrl={"https://github.com/lalalune/vibestack"} />

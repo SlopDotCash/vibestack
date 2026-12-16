@@ -1,0 +1,63 @@
+---
+title: "hybrid.ts"
+description: "Plain-English specification for packages/create-vibestack/src/skeletons/hybrid.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# hybrid.ts
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/hybrid.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/hybrid.ts","kind":"TypeScript","revision":"3ecbd5d1b6e5","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldHybrid"]}]}} />
+
+## Public API
+
+### scaffoldHybrid
+
+*Exported Function* · [hybrid.ts:34–171](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/hybrid.ts#L34-L171)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)) and `backend` ("rust" or "python").
+
+::::steps
+
+#### Step 1
+
+Calls `toIdent(plan.projectName)`.
+
+#### Step 2
+
+Sets the API package to ``${apiIdent}_api``.
+
+#### Step 3
+
+Sets the API owner to whether the backend is `"rust" ? { dir: "apps/api", lang: "rust" as const, targets: ["rust" as …`.
+
+#### Step 4
+
+Sets the backend ignore to "target/\n" when the backend is "rust", otherwise the python gitignore ([`PYTHON_GITIGNORE`](/packages/create-vibestack/src/skeletons/shared#python-gitignore)).
+
+#### Step 5
+
+Sets the files to an object containing [`DEFAULT_GITIGNORE`](/packages/create-vibestack/src/skeletons/shared#default-gitignore) and `backendIgnore`.
+
+#### Check condition
+
+When the backend is "rust":
+  - Sets the gen crate name to "apps_api_gen".
+  - Updates `files["rust-toolchain.toml"] = RUST_TOOLCHAIN_TOML`.
+  - Updates `files["apps/api/deny.toml"] = RUST_DENY_TOML`.
+  - Updates `files["apps/api/Cargo.toml"] = buildRustCounterCargoToml({ packageName: apiPkg, genCrateNa…`.
+  - Updates `files["apps/api/src/lib.rs"] = buildRustCounterLibRs(genCrateName)`.
+  - Updates `files["apps/api/src/bin/driver.rs"] = buildRustCounterDriverRs(apiPkg, genCrateName)`.
+  - Updates `files["apps/api/tests/counter.rs"] = buildRustCounterTestRs(apiPkg)`.
+- Otherwise:
+  - Updates `files["apps/api/pyproject.toml"] = buildPythonPyproject(`$\{plan.projectName\}-api`, apiPkg)`.
+  - Updates `files[`apps/api/src/$\{apiPkg\}/__init__.… = buildPythonCounterInit()\`.
+  - Updates `files[`apps/api/src/$\{apiPkg\}/service.p… = buildPythonCounterService()\`.
+  - Updates `files["apps/api/tests/test_counter.py"] = buildPythonCounterTest(apiPkg)`.
+  - Updates `files["apps/api/tests/drivers/counter.p… = buildPythonCounterDriver(apiPkg)`.
+
+#### Step 7
+
+Calls `writeFiles(plan.targetDir, files)`.
+
+::::

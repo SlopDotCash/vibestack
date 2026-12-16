@@ -1,0 +1,15 @@
+---
+title: "index.ts"
+description: "Plain-English specification for template/packages/cli/src/index.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# index.ts
+
+<ModuleBanner {...{"sourcePath":"template/packages/cli/src/index.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/index.ts","kind":"TypeScript","revision":"fea9246d451d","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":8,"usedBy":[]}} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising index.ts" tests={[{"kind":"test","suite":"project CLI","title":"lists registered commands in human and JSON help output","file":"template/packages/cli/test/cli.test.ts","line":194},{"kind":"test","suite":"project CLI","title":"status inspects workspace packages and specs and supports filtering","file":"template/packages/cli/test/cli.test.ts","line":324},{"kind":"test","suite":"project CLI","title":"returns exit code 2 on unknown commands and unknown flags","file":"template/packages/cli/test/cli.test.ts","line":364},{"kind":"test","suite":"project CLI","title":"defineCommand parses typed flags and positionals for custom levers","file":"template/packages/cli/test/cli.test.ts","line":397},{"kind":"test","suite":"project CLI","title":"executes directly on Node 26 via src/main.ts","file":"template/packages/cli/test/cli.test.ts","line":485},{"kind":"test","suite":"project CLI","title":"device serves the app with its hot-reload socket, forwards it to each attached Android device until it stops, reuses that server without building or changing directory, and opens it in the iOS Simulator and an Android emulator it chooses","file":"template/packages/cli/test/cli.test.ts","line":558},{"kind":"test","suite":"project CLI","title":"device in a project of its own builds it, forwards the ports its Vite config proxies to, regenerates gen/ when a spec is saved, keeps its port and that watch across a Vite restart, removes its forwards when opening fails or it is interrupted, shows the addresses of --host 0.0.0.0, and does not reuse that server for --host 127.0.0.1","file":"template/packages/cli/test/cli.test.ts","line":682},{"kind":"test","suite":"project CLI","title":"discovers the requested website and API with a shared run name","file":"template/packages/cli/test/cli.test.ts","line":945}]} repoUrl={"https://github.com/lalalune/vibestack"} />

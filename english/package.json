@@ -1,0 +1,16 @@
+{
+  "name": "vibestack-english-specs-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vocs dev",
+    "build": "vocs build",
+    "preview": "vocs preview"
+  },
+  "dependencies": {
+    "mermaid": "^11.4.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "vocs": "^2.8.5"
+  }
+}

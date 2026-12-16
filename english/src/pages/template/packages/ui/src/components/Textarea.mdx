@@ -1,0 +1,33 @@
+---
+title: "Textarea.tsx"
+description: "Plain-English specification for template/packages/ui/src/components/Textarea.tsx"
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# Textarea.tsx
+
+<ModuleBanner {...{"sourcePath":"template/packages/ui/src/components/Textarea.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Textarea.tsx","kind":"React UI","revision":"920b14865bea","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Textarea"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Textarea"]},{"relFile":"template/packages/ui/src/components/Textarea.meta.tsx","route":"/template/packages/ui/src/components/Textarea.meta","symbols":["Textarea","TextareaProps"]}]}} />
+
+## UI Components
+
+### Textarea
+
+*UI Component* · [Textarea.tsx:10–22](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Textarea.tsx#L10-L22)
+
+A text field of several lines that grows with what it holds. Name it with a [`Label`](/template/packages/ui/src/components/Label#label) or `aria-label`.
+
+<ComponentPreview spec={{"name":"Textarea","props":[{"name":"invalid","type":"unknown","optional":true,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"input","tag":"textarea"}}} />
+
+Takes optional `invalid`, `className`, and `props`.
+
+Renders a layout.
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TextareaProps`** | type | `Omit<ComponentProps<"textarea">, "children"> & { /** Marks the value as refused, visibly and through `aria-invalid`. */ invalid?: boolean; }` | [Textarea.tsx:4–7](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Textarea.tsx#L4-L7) |

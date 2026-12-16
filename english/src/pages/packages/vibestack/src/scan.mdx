@@ -1,0 +1,77 @@
+---
+title: "scan.ts"
+description: "What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose."
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# scan.ts
+
+What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose.
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/scan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts","kind":"TypeScript","revision":"ef7c611233df","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":17,"usedBy":[{"relFile":"packages/studio/src/markdown.ts","route":"/packages/studio/src/markdown","symbols":["scanSpec"]},{"relFile":"packages/vibestack/src/parse.ts","route":"/packages/vibestack/src/parse","symbols":["scanSpec"]}]}} />
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`LineKind`** | type | What one line of a spec is: a story or rule heading, a fence that opens or closes, a line inside a fence, or prose. (`"story" \| "rule" \| "open" \| "open quint" \| "close" \| "quint" \| "fenced" \| "prose"`) | [scan.ts:4](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts#L4) |
+
+## Public API
+
+### scanSpec
+
+*Exported Function* · [scan.ts:10–25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts#L10-L25)
+
+Every line of a spec with what it is. A fence of any kind (\`\`\` or ~~~, of any length) closes only with a fence of the same character at least as long and nothing after it; `##` and `###` inside a fence are not headings.
+
+Takes `text` (text); returns list of `{ text: string; kind: LineKind; }`.
+
+Sets the fence to nothing (`undefined`), then transforms each item of `text.split("\n")`.
+
+### plainText
+
+*Exported Function* · [scan.ts:33–41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/scan.ts#L33-L41)
+
+`text` with `\r\n` read as `\n`, or a refusal naming the file and line if it holds NUL or a line break other than `\n`. Quint, TypeScript, Dafny and these tools do not all agree on where a line ends at `\r`, `\v`, `\f`, U+0085, U+2028 or U+2029, so a reviewer could see lines that differ from what a compiler reads, and prose could end a comment early. No source needs NUL.
+
+Takes `file` (text) and `text` (text); returns text.
+
+::::steps
+
+#### Step 1
+
+Calls `text.replace(/\r\n/g, "\n")`.
+
+#### Step 2
+
+Helper **`lineOf(at)`** — Returns `plain.slice(0, at).split("\n").length`.
+
+#### Step 3
+
+Calls `plain.indexOf("\0")`.
+
+#### Check condition
+
+Throws an error (`${file}:${lineOf(nul)}: NUL characters are not allowed`) if the nul is at least 0.
+
+#### Step 5
+
+Calls `plain.search(/[\r\v\f\u0085\u2028\u2029]/)`.
+
+#### Check condition
+
+Throws an error if the odd is at least 0.
+
+#### Return result
+
+Returns the plain.
+
+::::
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising scan.ts" tests={[{"kind":"test","suite":"the documents name what exists","title":"every template story has a source and journey and its modeled interface actions appear in the prototype","file":"selftest/selftests/docs.ts","line":50},{"kind":"test","suite":"the documents name what exists","title":"every repository path, pnpm script and link in the documents and skills leads somewhere","file":"selftest/selftests/docs.ts","line":56},{"kind":"test","suite":"the documents name what exists","title":"every section a message, rule or document cites by its heading exists, so a document can be shortened without orphaning what points at it","file":"selftest/selftests/docs.ts","line":114},{"kind":"test","suite":"the documents name what exists","title":"each skill says who it is and when to use it in frontmatter an agent can load: its directory's name, a description of at most 1024 characters, and no key the agents do not read","file":"selftest/selftests/docs.ts","line":122},{"kind":"test","suite":"the documents name what exists","title":"no Markdown document is added beside the spec trees, skills and fixtures: guidance goes in an existing document, a check or a tool's message","file":"selftest/selftests/docs.ts","line":141},{"kind":"test","suite":"the documents name what exists","title":"the published SKILL.md starts pnpm dev in the background without asking and never for a read-only question or a headless environment, AGENTS.md never says to ask first, and no tracked document calls Studio Vibe Studio","file":"selftest/selftests/docs.ts","line":165},{"kind":"test","suite":"the documents name what exists","title":"AGENTS.md and the cleanup, proof, and published skills tell agents to read out rule changes with an explanation, auto-accept only explicit matching requests, and prompt the user to accept otherwise","file":"selftest/selftests/docs.ts","line":181},{"kind":"test","suite":"the documents name what exists","title":"the remote skill's tables match the remote code: a row for each key vibestack.json takes and each command it names, a message behind each failure row, and a row for each way the box stops or fails a run","file":"selftest/selftests/docs.ts","line":198},{"kind":"test","suite":"the documents name what exists","title":"CI compares the actual PR merge with its base, including deleted paths, and checks every target on uncertain input","file":"selftest/selftests/docs.ts","line":230},{"kind":"test","suite":"the documents name what exists","title":"cache outages leave verification authoritative and incomplete package stores get a single frozen install","file":"selftest/selftests/docs.ts","line":290},{"kind":"test","suite":"the documents name what exists","title":"read-only Turbo access still keeps each pull request's own task results","file":"selftest/selftests/docs.ts","line":314},{"kind":"test","suite":"the documents name what exists","title":"each example pins Effect, VibeLang, Vite and Vitest where the tools do","file":"selftest/selftests/docs.ts","line":338},{"kind":"test","suite":"the documents name what exists","title":"each selftest task is cached by what its tests read: the documents by every file they can name, each example by its own and the tools, the rest by all but the other examples; no workspace task by the selftest; every test runs in exactly one task, a new one in the rest, and each task of verify in exactly one job of CI, or two whose filters split its packages","file":"selftest/selftests/docs.ts","line":359},{"kind":"test","suite":"the documents name what exists","title":"the site deploys when a repository file it renders changes","file":"selftest/selftests/docs.ts","line":621},{"kind":"test","suite":"the documents name what exists","title":"closed PR verification retires on every CI target branch","file":"selftest/selftests/docs.ts","line":627},{"kind":"test","suite":"the documents name what exists","title":"tasks wait for the root's gen where needed; selftest edits keep the CLI build cached, and Studio only reacts to its inputs","file":"selftest/selftests/docs.ts","line":641},{"kind":"test","suite":"the documents name what exists","title":"prior proof exclusions cannot preserve stale generation and build keys","file":"selftest/selftests/docs.ts","line":814}]} repoUrl={"https://github.com/lalalune/vibestack"} />

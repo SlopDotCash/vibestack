@@ -1,0 +1,18 @@
+---
+title: "setup.ts"
+description: "Plain-English specification for template/apps/app/deploy/setup.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# setup.ts
+
+<ModuleBanner {...{"sourcePath":"template/apps/app/deploy/setup.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/apps/app/deploy/setup.ts","kind":"TypeScript","revision":"89ed6e8a11ab","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### prepareAssets
+
+*Exported Function* · [setup.ts:5–14](https://github.com/lalalune/vibestack/blob/main/template/apps/app/deploy/setup.ts#L5-L14)
+
+Returns if `process.env.TURBO_HASH` and `existsSync(path.resolve(import.meta.dirname, "../dist/index.html"))`, sets the windows to process.platform === "win32, and calls `execFileSync(windows ? "pnpm.cmd" : "pnpm", ["--filter", "{.}...", "run", "build"], { c…`.

@@ -1,0 +1,288 @@
+---
+title: "presets.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/presets.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# presets.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/presets.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts","kind":"TypeScript","revision":"a11a475b7392","exportedCount":5,"internalCount":5,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["resolveProjectLayers"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    mergePresetLayers["mergePresetLayers"]
+    maxPositive["maxPositive"]
+    dedupConcat["dedupConcat"]
+    readVibestackJson["readVibestackJson"]
+    record["record"]
+    stageValues["stageValues"]
+    detectTargetPresets["detectTargetPresets"]
+    TARGET_PRESETS["TARGET_PRESETS"]
+    resolveProjectLayers["resolveProjectLayers"]
+    mergePresetLayers --> maxPositive
+    mergePresetLayers --> dedupConcat
+    readVibestackJson --> record
+    stageValues --> record
+    detectTargetPresets --> readVibestackJson
+    detectTargetPresets --> record
+    detectTargetPresets --> stageValues
+    detectTargetPresets --> TARGET_PRESETS
+    detectTargetPresets --> mergePresetLayers
+    resolveProjectLayers --> detectTargetPresets
+    resolveProjectLayers --> dedupConcat
+```
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`TargetPresetId`** | type | `"node" \| "rust" \| "python" \| "foundry" \| "solana" \| "swift" \| "kotlin"` | [presets.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L5) |
+
+## Public API
+
+### TARGET_PRESETS
+
+*Configuration Table* · [presets.ts:7–80](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L7-L80)
+
+| Key | Value |
+| :--- | :--- |
+| `node` | \{ setup: ["pnpm install --frozen-lockfile --prefer-offline"], setup… |
+| `rust` | \{ setup: ["cargo fetch --locked"], setupInputs: ["Cargo.toml", "Car… |
+| `python` | \{ setup: ["uv sync --frozen"], setupInputs: ["pyproject.toml", "uv.… |
+| `foundry` | \{ setup: ["forge install --no-commit"], setupInputs: ["foundry.toml… |
+| `solana` | \{ setup: ["cargo fetch --locked"], setupInputs: ["Anchor.toml", "Ca… |
+| `swift` | \{ setup: [], setupInputs: ["Package.swift", "Package.resolved", "**… |
+| `kotlin` | \{ setup: [], setupInputs: ["build.gradle.kts", "build.gradle", "set… |
+
+### mergePresetLayers
+
+*Exported Function* · [presets.ts:108–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L108-L130)
+
+Union-merge target preset layers: deduplicates string arrays and takes `Math.max` for memory/cpus.
+
+Takes `layers` (list of [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject)); returns [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject).
+
+```mermaid
+flowchart TD
+    s1(["mergePresetLayers"])
+    s2{"the layers is empty?"}
+    s1 --> s2
+    s3["Return {}"]
+    s2 -- "Yes" --> s3
+    s4["Set merged"]
+    s2 --> s4
+    s5["maxPositive(layers.map((layer) = layer.memory…"]
+    s4 --> s5
+    s6{"the memory gb is present?"}
+    s5 --> s6
+    s7["merged.memoryGb = memoryGb"]
+    s6 -- "Yes" --> s7
+    s8["maxPositive(layers.map((layer) = layer.cpus))"]
+    s6 --> s8
+    s9{"the cpus is present?"}
+    s8 --> s9
+    s10["merged.cpus = cpus"]
+    s9 -- "Yes" --> s10
+    s11["Set list keys"]
+    s9 --> s11
+    s12["For each key in listKeys"]
+    s11 --> s12
+    s13["Set commands"]
+    s12 --> s13
+    s14["For each layer in layers"]
+    s13 --> s14
+    s15{"Object.keys(commands).length exceeds 0?"}
+    s14 --> s15
+    s16["merged.commands = commands"]
+    s15 -- "Yes" --> s16
+    s17(["Return merged"])
+    s15 --> s17
+```
+
+- Returns an empty object if the layers is empty.
+- Sets the merged to an empty object.
+- Calls `maxPositive(layers.map((layer) => layer.memoryGb))`.
+- If the memory gb is present, updates `merged.memoryGb = memoryGb`.
+- Calls `maxPositive(layers.map((layer) => layer.cpus))`.
+- If the cpus is present, updates `merged.cpus = cpus`.
+- Sets the list keys to `["include", "outputs", "lazyOutputs", "env", "setup", "setupInputs", "provision", "…`.
+- Walks through each key in the list keys:
+  - Calls `dedupConcat(layers.map((layer) => layer[key]))`.
+  - If the combined is present, updates `merged[key] = combined`.
+- Sets the commands to an empty object.
+- Walks through each layer in the layers:
+  - Walks through each entry (`name` and `override`) in `Object.entries(layer.commands ?? {})`:
+    - Updates `commands[name] = { ...commands[name], ...override }`.
+- If `Object.keys(commands).length` exceeds 0, updates `merged.commands = commands`.
+- Returns the merged.
+
+<TestSpecs compact title="Tests covering mergePresetLayers" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### detectTargetPresets
+
+*Exported Function* · [presets.ts:163–254](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L163-L254)
+
+Takes `root` (text); returns [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject).
+
+- Resolves path from `root`.
+- Sets the detected to `new Set<TargetPresetId>()`.
+- Sets the has cargo lock to false.
+- Sets the has uv lock to false.
+- Sets the python dirs to `new Map<string, { hasLock: boolean }>()`.
+- Helper **`inspectDir(dir, relDir)`:**
+  - If `fs.existsSync(path.join(dir, "package.json"))` or `fs.existsSync(path.join(dir, "pnpm-lock.yaml"))`, adds "node" to the detected.
+  - Checks whether `path.join(dir, "Anchor.toml")` exists.
+  - If the has anchor exists, adds "solana" to the detected.
+  - If `fs.existsSync(path.join(dir, "foundry.toml"))`, adds "foundry" to the detected.
+  - If `fs.existsSync(path.join(dir, "Cargo.toml"))` and the has anchor is missing, adds "rust" to the detected.
+  - When `fs.existsSync(path.join(dir, "pyproject.toml"))`:
+    - Adds "python" to the detected.
+    - Saves the direction directory in the python dirs.
+  - If `fs.existsSync(path.join(dir, "Package.swift"))`, adds "swift" to the detected.
+  - If `["build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle"].some((f) => fs.existsSync(path.join(dir, f)))`, adds "kotlin" to the detected.
+  - If `fs.existsSync(path.join(dir, "Cargo.lock"))`, updates the has cargo lock to true.
+  - If `fs.existsSync(path.join(dir, "uv.lock"))`, updates the has uv lock to true.
+- Calls `inspectDir(resolvedRoot, "")`.
+- Calls `readVibestackJson(resolvedRoot)`.
+- Sets the default language to `record(config?.defaults)?.lang`.
+- When the default language is a string:
+  - Looks up the default language in the language preset.
+  - If the preset exists, adds the preset to the detected.
+- Sets the owners to `record(record(config?.spec)?.owners)` (falling back to an empty object).
+- Walks through each entry in `Object.values(owners)`:
+  - Calls `record(entry)`.
+  - Sets the directory to the entry when the entry is a string, otherwise `owner?.dir`.
+  - When the directory is a string or the directory is absolute:
+    - Resolves path from `resolvedRoot` / `dir`.
+    - When `!(ownerDir !== resolvedRoot && !ownerDir.startsWith(`$\{resolvedRoot\}$\{path.sep\}`))`:
+      - Joins `path.relative(resolvedRoot, ownerDir).split(path.sep)` with "/".
+      - Calls `inspectDir(ownerDir, relDir)`.
+      - Sets the langs to `[owner?.lang, ...(Array.isArray(owner?.targets) ? owner.targets : [])]`.
+      - Walks through each language in the langs:
+        - Sets the preset to `languagePreset.get(lang)` when the language is a string, otherwise nothing (`undefined`).
+        - If the preset exists, adds the preset to the detected.
+- Calls `stageValues(config, owners, "types")`.
+- Calls `stageValues(config, owners, "verify")`.
+- Sets the order to `["node", "rust", "python", "foundry", "solana", "swift", "kotlin"]`.
+- Transforms each item of `order.filter((id) => detected.has(id))`.
+- Delegates to `mergePresetLayers(selected)` (Union-merge target preset layers: deduplicates string arrays and takes `Math.max` for memory/cpus.).
+
+<TestSpecs compact title="Tests covering detectTargetPresets" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":687}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### resolveProjectLayers
+
+*Exported Function* · [presets.ts:257–272](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L257-L272)
+
+Build the detected defaults, saved fallback and checked-out project's overrides in ascending precedence.
+
+Takes `root` (text), optional `fallback` ([`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject) or none), optional `committed` ([`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject) or none), and optional [`defaultProvision`](/packages/vibestack/src/remote/client#defaultprovision) (function returning list of text); returns list of [`RemoteProject`](/packages/vibestack/src/remote/project#remoteproject).
+
+Calls `detectTargetPresets(root)`, if the default provision exists and the fallback's provision is undefined and the committed's provision is undefined, updates `preset.provision = dedupConcat([preset.provision, defaultProvision(root)])`, and returns `[ ...(Object.keys(preset).length > 0 ? [preset] : []), ...(fallback ? [fallback] : []), .…`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising presets.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (5)]
+
+#### dedupConcat
+
+*Internal Helper* · [presets.ts:82–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L82-L97)
+
+Takes `lists` (`(readonly string[] | undefined)[]`); returns optional list of text.
+
+```mermaid
+flowchart TD
+    s1(["dedupConcat"])
+    s2["Set saw any"]
+    s1 --> s2
+    s3["Set seen"]
+    s2 --> s3
+    s4["Set out"]
+    s3 --> s4
+    s5["For each list in lists"]
+    s4 --> s5
+    s6(["Return sawAny ? out : undefined"])
+    s5 --> s6
+```
+
+- Sets the saw any to false.
+- Sets the seen to `new Set<string>()`.
+- Sets the out to an empty list.
+- Walks through each list in the lists:
+  - When the list is present:
+    - Updates the saw any to true.
+    - Walks through each item in the list:
+      - When the seen does not contain the item:
+        - Adds the item to the seen.
+        - Appends the item to the out.
+- Returns `sawAny ? out : undefined`.
+
+#### maxPositive
+
+*Internal Helper* · [presets.ts:99–105](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L99-L105)
+
+Takes `values` (`(number | undefined)[]`); returns optional number.
+
+- Sets the best to nothing (`undefined`).
+- Walks through each value in the values:
+  - If the value is present, updates the best to whether the best is `undefined ? value : Math.max(best, value)`.
+- Returns the best.
+
+#### record
+
+*Internal Helper* · [presets.ts:137–139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L137-L139)
+
+Takes `value`; returns optional map from text to any value.
+
+Returns `value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<st…`.
+
+#### readVibestackJson
+
+*Internal Helper* · [presets.ts:141–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L141-L147)
+
+Takes `root` (text); returns optional map from text to any value.
+
+- Tries to delegates to `record(JSON.parse(fs.readFileSync(path.join(root, "vibestack.json"), "utf8")))`; if that fails, returns nothing (`undefined`).
+
+#### stageValues
+
+*Internal Helper* · [presets.ts:149–161](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/presets.ts#L149-L161)
+
+Takes `config` (optional map from text to any value), `owners` (map from text to any value), and `key` ("types" or "verify"); returns set of text.
+
+```mermaid
+flowchart TD
+    s1(["stageValues"])
+    s2["Set out"]
+    s1 --> s2
+    s3["Set add(value)"]
+    s2 --> s3
+    s4["add(record(config?.stages)?.[key])"]
+    s3 --> s4
+    s5["add(record(record(config?.defaults)?.stages)?…"]
+    s4 --> s5
+    s6["For each entry in Object.values(owners)"]
+    s5 --> s6
+    s7(["Return out"])
+    s6 --> s7
+```
+
+- Sets the out to `new Set<string>()`.
+- Helper **`add(value)`** — If the value is a string and the value exists, adds the value to the out.
+- Calls `add(record(config?.stages)?.[key])`.
+- Calls `add(record(record(config?.defaults)?.stages)?.[key])`.
+- Walks through each entry in `Object.values(owners)`:
+  - Calls `record(entry)`.
+  - When the owner exists:
+    - Calls `add(record(owner.stages)?.[key])`.
+    - If the key is "verify", calls `add(owner.verify)`.
+- Returns the out.
+
+:::

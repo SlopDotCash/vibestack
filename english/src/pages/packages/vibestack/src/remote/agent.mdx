@@ -1,0 +1,63 @@
+---
+title: "agent.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/agent.ts"
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# agent.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/agent.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/agent.ts","kind":"TypeScript","revision":"de0430b32f74","exportedCount":4,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["agentDigest","agentFiles"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["AGENT_ENTRY","agentDigest","agentFiles","bootstrapDigest"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["agentDigest","agentFiles"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["AGENT_ENTRY","agentFiles"]}]}} />
+
+## Public API
+
+### AGENT_ENTRY
+
+*Exported Function* · [agent.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/agent.ts#L10)
+
+box.ts from source, box.js from the published dist.
+
+Returns "box.ts" or "box.js".
+
+Sets the agent entry (`AGENT_ENTRY`) to "box.ts" when `fs.existsSync(path.join(HERE, "box.ts"))`, otherwise "box.js".
+
+### agentFiles
+
+*Exported Function* · [agent.ts:13–18](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/agent.ts#L13-L18)
+
+Absolute paths of the agent's files: this directory's modules and bootstrap.sh, without tests or declarations.
+
+Returns list of text.
+
+Transforms each item of `fs.readdirSync(HERE) .filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith(".d.ts") && name !== "shim.sh") .sort()`.
+
+### agentDigest
+
+*Exported Function* · [agent.ts:20–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/agent.ts#L20-L24)
+
+Takes `files` (list of text); returns text.
+
+::::steps
+
+#### Step 1
+
+Calls `createHash("sha256")`.
+
+#### Process each item
+
+Walks through each file in the files:
+  - Calls `hash.update(path.basename(file)).update("\0").update(fs.readFileSync(file)).update("\0")`.
+
+#### Step 3
+
+Delegates to `hash.digest("hex").slice(0, 16)`.
+
+::::
+
+### bootstrapDigest
+
+*Exported Function* · [agent.ts:26–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/agent.ts#L26-L29)
+
+Takes `files` (list of text); returns text.
+
+Finds the entry in the files where `path.basename(file)` is "bootstrap.sh", then returns `bootstrap ? createHash("sha256").update(fs.readFileSync(bootstrap)).digest("hex").slice(0…`.
