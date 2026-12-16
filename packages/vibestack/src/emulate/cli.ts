@@ -66,6 +66,7 @@ Commands:
 
   start [service] [--service <name>] [--manifest <path>] [--timeout <ms>] [--json]
       Start one registered emulator (or all emulators with startCommand) and wait for readiness; tracked under .spec-cache/emulate/.
+      Wait up to 180000 ms per website and 10000 ms per other emulator. Return as soon as each is ready.
 
   stop [service] [--service <name>] [--timeout <ms>] [--json]
       Stop one running emulator (or all tracked emulators) cleanly.
@@ -581,6 +582,9 @@ export async function runEmulateCommand(
     for (const flag of ["tasks", "providers"]) {
       if (parsed.booleans.has(flag) && subcommand !== "twins") throw new CliUsageError("--" + flag + " is only available for twins");
     }
+    if (parsed.values.has("timeout") && subcommand !== "start" && subcommand !== "stop") {
+      throw new CliUsageError("--timeout is only available for start and stop");
+    }
   } catch (error) {
     return fail(error, wantsJson, error instanceof CliUsageError ? 2 : 1);
   }
@@ -719,14 +723,14 @@ export async function runEmulateCommand(
 
     if (subcommand === "start" || subcommand === "stop") {
       const service = getFlag(parsed, "service") ?? parsed.positionals[0];
-      const timeoutRaw = getFlag(parsed, "timeout");
+      const timeouts = parsed.values.get("timeout");
       let timeoutMs: number | undefined;
-      if (timeoutRaw !== undefined) {
-        const parsedTimeout = Number.parseInt(timeoutRaw, 10);
-        if (!Number.isFinite(parsedTimeout) || parsedTimeout <= 0) {
-          throw new CliUsageError(`--timeout must be a positive integer (got ${timeoutRaw})`);
+      if (timeouts) {
+        const raw = timeouts[0]!;
+        timeoutMs = Number(raw);
+        if (timeouts.length !== 1 || !/^\d+$/.test(raw) || !Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) {
+          throw new CliUsageError("--timeout must be a single positive integer in milliseconds");
         }
-        timeoutMs = parsedTimeout;
       }
       if (subcommand === "start") {
         const started = await startEmulators(resolvedRoot, {

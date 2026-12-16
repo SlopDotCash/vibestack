@@ -5,6 +5,7 @@ interface EmulateFlags {
   readonly manifest: readonly string[];
   readonly "strict-verified": boolean;
   readonly service: readonly string[];
+  readonly timeout: readonly string[];
   readonly url: readonly string[];
   readonly run: readonly string[];
   readonly tasks: boolean;
@@ -38,6 +39,7 @@ export async function runEmulate(
     multiStrings: [
       ["--manifest", flags.manifest],
       ["--service", flags.service],
+      ["--timeout", flags.timeout],
       ["--url", flags.url],
       ["--run", flags.run],
       ["--header", flags.header],

@@ -267,6 +267,7 @@ describe("project CLI", () => {
               manifest: { kind: "string", multiple: true, description: "Path to emulator manifest (defaults to emulators/manifest.json)" },
               "strict-verified": { kind: "boolean", description: "Fail status if any emulator is unverified or stale" },
               service: { kind: "string", multiple: true, description: "Registered emulator service name" },
+              timeout: { kind: "string", multiple: true, description: "Milliseconds to wait for each emulator to start or stop" },
               url: { kind: "string", multiple: true, description: "Live URL for capture or loopback catalog origin for twins and bindings" },
               run: { kind: "string", multiple: true, description: "Isolated run name for website twins" },
               tasks: { kind: "boolean", description: "Read local website practice tasks and completion for this run" },
@@ -908,6 +909,27 @@ describe("project CLI", () => {
         summary: { total: 0, verified: 0, unverified: 0, stale: 0 },
       },
     });
+
+    const invoke = async (args: string[], code: number) => {
+      const result = createRecorder();
+      expect(await runCli({
+        argv: ["emulate", ...args, "--json"], commands, rootDir: templateRoot, cwd: templateRoot, io: result.io,
+      })).toBe(code);
+      return parseJson(result.out());
+    };
+    expect(await invoke(["stop", "unregistered-test-twin", "--timeout", "3000"], 0)).toMatchObject({
+      ok: true, data: { stopped: [{ service: "unregistered-test-twin", wasRunning: false }] },
+    });
+    for (const args of [
+      ["start", "twins", "--timeout", "0"],
+      ["stop", "twins", "--timeout", "15s"],
+      ["stop", "twins", "--timeout", "1200", "--timeout", "3000"],
+      ["twins", "--timeout", "1200"],
+    ]) {
+      const refused = await invoke(args, 2) as { readonly ok: boolean; readonly error: string };
+      expect(refused.ok).toBe(false);
+      expect(refused.error).toContain("--timeout");
+    }
 
     const qaRes = createRecorder();
     expect(await runCli({

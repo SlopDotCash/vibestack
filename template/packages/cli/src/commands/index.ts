@@ -93,6 +93,11 @@ const emulateCommand = defineLazyCommand({
       multiple: true,
       description: "Registered emulator service name",
     },
+    timeout: {
+      kind: "string",
+      multiple: true,
+      description: "Milliseconds to wait for each emulator to start or stop",
+    },
     url: {
       kind: "string",
       multiple: true,

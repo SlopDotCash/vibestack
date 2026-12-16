@@ -161,6 +161,18 @@ export async function verifyEmulateAndQaCli() {
       }, null, 2) + "\n",
     });
 
+    for (const args of [
+      ["start", "openai", "--timeout", "5s"],
+      ["stop", "openai", "--timeout", "1", "--timeout", "2"],
+      ["twins", "--timeout", "3000"],
+    ]) {
+      const refused = await runCli(root, "emulate", ...args, "--json");
+      assert.equal(refused.status, 2, refused.stdout + refused.stderr);
+      assert.match(refused.stdout, /--timeout/);
+    }
+    const stopped = await runCli(root, "emulate", "stop", "openai", "--timeout", "3000", "--json");
+    assert.equal(stopped.status, 0, stopped.stdout + stopped.stderr);
+    assert.equal(JSON.parse(stopped.stdout).stopped[0].wasRunning, false);
     const twins = await runCli(root, "emulate", "twins", "assistant", "--url", localEmulator.origin, "--run", "qa-1", "--json");
     assert.equal(twins.status, 0, twins.stdout + twins.stderr);
     const discovery = JSON.parse(twins.stdout) as {

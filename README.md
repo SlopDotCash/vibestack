@@ -481,6 +481,14 @@ pnpm exec vibestack emulate twins --service twins --run journey-42
 pnpm exec vibestack emulate stop twins
 ```
 
+Managed startup returns when the service is ready. A source checkout may
+compile VibeLang on first launch. The default limit is 180 seconds for
+each `website` entry and 10 seconds for each other entry. Stopping allows
+3 seconds per process. Pass one positive integer in milliseconds to
+override the limit, for example `pnpm cli emulate start twins --timeout 300000`
+in a newly generated project. For an older project CLI, use
+`pnpm exec vibestack emulate start twins --timeout 300000`.
+
 A single `website` entry is selected automatically. With multiple entries,
 select one with `--service`, which also accepts an existing `http` service.
 Discovery reads the entry's base URL environment variable or its configured

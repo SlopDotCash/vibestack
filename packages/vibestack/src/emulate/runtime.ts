@@ -7,8 +7,11 @@ import { DEFAULT_MANIFEST_PATH, type EmulatorEntry, loadManifest } from "./regis
 import { saveJsonAtomic } from "./server.ts";
 
 export const EMULATE_STATE_DIR = ".spec-cache/emulate";
-const DEFAULT_START_TIMEOUT_MS = 10_000;
 const DEFAULT_STOP_TIMEOUT_MS = 3_000;
+
+export function emulatorStartTimeoutMs(kind: EmulatorEntry["kind"], timeoutMs?: number): number {
+  return timeoutMs ?? (kind === "website" ? 180_000 : 10_000);
+}
 
 export interface ParsedEmulatorCommand {
   readonly command: string;
@@ -365,7 +368,6 @@ export async function startEmulators(
   const resolvedRoot = path.resolve(root);
   const manifestPath = options?.manifestPath ?? DEFAULT_MANIFEST_PATH;
   const manifest = loadManifest(resolvedRoot, manifestPath);
-  const timeoutMs = options?.timeoutMs ?? DEFAULT_START_TIMEOUT_MS;
   const fetchImpl = options?.fetchImpl ?? fetch;
 
   let targets: readonly EmulatorEntry[];
@@ -387,6 +389,7 @@ export async function startEmulators(
 
   const started: StartedEmulatorProcess[] = [];
   for (const entry of targets) {
+    const timeoutMs = emulatorStartTimeoutMs(entry.kind, options?.timeoutMs);
     started.push(await startSingleEmulator(resolvedRoot, entry, timeoutMs, fetchImpl));
   }
   return started;
