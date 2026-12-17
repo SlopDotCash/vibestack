@@ -507,8 +507,8 @@ pure def getEntryOr(s: State, key: str, fallback: int): int =
       compilerOptions: { target: "es2023", module: "nodenext", strict: true, noUncheckedIndexedAccess: true, noEmit: true, rewriteRelativeImportExtensions: true, skipLibCheck: true },
       include: ["*.ts", "*.vibe"],
     }));
-    fs.writeFileSync(path.join(genDir, "registry.effect-ts.ts"), effectAdapterTs("registry", "spec/registry.md", model.ts, "registry-test"));
-    fs.writeFileSync(path.join(genDir, "registry.effect.vibe"), effectAdapterVibe("registry", "spec/registry.md", model.ts, "registry-test"));
+    fs.writeFileSync(path.join(genDir, "registry.effect-ts.ts"), effectAdapterTs("registry", "spec/registry.md", model.declarations, "registry-test"));
+    fs.writeFileSync(path.join(genDir, "registry.effect.vibe"), effectAdapterVibe("registry", "spec/registry.md", model.declarations, "registry-test"));
     const run = spawnSync(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `
 import assert from "node:assert/strict";
 import { Effect, Layer } from "effect";

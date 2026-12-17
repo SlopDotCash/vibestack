@@ -13,6 +13,7 @@ import type { Event, Session, Verdict } from "../gen/index.ts"
 import { deviceView } from "./device.ts"
 import { promptFor } from "./doc.ts"
 import { Simulator } from "./graph.ts"
+import { inspectProposal } from "./proposal.ts"
 import {
   PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
   planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ParsedCommand, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
@@ -186,6 +187,14 @@ effect function makeSpawner(root: string) {
 
 /** Handle read-only POST endpoints that do not mutate session state. */
 effect function handleReadOnlyPost(tree: ProjectTree, simulator: Simulator, route: string, body: any) {
+  // spec/outline.md, "Story: Review a proposed rule"
+  if (route === "/api/proposal") {
+    const result = try tryPromise({
+      try: (signal) => inspectProposal(tree, body, signal),
+      catch: (e) => new Refused({ status: 400, message: messageOf(e) }),
+    })
+    return json(200, result)
+  }
   if (route === "/api/graph") {
     if (typeof body.file !== "string" || typeof body.text !== "string") throw new Refused({ status: 400, message: "file and text are required" })
     return json(200, graphOfDraft(tree, body.file, body.text))

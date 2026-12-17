@@ -53,9 +53,19 @@
         "60786b4cd473"
       ],
       "Story: Check out / A payment never exceeds the balance": [
-        "abf1ae7b00df",
-        "a306085cf4a9",
-        "60786b4cd473"
+        "65d4b6c3289c",
+        "e6914d0b9195",
+        "c8b11693040d58cbc8e80057d4fa4bae66d920b83a182eb9dfc3ee8e36fe84ed"
+      ],
+      "Story: Check out / A signed-in shopper sends a payment once": [
+        "fa977489d7f5",
+        "1dd6cbe10b25",
+        "0fe6cbb14a56"
+      ],
+      "Story: Check out / Late replies never roll the order back": [
+        "86b7fdf8e418",
+        "fecfceaf076a",
+        "316e6d527875"
       ],
       "Story: Check out / The amount paid is never negative and never more than is due": [
         "e3b0c44298fc",
@@ -129,6 +139,11 @@
         "78606d7faa65",
         "6aa26db01cfb"
       ],
+      "Story: Take back a payment / A small partial payment can be taken back in full": [
+        "f72144e941cd",
+        "65d25b6ab702",
+        "30c98f52efb7"
+      ],
       "Story: Take back a payment / No more can be taken back than was paid": [
         "e855cfe01313",
         "aaa433f0c9c6",
@@ -187,6 +202,10 @@
         "e3b0c44298fc",
         "516454bde916",
         "8122726a79bd"
+      ],
+      "Story: Reach the shop over HTTP / A private request key identifies a single payment": [
+        "71b3cfa5116e",
+        "c6134b8b2783"
       ],
       "Story: Reach the shop over HTTP / Holding an order and releasing it each have a route of their own, sent as staff": [
         "e3b0c44298fc",

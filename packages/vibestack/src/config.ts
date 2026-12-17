@@ -1239,3 +1239,71 @@ export function cargoWorkspaceMemberDirs(dir: string): Set<string> {
   }
   return members;
 }
+
+export function specOwnerPathsFrom(declared: Readonly<Record<string, string>>, name: string): string[] {
+  const conventional = [`apps/${name}`, `packages/${name}`];
+  const entries = Object.entries(declared);
+  if (!entries.length) return conventional;
+  const claimed = new Set<string>();
+  let match: string | undefined;
+  for (const [area, dir] of entries) {
+    if (dir) claimed.add(dir);
+    if (area === name) match = dir;
+  }
+  if (match !== undefined) return match ? [match] : [];
+  return conventional.filter((dir) => !claimed.has(dir));
+}
+
+/** The directories a spec area may map to: an entry in `vibestack.json` `spec.owners` or `package.json` `specOwners`, or conventional `apps/<name>` and `packages/<name>`. */
+export function specOwnerPaths(root: string, name: string): string[] {
+  return specOwnerPathsFrom(loadConfig(root).spec.owners, name);
+}
+
+function isOwnerDir(root: string, dir: string, specDir: string, isDeclared: boolean, exists: (file: string) => boolean): boolean {
+  const full = path.join(root, dir);
+  if (!exists(full) || !fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()) return false;
+  if (exists(path.join(full, specDir))) return false;
+  if (isDeclared) return true;
+  return OWNER_MANIFEST_FILES.some((file) => exists(path.join(full, file)));
+}
+
+export function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConfig["spec"], observe?: (file: string) => void): string | undefined {
+  const prefix = `${specConfig.dir}/`;
+  if (!spec.startsWith(prefix)) return undefined;
+  const rest = spec.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  if (slash < 0) return undefined;
+  const name = rest.slice(0, slash);
+  if (isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig)) return undefined;
+  observe?.(path.join(root, "package.json"));
+  observe?.(path.join(root, "vibestack.json"));
+  const exists = observe ? (file: string) => { observe(file); return fs.existsSync(file); } : fs.existsSync;
+  const isDeclared = Object.hasOwn(specConfig.owners, name);
+  return specOwnerPathsFrom(specConfig.owners, name).find((dir) => isOwnerDir(root, dir, specConfig.dir, isDeclared, exists));
+}
+
+/**
+ * The workspace package a spec belongs to by name, as a path from the root: `<specDir>/<name>/…` is a declared owner
+ * or conventional `apps/<name>` / `packages/<name>`, if that directory has no `<specDir>/` of its own. The root's check
+ * generates into its `gen/` and checks its code (SPEC.md, "One spec tree").
+ */
+export function owner(root: string, spec: string, observe?: (file: string) => void): string | undefined {
+  return ownerFrom(root, spec, loadConfig(root).spec, observe);
+}
+/**
+ * The directories whose code a check reads, each as the prefix of a path from the root: "" for the root's own
+ * `src/` and `test/`, then `<dir>/` for each package that owns a directory of the spec tree.
+ */
+export const codeDirs = (root: string): string[] => {
+  const { spec: specConfig } = loadConfig(root);
+  const specRoot = path.join(root, specConfig.dir);
+  const discovered = !fs.existsSync(specRoot)
+    ? []
+    : fs.readdirSync(specRoot)
+      .filter((name) => !isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig))
+      .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []);
+  const declared = Object.values(specConfig.ownerConfigs)
+    .map((cfg) => cfg.dir)
+    .filter((dir) => dir !== "" && isOwnerDir(root, dir, specConfig.dir, true, fs.existsSync));
+  return ["", ...[...new Set([...discovered, ...declared])].sort().map((dir) => `${dir}/`)];
+};
