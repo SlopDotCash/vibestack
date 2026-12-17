@@ -1,5 +1,6 @@
 // The TypeScript module for one spec: its types, its definitions with their proof obligations, and, for a state
 // machine, the event type and the functions that apply and admit events.
+import { declareType, functionsOf, type Declared, type ModuleDeclarations } from "./declarations.ts";
 import { SENDER, type Opaque, type Param, type Roles, type Transition } from "./classify.ts";
 import type { Printer } from "./print.ts";
 import type { Json, Types } from "./types.ts";
@@ -27,8 +28,37 @@ export interface Source {
   module: string;
 }
 
-export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, local: L, source, module }: Source, roles: Roles, types: Types, print: Printer, helper: (which: string) => string): string {
-  const { tsType, declaration, parsers, hasWideInt } = types;
+function adapterDocs(sender: boolean, output: boolean, pureTag: string) {
+  const opaqueDoc = `/** The spec's opaque functions, which the program sets before it calls anything that uses them. */`;
+  const invDoc = `/** Every \`always\` rule at once. Holds initially and after every transition.${pureTag} */`;
+  const enabledDoc = `/** Do the rules allow this event${sender ? `, from this sender,` : ""} in this state?${pureTag} */`;
+  const stepDoc = `/** Apply an event${sender ? ` from \`${SENDER}\`, whom the program knows from what it trusts, never from the event` : ""}. An event the rules do not allow leaves the state unchanged${output ? "; the result holds the state and what the event output" : ""}.${pureTag} */`;
+  const parseEventDoc = `/**
+ * Turn an untrusted value into an event, or undefined if it is not one. Use it wherever events enter the program:
+ * the proofs assume whole numbers and plain data, and this is what makes that true. The result is a fresh copy
+ * with exactly the fields the event has, so nothing the caller keeps can change it afterwards.${pureTag}
+ */`;
+  const parseStateDoc = `/**
+ * Turn an untrusted value, such as a state loaded from storage, into a state, or undefined if it is not one. It must
+ * have exactly the state's shape (no other fields, whole numbers within their declared bounds, sets that hold nothing
+ * twice, prototype-free maps) and satisfy every \`always\` rule. The result is a fresh copy, so nothing the caller
+ * keeps can change it afterwards.${pureTag}
+ */`;
+  const parseLegacyStateDoc = `/** Decode state persisted by Vibestack 0.3.4 and earlier, where every string map key has one extra "$".${pureTag} */`;
+  const admitsDoc = `/** Who each transition's guard can admit: the senders that its conditions on \`${SENDER}\` alone do not refuse. */`;
+  const parseSenderDoc = `/** Validate and copy the trusted sender supplied beside an event.${pureTag} */`;
+  const toWireJsonDoc = `/** Serialize a value containing wide integers (\`bigint\`) to wire JSON as canonical decimal strings. @throws {never} */`;
+  const encodeStateDoc = `/** Serialize a state to wire JSON, encoding wide integers (\`bigint\`) as canonical decimal strings. @throws {never} */`;
+  return { opaqueDoc, invDoc, enabledDoc, stepDoc, parseEventDoc, parseStateDoc, parseLegacyStateDoc, admitsDoc, parseSenderDoc, toWireJsonDoc, encodeStateDoc };
+}
+
+export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, local: L, source, module }: Source, roles: Roles, types: Types, print: Printer, helper: (which: string) => string, outputModule?: ModuleDeclarations): string {
+  const { tsType, typeDeclaration, valueType, parsers, hasWideInt } = types;
+  const { fn, constant } = functionsOf(outputModule);
+  const emit = (decl: Declared) => {
+    outputModule?.types.push(decl);
+    return declareType(decl);
+  };
   print.prepare({ vals, funs, sig });
   const runtimeDoc = (text: string): string => {
     if (print.proof) return text;
@@ -38,8 +68,7 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   const pureTag = print.proof ? "" : " @throws {never}";
   const valType = (d: Json): Json => (d.typeAnnotation && hasWideInt(d.typeAnnotation) ? d.typeAnnotation : typeOf(d.id));
   const funResult = (d: Json, inferredResult: Json): Json => (d.typeAnnotation?.res && hasWideInt(d.typeAnnotation.res) ? d.typeAnnotation.res : inferredResult);
-  // The module Node runs marks its sets, for the Schemas read off it (gen/vibe.ts); the prover's is spelled as it was.
-  const carriedType = print.proof ? tsType : (t: Json) => types.declared(t, true);
+
   const { transitions, always, steps, laws, opaques, sender, output, refines } = roles;
   const state = roles.stateType && tsType(roles.stateType);
   // Where some transition has output, `step` returns it beside the state, and a transition without output outputs nothing.
@@ -56,33 +85,35 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   };
   // Who sent an event is never part of it: the program passes it to `enabled` and `step` from what it trusts.
   const carried = (t: Transition) => t.params.filter((p) => p.name !== SENDER);
-  const by = sender ? `, ${SENDER}: ${tsType(sender)}` : "";
-  const out: string[] = [...header, ``, ...typedefs.map((d) => doc(d.name) + declaration(d, !print.proof))];
+  const by = sender ? [{ name: SENDER, type: tsType(sender) }] : [];
+  const out: string[] = [...header, ``, ...typedefs.map((d) => doc(d.name) + emit(typeDeclaration(d, !print.proof)))];
   // Only in the code Node runs: what a predicate on a sum narrows to, for the shell to name.
-  if (!print.proof) out.push(...roles.subsets.map((s) => `${doc(s.predicate)}export type ${s.name} = Extract<${tsType(s.of)}, ${s.held.map((v) => JSON.stringify(v)).join(" | ")}>;`));
+  if (!print.proof) out.push(...roles.subsets.map((s) => doc(s.predicate) + emit({ name: s.name, shape: { kind: "literals", values: s.held, of: tsType(s.of) } })));
   // Only in the code Node runs: the values a predicate `valid<Name>` held of, which it narrows to as a type guard.
   const checked = (name: string) => (print.proof ? undefined : roles.checks.find((c) => c.predicate === name));
-  if (!print.proof) out.push(...roles.checks.map((c) => `${doc(c.predicate)}export type ${c.name} = Checked<${JSON.stringify(`${module}.${c.predicate}`)}, ${types.declared(c.of)}>;`));
+  if (!print.proof) out.push(...roles.checks.map((c) => doc(c.predicate) + emit({ name: c.name, shape: { kind: "checked", predicate: c.predicate, type: valueType(c.of), module } })));
   if (state) out.push(
     ``,
     `/** One variant per transition in the spec${sender ? `, without \`${SENDER}\`: who sent it is passed beside it` : ""}. */`,
-    `export type ${L("Event")} =`,
-    ...transitions.map((t) => `  | { type: ${JSON.stringify(t.name)}${carried(t).map((p) => `; ${p.name}: ${carriedType(p.type)}`).join("")} }`).map((l, i, all) => (i === all.length - 1 ? l + ";" : l)),
+    emit({ name: L("Event"), shape: { kind: "variants", key: "type", variants: transitions.map((t) => ({
+      name: t.name, fields: carried(t).map((p) => ({ name: p.name, type: valueType(p.type, !print.proof, !print.proof) })),
+    })) } }),
   );
   // The program gives each opaque function, and replay the table a trace chose (simulate.ts, `standIn`). The proof
   // knows one only by its type and the laws assumed of it: LemmaScript declares an extern without its body.
+  const { opaqueDoc, invDoc, enabledDoc, stepDoc, parseEventDoc, parseStateDoc, parseLegacyStateDoc, admitsDoc, parseSenderDoc, toWireJsonDoc, encodeStateDoc } = adapterDocs(!!sender, !!output, pureTag);
   const signature = (o: Opaque, arrow = ":") => `(${o.params.map((p) => `${p.name}: ${tsType(p.type)}`).join(", ")})${arrow} ${tsType(o.result)}`;
   if (opaques.length) out.push(
     ``,
-    `/** The spec's opaque functions, which the program sets before it calls anything that uses them. */`,
+    opaqueDoc,
     `//@ skip`,
-    `export const ${L("opaque")}: { ${opaques.map((o) => `${o.name}?: ${signature(o, " =>")}`).join("; ")} } = {};`,
+    `${constant(L("opaque"), `{ ${opaques.map((o) => `${o.name}?: ${signature(o, " =>")}`).join("; ")} }`, opaqueDoc)} = {};`,
   );
   for (const o of opaques) out.push(
     ``,
     `${doc(o.name)}//@ extern`,
     `//@ pure`,
-    `export function ${L(o.name)}${signature(o)} {`,
+    fn(L(o.name), o.params.map((p) => ({ name: p.name, type: tsType(p.type) })), tsType(o.result), doc(o.name)),
     `  const given = ${L("opaque")}.${o.name};`,
     `  if (!given) throw new Error(${JSON.stringify(`${o.name} is opaque in ${source}: set opaque.${o.name} first`)});`,
     `  return given(${o.params.map((p) => p.name).join(", ")});`,
@@ -90,13 +121,13 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   );
   out.push(``, ...vals.map((d) => {
     const t = valType(d);
-    return `${doc(d.name)}export const ${L(d.name)}: ${tsType(t)} = ${print.constant(d.expr, d.typeAnnotation ?? t)};`;
+    return `${doc(d.name)}${constant(L(d.name), tsType(t), doc(d.name))} = ${print.constant(d.expr, d.typeAnnotation ?? t)};`;
   }));
   if (state) out.push(
     ``,
-    `/** Every \`always\` rule at once. Holds initially and after every transition.${pureTag} */`,
+    invDoc,
     `//@ pure`,
-    `export function ${L("inv")}(current: ${state}): boolean {`,
+    fn(L("inv"), [{ name: "current", type: state }], "boolean", invDoc),
     `  return ${always.length ? always.map((a) => `${L(a)}(current)`).join(" && ") : "true"};`,
     `}`,
   );
@@ -116,7 +147,8 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
     out.push(
       ``,
       `${runtimeDoc(doc(d.name))}//@ pure`,
-      `export function ${L(d.name)}(${params.map((p) => `${p.name}: ${tsType(p.type)}`).join(", ")}): ${checked(d.name) ? `${params[0].name} is ${checked(d.name)!.name}` : tsType(ret)} {`,
+      fn(L(d.name), params.map((p) => ({ name: p.name, type: tsType(p.type) })),
+        checked(d.name) ? params[0].name + " is " + checked(d.name)!.name : tsType(ret), runtimeDoc(doc(d.name))),
       ...contract,
       ...print.body(d.expr.expr, d.expr.params, d.typeAnnotation?.res ?? ret).map((l) => `  ${l}`),
       `}`,
@@ -154,16 +186,16 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   const senderParser = sender ? whole(sender) : undefined;
   if (state) out.push(
     ``,
-    `/** Do the rules allow this event${sender ? `, from this sender,` : ""} in this state?${pureTag} */`,
+    enabledDoc,
     `//@ pure`,
-    `export function ${L("enabled")}(current: ${state}, event: ${L("Event")}${by}): boolean {`,
+    fn(L("enabled"), [{ name: "current", type: state }, { name: "event", type: L("Event") }, ...by], "boolean", enabledDoc),
     ...transitions.map((t) => `  if (${when(t)}) return ${t.guard ? admits(t) : "true"};`),
     `  return false;`,
     `}`,
     ``,
-    `/** Apply an event${sender ? ` from \`${SENDER}\`, whom the program knows from what it trusts, never from the event` : ""}. An event the rules do not allow leaves the state unchanged${output ? "; the result holds the state and what the event output" : ""}.${pureTag} */`,
+    stepDoc,
     `//@ pure`,
-    `export function ${L("step")}(current: ${state}, event: ${L("Event")}${by}): ${output ? tsType(output.type) : state} {`,
+    fn(L("step"), [{ name: "current", type: state }, { name: "event", type: L("Event") }, ...by], output ? tsType(output.type) : state, stepDoc),
     `  //@ requires ${L("inv")}(current)`,
     `  //@ ensures ${L("inv")}(\\result${output ? ".state" : ""})`,
     ...transitions.map((t) => {
@@ -175,13 +207,9 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
     `  return ${outputs("current")};`,
     `}`,
     ``,
-    `/**`,
-    ` * Turn an untrusted value into an event, or undefined if it is not one. Use it wherever events enter the program:`,
-    ` * the proofs assume whole numbers and plain data, and this is what makes that true. The result is a fresh copy`,
-    ` * with exactly the fields the event has, so nothing the caller keeps can change it afterwards.${pureTag}`,
-    ` */`,
+    parseEventDoc,
     `//@ skip`,
-    `export function ${L("parseEvent")}(x: unknown): ${L("Event")} | undefined {`,
+    fn(L("parseEvent"), [{ name: "x", type: "unknown" }], L("Event") + " | undefined", parseEventDoc),
     `  try {`,
     `    if (typeof x !== "object" || x === null || Array.isArray(x)) return undefined;`,
     `    const raw = x as Record<string, unknown>;`,
@@ -194,27 +222,22 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
     `  }`,
     `}`,
     ``,
-    `/**`,
-    ` * Turn an untrusted value, such as a state loaded from storage, into a state, or undefined if it is not one. It must`,
-    ` * have exactly the state's shape (no other fields, whole numbers within their declared bounds, sets that hold nothing`,
-    ` * twice, prototype-free maps) and satisfy every \`always\` rule. The result is a fresh copy, so nothing the caller`,
-    ` * keeps can change it afterwards.${pureTag}`,
-    ` */`,
+    parseStateDoc,
     `//@ skip`,
     ...(storageCodec ? [
-      `export function ${L("parseState")}(x: unknown): ${state} | undefined {`,
+      fn(L("parseState"), [{ name: "x", type: "unknown" }], state + " | undefined", parseStateDoc),
       `  return ${parseStateImpl}(x, false);`,
       `}`,
       ``,
-      `/** Decode state persisted by Vibestack 0.3.4 and earlier, where every string map key has one extra "$".${pureTag} */`,
+      parseLegacyStateDoc,
       `//@ skip`,
-      `export function ${L("parseLegacyState")}(x: unknown): ${state} | undefined {`,
+      fn(L("parseLegacyState"), [{ name: "x", type: "unknown" }], state + " | undefined", parseLegacyStateDoc),
       `  return ${parseStateImpl}(x, true);`,
       `}`,
       ``,
       `//@ skip`,
     ] : []),
-    `${storageCodec ? "" : "export "}function ${parseStateImpl}(x: unknown${storageCodec ? ", legacyMapKeys: boolean" : ""}): ${state} | undefined {`,
+    storageCodec ? `function ${parseStateImpl}(x: unknown, legacyMapKeys: boolean): ${state} | undefined {` : fn(L("parseState"), [{ name: "x", type: "unknown" }], state + " | undefined", parseStateDoc),
     `  try {`,
     ...stateParser!.lines,
     `    const parsed: ${state} | undefined = ${stateParser!.expr};`,
@@ -234,14 +257,14 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   // Only in the code Node runs: the prover has the guards themselves.
   if (roles.admits && !print.proof) out.push(
     ``,
-    `/** Who each transition's guard can admit: the senders that its conditions on \`${SENDER}\` alone do not refuse. */`,
-    `export const ${L("admits")}: { ${roles.admits.steps.map((s) => `readonly ${s.name}: readonly [${s.admitted.map((v) => JSON.stringify(v)).join(", ")}]`).join("; ")} } = { ${roles.admits.steps.map((s) => `${s.name}: [${s.admitted.map((v) => JSON.stringify(v)).join(", ")}]`).join(", ")} };`,
+    admitsDoc,
+    `${constant(L("admits"), `{ ${roles.admits.steps.map((s) => `readonly ${s.name}: readonly [${s.admitted.map((v) => JSON.stringify(v)).join(", ")}]`).join("; ")} }`, admitsDoc)} = { ${roles.admits.steps.map((s) => `${s.name}: [${s.admitted.map((v) => JSON.stringify(v)).join(", ")}]`).join(", ")} };`,
   );
   if (sender) out.push(
     ``,
-    `/** Validate and copy the trusted sender supplied beside an event.${pureTag} */`,
+    parseSenderDoc,
     `//@ skip`,
-    `export function ${L("parseSender")}(x: unknown): ${tsType(sender)} | undefined {`,
+    fn(L("parseSender"), [{ name: "x", type: "unknown" }], tsType(sender) + " | undefined", parseSenderDoc),
     `  try {`,
     ...senderParser!.lines,
     `    return ${senderParser!.expr};`,
@@ -262,25 +285,26 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
     })
     || (roles.stateType !== undefined && hasWideInt(roles.stateType))
   );
+  if (outputModule) outputModule.usesBigInt = usesWideInts;
   if (usesWideInts) {
     out.push(
       ``,
-      `/** Serialize a value containing wide integers (\`bigint\`) to wire JSON as canonical decimal strings. @throws {never} */`,
+      toWireJsonDoc,
       `//@ skip`,
-      `export function ${L("toWireJson")}(value: unknown): string {`,
+      fn(L("toWireJson"), [{ name: "value", type: "unknown" }], "string", toWireJsonDoc),
       `  return JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v));`,
       `}`,
     );
     if (state) out.push(
       ``,
-      `/** Serialize a state to wire JSON, encoding wide integers (\`bigint\`) as canonical decimal strings. @throws {never} */`,
+      encodeStateDoc,
       `//@ skip`,
-      `export function ${L("encodeState")}(current: ${state}): string {`,
+      fn(L("encodeState"), [{ name: "current", type: state }], "string", encodeStateDoc),
       `  return ${L("toWireJson")}(current);`,
       `}`,
     );
   }
-  if (state && storageCodec) out.push(...storageCodecLines(state, L, usesWideInts));
+  if (state && storageCodec) out.push(...storageCodecLines(state, L, usesWideInts, fn));
   // The helpers come last: which are needed is known only once every definition has been printed.
   emitHelpers(print, helper, out);
   // A secret's brand, what generated code reads one as, and a check's brand are types of the machine runtime beside the module.
@@ -290,13 +314,15 @@ export function typescript({ header, typedefs, vals, funs, sig, typeOf, doc, loc
   return [...out, ``].join("\n");
 }
 
-function storageCodecLines(state: string, L: Source["local"], usesWideInts: boolean): string[] {
+function storageCodecLines(state: string, L: Source["local"], usesWideInts: boolean, fn: ReturnType<typeof functionsOf>["fn"]): string[] {
+  const parseStoredStateDoc = `/** Decode versioned local storage or a state written by Vibestack 0.3.4 and earlier. @throws {never} */`;
+  const encodeStoredStateDoc = `/** Record the format of string map keys in generated Machine storage. @throws {never} */`;
   const storageVersion = JSON.stringify("vibestack.state/1");
   return [
     ``,
-    `/** Decode versioned local storage or a state written by Vibestack 0.3.4 and earlier. @throws {never} */`,
+    parseStoredStateDoc,
     `//@ skip`,
-    `export function ${L("parseStoredState")}(x: unknown): ${state} | undefined {`,
+    fn(L("parseStoredState"), [{ name: "x", type: "unknown" }], state + " | undefined", parseStoredStateDoc),
     `  try {`,
     `    return Array.isArray(x) && x.length === 2 && x[0] === ${storageVersion}`,
     `      ? ${L("parseState")}(x[1]) : ${L("parseLegacyState")}(x);`,
@@ -305,9 +331,9 @@ function storageCodecLines(state: string, L: Source["local"], usesWideInts: bool
     `  }`,
     `}`,
     ``,
-    `/** Record the format of string map keys in generated Machine storage. @throws {never} */`,
+    encodeStoredStateDoc,
     `//@ skip`,
-    `export function ${L("encodeStoredState")}(current: ${state}): string {`,
+    fn(L("encodeStoredState"), [{ name: "current", type: state }], "string", encodeStoredStateDoc),
     `  return ${usesWideInts ? L("toWireJson") : "JSON.stringify"}([${storageVersion}, current]);`,
     `}`,
   ];

@@ -296,10 +296,9 @@ const pendingItems = (root: string) => readSpecs(root).filter((spec) => !isStd(s
 /** gen/ for one spec, as `check` and `spec gen` generate it. */
 const gen = async (root: string, spec: Spec) => generated(root, spec, await typecheckAll({ root, fresh: true, used: new Set() }, readSpecs(root)).get(spec.name)!, new Map());
 /** gen/ for every spec of a project, in dependency order: the files it holds. */
-async function genAll(root: string): Promise<string[]> {
+async function genAll(root: string, models = new Map()): Promise<string[]> {
   const specs = readSpecs(root);
   const typed = typecheckAll({ root, fresh: true, used: new Set() }, specs);
-  const models = new Map();
   for (const spec of specs) generated(root, spec, await typed.get(spec.name)!, models);
   return fs.readdirSync(path.join(root, "gen")).sort();
 }
@@ -2420,7 +2419,7 @@ pure def left(a: int, b: int): int = a % b`);
     ].join("\n");
     const project = (marked: boolean) => scratch({ "package.json": PACKAGE["package.json"], "spec/terminal.md": spec, "src/resize.vibe": shell(marked) });
     const [fits, unfit] = [project(true), project(false)];
-    await Promise.all([fits, unfit].map(genAll));
+    await Promise.all([fits, unfit].map((root) => genAll(root)));
     assert.match(read("gen/terminal.ts", fits), /^export type ValidGeometry = Checked<"terminal\.validGeometry", Geometry>;$/m);
     assert.match(read("gen/terminal.ts", fits), /^export function validGeometry\(g: Geometry\): g is ValidGeometry \{$/m);
     assert.match(read("gen/terminal.effect.vibe", fits), /^const adapter_schema_ValidTags: .* = \(adapter_codec\.mutable\(adapter_codec\.UniqueArray\(adapter_codec\.String\)\)\.check\(/m);
@@ -4483,7 +4482,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const outlet = "\n### The card leaves only for the payment page, and a card typed in is secret\n\n```quint\npure def declassifyToPaymentPage(c: SecretCard): str = c\npure def typedCard(s: str): SecretCard = s\n```\n";
     const project = (marked: boolean) => scratch({ "package.json": PACKAGE["package.json"], "spec/card.md": read("selftest/fixtures/card.md") + outlet, "src/hold.vibe": shell(marked) });
     const [fits, unfit] = [project(true), project(false)];
-    await Promise.all([fits, unfit].map(genAll));
+    await Promise.all([fits, unfit].map((root) => genAll(root)));
     assert.match(read("gen/card.ts", fits), /^export type SecretCard = Secret<"card\.SecretCard", string>;$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyNone\(c: SecretCard\): boolean \{$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyToPaymentPage\(c: SecretCard\): string \{$/m);
@@ -4524,6 +4523,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     // A clock that may tick between a question and its answer delays the answer past the bound.
     const [ok, late] = await Promise.all([run(serve("pure def canTick(s: S): bool = s.served or not(s.asked)")), run(serve(""))]);
     assert.equal(ok.said("always", /no rule broken/)?.ok, true, ok.text);
+    for (const result of [ok, late]) assert.match(result.text, /bounded simulation, up to \d+ steps, seed \d+.*fairness serve=weak.*deadlines leadsToServed=1.*sampled choices/);
     assert.ok(late.said("always", /a run breaks "Story \/ Served at once" \(spec\/serve\.md:5\) within its bound \(`within_leadsToServed = 1`\)[\s\S]*ask .*<- leadsToServed is owed from here\n.*tick .*<- the bound runs out here/), late.text);
     const longer = (delay: number) => oneRule("longer", "A bounded wait", `pure val initial: int = 0\npure def tick(n: int): int = n + 1\npure def leadsToAhead(n: int, later: int): bool = later >= n + ${delay}\npure val fair_tick = "weak"\npure val within_leadsToAhead = 21`);
     const [onTime, tooLate] = await Promise.all([run(longer(21)), run(longer(22))]);
@@ -8368,8 +8368,9 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
     assert.equal(kept.status, 0, kept.stdout + kept.stderr);
     // An owner's package.json decides for its own gen/, whatever the root's says.
     const tree = scratch({ "spec/index.md": "# Product\n", "spec/app/index.md": ruleSpec(COUNTER), "spec/plain/index.md": ruleSpec(COUNTER), "apps/app/package.json": manifest("@scratch/app"), "apps/plain/package.json": "{}" });
-    assert.deepEqual((await genAll(tree)).filter((f) => f.endsWith(".react.ts")), []);
-    mirrorGen(tree, readSpecs(tree));
+    const treeModels = new Map();
+    assert.deepEqual((await genAll(tree, treeModels)).filter((f) => f.endsWith(".react.ts")), []);
+    mirrorGen(tree, readSpecs(tree), undefined, undefined, treeModels);
     assert.deepEqual(["app", "plain"].map((name) => fs.readdirSync(path.join(tree, "apps", name, "gen")).filter((f) => /\.(react\.ts|effect\.vibe)$/.test(f))), [["app.effect.vibe", "app.react.ts"], ["plain.effect.vibe"]]);
     // Generating again rewrites only what changed, so what watches gen/ hears of nothing else, and removes what it no longer writes.
     const gens = ["gen", "apps/app/gen", "apps/plain/gen"].map((dir) => path.join(tree, dir));
@@ -8378,8 +8379,8 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
     const [rootBefore, appBefore, plainBefore] = stamps();
     const plainText = read("apps/plain/gen/plain.ts", tree);
     fs.writeFileSync(path.join(tree, "spec/plain/index.md"), ruleSpec(COUNTER.replace("n < 2", "n < 1")));
-    await genAll(tree);
-    mirrorGen(tree, readSpecs(tree));
+    await genAll(tree, treeModels);
+    mirrorGen(tree, readSpecs(tree), undefined, undefined, treeModels);
     const [rootAfter, appAfter, plainAfter] = stamps();
     delete appBefore["stale.ts"];
     assert.deepEqual([appAfter, rootAfter["app.ts"], Object.keys(plainAfter)], [appBefore, rootBefore["app.ts"], Object.keys(plainBefore)]);
@@ -8389,8 +8390,9 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
   test("a package's generated tests cover the adapters of its own areas: an owner's in its gen/, and the root's those of no owner, never its copies of an owner's", async () => {
     const lamp = read("selftest/fixtures/lamp.md");
     const tree = scratch({ "spec/index.md": lamp, "spec/app/index.md": lamp, "spec/shared/index.md": lamp, "apps/app/package.json": JSON.stringify({ name: "@scratch/app", type: "module" }) });
-    await genAll(tree);
-    mirrorGen(tree, readSpecs(tree));
+    const treeModels = new Map();
+    await genAll(tree, treeModels);
+    mirrorGen(tree, readSpecs(tree), undefined, undefined, treeModels);
     const written = async (dir: string) => (await generateTests(path.join(tree, dir))).written;
     assert.deepEqual([await written("."), await written("apps/app")], [["gen/index.effect.test.ts", "gen/shared.effect.test.ts"], ["gen/app.effect.test.ts"]]);
   });

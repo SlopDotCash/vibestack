@@ -106,37 +106,96 @@ async function dashboard(page: Page) {
 
 async function order(page: Page) {
   const action = (title: string, name: string) => binding(page, "index", title)(name);
-  const change = action("Change my mind", "removeItem");
-  const add = action("Fill a draft", "addItem");
-  const submit = action("Check out", "submit");
+  const button = (story: string, quint: string, name: string) =>
+    action(story, quint).and(page.getByRole("button", { name, exact: true }));
+  const change = button("Change my mind", "removeItem", "Remove one");
+  const add = button("Fill a draft", "addItem", "Add one");
+  // spec/index.md, "Story: Check out"
+  const submit = button("Check out", "submit", "Submit order");
   const pay = action("Check out", "pay");
+  const amount = action("Check out", "paymentReady").and(page.getByRole("textbox", { name: "Amount in cents", exact: true }));
+  const feedback = action("Check out", "finishPayment").and(page.getByRole("status"));
   const takeBack = action("Take back a payment", "takeBack");
-  const balance = page.locator("#balance");
+  const balance = action("Reach the shop over HTTP", "readRoute");
   await change.click();
   await shown(page.locator("#items"), "2 items · 10¢");
-  await action("Start over", "empty").click();
+  await button("Start over", "empty", "Empty order").click();
   assert.ok(await submit.isDisabled() && await change.isDisabled());
   await add.click();
   await add.click();
   await submit.click();
   assert.ok(await takeBack.isDisabled());
-  await pay.click();
+  const help = page.getByRole("button", { name: "Payment details", exact: true });
+  await help.click();
+  const dialog = action("Check out", "canPay").and(page.getByRole("dialog", { name: "Payment details" }));
+  assert.ok(await dialog.getByRole("button", { name: "Close" }).evaluate((node) => node === document.activeElement));
+  await page.keyboard.press("Escape");
+  assert.ok(await dialog.isHidden() && await help.evaluate((node) => node === document.activeElement));
+  for (let n = 1; n <= 4; n++) {
+    await amount.fill(String(n));
+    const send = button("Check out", "pay", "Pay " + n + "¢");
+    assert.ok(await send.isEnabled());
+    if (n % 2) await send.click();
+    else await amount.press("Enter");
+    await shown(balance, "Payment pending · " + n + "¢ paid · " + (10 - n) + "¢ due");
+    await button("Take back a payment", "takeBack", "Take back " + n + "¢").click();
+    await shown(balance, "Payment pending · 0¢ paid · 10¢ due");
+    assert.ok(await takeBack.isDisabled());
+  }
+  await button("Check out", "pay", "Pay 5¢").click();
   await shown(balance, "Payment pending · 5¢ paid · 5¢ due");
   await page.getByText("Staff controls", { exact: true }).click();
-  await action("Put an order on hold", "hold").click();
+  await button("Put an order on hold", "hold", "Put on hold").click();
   await shown(balance, "On hold · 5¢ paid · 5¢ due");
   assert.ok(await pay.isHidden());
-  await action("Put an order on hold", "release").click();
-  await takeBack.click();
+  await button("Put an order on hold", "release", "Release hold").click();
+  await button("Take back a payment", "takeBack", "Take back 5¢").click();
   await shown(balance, "Payment pending · 0¢ paid · 10¢ due");
-  await pay.click();
-  await action("Cancel", "cancel").click();
+  await button("Check out", "pay", "Pay 5¢").click();
+  await button("Cancel", "cancel", "Cancel order").click();
   await shown(balance, "Cancelled · 5¢ refunded");
-  await action("Reopen a cancelled order", "reopen").click();
+  await button("Reopen a cancelled order", "reopen", "Reopen draft").click();
   await shown(balance, "Draft · 0¢ paid · 10¢ due");
   await submit.click();
-  await pay.click();
-  await pay.click();
+  await page.getByText("Try service conditions", { exact: true }).click();
+  const identity = page.getByLabel("Signed in as");
+  const service = page.getByLabel("Payment service");
+  await amount.fill("3");
+  for (const person of ["Staff", "Signed out"]) {
+    await identity.selectOption(person);
+    assert.ok(await pay.isDisabled());
+    assert.equal(await amount.inputValue(), "5");
+  }
+  await identity.selectOption("Shopper");
+  await service.selectOption("Unavailable");
+  assert.ok(await pay.isDisabled());
+  await service.selectOption("Refuse next payment");
+  await amount.press("Enter");
+  await shown(feedback, "Payment refused. Your balance is unchanged.");
+  await shown(balance, "Payment pending · 0¢ paid · 10¢ due");
+  await service.selectOption("Delay next reply");
+  await amount.fill("4");
+  await amount.press("Enter");
+  assert.ok(await amount.isDisabled() && await pay.isDisabled());
+  assert.equal(await action("Check out", "beginPayment").getAttribute("aria-busy"), "true");
+  await page.getByRole("button", { name: "Report lost reply" }).click();
+  await button("Check out", "pay", "Retry payment").click();
+  await shown(balance, "Payment pending · 4¢ paid · 6¢ due");
+  for (const value of ["", "0", "7", "07", "1.0000000000000000001", String(Number.MAX_SAFE_INTEGER)]) {
+    await amount.fill(value);
+    assert.ok(await pay.isDisabled());
+    await amount.press("Enter");
+    await shown(balance, "Payment pending · 4¢ paid · 6¢ due");
+  }
+  await amount.fill("5");
+  await button("Check out", "pay", "Pay 5¢").click();
+  await shown(balance, "Payment pending · 9¢ paid · 1¢ due");
+  await page.getByRole("button", { name: "Deliver reply" }).click();
+  await shown(balance, "Payment pending · 9¢ paid · 1¢ due");
+  await service.selectOption("Lose next reply");
+  await amount.press("Enter");
+  await shown(feedback, "Reply lost. Retry to check this payment.");
+  await button("Check out", "pay", "Retry payment").click();
   await shown(balance, "Paid in full · 10¢ paid · 0¢ due");
   assert.ok(await pay.isHidden());
 }

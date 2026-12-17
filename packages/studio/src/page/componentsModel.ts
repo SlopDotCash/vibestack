@@ -21,7 +21,7 @@ export const ROLE_GLYPH_META: Record<RuleRole, { symbol: string; title: string; 
   always: { symbol: "∀", title: "Invariant (always)", color: "text-info" },
   step: { symbol: "⊢", title: "Step rule", color: "text-warn" },
   sometimes: { symbol: "⚑", title: "Reachability goal (sometimes)", color: "text-ok" },
-  leadsTo: { symbol: "↝", title: "Liveness (leadsTo)", color: "text-warn" },
+  leadsTo: { symbol: "↝", title: "Liveness (leadsTo, bounded simulation)", color: "text-warn" },
   law: { symbol: "≡", title: "Law", color: "text-info" },
   refines: { symbol: "≡", title: "Refinement", color: "text-info" },
   domain: { symbol: "◇", title: "Domain definition", color: "text-muted-foreground" },

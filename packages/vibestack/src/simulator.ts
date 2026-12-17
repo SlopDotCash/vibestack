@@ -3,6 +3,8 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { parseArgs } from "node:util";
+import type { QuintEx } from "@informalsystems/quint/dist/src/ir/quintIr.js";
+import type { LookupTable } from "@informalsystems/quint/dist/src/names/base.js";
 import type * as BinaryManager from "@informalsystems/quint/dist/src/rust/binaryManager.js";
 import type * as CliCommands from "@informalsystems/quint/dist/src/cliCommands.js";
 import type * as CliHelpers from "@informalsystems/quint/dist/src/cliHelpers.js";
@@ -74,7 +76,7 @@ const loadParser = (() => {
     toExpr: helpers.toExpr,
     writeOutputToJson: reporting.writeOutputToJson,
     bigintCheckerReplacer: rustHelpers.bigintCheckerReplacer,
-    json: createRequire(import.meta.resolve("@informalsystems/quint/package.json"))("json-bigint") as { stringify(value: unknown, replacer: (key: string, value: unknown) => unknown): string },
+    get json() { return createRequire(import.meta.resolve("@informalsystems/quint/package.json"))("json-bigint") as { stringify(value: unknown, replacer: (key: string, value: unknown) => unknown): string }; },
   }));
 })();
 
@@ -103,6 +105,141 @@ async function typecheck(input: string, out: string) {
   return typed.isRight() ? 0 : 1;
 }
 
+export const QUINT_ENGINE = "quint-ts/0.33.1:bigint/1:harness/1:itf/2";
+export type QuintProgram = { table: LookupTable; init: QuintEx; step: QuintEx; invariant: QuintEx };
+export interface QuintRun {
+  source: string;
+  samples: number;
+  steps: number;
+  traces: number;
+  seed: bigint;
+  mbt: boolean;
+  choices?: readonly { bound: bigint; index: bigint }[];
+}
+export class QuintFault extends Error {
+  readonly kind: "invalid" | "unsupported" | "runtime";
+  constructor(kind: QuintFault["kind"], message: string) {
+    super(message);
+    this.kind = kind;
+  }
+}
+
+const object = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const invalid = (message: string): never => { throw new QuintFault("invalid", message); };
+
+export const encodeQuint = (data: QuintEx | LookupTable): string => JSON.stringify({ engine: QUINT_ENGINE, data }, (_key, value: unknown) =>
+  typeof value === "bigint" ? { "#int": value.toString() } :
+  value instanceof Map ? { "#entries": [...value] } :
+  value instanceof Set ? { "#items": [...value] } : value);
+
+function decodeQuint(text: string): unknown {
+  const decoded: unknown = JSON.parse(text, (key, value: unknown) => {
+    if (key === "__proto__" || key === "constructor") return invalid("unsafe Quint key");
+    if (!object(value) || Object.keys(value).length !== 1) return value;
+    if ("#int" in value) {
+      const v = value["#int"];
+      return typeof v === "string" && /^(0|-?[1-9]\d*)$/.test(v) ? BigInt(v) : invalid("invalid Quint integer");
+    }
+    if ("#entries" in value) {
+      const pairs: unknown = value["#entries"];
+      if (!Array.isArray(pairs) || !pairs.every((pair) => Array.isArray(pair) && pair.length === 2)) return invalid("invalid Quint table");
+      const map = new Map(pairs as [unknown, unknown][]);
+      if (map.size !== pairs.length) return invalid("duplicate Quint table entries");
+      return map;
+    }
+    if ("#items" in value) return Array.isArray(value["#items"]) ? new Set(value["#items"]) : invalid("invalid Quint set");
+    return value;
+  });
+  return object(decoded) && decoded.engine === QUINT_ENGINE ? decoded.data : invalid("stale or malformed Quint input");
+}
+
+export function quintTable(encoded: string): LookupTable {
+  const table = decodeQuint(encoded);
+  if (!(table instanceof Map)) return invalid("expected a compiled table");
+  for (const [id, def] of table) {
+    if (typeof id !== "bigint" || !object(def) || typeof def.kind !== "string" || typeof def.id !== "bigint") return invalid("malformed Quint definition");
+  }
+  return table as LookupTable;
+}
+
+export function quintExpression(encoded: string): QuintEx {
+  const expr = decodeQuint(encoded);
+  if (!object(expr) || typeof expr.id !== "bigint" || expr.kind !== "name" || typeof expr.name !== "string") return invalid("malformed Quint expression");
+  return { kind: "name", id: expr.id, name: expr.name };
+}
+
+export async function quintModule(input: string, main: string) {
+  const quint = await loadParser();
+  const checked = await (await (await quint.load({ input, main })).asyncChain(quint.parse)).asyncChain(quint.typecheck);
+  if (checked.isLeft()) return invalid(JSON.stringify(checked.value.stage.errors, (_, v: unknown) => typeof v === "bigint" ? v.toString() : v));
+  const typed = checked.value;
+  const module = typed.modules.find((m) => m.name === main);
+  if (!module) return invalid("unknown Quint module " + main);
+  const expression = (name: string): QuintEx => {
+    const expr = quint.toExpr(typed, name);
+    return expr.isRight() ? expr.value : invalid("could not resolve Quint expression " + name);
+  };
+  return { table: typed.resolver.table, expression, module };
+}
+
+const runtime = () => Promise.all([
+  import("@informalsystems/quint/dist/src/runtime/impl/evaluator.js"),
+  import("@informalsystems/quint/dist/src/runtime/trace.js"),
+  import("@informalsystems/quint/dist/src/rng.js"),
+  import("@informalsystems/quint/dist/src/itf.js"),
+]);
+
+export async function runQuint(program: QuintProgram, options: QuintRun) {
+  const { samples, steps, traces, choices, seed, mbt } = options;
+  if (![samples, steps, traces].every(Number.isSafeInteger) || samples < 1 || steps < 0 || traces < 1
+    || typeof seed !== "bigint" || seed < 0n || (choices && samples !== 1)) return invalid("invalid Quint budget, seed or replay");
+  const [{ Evaluator }, { newTraceRecorder }, { newRng }, { toItf }] = await runtime();
+  const rng = newRng(seed);
+  let index = 0;
+  let incompatible: QuintFault | undefined;
+  if (choices) rng.next = (bound) => {
+    const choice = choices[index++];
+    if (!choice || choice.bound !== bound || typeof choice.index !== "bigint" || choice.index < 0n || choice.index >= bound) {
+      incompatible = new QuintFault("invalid", "missing or incompatible Quint pick " + index);
+      throw incompatible;
+    }
+    return choice.index;
+  };
+  const recorder = newTraceRecorder(0, rng, traces);
+  const evaluator = new Evaluator(program.table, recorder, rng, mbt);
+  const result = evaluator.simulate(program.init, program.step, program.invariant, [], samples, steps, 1);
+  if (incompatible) throw incompatible;
+  if (result.status === "error") {
+    const unsupported = result.errors.some((e) => /Runtime does not support|Unknown builtin|not implemented/.test(e.message));
+    throw new QuintFault(unsupported ? "unsupported" : "runtime", result.errors.map((e) => e.code + " " + e.message).join("\n"));
+  }
+  if (choices && index !== choices.length) return invalid("unused Quint picks");
+  if (!result.bestTraces.length || !result.bestTraces.some((t) => t.states.length > 0)) throw new QuintFault("runtime", "no successful initial state");
+  const payloads = result.bestTraces.filter((t) => t.states.length).map((trace) => {
+    const itf = toItf(evaluator.varNames(), trace.states, mbt);
+    if (itf.isLeft()) throw new QuintFault("unsupported", itf.value);
+    return {
+      "#meta": {
+        format: "ITF", "format-description": "https://apalache-mc.org/docs/adr/015adr-trace.html",
+        source: options.source, status: trace.result ? "ok" : "violation",
+        engine: QUINT_ENGINE, seed: String(trace.seed),
+        stoppedEarly: trace.result && trace.states.length < steps + 1,
+      },
+      ...itf.value,
+    };
+  });
+  return { status: result.status, samples: result.samples, payloads };
+}
+
+export function quintFailure(outcome: { status: number; stopped?: string }) {
+  if (outcome.stopped) {
+    if (/timed out|time limit|exceeded|longer than|minutes/i.test(outcome.stopped)) return "timeout";
+    if (/cancel|abort/i.test(outcome.stopped)) return "canceled";
+    return "crash";
+  }
+  return (["ok", "violation", "runtime", "invalid", "unsupported"] as const)[outcome.status] ?? "crash";
+}
+
 async function compile(input: string, main: string) {
   const quint = await loadParser();
   const typed = (await quint.typecheck((await quint.parse((await quint.load({ input, main })).unwrap())).unwrap())).unwrap();
@@ -127,13 +264,8 @@ async function evaluate(input: string, main: string, out: string) {
   quint.writeOutputToJson(out, typed.isRight() ? typed.value : typed.value.stage);
   if (typed.isLeft()) return 1;
   const names = typed.value.modules.find((m) => m.name === main)?.declarations.flatMap((d) => (d.kind === "def" && d.qualifier === "pureval" && d.name.startsWith("eval_") ? [d.name] : [])) ?? [];
-  const [{ Evaluator }, { newTraceRecorder }, { newRng }, { toItf }, { expressionToString }] = await Promise.all([
-    import("@informalsystems/quint/dist/src/runtime/impl/evaluator.js"),
-    import("@informalsystems/quint/dist/src/runtime/trace.js"),
-    import("@informalsystems/quint/dist/src/rng.js"),
-    import("@informalsystems/quint/dist/src/itf.js"),
-    import("@informalsystems/quint/dist/src/ir/IRprinting.js"),
-  ]);
+  const [{ Evaluator }, { newTraceRecorder }, { newRng }, { toItf }] = await runtime();
+  const { expressionToString } = await import("@informalsystems/quint/dist/src/ir/IRprinting.js");
   const rng = newRng(1n);
   const evaluator = new Evaluator(typed.value.resolver.table, newTraceRecorder(0, rng, 1), rng);
   const asked = quint.toExpr(typed.value, `{ ${names.map((name) => `${name}: ${name}`).join(", ")} }`).unwrap();
