@@ -1317,3 +1317,72 @@ describe("Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks", () =
     ]);
   });
 });
+
+describe("native and web QA boundaries", () => {
+  it("separates shared Gradle journeys, Swift filters, service clients and uncovered stories", async () => {
+    const file = "src/test/kotlin/CounterTest.kt";
+    const root = makeProject("vs-native-qa-", {
+      "spec/index.md": "# Counter\n\n## Story: Add\n\nAdds.\n\n## Story: Sub\n\nSubtracts.\n",
+      "build.gradle.kts": 'plugins { kotlin("jvm") }',
+      "src/main/kotlin/Counter.kt": "package app\nimport okhttp3.OkHttpClient\nimport retrofit2.Retrofit\nclass Counter",
+      [file]: [
+        "package app", "import kotlin.test.Test", "class CounterTest {",
+        "// " + fixtureCitation("spec/index.md", "Story: Add"),
+        "@Test fun add() { check(Counter() is Counter) }",
+        "// " + fixtureCitation("spec/index.md", "Story: Sub"),
+        "@Test fun subtract() { check(Counter() is Counter) }",
+        "// " + fixtureCitation("spec/index.md", "Story: Add"),
+        "@org.junit.Ignore", "@Test fun disabled() { error(\"ignored\") }", "}",
+      ].join("\n"),
+    });
+    const stories = discoverStories(root);
+    const mapping = resolvePolyglotStoryTests(path.join(root, file), "gradle", stories, "spec");
+    expect([...mapping!.entries()]).toEqual([
+      [fixtureCitation("spec/index.md", "Story: Add"), ["app.CounterTest.add"]],
+      [fixtureCitation("spec/index.md", "Story: Sub"), ["app.CounterTest.subtract"]],
+    ]);
+    const before = computeStoryFingerprint(root, stories[0]!).fingerprint;
+    fs.appendFileSync(path.join(root, "build.gradle.kts"), "\nversion = \"2\"\n");
+    expect(computeStoryFingerprint(root, stories[0]!).fingerprint).not.toBe(before);
+    expect(auditExternalServices(root).httpClients.map((item) => item.service).sort()).toEqual(["okhttp3", "retrofit2"]);
+
+    const ios = makeProject("vs-swift-qa-", {
+      "vibestack.json": JSON.stringify({ defaults: { lang: "swift" } }),
+      "Package.swift": "", "Sources/App.swift": "let session = URLSession.shared",
+      "spec/index.md": "# Empty\n\n## Story: Uncovered\n\nNo tests.\n",
+    });
+    expect(auditExternalServices(ios).httpClients.map((item) => item.service)).toEqual(["URLSession"]);
+    expect(buildSwiftTestFilter(["CounterTests.testInc"])).toBe("CounterTests.testInc");
+    expect(buildSwiftTestFilter(["CounterTests.testInc", "CounterTests.testDec"])).toBe(
+      "(?:^|[./])(CounterTests[./]testInc|CounterTests[./]testDec)$",
+    );
+    let output = "";
+    expect(await runQaCommand(["run"], ios, { stdout: (text) => { output += text; } })).toBe(0);
+    expect(output).toContain("skipped test execution");
+    expect(output).not.toContain("skipped Vitest");
+  });
+
+  it("rejects a skip after setup without discarding the passing sibling in the same file", async () => {
+    const root = makeProject("vs-web-qa-", {
+      "package.json": JSON.stringify({ name: "web", type: "module" }),
+      "spec/index.md": "# App\n\n## Story: Offline\n\nUnavailable.\n\n## Story: Online\n\nAvailable.\n",
+      "src/app.ts": "export function ready() { return true; }",
+      "test/app.test.ts": [
+        'import { it, expect } from "vitest";',
+        'import { ready } from "../src/app.ts";',
+        "// " + fixtureCitation("spec/index.md", "Story: Offline"),
+        'it("offline", (ctx) => { expect(ready()).toBe(true); ctx.skip("offline"); });',
+        "// " + fixtureCitation("spec/index.md", "Story: Online"),
+        'it("online", (ctx) => { if (!ready()) ctx.skip("offline"); expect(ready()).toBe(true); });',
+      ].join("\n"),
+    });
+    let output = "";
+    const code = await runQaCommand(["run", "--json"], root, { stdout: (text) => { output += text; } });
+    const report = JSON.parse(output) as { recorded: { storyId: string; status: string }[] };
+    expect(code).toBe(1);
+    expect(report.recorded).toMatchObject([
+      { storyId: fixtureCitation("spec/index.md", "Story: Offline"), status: "fail", note: expect.stringContaining("no non-skipped assertions") },
+      { storyId: fixtureCitation("spec/index.md", "Story: Online"), status: "pass" },
+    ]);
+  }, 60_000);
+});

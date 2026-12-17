@@ -1,0 +1,43 @@
+// spec/index.md, "Story: Reach the shop over HTTP"
+import { type Event, type Order, type Role, instances, parseState, parseSender, readRoute } from "../../gen/index.effect.vibe"
+
+export interface Receipt {
+  readonly order: Order
+  readonly revision: number
+  readonly role?: Role
+  readonly accepted: boolean
+}
+
+export error NoAnswer {}
+export error SignInRequired {}
+
+export effect function exchange(base: string, id: string, token: string, event?: Event, key?: string) {
+  const route = event ? instances.Endpoint.find((endpoint) => endpoint.does === event.type) : readRoute.instance
+  if (route === undefined) throw new NoAnswer()
+  const url = base + route.path.replace(":id", try Effect.try(() => encodeURIComponent(id)))
+  let request = HttpClientRequest.get(url)
+  if (event !== undefined) {
+    const { type, ...body } = event
+    request = try HttpClientRequest.bodyJson(HttpClientRequest.post(url), body)
+  }
+  if (token) request = HttpClientRequest.setHeader(request, "authorization", "Bearer " + token)
+  if (key) request = HttpClientRequest.setHeader(request, "idempotency-key", key)
+  const client = try HttpClient.HttpClient
+  const response = try client.execute(request)
+  if (response.status === 401 || response.status === 403) throw new SignInRequired()
+  if (response.status !== 200 && response.status !== 409) throw new NoAnswer()
+  const value = try response.json
+  if (typeof value !== "object" || value === null || !("id" in value) || value.id !== id ||
+      !("order" in value) || !("log" in value) || !Array.isArray(value.log)) throw new NoAnswer()
+  const order = parseState(value.order)
+  const accepted = response.status === 200
+  if (order === undefined || (event ? !("ok" in value) || value.ok !== accepted : !accepted)) throw new NoAnswer()
+  const role = parseSender(response.headers["x-order-role"])
+  if (token && !event && !role) throw new SignInRequired()
+  const receipt: Receipt = { order, accepted, revision: value.log.length, role }
+  return receipt
+}
+
+export function request(base: string, id: string, token: string, event?: Event, key?: string) {
+  return Effect.provide(Effect.timeout(exchange(base, id, token, event, key), "15 seconds"), FetchHttpClient.layer)
+}

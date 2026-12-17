@@ -34,7 +34,7 @@ import { generateTests } from "../packages/vibestack/src/testing/generate.ts";
 import { depsInstaller, installChromium } from "../packages/vibestack/src/chromium.ts";
 import { hostedCachedFixture, isolatedInstalls } from "./selftests/install.ts";
 import { verifyEmulateAndQaCli } from "./selftests/emulate-qa.ts";
-import { verifySimulatorParity } from "./selftests/examples.ts";
+import { exampleNames, verifySimulatorParity } from "./selftests/examples.ts";
 import { PACKED, toolShards } from "./selftests/tools.ts";
 import { bigNumberInteger } from "../packages/vibestack/src/gen/types.ts";
 import { canonical, check as conformanceCheck, ConformanceError, departure, planModel, replay as replayTrace } from "../packages/vibestack/src/conformance.ts";
@@ -60,8 +60,20 @@ const EXAMPLES = "examples";
 const EXAMPLE = path.join(project, EXAMPLES, "order");
 const read = (file: string, from = project): string => fs.readFileSync(path.join(from, file), "utf8");
 const F = "`".repeat(3);
-/** What makes the order example a VibeLang package: its manifest, and what its compiler and test runner read. */
-const PACKAGE = Object.fromEntries(["package.json", "tsconfig.json", "vitest.config.ts"].map((f) => [f, read(f, EXAMPLE)]));
+const orderPackage = JSON.parse(read("package.json", EXAMPLE));
+const PACKAGE = {
+  "package.json": JSON.stringify({
+    name: "order-core",
+    type: orderPackage.type,
+    private: true,
+    packageManager: orderPackage.packageManager,
+    scripts: { check: "spec check", gen: "spec gen", accept: orderPackage.scripts.accept, test: orderPackage.scripts.test },
+    dependencies: Object.fromEntries(["@effect/platform-node", "effect", "vibelang-runtime"].map((name) => [name, orderPackage.dependencies[name]])),
+    devDependencies: Object.fromEntries(["@effect/vitest", "vibelang", "vibelang-vite", "vibestack", "vite", "vitest"].map((name) => [name, orderPackage.devDependencies[name]])),
+  }),
+  "tsconfig.json": read("tsconfig.json", EXAMPLE),
+  "vitest.config.ts": read("vitest.config.ts", EXAMPLE),
+};
 const roots: string[] = [];
 const SIGN_OFF = { "vibestack.json": JSON.stringify({ signOff: true }) };
 const nodeModules = (function find(dir: string): string {
@@ -160,10 +172,11 @@ const fixtures = (names: string[], edit: (files: Record<string, string>) => void
   return scratch(files);
 };
 /** Copy sources without outputs or live locks; units.ts:genDir marks generated gen/ with package.json. */
-function copySources(from: string, to: string): void {
+function copySources(from: string, to: string, omit?: (name: string) => boolean): void {
   fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true, mode: fs.constants.COPYFILE_FICLONE, filter: (file) => {
     const name = path.basename(file);
     return !["node_modules", ".spec-cache", ".cache", ".vibe", ".studio", ".turbo", "dist", "generated", "storybook-static", "coverage"].includes(name)
+      && !omit?.(name)
       && !(name === "gen" && fs.existsSync(path.join(file, "package.json")))
       && !(name === "assets" && path.basename(path.dirname(file)) === "vibestack")
       && !(name === "template" && path.basename(path.dirname(file)) === "create-vibestack");
@@ -247,7 +260,10 @@ function getPristine(): string {
 function ensurePristine(): Promise<void> {
   return (pristineReady ??= (async () => {
     const dir = getPristine();
-    for (const file of ["spec/index.md", "src", "test"]) fs.cpSync(path.join(EXAMPLE, file), path.join(dir, file), { recursive: true, mode: fs.constants.COPYFILE_FICLONE });
+    for (const file of ["spec/index.md", "src", "test"]) fs.cpSync(path.join(EXAMPLE, file), path.join(dir, file), {
+      recursive: true, mode: fs.constants.COPYFILE_FICLONE,
+      filter: (source) => source !== path.join(EXAMPLE, "src/web"),
+    });
     for (const [file, text] of Object.entries(PACKAGE)) fs.writeFileSync(path.join(dir, file), text);
     fs.symlinkSync(nodeModules, path.join(dir, "node_modules"), "dir");
     for (const spec of readSpecs(dir)) if (!isStd(spec.file)) acceptReviews(dir, spec);
@@ -296,10 +312,9 @@ const pendingItems = (root: string) => readSpecs(root).filter((spec) => !isStd(s
 /** gen/ for one spec, as `check` and `spec gen` generate it. */
 const gen = async (root: string, spec: Spec) => generated(root, spec, await typecheckAll({ root, fresh: true, used: new Set() }, readSpecs(root)).get(spec.name)!, new Map());
 /** gen/ for every spec of a project, in dependency order: the files it holds. */
-async function genAll(root: string): Promise<string[]> {
+async function genAll(root: string, models = new Map()): Promise<string[]> {
   const specs = readSpecs(root);
   const typed = typecheckAll({ root, fresh: true, used: new Set() }, specs);
-  const models = new Map();
   for (const spec of specs) generated(root, spec, await typed.get(spec.name)!, models);
   return fs.readdirSync(path.join(root, "gen")).sort();
 }
@@ -1468,7 +1483,7 @@ pure def sometimesSubmitted(j: Job): bool = j.stage == Pending`);
   });
 
   test("a run of a tool is remembered under the version of what it holds, recorded with the digest of the code that decides it", () => {
-    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "015f90a1e4e6af17e050934607f77caca2e8f68fe60808699be4638fd731802b" },
+    assert.deepEqual({ ANSWERS, code: answeringCode() }, { ANSWERS: 2, code: "2cd01199f374e31dc1d4f970474fd2a66c9380dc8f40bd01f7847b7b2c6e9623" },
       "the code that decides what a kept run of a tool holds changed (cache.ts, `answeringCode`): raise ANSWERS in action.ts if what a kept run holds changed, and either way record its digest here");
   });
 }
@@ -2420,7 +2435,7 @@ pure def left(a: int, b: int): int = a % b`);
     ].join("\n");
     const project = (marked: boolean) => scratch({ "package.json": PACKAGE["package.json"], "spec/terminal.md": spec, "src/resize.vibe": shell(marked) });
     const [fits, unfit] = [project(true), project(false)];
-    await Promise.all([fits, unfit].map(genAll));
+    await Promise.all([fits, unfit].map((root) => genAll(root)));
     assert.match(read("gen/terminal.ts", fits), /^export type ValidGeometry = Checked<"terminal\.validGeometry", Geometry>;$/m);
     assert.match(read("gen/terminal.ts", fits), /^export function validGeometry\(g: Geometry\): g is ValidGeometry \{$/m);
     assert.match(read("gen/terminal.effect.vibe", fits), /^const adapter_schema_ValidTags: .* = \(adapter_codec\.mutable\(adapter_codec\.UniqueArray\(adapter_codec\.String\)\)\.check\(/m);
@@ -2516,7 +2531,7 @@ pure def left(a: int, b: int): int = a % b`);
   });
 
   test("spec watch writes gen/ before it checks, a change to the spec stops a check still running and writes gen/ again, and a spec that is not valid keeps the last good gen/", async () => {
-    const blocking = "node -e \"require('node:fs').writeFileSync('testing', ''); setTimeout(() => {}, 60000)\"";
+    const blocking = "node -e \"const fs = require('node:fs'); fs.writeFileSync('starting', fs.readFileSync('gen/index.ts')); fs.renameSync('starting', 'testing'); setTimeout(() => {}, 60000)\"";
     const root = scratch({
       "spec/index.md": watchedSpec("1"),
       "package.json": JSON.stringify({ name: "watch-first", private: true, type: "module", scripts: { test: blocking } }),
@@ -2525,11 +2540,19 @@ pure def left(a: int, b: int): int = a % b`);
     const generated = path.join(root, "gen/index.ts");
     const watch = watching(root);
     try {
-      await watch.waitFor(() => fs.existsSync(testing));
+      await watch.waitFor(() => fs.existsSync(testing) && /^gen\/: \d+ files changed .+\n/m.test(watch.said.output));
+      assert.match(fs.readFileSync(testing, "utf8"), /watchedValue\b.*\b1\b/);
+      assert.equal(fs.readFileSync(testing, "utf8"), fs.readFileSync(generated, "utf8"));
       assert.match(watch.said.output, /^\n--- .+ ---\ngen\/: \d+ files changed \([\d.]+s\)\n/);
       fs.rmSync(testing);
       fs.writeFileSync(path.join(root, "spec/index.md"), watchedSpec("2"));
-      await watch.waitFor(() => fs.existsSync(testing) && /watchedValue\b.*\b2\b/.test(fs.readFileSync(generated, "utf8")));
+      await watch.waitFor(() =>
+        fs.existsSync(testing) &&
+        /watchedValue\b.*\b2\b/.test(fs.readFileSync(generated, "utf8")) &&
+        watch.said.output.match(/^gen\/: \d+ files changed/gm)?.length === 2
+      );
+      assert.match(fs.readFileSync(testing, "utf8"), /watchedValue\b.*\b2\b/);
+      assert.equal(fs.readFileSync(testing, "utf8"), fs.readFileSync(generated, "utf8"));
       assert.match(watch.said.output, /the spec changed: the check stops, and starts again after gen\/\n[\s\S]*\ngen\/: \d+ files changed/);
       assert.equal(watch.checks(), 0, "the check that read the old spec never reported");
       fs.writeFileSync(path.join(root, "spec/index.md"), watchedSpec("onn"));
@@ -2962,8 +2985,8 @@ function eachCheckB() {
     assert.match(read("gen/app.effect.vibe", root), new RegExp(`key = "${path.basename(root)}/spec/app/index\\.md#Machine"`));
     assert.ok(["area.ts", "own.ts", "app.ts"].every((f) => fs.existsSync(path.join(root, "gen", f))) && !fs.existsSync(path.join(root, "apps/own/gen")));
     const normal = profile("normal");
-    for (const [stage, said] of [["types", /^apps\/app: application typechecks/], ["tests", /^apps\/app: pass/], ["traces", /^apps\/app: script driver:app: simulated states and refused events agree with spec\/app\/index\.md/],
-      ["traces", new RegExp(`^apps/app: test/drivers/app\\.ts: 1 model path, ${normal.runs} walks of seed ${normal.seed} \\(1/1 transitions accepted, 1/1 refused\\) agree with spec/app/index\\.md`)],
+    for (const [stage, said] of [["types", /^apps\/app: application typechecks/], ["tests", /^apps\/app: pass/], ["traces", /^apps\/app: script driver:app: simulated states and refused events \(effects none\) agree with spec\/app\/index\.md/],
+      ["traces", new RegExp(`^apps/app: test/drivers/app\\.ts: 1 model path, ${normal.runs} walks of seed ${normal.seed}, effects none \\(1/1 transitions accepted, 1/1 refused\\) agree with spec/app/index\\.md`)],
       ["proof", /^apps-app-src-one\.ts: all 1 obligations proved/], ["review", /^apps\/app\/src\/: recorded as reconciled: apps\/app\/src\/one\.ts/]] as const)
       assert.ok(first.said(stage, said), `${stage}\n${first.text}`);
     assert.deepEqual(Object.keys(JSON.parse(read("spec/lock.json", root)).contracts), ["apps/app/src/one.ts"]);
@@ -3606,7 +3629,17 @@ pure val amountValues = Set(0, 1)`;
     assert.ok(moved.includes("Domain / Unit price and order size: model changed"), moved.join("\n"));
     assert.ok(moved.includes("Story: Fill a draft / Items can only be added to a draft: model changed through maxUnits, unitPrice (Domain / Unit price and order size)"), moved.join("\n"));
     assert.ok(moved.includes("Story: Fill a draft / The amount due is always the price of the units: model changed through unitPrice (Domain / Unit price and order size)"), moved.join("\n"));
-    assert.ok(!moved.some((m) => m.startsWith("Story: Check out / A payment never exceeds the balance")), "a rule that does not use the price is not flagged");
+    const payment = "Story: Check out / A payment never exceeds the balance";
+    assert.ok(moved.includes(payment + ": model changed through a definition it relies on · controlled English checkout.payment owns canPay, pay"), moved.join("\n"));
+    const lowered = readSpecs(EXAMPLE).find((spec) => spec.file === "spec/index.md")!.rules.find((rule) => rule.key === payment)!;
+    assert.equal(lowered.formal?.id, "checkout.payment");
+    const manual = await copyOfProject("spec/index.md", (s) => s.replace(/```formal\nRule checkout\.payment [^]*?\n```/, () => F + "quint\n" + lowered.code.trim() + "\n" + F));
+    acceptReviews(manual, readSpecs(manual).find((spec) => spec.file === "spec/index.md")!);
+    assert.deepEqual(pendingItems(manual), []);
+    fs.writeFileSync(path.join(manual, "spec/index.md"), read("spec/index.md", manual).replace("pure val unitPrice = 5", "pure val unitPrice = 7"));
+    const handWritten = pendingItems(manual);
+    assert.ok(handWritten.includes("Domain / Unit price and order size: model changed"), handWritten.join("\n"));
+    assert.ok(!handWritten.some((m) => m.startsWith(payment)), "a rule that does not use the price is not flagged");
 
     // Across specs: a change to a library definition flags the rules that use it,
     // through a namespace beside a local namesake, and past a comment that hides a namesake.
@@ -4440,8 +4473,17 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
 
   test("replay notices TypeScript that disagrees with Quint, in a step or in a definition", async () => {
     const root = await copyOfProject();
-    const model = await gen(root, parseSpec(root, "spec/index.md"));
+    const specs = readSpecs(root);
+    const spec = specs.find((s) => s.file === "spec/index.md")!;
+    const model = await gen(root, spec);
     const domain = await import(path.join(root, "gen/index.ts"));
+    const memory = { root, fresh: true, used: new Set<string>() };
+    const sampled = await simulate({ memory, model, files: harnessFiles(spec, specs, model) }, "inv", 200, 2000, "probe", true);
+    assert.equal(sampled.broken, false, sampled.again);
+    assert.equal(sampled.traces.length, 200);
+    const compared = new Set(sampled.traces.flatMap((t) => t.flatMap((s) => s.evaluated ? [s.evaluated.name] : [])));
+    assert.deepEqual(model.evals.map((v) => v.name).filter((name) => !compared.has(name)), [], "probe the guarded order transitions as well as their helpers");
+    for (const t of sampled.traces) replay(domain, t, model);
     // Every event of the order example is sent by someone; a trace carries the sender in the event.
     const trace = [{ state: domain.initial }, ...[{ type: "addItem", qty: 1 }, { type: "submit" }, { type: "pay", amount: 2 }]
       .map((event, i, all) => ({ event: { ...event, by: "Shopper" }, state: all.slice(0, i + 1).reduce((s, e) => domain.step(s, e, "Shopper"), domain.initial) }))];
@@ -4449,10 +4491,15 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const broken = { ...domain, step: (s: any, e: any, by: any) => (e.type === "pay" ? { ...domain.step(s, e, by), status: "Paid" } : domain.step(s, e, by)) };
     assert.throws(() => replay(broken, trace), /TypeScript and Quint disagree/);
     assert.ok(model.evals.some((v) => v.name === "canSubmit"), "guards are among the definitions compared");
-    const evaluated = (result: boolean) => [{ state: domain.initial }, { evaluated: { name: "canSubmit", picks: {}, result } }];
+    const evaluated = (result: boolean, by: "Shopper" | "Staff" = "Shopper", afterItem = false) => [
+      ...trace.slice(0, afterItem ? 2 : 1), { evaluated: { name: "canSubmit", picks: { by }, result } },
+    ];
+    replay(domain, evaluated(true, "Shopper", true), model);
+    replay(domain, evaluated(false, "Staff", true), model);
+    assert.throws(() => replay(domain, [{ state: domain.initial }, { evaluated: { name: "canSubmit", picks: {}, result: false } }], model), /missing argument by/);
     replay(domain, evaluated(false), model);
-    assert.throws(() => replay(domain, evaluated(true), model), /disagree on canSubmit/);
-    assert.throws(() => replay({ ...domain, canSubmit: () => true }, evaluated(false), model), /disagree on canSubmit/);
+    assert.throws(() => replay(domain, evaluated(true), model), /disagree at step 2 \(canSubmit\) on canSubmit/);
+    assert.throws(() => replay({ ...domain, canSubmit: () => true }, evaluated(false), model), /disagree at step 2 \(canSubmit\) on canSubmit/);
   });
 
   test("a secret the shell holds is a brand it cannot read, compare, return, pass or encode as what it holds, nor make from that: it enters through a decode and leaves through a declassify function, and a definition returns what it declares, plain or secret, whatever its body returns", async () => {
@@ -4483,7 +4530,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     const outlet = "\n### The card leaves only for the payment page, and a card typed in is secret\n\n```quint\npure def declassifyToPaymentPage(c: SecretCard): str = c\npure def typedCard(s: str): SecretCard = s\n```\n";
     const project = (marked: boolean) => scratch({ "package.json": PACKAGE["package.json"], "spec/card.md": read("selftest/fixtures/card.md") + outlet, "src/hold.vibe": shell(marked) });
     const [fits, unfit] = [project(true), project(false)];
-    await Promise.all([fits, unfit].map(genAll));
+    await Promise.all([fits, unfit].map((root) => genAll(root)));
     assert.match(read("gen/card.ts", fits), /^export type SecretCard = Secret<"card\.SecretCard", string>;$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyNone\(c: SecretCard\): boolean \{$/m);
     assert.match(read("gen/card.ts", fits), /^export function declassifyToPaymentPage\(c: SecretCard\): string \{$/m);
@@ -4524,6 +4571,7 @@ for (let i = 0; i < actions; i++) console.log("00:00.00" + i + " click");
     // A clock that may tick between a question and its answer delays the answer past the bound.
     const [ok, late] = await Promise.all([run(serve("pure def canTick(s: S): bool = s.served or not(s.asked)")), run(serve(""))]);
     assert.equal(ok.said("always", /no rule broken/)?.ok, true, ok.text);
+    for (const result of [ok, late]) assert.match(result.text, /bounded simulation, up to \d+ steps, seed \d+.*fairness serve=weak.*deadlines leadsToServed=1.*sampled choices/);
     assert.ok(late.said("always", /a run breaks "Story \/ Served at once" \(spec\/serve\.md:5\) within its bound \(`within_leadsToServed = 1`\)[\s\S]*ask .*<- leadsToServed is owed from here\n.*tick .*<- the bound runs out here/), late.text);
     const longer = (delay: number) => oneRule("longer", "A bounded wait", `pure val initial: int = 0\npure def tick(n: int): int = n + 1\npure def leadsToAhead(n: int, later: int): bool = later >= n + ${delay}\npure val fair_tick = "weak"\npure val within_leadsToAhead = 21`);
     const [onTime, tooLate] = await Promise.all([run(longer(21)), run(longer(22))]);
@@ -5234,7 +5282,7 @@ export const driver = {
       assert.deepEqual((await checkDriver(driver)).keys, passed.keys);
       const stopped = await checkDriver(`${driver}\nprocess.on("exit", () => process.kill(process.pid, "SIGKILL"));`);
       assert.equal(stopped.result[0], false, stopped.result.join("\n"));
-      assert.match(stopped.result[3] ?? "", /did not finish: node was killed by SIGKILL[\s\S]*"summary":"1 model path, 1 walks of seed 1 \(1\/1 transitions accepted, 1\/1 refused\)"/);
+      assert.match(stopped.result[3] ?? "", /did not finish: node was killed by SIGKILL[\s\S]*"summary":"1 model path, 1 walks of seed 1, effects none \(1\/1 transitions accepted, 1\/1 refused\)"/);
       assert.deepEqual(stopped.kept, [false]);
       const blank = await checkDriver(driver.replace("reset() { state = 0; }", 'reset() { throw new Error(""); }'));
       assert.equal(blank.result[0], false, blank.result.join("\n"));
@@ -5274,7 +5322,7 @@ export const driver = {
     fs.writeFileSync(path.join(root, "test/drivers/missing.ts"), "export {};\n");
     const selected = await runCli(cli, root, "conformance", "other");
     assert.equal(selected.status, 0, selected.stdout + selected.stderr);
-    assert.match(selected.stdout, /other\.session\.jsonl: 2 recorded lines agree/);
+    assert.match(selected.stdout, /other\.session\.jsonl: 2 recorded lines \(effects none\) agree/);
     assert.doesNotMatch(selected.stdout, /counter|missing/);
     const all = await runCli(cli, root, "conformance");
     assert.equal(all.status, 1, all.stdout + all.stderr);
@@ -6591,7 +6639,7 @@ pure def stepHasOneEffect(before: State, after: State, out: List[int]): bool = o
     // Replay compares what TypeScript outputs with what Quint does.
     const trace = [{ state: domain.initial, out: [] }, { event: { type: "send", n: 4 }, state: emitted.state, out: emitted.out }];
     replay(domain, trace, mailer);
-    assert.throws(() => replay({ ...domain, step: (s: unknown, e: unknown) => ({ ...domain.step(s, e), out: [] }) }, trace, mailer), /disagree on what \{"type":"send","n":4\} outputs/);
+    assert.throws(() => replay({ ...domain, step: (s: unknown, e: unknown) => ({ ...domain.step(s, e), out: [] }) }, trace, mailer), /disagree at step 2 \(send\) on what \{"type":"send","n":4\} outputs/);
   });
 
   test("source edited by a test cannot be accepted with a proof of its earlier contents", async () => {
@@ -6865,7 +6913,7 @@ export function signedIn<const By extends Who>(by: By): Sender<By> { return auth
   });
 
   test("moving a line break so that a comment swallows half a guard is a change to the model", async () => {
-    const failed = await failedStages("spec/index.md", (s) => s.replace("o.status == Draft and qty > 0 and o.units + qty <= maxUnits", "o.status == Draft and qty > 0 // and o.units + qty <= maxUnits"));
+    const failed = await failedStages("spec/index.md", (s) => s.replace("o.status == Draft and qty > 0 and qty <= maxUnits - o.units", "o.status == Draft and qty > 0 // and qty <= maxUnits - o.units"));
     assert.ok(failed.includes("review"), failed.join());
   });
 
@@ -7778,6 +7826,8 @@ function eachCheck() {
     for (const directory of ["packages", "template"].filter((d) => fs.existsSync(path.join(project, d))))
       copySources(path.join(project, directory), path.join(copy, directory));
     copySources(path.join(project, ".agents/skills"), path.join(copy, ".agents/skills"));
+    copySources(path.join(project, EXAMPLES), path.join(copy, EXAMPLES), (name) =>
+      [".git", "target", ".venv", "__pycache__", ".env"].includes(name) || (name.startsWith(".env.") && name !== ".env.example"));
     const fixture = "packages/vibestack/src/stories/test/fixtures/gen/index.ts";
     assert.deepEqual(fs.readFileSync(path.join(copy, fixture)), fs.readFileSync(path.join(project, fixture)));
     assert.ok(!fs.existsSync(path.join(copy, "packages/studio/.spec-cache/lock")));
@@ -7888,6 +7938,11 @@ function eachCheck() {
     }
 
     assert.ok(fs.existsSync(path.join(createUnpacked, "dist/cli.js")));
+    for (const name of exampleNames(project)) {
+      const bundled = path.join(createUnpacked, "dist", EXAMPLES, name);
+      assert.match(fs.readFileSync(bundled + ".sha256", "utf8"), /^[0-9a-f]{64}\n$/);
+      assert.equal(read("spec/index.md", bundled), read(path.join(EXAMPLES, name, "spec/index.md")));
+    }
     assert.ok(fs.existsSync(path.join(createUnpacked, "template/package.json")));
     assert.ok(fs.existsSync(path.join(createUnpacked, "template/packages/cli/src/main.ts")));
     for (const file of ["src/echo.vibe", "public/echo/0.json"]) {
@@ -8368,8 +8423,9 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
     assert.equal(kept.status, 0, kept.stdout + kept.stderr);
     // An owner's package.json decides for its own gen/, whatever the root's says.
     const tree = scratch({ "spec/index.md": "# Product\n", "spec/app/index.md": ruleSpec(COUNTER), "spec/plain/index.md": ruleSpec(COUNTER), "apps/app/package.json": manifest("@scratch/app"), "apps/plain/package.json": "{}" });
-    assert.deepEqual((await genAll(tree)).filter((f) => f.endsWith(".react.ts")), []);
-    mirrorGen(tree, readSpecs(tree));
+    const treeModels = new Map();
+    assert.deepEqual((await genAll(tree, treeModels)).filter((f) => f.endsWith(".react.ts")), []);
+    mirrorGen(tree, readSpecs(tree), undefined, undefined, treeModels);
     assert.deepEqual(["app", "plain"].map((name) => fs.readdirSync(path.join(tree, "apps", name, "gen")).filter((f) => /\.(react\.ts|effect\.vibe)$/.test(f))), [["app.effect.vibe", "app.react.ts"], ["plain.effect.vibe"]]);
     // Generating again rewrites only what changed, so what watches gen/ hears of nothing else, and removes what it no longer writes.
     const gens = ["gen", "apps/app/gen", "apps/plain/gen"].map((dir) => path.join(tree, dir));
@@ -8378,8 +8434,8 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
     const [rootBefore, appBefore, plainBefore] = stamps();
     const plainText = read("apps/plain/gen/plain.ts", tree);
     fs.writeFileSync(path.join(tree, "spec/plain/index.md"), ruleSpec(COUNTER.replace("n < 2", "n < 1")));
-    await genAll(tree);
-    mirrorGen(tree, readSpecs(tree));
+    await genAll(tree, treeModels);
+    mirrorGen(tree, readSpecs(tree), undefined, undefined, treeModels);
     const [rootAfter, appAfter, plainAfter] = stamps();
     delete appBefore["stale.ts"];
     assert.deepEqual([appAfter, rootAfter["app.ts"], Object.keys(plainAfter)], [appBefore, rootBefore["app.ts"], Object.keys(plainBefore)]);
@@ -8389,8 +8445,9 @@ assert.deepEqual(outcome, ["Rejected", 1, 2]);`], root);
   test("a package's generated tests cover the adapters of its own areas: an owner's in its gen/, and the root's those of no owner, never its copies of an owner's", async () => {
     const lamp = read("selftest/fixtures/lamp.md");
     const tree = scratch({ "spec/index.md": lamp, "spec/app/index.md": lamp, "spec/shared/index.md": lamp, "apps/app/package.json": JSON.stringify({ name: "@scratch/app", type: "module" }) });
-    await genAll(tree);
-    mirrorGen(tree, readSpecs(tree));
+    const treeModels = new Map();
+    await genAll(tree, treeModels);
+    mirrorGen(tree, readSpecs(tree), undefined, undefined, treeModels);
     const written = async (dir: string) => (await generateTests(path.join(tree, dir))).written;
     assert.deepEqual([await written("."), await written("apps/app")], [["gen/index.effect.test.ts", "gen/shared.effect.test.ts"], ["gen/app.effect.test.ts"]]);
   });

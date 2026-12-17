@@ -3,6 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { entry, recall, store } from "../cache.ts";
 import { cacheDirectory, type TargetLang } from "../config.ts";
+import { missingReplayEvidence } from "./shared.ts";
 import { sameEntries } from "./stamps.ts";
 import { effectAdapterTs, everyKindsTs } from "../gen/effect-ts.ts";
 import { reactHook } from "../gen/react.ts";
@@ -75,18 +76,18 @@ function emitTsOwner(ctx: EmitContext): EmitResult {
     }
     if (isVibe) {
       if (ctx.owner.faces.effect) {
-        files.push({ path: `${name}.effect.vibe`, content: effectAdapterVibe(name, spec.file, model.ts, ctx.namespace) });
+        files.push({ path: `${name}.effect.vibe`, content: effectAdapterVibe(name, spec.file, model.declarations, ctx.namespace) });
       }
     } else {
       if (ctx.owner.faces.effect) {
-        files.push({ path: `${name}.effect.ts`, content: effectAdapterTs(name, spec.file, model.ts, ctx.namespace) });
+        files.push({ path: `${name}.effect.ts`, content: effectAdapterTs(name, spec.file, model.declarations, ctx.namespace) });
       }
       if (ctx.owner.faces.store) {
-        files.push({ path: `${name}.store.ts`, content: plainStoreTs(name, spec.file, model.ts) });
+        files.push({ path: `${name}.store.ts`, content: plainStoreTs(name, spec.file, model.declarations) });
       }
     }
     if (hasReact) {
-      const hook = reactHook(name, spec.file, model.ts, ctx.owner.runtime, isVibe ? "vibelang" : "ts");
+      const hook = reactHook(name, spec.file, model.declarations, ctx.owner.runtime, isVibe ? "vibelang" : "ts");
       if (hook) files.push({ path: `${name}.react.ts`, content: hook });
     }
     const kindsFile = everyKindsTs(name, spec.file, ctx.held?.get(name));
@@ -180,6 +181,10 @@ async function typecheckTsOwner(req: TypecheckRequest): Promise<StageOutcome | u
 }
 
 async function replayTsOwner(req: ReplayRequest): Promise<StageOutcome> {
+  if (req.model.stateType || req.model.laws.length || req.model.evals.length) {
+    const missing = missingReplayEvidence(req);
+    if (missing) return missing;
+  }
   const oracleFile = path.join(cacheDirectory(req.root), "oracle", `${req.spec.name}.ts`);
   const ownerGenFile = path.join(req.ownerDir, "gen", `${req.spec.name}.ts`);
   const file = fs.existsSync(oracleFile) ? oracleFile : ownerGenFile;
@@ -196,6 +201,7 @@ async function replayTsOwner(req: ReplayRequest): Promise<StageOutcome> {
   } catch (error) {
     return {
       ok: false,
+      where: req.spec.file,
       summary: "this is a bug in the generator (vibestack/gen.ts, vibestack/gen/), not in the spec",
       detail: error instanceof Error ? error.message : String(error),
     };

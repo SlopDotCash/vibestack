@@ -142,7 +142,8 @@ pure def submit(o: Order): Order = { ...o, status: Pending }
 |---|---|
 | `## …` | a story, or any group of rules. Its text runs to its first `###` |
 | `### …` | a rule, keyed `<story> / <heading>` |
-| `` ```quint `` | the rule's formal half |
+| `` ```quint `` | hand-written definitions for the rule |
+| `` ```formal `` | controlled English that supplies the rule’s definitions |
 | any other fence | prose; `##` and `###` inside it are not headings |
 | `####`, bold, anything else | prose of the rule or story above |
 
@@ -150,6 +151,102 @@ A fence is three or more backticks or tildes. It closes only on a line of
 the same character, at least as long, with nothing after it, so a fence of
 four backticks can hold a ```` ```quint ```` example. A fence is Quint when
 the first word of its info string is `quint`.
+
+### Writing a rule in controlled English
+
+A `formal` block owns one action and its guard. Give it a permanent ID even
+when its heading changes. Use either a single `formal` block or the usual
+`quint` blocks under that heading. Keep existing hand-written declarations
+for the surrounding types, invariants, temporal properties and other actions.
+Free prose still explains why the rule exists.
+
+For an `Order` record with an enum `Status`, three integer fields, and a
+`Role` enum containing `Shopper`, a payment rule can read as follows.
+
+```formal
+Rule checkout.payment version 1.
+Action pay changes Order as o with actor by of Role.
+Field status uses Status.
+Field units uses units from 0 to 60.
+Field due uses cents from 0 to 300.
+Field paid uses cents from 0 to 300.
+Input amount uses cents from -9007199254740991 to 9007199254740991.
+Allow exactly when by is Shopper and old.status is Pending and amount is greater than 0 cents and amount is at most old.due minus old.paid.
+Set paid to old.paid plus amount.
+Set status to if old.paid plus amount is old.due then Paid else Pending.
+Keep units, due.
+Emit nothing.
+On refusal keep all and emit nothing.
+```
+
+Version 1 reads one sentence per line. Declare every field of the local
+record and each input in argument order. The actor comes last as `by`.
+Use a local enum, `bool`, or a named integer unit and inclusive bounds
+within the safe integer range. The guard requires those bounds and the
+predicate after `Allow exactly when`. Use `old.field` for the state before
+the action. Each `Set` reads that same state. Name every untouched field
+in `Keep`, or use `Keep none.` when every field changes.
+
+Comparisons accept `is`, `is not`, `is less than`, `is at most`,
+`is greater than` and `is at least`. Use `plus` and `minus` within one
+unit, `if … then … else …` for a choice, and parentheses when combining
+`and` with `or`. Attach a unit to every integer literal. An accepted
+action can `Emit nothing.` or emit one typed value, for example
+`Emit amount.` The final sentence specifies refusal for the checked
+dispatch path. It leaves state unchanged and emits no output.
+
+The compiler resolves names locally, preserves sentence locations in
+the generated Quint, and runs the same type, simulation and proof checks
+as for a handwritten rule. The review ledger still tracks the story and
+heading. A migration or a rename needs review. Existing proof obligations
+remain separate. Regeneration uses the accepted source offline.
+
+### Reviewing a proposal
+
+Write a controlled block directly to work offline. To explore a change
+to an existing block, open the rule in Studio and choose **Review a proposal**.
+Enter the wording you want and optionally name the allowed components.
+Leave both sources empty to see a request for offline review. Select a
+locally installed Ollama model by its full tag to ask that model, or paste
+a reply. The CLI uses the same request, parser and case checks.
+
+From the order project, try a smaller last payment.
+
+```sh
+words='Allow payment exactly when the actor is Shopper and status is Pending and the amount is greater than 0 cents and less than due minus paid.'
+printf '%s' "$words" | pnpm exec vibestack propose spec/index.md checkout.payment --components Button,Input --request
+```
+
+The request includes an opaque digest, an allowed dictionary, numbered
+requirements and a JSON schema. For an offline reply put the digest in
+`request` and an object following that schema in `proposal`. Replace
+`--request` with `--offline reply.json` and pass the same input. For a
+local model use `--local <model:tag>` instead. The CLI connects to
+127.0.0.1 on port 11434 by default. Set `--port` to change that port.
+Choose a trusted local server. Exclude personal information and secrets.
+Only the selected rule, typed terms, named components and requirements
+are sent along with formatting instructions. The provider gets no tools.
+
+The reviewer sees source ranges, exact proposed sentences, a canonical
+reading, questions, stated assumptions, the source digest, model identity
+and examples evaluated by Quint. An example concerns that rule in
+isolation. Its state may be unreachable. A question, a necessity without
+a sufficient condition, or a change without a distinguishing example
+stays unresolved. Malformed data, invented symbols, stale replies and
+incorrect case predictions fail. Check every normative phrase yourself.
+Even a complete phrase mapping cannot establish what a person intended.
+Inspecting a proposal leaves the source and its acceptance unchanged.
+The ordinary build, checks and review ledger never call a model.
+
+### Comparing a typed contract with a rule
+
+Run `pnpm exec vibestack contract examples/order 'checkout.payment#guard.right.right' 'src/ledger.ts#balance' --json` from the repository root after generating the example. The selector starts at the rule's authorization predicate. Each `left` or `right` selects an operand. This example selects the state expression for the outstanding balance. The function returns precisely that value. Its three postconditions alone admit other answers, so comparison reports a weaker contract and exits unsuccessfully. The JSON records the source lines, resolved clauses, dependency fingerprint, proof results and any demonstrated difference.
+
+For an ongoing check, write `Bind LemmaScript src/ledger.ts#paymentAllowed equals guard.` on its own line in the controlled rule's prose. Use the actual verified file and pure function. The function takes the state, the inputs in declaration order and the actor. A state-only subexpression takes just the state. Use `refines` for the one-way guarantee. The implementation must accept every legal call and guarantee the specified result on that domain. Equality also requires the reverse implications. Both modes require a proof of the body, a concrete input satisfying the preconditions and a compatible result. A missing or duplicate binding target fails the check.
+
+The command uses the initial state and in-domain arguments by default. Supply `--given` with a JSON object containing every state field and argument to exercise a particular boundary. Use `--baseline` with a previous JSON result to catch changed dependencies such as a different invariant under the same name, or missing clauses. A generated edit fails comparison until regeneration. A supported change to a guard equality yields two candidate edits for review. Neither file changes. Recheck after choosing the intended meaning.
+
+The reversible subset covers pure single-return declarations, resolved enum cases, booleans, whole numbers, fields, comparisons, logic and addition or subtraction. A contract may call the generated invariant and the body may call the checked guard. Ghost code, loops, termination measures and unsupported terms require separate verification. Opaque laws remain assumptions. An inconclusive proof cannot establish equality.
 
 ### What goes in the Quint blocks
 
@@ -583,10 +680,20 @@ pure def refinesActionL(via: str): str = if (via == "press") "toggle" else ""
   <specA> <specB> [--equiv <expr|file>] [--no-sim] [--no-prove] [--json]`
   checks lockstep V1-vs-V2 behavioral equivalence across two spec files or git
   refs (`HEAD~1:spec/index.md`) via Quint product simulation and direct Dafny
-  proof. `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants]
+  proof. A successful exit requires matching transitions and domains, a completed
+  simulation and a proof of both initial invariants, preservation, guard
+  agreement, stuttering on refusal, related next states and ordered outputs.
+  `proved` alone passes. `structure`, `unsupported`, `skipped`, `sampled`,
+  `conditional` (a custom relation), `unknown` and `conflicting` fail closed.
+  A `witness` includes the concrete choices and both state sequences. Failure
+  to prove a clause alone gives `unknown`. A bounded `leadsTo` report records
+  the search depth, fairness, choice domains and deadlines separately.
+  `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants]
   [--json]` drops each top-level `and` conjunct of `can*` guards and `always*`
-  invariants one at a time to report load-bearing (`killed`) vs potentially
-  redundant (`survived`) conjuncts.
+  invariants one at a time. A `killed` guard has a violating trace. A `killed`
+  invariant has a state distinguishing the predicates, which might be unreachable.
+  `survived` reports the tested bound or proved implication. Ill-formed mutants
+  are `invalid`. Missing evidence or a failed solver is `unknown`.
 
 ### Supported Quint
 
@@ -959,6 +1066,17 @@ Run conformance standalone with `pnpm exec spec conformance [<module>] [--nightl
 
 A `Driver`'s members and its `options` are documented where they are typed,
 in `gen/_conformance.ts`.
+Each dispatch or receive completes when its promise and the driver's optional
+`settled(key)` finish. A driver with queued writes must drain them there.
+Observe committed state for **every key** and output and receipts for the
+request, in order, including duplicates. A malformed input leaves all keys
+unchanged and emits nothing. A decoded business refusal follows the model's
+step, including its allowed audit output or protocol changes. An empty list
+counts as observed. A missing observer or zero events does not. Set
+`options.effects` to `"required"` to require actual output comparisons.
+External JSONL programs can return `states` with the state of every key.
+Runs without it report the gap on multi-key requests.
+
 The walks use the fixed normal or nightly profile
 ([budgets](CONTRIBUTING.md#seeds-and-budgets)).
 
@@ -983,7 +1101,7 @@ refuses, from the proof of an earlier event unlike this one (a receipt
 carries the event, not when it was sent), or of another machine departs
 from the spec. Where a driver's `options.receipts` names the effects of a
 transition, as `{ hold: ["notice"] }`, every event of it the spec accepts
-files exactly those receipts, once each, so a mutating path that files
+files exactly those receipts in the stated order, once each, so a mutating path that files
 none, or files one twice, departs too. A debt is never
 compared with the spec, which does not model it, and what a receipt claims
 happened in the world, as an email sent, is the application's word.

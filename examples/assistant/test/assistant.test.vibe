@@ -311,6 +311,98 @@ it.effect("take a turn, look up the bill and pay it once, whatever the model say
   })
 }).pipe(Effect.provide(NodeServices.layer)))
 
+// spec/assistant.md, "Story: Take a turn"; spec/assistant.md, "Story: Look up the bill"; spec/assistant.md, "Story: Pay a bill"
+// spec/assistant.md, "Story: Survive a restart"; spec/assistant.md, "Story: Deliver promised effects after a restart"
+it.effect("wait for the third reply across turns, confirm on the genuine page and resume delivery after a restart", () => scoped(effect {
+  const fs = try FileSystem.FileSystem
+  const person = sentBy("Person")
+  const agent = sentBy("Agent")
+  const world = sentBy("World")
+  const working = { tag: "Said", text: "working" }
+  const paid = { tag: "Said", text: "paid" }
+  for (const amount of [2, 6]) {
+    const file = `${try fs.makeTempDirectoryScoped()}/assistant.json`
+    const submitted = { tag: "Submitted", page: "Genuine", amount }
+    provide durable(file) {
+      const assistant = try Machine
+      try assistant.send({ type: "begin" }, person)
+      for (let i = 0; i < 3; i++) try assistant.send({ type: "choose", choice: "Lookup" }, agent)
+      try assistant.send({ type: "choose", choice: "Finish" }, agent)
+      const waiting = try assistant.get()
+      const empty = try flip(assistant.send({ type: "acknowledge", delivery: 1 }, world))
+      const stillWaiting = try assistant.get()
+      try assistant.send({ type: "begin" }, person)
+      for (let i = 0; i < 2; i++) try assistant.send({ type: "choose", choice: "Speak" }, agent)
+      try assistant.send({ type: "choose", choice: "Finish" }, agent)
+      const queued = try assistant.get()
+      const early = try flip(assistant.send({ type: "acknowledge", delivery: 2 }, world))
+      const stillQueued = try assistant.get()
+      try assistant.send({ type: "begin" }, person)
+      // spec/assistant.md, "Who sends an event"; spec/assistant.md, "Only the world replies, and only to the request still waiting"
+      const planning = try assistant.get()
+      const pay = try flip(assistant.receive({ type: "choose", choice: "Pay" }, person))
+      const afterPay = try assistant.get()
+      const finish = try flip(assistant.receive({ type: "choose", choice: "Finish" }, person))
+      const afterFinish = try assistant.get()
+      const stale = try flip(assistant.send({ type: "reply", request: 2, amount }, world))
+      const unchanged = try assistant.get()
+      try assistant.send({ type: "acknowledge", delivery: 1 }, world)
+      const speaking = try assistant.get()
+      try assistant.send({ type: "choose", choice: "Finish" }, agent)
+      const done = try assistant.get()
+      try assistant.send({ type: "reply", request: 3, amount }, world)
+      const answered = try assistant.get()
+      try Effect.try(() => {
+        assert.deepStrictEqual([waiting.phase, waiting.request, waiting.waiting, waiting.pending], ["Done", 3, true, []])
+        assert.deepStrictEqual([queued.phase, queued.waiting, queued.pending], ["Done", true, [working, working]])
+        assert.deepStrictEqual([empty._tag, stillWaiting, early._tag, stillQueued], ["Rejected", waiting, "Rejected", queued])
+        assert.deepStrictEqual([planning.request, planning.pending, afterPay, afterFinish], [3, [working, working], planning, planning])
+        assert.deepStrictEqual([planning.phase, pay._tag, finish._tag, stale._tag, unchanged], ["Planning", "Rejected", "Rejected", "Rejected", planning])
+        assert.deepStrictEqual([speaking.phase, speaking.waiting, speaking.pending, done.phase, done.waiting, done.delivered], ["Planning", true, [working], "Done", true, 1])
+        assert.deepStrictEqual([done.request, done.pending], [3, [working]])
+        assert.deepStrictEqual([answered.answered, answered.waiting, answered.bill.amount], [3, false, amount])
+      })
+      try assistant.send({ type: "acknowledge", delivery: 2 }, world)
+      try assistant.send({ type: "begin" }, person)
+      try assistant.send({ type: "choose", choice: "Review" }, agent)
+      try assistant.send({ type: "load", page: "Lookalike" }, world)
+      try assistant.send({ type: "choose", choice: "Pay" }, agent)
+      // spec/assistant.md, "A bill is paid only on the biller's own page"
+      const asking = try assistant.get()
+      const denied = try flip(assistant.send({ type: "confirm" }, person))
+      const refused = try assistant.get()
+      try assistant.send({ type: "load", page: "Genuine" }, world)
+      const payment = try assistant.send({ type: "confirm" }, person)
+      const message = try assistant.send({ type: "choose", choice: "Speak" }, agent)
+      try Effect.try(() => {
+        assert.deepStrictEqual([asking.phase, asking.charged, denied._tag, refused], ["Asking", 0, "Rejected", asking])
+        assert.deepStrictEqual([asking.page, asking.bill, asking.pending], ["Lookalike", { amount, reviewed: true, paid: false }, []])
+        assert.deepStrictEqual([payment.out, message.out], [[submitted], [paid]])
+      })
+    }
+    // spec/assistant.md, "Every emitted effect stays queued until the world acknowledges its delivery number"
+    provide durable(file) {
+      const assistant = try Machine
+      const held = try flip(assistant.send({ type: "acknowledge", delivery: 3 }, world))
+      const restored = try assistant.get()
+      try assistant.send({ type: "load", page: "Genuine" }, world)
+      try assistant.send({ type: "acknowledge", delivery: 3 }, world)
+      const duplicate = try flip(assistant.send({ type: "acknowledge", delivery: 3 }, world))
+      const remaining = try assistant.get()
+      try Effect.try(() => {
+        assert.deepStrictEqual([held._tag, restored.page, restored.charged, restored.delivered, restored.pending], ["Rejected", "Unknown", 1, 2, [submitted, paid]])
+        assert.deepStrictEqual([duplicate._tag, remaining.delivered, remaining.pending], ["Rejected", 3, [paid]])
+      })
+      try assistant.send({ type: "begin" }, person)
+      const again = try assistant.send({ type: "choose", choice: "Speak" }, agent)
+      const resumed = try assistant.get()
+      try Effect.try(() => assert.deepStrictEqual(
+        [again.out, resumed.pending, resumed.charged, resumed.delivered], [[paid], [paid, paid], 1, 3]
+      ))
+    }
+  }
+}).pipe(Effect.provide(NodeServices.layer)))
+
 // spec/assistant.md, "Story: Take a turn"; spec/assistant.md, "Story: Look up the bill"; spec/assistant.md, "Story: Pay a bill"; spec/assistant.md, "Story: Keep my details safe"; spec/assistant.md, "Story: Deliver promised effects after a restart"
 it.effect("emulates model and biller over loopback HTTP with strict canned rules, fault retries and wire logs", () => scoped(effect {
   const fs = try FileSystem.FileSystem

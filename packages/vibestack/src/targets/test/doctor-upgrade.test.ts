@@ -16,6 +16,7 @@ import {
   loadTarget,
   REGISTERED_TARGET_LANGS,
   requireTarget,
+  unregisterTarget,
 } from "../index.ts";
 import { resolveKaniTargetInvocations, rustTarget } from "../rust.ts";
 import { openCache } from "../../cache.ts";
@@ -37,9 +38,9 @@ function writeJson(file: string, data: unknown): void {
   fs.writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`, "utf8");
 }
 
-function runSpecCli(args: readonly string[], cwd: string): Promise<{ code: number; stdout: string; stderr: string }> {
+function runSpecCli(args: readonly string[], cwd: string, env = process.env): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
-    execFile(process.execPath, [SPEC_CLI, ...args], { cwd, encoding: "utf8" }, (error, stdout, stderr) => {
+    execFile(process.execPath, [SPEC_CLI, ...args], { cwd, env, encoding: "utf8" }, (error, stdout, stderr) => {
       const code = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
       resolve({ code, stdout, stderr });
     });
@@ -80,6 +81,96 @@ describe("targets/index.ts registry", () => {
     for (const dir of ["out", "cache", "broadcast", "lib", "target", ".anchor", "test-ledger", ".venv"]) {
       expect(ignored.has(dir)).toBe(true);
     }
+  });
+});
+
+describe("contract, native and web projects", () => {
+  it("loads each supported backend once and aggregates its source and build paths", async () => {
+    for (const lang of ["kotlin", "solidity", "swift", "ts", "vibelang"] as const) {
+      expect(REGISTERED_TARGET_LANGS).toContain(lang);
+      unregisterTarget(lang);
+      expect(() => requireTarget(lang)).toThrow(/not loaded yet/);
+      const [backend, again] = await Promise.all([loadTarget(lang), loadTarget(lang)]);
+      expect(backend?.id).toBe(lang);
+      expect(again).toBe(backend);
+      expect(getTarget(lang)).toBe(backend);
+      expect(requireTarget(lang).mode).toBe(lang === "solidity" ? "contract-conformance" : "native-core");
+      expect(allTargets().filter((entry) => entry.id === lang)).toEqual([backend]);
+    }
+    expect(() => requireTarget("specs-only")).toThrow(/unsupported Vibestack target language/);
+    expect([...allCodeExtensions()]).toEqual(expect.arrayContaining([".ts", ".tsx", ".vibe", ".sol", ".swift", ".kt", ".kts"]));
+    expect([...allIgnoreDirs()]).toEqual(expect.arrayContaining([
+      "node_modules", "dist", ".vibe", "out", "cache", "broadcast", "lib", ".build", ".swiftpm", "DerivedData", ".gradle", "build",
+    ]));
+  });
+
+  it("diagnoses Foundry without Node and checks for a browser only when exploration is active", async () => {
+    const root = makeTempDir("vs-doctor-contract-");
+    const config = path.join(root, "vibestack.json");
+    const vault = { dir: ".", lang: "solidity" };
+    writeJson(config, { spec: { owners: { vault } } });
+    const report = await doctor(root);
+    const names = report.checks.map((c) => c.name);
+    expect(names).toEqual(expect.arrayContaining(["forge", "anvil"]));
+    for (const name of ["chromium", "pnpm", "stack", "solc"]) expect(names).not.toContain(name);
+    expect(report.next).toContain("vibestack ");
+    expect(report.next).not.toContain("pnpm exec vibestack");
+    for (const name of ["skills", "manifest"]) {
+      const detail = report.checks.find((c) => c.name === name)?.detail;
+      expect(detail).toContain("vibestack init");
+      expect(detail).not.toContain("pnpm exec vibestack");
+    }
+    writeJson(config, { spec: { owners: { vault: { ...vault, explore: { command: "node preview.mjs" } } } } });
+    const cli = await runSpecCli(["doctor", "--json"], root, { ...process.env, PLAYWRIGHT_BROWSERS_PATH: path.join(root, "empty") });
+    expect([0, 1]).toContain(cli.code);
+    expect(JSON.parse(cli.stdout)).toMatchObject({
+      ok: cli.code === 0,
+      checks: expect.arrayContaining([expect.objectContaining({ name: "chromium", status: "warn", detail: expect.stringContaining("not installed") })]),
+    });
+  });
+
+  it("initializes a standalone Foundry project without adopting a companion Node manifest", async () => {
+    for (const companion of [false, true]) {
+      const root = makeTempDir("vs-foundry-init-");
+      const read = (name: string) => fs.readFileSync(path.join(root, name), "utf8");
+      const pkg = { name: "web-tests", private: true, scripts: { test: "vitest run" } };
+      if (companion) writeJson(path.join(root, "package.json"), pkg);
+      fs.writeFileSync(path.join(root, "foundry.toml"), "[profile.default]\n");
+      const first = await runSpecCli(["init", "--yes"], root);
+      expect(first.code).toBe(0);
+      expect(first.stdout).toContain("vibestack.json");
+      expect(first.stdout).toContain("spec/index.md");
+      expect(JSON.parse(read("vibestack.json"))).toEqual({ defaults: { lang: "solidity" } });
+      if (companion) expect(JSON.parse(read("package.json"))).toEqual(pkg);
+      else expect(fs.existsSync(path.join(root, "package.json"))).toBe(false);
+      for (const file of ["tsconfig.json", "vitest.config.ts", ".agents/skills/alchemy/SKILL.md", ".agents/skills/benchmark-checklist/SKILL.md", ".agents/skills/LICENSE.pstack"]) {
+        expect(fs.existsSync(path.join(root, file))).toBe(false);
+      }
+      expect(fs.existsSync(path.join(root, ".agents/.vibestack-manifest.json"))).toBe(true);
+      expect(fs.existsSync(path.join(root, ".agents/skills/prove/SKILL.md"))).toBe(true);
+      if (!companion) {
+        const agents = read("AGENTS.md");
+        expect(agents).toContain("vibestack check");
+        expect(agents).toContain("reuse the launcher and pinned package");
+        for (const phrase of ["pnpm check", "pnpm selftest", "Alchemy", "CONTRIBUTING.md"]) expect(agents).not.toContain(phrase);
+        expect(read(".gitignore").split(/\r?\n/)).toEqual(expect.arrayContaining(["out/", "cache/", "broadcast/", ".spec-cache/"]));
+        expect(read(".gitignore")).not.toContain("node_modules/");
+      }
+      expect(initProject(root, { yes: true, warn: () => {} })).toEqual([]);
+    }
+  });
+
+  it("builds an everything-dev package and validates its manifest and Dockerfile", async () => {
+    const root = makeTempDir("vs-package-every-");
+    writeJson(path.join(root, "package.json"), { name: "demo", type: "module", scripts: { build: "node build.mjs" } });
+    fs.writeFileSync(path.join(root, "build.mjs"), 'import fs from "node:fs"; fs.writeFileSync("built", "done");\n');
+    fs.writeFileSync(path.join(root, "bos.app.ts"), 'export const bosApp = { id: "demo", contract: {}, mounts: [{ route: "/demo" }] };\n');
+    fs.writeFileSync(path.join(root, "Dockerfile"), "FROM scratch\n");
+    const report = await runPackage(root);
+    expect(report.ok).toBe(true);
+    expect(report.steps.map(({ step }) => step.target)).toEqual(["everything-dev", "everything-dev", "docker"]);
+    expect(fs.readFileSync(path.join(root, "built"), "utf8")).toBe("done");
+    expect(report.steps.flatMap((step) => step.artifacts)).toEqual(["bos.app.ts", "Dockerfile"]);
   });
 });
 
@@ -161,7 +252,7 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     writeJson(path.join(hybridDir, "vibestack.json"), {
       spec: {
         owners: {
-          api: { dir: "apps/api", lang: "rust" },
+          api: { dir: "apps/api", lang: "swift" },
           web: { dir: "apps/web", lang: "ts" },
         },
       },
@@ -193,7 +284,7 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
 
   it("stops before installing tools for an invalid owner instead of assuming a Node project", async () => {
     const root = makeTempDir("vs-doctor-invalid-");
-    writeJson(path.join(root, "vibestack.json"), { spec: { owners: { bad: { dir: "..", lang: "rust" } } } });
+    writeJson(path.join(root, "vibestack.json"), { spec: { owners: { bad: { dir: "..", lang: "solidity" } } } });
     const report = await doctor(root, { install: "all" });
     expect(report.ok).toBe(false);
     expect(report.checks.at(-1)).toMatchObject({ name: "configuration", status: "fail" });
@@ -239,6 +330,75 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
     expect(solReport.checks.find((c) => c.name === "halmos")).toBeUndefined();
     expect(solReport.checks.find((c) => c.name === "slither")).toBeUndefined();
     expect(solReport.checks.find((c) => c.name === "aderyn")).toBeUndefined();
+  });
+
+  it("distinguishes required Foundry and mobile compilers from optional native tools", async () => {
+    const root = makeTempDir("vs-tc-supported-");
+    for (const dir of ["contracts", "ios", "android"]) fs.mkdirSync(path.join(root, dir));
+    writeJson(path.join(root, "vibestack.json"), {
+      spec: { owners: {
+        vault: { dir: "contracts", lang: "solidity", verify: "none" },
+        ios: { dir: "ios", lang: "swift" },
+        android: { dir: "android", lang: "kotlin" },
+      } },
+    });
+    fs.writeFileSync(path.join(root, "ios/.swiftlint.yml"), "");
+    fs.writeFileSync(path.join(root, "android/detekt.yml"), "");
+    for (const ci of [false, true]) {
+      const missing = { findBinary: () => undefined, ci };
+      const probes = await checkTargetToolchains(root, missing);
+      expect(Object.fromEntries(probes.map((c) => [c.name, c.status]))).toEqual({
+        forge: "fail", anvil: "warn", swift: "fail", swiftc: "fail", gradle: "fail", java: "fail", kotlinc: "fail",
+      });
+      const extras = await checkPolyglotToolchainExtras(root, missing);
+      for (const name of ["swiftlint", "swift-format", "ktlint", "detekt"]) {
+        expect(extras.find((c) => c.name === name)?.status).toBe("warn");
+      }
+    }
+  });
+
+  it("checks the same Gradle wrapper for doctor, packaging and Kotlin cache inputs", async () => {
+    const root = makeTempDir("vs-gradle-owned-");
+    const owner = path.join(root, "android");
+    fs.mkdirSync(owner);
+    writeJson(path.join(root, "vibestack.json"), { spec: { owners: { app: { dir: "android", lang: "kotlin" } } } });
+    fs.writeFileSync(path.join(owner, "build.gradle.kts"), "");
+    const wrapper = path.join(owner, process.platform === "win32" ? "gradlew.bat" : "gradlew");
+    const kotlin = await loadTarget("kotlin");
+    if (!kotlin?.inputFingerprint) throw new Error("Missing Kotlin cache inputs");
+    const probes = () => checkTargetToolchains(root, { findBinary: () => undefined });
+    const plan = () => planPackage(root, { hasBin: () => false }).find((s) => s.target === "kotlin");
+    const inputs = () => kotlin.inputFingerprint!(owner, "tests", "normal");
+    expect(plan()?.command).toBe("gradle");
+    expect((await probes()).find((c) => c.name === "kotlinc")?.status).toBe("fail");
+    const original = inputs();
+    const source = process.platform === "win32" ? "@echo Gradle 8.12\r\n" : "#!/bin/sh\necho 'Gradle 8.12'\n";
+    fs.writeFileSync(wrapper, source, { mode: 0o755 });
+    expect(plan()?.command).toBe("./" + path.basename(wrapper));
+    const installed = await probes();
+    expect(installed.find((c) => c.name === "gradle")?.status).toBe("ok");
+    expect(installed.find((c) => c.name === "kotlinc")?.status).toBe("warn");
+    expect(inputs()).not.toBe(original);
+    const old = inputs();
+    fs.writeFileSync(wrapper, source + "\n");
+    expect(inputs()).not.toBe(old);
+    if (process.platform === "win32") return;
+    const refused = async (message: RegExp) => {
+      expect((await probes()).find((c) => c.name === "gradle")).toMatchObject({ status: "fail", detail: expect.stringMatching(message) });
+      expect(plan).toThrow(message);
+      await expect(kotlin.fingerprint(owner, root)).rejects.toThrow(message);
+    };
+    fs.writeFileSync(wrapper, "#!/bin/sh\nexit 1\n");
+    expect((await probes()).find((c) => c.name === "gradle")).toMatchObject({
+      status: "fail", detail: expect.stringContaining("--version failed"),
+    });
+    fs.chmodSync(wrapper, 0o644);
+    await refused(/not executable/);
+    fs.renameSync(wrapper, path.join(root, "other-wrapper"));
+    fs.symlinkSync("../other-wrapper", wrapper);
+    await refused(/escapes repository containment/);
+    fs.unlinkSync(path.join(root, "other-wrapper"));
+    await refused(/broken symlink/);
   });
 
   it("checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately", async () => {
@@ -308,7 +468,7 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
 
     const nativeDir = makeTempDir("vs-tc-native-");
     fs.mkdirSync(path.join(nativeDir, "android"), { recursive: true });
-    fs.writeFileSync(path.join(nativeDir, "android", "gradlew"), "#!/bin/sh\n", "utf8");
+    fs.writeFileSync(path.join(nativeDir, "android", process.platform === "win32" ? "gradlew.bat" : "gradlew"), "#!/bin/sh\n", { mode: 0o755 });
     writeJson(path.join(nativeDir, "vibestack.json"), {
       spec: {
         owners: {
@@ -317,7 +477,7 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
         },
       },
     });
-    const nativeChecks = await checkTargetToolchains(nativeDir, makeMockOptions({ swift: "swift 6.1", swiftc: "swiftc 6.1", gradlew: "Gradle 8.12", java: "openjdk 21", kotlinc: "kotlinc 2.1" }));
+    const nativeChecks = await checkTargetToolchains(nativeDir, makeMockOptions({ swift: "swift 6.1", swiftc: "swiftc 6.1", gradlew: "Gradle 8.12", "gradlew.bat": "Gradle 8.12", java: "openjdk 21", kotlinc: "kotlinc 2.1" }));
     expect(nativeChecks.map((c) => [c.name, c.status])).toEqual([["swift", "ok"], ["swiftc", "ok"], ["gradle", "ok"], ["java", "ok"], ["kotlinc", "ok"]]);
     const swiftMissing = await checkTargetToolchains(nativeDir, makeMockOptions({}));
     expect(swiftMissing.find((c) => c.name === "swift")?.status).toBe("fail");
@@ -327,6 +487,36 @@ describe("doctor Chromium skipping and polyglot target toolchains", () => {
 });
 
 describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
+  it("preserves local settings and linked instructions through a Swift upgrade without a JS project", async () => {
+    const dir = makeTempDir("vs-swift-upgrade-");
+    const file = (name: string) => path.join(dir, name);
+    const read = (name: string) => fs.readFileSync(file(name), "utf8");
+    fs.writeFileSync(file("Package.swift"), "// swift-tools-version: 6.0\n");
+    const settings = ".agents/claude-settings.json";
+    const local = { permissions: { deny: ["Edit(/secrets/**)"] } };
+    writeJson(file(settings), local);
+    initProject(dir, { yes: true, warn: () => {} });
+    const installed = read(settings);
+    expect(JSON.parse(installed)).toMatchObject(local);
+    expect(read("AGENTS.md")).toContain("swift test");
+    fs.unlinkSync(file("CLAUDE.md"));
+    fs.linkSync(file("AGENTS.md"), file("CLAUDE.md"));
+    fs.writeFileSync(file("AGENTS.md"), "<!-- vibestack:start -->\nOld instructions\n<!-- vibestack:end -->\n");
+    const options = { from: VIBESTACK_PKG_DIR, warn: () => {} };
+    await upgradeProject(dir, { ...options, dryRun: true });
+    expect(read("CLAUDE.md")).toContain("Old instructions");
+    for (const attempt of [1, 2]) {
+      const result = await upgradeProject(dir, options);
+      expect(result.conflicts, `upgrade ${attempt}`).toContain(settings);
+      expect(result.updated).not.toContain(settings);
+      expect(read(settings)).toBe(installed);
+      expect(read("CLAUDE.md")).toContain("swift test");
+      expect(fs.statSync(file("CLAUDE.md"), { bigint: true }).ino).toBe(fs.statSync(file("AGENTS.md"), { bigint: true }).ino);
+      expect(fs.existsSync(file("package.json"))).toBe(false);
+      expect(fs.existsSync(file("tsconfig.json"))).toBe(false);
+    }
+  });
+
   it("initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang", () => {
     const cases: { name: string; manifest: string; content: string; expectedLang: string }[] = [
       { name: "rust", manifest: "Cargo.toml", content: '[package]\nname = "demo"\nversion = "0.1.0"\n', expectedLang: "rust" },
@@ -366,7 +556,7 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     }
   });
 
-  it.each(["rust", "python"])("keeps the local check command and both targets in a hybrid %s workspace through upgrades", async (lang) => {
+  it.each(["rust", "python", "swift"])("keeps the local check command and both targets in a hybrid %s workspace through upgrades", async (lang) => {
     const dir = makeTempDir("vs-hybrid-agents-");
     const pkg = {
       name: "hybrid", packageManager: "pnpm@10.24.0", devDependencies: { vibestack: "file:" + VIBESTACK_PKG_DIR },
@@ -385,7 +575,7 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(instructions).toContain("`pnpm accept unproved` (always the user's call)");
     expect(instructions).toContain("`pnpm exec vibestack qa trace`");
     expect(instructions).toContain("`pnpm exec vibestack qa run --changed`");
-    expect(instructions).toContain(lang === "rust" ? "cargo nextest" : "pytest");
+    expect(instructions).toContain(lang === "rust" ? "cargo nextest" : lang === "swift" ? "swift test" : "pytest");
     expect(instructions).toContain("TypeScript and Vitest");
     expect(instructions).not.toContain("targets `specs-only`");
     expect(JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"))).toEqual(pkg);
@@ -412,9 +602,10 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(fs.existsSync(path.join(dir, "tsconfig.json"))).toBe(false);
   });
 
-  it("upgrades a pure Rust repo cleanly without creating package.json or running pnpm install", async () => {
-    const dir = makeTempDir("vs-upgrade-rust-");
-    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+  it.each(["Rust", "Solidity"])("upgrades a pure %s repo cleanly without creating package.json or running pnpm install", async (lang) => {
+    const dir = makeTempDir("vs-upgrade-" + lang + "-");
+    if (lang === "Solidity") fs.writeFileSync(path.join(dir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
+    else fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
     initProject(dir, { yes: true, warn: () => {} });
 
     const dry = await upgradeProject(dir, { from: VIBESTACK_PKG_DIR, dryRun: true, warn: () => {} });
@@ -437,12 +628,12 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
     expect(live.doctor?.checks.find((c) => c.name === "chromium")).toBeUndefined();
     expect(live.doctor?.checks.find((c) => c.name === "pnpm")).toBeUndefined();
     expect(live.doctor?.checks.find((c) => c.name === "stack")).toBeUndefined();
-    expect(live.doctor?.checks.some((c) => c.name === "cargo")).toBe(true);
+    expect(live.doctor?.checks.some((c) => c.name === (lang === "Rust" ? "cargo" : "forge"))).toBe(true);
   });
 
   it("keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades", async () => {
     const dir = makeTempDir("vs-upgrade-own-settings-");
-    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
     writeJson(path.join(dir, ".agents/claude-settings.json"), { permissions: { deny: ["Edit(/secrets/**)"] } });
     initProject(dir, { yes: true, warn: () => {} });
     expect(fs.readFileSync(path.join(dir, ".agents/claude-settings.json"), "utf8")).toContain("Edit(/secrets/**)");
@@ -456,7 +647,7 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
 
   const setupClaudeCopy = (prefix: string) => {
     const dir = makeTempDir(prefix);
-    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
     fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
     fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
     const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
@@ -520,7 +711,7 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
   it("tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out", () => {
     const dir = makeTempDir("vs-init-claude-imports-stale-");
     const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
     fs.writeFileSync(path.join(dir, "AGENTS.md"), "# AGENTS.md\n\nTeam rules.\n", "utf8");
     initProject(dir, { yes: true, warn: () => {} });
     const older = read("AGENTS.md").replace(/(<!-- vibestack:start -->\n)[\s\S]*?(<!-- vibestack:end -->)/, "$1# Vibestack (old)\n\nRun pnpm old-command before every commit.\n$2");
@@ -537,13 +728,13 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
 
   it("keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers", async () => {
     const source = makeTempDir("vs-init-procedure-");
-    fs.writeFileSync(path.join(source, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(source, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
     initProject(source, { yes: true, warn: () => {} });
     const procedure = /<!-- vibestack:start -->\n([\s\S]*?)\n<!-- vibestack:end -->/.exec(fs.readFileSync(path.join(source, "AGENTS.md"), "utf8"))?.[1] ?? "";
     expect(procedure).toContain("# ");
     const dir = makeTempDir("vs-init-claude-unmarked-");
     const read = (file: string) => fs.readFileSync(path.join(dir, file), "utf8");
-    fs.writeFileSync(path.join(dir, "Cargo.toml"), '[package]\nname = "demo"\nversion = "0.1.0"\n', "utf8");
+    fs.writeFileSync(path.join(dir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
     fs.writeFileSync(path.join(dir, "AGENTS.md"), `# Team\n\nRules.\n\n${procedure}\n`, "utf8");
     fs.copyFileSync(path.join(dir, "AGENTS.md"), path.join(dir, "CLAUDE.md"));
     const warned: string[] = [];
@@ -581,8 +772,8 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
   });
 
   it("honors explicit <version> on non-Node repos in upgradeProject", async () => {
-    const dir = makeTempDir("vs-upgrade-py-ver-");
-    fs.writeFileSync(path.join(dir, "pyproject.toml"), '[project]\nname = "demo"\n', "utf8");
+    const dir = makeTempDir("vs-upgrade-foundry-ver-");
+    fs.writeFileSync(path.join(dir, "foundry.toml"), '[profile.default]\nsrc = "src"\n', "utf8");
     initProject(dir, { yes: true, warn: () => {} });
 
     const fakePkgParent = makeTempDir("vs-fake-pkg-");
@@ -602,6 +793,20 @@ describe("initProject and upgradeProject on non-Node / polyglot repos", () => {
 });
 
 describe("doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard", () => {
+  it("requires Chromium only for active exploration by standalone and explicitly mapped owners", () => {
+    for (const lang of ["swift", "solidity"] as const) {
+      const root = makeTempDir("vs-explore-" + lang + "-");
+      const config = path.join(root, "vibestack.json");
+      const explore = { command: "node preview.mjs" };
+      writeJson(config, { defaults: { lang } });
+      expect(projectNeedsChromium(root)).toBe(false);
+      writeJson(config, { defaults: { lang }, explore });
+      expect(projectNeedsChromium(root)).toBe(true);
+      writeJson(config, { spec: { owners: { app: { dir: ".", lang, explore } } } });
+      expect(projectNeedsChromium(root)).toBe(true);
+    }
+  });
+
   it("requires Chromium in doctor whenever a Rust or Python owner enables explore", () => {
     const rustExplore = makeTempDir("vs-doc-rust-explore-");
     writeJson(path.join(rustExplore, "vibestack.json"), {
@@ -707,15 +912,15 @@ describe("doctor Chromium for polyglot explore, toolchain extras, CLI help, devi
 
 describe("init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package", () => {
   it("parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos", () => {
-    expect(parseInitArgs(["--lang", "rust", "--yes"])).toEqual({
+    expect(parseInitArgs(["--lang", "solidity", "--yes"])).toEqual({
       dir: undefined,
-      options: { lang: "rust", yes: true },
+      options: { lang: "solidity", yes: true },
     });
-    expect(parseInitArgs(["--lang=python", "my-dir"])).toEqual({
+    expect(parseInitArgs(["--lang=swift", "my-dir"])).toEqual({
       dir: "my-dir",
-      options: { lang: "python" },
+      options: { lang: "swift" },
     });
-    expect(() => parseInitArgs(["--lang", "rust", "--mode", "vibelang"])).toThrow(/cannot be combined/);
+    expect(() => parseInitArgs(["--lang", "solidity", "--mode", "vibelang"])).toThrow(/cannot be combined/);
     expect(() => parseInitArgs(["--lang", "bogus"])).toThrow(/--lang must be one of/);
 
     const rustDir = makeTempDir("vs-init-lang-rust-");
@@ -778,17 +983,21 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
   });
 
   it("uses non-Node command hints in doctor(), probes advisory tools, and installs Rust/Python toolchains on --install", async () => {
+    const foundry = makeTempDir("vs-doc-foundry-");
+    writeJson(path.join(foundry, "vibestack.json"), { defaults: { lang: "solidity" } });
     const rustDir = makeTempDir("vs-doc-nonnode-");
     writeJson(path.join(rustDir, "vibestack.json"), { defaults: { lang: "rust" } });
-    const report = await doctor(rustDir);
-    expect(report.next).toContain("vibestack ");
-    expect(report.next).not.toContain("pnpm exec vibestack");
-    const skills = report.checks.find((c) => c.name === "skills");
-    const manifest = report.checks.find((c) => c.name === "manifest");
-    expect(skills?.detail).toContain("vibestack init");
-    expect(skills?.detail).not.toContain("pnpm exec vibestack");
-    expect(manifest?.detail).toContain("vibestack init");
-    expect(manifest?.detail).not.toContain("pnpm exec vibestack");
+    for (const root of [foundry, rustDir]) {
+      const report = await doctor(root);
+      expect(report.next).toContain("vibestack ");
+      expect(report.next).not.toContain("pnpm exec vibestack");
+      const skills = report.checks.find((c) => c.name === "skills");
+      const manifest = report.checks.find((c) => c.name === "manifest");
+      expect(skills?.detail).toContain("vibestack init");
+      expect(skills?.detail).not.toContain("pnpm exec vibestack");
+      expect(manifest?.detail).toContain("vibestack init");
+      expect(manifest?.detail).not.toContain("pnpm exec vibestack");
+    }
 
     const mockMissing = {
       ci: false,
@@ -909,6 +1118,29 @@ describe("init --lang, target-aware .gitignore, doctor polyglot --install, devic
     expect(reusedResult.port).toBe(8000);
     expect(androidSteps.some((s) => s.includes("reverse tcp:8000 tcp:8000"))).toBe(true);
     expect(androidSteps.some((s) => s.includes("android.intent.action.VIEW"))).toBe(true);
+  });
+
+  it("the standalone Solidity package plan keeps its deployment a dry run and discovers Docker independently", async () => {
+    const root = makeTempDir("vs-pkg-contracts-");
+    const dir = path.join(root, "contracts");
+    fs.mkdirSync(path.join(dir, "script"), { recursive: true });
+    writeJson(path.join(root, "vibestack.json"), { spec: { owners: { vault: { dir: "contracts", lang: "solidity" } } } });
+    fs.writeFileSync(path.join(dir, "foundry.toml"), "[profile.default]\n");
+    fs.writeFileSync(path.join(dir, "script/Deploy.s.sol"), "contract Deploy {}\n");
+    fs.writeFileSync(path.join(root, "Dockerfile"), "FROM scratch\n");
+    const planned = planPackage(root);
+    expect(planned.map(({ label }) => label)).toEqual(["forge build --sizes", "forge script dry-run (script/Deploy.s.sol)", "verify Dockerfile"]);
+    expect(planned[1].args).not.toContain("--broadcast");
+    const cli = await runSpecCli(["package", "--dry-run", "--json"], root);
+    expect(cli.code).toBe(0);
+    expect(JSON.parse(cli.stdout)).toMatchObject({
+      ok: true, dryRun: true,
+      steps: [{ step: { target: "solidity" } }, { step: { target: "solidity" } }, { step: { target: "docker" } }],
+    });
+    expect(fs.existsSync(path.join(dir, "out"))).toBe(false);
+    const help = await runSpecCli(["--help"], root);
+    expect(help.code).toBe(0);
+    for (const token of ["compare", "mutate", "device", "package", "--only", "--lang"]) expect(help.stdout).toContain(token);
   });
 
   it("plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles", async () => {

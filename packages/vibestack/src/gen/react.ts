@@ -1,3 +1,4 @@
+import type { ModuleDeclarations } from "./declarations.ts";
 // The React face of a generated state machine: gen/<name>.react.ts beside gen/<name>.effect.{ts,vibe} or gen/<name>.store.ts.
 import { SENDER } from "./classify.ts";
 
@@ -99,29 +100,29 @@ function plainReactHook(name: string, source: string): string {
 export function reactHook(
   name: string,
   source: string,
-  text: string,
+  declarations: ModuleDeclarations,
   runtime: "effect" | "plain" = "effect",
   lang: "ts" | "vibelang" = "ts",
 ): string | undefined {
-  const step = text.match(new RegExp(`^export function step\\(current: .+?, event: Event(, ${SENDER}: .+?)?\\): `, "m"));
+  const step = declarations.funs.find((f) => f.name === "step");
   if (!step) return undefined;
   if (runtime === "plain") return plainReactHook(name, source);
   const effectModule = lang === "vibelang" ? `./${name}.effect.vibe` : `./${name}.effect.ts`;
-  const by = step[1] ? `, ${SENDER}: By` : "";
-  const admitted = /^export const admits: /m.test(text);
-  const signed = step[1] ? `, ${SENDER}: Sender<${admitted ? `(typeof admits)[Sending["type"]][number]` : "By"}>` : "";
-  const passed = step[1] ? `, ${SENDER}` : "";
+  const by = step.params[2] ? `, ${SENDER}: By` : "";
+  const admitted = declarations.consts.some((c) => c.name === "admits");
+  const signed = step.params[2] ? `, ${SENDER}: Sender<${admitted ? `(typeof admits)[Sending["type"]][number]` : "By"}>` : "";
+  const passed = step.params[2] ? `, ${SENDER}` : "";
   const send = `<Sending extends Event>(event: Sending${signed})`;
   return [
     `// GENERATED from ${source} by vibestack/spec.ts. Do not edit: change the spec and run \`pnpm gen\`.`,
     `// gen/${name}.${lang === "vibelang" ? "effect.vibe" : "effect.ts"} for React: the state of its Machine for a component, and the events the rules allow.`,
     `import { Cause, Effect, Exit, type ManagedRuntime, Option, Stream } from "effect";`,
     `import { useCallback, useMemo, useSyncExternalStore } from "react";`,
-    `import type { Proven${step[1] ? ", Sender" : ""} } from "./_machine.ts";`,
+    `import type { Proven${step.params[2] ? ", Sender" : ""} } from "./_machine.ts";`,
     `import { type Event, type Rejected, ${admitted ? "type admits, " : ""}Machine, enabled, step } from ${JSON.stringify(effectModule)};`,
     ``,
     `type State = Parameters<typeof enabled>[0];`,
-    ...(step[1] ? [`type By = Parameters<typeof enabled>[2];`] : []),
+    ...(step.params[2] ? [`type By = Parameters<typeof enabled>[2];`] : []),
     `type Sent<Sending extends Event> = Proven<ReturnType<typeof step>, ${JSON.stringify(name)}, Sending>;`,
     `type Send<E> = ${send} => Promise<Exit.Exit<Sent<Sending>, Rejected | E>>;`,
     ``,

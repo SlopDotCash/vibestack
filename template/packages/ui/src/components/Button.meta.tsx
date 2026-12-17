@@ -17,9 +17,22 @@ const refusesChild = async (anchor: HTMLElement, onClick: ReturnType<typeof fn>)
 };
 
 export const meta: ComponentMeta<ButtonProps> = {
+  checked: {
+    sourceHash: "a40415b890b32a7a482086026bb80f88d50179ed74a48db38fe6677ec3f2028e",
+    props: ["type", "disabled", "loading"],
+    slots: ["text"],
+    variants: ["primary", "outline"],
+    accessibleName: "button text",
+    event: "submit",
+    focus: "native button, leaves tab order while disabled",
+    overrides: [],
+    dependencies: ["../checked.tsx", "Spinner.tsx", "../lib/cn.ts"],
+    mandatory: ["Disabled loading"],
+  },
   examples: {
     // `asChild` needs an element to become, which no type can supply.
     AsChild: link(),
+    "Disabled loading": { disabled: true, loading: true },
     "Disabled link": { ...disabledLink, disabled: true },
     "Loading link": { ...loadingLink, loading: true },
     // A button without text is named by `aria-label`.

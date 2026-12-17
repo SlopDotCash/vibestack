@@ -25,7 +25,14 @@ function repositoryInputs(): readonly string[] {
   const inputs = isRecord(task) && Array.isArray(task.inputs) ? task.inputs : [];
   const rooted = inputs.filter((input): input is string => typeof input === "string" && input.startsWith(TURBO_ROOT));
   if (rooted.length === 0 || rooted.length !== inputs.length) throw new Error(`turbo.json's ${REPOSITORY_TASK} must list each repository file the site reads, from ${TURBO_ROOT}`);
-  return rooted.map((input) => input.slice(TURBO_ROOT.length));
+  const inputsFor = (name: string): unknown[] => {
+    const entry = isRecord(tasks) ? tasks["@repo/site#" + name] : undefined;
+    return isRecord(entry) && Array.isArray(entry.inputs) ? entry.inputs : [];
+  };
+  const tests = inputsFor("test");
+  const derived = inputsFor("build").filter((input): input is string =>
+    typeof input === "string" && input.startsWith(TURBO_ROOT) && tests.includes(input));
+  return [...rooted, ...derived].map((input) => input.slice(TURBO_ROOT.length));
 }
 
 function workspaceDirectories(): readonly string[] {
@@ -90,6 +97,7 @@ function extractRoutePreloads(clientOutput: unknown): RoutePreloads {
     docFiles: {
       "README.md": collect((id) => id.endsWith("virtual:docs-file/README.md")),
       "SPEC.md": collect((id) => id.endsWith("virtual:docs-file/SPEC.md")),
+      "examples/order/src/app.vibe": collect((id) => id.endsWith("virtual:docs-file/examples/order/src/app.vibe")),
     },
     studioDoc: collect((id) => id.endsWith("/src/docs/StatesFigure.tsx")),
   };

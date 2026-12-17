@@ -35,15 +35,17 @@ if (mode === "fail") {
   process.exit(1);
 }
 if (mode === "empty") process.exit(0);
-if (mode === "leave") {
-  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "inherit" });
-  fs.appendFileSync(process.env.BOS_STUB_PIDS ?? "/dev/null", `${child.pid}\n`);
-  child.unref();
-  process.exit(0);
-}
-if (mode === "orphan") {
-  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
-  fs.appendFileSync(process.env.BOS_STUB_PIDS ?? "/dev/null", `${child.pid}\n`);
+if (mode === "leave" || mode === "orphan") {
+  const file = process.env.BOS_STUB_PIDS;
+  if (!file) throw Error("BOS_STUB_PIDS is required");
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: mode === "leave" ? "inherit" : "ignore" });
+  if (!child.pid) throw Error("failed to start child");
+  fs.writeFileSync(file + ".tmp", `${child.pid}\n`);
+  fs.renameSync(file + ".tmp", file);
+  if (mode === "leave") {
+    child.unref();
+    process.exit(0);
+  }
 }
 if (mode === "hang" || mode === "orphan") setInterval(() => {}, 1000);
 else {

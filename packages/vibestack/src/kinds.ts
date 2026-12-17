@@ -15,6 +15,17 @@ import type { Input } from "./action.ts";
 /** An instance as Quint evaluated it. */
 interface Evaluated { spec: Spec; instance: Instance; kind: Kind; value: Json; literal: string }
 /** What a spec's instances come to: the module that was checked, the constants gen/<name>.ts gains, and each value. */
+export function instanceGroups(entries: Evaluated[]) {
+  const byType = new Map<string, Evaluated[]>();
+  for (const e of entries) {
+    const type = e.instance.type.split("::").pop()!;
+    byType.set(type, [...byType.get(type) ?? [], e]);
+  }
+  const type = `{ ${[...byType].map(([type, of]) => `readonly ${type}: readonly [${of.map((e) => instanceType(e.instance.name)).join(", ")}]`).join("; ")} }`;
+  const doc = "Every instance this spec declares, by the name of its kind's type.";
+  return { byType, type, doc };
+}
+
 export interface Held { spec: Spec; reflect: string; ts: string[]; evaluated: Evaluated[] }
 
 const IR = "ir.json";
@@ -104,10 +115,9 @@ export async function holding(memory: Memory, spec: Spec, specs: Spec[], model: 
   }
   if (found.length) throw new Error(found.join("\n"));
   // Every instance of each type together, for a program that serves them all: a list it need not write, and cannot shorten.
-  const byType = new Map<string, Evaluated[]>();
-  for (const e of evaluatedAll) byType.set(e.instance.type.split("::").pop()!, [...byType.get(e.instance.type.split("::").pop()!) ?? [], e]);
-  ts.push(``, `/** Every instance this spec declares, by the name of its kind's type. */`, `//@ skip`,
-    `export const instances: { ${[...byType].map(([type, of]) => `readonly ${type}: readonly [${of.map((e) => instanceType(e.instance.name)).join(", ")}]`).join("; ")} } = { ${[...byType].map(([type, of]) => `${type}: [${of.map((e) => e.instance.name).join(", ")}]`).join(", ")} };`);
+  const { byType, type, doc } = instanceGroups(evaluatedAll);
+  ts.push(``, `/** ${doc} */`, `//@ skip`,
+    `export const instances: ${type} = { ${[...byType].map(([type, of]) => `${type}: [${of.map((e) => e.instance.name).join(", ")}]`).join(", ")} };`);
   return { spec, reflect: text, ts, evaluated: evaluatedAll };
 }
 

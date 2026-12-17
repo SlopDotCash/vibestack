@@ -308,7 +308,7 @@ const STUDIO_ALONE = `pnpm dlx --package=${releaseTarball("vibestack-studio", PA
 const SERVES: Record<DevServes, { readonly run: string; readonly says: string; readonly starts: string }> = {
   "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).`, starts: "Studio and the app" },
   studio: { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (or the next free port).`, starts: "Studio" },
-  app: { run: "pnpm dev", says: `pnpm dev starts the app's dev server. ${STUDIO_ALONE} serves Studio beside it on ${STUDIO_URL} (or the next free port).`, starts: "the app" },
+  app: { run: "pnpm dev", says: `pnpm dev starts the app's dev server. For Studio on ${STUDIO_URL} (or the next free port), run this command in another terminal.\n  ${STUDIO_ALONE}`, starts: "the app" },
   none: { run: STUDIO_ALONE, says: `That serves Studio on ${STUDIO_URL} (or the next free port).`, starts: "Studio" },
 };
 

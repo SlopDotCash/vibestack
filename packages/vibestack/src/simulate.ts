@@ -3,6 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type { Model } from "./gen.ts";
+import { canonical } from "./conformance.ts";
+import { SECRET, numericBounds, type Types, type Json } from "./gen/types.ts";
 import { SENDER } from "./gen/classify.ts";
 import { act, completed, violated, type Input } from "./action.ts";
 import { entry, evaluatorForCheck, remembered, type Memory } from "./cache.ts";
@@ -11,6 +13,7 @@ import { conformanceFound, type Simulated } from "./conform.ts";
 import { positiveGuardEvaluation, positiveGuardProbe, refusalEvaluation, refusalFile, simulated, witnessAction, witnessFile } from "./gen/harness.ts";
 import { codeOf, modules, type Rule, type Spec } from "./parse.ts";
 import type { Result } from "./pipeline.ts";
+import { observeInvariants } from "./qa/snapshot.ts";
 import { TABLE, compiledAs } from "./simulator.ts";
 import { decodeCachedValue, encodeCachedValue } from "./trace-values.ts";
 import { allDone, digest, indent, SIMULATIONS, writeWhole } from "./util.ts";
@@ -44,6 +47,7 @@ export interface Step {
 }
 
 interface ModelLookup {
+  secrets: boolean;
   transitions: Map<string, Model["transitions"][number]>;
   evals: Map<string, Model["evals"][number]>;
   evalsByName: Map<string, Model["evals"][number]>;
@@ -65,12 +69,24 @@ function lookupFor(model: Model): ModelLookup {
       refusalEvals.set(refusalEvaluation(v.name), v);
     }
     const laws = new Map(model.laws.map((l) => [l.name, l]));
-    modelLookups.set(model, found = { transitions, evals, evalsByName, refusalEvals, laws });
+    const secrets = model.exports.visible.some((d) => SECRET.test(d.base ?? d.name));
+    modelLookups.set(model, found = { secrets, transitions, evals, evalsByName, refusalEvals, laws });
   }
   return found;
 }
 
 const stringify = (value: unknown) => JSON.stringify(value, (_k, v) => (typeof v === "bigint" ? v.toString() : v));
+
+const displayFor = (model: Model) => lookupFor(model).secrets ? () => "[redacted]" : stringify;
+
+const validLawVerdict = (value: unknown) => value === undefined || typeof value === "boolean";
+
+function declaredLabel(lookup: ModelLookup, { event, evaluated, law }: Step, initial: string): string {
+  if (event) return lookup.transitions.get(event.type)?.name ?? "[redacted]";
+  if (evaluated) return lookup.evalsByName.get(evaluated.name)?.name ?? "[redacted]";
+  if (law) return lookup.laws.get(law.name)?.name ?? "[redacted]";
+  return initial;
+}
 
 /** A simulated trace; with opaque functions, from the step that settled their tables (gen/harness.ts), and empty if none did. */
 function readTraceObject(parsed: { states: any[] }, model: Model, witness: boolean, refusal: boolean): Step[] {
@@ -87,6 +103,7 @@ function readTraceObject(parsed: { states: any[] }, model: Model, witness: boole
     return out;
   };
   return states.map((st: any, i: number): Step => {
+    if (!validLawVerdict(st.lawsHold)) throw new Error(`invalid law verdict at step ${i + 1}`);
     const action: string = st["mbt::actionTaken"];
     const taken: string = witness && action?.startsWith(witnessAction("")) ? st.last : action;
     const t = transitions.get(taken);
@@ -114,20 +131,43 @@ export function readTrace(itf: string, model: Model, witness: boolean, refusal: 
   return readTraceObject(JSON.parse(itf), model, witness, refusal);
 }
 
-/** Make the generated code's opaque functions answer as the trace's tables do (`opaque` in gen/typescript.ts); returns the domain. */
-export function standIn(domain: any, trace: Step[]) {
+export function standIn<T>(domain: any, trace: Step[], model: Model | undefined, read: () => T): T {
   const tables = trace[0]?.tables;
-  if (!tables) return domain;
+  if (model && trace.length) {
+    for (const { name, params } of model.opaques) {
+      if (!tables || !Object.hasOwn(tables, name)) throw new Error(`missing opaque table ${name}`);
+      if (tables[name].rows.some(([args]) => args.length !== params.length)) throw new Error(`wrong arity in opaque table ${name}`);
+    }
+    if (tables && Object.keys(tables).length !== model.opaques.length) throw new Error("unknown opaque table");
+  }
+  if (!tables) return read();
+  const previous = { ...domain.opaque };
+  try {
+    installTables(domain, tables, model);
+    return read();
+  } finally {
+    for (const name of Object.keys(tables)) {
+      if (Object.hasOwn(previous, name)) domain.opaque[name] = previous[name];
+      else delete domain.opaque[name];
+    }
+  }
+}
+
+function installTables(domain: any, tables: NonNullable<Step["tables"]>, model?: Model) {
   for (const [name, { rows, otherwise }] of Object.entries(tables)) {
     if (rows.length > 0 && rows.every(([k]) => k.length === 1 && (k[0] === null || typeof k[0] !== "object"))) {
       const lookup = new Map<unknown, unknown>();
-      for (const [k, v] of rows) if (!lookup.has(k[0])) lookup.set(k[0], v);
+      for (const [k, v] of rows) {
+        if (!lookup.has(k[0])) lookup.set(k[0], v);
+        else if (model) throw new Error(`duplicate argument in opaque table ${name}`);
+      }
       domain.opaque[name] = (arg: unknown) => (lookup.has(arg) ? lookup.get(arg) : otherwise);
     } else {
+      if (model && new Set(rows.map(([k]) => opaqueTraceKey(k))).size !== rows.length)
+        throw new Error(`duplicate argument in opaque table ${name}`);
       domain.opaque[name] = (...args: unknown[]) => { const row = rows.find(([k]) => isDeepStrictEqual(k, args)); return row ? row[1] : otherwise; };
     }
   }
-  return domain;
 }
 
 /**
@@ -154,7 +194,7 @@ const SHARD_SAMPLES = 1000;
 const MAX_SHARDS = 4;
 
 /** What a spec's runs of Quint share: the check's memory, the model, and every file of Quint its harness reads. */
-export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object }
+export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object; onCounterexample?: (states: Record<string, unknown>[]) => void }
 /** What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions. */
 export function harnessFiles(spec: Spec, specs: Spec[], model: Model, witness?: { harness: string }): Record<string, Input> {
   const sim = model.opaques.length ? simulated(spec.qnt, model.opaques) : undefined;
@@ -241,17 +281,22 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
       if (r.stopped && found?.signal.aborted && !memory.actionSignal?.aborted) return { broken: false, traces: [] as Step[][], again };
       const broken = violated(r);
       if (broken) found?.abort();
+      const decode = (obj: { states: Record<string, unknown>[] }) => {
+        const steps = readTraceObject(obj, model, witness, refusal);
+        if (broken && steps.length) harness.onCounterexample?.(obj.states);
+        return steps;
+      };
       const bundled = r.files[bundleFile];
       if (bundled !== undefined) {
         const parsed = JSON.parse(bundled) as { states: any[] }[];
         if ((!r.ok && !broken) || !Array.isArray(parsed) || !parsed.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
-        return { broken, traces: parsed.map((obj) => readTraceObject(obj, model, witness, refusal)).filter((t) => t.length), again };
+        return { broken, traces: parsed.map(decode).filter((t) => t.length), again };
       }
       // In the order Quint wrote them, so that the same simulation always gives the traces in the same order.
       const written = Object.keys(r.files).filter((f) => f.endsWith(".itf.json")).sort((x, y) => parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y));
       // Anything other than "held" or "violated", each with a trace, is Quint failing to run.
       if ((!r.ok && !broken) || !written.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
-      return { broken, traces: written.map((f) => readTrace(r.files[f], model, witness, refusal)).filter((t) => t.length), again };
+      return { broken, traces: written.map((f) => decode(JSON.parse(r.files[f]))).filter((t) => t.length), again };
     };
     // A kept run whose trace does not parse was damaged where it ran, and is kept by every worktree and box that took
     // it: running it again keeps the new run in its place.
@@ -290,42 +335,129 @@ const SEARCHED = `${WITNESS_SAMPLES} traces of ${STEPS} events and longer ones u
  * compared whatever their order and every definition the simulator evaluated is evaluated here too.
  */
 export function replay(domain: any, trace: Step[], model?: Model) {
-  const differ = (what: string) => new Error(`TypeScript and Quint disagree ${what}`);
+  return standIn(domain, trace, model, () => compareTrace(domain, trace, model, model?.ir.types));
+}
+
+function replayQuintSample(domain: any, trace: Step[], model: Model) {
+  return standIn(domain, trace, model, () => compareTrace(domain, trace, model));
+}
+
+export function matchesReplayValue(types: Types, declared: Json, value: unknown): boolean {
+  const named = declared.kind === "rec" || declared.kind === "sum" ? types.named(declared, declared.kind) : undefined;
+  const t = types.resolve(named?.type ?? declared);
+  if (t.kind === "int") {
+    const { wide, min, max } = numericBounds(types.numericKind(declared)!);
+    return wide ? typeof value === "bigint" && (min === undefined || value >= min) && (max === undefined || value <= max)
+      : Number.isSafeInteger(value);
+  }
+  if (t.kind === "str") return typeof value === "string";
+  if (t.kind === "bool") return typeof value === "boolean";
+  if (t.kind === "list" || t.kind === "set") {
+    if (!Array.isArray(value) || !value.every((item) => matchesReplayValue(types, t.elem, item))) return false;
+    if (t.kind === "list") return true;
+    const shape = types.comparison(t.elem);
+    return new Set(shape === "scalar" ? value : value.map((item) => canonical(item, shape))).size === value.length;
+  }
+  if (t.kind === "sum" && !types.tagged(t)) return types.fields(t).some((field) => field.fieldName === value);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (t.kind === "fun") return Object.entries(record).every(([k, v]) => {
+    const key = types.keyOf(t);
+    return (key.kind === "int" ? /^(?:0|-?[1-9]\d*)$/.test(k) && matchesReplayValue(types, t.arg, types.isWideInt(t.arg) ? BigInt(k) : Number(k))
+      : matchesReplayValue(types, key, k)) && matchesReplayValue(types, t.res, v);
+  });
+  if (t.kind === "rec") {
+    const fields = types.fields(t);
+    return Object.keys(record).length === fields.length && fields.every((field) => Object.hasOwn(record, field.fieldName)
+      && matchesReplayValue(types, field.fieldType, record[field.fieldName]));
+  }
+  if (t.kind === "sum") {
+    const { tag, ...fields } = record;
+    const arm = types.fields(t).find((field) => field.fieldName === tag);
+    if (!arm) return false;
+    const payload = types.payload(arm);
+    return payload ? matchesReplayValue(types, payload, fields) : !Object.keys(fields).length;
+  }
+  return false;
+}
+
+function compareTrace(domain: any, trace: Step[], model?: Model, wire?: Types) {
   const canon = (type: any, value: unknown) => (model ? model.canon(type, value) : value);
-  const evalsByName = model ? lookupFor(model).evalsByName : undefined;
-  standIn(domain, trace);
+  const lookup = model && lookupFor(model);
+  const show = model ? displayFor(model) : stringify;
+  if (wire && model && trace.length) for (const { name, params, result } of model.opaques) {
+    const { rows, otherwise } = trace[0].tables![name];
+    const invalid = (what: string) => new Error(`TypeScript and Quint disagree at step 1 (opaque table ${name}): invalid ${what}`);
+    if (!matchesReplayValue(wire, result, otherwise)) throw invalid("otherwise");
+    for (const [args, value] of rows) {
+      if (!params.every((p, index) => matchesReplayValue(wire, p.type, args[index]))) throw invalid("argument");
+      if (!matchesReplayValue(wire, result, value)) throw invalid("result");
+    }
+  }
   let s = domain.initial;
   let before = s;
   let emitted: unknown[] = [];
-  for (const { event, evaluated, law, state, out, lawsHold } of trace) {
+  for (const [i, { event, evaluated, law, state, out, lawsHold, tables }] of trace.entries()) {
+    const differ = (what: string) => {
+      const label = lookup?.secrets ? declaredLabel(lookup, trace[i], "init") : event?.type ?? evaluated?.name ?? law?.name ?? "init";
+      return new Error(`TypeScript and Quint disagree at step ${i + 1} (${label}) ${what}`);
+    };
+    if (!validLawVerdict(lawsHold)) throw differ("invalid law verdict");
+    if (model?.stateType && state === undefined && !evaluated && !law) throw differ("missing state");
+    if (i && tables !== undefined) throw differ("opaque tables may only appear on the first step");
+    if ((event && (law || evaluated)) || (law && evaluated)) throw differ("conflicting observations");
+    const picked = (values: Record<string, unknown>, { name, type }: { name: string; type: Json }) => {
+      if (!Object.hasOwn(values, name)) throw differ(`missing argument ${name}`);
+      if (wire && !matchesReplayValue(wire, type, values[name])) throw differ(`invalid argument ${name}`);
+      return values[name];
+    };
     if (event) {
       // Who sent the event travels beside it, as the program passes it (gen/typescript.ts).
       const { [SENDER]: by, ...carried } = event as Record<string, unknown>;
-      if (!domain.enabled(s, carried, by)) throw differ(`on whether ${stringify(event)} is allowed in ${stringify(s)}`);
+      if (lookup && model) {
+        const t = lookup.transitions.get(event.type);
+        if (!t) throw differ("unknown event");
+        const sent = model.sender && !t.params.some((p) => p.name === SENDER) ? [...t.params, { name: SENDER, type: model.sender }] : t.params;
+        for (const p of sent) picked(event, p);
+        if (Object.keys(event).length !== sent.length + 1) throw differ("unexpected event argument");
+      }
+      if (!domain.enabled(s, carried, by)) throw differ(`on whether ${show(event)} is allowed in ${show(s)}`);
       const next = domain.step(s, carried, by);
       // Where transitions output, `step` returns the state and the output (gen/classify.ts, `Roles.output`).
       [before, s, emitted] = model?.output ? [s, next.state, next.out] : [s, next, []];
-      if (model?.output && !isDeepStrictEqual(canon(model.output.out, emitted), out)) throw differ(`on what ${stringify(event)} outputs in ${stringify(before)}: TypeScript gives ${stringify(emitted)}, Quint gives ${stringify(out)}`);
-    } else if (evaluated && evalsByName) {
-      const v = evalsByName.get(evaluated.name)!;
-      const args = v.params.map((p) => (p.from === "state" ? s : p.from === "prev" ? before : p.from === "emitted" ? emitted : evaluated.picks[p.name]));
+      if (model?.output && !isDeepStrictEqual(canon(model.output.out, emitted), out)) throw differ(`on what ${show(event)} outputs in ${show(before)}: TypeScript gives ${show(emitted)}, Quint gives ${show(out)}`);
+    } else if (evaluated && lookup) {
+      const v = lookup.evalsByName.get(evaluated.name);
+      if (!v) throw differ(lookup.secrets ? "unknown evaluation" : `unknown evaluation ${evaluated.name}`);
+      const args = v.params.map((p) => (p.from === "state" ? s : p.from === "prev" ? before : p.from === "emitted" ? emitted : picked(evaluated.picks, p)));
+      if (Object.keys(evaluated.picks).length !== v.params.filter((p) => p.from === "pick").length) throw differ("unexpected evaluation argument");
+      if (wire && !matchesReplayValue(wire, v.result, evaluated.result)) throw differ("invalid evaluation result");
       const got = canon(v.result, domain[v.name](...args));
-      if (!isDeepStrictEqual(got, evaluated.result)) throw differ(`on ${v.name}(${args.map((a) => stringify(a)).join(", ")}): TypeScript gives ${stringify(got)}, Quint gives ${stringify(evaluated.result)}`);
-    } else if (law && domain[law.name](...Object.values(law.args)) !== lawsHold)
-      throw differ(`on ${law.name}${stringify(law.args)}: Quint says ${lawsHold}`);
-    if (state !== undefined && !isDeepStrictEqual(canon(model?.stateType, s), state)) throw differ(`after ${stringify(event ?? "init")}: TypeScript reached ${stringify(s)}, Quint reached ${stringify(state)}`);
+      if (!isDeepStrictEqual(got, evaluated.result)) throw differ(`on ${v.name}(${args.map((a) => show(a)).join(", ")}): TypeScript gives ${show(got)}, Quint gives ${show(evaluated.result)}`);
+    } else if (law) {
+      const declared = lookup?.laws.get(law.name);
+      if (lookup && !declared) throw differ(lookup.secrets ? "unknown law" : `unknown law ${law.name}`);
+      const args = declared ? declared.params.map((p) => picked(law.args, p)) : Object.values(law.args);
+      if (Object.keys(law.args).length !== args.length) throw differ("unexpected law argument");
+      if (domain[law.name](...args) !== lawsHold) throw differ(`on ${law.name}${show(law.args)}: Quint says ${lawsHold}`);
+    }
+    if (wire && model?.stateType && state !== undefined && !matchesReplayValue(wire, model.stateType, state)) throw differ("invalid state");
+    if (wire && model?.output && out !== undefined && !matchesReplayValue(wire, model.output.out, out)) throw differ("invalid output");
+    if (model && out !== undefined && (!model.output || (!event && !isDeepStrictEqual(canon(model.output.out, emitted), out)))) throw differ("unexpected output");
+    if (model && !model.stateType && state !== undefined) throw differ("unexpected state");
+    if (state !== undefined && !isDeepStrictEqual(canon(model?.stateType, s), state)) throw differ(`after ${show(event ?? "init")}: TypeScript reached ${show(s)}, Quint reached ${show(state)}`);
   }
 }
 
 /** The first rule a trace breaks, in the spec's words, and how many steps it took; undefined if it breaks none. */
 function firstBreak(domain: any, model: Model, trace: Step[], cite: (def: string) => string): { why: string; steps: number } | undefined {
-  standIn(domain, trace);
+  const show = displayFor(model);
   let before: unknown;
   for (const [i, { event, law, evaluated, state, out, refined, lawsHold }] of trace.entries()) {
     const found = (why: string) => ({ why, steps: i + 1 });
-    if (law && lawsHold === false) return found(`the law ${cite(law.name)} is false for ${stringify(law.args)}`);
+    if (law && lawsHold === false) return found(`the law ${cite(law.name)} is false for ${show(law.args)}`);
     if (evaluated?.result === false && lawsHold === false && model.laws.some((l) => l.name === evaluated.name))
-      return found(`the law ${cite(evaluated.name)} is false in state ${stringify(state)} with sampled parameters ${stringify(evaluated.picks)}`);
+      return found(`the law ${cite(evaluated.name)} is false in state ${show(state)} with sampled parameters ${show(evaluated.picks)}`);
     const always = model.always.filter((a) => !domain[a](state)).map(cite);
     if (always.length) return found(`a reachable state breaks ${always.join(", ")}`);
     if (refined === false) {
@@ -351,7 +483,6 @@ function firstBreak(domain: any, model: Model, trace: Step[], cite: (def: string
  * to it; then `loop === end` is the state the last of them reaches, and `within` the bound.
  */
 function lasso(domain: any, model: Model, trace: Step[]): { broken?: { rule: string; from: number; loop: number; end: number; within?: number }; loops: number } {
-  standIn(domain, trace);
   const keys = trace.map((s) => stringify(s.state));
   const byRule = new Map(model.leadsTo.map((rule) => [rule, new Map<number, boolean>()]));
   const relates = (rule: string, i: number, j: number) => {
@@ -435,11 +566,14 @@ const changes = (a: any, b: any, at = ""): string[] =>
  * A trace as the initial state, then each event with only what it changed, and what it output if anything, with `marks`
  * on the steps they name. A step not shown leaves the state as it was, so its mark goes on the last one shown before it.
  */
-const showTrace = (trace: Step[], marks: [number, string][] = []) =>
+const showTrace = (model: Model, trace: Step[], marks: [number, string][] = []) =>
   trace.map((s, at) => ({ ...s, at })).filter((s) => s.at === 0 || s.event || s.lawsHold === false).map(({ event, law, evaluated, state, out, lawsHold, at }, i, shown) => {
     const { type, ...args } = event ?? { type: "" };
-    const what = event ? type + (Object.keys(args).length ? stringify(args) : "") : law ? `${law.name}${stringify(law.args)}` : evaluated ? `${evaluated.name}${stringify(evaluated.picks)}` : "initial";
-    const result = (law || evaluated) && !event ? String(lawsHold) : i ? [...changes(shown[i - 1].state, state), ...(event && out?.length ? [`out ${stringify(out)}`] : [])].join(", ") || "no change" : stringify(state);
+    const lookup = lookupFor(model);
+    const what = lookup.secrets ? declaredLabel(lookup, trace[at], "initial")
+      : event ? type + (Object.keys(args).length ? stringify(args) : "") : law ? `${law.name}${stringify(law.args)}` : evaluated ? `${evaluated.name}${stringify(evaluated.picks)}` : "initial";
+    const result = (law || evaluated) && !event ? String(lawsHold) : lookup.secrets ? "[redacted]"
+      : i ? [...changes(shown[i - 1].state, state), ...(event && out?.length ? [`out ${stringify(out)}`] : [])].join(", ") || "no change" : stringify(state);
     const mark = marks.filter(([m]) => m >= at && m < (shown[i + 1]?.at ?? Infinity)).map(([, text]) => text).join("; ");
     return `      ${what.padEnd(30)} -> ${result}${mark && `   <- ${mark}`}`;
   }).join("\n");
@@ -487,6 +621,15 @@ function selectOpaqueReplayTraces(traces: readonly Step[][], maxTraces = 100): O
     kept.set(opaqueTraceKey(item), item);
   }
   return [...kept.values()];
+}
+
+function replaySummary(replayed: Step[][], model: Model) {
+  const compared = new Set<string>();
+  for (const trace of replayed) for (const step of trace) if (step.evaluated) compared.add(step.evaluated.name);
+  const missed = model.evals.map((v) => v.name).filter((n) => !compared.has(n));
+  return `generated TypeScript agrees with Quint on ${replayed.length} traces: every state${model.laws.length ? ", every law" : ""}, and ${compared.size} definitions evaluated on them`
+    + (missed.length ? `; not evaluated separately in the retained traces: ${missed.join(", ")}` : "")
+    + (model.uncompared.length ? `; no standalone evaluation available: ${model.uncompared.join(", ")}` : "");
 }
 
 function witnessedIn(traces: Step[][], goals: string[]): Map<string, Step[]> {
@@ -567,6 +710,14 @@ async function runMainAndAuxSimulations(
   }
 }
 
+function invariantEvidence(memory: Memory, spec: Spec, specs: Spec[], model: Model, seed: number, steps: number) {
+  const observe = observeInvariants(memory.root, specs, spec, model.always);
+  return (retained: number, witness: string, result: Result) => observe?.({
+    seed, samples: SAMPLES, steps, probeSamples: COMPARED_SAMPLES, probeSteps: STEPS, retained,
+    sampledChoices: model.exports.samples.map((sample) => sample.name), evaluator: evaluatorForCheck(memory.root)?.id,
+  }, witness, result);
+}
+
 export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number, retainQuint = false): Promise<Simulation> {
   const citation = (rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)`;
   const ruleByDef = new Map<string, Rule>();
@@ -592,12 +743,13 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     refusal: model.refusal ? `${model.refusal.harness}\0${REFUSAL_GUIDE_STEPS}` : "",
     spec: spec.file,
     rules: spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
-    profile: String([SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
+    profile: String(["bounded-v2", SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
     ...(retainQuint ? { quintReplay: "v1" } : {}),
     ...(model.opaques.length ? { opaqueReplay: "v2" } : {}),
   };
   let originalTraces: Step[][] | undefined;
   return remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (memory) => {
+    const observe = invariantEvidence(memory, spec, specs, model, seed, simulationSteps);
     const domain = typeof domainOrLoad === "function" ? await domainOrLoad() : domainOrLoad;
     const mainInput = await project();
     const harness: Harness = mainInput ? { memory, model, files: { ...files, [modelFile]: mainInput }, reproduceIn } : { memory, model, files };
@@ -617,7 +769,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
        * the simulation it came from again; false if none breaks one.
        */
       const broke = (runs: Run[]): boolean => {
-        const bad = runs.filter((run) => run.broken).flatMap((run) => run.traces.flatMap((t) => { const b = firstBreak(domain, model, t, cite); return b ? [{ t: t.slice(0, b.steps), why: b.why, again: run.again }] : []; }))
+        const bad = runs.filter((run) => run.broken).flatMap((run) => run.traces.flatMap((t) => { const b = standIn(domain, t, model, () => firstBreak(domain, model, t, cite)); return b ? [{ t: t.slice(0, b.steps), why: b.why, again: run.again }] : []; }))
           .sort((x, y) => x.t.length - y.t.length)[0];
         if (!bad) return false;
         const lastEvent = bad.t.findLast((s) => s.event)?.event?.type;
@@ -625,11 +777,11 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
         const callers = lastEvent && !guard ? [...spec.qnt.matchAll(/^pure def (\w+)[^]*?(?=^pure |(?![^]))/gm)]
           .filter(([text, name]) => name !== lastEvent && new RegExp(`\\b${lastEvent}\\(`).test(text)).map(([, name]) => name) : [];
         // One repair is always available: refuse the event when its result would break the rule. A reason is better.
-        const brokenRule = lastEvent ? model.always.find((a) => !standIn(domain, bad.t)[a](bad.t[bad.t.length - 1].state)) : undefined;
+        const brokenRule = lastEvent ? standIn(domain, bad.t, model, () => model.always.find((a) => !domain[a](bad.t[bad.t.length - 1].state))) : undefined;
         const hint = lastEvent && !bad.why.startsWith("the law") ? `\n      the last event is ${cite(lastEvent)}${guard ? `; its guard ${guard} let it through` : "; it has no guard"}`
           + (callers.length ? `\n      ${callers.join(", ")} call${callers.length > 1 ? "" : "s"} it, so it may be a helper taken for an event because it takes the state first and returns it: give it the state as its second parameter, or return something smaller` : "")
           + (brokenRule ? `\n      if no better reason can be found: refuse ${lastEvent} when its result would break ${brokenRule}` : "") : "";
-        say(false, "always", `${bad.why}: fix the model, or add the rule that forbids this trace`, `${showTrace(bad.t)}${hint}\n      ${bad.again}`);
+        say(false, "always", `${bad.why}: fix the model, or add the rule that forbids this trace`, `${showTrace(model, bad.t)}${hint}\n      ${bad.again}`);
         return true;
       };
       // The first run goes alone: Quint installs its evaluator on first use, and runs started together would race to.
@@ -743,33 +895,40 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
       }
       // A `leadsTo` rule is broken by a fair run that never gets where it should: one of these traces, then nothing
       // or a loop for ever (simulate.ts, `lasso`).
-      const runsOf = model.leadsTo.length ? sim.traces.map((t) => ({ t, ...lasso(domain, model, t) })) : [];
+      const temporal = model.leadsTo.length ? [
+        `bounded simulation, up to ${simulationSteps} steps, seed ${seed}`,
+        `fairness ${[...model.fair].map(([name, kind]) => name + "=" + kind).join(", ") || "none"}`,
+        `deadlines ${[...model.within].map(([name, bound]) => name + "=" + bound).join(", ") || "none"}`,
+        `sampled choices ${model.exports.samples.map((s) => s.name).join(", ") || "default domains"}`,
+      ].join(" · ") : "";
+      const runsOf = model.leadsTo.length ? sim.traces.map((t) => ({ t, ...standIn(domain, t, model, () => lasso(domain, model, t)) })) : [];
       const live = runsOf.filter((r) => r.broken).sort((x, y) => x.broken!.end - y.broken!.end)[0];
       if (live) {
         const { rule, from, loop, end, within } = live.broken!;
-        const shown = showTrace(live.t.slice(0, end + 1), [[from, `${rule} is owed from here`],
+        const shown = showTrace(model, live.t.slice(0, end + 1), [[from, `${rule} is owed from here`],
           [loop, within ? "the bound runs out here" : loop === end ? "the run may stop here" : "the run goes round from here"]]);
         say(false, "always", within ? `a run breaks ${cite(rule)} within its bound (\`within_${rule} = ${within}\`): neither the state marked nor the next ${within} that events lead to is one the rule relates it to. Fix the model, or raise the bound`
           : `a fair run breaks ${cite(rule)}: no state after the one marked is one the rule relates it to, and the run ${loop === end
           ? "may stop at the last state, since no fair event is possible there. Declare fair the event that should come next (`fair_<event>`), or fix the model"
           : "may repeat its loop for ever, taking every fair event it must. Fix the model, or declare fair the event that should break the loop (\"strong\" if it is possible only at times)"}`,
-        `${shown}\n      ${sim.again}`);
+        `${temporal}\n      ${shown}\n      ${sim.again}`);
         return { said, tested };
       }
       const retained = witnessedIn(probe.traces, witnesses.filter(({ w, run }) => !run.broken && !model.witness?.paths.has(w)).map(({ w }) => w));
       const reached = witnesses.map(({ w, run }) => {
         const fallback = retained.get(w);
         if (fallback) {
-          replay(domain, fallback, model);
+          replayQuintSample(domain, fallback, model);
           return { w, run, goal: fallback };
         }
-        const goal = run.broken ? run.traces.filter((t) => standIn(domain, t)[w](t.at(-1)?.state) === true).sort((a, b) => a.length - b.length)[0] : undefined;
+        const goal = run.broken ? run.traces.filter((t) => standIn(domain, t, model, () => domain[w](t.at(-1)?.state) === true)).sort((a, b) => a.length - b.length)[0] : undefined;
         if (!goal && run.broken) throw new Error(`TypeScript and Quint disagree on the violation of never_${w} in the witness search: ${run.again}`);
         return { w, run, goal };
       });
       const loops = runsOf.reduce((n, r) => n + r.loops, 0);
       say(true, "always", `no rule broken in ${SAMPLES + COMPARED_SAMPLES} simulated traces`
-        + (model.leadsTo.length ? `, and no fair run that stops or loops in ${sim.traces.length} of them breaks a \`leadsTo\` rule (${loops} loops found)` : ""));
+        + (model.leadsTo.length ? `, and no fair run that stops or loops in ${sim.traces.length} of them breaks a \`leadsTo\` rule (${loops} loops found) · ${temporal}` : ""));
+      observe(sim.traces.length + probe.traces.length, sim.again, said.at(-1)!);
       const journeys = reached.flatMap(({ w, run, goal }) => {
         say(!!goal, "sometimes", goal ? `${w} is reachable`
           : `${cite(w)} was not reached in ${SEARCHED}: a guard is too strict, a transition is missing, or the goal needs values the simulator does not try`, goal ? "" : `      ${run.again}`);
@@ -784,12 +943,9 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
         say(true, "sometimes", `${guarded.filter((t) => seen.get(t.guard!)!.allows).length} of ${guarded.length} guards allow their event in some reachable state`
           + (neverRefused.length ? `; never seen to refuse it within ${STEPS} events or for any value tried, so check that each restricts what its rule says: ${neverRefused.join(", ")}` : ", and refuse it in another"));
       const replayed = refusalTraces.length ? [...traces, ...refusalTraces] : traces;
-      for (const t of replayed) replay(domain, t, model);
+      for (const t of replayed) replayQuintSample(domain, t, model);
       if (retainQuint) originalTraces = replayed;
-      const compared = new Set(replayed.flatMap((t) => t.flatMap((s) => (s.evaluated ? [s.evaluated.name] : []))));
-      const missed = [...model.evals.map((v) => v.name).filter((n) => !compared.has(n)), ...model.uncompared];
-      say(true, "replay", `generated TypeScript agrees with Quint on ${replayed.length} traces: every state${model.laws.length ? ", every law" : ""}, and ${compared.size} definitions evaluated on them`
-        + (missed.length ? `; not compared on their own, because the simulator had no arguments for them: ${missed.join(", ")}` : ""));
+      say(true, "replay", replaySummary(replayed, model));
       if (model.stateType) {
         tested = conformanceFound(model, spec, traces, journeys);
         if (model.opaques.length) opaqueTraces = selectOpaqueReplayTraces(traces);

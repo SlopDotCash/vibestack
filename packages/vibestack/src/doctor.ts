@@ -9,7 +9,7 @@ import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolve
 import { detectOwnerLang, loadConfig, parsePnpmWorkspacePackages, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
 import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
 import { auditCargoTomlLints } from "./lint-polyglot.ts";
-import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
+import { cachedDafnyDir, exec, findBin, findDafny, onPath, resolveSafeGradlewPath } from "./run.ts";
 import { agentsImportFor, claudeMdImportsOldBlock, claudeMdReads, GENERATED_AGENT_DIRECTORIES, holdsMarkedBlock, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
 import { readDafnyVersionFast, resolveSolver } from "./toolchain.ts";
 import { fileDigest } from "./util.ts";
@@ -1135,12 +1135,13 @@ async function defaultReadVersion(bin: string, args: readonly string[], cwd: str
 }
 
 function findGradleWrapper(dirs: readonly string[], root: string): string | undefined {
-  const wrapperName = process.platform === "win32" ? "gradlew.bat" : "gradlew";
-  for (const dir of [...dirs, root]) {
-    const candidate = path.join(dir, wrapperName);
-    if (fs.existsSync(candidate)) return candidate;
+  let first: string | undefined;
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    const candidate = resolveSafeGradlewPath(root, dir);
+    first ??= candidate;
   }
-  return undefined;
+  return first ?? resolveSafeGradlewPath(root, root);
 }
 
 interface ToolchainProbe {
@@ -1151,6 +1152,7 @@ interface ToolchainProbe {
   readonly missingStatus: "warn" | "fail";
   readonly missingDetail: string;
   readonly overridePath?: string;
+  readonly failure?: string;
 }
 
 function buildTargetProbes(
@@ -1226,8 +1228,14 @@ function buildTargetProbes(
       add({ name: "swift", bin: "swift", versionArgs: ["--version"], extraDirs: [], missingStatus: "fail", missingDetail: "swift not found on PATH (install Xcode or Swift toolchain)" });
       add({ name: "swiftc", bin: "swiftc", versionArgs: ["--version"], extraDirs: [], missingStatus: "fail", missingDetail: "swiftc not found on PATH (install Xcode or Swift toolchain)" });
     } else if (target === "kotlin") {
-      const wrapper = findGradleWrapper(ctx.dirsByTarget.get("kotlin") ?? [], root);
-      add({ name: "gradle", bin: "gradle", versionArgs: ["--version"], extraDirs: [], missingStatus: "fail", missingDetail: "gradle / ./gradlew not found (install Gradle or add a Gradle wrapper)", overridePath: wrapper });
+      let wrapper: string | undefined;
+      let failure: string | undefined;
+      try {
+        wrapper = findGradleWrapper(ctx.dirsByTarget.get("kotlin") ?? [], root);
+      } catch (error) {
+        failure = error instanceof Error ? error.message : String(error);
+      }
+      add({ name: "gradle", bin: "gradle", versionArgs: ["--version"], extraDirs: [], missingStatus: "fail", missingDetail: "gradle / ./gradlew not found (install Gradle or add a Gradle wrapper)", overridePath: wrapper, failure });
       add({ name: "java", bin: "java", versionArgs: ["-version"], extraDirs: [], missingStatus: "fail", missingDetail: "java runtime not found on PATH (install JDK 17+)" });
       add({ name: "kotlinc", bin: "kotlinc", versionArgs: ["-version"], extraDirs: [], missingStatus: wrapper ? "warn" : "fail", missingDetail: "kotlinc not found on PATH (install Kotlin compiler for standalone .kt checks)" });
     }
@@ -1250,9 +1258,13 @@ export async function checkTargetToolchains(root: string, options: TargetToolcha
   const ci = options.ci ?? Boolean(process.env.CI);
   const probes = buildTargetProbes(resolvedRoot, ctx, findBinary, ci);
   return Promise.all(probes.map(async (probe): Promise<DoctorCheck> => {
+    if (probe.failure) return { name: probe.name, status: "fail", detail: probe.failure };
     const found = probe.overridePath ?? findBinary(probe.bin, probe.extraDirs);
     if (!found) return { name: probe.name, status: probe.missingStatus, detail: probe.missingDetail };
-    const version = await readVersion(found, probe.versionArgs, resolvedRoot);
+    const version = await readVersion(found, probe.versionArgs, probe.overridePath ? path.dirname(probe.overridePath) : resolvedRoot);
+    if (!version && ["forge", "anvil", "java", "gradle", "kotlinc", "swift", "swiftc"].includes(probe.name)) {
+      return { name: probe.name, status: probe.missingStatus, detail: `${probe.name} ${probe.versionArgs.join(" ")} failed (${found})` };
+    }
     if (!version && (probe.name === "cargo-kani" || probe.name === "verus")) {
       return { name: probe.name, status: "fail", detail: `${probe.bin} --version failed (${found}). Repair the selected verifier and rerun doctor` };
     }
