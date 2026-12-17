@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Memory } from "../../cache.ts";
-import { compareSpecs, comparisonVerdict } from "../../compare.ts";
+import { compareSpecs } from "../../compare.ts";
 import type { Model } from "../../gen.ts";
-import { emitDafnyBundle, escapeDafny } from "../../gen/dafny.ts";
+import { escapeDafny } from "../../gen/dafny.ts";
 import { mutateSpec } from "../../mutate.ts";
 import { located, readSpecs } from "../../parse.ts";
 import { check } from "../../pipeline.ts";
@@ -70,31 +70,6 @@ async function proveProjectSpecs(projectDir: string, unitNames: readonly string[
 }
 
 describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
-  it("renders imported obligations once, only when requested, with the same names used for proofs", async () => {
-    const { models } = await buildProjectModels(path.join(REPO_ROOT, "examples/fullstack"));
-    const todo = models.get("todo")!;
-    const client = models.get("client")!;
-    const system = models.get("system")!;
-    const server = models.get("server")!;
-    let reads = 0;
-    const steps = client.ir.roles.steps.map((step) => ({ ...step, get via() { reads++; return step.via; } }));
-    const dependency = { ...client, ir: { ...client.ir, roles: { ...client.ir.roles, steps } } };
-    const bundle = emitDafnyBundle([todo, dependency, server], system);
-    const expected = emitDafnyBundle([todo, client, server], system);
-    expect(bundle.dfy).toEqual(expected.dfy);
-    expect(bundle.dfy).not.toContain("client_step_ensures");
-    expect(bundle.prelude).toEqual(expected.prelude);
-    expect(reads).toBe(0);
-    const obligations = bundle.importedDfy;
-    const demand = reads;
-    expect(demand).toBeGreaterThan(0);
-    expect(obligations).toContain("client_step_ensures");
-    expect(obligations).toEqual(expected.importedDfy);
-    expect(bundle.importedDfy).toBe(obligations);
-    expect(reads).toBe(demand);
-    expect(emitDafnyBundle([], todo).importedDfy).toBe("");
-  });
-
   it("escapes Dafny keywords and leading underscores identically to LemmaScript", () => {
     expect(escapeDafny("by")).toBe("by_");
     expect(escapeDafny("seq")).toBe("seq_");
@@ -460,130 +435,6 @@ for x in values:
     }
   }, 180_000);
 
-  it.concurrent("compareSpecs names both order models with the same variants and bundled endpoint kind", async () => {
-    const order = path.join(REPO_ROOT, "examples/order/spec/index.md");
-    const result = await compareSpecs(order, order, { samples: 6, steps: 4 });
-    expect(result.inputs[0].files.map((f) => f.path)).toContain("std/kinds/endpoint.md");
-    expect(result.equivalent, result.summary).toBe(true);
-    expect(result.proof?.errors).toEqual([]);
-    expect(result.paired).toContain("pay");
-  }, 180_000);
-
-  it.concurrent("compareSpecs pins both import graphs across nested paths, Git history and dirty files", async () => {
-    const cwd = fs.realpathSync(fs.mkdtempSync(path.join(SUITE_CACHE, "snapshots-")));
-    const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-    const write = (file: string, body: string) => {
-      const dest = path.join(cwd, file);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, ["# Model", "## Ops", "### Step", "```quint", body, "```", ""].join("\n"));
-    };
-    const root = "spec/counter.md";
-    const library = "spec/catalog/prices/index.md";
-    write(root, [
-      'import catalog.* from "./catalog"',
-      'type Counter = { n: int }',
-      'pure val initial: Counter = { n: 0 }',
-      'pure def inc(c: Counter): Counter = { n: c.n + price }',
-      'pure def alwaysBound(c: Counter): bool = c.n >= 0',
-    ].join("\n"));
-    write("spec/catalog/index.md", 'import prices.* from "./prices"\npure val price = unitPrice');
-    write(library, "pure val unitPrice = 5");
-    git("init", "-q");
-    const commit = () => {
-      git("add", "spec");
-      git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture");
-      return git("rev-parse", "HEAD");
-    };
-    const a = commit();
-    write(library, "pure val unitPrice = 6");
-    const b = commit();
-    write(library, "pure val unitPrice = 5");
-    const args = { cwd, samples: 2, steps: 2 };
-    const [ab, ba, same] = await Promise.all([
-      compareSpecs(a + ":" + root, b + ":" + root, args),
-      compareSpecs(b + ":" + root, root, args),
-      compareSpecs(a + ":" + root, root, args),
-    ]);
-    expect(ab.simulation?.ok).toBe(false);
-    expect(ba.simulation?.ok).toBe(false);
-    expect(ab.proof?.ok).toBe(false);
-    expect(ab.inputs.map((s) => s.revision)).toEqual([a, b]);
-    expect(ab.inputs.map((s) => s.digest)).toEqual(ba.inputs.map((s) => s.digest).reverse());
-    expect(ab.inputs[0].files).toHaveLength(3);
-    expect(same.equivalent).toBe(true);
-    expect(same.inputs[0].digest).toEqual(same.inputs[1].digest);
-    fs.unlinkSync(path.join(cwd, library));
-    await expect(compareSpecs("HEAD:" + root, root, args)).rejects.toThrow(/unresolved import/);
-    write(root, 'import prices.* from "../outside"');
-    await expect(compareSpecs(root, root, args)).rejects.toThrow(/outside the spec tree/);
-  }, 180_000);
-
-  it("requires independent proof and sampling, and distinguishes missing evidence from a conflicting witness", () => {
-    const simulation = { ok: true, samples: 10, steps: 20, detail: "bounded" };
-    const proof = { ok: true, total: 8, errors: [], unproved: [] };
-    const valid = { proof, simulation, assumptions: [] };
-    expect(comparisonVerdict(valid)).toBe("proved");
-    expect(comparisonVerdict({ assumptions: [] })).toBe("skipped");
-    expect(comparisonVerdict({ ...valid, simulation: undefined })).toBe("skipped");
-    expect(comparisonVerdict({ ...valid, proof: undefined })).toBe("sampled");
-    expect(comparisonVerdict({ ...valid, assumptions: ["opaque pricing"] })).toBe("conditional");
-    expect(comparisonVerdict({ ...valid, proof: { ...proof, total: 0 } })).toBe("unknown");
-    expect(comparisonVerdict({ ...valid, proof: { ...proof, errors: ["solver stopped"] } })).toBe("unknown");
-    expect(comparisonVerdict({ ...valid, proof: { ...proof, unproved: ["postcondition"] } })).toBe("unknown");
-    const witness = [{ v1: 1, v2: 2, action: "inc", picks: {}, guardsAndOutputsAgree: true }];
-    expect(comparisonVerdict({ ...valid, simulation: { ...simulation, ok: false, witness } })).toBe("conflicting");
-  });
-
-  it("compareSpecs rejects vacuous invariants, structural gaps, skipped checks and finds the first differing state", async () => {
-    const directory = fs.mkdtempSync(path.join(SUITE_CACHE, "late-"));
-    const file = (name: string, body: string, assertion = "n <= 20", extra = "") => {
-      const target = path.join(directory, name + ".md");
-      fs.writeFileSync(target, [
-        "# Numbers", "", "## Count", "", "### Increment", "", "```quint",
-        "pure val initial: int = 0", "pure def inc(n: int): int = " + body,
-        "pure def alwaysSmall(n: int): bool = " + assertion, extra, "```", "",
-      ].join("\n"));
-      return target;
-    };
-    const left = file("left", "n + 1"), right = file("right", "if (n <= 20) n + 1 else n + 2");
-    const opts = { samples: 2, steps: 20 };
-    const shallow = await compareSpecs(left, right, opts);
-    expect(shallow.verdict).toBe("unknown");
-    expect(shallow.proof?.unproved).toHaveLength(2);
-    expect(shallow.simulation?.witness).toBeUndefined();
-    const deep = await compareSpecs(left, right, { ...opts, steps: 24 });
-    expect(deep.verdict).toBe("witness");
-    expect(deep.simulation?.witness).toHaveLength(23);
-    expect(deep.simulation?.witness?.at(-1)).toMatchObject({ action: "inc", v1: { "#bigint": "22" }, v2: { "#bigint": "23" } });
-    const impossible = file("impossible", "n + 1", "n < 0 and n > 0");
-    expect((await compareSpecs(impossible, impossible, opts)).proof?.unproved.join(" ")).toContain("compare_initial");
-    const extra = file("extra", "n + 1", "n >= 0", "pure def clear(n: int): int = 0");
-    expect(await compareSpecs(left, extra, opts)).toMatchObject({ verdict: "structure", equivalent: false, onlyInB: ["clear"] });
-    expect(await compareSpecs(left, right, { ...opts, prove: false, simulate: false })).toMatchObject({ verdict: "skipped", equivalent: false });
-    await expect(compareSpecs(left, right, { samples: 0 })).rejects.toThrow(/positive/);
-  }, 180_000);
-
-  it("compareSpecs observes order and multiplicity even when states agree", async () => {
-    const directory = fs.mkdtempSync(path.join(SUITE_CACHE, "out-"));
-    const file = (name: string, list: string) => {
-      const target = path.join(directory, name + ".md");
-      fs.writeFileSync(target, [
-        "# Queue", "", "## Count", "", "### Emit", "", "```quint",
-        "type Change = { state: int, out: List[int] }",
-        "pure val initial: int = 0", "pure def inc(n: int): Change = { state: n + 1, out: " + list + " }",
-        "pure def alwaysNonNeg(n: int): bool = n >= 0", "```", "",
-      ].join("\n"));
-      return target;
-    };
-    const left = file("left", "List(1, 2, 2)");
-    for (const right of [file("order", "List(2, 2, 1)"), file("count", "List(1, 2)")]) {
-      const result = await compareSpecs(left, right, { samples: 1, steps: 2 });
-      expect(result.verdict, result.summary).toBe("witness");
-      expect(result.simulation?.witness?.at(-1)?.guardsAndOutputsAgree).toBe(false);
-      expect(result.proof?.ok).toBe(false);
-    }
-  }, 180_000);
-
   it.concurrent("mutateSpec distinguishes load-bearing (killed) vs redundant (survived) conjuncts", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-mutate-test-"));
     try {
@@ -611,13 +462,11 @@ for x in values:
       expect(guardMutants.length).toBe(3);
       const loadBearing = guardMutants.find((m) => m.expr.includes("w.balance >= amount"));
       expect(loadBearing?.status).toBe("killed");
-      expect(loadBearing?.witness?.kind).toBe("trace");
       const redundantGuard = guardMutants.find((m) => m.expr.includes("w.balance >= 0"));
       expect(redundantGuard?.status).toBe("survived");
 
       const invMutants = res.mutants.filter((m) => m.kind === "invariant" && m.def === "alwaysNonNeg");
       expect(invMutants.length).toBe(2);
-      expect(invMutants.find((m) => m.status === "killed")?.witness?.kind).toBe("predicate");
       expect(invMutants.find((m) => m.expr.includes("w.balance >= 0"))?.status).toBe("killed");
       expect(invMutants.find((m) => m.expr.includes("w.balance >= -10"))?.status).toBe("survived");
     } finally {

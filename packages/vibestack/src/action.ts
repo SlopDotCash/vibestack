@@ -81,25 +81,13 @@ export const violated = (r: Pick<Ran, "status" | "stderr">) => r.status === 1 &&
 /** Whether a simulation reached its answer: the invariant held or broke, and its traces are written. */
 export const completed = (r: Ran) => (r.ok || violated(r)) && Object.keys(r.files).some((f) => f.endsWith(".itf.json"));
 
-const decoded = new WeakMap<Ran, unknown>();
-export function itfBatch(run: Ran): unknown {
-  const traces = decoded.get(run);
-  if (traces === undefined) return JSON.parse(run.files["bundle.itf.json"]) as unknown;
-  decoded.delete(run);
-  return traces;
-}
-
 /**
  * Whether every JSON file a run wrote parses. One that does not was damaged where it ran (a bit flipped in memory turned
  * `true` into `trua`), and a kept run is shared by every worktree and box, so it is never kept: the tool runs again.
  */
 const readable = (r: Ran) => Object.entries(r.files).every(([f, text]) => {
   if (!f.endsWith(".json")) return true;
-  try {
-    const value: unknown = JSON.parse(text);
-    if (f === "bundle.itf.json") decoded.set(r, value);
-    return true;
-  } catch { return false; }
+  try { JSON.parse(text); return true; } catch { return false; }
 });
 
 /** Whether a typecheck found no error and wrote the IR. */
@@ -167,10 +155,6 @@ export const ANSWERS = 2;
  * names the program installed now.
  */
 export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string[], dir: string | { tempPrefix: string }, files: Record<string, Input>, options?: ActOptions): Promise<Ran> {
-  if (tool === "quint" && args[0] === "run") {
-    if (args.some((arg) => arg === "--backend" || arg.startsWith("--backend="))) throw new Error("Quint runs use the pinned TypeScript backend");
-    args = [...args, "--backend=typescript"];
-  }
   if (tool === "dafny" && !inSteadyCheck()) return steady(() => act(memory, tool, args, dir, files, options));
   const { launcher, script, answered }: Tool = TOOLS[tool];
   let installed = launcher && installedProgram(memory.root, launcher);
@@ -226,10 +210,7 @@ export async function act(memory: Memory, tool: keyof typeof TOOLS, args: string
     const began = performance.now();
     const isolated = installed?.isolated;
     const selected = activeScript ?? isolated?.entry;
-    const base = isolated ? isolatedEnv() : undefined;
-    const env = launcher === "quint" && process.env.QUINT_RETRY_NONDET_SMALLER_THAN !== undefined
-      ? { ...(base ?? process.env), QUINT_RETRY_NONDET_SMALLER_THAN: undefined }
-      : base;
+    const env = isolated ? isolatedEnv() : undefined;
     const priority = tool === "quint" || tool === "simulator" ? 0 : 2;
     const flags = isolated ? ["--no-global-search-paths"] : [];
     const maxCores = tool === "dafny" && args[0] === "verify" ? Math.max(1, options?.maxCores ?? 1) : 1;

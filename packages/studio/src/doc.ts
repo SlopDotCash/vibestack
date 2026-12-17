@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseSpec, readSpecs, specName, type Spec } from "../../vibestack/src/parse.ts";
-import { indexedRequirements } from "../../vibestack/src/qa/snapshot.ts";
+import { dependencies } from "../../vibestack/src/review.ts";
 import { codeDirs, danglingCitations, filesUnder } from "../../vibestack/src/util.ts";
 import { specDirOf } from "./graph.ts";
 import { edits, itemsOf, nodeId, nodesOfOutline, outlineOf, SIGN } from "./markdown.ts";
@@ -137,8 +137,8 @@ export function manifestOf(root: string, baseline: Record<string, string>, curre
 
   // Rules that relied on the Quint of a rule that changed or went: their sentences may no longer be true.
   const baseSpecs = specsOf(root, baseline, specDir);
-  for (const spec of indexedRequirements(root, baseSpecs)) for (const rule of spec.rules) {
-    const relied = rule.dependencies.filter((d) => quintChanged.has(nodeId(d.file, d.key)));
+  for (const spec of baseSpecs) for (const rule of spec.rules) {
+    const relied = dependencies(spec, rule, baseSpecs).filter((d) => quintChanged.has(nodeId(d.spec.file, d.rule.key)));
     if (!relied.length) continue;
     const now = after.find((n) => baseId(n) === nodeId(spec.file, rule.key));
     if (!now) continue;
@@ -151,15 +151,14 @@ export function manifestOf(root: string, baseline: Record<string, string>, curre
 
   // Every spec whose text changed is generated again, and every spec that imports one of those.
   const specs = specsOf(root, current, specDir);
-  const modulesByFile = indexedRequirements(root, specs);
   const regenerate: Manifest["regenerate"] = [];
   const edited = Object.keys(current).filter((f) => current[f] !== baseline[f]);
-  const visit = (spec: typeof modulesByFile[number], why: string) => {
+  const visit = (spec: Spec, why: string) => {
     if (regenerate.some((r) => r.spec === spec.file)) return;
     regenerate.push({ spec: spec.file, gen: `gen/${spec.name}.ts`, why });
-    for (const s of modulesByFile) if (s.imports.includes(spec.name)) visit(s, `imports ${spec.name}`);
+    for (const s of specs) if (s.imports.includes(spec.name)) visit(s, `imports ${spec.name}`);
   };
-  for (const s of modulesByFile) if (edited.includes(s.file)) visit(s, "edited");
+  for (const s of specs) if (edited.includes(s.file)) visit(s, "edited");
   const modules = [...new Set(regenerate.map((r) => r.gen.slice(4, -3)).concat(Object.keys(baseline).filter((f) => !(f in current)).map((f) => specName(f, specDir))))];
   const generatedSuffixes = [".ts", ".effect.vibe", ".effect.ts", ".store.ts", ".react.ts", ".conformance.ts"];
   const code = modules.length === 0 ? [] : codeDirs(root).flatMap((dir) => [`${dir}src`, `${dir}test`]).flatMap((dir) => filesUnder(root, dir))

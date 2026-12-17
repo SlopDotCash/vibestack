@@ -1,8 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { PIPELINE } from "virtual:docs-nav";
-import { ORDER_QUINT_RULES } from "virtual:order-quint";
 import { FIGURES } from "../src/docs/figures.tsx";
 import { DOC_PAGES } from "../src/docs/pages.ts";
 import { prerenderDocs, prerenderHome, prerenderNotFound } from "../src/docs/prerender.tsx";
@@ -13,13 +11,6 @@ const rendered = new Map(prerenderDocs(template).map((page) => [page.path, page.
 const ids = (html: string) => new Set([...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id));
 
 describe("a newcomer reads the docs on vibestack.fun", () => {
-  it("uses the same lowered payment model in the pipeline and the Studio example", () => {
-    const payment = ORDER_QUINT_RULES["r-pay"]?.quint;
-    expect(payment).toContain("pure def canPay(");
-    expect(payment).toContain("pure def pay(");
-    expect(PIPELINE.find((step) => step.id === "model")?.text).toBe(payment);
-  });
-
   it("prerenders the home page into index.html", () => {
     const home = prerenderHome(template);
     expect(home.file).toBe("index.html");

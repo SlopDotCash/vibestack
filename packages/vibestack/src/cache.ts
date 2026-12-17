@@ -15,7 +15,6 @@ import {
   encodeStamps,
   fileStamp,
   findVibelangBinary,
-  NODE_FLAGS, nodeFlags, programIndexKey, resolvedNodeForShim,
   packageVersion,
   type ParsedStamp,
   parseStamps,
@@ -290,6 +289,8 @@ function cachedPkgDigest(dir: string, sig: string, compute: () => string): strin
 }
 
 const packageName = (name: string) => /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(name);
+const NODE_FLAGS = ["NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN"] as const;
+const nodeFlags = () => JSON.stringify(NODE_FLAGS.map((name) => process.env[name] ?? ""));
 type Isolated = { dir: string; entry: string; script?: string };
 type Program = { exe: string; unchanged: () => boolean; verifyIsolated?: () => boolean } & ({ id: string; isolated: Isolated } | { id: undefined; isolated?: never });
 const latest = new Map<string, Program>();
@@ -654,7 +655,6 @@ function packageContents(
   observations: Map<string, string>,
   links: Map<string, string>,
   isolated = false,
-  quint = false,
 ): string {
   const files: { name: string; file?: string; target?: string }[] = [];
   const signature = createHash("sha256");
@@ -670,7 +670,6 @@ function packageContents(
     if (ancestors.has(real)) return;
     const parents = new Set(ancestors).add(real);
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (quint && dir !== root && entry.name === "node_modules") throw new Error("Quint has a nested dependency shadow");
       if (entry.name === "node_modules" || entry.name === ".git") continue;
       const isSym = entry.isSymbolicLink();
       const isDir = entry.isDirectory();
@@ -704,7 +703,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
     if (!observations.has(file)) observations.set(file, fileStamp(file));
     return observations.get(file) !== "";
   };
-  const contents = (root: string, pkgName: string, isolated = false) => packageContents(root, pkgName, observed, observations, links, isolated, name === TOOL_PACKAGES.quint.pkg);
+  const contents = (root: string, pkgName: string, isolated = false) => packageContents(root, pkgName, observed, observations, links, isolated);
   const observeLocation = (file: string) => {
     const present = observed(file);
     if (present && path.basename(file) !== "package.json" && fs.lstatSync(file).isSymbolicLink()) links.set(file, fileStamp(file, false));
@@ -713,14 +712,6 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
   const seen = new Map<string, number>();
   const graph: { dir: string; name: string; version: string; dependencies: [string, number | null][] }[] = [];
   let complete = true;
-  const resolvePackage = (file: string) => {
-    const known = observeLocation(file);
-    if (!known && name === TOOL_PACKAGES.quint.pkg && path.basename(file) === "package.json") {
-      const candidate = path.dirname(file);
-      if (observeLocation(candidate) || [".js", ".json", ".node"].some((ext) => observeLocation(candidate + ext))) complete = false;
-    }
-    return known;
-  };
   const visit = (dir: string): number => {
     const previous = seen.get(dir);
     if (previous !== undefined) return previous;
@@ -736,7 +727,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
     for (const dependency of Object.keys({ ...required, ...pkg.optionalDependencies, ...pkg.peerDependencies }).sort()) {
       if (!packageName(dependency)) throw new Error(`invalid package dependency ${dependency}`);
       if (skipSet?.has(dependency)) continue;
-      const at = packageLocation(dependency, dir, resolvePackage);
+      const at = packageLocation(dependency, dir, observeLocation);
       if (!at && dependency in required) complete = false;
       dependencies.push([dependency, at ? visit(at) : null]);
     }
@@ -745,7 +736,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
   observed(exe);
   if (fs.lstatSync(exe).isSymbolicLink()) links.set(exe, fileStamp(exe, false));
   observed(path.dirname(exe));
-  const [main, loaded] = packageRoots(exe, name, resolvePackage);
+  const [main, loaded] = packageRoots(exe, name, observeLocation);
   if (!main) throw new Error(`no ${name} with a version is installed beside ${exe} or these tools; run pnpm install`);
   const roots = [visit(main), loaded && visit(loaded)];
   const isolate = (id: string, entry: string, expected: readonly string[], scriptSpec?: { source: string; prefix: string }): Isolated => {
@@ -1010,6 +1001,22 @@ function viewByteSize(viewDir: string): number {
   return total;
 }
 
+function resolvedNodeForShim(exe: string): string {
+  const commandPath = process.env.PATH ?? "";
+  if (process.platform === "win32") return commandPath;
+  const executable = (file: string) => {
+    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
+  };
+  const adjacent = path.join(path.dirname(exe), "node");
+  if (executable(adjacent)) return `adjacent:${fs.realpathSync(adjacent)}`;
+  for (const dir of commandPath.split(path.delimiter)) {
+    if (!path.isAbsolute(dir)) return `relative:${commandPath}`;
+    const candidate = path.join(dir, "node");
+    if (executable(candidate)) return `path:${fs.realpathSync(candidate)}`;
+  }
+  return "";
+}
+
 function touchIfStale(target: string, maxAgeMs = USE_TOUCH_MS) {
   try {
     const now = Date.now();
@@ -1126,14 +1133,12 @@ function prunePrograms(programsDir: string, keepViews: ReadonlySet<string>, cach
   }
 }
 
+let programSource: string | undefined;
 const programMeta = new WeakMap<Program, { index: string; viewDir: string; cacheDir: string; latestKey: string; unchangedSource: () => boolean }>();
 export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES): Program | undefined {
   const scope = checking.getStore();
   const key = `${tool}\0${path.resolve(root)}`;
-  if (scope?.programs.has(key)) {
-    const cached = scope.programs.get(key);
-    return tool === "quint" && cached && !cached.id ? { ...cached } : cached;
-  }
+  if (scope?.programs.has(key)) return scope.programs.get(key);
   const exe = findBin(tool, root);
   if (!exe) {
     scope?.programs.set(key, undefined);
@@ -1149,7 +1154,7 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
     const commandPath = process.env.PATH;
     const resolvedNode = resolvedNodeForShim(exe);
     const nodeOptions = nodeFlags();
-    const indexKey = programIndexKey(tool, exe, scriptDigest, resolvedNode);
+    const indexKey = sha("install-v5", tool, programSource ??= code([`cache${ext}`, `installed${ext}`, `run${ext}`]), scriptDigest, import.meta.dirname, path.resolve(exe), searchPath ?? "", resolvedNode, nodeOptions ?? "", process.execPath, process.version, process.platform, process.arch);
     const name = `installed-${indexKey.slice(0, 24)}.json.zst`;
     const cacheDir = path.dirname(LASTING);
     const directory = path.join(cacheDir, "installations");

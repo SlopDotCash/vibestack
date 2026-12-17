@@ -201,31 +201,6 @@ pure def stepMovesKeepEverything(before: Outline, via: str, after: Outline): boo
     (after.stories.length() == before.stories.length() and ruleCount(after) == ruleCount(before))
 ```
 
-## Story: Review a proposed rule
-
-> As a spec author, I want to see how my wording changes an existing controlled
-> rule, including the inputs for which its decision changes, before I decide
-> whether to edit it.
-
-### A proposal reviews one saved rule and leaves its source and approvals intact
-
-Submit only a saved rule, its allowed symbols, the selected components and
-the wording I enter. With no reply or model, show the offline request. I can
-inspect either a pasted reply or an explicitly chosen local model. If the
-source changed, the wording is empty or I gave two providers, refuse. Show
-unanswered questions, terms and assumptions next to both readings, the
-corresponding clauses and the actual accepted and refused examples. Nothing
-in a reply accepts or publishes a rule.
-
-```quint
-pure def reviewAvailable(matchesBase: bool, hasWords: bool, hasReply: bool, hasModel: bool): bool =
-  matchesBase and hasWords and not(hasReply and hasModel)
-
-pure def lawReviewNeedsOneSource(matchesBase: bool, hasWords: bool, hasReply: bool, hasModel: bool): bool =
-  reviewAvailable(matchesBase, hasWords, hasReply, hasModel) implies
-    (matchesBase and hasWords and (not(hasReply) or not(hasModel)))
-```
-
 ## Story: Publish only what reads as a spec
 
 > As a spec author, I want the studio to stop me publishing a spec whose

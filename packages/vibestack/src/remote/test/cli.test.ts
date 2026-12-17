@@ -71,7 +71,7 @@ describe("turboPassesChrome", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-turbo-"));
     try {
       const with_ = (config: unknown) => { fs.writeFileSync(path.join(dir, "turbo.json"), JSON.stringify(config)); return turboPassesChrome(dir); };
-      expect([turboPassesChrome(dir), with_({ globalPassThroughEnv: ["EXAMPLE_BIN"] }), with_({ globalPassThroughEnv: ["EXAMPLE_BIN", "CHROME"] }), with_({ envMode: "loose" }), with_({})])
+      expect([turboPassesChrome(dir), with_({ globalPassThroughEnv: ["QUINT_HOME"] }), with_({ globalPassThroughEnv: ["QUINT_HOME", "CHROME"] }), with_({ envMode: "loose" }), with_({})])
         .toEqual([true, false, true, true, false]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
