@@ -16,7 +16,7 @@ export interface Driver<E, V> {
   dispatch(key: string, event: E, by?: unknown): Outcome | Promise<Outcome>;
   /** What the application now holds or shows for `key`, read back through its own storage or interface. */
   observe(key: string): V | Promise<V>;
-  /** Effects exposed by the application after its most recent dispatch, when it exposes them. */
+  settled?(key: string): void | Promise<void>;
   observeOutput?(key: string): unknown | Promise<unknown>;
   /**
    * The receipts the application filed for its most recent dispatch or receive for `key`, as `fileReceipt` and
@@ -102,6 +102,7 @@ export interface Options<S, V, E = unknown> {
   /** Optional state abstraction key for model path planning. */
   stateKey?: (state: S) => string;
   /** For a transition, the effects whose receipts each event of it the spec accepts files, once each; needs `observeReceipts`. */
+  effects?: "required";
   receipts?: { readonly [Step in StepOf<E>]?: readonly string[] };
 }
 
@@ -675,6 +676,7 @@ export function planModel<S, E>(
 }
 
 interface PrecomputedStep<S, E> {
+  before?: S;
   event: E;
   allowed: boolean;
   after: S;
@@ -696,7 +698,7 @@ function validateSent<S, E>(oracle: Oracle<S, E>, found: Found<E>, sent: Sent<E>
  * first probe that fails.
  */
 export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, options: Options<S, V, E> = {}) {
-  const { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, filesOf, keys, walks, steps, seed } = runner(oracle, found, driver, options);
+  const { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, observeStep, keys, walks, steps, seed } = runner(oracle, found, driver, options);
   const firstKey = keys[0]!; // runner refuses an empty list of keys
   const ranTraces = new Set<string>();
   const validatedCache = new Map<Sent<E>, { event: E; by: unknown } | string>();
@@ -718,7 +720,6 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     hasOutput: !!found.outputShape,
     seedTraces: [...found.journeys.map((j) => j.events), ...(found.traces ?? [])],
   });
-  const checkOutputs = Boolean(found.outputShape && driver.observeOutput);
   let executedPlans = 0;
   for (const modelPath of plan?.paths ?? []) {
     const key = canonical(modelPath.events, "scalar");
@@ -727,15 +728,15 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     executedPlans++;
     const trace: Trace<E> = modelPath.events.map((e) => [firstKey, e]);
     const precomputed: (PrecomputedStep<S, E> | undefined)[] = modelPath.steps.map((step) => {
-      if (!step.allowed && checkOutputs && step.out === undefined) return undefined;
+      if (!step.allowed) return undefined;
       const parsed = validatedOf(step.event);
       if (typeof parsed === "string") return undefined;
-      return { event: parsed.event, allowed: step.allowed, after: step.after, out: step.out };
+      return { before: step.before, event: parsed.event, allowed: step.allowed, after: step.after, out: step.out };
     });
     const why = await differ(trace, precomputed);
     if (why) await fail(`model path "${modelPath.description}"`, trace, why);
   }
-  const probes = driver.receive ? await probe(oracle, found, driver, firstKey, run, options.view, plan?.prefixForTransition, filesOf, filed) : 0;
+  const probes = driver.receive ? await probe(oracle, found, driver, firstKey, run, observeStep, plan?.prefixForTransition) : 0;
   const preparedWalkEvents = found.events.map((sent) => {
     const { by, ...event } = sent as Sent<E> & Record<string, unknown>;
     return { sent, event: event as E, by, parsed: validatedOf(sent) };
@@ -772,7 +773,7 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
       const result = oracle.step(state, picked.parsed.event, picked.parsed.by);
       const { state: after, out } = found.outputShape ? result as { state: S; out: unknown } : { state: result as S, out: undefined };
       model.set(key, after);
-      precomputed.push({ event: picked.parsed.event, allowed, after, out });
+      precomputed.push({ before: state, event: picked.parsed.event, allowed, after, out });
     }
     const why = await differ(trace, precomputed);
     if (why) await fail(`walk ${w + 1} of seed ${seed}`, trace, why);
@@ -788,6 +789,8 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     uncovered: knownTransitions.filter((t) => !acceptedTransitions.has(t)),
   };
 
+  const effects = !found.outputShape ? "none" : filed.checked ? "checked" : "not observed";
+  if (options.effects === "required" && effects !== "checked") throw new Error(`conformance requires observed effects, got ${effects}`);
   return {
     plans: executedPlans,
     journeys: found.journeys.length,
@@ -796,7 +799,8 @@ export async function check<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driv
     observed: seen.size,
     outcomes: [...outcomes],
     coverage,
-    effects: found.outputShape ? driver.observeOutput ? "checked" : "not observed" : "none",
+    effects,
+    effectChecks: filed.checked,
     receipts: driver.observeReceipts ? filed.count : undefined,
   };
 }
@@ -818,9 +822,8 @@ export async function replay<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, dri
  * the application copies what it decodes (SPEC.md, "Using the generated code"). Returns how many were sent.
  */
 async function probe<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E, V>, key: string,
-  run: (trace: Trace<E>) => Promise<Map<string, S> | string>, view: ((state: S) => V) | undefined,
-  prefixForTransition: ReadonlyMap<string, { readonly prefix: readonly Sent<E>[]; readonly event: Sent<E> }> | undefined,
-  filesOf: (step: string) => readonly string[] | undefined, filed: { count: number }) {
+  run: (trace: Trace<E>) => Promise<Map<string, S> | string>, observeStep: (key: string, step: PrecomputedStep<S, E>, did: unknown, model: Map<string, S>, kind: "receive" | "malformed") => Promise<string | undefined>,
+  prefixForTransition: ReadonlyMap<string, { readonly prefix: readonly Sent<E>[]; readonly event: Sent<E> }> | undefined) {
   const prefixes: Sent<E>[][] = [[], ...found.journeys.flatMap((j) => j.events.map((_, i) => j.events.slice(0, i + 1)))];
   const after = (prefix: Sent<E>[]) => prefix.reduce<S>((s, { by, ...e }) => { const t = transition(oracle, found, s, e, by); return typeof t === "string" ? s : t.after; }, oracle.initial);
   let sent = 0;
@@ -834,7 +837,7 @@ async function probe<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Dri
     const { by, ...event } = sample as Sent<E> & Record<string, unknown>;
     const model = await run(prefix.map((e) => [key, e]));
     if (typeof model === "string") throw new Error(`conformance to ${found.source}: before probing ${type}: ${model}`);
-    let state: S = model.get(key)!;
+    const state: S = model.get(key)!;
     const fields = Object.keys(event).filter((f) => f !== "type");
     const malformed = [{ ...event, type: `${type}?` }, ...fields.flatMap((f) => [{ ...event, [f]: 1.5 }, { ...event, [f]: 2 ** 53 }, Object.fromEntries(Object.entries(event).filter(([g]) => g !== f))])];
     const read = new Set<string>();
@@ -843,20 +846,13 @@ async function probe<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Dri
     }])));
     for (const raw of [...malformed.filter((raw) => oracle.parseEvent(raw) === undefined), sly]) {
       const at = `conformance to ${found.source}: probe ${raw === sly ? `${show(event)} with an extra field and fields that change when read again` : show(raw)}, after ${prefix.length} events of a journey`;
-      const expected = raw === sly ? transition(oracle, found, state, event, by) : { event: event as E, allowed: false, after: state };
+      const expected = raw === sly ? transition(oracle, found, state, event, by) : { event: event as E, allowed: false, after: state, out: [] };
       if (typeof expected === "string") throw new Error(`${at}: ${expected}`);
       let did: unknown;
       try { did = await driver.receive!(key, raw, by); } catch (error) { throw new Error(`${at}: the application failed: ${error instanceof Error ? error.message : show(error)}`, { cause: error }); }
       sent++;
-      if (did !== (expected.allowed ? "accepted" : "refused")) throw new Error(`${at}: the application ${show(did)} it, where the spec ${expected.allowed ? "accepts" : "refuses"} it`);
-      if (driver.observeReceipts) {
-        const receipts = await driver.observeReceipts(key), problem = receiptProblem(oracle, found, expected.event, expected.allowed, receipts, filesOf(type));
-        if (problem) throw new Error(`${at}: ${problem}`);
-        filed.count += (receipts as unknown[]).length;
-      }
-      const problem = compareObservation(oracle, found, expected.after, await driver.observe(key), view);
-      if (problem) throw new Error(`${at}: ${key} ${problem}`);
-      state = expected.after;
+      const problem = await observeStep(key, expected, did, model, raw === sly ? "receive" : "malformed");
+      if (problem) throw new Error(`${at}: ${problem}`);
     }
   }
   return sent;
@@ -882,17 +878,60 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
   /** The effects each accepted event of the transition `step` files, by `options.receipts`; an own name alone, so a transition named as one of Object's members has none. */
   const filesOf = (step: string) => wanted && Object.hasOwn(wanted, step) ? wanted[step] : undefined;
   const seen = new Set<string>();
-  const filed = { count: 0 };
+  const filed = { count: 0, checked: 0 };
   const outcomes = new Set<Outcome>();
   const acceptedTransitions = new Set<string>();
   const refusedTransitions = new Set<string>();
+
+  const obsShape = view ? "scalar" : found.shape;
+  const observeStep = async (key: string, { event, allowed, after, out }: PrecomputedStep<S, E>, did: unknown,
+    model: Map<string, S>, kind: "dispatch" | "receive" | "malformed", expectedCanonical = new Map<string, string>()) => {
+    const before = model.get(key)!;
+    if (driver.settled) await driver.settled(key);
+    if (did !== "accepted" && did !== "refused") return `${kind} returned ${show(did)}; it returns "accepted" or "refused" and throws otherwise`;
+    if (allowed !== (did === "accepted")) return `the spec ${allowed ? "allows" : "refuses"} it, the application ${did} it`;
+    if (kind !== "malformed") {
+      outcomes.add(did);
+      (allowed ? acceptedTransitions : refusedTransitions).add(eventTypeOf(event));
+    }
+    if (driver.observeOutput) {
+      const actual = await driver.observeOutput(key);
+      const shape = found.outputShape ?? { list: "scalar" };
+      const expected = found.outputShape ? out : [];
+      if (actual === undefined || expected === undefined || canonical(actual, shape) !== canonical(expected, shape))
+        return `emitted effects differ from the spec (unexpected effects for ${kind} on ${key})`;
+      if (found.outputShape) filed.checked++;
+    }
+    if (driver.observeReceipts) {
+      const receipts = await driver.observeReceipts(key);
+      const problem = receiptProblem(oracle, found, event, allowed, receipts, filesOf(eventTypeOf(event)));
+      if (problem) return problem;
+      if (kind === "malformed" && receipts.length) return "malformed input filed receipts";
+      filed.count += receipts.length;
+    }
+    if (after !== before) {
+      model.set(key, after);
+      expectedCanonical.delete(key);
+    }
+    for (const [k, state] of model) {
+      const raw = await driver.observe(k);
+      let want = expectedCanonical.get(k);
+      if (want === undefined) {
+        want = canonical(view ? view(state) : state, obsShape);
+        expectedCanonical.set(k, want);
+      }
+      const { problem, have } = compareObservationWithCanonical(oracle, found, state, raw, view, want);
+      if (problem) return `${k} ${problem}`;
+      seen.add(have!);
+    }
+    return undefined;
+  };
 
   /** The first way the application differs from the spec along `trace`, or else the spec's state of each key after it. */
   const run = async (trace: Trace<E>, precomputed?: readonly (PrecomputedStep<S, E> | undefined)[]): Promise<Map<string, S> | string> => {
     await driver.reset();
     const model = new Map<string, S>();
     const expectedCanonical = new Map<string, string>();
-    const obsShape = view ? "scalar" : found.shape;
     const initialWant = canonical(view ? view(oracle.initial) : oracle.initial, obsShape);
     for (const key of keys) {
       const raw = await driver.observe(key);
@@ -907,40 +946,11 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
       const { by, ...rawEvent } = sent as Sent<E> & Record<string, unknown>;
       const before = model.get(key)!;
       const cached = precomputed?.[i];
-      const applied = cached ?? transition(oracle, found, before, rawEvent, by);
+      const applied = cached && cached.before === before ? cached : transition(oracle, found, before, rawEvent, by);
       if (typeof applied === "string") return `${at}: ${applied}`;
-      const { event, allowed, after, out } = applied;
-      const did = await driver.dispatch(key, event, by);
-      if (did !== "accepted" && did !== "refused") return `${at}: dispatch returned ${show(did)}; it returns "accepted" or "refused" and throws otherwise`;
-      outcomes.add(did);
-      if (allowed !== (did === "accepted")) return `${at}: the spec ${allowed ? "allows" : "refuses"} it, the application ${did} it`;
-      if (allowed) acceptedTransitions.add(eventTypeOf(event));
-      else refusedTransitions.add(eventTypeOf(event));
-      if (found.outputShape && driver.observeOutput) {
-        const actual = await driver.observeOutput(key);
-        if (canonical(actual, found.outputShape) !== canonical(out, found.outputShape)) return `${at}: emitted effects differ from the spec`;
-      }
-      if (driver.observeReceipts) {
-        const receipts = await driver.observeReceipts(key);
-        const problem = receiptProblem(oracle, found, event, allowed, receipts, filesOf(eventTypeOf(event)));
-        if (problem) return `${at}: ${problem}`;
-        filed.count += (receipts as unknown[]).length;
-      }
-      if (after !== before) {
-        model.set(key, after);
-        expectedCanonical.delete(key);
-      }
-      for (const [k, state] of model) {
-        const raw = await driver.observe(k);
-        let want = expectedCanonical.get(k);
-        if (want === undefined) {
-          want = canonical(view ? view(state) : state, obsShape);
-          expectedCanonical.set(k, want);
-        }
-        const { problem, have } = compareObservationWithCanonical(oracle, found, state, raw, view, want);
-        if (problem) return `${at}: ${k} ${problem}`;
-        seen.add(have!);
-      }
+      const did = await driver.dispatch(key, applied.event, by);
+      const problem = await observeStep(key, applied, did, model, "dispatch", expectedCanonical);
+      if (problem) return `${at}: ${problem}`;
     }
     return model;
   };
@@ -955,7 +965,7 @@ function runner<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, driver: Driver<E
     throw new ConformanceError(`conformance to ${found.source}: ${what}, shrunk to ${trace.length} events:\n${lines(trace)}\n${why ?? await differ(trace)}`, trace, seed, what);
   };
 
-  return { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, filesOf, keys, walks, steps, seed };
+  return { differ, run, fail, seen, outcomes, acceptedTransitions, refusedTransitions, filed, observeStep, keys, walks, steps, seed };
 }
 
 export type ComparisonShape = "scalar" | { set: ComparisonShape } | { list: ComparisonShape } | { map: ComparisonShape } | { fields: Record<string, ComparisonShape> } | { variants: Record<string, ComparisonShape> };
@@ -1077,9 +1087,9 @@ export function receiptProblem<S, E>(oracle: Oracle<S, E>, found: Found<E>, even
     if (r.step !== eventTypeOf(event) || parsed === undefined || canonical(parsed, "scalar") !== canonical(event, "scalar"))
       return `the application filed a receipt of ${r.effect} for ${show(r.event)}, not for the event the spec accepted`;
   }
-  const got = (receipts as Filed[]).filter((r) => r.step !== null).map((r) => r.effect).sort(compareText);
-  if (allowed && files && show(got) !== show([...files].sort(compareText)))
-    return `the application filed receipts of ${show(got)}, where each ${eventTypeOf(event)} the spec accepts files ${show([...files].sort(compareText))}`;
+  const got = (receipts as Filed[]).filter((r) => r.step !== null).map((r) => r.effect);
+  if (allowed && files && show(got) !== show(files))
+    return `the application filed receipts of ${show(got)}, where each ${eventTypeOf(event)} the spec accepts files ${show(files)}`;
 }
 
 function compareObservationWithCanonical<S, E, V>(oracle: Oracle<S, E>, found: Found<E>, expected: S, raw: unknown, view?: (state: S) => V, knownWant?: string): { problem?: string; have?: string } {

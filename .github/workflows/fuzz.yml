@@ -106,6 +106,7 @@ jobs:
         with:
           job: diff-fuzz-nightly
           verification: "false"
+          install-dafny: "true"
           cache-verification: "false"
           ignore-scripts: "true"
           install-rust: "true"

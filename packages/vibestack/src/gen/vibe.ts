@@ -1,14 +1,11 @@
 // The Effect face of a generated module in VibeLang: gen/<name>.effect.vibe beside gen/<name>.ts.
-// Delegates parsing, Schema/StandardSchema/StandardJsonSchema generation, and snapshot helpers to gen/effect-ts.ts.
 import { createHash } from "node:crypto";
+import { declarationKey, type ModuleDeclarations, type Constant, type FunctionSignature } from "./declarations.ts";
 import { subsetName } from "./admits.ts";
 import {
   ADAPTER,
-  parseGeneratedTs,
   schemaLines,
   snapshotHelperLines,
-  type ParsedConst,
-  type ParsedFun,
 } from "./effect-ts.ts";
 import { fail } from "./types.ts";
 
@@ -35,19 +32,19 @@ function decodeStoredStateLines(storageCodec: boolean, freeze: string): string[]
   ];
 }
 
-function buildVibeTemplate(name: string, source: string, text: string): CachedTemplate {
-  const { types: declared, foreign, foreignTypes, consts: constants, funs } = parseGeneratedTs(text);
+function buildVibeTemplate(name: string, source: string, declarations: ModuleDeclarations): CachedTemplate {
+  const { types: declared, foreign, foreignTypes, consts: constants, funs } = declarations;
   const types = declared.map((d) => d.name);
-  const isInstance = (c: ParsedConst) => declared.find((d) => d.name === c.type)?.shape.kind === "instance";
+  const isInstance = (c: Constant) => declared.find((d) => d.name === c.type)?.shape.kind === "instance";
   const instances = constants.filter(isInstance);
   const consts = constants.filter((c) => !isInstance(c));
-  const held = (c: ParsedConst) => `adapter_instance_${c.name}`;
+  const held = (c: Constant) => `adapter_instance_${c.name}`;
   const doc = (said: string) => `  /** ${said ? `${said} ` : ""}@throws {never} */`;
-  const narrowed = (f: ParsedFun) => {
+  const narrowed = (f: FunctionSignature) => {
     const some = f.params.length === 1 && f.returnType === "boolean" ? declared.find((d) => d.name === subsetName(f.name, f.params[0].type)) : undefined;
     return some?.shape.kind === "literals" && some.shape.of === f.params[0].type ? `${f.params[0].name} is ${some.name}` : f.returnType;
   };
-  const wrapper = (f: ParsedFun) =>
+  const wrapper = (f: FunctionSignature) =>
     `${doc(f.doc)}\n  export function ${f.name}(${f.paramsText}): ${narrowed(f)} { return M.${f.name}(${f.params.map((p) => p.name).join(", ")}) }`;
   const names = [...consts.map((c) => c.name), ...funs.map((f) => f.name)];
   const freeze = `snapshot_${name}`;
@@ -64,7 +61,7 @@ function buildVibeTemplate(name: string, source: string, text: string): CachedTe
   if (reserved) fail(`${source}: \`${reserved}\` is a name of the generated Effect adapter (gen/${name}.effect.vibe); name the definition otherwise`);
 
   const schemas = schemaLines(name, declared, foreignTypes, { foreignSuffix: ".effect.vibe" });
-  const usesBigInt = schemas.hasBigInt || /\bbigint\b/.test(text);
+  const usesBigInt = schemas.hasBigInt || declarations.usesBigInt;
   const pureHelpers = step ? [freeze, capture, cacheSet, prove, ...(!storageCodec ? [stringify] : [])] : [];
   const body = names.length || instances.length ? [
     `module pure {`,
@@ -91,7 +88,7 @@ function buildVibeTemplate(name: string, source: string, text: string): CachedTe
     ...(names.length ? [`export { ${names.join(", ")} }`] : []),
   ] : [];
 
-  const inputOf = (c: ParsedConst) => (declared.some((d) => d.name === `${c.type}Input` && d.shape.kind !== "instance") ? `adapter_schema_${c.type}Input` : undefined);
+  const inputOf = (c: Constant) => (declared.some((d) => d.name === `${c.type}Input` && d.shape.kind !== "instance") ? `adapter_schema_${c.type}Input` : undefined);
   const bound = instances.flatMap((c) => [
     `/** ${c.doc ? `${c.doc} ` : ""}The instance, the Schema of its input, as a type the events of its machine, and this package's filers of its receipts, for its kind's lowering. */`,
     `export const ${c.name}: ${RUNTIME}.Bound<T.${c.type}, ${inputOf(c) ? `typeof ${inputOf(c)}` : "undefined"}, ${step ? "T.Event" : "never"}, ${JSON.stringify(name)}> = { instance: ${held(c)}, input: ${inputOf(c) ?? "undefined"}, receipt: (effect, proof) => ${RUNTIME}.fileReceipt(${JSON.stringify(name)}, effect, proof), debt: (effect) => ${RUNTIME}.fileDebt(${JSON.stringify(name)}, effect) }`,
@@ -295,11 +292,11 @@ function buildVibeTemplate(name: string, source: string, text: string): CachedTe
   return { beforeKey, afterKey };
 }
 
-export function effectAdapterVibe(name: string, source: string, text: string, namespace: string): string {
-  const cacheKey = createHash("sha256").update(name).update("\0").update(source).update("\0").update(text).digest("hex");
+export function effectAdapterVibe(name: string, source: string, declarations: ModuleDeclarations, namespace: string): string {
+  const cacheKey = createHash("sha256").update(name).update("\0").update(source).update("\0").update(declarationKey(declarations)).digest("hex");
   let entry = templateCache.get(cacheKey);
   if (entry === undefined) {
-    entry = buildVibeTemplate(name, source, text);
+    entry = buildVibeTemplate(name, source, declarations);
     if (templateCache.size >= TEMPLATE_CACHE_LIMIT) {
       const oldest = templateCache.keys().next().value;
       if (oldest !== undefined) templateCache.delete(oldest);
@@ -311,6 +308,6 @@ export function effectAdapterVibe(name: string, source: string, text: string, na
     : `${entry.beforeKey}${JSON.stringify(`${namespace}/${source}#Machine`)}${entry.afterKey}`;
 }
 
-export function effectAdapter(name: string, source: string, text: string, namespace: string): string {
-  return effectAdapterVibe(name, source, text, namespace);
+export function effectAdapter(name: string, source: string, declarations: ModuleDeclarations, namespace: string): string {
+  return effectAdapterVibe(name, source, declarations, namespace);
 }

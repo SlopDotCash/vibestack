@@ -11,6 +11,7 @@ import { conformanceFound, type Simulated } from "./conform.ts";
 import { positiveGuardEvaluation, positiveGuardProbe, refusalEvaluation, refusalFile, simulated, witnessAction, witnessFile } from "./gen/harness.ts";
 import { codeOf, modules, type Rule, type Spec } from "./parse.ts";
 import type { Result } from "./pipeline.ts";
+import { observeInvariants } from "./qa/snapshot.ts";
 import { TABLE, compiledAs } from "./simulator.ts";
 import { decodeCachedValue, encodeCachedValue } from "./trace-values.ts";
 import { allDone, digest, indent, SIMULATIONS, writeWhole } from "./util.ts";
@@ -154,7 +155,7 @@ const SHARD_SAMPLES = 1000;
 const MAX_SHARDS = 4;
 
 /** What a spec's runs of Quint share: the check's memory, the model, and every file of Quint its harness reads. */
-export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object }
+export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object; onCounterexample?: (states: Record<string, unknown>[]) => void }
 /** What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions. */
 export function harnessFiles(spec: Spec, specs: Spec[], model: Model, witness?: { harness: string }): Record<string, Input> {
   const sim = model.opaques.length ? simulated(spec.qnt, model.opaques) : undefined;
@@ -241,17 +242,22 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
       if (r.stopped && found?.signal.aborted && !memory.actionSignal?.aborted) return { broken: false, traces: [] as Step[][], again };
       const broken = violated(r);
       if (broken) found?.abort();
+      const decode = (obj: { states: Record<string, unknown>[] }) => {
+        const steps = readTraceObject(obj, model, witness, refusal);
+        if (broken && steps.length) harness.onCounterexample?.(obj.states);
+        return steps;
+      };
       const bundled = r.files[bundleFile];
       if (bundled !== undefined) {
         const parsed = JSON.parse(bundled) as { states: any[] }[];
         if ((!r.ok && !broken) || !Array.isArray(parsed) || !parsed.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
-        return { broken, traces: parsed.map((obj) => readTraceObject(obj, model, witness, refusal)).filter((t) => t.length), again };
+        return { broken, traces: parsed.map(decode).filter((t) => t.length), again };
       }
       // In the order Quint wrote them, so that the same simulation always gives the traces in the same order.
       const written = Object.keys(r.files).filter((f) => f.endsWith(".itf.json")).sort((x, y) => parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y));
       // Anything other than "held" or "violated", each with a trace, is Quint failing to run.
       if ((!r.ok && !broken) || !written.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
-      return { broken, traces: written.map((f) => readTrace(r.files[f], model, witness, refusal)).filter((t) => t.length), again };
+      return { broken, traces: written.map((f) => decode(JSON.parse(r.files[f]))).filter((t) => t.length), again };
     };
     // A kept run whose trace does not parse was damaged where it ran, and is kept by every worktree and box that took
     // it: running it again keeps the new run in its place.
@@ -567,6 +573,14 @@ async function runMainAndAuxSimulations(
   }
 }
 
+function invariantEvidence(memory: Memory, spec: Spec, specs: Spec[], model: Model, seed: number, steps: number) {
+  const observe = observeInvariants(memory.root, specs, spec, model.always);
+  return (retained: number, witness: string, result: Result) => observe?.({
+    seed, samples: SAMPLES, steps, probeSamples: COMPARED_SAMPLES, probeSteps: STEPS, retained,
+    sampledChoices: model.exports.samples.map((sample) => sample.name), evaluator: evaluatorForCheck(memory.root)?.id,
+  }, witness, result);
+}
+
 export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number, retainQuint = false): Promise<Simulation> {
   const citation = (rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)`;
   const ruleByDef = new Map<string, Rule>();
@@ -592,12 +606,13 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     refusal: model.refusal ? `${model.refusal.harness}\0${REFUSAL_GUIDE_STEPS}` : "",
     spec: spec.file,
     rules: spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
-    profile: String([SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
+    profile: String(["bounded-v2", SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
     ...(retainQuint ? { quintReplay: "v1" } : {}),
     ...(model.opaques.length ? { opaqueReplay: "v2" } : {}),
   };
   let originalTraces: Step[][] | undefined;
   return remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (memory) => {
+    const observe = invariantEvidence(memory, spec, specs, model, seed, simulationSteps);
     const domain = typeof domainOrLoad === "function" ? await domainOrLoad() : domainOrLoad;
     const mainInput = await project();
     const harness: Harness = mainInput ? { memory, model, files: { ...files, [modelFile]: mainInput }, reproduceIn } : { memory, model, files };
@@ -743,6 +758,12 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
       }
       // A `leadsTo` rule is broken by a fair run that never gets where it should: one of these traces, then nothing
       // or a loop for ever (simulate.ts, `lasso`).
+      const temporal = model.leadsTo.length ? [
+        `bounded simulation, up to ${simulationSteps} steps, seed ${seed}`,
+        `fairness ${[...model.fair].map(([name, kind]) => name + "=" + kind).join(", ") || "none"}`,
+        `deadlines ${[...model.within].map(([name, bound]) => name + "=" + bound).join(", ") || "none"}`,
+        `sampled choices ${model.exports.samples.map((s) => s.name).join(", ") || "default domains"}`,
+      ].join(" · ") : "";
       const runsOf = model.leadsTo.length ? sim.traces.map((t) => ({ t, ...lasso(domain, model, t) })) : [];
       const live = runsOf.filter((r) => r.broken).sort((x, y) => x.broken!.end - y.broken!.end)[0];
       if (live) {
@@ -753,7 +774,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
           : `a fair run breaks ${cite(rule)}: no state after the one marked is one the rule relates it to, and the run ${loop === end
           ? "may stop at the last state, since no fair event is possible there. Declare fair the event that should come next (`fair_<event>`), or fix the model"
           : "may repeat its loop for ever, taking every fair event it must. Fix the model, or declare fair the event that should break the loop (\"strong\" if it is possible only at times)"}`,
-        `${shown}\n      ${sim.again}`);
+        `${temporal}\n      ${shown}\n      ${sim.again}`);
         return { said, tested };
       }
       const retained = witnessedIn(probe.traces, witnesses.filter(({ w, run }) => !run.broken && !model.witness?.paths.has(w)).map(({ w }) => w));
@@ -769,7 +790,8 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
       });
       const loops = runsOf.reduce((n, r) => n + r.loops, 0);
       say(true, "always", `no rule broken in ${SAMPLES + COMPARED_SAMPLES} simulated traces`
-        + (model.leadsTo.length ? `, and no fair run that stops or loops in ${sim.traces.length} of them breaks a \`leadsTo\` rule (${loops} loops found)` : ""));
+        + (model.leadsTo.length ? `, and no fair run that stops or loops in ${sim.traces.length} of them breaks a \`leadsTo\` rule (${loops} loops found) · ${temporal}` : ""));
+      observe(sim.traces.length + probe.traces.length, sim.again, said.at(-1)!);
       const journeys = reached.flatMap(({ w, run, goal }) => {
         say(!!goal, "sometimes", goal ? `${w} is reachable`
           : `${cite(w)} was not reached in ${SEARCHED}: a guard is too strict, a transition is missing, or the goal needs values the simulator does not try`, goal ? "" : `      ${run.again}`);

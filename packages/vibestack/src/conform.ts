@@ -97,7 +97,7 @@ const DEFAULT_ANSWER_TIMEOUT_MS = 10_000;
 const MAX_ANSWER_TIMEOUT_MS = 300_000;
 const MAX_DRIVER_STDERR_BYTES = 65_536;
 const MAX_DRIVER_LINE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_RESPONSE_KEYS = new Set(["state", "out", "receipts", "outcome"]);
+const ALLOWED_RESPONSE_KEYS = new Set(["state", "states", "out", "receipts", "outcome"]);
 
 const bigintReplacer = (_key: string, value: unknown) => (typeof value === "bigint" ? value.toString() : value);
 const stringifyWire = (value: unknown) => JSON.stringify(value, bigintReplacer);
@@ -149,6 +149,7 @@ interface DriverRequest {
 
 interface DriverResponse {
   state: unknown;
+  states?: Record<string, unknown>;
   out?: unknown;
   receipts?: unknown;
   outcome?: "accepted" | "refused";
@@ -342,6 +343,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+interface DriverObservations { sawOutcome: boolean; steps: number; outputs: number; partialFrame: boolean }
+
 async function executeExternalStep(
   program: ReturnType<typeof driver>,
   machine: Machine,
@@ -351,70 +354,57 @@ async function executeExternalStep(
   multiEntity: boolean,
   lines: Record<string, unknown>[],
   traceLabel: string,
-  meta?: { sawOutcome: boolean },
+  meta?: DriverObservations,
 ): Promise<string | undefined> {
   const { domain, model, found } = machine;
   if (!states.has(key)) states.set(key, domain.initial);
   const current = states.get(key)!;
-  if (Object.hasOwn(payload, "__raw")) {
-    const req: DriverRequest = {
-      raw: payload.__raw,
-      ...(model.sender ? { by: payload.by } : {}),
-      ...(multiEntity ? { key } : {}),
-    };
-    const answer = await program.ask(req);
-    if (meta && answer.outcome !== undefined) meta.sawOutcome = true;
-    lines.push({ ...req, ...answer });
-    if (Object.hasOwn(payload, "__extraCleanEvent")) {
-      const cleanEvent = payload.__extraCleanEvent as Record<string, unknown>;
-      const applied = transition(domain, found, current, cleanEvent, payload.by);
-      if (typeof applied === "string") return applied;
-      if (answer.outcome === "accepted") {
-        if (!applied.allowed) {
-          return `${traceLabel}, line ${lines.length}: extra-field raw input was accepted when spec refuses clean event\n${lines.map(stringifyWire).join("\n")}`;
-        }
-        states.set(key, applied.after);
-        const problem = compareObservation(domain, found, applied.after, answer.state);
-        if (problem) return `${traceLabel}, line ${lines.length}: extra-field raw input diverged from clean event: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
-        return undefined;
-      }
-      const problem = compareObservation(domain, found, current, answer.state);
-      if (problem) return `${traceLabel}, line ${lines.length}: refused extra-field raw input changed state: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
-      return undefined;
-    }
-    if (answer.outcome !== undefined && answer.outcome !== "refused") {
-      return `${traceLabel}, line ${lines.length}: malformed raw input was ${answer.outcome}, expected refused\n${lines.map(stringifyWire).join("\n")}`;
-    }
-    const problem = compareObservation(domain, found, current, answer.state);
-    if (problem) return `${traceLabel}, line ${lines.length}: malformed raw input changed state: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
-    return undefined;
-  }
+  const raw = Object.hasOwn(payload, "__raw");
   const { by, ...event } = payload;
   const req: DriverRequest = {
-    event,
+    ...raw ? { raw: payload.__raw } : { event },
     ...(model.sender ? { by } : {}),
     ...(multiEntity ? { key } : {}),
   };
   const answer = await program.ask(req);
-  if (meta && answer.outcome !== undefined) meta.sawOutcome = true;
-  const line = { ...req, ...answer };
-  lines.push(line);
-  const applied = transition(domain, found, current, event, by);
-  if (typeof applied === "string") return applied;
+  lines.push({ ...req, ...answer });
+  if (meta) {
+    meta.sawOutcome ||= answer.outcome !== undefined;
+    meta.steps++;
+    if (Object.hasOwn(answer, "out")) meta.outputs++;
+    if (states.size > 1 && !answer.states) meta.partialFrame = true;
+  }
+  const fail = (why: string) => `${traceLabel}, line ${lines.length}: ${why}\n${lines.map(stringifyWire).join("\n")}`;
+  const malformed = raw && !Object.hasOwn(payload, "__extraCleanEvent");
+  if (malformed && answer.outcome === "accepted") return fail("malformed raw input was accepted, expected refused");
+  const decoded = malformed ? undefined : transition(domain, found, current, raw ? payload.__extraCleanEvent : event, by);
+  if (typeof decoded === "string") return fail(decoded);
+  const invalid = !decoded || raw && decoded.allowed && answer.outcome === "refused";
+  const applied = invalid ? { allowed: false, event: payload.__raw, after: current, out: [] } : decoded;
   if (answer.outcome !== undefined && applied.allowed !== (answer.outcome === "accepted")) {
-    return `${traceLabel}, line ${lines.length}: the spec ${applied.allowed ? "allows" : "refuses"} it, the driver ${answer.outcome} it\n${lines.map(stringifyWire).join("\n")}`;
+    return fail(`the spec ${applied.allowed ? "allows" : "refuses"} it, the driver ${answer.outcome} it`);
   }
   states.set(key, applied.after);
   if (Object.hasOwn(answer, "out")) {
-    if (!found.outputShape) return `${traceLabel}, line ${lines.length}: this spec does not emit effects\n${lines.map(stringifyWire).join("\n")}`;
-    if (canonical(answer.out, found.outputShape) !== canonical(applied.out, found.outputShape)) {
-      return `${traceLabel}, line ${lines.length}: emitted effects differ from the spec\n${lines.map(stringifyWire).join("\n")}`;
+    if (!found.outputShape) return fail("this spec does not emit effects");
+    if (canonical(answer.out, found.outputShape) !== canonical(applied.out, found.outputShape)) return fail("emitted effects differ from the spec");
+  }
+  if (Object.hasOwn(answer, "receipts")) {
+    if (invalid && (!Array.isArray(answer.receipts) || answer.receipts.length)) return fail("malformed input filed receipts");
+    const filed = receiptProblem(domain, found, applied.event, applied.allowed, answer.receipts);
+    if (filed) return fail(filed);
+  }
+  const problem = compareObservation(domain, found, applied.after, answer.state);
+  if (problem) return fail(malformed ? `malformed raw input changed state: ${problem}` : problem);
+  if (Object.hasOwn(answer, "states")) {
+    if (!answer.states || typeof answer.states !== "object" || Array.isArray(answer.states) || Object.keys(answer.states).length !== states.size)
+      return fail("states must report each tracked entity");
+    for (const [name, state] of states) {
+      if (!Object.hasOwn(answer.states, name)) return fail(`missing entity ${name}`);
+      const mismatch = compareObservation(domain, found, state, answer.states[name]);
+      if (mismatch) return fail(`${name} ${mismatch}`);
     }
   }
-  const filed = Object.hasOwn(answer, "receipts") && receiptProblem(domain, found, applied.event, applied.allowed, answer.receipts);
-  if (filed) return `${traceLabel}, line ${lines.length}: ${filed}\n${lines.map(stringifyWire).join("\n")}`;
-  const problem = compareObservation(domain, found, applied.after, answer.state);
-  if (problem) return `${traceLabel}, line ${lines.length}: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
   return undefined;
 }
 
@@ -489,12 +479,13 @@ async function drive(
   cfg: ResolvedDriverConfig,
   wrote: Map<string, string>,
   mode: TestProfile,
+  meta: DriverObservations,
 ): Promise<string | undefined> {
   const cwd = resolveDriverCwd(root, cfg);
   const cargo = await resolveDirectCargoCommand(cfg.command, cwd);
   const command = resolveDirectPythonCommand(cargo ?? cfg.command, cwd);
   return runDriver(root, machine.model.name, command, cwd, (child) =>
-    compareDriver(root, machine, cfg, wrote, mode, driver(child, cfg)));
+    compareDriver(root, machine, cfg, wrote, mode, driver(child, cfg), meta));
 }
 
 async function compareDriver(
@@ -504,6 +495,7 @@ async function compareDriver(
   wrote: Map<string, string>,
   mode: TestProfile,
   program: ReturnType<typeof driver>,
+  meta: DriverObservations,
 ): Promise<string | undefined> {
   const { domain, model, found } = machine;
   const keys = cfg.keys && cfg.keys.length > 0 ? cfg.keys : ["a"];
@@ -550,7 +542,6 @@ async function compareDriver(
   const savedDirRel = `${COUNTEREXAMPLES}/${model.name}`;
   const savedDirAbs = path.join(root, savedDirRel);
   const { seed } = profile(mode);
-  const meta = { sawOutcome: false };
 
   const persistShrunk = async (executed: ExternalTraceStep[], rawWhy: string, label: string): Promise<string> => {
     const { trace: shrunk, why } = await shrinkExternalTrace(program, machine, keys, multiEntity, executed, rawWhy);
@@ -975,7 +966,7 @@ export async function conformance(
 ): Promise<Reported<"traces">[]> {
   const results: Reported<"traces">[] = [];
   const add = (where: string, machine: Machine | undefined, problem: string | undefined, subject: string) => results.push([!problem, "traces",
-    `${where}: ${problem ? /^(?:conformance to|trace|line) /.test(problem) ? "the program departs from the spec" : "the run did not get as far as comparing" : `${subject} agree with ${machine!.model.source}${machine!.found.outputShape ? "; effects checked where out is reported" : ""}`}`,
+    `${where}: ${problem ? /^(?:conformance to|trace|line) /.test(problem) ? "the program departs from the spec" : "the run did not get as far as comparing" : `${subject} agree with ${machine!.model.source}`}`,
     problem ? indent(problem) : "", where]);
   const ownerLang = options?.owner?.lang;
   const selected = (name: string) => options?.moduleName === undefined || options.moduleName === name;
@@ -1062,7 +1053,7 @@ export async function conformance(
     const { problem, summary } = await (inputs === undefined
       ? run()
       : withTracesTools(runsTools, () => remember(
-        JSON.stringify(["typed-driver-v2", name, inputs, beforeCe, traceDigest(machine.found)]),
+        JSON.stringify(["typed-driver-v3", name, inputs, beforeCe, traceDigest(machine.found)]),
         run,
         (r) => !r.problem && driverWave?.afterInputs === inputs && counterexamplesDigest(root, name) === beforeCe,
       )));
@@ -1077,7 +1068,9 @@ export async function conformance(
     const rawText = fs.readFileSync(path.join(dir, file), "utf8").trimEnd();
     const lines = rawText ? rawText.split("\n").map((line) => { try { return JSON.parse(line); } catch { return line; } }) : [];
     const off = machine && departure(machine.domain, machine.found, lines);
-    add(`${TRACES}/${file}`, machine, machine ? off && `line ${off.line}: ${off.why}` : "no state-machine spec has this name", `${lines.length} recorded lines`);
+    const steps = lines.filter((line) => line && typeof line === "object" && Object.hasOwn(line, "event"));
+    const effects = machine?.found.outputShape ? steps.length && steps.every((line) => Object.hasOwn(line, "out")) ? "checked" : "not observed on every event" : "none";
+    add(`${TRACES}/${file}`, machine, machine ? off && `line ${off.line}: ${off.why}` : "no state-machine spec has this name", `${lines.length} recorded lines (effects ${effects})`);
   }
   const externalDrivers = resolveExternalDrivers(options?.owner?.drivers, scripts).filter(({ specName }) => selected(specName));
   const extRunsTools = externalDrivers.length ? packageRunsFormalTools(root, "traces") : false;
@@ -1098,7 +1091,8 @@ export async function conformance(
     const beforeCe = counterexamplesDigest(root, specName);
     const extInputs = config.cache ? cachedExtInputs : undefined;
     let driverWave: DriverWave | undefined;
-    const runExt = async (): Promise<{ problem?: string }> => {
+    const runExt = async () => {
+      const meta: DriverObservations = { sawOutcome: false, steps: 0, outputs: 0, partialFrame: false };
       if (!activeExtWave) {
         let resolve!: () => void;
         const done = new Promise<void>((r) => { resolve = r; });
@@ -1109,7 +1103,7 @@ export async function conformance(
       wave.inFlight++;
       let problem: string | undefined;
       try {
-        problem = await drive(root, machine, config, wrote, mode).catch((error: Error) => error.message);
+        problem = await drive(root, machine, config, wrote, mode, meta).catch((error: Error) => error.message);
       } finally {
         wave.inFlight--;
         if (wave.inFlight === 0) {
@@ -1125,19 +1119,20 @@ export async function conformance(
         }
       }
       await wave.done;
-      return problem ? { problem } : {};
+      const effects = machine.found.outputShape ? meta.steps && meta.outputs === meta.steps ? "checked" : "not observed on every event" : "none";
+      return { problem, summary: `simulated states and refused events (effects ${effects}${meta.partialFrame ? ", other entities not observed on every event" : ""})` };
     };
     const outcome = await (config.cache && extInputs !== undefined
       ? withTracesTools(extRunsTools, () => remember(
-        JSON.stringify(["ext-driver-v3", specName, config, extInputs, beforeCe, traceDigest(machine.found)]),
+        JSON.stringify(["ext-driver-v4", specName, config, extInputs, beforeCe, traceDigest(machine.found)]),
         runExt,
         (r) => !r.problem && driverWave?.afterInputs === extInputs && counterexamplesDigest(root, specName) === beforeCe,
       ))
       : runExt());
-    return { label, machine, problem: outcome.problem };
+    return { label, machine, problem: outcome.problem, summary: outcome.summary };
   }));
-  for (const { label, machine, problem } of extOutcomes) {
-    add(label, machine, problem, "simulated states and refused events");
+  for (const { label, machine, problem, summary } of extOutcomes) {
+    add(label, machine, problem, summary ?? "");
   }
   return results;
 }

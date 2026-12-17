@@ -93,13 +93,102 @@ pure def stepSubmittedKeepsItsItems(before: Order, after: Order): bool =
 A payment is a positive amount toward a pending order. The payment that clears
 the balance marks the order as paid.
 
-```quint
-pure def canPay(o: Order, amount: int, by: Role): bool =
-  by == Shopper and o.status == Pending and amount > 0 and o.paid + amount <= o.due
+```formal
+Rule checkout.payment version 1.
+Action pay changes Order as o with actor by of Role.
+Field status uses Status.
+Field units uses units from 0 to 60.
+Field due uses cents from 0 to 300.
+Field paid uses cents from 0 to 300.
+Input amount uses cents from -9007199254740991 to 9007199254740991.
+Allow exactly when by is Shopper and old.status is Pending and amount is greater than 0 cents and amount is at most old.due minus old.paid.
+Set paid to old.paid plus amount.
+Set status to if old.paid plus amount is old.due then Paid else Pending.
+Keep units, due.
+Emit nothing.
+On refusal keep all and emit nothing.
+```
 
-pure def pay(o: Order, amount: int, by: Role): Order =
-  val paid = o.paid + amount
-  { ...o, paid: paid, status: if (paid == o.due) Paid else Pending }
+### A signed-in shopper sends a payment once
+
+Enter a positive whole number of cents. Pay and Enter submit the same
+amount. Use the current signed-in shopper and current outstanding balance
+at dispatch. A disabled or busy form cannot start another payment. A lost
+reply leaves the amount and request with that shopper for retry. A retry
+can ask about a payment that has already cleared the balance.
+
+The form tracks a local identity, a ticket for the latest transmission
+and an order revision. Identities and tickets are private. Each attempt
+gets a fresh ticket. A retry keeps the original payment identity. When
+the signed-in person changes, discard the old form and fetch the order.
+
+```quint
+type PaymentPhase = Editing | Sending | Uncertain | Confirmed | Declined
+type PaymentReply = Acknowledged | Denied | Lost
+type PaymentAccess = { available: bool, authenticated: bool, role: Role, principal: int }
+type PaymentForm = { phase: PaymentPhase, principal: int, ticket: int, amount: int, revision: int }
+
+pure val emptyPaymentForm: PaymentForm =
+  { phase: Editing, principal: 0, ticket: 0, amount: 0, revision: 0 }
+
+pure def paymentAccessAllowed(access: PaymentAccess): bool =
+  access.available and access.authenticated and access.role == Shopper and access.principal > 0
+
+pure def paymentReady(form: PaymentForm, o: Order, access: PaymentAccess, amount: int): bool =
+  paymentAccessAllowed(access) and form.phase != Sending and form.phase != Uncertain and
+    canPay(o, amount, access.role)
+
+pure def retryReady(form: PaymentForm, access: PaymentAccess): bool =
+  paymentAccessAllowed(access) and form.phase == Uncertain and access.principal == form.principal
+
+pure def beginPayment(form: PaymentForm, o: Order, access: PaymentAccess, amount: int, ticket: int): PaymentForm =
+  if (ticket > form.ticket and (paymentReady(form, o, access, amount) or
+    (retryReady(form, access) and amount == form.amount)))
+    { ...form, phase: Sending, principal: access.principal, ticket: ticket, amount: amount }
+  else form
+
+pure val accessValues = Set(
+  { available: true, authenticated: true, role: Shopper, principal: 1 },
+  { available: true, authenticated: true, role: Staff, principal: 2 },
+  { available: true, authenticated: false, role: Shopper, principal: 0 },
+  { available: false, authenticated: true, role: Shopper, principal: 1 }
+)
+pure val formValues = Set(
+  emptyPaymentForm,
+  { ...emptyPaymentForm, phase: Sending, principal: 1, ticket: 1, amount: 2 },
+  { ...emptyPaymentForm, phase: Uncertain, principal: 1, ticket: 1, amount: 2 }
+)
+```
+
+### Late replies never roll the order back
+
+Announce the outcome. A reply to another transmission or person leaves
+the current form alone. If the reply is older than the displayed order,
+keep the newer order. Fetch the current public snapshot after an uncertain
+outcome. Do not assume the payment failed just because the reply was lost.
+
+```quint
+pure def currentPayment(form: PaymentForm, principal: int, ticket: int): bool =
+  form.phase == Sending and form.ticket == ticket and form.principal == principal
+
+pure def usePaymentSnapshot(form: PaymentForm, principal: int, ticket: int, revision: int): bool =
+  currentPayment(form, principal, ticket) and revision >= form.revision
+
+pure def finishPayment(form: PaymentForm, principal: int, ticket: int, revision: int, reply: PaymentReply): PaymentForm =
+  if (not(currentPayment(form, principal, ticket))) form
+  else if (reply == Lost) { ...form, phase: Uncertain }
+  else {
+    ...form,
+    phase: if (reply == Acknowledged) Confirmed else Declined,
+    revision: if (revision > form.revision) revision else form.revision
+  }
+
+pure def lawPaymentVersionNeverRegresses(form: PaymentForm, principal: int, ticket: int, revision: int, reply: PaymentReply): bool =
+  finishPayment(form, principal, ticket, revision, reply).revision >= form.revision
+
+pure def lawStaleRepliesAreIgnored(form: PaymentForm, principal: int, ticket: int, revision: int, reply: PaymentReply): bool =
+  not(currentPayment(form, principal, ticket)) implies
+    finishPayment(form, principal, ticket, revision, reply) == form
 ```
 
 ### The amount paid is never negative and never more than is due
@@ -223,6 +312,19 @@ pure def canTakeBack(o: Order, amount: int, by: Role): bool =
 pure def takeBack(o: Order, amount: int, by: Role): Order = { ...o, paid: o.paid - amount }
 ```
 
+### A small partial payment can be taken back in full
+
+The button returns up to one unit price. A 1–4¢ partial returns only what
+was paid. With nothing paid the button is disabled.
+
+```quint
+pure def suggestedTakeBack(o: Order): int =
+  if (o.paid < unitPrice) o.paid else unitPrice
+
+pure def lawSmallReversalIsBounded(paid: int): bool =
+  (0 <= paid and paid <= unitPrice) implies suggestedTakeBack({ ...initial, paid: paid }) == paid
+```
+
 ### No more can be taken back than was paid
 
 Discovered by simulation: the first version of this story let a shopper take
@@ -331,6 +433,57 @@ pure val payRoute: Endpoint = { method: Post, path: "/api/orders/:id/pay", does:
 pure val takeBackRoute: Endpoint = { method: Post, path: "/api/orders/:id/takeBack", does: "takeBack", as: senderName(Shopper), machine: reflected }
 pure val cancelRoute: Endpoint = { method: Post, path: "/api/orders/:id/cancel", does: "cancel", as: senderName(Shopper), machine: reflected }
 pure val reopenRoute: Endpoint = { method: Post, path: "/api/orders/:id/reopen", does: "reopen", as: senderName(Shopper), machine: reflected }
+```
+
+### A private request key identifies a single payment
+
+The payment form posts a JSON object containing only the numeric `amount`
+to `/api/orders/:id/pay` with an `Idempotency-Key`. The key has 16 to 128
+ASCII letters, digits, dots, underscores or hyphens. A client creates one
+unpredictable key per payment, retains it across retries and never reuses
+it for another payment. The service authenticates before looking up the
+order. The signed-in identity supplies the sender. Neither `by` nor an
+event name belongs in the body.
+
+Read the exact JSON number before conversion. Accept any exact safe
+integer spelling, including integral decimal and exponent notation.
+Reject duplicate fields, fractions that would round to integers, malformed
+requests and unsafe numbers. Zero or an amount above the balance is a
+well-formed request the shop refuses.
+
+For the lifetime of an order, store the key scoped to that order,
+authenticated principal and payment action. In one transaction record
+the normalized amount, decision and resulting revision, appending one
+event only on success. Retrying the same amount returns the original
+decision and the latest snapshot. Reusing a key with a different amount
+returns a conflict without altering the original decision. A restart
+does not erase that record. Only deletion of the order ends the guarantee.
+
+| Outcome | HTTP status |
+|---|---|
+| Accepted payment or retry of an accepted payment | 200 |
+| Malformed amount, forged sender, extra field, missing or invalid key | 400 |
+| Missing or invalid sign-in | 401 |
+| Authenticated staff calling the shopper route | 403 |
+| Business refusal, its retry or changed payload | 409 |
+| Body over the existing limit or wrong media type | 413 or 415 |
+
+A public read keeps the existing order ID, order, balance and event log.
+Neither public reads nor payment replies include request keys, tokens or
+principal identifiers. Diagnostics may record the action, decision,
+revision and timing. Never log bodies, credentials or request identifiers.
+
+```quint
+type PaymentDecision = FirstPayment | ReplayPayment | PaymentConflict
+pure def paymentDecision(known: bool, original: int, amount: int): PaymentDecision =
+  if (not(known)) FirstPayment
+  else if (amount == original) ReplayPayment else PaymentConflict
+
+pure def paymentResponse(decision: PaymentDecision, accepted: bool): int =
+  if (decision == PaymentConflict or not(accepted)) 409 else 200
+
+pure def lawOneDecisionPerPayment(original: int, amount: int): bool =
+  paymentDecision(true, original, amount) != FirstPayment
 ```
 
 ### Holding an order and releasing it each have a route of their own, sent as staff
