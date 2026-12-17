@@ -1,4 +1,4 @@
-import { observingHost, type Lookup } from "../qa/resolution.ts";
+import { createHash } from "node:crypto";
 import { existsSync, globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type * as TS from "typescript";
@@ -141,7 +141,7 @@ export function beside(abs: string, names: string[], sourceText?: string): strin
  * Builds Programs over a project's components, their metadata and their models. Each reuses what the last
  * one parsed, so a rebuild reads only the files that changed.
  */
-export type { Lookup };
+export type Lookup = [kind: "file" | "directory", file: string] | [kind: "manifest" | "realpath", file: string, value: string];
 interface Imports { files: string[]; lookups: Lookup[] }
 
 export function programs(root: string, configs: Map<string, string | undefined>, configLookups: Lookup[]) {
@@ -237,7 +237,33 @@ export function programs(root: string, configs: Map<string, string | undefined>,
         record(op);
       };
       const ownedLiteral = (file: string) => owned(file, recordLiteral);
-      const observing = observingHost(host, ts.sys, installed, rel, ownedLiteral, recordLiteral);
+      const observing: TS.ModuleResolutionHost = {
+        ...host,
+        fileExists(file) {
+          const exists = host.fileExists(file);
+          const input = !exists && ownedLiteral(file);
+          if (input) recordLiteral(["file", rel(input)]);
+          return exists;
+        },
+        directoryExists(dir) {
+          const exists = ts.sys.directoryExists(dir);
+          const input = !exists && ownedLiteral(dir);
+          if (input) recordLiteral(["directory", rel(input)]);
+          else if (!exists && /[\\/]node_modules(?:[\\/]@[^\\/]+)?(?:[\\/][^\\/]+)?$/.test(dir)) recordLiteral(["directory", rel(dir)]);
+          return exists;
+        },
+        readFile(file) {
+          const text = host.readFile(file);
+          const input = text !== undefined && ownedLiteral(file);
+          if (input && text !== undefined) recordLiteral(["manifest", rel(input), createHash("sha1").update(text).digest("hex")]);
+          return text;
+        },
+        realpath(file) {
+          const resolved = ts.sys.realpath!(file);
+          if (resolved !== file && !installed(resolved)) recordLiteral(["realpath", rel(file), rel(resolved)]);
+          return resolved;
+        },
+      };
       const result = ts.resolveModuleName(literal.text, from, options, observing, undefined, redirected, mode);
       const file = result.resolvedModule?.resolvedFileName;
       const input = file && ownedLiteral(file);

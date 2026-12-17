@@ -18,7 +18,7 @@ import { loadConfig, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMember
 import { shelled } from "../../conform.ts";
 import { canonical } from "../../conformance.ts";
 import { appDirAt, APP_DIR_PATH } from "../../device.ts";
-import { installDafnyArchive } from "../../doctor.ts";
+import { installQuintEvaluator } from "../../doctor.ts";
 import { machineRules, vibestackConfig, withWorkspaceBarrels } from "../../eslint.ts";
 import { explored, isFreshDist } from "../../explore.ts";
 import { prove } from "../../machine.ts";
@@ -287,48 +287,42 @@ describe("config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes"
     expect(files).toEqual([expectedShell]);
   });
 
-  it("validates release checksums and paths and preserves the prior verifier on installation failure", async () => {
-    const home = makeTempDir("vibestack-verifier-");
-    const target = path.join(home, "installed");
-    const bin = process.platform === "win32" ? "dafny.exe" : "dafny";
-    fs.mkdirSync(target);
-    fs.writeFileSync(path.join(target, bin), "original");
-    const bad = Buffer.from("invalid zip");
-    const download = () => Promise.resolve(new Response(bad, { status: 200 }));
-    const asset = "bad.zip";
-    const sha256 = createHash("sha256").update(bad).digest("hex");
-    await expect(installDafnyArchive({ asset, sha256: "0".repeat(64) }, target, download)).rejects.toThrow(/checksum mismatch/);
-    await expect(installDafnyArchive({ asset: "../bad.zip", sha256 }, target, download)).rejects.toThrow(/invalid Dafny archive/);
-    await expect(installDafnyArchive({ asset, sha256 }, target, download)).rejects.toThrow(/failed to extract/);
-    expect(fs.readFileSync(path.join(target, bin), "utf8")).toBe("original");
-    expect(fs.readdirSync(home)).toEqual(["installed"]);
-  });
+  it("enforces SHA-256 verification, rejects tar-slip, and restores previous binary on failure in installQuintEvaluator", async () => {
+    const home = makeTempDir("vibestack-quint-");
+    const prevHome = process.env.QUINT_HOME;
+    process.env.QUINT_HOME = home;
+    try {
+      const srcDir = makeTempDir("vibestack-tar-src-");
+      const binFile = path.join(srcDir, "quint_evaluator");
+      fs.writeFileSync(binFile, "#!/bin/sh\necho good\n");
+      fs.chmodSync(binFile, 0o755);
+      const tarball = path.join(srcDir, "eval.tar.gz");
+      execFileSync("tar", ["-czf", tarball, "-C", srcDir, "quint_evaluator"]);
+      const tarBytes = fs.readFileSync(tarball);
+      const goodSha = createHash("sha256").update(tarBytes).digest("hex");
 
-  it.runIf(process.platform !== "win32")("keeps the installed verifier until a complete release runs successfully", async () => {
-    const home = makeTempDir("vibestack-verifier-");
-    const target = path.join(home, "installed");
-    const pack = makeTempDir();
-    const bin = path.join(target, "dafny");
-    writeTree(target, { dafny: "previous", "z3/version": "original" });
-    const install = (name: string, contents: string) => {
-      fs.writeFileSync(path.join(pack, name), contents);
-      const bytes = execFileSync("zip", ["-q", "-", name], { cwd: pack });
-      const sha256 = createHash("sha256").update(bytes).digest("hex");
-      return installDafnyArchive({ asset: "release.zip", sha256 }, target, () => Promise.resolve(new Response(new Uint8Array(bytes))));
-    };
-    const unchanged = () => {
-      expect(fs.readFileSync(bin, "utf8")).toBe("previous");
-      expect(fs.readFileSync(path.join(target, "z3/version"), "utf8")).toBe("original");
-      expect(fs.readdirSync(home)).toEqual(["installed"]);
-    };
-    await expect(install("empty.txt", "incomplete")).rejects.toThrow(/did not contain dafny/);
-    unchanged();
-    await expect(install("dafny", "#!/bin/sh\nexit 1\n")).rejects.toThrow(/failed to run/);
-    unchanged();
-    await expect(install("dafny", "#!/bin/sh\necho ready\n")).resolves.toBe(bin);
-    expect(execFileSync(bin, ["--version"], { encoding: "utf8" })).toBe("ready\n");
-    expect(fs.readdirSync(target)).toEqual(["dafny"]);
-    expect(fs.readdirSync(home)).toEqual(["installed"]);
+      const installed = path.join(home, "rust-evaluator-v1.0.0", "quint_evaluator");
+      const mockFetch = () => Promise.resolve(new Response(tarBytes, { status: 200 }));
+      await expect(
+        installQuintEvaluator({ version: "v1.0.0", file: installed, sha256: "0".repeat(64) }, mockFetch),
+      ).rejects.toThrow(/checksum mismatch/);
+
+      await installQuintEvaluator({ version: "v1.0.0", file: installed, sha256: goodSha }, mockFetch);
+      expect(fs.readFileSync(installed, "utf8")).toContain("echo good");
+
+      const badDir = makeTempDir("vibestack-bad-tar-");
+      fs.writeFileSync(path.join(badDir, "empty.txt"), "nope");
+      const badTar = path.join(badDir, "bad.tar.gz");
+      execFileSync("tar", ["-czf", badTar, "-C", badDir, "empty.txt"]);
+      const badBytes = fs.readFileSync(badTar);
+      await expect(
+        installQuintEvaluator({ version: "v1.0.0", file: installed }, () => Promise.resolve(new Response(badBytes, { status: 200 }))),
+      ).rejects.toThrow();
+      expect(fs.readFileSync(installed, "utf8")).toContain("echo good");
+    } finally {
+      if (prevHome === undefined) delete process.env.QUINT_HOME;
+      else process.env.QUINT_HOME = prevHome;
+    }
   });
 
   it("ignores path traversal entries in upgradeProject manifests", async () => {

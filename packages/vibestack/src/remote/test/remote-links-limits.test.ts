@@ -134,7 +134,7 @@ describe("run links: limits and images", () => {
 
     const pack = { sha256: "c".repeat(64), bytes: 9, entries: 1, at: "2026-11-30T00:00:00.000Z" };
     write(depot, "spec/r/ledger.json", JSON.stringify({ imported: { ["d".repeat(64)]: "2026-11-29T00:00:00.000Z" }, published: [pack], fresh: [`.spec-cache/${entry}`], box: "bx-a" }));
-    write(depot, "provisioned/r.json", JSON.stringify({ commands: "c", locks: ["l"], tools: ["c/ms-playwright/chromium", "dpkg 1 2"], at: "2026-11-30T00:00:00.000Z" }));
+    write(depot, "provisioned/r.json", JSON.stringify({ commands: "c", locks: ["l"], tools: [".quint/x", "dpkg 1 2"], at: "2026-11-30T00:00:00.000Z" }));
     expect([fs.readdirSync(path.join(home, ".vibestack", "state")).sort(), runsLeft(home).includes("img-1"), [...new Set(refs())].sort()]).toEqual([["k", "k2"], true, ["k", "k2"]]);
 
     expect(adopt("bx-b")).toEqual({ from: "bx-a", removed: [worktree] });

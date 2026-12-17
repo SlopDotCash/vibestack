@@ -54,7 +54,7 @@ async function main(name: string, foundInput: string, mode: TestProfile) {
     const savedDir = path.join(root, saved);
     const files = fs.existsSync(savedDir) ? fs.readdirSync(savedDir).filter((f) => f.endsWith(".json")).sort() : [];
     for (const file of files) await replay(oracle, found, driver, JSON.parse(fs.readFileSync(path.join(savedDir, file), "utf8")).trace, options, `${saved}/${file}`);
-    const { plans, journeys, probes, coverage, receipts, effects, effectChecks } = await check(oracle, found, driver, { ...options, seed, walks });
+    const { plans, journeys, probes, coverage, receipts } = await check(oracle, found, driver, { ...options, seed, walks });
     const parts = [
       [files.length, "saved counterexamples"],
       [plans, plans === 1 ? "model path" : "model paths"],
@@ -62,7 +62,6 @@ async function main(name: string, foundInput: string, mode: TestProfile) {
       [probes, "malformed inputs"],
       [walks, `walks of seed ${seed}`],
     ].filter(([n]) => n).map((p) => p.join(" ")).concat(receipts === undefined ? [] : [`${receipts} receipts compared`]);
-    parts.push(effects === "checked" ? `effects checked (${effectChecks} events)` : `effects ${effects}`);
     const cov = coverage.total
       ? `(${coverage.accepted.length}/${coverage.total} transitions accepted, ${coverage.refused.length}/${coverage.total} refused${coverage.uncovered.length ? `; uncovered: ${coverage.uncovered.join(", ")}` : ""})`
       : "";

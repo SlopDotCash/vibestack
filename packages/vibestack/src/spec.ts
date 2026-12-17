@@ -313,24 +313,6 @@ if (!command) {
 } else if (command === "--help" || command === "-h") {
   if (stripDoubleDash(rest).length === 0) console.log((await import("./commands.ts")).USAGE);
   else await printUsageError();
-} else if (command === "propose" || command === "contract") {
-  if (!needsNode26()) {
-    try {
-      const run = command === "propose" ? (await import("./propose.ts")).proposeCommand : (await import("./contract-cli.ts")).contractCommand;
-      const { status, output } = await run(stripDoubleDash(rest));
-      console.log(output);
-      process.exitCode = status;
-    } catch (e) {
-      const error = (e as Error).message;
-      console.error(rest.includes("--json") ? JSON.stringify({ error, accepted: false }) : error);
-      process.exitCode = 1;
-    }
-  }
-} else if (command === "preflight") {
-  if (!needsNode26()) {
-    try { process.exitCode = (await import("./preflight.ts")).runPreflight(rest); }
-    catch (e) { console.error((e as Error).message); process.exitCode = 1; }
-  }
 } else if (command === "doctor") {
   if (!needsNode26()) {
     const args = stripDoubleDash(rest);
@@ -381,9 +363,7 @@ if (!command) {
         import("./commands.ts"),
         import("./upgrade.ts"),
       ]);
-      const options = parseUpgradeArgs(args);
-      (await import("./preflight.ts")).requireSupportedProject(process.cwd());
-      const summary = await upgradeProject(process.cwd(), options);
+      const summary = await upgradeProject(process.cwd(), parseUpgradeArgs(args));
       if (!summary.handedOff) console.log(formatUpgradeResult(summary));
       if (summary.doctor && !summary.doctor.ok) process.exitCode = 1;
     } catch (e) {
@@ -438,15 +418,6 @@ if (!command) {
       } else {
         await printUsageError();
       }
-    } catch (e) {
-      console.error((e as Error).message);
-      process.exitCode = 1;
-    }
-  }
-} else if (command === "quint") {
-  if (!needsNode26()) {
-    try {
-      await (await import("./simulator.ts")).replayQuint(rest);
     } catch (e) {
       console.error((e as Error).message);
       process.exitCode = 1;
