@@ -477,6 +477,38 @@ export const bareQuint = (text: string) => {
   return out.join("");
 };
 
+const definesCache = new WeakMap<Rule, string[]>();
+/** The names a rule's Quint defines: its definitions and types, and the variants of its sum types. */
+export function defines(rule: Rule): string[] {
+  let cached = definesCache.get(rule);
+  if (cached) return cached;
+  const variants: string[] = [];
+  let typeBody: string[] | undefined;
+  const flushType = () => {
+    if (!typeBody) return;
+    const joined = typeBody.join("\n");
+    if (joined.includes("|") || joined.includes("(")) {
+      for (const line of typeBody) {
+        for (const m of line.matchAll(/(?:^|\|)\s*([A-Z]\w*)\s*(?=\(|\||$)/g)) variants.push(m[1]);
+      }
+    }
+    typeBody = undefined;
+  };
+  for (const line of bareQuint(rule.code).split("\n")) {
+    const declared = line.match(/^\s*(?:pure\s+)?(?:def|val|type|import|var|const)\b/);
+    if (declared) {
+      flushType();
+      if (/^\s*type\s+\w+\s*=/.test(line)) typeBody = [line.slice(line.indexOf("=") + 1)];
+      continue;
+    }
+    if (typeBody) typeBody.push(line);
+  }
+  flushType();
+  cached = [...rule.defs, ...variants];
+  definesCache.set(rule, cached);
+  return cached;
+}
+
 /** Expand total collection operations without moving the source lines. */
 export function expandBuiltins(text: string, module: string): { text: string; names: string[] } {
   if (!HAS_BUILTIN.test(text)) return { text, names: [] };

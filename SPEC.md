@@ -1183,7 +1183,12 @@ runners and verifiers such as Halmos `--loop 4`, Kontrol `--max-depth 1000`,
 and Trident fuzzing) uses the larger nightly profile, explores each page five
 times as long, and always checks afresh. A
 failing `always` rule or an unreached `sometimes` goal prints its seed and the
-`pnpm exec quint run` command that replays it.
+`pnpm exec vibestack quint run` command that replays it with the pinned
+TypeScript evaluator. The command selects the printed trace’s own seed and
+sets the same retry policy as the check. It works when Quint is only a
+dependency of Vibestack. For a `leadsTo` failure the command shows the sampled
+states. Quint can report a passing invariant on that trace. `pnpm check`
+also checks the temporal rule, its deadline and the declared fairness conditions.
 
 To check a model exhaustively up to a depth with the Apalache model checker
 (needs Java 17+, downloads Apalache on first use):

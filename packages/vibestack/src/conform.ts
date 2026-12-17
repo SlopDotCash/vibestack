@@ -25,6 +25,19 @@ export interface Machine { domain: Oracle<any, any>; model: Model; found: Simula
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+export function simultaneousOutputs(traces: readonly Step[][]) {
+  const seen = new Set<string>();
+  const selected = new Map<Step[], number>();
+  for (const trace of traces) for (const { event, out } of trace) {
+    if (!event || !out || out.length < 2) continue;
+    const key = canonical([event.type, out], "scalar");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.set(trace, Math.max(out.length, selected.get(trace) ?? 0));
+  }
+  return [...selected.keys()].sort((a, b) => selected.get(b)! - selected.get(a)!);
+}
+
 export function conformanceFound(model: Model, spec: Spec, traces: Step[][], witnesses: { w: string; trace: Step[] }[]): Simulated {
   const events = new Map<string, any>();
   const sampleByType = new Map<string, any>();
@@ -50,7 +63,9 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
       }
     }
   }
-  const rawTraces = traces.map((trace) => trace.flatMap((step) => step.event ? [step.event] : [])).filter((trace) => trace.length > 0);
+  const eventsOf = (trace: Step[]) => trace.flatMap((step) => step.event ? [step.event] : []);
+  const rawTraces = traces.map(eventsOf).filter((trace) => trace.length > 0);
+  const simultaneous = model.output ? simultaneousOutputs(traces).map(eventsOf) : [];
   const byTransition = new Map<string, Sent<any>[]>();
   for (const trace of rawTraces) {
     for (let i = 0; i < trace.length; i++) {
@@ -61,7 +76,7 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
     }
   }
   const keptTraces = new Map<string, Sent<any>[]>();
-  for (const trace of [...byTransition.values(), ...rawTraces]) {
+  for (const trace of [...byTransition.values(), ...simultaneous, ...rawTraces]) {
     if (keptTraces.size >= 100) break;
     keptTraces.set(canonical(trace, "scalar"), trace);
   }

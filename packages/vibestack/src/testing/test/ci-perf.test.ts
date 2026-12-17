@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { hostedCiWorkspace, hostedVerify } from "../../chromium.ts";
 import { assignProofShard, syncSpecCacheRemote } from "../../commands.ts";
 import { isFreshDist, pageInputs, resolveViteServeCommand } from "../../explore.ts";
-import { stampsMatchRestored } from "../../installed.ts";
+import { executableDigest, hashFileBytes, lasting, stampsMatchRestored } from "../../installed.ts";
 import type { Spec } from "../../parse.ts";
 import { resolvePrefix } from "../../remote-cache.ts";
 import { parseStamps, runtimeToolchainFrom, sameParsed } from "../../toolchain.ts";
@@ -347,6 +347,33 @@ describe("U1: sharded test receipts, typecheck receipts, and remote spec-cache s
 });
 
 describe("U2: restored CI cache stamp matching", () => {
+  it("reuses checked tool metadata after a restore only when the bytes still match", () => {
+    const file = path.join(makeTempDir(), "simulator.js");
+    const replace = (text: string) => {
+      fs.writeFileSync(file + ".new", text);
+      fs.utimesSync(file + ".new", 1700000000, 1700000000);
+      fs.renameSync(file + ".new", file);
+    };
+    const metadata = () => lasting("tool-meta " + file, [file]);
+    vi.stubEnv("CI", "true");
+    try {
+      replace("export const limit = 1;");
+      const first = executableDigest(file);
+      metadata().keep("first", first);
+      replace("export const limit = 1;");
+      expect(metadata().value).toBe("first");
+      expect(executableDigest(file)).toBe(first);
+      replace("export const limit = 2;");
+      expect(metadata().value).toBeUndefined();
+      expect(executableDigest(file)).not.toBe(first);
+      expect(executableDigest(file)).toBe(hashFileBytes(file));
+      replace("export const limit = 1;");
+      expect(executableDigest(file)).toBe(first);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches", () => {
     const prevCi = process.env.CI;
     const prevGha = process.env.GITHUB_ACTIONS;
@@ -453,14 +480,7 @@ describe("U6: runtime toolchain split and narrowed formal tool detection", () =>
 
     expect(packageRunsFormalTools(dir, "tests")).toBe(false);
 
-    const prevQuintHome = process.env.QUINT_HOME;
-    try {
-      process.env.QUINT_HOME = path.join(dir, "empty-quint-home");
-      expect(testInputs(dir, "normal", "tests")).toBeTruthy();
-    } finally {
-      if (prevQuintHome === undefined) delete process.env.QUINT_HOME;
-      else process.env.QUINT_HOME = prevQuintHome;
-    }
+    expect(testInputs(dir, "normal", "tests")).toBeTruthy();
 
     fs.writeFileSync(path.join(dir, "src", "formal.ts"), 'import { check } from "vibestack/formal";\nexport const c = check;\n');
     expect(packageRunsFormalTools(dir, "tests")).toBe(true);

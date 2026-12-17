@@ -12,7 +12,6 @@ import { parse as parseToml } from "smol-toml";
 import type * as TS from "typescript";
 import { isRecord, loadConfig, OWNER_MANIFEST_FILES } from "../config.ts";
 import { DEFAULT_MANIFEST_PATH } from "../emulate/registry.ts";
-import { stampsMatchRestored } from "../installed.ts";
 import { isStd, located, readSpecs, specFiles, type Spec } from "../parse.ts";
 import { dependencies } from "../review.ts";
 import { formatStamp, tryLock, writeWhole } from "../run.ts";
@@ -52,7 +51,7 @@ import {
 } from "./stories.ts";
 
 export const QA_SCHEMA_VERSION = 1 as const;
-export const QA_INDEX_VERSION = 8 as const;
+export const QA_INDEX_VERSION = 9 as const;
 export const QA_CACHE_DIR = ".cache/qa";
 export const QA_RECEIPTS_FILE = ".cache/qa/receipts.json";
 export const QA_INDEX_FILE = ".cache/qa/index.json";
@@ -572,12 +571,7 @@ function readCachedFileBuffer(
   }
   const disk = memo.disk;
   const existing = rel && disk ? ownGet(disk.index.files, rel) : undefined;
-  if (existing && existing.settled && existing.sha256 && stampsMatchRestored(existing.stamp, stampInfo.stamp)) {
-    if (existing.stamp !== stampInfo.stamp) {
-      existing.stamp = stampInfo.stamp;
-      existing.settled = stampInfo.settled;
-      disk!.dirty = true;
-    }
+  if (existing?.settled && existing.sha256 && existing.stamp === stampInfo.stamp) {
     memo.fileDigests.set(absPath, existing.sha256);
     return { sha256: existing.sha256, stampInfo, diskEntry: existing };
   }

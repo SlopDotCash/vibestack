@@ -809,7 +809,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
       .toEqual(["android/lib/src/main/java/Increment.java", "android/lib/src/main/kotlin/Counter.kt"]);
 
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(8);
+    expect(QA_INDEX_VERSION).toBe(9);
     const indexPath = path.join(native, QA_INDEX_FILE);
     const settled = entry().fingerprint;
     fs.writeFileSync(indexPath, JSON.stringify({ version: 7, files: { "obsolete.kt": {} } }));
