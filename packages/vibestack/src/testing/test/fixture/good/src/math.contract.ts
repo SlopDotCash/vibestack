@@ -1,6 +1,6 @@
 // A fixture package's contracts: generate.ts writes one test for each property declared here.
 import { Arbitrary, Schema } from "effect";
-import { contract } from "../../../../index.ts";
+import { contract } from "../../../../../../src/testing/index.ts";
 
 export const clamp = (n: number) => Math.min(10, Math.max(0, n));
 export const clamped = contract({ input: Schema.Int, run: clamp, deterministic: true, idempotent: true, invariant: (_, out) => 0 <= out && out <= 10 });

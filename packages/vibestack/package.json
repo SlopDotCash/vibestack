@@ -37,7 +37,9 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "prepack": "node scripts/build.mjs",
+    "checked-ui": "node scripts/checked-ui.mjs",
+    "readme": "node scripts/readme.mjs",
+    "prepack": "node scripts/build.mjs && node scripts/checked-ui.mjs && node scripts/readme.mjs",
     "test": "vitest run",
     "test:1": "vitest run --shard=1/3",
     "test:2": "vitest run --shard=2/3",
@@ -152,6 +154,11 @@
     "./stories": {
       "types": "./dist/stories/meta.d.ts",
       "default": "./dist/stories/meta.js"
+    },
+    "./stories/checked-ui": "./assets/checked-ui/package.json",
+    "./stories/controls": {
+      "types": "./dist/stories/controls.d.ts",
+      "default": "./dist/stories/controls.js"
     },
     "./stories/storybook": {
       "types": "./dist/stories/storybook.d.ts",

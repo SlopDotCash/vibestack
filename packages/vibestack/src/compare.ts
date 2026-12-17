@@ -1,7 +1,7 @@
 // V1-vs-V2 lockstep equivalence checker: pairs two versions of a state machine,
 // runs fast Quint simulation over a product harness to detect behavioral divergence,
 // and proves unbounded lockstep equivalence directly via `gen/dafny.ts` + `dafny verify`.
-import { execFileSync } from "node:child_process";
+import { stageComparison, type ComparisonInput } from "./comparison-input.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,7 +9,7 @@ import type { Input } from "./action.ts";
 import type { Memory } from "./cache.ts";
 import type { Model } from "./gen.ts";
 import type { Param, Transition } from "./gen/classify.ts";
-import { emitDafnyBundle, emitDafnyModule, escapeDafny } from "./gen/dafny.ts";
+import { emitDafnyDefinitions, escapeDafny } from "./gen/dafny.ts";
 import type { Json } from "./gen/types.ts";
 import { isStd, modules, readSpecs } from "./parse.ts";
 import { LIB_FILE, prove, type Unit } from "./prove.ts";
@@ -32,13 +32,24 @@ export interface CompareOptions {
   steps?: number;
 }
 
+export type ComparisonVerdict = "structure" | "skipped" | "sampled" | "conditional" | "proved" | "witness" | "conflicting" | "unsupported" | "unknown";
+export interface ComparisonTrace {
+  readonly v1: unknown;
+  readonly v2: unknown;
+  readonly action: unknown;
+  readonly picks: unknown;
+  readonly guardsAndOutputsAgree: boolean;
+}
 export interface CompareResult {
+  readonly verdict: ComparisonVerdict;
+  readonly assumptions: readonly string[];
+  readonly inputs: readonly [ComparisonInput, ComparisonInput];
   readonly ok: boolean;
   readonly equivalent: boolean;
   readonly paired: readonly string[];
   readonly onlyInA: readonly string[];
   readonly onlyInB: readonly string[];
-  readonly simulation?: { readonly ok: boolean; readonly detail: string };
+  readonly simulation?: { readonly ok: boolean; readonly detail: string; readonly steps: number; readonly samples: number; readonly seed?: string; readonly witness?: readonly ComparisonTrace[] };
   readonly proof?: {
     readonly ok: boolean;
     readonly total: number;
@@ -50,21 +61,6 @@ export interface CompareResult {
 
 const PRIMITIVE_DAFNY: Record<string, string> = { int: "int", bool: "bool", str: "string" };
 const TRIED_QUINT: Record<string, string> = { int: "(-1).to(6)", bool: "Set(true, false)", str: 'Set("", "a", "b")' };
-
-function loadSpecSource(specRef: string, cwd: string): { text: string; dir?: string; label: string } {
-  const resolved = path.resolve(cwd, specRef);
-  if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
-    return { text: fs.readFileSync(resolved, "utf8"), dir: path.dirname(resolved), label: specRef };
-  }
-  const colon = specRef.indexOf(":");
-  if (colon > 0 && !path.isAbsolute(specRef)) {
-    const text = execFileSync("git", ["show", specRef], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    const relDir = path.dirname(specRef.slice(colon + 1));
-    const localDir = path.resolve(cwd, relDir);
-    return { text, dir: fs.existsSync(localDir) ? localDir : undefined, label: specRef };
-  }
-  throw new Error(`spec not found: ${specRef}`);
-}
 
 export function copyLocalImports(
   specText: string,
@@ -154,7 +150,7 @@ function buildEquiv(
     const idx = `_i${depth}`;
     const elemEq = buildEquiv(lang, `${aExpr}[${idx}]`, `${bExpr}[${idx}]`, modelA, tA.elem, modelB, tB.elem, depth + 1);
     if (lang === "quint") {
-      return `(${aExpr}.length() == ${bExpr}.length() and (0).to(${aExpr}.length()).forall(${idx} => ${elemEq}))`;
+      return `(${aExpr}.length() == ${bExpr}.length() and (0).to(${aExpr}.length() - 1).forall(${idx} => ${elemEq}))`;
     }
     return `(|${aExpr}| == |${bExpr}| && (forall ${idx} :: 0 <= ${idx} < |${aExpr}| ==> ${elemEq}))`;
   }
@@ -194,11 +190,11 @@ function buildEquiv(
           const pB = resB(fBMap.get(v)!);
           const isUnitA = pA.kind === "tup" && (!pA.fields?.fields?.length);
           const isUnitB = pB.kind === "tup" && (!pB.fields?.fields?.length);
-          if (isUnitA && isUnitB) return `| V1::${v} => match ${bExpr} { | V2::${v} => true | _ => false }`;
+          if (isUnitA && isUnitB) return `| ${v} => match ${bExpr} { | ${v} => true | _ => false }`;
           const va = `_a${depth}`;
           const vb = `_b${depth}`;
           const bodyEq = buildEquiv(lang, va, vb, modelA, f.fieldType, modelB, fBMap.get(v)!, depth + 1);
-          return `| V1::${v}(${va}) => match ${bExpr} { | V2::${v}(${vb}) => ${bodyEq} | _ => false }`;
+          return `| ${v}(${va}) => match ${bExpr} { | ${v}(${vb}) => ${bodyEq} | _ => false }`;
         });
         return `(match ${aExpr} { ${arms.join(" ")} })`;
       }
@@ -270,7 +266,7 @@ function makeArgMapper(
     const tB = modelB.ir.types.resolve(pB.type);
     if (tA.kind === "sum" && tB.kind === "sum" && !modelA.ir.types.tagged(tA) && !modelB.ir.types.tagged(tB) && !sameExternalType(modelA, pA.type, modelB, pB.type)) {
       const vs = modelA.ir.types.fields(tA).map((f) => f.fieldName as string);
-      if (lang === "quint") return `match ${name} { ${vs.map((v) => `| V1::${v} => V2::${v}`).join(" ")} }`;
+      if (lang === "quint") return `match ${name} { ${vs.map((v) => `| ${v} => V2::${v}`).join(" ")} }`;
       const tBName = dafnyTypeInPrefix(modelB, "v2_", pB.type);
       return `(match ${escapeDafny(name)} { ${vs.map((v) => `case ${escapeDafny(v)} => ${tBName}.${escapeDafny(v)}`).join(" ")} })`;
     }
@@ -315,8 +311,7 @@ function buildProductQuintHarness(
     const next2 = b.emits ? `${call2}.state` : call2;
     const outEq = outputEquivExpr("quint", modelA, modelB, a, b, call1, call2);
     const picks = a.params.map((p) => `nondet ${p.name} = ${quintSampleFor(modelA, "V1", p)}.oneOf() `).join("");
-    const guardCond = a.guard || b.guard ? `(${g1}) or (${g2}), ` : "";
-    const frame = `all { ${guardCond}v1' = ${next1}, v2' = ${next2}, ok' = (ok and ((${g1}) == (${g2})) and (${outEq})) }`;
+    const frame = `all { v1' = (if (${g1}) ${next1} else v1), v2' = (if (${g2}) ${next2} else v2), ok' = (ok and ((${g1}) == (${g2})) and (if ((${g1}) and (${g2})) (${outEq}) else true)) }`;
     actions.push(`  action ${a.name} = ${picks ? `{ ${picks}${frame} }` : frame}`);
   }
 
@@ -359,15 +354,7 @@ function buildProductDafny(
   collectDeps(modelA);
   collectDeps(modelB);
 
-  const prelude = new Set<string>();
-  for (const h of emitDafnyBundle(sharedDeps, modelA).prelude) prelude.add(h);
-  for (const h of emitDafnyBundle(sharedDeps, modelB).prelude) prelude.add(h);
-
-  const chunks: string[] = [
-    ...sharedDeps.map((d) => emitDafnyModule(d.ir, { prefix: `${d.name}_`, includeObligations: false })),
-    emitDafnyModule(modelA.ir, { prefix: "v1_", includeObligations: false }),
-    emitDafnyModule(modelB.ir, { prefix: "v2_", includeObligations: false }),
-  ];
+  const { dfy, prelude } = emitDafnyDefinitions([...sharedDeps, modelA, modelB]);
 
   const sA = dafnyTypeInPrefix(modelA, "v1_", modelA.stateType!);
   const sB = dafnyTypeInPrefix(modelB, "v2_", modelB.stateType!);
@@ -375,7 +362,7 @@ function buildProductDafny(
 
   const lemmas: string[] = [
     `function compare_equivState(v1: ${sA}, v2: ${sB}): bool\n{\n  ${equivExpr}\n}`,
-    `lemma compare_initial_ensures()\n  ensures compare_equivState(v1_initial, v2_initial)\n{\n}`,
+    `lemma compare_initial_ensures()\n  ensures v1_inv(v1_initial)\n  ensures v2_inv(v2_initial)\n  ensures compare_equivState(v1_initial, v2_initial)\n{\n}`,
   ];
 
   for (const { a, b } of paired) {
@@ -388,18 +375,20 @@ function buildProductDafny(
     const next1 = a.emits ? `${call1}.state` : call1;
     const next2 = b.emits ? `${call2}.state` : call2;
     const outEq = outputEquivExpr("dafny", modelA, modelB, a, b, call1, call2);
-    const guardPremise = a.guard || b.guard ? ` ==> (${g1} || ${g2})` : "";
+    const related = `v1_inv(v1) && v2_inv(v2) && compare_equivState(v1, v2)`;
     lemmas.push([
       `lemma compare_${escapeDafny(a.name)}_ensures(${paramDecls.join(", ")})`,
-      `  requires v1_inv(v1) && v2_inv(v2)`,
-      `  ensures (compare_equivState(v1, v2) ==> (${g1} == ${g2}))`,
-      `  ensures (compare_equivState(v1, v2)${guardPremise} ==> (compare_equivState(${next1}, ${next2}) && ${outEq}))`,
+      `  ensures ((v1_inv(v1) && (${g1})) ==> v1_inv(${next1}))`,
+      `  ensures ((v2_inv(v2) && (${g2})) ==> v2_inv(${next2}))`,
+      `  ensures ((${related}) ==> ((${g1}) == (${g2})))`,
+      `  ensures ((${related}) ==> compare_equivState((if ${g1} then ${next1} else v1), (if ${g2} then ${next2} else v2)))`,
+      `  ensures ((${related} && (${g1}) && (${g2})) ==> (${outEq}))`,
       `{`,
       `}`,
     ].join("\n"));
   }
 
-  return { dfy: `${chunks.join("\n\n")}\n\n${lemmas.join("\n\n")}\n`, prelude };
+  return { dfy: `${dfy}\n\n${lemmas.join("\n\n")}\n`, prelude };
 }
 
 function resolveEquivPredicate(equiv: string | undefined, cwd: string): string | undefined {
@@ -418,8 +407,9 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
   const samples = opts.samples ?? 2000;
   const steps = opts.steps ?? 20;
 
-  const srcA = loadSpecSource(specAPath, cwd);
-  const srcB = loadSpecSource(specBPath, cwd);
+  for (const [name, n] of Object.entries({ samples, steps })) {
+    if (!Number.isSafeInteger(n) || n < 1) throw new Error(`compare ${name} must be a positive safe integer`);
+  }
   const customEquiv = resolveEquivPredicate(opts.equiv, cwd);
   const customDafnyEquiv = resolveEquivPredicate(opts.dafnyEquiv, cwd) ?? customEquiv;
 
@@ -427,10 +417,7 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
   try {
     const specDir = path.join(scratch, "spec");
     fs.mkdirSync(specDir, { recursive: true });
-    copyLocalImports(srcA.text, srcA.dir, specDir);
-    copyLocalImports(srcB.text, srcB.dir, specDir);
-    fs.writeFileSync(path.join(specDir, "v1.md"), srcA.text);
-    fs.writeFileSync(path.join(specDir, "v2.md"), srcB.text);
+    const inputs = [stageComparison(cwd, specAPath, specDir, "v1"), stageComparison(cwd, specBPath, specDir, "v2")] as const;
 
     const { specs, models, memory } = await compileScratchSpecs(scratch);
 
@@ -453,36 +440,54 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
     }
     const pairedNames = new Set(paired.map((p) => p.a.name));
     const onlyInB = modelB.transitions.map((t) => t.name).filter((n) => !pairedNames.has(n));
-    if (!paired.length) {
+    const assumptions = [...models.values()].flatMap((model) => model.opaques.map((o) => `${model.name}.${o.name} and its assumed laws`));
+    if (customEquiv || customDafnyEquiv) assumptions.push("caller-defined relation, correspondence between Quint and Dafny predicates unverified");
+    const base = { inputs, assumptions, paired: paired.map(({ a }) => a.name), onlyInA, onlyInB };
+    if (!paired.length || onlyInA.length || onlyInB.length) {
       return {
-        ok: false,
-        equivalent: false,
-        paired: [],
-        onlyInA,
-        onlyInB,
-        summary: `no compatible transitions found between ${srcA.label} and ${srcB.label}`,
+        ...base,
+        ok: false, equivalent: false, verdict: "structure",
+        summary: !paired.length ? `no compatible transitions found between ${specAPath} and ${specBPath}` : `incompatible transitions · only in V1: ${onlyInA.join(", ")} · only in V2: ${onlyInB.join(", ")}`,
       };
     }
 
+    const unsupported = (why: string): CompareResult => ({ ...base, ok: false, equivalent: false, verdict: "unsupported", summary: `unsupported · ${why}` });
+    if ([customEquiv, customDafnyEquiv].some((predicate) => predicate !== undefined && (!predicate || /[;{}\r\n]|\/\*|\/\//.test(predicate))))
+      return unsupported("a custom relation must be a single expression");
+    if ([...models.values()].some((m) => m.opaques.length)) return unsupported("opaque definitions need an independently checked interpretation");
+    if (Boolean(modelA.sender) !== Boolean(modelB.sender) || modelA.sender && modelB.sender && modelA.ir.types.shape(modelA.sender) !== modelB.ir.types.shape(modelB.sender))
+      return unsupported("incompatible sender domains");
+    if (!customEquiv && modelA.ir.types.shape(modelA.stateType) !== modelB.ir.types.shape(modelB.stateType))
+      return unsupported("incompatible state domains");
+    if (Boolean(modelA.output) !== Boolean(modelB.output) || modelA.output && modelB.output && modelA.ir.types.shape(modelA.output.out) !== modelB.ir.types.shape(modelB.output.out))
+      return unsupported("incompatible output domains");
+
     let simulation: CompareResult["simulation"];
-    if (runSim) {
+    if (runSim) try {
       const harnessText = buildProductQuintHarness(modelA, modelB, paired, customEquiv);
       const files: Record<string, Input> = {
         ...modules(specs.find((s) => s.name === "v1")!, specs),
         ...modules(specs.find((s) => s.name === "v2")!, specs),
         "product.run.qnt": { text: harnessText, key: harnessText },
       };
-      const fakeModel: Model = { ...modelA, name: "product", stateType: undefined, evals: [], opaques: [], output: undefined, refines: undefined };
-      const sim = await simulate({ memory, model: fakeModel, files, main: "product.run.qnt" }, "inv", 1, samples, "step", false, steps);
-      if (!sim.broken) {
-        simulation = { ok: true, detail: `no divergence in ${samples} traces` };
-      } else {
-        simulation = { ok: false, detail: `lockstep divergence found in simulation` };
-      }
+      const fakeModel: Model = { ...modelA, name: "product", sender: undefined, stateType: undefined, evals: [], opaques: [], output: undefined, refines: undefined };
+      let witness: ComparisonTrace[] | undefined;
+      const onCounterexample = (states: Record<string, unknown>[]) => {
+        witness = states.map((st) => {
+          if (!Object.hasOwn(st, "v1") || !Object.hasOwn(st, "v2") || typeof st.ok !== "boolean") throw new Error("incomplete product state");
+          return { v1: st.v1, v2: st.v2, action: st["mbt::actionTaken"], picks: st["mbt::nondetPicks"], guardsAndOutputsAgree: st.ok };
+        });
+      };
+      const sim = await simulate({ memory, model: fakeModel, files, main: "product.run.qnt", onCounterexample }, "inv", 1, samples, "step", false, steps);
+      const seed = /^seed ([^;]+)/.exec(sim.again)?.[1];
+      const detail = sim.broken && witness ? `lockstep divergence at step ${witness.length - 1}` : sim.broken ? "missing divergence trace" : `no divergence in ${samples} samples of up to ${steps} steps`;
+      simulation = { ok: !sim.broken && sim.traces.length > 0, detail, steps, samples, seed, witness };
+    } catch (error) {
+      simulation = { ok: false, detail: error instanceof Error ? error.message : String(error), samples, steps };
     }
 
     let proof: CompareResult["proof"];
-    if (runProve) {
+    if (runProve) try {
       const { dfy, prelude } = buildProductDafny(models, modelA, modelB, paired, customDafnyEquiv);
       const unit: Unit = {
         unit: "product.ts",
@@ -502,39 +507,36 @@ export async function compareSpecs(specAPath: string, specBPath: string, opts: C
       const lib = fs.readFileSync(LIB_FILE, "utf8");
       const proved = await prove(memory, unit, { lib, axioms: [] });
       if (typeof proved === "object" && "errors" in proved) {
-        const proofOk = proved.errors.length === 0 && proved.unproved.length === 0;
+        const proofOk = proved.total === 3 + 5 * paired.length && proved.errors.length === 0 && proved.unproved.length === 0 && !proved.exhausted.length && !Object.keys(proved.resting).length;
         proof = { ok: proofOk, total: proved.total, unproved: proved.unproved, errors: proved.errors };
       } else {
         proof = { ok: false, total: 0, unproved: [], errors: ["proof was abandoned"] };
       }
+    } catch (error) {
+      proof = { ok: false, total: 0, unproved: [], errors: [error instanceof Error ? error.message : String(error)] };
     }
 
-    const structurallyEqual = onlyInA.length === 0 && onlyInB.length === 0;
-    const simOk = simulation ? simulation.ok : true;
-    const proofOk = proof ? proof.ok : true;
-    const equivalent = structurallyEqual && simOk && proofOk;
-    const summaryParts: string[] = [
-      equivalent ? "equivalent" : "diverged",
+    const verdict = comparisonVerdict({ simulation, proof, assumptions });
+    const equivalent = verdict === "proved";
+    const summary = [
+      equivalent ? "equivalent (proved)" : verdict,
       `${paired.length} paired transition${paired.length === 1 ? "" : "s"}`,
-      ...(onlyInA.length ? [`only in V1: ${onlyInA.join(", ")}`] : []),
-      ...(onlyInB.length ? [`only in V2: ${onlyInB.join(", ")}`] : []),
-      ...(simulation ? [`sim: ${simulation.ok ? "ok" : "diverged"}`] : []),
-      ...(proof ? [`proof: ${proof.ok ? `${proof.total}/${proof.total}` : `${proof.total - proof.unproved.length}/${proof.total}`}`] : []),
-    ];
-
-    return {
-      ok: equivalent,
-      equivalent,
-      paired: paired.map((p) => p.a.name),
-      onlyInA,
-      onlyInB,
-      simulation,
-      proof,
-      summary: summaryParts.join(" · "),
-    };
+      simulation ? simulation.detail : "simulation skipped",
+      !proof ? "proof skipped" : proof.ok ? `proof: ${proof.total}/${proof.total}` : proof.errors.length ? "proof failed to run" : `proof incomplete (${proof.unproved.length} unproved)`,
+      ...assumptions,
+    ].join(" · ");
+    return { ...base, verdict, ok: equivalent, equivalent, simulation, proof, summary };
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+export function comparisonVerdict({ simulation, proof, assumptions }: Pick<CompareResult, "simulation" | "proof" | "assumptions">): ComparisonVerdict {
+  if (simulation?.witness?.length) return proof?.ok ? "conflicting" : "witness";
+  if (simulation && !simulation.ok || proof && (!proof.ok || !proof.total || proof.errors.length || proof.unproved.length)) return "unknown";
+  if (!simulation) return "skipped";
+  if (!proof) return "sampled";
+  return assumptions.length ? "conditional" : "proved";
 }
 
 export async function runCompareCommand(args: string[], cwd = process.cwd()): Promise<number> {
@@ -576,7 +578,7 @@ export async function runCompareCommand(args: string[], cwd = process.cwd()): Pr
     console.log(JSON.stringify(res, null, 2));
   } else {
     console.log(`${res.equivalent ? "✓" : "✗"} compare: ${res.summary}`);
-    if (res.simulation && !res.simulation.ok) console.log(res.simulation.detail);
+    if (res.simulation?.witness) console.log(JSON.stringify(res.simulation.witness));
     if (res.proof && !res.proof.ok) {
       for (const e of res.proof.errors) console.log(`  error: ${e}`);
       for (const u of res.proof.unproved) console.log(`  unproved: ${u}`);

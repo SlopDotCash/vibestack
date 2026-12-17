@@ -1,10 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Held } from "../kinds.ts";
 import { subsetName } from "./admits.ts";
-import { HELPERS } from "./typescript.ts";
-import { fail, FLAVOR, SET_MARK } from "./types.ts";
+import { declarationKey, references, type ModuleDeclarations, type FunctionSignature, type Constant, type ValueType, type Declared, type Foreign, type Shape, type Field } from "./declarations.ts";
+import { fail } from "./types.ts";
 
-export const INTERNAL = new RegExp(`^(?:${HELPERS.join("|")})_|^initialHolds$`);
 export const FAILURES = ["Rejected", "NotAnEvent", "NotAState", "NotASender"] as const;
 const OWN = [...FAILURES, "Machine", "machine", "machineOver", "stored", "apply", "decodeEvent", "decodeState", "decodeSender"] as const;
 const SCHEMAS = "Schemas";
@@ -20,10 +19,6 @@ const BIGINT = "adapter_bigint";
 const NULL_PROTO = "adapter_null_proto";
 const MAP_CODEC = "adapter_map";
 
-const NAMED = new RegExp(` & \\{ readonly ${FLAVOR}\\?: "([^"]*)" \\}$`);
-const SECRET = /^Secret<"[^"]*", /;
-const CHECKED = /^Checked<"[^"]*\.([\w$]+)", (.+)>$/;
-
 const WIDE_BOUNDS: Record<string, { readonly min: string; readonly max: string }> = {
   "num.I64": { min: "-9223372036854775808n", max: "9223372036854775807n" },
   "num.U64": { min: "0n", max: "18446744073709551615n" },
@@ -32,26 +27,6 @@ const WIDE_BOUNDS: Record<string, { readonly min: string; readonly max: string }
   "num.I256": { min: "-57896044618658097711785492504343953926634992332820282019728792003956564819968n", max: "57896044618658097711785492504343953926634992332820282019728792003956564819967n" },
   "num.U256": { min: "0n", max: "115792089237316195423570985008687907853269984665640564039457584007913129639935n" },
 };
-
-export interface ParsedParam { name: string; type: string }
-export interface ParsedConst { name: string; type: string; doc: string }
-export interface ParsedFun { name: string; params: ParsedParam[]; paramsText: string; returnType: string; doc: string }
-export interface Field { name: string; type: string }
-export type Shape =
-  | { kind: "literals"; values: string[]; of?: string }
-  | { kind: "record"; fields: Field[] }
-  | { kind: "instance" }
-  | { kind: "variants"; key: string; variants: { name: string; fields: Field[] }[] }
-  | { kind: "alias"; type: string };
-export interface Declared { name: string; shape: Shape }
-export interface Foreign { module: string; name: string }
-export interface ParsedModule {
-  types: Declared[];
-  foreign: string[];
-  foreignTypes: Map<string, Foreign>;
-  consts: ParsedConst[];
-  funs: ParsedFun[];
-}
 
 export interface EffectAdapterOptions {
   foreignSuffix?: string;
@@ -62,171 +37,6 @@ interface CachedTemplate { readonly beforeKey: string; readonly afterKey?: strin
 
 const TEMPLATE_CACHE_LIMIT = 64;
 const templateCache = new Map<string, CachedTemplate>();
-
-export function scanUntil(text: string, start: number, stop: (ch: string, next: string) => boolean): number {
-  let paren = 0, brace = 0, bracket = 0, angle = 0;
-  let quote = "";
-  for (let i = start; i < text.length; i++) {
-    const ch = text[i];
-    const next = text[i + 1] ?? "";
-    if (quote) {
-      if (ch === "\\") { i++; continue; }
-      if (ch === quote) quote = "";
-      continue;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
-    if (ch === "=" && next === ">") { i++; continue; }
-    if (paren === 0 && brace === 0 && bracket === 0 && angle === 0 && stop(ch, next)) return i;
-    if (ch === "(") paren++;
-    else if (ch === ")") paren--;
-    else if (ch === "{") brace++;
-    else if (ch === "}") brace--;
-    else if (ch === "[") bracket++;
-    else if (ch === "]") bracket--;
-    else if (ch === "<") angle++;
-    else if (ch === ">" && angle > 0) angle--;
-  }
-  return text.length;
-}
-
-export function splitTopLevel(text: string, sep: string): string[] {
-  const parts: string[] = [];
-  let start = 0;
-  while (start < text.length) {
-    const end = scanUntil(text, start, (ch) => ch === sep);
-    const piece = text.slice(start, end).trim();
-    if (piece) parts.push(piece);
-    start = end + 1;
-  }
-  return parts;
-}
-
-function cleanJsDoc(raw: string): string {
-  return raw
-    .replace(/^\/\*\*/, "")
-    .replace(/\*\/$/, "")
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*\* ?/, ""))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function fieldsOf(body: string): Field[] {
-  return splitTopLevel(body, ";").map((field) => {
-    const colon = scanUntil(field, 0, (ch) => ch === ":");
-    return { name: field.slice(0, colon).trim(), type: field.slice(colon + 1).trim() };
-  });
-}
-
-function declaredAt(lines: string[], at: number): Shape {
-  const line = lines[at];
-  const record = line.match(/^export interface [\w$]+ \{(.*)\}$/);
-  if (record) return record[1].trimStart().startsWith("readonly ") ? { kind: "instance" } : { kind: "record", fields: fieldsOf(record[1]) };
-  if (line.endsWith("=")) {
-    const variants: { name: string; fields: Field[] }[] = [];
-    let key = "tag";
-    for (let i = at + 1; i < lines.length && lines[i].startsWith("  | {"); i++) {
-      const [first, ...fields] = fieldsOf(lines[i].replace(/^  \| \{/, "").replace(/\};?$/, ""));
-      key = first.name;
-      variants.push({ name: JSON.parse(first.type) as string, fields });
-    }
-    return { kind: "variants", key, variants };
-  }
-  const body = line.slice(line.indexOf("=") + 1).replace(/;$/, "").trim();
-  const some = body.match(/^Extract<([\w$]+), (.+)>$/);
-  if (some) return { kind: "literals", values: splitTopLevel(some[2], "|").map((part) => JSON.parse(part) as string), of: some[1] };
-  const parts = splitTopLevel(body, "|");
-  return parts.every((part) => part.startsWith('"')) ? { kind: "literals", values: parts.map((part) => JSON.parse(part) as string) } : { kind: "alias", type: body };
-}
-
-export function parseGeneratedTs(text: string): ParsedModule {
-  const types: Declared[] = [];
-  const foreign: string[] = [];
-  const foreignTypes = new Map<string, Foreign>();
-  const consts: ParsedConst[] = [];
-  const funs: ParsedFun[] = [];
-  const lines = text.split(/\r?\n/);
-  let pendingDoc = "";
-  let inJsDoc = false;
-  let jsDocLines: string[] = [];
-
-  for (const [at, line] of lines.entries()) {
-    if (inJsDoc) {
-      jsDocLines.push(line);
-      if (line.includes("*/")) {
-        inJsDoc = false;
-        pendingDoc = cleanJsDoc(jsDocLines.join("\n"));
-        jsDocLines = [];
-      }
-      continue;
-    }
-    if (line.startsWith("/**")) {
-      if (line.includes("*/")) {
-        pendingDoc = cleanJsDoc(line);
-      } else {
-        inJsDoc = true;
-        jsDocLines = [line];
-      }
-      continue;
-    }
-    if (line.startsWith("//")) continue;
-    if (line === "") { pendingDoc = ""; continue; }
-
-    const imp = line.match(/^import \{ (.+) \} from (".+");$/);
-    if (imp) {
-      const items = splitTopLevel(imp[1], ",").filter((entry) => entry.startsWith("type ")).map((entry) => entry.slice(5).trim());
-      if (items.length) foreign.push(`import type { ${items.join(", ")} } from ${imp[2]};`);
-      const module = (JSON.parse(imp[2]) as string).replace(/^\.\//, "").replace(/\.ts$/, "");
-      for (const item of items) {
-        const [name, alias] = item.split(" as ");
-        foreignTypes.set(alias, { module, name });
-      }
-      pendingDoc = "";
-      continue;
-    }
-
-    const typeMatch = line.match(/^export (?:type|interface) ([A-Za-z_$][\w$]*)\b/);
-    if (typeMatch) {
-      types.push({ name: typeMatch[1], shape: declaredAt(lines, at) });
-      pendingDoc = "";
-      continue;
-    }
-
-    const constMatch = line.match(/^export const ([A-Za-z_$][\w$]*):\s*/);
-    if (constMatch) {
-      const typeStart = constMatch[0].length;
-      const eq = scanUntil(line, typeStart, (ch, next) => ch === "=" && next !== "=" && next !== ">");
-      consts.push({ name: constMatch[1], type: line.slice(typeStart, eq).trim(), doc: pendingDoc });
-      pendingDoc = "";
-      continue;
-    }
-
-    const funMatch = line.match(/^export function ([A-Za-z_$][\w$]*)\(/);
-    if (funMatch) {
-      const fnName = funMatch[1];
-      if (!INTERNAL.test(fnName)) {
-        const paramsStart = funMatch[0].length;
-        const paramsEnd = scanUntil(line, paramsStart, (ch) => ch === ")");
-        const paramsText = line.slice(paramsStart, paramsEnd);
-        const colon = line.indexOf(":", paramsEnd);
-        const brace = scanUntil(line, colon + 1, (ch) => ch === "{");
-        const returnType = line.slice(colon + 1, brace).trim();
-        const params = splitTopLevel(paramsText, ",").map((param) => {
-          const idx = scanUntil(param, 0, (ch) => ch === ":");
-          return { name: param.slice(0, idx).trim(), type: param.slice(idx + 1).trim() };
-        });
-        funs.push({ name: fnName, params, paramsText, returnType, doc: pendingDoc });
-      }
-      pendingDoc = "";
-      continue;
-    }
-
-    if (!line.startsWith(" ")) pendingDoc = "";
-  }
-
-  return { types, foreign, foreignTypes, consts, funs };
-}
 
 export function schemaLines(
   name: string,
@@ -253,7 +63,7 @@ export function schemaLines(
   };
   const variantsOf = (type: string): string[] | undefined => {
     const shape = local.get(type)?.shape;
-    return shape?.kind === "literals" ? shape.values : shape?.kind === "alias" ? variantsOf(shape.type) : undefined;
+    return shape?.kind === "literals" ? shape.values : shape?.kind === "alias" && shape.type.kind === "value" ? variantsOf(shape.type.name) : undefined;
   };
   const bigintCodec = (flavor?: string): string => {
     usesBigInt = true;
@@ -261,63 +71,53 @@ export function schemaLines(
     if (!bounds) return BIGINT;
     return `${CODEC}.String.check(${CODEC}.isPattern(/^(?:0|-?[1-9][0-9]*)$/)).pipe(${CODEC}.decodeTo(${CODEC}.BigInt.check(${CODEC}.isBetweenBigInt({ minimum: ${bounds.min}, maximum: ${bounds.max} })), ${TRANSFORM}.transform({ decode: (s) => BigInt(s), encode: (n) => n.toString() })))`;
   };
-  const of = (type: string): string => {
-    const trimmed = type.trim();
-    const flavor = trimmed.match(NAMED)?.[1];
-    const t = trimmed.replace(NAMED, "");
-    if (t === "number") {
-      usesInt = true;
-      return INT;
+  const of = (t: ValueType): string => {
+    if (t.kind === "value") {
+      if (t.name === "number") {
+        usesInt = true;
+        return INT;
+      }
+      if (t.name === "bigint") return bigintCodec(t.wide ? "num." + t.wide : t.flavor);
+      if (t.name === "boolean") return `${CODEC}.Boolean`;
+      if (t.name === "string") return `${CODEC}.String`;
+      return named(t.name);
     }
-    if (t === "bigint") return bigintCodec(flavor);
-    if (t === "boolean") return `${CODEC}.Boolean`;
-    if (t === "string") return `${CODEC}.String`;
-    if (t.endsWith("[]")) {
-      const inner = t.slice(0, -2).trim();
-      return inner.startsWith(SET_MARK) && !inner.endsWith("[]")
-        ? `${CODEC}.mutable(${CODEC}.UniqueArray(${of(inner.slice(SET_MARK.length))}))`
-        : `${CODEC}.mutable(${CODEC}.Array(${of(inner)}))`;
-    }
-    const map = t.match(/^Record<(.*)>$/);
-    if (!map) return named(t);
+    if (t.kind !== "map")
+      return `${CODEC}.mutable(${CODEC}.${t.kind === "set" ? "UniqueArray" : "Array"}(${of(t.item)}))`;
     usesMap = true;
-    const [key, held] = splitTopLevel(map[1], ",");
-    const value = of(held);
+    const { key } = t;
+    const value = of(t.value);
+    if (t.wideKey || key === "bigint") {
+      const bounds = t.wideKey && WIDE_BOUNDS["num." + t.wideKey];
+      const check = bounds ? `, ${CODEC}.makeFilter((k) => { try { const n = BigInt(k); return ${bounds.min} <= n && n <= ${bounds.max}; } catch { return false; } })` : "";
+      return `(${MAP_CODEC}(${CODEC}.String.check(${CODEC}.isPattern(/^(?:0|-?[1-9][0-9]*)$/)${check}), ${value}) as unknown as ${CODEC}.Codec<any>)`;
+    }
     if (key === "string") return `${MAP_CODEC}(${CODEC}.String, ${value})`;
-    if (key === "number") return `(${MAP_CODEC}(${CODEC}.String.check(${CODEC}.isPattern(/^(?:0|-?[1-9][0-9]{0,14})$/)), ${value}) as unknown as ${CODEC}.Codec<any>)`;
-    if (key === "bigint") return `(${MAP_CODEC}(${CODEC}.String.check(${CODEC}.isPattern(/^(?:0|-?[1-9][0-9]*)$/)), ${value}) as unknown as ${CODEC}.Codec<any>)`;
+    if (key === "number") return `(${MAP_CODEC}(${CODEC}.String.check(${CODEC}.isPattern(/^(?:0|-?[1-9][0-9]{0,15})$/), ${CODEC}.makeFilter((k) => Number.isSafeInteger(Number(k)))), ${value}) as unknown as ${CODEC}.Codec<any>)`;
     const variants = variantsOf(key);
     if (variants) return `(${MAP_CODEC}(${CODEC}.String.check(${CODEC}.isPattern(/^(?:${variants.join("|")})$/)), ${value}) as unknown as ${CODEC}.Codec<any>)`;
     const keySchema = named(key);
     return `(${MAP_CODEC}(${CODEC}.String.check(${CODEC}.makeFilter((k) => ${CODEC}.is(${keySchema})(k))), ${value}) as unknown as ${CODEC}.Codec<any>)`;
   };
   const struct = (fields: Field[], tagged: string[] = []) => `${CODEC}.Struct({ ${[...tagged, ...fields.map((f) => `${f.name}: ${of(f.type)}`)].join(", ")} })`;
-  const held = (body: string): string => {
-    const parts = splitTopLevel(body, "|");
-    if (parts.every((part) => part.startsWith('"'))) return `${CODEC}.Literals(${JSON.stringify(parts.map((part) => JSON.parse(part) as string))})`;
-    if (!parts.every((part) => part.startsWith("{"))) return of(body);
-    const structs = parts.map((part) => fieldsOf(part.slice(1, -1))).map((fields) =>
-      fields[0]?.name === "tag" && fields[0].type.startsWith('"')
-        ? struct(fields.slice(1), [`${fields[0].name}: ${CODEC}.Literal(${fields[0].type})`])
-        : struct(fields),
-    );
-    return parts.length > 1 ? `${CODEC}.Union([${structs.join(", ")}])` : structs[0];
+  const schema = (type: string, shape: Shape, sealed = false): string => {
+    switch (shape.kind) {
+      case "literals": return `${CODEC}.Literals(${JSON.stringify(shape.values)})`;
+      case "checked": return `(${of(shape.type)}.check(${CODEC}.makeFilter((held) => ${shape.predicate}(held))) as unknown as ${CODEC}.Codec<T.${type}>)`;
+      case "record": return struct(shape.fields);
+      case "secret": return `(${schema(type, shape.held, true)} as unknown as ${CODEC}.Codec<T.${type}>)`;
+      case "alias": return of(shape.type);
+      case "instance": return fail(`internal: ${name} has no Schema for an instance`);
+      case "variants": {
+        const variants = shape.variants.map((v) => struct(v.fields, [`${shape.key}: ${CODEC}.Literal(${JSON.stringify(v.name)})`]));
+        return sealed && variants.length === 1 ? variants[0] : `${CODEC}.Union([${variants.join(", ")}])`;
+      }
+    }
   };
-  const checked = (type: string) => type.match(CHECKED);
-  const schema = ({ name: type, shape }: Declared): string =>
-    shape.kind === "literals" ? `${CODEC}.Literals(${JSON.stringify(shape.values)})`
-    : shape.kind === "alias" && checked(shape.type) ? `(${of(checked(shape.type)![2])}.check(${CODEC}.makeFilter((held) => ${checked(shape.type)![1]}(held))) as unknown as ${CODEC}.Codec<T.${type}>)`
-    : shape.kind === "record" ? struct(shape.fields)
-    : shape.kind === "alias" && SECRET.test(shape.type) ? `(${held(shape.type.replace(SECRET, "").slice(0, -1))} as unknown as ${CODEC}.Codec<T.${type}>)`
-    : shape.kind === "alias" ? of(shape.type)
-    : shape.kind === "instance" ? fail(`internal: ${name} has no Schema for an instance`)
-    : `${CODEC}.Union([${shape.variants.map((v) => struct(v.fields, [`${shape.key}: ${CODEC}.Literal(${JSON.stringify(v.name)})`])).join(", ")}])`;
 
   const ordered: Declared[] = [];
   const placed = new Set<string>();
-  const mentioned = ({ shape }: Declared): string[] =>
-    (shape.kind === "record" ? shape.fields : shape.kind === "variants" ? shape.variants.flatMap((v) => v.fields) : shape.kind === "alias" ? [{ type: shape.type }] : [])
-      .flatMap((f) => f.type.match(/[A-Za-z_$][\w$]*/g) ?? []);
+  const mentioned = ({ shape }: Declared) => references(shape);
   const place = (d: Declared) => {
     if (placed.has(d.name)) return;
     placed.add(d.name);
@@ -336,7 +136,7 @@ export function schemaLines(
     if (isWideType(d)) hasWideCodec.add(d.name);
   }
 
-  const exprs = ordered.map((d) => ({ d, expr: schema(d) }));
+  const exprs = ordered.map((d) => ({ d, expr: schema(d.name, d.shape) }));
   const constants = exprs.map(({ d, expr }) => {
     const codecType = hasWideCodec.has(d.name) ? `${CODEC}.Codec<T.${d.name}, unknown>` : `${CODEC}.Codec<T.${d.name}>`;
     return `const ${own(d.name)}: ${codecType} = ${expr};`;
@@ -481,8 +281,8 @@ interface MachineSectionParams {
   readonly name: string;
   readonly out: string[];
   readonly types: string[];
-  readonly consts: ParsedConst[];
-  readonly step: ParsedFun;
+  readonly consts: Constant[];
+  readonly step: FunctionSignature;
   readonly usesBigInt: boolean;
   readonly storageCodec: boolean;
 }
@@ -660,7 +460,8 @@ function buildMachineSections({ name, out, types, consts, step, usesBigInt, stor
     `          return { raw: found as string | undefined, state: cached.state };`,
     `        }`,
     `        cache.delete(key);`,
-    `        const parsed = yield* Effect.try({ try: () => JSON.parse(found) as unknown, catch: () => new NotAState({ input: found }) });`,
+    `        const parsed = ${RUNTIME}.readWireJson(found);`,
+    `        if (parsed === undefined) return yield* Effect.fail(new NotAState({ input: found }));`,
     ...(storageCodec ? [
       `        const storedState = parseStoredState(parsed);`,
       `        if (storedState === undefined) return yield* Effect.fail(new NotAState({ input: parsed }));`,
@@ -701,19 +502,19 @@ function buildMachineSections({ name, out, types, consts, step, usesBigInt, stor
   return { beforeKey, afterKey };
 }
 
-function buildTemplate(name: string, source: string, text: string, options: EffectAdapterOptions): CachedTemplate {
-  const { types: declared, foreign, foreignTypes, consts: constants, funs } = parseGeneratedTs(text);
+function buildTemplate(name: string, source: string, declarations: ModuleDeclarations, options: EffectAdapterOptions): CachedTemplate {
+  const { types: declared, foreign, foreignTypes, consts: constants, funs } = declarations;
   const types = declared.map((d) => d.name);
-  const isInstance = (c: ParsedConst) => declared.find((d) => d.name === c.type)?.shape.kind === "instance";
+  const isInstance = (c: Constant) => declared.find((d) => d.name === c.type)?.shape.kind === "instance";
   const instances = constants.filter(isInstance);
   const consts = constants.filter((c) => !isInstance(c));
-  const held = (c: ParsedConst) => `adapter_instance_${c.name}`;
+  const held = (c: Constant) => `adapter_instance_${c.name}`;
   const doc = (said: string) => `/** ${said ? `${said} ` : ""}@throws {never} */`;
-  const narrowed = (f: ParsedFun) => {
+  const narrowed = (f: FunctionSignature) => {
     const some = f.params.length === 1 && f.returnType === "boolean" ? declared.find((d) => d.name === subsetName(f.name, f.params[0].type)) : undefined;
     return some?.shape.kind === "literals" && some.shape.of === f.params[0].type ? `${f.params[0].name} is ${some.name}` : f.returnType;
   };
-  const wrapper = (f: ParsedFun) =>
+  const wrapper = (f: FunctionSignature) =>
     `${doc(f.doc)}\nexport function ${f.name}(${f.paramsText}): ${narrowed(f)} { return M.${f.name}(${f.params.map((p) => p.name).join(", ")}); }`;
   const names = [...consts.map((c) => c.name), ...funs.map((f) => f.name)];
   const prove = `adapter_prove_${name}`;
@@ -724,8 +525,8 @@ function buildTemplate(name: string, source: string, text: string, options: Effe
   if (reserved) fail(`${source}: \`${reserved}\` is a name of the generated Effect adapter (gen/${name}.effect.ts); name the definition otherwise`);
 
   const schemas = schemaLines(name, declared, foreignTypes, options);
-  const usesBigInt = schemas.hasBigInt || /\bbigint\b/.test(text);
-  const inputOf = (c: ParsedConst) => (declared.some((d) => d.name === `${c.type}Input` && d.shape.kind !== "instance") ? `adapter_schema_${c.type}Input` : undefined);
+  const usesBigInt = schemas.hasBigInt || declarations.usesBigInt;
+  const inputOf = (c: Constant) => (declared.some((d) => d.name === `${c.type}Input` && d.shape.kind !== "instance") ? `adapter_schema_${c.type}Input` : undefined);
   const bound = instances.flatMap((c) => [
     `/** ${c.doc ? `${c.doc} ` : ""}The instance, the Schema of its input, as a type the events of its machine, and this package's filers of its receipts, for its kind's lowering. */`,
     `export const ${c.name}: ${RUNTIME}.Bound<T.${c.type}, ${inputOf(c) ? `typeof ${inputOf(c)}` : "undefined"}, ${step ? "T.Event" : "never"}, ${JSON.stringify(name)}> = { instance: ${held(c)}, input: ${inputOf(c) ?? "undefined"}, receipt: (effect, proof) => ${RUNTIME}.fileReceipt(${JSON.stringify(name)}, effect, proof), debt: (effect) => ${RUNTIME}.fileDebt(${JSON.stringify(name)}, effect) };`,
@@ -769,7 +570,7 @@ function buildTemplate(name: string, source: string, text: string, options: Effe
 export function effectAdapterTs(
   name: string,
   source: string,
-  text: string,
+  declarations: ModuleDeclarations,
   namespace: string,
   options: EffectAdapterOptions = {},
 ): string {
@@ -780,11 +581,11 @@ export function effectAdapterTs(
     .update(source).update("\0")
     .update(foreignPrefix).update("\0")
     .update(foreignSuffix).update("\0")
-    .update(text)
+    .update(declarationKey(declarations))
     .digest("hex");
   let entry = templateCache.get(cacheKey);
   if (entry === undefined) {
-    entry = buildTemplate(name, source, text, options);
+    entry = buildTemplate(name, source, declarations, options);
     if (templateCache.size >= TEMPLATE_CACHE_LIMIT) {
       const oldest = templateCache.keys().next().value;
       if (oldest !== undefined) templateCache.delete(oldest);

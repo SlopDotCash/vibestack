@@ -57,7 +57,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Resolves Vite preview dynamically from the target project, steps non-TS specs through `<cacheDir>/oracle/`, reads `vibestack.json#studio` commands, and delegates `check`/`accept` to the target project's `spec` |
-| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling `template/` for default omakase and fetching `examples/` on demand |
+| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling the starter in `template/` and the official examples in `dist/examples/` for offline scaffolding |
 | `packages/vibestack/src/prove.ts` | proves one unit: checks and splices the proof file, runs LemmaScript and `dafny audit`, verifies again with every assertion isolated each definition that fails, and alone every postcondition a failing one could hide |
 | `packages/vibestack/src/proof/lib.dfy` | the library proof files call |
 | `packages/vibestack/src/std/` | specs that ship with the tools, which any spec may import, each with its proof file |
@@ -545,9 +545,20 @@ dependency, or reaches one through a workspace dependency, runs its inner tests,
 drivers afresh. The linked checkout can supply compiled files and resources outside the
 consumer's lockfile. Its project's Turbo tasks can cache those commands when they declare
 the external inputs and outputs they use. The site in `apps/site` renders the root's
-documents and the order example: `@repo/site#repository` in `turbo.json` lists those files
-once, its build and tests wait on it, and its build refuses a file it reads from outside
-the site and its workspace dependencies that the list leaves out.
+documents and the order example. Its `@repo/site#repository` task in `turbo.json`
+lists the source files. Both the build and the tests also track the generated modules,
+declarations and local receipts. The build rejects an undeclared repository input.
+
+To rebuild the checkout reference
+locally, start from a clean checkout with Dafny and Chromium available. Run
+`pnpm install --frozen-lockfile` and `pnpm --filter @repo/site build:reference`.
+The command installs the example from its lockfile, generates VibeLang declarations,
+runs the frozen check, replays four payment amounts and exercises the app and local
+worker. It writes source and evidence digests in `apps/site/.cache`. Run
+`pnpm --filter @repo/site preview` and open `/docs/reference/checkout`.
+The page distinguishes linked code, completed tests, sampled agreement and proof
+assumptions. A plain build without those files reports missing evidence. After a
+source change, record a new revision and regenerate the reference before publishing.
 
 The spec cache's limits are `collectGarbage`'s in `packages/vibestack/src/cache.ts`. A checkout's first
 check starts from the entries the repository's main worktree keeps, cloned

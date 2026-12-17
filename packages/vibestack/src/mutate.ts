@@ -5,6 +5,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { act, type Input } from "./action.ts";
+import type { Model } from "./gen.ts";
+import { VALUES } from "./simulator.ts";
 import type { Memory } from "./cache.ts";
 import { compileScratchSpecs, copyLocalImports } from "./compare.ts";
 import { loadConfig } from "./config.ts";
@@ -33,7 +35,8 @@ export interface MutantOutcome {
   readonly kind: "guard" | "invariant";
   readonly conjunctIndex: number;
   readonly expr: string;
-  readonly status: "killed" | "survived";
+  readonly status: "killed" | "survived" | "invalid" | "unknown";
+  readonly witness?: { kind: "trace"; states: Record<string, unknown>[] } | { kind: "predicate"; state: string };
   readonly hint?: string;
 }
 
@@ -42,6 +45,8 @@ export interface MutateResult {
   readonly total: number;
   readonly killed: number;
   readonly survived: number;
+  readonly invalid: number;
+  readonly unknown: number;
   readonly mutants: readonly MutantOutcome[];
 }
 
@@ -291,6 +296,39 @@ function resolveScratchRelPath(resolvedSpec: string, cwd: string, specText: stri
   return `${"sub/".repeat(maxParentDepth)}${path.basename(resolvedSpec)}`;
 }
 
+async function distinguishingState(memory: Memory, model: Model, spec: Spec, specs: Spec[], changed: string, def: string) {
+  if (!model.stateType || !model.always.includes(def)) return;
+  const span = findDefBodySpan(changed, def);
+  const header = new RegExp(`^\\s*pure\\s+def\\s+${def}\\b`, "m").exec(changed);
+  if (!span || !header) return;
+  const predicate = changed.slice(header.index, span.end).replace(new RegExp(`\\b${def}\\b`), "candidatePredicate");
+  const values = new Set(["-1", "0", "1"]);
+  for (const match of changed.slice(header.index, span.end).matchAll(/\b\d+\b/g)) {
+    const n = BigInt(match[0]);
+    for (const v of [n, -n]) for (const by of [-1n, 0n, 1n]) values.add(String(v + by));
+    if (values.size > 32) break;
+  }
+  const { resolve, fields } = model.ir.types;
+  const type = resolve(model.stateType);
+  const candidates = ["initial"];
+  if (type.kind === "int") candidates.push(...values);
+  if (type.kind === "rec") {
+    for (const field of fields(type)) {
+      const kind = resolve(field.fieldType).kind;
+      for (const value of kind === "int" ? values : kind === "bool" ? ["true", "false"] : [])
+        candidates.push(`{ ...initial, ${field.fieldName}: ${value} }`);
+    }
+  }
+  const trials = candidates.slice(0, 128).map((value, i) => `pure val eval_${i} = candidatePredicate(${value}) and not(${def}(${value}))`);
+  const text = spec.qnt.slice(0, spec.qnt.lastIndexOf("}")) + "\n" + [predicate, ...trials, "}"].join("\n");
+  const file = `${spec.name}.qnt`;
+  const ran = await act(memory, "simulator", ["evaluate", file, "--main", spec.name, "--out", "ir.json"],
+    { tempPrefix: "vibestack-mutant-witness-" }, { ...modules(spec, specs), [file]: { text, key: codeOf(text) } });
+  if (!ran.ok || !ran.files[VALUES]) return;
+  const valuesAt = JSON.parse(ran.files[VALUES]).states[0];
+  return candidates.find((_, i) => valuesAt[`eval_${i}`] === true);
+}
+
 export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Promise<MutateResult> {
   const cwd = opts.cwd ?? process.cwd();
   const samples = opts.samples ?? 2000;
@@ -298,6 +336,9 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
   const checkInvariants = opts.checkInvariants ?? true;
   const concurrency = opts.concurrency ?? Math.min(4, os.availableParallelism());
 
+  for (const [name, n] of Object.entries({ samples, steps, concurrency })) {
+    if (!Number.isSafeInteger(n) || n < 1) throw new Error(`mutate ${name} must be a positive safe integer`);
+  }
   const resolved = path.resolve(cwd, specPath);
   if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
     throw new Error(`spec not found: ${specPath}`);
@@ -315,7 +356,7 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
     fs.writeFileSync(destFile, specText);
     copyLocalImports(specText, path.dirname(resolved), path.dirname(destFile), new Set([resolved]), specDir);
 
-    const { specs, models } = await compileScratchSpecs(scratch);
+    const { specs, models, memory } = await compileScratchSpecs(scratch);
 
     const spec = specs.find((s) => s.file === relFile)!;
     const model = models.get(spec.name)!;
@@ -353,33 +394,15 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
     const baseFiles = harnessFiles(spec, specs, model);
     const lib = fs.readFileSync(LIB_FILE, "utf8");
 
-    const outcomes = await runWithConcurrency(jobs, concurrency, async (job): Promise<MutantOutcome> => {
+    const baseline = jobs.some((job) => job.kind === "guard")
+      ? await simulate({ memory, model, files: baseFiles }, "inv", 1, samples, "step", false, steps).catch(() => undefined) : undefined;
+    const assess = async (job: MutantJob): Promise<MutantOutcome> => {
+      const info = { def: job.def, kind: job.kind, conjunctIndex: job.conjunctIndex, expr: job.span.text };
       const mutatedQnt = `${spec.qnt.slice(0, job.span.start)}true${spec.qnt.slice(job.span.end)}`;
       const jobRoot = path.join(scratch, `job-${job.kind}-${job.def}-${job.conjunctIndex}`);
       fs.mkdirSync(jobRoot, { recursive: true });
       const jobMemory: Memory = { root: jobRoot, fresh: true, used: new Set() };
 
-      if (job.kind === "guard") {
-        const files: Record<string, Input> = {
-          ...baseFiles,
-          [`${spec.name}.qnt`]: { text: mutatedQnt, key: codeOf(mutatedQnt) },
-        };
-        const sim = await simulate({ memory: jobMemory, model, files }, "inv", 1, samples, "step", false, steps);
-        if (sim.broken) {
-          return { def: job.def, kind: job.kind, conjunctIndex: job.conjunctIndex, expr: job.span.text, status: "killed" };
-        }
-        return {
-          def: job.def,
-          kind: job.kind,
-          conjunctIndex: job.conjunctIndex,
-          expr: job.span.text,
-          status: "survived",
-          hint: "conjunct may be redundant, or a safety rule/sample value is missing",
-        };
-      }
-
-      // Invariant mutant: check whether dropping conjunct c_i still implies c_i (redundant)
-      // via direct Dafny: if `mutated_always(s) ==> orig_always(s)` is provable, c_i is redundant (survived).
       const mutatedSpec: Spec = { ...spec, qnt: mutatedQnt, code: codeOf(mutatedQnt) };
       const mutInputs = modules(mutatedSpec, specs);
       const tc = await act(
@@ -390,8 +413,22 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
         mutInputs,
       );
       if (!tc.ok || !tc.files["ir.json"]) {
-        return { def: job.def, kind: job.kind, conjunctIndex: job.conjunctIndex, expr: job.span.text, status: "killed" };
+        const invalid = !tc.stopped && !!tc.files["ir.json"] && JSON.parse(tc.files["ir.json"]).errors?.length;
+        return { ...info, status: invalid ? "invalid" : "unknown", hint: tc.stopped || tc.stderr || tc.out || "mutation typecheck failed" };
       }
+      if (job.kind === "guard") {
+        if (!baseline || baseline.broken || !baseline.traces.length)
+          return { ...info, status: "unknown", hint: "unmodified model did not pass the same simulation budget" };
+        const files: Record<string, Input> = { ...baseFiles, [`${spec.name}.qnt`]: { text: mutatedQnt, key: codeOf(mutatedQnt) } };
+        let states: Record<string, unknown>[] | undefined;
+        const sim = await simulate({ memory: jobMemory, model, files, onCounterexample: (trace) => { states = trace; } }, "inv", 1, samples, "step", false, steps);
+        if (sim.broken && states && states.length > 1)
+          return { ...info, status: "killed", witness: { kind: "trace", states } };
+        if (sim.broken || !sim.traces.length)
+          return { ...info, status: "unknown", hint: "no validated event trace" };
+        return { ...info, status: "survived", hint: `no counterexample in ${samples} samples of up to ${steps} steps` };
+      }
+
       const mutIr = JSON.parse(tc.files["ir.json"]);
       const mutModels = new Map(models);
       const mutModel = generated(scratch, mutatedSpec, mutIr, mutModels, new Map());
@@ -401,7 +438,7 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
       const escapedDef = escapeDafny(job.def);
       const mutFnParsed = extractDafnyBoolFn(mutBundle.dfy, escapedDef);
       if (!mutFnParsed) {
-        return { def: job.def, kind: job.kind, conjunctIndex: job.conjunctIndex, expr: job.span.text, status: "killed" };
+        return { ...info, status: "invalid", hint: "cannot extract the mutated predicate" };
       }
       const mutFn = mutFnParsed.source.replace(
         new RegExp(`^((?:function|predicate)\\s+)${escapedDef.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\(`),
@@ -437,22 +474,23 @@ export async function mutateSpec(specPath: string, opts: MutateOptions = {}): Pr
         assumed: model.opaques.flatMap((o) => o.laws.map((l) => l.name)),
       };
       const proved = await prove(jobMemory, unit, { lib, axioms: [] });
-      const redundant = typeof proved === "object" && "errors" in proved && proved.errors.length === 0 && proved.unproved.length === 0;
-      return redundant
-        ? {
-            def: job.def,
-            kind: job.kind,
-            conjunctIndex: job.conjunctIndex,
-            expr: job.span.text,
-            status: "survived",
-            hint: "invariant conjunct is implied by the remaining conjuncts and may be redundant",
-          }
-        : { def: job.def, kind: job.kind, conjunctIndex: job.conjunctIndex, expr: job.span.text, status: "killed" };
+      if (typeof proved !== "object" || !("errors" in proved))
+        return { ...info, status: "unknown", hint: "abandoned proof" };
+      if (proved.errors.length || proved.exhausted.length || proved.total !== 1 || unit.externs.length)
+        return { ...info, status: "unknown", hint: proved.errors.join("; ") || "resource limit, assumptions or missing obligation" };
+      if (!proved.unproved.length)
+        return { ...info, status: "survived", hint: "remaining conjuncts imply the original predicate" };
+      const state = await distinguishingState(jobMemory, model, spec, specs, mutatedQnt, job.def);
+      return state ? { ...info, status: "killed", witness: { kind: "predicate", state }, hint: "distinguishes predicates, reachability not established" }
+        : { ...info, status: "unknown", hint: "implication unproved, no distinguishing state" };
+    };
+    const outcomes = await runWithConcurrency(jobs, concurrency, async (job): Promise<MutantOutcome> => {
+      try { return await assess(job); } catch (error) {
+        return { def: job.def, kind: job.kind, conjunctIndex: job.conjunctIndex, expr: job.span.text, status: "unknown", hint: error instanceof Error ? error.message : String(error) };
+      }
     });
-
-    const killed = outcomes.filter((m) => m.status === "killed").length;
-    const survived = outcomes.length - killed;
-    return { spec: specPath, total: outcomes.length, killed, survived, mutants: outcomes };
+    const count = (status: MutantOutcome["status"]) => outcomes.filter((m) => m.status === status).length;
+    return { spec: specPath, total: outcomes.length, killed: count("killed"), survived: count("survived"), invalid: count("invalid"), unknown: count("unknown"), mutants: outcomes };
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
@@ -484,12 +522,12 @@ export async function runMutateCommand(args: string[], cwd = process.cwd()): Pro
   if (json) {
     console.log(JSON.stringify(res, null, 2));
   } else {
-    console.log(`${res.survived === 0 ? "✓" : "!"} mutate ${res.spec}: ${res.killed}/${res.total} killed, ${res.survived} survived`);
+    console.log(`${res.total > 0 && res.killed === res.total ? "✓" : "!"} mutate ${res.spec}: ${res.killed}/${res.total} killed, ${res.survived} survived, ${res.invalid} invalid, ${res.unknown} unknown`);
     for (const m of res.mutants) {
-      if (m.status === "survived") {
-        console.log(`  survived: ${m.def}[${m.conjunctIndex}] \`${m.expr}\` — ${m.hint ?? ""}`);
+      if (m.status !== "killed") {
+        console.log(`  ${m.status}: ${m.def}[${m.conjunctIndex}] \`${m.expr}\` — ${m.hint ?? ""}`);
       }
     }
   }
-  return res.survived === 0 ? 0 : 1;
+  return res.total > 0 && res.killed === res.total ? 0 : 1;
 }

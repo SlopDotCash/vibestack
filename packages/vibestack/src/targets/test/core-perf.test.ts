@@ -26,7 +26,7 @@ import {
   probeToolVersion,
   resolveCargoTargetExecutable,
 } from "../shared.ts";
-import { createTempTracker, writeTestFiles } from "./_helpers.ts";
+import { compileSpecMarkdown, createTempTracker, writeTestFiles } from "./_helpers.ts";
 
 const temps = createTempTracker();
 
@@ -1199,4 +1199,278 @@ describe("runtime lazy-loading, manifest scoping, and zero-oracle TS debloat", (
     expect(typeof parsed.ok).toBe("boolean");
     expect(Array.isArray(parsed.checks)).toBe(true);
   });
+});
+
+describe("native cache boundaries", () => {
+  it("coalesces concurrent probes, persists them by invocation and separates test profiles from build inputs", async () => {
+    const root = makeProject({
+      "Package.swift": "",
+      "Sources/App.swift": "let value = 1",
+      "probe.mjs": [
+        'import fs from "node:fs";',
+        'fs.appendFileSync(new URL("calls", import.meta.url), "x");',
+        'process.stdout.write(process.argv[2]);',
+      ].join("\n"),
+    });
+    const probe = (name = "toolA") => probeToolVersion(process.execPath, [path.join(root, "probe.mjs"), name], root);
+    expect(await Promise.all([probe(), probe()])).toEqual(["toolA", "toolA"]);
+    expect(await probe()).toBe("toolA");
+    clearToolVersionCache();
+    expect(await probe()).toBe("toolA");
+    expect(fs.existsSync(path.join(root, ".spec-cache/tool-versions.json"))).toBe(true);
+    expect(fs.readFileSync(path.join(root, "calls"), "utf8")).toBe("x");
+    expect(await probe("toolB")).toBe("toolB");
+    expect(fs.readFileSync(path.join(root, "calls"), "utf8")).toBe("xx");
+
+    const file = path.join(root, "Sources/App.swift");
+    const fp = (tool = "v1", mode: "normal" | "nightly" = "normal") => computeOwnerFingerprint(root, [file], tool, "tests", mode);
+    const initial = fp();
+    expect(initial).toBeDefined();
+    expect(fp()).toBe(initial);
+    expect(fp("v2")).not.toBe(initial);
+    expect(fp("v1", "nightly")).not.toBe(initial);
+    fs.writeFileSync(file, "let value = 2");
+    expect(fp()).not.toBe(initial);
+    const prior = process.env.VIBESTACK_NIGHTLY;
+    try {
+      const tests = targetEnvironment("swift");
+      const build = targetEnvironment("swift", false);
+      process.env.VIBESTACK_NIGHTLY = prior === "1" ? "0" : "1";
+      expect(targetEnvironment("swift")).not.toBe(tests);
+      expect(targetEnvironment("swift", false)).toBe(build);
+    } finally {
+      if (prior === undefined) delete process.env.VIBESTACK_NIGHTLY;
+      else process.env.VIBESTACK_NIGHTLY = prior;
+    }
+  });
+
+  it("tracks every declared native owner, changing manifests and a replacement compiler", async () => {
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ spec: { owners: { ios: "ios", watch: "watch", android: "android", missing: "missing" } } }),
+      "spec/index.md": "# App\n",
+      "ios/Package.swift": "",
+      "watch/Package.swift": "",
+      "android/build.gradle.kts": "",
+    });
+    const dirs = codeDirs(root);
+    expect(dirs).toEqual(["", "android/", "ios/", "watch/"]);
+    const owners = ownerConfigsFor(root, dirs);
+    expect(owners.get("ios/")?.stages).toMatchObject({ types: "swift", tests: "swift" });
+    expect(owners.get("android/")?.stages).toMatchObject({ types: "gradle", tests: "gradle" });
+    const fp = await toolchainFingerprint({ root, formal: false, resolveTarget: loadTarget });
+    expect(Object.keys(fp.targetToolchains ?? {}).sort()).toEqual(["kotlin", "swift", "swift:watch"]);
+    const inputs = genManifestInputs(root)!;
+    writeCheckManifest(root, inputs.dirs, loadConfig(root).spec, [], [{ ok: true, stage: "model", summary: "ok", detail: "" }],
+      "all green", Date.now() + 60_000, [], false);
+    const saved = JSON.parse(fs.readFileSync(path.join(root, ".spec-cache/check-manifest.json"), "utf8")) as {
+      toolchainStamps: [string, string][]; toolStamps: [string, string][];
+    };
+    const tools = saved.toolStamps.map(([key]) => key);
+    expect(tools).toEqual(expect.arrayContaining(["dir:targets", "dir:qa", "dir:emulate", "dir:proof"]));
+    expect(tools.some((key) => key.startsWith("targets/swift."))).toBe(true);
+    expect(tools.some((key) => key.startsWith("targets/solidity."))).toBe(false);
+    for (const prefix of ["target:swift:ios:", "target:swift:watch:", "target:kotlin:android:"]) {
+      expect(saved.toolchainStamps.some(([key]) => key.startsWith(prefix))).toBe(true);
+    }
+    const stamps = () => collectTargetFastStamps("swift", path.join(root, "watch"), root);
+    const before = stamps();
+    fs.writeFileSync(path.join(root, "watch/Package.swift"), "import PackageDescription\n");
+    expect(stamps()).not.toEqual(before);
+    expect(genManifestInputs(root)!.key).not.toBe(inputs.key);
+    fs.writeFileSync(path.join(root, "ios/foundry.toml"), "[profile.default]\n");
+    expect(cacheDirectory(root)).toBe(path.join(root, ".spec-cache"));
+    expect(ownerConfigsFor(root, dirs).get("ios/")?.lang).toBe("solidity");
+    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ cacheDir: ".local-checks" }));
+    expect(cacheDirectory(root)).toBe(path.join(root, ".local-checks"));
+  }, 90_000);
+
+  it("tracks native launch inputs and linked sources independently of test and driver edits", async () => {
+    await loadTarget("swift");
+    const explore = { command: "swift run Server", page: "static/index.html", spec: "tests/bombadil.ts", url: "http://127.0.0.1:8000", readyPath: "/health" };
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ defaults: { lang: "swift" }, explore }),
+      "Package.swift": "", "Sources/App.swift": "let x = 1", "tests/drivers/run.ts": "", "tests/app.test.ts": "",
+      "static/index.html": "<title>App</title>", "tests/bombadil.ts": "export const ok = true;",
+    });
+    const plan = resolveExplorePlan(root, root)!;
+    expect(plan.owner.stages.explore).toBe("auto");
+    expect(plan).toMatchObject({ command: explore.command, page: explore.page, specFile: explore.spec, url: explore.url, readyPath: explore.readyPath, isTsLike: false });
+    const fingerprint = () => nonTsExploreInputs(root, plan, "normal");
+    const initial = fingerprint();
+    expect(initial).toBeDefined();
+    for (const file of ["tests/drivers/run.ts", "tests/app.test.ts"]) fs.writeFileSync(path.join(root, file), "export {};");
+    expect(fingerprint()).toBe(initial);
+    let prior = initial;
+    for (const file of ["Sources/App.swift", explore.spec, explore.page]) {
+      fs.appendFileSync(path.join(root, file), "\n");
+      const current = fingerprint();
+      expect(current).toBeDefined();
+      expect(current).not.toBe(prior);
+      prior = current;
+    }
+    fs.symlinkSync(path.join(root, "Sources/App.swift"), path.join(root, "Sources/Linked.swift"));
+    expect(fingerprint()).toBeUndefined();
+    const msg = nextStep([{ ok: false, stage: "replay", summary: "mismatch", detail: "", where: "spec/index.md" }],
+      { signOff: false, checkCmd: "vibestack check", acceptCmd: "vibestack accept", targetLabel: "generated Swift code" });
+    expect(msg).toContain("generated Swift code");
+    expect(msg).toContain("`vibestack check`");
+    expect(msg).toContain("Leave gen/ untouched");
+    expect(msg).not.toContain("pnpm check");
+  });
+});
+
+describe("retained replay and generation", () => {
+  const counter = [
+    "# App", "", "## Count", "", "### Bounded", "", "```quint",
+    "type State = { n: int }", "pure val initial: State = { n: 0 }",
+    "pure def canInc(s: State): bool = s.n < 2",
+    "pure def inc(s: State): State = { n: s.n + 1 }",
+    "pure def alwaysBounded(s: State): bool = s.n <= 2", "```", "",
+  ].join("\n");
+
+  it("preserves unchanged Swift outputs and sweeps stale files on a Kotlin switch", async () => {
+    const config = (lang: string, targets?: string[]) => JSON.stringify({ spec: { owners: { counter: { dir: ".", lang, targets } } } });
+    const root = makeProject({ "vibestack.json": config("swift"), "spec/counter.md": counter });
+    const { specs, models } = await compileSpecMarkdown(temps.makeTempDir, "counter", counter, "vs-native-gen");
+    const staged = stagedCounterGen(root, [["gen/counter.qnt", specs[0]!.qnt]]);
+    const emit = () => {
+      publishGen(root, staged, false);
+      mirrorGen(root, specs, undefined, staged, models);
+      return emitTargetOwners(root, specs, models);
+    };
+    const swift = await emit();
+    expect(swift.map((f) => path.relative(root, f))).toEqual(["gen/CounterBridge.swift", "gen/Tests/CounterTests.swift"]);
+    const stats = () => swift.map((file) => {
+      const { ino, mtimeNs } = fs.statSync(file, { bigint: true });
+      return [ino, mtimeNs];
+    });
+    const before = stats();
+    expect(await emit()).toEqual([]);
+    expect(stats()).toEqual(before);
+    expect(fs.readdirSync(path.join(root, "gen")).filter((f) => f.endsWith(".ts") || f === "package.json")).toEqual([]);
+    fs.writeFileSync(path.join(root, "vibestack.json"), config("swift", ["kotlin"]));
+    expect((await emit()).map((f) => path.relative(root, f))).toEqual(["gen/CounterBridge.kt", "gen/test/CounterTest.kt"]);
+    expect(stats()).toEqual(before);
+    fs.writeFileSync(path.join(root, "vibestack.json"), config("kotlin"));
+    await emit();
+    expect(fs.existsSync(path.join(root, "gen/CounterBridge.kt"))).toBe(true);
+    expect(swift.some((file) => fs.existsSync(file))).toBe(false);
+    expect(await emit()).toEqual([]);
+  }, 60_000);
+
+  it("replays both an imported stateless law and a TypeScript owner on cold and cached checks", async ({ onTestFinished }) => {
+    const { absoluteEntries } = await import("../../path-entries.ts");
+    const original = process.env.PATH;
+    if (original !== undefined) {
+      onTestFinished(() => { process.env.PATH = original; });
+      process.env.PATH = absoluteEntries(original);
+    }
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ spec: { owners: { app: { dir: "apps/app", lang: "ts" } } } }),
+      "apps/app/package.json": '{"name":"app","type":"module"}',
+      "spec/limits.md": [
+        "# Limits", "", "## Bounds", "", "### Increase", "", "```quint",
+        "pure def plusOne(n: int): int = n + 1",
+        "pure def lawPlus(n: int): bool = plusOne(n) > n", "```", "",
+      ].join("\n"),
+      "spec/app/index.md": counter.replace("type State", 'import limits.* from "../limits"\ntype State').replace("s.n + 1", "plusOne(s.n)"),
+    });
+    const { zstdDecompressSync } = await import("node:zlib");
+    const receipts = () => fs.readdirSync(cacheDirectory(root)).filter((file) => file.startsWith("simulate-")).sort().flatMap((file) => {
+      const data = fs.readFileSync(path.join(cacheDirectory(root), file));
+      const header = JSON.parse(zstdDecompressSync(data).toString("utf8").split("\n", 1)[0]!) as { subject: string; at: string };
+      return header.subject.startsWith("load ") ? [] : [{ file, subject: header.subject, at: header.at }];
+    });
+    let initial: ReturnType<typeof receipts> = [];
+    const counts = new Map<string, number>();
+    for (const cached of [false, true]) {
+      const result = await check(root, "frozen", undefined, "normal", { only: ["replay"] });
+      expect(result.ok, JSON.stringify(result.results)).toBe(true);
+      for (const file of ["spec/limits.md", "spec/app/index.md"]) {
+        const rows = result.results.filter((r) => r.stage === "replay" && r.where === file && r.summary.includes("generated TypeScript"));
+        expect(rows, JSON.stringify(result.results)).toHaveLength(1);
+        const summary = rows[0]!.summary;
+        const count = Number(summary.match(/on (\d+) traces/)?.[1]);
+        expect(count, summary).toBeGreaterThan(100);
+        if (cached) expect(count).toBe(counts.get(file));
+        else counts.set(file, count);
+      }
+      if (cached) expect(receipts()).toEqual(initial);
+      else {
+        initial = receipts();
+        expect(initial.map((r) => r.subject).sort()).toEqual(["app", "limits"]);
+      }
+    }
+    const rows = JSON.parse('{"__proto__":{"n":42},"$vsMap":5}');
+    expect(decodeCachedValue(JSON.parse(JSON.stringify(encodeCachedValue(rows))))).toEqual(rows);
+  }, 120_000);
+
+  it("requires a verifier and runs custom native tests and proofs again after external changes", async () => {
+    const empty = await check(makeProject({ "spec/index.md": "# App\n" }), "frozen", undefined, "normal", { only: ["verify"] });
+    expect(empty.ok).toBe(false);
+    expect(empty.results.some((r) => r.summary.includes("no verifier selected"))).toBe(true);
+    const root = makeProject({
+      "vibestack.json": JSON.stringify({ spec: { owners: { ios: {
+        dir: "ios", lang: "swift", stages: { tests: "custom", verify: "custom", format: "skip" },
+        testCommand: `${JSON.stringify(process.execPath)} gate.cjs test`, verifyCommand: `${JSON.stringify(process.execPath)} gate.cjs verify`,
+      } } } }),
+      "ios/Package.swift": "",
+      "ios/gate.cjs": [
+        'if (require("./helper.cjs").blocked) process.exit(1);',
+        'if (process.argv[2] === "verify" && process.env.VIBESTACK_NIGHTLY !== "1") process.exit(2);',
+      ].join("\n"),
+    });
+    const external = makeProject({ "helper.cjs": "exports.blocked = false;" });
+    const helper = path.join(external, "helper.cjs");
+    fs.symlinkSync(helper, path.join(root, "ios/helper.cjs"));
+    const config = loadConfig(root);
+    const owner = ownerConfigFor(root, "ios/");
+    expect(owner.stages).toMatchObject({ tests: "custom", verify: "custom", format: "skip" });
+    const memory = { root, fresh: false, used: new Set<string>() };
+    const tests = async () => {
+      const results: boolean[] = [];
+      const safe = await runOwnerTestsStages({
+        root, config, dirs: ["ios/"], ownerConfigs: new Map([["ios/", owner]]), specs: [], memory, mode: "normal",
+        manifestExtraFiles: new Set(), onCitations: () => {}, within: (_dir, r) => r,
+        toResult: ([ok, stage, summary, detail = ""]) => ({ ok, stage, summary, detail }),
+        report: (r) => { if (r.stage === "tests") results.push(r.ok); }, skip: () => {},
+      });
+      return { safe, results };
+    };
+    const verify = async (mode: "normal" | "nightly", cfg = owner) => {
+      const results: boolean[] = [];
+      const safe = await runOwnerVerifyStages(root, ["ios/"], new Map([["ios/", cfg]]), [], new Map(), memory,
+        (_dir, row) => row, (row) => results.push(row.ok), new Set(), mode);
+      return { safe, results };
+    };
+    const failed = { safe: false, results: [false] };
+    const passed = { safe: false, results: [true] };
+    expect(await verify("nightly", { ...owner, stages: { ...owner.stages, verify: "halmos" } })).toEqual(failed);
+    expect(await verify("normal")).toEqual(failed);
+    expect(await verify("nightly")).toEqual(passed);
+    expect(await tests()).toEqual(passed);
+    fs.writeFileSync(helper, "exports.blocked = true;");
+    expect(await verify("nightly")).toEqual(failed);
+    expect(await tests()).toEqual(failed);
+  }, 60_000);
+});
+
+it("uses the Studio fallback for a nested native page and keeps Foundry verifier and audit stages independent", () => {
+  const settings = (verify: string) => JSON.stringify({
+    studio: { dev: "swift run Server" },
+    spec: { owners: {
+      ios: { dir: "ios", lang: "swift", stages: { explore: "auto" } },
+      vault: { dir: "contracts", lang: "solidity", stages: { verify, audit: "skip" } },
+    } },
+  });
+  const root = makeProject({
+    "vibestack.json": settings("slither"), "ios/Package.swift": "", "contracts/foundry.toml": "",
+    "ios/static/index.html": "<title>App</title>", "ios/test/bombadil.ts": "export {};",
+  });
+  expect(resolveExplorePlan(path.join(root, "ios"), root)).toMatchObject({
+    isTsLike: false, command: "swift run Server", page: "static/index.html", specFile: "test/bombadil.ts",
+  });
+  expect(ownerConfigFor(root, "contracts/").stages).toMatchObject({ verify: "slither", audit: "skip" });
+  fs.writeFileSync(path.join(root, "vibestack.json"), settings("aderyn"));
+  expect(ownerConfigFor(root, "contracts/").stages).toMatchObject({ verify: "aderyn", audit: "skip" });
 });

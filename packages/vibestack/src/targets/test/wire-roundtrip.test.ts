@@ -12,6 +12,7 @@ import { rustCrateName } from "../../gen/rust.ts";
 import type { Json } from "../../gen/types.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
 import * as helpers from "./_helpers.ts";
+import { buildMachine, compileReference, referenceValue } from "./_reference.ts";
 import { emitAndPrepareRustRoot, emitAndRunPythonScript } from "./_wire.ts";
 
 const temps = helpers.createTempTracker();
@@ -162,9 +163,12 @@ interface CompiledWire {
   readonly specs: Spec[];
   readonly models: Map<string, Model>;
   readonly itfInitialWireJson: string;
+  readonly raw: unknown;
 }
 
 interface TsWireModule {
+  encodeStoredState: (s: unknown) => string;
+  parseStoredState: (x: unknown) => unknown;
   parseState: (x: unknown) => unknown;
   encodeState: (s: unknown) => string;
   parseEvent: (x: unknown) => unknown;
@@ -172,27 +176,38 @@ interface TsWireModule {
   step: (s: unknown, e: unknown) => unknown;
 }
 
-async function compileWireSpec(): Promise<CompiledWire> {
-  const root = makeTempDir("vs-wire-qnt-");
-  const specs = readSpecs(root, { "spec/wire.md": WIRE_SPEC_MD });
-  const { models, mainTyped } = await compileSpecsWithQuint(specs, root, { mainModule: "wire", passMain: true });
-
+function wireState(mainTyped: Parameters<typeof quintHelpers.toExpr>[0], expression: string) {
   const rng = newRng(1n);
   const evaluator = new Evaluator(mainTyped.resolver.table, newTraceRecorder(0, rng, 1), rng);
-  const asked = quintHelpers.toExpr(mainTyped, "{ initial: initial }").unwrap();
+  const asked = quintHelpers.toExpr(mainTyped, expression).unwrap();
   const evaluated = evaluator.evaluate(asked);
   if (evaluated.isLeft()) {
     throw new Error(`Quint evaluation failed: ${String(evaluated.value.message ?? evaluated.value.code)}`);
   }
   const itfRes = toItf(["initial"], [evaluated.value]);
   if (itfRes.isLeft()) throw new Error(`Quint toItf failed: ${String(itfRes.value)}`);
-  const itfState = (itfRes.value as { states: Record<string, unknown>[] }).states[0].initial;
+  return itfRes.value.states[0] as Record<string, unknown>;
+}
+
+async function compileWireSpec(observe = false): Promise<CompiledWire> {
+  const root = makeTempDir("vs-wire-qnt-");
+  const observations = [
+    "", "### Compare one accepted update", "",
+    "```quint",
+    'pure val observations: State = update(initial, 100, 1234567890123456789012345678901234567890, "__proto__", "gamma", High, Token({ wei: 42000000000000000000, label: "tip" }))',
+    "```", "",
+  ].join("\n");
+  const specs = readSpecs(root, { "spec/wire.md": WIRE_SPEC_MD + (observe ? observations : "") });
+  const { models, mainTyped } = await compileSpecsWithQuint(specs, root, { mainModule: "wire", passMain: true });
+
+  const state = wireState(mainTyped, observe ? "{ initial: initial, observations: observations }" : "{ initial: initial }");
+  const itfState = state.initial;
   const wireModel = models.get("wire")!;
   const stateVal = wireModel.ir.vals.find((v) => v.name === "initial")!;
   const stateType: Json = stateVal.typeAnnotation ?? wireModel.ir.typeOf(stateVal.id);
   const decoded = wireModel.decode(stateType, itfState);
   const canon = wireModel.holdsSet(stateType) ? wireModel.canon(stateType, decoded) : decoded;
-  return { specs, models, itfInitialWireJson: wireStringify(canon) };
+  return { specs, models, itfInitialWireJson: wireStringify(canon), raw: state.observations };
 }
 
 async function loadTsWireModule(models: Map<string, Model>): Promise<TsWireModule> {
@@ -246,10 +261,43 @@ function runPythonHarness(
 }
 
 describe("Cross-language JSON wire roundtrip and negative rejection matrix", () => {
-  it("completes Quint ITF -> TS -> Rust -> Python -> TS roundtrip and negative rejection matrix across all 3 targets", async () => {
-    const { specs, models, itfInitialWireJson } = await compileWireSpec();
-    const tsMod = await loadTsWireModule(models);
+  it("compares the actual parsed update with typed Quint and verified Dafny JS across the wire", async () => {
+    const { models, itfInitialWireJson, raw } = await compileWireSpec(true);
+    const machine = await buildMachine(makeTempDir("wire-build-"), models, "wire") as unknown as TsWireModule;
+    const { jsonFromTs, eventJsonFromTs, tsNextJson } = checkWireValues(machine, itfInitialWireJson);
+    expect(canonicalJson(JSON.parse(jsonFromTs))).toEqual(canonicalJson(JSON.parse(itfInitialWireJson)));
+    const wire = JSON.parse(jsonFromTs) as Record<string, unknown>;
+    for (const bits of [64n, 128n, 256n]) {
+      const half = 1n << (bits - 1n);
+      for (const [field, min, max] of [[`i${bits}Val`, -half, half - 1n], [`u${bits}Val`, 0n, 2n * half - 1n]] as const) {
+        const parse = (n: bigint) => machine.parseState({ ...wire, [field]: String(n) });
+        for (const n of [min, max]) expect(parse(n)).toMatchObject({ [field]: n });
+        for (const n of [min - 1n, max + 1n]) expect(parse(n)).toBeUndefined();
+      }
+    }
+    const initial = machine.parseState(JSON.parse(itfInitialWireJson));
+    const event = machine.parseEvent({
+      type: "update", delta: 100, amount: "1234567890123456789012345678901234567890",
+      key: "__proto__", tag: "gamma", priority: "High", attachment: { tag: "Token", wei: "42000000000000000000", label: "tip" },
+    });
+    expect(initial).toBeDefined();
+    expect(event).toBeDefined();
+    expect(machine.parseEvent(JSON.parse(eventJsonFromTs))).toEqual(event);
+    const request = JSON.parse(eventJsonFromTs) as Record<string, unknown>;
+    for (const attachment of [null, {}, { tag: "Unknown" }, { tag: "Token", wei: "1" },
+      { tag: "Token", wei: 1, label: "x" }, { tag: "Bundle", ids: [false], tags: [] }])
+      expect(machine.parseEvent({ ...request, attachment })).toBeUndefined();
+    const actual = machine.step(initial, event);
+    const expected = referenceValue("quint", raw);
+    expect(machine.parseState(JSON.parse(tsNextJson))).toEqual(actual);
+    expect(referenceValue("machine", actual)).toEqual(expected);
+    expect(machine.parseState(JSON.parse(machine.encodeState(actual)))).toEqual(actual);
+    const checked = await compileReference(makeTempDir("wire-reference-"), models, "wire");
+    expect(checked.verified).toBeGreaterThan(0);
+    expect(checked.value).toEqual(expected);
+  }, 120_000);
 
+  function checkWireValues(tsMod: TsWireModule, itfInitialWireJson: string) {
     const tsState1 = tsMod.parseState(JSON.parse(itfInitialWireJson)) as Record<string, unknown> | undefined;
     expect(tsState1).toBeDefined();
     expect(Object.getPrototypeOf(tsState1!.scores)).toBeNull();
@@ -326,6 +374,14 @@ describe("Cross-language JSON wire roundtrip and negative rejection matrix", () 
     for (const [name, bad] of Object.entries(negativeEventCases)) {
       expect(tsMod.parseEvent(bad), `TS should reject event case: ${name}`).toBeUndefined();
     }
+    return { jsonFromTs, eventJsonFromTs, tsNextJson, rawEventWithExtra, negativeStateCases, negativeEventCases };
+  }
+
+  it("completes Quint ITF -> TS -> Rust -> Python -> TS roundtrip and negative rejection matrix across all 3 targets", async () => {
+    const { specs, models, itfInitialWireJson } = await compileWireSpec();
+    const tsMod = await loadTsWireModule(models);
+
+    const { jsonFromTs, eventJsonFromTs, tsNextJson, rawEventWithExtra, negativeStateCases, negativeEventCases } = checkWireValues(tsMod, itfInitialWireJson);
 
     const rustResult = runRustHarness(
       specs,
@@ -467,7 +523,7 @@ describe("Cross-language JSON wire roundtrip and negative rejection matrix", () 
     expect(cNextPy).toBe(cNextTs);
   }, 120_000);
 
-  it("roundtrips non-record top-level State types (List[U64], Set[int], str -> U256) with encode_state and JsonFileStore", async () => {
+  async function checkNonRecordStates() {
     const NON_RECORD_SPECS: Record<string, string> = {
       "spec/u64list.md": `# U64 List State
 
@@ -517,10 +573,94 @@ pure def credit(s: str -> U256, k: str, v: U256): str -> U256 = s.put(k, v)
     const root = makeTempDir("vs-wire-nonrec-");
     const specs = readSpecs(root, NON_RECORD_SPECS);
     const { models } = await compileSpecsWithQuint(specs, root, {});
-    const tsSet = await loadGeneratedTsModule(makeTempDir("vs-wire-ts-set-"), models, "setstate") as unknown as TsWireModule;
+    const built = async (name: string) => await buildMachine(makeTempDir("wire-" + name + "-"), models, name) as unknown as TsWireModule & { initial: unknown };
+    const tsList = await built("u64list");
+    expect(tsList.initial).toEqual([0n, (1n << 64n) - 1n]);
+    const u64Wire = '["0","18446744073709551615"]';
+    expect(tsList.encodeState(tsList.initial)).toEqual(u64Wire);
+    expect(tsList.parseState(JSON.parse(u64Wire))).toEqual(tsList.initial);
+    expect(tsList.parseState([0, 123])).toBeUndefined();
+    const next = tsList.step(tsList.initial, tsList.parseEvent({ type: "push", v: "42" }));
+    expect(next).toEqual([0n, (1n << 64n) - 1n, 42n]);
+    const saved = path.join(root, "account.json");
+    fs.writeFileSync(saved, tsList.encodeState(next));
+    const reopened = await built("u64list");
+    expect(reopened.parseState(JSON.parse(fs.readFileSync(saved, "utf8")))).toEqual(next);
+    const tsMap = await built("mapstate");
+    const balances = JSON.parse(tsMap.encodeState(tsMap.initial));
+    expect(balances).toEqual({ eth: ((1n << 256n) - 1n).toString(), zero: "0" });
+    expect(tsMap.parseState(balances)).toEqual(tsMap.initial);
+    expect(tsMap.parseState({ eth: (1n << 256n).toString() })).toBeUndefined();
+    const tsSet = await built("setstate");
+    expect(tsSet.parseState([1, 1])).toBeUndefined();
+    expect(tsSet.parseState([9007199254740992])).toBeUndefined();
     const tsSetParsed = tsSet.parseState([-1, 0, 42]);
     expect(tsSetParsed).toBeDefined();
     const tsSetInit = typeof tsSet.encodeState === "function" ? tsSet.encodeState(tsSetParsed) : wireStringify(tsSetParsed);
+    const credit = tsMap.parseEvent({ type: "credit", k: "__proto__", v: "9223372036854775808" });
+    const add = tsSet.parseEvent({ type: "add", x: 6 });
+    expect(credit).toBeDefined();
+    expect(add).toBeDefined();
+    const after = {
+      amounts: next,
+      members: tsSet.step(tsSetParsed, add),
+      balances: tsMap.step(tsMap.initial, credit),
+    };
+    const before = { amounts: tsList.initial, members: tsSetParsed, balances: tsMap.initial };
+    const setFile = path.join(root, "setstate.json");
+    fs.writeFileSync(setFile, JSON.stringify(after.members));
+    expect((await built("setstate")).parseState(JSON.parse(fs.readFileSync(setFile, "utf8")))).toEqual(after.members);
+    const mapFile = path.join(root, "mapstate.json");
+    fs.writeFileSync(mapFile, tsMap.encodeStoredState(after.balances));
+    expect((await built("mapstate")).parseStoredState(JSON.parse(fs.readFileSync(mapFile, "utf8")))).toEqual(after.balances);
+    expect(Object.hasOwn(after.balances as object, "__proto__")).toBe(true);
+    return { specs, models, tsSetInit, definitions: NON_RECORD_SPECS, observed: { before, after } };
+  }
+
+  it("preserves top-level list, set and map values across compiled machine reloads", async () => {
+    const { tsSetInit, definitions, observed } = await checkNonRecordStates();
+    expect(canonicalJson(JSON.parse(tsSetInit))).toBe(canonicalJson([-1, 0, 42]));
+    const root = makeTempDir("vs-collection-reference-");
+    const specs = readSpecs(root, {
+      ...definitions,
+      "spec/wire.md": `# Collection observations
+
+## Rules
+
+### Initial values and accepted steps
+
+\`\`\`quint
+import num.* from "./num"
+import u64list as L from "./u64list"
+import setstate as S from "./setstate"
+import mapstate as M from "./mapstate"
+
+type Snapshot = { amounts: List[U64], members: Set[int], balances: str -> U256 }
+type Pair = { before: Snapshot, after: Snapshot }
+pure val observations: Pair = {
+  before: { amounts: L::initial, members: S::initial, balances: M::initial },
+  after: {
+    amounts: L::push(L::initial, 42),
+    members: S::add(S::initial, 6),
+    balances: M::credit(M::initial, "__proto__", 9223372036854775808),
+  },
+}
+\`\`\`
+`,
+    });
+    const { models, mainTyped } = await compileSpecsWithQuint(specs, root, { mainModule: "wire", passMain: true });
+    const raw = wireState(mainTyped, "{ observations: observations }");
+    const expected = referenceValue("quint", raw.observations);
+    const checked = await compileReference(makeTempDir("wire-collections-"), models, "wire");
+    expect(checked.verified).toBeGreaterThan(0);
+    expect(checked.value).toEqual(expected);
+    expect(referenceValue("machine", observed)).toEqual(expected);
+    const reordered = { ...observed.after, amounts: [42n, (1n << 64n) - 1n, 0n] };
+    expect(referenceValue("machine", { ...observed, after: reordered })).not.toEqual(expected);
+  }, 120_000);
+
+  it("roundtrips non-record top-level State types (List[U64], Set[int], str -> U256) with encode_state and JsonFileStore", async () => {
+    const { specs, models, tsSetInit } = await checkNonRecordStates();
 
     const rustRoot = makeTempDir("vs-wire-rs-nonrec-");
     const namespace = "nonrec-wire";

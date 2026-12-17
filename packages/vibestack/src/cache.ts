@@ -501,7 +501,7 @@ const PNPM_SHIM = [
   "fi",
 ].join("\n") + "\n";
 
-function launcherInputs(exe: string, packageDir: string, exists: (file: string) => boolean): { digest: string; entry: string } | undefined {
+export function launcherInputs(exe: string, packageDir: string, exists: (file: string) => boolean): { digest: string; entry: string } | undefined {
   const launcher = fs.realpathSync(exe);
   if (path.basename(path.dirname(launcher)) !== ".bin" || NODE_FLAGS.some((name) => process.env[name])) return undefined;
   const bytes = fs.readFileSync(launcher);

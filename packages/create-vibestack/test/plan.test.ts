@@ -68,6 +68,17 @@ describe("plan.ts flag resolution", () => {
       expect(plain.runtime).toBe("plain");
     }
 
+    expect(parseArgs(["app", "--target", "evm", "--runtime", "plain"], CWD, VERSION)).toMatchObject({
+      kind: "create", lang: "solidity", runtime: "plain",
+    });
+    const solidity = parseArgs(["vault", "--lang", "solidity", "--with", "design-system,capacitor"], CWD, VERSION);
+    expect(solidity).toMatchObject({
+      kind: "create",
+      target: { kind: "builtin", name: "evm" },
+      lang: "solidity",
+      modules: ["design-system", "capacitor"],
+    });
+
     const evm = parseArgs(["vault", "--target", "evm", "--with", "halmos,revm"], CWD, VERSION);
     expect(evm.kind).toBe("create");
     if (evm.kind === "create") {
@@ -94,6 +105,12 @@ describe("plan.ts flag resolution", () => {
   test("rejects illegal flag combinations", () => {
     const cases: readonly (readonly [readonly string[], string])[] = [
       [["app", "--mode", "vibelang", "--runtime", "plain"], "--runtime plain"],
+      [["app", "--target", "specs-only", "--runtime", "plain"], "--runtime plain"],
+      [["app", "--target", "evm", "--lang", "ts"], "incompatible"],
+      [["app", "--mode", "typescript", "--lang", "solidity"], "conflicts"],
+      [["app", "--example", "order", "--target", "evm"], "--example cannot be combined"],
+      [["app", "--target", "ts-api", "--with", "capacitor"], "requires a web UI target"],
+      [["app", "--target", "specs-only", "--with", "alchemy"], "incompatible with --target specs-only"],
       [["app", "--target", "rust", "--runtime", "plain"], "--runtime plain"],
       [["app", "--target", "everything-dev", "--runtime", "plain"], "--runtime plain"],
       [["app", "--target", "everything-dev", "--with", "design-system"], "--with design-system does not apply to --target everything-dev"],
@@ -134,6 +151,12 @@ describe("plan.ts flag resolution", () => {
     fs.mkdirSync(path.join(targetsRoot, "my-custom"), { recursive: true });
     fs.writeFileSync(path.join(targetsRoot, "my-custom", "package.json"), JSON.stringify({ name: "my-custom" }));
 
+    fs.mkdirSync(path.join(targetsRoot, "evm"));
+    fs.writeFileSync(path.join(targetsRoot, "evm", "vibestack.json"), JSON.stringify({ defaults: { lang: "solidity" } }));
+    expect(parseArgs(["app", "--target", "evm"], CWD, VERSION, { targetsRoot })).toMatchObject({
+      kind: "create", target: { kind: "directory", name: "evm", dir: path.join(targetsRoot, "evm") },
+    });
+
     fs.mkdirSync(path.join(targetsRoot, "rust-alt"), { recursive: true });
     fs.writeFileSync(path.join(targetsRoot, "rust-alt", "Cargo.toml"), "[package]\nname = \"rust_alt\"\n");
 
@@ -153,7 +176,7 @@ describe("plan.ts flag resolution", () => {
     fs.writeFileSync(path.join(targetsRoot, "no-manifest", "README.md"), "# empty\n");
 
     const discovered = discoverDirectoryTargets({ targetsRoot });
-    expect([...discovered.keys()]).toEqual(["my-custom", "py-alt", "rust", "rust-alt", "spec-kit"]);
+    expect([...discovered.keys()]).toEqual(["evm", "my-custom", "py-alt", "rust", "rust-alt", "spec-kit"]);
 
     const customCmd = parseArgs(["app", "--target", "my-custom"], CWD, VERSION, { targetsRoot });
     expect(customCmd.kind).toBe("create");
@@ -204,7 +227,7 @@ describe("plan.ts flag resolution", () => {
   }));
 
   test("tracks explicitVibestackVersion separately and accepts --example everything-dev, python-llm, and rust-game", () => {
-    for (const example of ["everything-dev", "python-llm", "rust-game"] as const) {
+    for (const example of ["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "rust-game"] as const) {
       const implicit = parseArgs(["app", "--example", example], CWD, VERSION);
       expect(implicit.kind).toBe("create");
       if (implicit.kind === "create") {

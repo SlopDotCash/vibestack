@@ -305,6 +305,23 @@ that already has reviews in
 `vibestack upgrade` that takes it past 0.3.0, that the default is now `false`;
 set `"signOff": true` there to keep signing off each review.
 
+### Check an older project before upgrading
+
+Keep a clean copy of the current project, including ignored generated files,
+the lockfiles and agent settings. First extract the candidate Vibestack
+tarball outside the project. With Node 26, run
+`node /path/to/package/dist/preflight.js /path/to/project --json`.
+This reads the project without installing packages or running its commands.
+The checker also works with just `dist/preflight.js`, `dist/config.js` and a
+`package.json` declaring `"type": "module"` in a separate directory.
+
+An older installed upgrader can change dependency pins before delegating to
+a new version. Run the extracted checker first. If it reports issues, keep
+the [0.5.0 installer](https://github.com/lalalune/vibestack/releases/download/v0.5.0/vibestack-0.5.0.tgz)
+and your original lockfiles until each listed check has a replacement.
+The report lists command locations for manual inspection. It cannot infer
+what a custom script or remote service does.
+
 ## Commands
 
 `vibestack` and `spec` are identical binaries provided by the `vibestack` package.
@@ -313,6 +330,8 @@ set `"signOff": true` there to keep signing off each review.
 | --- | --- |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev\|python-llm\|rust-game] [--vibestack-version <ver>]` | Scaffolds the default omakase workspace, an open-set `targets/<name>/` directory target (with target version locking), a built-in skeleton (`ts`, `everything-dev`, `rust`, `python`, `hybrid-*`, `evm`, `solana`, `tauri`, `native-uniffi`, `npm:<pkg>`), or a standalone example |
 | `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository (including non-Node Rust, Python, Foundry, Solana, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
+| `pnpm exec vibestack propose <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag> [--components <names>] [--port <n>] [--json]` | Read a requirement from stdin. [Inspect a proposed rule](SPEC.md#reviewing-a-proposal) without accepting it or changing files. |
+| `pnpm exec vibestack preflight [<dir>] [--json]` | Check owners, prior contracts, generated files, commands and CI before any upgrade writes. Returns exit code 1 on migration risk. |
 | `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins (leaving non-Node manifests untouched when no `package.json` or JS target is active) |
 | `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and Z3, Quint and its evaluator, active target toolchains (`cargo`/`rustc`, `uv`/`pyright`/`ruff`, `forge`/`halmos`/`aderyn`/`slither`, `anchor`, `swift`, `gradle`), Chromium (skipped when no web/browser owner exists), and stale worktrees; `--install` installs Dafny, Z3, Quint's evaluator, Chromium, and polyglot tooling (`rustup component add clippy rustfmt`, `uv sync --dev`, `ruff`, `pyright`) |
 | `pnpm exec vibestack device [<dir>] [--capacitor\|--tauri\|--uniffi] [--ios\|--android] [--target <id>] [--port <n>] [--host <h>] [--allow-exposure] [--json]` | Orchestrates native device dev workflows (ephemeral Capacitor dev server config, Tauri v2 desktop/mobile dev, and Rust UniFFI Swift/Kotlin builds + simulator/emulator launch) and polyglot web/LAN previews with zero-dep terminal QR codes and `/__vibestack/app-dir` JSON/plain-text discovery |

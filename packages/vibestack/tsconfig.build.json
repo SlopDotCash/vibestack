@@ -34,6 +34,7 @@
     "src/testing/generate.ts",
     "src/testing/plain-properties.ts",
     "src/stories/meta.ts",
+    "src/stories/controls.ts",
     "src/stories/storybook.ts",
     "src/stories/cli.ts",
     "src/design/eslint.ts",
