@@ -525,9 +525,22 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }
     try on(() => door().getByText("Story: Use the door").click())
     const before = try on(ruleTitles)
+    const storyRow = () => door().locator("[data-row]").first()
+    try on(() => storyRow().evaluate((row) => {
+      const advance = (event: KeyboardEvent) => {
+        if (event.altKey && event.key === "ArrowUp") {
+          row.ownerDocument.removeEventListener("keydown", advance)
+          row.focus()
+        }
+      }
+      row.ownerDocument.addEventListener("keydown", advance)
+    }))
     try on(() => door().locator(group("moveRule")).last().locator("[data-row]").press("Alt+ArrowUp"))
     const moved = try until(effect () => try on(ruleTitles), (titles) => titles[0] === before[1], (titles) => titles)
-    try on(() => door().locator("[data-row]").first().press("Alt+ArrowUp"))
+    const focused = try on(() => storyRow().evaluate((row) =>
+      new Promise<boolean>((resolve) => row.ownerDocument.defaultView!.requestAnimationFrame(() => resolve(row === row.ownerDocument.activeElement)))))
+    try check(() => assert.ok(focused, "moving a rule must not steal a later keyboard focus"))
+    try on(() => storyRow().press("Alt+ArrowUp"))
     const reordered = try until(effect () => try on(headings), (titles) => titles[0] === "Story: Use the door", (titles) => titles)
     try check(() => {
       assert.equal(before.length, 2)

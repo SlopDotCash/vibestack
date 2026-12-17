@@ -922,10 +922,13 @@ let pendingFocusRaf = 0;
 /** Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed"). */
 export const focusLater = (selector: string) => {
   if (pendingFocusRaf) cancelAnimationFrame(pendingFocusRaf);
+  const previous = document.activeElement;
   pendingFocusRaf = requestAnimationFrame(() => {
     pendingFocusRaf = 0;
+    const active = document.activeElement;
+    if (active !== previous && active !== document.body) return;
     const el = document.querySelector<HTMLInputElement>(selector);
-    if (!el || el === document.activeElement) return;
+    if (!el || el === active) return;
     el.focus();
     if ("selectionStart" in el && el.value !== undefined) el.selectionStart = el.selectionEnd = el.value.length;
   });
