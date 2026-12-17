@@ -227,6 +227,17 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual([...stops, ...failures].filter((line) => !leads.some((lead) => line.startsWith(lead))), [], "each way the box stops or fails a run has a failure row saying what to do");
   });
 
+  test("pushes queue verification without a filter runner and PRs require a successful filter", () => {
+    const jobs: Record<string, { if: string }> = parseDocument(read(".github/workflows/ci.yml")).toJS().jobs;
+    assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' }}");
+    assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
+    for (const [name, job] of Object.entries(jobs)) {
+      if (name === "changes" || name === "verify-docs") continue;
+      const condition = job.if.replace(/\s+/g, " ");
+      assert.ok(condition.startsWith("${{ !cancelled() && (github.event_name == 'push' || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true'"), name);
+    }
+  });
+
   test("CI compares the actual PR merge with its base, including deleted paths, and checks every target on uncertain input", async (t) => {
     const steps: { id?: string; run: string; with: { "fetch-depth": number } }[] =
       parseDocument(read(".github/workflows/ci.yml")).toJS().jobs.changes.steps;
