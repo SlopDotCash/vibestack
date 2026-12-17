@@ -443,6 +443,15 @@ if (!command) {
       process.exitCode = 1;
     }
   }
+} else if (command === "quint") {
+  if (!needsNode26()) {
+    try {
+      await (await import("./simulator.ts")).replayQuint(rest);
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  }
 } else if (command === "stories" || command === "tokens") {
   process.argv.splice(2, 1);
   await (command === "stories" ? import("./stories/cli.ts") : import("./design/cli.ts"));

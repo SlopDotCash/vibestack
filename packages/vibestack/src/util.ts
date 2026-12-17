@@ -47,6 +47,23 @@ export function tsApi(): typeof TS {
   return tsModule = fromHere("typescript") as typeof TS;
 }
 
+const SOURCE_FILE_CACHE_LIMIT = 64;
+const sourceFileCache = new Map<string, TS.SourceFile>();
+
+export function parsedSourceFile(file: string, code: string): TS.SourceFile {
+  const key = sha(file, code);
+  const cached = sourceFileCache.get(key);
+  if (cached) return cached;
+  const ts = tsApi();
+  const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
+  if (sourceFileCache.size >= SOURCE_FILE_CACHE_LIMIT) {
+    const oldest = sourceFileCache.keys().next().value;
+    if (oldest !== undefined) sourceFileCache.delete(oldest);
+  }
+  sourceFileCache.set(key, sf);
+  return sf;
+}
+
 export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 /** A hash of several texts, in which no two lists of texts give the same input. */
 export const sha = (...parts: string[]) => digest(JSON.stringify(parts));

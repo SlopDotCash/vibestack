@@ -29,9 +29,8 @@ import {
   withoutPreload,
   writeWhole,
 } from "../../memory.ts";
-import { codeOf, expandListHelpers } from "../../parse.ts";
+import { codeOf, defines, expandListHelpers } from "../../parse.ts";
 import { isolatedCopies, readVerdict } from "../../prove.ts";
-import { defines } from "../../review.ts";
 import { quoteCmdArg, spawnable } from "../../run.ts";
 import { parseStamps } from "../../toolchain.ts";
 import { checkVerifiedSource } from "../../units.ts";
