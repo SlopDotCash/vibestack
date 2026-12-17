@@ -1,3 +1,5 @@
+import { fastQuintIdentity } from "./toolchain.ts";
+import { quintRuntimeFiles } from "./installed.ts";
 import { pendingNotes } from "./prototype-notes.ts";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -65,7 +67,7 @@ const SKIP_DIRS = new Set<string>([
 ]);
 const CHECK_ENV_KEYS = [
   "NODE_PATH", "NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN",
-  "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "QUINT_HOME", "XDG_CACHE_HOME", "VIBESTACK_CACHE", "VIBESTACK_FORMAL_CACHE",
+  "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CACHE_HOME", "VIBESTACK_CACHE", "VIBESTACK_FORMAL_CACHE",
   "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV", "TZ",
 ] as const;
 
@@ -337,8 +339,16 @@ export function quintFastStamps(root: string, clock?: { maxCtimeMs: number }): s
     }
     const cliCommands = path.join(found.dir, "dist", "src", "cliCommands.js");
     stamps.push(cliCommands, stampOf(cliCommands, true, clock));
-    const binaryManager = path.join(found.dir, "dist", "src", "rust", "binaryManager.js");
-    stamps.push(binaryManager, stampOf(binaryManager, true, clock));
+  }
+  const program = fastQuintIdentity(exe);
+  if (!program) return undefined;
+  stamps.push(program);
+  const runtime = quintRuntimeFiles(root);
+  if (!runtime) return undefined;
+  for (const file of runtime) {
+    const signature = stampOf(file, true, clock);
+    if (!signature) return undefined;
+    stamps.push(file, signature);
   }
   for (let dir = path.dirname(exe); dir !== path.dirname(dir); dir = path.dirname(dir)) {
     const modYaml = path.basename(dir) === "node_modules" ? path.join(dir, ".modules.yaml") : path.join(dir, "node_modules", ".modules.yaml");
@@ -460,21 +470,6 @@ export function dafnyFastStamps(_root: string, clock?: { maxCtimeMs: number }): 
   } catch {
     entries.push(["dafny:real", ""]);
   }
-  return entries;
-}
-
-function evaluatorFastStamps(clock?: { maxCtimeMs: number }): [string, string][] {
-  const home = process.env.QUINT_HOME ?? path.join(os.homedir(), ".quint");
-  if (!path.isAbsolute(home)) return [["quint-home", home]];
-  const homeStamp = stampOf(home, false, clock);
-  if (!homeStamp) return [["quint-home", ""]];
-  const entries: [string, string][] = [["quint-home", `${home}|${homeStamp}`]];
-  try {
-    const binary = process.platform === "win32" ? "quint_evaluator.exe" : "quint_evaluator";
-    for (const name of fs.readdirSync(home).filter((n) => n.startsWith("rust-evaluator-")).sort()) {
-      entries.push([`quint-eval:${name}`, stampOf(path.join(home, name, binary), true, clock)]);
-    }
-  } catch { /* ignore */ }
   return entries;
 }
 
@@ -780,7 +775,6 @@ function collectToolchainStamps(
   const entries: [string, string][] = [
     ["quint", sha(...quint)],
     ["workspace:members", sha(...workspaceMemberDirs(root))],
-    ...evaluatorFastStamps(clock),
   ];
 
   if (hasTsLike) {

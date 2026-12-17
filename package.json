@@ -59,7 +59,7 @@
     "@effect/vitest": "4.1.6",
     "@eslint-react/eslint-plugin": "catalog:",
     "@eslint/js": "catalog:",
-    "@informalsystems/quint": "^0.33.1",
+    "@informalsystems/quint": "0.33.1",
     "@types/node": "^26.6.6",
     "@vitest/browser": "catalog:",
     "@vitest/browser-playwright": "catalog:",

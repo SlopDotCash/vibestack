@@ -343,7 +343,7 @@ jobs:
         id: task-timings
         if: ${{ !cancelled() }}
         env:
-          RESTORED_FIXTURE_EVALUATOR: ${{ steps.setup.outputs.spec-evaluator-restored == 'true' && steps.verify-tasks.outcome == 'success' }}
+          SUCCEEDED_FIXTURE: ${{ steps.verify-tasks.outcome == 'success' }}
           TASK: ${{ steps.verify-tasks.outputs.fixture-task }}
         run: |
           for report in .turbo/runs/*.json; do
@@ -365,7 +365,7 @@ jobs:
                 ""
             ' "$report" >> "$GITHUB_STEP_SUMMARY" || echo "::warning::Could not read the Turbo run summary"
           done
-          [[ $RESTORED_FIXTURE_EVALUATOR == true ]] || exit 0
+          [[ $SUCCEEDED_FIXTURE == true ]] || exit 0
           shopt -s nullglob
           reports=(.turbo/runs/*.json)
           (( ${#reports[@]} )) || exit 0

@@ -2523,6 +2523,7 @@ export async function regenerate(root: string): Promise<string[]> {
   try {
     const startedAtMs = Date.now();
     const manifestPath = path.join(cacheDirectory(root), "gen-manifest.json");
+    installedProgram(root, "quint");
     const before = !isUnsure() ? genManifestInputs(root) : undefined;
     if (before && before.maxCtimeMs < performance.timeOrigin) {
       try {

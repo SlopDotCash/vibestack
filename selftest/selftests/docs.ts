@@ -456,7 +456,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       assert.ok(steps.some((step) => step.id === "task-timings"), `${job} reports task timings`);
       if (job === "target-rust") {
         const setup = steps.find((step) => step.uses === "./.github/actions/setup");
-        assert.equal(setup?.with?.verification, "true", "the Rust replay journey needs the pinned Quint evaluator before it runs");
+        assert.equal(setup?.with?.verification, "true", "the replay journey needs the verification tools");
       }
       if (job === "target-python" || job === "examples-rust-game") {
         assert.ok(saved.includes("${{ steps.setup.outputs.spec-cache-path }}"), `${job} saves example verification results`);
@@ -668,7 +668,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("tasks wait for the root's gen where needed; selftest edits keep the CLI build cached, and Studio only reacts to its inputs", async (context) => {
-    const scripts = { build: "true", typecheck: "true", test: 'node -p "process.env.QUINT_HOME"', "test:browser": "true" };
+    const scripts = { build: "true", typecheck: "true", test: 'node -p "process.env.CHROME"', "test:browser": "true" };
     const turbo = bin("turbo", project);
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-docs-selftest-")));
     context.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -694,7 +694,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     fs.writeFileSync(path.join(root, patch), "a workspace dependency patch\n");
     const staged = await exec("git", ["add", "-A"], root);
     assert.equal(staged.status, 0, staged.stderr);
-    const evaluatorHome = path.join(root, "custom quint home");
+    const browserPath = path.join(root, "custom browser path");
     const planIn = async (dir: string) => {
       const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:cli", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "--dry=json", "--cache=local:w"], dir, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
       assert.equal(dry.status, 0, dry.stderr);
@@ -709,12 +709,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     };
     const [child, tasks, baseExampleKeys] = await Promise.all([
       exec(turbo, ["run", "@repo/kit#test", "--only", "--env-mode=strict", "--cache=local:rw", "--cache-dir=.turbo/cache", "--output-logs=full"], root,
-        { ...process.env, QUINT_HOME: evaluatorHome, TURBO_TELEMETRY_DISABLED: "1" }),
+        { ...process.env, CHROME: browserPath, TURBO_TELEMETRY_DISABLED: "1" }),
       planIn(root),
       exampleCheckKeys(root, turbo),
     ]);
     assert.equal(child.status, 0, child.stderr);
-    assert.ok(child.stdout.includes(evaluatorHome), child.stdout);
+    assert.ok(child.stdout.includes(browserPath), child.stdout);
     const reach = (id: string, seen = new Set<string>()): Set<string> => {
       for (const dependency of tasks.get(id)!.dependencies) if (!seen.has(dependency)) reach(dependency, seen.add(dependency));
       return seen;
