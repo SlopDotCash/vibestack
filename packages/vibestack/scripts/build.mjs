@@ -3,7 +3,6 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import process from "node:process";
-import { collectFiles, syncFile, syncTree } from "./sync.mjs";
 
 const pkgRoot = path.resolve(import.meta.dirname, "..");
 const repoRoot = path.resolve(pkgRoot, "../..");
@@ -15,6 +14,56 @@ const buildInfo = path.join(cacheDir, "build.tsbuildinfo");
 const assetsDir = path.join(pkgRoot, "assets");
 
 const tscBin = createRequire(import.meta.url).resolve("typescript/bin/tsc");
+
+function filesEqual(a, b) {
+  const statB = fs.statSync(b, { throwIfNoEntry: false });
+  if (!statB?.isFile() || fs.statSync(a).size !== statB.size) return false;
+  return fs.readFileSync(a).equals(fs.readFileSync(b));
+}
+
+function syncFile(from, to) {
+  fs.mkdirSync(path.dirname(to), { recursive: true });
+  if (!filesEqual(from, to)) {
+    fs.copyFileSync(from, to);
+  }
+}
+
+function collectFiles(rootDir, filter = () => true, rel = "", out = new Map()) {
+  if (!fs.existsSync(rootDir)) return out;
+  for (const entry of fs.readdirSync(rootDir, { withFileTypes: true })) {
+    const srcPath = path.join(rootDir, entry.name);
+    if (!filter(srcPath, entry)) continue;
+    const nextRel = rel ? path.join(rel, entry.name) : entry.name;
+    if (entry.isDirectory()) {
+      collectFiles(srcPath, filter, nextRel, out);
+    } else if (entry.isFile()) {
+      out.set(nextRel, srcPath);
+    }
+  }
+  return out;
+}
+
+function pruneExtras(targetDir, expected, rel = "") {
+  if (!fs.existsSync(targetDir)) return;
+  for (const entry of fs.readdirSync(targetDir, { withFileTypes: true })) {
+    const nextRel = rel ? path.join(rel, entry.name) : entry.name;
+    const full = path.join(targetDir, entry.name);
+    if (entry.isDirectory()) {
+      pruneExtras(full, expected, nextRel);
+      if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
+    } else if (!expected.has(nextRel)) {
+      fs.rmSync(full, { force: true });
+    }
+  }
+}
+
+function syncTree(filesMap, destDir) {
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const [rel, srcPath] of filesMap) {
+    syncFile(srcPath, path.join(destDir, rel));
+  }
+  pruneExtras(destDir, filesMap);
+}
 
 function pruneStaleStageOutputs(dir, rel = "") {
   if (!fs.existsSync(dir)) return;
@@ -68,8 +117,6 @@ if ((fs.statSync(specOut).mode & 0o777) !== 0o755) {
 function syncFromRepo() {
   const canonicalSkills = path.join(repoRoot, ".agents/skills");
   if (!fs.existsSync(canonicalSkills)) return;
-
-  if (fs.lstatSync(assetsDir, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error("Refusing to publish assets through a symlink");
 
   const targetSkills = path.join(assetsDir, "skills");
   const skillFiles = collectFiles(canonicalSkills, (source) => path.basename(source) !== ".DS_Store");

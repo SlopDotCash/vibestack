@@ -1,5 +1,4 @@
 import { DurableObject } from "cloudflare:workers";
-import { readWireJson, requestEvent } from "../gen/_machine.ts";
 import {
   type Event,
   type Order,
@@ -7,8 +6,6 @@ import {
   enabled,
   initial,
   parseEvent,
-  paymentDecision,
-  paymentResponse,
   step,
 } from "../gen/index.ts";
 import { type Sent, balance, replay } from "../src/ledger.ts";
@@ -17,7 +14,6 @@ import {
   CorruptStateError,
   MAX_BODY_BYTES,
   SAFE_ID,
-  authenticateOrderPrincipal,
   authenticateOrderSender,
   isJsonContentType,
   isRecord,
@@ -32,9 +28,6 @@ interface OrderSnapshot {
   readonly balance: number;
   readonly log: readonly Sent[];
 }
-
-type PaymentIdentity = { principal: string; key: string };
-type PaymentRecord = { amount: number; accepted: number; revision: number };
 
 type DispatchResult =
   | { readonly ok: true; readonly snapshot: OrderSnapshot }
@@ -77,7 +70,6 @@ const inspectorHtml = `<!doctype html>
   </head>
   <body>
     <h1>Vibestack Order Example</h1>
-    <p><a href="/checkout/">Open an order</a></p>
     <p>Verified order state machine running on Cloudflare Workers + SQLite Durable Objects via Alchemy.</p>
     <ul>
       <li><code>GET /api/health</code></li>
@@ -125,9 +117,7 @@ const readJsonBounded = async (
     offset += chunk.byteLength;
   }
   try {
-    const data = readWireJson(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(merged));
-    if (data === undefined) return { ok: false, status: 400, error: "invalid JSON body" };
-    return { ok: true, data };
+    return { ok: true, data: JSON.parse(new TextDecoder().decode(merged)) as unknown };
   } catch {
     return { ok: false, status: 400, error: "invalid JSON body" };
   }
@@ -221,69 +211,32 @@ export class OrderBookDO extends DurableObject {
     await this.ctx.storage.deleteAll();
   }
 
-  // spec/index.md, "Story: Reach the shop over HTTP / A private request key identifies a single payment"
-  private paymentRecord(id: string, { principal, key }: PaymentIdentity, log: readonly Sent[]): PaymentRecord | undefined {
-    const sql = this.ctx.storage.sql;
-    sql.exec(`CREATE TABLE IF NOT EXISTS order_payments (
-      order_id TEXT NOT NULL, principal TEXT NOT NULL, request_key TEXT NOT NULL,
-      amount INTEGER NOT NULL, accepted INTEGER NOT NULL CHECK(accepted IN (0,1)),
-      revision INTEGER NOT NULL CHECK(revision >= 0),
-      PRIMARY KEY (order_id, principal, request_key)
-    ) STRICT, WITHOUT ROWID`);
-    const record = sql.exec<PaymentRecord>(
-      "SELECT amount, accepted, revision FROM order_payments WHERE order_id = ? AND principal = ? AND request_key = ?",
-      id, principal, key,
-    ).toArray()[0];
-    if (record) {
-      const { amount, revision, accepted } = record;
-      const entry = log[revision - 1];
-      if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(revision) || revision < 0 || revision > log.length ||
-        (accepted !== 0 && accepted !== 1) ||
-        (accepted === 1 && (entry?.by !== "Shopper" || entry.event.type !== "pay" || entry.event.amount !== amount)) ||
-        enabled(replay(log.slice(0, revision - accepted)), { type: "pay", amount }, "Shopper") !== (accepted === 1)) {
-        throw new CorruptStateError("invalid payment record");
-      }
-    }
-    return record;
-  }
-
-  // spec/index.md, "Story: Check out"
-  async dispatch(id: string, event: Event, by: Role, payment?: PaymentIdentity): Promise<DispatchResult> {
+  async dispatch(id: string, event: Event, by: Role): Promise<DispatchResult> {
     const current = this.ensureLoaded(true);
-    const result = this.ctx.storage.transactionSync(() => {
-      if (event.type === "pay") {
-        if (!payment || by !== "Shopper") throw new Error("missing authenticated payment");
-        const record = this.paymentRecord(id, payment, current.log);
-        const decision = paymentDecision(record !== undefined, record?.amount ?? 0, event.amount);
-        if (decision !== "FirstPayment") {
-          return { ok: paymentResponse(decision, record?.accepted === 1) === 200, next: current, changed: false };
-        }
-      }
-      const allowed = enabled(current.order, event, by);
-      const next = allowed ? { order: step(current.order, event, by), log: [...current.log, { event, by }] } : current;
-      if (allowed) {
-        this.ctx.storage.sql.exec(
-          "INSERT INTO order_events (event, by_role) VALUES (?, ?)",
-          JSON.stringify(event), by,
-        );
-      }
-      if (event.type === "pay" && payment) {
-        this.ctx.storage.sql.exec(
-          "INSERT INTO order_payments (order_id, principal, request_key, amount, accepted, revision) VALUES (?, ?, ?, ?, ?, ?)",
-          id, payment.principal, payment.key, event.amount, Number(allowed), next.log.length,
-        );
-      }
-      return { ok: allowed, next, changed: allowed || event.type === "pay" };
-    });
-    this.cache = result.next;
-    if (result.changed && id.startsWith("smoke-")) {
-      await this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS);
+    if (!enabled(current.order, event, by)) {
+      return {
+        ok: false,
+        error: `${event.type} is not allowed for a ${current.order.status} order`,
+        snapshot: this.snapshotOf(id, current.order, current.log),
+      };
     }
-    const latest = this.ensureLoaded(false);
-    const snapshot = this.snapshotOf(id, latest.order, latest.log);
-    if (result.ok) return { ok: true, snapshot };
-    const error = event.type === "pay" ? "payment declined" : `${event.type} is not allowed for a ${current.order.status} order`;
-    return { ok: false, error, snapshot };
+    const nextOrder = step(current.order, event, by);
+    try {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO order_events (event, by_role) VALUES (?, ?)",
+        JSON.stringify(event),
+        by,
+      );
+      if (id.startsWith("smoke-")) {
+        await this.ctx.storage.setAlarm(Date.now() + SMOKE_TTL_MS);
+      }
+    } catch (error) {
+      this.cache = undefined;
+      throw error;
+    }
+    const nextLog: Sent[] = [...current.log, { event, by }];
+    this.cache = { order: nextOrder, log: nextLog };
+    return { ok: true, snapshot: this.snapshotOf(id, nextOrder, nextLog) };
   }
 }
 
@@ -327,13 +280,11 @@ export default {
         return jsonResponse({ error: "not found" }, 404);
       }
       const { id, endpoint } = route;
+      const stub = env.ORDER_BOOK.getByName(id);
       if (endpoint.method === "Get") {
-        const authorization = request.headers.get("authorization");
-        const auth = authorization ? await authenticateOrderSender(env.SENDER_TOKENS, authorization) : undefined;
-        if (auth && !auth.ok) return jsonResponse({ ok: false, error: auth.error }, auth.status);
-        return jsonResponse(await env.ORDER_BOOK.getByName(id).getSnapshot(id), 200, auth ? { "x-order-role": auth.role } : undefined);
+        return jsonResponse(await stub.getSnapshot(id));
       }
-      const auth = await authenticateOrderPrincipal(env.SENDER_TOKENS, request.headers.get("authorization"));
+      const auth = await authenticateOrderSender(env.SENDER_TOKENS, request.headers.get("authorization"));
       if (!auth.ok) {
         return jsonResponse({ ok: false, error: auth.error }, auth.status);
       }
@@ -354,19 +305,11 @@ export default {
       if (Object.hasOwn(body, "by")) {
         return jsonResponse({ ok: false, error: "the sender comes from sign-in, not from the body" }, 400);
       }
-      const event = requestEvent(endpoint.does, body, parseEvent);
+      const event = parseEvent({ ...body, type: endpoint.does });
       if (event === undefined) {
         return jsonResponse({ ok: false, error: `not what ${endpoint.does} carries` }, 400);
       }
-      const key = request.headers.get("idempotency-key");
-      let payment: PaymentIdentity | undefined;
-      if (event.type === "pay") {
-        if (key === null || !/^[A-Za-z0-9._-]{16,128}$/.test(key)) {
-          return jsonResponse({ ok: false, error: "invalid payment key" }, 400);
-        }
-        payment = { principal: auth.principal, key };
-      }
-      const { snapshot, ...outcome } = await env.ORDER_BOOK.getByName(id).dispatch(id, event, auth.role, payment);
+      const { snapshot, ...outcome } = await stub.dispatch(id, event, auth.role);
       return jsonResponse({ ...outcome, ...snapshot }, outcome.ok ? 200 : 409);
     } catch (error) {
       if (error instanceof CorruptStateError) {

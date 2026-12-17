@@ -1,30 +1,15 @@
 import { execFile, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
-import { copyDirectory } from "../src/compose.ts";
-import { EXAMPLES } from "../src/plan.ts";
 
 const execFileAsync = promisify(execFile);
 const pkgDir = path.resolve(import.meta.dirname, "..");
 const cliPath = path.join(pkgDir, "dist", "cli.js");
 const pkgVersion = (JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { version: string }).version;
 const repoRoot = path.resolve(pkgDir, "..", "..");
-const offline = "data:text/javascript," + encodeURIComponent('globalThis.fetch = () => { throw new Error("Unexpected fetch"); };');
-
-function publishedCli(cwd: string): string {
-  const host = path.join(cwd, "registry");
-  const published = path.join(host, "node_modules", "create-vibestack");
-  for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
-  const shadow = path.join(host, "examples/order");
-  fs.mkdirSync(shadow, { recursive: true });
-  fs.writeFileSync(path.join(shadow, "package.json"), "{}");
-  fs.writeFileSync(path.join(shadow, "host.txt"), "unrelated");
-  return path.join(published, "dist/cli.js");
-}
 
 /** pnpm 10's own commands and their aliases, which `pnpm <name>` runs in place of a script of that name; `test` and `start` run the script. */
 const PNPM_OWN_COMMANDS = new Set([
@@ -303,9 +288,9 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(vibeFiles).toEqual([]);
   }));
 
-  test.skipIf(process.platform === "win32")("scaffolds an example from source, pins vibestack version, and says the enclosing repository's CI must run the check, and makes its first commit outside a repository, copied from the offline package, with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and says the enclosing repository's CI must run the check, and makes its first commit outside a repository, copied or downloaded from GitHub, with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
-    const out = await runNode([path.join(pkgDir, "src/cli.ts"), "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
+    const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
     expect(out).toContain(`\n  pnpm dlx --package=https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
     expect(out).not.toMatch(/releases\/latest|pnpm cli device|git commit/);
@@ -348,10 +333,15 @@ describe.concurrent("create-vibestack CLI", () => {
       const { stdout: pending } = await execFileAsync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: uninstalled, encoding: "utf8" });
       expect([fs.existsSync(path.join(uninstalled, "node_modules/.pnpm/effect/index.js")), pending, await commitsIn(uninstalled)]).toEqual([true, "", ["Create uninstalled-order with create-vibestack"]]);
 
-      const published = publishedCli(outside);
-      await runNode(["--import", offline, published, "offline-order", "--example", "order", "--no-install"], outside);
-      const bundled = path.join(outside, "offline-order");
-      expect([fs.existsSync(path.join(bundled, "spec/index.md")), await committedFromTemplate(bundled)]).toEqual([true, templateFiles]);
+      const published = path.join(outside, "registry", "node_modules", "create-vibestack");
+      for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
+      const archive = path.join(outside, "vibestack.tar.gz");
+      await execFileAsync("git", ["archive", "--format=tar.gz", `--prefix=vibestack-${pkgVersion}/`, `--output=${archive}`, "HEAD", "examples/order"], { cwd: repoRoot });
+      const github = `data:text/javascript,${encodeURIComponent(`import fs from "node:fs";
+globalThis.fetch = async (url) => url === "https://github.com/lalalune/vibestack/archive/refs/tags/v${pkgVersion}.tar.gz" ? new Response(fs.readFileSync(${JSON.stringify(archive)})) : new Response(null, { status: 404 });`)}`;
+      await runNode(["--import", github, path.join(published, "dist", "cli.js"), "downloaded-order", "--example", "order", "--no-install"], outside);
+      const downloaded = path.join(outside, "downloaded-order");
+      expect([fs.existsSync(path.join(downloaded, "spec/index.md")), await committedFromTemplate(downloaded)]).toEqual([true, templateFiles]);
     });
   }), 120_000);
 
@@ -417,57 +407,16 @@ registerHooks({ load(url, context, next) {
     expect(fs.readdirSync(cwd)).toEqual([]);
   }));
 
-  test("escapes shell metacharacters in next-steps output and cleans up targetDir on missing or corrupt bundled examples", () => withTempDir(async (cwd) => {
+  test("escapes shell metacharacters in next-steps output and cleans up targetDir on failed download", () => withTempDir(async (cwd) => {
     const weirdName = 'app $HOME `id`';
     const out = await runNode([cliPath, weirdName, "--no-install"], cwd);
     expect(out).toContain('  cd "app \\$HOME \\`id\\`"\n');
 
-    const published = publishedCli(cwd);
-    const bundled = path.join(path.dirname(published), "examples/order");
-    const attempt = () => runNode(["--import", offline, published, "failed-example", "--example", "order", "--no-install"], cwd);
-    fs.appendFileSync(path.join(bundled, "README.md"), "corrupt");
-    await expect(attempt()).rejects.toThrow("Missing or corrupt bundled example: order");
+    const published = path.join(cwd, "isolated", "node_modules", "create-vibestack");
+    for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
+    const failingFetch = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async () => new Response(null, { status: 404 });`)}`;
+    await expect(runNode(["--import", failingFetch, path.join(published, "dist", "cli.js"), "failed-example", "--example", "order", "--no-install"], cwd)).rejects.toThrow("Failed to download example");
     expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
-    fs.rmSync(bundled, { recursive: true });
-    await expect(attempt()).rejects.toThrow("Missing example directory");
-    expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
-    fs.symlinkSync(path.join(pkgDir, "dist/examples/order"), bundled, "junction");
-    await expect(attempt()).rejects.toThrow("Missing example directory");
-    expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
-  }));
-
-  test.skipIf(process.platform === "win32").each(["pnpm", "npx"])("a standalone Foundry directory uses pinned %s commands without a Node manifest", (tool) => withTempDir(async (cwd) => {
-    const targets = path.join(cwd, "targets");
-    const kit = path.join(targets, "foundry-kit");
-    const calls = path.join(cwd, "tool-calls.log");
-    const bin = path.join(cwd, "bin");
-    fs.mkdirSync(kit, { recursive: true });
-    fs.writeFileSync(path.join(kit, "vibestack.json"), JSON.stringify({ defaults: { lang: "solidity" } }));
-    fs.writeFileSync(path.join(kit, "foundry.toml"), '[profile.default]\nsrc = "src"\n');
-    fs.mkdirSync(bin);
-    for (const name of [tool, "forge"]) {
-      fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $* in \${PWD##*/}" >> ${shellQuote(calls)}\n`, { mode: 0o755 });
-    }
-    const env = { CREATE_VIBESTACK_TARGETS_DIR: targets, PATH: [bin, "/usr/bin", "/bin"].join(path.delimiter) };
-    const release = tool === "pnpm" ? "0.3.4" : "0.4.4-rc.1";
-    const pin = `https://github.com/lalalune/vibestack/releases/download/v${release}/vibestack-${release}.tgz`;
-    const prefix = tool === "pnpm" ? "pnpm dlx --package=" : "npx --yes --package ";
-    const runner = prefix + pin + " vibestack";
-    const out = await runNode([cliPath, "vault", "--target", "foundry-kit", "--vibestack-version", tool === "pnpm" ? release : "v" + release, "--no-dev"], cwd, env);
-    expect(fs.existsSync(path.join(cwd, "vault/package.json"))).toBe(false);
-    expect(fs.readFileSync(calls, "utf8").trim().split("\n")).toEqual([
-      `${runner} init --yes in vault`, `${runner} doctor --install in vault`, "forge install --no-git in vault",
-    ]);
-    expect(out).toContain(runner + " check");
-    expect(out).toContain(runner + " studio --open");
-    expect(out).not.toContain("emulate twins");
-    expect(out).toMatch(/next: .*vibestack check.*first failure/);
-    const local = path.join(cwd, "tools with spaces.tgz");
-    const hints = await runNode([cliPath, "local", "--target", "foundry-kit", "--vibestack-version", local, "--no-install"], cwd, env);
-    for (const action of ["init --yes", "doctor --install", "check", "studio --open"]) {
-      expect(hints).toContain(`${prefix}"file:${local}" vibestack ${action}`);
-    }
-    expect(fs.readFileSync(calls, "utf8").trim().split("\n")).toHaveLength(3);
   }));
 
   test.skipIf(process.platform === "win32")("discovers standalone Cargo manifests and falls back to pnpm dlx / npx when vibestack is absent on non-Node repos", () => withTempDir(async (cwd) => {
@@ -621,105 +570,4 @@ describe("--target everything-dev runs everything.dev's bos init", () => {
     const listed = await runNode([cliPath, "untyped", "--target", "everything-dev", "--no-install", "--no-dev"], cwd);
     expect(listed).toContain("  pnpm install\n  pnpm run types:gen\n  pnpm exec vibestack doctor --install\n");
   }));
-});
-
-describe("offline example packages", () => {
-  test("every published example scaffolds offline without reading a host's examples directory", () => withTempDir(async (cwd) => {
-    const published = publishedCli(cwd);
-    await execFileAsync("git", ["init", "--quiet"], { cwd });
-    if (fs.existsSync(path.join(repoRoot, ".git"))) {
-      const { stdout } = await execFileAsync("git", ["ls-files", "-z", "--", ...EXAMPLES.map((name) => "examples/" + name)], { cwd: repoRoot });
-      for (const file of stdout.split("\0").filter((name) => name && !name.endsWith("/pnpm-lock.yaml"))) {
-        const bundled = path.join(path.dirname(published), file.replace(/\.gitignore$/, "_gitignore"));
-        expect(fs.readFileSync(bundled).equals(fs.readFileSync(path.join(repoRoot, file))), file).toBe(true);
-      }
-    }
-    for (const name of EXAMPLES) {
-      await runNode(["--import", offline, published, name, "--example", name, "--no-install"], cwd);
-      const project = path.join(cwd, name);
-      const source = path.join(repoRoot, "examples", name);
-      for (const file of ["spec/index.md", "spec/lock.json", "prototype/index.html", ".gitignore"]) {
-        expect(fs.readFileSync(path.join(project, file), "utf8")).toBe(fs.readFileSync(path.join(source, file), "utf8"));
-      }
-      expect(fs.existsSync(path.join(project, ".github/workflows/check.yml"))).toBe(true);
-      for (const file of ["host.txt", "pnpm-lock.yaml", "_gitignore", ".env", "node_modules", "gen"]) {
-        expect(fs.existsSync(path.join(project, file))).toBe(false);
-      }
-    }
-  }), 120_000);
-
-  test("rebuilding from a source archive prunes stale examples and omits private files and build output", () => withTempDir(async (cwd) => {
-    const build = path.join(cwd, "packages/create-vibestack");
-    for (const file of ["package.json", "src", "scripts/build.mjs", "tsconfig.build.json"]) {
-      fs.cpSync(path.join(pkgDir, file), path.join(build, file), { recursive: true });
-    }
-    fs.symlinkSync(path.join(pkgDir, "node_modules"), path.join(build, "node_modules"), "junction");
-    fs.mkdirSync(path.join(cwd, "template"));
-    fs.copyFileSync(path.join(repoRoot, "template/package.json"), path.join(cwd, "template/package.json"));
-    const output = path.join(build, "dist/examples");
-    const source = path.join(cwd, "examples");
-    for (const name of EXAMPLES) {
-      await copyDirectory(path.join(pkgDir, "dist/examples", name), path.join(source, name), { skipLockfile: true });
-    }
-    const order = path.join(source, "order");
-    const junk = [".env", ".env.local", ".npmrc", "credentials.json", "private.pem", "pnpm-lock.yaml", "src/.aws/config", "src/.env", "src/secrets.ts", "src/ignored/node_modules/example/index.js"];
-    for (const file of junk) {
-      fs.mkdirSync(path.dirname(path.join(order, file)), { recursive: true });
-      fs.writeFileSync(path.join(order, file), "excluded");
-    }
-    fs.writeFileSync(path.join(order, ".env.example"), "API_URL=\n");
-    fs.mkdirSync(path.join(source, "unrelated"));
-    fs.writeFileSync(path.join(source, "unrelated/package.json"), "{}");
-    fs.symlinkSync(path.join(cwd, "template"), path.join(order, "src/link"), "junction");
-    fs.mkdirSync(path.join(output, "stale"), { recursive: true });
-    fs.writeFileSync(path.join(output, "stale/package.json"), "{}");
-    await runNode(["scripts/build.mjs"], build);
-    expect(fs.readdirSync(output).sort()).toEqual(EXAMPLES.flatMap((name) => [name, name + ".sha256"]).sort());
-    for (const file of [...junk, "src/link", "src/ignored"]) expect(fs.existsSync(path.join(output, "order", file))).toBe(false);
-    expect(fs.readFileSync(path.join(output, "order/.env.example"), "utf8")).toBe("API_URL=\n");
-    expect(fs.existsSync(path.join(output, "fullstack/.storybook/main.ts"))).toBe(true);
-    const snapshot = () => new Map(fs.readdirSync(output, { recursive: true, encoding: "utf8" }).flatMap((name) => {
-      const file = path.join(output, name);
-      const stat = fs.lstatSync(file, { bigint: true });
-      if (!stat.isFile()) return [];
-      return [[name.split(path.sep).join("/"), [stat.ino, stat.mtimeNs, createHash("sha256").update(fs.readFileSync(file)).digest("hex")]] as const];
-    }));
-    const before = snapshot();
-    await runNode(["scripts/build.mjs"], build);
-    expect(snapshot()).toEqual(before);
-    const stale = path.join(output, "order/obsolete.ts");
-    fs.writeFileSync(stale, "obsolete");
-    fs.writeFileSync(path.join(output, "obsolete.sha256"), "stale");
-    fs.appendFileSync(path.join(order, "README.md"), "archive change");
-    await runNode(["scripts/build.mjs"], build);
-    expect(fs.existsSync(stale)).toBe(false);
-    expect(fs.readFileSync(path.join(output, "order/README.md"), "utf8")).toContain("archive change");
-    const changed = snapshot();
-    for (const name of ["order/README.md", "order.sha256"]) {
-      expect(changed.get(name)?.[2]).not.toBe(before.get(name)?.[2]);
-      before.delete(name);
-      changed.delete(name);
-    }
-    expect(changed).toEqual(before);
-
-    const outside = path.join(cwd, "outside");
-    const sentinel = path.join(outside, "private");
-    fs.mkdirSync(outside);
-    fs.writeFileSync(sentinel, "untouched");
-    const nested = path.join(output, "order/src");
-    const receipt = path.join(output, "order.sha256");
-    const manifest = path.join(output, "order/package.json");
-    fs.rmSync(nested, { recursive: true });
-    fs.symlinkSync(outside, nested, "junction");
-    fs.unlinkSync(receipt);
-    fs.linkSync(sentinel, receipt);
-    fs.unlinkSync(manifest);
-    fs.symlinkSync(outside, manifest, "junction");
-    await runNode(["scripts/build.mjs"], build);
-    expect(fs.readdirSync(outside)).toEqual(["private"]);
-    expect(fs.readFileSync(sentinel, "utf8")).toBe("untouched");
-    expect(fs.lstatSync(nested).isDirectory()).toBe(true);
-    expect(fs.readFileSync(manifest, "utf8")).toBe(fs.readFileSync(path.join(order, "package.json"), "utf8"));
-    expect(fs.readFileSync(receipt, "utf8")).toMatch(/^[a-f0-9]{64}\n$/);
-  }), 120_000);
 });

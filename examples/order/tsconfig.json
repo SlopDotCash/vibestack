@@ -3,19 +3,16 @@
     "target": "es2023",
     "module": "nodenext",
     "strict": true,
-    "jsx": "react-jsx",
-    "resolveJsonModule": true,
-    "paths": { "@repo/design-system/tokens.json": ["./generated/checkout/tokens.json"] },
     "incremental": true,
     "tsBuildInfoFile": ".cache/tsbuildinfo/tsconfig.tsbuildinfo",
     "skipLibCheck": true,
-    "types": ["node", "vite/client"],
+    "types": ["node"],
     "rootDir": ".",
     "rootDirs": [".", ".vibe/declarations"],
     "outDir": "dist",
     "noEmitOnError": true,
     "rewriteRelativeImportExtensions": true
   },
-  "include": ["src", "scripts", "test", "gen/*.ts", "gen/*.vibe"],
+  "include": ["src", "test", "gen/*.ts", "gen/*.vibe"],
   "vibe": { "sidecarDir": ".vibe/declarations" }
 }

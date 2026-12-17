@@ -1,4 +1,3 @@
-import path from "node:path";
 import type { Providers } from "@alchemy.run/cloudflare/Providers";
 import * as Workers from "@alchemy.run/cloudflare/Workers";
 import * as Alchemy from "alchemy";
@@ -12,7 +11,6 @@ import * as Redacted from "effect/Redacted";
 import * as Schedule from "effect/Schedule";
 import {
   assertStageGuard,
-  hashAssetDirectory,
   resolveAlchemyStateLayer,
   resolveStage,
   workerOnlyProviders,
@@ -24,12 +22,10 @@ const SenderTokens = Effect.all({
   Staff: Alchemy.makeRandom("StaffToken"),
 });
 
-const OrderWorker = (tokens: Effect.Success<typeof SenderTokens>) => {
-  const web = hashAssetDirectory(path.resolve(import.meta.dirname, "dist/web"));
-  return Workers.Worker("OrderWorker", {
+const OrderWorker = (tokens: Effect.Success<typeof SenderTokens>) =>
+  Workers.Worker("OrderWorker", {
     main: "./deploy/worker.ts",
     workersDev: true,
-    assets: { directory: web.directory, hash: web.hash, runWorkerFirst: ["/", "/api/*"] },
     env: {
       ORDER_BOOK: Workers.DurableObject<OrderBookDO>("OrderBookDO", {
         className: "OrderBookDO",
@@ -39,7 +35,6 @@ const OrderWorker = (tokens: Effect.Success<typeof SenderTokens>) => {
       ),
     },
   });
-};
 
 export type OrderWorkerEnv = Workers.InferEnv<ReturnType<typeof OrderWorker>>;
 
@@ -58,7 +53,7 @@ const requestJson = (
           ? yield* HttpClient.del(url, { headers })
           : yield* HttpClient.post(url, {
               body: HttpBody.jsonUnsafe(body),
-              headers: url.endsWith("/pay") ? { ...headers, "idempotency-key": crypto.randomUUID() } : headers,
+              headers,
             });
     const data = yield* response.json;
     return { status: response.status, data };

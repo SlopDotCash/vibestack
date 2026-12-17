@@ -2,11 +2,8 @@ import { execFile, execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { JsxEmit, ModuleKind, ScriptTarget, transpileModule } from "typescript";
 import { describe, expect, test } from "vitest";
 import { loadEverythingDevShellFixture } from "./everything-dev-fixture.ts";
-import { normalizeVersionSpec } from "../src/plan.ts";
-import { baseCheckWorkflow } from "../src/skeletons/shared.ts";
 import { copyDirectory } from "../src/compose.ts";
 
 const cliPath = path.resolve(import.meta.dirname, "..", "dist", "cli.js");
@@ -21,7 +18,7 @@ const gitIdentity = {
   GIT_COMMITTER_EMAIL: "tester@example.com",
 };
 
-async function withTempDir<T>(run: (dir: string) => T | Promise<T>): Promise<T> {
+async function withTempDir<T>(run: (dir: string) => Promise<T>): Promise<T> {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-targets-")));
   try {
     return await run(dir);
@@ -45,21 +42,6 @@ function runCli(args: string[], cwd: string): Promise<string> {
   return runNode([cliPath, ...args], cwd);
 }
 
-function generate(root: string) {
-  return runNode([path.join(repoRoot, "packages/vibestack/src/spec.ts"), "gen"], root);
-}
-
-function probeDriver(cwd: string, script: string, requests: readonly object[]) {
-  const result = spawnSync(process.execPath, [script], {
-    cwd, encoding: "utf8", timeout: 15_000,
-    env: { ...process.env, SOLANA_PROGRAM_SO: "", ANVIL_RPC_URL: "" },
-    input: requests.map((request) => JSON.stringify(request)).join("\n") + "\n",
-  });
-  expect(result.error).toBeUndefined();
-  expect(result.signal).toBeNull();
-  return result;
-}
-
 function readJson(filePath: string): Record<string, unknown> {
   return JSON.parse(fs.readFileSync(filePath, "utf8")) as Record<string, unknown>;
 }
@@ -67,10 +49,7 @@ function readJson(filePath: string): Record<string, unknown> {
 function assertValidCachedWorkflow(targetDir: string, options: { readonly node: boolean }): string {
   const workflowPath = path.join(targetDir, ".github/workflows/check.yml");
   expect(fs.existsSync(workflowPath), `missing .github/workflows/check.yml in ${targetDir}`).toBe(true);
-  return validateWorkflow(fs.readFileSync(workflowPath, "utf8"), options);
-}
-
-function validateWorkflow(yaml: string, options: { readonly node: boolean }): string {
+  const yaml = fs.readFileSync(workflowPath, "utf8");
 
   // Basic YAML hygiene: no tabs, balanced GitHub Actions expressions, required top-level keys.
   expect(yaml).not.toContain("\t");
@@ -124,61 +103,6 @@ function validateWorkflow(yaml: string, options: { readonly node: boolean }): st
   }
 
   return yaml;
-}
-
-function checkExploration(cwd: string, workflows: string[]) {
-  const { peerDependencies } = readJson(path.join(repoRoot, "packages/vibestack/package.json")) as { peerDependencies: Record<string, string> };
-  const version = peerDependencies["@antithesishq/bombadil"];
-  for (const workflow of workflows) {
-    expect(workflow).toContain("- run: vibestack qa run --summary");
-    expect(workflow).toContain(`key: bombadil-\${{ runner.os }}-\${{ runner.arch }}-${version}`);
-    const prepare = workflow.match(/- name: Prepare browser exploration\n +run: \|\n((?: {10}[^\n]+\n)+)/)?.[1] ?? "";
-    expect(prepare).toContain('npm install --prefix "$GITHUB_WORKSPACE" --no-save --no-package-lock');
-    expect(prepare).toContain(`@antithesishq/bombadil@${version}`);
-    expect(prepare).toContain("node_modules/.bin/bombadil --version");
-    expect(prepare).toContain('echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"');
-    expect(prepare).toContain('echo "CHROME=$chrome" >> "$GITHUB_ENV"');
-    expect(workflow.indexOf(prepare)).toBeLessThan(workflow.indexOf("vibestack doctor --install"));
-    if (process.platform !== "win32") {
-      const missing = spawnSync("/bin/bash", ["-ec", prepare], { env: { PATH: cwd }, encoding: "utf8" });
-      expect(missing.status).toBe(1);
-      expect(missing.stdout).toContain("::error::Install Chrome or Chromium");
-    }
-  }
-}
-
-function checkVaultScaffold(target: string) {
-  const foundryToml = fs.readFileSync(path.join(target, "contracts/foundry.toml"), "utf8");
-  expect(foundryToml).toContain('script = "script"');
-  expect(foundryToml).toContain("fs_permissions");
-  expect(foundryToml).toContain('extra_output_files = ["abi"]');
-  expect(foundryToml).toContain("deny_warnings = true");
-  expect(foundryToml).toContain("[fuzz]");
-  expect(foundryToml).toContain("[invariant]");
-  const deploySol = fs.readFileSync(path.join(target, "contracts/script/Deploy.s.sol"), "utf8");
-  expect(deploySol).toContain("new VaultEvm(DEFAULT_OWNER)");
-  expect(fs.existsSync(path.join(target, "contracts/src/gen/IVault.sol"))).toBe(true);
-  expect(fs.readFileSync(path.join(target, "contracts/src/VaultEvm.sol"), "utf8")).toContain('import {IVault} from "./gen/IVault.sol";');
-  const vaultTestSol = fs.readFileSync(path.join(target, "contracts/test/VaultEvm.t.sol"), "utf8");
-  expect(vaultTestSol).toContain('import {VaultConformanceBase} from "./gen/VaultConformanceBase.t.sol";');
-  expect(vaultTestSol).toContain("contract VaultEvmTest is VaultConformanceBase");
-  expect(vaultTestSol).toContain("function deployTarget() internal override returns (IVault)");
-  expect(vaultTestSol).toContain("function encodeSender(string memory role) internal pure override returns (address)");
-  const evmDriver = fs.readFileSync(path.join(target, "contracts/test/drivers/vault.driver.ts"), "utf8");
-  expect(evmDriver).not.toContain("ok: true");
-  expect(evmDriver).not.toContain("offlineEntities");
-  expect(evmDriver).not.toContain("handleOffline");
-  expect(evmDriver).not.toContain("offline fallback");
-  expect(evmDriver).toContain('outcome: "accepted"');
-  expect(evmDriver).toContain("deployContract");
-  expect(evmDriver).toContain("stateSnapshot");
-  expect(evmDriver).toContain("ANVIL_RPC_URL");
-  expect(readJson(path.join(target, "package.json"))).toMatchObject({
-    scripts: {
-      "contracts:build": "forge build --root contracts",
-      "contracts:deploy:dry-run": "forge script script/Deploy.s.sol --root contracts --offline",
-    },
-  });
 }
 
 describe.concurrent("create-vibestack multi-target skeletons and overlays", () => {
@@ -431,81 +355,6 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.readFileSync(path.join(alpha, "drivers/counter.py"), "utf8")).toContain("from alpha import CounterService\nfrom gen._conformance import");
   }));
 
-  test("the Everything.dev UI renders from the counter generated for the API owner of the shared spec", () => withTempDir(async (cwd) => {
-    await runCli(["plugin", "--example", "everything-dev", "--no-install"], cwd);
-    const root = path.join(cwd, "plugin");
-    expect(readJson(path.join(root, "vibestack.json"))).toMatchObject({
-      spec: { owners: {
-        counter: { dir: "apps/app/api", lang: "ts", runtime: "effect" },
-        ui: { dir: "apps/app/ui", lang: "ts", runtime: "plain" },
-      } },
-    });
-    expect(fs.globSync("**/spec/counter/index.md", { cwd: root })).toEqual(["spec/counter/index.md"]);
-    expect(fs.readFileSync(path.join(root, "spec/index.md"), "utf8")).toContain("[Counter](./counter/)");
-    const api = path.join(root, "apps/app/api");
-    const ui = path.join(root, "apps/app/ui");
-    const app = fs.readFileSync(path.join(ui, "src/App.tsx"), "utf8");
-    const driver = fs.readFileSync(path.join(api, "test/drivers/counter.ts"), "utf8");
-    const journey = fs.readFileSync(path.join(api, "test/app.test.ts"), "utf8");
-    for (const file of [app, driver, journey]) expect(file).toContain('spec/counter/index.md, "Story: Manage verified plugin counter"');
-    expect(app).toContain('from "../../api/gen/counter.ts"');
-    expect(driver).toContain('import type { Event, State } from "../../gen/counter.ts"');
-    expect(journey).toContain('from "../gen/counter.effect.ts"');
-    expect(fs.existsSync(path.join(api, "gen"))).toBe(false);
-    await generate(root);
-    for (const file of ["counter.ts", "counter.effect.ts", "counter.conformance.ts", "counter.kinds.ts"]) {
-      expect(fs.existsSync(path.join(api, "gen", file)), file).toBe(true);
-      expect(fs.existsSync(path.join(ui, "gen", file)), file).toBe(false);
-    }
-    const rendered = transpileModule(app, {
-      fileName: "App.tsx", compilerOptions: { jsx: JsxEmit.ReactJSX, target: ScriptTarget.ESNext, module: ModuleKind.ESNext },
-    });
-    fs.symlinkSync(path.join(repoRoot, "template/apps/app/node_modules"), path.join(ui, "node_modules"), "junction");
-    fs.writeFileSync(path.join(ui, "src/App.mjs"), rendered.outputText);
-    const html = await runNode(["--input-type=module", "-e", [
-      'import { createElement } from "react";',
-      'import { renderToStaticMarkup } from "react-dom/server";',
-      'import { App } from "./src/App.mjs";',
-      'process.stdout.write(renderToStaticMarkup(createElement(App)));',
-    ].join("\n")], ui);
-    expect(html).toContain('data-quint="increment"');
-    expect(html).toContain('data-testid="counter-value">0</output>');
-    expect(html).toContain('data-testid="total-updates">0</output>');
-  }));
-
-  test("the plain web owner drives its generated store over JSONL v2 with independent keys, refusals and reset", () => withTempDir(async (cwd) => {
-    await runCli(["wire", "--target", "ts-web", "--runtime", "plain", "--no-install"], cwd);
-    const root = path.join(cwd, "wire");
-    const owner = path.join(root, "apps/app");
-    expect(readJson(path.join(root, "vibestack.json"))).toMatchObject({
-      spec: { owners: { counter: { dir: "apps/app", lang: "ts", runtime: "plain" } } },
-    });
-    await generate(root);
-    for (const file of ["counter.ts", "counter.store.ts", "counter.conformance.ts", "counter.react.ts"]) {
-      expect(fs.existsSync(path.join(owner, "gen", file)), file).toBe(true);
-    }
-    const run = probeDriver(owner, "test/drivers/counter.ts", [
-      { op: "init", keys: ["a", "b"] },
-      { key: "a", event: { type: "increment", amount: 2 } },
-      { key: "a", event: { type: "increment", amount: -1 } },
-      { key: "a", raw: { type: "increment", amount: "two" } },
-      { key: "b", event: { type: "increment", amount: 1 } },
-      { op: "reset", keys: ["a"] },
-      { key: "b", event: { type: "reset" } },
-      { op: "close" },
-    ]);
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout.trim().split("\n").map((line) => JSON.parse(line) as unknown)).toEqual([
-      { state: { value: 0 } },
-      { state: { value: 2 }, outcome: "accepted" },
-      { state: { value: 2 }, outcome: "refused" },
-      { state: { value: 2 }, outcome: "refused" },
-      { state: { value: 1 }, outcome: "accepted" },
-      { state: { value: 0 } },
-      { state: { value: 0 }, outcome: "refused" },
-    ]);
-  }));
-
   test("--target hybrid-rust-ts and --target hybrid-python-ts share spec/ with gen/ imports, owner-relative drivers, and JSONL v2", () => withTempDir(async (cwd) => {
     await runCli(["rust-web", "--target", "hybrid-rust-ts", "--no-install"], cwd);
     const rustHybrid = path.join(cwd, "rust-web");
@@ -580,23 +429,40 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.readFileSync(path.join(pyHybrid, "apps/web/package.json"), "utf8")).not.toContain('"effect"');
   }));
 
-  test("the EVM workspace uses Foundry, generated conformance, a real JSONL driver and a cached Node workflow", () => withTempDir(async (cwd) => {
-    await runCli(["vault-evm", "--target", "evm", "--no-install"], cwd);
-    const target = path.join(cwd, "vault-evm");
-    checkVaultScaffold(target);
-    expect(fs.existsSync(path.join(target, "apps/web/wagmi.config.ts"))).toBe(true);
-    expect(readJson(path.join(target, "vibestack.json"))).toMatchObject({
-      spec: { owners: { vault: { dir: "contracts", lang: "solidity", verify: "none", drivers: { vault: "node test/drivers/vault.driver.ts" } } } },
-    });
-    const workflow = assertValidCachedWorkflow(target, { node: true });
-    expect(workflow).toContain("foundry-rs/foundry-toolchain");
-    expect(workflow).toContain("contracts/.spec-cache");
-  }));
-
   test("--target evm with halmos and revm modules scaffolds Foundry, src/gen/IVault.sol, JSONL v2 drivers, wagmi, Halmos, and revm crate", () => withTempDir(async (cwd) => {
     await runCli(["vault-evm", "--target", "evm", "--with", "halmos,revm", "--no-install"], cwd);
     const target = path.join(cwd, "vault-evm");
-    checkVaultScaffold(target);
+    const foundryToml = fs.readFileSync(path.join(target, "contracts/foundry.toml"), "utf8");
+    expect(foundryToml).toContain('script = "script"');
+    expect(foundryToml).toContain("fs_permissions");
+    expect(foundryToml).toContain('extra_output_files = ["abi"]');
+    expect(foundryToml).toContain("deny_warnings = true");
+    expect(foundryToml).toContain("[fuzz]");
+    expect(foundryToml).toContain("[invariant]");
+    const deploySol = fs.readFileSync(path.join(target, "contracts/script/Deploy.s.sol"), "utf8");
+    expect(deploySol).toContain("new VaultEvm(DEFAULT_OWNER)");
+    expect(fs.existsSync(path.join(target, "contracts/src/gen/IVault.sol"))).toBe(true);
+    expect(fs.readFileSync(path.join(target, "contracts/src/VaultEvm.sol"), "utf8")).toContain('import {IVault} from "./gen/IVault.sol";');
+    const vaultTestSol = fs.readFileSync(path.join(target, "contracts/test/VaultEvm.t.sol"), "utf8");
+    expect(vaultTestSol).toContain('import {VaultConformanceBase} from "./gen/VaultConformanceBase.t.sol";');
+    expect(vaultTestSol).toContain("contract VaultEvmTest is VaultConformanceBase");
+    expect(vaultTestSol).toContain("function deployTarget() internal override returns (IVault)");
+    expect(vaultTestSol).toContain("function encodeSender(string memory role) internal pure override returns (address)");
+    const evmDriver = fs.readFileSync(path.join(target, "contracts/test/drivers/vault.driver.ts"), "utf8");
+    expect(evmDriver).not.toContain("ok: true");
+    expect(evmDriver).not.toContain("offlineEntities");
+    expect(evmDriver).not.toContain("handleOffline");
+    expect(evmDriver).not.toContain("offline fallback");
+    expect(evmDriver).toContain('outcome: "accepted"');
+    expect(evmDriver).toContain("deployContract");
+    expect(evmDriver).toContain("stateSnapshot");
+    expect(evmDriver).toContain("ANVIL_RPC_URL");
+    expect(readJson(path.join(target, "package.json"))).toMatchObject({
+      scripts: {
+        "contracts:build": "forge build --root contracts",
+        "contracts:deploy:dry-run": "forge script script/Deploy.s.sol --root contracts --offline",
+      },
+    });
     expect(fs.existsSync(path.join(target, "contracts/test/VaultEvm.halmos.t.sol"))).toBe(true);
     const revmCargo = fs.readFileSync(path.join(target, "crates/driver-revm/Cargo.toml"), "utf8");
     expect(revmCargo).toContain("[lints.rust]");
@@ -879,21 +745,6 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     });
   }));
 
-  test("standalone workflows pin released tools, isolate local versions and fail without a browser", () => withTempDir((cwd) => {
-    const versions = ["0.3.4", "0.4.4-rc.1", "./local.tgz"];
-    const workflows = versions.map((vibestackVersion) => {
-      const workflow = baseCheckWorkflow({ node: false, vibestackVersion: normalizeVersionSpec(vibestackVersion, cwd), bombadil: true });
-      validateWorkflow(workflow, { node: false });
-      const pinned = !vibestackVersion.startsWith(".");
-      const suffix = pinned ? "download/v" + vibestackVersion + "/vibestack-" + vibestackVersion + ".tgz" : "latest/download/vibestack.tgz";
-      expect(workflow).toContain(`CLI_SOURCE: "https://github.com/lalalune/vibestack/releases/${suffix}"`);
-      expect(workflow.includes('path: ~/.local/vibestack-cli')).toBe(pinned);
-      expect(workflow.includes('--prefer-online "$CLI_SOURCE"')).toBe(!pinned);
-      return workflow;
-    });
-    checkExploration(cwd, workflows);
-  }));
-
   test("--example python-llm and --example rust-game prepare browser exploration without Node manifests or build/cache dirs", () => withTempDir(async (cwd) => {
     await runCli(["py-llm-demo", "--example", "python-llm", "--no-install"], cwd);
     const pyDir = path.join(cwd, "py-llm-demo");
@@ -917,7 +768,24 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(rustDir, "spec/index.md"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, "package.json"))).toBe(false);
     const rustWorkflow = assertValidCachedWorkflow(rustDir, { node: false });
-    checkExploration(cwd, [pythonWorkflow, rustWorkflow]);
+    const { peerDependencies } = readJson(path.join(repoRoot, "packages/vibestack/package.json")) as { peerDependencies: Record<string, string> };
+    const version = peerDependencies["@antithesishq/bombadil"];
+    for (const workflow of [pythonWorkflow, rustWorkflow]) {
+      expect(workflow).toContain("- run: vibestack qa run --summary");
+      expect(workflow).toContain(`key: bombadil-\${{ runner.os }}-\${{ runner.arch }}-${version}`);
+      const prepare = workflow.match(/- name: Prepare browser exploration\n +run: \|\n((?: {10}[^\n]+\n)+)/)?.[1] ?? "";
+      expect(prepare).toContain('npm install --prefix "$GITHUB_WORKSPACE" --no-save --no-package-lock');
+      expect(prepare).toContain(`@antithesishq/bombadil@${version}`);
+      expect(prepare).toContain("node_modules/.bin/bombadil --version");
+      expect(prepare).toContain('echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"');
+      expect(prepare).toContain('echo "CHROME=$chrome" >> "$GITHUB_ENV"');
+      expect(workflow.indexOf(prepare)).toBeLessThan(workflow.indexOf("vibestack doctor --install"));
+      if (process.platform !== "win32") {
+        const missing = spawnSync("/bin/bash", ["-ec", prepare], { env: { PATH: cwd }, encoding: "utf8" });
+        expect(missing.status).toBe(1);
+        expect(missing.stdout).toContain("::error::Install Chrome or Chromium");
+      }
+    }
     expect(rustWorkflow).toContain("tool: nextest, sccache");
     expect(rustWorkflow).toContain("if: steps.rust-cache.outputs.kani == 'generated'");
     expect(rustWorkflow).toContain("cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml");
@@ -953,9 +821,7 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(fs.existsSync(path.join(rustDir, "Cargo.lock"))).toBe(true);
     expect(fs.existsSync(path.join(rustDir, ".nvmrc"))).toBe(false);
     expect(fs.existsSync(path.join(rustDir, "target"))).toBe(false);
-  }));
 
-  test("copying a directory preserves example environment files but excludes caches, secrets, build products and nested repositories", () => withTempDir(async (cwd) => {
     const src = path.join(cwd, "copy-src");
     const dst = path.join(cwd, "copy-dst");
     fs.mkdirSync(src, { recursive: true });
@@ -976,95 +842,40 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     }
   }));
 
-  interface WorkflowCase {
-    readonly dir: string;
-    readonly args: readonly string[];
-    readonly node: boolean;
-    readonly expectContains: readonly string[];
-    readonly expectNotContains?: readonly string[];
-  }
-
-  const retainedWorkflows: readonly WorkflowCase[] = [
-    {
-      dir: "ci-ts-web",
-      args: ["ci-ts-web", "--target", "ts-web", "--no-install"],
-      node: true,
-      expectContains: ["apps/*/.spec-cache", "pnpm check --frozen\n      - run: pnpm run lint\n      - run: pnpm --dir apps/app run build"],
-    },
-    {
-      dir: "ci-ts-api",
-      args: ["ci-ts-api", "--target", "ts-api", "--no-install"],
-      node: true,
-      expectContains: ["apps/*/.spec-cache", "pnpm check --frozen\n      - run: pnpm run lint"],
-      expectNotContains: ["run build", "run typecheck"],
-    },
-    {
-      dir: "ci-specs-only",
-      args: ["ci-specs-only", "--target", "specs-only", "--no-install"],
-      node: true,
-      expectContains: ["pnpm check --frozen"],
-    },
-    {
-      dir: "ci-everything-dev",
-      args: ["ci-everything-dev", "--target", "everything-dev", "--no-install"],
-      node: true,
-      expectContains: ["api/.spec-cache", "pnpm run types:gen"],
-    },
-    {
-      dir: "ci-evm",
-      args: ["ci-evm", "--target", "evm", "--no-install"],
-      node: true,
-      expectContains: [
-        "~/.foundry",
-        "~/.local/share/svm",
-        "foundry-rs/foundry-toolchain@v1",
-        "cache: false",
-        "steps.foundry-cache.outputs.cache-hit != 'true'",
-        "contracts/cache",
-      ],
-      expectNotContains: ["dtolnay/rust-toolchain", "astral-sh/setup-uv"],
-    },
-  ];
-
-  function checkWorkflow(cwd: string, entry: WorkflowCase) {
-    const targetDir = path.join(cwd, entry.dir);
-    const yaml = assertValidCachedWorkflow(targetDir, { node: entry.node });
-    if (!entry.node) expect(yaml).not.toContain("Prepare browser exploration");
-    if (entry.dir !== "ci-everything-dev") {
-      const ignore = fs.readFileSync(path.join(targetDir, ".gitignore"), "utf8");
-      for (const pattern of ["node_modules/", ".cache/", ".spec-cache/", ".lemmascript/", "_apalache-out/", "!.env.example"]) {
-        expect(ignore, entry.dir).toContain(pattern);
-      }
-    }
-    if (/^ci-(?:ts-web|hybrid-|tauri|evm|solana)/.test(entry.dir)) {
-      const app = path.join(targetDir, entry.dir === "ci-ts-web" ? "apps/app" : "apps/web");
-      expect(fs.readFileSync(path.join(app, "vite.config.ts"), "utf8")).toContain("...vibestackVite(");
-      expect(readJson(path.join(app, "package.json"))).toMatchObject({ devDependencies: { vibestack: expect.any(String) } });
-    }
-    const qa = `- run: ${entry.node ? "pnpm exec " : ""}vibestack qa run --summary`;
-    expect(yaml.indexOf(qa), entry.dir).toBeGreaterThan(yaml.indexOf("check --frozen"));
-    expect(yaml.indexOf(qa)).toBeLessThan(yaml.lastIndexOf("uses: actions/cache/save@"));
-    expect(yaml).not.toContain("qa run --all");
-    for (const snippet of entry.expectContains) {
-      expect(yaml, `${entry.dir} missing "${snippet}"`).toContain(snippet);
-    }
-    for (const forbidden of entry.expectNotContains ?? []) {
-      expect(yaml, `${entry.dir} should not contain "${forbidden}"`).not.toContain(forbidden);
-    }
-    return yaml;
-  }
-
-  test.each(retainedWorkflows)("retained $dir runs frozen checks and QA before saving its workflow caches", (entry) => withTempDir(async (cwd) => {
-    await runCli([...entry.args], cwd);
-    const yaml = checkWorkflow(cwd, entry);
-    expect(yaml).not.toMatch(/dtolnay\/rust-toolchain|astral-sh\/setup-uv/);
-    expect(fs.existsSync(path.join(cwd, entry.dir, "rust-toolchain.toml"))).toBe(false);
-  }));
-
   test("every polyglot target emits a valid, cached .github/workflows/check.yml with concurrency and toolchain caches", () => withTempDir(async (cwd) => {
     const pythonTarball = "https://registry.example/@repo/tools/v0.3.8/vibestack.tgz";
-    const cases: readonly WorkflowCase[] = [
-      ...retainedWorkflows,
+    const cases: readonly {
+      readonly dir: string;
+      readonly args: readonly string[];
+      readonly node: boolean;
+      readonly expectContains: readonly string[];
+      readonly expectNotContains?: readonly string[];
+    }[] = [
+      {
+        dir: "ci-ts-web",
+        args: ["ci-ts-web", "--target", "ts-web", "--no-install"],
+        node: true,
+        expectContains: ["apps/*/.spec-cache", "pnpm check --frozen\n      - run: pnpm run lint\n      - run: pnpm --dir apps/app run build"],
+      },
+      {
+        dir: "ci-ts-api",
+        args: ["ci-ts-api", "--target", "ts-api", "--no-install"],
+        node: true,
+        expectContains: ["apps/*/.spec-cache", "pnpm check --frozen\n      - run: pnpm run lint"],
+        expectNotContains: ["run build", "run typecheck"],
+      },
+      {
+        dir: "ci-specs-only",
+        args: ["ci-specs-only", "--target", "specs-only", "--no-install"],
+        node: true,
+        expectContains: ["pnpm check --frozen"],
+      },
+      {
+        dir: "ci-everything-dev",
+        args: ["ci-everything-dev", "--target", "everything-dev", "--no-install"],
+        node: true,
+        expectContains: ["api/.spec-cache", "pnpm run types:gen"],
+      },
       {
         dir: "ci-rust",
         args: ["ci-rust", "--target", "rust", "--no-install", "--vibestack-version", "./local.tgz"],
@@ -1151,6 +962,20 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
         ],
       },
       {
+        dir: "ci-evm",
+        args: ["ci-evm", "--target", "evm", "--no-install"],
+        node: true,
+        expectContains: [
+          "~/.foundry",
+          "~/.local/share/svm",
+          "foundry-rs/foundry-toolchain@v1",
+          "cache: false",
+          "steps.foundry-cache.outputs.cache-hit != 'true'",
+          "contracts/cache",
+        ],
+        expectNotContains: ["dtolnay/rust-toolchain", "astral-sh/setup-uv"],
+      },
+      {
         dir: "ci-evm-addons",
         args: ["ci-evm-addons", "--target", "evm", "--with", "halmos,revm", "--no-install"],
         node: true,
@@ -1190,11 +1015,33 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       },
     ];
 
-    for (const entry of cases) await runCli([...entry.args], cwd);
+    await Promise.all(cases.map((entry) => runCli([...entry.args], cwd)));
 
     for (const entry of cases) {
       const targetDir = path.join(cwd, entry.dir);
-      const yaml = checkWorkflow(cwd, entry);
+      const yaml = assertValidCachedWorkflow(targetDir, { node: entry.node });
+      if (!entry.node) expect(yaml).not.toContain("Prepare browser exploration");
+      if (entry.dir !== "ci-everything-dev") {
+        const ignore = fs.readFileSync(path.join(targetDir, ".gitignore"), "utf8");
+        for (const pattern of ["node_modules/", ".cache/", ".spec-cache/", ".lemmascript/", "_apalache-out/", "!.env.example"]) {
+          expect(ignore, entry.dir).toContain(pattern);
+        }
+      }
+      if (/^ci-(?:ts-web|hybrid-|tauri|evm|solana)/.test(entry.dir)) {
+        const app = path.join(targetDir, entry.dir === "ci-ts-web" ? "apps/app" : "apps/web");
+        expect(fs.readFileSync(path.join(app, "vite.config.ts"), "utf8")).toContain("...vibestackVite(");
+        expect(readJson(path.join(app, "package.json"))).toMatchObject({ devDependencies: { vibestack: expect.any(String) } });
+      }
+      const qa = `- run: ${entry.node ? "pnpm exec " : ""}vibestack qa run --summary`;
+      expect(yaml.indexOf(qa), entry.dir).toBeGreaterThan(yaml.indexOf("check --frozen"));
+      expect(yaml.indexOf(qa)).toBeLessThan(yaml.lastIndexOf("uses: actions/cache/save@"));
+      expect(yaml).not.toContain("qa run --all");
+      for (const snippet of entry.expectContains) {
+        expect(yaml, `${entry.dir} missing "${snippet}"`).toContain(snippet);
+      }
+      for (const forbidden of entry.expectNotContains ?? []) {
+        expect(yaml, `${entry.dir} should not contain "${forbidden}"`).not.toContain(forbidden);
+      }
       const toolchainPath = path.join(targetDir, "rust-toolchain.toml");
       if (yaml.includes("dtolnay/rust-toolchain@stable")) {
         expect(fs.existsSync(toolchainPath), `${entry.dir} missing rust-toolchain.toml`).toBe(true);
@@ -1276,32 +1123,22 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     });
   });
 
-  function checkNonCapIgnore(cwd: string, dirs: string[]) {
-    for (const nonCapDir of dirs) {
-      const gitignore = fs.readFileSync(path.join(cwd, nonCapDir, ".gitignore"), "utf8");
-      expect(gitignore, `${nonCapDir} .gitignore should not contain .vibestack-cap-dev.json`).not.toContain(".vibestack-cap-dev.json");
-      expect(gitignore, `${nonCapDir} .gitignore should not contain .turbo/`).not.toContain(".turbo/");
-    }
-  }
-
-  async function checkRetainedProjects(cwd: string) {
-    await runCli(["std-clean", "--no-install"], cwd);
-    await runCli(["api-plain", "--target", "ts-api", "--runtime", "plain", "--no-install"], cwd);
-    await runCli(["api-effect", "--target", "ts-api", "--no-install"], cwd);
-    await runCli(["web-effect", "--target", "ts-web", "--no-install"], cwd);
-    await runCli(["evm-clean", "--target", "evm", "--no-install"], cwd);
-    await runCli(["specs-clean", "--target", "specs-only", "--no-install"], cwd);
+  test("zero-bloat guarantees: no empty excluded dirs, stack-pure .gitignore, no unused deps, and clean ts-api tsconfig", () => withTempDir(async (cwd) => {
+    await Promise.all([
+      runCli(["std-clean", "--no-install"], cwd),
+      runCli(["api-plain", "--target", "ts-api", "--runtime", "plain", "--no-install"], cwd),
+      runCli(["api-effect", "--target", "ts-api", "--no-install"], cwd),
+      runCli(["web-effect", "--target", "ts-web", "--no-install"], cwd),
+      runCli(["hyb-rust", "--target", "hybrid-rust-ts", "--no-install"], cwd),
+      runCli(["hyb-py", "--target", "hybrid-python-ts", "--no-install"], cwd),
+      runCli(["evm-clean", "--target", "evm", "--no-install"], cwd),
+      runCli(["rust-clean", "--target", "rust", "--no-install"], cwd),
+      runCli(["specs-clean", "--target", "specs-only", "--no-install"], cwd),
+    ]);
 
     const stdDir = path.join(cwd, "std-clean");
     expect(fs.existsSync(path.join(stdDir, "packages/ui/template"))).toBe(false);
     expect(fs.globSync("**/{Cargo.toml,pyproject.toml,foundry.toml,Anchor.toml,uniffi.toml}", { cwd: stdDir })).toEqual([]);
-
-    const specsDir = path.join(cwd, "specs-clean");
-    const specsPkg = readJson(path.join(specsDir, "package.json"));
-    expect(readJson(path.join(specsDir, "vibestack.json"))).toMatchObject({ mode: "specs-only" });
-    expect(specsPkg.devDependencies).toEqual({ vibestack: expect.any(String) });
-    expect(specsPkg.dependencies).toBeUndefined();
-    expect(fs.globSync("{src,apps,packages,contracts,tsconfig.json}", { cwd: specsDir })).toEqual([]);
 
     for (const dir of ["web-effect", "api-effect"]) {
       const shell = fs.readFileSync(path.join(cwd, dir, "apps/app/src/counter.ts"), "utf8");
@@ -1338,27 +1175,6 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
       expect(readJson(path.join(apiDir, "vibestack.json"))).toMatchObject({ mode: "typescript" });
     }
 
-    expect(fs.readFileSync(path.join(cwd, "evm-clean", "package.json"), "utf8")).not.toContain("@wagmi/cli");
-    expect(fs.readFileSync(path.join(cwd, "evm-clean", "package.json"), "utf8")).toContain('"viem"');
-    const evmWebPkg = fs.readFileSync(path.join(cwd, "evm-clean", "apps/web/package.json"), "utf8");
-    expect(evmWebPkg).not.toContain('"viem"');
-    expect(evmWebPkg).not.toContain('"wagmi"');
-    expect(evmWebPkg).toContain('"@wagmi/cli"');
-    const evmIgnore = fs.readFileSync(path.join(cwd, "evm-clean/.gitignore"), "utf8");
-    for (const output of ["contracts/out/", "contracts/cache/", "contracts/broadcast/"]) expect(evmIgnore).toContain(output);
-    expect(evmIgnore).not.toMatch(/^(\.venv|target|__pycache__)\//m);
-
-    checkNonCapIgnore(cwd, ["api-plain", "api-effect", "web-effect", "evm-clean", "specs-clean"]);
-  }
-
-  test("retained scaffolds exclude empty build trees and scope dependencies, compiler settings and ignores to each stack", () => withTempDir(checkRetainedProjects));
-
-  test("zero-bloat guarantees: no empty excluded dirs, stack-pure .gitignore, no unused deps, and clean ts-api tsconfig", () => withTempDir(async (cwd) => {
-    await checkRetainedProjects(cwd);
-    await runCli(["hyb-rust", "--target", "hybrid-rust-ts", "--no-install"], cwd);
-    await runCli(["hyb-py", "--target", "hybrid-python-ts", "--no-install"], cwd);
-    await runCli(["rust-clean", "--target", "rust", "--no-install"], cwd);
-
     const hybRustIgnore = fs.readFileSync(path.join(cwd, "hyb-rust", ".gitignore"), "utf8");
     expect(hybRustIgnore).toContain("target/");
     expect(hybRustIgnore).not.toContain(".venv/");
@@ -1381,55 +1197,50 @@ describe.concurrent("create-vibestack multi-target skeletons and overlays", () =
     expect(hybPyWebPkg).not.toContain('"@effect/vitest"');
 
     expect(fs.readFileSync(path.join(cwd, "rust-clean", "Cargo.toml"), "utf8")).not.toMatch(/^serde\s*=/m);
-    checkNonCapIgnore(cwd, ["hyb-rust", "hyb-py"]);
-  }));
+    expect(fs.readFileSync(path.join(cwd, "evm-clean", "package.json"), "utf8")).not.toContain("@wagmi/cli");
+    expect(fs.readFileSync(path.join(cwd, "evm-clean", "package.json"), "utf8")).toContain('"viem"');
+    const evmWebPkg = fs.readFileSync(path.join(cwd, "evm-clean", "apps/web/package.json"), "utf8");
+    expect(evmWebPkg).not.toContain('"viem"');
+    expect(evmWebPkg).not.toContain('"wagmi"');
+    expect(evmWebPkg).toContain('"@wagmi/cli"');
 
-  function checkMissingVaultArtifact(cwd: string, script: string) {
-    const evmRes = probeDriver(cwd, script, [{ op: "init" }]);
-    expect(evmRes.status).not.toBe(0);
-    expect(evmRes.stderr).toContain("contracts:build");
-    expect(evmRes.stderr).toContain("Compiled Foundry artifact is missing");
-    expect(evmRes.stdout).toBe("");
-    return evmRes.stderr;
-  }
-
-  test("the EVM owner resolves its configured driver and reports the missing Foundry artifact without a mock state", () => withTempDir(async (cwd) => {
-    await runCli(["vault-evm", "--target", "evm", "--no-install"], cwd);
-    const target = path.join(cwd, "vault-evm");
-    const { spec } = readJson(path.join(target, "vibestack.json")) as {
-      spec: { owners: { vault: { dir: string; drivers: { vault: string } }; web: { dir: string } } };
-    };
-    expect(spec.owners).toMatchObject({
-      vault: { lang: "solidity", dir: "contracts", drivers: { vault: "node test/drivers/vault.driver.ts" } },
-      web: { lang: "ts", dir: "apps/web" },
-    });
-    const contracts = path.join(target, spec.owners.vault.dir);
-    const web = path.join(target, spec.owners.web.dir);
-    const script = spec.owners.vault.drivers.vault.slice("node ".length);
-    const driver = fs.readFileSync(path.join(contracts, script), "utf8");
-    expect(fs.readFileSync(path.join(target, "spec/vault/index.md"), "utf8")).toContain("## Story: Deposit and withdraw");
-    for (const file of [driver, fs.readFileSync(path.join(web, "src/App.tsx"), "utf8")]) {
-      expect(file).toContain('spec/vault/index.md, "Story: Deposit and withdraw"');
+    for (const nonCapDir of ["api-plain", "web-effect", "hyb-rust", "hyb-py", "evm-clean", "specs-clean"]) {
+      const gitignore = fs.readFileSync(path.join(cwd, nonCapDir, ".gitignore"), "utf8");
+      expect(gitignore, `${nonCapDir} .gitignore should not contain .vibestack-cap-dev.json`).not.toContain(".vibestack-cap-dev.json");
+      expect(gitignore, `${nonCapDir} .gitignore should not contain .turbo/`).not.toContain(".turbo/");
     }
-    const wagmi = fs.readFileSync(path.join(web, "wagmi.config.ts"), "utf8");
-    expect(wagmi).toContain('foundry({ project: "../../contracts" })');
-    expect(wagmi).toContain('out: "src/gen/wagmi.ts"');
-    expect(driver).toMatch(/if \(!receipt\.contractAddress\) \{\s*throw new Error\(.Failed to deploy /);
-    const close = probeDriver(contracts, script, [{ op: "close" }]);
-    expect(close.status, close.stderr).toBe(0);
-    expect(close.stdout).toBe("");
-    const artifact = path.join(contracts, "out/VaultEvm.sol/VaultEvm.json");
-    expect(fs.existsSync(artifact)).toBe(false);
-    expect(checkMissingVaultArtifact(contracts, script)).toContain(artifact);
-    expect(fs.existsSync(path.join(contracts, "out"))).toBe(false);
   }));
 
   test("Solana and EVM drivers fail loudly when compiled artifacts are missing (no silent JS mock fallback)", () => withTempDir(async (cwd) => {
-    await runCli(["sol-loud", "--target", "solana", "--no-install"], cwd);
-    await runCli(["evm-loud", "--target", "evm", "--no-install"], cwd);
-    const solRes = probeDriver(path.join(cwd, "sol-loud/programs/sol_loud/test/drivers"), "vault.driver.ts", [{ op: "init" }]);
+    await Promise.all([
+      runCli(["sol-loud", "--target", "solana", "--no-install"], cwd),
+      runCli(["evm-loud", "--target", "evm", "--no-install"], cwd),
+    ]);
+
+    const probeDriver = (driverFile: string): Promise<{ readonly status: number; readonly stderr: string }> =>
+      new Promise((resolve) => {
+        const child = execFile(
+          process.execPath,
+          [driverFile],
+          { cwd: path.dirname(driverFile), encoding: "utf8", env: { ...process.env, SOLANA_PROGRAM_SO: "", ANVIL_RPC_URL: "" } },
+          (err, _stdout, stderr) => {
+            const code = typeof (err as { code?: unknown } | null)?.code === "number"
+              ? (err as { code: number }).code
+              : err ? 1 : 0;
+            resolve({ status: code, stderr });
+          },
+        );
+        child.stdin?.end('{"op":"init"}\n');
+      });
+
+    const [solRes, evmRes] = await Promise.all([
+      probeDriver(path.join(cwd, "sol-loud/programs/sol_loud/test/drivers/vault.driver.ts")),
+      probeDriver(path.join(cwd, "evm-loud/contracts/test/drivers/vault.driver.ts")),
+    ]);
+
     expect(solRes.status).not.toBe(0);
     expect(solRes.stderr).toContain("program:build");
-    checkMissingVaultArtifact(path.join(cwd, "evm-loud/contracts/test/drivers"), "vault.driver.ts");
+    expect(evmRes.status).not.toBe(0);
+    expect(evmRes.stderr).toContain("contracts:build");
   }));
 });

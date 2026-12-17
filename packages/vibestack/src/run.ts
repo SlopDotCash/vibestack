@@ -24,56 +24,11 @@ const TOOL_TIMEOUT = 60 * 60 * 1000;
 const WATCH = 60 * 1000;
 const ACCOUNTING_TIMEOUT = 5_000;
 
-export function isExecutableFile(candidate: string): boolean {
-  try {
-    fs.accessSync(candidate, fs.constants.X_OK);
-    return fs.statSync(candidate).isFile();
-  } catch {
-    return false;
-  }
-}
-
-export function resolveSafeGradlewPath(root: string, ownerDir: string): string | undefined {
-  const canonicalRoot = fs.realpathSync(path.resolve(root));
-  const canonicalOwner = fs.realpathSync(path.resolve(ownerDir));
-  const ownerRel = path.relative(canonicalRoot, canonicalOwner);
-  if (ownerRel.startsWith("..") || path.isAbsolute(ownerRel)) {
-    throw new Error(`Gradle owner directory escapes project root: ${ownerDir}`);
-  }
-
-  const gradlew = path.join(canonicalOwner, WINDOWS ? "gradlew.bat" : "gradlew");
-  const lstat = fs.lstatSync(gradlew, { throwIfNoEntry: false });
-  if (!lstat) return undefined;
-
-  let realGradlew: string;
-  try {
-    realGradlew = fs.realpathSync(gradlew);
-  } catch {
-    throw new Error(`Gradle wrapper is a broken symlink: ${gradlew}`);
-  }
-
-  const relToOwner = path.relative(canonicalOwner, realGradlew);
-  const relToRoot = path.relative(canonicalRoot, realGradlew);
-  if (
-    !relToOwner
-    || relToOwner.startsWith("..")
-    || path.isAbsolute(relToOwner)
-    || !relToRoot
-    || relToRoot.startsWith("..")
-    || path.isAbsolute(relToRoot)
-  ) {
-    throw new Error(`Gradle wrapper escapes repository containment: ${gradlew}`);
-  }
-
-  if (!isExecutableFile(realGradlew)) {
-    throw new Error(`Gradle wrapper is not executable: ${gradlew}`);
-  }
-  return realGradlew;
-}
-
 /** The executable named `name` that the PATH finds first. */
 export const onPath = (name: string) => (process.env.PATH ?? "").split(path.delimiter).filter(Boolean)
-  .flatMap((dir) => (WINDOWS ? [".exe", ".cmd", ""] : [""]).map((ext) => path.join(dir, name + ext))).find(isExecutableFile);
+  .flatMap((dir) => (WINDOWS ? [".exe", ".cmd", ""] : [""]).map((ext) => path.join(dir, name + ext))).find((file) => {
+    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
+  });
 
 /** The managed Dafny 4.11 cache directory (`~/.cache/vibestack/dafny/4.11`). */
 export const cachedDafnyDir = () => path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "vibestack", "dafny", "4.11");
@@ -81,12 +36,18 @@ export const cachedDafnyDir = () => path.join(process.env.XDG_CACHE_HOME || path
 /** Locate Dafny in the managed vibestack cache first (respecting XDG_CACHE_HOME), then on PATH, then default ~/.cache. */
 export function findDafny(): string | undefined {
   const binName = WINDOWS ? "dafny.exe" : "dafny";
+  const executable = (candidate: string) => {
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return fs.statSync(candidate).isFile();
+    } catch { return false; }
+  };
   const managed = path.join(cachedDafnyDir(), binName);
-  if (isExecutableFile(managed)) return managed;
+  if (executable(managed)) return managed;
   const fromPath = onPath("dafny");
   if (fromPath) return fromPath;
   const fallback = path.join(os.homedir(), ".cache", "vibestack", "dafny", "4.11", binName);
-  return fallback !== managed && isExecutableFile(fallback) ? fallback : undefined;
+  return fallback !== managed && executable(fallback) ? fallback : undefined;
 }
 
 export const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -806,8 +767,8 @@ export interface Outcome { status: number; stdout: string; stderr: string; stopp
 
 /** Do `work` once fewer than SLOTS programs are running, unless `cancellation` comes first. */
 async function inSlot(cancellation: AbortSignal | undefined, priority: Priority, work: (granted: number) => Promise<Outcome | undefined>, options: SlotOptions, heavy: string | undefined, park: () => void): Promise<Outcome | undefined> {
-  const canceled = () => ({ status: -1, stdout: "", stderr: "", stopped: cancellation?.reason instanceof Error && cancellation.reason.name === "TimeoutError" ? "timed out waiting for a slot" : "canceled waiting for a slot" });
-  if (cancellation?.aborted) return canceled();
+  const canceled = { status: -1, stdout: "", stderr: "", stopped: "proof work was canceled after simulation failed" };
+  if (cancellation?.aborted) return canceled;
   const limit = Math.max(1, SLOTS);
   const want = Math.max(1, Math.min(limit, options?.slots ?? 1));
   const wantGlobal = options?.global ?? false;
@@ -842,12 +803,12 @@ async function inSlot(cancellation: AbortSignal | undefined, priority: Priority,
   else {
     park();
     const acquired = await waitForSlot(cancellation, priority, wantGlobal, want, ready, claim);
-    if (!acquired) return canceled();
+    if (!acquired) return canceled;
     count = acquired.count;
     slots = acquired.slots;
   }
   try {
-    return cancellation?.aborted ? canceled() : await work(count);
+    return cancellation?.aborted ? canceled : await work(count);
   } finally {
     if (heavy !== undefined) {
       const active = heavyJobs.get(heavy)! - 1;
@@ -875,7 +836,7 @@ function supervise(child: ChildProcess, name: string, cancellation: AbortSignal 
   const unabort = cancellation && addAbortListener(cancellation, () => {
     let table = abortedTables.get(cancellation);
     if (!table) abortedTables.set(cancellation, table = processes());
-    stop(cancellation.reason instanceof Error && cancellation.reason.name === "TimeoutError" ? "timed out" : "was canceled", table);
+    stop("was canceled after simulation failed", table);
   });
   const minutes = TOOL_TIMEOUT / 60_000;
   let base = fromFirstReading ? undefined : 0;

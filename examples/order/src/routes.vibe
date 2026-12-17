@@ -1,18 +1,11 @@
 // spec/index.md, "Story: Reach the shop over HTTP"
-import { type Sender, readWireJson, requestEvent } from "../gen/_machine.ts"
+import type { Sender } from "../gen/_machine.ts"
 import {
-  type Event, type Role, type admits, NotAnEvent, addItemRoute, cancelRoute, parseEvent, emptyRoute, holdRoute, payRoute, releaseRoute, removeItemRoute,
+  type Event, type Role, type admits, addItemRoute, cancelRoute, decodeEvent, emptyRoute, holdRoute, payRoute, releaseRoute, removeItemRoute,
   reopenRoute, submitRoute, takeBackRoute,
 } from "../gen/index.effect.vibe"
 import { OrderBook } from "./app.vibe"
 import { idOn, route } from "./kinds/endpoint.vibe"
-
-effect function decodeEvent(type: string, body: unknown): Event!NotAnEvent {
-  const input = typeof body === "string" ? readWireJson(body, 16_384) : body === undefined ? {} : body
-  const event = requestEvent(type, input, parseEvent)
-  if (event === undefined) throw new NotAnEvent({ input: undefined })
-  return event
-}
 
 effect function send<E extends Event>(id: string, event: E, by: Sender<(typeof admits)[E["type"]][number]>) {
   return try (try OrderBook).send(id, event, by)

@@ -58,7 +58,7 @@ jobs:
       - name: Install and build vibestack toolchain package once
         run: |
           pnpm --filter vibestack... install --frozen-lockfile --ignore-scripts
-          pnpm turbo run vibestack#build vibestack#checked-ui
+          pnpm turbo run vibestack#build
       - name: Install, build, and verify all 4 examples in parallel (offline workerd)
         run: |
           examples=(fullstack order dashboard assistant)

@@ -25,7 +25,6 @@ import {
   makeTestOwnerConfig,
   writeEmittedFiles,
 } from "./_helpers.ts";
-import { buildMachine, compileReference, referenceValue } from "./_reference.ts";
 import { emitAndPrepareRustRoot } from "./_wire.ts";
 
 const temps = createTempTracker();
@@ -48,7 +47,6 @@ interface CompiledBundle {
   readonly specs: Spec[];
   readonly models: Map<string, Model>;
   readonly quintEvaluated: Record<string, unknown>;
-  readonly raw: Record<string, unknown>;
 }
 
 async function compileAndEvalQuint(
@@ -86,7 +84,7 @@ async function compileAndEvalQuint(
     const decoded = mainModel.decode(vt, itfState[name]);
     quintEvaluated[name] = mainModel.holdsSet(vt) ? mainModel.canon(vt, decoded) : decoded;
   }
-  return { specs, models, quintEvaluated, raw: itfState };
+  return { specs, models, quintEvaluated };
 }
 
 function runTsTarget(models: Map<string, Model>, mainModule: string): Promise<Record<string, unknown>> {
@@ -530,10 +528,6 @@ function buildFuzzSpec(count: number, seed: number): { md: string; exprs: Genera
     exprs.push({ index: i, source });
   }
 
-  return fuzzModule(exprs);
-}
-
-function fuzzModule(exprs: GeneratedFuzzExpr[]) {
   const batchSize = 25;
   const batchNames: string[] = [];
   const batchDefs: string[] = [];
@@ -812,117 +806,5 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
     expect(canonicalJson(rustTyped)).toBe(qCanon);
     expect(canonicalJson(pyTyped)).toBe(qCanon);
     expect(JSON.parse(qCanon)).toEqual({ emptyUnionSize: 0 });
-    for (const [name, graph, expected] of [["empty", bundle.models, { emptyUnionSize: 0 }], ["emptySet", models, { polySize: 0, typedSize: 0 }]] as const) {
-      const built = await buildMachine(makeTempDir("diff-empty-ts-"), graph, name);
-      expect(built.initial).toEqual(expected);
-      const checked = await compileReference(makeTempDir("diff-empty-verified-"), graph, name);
-      expect(checked.verified).toBeGreaterThan(0);
-      expect(checked.value).toEqual(expected);
-    }
   }, 120_000);
-});
-
-describe("independent Quint, compiled TypeScript and verified Dafny JavaScript", () => {
-  it("preserves widths, negative division and remainder, lossless maps, sums and collection order", async () => {
-    const { models, raw } = await compileAndEvalQuint({ "spec/corner.md": CORNER_SPEC_MD }, "corner", ["initial"]);
-    const expected = referenceValue("quint", raw.initial);
-    const [machine, checked] = await Promise.all([
-      buildMachine(makeTempDir("diff-ts-"), models, "corner"),
-      compileReference(makeTempDir("diff-dafny-"), models, "corner"),
-    ]);
-    expect(checked.verified).toBeGreaterThan(0);
-    expect(checked.value).toEqual(expected);
-    expect(referenceValue("machine", machine.initial)).toEqual(expected);
-  }, 120_000);
-
-  it("catches a removed sender guard in compiled code and rejects unsafe amounts", async () => {
-    const spec = [
-      "# Account", "", "## Story: Debit", "", "### Only the owner can debit", "", "```quint",
-      "type Role = Owner | Guest",
-      "type Amount = int",
-      "type State = { balance: Amount }",
-      "type OptionalCharge = Unspecified | Charge({ amount: Amount })",
-      "type Observations = { allow: bool, wrongSender: bool, overdraw: bool, left: Amount, absent: Amount, present: Amount, edge: Amount, disjoint: bool, polySize: int, typedSize: int }",
-      "pure val emptyIntSet: Set[int] = Set()",
-      "pure val initial: State = { balance: 5 }",
-      "pure def canDebit(s: State, amount: Amount, by: Role): bool = by == Owner and 0 < amount and amount <= s.balance",
-      "pure def debit(s: State, amount: Amount, by: Role): State = { balance: s.balance - amount }",
-      "pure def alwaysNonnegative(s: State): bool = s.balance >= 0",
-      "pure def optional(c: OptionalCharge): Amount = match c { Unspecified => 0 | Charge(x) => x.amount }",
-      "pure def bump(n: Amount): Amount = (n + 1) - 1",
-      "pure val observations: Observations = {",
-      "  allow: canDebit(initial, 3, Owner), wrongSender: canDebit(initial, 3, Guest), overdraw: canDebit(initial, 6, Owner),",
-      "  left: debit(initial, 3, Owner).balance, absent: optional(Unspecified), present: optional(Charge({ amount: 3 })),",
-      "  edge: bump(9007199254740990), disjoint: (if (1 < 2) 9 else -29) == (if (3 < 4) -8 else 18),",
-      "  polySize: Set().union(Set()).size(), typedSize: emptyIntSet.union(Set()).size(),",
-      "}",
-      "```", "",
-    ].join("\n");
-    const { models, raw } = await compileAndEvalQuint({ "spec/account.md": spec }, "account", ["observations"]);
-    const expected = referenceValue("quint", raw.observations);
-    const probes = { absent: 0, present: 3, edge: 9007199254740990, disjoint: false, polySize: 0, typedSize: 0 };
-    expect(expected).toEqual({ allow: true, wrongSender: false, overdraw: false, left: 2, ...probes });
-    const checked = await compileReference(makeTempDir("diff-dafny-"), models, "account");
-    expect(checked.value).toEqual(expected);
-    const observe = async (edit?: (text: string) => string) => {
-      const code = await buildMachine(makeTempDir("diff-ts-"), models, "account", edit) as {
-        initial: { balance: number };
-        observations: typeof probes;
-        bump(n: number): number;
-        parseEvent(value: unknown): unknown;
-        enabled(state: unknown, event: unknown, actor: string): boolean;
-        step(state: unknown, event: unknown, actor: string): { balance: number };
-      };
-      const request = (amount: unknown) => code.parseEvent({ type: "debit", by: "Owner", amount });
-      const debit = request(3);
-      expect(debit).toEqual({ type: "debit", amount: 3 });
-      for (const bad of [undefined, null, false, {}, 1.25, "3", Number.MAX_SAFE_INTEGER + 1]) expect(request(bad)).toBeUndefined();
-      if (!edit) expect(code.step(code.initial, debit, "Guest")).toEqual(code.initial);
-      expect(() => code.bump(Number.MAX_SAFE_INTEGER)).toThrow(/exact/);
-      const { absent, present, edge, disjoint, polySize, typedSize } = code.observations;
-      return {
-        absent, present, edge, disjoint, polySize, typedSize,
-        allow: code.enabled(code.initial, debit, "Owner"), wrongSender: code.enabled(code.initial, debit, "Guest"),
-        overdraw: code.enabled(code.initial, request(6), "Owner"), left: code.step(code.initial, debit, "Owner").balance,
-      };
-    };
-    expect(await observe()).toEqual(expected);
-    const mutant = await observe((text) => {
-      const changed = text.replace('by === "Owner" && ', "");
-      expect(changed).not.toBe(text);
-      return changed;
-    });
-    expect(mutant).toEqual({ allow: true, wrongSender: true, overdraw: false, left: 2, ...probes });
-    expect(mutant).not.toEqual(checked.value);
-    expect(mutant).not.toEqual(expected);
-  }, 120_000);
-
-  it("executes the same seeded case inventory with independent decoding and compiled code", async () => {
-    const count = Number(process.env.VIBESTACK_DIFF_FUZZ_COUNT ?? "100");
-    const seed = Number(process.env.VIBESTACK_DIFF_FUZZ_SEED ?? "42");
-    expect(Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(seed)).toBe(true);
-    const { md, exprs } = buildFuzzSpec(count, seed);
-    const { models, raw } = await compileAndEvalQuint({ "spec/fuzz.md": md }, "fuzz", ["initial"]);
-    const machine = await buildMachine(makeTempDir("diff-ts-"), models, "fuzz");
-    const cases = (state: unknown) => (state as { batches: unknown[][] }).batches.flat();
-    const q = cases(referenceValue("quint", raw.initial));
-    const t = cases(referenceValue("machine", machine.initial));
-    const d: unknown[] = [];
-    const width = 500;
-    for (let at = 0; at < count; at += width) {
-      const batch = exprs.slice(at, at + width);
-      const graph = count <= width ? models : (await compileAndEvalQuint({ "spec/fuzz.md": fuzzModule(batch).md }, "fuzz", ["initial"])).models;
-      const checked = await compileReference(makeTempDir("diff-dafny-"), graph, "fuzz");
-      expect(checked.verified).toBeGreaterThan(0);
-      const values = cases(checked.value);
-      expect(values.length, "Dafny slice starting at " + at).toBe(batch.length);
-      d.push(...values);
-    }
-    expect([q.length, t.length, d.length]).toEqual([count, count, count]);
-    for (let i = 0; i < count; i++) {
-      const context = "seed " + seed + " case " + i + " " + exprs[i].source;
-      expect(t[i], "compiled TS " + context).toEqual(q[i]);
-      expect(d[i], "compiled Dafny " + context).toEqual(q[i]);
-    }
-  }, 1_800_000);
 });

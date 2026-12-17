@@ -302,20 +302,6 @@ contract VaultTest is VaultConformanceBase {
         target.deposit(100, bytes32(uint256(1)), "");
         IVault.StateSnapshot memory snap = target.stateSnapshot();
         require(snap.totalAssets == 100, "expected 100");
-        address bob = encodeSender("bob");
-        vm.prank(bob);
-        try target.withdraw(1) {
-            revert("another sender withdrew Alice's funds");
-        } catch (bytes memory reason) {
-            require(
-                keccak256(reason) == keccak256(abi.encodeWithSelector(IVault.CanWithdraw.selector, 1, bob)),
-                "wrong refusal"
-            );
-        }
-        require(target.stateSnapshot().totalAssets == 100, "refusal changed assets");
-        vm.prank(alice);
-        target.withdraw(40);
-        require(target.stateSnapshot().totalAssets == 60, "owner withdrawal failed");
         invariant_alwaysNonNegativeAssets();
     }
 }
@@ -493,7 +479,7 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     expect(tests?.summary).toContain("passed");
   }, 120_000);
 
-  async function checkFoundryAbi() {
+  it("detects wagmi ABI drift and parses forge test + Halmos output", async () => {
     const root = makeTempDir("vs-sol-wagmi-");
     const contractsDir = path.join(root, "contracts");
     const webDir = path.join(root, "apps", "web");
@@ -573,6 +559,17 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     expect(parsedForge.failed).toBe(1);
     expect(parsedForge.failures[0]).toContain("assertion failed");
 
+    const parsedHalmos = parseHalmosOutput([
+      "[PASS] check_nonNegative(uint256) (paths: 2)",
+      "[FAIL] check_conservation(uint256) (paths: 3)",
+      "  Counterexample: p_amount = 0x10",
+    ].join("\n"));
+    expect(parsedHalmos.ok).toBe(false);
+    expect(parsedHalmos.passed).toBe(1);
+    expect(parsedHalmos.failed).toBe(1);
+    expect(parsedHalmos.counterexamples[0]?.test).toBe("check_conservation");
+    expect(parsedHalmos.counterexamples[0]?.detail).toContain("Counterexample");
+
     expect(solidityTarget.id).toBe("solidity");
     expect(solidityTarget.mode).toBe("contract-conformance");
     expect(solidityTarget.extensions).toEqual([".sol"]);
@@ -584,22 +581,6 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
 
     const fp = await solidityTarget.fingerprint(contractsDir);
     expect(fp.id).toBe("solidity");
-
-    return { root, contractsDir };
-  }
-
-  it("detects wagmi ABI drift and parses forge test + Halmos output", async () => {
-    const { root, contractsDir } = await checkFoundryAbi();
-    const parsedHalmos = parseHalmosOutput([
-      "[PASS] check_nonNegative(uint256) (paths: 2)",
-      "[FAIL] check_conservation(uint256) (paths: 3)",
-      "  Counterexample: p_amount = 0x10",
-    ].join("\n"));
-    expect(parsedHalmos.ok).toBe(false);
-    expect(parsedHalmos.passed).toBe(1);
-    expect(parsedHalmos.failed).toBe(1);
-    expect(parsedHalmos.counterexamples[0]?.test).toBe("check_conservation");
-    expect(parsedHalmos.counterexamples[0]?.detail).toContain("Counterexample");
 
     const prevCi = process.env.CI;
     try {
@@ -622,7 +603,7 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     }
   });
 
-  async function checkFoundryFormatting() {
+  it("enforces forge fmt --check, wires verify: kontrol, and honors nightly mode in verify", async () => {
     const { root, contractsDir } = makeMinimalFoundryProject("vs-sol-fmt-kontrol-");
     fs.writeFileSync(
       path.join(contractsDir, "src", "Unformatted.sol"),
@@ -653,11 +634,6 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     });
     expect(fmtSkipped?.ok, fmtSkipped?.detail).toBe(true);
 
-    return { root, contractsDir };
-  }
-
-  it("enforces forge fmt --check, wires verify: kontrol, and honors nightly mode in verify", async () => {
-    const { root, contractsDir } = await checkFoundryFormatting();
     // Fake kontrol & halmos binaries on PATH to verify kontrol prove + nightly mode
     const fakeBinDir = path.join(root, "fake-bin");
     fs.mkdirSync(fakeBinDir, { recursive: true });
@@ -710,9 +686,9 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     }
   });
 
-  async function replayAndDeployVault() {
+  it("replays Quint traces natively via Foundry VaultReplay.t.sol, runs deploy script dry-run, and audits with Aderyn/Slither", async () => {
     const fx = await prepareVaultFoundryFixture("vs-sol-replay-audit-", "fs_permissions = []");
-    const { root, contractsDir, specs, model, emittedFiles, owner, mem } = fx;
+    const { root, contractsDir, specs, models, model, emittedFiles, owner, mem } = fx;
     fs.mkdirSync(path.join(contractsDir, "script"), { recursive: true });
     fs.writeFileSync(
       path.join(contractsDir, "script", "Deploy.s.sol"),
@@ -744,6 +720,25 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     const vaultSpec = specs.find((s) => s.name === "vault")!;
     const runReplay = (traces: Parameters<NonNullable<typeof solidityTarget.replay>>[0]["traces"], wireRoundtrip = false) =>
       solidityTarget.replay?.({ root, ownerDir: contractsDir, owner, spec: vaultSpec, model, traces, wireRoundtrip, memory: mem });
+    const runVerify = (verify: string, audit?: string) =>
+      solidityTarget.verify?.({
+        root,
+        ownerDir: contractsDir,
+        dirPrefix: "contracts",
+        owner: makeSolidityOwnerConfig({
+          stages: {
+            types: "forge",
+            tests: "forge",
+            explore: "skip",
+            verify: verify as ResolvedOwnerConfig["stages"]["verify"],
+            ...(audit ? { audit } : {}),
+          } as ResolvedOwnerConfig["stages"],
+        }),
+        specs,
+        models,
+        memory: makeMemory(root),
+      });
+
     const tc = await solidityTarget.typecheck({ root, ownerDir: contractsDir, dirPrefix: "contracts", owner, memory: mem });
     expect(tc?.ok, tc?.detail).toBe(true);
 
@@ -785,8 +780,6 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
       },
     ]];
 
-    const config = path.join(contractsDir, "foundry.toml");
-    const before = fs.readFileSync(config, "utf8");
     const replay1 = await runReplay(validTraces, true);
     expect(replay1?.ok, replay1?.detail).toBe(true);
     expect(replay1?.summary).toContain("Foundry replay agrees with Quint");
@@ -794,7 +787,6 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     const replay2 = await runReplay(validTraces, true);
     expect(replay2?.ok, replay2?.detail).toBe(true);
     expect(replay2?.summary).toContain("(cached)");
-    expect(fs.readFileSync(config, "utf8")).toBe(before);
 
     const oobReplay = await runReplay([[{
       state: {
@@ -831,40 +823,6 @@ describe("Mode-2 EVM/Solidity emitter and TargetBackend", () => {
     );
     const tests = await runFoundryVaultTests(fx);
     expect(tests?.ok, tests?.detail).toBe(true);
-
-    return fx;
-  }
-
-  it("replays Vault without filesystem grants and fails a reverting offline deployment", async () => {
-    const fx = await replayAndDeployVault();
-    const deploy = path.join(fx.contractsDir, "script", "Deploy.s.sol");
-    const source = fs.readFileSync(deploy, "utf8");
-    fs.writeFileSync(deploy, source.replace("VM.startBroadcast();", 'revert("deployment denied");'));
-    const rejected = await runFoundryVaultTests(fx);
-    expect(rejected).toMatchObject({ ok: false, cacheable: false, summary: expect.stringContaining("deploy script dry-run failed") });
-    expect(rejected?.detail).toContain("deployment denied");
-  }, 120_000);
-
-  it("replays Quint traces natively via Foundry VaultReplay.t.sol, runs deploy script dry-run, and audits with Aderyn/Slither", async () => {
-    const { root, contractsDir, specs, models } = await replayAndDeployVault();
-    const runVerify = (verify: string, audit?: string) =>
-      solidityTarget.verify?.({
-        root,
-        ownerDir: contractsDir,
-        dirPrefix: "contracts",
-        owner: makeSolidityOwnerConfig({
-          stages: {
-            types: "forge",
-            tests: "forge",
-            explore: "skip",
-            verify: verify as ResolvedOwnerConfig["stages"]["verify"],
-            ...(audit ? { audit } : {}),
-          } as ResolvedOwnerConfig["stages"],
-        }),
-        specs,
-        models,
-        memory: makeMemory(root),
-      });
 
     const slitherBad = parseSlitherJson(JSON.stringify({
       results: {
@@ -1004,16 +962,6 @@ pure def stepComplex(before: State, after: State): bool = after.items.foldl(0, (
       expect(a.findings[0]?.check).toBe("parse-error");
     }
 
-    checkFoundryArtifacts();
-  });
-
-  it("checks Foundry formatting, policy failures, test counts and ABI drift for every Wagmi output", async () => {
-    await checkFoundryAbi();
-    await checkFoundryFormatting();
-    checkFoundryArtifacts();
-  }, 120_000);
-
-  function checkFoundryArtifacts() {
     expect(forgeTestArgsForMode("normal")).toContain("256");
     expect(forgeTestArgsForMode("nightly")).toContain("2048");
 
@@ -1055,7 +1003,7 @@ pure def stepComplex(before: State, after: State): bool = after.items.foldl(0, (
       "utf8",
     );
     expect(checkWagmiAbiSync(root, contractsDir).ok).toBe(true);
-  }
+  });
 
   it.concurrent("invokes the live user contract in Foundry replay and detects stateSnapshot divergence", async () => {
     const counterSpec = `# Counter

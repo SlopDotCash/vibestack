@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { onPath, resolveSafeGradlewPath } from "../../run.ts";
+import { onPath } from "../../run.ts";
 import {
   computeStoryFingerprint,
   discoverCodeDirs,
@@ -37,6 +37,7 @@ import {
   readCargoManifestPackageName,
   resolveCargoFileTarget,
   resolvePolyglotStoryTests,
+  resolveSafeGradlewPath,
   selectQaRunner,
   swiftRunner,
   vitestRunner,
@@ -809,14 +810,7 @@ describe("qa/stories & qa/cache polyglot discovery and import closures", () => {
       .toEqual(["android/lib/src/main/java/Increment.java", "android/lib/src/main/kotlin/Counter.kt"]);
 
     expect(QA_SCHEMA_VERSION).toBe(1);
-    expect(QA_INDEX_VERSION).toBe(9);
-    const indexPath = path.join(native, QA_INDEX_FILE);
-    const settled = entry().fingerprint;
-    fs.writeFileSync(indexPath, JSON.stringify({ version: 7, files: { "obsolete.kt": {} } }));
-    expect(entry().fingerprint).toBe(settled);
-    const rebuilt = JSON.parse(fs.readFileSync(indexPath, "utf8")) as { version: number; files: Record<string, unknown> };
-    expect(rebuilt.version).toBe(QA_INDEX_VERSION);
-    expect(rebuilt.files).not.toHaveProperty("obsolete.kt");
+    expect(QA_INDEX_VERSION).toBe(7);
 
     const moduleBuild = path.join(native, "android/lib/build.gradle");
     const remember = () => {
