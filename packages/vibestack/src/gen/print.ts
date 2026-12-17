@@ -400,15 +400,6 @@ class ExprPrinter {
     const { types, variants, proof } = this.scope;
     const [symbol, prec] = BINARY[op];
     const compares = op === "eq" || op === "neq";
-    if (compares && !proof) {
-      const [left, right] = a.map((x) => negative(x) ?? x);
-      if (left.kind === right.kind && ["int", "bool", "str"].includes(left.kind)) {
-        return [String((String(left.value) === String(right.value)) === (op === "eq")), ATOM, false];
-      }
-      if (a.every((x) => x.kind === "name" && variants.has(x.name) && !this.locals.has(x.name))) {
-        return [String((tagOf(left.name) === tagOf(right.name)) === (op === "eq")), ATOM, false];
-      }
-    }
     const bare = (x: Json) => x.kind === "name" && variants.has(x.name) && !this.locals.has(x.name) && types.tagged(types.ownerOf(x.name).type);
     const lone = compares ? a.findIndex(bare) : -1;
     if (lone >= 0) return [`${this.ex(a[1 - lone], ATOM)}.tag ${symbol} ${tagOf(a[lone].name)}`, EQ, false];
@@ -421,12 +412,6 @@ class ExprPrinter {
     }
     const [t0, p0, w0] = sideRaw(a[0]);
     const [t1, p1, w1] = sideRaw(a[1]);
-    if (compares && !proof && a.some((v) => v.kind === "app" && v.opcode === "ite")) {
-      const left = w0 || w1 ? this.promoteBig(a[0], t0, p0, w0, prec) : this.wrapPrec(t0, p0, prec);
-      const right = w0 || w1 ? this.promoteBig(a[1], t1, p1, w1, prec + 1) : this.wrapPrec(t1, p1, prec + 1);
-      const type = w0 || w1 ? "bigint" : types.tsType(this.typeOf(a[0].id));
-      return [`(${left} as ${type}) ${symbol} ${right}`, prec, false];
-    }
     if (!proof && (w0 || w1)) {
       const lhs = this.promoteBig(a[0], t0, p0, w0, prec);
       const rhs = this.promoteBig(a[1], t1, p1, w1, prec + 1);
@@ -497,11 +482,7 @@ class ExprPrinter {
       case "and": return [flatOp(e, "and").map((x) => this.withIntMode("auto", () => this.ex(x, AND + 1))).join(" && "), AND, false];
       case "or": return [flatOp(e, "or").map((x) => this.withIntMode("auto", () => this.ex(x, AND + 1))).join(" || "), OR, false];
       case "implies": return [`!${this.withIntMode("auto", () => this.ex(a[0], ATOM))} || ${this.withIntMode("auto", () => this.ex(a[1], AND + 1))}`, OR, false];
-      case "iff": {
-        const [left, right] = a.map((v) => this.withIntMode("auto", () => this.ex(v, EQ + 1)));
-        if (!proof && [left, right].every((v) => v === "true" || v === "false")) return [String(left === right), ATOM, false];
-        return [`${left} === ${right}`, EQ, false];
-      }
+      case "iff": return [`${this.withIntMode("auto", () => this.ex(a[0], EQ + 1))} === ${this.withIntMode("auto", () => this.ex(a[1], EQ + 1))}`, EQ, false];
       case "ite": {
         const cond = this.withIntMode("auto", () => this.ex(a[0], OR));
         const [t1, p1, w1] = this.exRaw(a[1]);

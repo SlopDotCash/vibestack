@@ -1,4 +1,4 @@
-import type { ModuleDeclarations } from "./declarations.ts";
+import { parseGeneratedTs } from "./effect-ts.ts";
 import { fail } from "./types.ts";
 
 const STORE_OWN = [
@@ -19,8 +19,8 @@ const STORE_OWN = [
   "StandardSchemas",
 ];
 
-export function plainStoreTs(name: string, source: string, declarations: ModuleDeclarations): string {
-  const { types: declared, consts: constants, funs } = declarations;
+export function plainStoreTs(name: string, source: string, text: string): string {
+  const { types: declared, consts: constants, funs } = parseGeneratedTs(text);
   const types = declared.map((d) => d.name);
   const isInstance = (c: { type: string }) => declared.find((d) => d.name === c.type)?.shape.kind === "instance";
   const consts = constants.filter((c) => !isInstance(c));
@@ -50,7 +50,7 @@ export function plainStoreTs(name: string, source: string, declarations: ModuleD
   const byParam = sender ? `, by: ${sender}` : "";
   const passed = sender ? ", by" : "";
   const proven = (event: string) => `Proven<${stepped}, ${JSON.stringify(name)}, ${event}>`;
-  const usesBigInt = declarations.usesBigInt;
+  const usesBigInt = /\bbigint\b/.test(text);
   const stringifyExpr = usesBigInt
     ? `JSON.stringify(next, (_k, v) => (typeof v === "bigint" ? v.toString() : v))`
     : `JSON.stringify(next)`;
@@ -62,7 +62,7 @@ export function plainStoreTs(name: string, source: string, declarations: ModuleD
     ...reExports,
     `import * as M from "./${name}.ts";`,
     `import type * as T from "./${name}.ts";`,
-    `import { type Proven${sender ? ", type Sender" : ""}, prove, readWireJson } from "./_machine.ts";`,
+    `import { type Proven${sender ? ", type Sender" : ""}, prove } from "./_machine.ts";`,
     ``,
     `export type Result<A, E> = { readonly ok: true; readonly value: A } | { readonly ok: false; readonly error: E };`,
     `export type Rejected = { readonly _tag: "Rejected"; readonly event: T.Event; readonly state: ${state}${sender ? `; readonly by: ${sender}` : ""} };`,
@@ -167,8 +167,8 @@ export function plainStoreTs(name: string, source: string, declarations: ModuleD
     `}`,
     ``,
     `function parseStored(raw: string): Result<${state}, NotAState> {`,
-    `  const parsed = readWireJson(raw);`,
-    `  if (parsed === undefined) return { ok: false, error: { _tag: "NotAState", input: raw } };`,
+    `  let parsed: unknown;`,
+    `  try { parsed = JSON.parse(raw) as unknown; } catch { return { ok: false, error: { _tag: "NotAState", input: raw } }; }`,
     `  return decodeState(parsed);`,
     `}`,
     ``,

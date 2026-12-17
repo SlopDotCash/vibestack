@@ -7,8 +7,6 @@
     "dev": "vite",
     "dev:cf": "ALCHEMY_FAST_DISTILLED=1 alchemy dev",
     "build": "vite build",
-    "reference": "node src/docs/checkout-run.ts",
-    "build:reference": "pnpm reference && pnpm build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --noEmit -p deploy/tsconfig.json",
     "test": "vitest run",

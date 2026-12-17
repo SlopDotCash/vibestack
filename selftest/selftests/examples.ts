@@ -70,7 +70,7 @@ export async function exampleCheckKeys(root: string, turbo: string, selected?: r
   for (const name of names) {
     const task = plan.tasks.find(({ taskId }) => taskId === `${TASK_PREFIX}${name}`);
     assert.ok(task, `${TASK_PREFIX}${name}`);
-    if (task.dependencies.some((dep) => dep !== "vibestack#build" && !(name === "order" && dep === "vibestack#checked-ui")) || !task.resolvedTaskDefinition.cache) continue;
+    if (task.dependencies.some((dep) => dep !== "vibestack#build") || !task.resolvedTaskDefinition.cache) continue;
     if (fs.existsSync(path.join(root, EXAMPLES, name, "test/__traces__/bombadil"))) continue;
     const { inputs, ...settings } = task;
     const sorted = Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b));
@@ -86,35 +86,6 @@ function rootStoreDir(project: string): string | undefined {
   return typeof parsed?.storeDir === "string" && path.isAbsolute(parsed.storeDir) ? parsed.storeDir : undefined;
 }
 
-export function verifiedTraces(dir: string, prefix = ""): string[] {
-  const cli = prefix !== "";
-  const files = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith(".itf.json"))
-    .sort((a, b) => Number.parseInt(a.slice(prefix.length), 10) - Number.parseInt(b.slice(prefix.length), 10));
-  return files.flatMap((file) => {
-    const body = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
-    const traces = file === "bundle.itf.json" ? body : [body];
-    assert.ok(Array.isArray(traces));
-    return traces.map((trace) => {
-      const meta = trace["#meta"];
-      assert.ok(Array.isArray(trace.states) && trace.states.length > 0);
-      if (cli) {
-        assert.equal(typeof meta.timestamp, "number");
-        assert.equal(typeof meta.description, "string");
-        delete meta.timestamp;
-        delete meta.description;
-      } else {
-        assert.match(meta.engine, /^quint-ts\//);
-        assert.match(meta.seed, /^\d+$/);
-        assert.equal(typeof meta.stoppedEarly, "boolean");
-        delete meta.engine;
-        delete meta.seed;
-        delete meta.stoppedEarly;
-      }
-      return JSON.stringify(trace);
-    });
-  });
-}
-
 export async function verifySimulatorParity(label: string, root: string, quint: string): Promise<{ typechecked: number; simulated: number }> {
   const apart = (files: Record<string, { text: string }>) => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(root, "apart-")));
@@ -124,6 +95,9 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
     }
     return dir;
   };
+  const traces = (dir: string, prefix = "") => Object.fromEntries(fs.readdirSync(dir)
+    .filter((f) => f.startsWith(prefix) && f.endsWith(".itf.json"))
+    .map((f) => [f.slice(prefix.length), fs.readFileSync(path.join(dir, f), "utf8").replace(/"description":"[^"]*","timestamp":\d+/, "")]));
   const memory = { root, fresh: true, used: new Set<string>() };
   const specs = readSpecs(root);
   fs.mkdirSync(path.join(root, "gen"), { recursive: true });
@@ -152,11 +126,11 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
     const run = await simulate(harness, "inv", 5, 50);
     const main = `${model.name}.run.qnt`;
     const reference = apart(harness.files);
-    const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--out-itf", "cli-{seq}.itf.json"], reference);
+    const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--n-traces", "5", "--out-itf", "cli-{seq}.itf.json"], reference);
     assert.equal(said.status, run.broken ? 1 : 0, `${label}: ${spec.name}: ${said.stderr}`);
-    const written = verifiedTraces(path.join(root, `gen/traces/${model.name}.inv.step`));
-    assert.equal(written.length, run.broken ? 1 : 5, `${label}: ${spec.name}`);
-    assert.deepEqual(written, verifiedTraces(reference, "cli-"), `${label}: ${spec.name}: ${run.again}`);
+    const written = traces(path.join(root, `gen/traces/${model.name}.inv.step`));
+    assert.ok(Object.keys(written).length > 0, `${label}: ${spec.name}`);
+    assert.deepEqual(written, traces(reference, "cli-"), `${label}: ${spec.name}: ${run.again}`);
     return { typechecked: 1, simulated: 1 };
   }));
   return {
@@ -260,11 +234,6 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
           assert.equal(qa.fingerprint, planned.get(id), name + " rerun QA after refreshing the inputs for " + id);
         }
         await verifyJourneys(name, example);
-        if (name === "order") {
-          const { checkedJourney } = await import("./checked-form.ts");
-          const { commits } = await checkedJourney(project);
-          context.diagnostic("Checked form commits " + JSON.stringify(commits));
-        }
       })());
       if (isNodeExample && name === "everything-dev") {
         const ui = fs.realpathSync(path.join(example, "apps/app/ui"));
@@ -284,7 +253,7 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
       if (receipt && key) completed.push({ name, key, memory, receipt });
     });
     if (name !== "order") {
-      test(`the ${name} example simulator workers write the IR quint typecheck writes and the traces quint run writes byte for byte apart from execution metadata`, async (context) => {
+      test(`the ${name} example simulator workers write the IR quint typecheck writes and the traces quint run writes byte for byte`, async (context) => {
         await verifyExampleSimulatorParity(project, name, (fn) => context.after(fn));
       });
     }

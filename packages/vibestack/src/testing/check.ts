@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import type * as TS from "typescript";
 import { SUBDIR_VITEST_CONFIG_NAMES, scriptTests } from "./typescript-evidence.ts";
-import { loadConfig, ownerConfigFor, resolveExternalDrivers, workspaceMemberDirs, type ResolvedOwnerConfig } from "../config.ts";
+import { loadConfig, workspaceMemberDirs, type ResolvedOwnerConfig } from "../config.ts";
 import { InstallationChanged } from "../installed.ts";
 import { isKind, isStd, type Spec } from "../parse.ts";
 import { escapeRegex, exec, parseCommandString, relativeTo } from "../run.ts";
@@ -24,7 +25,6 @@ export interface TestsOptions {
   onUncacheable?: () => void;
   runsVitest?: (dir: string) => boolean;
   skipRun?: boolean;
-  driversChecked?: boolean;
 }
 
 export function forwardedVitest(root: string, runsVitest: (dir: string) => boolean): string | undefined {
@@ -41,100 +41,62 @@ export function forwardedVitest(root: string, runsVitest: (dir: string) => boole
   return app.test === "vitest run" && !app.pretest && !app.posttest ? matches[0] : undefined;
 }
 
-const SCRIPT_FILE = /\.(?:[cm]?[jt]sx?|vibex?)$/;
-
-function driverEntry(command: string, scripts: Record<string, string>, cwd: string, seen = new Set<string>()): string | undefined {
-  const parsed = parseCommandString(command);
-  if (!parsed) return;
-  const words = [parsed.command, ...parsed.args];
-  if (path.basename(parsed.command) === "env") {
-    words.shift();
-    while (/^\w+=/.test(words[0] ?? "")) words.shift();
+function resolveTsconfigExtends(fromFile: string, specifier: string): string | undefined {
+  if (specifier.includes("${configDir}")) return undefined;
+  const pickFile = (candidate: string) => fs.statSync(candidate, { throwIfNoEntry: false })?.isFile() ? candidate : undefined;
+  if (specifier.startsWith(".") || path.isAbsolute(specifier)) {
+    const base = path.resolve(path.dirname(fromFile), specifier);
+    return pickFile(base) ?? pickFile(`${base}.json`) ?? pickFile(path.join(base, "tsconfig.json"));
   }
-  const manager = path.basename(words[0] ?? "");
-  if (["pnpm", "npm", "yarn", "pnpx", "npx", "bun"].includes(manager) || manager === "node" && words[1] === "--run") {
-    words.shift();
-    while (words[0] === "--silent" || words[0] === "-s") words.shift();
-    const launch = words[0] === "exec" || manager === "npx" || manager === "pnpx";
-    if (["exec", "run", "--run", "run-script"].includes(words[0] ?? "")) words.shift();
-    while (["--", "--yes", "-y", "--no-install", "--silent"].includes(words[0] ?? "")) words.shift();
-    const name = words[0];
-    if (name && !launch && Object.hasOwn(scripts, name)) {
-      if (seen.has(name) || typeof scripts[name] !== "string") return;
-      seen.add(name);
-      return driverEntry(scripts[name], scripts, ".", seen);
-    }
-  }
-  const executable = words.shift();
-  if (!executable) return;
-  const file = (token: string) => path.isAbsolute(token) ? token : path.join(cwd, token);
-  if (SCRIPT_FILE.test(executable)) return file(executable);
-  if (!/^(?:node(?:\.exe)?|tsx|ts-node(?:-esm)?|vibelang|vibe)$/.test(path.basename(executable))) return;
-  if (words[0] === "run" && /^(?:vibe|vibelang)$/.test(path.basename(executable))) words.shift();
-  while (words.length) {
-    const token = words.shift()!;
-    if (/^(?:--eval(?:=|$)|--print(?:=|$)|-e|-p)/.test(token)) return;
-    if (/^(?:--import|--loader|--experimental-loader|--require|-r|--conditions|-C|--env-file|--tsconfig|--project|-P)$/.test(token)) words.shift();
-    else if (!token.startsWith("-")) return file(token);
-  }
-  return;
-}
-
-function scriptDrivers(root: string, owner: ResolvedOwnerConfig, scripts: Record<string, string>) {
-  const files = new Set<string>();
-  const names = new Set<string>();
-  for (const { specName, config } of resolveExternalDrivers(owner.drivers, scripts)) {
-    names.add(specName);
-    if (!config) continue;
-    const entry = driverEntry(config.command, scripts, config.cwd);
-    if (!entry || !SCRIPT_FILE.test(entry)) continue;
-    const rel = path.relative(root, path.resolve(root, entry));
-    if (!path.isAbsolute(rel) && !rel.startsWith(".." + path.sep)) files.add(rel.split(path.sep).join("/"));
-  }
-  return { files, names };
-}
-
-function driverImports(checking: string, root: string, files: readonly string[]) {
-  if (!files.length) return [];
-  const ts = tsApi();
-  const project = fs.realpathSync(checking);
-  const inside = (file: string) => {
-    const rel = path.relative(checking, file);
-    if (path.isAbsolute(rel) || rel === ".." || rel.startsWith(".." + path.sep)) return false;
+  const req = createRequire(fromFile);
+  for (const candidate of [specifier, `${specifier}.json`, `${specifier}/tsconfig.json`]) {
     try {
-      const real = path.relative(project, fs.realpathSync(file));
-      return !path.isAbsolute(real) && real !== ".." && !real.startsWith(".." + path.sep);
-    } catch { return false; }
-  };
-  const host = {
-    fileExists: (file: string) => inside(file) && ts.sys.fileExists(file),
-    directoryExists: (dir: string) => inside(dir) && ts.sys.directoryExists(dir),
-    readDirectory: () => [],
-    getCurrentDirectory: () => root,
-    useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames,
-    readFile: (file: string) => inside(file) ? ts.sys.readFile(file) : undefined,
-    onUnRecoverableConfigFileDiagnostic() {},
-  };
-  const config = ts.findConfigFile(root, host.fileExists);
-  const options = { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
-    ...config ? ts.getParsedCommandLineOfConfigFile(config, {}, host)?.options : {} };
-  const cache = ts.createModuleResolutionCache(root, (file) => file, options);
-  return files.flatMap((file) => {
-    const abs = path.resolve(root, file);
-    if (!inside(abs)) return [];
-    const stamp = fileStampText(abs);
-    const hit = driverImportsCache.get(abs);
-    const modules = hit && hit.stamp === stamp ? hit.modules : driverModules(abs, readFileWithDigest(abs).text);
-    if (stamp !== undefined && hit?.stamp !== stamp) {
-      if (driverImportsCache.size >= 1_024) driverImportsCache.delete(driverImportsCache.keys().next().value!);
-      driverImportsCache.set(abs, { stamp, modules });
+      const resolved = req.resolve(candidate);
+      if (pickFile(resolved)) return resolved;
+    } catch { /* try next form */ }
+  }
+  return undefined;
+}
+
+function tsconfigChain(root: string): [string, string][] {
+  let cfg: string | undefined;
+  for (let at = path.resolve(root); ; at = path.dirname(at)) {
+    const candidate = path.join(at, "tsconfig.json");
+    if (fs.existsSync(candidate)) { cfg = candidate; break; }
+    if (at === path.dirname(at)) break;
+  }
+  if (!cfg) return [];
+  const fastFiles: string[] = [];
+  const visited = new Set<string>();
+  const walk = (file: string): boolean => {
+    const resolved = path.resolve(file);
+    if (visited.has(resolved)) return true;
+    visited.add(resolved);
+    fastFiles.push(resolved);
+    let parsed: unknown;
+    try { parsed = JSON.parse(fs.readFileSync(resolved, "utf8")); } catch { return false; }
+    if (!parsed || typeof parsed !== "object" || !("extends" in parsed)) return true;
+    const rawExtends = (parsed as { extends?: unknown }).extends;
+    const list = typeof rawExtends === "string" ? [rawExtends]
+      : Array.isArray(rawExtends) && rawExtends.every((item): item is string => typeof item === "string") ? rawExtends
+        : undefined;
+    if (!list) return false;
+    for (const spec of list) {
+      const next = resolveTsconfigExtends(resolved, spec);
+      if (!next || !walk(next)) return false;
     }
-    return modules.flatMap(({ name, line, mode }) => {
-      const resolved = ts.resolveModuleName(name, abs, options, host, cache, undefined, mode).resolvedModule?.resolvedFileName;
-      const module = resolved ? path.relative(checking, resolved) : name;
-      return /(?:^|\/)gen(?:\/|$)/.test(module.replaceAll("\\", "/")) ? [`${file}:${line}: ${name}`] : [];
-    });
+    return true;
+  };
+  if (walk(cfg)) return fastFiles.map((file) => [file, fileDigestIfExists(file)]);
+  const ts = tsApi();
+  const seen = new Set<string>([path.resolve(cfg)]);
+  ts.getParsedCommandLineOfConfigFile(cfg, {}, {
+    ...ts.sys,
+    readDirectory: () => [],
+    readFile: (file) => { seen.add(path.resolve(file)); return ts.sys.readFile(file); },
+    onUnRecoverableConfigFileDiagnostic() {},
   });
+  return [...seen].sort().map((file) => [file, fileDigestIfExists(file)]);
 }
 
 const isVitestScript = (script: string) =>
@@ -153,12 +115,26 @@ function specBelongsTo(checking: string, dir: string, specDir: string): (file: s
   };
 }
 
-function staticAnalysisKey(checking: string, dir: string, root: string, specs: Spec[], codeFiles: readonly string[], drivers: readonly string[], names: ReadonlySet<string>, oracle: readonly string[]): string {
+function staticAnalysisKey(checking: string, dir: string, root: string, specs: Spec[], codeFiles: readonly string[], scripts: Record<string, string>): string {
   const specDir = loadConfig(checking).spec.dir;
-  const hash = createHash("sha256").update(JSON.stringify(["static-tests-v6", dir, specDir, drivers, [...names].sort(), oracle]));
-  for (const file of codeFiles) hash.update(`${file}\0${fileDigest(path.join(root, file))}\0`);
+  const hash = createHash("sha256").update(JSON.stringify(["static-tests-v5", dir, specDir]));
+  let hasDrivers = false;
+  for (const file of codeFiles) {
+    if (file.startsWith("test/drivers/")) hasDrivers = true;
+    hash.update(`${file}\0${fileDigest(path.join(root, file))}\0`);
+  }
+  if (hasDrivers) {
+    for (const [cfgFile, cfgDigest] of tsconfigChain(root)) {
+      hash.update(`tsconfig:${cfgFile}\0${cfgDigest}\0`);
+    }
+    hash.update(`pkg\0${fileDigestIfExists(path.join(root, "package.json"))}\0`);
+  }
   const hasSrc = fs.existsSync(path.join(root, "src"));
   hash.update(`src:${hasSrc ? 1 : 0}\0`);
+  if (hasSrc) {
+    const driverScripts = Object.keys(scripts).filter((k) => k.startsWith("driver:")).sort();
+    hash.update(JSON.stringify(driverScripts));
+  }
   const belongs = specBelongsTo(checking, dir, specDir);
   for (const s of specs) {
     const specBelongs = hasSrc && s.stories.length > 0 && !isStd(s.file) && belongs(s.file);
@@ -198,27 +174,24 @@ export async function tests(
   try {
     const scripts = packageScripts(root);
     const codeFiles = packageCode(root);
-    const ownerCfg = ownerConfigFor(checking, dir);
-    const { files, names } = scriptDrivers(root, ownerCfg, scripts);
-    const driverFiles = options?.driversChecked ? [] : codeFiles.filter((file) => file.startsWith("test/drivers/") || files.has(file));
-    const oracle = driverImports(checking, root, driverFiles).map((problem) => dir + problem);
     const specDir = loadConfig(checking).spec.dir;
     const computeStatic = (): { said: Reported<"tests">[]; citations: Citation[] } => {
       const staticSaid: Reported<"tests">[] = [];
       const dirCitations = codeFiles.flatMap((file) => cachedFileCitations(dir + file, path.join(root, file), specDir));
       const dangling = missingCitations(specs, dirCitations);
       if (dangling.length) staticSaid.push([false, "tests", `${dangling.length} citations name no story or rule of the spec`, indent(dangling.join("\n"))]);
+      const driverFiles = codeFiles.filter((file) => file.startsWith("test/drivers/"));
+      const oracle = driverImportsCached(root, driverFiles).map((problem) => dir + problem);
       if (oracle.length) staticSaid.push([false, "tests", "a driver imports gen/ as types only: it reaches the application, and the spec is the oracle the traces stage compares it with", indent(oracle.join("\n"))]);
-      staticSaid.push(...testRules(checking, dir, specs, codeFiles, specDir, names));
+      staticSaid.push(...testRules(checking, dir, specs, codeFiles, specDir));
       return { said: staticSaid, citations: dirCitations };
     };
-    const staticKey = staticAnalysisKey(checking, dir, root, specs, codeFiles, driverFiles, names, oracle);
+    const staticKey = staticAnalysisKey(checking, dir, root, specs, codeFiles, scripts);
     const staticResult = fresh
       ? computeStatic()
       : await remember(staticKey, () => Promise.resolve(computeStatic()), () => true);
     options?.onCitations?.(staticResult.citations);
     said.push(...staticResult.said);
-    if (ownerCfg.testCommand) return said;
     // The package's own tests, in whatever runner it chose (AGENTS.md, "Tests"). test/ with nothing to run it gets
     // Vitest, as `spec init` sets it up; the placeholder `npm init` writes is no script.
     let script = /no test specified/.test(scripts.test ?? "") ? undefined : scripts.test;
@@ -484,7 +457,7 @@ function readTests(text: string, file: string, specDir: string) {
 
 type ReadTestsResult = ReturnType<typeof readTests>;
 const readTestsCache = new Map<string, { stamp: string; result: ReadTestsResult; lines: number }>();
-const driverImportsCache = new Map<string, { stamp: string; modules: ReturnType<typeof driverModules> }>();
+const driverImportsCache = new Map<string, { stamp: string; problems: string[] }>();
 
 function readTestsCached(absFile: string, relFile: string, specDir: string): { result: ReadTestsResult; lines: number } {
   const st = fileStampText(absFile);
@@ -507,12 +480,51 @@ export function typeScriptTestCitations(absFile: string, relFile: string, specDi
   return readTestsCached(absFile, relFile, specDir).result?.citations ?? [];
 }
 
+function driverImportsCached(root: string, driverFiles: readonly string[]): string[] {
+  if (!driverFiles.length) return [];
+  const cfgSig = JSON.stringify([tsconfigChain(root), fileDigestIfExists(path.join(root, "package.json"))]);
+  const uncached: (readonly [string, string])[] = [];
+  const results = new Map<string, string[]>();
+  const stamps = new Map<string, string>();
+  for (const file of driverFiles) {
+    const abs = path.join(root, file);
+    const st = fileStampText(abs);
+    const key = `${abs}\0${cfgSig}`;
+    const hit = st !== undefined ? driverImportsCache.get(key) : undefined;
+    if (hit && hit.stamp === st) {
+      results.set(file, hit.problems);
+    } else {
+      if (st !== undefined) stamps.set(file, st);
+      uncached.push([file, readFileWithDigest(abs).text]);
+    }
+  }
+  if (uncached.length) {
+    const found = driverImports(root, uncached);
+    const byFile = new Map<string, string[]>();
+    for (const [file] of uncached) byFile.set(file, []);
+    for (const item of found) {
+      const colon = item.indexOf(":");
+      const file = colon >= 0 ? item.slice(0, colon) : "";
+      byFile.get(file)?.push(item);
+    }
+    for (const [file, problems] of byFile) {
+      results.set(file, problems);
+      const st = stamps.get(file);
+      if (st !== undefined) {
+        if (driverImportsCache.size >= 1_024) driverImportsCache.delete(driverImportsCache.keys().next().value!);
+        driverImportsCache.set(`${path.join(root, file)}\0${cfgSig}`, { stamp: st, problems });
+      }
+    }
+  }
+  return driverFiles.flatMap((file) => results.get(file) ?? []);
+}
+
 /**
  * The rules a package's tests are held to (AGENTS.md, "Tests"): each reaches past generated code, which the spec
  * proves, and cites what it serves. Beside them, notes: test files to consolidate, and specs of this package that
  * its src/ may shell but that no test or driver checks.
  */
-function testRules(checking: string, dir: string, specs: Spec[], codeFiles: readonly string[], specDir: string, drivers: ReadonlySet<string>): Reported<"tests">[] {
+function testRules(checking: string, dir: string, specs: Spec[], codeFiles: readonly string[], specDir: string): Reported<"tests">[] {
   const testFiles = codeFiles.filter((file) => isTestFile(file) && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file));
   const root = path.join(checking, dir);
   const generatedOnly: string[] = [];
@@ -544,81 +556,70 @@ function testRules(checking: string, dir: string, specs: Spec[], codeFiles: read
   }
   for (const group of groups.values()) if (group.length > 1) said.push([true, "tests", `note: ${group.join(", ")} run in one runner, in one language; one test file each is the norm, so consolidate them`]);
   if (fs.existsSync(path.join(root, "src"))) {
+    const scripts = packageScripts(root);
     const belongs = specBelongsTo(checking, dir, specDir);
     // A kind has no story of its own to test: what it asks is checked of its instances at gen.
     const unchecked = specs.filter((s) => s.stories.length && !isStd(s.file) && !isKind(s) && belongs(s.file) && !checked.has(s.file)
-      && !fs.existsSync(path.join(root, "test/drivers", `${s.name}.ts`)) && !fs.existsSync(path.join(root, "test/traces", `${s.name}.jsonl`)) && !drivers.has(s.name));
+      && !fs.existsSync(path.join(root, "test/drivers", `${s.name}.ts`)) && !fs.existsSync(path.join(root, "test/traces", `${s.name}.jsonl`)) && !(`driver:${s.name}` in scripts));
     if (unchecked.length) said.push([true, "tests", `note: no test or driver checks ${unchecked.map((s) => s.file).join(", ")}; a story that leaves the verified core needs a journey that cites it`]);
   }
   return said;
 }
 
-function driverModules(file: string, text: string) {
+/** Each place a `test/drivers/` module of the package `root` imports or re-exports `gen/` as a value, as `file:line: module`. */
+function driverImports(root: string, entries: readonly (readonly [string, string])[]): string[] {
+  if (!entries.length) return [];
   const ts = tsApi();
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  let checker: TS.TypeChecker | undefined;
-  const getChecker = () => {
-    if (!checker) {
-      const compiler = { noResolve: true, noLib: true, types: [], allowJs: true, allowNonTsExtensions: true };
-      const local = ts.createCompilerHost(compiler);
-      local.getSourceFile = (name) => name === source.fileName ? source : undefined;
-      checker = ts.createProgram([source.fileName], compiler, local).getTypeChecker();
-    }
-    return checker;
-  };
-  const moduleName = (node: TS.Node | undefined, seen = new Set<TS.Symbol>()): string | undefined => {
-    if (!node) return undefined;
-    if (ts.isStringLiteralLike(node)) return node.text;
-    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node)) return moduleName(node.expression, seen);
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-      const left = moduleName(node.left, seen), right = moduleName(node.right, seen);
-      return left === undefined || right === undefined ? undefined : left + right;
-    }
-    if (ts.isTemplateExpression(node)) {
-      let out = node.head.text;
-      for (const span of node.templateSpans) { const value = moduleName(span.expression, seen); if (value === undefined) return undefined; out += value + span.literal.text; }
-      return out;
-    }
-    const symbol = ts.isIdentifier(node) ? getChecker().getSymbolAtLocation(node) : undefined;
-    const declaration = symbol?.valueDeclaration;
-    if (!symbol || seen.has(symbol) || !declaration || !ts.isVariableDeclaration(declaration) || !(declaration.parent.flags & ts.NodeFlags.Const)) return undefined;
-    return moduleName(declaration.initializer, new Set([...seen, symbol]));
-  };
-  const loader = (callee: TS.Expression, seen = new Set<TS.Symbol>()): boolean => {
-    if (ts.isCallExpression(callee) && ts.isIdentifier(callee.expression)) {
-      const binding = getChecker().getSymbolAtLocation(callee.expression)?.declarations?.[0];
-      if (!binding || !ts.isImportSpecifier(binding) || (binding.propertyName ?? binding.name).text !== "createRequire") return false;
-      const from = binding.parent.parent.parent.moduleSpecifier;
-      return ts.isStringLiteral(from) && (from.text === "node:module" || from.text === "module");
-    }
-    if (ts.isPropertyAccessExpression(callee) && callee.name.text === "require" && ts.isIdentifier(callee.expression) && callee.expression.text === "module") {
-      return !getChecker().getSymbolAtLocation(callee.expression)?.declarations?.length;
-    }
-    if (!ts.isIdentifier(callee)) return false;
-    const symbol = getChecker().getSymbolAtLocation(callee);
-    if (!symbol?.declarations?.length) return callee.text === "require";
-    const decl = symbol.valueDeclaration;
-    if (!decl || seen.has(symbol) || !ts.isVariableDeclaration(decl) || !decl.initializer || !(decl.parent.flags & ts.NodeFlags.Const)) return false;
-    return loader(decl.initializer, new Set([...seen, symbol]));
-  };
-  const typesOnly = (node: TS.ImportDeclaration | TS.ExportDeclaration) => ts.isImportDeclaration(node)
-    ? !!node.importClause && (node.importClause.isTypeOnly || !node.importClause.name && !!node.importClause.namedBindings
-      && ts.isNamedImports(node.importClause.namedBindings) && node.importClause.namedBindings.elements.length > 0 && node.importClause.namedBindings.elements.every((e) => e.isTypeOnly))
-    : node.isTypeOnly || !!node.exportClause && ts.isNamedExports(node.exportClause) && node.exportClause.elements.length > 0 && node.exportClause.elements.every((e) => e.isTypeOnly);
-  const found: { name: string; line: number; mode: TS.ModuleKind.ESNext | TS.ModuleKind.CommonJS }[] = [];
-  const visit = (node: TS.Node) => {
-    const module = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && !typesOnly(node) ? node.moduleSpecifier
-      : ts.isImportEqualsDeclaration(node) && !node.isTypeOnly && ts.isExternalModuleReference(node.moduleReference) ? node.moduleReference.expression
-      : ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || loader(node.expression)) ? node.arguments[0] : undefined;
-    const name = moduleName(module);
-    if (name) {
-      const cjs = ts.isImportEqualsDeclaration(node) || ts.isCallExpression(node) && node.expression.kind !== ts.SyntaxKind.ImportKeyword;
-      found.push({ name, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, mode: cjs ? ts.ModuleKind.CommonJS : ts.ModuleKind.ESNext });
-    }
-    node.forEachChild(visit);
-  };
-  visit(source);
-  return found;
+  const config = ts.findConfigFile(root, ts.sys.fileExists);
+  const options = { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    ...config ? ts.getParsedCommandLineOfConfigFile(config, {}, { ...ts.sys, readDirectory: () => [], onUnRecoverableConfigFileDiagnostic() {} })?.options : {} };
+  const cache = ts.createModuleResolutionCache(root, (file) => file, options);
+  return entries.flatMap(([file, text]) => {
+    const source = ts.createSourceFile(path.resolve(root, file), text, ts.ScriptTarget.Latest, true);
+    let checker: TS.TypeChecker | undefined;
+    const getChecker = () => {
+      if (!checker) {
+        const host = ts.createCompilerHost({ noResolve: true, noLib: true });
+        host.getSourceFile = (name) => name === source.fileName ? source : undefined;
+        checker = ts.createProgram([source.fileName], { noResolve: true, noLib: true }, host).getTypeChecker();
+      }
+      return checker;
+    };
+    const moduleName = (node: TS.Node | undefined, seen = new Set<TS.Symbol>()): string | undefined => {
+      if (!node) return undefined;
+      if (ts.isStringLiteralLike(node)) return node.text;
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isTypeAssertionExpression(node) || ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node)) return moduleName(node.expression, seen);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const left = moduleName(node.left, seen), right = moduleName(node.right, seen);
+        return left === undefined || right === undefined ? undefined : left + right;
+      }
+      if (ts.isTemplateExpression(node)) {
+        let out = node.head.text;
+        for (const span of node.templateSpans) { const value = moduleName(span.expression, seen); if (value === undefined) return undefined; out += value + span.literal.text; }
+        return out;
+      }
+      const symbol = ts.isIdentifier(node) ? getChecker().getSymbolAtLocation(node) : undefined;
+      const declaration = symbol?.valueDeclaration;
+      if (!symbol || seen.has(symbol) || !declaration || !ts.isVariableDeclaration(declaration) || !(declaration.parent.flags & ts.NodeFlags.Const)) return undefined;
+      return moduleName(declaration.initializer, new Set([...seen, symbol]));
+    };
+    const typesOnly = (node: TS.ImportDeclaration | TS.ExportDeclaration) => ts.isImportDeclaration(node)
+      ? !!node.importClause && (node.importClause.isTypeOnly || !node.importClause.name && !!node.importClause.namedBindings
+        && ts.isNamedImports(node.importClause.namedBindings) && node.importClause.namedBindings.elements.length > 0 && node.importClause.namedBindings.elements.every((e) => e.isTypeOnly))
+      : node.isTypeOnly || !!node.exportClause && ts.isNamedExports(node.exportClause) && node.exportClause.elements.length > 0 && node.exportClause.elements.every((e) => e.isTypeOnly);
+    const found: string[] = [];
+    const visit = (node: TS.Node) => {
+      const module = (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && !typesOnly(node) ? node.moduleSpecifier
+        : ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword ? node.arguments[0] : undefined;
+      const name = moduleName(module);
+      const resolved = name && ts.resolveModuleName(name, source.fileName, options, ts.sys, cache, undefined, ts.ModuleKind.ESNext).resolvedModule?.resolvedFileName;
+      if (name !== undefined && /(?:^|\/)gen\//.test((resolved ?? name).split(path.sep).join("/")))
+        found.push(`${file.split(path.sep).join("/")}:${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}: ${name}`);
+      node.forEachChild(visit);
+    };
+    visit(source);
+    return found;
+  });
 }
 
 export interface PolyglotTestCheckResult {
@@ -1097,11 +1098,8 @@ export function checkPolyglotTestFiles(
   const codeFiles = [...codeFileSet]
     .sort()
     .filter((file) => !/(?:^|\/)venv\//.test(file) && !(ownerCfg.lang === "solidity" && /(?:^|\/)lib\//.test(file)));
-  const { files, names } = scriptDrivers(ownerRoot, ownerCfg, packageScripts(ownerRoot));
-  const tsDrivers = codeFiles.filter((file) => SCRIPT_FILE.test(file) && (POLYGLOT_DRIVER_FILE_RE.test(file) || files.has(file)));
-  const tsIssues = driverImports(root, ownerRoot, tsDrivers);
   const cacheKey = `${path.resolve(ownerRoot)}\0${dirPrefix}\0${specDir}`;
-  const sig = polyglotCacheSig(ownerRoot, specDir, codeFiles, specs, ownerCfg, workspaceMembers) + JSON.stringify([tsDrivers, [...names].sort(), tsIssues]);
+  const sig = polyglotCacheSig(ownerRoot, specDir, codeFiles, specs, ownerCfg, workspaceMembers);
   const cached = polyglotTestCheckCache.get(cacheKey);
   if (cached && cached.sig === sig) return cached.result;
   const dirCitations = codeFiles.flatMap((file) => cachedFileCitations(dirPrefix + file, path.join(ownerRoot, file), specDir));
@@ -1122,9 +1120,10 @@ export function checkPolyglotTestFiles(
 
   const configured = configuredPolyglotDrivers(ownerRoot, ownerCfg, workspaceMembers);
   const driverFiles = codeFiles.filter((file) => POLYGLOT_DRIVER_FILE_RE.test(file) || configured.has(file));
+  const tsDrivers = driverFiles.filter((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file));
   const polyDrivers = driverFiles.filter((file) => POLYGLOT_EXT_RE.test(file));
   const oracleIssues = [
-    ...tsIssues.map((p) => dirPrefix + p),
+    ...driverImportsCached(ownerRoot, tsDrivers).map((p) => dirPrefix + p),
     ...checkPolyglotDriverOracle(ownerRoot, polyDrivers, genCrateName).map((p) => dirPrefix + p),
   ];
   if (oracleIssues.length) {
@@ -1201,7 +1200,7 @@ export function checkPolyglotTestFiles(
       && !isKind(s)
       && belongs(s.file)
       && !checked.has(s.file)
-      && !names.has(s.name)
+      && !(s.name in ownerCfg.drivers)
       && !fs.existsSync(path.join(ownerRoot, "test/drivers", `${s.name}.ts`))
       && !fs.existsSync(path.join(ownerRoot, "test/traces", `${s.name}.jsonl`)));
     if (unchecked.length) {

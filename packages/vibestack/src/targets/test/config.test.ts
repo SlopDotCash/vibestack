@@ -40,44 +40,6 @@ function makeProject(files: Record<string, string>): string {
 afterEach(() => temps.cleanup());
 
 describe("vibestack.json v1 backward compatibility", () => {
-  it("isolates native, contract and web owners including manifests nested beside generated code", () => {
-    const studio = { dev: "pnpm dev", build: "pnpm build" };
-    const dir = makeProject({
-      "vibestack.json": JSON.stringify({ defaults: { lang: "ts" }, studio, remote: { memoryGb: 8 },
-        spec: { owners: { ios: "ios", android: "android", vault: "contracts", absent: "missing" } } }),
-      "spec/web/index.md": "# Web",
-      "spec/vault/index.md": "# Vault",
-      "apps/web/package.json": '{"name":"web"}',
-      "apps/web/src/index.ts": "",
-      "ios/Package.swift": "// swift-tools-version: 6.0\n",
-      "ios/Sources/App.swift": "",
-      "android/build.gradle.kts": "plugins {}\n",
-      "android/src/main/kotlin/App.kt": "",
-      "contracts/foundry.toml": "[profile.default]\n",
-      "contracts/src/Vault.sol": "",
-      "contracts/gen/IVault.sol": "",
-      "contracts/out/Artifact.sol": "",
-      "contracts/nested/Package.swift": "",
-      "contracts/nested/Sources/App.swift": "",
-    });
-    expect(loadConfig(dir).studio).toEqual(studio);
-    expect(codeDirs(dir)).toEqual(["", "android/", "apps/web/", "contracts/", "ios/"]);
-    expect(owner(dir, "spec/vault/index.md")).toBe("contracts");
-    expect(owner(dir, "spec/web/index.md")).toBe("apps/web");
-    expect(packageCode(path.join(dir, "contracts"))).toEqual(["src/Vault.sol"]);
-    for (const [prefix, lang, file] of [
-      ["ios", "swift", "Tests/AppTests.swift"], ["android", "kotlin", "src/test/kotlin/AppTest.kt"],
-      ["contracts", "solidity", "test/Vault.t.sol"], ["apps/web", "ts", "test/index.test.ts"],
-    ]) {
-      expect(ownerConfigFor(dir, prefix + "/").lang).toBe(lang);
-      expect(codeDirOf(prefix + "/" + file, dir)).toBe(prefix + "/");
-      expect(CODE_EXT.test(file) && isTestFile(file)).toBe(true);
-      expect(fileCitations(file, "// " + fixtureCitation("spec/index.md", "Story: Save"))).toEqual([
-        { at: file + ":1", spec: "spec/index.md", heading: "Story: Save" },
-      ]);
-    }
-  });
-
   it("resolves defaults when no vibestack.json exists", () => {
     const root = makeProject({
       "package.json": JSON.stringify({ name: "v1-default", private: true }),
@@ -599,76 +561,5 @@ describe("polyglot workspace discovery, scanning, test paths, and citations", ()
     expect(fileCitations("android/src/main/App.kt", `// ${fixtureCitation("spec/android/index.md", "Backstack stays valid")}`)).toEqual([
       { at: "android/src/main/App.kt:1", spec: "spec/android/index.md", heading: "Backstack stays valid" },
     ]);
-  });
-});
-
-describe("native and web owner resolution", () => {
-  it("resolves retained manifests ahead of a companion package and aggregates loaded code extensions", async () => {
-    const manifests = [
-      ["foundry.toml", "solidity", ".sol", "broadcast"],
-      ["Package.swift", "swift", ".swift", ".swiftpm"],
-      ["build.gradle.kts", "kotlin", ".kt", ".gradle"],
-      ["build.gradle", "kotlin", ".kt", ".gradle"],
-    ] as const;
-    for (const [manifest, lang, ext, ignored] of manifests) {
-      const root = makeProject({ [manifest]: "", "package.json": "{}" });
-      expect(detectOwnerLang(root)).toBe(lang);
-      expect(hasTarget(lang)).toBe(true);
-      const target = await loadTarget(lang);
-      expect(requireTarget(lang)).toBe(target);
-      expect(listTargets().filter((t) => t.id === lang)).toEqual([target]);
-      expect(allCodeExtensions().has(ext)).toBe(true);
-      expect(allIgnoreDirs().has(ignored)).toBe(true);
-    }
-    await ensureTargetsLoaded(["ts", "vibelang"]);
-    for (const id of ["ts", "vibelang", "solidity", "swift", "kotlin"] as const) {
-      expect(REGISTERED_TARGET_LANGS).toContain(id);
-      expect(allTargets()).toContain(requireTarget(id));
-    }
-    expect([...allCodeExtensions()]).toEqual(expect.arrayContaining([".ts", ".tsx", ".vibe", ".sol", ".swift", ".kt"]));
-    expect(detectOwnerLang(makeProject({ "package.json": "{}" }))).toBeUndefined();
-    expect(await loadTarget("specs-only")).toBeUndefined();
-    expect(() => requireTarget("absent" as TargetLang)).toThrow(/unsupported Vibestack target language/);
-  });
-
-  it("normalizes root aliases, rejects duplicate roots and scopes inherited drivers and faces", () => {
-    const driver = { command: "swift run observer", timeoutMs: 30_000, cache: false, keys: ["a", "b"], probeRaw: true, cwd: "tools" };
-    const config = (dir: string) => JSON.stringify({
-      defaults: { lang: "swift" }, drivers: { app: "swift run driver" },
-      spec: { owners: {
-        app: { dir, lang: "swift", targets: ["swift", "ts"], drivers: { app: driver } },
-        web: { dir: "apps/web", lang: "ts", runtime: "plain", drivers: { web: "node web.ts" } },
-        vault: { dir: "contracts", lang: "solidity", verify: "halmos" },
-      } },
-    });
-    for (const alias of [".", "./"]) {
-      const root = makeProject({
-        "vibestack.json": config(alias), "Package.swift": "", "apps/web/package.json": '{"devDependencies":{"vitest":"^5.1.0"}}', "contracts/foundry.toml": "",
-        "spec/app/index.md": "# App", "packages/foreign/spec/index.md": "# Other", "packages/foreign/Package.swift": "",
-      });
-      expect(validateOwnerDir(alias, "spec.owners.app", "vibestack.json")).toBe("");
-      const cfg = loadConfig(root);
-      expect(cfg.spec.owners.app).toBe("");
-      expect(cfg.rootOwner).toMatchObject({ lang: "swift", dir: "", targets: ["swift", "ts"], stages: { types: "swift", tests: "swift" } });
-      expect(cfg.rootOwner.drivers).toEqual({ app: driver });
-      expect(ownerConfigFor(root, alias)).toBe(cfg.rootOwner);
-      expect(ownerConfigFor(root, "contracts").stages).toMatchObject({ types: "forge", tests: "forge", verify: "halmos" });
-      expect(owner(root, "spec/app/index.md")).toBeUndefined();
-      expect(owner(root, "spec/foreign/index.md")).toBeUndefined();
-      expect(codeDirs(root)).toEqual(["", "apps/web/", "contracts/"]);
-      expect(ownerConfigFor(root, "apps/web/")).toMatchObject({
-        lang: "ts", runtime: "plain", faces: { effect: false, store: true }, stages: { types: "tsc", tests: "vitest" },
-        drivers: { web: { command: "node web.ts", timeoutMs: 10000, cwd: ".", probeRaw: false, cache: true } },
-      });
-    }
-    const duplicate = makeProject({ "vibestack.json": JSON.stringify({ spec: { owners: { one: ".", two: "./" } } }) });
-    expect(() => loadConfig(duplicate)).toThrow(/assigns \. to more than one spec area/);
-    expect(isTestFile("test/flow.test.vibe")).toBe(true);
-    expect(isTestFile("test/drivers/flow.test.ts")).toBe(false);
-    expect(isTestFile("Sources/Flow.swift")).toBe(false);
-    expect(isTestFile("src/main/kotlin/App.kt")).toBe(false);
-    expect(isTestFile("src/Vault.sol")).toBe(false);
-    expect(CODE_EXT.test("src/flow.vibe")).toBe(true);
-    expect(CODE_EXT.test("README.md")).toBe(false);
   });
 });

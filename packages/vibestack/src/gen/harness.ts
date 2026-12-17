@@ -203,12 +203,6 @@ export function harness(
   // An event of weight n is offered n times, so the simulator, which tries what it is offered in random order, picks it n times as often.
   const events = [...transitions.flatMap((t) => Array(weights.get(t.name) ?? 1).fill(t.name)), ...sampled.map((l) => l.name)];
   const any = (actions: string[]) => `any { ${(actions.length ? actions : [frame([], {})]).join(", ")} }`;
-  const restricted = new Set(transitions.filter((t) => t.guard).map((t) => t.name));
-  const guardedEvals: string[] = [];
-  const ordinaryEvals: string[] = [];
-  for (const v of evals) (restricted.has(v.name) ? guardedEvals : ordinaryEvals).push(`eval_${v.name}`);
-  const checks = guardedEvals.length && ordinaryEvals.length ? any([any(guardedEvals), any(ordinaryEvals)]) : any([...guardedEvals, ...ordinaryEvals]);
-  const probe = events.length ? evals.length ? any([any(events), checks]) : any(events) : checks;
   const lines = [
     `// GENERATED from ${source}. Drives the spec's transitions, laws and definitions for simulation.`,
     `module ${module}_run {`,
@@ -235,7 +229,7 @@ export function harness(
       ...evals.map((v) => evalAction(v)),
       `  action step = ${settled(any(events))}`,
       // Half events, half evaluations, so that definitions are evaluated on states well into a trace and not just near its start.
-      `  action probe = ${settled(probe)}`,
+      `  action probe = ${settled(events.length && evals.length ? `any { ${any(events)}, ${any(evals.map((v) => `eval_${v.name}`))} }` : any([...events, ...evals.map((v) => `eval_${v.name}`)]))}`,
     ]),
     `  val inv = ${opaques.length ? "not(settled) or " : ""}and { lawsHold, ${[...(refines ? ["refined"] : []), ...always.map((a) => `M::${a}(state)`), ...steps.map((r) => `(not(moved) or M::${r.name}(prev, ${r.via ? "last, " : ""}state${r.out ? ", emitted" : ""}))`), "true"].join(", ")} }`,
     // A witness search also stops at a broken rule, so that no run can step over one unreported.

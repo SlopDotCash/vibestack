@@ -93,15 +93,15 @@ export function provisionDue(record: ProvisionRecord | null, commands: string, l
 
 /**
  * The directories, two levels deep, of ms-playwright and vibestack in the
- * commands' `cache` home, hidden ones apart. Directories only:
+ * commands' `cache` home and of ~/.quint, hidden ones apart. Directories only:
  * the files beside them are caches their tools prune. Directory metadata only,
  * so a disk that is still hydrating is never asked for file contents.
  */
-export function toolFingerprint(cache: string): string[] {
+export function toolFingerprint(cache: string, home = HOME): string[] {
   const dirs = (dir: string) => {
     try { return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name)).filter(isToolDir); } catch { return []; }
   };
-  const homes = [path.join(cache, "ms-playwright"), path.join(cache, "vibestack")];
+  const homes = [path.join(cache, "ms-playwright"), path.join(cache, "vibestack"), path.join(home, ".quint")];
   return homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)])).sort();
 }
 

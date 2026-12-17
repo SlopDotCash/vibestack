@@ -113,12 +113,10 @@ export interface DafnyEmitOptions {
   userNames?: ReadonlySet<string>;
 }
 
-type Declaration = string | (() => string | undefined);
-
 interface EmittedModuleParts {
   externs: string[];
   datatypes: string[];
-  functions: Declaration[];
+  functions: string[];
   consts: string[];
   helpers: string[];
   prelude: Set<string>;
@@ -378,11 +376,6 @@ function emitSetOpExpr(
   const { resolve, setElem } = ir.types;
   const t = resolve(ir.typeOf(x.id));
   if (t.kind !== "set") fail(`\`${op}\` is supported on sets only`);
-  if (op === "size" && resolve(t.elem).kind === "var") {
-    const empty = (a: Json): boolean => a.kind === "app"
-      && (a.opcode === "Set" && !a.args.length || a.opcode === "union" && a.args.every(empty));
-    if (empty(x)) return "0";
-  }
   const elemType = setElem(t);
   const el = dafnyType(elemType);
   const aText = emitExpr(x);
@@ -737,7 +730,7 @@ function emitDatatypes(ctx: EmitCtx): string[] {
   return datatypes;
 }
 
-function emitFunctions(ctx: EmitCtx, emitBodyLines: (e: Json, params: Param[]) => string[]): Declaration[] {
+function emitFunctions(ctx: EmitCtx, emitBodyLines: (e: Json, params: Param[]) => string[]): string[] {
   const { ir, prefix, includeObligations, local, dafnyType } = ctx;
   const { transitions, always, steps, laws, sender, output, refines, stateType } = ir.roles;
   const emitParams = (ps: Param[]) => ps.map((p) => `${escapeDafny(p.name)}: ${dafnyType(p.type)}`).join(", ");
@@ -747,7 +740,7 @@ function emitFunctions(ctx: EmitCtx, emitBodyLines: (e: Json, params: Param[]) =
   const outputCtor = output ? dafnyType(output.type) : undefined;
   const outputs = (s: string) => (outputCtor ? `${outputCtor}(${s}, [])` : s);
 
-  const functions: Declaration[] = [];
+  const functions: string[] = [];
   if (state) {
     const invBody = always.length ? always.map((a) => `${local(a)}(current)`).reduce((acc, x) => `(${acc} && ${x})`) : "true";
     functions.push(`function ${local("inv")}(current: ${state}): bool\n{\n  ${invBody}\n}`);
@@ -774,7 +767,7 @@ function emitFunctions(ctx: EmitCtx, emitBodyLines: (e: Json, params: Param[]) =
 
     if (!includeObligations) continue;
     const t = transitions.find((tr) => tr.name === d.name);
-    if (t) functions.push(() => {
+    if (t) {
       const pNames = params.map((p) => escapeDafny(p.name));
       const stateParam = pNames[0];
       const callExpr = `${fnName}(${pNames.join(", ")})`;
@@ -795,14 +788,12 @@ function emitFunctions(ctx: EmitCtx, emitBodyLines: (e: Json, params: Param[]) =
         ].join(", ")})`)),
       ];
       if (clauses.length) {
-        return `lemma ${escapeDafny(`${prefix}${d.name}_ensures`)}(${fnParams})\n${clauses.join("\n")}\n{\n}`;
+        functions.push(`lemma ${escapeDafny(`${prefix}${d.name}_ensures`)}(${fnParams})\n${clauses.join("\n")}\n{\n}`);
       }
-      return undefined;
-    });
-    else if (laws.some((l) => l.name === d.name)) functions.push(() => {
+    } else if (laws.some((l) => l.name === d.name)) {
       const pNames = params.map((p) => escapeDafny(p.name));
-      return `lemma ${escapeDafny(`${prefix}${d.name}_ensures`)}(${fnParams})\n  ensures (${fnName}(${pNames.join(", ")}) == true)\n{\n}`;
-    });
+      functions.push(`lemma ${escapeDafny(`${prefix}${d.name}_ensures`)}(${fnParams})\n  ensures (${fnName}(${pNames.join(", ")}) == true)\n{\n}`);
+    }
   }
 
   if (state) {
@@ -831,19 +822,19 @@ function emitFunctions(ctx: EmitCtx, emitBodyLines: (e: Json, params: Param[]) =
     });
     functions.push(`function ${local("step")}(current: ${state}, event: ${local("Event")}${byParam}): ${stepRet}\n  requires ${local("inv")}(current)\n{\n  match event {\n${stepArms.join("\n")}\n  }\n}`);
 
-    if (includeObligations) functions.push(() => {
+    if (includeObligations) {
       const stepArgs = sender ? `current, event, ${escapeDafny(SENDER)}` : "current, event";
-      return `lemma ${escapeDafny(`${prefix}step_ensures`)}(current: ${state}, event: ${local("Event")}${byParam})\n  requires ${local("inv")}(current)\n  ensures ${local("inv")}(${local("step")}(${stepArgs})${output ? ".state" : ""})\n{\n}`;
-    });
+      functions.push(`lemma ${escapeDafny(`${prefix}step_ensures`)}(current: ${state}, event: ${local("Event")}${byParam})\n  requires ${local("inv")}(current)\n  ensures ${local("inv")}(${local("step")}(${stepArgs})${output ? ".state" : ""})\n{\n}`);
+    }
 
     functions.push(`function ${local("initialHolds")}(): ${state}\n{\n  ${local("initial")}\n}`);
-    if (includeObligations) functions.push(() => {
+    if (includeObligations) {
       const initEnsures = [
         `  ensures ${local("inv")}(${local("initialHolds")}())`,
         ...(refines ? [`  ensures (${local(refines.fn)}(${local("initialHolds")}()) == ${abstractName("initial")})`] : []),
       ];
-      return `lemma ${escapeDafny(`${prefix}initialHolds_ensures`)}()\n${initEnsures.join("\n")}\n{\n}`;
-    });
+      functions.push(`lemma ${escapeDafny(`${prefix}initialHolds_ensures`)}()\n${initEnsures.join("\n")}\n{\n}`);
+    }
   }
   return functions;
 }
@@ -888,31 +879,18 @@ function emitModuleParts(ir: ModuleIR, options: DafnyEmitOptions = {}): EmittedM
   const datatypes = emitDatatypes(ctx);
   const functions = emitFunctions(ctx, emitBodyLines);
   const consts = ir.vals.map((v) => {
-    const type = ctx.dafnyType(v.typeAnnotation ?? ir.typeOf(v.id));
-    const value = emitConstExpr(v.expr);
-    const header = `const ${ctx.local(v.name)}: ${type} := `;
-    if (!value.includes("Std.Collections.Seq.Filter(")) return header + value;
-    const name = freshLocal(ctx.helperName("value_" + v.name), (n) => ctx.userNames.has(n) || ctx.prelude.has(n));
-    ctx.prelude.add(name);
-    functions.push(`function ${name}(): ${type}\n{\n  ${value}\n}`);
-    return header + name + "()";
+    const t = v.typeAnnotation ?? ir.typeOf(v.id);
+    return `const ${ctx.local(v.name)}: ${ctx.dafnyType(t)} := ${emitConstExpr(v.expr)}`;
   });
   const helpers = emitHelpers(ctx);
   return { externs, datatypes, functions, consts, helpers, prelude: ctx.prelude };
 }
 
-function formatParts(header: string, partsList: EmittedModuleParts[], firstProof = 0): string {
-  const functions: string[] = [];
-  for (const [index, part] of partsList.entries()) {
-    for (const fn of part.functions) {
-      const text = typeof fn === "string" ? fn : index >= firstProof ? fn() : undefined;
-      if (text !== undefined) functions.push(text);
-    }
-  }
+function formatParts(header: string, partsList: EmittedModuleParts[]): string {
   const sections: string[] = [
     ...partsList.flatMap((p) => p.externs),
     ...partsList.flatMap((p) => p.datatypes),
-    ...functions,
+    ...partsList.flatMap((p) => p.functions),
     ...partsList.flatMap((p) => p.helpers),
     ...partsList.flatMap((p) => p.consts),
   ];
@@ -929,23 +907,6 @@ export function emitDafnyModule(ir: ModuleIR, options: DafnyEmitOptions = {}): s
   return formatParts(`// Generated directly from ${ir.source} by vibestack/gen/dafny.ts`, [parts]);
 }
 
-function namesFor(deps: readonly Model[], target?: Model) {
-  const ctorCounts = new Map<string, number>();
-  const userNames = new Set<string>();
-  for (const dep of deps) collectModuleNames(dep.ir, `${dep.name}_`, ctorCounts, userNames);
-  if (target) collectModuleNames(target.ir, "", ctorCounts, userNames);
-  const ambiguousCtors = new Set<string>();
-  for (const [c, n] of ctorCounts) if (n > 1) ambiguousCtors.add(c);
-  return { ambiguousCtors, userNames };
-}
-
-export function emitDafnyDefinitions(models: readonly Model[], target?: Model): { dfy: string; prelude: Set<string> } {
-  const names = namesFor(models, target);
-  const parts = models.map((m) => emitModuleParts(m.ir, { prefix: `${m.name}_`, includeObligations: false, ...names }));
-  if (target) parts.push(emitModuleParts(target.ir, { prefix: "", includeObligations: false, ...names }));
-  return { dfy: formatParts("", parts), prelude: new Set(parts.flatMap((p) => [...p.prelude])) };
-}
-
 export interface DafnyBundle {
   readonly dfy: string;
   readonly importedDfy: string;
@@ -958,24 +919,29 @@ export interface DafnyBundle {
  * obligations in `importedDfy` so `importedAxioms` can extract their `_ensures` lemma headers.
  */
 export function emitDafnyBundle(deps: readonly Model[], target: Model): DafnyBundle {
-  const { ambiguousCtors, userNames } = namesFor(deps, target);
+  const ctorCounts = new Map<string, number>();
+  const userNames = new Set<string>();
+  for (const dep of deps) collectModuleNames(dep.ir, `${dep.name}_`, ctorCounts, userNames);
+  collectModuleNames(target.ir, "", ctorCounts, userNames);
+  const ambiguousCtors = new Set<string>();
+  for (const [c, n] of ctorCounts) if (n > 1) ambiguousCtors.add(c);
+
   const bundleParts: EmittedModuleParts[] = [];
-  let imported: string | undefined;
+  const importedParts: EmittedModuleParts[] = [];
   const prelude = new Set<string>();
   for (const dep of deps) {
-    const depPart = emitModuleParts(dep.ir, { prefix: `${dep.name}_`, includeObligations: true, ambiguousCtors, userNames });
+    const depPart = emitModuleParts(dep.ir, { prefix: `${dep.name}_`, includeObligations: false, ambiguousCtors, userNames });
     bundleParts.push(depPart);
     for (const h of depPart.prelude) prelude.add(h);
+    importedParts.push(emitModuleParts(dep.ir, { prefix: `${dep.name}_`, includeObligations: true, ambiguousCtors, userNames }));
   }
   const targetPart = emitModuleParts(target.ir, { prefix: "", includeObligations: true, ambiguousCtors, userNames });
   bundleParts.push(targetPart);
   for (const h of targetPart.prelude) prelude.add(h);
 
   return {
-    dfy: formatParts(`// Generated directly from ${target.source} by vibestack/gen/dafny.ts`, bundleParts, deps.length),
-    get importedDfy() {
-      return imported ??= deps.length ? formatParts(`// Imported obligations for ${target.source}`, bundleParts.slice(0, -1)) : "";
-    },
+    dfy: formatParts(`// Generated directly from ${target.source} by vibestack/gen/dafny.ts`, bundleParts),
+    importedDfy: importedParts.length ? formatParts(`// Imported obligations for ${target.source}`, importedParts) : "",
     prelude,
   };
 }

@@ -57,7 +57,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Resolves Vite preview dynamically from the target project, steps non-TS specs through `<cacheDir>/oracle/`, reads `vibestack.json#studio` commands, and delegates `check`/`accept` to the target project's `spec` |
-| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling the starter in `template/` and the official examples in `dist/examples/` for offline scaffolding |
+| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling `template/` for default omakase and fetching `examples/` on demand |
 | `packages/vibestack/src/prove.ts` | proves one unit: checks and splices the proof file, runs LemmaScript and `dafny audit`, verifies again with every assertion isolated each definition that fails, and alone every postcondition a failing one could hide |
 | `packages/vibestack/src/proof/lib.dfy` | the library proof files call |
 | `packages/vibestack/src/std/` | specs that ship with the tools, which any spec may import, each with its proof file |
@@ -381,7 +381,7 @@ changed files. An invalid edit leaves the existing outputs in use. A check loads
 each generated module from its own `.spec-cache/run-<number>/`, removed when it ends. The first check in a new
 process uses the same path so Node can reuse compiled modules. `.spec-cache/`
 remembers each run of Quint (which parses and typechecks a harness once for all its simulations, each run by Quint's
-TypeScript evaluator on the result, in workers that load Quint once and take one typecheck, compile or simulation after another:
+evaluator on the result, in workers that load Quint once and take one typecheck, compile or simulation after another:
 `packages/vibestack/src/simulator.ts`, keyed by the bytes of that script too), and of LemmaScript and Dafny on a proof, under the program as installed, its arguments and
 the files it reads, without their prose, comments and layout (`packages/vibestack/src/action.ts`),
 and each simulation and proof result under a fingerprint of a spec and its
@@ -545,20 +545,9 @@ dependency, or reaches one through a workspace dependency, runs its inner tests,
 drivers afresh. The linked checkout can supply compiled files and resources outside the
 consumer's lockfile. Its project's Turbo tasks can cache those commands when they declare
 the external inputs and outputs they use. The site in `apps/site` renders the root's
-documents and the order example. Its `@repo/site#repository` task in `turbo.json`
-lists the source files. Both the build and the tests also track the generated modules,
-declarations and local receipts. The build rejects an undeclared repository input.
-
-To rebuild the checkout reference
-locally, start from a clean checkout with Dafny and Chromium available. Run
-`pnpm install --frozen-lockfile` and `pnpm --filter @repo/site build:reference`.
-The command installs the example from its lockfile, generates VibeLang declarations,
-runs the frozen check, replays four payment amounts and exercises the app and local
-worker. It writes source and evidence digests in `apps/site/.cache`. Run
-`pnpm --filter @repo/site preview` and open `/docs/reference/checkout`.
-The page distinguishes linked code, completed tests, sampled agreement and proof
-assumptions. A plain build without those files reports missing evidence. After a
-source change, record a new revision and regenerate the reference before publishing.
+documents and the order example: `@repo/site#repository` in `turbo.json` lists those files
+once, its build and tests wait on it, and its build refuses a file it reads from outside
+the site and its workspace dependencies that the list leaves out.
 
 The spec cache's limits are `collectGarbage`'s in `packages/vibestack/src/cache.ts`. A checkout's first
 check starts from the entries the repository's main worktree keeps, cloned
@@ -592,13 +581,11 @@ shims and Node preload options retain ordinary execution without receipt reuse.
 The first action, long actions, completed stages and the end of the check flush pending results.
 If a concurrent installation changes these files, the check discards the pending results
 and retries under the same project lock. It stops after two unsuccessful retries. A
-simulation depends on the pinned Quint TypeScript runtime, Node and the
-worker script. The simulator uses up to four shards, each with its own
-deterministic seed and a fresh evaluator. Workers use Quint’s locked default
-retry policy for nondeterministic choices. The reported replay command pins
-`QUINT_RETRY_NONDET_SMALLER_THAN=100` and `--backend=typescript` for the
-current version. Run it in a POSIX shell or Windows Command Prompt. The task runner supplies the engine fingerprint
-to checks and tests that simulate. The runtime comes from the locked package.
+simulation also depends on the bytes of Quint's installed Rust evaluator. A
+run that installs its evaluator can produce a result; the next run records it
+against the installed binary. The task runner supplies the evaluator fingerprint
+to simulation-capable tests and selftests, leaving generation, builds and
+typechecks reusable before and after installation.
 In CI, a Turborepo cache entry is
 kept for seven days after its last hit, which the run summary names.
 

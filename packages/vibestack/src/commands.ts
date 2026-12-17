@@ -46,13 +46,9 @@ const COMMANDS = [
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
   ["init", "[<directory>] [--lang vibelang|ts|rust|python|solidity|solana|swift|kotlin|specs-only] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe); a workspace root a release before 0.3.3 made gains the template's overrides it lacks, then one pnpm install"],
-  ["contract", "[<dir>] <rule.id#guard> <src/file.ts#name> [--given JSON] [--baseline file] [--json]", "check both implications, satisfiability and the body of a typed contract"],
-  ["propose", "<spec> <rule.id> --request|--offline <reply.json>|--local <model:tag> [--components <names>] [--port <n>] [--json]", "review a proposal from stdin with typed examples, without changing or accepting the rule"],
-  ["preflight", "[<dir>] [--json]", "check compatibility before upgrading without writing any files"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny | --install] [--json]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, target toolchains, skills, and manifest; install Dafny, or every tool check runs"],
   ["package", "[<directory>] [--owner <name>] [--target <lang>] [--dry-run] [--json]", "build and verify production packages/artifacts for every active target owner"],
-  ["quint", "run <harness.qnt> [replay options]", "reproduce a check trace with the bundled Quint TypeScript evaluator"],
   ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],
   ["conformance", "[<module>] [--nightly]", "run conformance drivers and traces for one or all modules"],
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
@@ -297,7 +293,6 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
     { holding },
     { readSpecs },
     { simulation },
-    { observeInvariants },
     { loadTarget },
     { profile },
     { emitTargetOwners, generated, instantiated, mirrorGen, publishGen, typecheckAll },
@@ -308,7 +303,6 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
     import("./kinds.ts"),
     import("./parse.ts"),
     import("./simulate.ts"),
-    import("./qa/snapshot.ts"),
     import("./targets/index.ts"),
     import("./testing/profile.ts"),
     import("./units.ts"),
@@ -343,7 +337,7 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
         if (moduleName !== undefined && spec.name !== moduleName) continue;
         if (!model.stateType || !model.transitions.length) continue;
         const domain = await import(pathToFileURL(file).href);
-        const simulated = simulation(memory, spec, specs, model, domain, seed, false, observeInvariants);
+        const simulated = simulation(memory, spec, specs, model, domain, seed);
         simulated.catch(() => {});
         started.push({ model, domain, simulated });
       }

@@ -1,5 +1,3 @@
-import { fastQuintIdentity } from "./toolchain.ts";
-import { quintRuntimeFiles } from "./installed.ts";
 import { pendingNotes } from "./prototype-notes.ts";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -22,9 +20,6 @@ import {
 import { findBin, findDafny, formatStamp, onPath, tryLock, writeWhole } from "./run.ts";
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts";
 import { collectTargetFastStamps, pageEnvironment, POLYGLOT_TARGET_MANIFESTS, sameEntries, targetEnvironment } from "./targets/stamps.ts";
-import type * as Cache from "./cache.ts";
-import type * as Installed from "./installed.ts";
-import type * as Util from "./util.ts";
 
 export { sameEntries };
 
@@ -43,7 +38,6 @@ const ROOT_FILES_BY_LANG: Readonly<Record<TargetLang, readonly string[]>> = {
 const NON_TS_PAGE_CANDIDATES = ["static/index.html", "templates/index.html", "web/index.html", "public/index.html"] as const;
 
 const ext = path.extname(import.meta.filename);
-const requireHere = createRequire(import.meta.url);
 const TOOL_DIRS = ["", "gen", "testing", "stories", "design", "targets", "qa", "emulate", "proof"] as const;
 const POLYGLOT_TOOL_FILES: Readonly<Record<string, readonly TargetLang[]>> = {
   [`gen/rust${ext}`]: ["rust", "solana"],
@@ -71,8 +65,8 @@ const SKIP_DIRS = new Set<string>([
 ]);
 const CHECK_ENV_KEYS = [
   "NODE_PATH", "NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN",
-  "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "XDG_CACHE_HOME", "VIBESTACK_CACHE", "VIBESTACK_FORMAL_CACHE",
-  "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV", "TZ", "VITEST_TRACE",
+  "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "QUINT_HOME", "XDG_CACHE_HOME", "VIBESTACK_CACHE", "VIBESTACK_FORMAL_CACHE",
+  "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV", "TZ",
 ] as const;
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -343,16 +337,8 @@ export function quintFastStamps(root: string, clock?: { maxCtimeMs: number }): s
     }
     const cliCommands = path.join(found.dir, "dist", "src", "cliCommands.js");
     stamps.push(cliCommands, stampOf(cliCommands, true, clock));
-  }
-  const program = fastQuintIdentity(exe);
-  if (!program) return undefined;
-  stamps.push(program);
-  const runtime = quintRuntimeFiles(root);
-  if (!runtime) return undefined;
-  for (const file of runtime) {
-    const signature = stampOf(file, true, clock);
-    if (!signature) return undefined;
-    stamps.push(file, signature);
+    const binaryManager = path.join(found.dir, "dist", "src", "rust", "binaryManager.js");
+    stamps.push(binaryManager, stampOf(binaryManager, true, clock));
   }
   for (let dir = path.dirname(exe); dir !== path.dirname(dir); dir = path.dirname(dir)) {
     const modYaml = path.basename(dir) === "node_modules" ? path.join(dir, ".modules.yaml") : path.join(dir, "node_modules", ".modules.yaml");
@@ -365,27 +351,18 @@ export function quintFastStamps(root: string, clock?: { maxCtimeMs: number }): s
   return stamps;
 }
 
-export function lscFastStamps(exe: string | undefined, clock?: { maxCtimeMs: number }): [string, string][] | undefined {
+function lscFastStamps(root: string, clock?: { maxCtimeMs: number }): [string, string][] | undefined {
+  const exe = findBin("lsc", root);
   if (!exe) return [["lsc", ""]];
   const entries: [string, string][] = [["lsc:exe", `${exe}|${stampOf(exe, false, clock)}`]];
   try {
     const realExe = fs.realpathSync(exe);
     entries.push(["lsc:real", `${realExe}|${stampOf(realExe, true, clock)}`]);
-    let dir = findPackageDir(realExe, "lemmascript")?.dir;
-    if (!dir) {
-      if (realExe !== exe || path.basename(realExe) !== "lsc") return undefined;
-      const { packageRoots }: typeof Installed = requireHere("./installed" + ext);
-      const { launcherInputs }: typeof Cache = requireHere("./cache" + ext);
-      [dir] = packageRoots(exe, "lemmascript");
-      if (!dir) return undefined;
-      const launcher = launcherInputs(exe, dir, fs.existsSync);
-      if (!launcher || launcher.entry !== path.join(dir, "tools/dist/lsc.js") || fs.realpathSync(launcher.entry) !== launcher.entry) return undefined;
-      if (JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).name !== "lemmascript") return undefined;
-      entries.push(["lsc:launcher", sha(dir, launcher.digest)]);
-    }
-    const pkgPath = path.join(dir, "package.json");
+    const found = findPackageDir(realExe, "lemmascript");
+    if (!found) return undefined;
+    const pkgPath = path.join(found.dir, "package.json");
     entries.push(["lsc:pkg", stampOf(pkgPath, true, clock)]);
-    const distDir = path.join(dir, "tools", "dist");
+    const distDir = path.join(found.dir, "tools", "dist");
     entries.push(["lsc:dist-dir", stampOf(distDir, true, clock)]);
     for (const name of fs.readdirSync(distDir).filter((f) => f.endsWith(".js")).sort()) {
       entries.push([`lsc:dist/${name}`, stampOf(path.join(distDir, name), true, clock)]);
@@ -483,6 +460,21 @@ export function dafnyFastStamps(_root: string, clock?: { maxCtimeMs: number }): 
   } catch {
     entries.push(["dafny:real", ""]);
   }
+  return entries;
+}
+
+function evaluatorFastStamps(clock?: { maxCtimeMs: number }): [string, string][] {
+  const home = process.env.QUINT_HOME ?? path.join(os.homedir(), ".quint");
+  if (!path.isAbsolute(home)) return [["quint-home", home]];
+  const homeStamp = stampOf(home, false, clock);
+  if (!homeStamp) return [["quint-home", ""]];
+  const entries: [string, string][] = [["quint-home", `${home}|${homeStamp}`]];
+  try {
+    const binary = process.platform === "win32" ? "quint_evaluator.exe" : "quint_evaluator";
+    for (const name of fs.readdirSync(home).filter((n) => n.startsWith("rust-evaluator-")).sort()) {
+      entries.push([`quint-eval:${name}`, stampOf(path.join(home, name, binary), true, clock)]);
+    }
+  } catch { /* ignore */ }
   return entries;
 }
 
@@ -788,10 +780,11 @@ function collectToolchainStamps(
   const entries: [string, string][] = [
     ["quint", sha(...quint)],
     ["workspace:members", sha(...workspaceMemberDirs(root))],
+    ...evaluatorFastStamps(clock),
   ];
 
   if (hasTsLike) {
-    const lsc = lscFastStamps(findBin("lsc", root), clock);
+    const lsc = lscFastStamps(root, clock);
     if (!lsc) return undefined;
     entries.push(...lsc);
   }
@@ -804,18 +797,6 @@ function collectToolchainStamps(
   }
 
   for (const { lang, relDir, absDir } of owners.sort((a, b) => a.lang.localeCompare(b.lang) || a.relDir.localeCompare(b.relDir))) {
-    if ((lang === "vibelang" || lang === "ts") && fs.existsSync(path.join(absDir, "package.json"))) {
-      const { packageManager, testEnvDigest, workspaceTestFiles }: typeof Util = requireHere("./util" + ext);
-      const { lock } = packageManager(absDir);
-      const workspace = lock && path.dirname(lock);
-      const env = testEnvDigest(absDir, workspace);
-      const files = workspaceTestFiles(absDir, workspace);
-      if (env === undefined || !files) return undefined;
-      if (env || files.length) entries.push([`tests:${relDir || "."}`, sha(env, ...files.map((file) => {
-        const input = path.join(workspace!, file);
-        return file + ":" + stampOf(input, false, clock);
-      }))]);
-    }
     if (!POLYGLOT_TARGET_MANIFESTS[lang] || !fs.existsSync(absDir)) continue;
     entries.push([`target:${lang}:${relDir || "."}:environment`, targetEnvironment(lang)]);
     const stamps = collectTargetFastStamps(lang, absDir, root, clock);
@@ -1002,6 +983,8 @@ export function tryFastCheck(root: string, frozen = false): { ok: true; results:
     const active = activeTargetOwners(realRoot, config);
     const tools = toolDirStamps(true, active.langs, clock);
     if (!sameEntries(saved.toolStamps, tools)) return undefined;
+    const toolchain = collectToolchainStamps(realRoot, saved.includeExplore, active, clock);
+    if (!toolchain || !sameEntries(saved.toolchainStamps, toolchain)) return undefined;
     for (const [file, expected] of saved.extraFiles) {
       if (stampOf(file, true, clock) !== expected) return undefined;
     }
@@ -1014,8 +997,6 @@ export function tryFastCheck(root: string, frozen = false): { ok: true; results:
         return undefined;
       }
     }
-    const toolchain = collectToolchainStamps(realRoot, saved.includeExplore, active, clock);
-    if (!toolchain || !sameEntries(saved.toolchainStamps, toolchain)) return undefined;
     if (clock.maxCtimeMs >= performance.timeOrigin) return undefined;
     const tracesDir = path.join(realRoot, "gen", "traces");
     if (fs.existsSync(tracesDir)) fs.rmSync(tracesDir, { recursive: true, force: true });

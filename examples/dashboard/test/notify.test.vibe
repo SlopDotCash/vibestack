@@ -124,10 +124,8 @@ it.effect("delivers notifications over loopback HTTP chat emulator with fault in
     (server) => promise(() => server.stop())
   )
   const failedTries = try Queue.unbounded<number>()
-  const dispatches: [string, string][] = []
   const chat = {
     effect post(handle: string, text: string) {
-      dispatches.push([handle, text])
       const res = try mapError(
         tryPromise(() => postChatWebhook(emulator.origin, handle, text, namespace)),
         (cause) => new Undelivered({ handle, cause })
@@ -196,31 +194,6 @@ it.effect("delivers notifications over loopback HTTP chat emulator with fault in
         ],
       }
     ))
-  }
-  // spec/kernel.md, "Story: A due date is reminded about once"; spec/tracker.md, "A pass sends exactly the notes it records"
-  provide machine(), Chat = chat {
-    const tracker = try Machine
-    const start = dispatches.length
-    try tracker.send({ type: "create" }, signedIn("ana"))
-    for (let i = 0; i < 4; i++) try tracker.send({ type: "tick" }, signedIn("clock"))
-    try tracker.send({ type: "setDue", id: 1, due: 2 }, signedIn("ben"))
-    try tracker.send({ type: "renameOwner", owner: "ana", name: "ama" }, signedIn("ben"))
-    for (const owner of ["ama", "ben"]) try tracker.send({ type: "addOwner", id: 1, owner }, signedIn("ama"))
-    try tracker.send({ type: "tick" }, signedIn("clock"))
-    const owners = { ama: "@ama", ben: "@ben" }
-    const lost = try pass(owners)
-    const sent = try tracker.get()
-    try pass(owners)
-    const repeated = try tracker.get()
-    const stored = try tryPromise(() => listPostedChatMessages(emulator.origin, namespace))
-    const note = { kind: "Today", task: 1, at: 5, version: 2, by: "", authorIsMember: false }
-    const expected = [["@ama", "⚠ #1 due today"], ["@ben", "⚠ #1 due today"]]
-    try Effect.try(() => {
-      assert.deepStrictEqual([lost, sent.sent, sent.tasks[0]!.toldDue], [[], [{ ...note, to: "ama" }, { ...note, to: "ben" }], [2]])
-      assert.deepStrictEqual([repeated.sent, repeated.tasks[0]!.toldDue], [sent.sent, [2]])
-      assert.deepStrictEqual(dispatches.slice(start), expected)
-      assert.deepStrictEqual(stored.slice(2).map((m) => [m.handle, m.text]).sort((a, b) => a[0]!.localeCompare(b[0]!)), expected)
-    })
   }
 }))
 

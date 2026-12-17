@@ -4,7 +4,7 @@ import { entry, recall, store } from "../cache.ts";
 import { cacheDirectory } from "../config.ts";
 import { SENDER } from "../gen/classify.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
-import { resolveSafeGradlewPath, writeWhole } from "../run.ts";
+import { writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { digest, fileDigestIfExists } from "../util.ts";
 import {
@@ -611,22 +611,23 @@ const isKotlinFile = (name: string): boolean =>
   || name.endsWith(".kts")
   || name === "build.gradle"
   || name === "settings.gradle"
-  || name === "gradle.lockfile"
-  || name === "gradle.properties"
-  || name === "gradle-wrapper.jar"
-  || name === "gradle-wrapper.properties"
-  || name === "libs.versions.toml";
+  || name === "gradle.lockfile";
 
 function collectKotlinFiles(dir: string): string[] {
-  const files = collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile);
-  const wrapper = fs.existsSync(dir) ? resolveSafeGradlewPath(dir, dir) : undefined;
-  if (wrapper) files.push(wrapper);
-  return files;
+  return collectOwnerFiles(dir, KOTLIN_SKIP_DIRS, isKotlinFile);
 }
 
-function findGradleExecutable(ownerDir: string, root: string): string | undefined {
-  const wrapper = fs.existsSync(ownerDir) ? resolveSafeGradlewPath(root, ownerDir) : undefined;
-  return wrapper ?? findBinaryIn("gradle");
+function findGradleExecutable(ownerDir: string): string | undefined {
+  const wrapper = path.join(ownerDir, process.platform === "win32" ? "gradlew.bat" : "gradlew");
+  if (fs.existsSync(wrapper)) {
+    try {
+      fs.accessSync(wrapper, fs.constants.X_OK);
+      return wrapper;
+    } catch {
+      // fall through to global gradle
+    }
+  }
+  return findBinaryIn("gradle");
 }
 
 function kotlinFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: number }): readonly [string, string][] {
@@ -635,7 +636,7 @@ function kotlinFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs: 
     collectKotlinFiles(ownerDir),
     clock,
     [
-      { name: "gradle", path: findGradleExecutable(ownerDir, root) },
+      { name: "gradle", path: findGradleExecutable(ownerDir) },
       { name: "kotlinc", path: findBinaryIn("kotlinc") },
       { name: "java", path: findBinaryIn("java") },
     ],
@@ -646,9 +647,9 @@ function kotlinInputFingerprint(ownerDir: string, kind: "types" | "tests" | "dri
   return computeOwnerFingerprint(ownerDir, collectKotlinFiles(ownerDir), "kotlin-v1", kind, mode);
 }
 
-async function fingerprintKotlin(ownerDir: string, root = ownerDir): Promise<TargetFingerprint> {
+async function fingerprintKotlin(ownerDir: string): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const gradleExe = findGradleExecutable(ownerDir, root);
+  const gradleExe = findGradleExecutable(ownerDir);
   const [gradleVer, kotlincVer, javaVer] = await Promise.all([
     probeToolVersion(gradleExe, ["--version"], cwd),
     probeToolVersion(findBinaryIn("kotlinc"), ["-version"], cwd),
@@ -708,13 +709,13 @@ async function typecheckKotlinOwner(req: TypecheckRequest): Promise<StageOutcome
   const policyFailure = await policyLintStageFailure(req.ownerDir, "kotlin");
   if (policyFailure) return policyFailure;
 
-  const gradleExe = hasGradleManifest ? findGradleExecutable(req.ownerDir, req.root) : undefined;
+  const gradleExe = hasGradleManifest ? findGradleExecutable(req.ownerDir) : undefined;
   const kotlincExe = findBinaryIn("kotlinc");
   if (!gradleExe && !kotlincExe) {
     return nativeMissingToolOutcome("Kotlin", "Install Gradle/kotlinc or add an executable ./gradlew wrapper.");
   }
 
-  const fp = await fingerprintKotlin(req.ownerDir, req.root);
+  const fp = await fingerprintKotlin(req.ownerDir);
   const inputs = kotlinInputFingerprint(req.ownerDir, "types", "normal");
   const kept = inputs
     ? await entry(req.root, "types", req.dirPrefix, { format: "kotlin-types-v2", fp: JSON.stringify(fp), inputs })
@@ -857,14 +858,14 @@ async function testKotlinOwner(req: TestRequest): Promise<StageOutcome | undefin
     : [];
   if (!hasGradleManifest && !genTests.length) return undefined;
 
-  const gradleExe = hasGradleManifest ? findGradleExecutable(req.ownerDir, req.root) : undefined;
+  const gradleExe = hasGradleManifest ? findGradleExecutable(req.ownerDir) : undefined;
   const kotlincExe = findBinaryIn("kotlinc");
   const javaExe = findBinaryIn("java");
   if (!gradleExe && (!kotlincExe || !javaExe)) {
     return nativeMissingToolOutcome("Kotlin", "Install Gradle or kotlinc + JDK, or set owner testCommand.");
   }
 
-  const fp = await fingerprintKotlin(req.ownerDir, req.root);
+  const fp = await fingerprintKotlin(req.ownerDir);
   const inputs = kotlinInputFingerprint(req.ownerDir, "tests", req.mode);
   const kept = !req.fresh && inputs
     ? await entry(req.root, "tests", req.dirPrefix, { format: "kotlin-tests-v1", fp: JSON.stringify(fp), inputs, mode: req.mode })
