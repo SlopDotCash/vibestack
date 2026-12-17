@@ -32,7 +32,6 @@ import { runTasks } from "./tasks.ts";
 import { checkPolyglotTestFiles, tests } from "./testing/check.ts";
 import { sha, digest, indent, citations, packageScripts, readSrc, codeDirs, codeDirOf, owner, ownerFrom, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { publishDeclarations } from "./qa/snapshot.ts";
 import { readStoryMarkup } from "./qa/markup.ts";
 import { attachCitationsToStories, discoverCodeDirs, extractStoriesFromSpecs, storyLinkProblems } from "./qa/stories.ts";
 import { notesLine, pendingNotes, PROTOTYPE_NOTES } from "./prototype-notes.ts";
@@ -200,7 +199,7 @@ function lockProject(root: string, cache = cacheDirectory(root)): () => void {
  * Each spec's module written to gen/: its model as it is generated, or why it has none, and then its last module stays
  * (units.ts, `keepLast`). The owners' gen/ follows once every module is written (units.ts, `mirrorGen`).
  */
-export async function* generating(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): AsyncGenerator<{ spec: Spec; model: Model; held?: Held; error?: undefined } | { spec: Spec; model?: undefined; held?: undefined; error: Error }> {
+async function* generating(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): AsyncGenerator<{ spec: Spec; model: Model; held?: Held; error?: undefined } | { spec: Spec; model?: undefined; held?: undefined; error: Error }> {
   type Generated = { spec: Spec; model: Model; held?: Held; error?: undefined } | { spec: Spec; model?: undefined; held?: undefined; error: Error };
   const models = new Map<string, Model>();
   const rootOwner = ownerConfigFor(output, "");
@@ -590,14 +589,12 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
         ...(u.transitions !== undefined ? { transitions: u.transitions } : {}),
       };
       const cacheUnitJson = JSON.stringify(cacheUnit);
-      let starts = 0;
       let recalled!: (hit: boolean) => void;
       remembering.set(u.unit, new Promise((settle) => { recalled = settle; }));
       const proving = (axioms: Offered[], discarded?: () => boolean, signal: AbortSignal = stopped) => remembered<Proof | typeof abandonedProof>({ ...proofMemory, actionSignal: signal }, entry(root, "prove", u.unit, { unit: cacheUnitJson, proof: proofText ?? "", library: usedLibrary, axioms: JSON.stringify(axioms) }),
         async (memory) => {
           recalled(false);
           if (signal.aborted) return abandonedProof;
-          starts++;
           runningProofs++;
           try {
             return await prove(memory, u, { proof: proofText === undefined ? undefined : { file: u.proofFile, text: proofText }, lib, axioms }, () => signal.aborted || !!discarded?.(), dafnyCores, batchAuditor);
@@ -638,15 +635,10 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
           await Promise.allSettled(first ? [first, resolving] : [resolving]);
           if (stopped.aborted) return;
           const resolved = await resolving;
-          const discardedStarts = discarded ? starts : 0;
           const proof = discarded ? await proving(resolved.filter((r): r is Required<Offered> => !!r?.proved.length))
             : await (first ?? proving(offered));
           if (stopped.aborted) return;
           if (proof === abandonedProof) throw new Error(`the selected proof of ${u.unit} was abandoned`);
-          if (proofWork.hasSubscribers) proofWork.publish({
-            root, unit: u.unit, starts, discardedStarts, hit: starts === discardedStarts,
-            speculative: !!first, discarded, total: proof.total, unproved: proof.unproved.length, exhausted: proof.exhausted.length,
-          });
           if (scope === "project") {
             const { log: logFile, dfy, scaffold } = proofPaths(u.unit);
             writeIfChanged(path.join(root, logFile), proof.log);
@@ -730,10 +722,6 @@ async function proofStage(root: string, memory: Memory, specs: Spec[], models: M
           ].join("\n"), u.unit);
       }
     }
-    if (scope === "project" && !stopped.aborted && specs.some((s) => s.rules.some((r) => /(^|\n)\s*Bind LemmaScript\b/.test(r.prose)))) {
-      const { checkContracts } = await import("./contract-cli.ts");
-      for (const r of await checkContracts(root, specs, models, srcFiles, stopped)) said(r.ok, r.summary, r.detail, r.where);
-    }
     if (scope === "project" && fs.existsSync(proofRoot)) {
       if (!units.length) fs.rmSync(proofRoot, { recursive: true, force: true });
       else {
@@ -761,7 +749,6 @@ type CheckPhase = "generation" | "simulation" | "types" | "proof" | "tests" | "t
 type EndPhase = (at?: number) => void;
 type StartPhase = (phase: CheckPhase) => EndPhase;
 const checkPhases = channel("vibestack:check:phase");
-const proofWork = channel("vibestack:check:proof");
 
 function observePhases(root: string): { start: StartPhase; finish: () => void } | undefined {
   if (!checkPhases.hasSubscribers) return;
@@ -1919,7 +1906,6 @@ async function checkLocked(
   const modelsMap = new Map(models.map((m) => [m.name, m]));
   mirrorGen(root, specs, undefined, staged, modelsMap);
   await emitTargetOwners(root, specs, modelsMap, undefined, heldMap);
-  if (!failedSpecs.length) publishDeclarations(root, specs, modelsMap);
   generated?.();
   /** A result about an owner's code names its package; the root's own reads as it always has. */
   const within = (dir: string, r: Result): Result => (dir ? { ...r, summary: `${dir.slice(0, -1)}: ${r.summary}`, where: dir.slice(0, -1) } : r);
@@ -2523,7 +2509,6 @@ export async function regenerate(root: string): Promise<string[]> {
   try {
     const startedAtMs = Date.now();
     const manifestPath = path.join(cacheDirectory(root), "gen-manifest.json");
-    installedProgram(root, "quint");
     const before = !isUnsure() ? genManifestInputs(root) : undefined;
     if (before && before.maxCtimeMs < performance.timeOrigin) {
       try {

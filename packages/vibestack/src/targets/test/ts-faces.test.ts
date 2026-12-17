@@ -1,4 +1,3 @@
-import { declarations, signature, value, type ValueType } from "../../gen/declarations.ts";
 import { describe, expect, it } from "vitest";
 import type * as EffectNS from "effect/Effect";
 import { execFile, spawnSync } from "node:child_process";
@@ -20,42 +19,6 @@ const MACHINE_SRC = path.join(REPO_ROOT, "packages/vibestack/src/machine.ts");
 const TSC_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsc");
 const VIBELANG_BIN = path.join(REPO_ROOT, "node_modules/.bin/vibelang");
 const REACT_TYPES = path.join(REPO_ROOT, "packages/studio/node_modules/@types/react");
-
-const shared = declarations();
-const field = (name: string, type: string | ValueType) => ({ name, type: typeof type === "string" ? value(type) : type });
-shared.types.push(
-  { name: "Tag", shape: { kind: "literals", values: ["A", "B"] } },
-  { name: "Meta", shape: { kind: "record", fields: [field("tag", "Tag"), field("note", "string")] } },
-);
-shared.consts.push({ name: "defaultMeta", type: "Meta", doc: "" });
-const ledger = declarations([{ module: "shared", types: ["Meta"] }]);
-ledger.usesBigInt = true;
-ledger.types.push(
-  { name: "Role", shape: { kind: "literals", values: ["Admin", "User"] } },
-  { name: "Amount", shape: { kind: "alias", type: value("bigint", "num.U256") } },
-  { name: "EffectItem", shape: { kind: "variants", key: "tag", variants: [{ name: "Logged", fields: [field("delta", "Amount")] }] } },
-  { name: "Ledger", shape: { kind: "record", fields: [
-    field("total", "Amount"), field("balances", { kind: "map", key: "string", value: value("number") }),
-    field("roleCounts", { kind: "map", key: "Role", value: value("number") }),
-    field("byId", { kind: "map", key: "number", value: value("string") }),
-    field("tags", { kind: "set", item: value("string") }), field("meta", "shared_Meta"),
-  ] } },
-  { name: "Stepped", shape: { kind: "record", fields: [field("state", "Ledger"), field("out", { kind: "list", item: value("EffectItem") })] } },
-  { name: "Event", shape: { kind: "variants", key: "type", variants: [
-    { name: "credit", fields: [field("account", "string"), field("amount", "Amount")] }, { name: "reset", fields: [] },
-  ] } },
-);
-const current = { name: "current", type: "Ledger" };
-const by = { name: "by", type: "Role" };
-const credit = [current, { name: "account", type: "string" }, { name: "amount", type: "Amount" }, by];
-const call = [current, { name: "event", type: "Event" }, by];
-const raw = [{ name: "x", type: "unknown" }];
-ledger.funs.push(signature("inv", [current], "boolean"), signature("canCredit", credit, "boolean"), signature("credit", credit, "Stepped"),
-  signature("canReset", [current, by], "boolean"), signature("reset", [current, by], "Stepped"), signature("enabled", call, "boolean"),
-  signature("step", call, "Stepped"), signature("parseEvent", raw, "Event | undefined"), signature("parseState", raw, "Ledger | undefined"),
-  signature("parseSender", raw, "Role | undefined"));
-ledger.consts.push({ name: "initial", type: "Ledger", doc: "" },
-  { name: "admits", type: '{ readonly credit: readonly ["Admin", "User"]; readonly reset: readonly ["Admin"] }', doc: "" });
 
 const SHARED_TS = `// GENERATED from spec/shared.md by vibestack/spec.ts. Do not edit.
 export type Tag = "A" | "B";
@@ -290,15 +253,15 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
   it.concurrent("emits canonical gen/<m>.effect.ts that compiles under tsc --noEmit and passes runtime checks (null-proto maps, bigint, StandardSchemas, stored)", async () => {
     const dir = makeWorkspace("vibestack-effect-ts-", true);
     try {
-      const sharedEffect = effectAdapterTs("shared", "spec/shared.md", shared, "pkg-ts");
-      const ledgerEffect = effectAdapterTs("ledger", "spec/ledger.md", ledger, "pkg-ts");
-      const ledgerReact = reactHook("ledger", "spec/ledger.md", ledger, "effect", "ts");
+      const sharedEffect = effectAdapterTs("shared", "spec/shared.md", SHARED_TS, "pkg-ts");
+      const ledgerEffect = effectAdapterTs("ledger", "spec/ledger.md", LEDGER_TS, "pkg-ts");
+      const ledgerReact = reactHook("ledger", "spec/ledger.md", LEDGER_TS, "effect", "ts");
       expect(ledgerReact).toBeDefined();
       expect(ledgerReact).toContain(`from "./ledger.effect.ts"`);
       expect(ledgerReact).not.toContain(".effect.vibe");
       expect(ledgerEffect).toContain(`from "./shared.effect.ts"`);
       expect(ledgerEffect).not.toContain(".effect.vibe");
-      expect(reactHook("shared", "spec/shared.md", shared, "effect", "ts")).toBeUndefined();
+      expect(reactHook("shared", "spec/shared.md", SHARED_TS, "effect", "ts")).toBeUndefined();
 
       await emitAndTypecheckGen(dir, {
         "gen/shared.effect.ts": sharedEffect,
@@ -362,9 +325,9 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
   it.concurrent("emits gen/<m>.effect.vibe that compiles cleanly under vibelang --noEmit and runs under vibelang/register with exhaustive match", async () => {
     const dir = makeWorkspace("vibestack-effect-vibe-", true);
     try {
-      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", shared, "pkg-vibe");
-      const ledgerVibe = effectAdapter("ledger", "spec/ledger.md", ledger, "pkg-vibe");
-      const ledgerReact = reactHook("ledger", "spec/ledger.md", ledger, "effect", "vibelang");
+      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", SHARED_TS, "pkg-vibe");
+      const ledgerVibe = effectAdapter("ledger", "spec/ledger.md", LEDGER_TS, "pkg-vibe");
+      const ledgerReact = reactHook("ledger", "spec/ledger.md", LEDGER_TS, "effect", "vibelang");
       expect(ledgerVibe).toContain(`from "./shared.effect.vibe"`);
       expect(ledgerReact).toContain(`from "./ledger.effect.vibe"`);
 
@@ -467,8 +430,8 @@ export const meta = {
   it.concurrent("emits zero-Effect gen/<m>.store.ts and plain gen/<m>.react.ts that compile under tsc and pass concurrency, corruption, freeze, and StandardSchemas tests", async () => {
     const dir = makeWorkspace("vibestack-plain-store-", true);
     try {
-      const storeCode = plainStoreTs("ledger", "spec/ledger.md", ledger);
-      const reactCode = reactHook("ledger", "spec/ledger.md", ledger, "plain");
+      const storeCode = plainStoreTs("ledger", "spec/ledger.md", LEDGER_TS);
+      const reactCode = reactHook("ledger", "spec/ledger.md", LEDGER_TS, "plain");
       expect(storeCode).not.toMatch(/from\s+["']effect/);
       expect(storeCode).not.toMatch(/vibelang/);
       expect(reactCode).toBeDefined();
@@ -572,9 +535,9 @@ export const meta = {
   it.concurrent("discovers gen/*.effect.ts canonically in testing/generate.ts without duplicating gen/*.effect.vibe", async () => {
     const dir = makeWorkspace("vibestack-gen-discover-");
     try {
-      const ledgerTs = effectAdapterTs("ledger", "spec/ledger.md", ledger, "pkg-disc");
-      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", shared, "pkg-disc");
-      const ledgerVibe = effectAdapterVibe("ledger", "spec/ledger.md", ledger, "pkg-disc");
+      const ledgerTs = effectAdapterTs("ledger", "spec/ledger.md", LEDGER_TS, "pkg-disc");
+      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", SHARED_TS, "pkg-disc");
+      const ledgerVibe = effectAdapterVibe("ledger", "spec/ledger.md", LEDGER_TS, "pkg-disc");
 
       fs.writeFileSync(path.join(dir, "gen/ledger.effect.ts"), ledgerTs);
       fs.writeFileSync(path.join(dir, "gen/ledger.effect.vibe"), ledgerVibe);
@@ -685,7 +648,7 @@ export const meta = {
         namespace: "demo",
         owner: effectOwner,
         specs: [{ name: "ledger", file: "spec/ledger.md" } as never],
-        models: new Map([["ledger", { name: "ledger", ts: LEDGER_TS, declarations: ledger, kind: false, stateType: true, transitions: [{}] } as never]]),
+        models: new Map([["ledger", { name: "ledger", ts: LEDGER_TS, kind: false, stateType: true, transitions: [{}] } as never]]),
         needed: ["ledger"],
       });
       expect(emittedNoHeld.files.some((f) => f.path.endsWith(".kinds.ts"))).toBe(false);
@@ -696,7 +659,7 @@ export const meta = {
         namespace: "demo",
         owner: effectOwner,
         specs: [{ name: "counter", file: "spec/counter/index.md" } as never],
-        models: new Map([["counter", { name: "counter", ts: SHARED_TS, declarations: shared, kind: false, stateType: undefined, transitions: [] } as never]]),
+        models: new Map([["counter", { name: "counter", ts: SHARED_TS, kind: false, stateType: undefined, transitions: [] } as never]]),
         needed: ["counter"],
         held: new Map([["counter", fakeHeld]]),
       });

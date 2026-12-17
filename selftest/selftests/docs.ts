@@ -4,8 +4,6 @@ import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { isSeq, parseDocument } from "yaml";
-import { fallback, required } from "./verification.ts";
-import { verifyReceipts } from "./receipts.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import type { StopReason, StopWhy } from "../../packages/vibestack/src/remote/job.ts";
 import { scanSpec } from "../../packages/vibestack/src/scan.ts";
@@ -48,20 +46,6 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       return { mode, object, file: entry.slice(tab + 1) };
     });
   };
-
-  test("verification receipts only count successful required jobs and intact, correctly attributed evidence", verifyReceipts);
-
-  test("the test inventory includes every tracked package suite and is checked after building", async () => {
-    const inventory: Record<string, Record<string, { count: number }>> = JSON.parse(read("selftest/selftests/inventory.json"));
-    const files = (await trackedEntries()).map((entry) => entry.file).filter((file) => /^packages\/.*\.test\.(?:tsx?|vibe)$/.test(file)).sort();
-    const registered = Object.values(inventory).flatMap((suite) => Object.keys(suite));
-    assert.deepEqual([...new Set(registered.filter((file) => !file.includes("/.cache/")))].sort(), files);
-    for (const suite of Object.values(inventory)) {
-      assert.ok(Object.keys(suite).length);
-      for (const item of Object.values(suite)) assert.ok(item.count > 0);
-    }
-    for (const workflow of ["ci", "release"]) assert.ok(read(".github/workflows/" + workflow + ".yml").includes("run: node selftest/selftests/inventory.ts"));
-  });
 
   test("every template story has a source and journey and its modeled interface actions appear in the prototype", async () => {
     const trace = await exec(process.execPath, ["packages/vibestack/src/spec.ts", "qa", "trace", "template", "--json"], project);
@@ -448,15 +432,15 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual([shards, exampleTasks, listed("selftest:examples").sort(), listed("selftest").sort(), listed("verify").filter((task) => task.includes("selftest")).sort()],
       [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:cli", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], nodeExampleDirs.map((name) => `selftest:examples:${name}`), allExampleTasks.map((task) => `//#${task}`), expectedSelftests, expectedSelftests], "pnpm selftest, pnpm selftest:examples and pnpm verify cover every example in every language");
     const ciText = read(".github/workflows/ci.yml");
-    const ciJobs: Record<string, { strategy?: { matrix: { include: {name: string; tasks: string}[] } }; steps: { id?: string; uses?: string; name?: string; run?: string; with?: Record<string, string> }[] }> = parseDocument(ciText).toJS().jobs;
-    for (const job of Object.keys(required).filter((key) => key !== "verify-check")) {
+    const ciJobs: Record<string, { steps: { id?: string; uses?: string; with?: Record<string, string> }[] }> = parseDocument(ciText).toJS().jobs;
+    for (const job of ["target-ts", "target-rust", "target-python", "target-web3", "examples-rust-game", "diff-fuzz-pr"]) {
       const { steps } = ciJobs[job];
       const saved = steps.filter((step) => step.uses === "actions/cache/save@v6").map((step) => step.with?.path);
       assert.ok(saved.includes(".turbo/cache"), `${job} saves its local Turbo cache`);
       assert.ok(steps.some((step) => step.id === "task-timings"), `${job} reports task timings`);
       if (job === "target-rust") {
         const setup = steps.find((step) => step.uses === "./.github/actions/setup");
-        assert.equal(setup?.with?.verification, "true", "the replay journey needs the verification tools");
+        assert.equal(setup?.with?.verification, "true", "the Rust replay journey needs the pinned Quint evaluator before it runs");
       }
       if (job === "target-python" || job === "examples-rust-game") {
         assert.ok(saved.includes("${{ steps.setup.outputs.spec-cache-path }}"), `${job} saves example verification results`);
@@ -530,16 +514,14 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
       "each task of verify runs in one job of CI, or in two whose filters split the packages between them");
     const release = read(".github/workflows/release.yml");
     const releaseSteps: { run?: string; if?: string }[] = parseDocument(release).toJS().jobs.release.steps;
-    const gate = "node selftest/selftests/verification.ts ";
-    assert.ok(releaseSteps.some((step) => step.run === gate + "release" && !step.if));
-    assert.ok(releaseSteps.some((step) => step.run === gate + "fallback" && step.if === "steps.verification.outputs.verified != 'true'"));
-    assert.deepEqual(fallback.toSorted(), ["check", ...[...targetSelftests, ...polyglotExampleTasks].map((task) => "//#" + task)].sort());
-    for (const [job, tasks] of Object.entries(required)) {
-      const item = ciJobs[job === "verify-check" ? "verify" : job];
-      const step = item.steps.find((step) => step.id === "verify-tasks");
-      assert.equal(step?.name, "Execute required verification", job);
-      const matches = job === "verify-check" ? item.strategy?.matrix.include.find((entry) => entry.name === job)?.tasks : step?.run;
-      assert.deepEqual(matches?.split(/\s+/).filter((arg) => arg === "check" || arg.startsWith("//#")).map((arg) => arg.replace(/^\/\/#/, "")), tasks, job);
+    const gate = releaseSteps.find((step) => step.run?.includes("head_sha="))?.run;
+    assert.ok(gate && gate.includes("head_sha=$GITHUB_SHA") && gate.includes('.conclusion == "success"'));
+    for (const job of ["target-ts", "target-rust", "examples-rust-game", "target-python", "diff-fuzz-pr"]) {
+      assert.ok(gate.includes(`"${job}"`), `release only reuses a passing ${job}`);
+    }
+    const fallback = releaseSteps.find((step) => step.if === "steps.verification.outputs.verified != 'true'")?.run;
+    for (const task of ["selftest:targets:ts", "selftest:targets:rust", "selftest:targets:python", "selftest:diff-fuzz", ...polyglotExampleTasks]) {
+      assert.ok(fallback?.includes(`//#${task}`), `release verifies ${task} without passing CI`);
     }
     const releaseSelftests = [
       ...[...release.matchAll(/^ +- run: pnpm all ((?:\/\/#selftest:\S+\s*)+)--only(?: --concurrency=\d+)?$/gm)]
@@ -628,7 +610,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     }
     for (const file of tracked.filter((file) => file.startsWith("packages/vibestack/src/targets/test/"))) {
       const readers = targetSelftests.filter((task) => targetInputs(task).has(file));
-      const owners = targetSelftests.filter((task) => file.endsWith("/_helpers.ts") || (file.endsWith("/_wire.ts") && task === "selftest:diff-fuzz") || (file.endsWith("/_reference.ts") && (task === "selftest:diff-fuzz" || task === "selftest:targets:ts")) || scripts[task].split(" ").includes(file.slice("packages/vibestack/".length)));
+      const owners = targetSelftests.filter((task) => file.endsWith("/_helpers.ts") || (file.endsWith("/_wire.ts") && task === "selftest:diff-fuzz") || scripts[task].split(" ").includes(file.slice("packages/vibestack/".length)));
       assert.ok(owners.length > 0, `${file} needs a target test task`);
       assert.deepEqual(readers, owners, file);
       assert.ok(tools.every((hashed) => !hashed.has(file)), `tool shards do not run ${file}`);
@@ -668,7 +650,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("tasks wait for the root's gen where needed; selftest edits keep the CLI build cached, and Studio only reacts to its inputs", async (context) => {
-    const scripts = { build: "true", typecheck: "true", test: 'node -p "process.env.CHROME"', "test:browser": "true" };
+    const scripts = { build: "true", typecheck: "true", test: 'node -p "process.env.QUINT_HOME"', "test:browser": "true" };
     const turbo = bin("turbo", project);
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "spec-docs-selftest-")));
     context.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -694,7 +676,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     fs.writeFileSync(path.join(root, patch), "a workspace dependency patch\n");
     const staged = await exec("git", ["add", "-A"], root);
     assert.equal(staged.status, 0, staged.stderr);
-    const browserPath = path.join(root, "custom browser path");
+    const evaluatorHome = path.join(root, "custom quint home");
     const planIn = async (dir: string) => {
       const dry = await exec(turbo, ["run", "build", "typecheck", "test", "test:browser", "vibestack-studio#dev", "//#lint:js", "//#lint:css", "//#analyze", "//#selftest:tools:a", "//#selftest:tools:b", "//#selftest:tools:c", "//#selftest:tools:cli", "//#selftest:tools:d", "//#selftest:tools:e", "//#selftest:tools:f", "//#selftest:tools:rest", "//#selftest:docs", "//#selftest:examples:assistant", "//#selftest:examples:dashboard", "//#selftest:examples:everything-dev", "//#selftest:examples:fullstack", "//#selftest:examples:order", "//#selftest:examples:python-llm", "//#selftest:examples:rust-game", "--dry=json", "--cache=local:w"], dir, { ...process.env, TURBO_TELEMETRY_DISABLED: "1" });
       assert.equal(dry.status, 0, dry.stderr);
@@ -709,12 +691,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     };
     const [child, tasks, baseExampleKeys] = await Promise.all([
       exec(turbo, ["run", "@repo/kit#test", "--only", "--env-mode=strict", "--cache=local:rw", "--cache-dir=.turbo/cache", "--output-logs=full"], root,
-        { ...process.env, CHROME: browserPath, TURBO_TELEMETRY_DISABLED: "1" }),
+        { ...process.env, QUINT_HOME: evaluatorHome, TURBO_TELEMETRY_DISABLED: "1" }),
       planIn(root),
       exampleCheckKeys(root, turbo),
     ]);
     assert.equal(child.status, 0, child.stderr);
-    assert.ok(child.stdout.includes(browserPath), child.stdout);
+    assert.ok(child.stdout.includes(evaluatorHome), child.stdout);
     const reach = (id: string, seen = new Set<string>()): Set<string> => {
       for (const dependency of tasks.get(id)!.dependencies) if (!seen.has(dependency)) reach(dependency, seen.add(dependency));
       return seen;

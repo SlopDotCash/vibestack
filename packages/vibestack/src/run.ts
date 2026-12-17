@@ -767,8 +767,8 @@ export interface Outcome { status: number; stdout: string; stderr: string; stopp
 
 /** Do `work` once fewer than SLOTS programs are running, unless `cancellation` comes first. */
 async function inSlot(cancellation: AbortSignal | undefined, priority: Priority, work: (granted: number) => Promise<Outcome | undefined>, options: SlotOptions, heavy: string | undefined, park: () => void): Promise<Outcome | undefined> {
-  const canceled = () => ({ status: -1, stdout: "", stderr: "", stopped: cancellation?.reason instanceof Error && cancellation.reason.name === "TimeoutError" ? "timed out waiting for a slot" : "canceled waiting for a slot" });
-  if (cancellation?.aborted) return canceled();
+  const canceled = { status: -1, stdout: "", stderr: "", stopped: "proof work was canceled after simulation failed" };
+  if (cancellation?.aborted) return canceled;
   const limit = Math.max(1, SLOTS);
   const want = Math.max(1, Math.min(limit, options?.slots ?? 1));
   const wantGlobal = options?.global ?? false;
@@ -803,12 +803,12 @@ async function inSlot(cancellation: AbortSignal | undefined, priority: Priority,
   else {
     park();
     const acquired = await waitForSlot(cancellation, priority, wantGlobal, want, ready, claim);
-    if (!acquired) return canceled();
+    if (!acquired) return canceled;
     count = acquired.count;
     slots = acquired.slots;
   }
   try {
-    return cancellation?.aborted ? canceled() : await work(count);
+    return cancellation?.aborted ? canceled : await work(count);
   } finally {
     if (heavy !== undefined) {
       const active = heavyJobs.get(heavy)! - 1;
@@ -836,7 +836,7 @@ function supervise(child: ChildProcess, name: string, cancellation: AbortSignal 
   const unabort = cancellation && addAbortListener(cancellation, () => {
     let table = abortedTables.get(cancellation);
     if (!table) abortedTables.set(cancellation, table = processes());
-    stop(cancellation.reason instanceof Error && cancellation.reason.name === "TimeoutError" ? "timed out" : "was canceled", table);
+    stop("was canceled after simulation failed", table);
   });
   const minutes = TOOL_TIMEOUT / 60_000;
   let base = fromFirstReading ? undefined : 0;

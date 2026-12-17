@@ -3,9 +3,8 @@ import path from "node:path";
 import type * as TS from "typescript";
 import { loadConfig } from "./config.ts";
 import { lasting } from "./installed.ts";
-import { readSpecs, isStd, bareQuint as bare, codeOf, heading, type Import, type Spec, type Story, type Rule } from "./parse.ts";
+import { readSpecs, isStd, bareQuint as bare, heading, type Import, type Spec, type Story, type Rule } from "./parse.ts";
 import { sha, short, readSrc, indent, writeWhole, citationHeading, citations, citationTargets, tsApi, type Citation, type SrcFile } from "./util.ts";
-import { printFormal } from "./formal-english.ts";
 import { DECLASSIFY } from "./gen/secrecy.ts";
 
 /**
@@ -56,7 +55,7 @@ const fingerprintCache = new WeakMap<Rule, readonly [string, string]>();
 const fingerprint = (r: Rule): readonly [string, string] => {
   let cached = fingerprintCache.get(r);
   if (!cached) {
-    cached = [proseFingerprint(r.prose), short((r.formal ? printFormal(r.formal) + "\n" + r.code : r.code).split("\n").map((l) => l.trimEnd()).join("\n").trim())];
+    cached = [proseFingerprint(r.prose), short(r.code.split("\n").map((l) => l.trimEnd()).join("\n").trim())];
     fingerprintCache.set(r, cached);
   }
   return cached;
@@ -268,52 +267,6 @@ export function dependencies(spec: ReviewSpec, rule: Rule, specs: readonly Revie
   byRule.set(rule, result);
   return result;
 }
-export interface RuleMeaning {
-  id: string;
-  hash: string;
-  references: string[];
-  assumptions: string[];
-  semantics: string;
-}
-
-export function ruleMeaning(spec: ReviewSpec, rule: Rule, specs: readonly ReviewSpec[], assumptions: readonly string[] = []): RuleMeaning {
-  const semantics = "quint-0.33.1/integers-exact/wire-safe-and-wide-v1/frame-v1";
-  const idOf = (s: ReviewSpec, r: Rule) => r.formal?.id ?? s.name + "::" + (r.defs.toSorted().join(",") || r.key);
-  const found = new Map<string, string>();
-  const imports = new Set<string>();
-  const declared = new Set(assumptions);
-  const modules = new Set<ReviewSpec>();
-  const add = (s: ReviewSpec, r: Rule) => {
-    const id = idOf(s, r);
-    if (found.has(id)) return;
-    const code = codeOf(r.code);
-    found.set(id, sha(s.name, code, r.formal ? printFormal(r.formal) : ""));
-    if (/\bconst\s+\w+\s*:/.test(bare(code))) declared.add(id);
-    if (!modules.has(s)) {
-      modules.add(s);
-      for (const imp of importsOf(s)) imports.add(JSON.stringify([s.name, imp.module, imp.alias, imp.star, imp.names.toSorted()]));
-      for (const instance of s.instances ?? []) imports.add(JSON.stringify([s.name, instance.name, instance.type]));
-    }
-  };
-  const collect = (s: ReviewSpec, r: Rule) => {
-    add(s, r);
-    for (const d of dependencies(s, r, specs)) add(d.spec, d.rule);
-  };
-  collect(spec, rule);
-  for (const m of modules) for (const r of m.rules) {
-    if (r.defs.some((d) => /^(?:always[A-Z]|law[A-Z]|fair_|within_|refines[A-Z])/.test(d))
-      || m.instances?.some((instance) => r.defs.includes(instance.name))) collect(m, r);
-  }
-  const id = idOf(spec, rule);
-  const keys = [...found.keys()].sort();
-  const context = [...declared].sort();
-  const hash = sha(semantics, id, JSON.stringify(keys.map((name) => [name, found.get(name)])), JSON.stringify([...imports].sort()), JSON.stringify(context));
-  return { id, hash, references: keys.filter((name) => name !== id), assumptions: context, semantics };
-}
-
-const reviewDependencies = (spec: ReviewSpec, rule: Rule, specs: readonly ReviewSpec[], deps: Dependency[]) =>
-  rule.formal ? ruleMeaning(spec, rule, specs).hash : dependencyFingerprint(deps);
-
 /** One fingerprint for the Quint of every rule a rule relies on; undefined if it relies on none. */
 const dependencyFingerprint = (deps: Dependency[]) =>
   deps.length ? short(deps.map((d) => `${d.spec.name} / ${d.rule.key}: ${fingerprint(d.rule)[1]}`).sort().join("\n")) : undefined;
@@ -423,7 +376,7 @@ export function pending(root: string, spec: ReviewSpec, specs: readonly ReviewSp
     const was = lock[rule.key];
     const deps = was ? dependencies(spec, rule, specs) : [];
     const prosed = was && was[0] !== prose;
-    const relied = was && was[2] !== reviewDependencies(spec, rule, specs, deps);
+    const relied = was && was[2] !== dependencyFingerprint(deps);
     const modelled = was && (was[1] !== code || relied);
     const status = !rule.code.trim() ? "not formalized" : !was ? "new"
       : prosed && modelled ? "prose and model both changed" : prosed ? "prose changed" : modelled ? "model changed" : undefined;
@@ -436,7 +389,6 @@ export function pending(root: string, spec: ReviewSpec, specs: readonly ReviewSp
     }
     // A way out for a secret is named whenever it is new or changed (gen/secrecy.ts).
     if (status) {
-      if (rule.formal) note = (note ?? "") + " · controlled English " + rule.formal.id + " owns " + rule.defs.join(", ");
       const outlet = rule.defs.filter((d) => DECLASSIFY.test(d));
       if (outlet.length) note = `${note ?? ""}, and declassifies a secret through ${outlet.join(", ")}`;
     }
@@ -455,7 +407,7 @@ function reviewed(spec: Spec, specs: Spec[]): Lock {
   const entries = [
     ...spec.stories.map((s) => ({ line: s.line, key: storyKey(s), value: [proseFingerprint(s.prose)] })),
     ...spec.rules.map((r) => {
-      const deps = reviewDependencies(spec, r, specs, dependencies(spec, r, specs));
+      const deps = dependencyFingerprint(dependencies(spec, r, specs));
       const fp = fingerprint(r);
       return { line: r.line, key: r.key, value: deps ? [fp[0], fp[1], deps] : [fp[0], fp[1]] };
     }),

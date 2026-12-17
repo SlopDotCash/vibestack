@@ -436,58 +436,6 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }))
   }) } }, 120_000)
 
-  // spec/outline.md, "Story: Review a proposed rule"
-  it.live("a saved rule shows changed Quint examples and refuses a stale reply without writing", () => effect { provide services { try scoped(effect {
-    const fs = try FileSystem.FileSystem
-    const original = try fs.readFileString(`${REPO_ROOT}/examples/order/spec/index.md`)
-    const root = try scratch({ "spec/index.md": original })
-    const { url, project } = try studioOn(root)
-    const { page, on, bound } = try browse(`${url}/?project=.`)
-    const inspect = try Effect.try(() => bound("outline", "Review a proposed rule")("reviewAvailable").and(page.getByRole("button", { name: "Inspect proposal", exact: true })))
-    try on(() => page.getByText("Story: Check out", { exact: true }).click())
-    const payment = try Effect.try(() => page.getByRole("button", { name: "A payment never exceeds the balance", exact: true }))
-    if ((try on(() => payment.getAttribute("aria-expanded"))) !== "true") try on(() => payment.click())
-    try on(() => page.getByText("Review a proposal · checkout.payment", { exact: true }).click())
-    const words = try Effect.try(() => page.getByLabel("Requirement", { exact: true }))
-    try on(() => words.fill("Allow a shopper to pay exactly when Pending and the amount is positive and less than the balance."))
-    const inspectReply = () => on(async () => {
-      const [response] = await Promise.all([page.waitForResponse((r) => r.url().includes("/api/proposal")), inspect.click()])
-      const body = await response.text()
-      assert.equal(response.status(), 200, body)
-      return JSON.parse(body) as { request?: string }
-    })
-    const prepared = try inspectReply()
-    const dictionary = try on(() => page.getByLabel("Offline request", { exact: true }).inputValue())
-    const request = try Effect.try(() => JSON.parse(dictionary).request as string)
-    try check(() => assert.equal(request, prepared.request))
-    const clause = "checkout.payment#guard"
-    const given = { status: "Pending", units: 2, due: 10, paid: 4, by: "Shopper", amount: 5 }
-    const proposal = {
-      rule: "checkout.payment",
-      edits: [{ clause, sentence: "Allow exactly when by is Shopper and old.status is Pending and amount is greater than 0 cents and amount is less than old.due minus old.paid." }],
-      mappings: [{ index: 0, clauses: [clause], components: [] }],
-      questions: [], assumptions: [], cases: [{ given, allowed: true }, { given: { ...given, amount: 6 }, allowed: false }],
-    }
-    try on(() => page.getByLabel("Offline reply", { exact: true }).fill(toJson({ request, proposal })))
-    try inspectReply()
-    const review = try Effect.try(() => page.getByRole("article", { name: "Rule comparison" }))
-    try on(() => review.getByText("Changed · Allowed → Refused").waitFor())
-    const report = try on(() => review.innerText())
-    try on(() => words.fill("Only shoppers may pay."))
-    try on(() => inspect.click())
-    try on(() => page.getByRole("alert").filter({ hasText: "stale proposal" }).waitFor())
-    const compared = try on(() => review.count())
-    const disk = try fs.readFileString(`${root}/spec/index.md`)
-    const session = (try project()).session
-    try check(() => {
-      assert.match(report, /Unaccepted · Proof pending/)
-      assert.match(report, /"amount": 6/)
-      assert.equal(compared, 0)
-      assert.equal(disk, original)
-      assert.equal(session.waiting, 0)
-    })
-  }) } }, 90_000)
-
   // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Group rules under stories"; spec/outline.md, "Story: Shape the outline"
   it.live("a rule is edited, a story added and both published from the page", () => effect { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem

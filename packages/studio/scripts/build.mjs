@@ -118,7 +118,6 @@ const buildServerTask = async () => {
     entryPoints: [mainEntry],
     nodePaths: [path.join(packagesDir, "vibestack", "node_modules")],
     bundle: true,
-    define: { "import.meta.main": "false" },
     minify: true,
     keepNames: true,
     platform: "node",

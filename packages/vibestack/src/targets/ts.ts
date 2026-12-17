@@ -75,18 +75,18 @@ function emitTsOwner(ctx: EmitContext): EmitResult {
     }
     if (isVibe) {
       if (ctx.owner.faces.effect) {
-        files.push({ path: `${name}.effect.vibe`, content: effectAdapterVibe(name, spec.file, model.declarations, ctx.namespace) });
+        files.push({ path: `${name}.effect.vibe`, content: effectAdapterVibe(name, spec.file, model.ts, ctx.namespace) });
       }
     } else {
       if (ctx.owner.faces.effect) {
-        files.push({ path: `${name}.effect.ts`, content: effectAdapterTs(name, spec.file, model.declarations, ctx.namespace) });
+        files.push({ path: `${name}.effect.ts`, content: effectAdapterTs(name, spec.file, model.ts, ctx.namespace) });
       }
       if (ctx.owner.faces.store) {
-        files.push({ path: `${name}.store.ts`, content: plainStoreTs(name, spec.file, model.declarations) });
+        files.push({ path: `${name}.store.ts`, content: plainStoreTs(name, spec.file, model.ts) });
       }
     }
     if (hasReact) {
-      const hook = reactHook(name, spec.file, model.declarations, ctx.owner.runtime, isVibe ? "vibelang" : "ts");
+      const hook = reactHook(name, spec.file, model.ts, ctx.owner.runtime, isVibe ? "vibelang" : "ts");
       if (hook) files.push({ path: `${name}.react.ts`, content: hook });
     }
     const kindsFile = everyKindsTs(name, spec.file, ctx.held?.get(name));
