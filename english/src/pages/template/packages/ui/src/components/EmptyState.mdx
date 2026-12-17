@@ -19,7 +19,7 @@ import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 
 Stands where a list or view has nothing to show yet.
 
-<ComponentPreview spec={{"name":"EmptyState","props":[{"name":"title","type":"unknown","optional":false,"humanType":"any value"},{"name":"icon","type":"unknown","optional":false,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"children","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"text","tag":"p"}}} />
+<ComponentPreview spec={{"name":"EmptyState","props":[{"name":"title","type":"unknown","optional":false,"humanType":"any value"},{"name":"icon","type":"unknown","optional":false,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"children","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"box","tag":"div","text":"{children}","children":[{"role":"conditional","condition":"icon","whenTrue":{"role":"box","tag":"div","text":"{icon}"},"whenFalse":null},{"role":"text","tag":"p","text":"{title}"}]}}} />
 
 Takes `title`, `icon`, `className`, `children`, and `props`.
 

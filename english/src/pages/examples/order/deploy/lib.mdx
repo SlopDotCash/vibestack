@@ -1,12 +1,14 @@
 ---
 title: "lib.ts"
-description: "Plain-English specification for examples/order/deploy/lib.ts"
+description: "Provides shared deployment helpers for the order example, including request validation, JSON checks, sender authentication, and error types reused by other exam"
 showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # lib.ts
+
+Provides shared deployment helpers for the order example, including request validation, JSON checks, sender authentication, and error types reused by other example deployments and the docs site.
 
 <ModuleBanner {...{"sourcePath":"examples/order/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/lib.ts","kind":"TypeScript","revision":"8ad9248fb011","exportedCount":11,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["isRecord"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["CorruptStateError","MAX_BODY_BYTES","isRecord"]},{"relFile":"examples/dashboard/deploy/lib.ts","route":"/examples/dashboard/deploy/lib","symbols":["CorruptStateError","MAX_BODY_BYTES","isRecord"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["isRecord"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["CorruptStateError"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["CorruptStateError","isJsonContentType"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["isJsonContentType"]},{"relFile":"examples/fullstack/vite.config.ts","route":"/examples/fullstack/vite.config","symbols":["Endpoint"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["parseOrderEventRowsStrict","parseStoredOrderLogStrict"]},{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Endpoint"]},{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["isRecord"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["isRecord"]}]}} />
 

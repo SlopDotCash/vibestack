@@ -1,6 +1,6 @@
 ---
 title: "DocsPage.tsx"
-description: "Plain-English specification for apps/site/src/docs/DocsPage.tsx"
+description: "Renders a documentation page with sidebar navigation, article content, page links and a not-found fallback."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ComponentPreview } from '../../../../../components/reverse/ComponentPre
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # DocsPage.tsx
+
+Renders a documentation page with sidebar navigation, article content, page links and a not-found fallback.
 
 <ModuleBanner {...{"sourcePath":"apps/site/src/docs/DocsPage.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx","kind":"React UI","revision":"86337acfb7ce","exportedCount":5,"internalCount":3,"uiCount":5,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["DocsPage"]}]}} />
 
@@ -36,7 +38,7 @@ flowchart LR
 
 *UI Component* · [DocsPage.tsx:41–88](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L41-L88)
 
-<ComponentPreview spec={{"name":"DocsNav","props":[{"name":"current","type":"DocPage | undefined","optional":false,"humanType":"optional `DocPage`"}],"variants":[],"tree":{"role":"nav","tag":"nav","label":"Docs","children":[{"role":"repeat","collection":"DOC_NAV_GROUPS","sample":null}]}}} />
+<ComponentPreview spec={{"name":"DocsNav","props":[{"name":"current","type":"DocPage | undefined","optional":false,"humanType":"optional `DocPage`"}],"variants":[],"tree":{"role":"nav","tag":"nav","label":"Docs","children":[{"role":"repeat","collection":"DOC_NAV_GROUPS","sample":{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{group.label}"},{"role":"list","tag":"ul","children":[{"role":"repeat","collection":"group.pages","sample":null}]}]}}]}}} />
 
 Takes `current` (optional `DocPage`).
 
@@ -46,7 +48,7 @@ Renders a "Docs" navigation sidebar, iterating over `DOC_NAV_GROUPS`, `group.pag
 
 *UI Component* · [DocsPage.tsx:90–105](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L90-L105)
 
-<ComponentPreview spec={{"name":"PageLink","props":[{"name":"page","type":"DocNavPage","optional":false,"humanType":"`DocNavPage`"},{"name":"rel","type":"\"prev\" | \"next\"","optional":false,"humanType":"\"prev\" or \"next\""}],"variants":[{"label":"rel=\"prev\"","props":{"rel":"prev"}},{"label":"rel=\"next\"","props":{"rel":"next"}}],"tree":{"role":"link","tag":"a","href":"page.path","children":[{"role":"text","tag":"span","text":"← Previous / Next →"},{"role":"text","tag":"span"}]}}} />
+<ComponentPreview spec={{"name":"PageLink","props":[{"name":"page","type":"DocNavPage","optional":false,"humanType":"`DocNavPage`"},{"name":"rel","type":"\"prev\" | \"next\"","optional":false,"humanType":"\"prev\" or \"next\""}],"variants":[{"label":"rel=\"prev\"","props":{"rel":"prev"}},{"label":"rel=\"next\"","props":{"rel":"next"}}],"tree":{"role":"link","tag":"a","href":"page.path","children":[{"role":"text","tag":"span","text":"← Previous / Next →","variantText":{"prop":"rel","value":"prev","whenTrue":"← Previous","whenFalse":"Next →"}},{"role":"text","tag":"span","text":"{page.label}"}]}}} />
 
 Takes `page` (`DocNavPage`) and `rel` ("prev" or "next").
 

@@ -9,7 +9,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # text.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/text.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx","kind":"React UI","revision":"f57a8a98d1ff","exportedCount":14,"internalCount":6,"uiCount":7,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/Markdown.tsx","route":"/apps/site/src/docs/Markdown","symbols":["Markdown"]},{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Quint"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Quint"]},{"relFile":"examples/fullstack/src/web/components/Checkbox.meta.tsx","route":"/examples/fullstack/src/web/components/Checkbox.meta","symbols":["Mark"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Quint"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["Markdown","Quint"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Dot","Icon","IconButton","Markdown","Quint"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["CollapsibleSection","Dot","Icon","IconButton","InlineMarkdown"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Icon","IconButton","Tooltip","ViewportToggle"]},{"relFile":"packages/studio/src/page/Rail.tsx","route":"/packages/studio/src/page/Rail","symbols":["Dot","Icon","IconButton"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Code","Icon","IconButton","InlineMarkdown","Mark"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["IconButton"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/text.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx","kind":"React UI","revision":"f57a8a98d1ff","exportedCount":14,"internalCount":6,"uiCount":8,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/Markdown.tsx","route":"/apps/site/src/docs/Markdown","symbols":["Markdown"]},{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Quint"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Quint"]},{"relFile":"examples/fullstack/src/web/components/Checkbox.meta.tsx","route":"/examples/fullstack/src/web/components/Checkbox.meta","symbols":["Mark"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Quint"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["Markdown","Quint"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Dot","Icon","IconButton","Markdown","Quint"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["CollapsibleSection","Dot","Icon","IconButton","InlineMarkdown"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Icon","IconButton","Tooltip","ViewportToggle"]},{"relFile":"packages/studio/src/page/Rail.tsx","route":"/packages/studio/src/page/Rail","symbols":["Dot","Icon","IconButton"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Code","Icon","IconButton","InlineMarkdown","Mark"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["IconButton"]}]}} />
 
 ## Architecture
 
@@ -39,7 +39,7 @@ flowchart LR
 
 Instant token-styled tooltip mounted on hover or keyboard focus.
 
-<ComponentPreview spec={{"name":"Tooltip","props":[{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"shortcut","type":"string","optional":true,"humanType":"text"},{"name":"side","type":"\"top\" | \"bottom\"","optional":true,"humanType":"\"top\" or \"bottom\""},{"name":"align","type":"\"left\" | \"center\" | \"right\"","optional":true,"humanType":"\"left\", \"center\", or \"right\""},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"side=\"top\"","props":{"side":"top"}},{"label":"side=\"bottom\"","props":{"side":"bottom"}},{"label":"align=\"left\"","props":{"align":"left"}},{"label":"align=\"center\"","props":{"align":"center"}}],"tree":{"role":"text","tag":"span"}}} />
+<ComponentPreview spec={{"name":"Tooltip","props":[{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"shortcut","type":"string","optional":true,"humanType":"text"},{"name":"side","type":"\"top\" | \"bottom\"","optional":true,"humanType":"\"top\" or \"bottom\""},{"name":"align","type":"\"left\" | \"center\" | \"right\"","optional":true,"humanType":"\"left\", \"center\", or \"right\""},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"side=\"top\"","props":{"side":"top"}},{"label":"side=\"bottom\"","props":{"side":"bottom"}},{"label":"align=\"left\"","props":{"align":"left"}},{"label":"align=\"center\"","props":{"align":"center"}}],"tree":{"role":"text","tag":"span","text":"{children}"}}} />
 
 Takes `label` (text), optional `shortcut` (text), optional `side` ("top" or "bottom"), optional `align` ("left", "center", or "right"), and `children` (`ReactNode`).
 
@@ -85,13 +85,23 @@ Takes `text` (text), optional `file` (text), and optional `className` (text).
 
 Calls `useStudioSelector(structureVersion)`, then renders a layout.
 
+### Code
+
+*UI Component* · [text.tsx:260–262](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L260-L262)
+
+<ComponentPreview spec={{"name":"Code","props":[{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"className","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"pre","text":"{children}"}}} />
+
+Takes `children` (`ReactNode`) and optional `className` (text).
+
+Renders a layout.
+
 ### CollapsibleSection
 
 *UI Component* · [text.tsx:265–296](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L265-L296)
 
 Collapsible inspector section with chevron, title, optional count/meta, and persistent toggle state.
 
-<ComponentPreview spec={{"name":"CollapsibleSection","props":[{"name":"label","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"meta","type":"ReactNode","optional":true,"humanType":"`ReactNode`"},{"name":"defaultOpen","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"gap","type":"string","optional":true,"humanType":"text"},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"defaultOpen=true","props":{"defaultOpen":true}},{"label":"defaultOpen=false","props":{"defaultOpen":false}}],"tree":{"role":"section","tag":"section","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","children":[{"role":"component","tag":"Icon","href":"#icon"},{"role":"text","tag":"span"}]},{"role":"conditional","condition":"meta !== undefined","whenTrue":{"role":"text","tag":"span"},"whenFalse":null}]}]}}} />
+<ComponentPreview spec={{"name":"CollapsibleSection","props":[{"name":"label","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"meta","type":"ReactNode","optional":true,"humanType":"`ReactNode`"},{"name":"defaultOpen","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"gap","type":"string","optional":true,"humanType":"text"},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"defaultOpen=true","props":{"defaultOpen":true}},{"label":"defaultOpen=false","props":{"defaultOpen":false}}],"tree":{"role":"section","tag":"section","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","children":[{"role":"component","tag":"Icon","href":"#icon"},{"role":"text","tag":"span","text":"{label}"}]},{"role":"conditional","condition":"meta !== undefined","whenTrue":{"role":"text","tag":"span","text":"{meta}"},"whenFalse":null}]}]}}} />
 
 Takes `label` (`ReactNode`), optional `meta` (`ReactNode`), optional `defaultOpen` (yes/no flag), optional `gap` (text), and `children` (`ReactNode`).
 
@@ -101,7 +111,7 @@ Tracks UI state `open` (initially `defaultOpen`), then renders a layout, compose
 
 *UI Component* · [text.tsx:298–326](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L298-L326)
 
-<ComponentPreview spec={{"name":"ViewportToggle","props":[{"name":"viewport","type":"\"desktop\" | \"mobile\"","optional":false,"humanType":"\"desktop\" or \"mobile\""},{"name":"onChange","type":"(vp: \"desktop\" | \"mobile\") => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"viewport=\"desktop\"","props":{"viewport":"desktop"}},{"label":"viewport=\"mobile\"","props":{"viewport":"mobile"}},{"label":"onChange=\"desktop\"","props":{"onChange":"desktop"}},{"label":"onChange=\"mobile\"","props":{"onChange":"mobile"}}],"tree":{"role":"box","tag":"div","label":"Viewport","children":[{"role":"repeat","collection":"([\"desktop\", \"mobile\"] as const)","sample":null}]}}} />
+<ComponentPreview spec={{"name":"ViewportToggle","props":[{"name":"viewport","type":"\"desktop\" | \"mobile\"","optional":false,"humanType":"\"desktop\" or \"mobile\""},{"name":"onChange","type":"(vp: \"desktop\" | \"mobile\") => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"viewport=\"desktop\"","props":{"viewport":"desktop"}},{"label":"viewport=\"mobile\"","props":{"viewport":"mobile"}},{"label":"onChange=\"desktop\"","props":{"onChange":"desktop"}},{"label":"onChange=\"mobile\"","props":{"onChange":"mobile"}}],"tree":{"role":"box","tag":"div","label":"Viewport","children":[{"role":"repeat","collection":"([\"desktop\", \"mobile\"] as const)","sample":{"role":"component","tag":"Tooltip","children":[{"role":"button","tag":"button","label":"vp === \"desktop\" ? \"Desktop viewport\" : \"Mobile ","inputType":"button","children":[{"role":"component","tag":"Icon","href":"#icon"}]}],"href":"#tooltip"}}]}}} />
 
 Takes `viewport` ("desktop" or "mobile") and `onChange` (function returning nothing).
 
@@ -160,14 +170,6 @@ Calls `memo(function Markdown({ text, file, className }: { text: string; file: s
 Quint, marked: keywords, the names a block defines, strings, numbers and comments.
 
 Calls `memo(function Quint({ code }: { code: string }) { const out: ReactNode[] = []; let end …`.
-
-### Code
-
-*Exported Function* · [text.tsx:260–262](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L260-L262)
-
-Takes `children` (`ReactNode`) and optional `className` (text).
-
-Renders a layout.
 
 :::details[Internal helpers & plumbing (6)]
 

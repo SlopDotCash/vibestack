@@ -1,6 +1,6 @@
 ---
 title: "lib.ts"
-description: "Plain-English specification for examples/dashboard/deploy/lib.ts"
+description: "Holds shared deploy-time helpers for the dashboard example, including request validation, sender authentication, and corrupt-state handling, so the worker and f"
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # lib.ts
+
+Holds shared deploy-time helpers for the dashboard example, including request validation, sender authentication, and corrupt-state handling, so the worker and fullstack deploy reuse one implementation.
 
 <ModuleBanner {...{"sourcePath":"examples/dashboard/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts","kind":"TypeScript","revision":"a5add9c0b0ad","exportedCount":14,"internalCount":4,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TrackerMetaRow","authorizeProjectsEvent","authorizeTrackerEvent","listChatTasks","parseLegacyDashboardStrict"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["SAFE_ROOM"]}]}} />
 

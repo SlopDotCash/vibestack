@@ -1,4 +1,4 @@
-# VibeStack English Specs
+# VibeStack Docs
 
 Plain-English Vocs documentation generated directly from source by the VibeLang Reverse Compiler.
 
@@ -11,7 +11,7 @@ pnpm dev
 
 ## Highlights
 - **397** reverse-compiled modules
-- **132** Storybook-inspired shallow UI component previews (`<ComponentPreview />`)
+- **136** Storybook-inspired shallow UI component previews (`<ComponentPreview />`)
 - **908** test cases discovered and linked directly to modules & exported symbols (`<TestSpecs />`)
 - **5708** Go-to-Definition type & symbol cross-links
-- **3308** private helpers & internal types progressively hidden under Vocs `:::details[...]`
+- **3307** private helpers & internal types progressively hidden under Vocs `:::details[...]`

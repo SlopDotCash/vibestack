@@ -1,6 +1,6 @@
 ---
 title: "app.vibe"
-description: "Plain-English specification for examples/order/src/app.vibe"
+description: "Defines the core OrderBook app in VibeStack's language, showing ledger replay, balance, and in-memory behavior as the central example."
 showAskAi: false
 ---
 
@@ -9,15 +9,23 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # app.vibe
 
+Defines the core OrderBook app in VibeStack's language, showing ledger replay, balance, and in-memory behavior as the central example.
+
 <ModuleBanner {...{"sourcePath":"examples/order/src/app.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe","kind":"VibeLang","revision":"74208954e8a0","exportedCount":5,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/order/src/demo.vibe","route":"/examples/order/src/demo","symbols":["OrderBookMemory"]},{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["OrderBook"]},{"relFile":"examples/order/test/drivers/index.ts","route":"/examples/order/test/drivers/index","symbols":["OrderBook","OrderBookMemory"]}]}} />
 
 ## Data Shapes & Contracts
 
-### Services
+### OrderBook
 
-| Service | Purpose / Operations | Source |
-| :--- | :--- | :--- |
-| **`OrderBook`** | An event-sourced order book. Only events the rules allow are ever stored. — `get(id: string): Order!!`; `dispatch(id: string, input: unknown, by: Sender<Role>): Order!(NotAnEvent \| Rejected)`; `send<E extends Event>(id: string, event: E, by: Sender<(typeof admits)[E["type"]][numbe…`; `balance(id: string): number!!` | [app.vibe:19–30](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L19-L30) |
+*Service* · [app.vibe:19–30](https://github.com/lalalune/vibestack/blob/main/examples/order/src/app.vibe#L19-L30)
+
+An event-sourced order book. Only events the rules allow are ever stored.
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`get`** | `id` (text) | `Order` | infallible |
+| **`dispatch`** | `id` (text), `input` (any value), `by` (`Sender<Role>`) | `Order` | `NotAnEvent` or `Rejected` |
+| **`balance`** | `id` (text) | number | infallible |
 
 ## Public API
 

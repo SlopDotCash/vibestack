@@ -1,0 +1,110 @@
+---
+title: "packages/studio Overview"
+description: "Conceptual architecture and reading guide for packages/studio."
+showAskAi: false
+---
+
+# packages/studio Overview
+
+:::tip[AI-Synthesized Guide]
+Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::
+Studio is the local web app where you read, edit, and review a Vibestack project's spec (stories, rules, and the formal model behind them). It watches the project on disk, turns spec files into an outline and a state graph, and serves a React UI that can also kick off builds, publish, and live previews. The server side keeps disk and process state in sync, while the page side renders it.
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+  Server["server.vibe"] --> Project["project.ts"]
+  Server --> Preview["preview.ts"]
+  Server --> Device["device.ts"]
+  Server --> Protos["prototypes.ts"]
+  Protos --> ProtoTypes["prototype-types.ts"]
+  Project --> Doc["doc.ts"]
+  Project --> Markdown["markdown.ts"]
+  Doc --> Markdown
+  Project --> Graph["graph.ts"]
+  Server --> PageState["page/studio.ts"]
+  PageState --> Rail["page/Rail.tsx"]
+  PageState --> Spec["page/Spec.tsx"]
+  PageState --> StateGraph["page/StateGraph.tsx"]
+  PageState --> Components["page/Components.tsx"]
+  PageState --> Prototypes["page/Prototypes.tsx"]
+  PageState --> Build["page/Build.tsx"]
+  Components --> CompModel["page/componentsModel.ts"]
+  Spec --> Text["page/text.tsx"]
+  Build --> Text
+  Graph --> StateGraph
+```
+
+:::info[Two halves]
+The edges above are a simplified reading of the module digest, not a literal import graph. Server-side modules (`server.vibe`, `project.ts`, `doc.ts`, `markdown.ts`, `graph.ts`, `preview.ts`, `device.ts`, `prototypes.ts`) deal with files, processes, and the network. Everything under `page/` is the browser UI.
+:::
+
+## Recommended Reading Order
+
+::::steps
+#### Start at the server
+
+[server.vibe](/packages/studio/src/server) exposes `startStudio`, `servingAt`, and `serve`. It defines the `Project` and `Agent` shapes and is the entry point that wires everything else together.
+
+#### Learn the project model
+
+[project.ts](/packages/studio/src/project) defines what Studio knows about a project: spec views, review items, jobs, checks, snapshots, and publishing, plus the spec tree watcher.
+
+#### See how specs become data
+
+[doc.ts](/packages/studio/src/doc) holds the node and manifest types and builds prompts for the agent. [markdown.ts](/packages/studio/src/markdown) parses spec markdown into an outline and generates stable keys for stories, rules, and nodes, and supports edits.
+
+#### Follow the graph and simulation
+
+[graph.ts](/packages/studio/src/graph) turns a spec into a model graph of nodes, edges, and rule roles, and includes a `Simulator` for stepping through it.
+
+#### Check previews and devices
+
+[preview.ts](/packages/studio/src/preview) starts and stops the live preview and reads Studio config. [device.ts](/packages/studio/src/device) works out device views, candidate ports, and QR codes for opening the preview on a phone.
+
+#### Look at prototypes
+
+[prototype-types.ts](/packages/studio/src/prototype-types) defines the shared types for prototype files, notes, and pins. [prototypes.ts](/packages/studio/src/prototypes) parses prototype files, issues tokens, watches the tree, and lists prototypes.
+
+#### Move to the UI state
+
+[page/studio.ts](/packages/studio/src/page/studio) is the shared UI state: views, drafts, drag items, pipeline stages, and preview host info. Most page components depend on it.
+
+#### Browse the screens
+
+:::tip[Shared UI]
+[page/text.tsx](/packages/studio/src/page/text) has the icons, tooltips, markdown rendering, and small widgets reused across screens. Read it first so the other components look familiar.
+:::
+
+- [Rail.tsx](/packages/studio/src/page/Rail): navigation tree for stories, states, components, and prototypes.
+- [Spec.tsx](/packages/studio/src/page/Spec): the main spec editor, with rules, status, and failures.
+- [StateGraph.tsx](/packages/studio/src/page/StateGraph): the interactive state graph canvas and inspector.
+- [Components.tsx](/packages/studio/src/page/Components): component catalog with live preview, props, and simulated state. Its logic lives in [componentsModel.ts](/packages/studio/src/page/componentsModel).
+- [Prototypes.tsx](/packages/studio/src/page/Prototypes): prototype viewer with pinned notes.
+- [Build.tsx](/packages/studio/src/page/Build): build drawer, pipeline stages, publish and review dialogs, and the command palette.
+::::
+
+## Quick reference
+
+| Order | Module | Role |
+| --- | --- | --- |
+| 1 | [server.vibe](/packages/studio/src/server) | Entry point and HTTP serving |
+| 2 | [project.ts](/packages/studio/src/project) | Project, jobs, checks, publish |
+| 3 | [doc.ts](/packages/studio/src/doc) | Spec nodes, manifest, prompts |
+| 4 | [markdown.ts](/packages/studio/src/markdown) | Outline parsing and edits |
+| 5 | [graph.ts](/packages/studio/src/graph) | Model graph and simulator |
+| 6 | [preview.ts](/packages/studio/src/preview) | Live preview lifecycle |
+| 7 | [device.ts](/packages/studio/src/device) | Device and QR access |
+| 8 | [prototype-types.ts](/packages/studio/src/prototype-types) | Prototype type definitions |
+| 9 | [prototypes.ts](/packages/studio/src/prototypes) | Prototype files and notes |
+| 10 | [page/studio.ts](/packages/studio/src/page/studio) | Shared UI state |
+| 11 | [page/text.tsx](/packages/studio/src/page/text) | Shared UI widgets |
+| 12 | [page/Rail.tsx](/packages/studio/src/page/Rail) | Navigation rail |
+| 13 | [page/Spec.tsx](/packages/studio/src/page/Spec) | Spec editor |
+| 14 | [page/StateGraph.tsx](/packages/studio/src/page/StateGraph) | State graph |
+| 15 | [page/componentsModel.ts](/packages/studio/src/page/componentsModel) | Component catalog logic |
+| 16 | [page/Components.tsx](/packages/studio/src/page/Components) | Component previews |
+| 17 | [page/Prototypes.tsx](/packages/studio/src/page/Prototypes) | Prototype screen |
+| 18 | [page/Build.tsx](/packages/studio/src/page/Build) | Build, publish, review |

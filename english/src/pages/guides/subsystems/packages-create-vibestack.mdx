@@ -1,0 +1,95 @@
+---
+title: "packages/create-vibestack Overview"
+description: "Conceptual architecture and reading guide for packages/create-vibestack."
+showAskAi: false
+---
+
+# packages/create-vibestack Overview
+
+:::tip[AI-Synthesized Guide]
+Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::
+`packages/create-vibestack` is the project scaffolder behind `pnpm dlx create-vibestack my-app`. It takes a project name and options, picks a starter template, example or external kit, and writes a ready-to-check Vibestack project to disk. Along the way it adds optional modules (design system, Capacitor, Alchemy, web3) and language skeletons (TypeScript, Rust, Python, EVM, and others).
+
+## How the pieces fit together
+
+The flow starts by parsing arguments into a plan, then composes the project from a template or external kit, and finally applies language skeletons and optional modules on top.
+
+```mermaid
+flowchart LR
+  Plan["plan.ts: parse args into a plan"] --> Compose["compose.ts: copy template and customize"]
+  Plan --> External["external.ts: load external kit"]
+  External --> Compose
+  Compose --> Skeletons["skeletons: language scaffolds"]
+  Compose --> Modules["modules: optional add-ons"]
+  Compose --> Bos["everything-dev: bos init"]
+  Skeletons --> Shared["skeletons/shared.ts: file edit helpers"]
+  Modules --> Shared
+  Compose --> Excluded["excluded.ts: skip rules"]
+  Compose --> Process["process.ts: run commands"]
+  Bos --> Process
+```
+
+:::info[Plain-English version]
+`plan.ts` decides what to build. `compose.ts` builds it. The `skeletons/` and `modules/` files each add one flavor on top, and `shared.ts`, `excluded.ts` and `process.ts` are small helpers they all lean on.
+:::
+
+## Recommended Reading Order
+
+::::steps
+#### Start with the plan
+[plan.ts](/packages/create-vibestack/src/plan) defines the types for the whole tool: project mode, scaffold target, language, runtime, module and project source. It is used by 12 other modules, so reading it first makes the rest easier to follow.
+
+#### Then the composer
+[compose.ts](/packages/create-vibestack/src/compose) is the core. It copies the template directory, discovers workspace packages, resolves the Vibestack version to pin, and applies the project name customizations.
+
+#### Then external kits
+[external.ts](/packages/create-vibestack/src/external) loads targets that are not built in. It validates that an external kit is allowed, and it applies the kit's file mappings.
+
+#### Then the helpers
+Read these together; they are short.
+
+- [shared.ts](/packages/create-vibestack/src/skeletons/shared) holds file-editing helpers (text updates, stripping package.json entries and workspace catalog keys) and the CI workflow option types.
+- [excluded.ts](/packages/create-vibestack/src/excluded) exposes `excludedEntry`, which decides which template entries to skip when copying.
+- [process.ts](/packages/create-vibestack/src/process) runs external commands and checks whether a command exists.
+
+#### Then the language skeletons
+Each file exports one `scaffold...` function that adds a language layer.
+
+- [ts.ts](/packages/create-vibestack/src/skeletons/ts): TypeScript and specs-only projects.
+- [rust.ts](/packages/create-vibestack/src/skeletons/rust): Rust workspace, toolchain, lints and a counter example.
+- [python.ts](/packages/create-vibestack/src/skeletons/python): Python pyproject, counter service, tests and driver.
+- [evm.ts](/packages/create-vibestack/src/skeletons/evm): EVM contracts layer.
+- [hybrid.ts](/packages/create-vibestack/src/skeletons/hybrid): combined-language setup.
+- [native-uniffi.ts](/packages/create-vibestack/src/skeletons/native-uniffi): native bindings through UniFFI.
+- [everything-dev.ts](/packages/create-vibestack/src/skeletons/everything-dev): overlay that patches the API contract, app config and root scripts.
+
+#### Then the everything-dev bootstrap
+[bos-init.ts](/packages/create-vibestack/src/everything-dev/bos-init) resolves and runs the pinned `bos` CLI to stage the shell files, with its own error class and timeout settings. It is the most heavily tested of the helpers.
+
+#### Finally the optional modules
+- [design-system.ts](/packages/create-vibestack/src/modules/design-system): adds the design system.
+- [capacitor.ts](/packages/create-vibestack/src/modules/capacitor): adds mobile packaging.
+- [alchemy.ts](/packages/create-vibestack/src/modules/alchemy): adds Alchemy deployment support.
+- [web3-addons.ts](/packages/create-vibestack/src/modules/web3-addons): adds web3 add-ons.
+::::
+
+## Summary table
+
+| # | Module | Role |
+|---|--------|------|
+| 1 | [plan.ts](/packages/create-vibestack/src/plan) | Types and argument parsing |
+| 2 | [compose.ts](/packages/create-vibestack/src/compose) | Copy, customize, pin versions |
+| 3 | [external.ts](/packages/create-vibestack/src/external) | External kit loading and checks |
+| 4 | [shared.ts](/packages/create-vibestack/src/skeletons/shared) | Shared file-edit helpers |
+| 5 | [excluded.ts](/packages/create-vibestack/src/excluded) | Copy exclusion rule |
+| 6 | [process.ts](/packages/create-vibestack/src/process) | Command execution helpers |
+| 7 | [bos-init.ts](/packages/create-vibestack/src/everything-dev/bos-init) | `bos` CLI bootstrap |
+
+:::tip[Where the tests are]
+Most of the 111 linked tests cover `plan.ts` and `compose.ts` (24 each), then `bos-init.ts` (11) and the everything-dev skeleton (10). Skim those tests to see the intended behavior before changing the scaffolder.
+:::
+
+:::info[Runtime requirements]
+The scaffolder needs Node 26 or later and refuses to run on an older version before writing anything. It also runs `git init` in the new project unless it is already inside a git repository.
+:::

@@ -1,6 +1,6 @@
 ---
 title: "figures.tsx"
-description: "Plain-English specification for apps/site/src/docs/figures.tsx"
+description: "Registers the custom diagrams, such as pipeline, check stages and deferred states, that docs pages embed by name."
 showAskAi: false
 ---
 
@@ -9,6 +9,8 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # figures.tsx
+
+Registers the custom diagrams, such as pipeline, check stages and deferred states, that docs pages embed by name.
 
 <ModuleBanner {...{"sourcePath":"apps/site/src/docs/figures.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/figures.tsx","kind":"React UI","revision":"441db34e740c","exportedCount":5,"internalCount":1,"uiCount":4,"testCount":8,"usedBy":[{"relFile":"apps/site/src/docs/DocsPage.tsx","route":"/apps/site/src/docs/DocsPage","symbols":["FIGURES"]}]}} />
 
@@ -42,7 +44,7 @@ Renders a [`Steps`](/apps/site/src/docs/Steps#steps) component.
 
 *UI Component* · [figures.tsx:80–107](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/figures.tsx#L80-L107)
 
-<ComponentPreview spec={{"name":"ReliesFigure","props":[],"variants":[],"tree":{"role":"box","tag":"figure","label":"Which rules a rule relies on","children":[{"role":"list","tag":"ol","children":[{"role":"repeat","collection":"RELIES.nodes","sample":null}]}]}}} />
+<ComponentPreview spec={{"name":"ReliesFigure","props":[],"variants":[],"tree":{"role":"box","tag":"figure","label":"Which rules a rule relies on","children":[{"role":"list","tag":"ol","children":[{"role":"repeat","collection":"RELIES.nodes","sample":{"role":"list-item","tag":"li","children":[{"role":"text","tag":"span"}]}}]}]}}} />
 
 Renders a "Which rules a rule relies on" layout, iterating over `RELIES.nodes` and `more`.
 

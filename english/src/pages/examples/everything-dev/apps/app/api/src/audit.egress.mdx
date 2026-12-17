@@ -1,6 +1,6 @@
 ---
 title: "audit.egress.ts"
-description: "Plain-English specification for examples/everything-dev/apps/app/api/src/audit.egress.ts"
+description: "Delivers audit events to an external webhook, handling token decoding and base URL resolution so the counter service can report activity outward."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBann
 import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 # audit.egress.ts
+
+Delivers audit events to an external webhook, handling token decoding and base URL resolution so the counter service can report activity outward.
 
 <ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/audit.egress.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/audit.egress.ts","kind":"TypeScript","revision":"a1b07524f23e","exportedCount":5,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["AuditWebhookConfig"]}]}} />
 

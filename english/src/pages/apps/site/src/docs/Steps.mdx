@@ -1,6 +1,6 @@
 ---
 title: "Steps.tsx"
-description: "Plain-English specification for apps/site/src/docs/Steps.tsx"
+description: "Provides a numbered steps component so docs can present sequential procedures and diagrams consistently."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ComponentPreview } from '../../../../../components/reverse/ComponentPre
 import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # Steps.tsx
+
+Provides a numbered steps component so docs can present sequential procedures and diagrams consistently.
 
 <ModuleBanner {...{"sourcePath":"apps/site/src/docs/Steps.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Steps.tsx","kind":"React UI","revision":"cce1b5611785","exportedCount":2,"internalCount":1,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/figures.tsx","route":"/apps/site/src/docs/figures","symbols":["Steps"]},{"relFile":"examples/python-llm/src/mini_llm/web/app.js","route":"/examples/python-llm/src/mini_llm/web/app","symbols":["Step","Steps"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["Step"]},{"relFile":"packages/vibestack/src/conformance.ts","route":"/packages/vibestack/src/conformance","symbols":["Step"]},{"relFile":"packages/vibestack/src/machine.ts","route":"/packages/vibestack/src/machine","symbols":["Step"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Step"]},{"relFile":"packages/vibestack/src/remote/tree.ts","route":"/packages/vibestack/src/remote/tree","symbols":["Step"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Step"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["Step"]},{"relFile":"packages/vibestack/src/targets/types.ts","route":"/packages/vibestack/src/targets/types","symbols":["Step"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Step"]},{"relFile":"selftest/selftests/python-journey.ts","route":"/selftest/selftests/python-journey","symbols":["Step","Steps"]}]}} />
 
@@ -17,7 +19,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 *UI Component* · [Steps.tsx:18–64](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/Steps.tsx#L18-L64)
 
-<ComponentPreview spec={{"name":"Steps","props":[{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"steps","type":"readonly Step[]","optional":false,"humanType":"list of `Step`"}],"variants":[],"tree":{"role":"box","tag":"figure","label":"label","children":[{"role":"list","tag":"ol","children":[{"role":"repeat","collection":"steps","sample":null}]},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","label":"Previous step","children":[{"role":"component","tag":"Arrow","href":"#arrow"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"text","tag":"span","text":"/"},{"role":"component","tag":"Button","label":"Next step","children":[{"role":"component","tag":"Arrow","href":"#arrow"}],"href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
+<ComponentPreview spec={{"name":"Steps","props":[{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"steps","type":"readonly Step[]","optional":false,"humanType":"list of `Step`"}],"variants":[],"tree":{"role":"box","tag":"figure","label":"label","children":[{"role":"list","tag":"ol","children":[{"role":"repeat","collection":"steps","sample":{"role":"list-item","tag":"li","children":[{"role":"button","tag":"button","text":"{step.label}","inputType":"button"}]}}]},{"role":"box","tag":"div","text":"{current.content}"},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","label":"Previous step","children":[{"role":"component","tag":"Arrow","href":"#arrow"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"text","tag":"span","text":"/ {steps.length}"},{"role":"component","tag":"Button","label":"Next step","children":[{"role":"component","tag":"Arrow","href":"#arrow"}],"href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
 
 Takes `label` (text) and `steps` (list of [`Step`](#step)).
 

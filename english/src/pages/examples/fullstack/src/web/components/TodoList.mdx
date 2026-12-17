@@ -1,6 +1,6 @@
 ---
 title: "TodoList.tsx"
-description: "Plain-English specification for examples/fullstack/src/web/components/TodoList.tsx"
+description: "Renders the collection of todo rows, composing individual items into the list shown on the page."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ComponentPreview } from '../../../../../../components/reverse/Component
 import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 
 # TodoList.tsx
+
+Renders the collection of todo rows, composing individual items into the list shown on the page.
 
 <ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/TodoList.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/TodoList.tsx","kind":"React UI","revision":"5214b1b41baa","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/src/web/components/AddTodo.tsx","route":"/examples/fullstack/src/web/components/AddTodo","symbols":["TodoListProps"]},{"relFile":"examples/fullstack/src/web/components/TodoList.meta.tsx","route":"/examples/fullstack/src/web/components/TodoList.meta","symbols":["TodoListProps"]},{"relFile":"examples/fullstack/src/web/components/TodoPage.tsx","route":"/examples/fullstack/src/web/components/TodoPage","symbols":["TodoList"]}]}} />
 
@@ -19,7 +21,7 @@ import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
 
 The to-dos the user sees.
 
-<ComponentPreview spec={{"name":"TodoList","props":[{"name":"client","type":"unknown","optional":false,"humanType":"any value"},{"name":"providedTodos","type":"unknown","optional":false,"humanType":"any value"},{"name":"providedPending","type":"unknown","optional":false,"humanType":"any value"},{"name":"onEdit","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"list","tag":"ul","children":[{"role":"repeat","collection":"liveTodos","sample":null}]}}} />
+<ComponentPreview spec={{"name":"TodoList","props":[{"name":"client","type":"unknown","optional":false,"humanType":"any value"},{"name":"providedTodos","type":"unknown","optional":false,"humanType":"any value"},{"name":"providedPending","type":"unknown","optional":false,"humanType":"any value"},{"name":"onEdit","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"list","tag":"ul","children":[{"role":"repeat","collection":"liveTodos","sample":{"role":"component","tag":"TodoRow","href":"/examples/fullstack/src/web/components/TodoRow#todorow"}}]}}} />
 
 Takes `client`, `providedTodos`, `providedPending`, and `onEdit`.
 

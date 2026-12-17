@@ -36,7 +36,7 @@ Renders a layout, composed of [`Skeleton`](/template/packages/ui/src/components/
 
 *UI Component* · [App.tsx:42–52](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/App.tsx#L42-L52)
 
-<ComponentPreview spec={{"name":"ToastBar","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"text","tag":"span"},{"role":"conditional","condition":"activeToast?.action","whenTrue":{"role":"button","tag":"button","inputType":"button"},"whenFalse":null}]}}} />
+<ComponentPreview spec={{"name":"ToastBar","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"{activeToast?.text}"},{"role":"conditional","condition":"activeToast?.action","whenTrue":{"role":"button","tag":"button","text":"{activeToast.action.label}","inputType":"button"},"whenFalse":null}]}}} />
 
 Calls `useStudioSelector(() => S.toast)`, then renders a layout, with conditional content.
 

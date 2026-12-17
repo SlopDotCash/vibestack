@@ -37,7 +37,7 @@ flowchart LR
 
 *UI Component* · [Prototypes.tsx:26–34](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L26-L34)
 
-<ComponentPreview spec={{"name":"AnchorPreview","props":[{"name":"sel","type":"string","optional":true,"humanType":"text"},{"name":"txt","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"conditional","condition":"txt","whenTrue":{"role":"text","tag":"span","text":"“ ”"},"whenFalse":null}}} />
+<ComponentPreview spec={{"name":"AnchorPreview","props":[{"name":"sel","type":"string","optional":true,"humanType":"text"},{"name":"txt","type":"string","optional":true,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"conditional","condition":"sel","whenTrue":{"role":"box","tag":"code","text":"{sel}"},"whenFalse":null},{"role":"conditional","condition":"txt","whenTrue":{"role":"text","tag":"span","text":"“ {txt} ”"},"whenFalse":null}]}}} />
 
 Takes optional `sel` (text) and optional `txt` (text).
 
@@ -74,7 +74,7 @@ Renders a "Mobile viewport" layout, composed of [`Tooltip`](/packages/studio/src
 
 *UI Component* · [Prototypes.tsx:114–234](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L114-L234)
 
-<ComponentPreview spec={{"name":"NoteCard","props":[{"name":"note","type":"PrototypeNote","optional":false,"humanType":"`PrototypeNote`"},{"name":"pinNum","type":"number","optional":false,"humanType":"number"},{"name":"active","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"showFile","type":"boolean","optional":false,"humanType":"yes/no flag"}],"variants":[{"label":"active=true","props":{"active":true}},{"label":"active=false","props":{"active":false}},{"label":"showFile=true","props":{"showFile":true}},{"label":"showFile=false","props":{"showFile":false}}],"tree":{"role":"section","tag":"article","label":"`Note ${pinNum}`","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span"},{"role":"conditional","condition":"showFile","whenTrue":{"role":"text","tag":"span"},"whenFalse":null}]},{"role":"component","tag":"AnchorPreview","href":"#anchorpreview"}]}}} />
+<ComponentPreview spec={{"name":"NoteCard","props":[{"name":"note","type":"PrototypeNote","optional":false,"humanType":"`PrototypeNote`"},{"name":"pinNum","type":"number","optional":false,"humanType":"number"},{"name":"active","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"showFile","type":"boolean","optional":false,"humanType":"yes/no flag"}],"variants":[{"label":"active=true","props":{"active":true}},{"label":"active=false","props":{"active":false}},{"label":"showFile=true","props":{"showFile":true}},{"label":"showFile=false","props":{"showFile":false}}],"tree":{"role":"section","tag":"article","label":"`Note ${pinNum}`","children":[{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","text":"{pinNum}"},{"role":"conditional","condition":"showFile","whenTrue":{"role":"text","tag":"span","text":"{note.file}"},"whenFalse":null}]},{"role":"component","tag":"AnchorPreview","href":"#anchorpreview"}]}}} />
 
 Takes `note` ([`PrototypeNote`](/packages/studio/src/prototype-types#prototypenote)), `pinNum` (number), `active` (yes/no flag), and `showFile` (yes/no flag).
 
@@ -155,7 +155,7 @@ Renders a "Prototype notes" layout, composed of [`Button`](/template/packages/ui
 
 *UI Component* · [Prototypes.tsx:329–350](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Prototypes.tsx#L329-L350)
 
-<ComponentPreview spec={{"name":"StoryLinks","props":[{"name":"file","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"}],"variants":[],"tree":{"role":"input","tag":"select","label":"Open linked story","children":[{"role":"box","tag":"option","text":"linked story / stories"},{"role":"repeat","collection":"found","sample":{"role":"box","tag":"option","text":"·"}}]}}} />
+<ComponentPreview spec={{"name":"StoryLinks","props":[{"name":"file","type":"PrototypeFile","optional":false,"humanType":"`PrototypeFile`"}],"variants":[],"tree":{"role":"input","tag":"select","label":"Open linked story","children":[{"role":"box","tag":"option","text":"{found.length} linked story / stories"},{"role":"repeat","collection":"found","sample":{"role":"box","tag":"option","text":"{story.title} · {story.file}"}}]}}} />
 
 Takes `file` ([`PrototypeFile`](/packages/studio/src/prototype-types#prototypefile)).
 

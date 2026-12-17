@@ -1,6 +1,6 @@
 ---
 title: "storage.ts"
-description: "Plain-English specification for examples/everything-dev/apps/app/api/src/storage.ts"
+description: "Abstracts plugin state persistence and provides a PGlite-backed store so counter data survives and can be tested locally."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBann
 import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 # storage.ts
+
+Abstracts plugin state persistence and provides a PGlite-backed store so counter data survives and can be tested locally.
 
 <ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/storage.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/storage.ts","kind":"TypeScript","revision":"93853c328667","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["PluginStateStore","createPgliteStateStore"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["PluginStateStore"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["PgliteStateStore","createPgliteStateStore"]}]}} />
 

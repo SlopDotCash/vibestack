@@ -1,6 +1,6 @@
 ---
 title: "agent.vibe"
-description: "Plain-English specification for examples/assistant/src/agent.vibe"
+description: "Defines the core assistant agent model: world, turns, answers, refusals, and deliver/remember behavior, shared by demo, deployment, and durable code."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # agent.vibe
+
+Defines the core assistant agent model: world, turns, answers, refusals, and deliver/remember behavior, shared by demo, deployment, and durable code.
 
 <ModuleBanner {...{"sourcePath":"examples/assistant/src/agent.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe","kind":"VibeLang","revision":"034c09219de4","exportedCount":9,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["World"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Said","World"]},{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["NoAnswer","Refusal","Said"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["World"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["World"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["Said"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Said"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["Turn"]},{"relFile":"packages/vibestack/src/targets/solana-idl.ts","route":"/packages/vibestack/src/targets/solana-idl","symbols":["Refusal"]},{"relFile":"selftest/selftests/rust-journey.ts","route":"/selftest/selftests/rust-journey","symbols":["Turn"]},{"relFile":"template/apps/app/test/drivers/app.ts","route":"/template/apps/app/test/drivers/app","symbols":["Said"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["Refusal"]}]}} />
 
@@ -40,12 +42,23 @@ Where a turn stopped, and each answer of the model that ended it instead of beco
 | **state** | `T.Assistant` | required, read-only |
 | **refused** | list of [`Refusal`](#refusal) | required, read-only |
 
+### World
+
+*Service* · [agent.vibe:17–25](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L17-L25)
+
+Websites and devices: the biller's answer to a request, the page the browser shows, and what the program does to them.
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`bill`** | `request` (number) | number | [`NoAnswer`](#noanswer) |
+| **`page`** | — | `T.Page` | infallible |
+| **`perform`** | `delivery` (number), `carried` (`T.Effect`) | nothing | [`NoAnswer`](#noanswer) |
+
 ### Services
 
 | Service | Purpose / Operations | Source |
 | :--- | :--- | :--- |
 | **`Model`** | The model that chooses the agent's actions. What it returns is untrusted. — `choose(shown: T.Seen): unknown!NoAnswer` | [agent.vibe:11–14](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L11-L14) |
-| **`World`** | Websites and devices: the biller's answer to a request, the page the browser shows, and what the program does to them. — `bill(request: number): number!NoAnswer`; `page(): T.Page!!`; `perform(delivery: number, carried: T.Effect): void!NoAnswer` | [agent.vibe:17–25](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L17-L25) |
 
 ### Typed Errors
 

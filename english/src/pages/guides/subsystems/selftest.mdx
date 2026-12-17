@@ -1,0 +1,67 @@
+---
+title: "selftest Overview"
+description: "Conceptual architecture and reading guide for selftest."
+showAskAi: false
+---
+
+# selftest Overview
+
+:::tip[AI-Synthesized Guide]
+Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::
+`selftest` is the project's end-to-end self-check harness. It runs the whole toolchain the way a real user would: installing in isolation, walking through example apps and prototype journeys in Python and Rust, and exercising the emulate/QA CLI. If any of these flows break, the check fails.
+
+The entry point is [selftest](/selftest/selftest). It pulls in the individual checks under `selftests/` (the install, examples, journey and CLI checks). Shared tool data lives in [tools](/selftest/selftests/tools).
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+    Main["selftest.ts entry point"] --> Install["install checks"]
+    Main --> Examples["examples checks"]
+    Main --> Journeys["prototype journeys"]
+    Main --> Emulate["emulate and QA CLI"]
+    Main --> Docs["docs checks"]
+    Install --> Tools["tools shards"]
+    Examples --> Tools
+    Emulate --> Tools
+    Journeys --> Py["Python journey"]
+    Journeys --> Rs["Rust journey"]
+    Fixture["nested-memory fixture"] -.-> Main
+```
+
+The diagram reflects the digest's usage counts and exports. Modules used by one other file (examples, install, tools and the two journey files) are helpers. Modules with no users (`emulate-qa`, `prototype-journey`, `docs`, `selftest`) look like top-level entry points. I could not confirm the exact wiring beyond that, so treat the arrows as a reading aid rather than a precise call graph.
+
+:::info[Where the tests are]
+About 98 tests link to this subsystem. Most of them attach to `examples`, `install`, `tools` and `emulate-qa` (24 each).
+:::
+
+## Recommended Reading Order
+
+| # | Module | Role |
+|---|--------|------|
+| 1 | [selftest](/selftest/selftest) | Entry point that runs the whole self-check. Start here. |
+| 2 | [tools](/selftest/selftests/tools) | Exports `PACKED` and `toolShards`, a data table that splits tool work into shards. |
+| 3 | [install](/selftest/selftests/install) | `isolatedInstalls` and `hostedCachedFixture` check that installs work in a clean environment and from a cached fixture. |
+| 4 | [examples](/selftest/selftests/examples) | Checks the shipped examples: `verifyReferenceLinks`, `exampleNames`, `exampleCheckKeys` and `verifySimulatorParity`. |
+| 5 | [prototype-journey](/selftest/selftests/prototype-journey) | `verifyJourneys` drives the prototype flows end to end. |
+| 6 | [python-journey](/selftest/selftests/python-journey) | `pythonPrototype` and `pythonJourney`, the Python variant of the journey. |
+| 7 | [rust-journey](/selftest/selftests/rust-journey) | `rustPrototype` and `rustJourney`, the Rust variant. |
+| 8 | [emulate-qa](/selftest/selftests/emulate-qa) | `verifyEmulateAndQaCli` checks the emulate and QA command line. |
+| 9 | [docs](/selftest/selftests/docs) | Documentation checks. It has no exports, so it runs as a script. |
+| 10 | [nested-memory](/selftest/fixtures/nested-memory) | A small fixture file used as test input. |
+
+::::steps
+#### Start at the entry point
+Read [selftest](/selftest/selftest) to see which checks run and in what order.
+
+#### Learn the shared data
+Open [tools](/selftest/selftests/tools) next, since several checks depend on its shards.
+
+#### Read the checks by theme
+Go through install, examples, then the journeys. Finish with emulate-qa and docs.
+::::
+
+:::tip[Language journeys]
+The Python and Rust journey files mirror each other. Read one closely and skim the other for differences.
+:::

@@ -1,6 +1,6 @@
 ---
 title: "App.tsx"
-description: "Plain-English specification for apps/site/src/App.tsx"
+description: "Renders the VibeStack landing page, including the hero prompt picker and studio demo that introduce the product."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ComponentPreview } from '../../../../components/reverse/ComponentPrevie
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # App.tsx
+
+Renders the VibeStack landing page, including the hero prompt picker and studio demo that introduce the product.
 
 <ModuleBanner {...{"sourcePath":"apps/site/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx","kind":"React UI","revision":"3541141029b8","exportedCount":2,"internalCount":3,"uiCount":2,"testCount":0,"usedBy":[{"relFile":"apps/site/src/Site.tsx","route":"/apps/site/src/Site","symbols":["App"]},{"relFile":"apps/site/vite.config.ts","route":"/apps/site/vite.config","symbols":["App"]},{"relFile":"eslint.config.js","route":"/eslint.config","symbols":["App"]},{"relFile":"examples/everything-dev/apps/app/ui/src/App.tsx","route":"/examples/everything-dev/apps/app/ui/src/App","symbols":["App"]},{"relFile":"examples/everything-dev/apps/app/ui/src/main.tsx","route":"/examples/everything-dev/apps/app/ui/src/main","symbols":["App"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["App"]},{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["App"]},{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["App"]},{"relFile":"packages/studio/src/page/main.tsx","route":"/packages/studio/src/page/main","symbols":["App"]},{"relFile":"packages/vibestack/src/device-native.ts","route":"/packages/vibestack/src/device-native","symbols":["App"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["App"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["App"]}]}} />
 
@@ -30,7 +32,7 @@ flowchart LR
 
 *UI Component* · [App.tsx:68–204](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L68-L204)
 
-<ComponentPreview spec={{"name":"HeroPromptPicker","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","label":"Project mode","children":[{"role":"repeat","collection":"AGENT_PROMPTS","sample":null}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"output","label":"Agent prompt","children":[{"role":"box","tag":"code","text":"Read","children":[{"role":"link","tag":"a","href":"/SKILL.md"}]}]},{"role":"component","tag":"Button","text":"Copied / Copy","label":"isCopied ? \"Copied agent prompt\" : \"Copy agent p","children":[{"role":"component","tag":"CopyMark","href":"#copymark"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Open in"},{"role":"repeat","collection":"AGENT_LAUNCHERS","sample":null}]}]}}} />
+<ComponentPreview spec={{"name":"HeroPromptPicker","props":[],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","label":"Project mode","children":[{"role":"repeat","collection":"AGENT_PROMPTS","sample":{"role":"button","tag":"button","text":"{item.label}","inputType":"button"}}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"output","label":"Agent prompt","children":[{"role":"box","tag":"code","text":"Read     {activePrompt.suffix}","children":[{"role":"link","tag":"a","href":"/SKILL.md"}]}]},{"role":"component","tag":"Button","text":"Copied / Copy","label":"isCopied ? \"Copied agent prompt\" : \"Copy agent p","children":[{"role":"component","tag":"CopyMark","href":"#copymark"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Open in"},{"role":"repeat","collection":"AGENT_LAUNCHERS","sample":{"role":"link","tag":"a","label":"`Open in ${launcher.label}`","href":"launcher.buildUrl(activePrompt.prompt)","children":[{"role":"component","tag":"AgentMark","href":"#agentmark"}]}}]}]}}} />
 
 ```mermaid
 flowchart TD

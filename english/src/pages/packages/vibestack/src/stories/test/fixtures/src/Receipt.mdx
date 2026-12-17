@@ -19,7 +19,7 @@ import { ModuleBanner } from '../../../../../../../../components/reverse/ModuleB
 
 What an order came to.
 
-<ComponentPreview spec={{"name":"Receipt","props":[{"name":"order","type":"Order","optional":false,"humanType":"`Order`"},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"compact=true","props":{"compact":true}},{"label":"compact=false","props":{"compact":false}}],"tree":{"role":"text","tag":"p","text":":"}}} />
+<ComponentPreview spec={{"name":"Receipt","props":[{"name":"order","type":"Order","optional":false,"humanType":"`Order`"},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"compact=true","props":{"compact":true}},{"label":"compact=false","props":{"compact":false}}],"tree":{"role":"text","tag":"p","text":"{order.status} : {order.units}"}}} />
 
 Takes `order` (`Order`) and optional `compact` (yes/no flag).
 

@@ -7,6 +7,7 @@ export interface UiNode {
   role: string
   tag?: string
   text?: string
+  variantText?: { prop: string; value: string; whenTrue: string; whenFalse: string }
   label?: string
   href?: string
   placeholder?: string
@@ -38,10 +39,20 @@ export interface ComponentPreviewSpec {
   tree: UiNode
 }
 
+function resolveNodeText(node: UiNode, activeProps: Record<string, string | boolean>): string | undefined {
+  if (node.variantText && node.variantText.prop in activeProps) {
+    return String(activeProps[node.variantText.prop]) === node.variantText.value
+      ? node.variantText.whenTrue
+      : node.variantText.whenFalse
+  }
+  return node.text
+}
+
 function ShallowNode({ node, activeProps }: { node: UiNode; activeProps: Record<string, string | boolean> }) {
   const [condState, setCondState] = useState(true)
 
   if (!node) return null
+  const displayText = resolveNodeText(node, activeProps)
 
   if (node.role === 'component') {
     const label = `<${node.tag} />`
@@ -66,8 +77,11 @@ function ShallowNode({ node, activeProps }: { node: UiNode; activeProps: Record<
   if (node.role === 'heading') {
     const size = node.tag === 'h1' ? '1.15rem' : node.tag === 'h2' ? '1rem' : '0.9rem'
     return (
-      <div style={{ fontWeight: 700, fontSize: size }}>
-        {node.text || node.label || `${node.tag?.toUpperCase()} Heading`}
+      <div style={{ fontWeight: 700, fontSize: size, display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+        {(displayText || node.label) && <span>{displayText || node.label}</span>}
+        {node.children && node.children.length > 0
+          ? node.children.map((ch, idx) => <ShallowNode key={idx} node={ch} activeProps={activeProps} />)
+          : (!displayText && !node.label ? <span>{node.tag?.toUpperCase()} Heading</span> : null)}
       </div>
     )
   }
@@ -77,21 +91,25 @@ function ShallowNode({ node, activeProps }: { node: UiNode; activeProps: Record<
       <div className="rev-wire-bar">
         <span className="rev-badge" style={{ fontSize: '0.68rem', textTransform: 'uppercase' }}>{node.role}</span>
         {node.label && <span style={{ fontSize: '0.75rem', color: 'var(--rev-subtle)' }}>{node.label}</span>}
-        {node.text && <span style={{ fontWeight: 500 }}>{node.text}</span>}
+        {displayText && <span style={{ fontWeight: 500 }}>{displayText}</span>}
         {node.children?.map((ch, idx) => <ShallowNode key={idx} node={ch} activeProps={activeProps} />)}
       </div>
     )
   }
 
   if (node.role === 'button') {
-    return <span className="rev-wire-btn">{node.text || node.label || 'Action'}</span>
+    return <span className="rev-wire-btn">{displayText || node.label || 'Action'}</span>
   }
 
   if (node.role === 'link') {
+    const hasChildContent = Boolean(node.children && node.children.length > 0)
     return (
-      <span style={{ color: 'var(--rev-accent)', textDecoration: 'underline', fontSize: '0.8rem' }}>
-        {node.text || node.label || node.href || 'Link'}
-      </span>
+      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', color: 'var(--rev-accent)', fontSize: '0.82rem', fontWeight: 500 }}>
+        {displayText && <span style={{ textDecoration: 'underline' }}>{displayText}</span>}
+        {hasChildContent
+          ? node.children!.map((ch, idx) => <ShallowNode key={idx} node={ch} activeProps={activeProps} />)
+          : (!displayText ? <span style={{ textDecoration: 'underline' }}>{node.label || node.href || 'Link'}</span> : null)}
+      </div>
     )
   }
 
@@ -151,7 +169,7 @@ function ShallowNode({ node, activeProps }: { node: UiNode; activeProps: Record<
   if (node.role === 'text') {
     return (
       <div style={{ color: 'var(--rev-subtle)', fontSize: '0.82rem' }}>
-        {node.text || node.label || 'Text content'}
+        {displayText || node.label || 'Text content'}
         {node.children?.map((ch, idx) => <ShallowNode key={idx} node={ch} activeProps={activeProps} />)}
       </div>
     )
@@ -159,8 +177,8 @@ function ShallowNode({ node, activeProps }: { node: UiNode; activeProps: Record<
 
   return (
     <div className="rev-wire-section">
-      {(node.label || node.text) && (
-        <div style={{ fontSize: '0.78rem', fontWeight: 500 }}>{node.label || node.text}</div>
+      {(node.label || displayText) && (
+        <div style={{ fontSize: '0.78rem', fontWeight: 500 }}>{node.label || displayText}</div>
       )}
       {node.children?.map((ch, idx) => <ShallowNode key={idx} node={ch} activeProps={activeProps} />)}
     </div>

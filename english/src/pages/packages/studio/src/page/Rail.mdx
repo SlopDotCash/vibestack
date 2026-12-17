@@ -33,7 +33,7 @@ flowchart LR
 
 *UI Component* · [Rail.tsx:14–39](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Rail.tsx#L14-L39)
 
-<ComponentPreview spec={{"name":"StoryToc","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"repeat","collection":"spec.outline.stories","sample":null}}} />
+<ComponentPreview spec={{"name":"StoryToc","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"repeat","collection":"spec.outline.stories","sample":{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span","text":"{label}"},{"role":"text","tag":"span","text":"{story.rules.length}"}]}}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
@@ -55,7 +55,7 @@ Renders a layout, iterating over `spec.outline.stories`.
 
 *UI Component* · [Rail.tsx:41–88](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Rail.tsx#L41-L88)
 
-<ComponentPreview spec={{"name":"StateToc","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"button","tag":"button","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"},{"role":"text","tag":"span","text":"States"},{"role":"text","tag":"span"}]}}} />
+<ComponentPreview spec={{"name":"StateToc","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"button","tag":"button","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"},{"role":"text","tag":"span","text":"States"},{"role":"text","tag":"span","text":"{graph.nodes.length}"}]}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
 
@@ -77,7 +77,7 @@ Renders a layout, composed of [`Icon`](/packages/studio/src/page/text#icon), [`D
 
 *UI Component* · [Rail.tsx:90–107](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Rail.tsx#L90-L107)
 
-<ComponentPreview spec={{"name":"TreeHeader","props":[{"name":"title","type":"string","optional":false,"humanType":"text"},{"name":"open","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onToggle","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"current","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onOpen","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"count","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"children","type":"ReactNode","optional":true,"humanType":"`ReactNode`"}],"variants":[{"label":"open=true","props":{"open":true}},{"label":"open=false","props":{"open":false}},{"label":"current=true","props":{"current":true}},{"label":"current=false","props":{"current":false}}],"tree":{"role":"box","tag":"div","children":[{"role":"button","tag":"button","label":"`${open ? \"Collapse\" : \"Expand\"} ${title.toLower","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}]},{"role":"button","tag":"button","inputType":"button","children":[{"role":"text","tag":"span"}]}]}}} />
+<ComponentPreview spec={{"name":"TreeHeader","props":[{"name":"title","type":"string","optional":false,"humanType":"text"},{"name":"open","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onToggle","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"current","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"onOpen","type":"() => void","optional":false,"humanType":"function returning nothing"},{"name":"count","type":"ReactNode","optional":false,"humanType":"`ReactNode`"},{"name":"children","type":"ReactNode","optional":true,"humanType":"`ReactNode`"}],"variants":[{"label":"open=true","props":{"open":true}},{"label":"open=false","props":{"open":false}},{"label":"current=true","props":{"current":true}},{"label":"current=false","props":{"current":false}}],"tree":{"role":"box","tag":"div","text":"{children}","children":[{"role":"button","tag":"button","label":"`${open ? \"Collapse\" : \"Expand\"} ${title.toLower","inputType":"button","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}]},{"role":"button","tag":"button","text":"{count}","inputType":"button","children":[{"role":"text","tag":"span","text":"{title}"}]}]}}} />
 
 Takes `title` (text), `open` (yes/no flag), `onToggle` (function returning nothing), `current` (yes/no flag), `onOpen` (function returning nothing), `count` (`ReactNode`), and optional `children` (`ReactNode`).
 

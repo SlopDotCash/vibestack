@@ -1,6 +1,6 @@
 ---
 title: "actors.auth.vibe"
-description: "Plain-English specification for examples/assistant/src/actors.auth.vibe"
+description: "Defines the sentBy authorization rule so the assistant's agent and durable modules can verify which actor sent a message."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # actors.auth.vibe
+
+Defines the sentBy authorization rule so the assistant's agent and durable modules can verify which actor sent a message.
 
 <ModuleBanner {...{"sourcePath":"examples/assistant/src/actors.auth.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/actors.auth.vibe","kind":"VibeLang","revision":"fd446cade2c0","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["sentBy"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["sentBy"]}]}} />
 

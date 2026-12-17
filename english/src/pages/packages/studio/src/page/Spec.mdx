@@ -10,7 +10,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # Spec.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Spec.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx","kind":"React UI","revision":"6649fa6876f2","exportedCount":13,"internalCount":9,"uiCount":13,"testCount":15,"usedBy":[]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Spec.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx","kind":"React UI","revision":"6649fa6876f2","exportedCount":14,"internalCount":8,"uiCount":14,"testCount":15,"usedBy":[]}} />
 
 ## Architecture
 
@@ -50,7 +50,7 @@ flowchart LR
 
 *UI Component* · [Spec.tsx:65–72](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L65-L72)
 
-<ComponentPreview spec={{"name":"RuleGlyph","props":[{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"text","tag":"span"}],"href":"/packages/studio/src/page/text#tooltip"}}} />
+<ComponentPreview spec={{"name":"RuleGlyph","props":[{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"text","tag":"span","text":"{g.symbol}"}],"href":"/packages/studio/src/page/text#tooltip"}}} />
 
 Takes `role` (optional [`RuleRole`](/packages/studio/src/graph#rulerole)).
 
@@ -87,13 +87,23 @@ Takes `value` (text), `onChange` (function returning nothing), optional `code` (
 
 Renders a [`Textarea`](/template/packages/ui/src/components/Textarea#textarea) component.
 
+### Status
+
+*UI Component* · [Spec.tsx:112–114](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L112-L114)
+
+<ComponentPreview spec={{"name":"Status","props":[{"name":"mark","type":"\"review\" | \"bad\"","optional":false,"humanType":"\"review\" or \"bad\""},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"mark=\"review\"","props":{"mark":"review"}},{"label":"mark=\"bad\"","props":{"mark":"bad"}}],"tree":{"role":"box","tag":"div","text":"{children}"}}} />
+
+Takes `mark` ("review" or "bad") and `children` (`ReactNode`).
+
+Renders a layout.
+
 ### Failure
 
 *UI Component* · [Spec.tsx:117–122](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L117-L122)
 
 A failing check result: its stage and summary, and what it found, such as a counterexample trace.
 
-<ComponentPreview spec={{"name":"Failure","props":[{"name":"r","type":"Result","optional":false,"humanType":"`Result`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"Status","text":":","href":"#status"},{"role":"conditional","condition":"r.detail","whenTrue":{"role":"component","tag":"Code","href":"/packages/studio/src/page/text#code"},"whenFalse":null}]}}} />
+<ComponentPreview spec={{"name":"Failure","props":[{"name":"r","type":"Result","optional":false,"humanType":"`Result`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"Status","text":"{r.stage} : {r.summary}","href":"#status"},{"role":"conditional","condition":"r.detail","whenTrue":{"role":"component","tag":"Code","text":"{r.detail}","href":"/packages/studio/src/page/text#code"},"whenFalse":null}]}}} />
 
 Takes `r` ([`Result`](/packages/vibestack/src/gen-fast#result)).
 
@@ -105,7 +115,7 @@ Renders a layout, composed of [`Status`](#status), [`Code`](/packages/studio/src
 
 Quiet inline Model & UI Summary Strip beneath the spec title and intro.
 
-<ComponentPreview spec={{"name":"ModelSummaryStrip","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"},{"name":"failingCount","type":"number","optional":false,"humanType":"number"}],"variants":[],"tree":{"role":"text","tag":"span","children":[{"role":"conditional","condition":"failingCount > 0","whenTrue":{"role":"text","tag":"span","text":"✗ failing"},"whenFalse":null}]}}} />
+<ComponentPreview spec={{"name":"ModelSummaryStrip","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"},{"name":"failingCount","type":"number","optional":false,"humanType":"number"}],"variants":[],"tree":{"role":"text","tag":"span","children":[{"role":"conditional","condition":"failingCount > 0","whenTrue":{"role":"text","tag":"span","text":"✗ {failingCount} failing"},"whenFalse":null}]}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), and `failingCount` (number).
 
@@ -127,7 +137,7 @@ Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` (o
 
 Quiet Story Trace Strip summarizing state path, transitions, rule counts, tests, and review/proof status.
 
-<ComponentPreview spec={{"name":"StoryTraceStrip","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"meta","type":"StoryMeta | undefined","optional":false,"humanType":"optional `StoryMeta`"},{"name":"review","type":"string | undefined","optional":false,"humanType":"optional text"}],"variants":[],"tree":{"role":"conditional","condition":"review","whenTrue":{"role":"text","tag":"span"},"whenFalse":null}}} />
+<ComponentPreview spec={{"name":"StoryTraceStrip","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"meta","type":"StoryMeta | undefined","optional":false,"humanType":"optional `StoryMeta`"},{"name":"review","type":"string | undefined","optional":false,"humanType":"optional text"}],"variants":[],"tree":{"role":"conditional","condition":"review","whenTrue":{"role":"text","tag":"span","text":"{review}"},"whenFalse":null}}} />
 
 Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `meta` (optional [`StoryMeta`](/packages/studio/src/graph#storymeta)), and `review` (optional text).
 
@@ -196,7 +206,7 @@ Renders a [`Tooltip`](/packages/studio/src/page/text#tooltip) component, compose
 
 True in-place story editor (replaces the story heading and narrative without duplicating a header row).
 
-<ComponentPreview spec={{"name":"StoryEditor","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"story","type":"Story","optional":false,"humanType":"`Story`"},{"name":"review","type":"string | undefined","optional":false,"humanType":"optional text"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"Input","label":"Story: As a … I want …","placeholder":"Story: As a … I want …","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"component","tag":"TextBox","placeholder":"As a …, I want …, so that …","href":"#textbox"},{"role":"conditional","condition":"review","whenTrue":{"role":"component","tag":"Status","href":"#status"},"whenFalse":null}]}}} />
+<ComponentPreview spec={{"name":"StoryEditor","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"story","type":"Story","optional":false,"humanType":"`Story`"},{"name":"review","type":"string | undefined","optional":false,"humanType":"optional text"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"Input","label":"Story: As a … I want …","placeholder":"Story: As a … I want …","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"component","tag":"TextBox","placeholder":"As a …, I want …, so that …","href":"#textbox"},{"role":"conditional","condition":"review","whenTrue":{"role":"component","tag":"Status","text":"{review}","href":"#status"},"whenFalse":null}]}}} />
 
 Takes `id` (text), `story` ([`Story`](/packages/vibestack/src/parse#story)), and `review` (optional text).
 
@@ -214,7 +224,7 @@ Takes `id` (text), `story` ([`Story`](/packages/vibestack/src/parse#story)), and
 
 True in-place rule editor inside a single primary-accented card, with integrated Quint micro-toolbar.
 
-<ComponentPreview spec={{"name":"RuleEditor","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"rule","type":"Rule","optional":false,"humanType":"`Rule`"},{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"RuleGlyph","href":"#ruleglyph"},{"role":"component","tag":"Input","label":"One checkable sentence","placeholder":"One checkable sentence","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"repeat","collection":"items","sample":null},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Prose","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Quint","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"MoveMenu","href":"#movemenu"},{"role":"text","tag":"span"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]}}} />
+<ComponentPreview spec={{"name":"RuleEditor","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"rule","type":"Rule","optional":false,"humanType":"`Rule`"},{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"RuleGlyph","href":"#ruleglyph"},{"role":"component","tag":"Input","label":"One checkable sentence","placeholder":"One checkable sentence","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"repeat","collection":"items","sample":{"role":"component","tag":"TextBox","placeholder":"item.quint ? \"pure def …\" : \"Prose (optional)\"","href":"#textbox"}},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Prose","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Quint","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"MoveMenu","href":"#movemenu"},{"role":"text","tag":"span"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]}}} />
 
 Takes `id` (text), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `role` (optional [`RuleRole`](/packages/studio/src/graph#rulerole)).
 
@@ -236,7 +246,7 @@ Takes `id` (text), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `r
 
 On-demand right Component Peek Drawer showing live story states, wired guards, and linked rules.
 
-<ComponentPreview spec={{"name":"ComponentPeek","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Component peek","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2"},{"role":"box","tag":"div","children":[{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]},{"role":"box","tag":"div","text":":"}]},{"role":"conditional","condition":"component.description","whenTrue":{"role":"component","tag":"InlineMarkdown","href":"/packages/studio/src/page/text#inlinemarkdown"},"whenFalse":null}]}}} />
+<ComponentPreview spec={{"name":"ComponentPeek","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Component peek","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{component.name}"},{"role":"box","tag":"div","children":[{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]},{"role":"box","tag":"div","text":"{component.source.file} : {component.source.line}"}]},{"role":"conditional","condition":"component.description","whenTrue":{"role":"component","tag":"InlineMarkdown","href":"/packages/studio/src/page/text#inlinemarkdown"},"whenFalse":null}]}}} />
 
 Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `spec` ([`Working`](/packages/studio/src/page/studio#working)), and `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)).
 
@@ -322,7 +332,7 @@ Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`
 
 :::
 
-:::details[Internal helpers & plumbing (8)]
+:::details[Internal helpers & plumbing (7)]
 
 #### useDrag
 
@@ -367,14 +377,6 @@ Takes `e` (`KeyboardEvent`) and `id` (text).
     - When `e.metaKey` or `e.ctrlKey` and the e's key is "Delete" or the e's key is "Backspace":
       - Calls `e.preventDefault()`.
       - Calls `removeNode(id)`.
-
-#### Status
-
-*Internal Helper* · [Spec.tsx:112–114](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L112-L114)
-
-Takes `mark` ("review" or "bad") and `children` (`ReactNode`).
-
-Renders a layout.
 
 #### markOf
 

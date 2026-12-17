@@ -1,7 +1,7 @@
 import { defineConfig } from 'vocs/config'
 
 export default defineConfig({
-  title: "VibeStack English Specs",
+  title: "VibeStack Docs",
   description: "Auto-generated plain-English architecture, UI previews, and test-linked specifications.",
   accentColor: 'light-dark(#4f46e5, #818cf8)',
   colorScheme: 'light dark',
@@ -12,20 +12,80 @@ export default defineConfig({
   },
   sidebar: [
   {
-    "text": "Overview",
-    "link": "/"
+    "text": "Start Here",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "Overview",
+        "link": "/"
+      },
+      {
+        "text": "System Architecture",
+        "link": "/guides/architecture"
+      },
+      {
+        "text": "Key End-to-End Flows",
+        "link": "/guides/flows"
+      }
+    ]
+  },
+  {
+    "text": "Subsystem Guides",
+    "collapsed": false,
+    "items": [
+      {
+        "text": "packages/vibestack",
+        "link": "/guides/subsystems/packages-vibestack"
+      },
+      {
+        "text": "packages/studio",
+        "link": "/guides/subsystems/packages-studio"
+      },
+      {
+        "text": "apps/site",
+        "link": "/guides/subsystems/apps-site"
+      },
+      {
+        "text": "template",
+        "link": "/guides/subsystems/template"
+      },
+      {
+        "text": "examples/fullstack",
+        "link": "/guides/subsystems/examples-fullstack"
+      },
+      {
+        "text": "packages/create-vibestack",
+        "link": "/guides/subsystems/packages-create-vibestack"
+      },
+      {
+        "text": "examples/everything-dev",
+        "link": "/guides/subsystems/examples-everything-dev"
+      },
+      {
+        "text": "selftest",
+        "link": "/guides/subsystems/selftest"
+      },
+      {
+        "text": "examples/assistant",
+        "link": "/guides/subsystems/examples-assistant"
+      },
+      {
+        "text": "examples/order",
+        "link": "/guides/subsystems/examples-order"
+      }
+    ]
   },
   {
     "text": "Apps",
-    "collapsed": false,
+    "collapsed": true,
     "items": [
       {
         "text": "site",
         "collapsed": true,
         "items": [
           {
-            "text": "alchemy.run.ts",
-            "link": "/apps/site/alchemy.run"
+            "text": "Overview",
+            "link": "/guides/subsystems/apps-site"
           },
           {
             "text": "App.tsx",
@@ -46,10 +106,6 @@ export default defineConfig({
           {
             "text": "links.ts",
             "link": "/apps/site/src/links"
-          },
-          {
-            "text": "main.tsx",
-            "link": "/apps/site/src/main"
           },
           {
             "text": "markdown.ts",
@@ -112,16 +168,30 @@ export default defineConfig({
             "link": "/apps/site/public/theme"
           },
           {
-            "text": "vite.config.ts",
-            "link": "/apps/site/vite.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/apps/site/deploy/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/apps/site/vitest.config"
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "alchemy.run.ts",
+                "link": "/apps/site/alchemy.run"
+              },
+              {
+                "text": "main.tsx",
+                "link": "/apps/site/src/main"
+              },
+              {
+                "text": "vite.config.ts",
+                "link": "/apps/site/vite.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/apps/site/deploy/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/apps/site/vitest.config"
+              }
+            ]
           }
         ]
       }
@@ -129,12 +199,16 @@ export default defineConfig({
   },
   {
     "text": "Examples",
-    "collapsed": false,
+    "collapsed": true,
     "items": [
       {
         "text": "assistant",
         "collapsed": true,
         "items": [
+          {
+            "text": "Overview",
+            "link": "/guides/subsystems/examples-assistant"
+          },
           {
             "text": "actors.auth.vibe",
             "link": "/examples/assistant/src/actors.auth"
@@ -142,10 +216,6 @@ export default defineConfig({
           {
             "text": "agent.vibe",
             "link": "/examples/assistant/src/agent"
-          },
-          {
-            "text": "alchemy.run.ts",
-            "link": "/examples/assistant/alchemy.run"
           },
           {
             "text": "assistant.ts",
@@ -172,16 +242,26 @@ export default defineConfig({
             "link": "/examples/assistant/src/scripted"
           },
           {
-            "text": "vitest.config.ts",
-            "link": "/examples/assistant/deploy/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/examples/assistant/vitest.config"
-          },
-          {
             "text": "worker.ts",
             "link": "/examples/assistant/deploy/worker"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "alchemy.run.ts",
+                "link": "/examples/assistant/alchemy.run"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/assistant/deploy/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/assistant/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -189,10 +269,6 @@ export default defineConfig({
         "text": "dashboard",
         "collapsed": true,
         "items": [
-          {
-            "text": "alchemy.run.ts",
-            "link": "/examples/dashboard/alchemy.run"
-          },
           {
             "text": "emulator.ts",
             "link": "/examples/dashboard/test/emulator"
@@ -210,16 +286,26 @@ export default defineConfig({
             "link": "/examples/dashboard/src/sign-in.auth"
           },
           {
-            "text": "vitest.config.ts",
-            "link": "/examples/dashboard/deploy/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/examples/dashboard/vitest.config"
-          },
-          {
             "text": "worker.ts",
             "link": "/examples/dashboard/deploy/worker"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "alchemy.run.ts",
+                "link": "/examples/dashboard/alchemy.run"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/dashboard/deploy/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/dashboard/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -227,6 +313,10 @@ export default defineConfig({
         "text": "everything-dev",
         "collapsed": true,
         "items": [
+          {
+            "text": "Overview",
+            "link": "/guides/subsystems/examples-everything-dev"
+          },
           {
             "text": "App.tsx",
             "link": "/examples/everything-dev/apps/app/ui/src/App"
@@ -256,14 +346,6 @@ export default defineConfig({
             "link": "/examples/everything-dev/apps/app/api/test/drivers/counter"
           },
           {
-            "text": "eslint.config.js",
-            "link": "/examples/everything-dev/eslint.config"
-          },
-          {
-            "text": "main.tsx",
-            "link": "/examples/everything-dev/apps/app/ui/src/main"
-          },
-          {
             "text": "pack-plugin.mjs",
             "link": "/examples/everything-dev/scripts/pack-plugin"
           },
@@ -280,16 +362,30 @@ export default defineConfig({
             "link": "/examples/everything-dev/apps/app/api/src/storage"
           },
           {
-            "text": "vite.config.ts",
-            "link": "/examples/everything-dev/apps/app/ui/vite.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/examples/everything-dev/apps/app/api/vitest.config"
-          },
-          {
             "text": "webhook-emulator.mjs",
             "link": "/examples/everything-dev/emulators/webhook-emulator"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "eslint.config.js",
+                "link": "/examples/everything-dev/eslint.config"
+              },
+              {
+                "text": "main.tsx",
+                "link": "/examples/everything-dev/apps/app/ui/src/main"
+              },
+              {
+                "text": "vite.config.ts",
+                "link": "/examples/everything-dev/apps/app/ui/vite.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/everything-dev/apps/app/api/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -298,12 +394,12 @@ export default defineConfig({
         "collapsed": true,
         "items": [
           {
-            "text": "AddTodo.tsx",
-            "link": "/examples/fullstack/src/web/components/AddTodo"
+            "text": "Overview",
+            "link": "/guides/subsystems/examples-fullstack"
           },
           {
-            "text": "alchemy.run.ts",
-            "link": "/examples/fullstack/alchemy.run"
+            "text": "AddTodo.tsx",
+            "link": "/examples/fullstack/src/web/components/AddTodo"
           },
           {
             "text": "assets.ts",
@@ -342,10 +438,6 @@ export default defineConfig({
             "link": "/examples/fullstack/src/web/lib/cn"
           },
           {
-            "text": "eslint.config.js",
-            "link": "/examples/fullstack/eslint.config"
-          },
-          {
             "text": "Input.meta.tsx",
             "link": "/examples/fullstack/src/web/components/Input.meta"
           },
@@ -356,14 +448,6 @@ export default defineConfig({
           {
             "text": "lib.ts",
             "link": "/examples/fullstack/deploy/lib"
-          },
-          {
-            "text": "main.ts",
-            "link": "/examples/fullstack/.storybook/main"
-          },
-          {
-            "text": "main.tsx",
-            "link": "/examples/fullstack/src/web/main"
           },
           {
             "text": "main.vibe",
@@ -430,20 +514,42 @@ export default defineConfig({
             "link": "/examples/fullstack/src/web/components/TodoRow"
           },
           {
-            "text": "vite.config.ts",
-            "link": "/examples/fullstack/vite.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/examples/fullstack/deploy/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/examples/fullstack/vitest.config"
-          },
-          {
             "text": "worker.ts",
             "link": "/examples/fullstack/deploy/worker"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "alchemy.run.ts",
+                "link": "/examples/fullstack/alchemy.run"
+              },
+              {
+                "text": "eslint.config.js",
+                "link": "/examples/fullstack/eslint.config"
+              },
+              {
+                "text": "main.ts",
+                "link": "/examples/fullstack/.storybook/main"
+              },
+              {
+                "text": "main.tsx",
+                "link": "/examples/fullstack/src/web/main"
+              },
+              {
+                "text": "vite.config.ts",
+                "link": "/examples/fullstack/vite.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/fullstack/deploy/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/fullstack/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -452,8 +558,8 @@ export default defineConfig({
         "collapsed": true,
         "items": [
           {
-            "text": "alchemy.run.ts",
-            "link": "/examples/order/alchemy.run"
+            "text": "Overview",
+            "link": "/guides/subsystems/examples-order"
           },
           {
             "text": "app.vibe",
@@ -488,16 +594,26 @@ export default defineConfig({
             "link": "/examples/order/src/sign-in.auth"
           },
           {
-            "text": "vitest.config.ts",
-            "link": "/examples/order/deploy/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/examples/order/vitest.config"
-          },
-          {
             "text": "worker.ts",
             "link": "/examples/order/deploy/worker"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "alchemy.run.ts",
+                "link": "/examples/order/alchemy.run"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/order/deploy/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/examples/order/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -535,6 +651,10 @@ export default defineConfig({
         "text": "create-vibestack",
         "collapsed": true,
         "items": [
+          {
+            "text": "Overview",
+            "link": "/guides/subsystems/packages-create-vibestack"
+          },
           {
             "text": "alchemy.ts",
             "link": "/packages/create-vibestack/src/modules/alchemy"
@@ -632,12 +752,18 @@ export default defineConfig({
             "link": "/packages/create-vibestack/src/skeletons/ts"
           },
           {
-            "text": "vitest.config.ts",
-            "link": "/packages/create-vibestack/vitest.config"
-          },
-          {
             "text": "web3-addons.ts",
             "link": "/packages/create-vibestack/src/modules/web3-addons"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "vitest.config.ts",
+                "link": "/packages/create-vibestack/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -645,6 +771,10 @@ export default defineConfig({
         "text": "studio",
         "collapsed": true,
         "items": [
+          {
+            "text": "Overview",
+            "link": "/guides/subsystems/packages-studio"
+          },
           {
             "text": "App.tsx",
             "link": "/packages/studio/src/page/App"
@@ -676,10 +806,6 @@ export default defineConfig({
           {
             "text": "graph.ts",
             "link": "/packages/studio/src/graph"
-          },
-          {
-            "text": "main.tsx",
-            "link": "/packages/studio/src/page/main"
           },
           {
             "text": "main.vibe",
@@ -754,12 +880,22 @@ export default defineConfig({
             "link": "/packages/studio/src/page/TopBar"
           },
           {
-            "text": "vite.config.ts",
-            "link": "/packages/studio/vite.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/packages/studio/vitest.config"
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "main.tsx",
+                "link": "/packages/studio/src/page/main"
+              },
+              {
+                "text": "vite.config.ts",
+                "link": "/packages/studio/vite.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/packages/studio/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -767,6 +903,10 @@ export default defineConfig({
         "text": "vibestack",
         "collapsed": true,
         "items": [
+          {
+            "text": "Overview",
+            "link": "/guides/subsystems/packages-vibestack"
+          },
           {
             "text": "_helpers.ts",
             "link": "/packages/vibestack/src/targets/test/_helpers"
@@ -981,19 +1121,7 @@ export default defineConfig({
           },
           {
             "text": "index.ts",
-            "link": "/packages/vibestack/src/emulate/index"
-          },
-          {
-            "text": "index.ts",
-            "link": "/packages/vibestack/src/qa/index"
-          },
-          {
-            "text": "index.ts",
             "link": "/packages/vibestack/src/targets/index"
-          },
-          {
-            "text": "index.ts",
-            "link": "/packages/vibestack/src/testing/index"
           },
           {
             "text": "installed.ts",
@@ -1368,18 +1496,6 @@ export default defineConfig({
             "link": "/packages/vibestack/src/vite"
           },
           {
-            "text": "vitest.config.ts",
-            "link": "/packages/vibestack/src/testing/test/fixture/good/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/packages/vibestack/vitest.config"
-          },
-          {
-            "text": "vitest.targets.config.ts",
-            "link": "/packages/vibestack/vitest.targets.config"
-          },
-          {
             "text": "vitest.ts",
             "link": "/packages/vibestack/src/testing/vitest"
           },
@@ -1402,26 +1518,38 @@ export default defineConfig({
           {
             "text": "worktrees.ts",
             "link": "/packages/vibestack/src/worktrees"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "index.ts",
+                "link": "/packages/vibestack/src/emulate/index"
+              },
+              {
+                "text": "index.ts",
+                "link": "/packages/vibestack/src/qa/index"
+              },
+              {
+                "text": "index.ts",
+                "link": "/packages/vibestack/src/testing/index"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/packages/vibestack/src/testing/test/fixture/good/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/packages/vibestack/vitest.config"
+              },
+              {
+                "text": "vitest.targets.config.ts",
+                "link": "/packages/vibestack/vitest.targets.config"
+              }
+            ]
           }
         ]
-      }
-    ]
-  },
-  {
-    "text": "Root",
-    "collapsed": true,
-    "items": [
-      {
-        "text": "eslint.config.js",
-        "link": "/eslint.config"
-      },
-      {
-        "text": "knip.config.js",
-        "link": "/knip.config"
-      },
-      {
-        "text": "stylelint.config.js",
-        "link": "/stylelint.config"
       }
     ]
   },
@@ -1429,6 +1557,10 @@ export default defineConfig({
     "text": "Selftest",
     "collapsed": true,
     "items": [
+      {
+        "text": "Overview",
+        "link": "/guides/subsystems/selftest"
+      },
       {
         "text": "selftest.ts",
         "link": "/selftest/selftest"
@@ -1488,6 +1620,10 @@ export default defineConfig({
     "collapsed": true,
     "items": [
       {
+        "text": "Overview",
+        "link": "/guides/subsystems/template"
+      },
+      {
         "text": "alchemy.run.ts",
         "link": "/template/alchemy.run"
       },
@@ -1540,10 +1676,6 @@ export default defineConfig({
             "link": "/template/apps/app/src/link"
           },
           {
-            "text": "main.tsx",
-            "link": "/template/apps/app/src/main"
-          },
-          {
             "text": "setup.ts",
             "link": "/template/apps/app/deploy/setup"
           },
@@ -1552,16 +1684,26 @@ export default defineConfig({
             "link": "/template/apps/app/src/via.auth"
           },
           {
-            "text": "vite.config.ts",
-            "link": "/template/apps/app/vite.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/template/apps/app/deploy/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/template/apps/app/vitest.config"
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "main.tsx",
+                "link": "/template/apps/app/src/main"
+              },
+              {
+                "text": "vite.config.ts",
+                "link": "/template/apps/app/vite.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/template/apps/app/deploy/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/template/apps/app/vitest.config"
+              }
+            ]
           }
         ]
       },
@@ -1638,14 +1780,6 @@ export default defineConfig({
             "link": "/template/packages/cli/src/commands/index"
           },
           {
-            "text": "index.ts",
-            "link": "/template/packages/cli/src/index"
-          },
-          {
-            "text": "index.ts",
-            "link": "/template/packages/ui/src/index"
-          },
-          {
             "text": "Input.meta.tsx",
             "link": "/template/packages/ui/src/components/Input.meta"
           },
@@ -1660,14 +1794,6 @@ export default defineConfig({
           {
             "text": "Label.tsx",
             "link": "/template/packages/ui/src/components/Label"
-          },
-          {
-            "text": "main.ts",
-            "link": "/template/packages/cli/src/main"
-          },
-          {
-            "text": "main.ts",
-            "link": "/template/packages/ui/.storybook/main"
           },
           {
             "text": "preview.ts",
@@ -1710,22 +1836,62 @@ export default defineConfig({
             "link": "/template/packages/ui/src/components/Textarea"
           },
           {
-            "text": "vite.config.ts",
-            "link": "/template/packages/ui/vite.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/template/packages/cli/vitest.config"
-          },
-          {
-            "text": "vitest.config.ts",
-            "link": "/template/packages/ui/vitest.config"
-          },
-          {
             "text": "workspace.ts",
             "link": "/template/packages/cli/src/workspace"
+          },
+          {
+            "text": "Config & Setup",
+            "collapsed": true,
+            "items": [
+              {
+                "text": "index.ts",
+                "link": "/template/packages/cli/src/index"
+              },
+              {
+                "text": "index.ts",
+                "link": "/template/packages/ui/src/index"
+              },
+              {
+                "text": "main.ts",
+                "link": "/template/packages/cli/src/main"
+              },
+              {
+                "text": "main.ts",
+                "link": "/template/packages/ui/.storybook/main"
+              },
+              {
+                "text": "vite.config.ts",
+                "link": "/template/packages/ui/vite.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/template/packages/cli/vitest.config"
+              },
+              {
+                "text": "vitest.config.ts",
+                "link": "/template/packages/ui/vitest.config"
+              }
+            ]
           }
         ]
+      }
+    ]
+  },
+  {
+    "text": "Config & Root",
+    "collapsed": true,
+    "items": [
+      {
+        "text": "eslint.config.js",
+        "link": "/eslint.config"
+      },
+      {
+        "text": "knip.config.js",
+        "link": "/knip.config"
+      },
+      {
+        "text": "stylelint.config.js",
+        "link": "/stylelint.config"
       }
     ]
   }

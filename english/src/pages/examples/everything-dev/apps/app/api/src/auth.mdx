@@ -1,6 +1,6 @@
 ---
 title: "auth.ts"
-description: "Plain-English specification for examples/everything-dev/apps/app/api/src/auth.ts"
+description: "Centralizes session and authorization logic, resolving the sender and enforcing member or admin access for the plugin's API procedures."
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBann
 import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
 
 # auth.ts
+
+Centralizes session and authorization logic, resolving the sender and enforcing member or admin access for the plugin's API procedures.
 
 <ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/auth.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/auth.ts","kind":"TypeScript","revision":"4f5db89548bf","exportedCount":6,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["AuthorizationError","PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["PluginAuthContext"]},{"relFile":"examples/everything-dev/apps/app/api/test/drivers/counter.ts","route":"/examples/everything-dev/apps/app/api/test/drivers/counter","symbols":["PluginAuthContext"]}]}} />
 

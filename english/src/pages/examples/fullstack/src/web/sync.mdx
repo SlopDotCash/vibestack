@@ -1,6 +1,6 @@
 ---
 title: "sync.vibe"
-description: "Plain-English specification for examples/fullstack/src/web/sync.vibe"
+description: "Provides the browser-side sync layer for the fullstack example, handling client IDs, SSE frame parsing, and connection options so the todo UI stays updated with"
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # sync.vibe
+
+Provides the browser-side sync layer for the fullstack example, handling client IDs, SSE frame parsing, and connection options so the todo UI stays updated with the server.
 
 <ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/sync.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe","kind":"VibeLang","revision":"130d07e6955b","exportedCount":7,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/fullstack/src/web/components/AddTodo.tsx","route":"/examples/fullstack/src/web/components/AddTodo","symbols":["newId"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Tab"]}]}} />
 
@@ -39,11 +41,20 @@ flowchart LR
 | **retry** | `Duration.Input` | optional, read-only |
 | **responseTimeout** | `Duration.Input` | optional, read-only |
 
-### Services
+### Tab
 
-| Service | Purpose / Operations | Source |
-| :--- | :--- | :--- |
-| **`Tab`** | `readonly changes: Stream.Stream<Client>`; `get(): Client!!`; `dispatch(event: Event): boolean!!`; `edit(op: Op): void!!`; `enqueue(op: Op): void!!`; `send(p: Pending): void!Unanswered`; `refresh(): void!Unanswered`; `goOnline(): void!!`; `listen(): void!!` | [sync.vibe:19–29](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L19-L29) |
+*Service* · [sync.vibe:19–29](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L19-L29)
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`get`** | — | `Client` | infallible |
+| **`dispatch`** | `event` (`Event`) | yes/no flag | infallible |
+| **`edit`** | `op` (`Op`) | nothing | infallible |
+| **`enqueue`** | `op` (`Op`) | nothing | infallible |
+| **`send`** | `p` ([`Pending`](/packages/vibestack/src/review#pending)) | nothing | [`Unanswered`](#unanswered) |
+| **`refresh`** | — | nothing | [`Unanswered`](#unanswered) |
+| **`goOnline`** | — | nothing | infallible |
+| **`listen`** | — | nothing | infallible |
 
 ### Typed Errors
 

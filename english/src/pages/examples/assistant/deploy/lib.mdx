@@ -1,12 +1,14 @@
 ---
 title: "lib.ts"
-description: "Plain-English specification for examples/assistant/deploy/lib.ts"
+description: "Holds shared validation, redaction and size-limit helpers so the Durable Object worker can safely handle assistant input and state."
 showAskAi: false
 ---
 
 import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 # lib.ts
+
+Holds shared validation, redaction and size-limit helpers so the Durable Object worker can safely handle assistant input and state.
 
 <ModuleBanner {...{"sourcePath":"examples/assistant/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts","kind":"TypeScript","revision":"85f067f61411","exportedCount":17,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["PublicAssistantState","RedactedEffect","loadAssistantColdStateStrict","redactEffect","toPublicState"]}]}} />
 

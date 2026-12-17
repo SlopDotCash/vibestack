@@ -1,6 +1,6 @@
 ---
 title: "served.vibe"
-description: "Plain-English specification for examples/fullstack/test/served.vibe"
+description: "Wraps the running fullstack server with controls to stall events, drop connections, and send requests, enabling fault-injection tests for sync behavior in studi"
 showAskAi: false
 ---
 
@@ -8,6 +8,8 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # served.vibe
+
+Wraps the running fullstack server with controls to stall events, drop connections, and send requests, enabling fault-injection tests for sync behavior in studio and selftest.
 
 <ModuleBanner {...{"sourcePath":"examples/fullstack/test/served.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/served.vibe","kind":"VibeLang","revision":"4b310d095fcd","exportedCount":10,"internalCount":0,"uiCount":0,"testCount":4,"usedBy":[{"relFile":"packages/studio/src/device.ts","route":"/packages/studio/src/device","symbols":["Served"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Served"]}]}} />
 
@@ -32,11 +34,14 @@ flowchart LR
 
 ## Data Shapes & Contracts
 
-### Services
+### ServerControl
 
-| Service | Purpose / Operations | Source |
-| :--- | :--- | :--- |
-| **`ServerControl`** | `stallNextEvent(): void!!`; `dropConnections(): void!!` | [served.vibe:39–42](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/served.vibe#L39-L42) |
+*Service* · [served.vibe:39–42](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/served.vibe#L39-L42)
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`stallNextEvent`** | — | nothing | infallible |
+| **`dropConnections`** | — | nothing | infallible |
 
 ## Public API
 
