@@ -21,7 +21,6 @@ permissions:
 jobs:
   changes:
     name: changes
-    if: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -103,10 +102,7 @@ jobs:
   verify:
     name: ${{ matrix.name }}
     needs: [changes, vibestack-precompute-simulations]
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) &&
-          (needs.vibestack-precompute-simulations.result == 'success' || needs.vibestack-precompute-simulations.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && (needs.vibestack-precompute-simulations.result == 'success' || needs.vibestack-precompute-simulations.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -548,10 +544,7 @@ jobs:
 
   vibestack-precompute-simulations:
     needs: changes
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) &&
-          github.repository != 'lalalune/vibestack' && !endsWith(github.repository, '/vibestack') }}
+    if: ${{ github.repository != 'lalalune/vibestack' && !endsWith(github.repository, '/vibestack') && needs.changes.outputs.docs_only != 'true' }}
     name: simulate-${{ matrix.shard }}
     permissions:
       actions: read
@@ -752,9 +745,7 @@ jobs:
   vibestack-example-selftests:
     name: ${{ matrix.name }}
     needs: changes
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) }}
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -776,9 +767,7 @@ jobs:
   vibestack-fixture-selftests:
     name: ${{ matrix.name }}
     needs: changes
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) }}
+    if: ${{ needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -811,9 +800,8 @@ jobs:
     name: target-ts
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.create == 'true' || needs.changes.outputs.studio == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.create == 'true' || needs.changes.outputs.studio == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: *cache-environment
@@ -839,9 +827,8 @@ jobs:
     name: target-rust
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.native == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.native == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: *cache-environment
@@ -875,9 +862,8 @@ jobs:
     name: examples-rust-game
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: *cache-environment
@@ -945,9 +931,8 @@ jobs:
     name: native-windows
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true')
     runs-on: windows-latest
     timeout-minutes: 45
     defaults:
@@ -976,9 +961,8 @@ jobs:
     name: target-python
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.python == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.python == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: *cache-environment
@@ -1010,9 +994,8 @@ jobs:
     name: target-web3
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.web3 == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.web3 == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: *cache-environment
@@ -1038,9 +1021,8 @@ jobs:
     name: diff-fuzz-pr
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.python == 'true'))) }}
+      needs.changes.outputs.docs_only != 'true' &&
+      (github.event_name == 'push' || needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.python == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: *cache-environment
