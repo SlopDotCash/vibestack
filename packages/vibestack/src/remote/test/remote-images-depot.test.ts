@@ -292,14 +292,14 @@ describe("depot", () => {
   });
 
   it("runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew, a tool pruned its own cache or apt upgraded a package", () => {
-    const done: ProvisionRecord = { commands: "c1", locks: ["l1", "l0"], tools: ["c/ms-playwright/chromium", "c/vibestack/programs/.corrupt-1", "dpkg 10 1"], at: "2026-12-01T00:00:00Z" };
+    const done: ProvisionRecord = { commands: "c1", locks: ["l1", "l0"], tools: [".quint/x", "c/vibestack/programs/.corrupt-1", "dpkg 10 1"], at: "2026-12-01T00:00:00Z" };
     const table: [ProvisionRecord | null, string, string, string[], boolean][] = [
       [null, "c1", "l1", [], true],
-      [done, "c1", "l1", ["c/ms-playwright/chromium"], false],
-      [done, "c1", "l0", ["c/ms-playwright/chromium"], false],
-      [done, "c1", "l1", [".cache/vibestack/programs", "c/ms-playwright/chromium"], false],
-      [done, "c2", "l1", ["c/ms-playwright/chromium"], true],
-      [done, "c1", "l2", ["c/ms-playwright/chromium"], true],
+      [done, "c1", "l1", [".quint/x"], false],
+      [done, "c1", "l0", [".quint/x"], false],
+      [done, "c1", "l1", [".cache/vibestack/programs", ".quint/x"], false],
+      [done, "c2", "l1", [".quint/x"], true],
+      [done, "c1", "l2", [".quint/x"], true],
       [done, "c1", "l1", [], true],
     ];
     for (const [recorded, commands, locks, tools, due] of table) {
@@ -308,9 +308,9 @@ describe("depot", () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "vsr-home-"));
     dirs.push(home);
     for (const file of ["depot/cache/vibestack/installations/installed-0123456789abcdef01234567.json.zst", "depot/cache/vibestack/dafny/4.11.0/dafny/dafny", "depot/cache/vibestack/programs/.corrupt-1/x", ".quint/rust-evaluator-1/quint_evaluator", ".cache/vibestack/dafny/4.11/dafny"]) write(home, file, "");
-    const homes = () => toolFingerprint(path.join(home, "depot", "cache")).map((tool) => path.relative(home, tool));
+    const homes = () => toolFingerprint(path.join(home, "depot", "cache"), home).map((tool) => path.relative(home, tool));
     const held = homes();
-    expect(held).toEqual(["depot/cache/vibestack/dafny", "depot/cache/vibestack/dafny/4.11.0", "depot/cache/vibestack/installations", "depot/cache/vibestack/programs"]);
+    expect(held).toEqual([".quint/rust-evaluator-1", "depot/cache/vibestack/dafny", "depot/cache/vibestack/dafny/4.11.0", "depot/cache/vibestack/installations", "depot/cache/vibestack/programs"]);
     fs.rmSync(path.join(home, "depot/cache/vibestack/installations"), { recursive: true });
     fs.mkdirSync(path.join(home, "depot/cache/vibestack/installations"));
     expect(homes()).toEqual(held);

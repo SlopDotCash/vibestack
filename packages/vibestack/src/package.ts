@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadConfig, type ResolvedVibestackConfig } from "./config.ts";
 import { cargoHasUniffiFeature, detectNativeMode, findUniffiCrateDir } from "./device-native.ts";
-import { exec, onPath, parseCommandString, resolveSafeGradlewPath } from "./run.ts";
+import { exec, onPath, parseCommandString } from "./run.ts";
 import { packageScripts } from "./util.ts";
 
 export interface PackageStep {
@@ -348,7 +348,7 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
 
     if (hasGradle) {
       const wrapperName = process.platform === "win32" ? "gradlew.bat" : "gradlew";
-      const hasWrapper = resolveSafeGradlewPath(resolvedRoot, cwd) !== undefined;
+      const hasWrapper = isFile(path.join(cwd, wrapperName));
       rawSteps.push({
         target: "kotlin",
         owner,

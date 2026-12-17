@@ -22,18 +22,6 @@ const children = (
 );
 
 export const meta: ComponentMeta<DialogProps> = {
-  checked: {
-    sourceHash: "b880542de80c6687cd190bb630ddc21c1b39daed4e5cfe1d68d14157e27b018d",
-    props: ["children"],
-    slots: ["trigger", "title", "description", "close"],
-    variants: ["modal"],
-    accessibleName: "title",
-    event: "open and dismiss",
-    focus: "move inside, trap Tab, Escape restores trigger",
-    overrides: [],
-    dependencies: ["../checked.tsx", "Button.tsx", "../lib/cn.ts"],
-    mandatory: ["Open"],
-  },
   args: { children },
   examples: { Open: { defaultOpen: true } },
   play: {

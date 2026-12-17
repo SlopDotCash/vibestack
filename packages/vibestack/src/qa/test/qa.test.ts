@@ -1281,41 +1281,6 @@ describe("qa CLI commands", () => {
 });
 
 describe("qa disk index, branch detection, workspace imports, and evidence edge cases", () => {
-  it("rechecks a restored JSON dependency in CI only when its bytes change", async () => {
-    const root = makeTwoStoryProject();
-    writeFile(root, "src/helpers/format.ts", 'import options from "./format.json";\nexport const normalizeTitle = (s: string) => options.trim ? s.trim() : s;\n');
-    const file = path.join(root, "src/helpers/format.json");
-    const restore = (trim: number) => {
-      const previous = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
-      const copy = file + ".copy";
-      fs.writeFileSync(copy, JSON.stringify({ trim }));
-      fs.utimesSync(copy, 1700000000, 1700000000);
-      fs.renameSync(copy, file);
-      if (previous) {
-        const next = fs.statSync(file, { bigint: true });
-        expect(next.ino).not.toBe(previous.ino);
-        expect([next.size, next.mtimeNs]).toEqual([previous.size, previous.mtimeNs]);
-      }
-    };
-    vi.stubEnv("CI", "true");
-    try {
-      restore(1);
-      const first = await invoke(["run", "--changed", "--json"], root);
-      expect(first.code, first.stderr).toBe(0);
-      expect(JSON.parse(first.stdout).recorded).toHaveLength(2);
-      vi.setSystemTime(Date.now() + 5000);
-      const plan = () => planQa(root, { changed: true });
-      expect(plan().selectedTestFiles).toEqual([]);
-      restore(1);
-      expect(plan().selectedTestFiles).toEqual([]);
-      restore(0);
-      expect(plan().selectedTestFiles).toEqual(["test/create.test.ts"]);
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllEnvs();
-    }
-  });
-
   it("persists .cache/qa/index.json, serves settled hits, invalidates on edit, and supports batched recordQaReceipts", () => {
     const root = makeTwoStoryProject();
     const firstPlan = planQa(root, { changed: true });

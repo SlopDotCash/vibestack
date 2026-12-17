@@ -1,6 +1,5 @@
 // Quint types as the type checker reports them, and everything that is decided by walking one: how TypeScript and
 // the harness spell it, how an untrusted value is tested and copied, and how a value in a simulated trace is read.
-import { declareType, typeText, value, type Declared, type ValueType, type Shape } from "./declarations.ts";
 import type { ComparisonShape } from "../conformance.ts";
 
 export type Json = any;
@@ -10,6 +9,10 @@ export const fail = (msg: string): never => { throw new Error(msg); };
 export const typeOfIn = (inferred: (id: number) => Json | undefined) => (id: number): Json => inferred(id) ?? fail(`no inferred type for expression ${id}`);
 
 const PRIMITIVE: Record<string, string> = { int: "number", bool: "boolean", str: "string" };
+/** What a declaration writes before an array that is a set (`declared`, below). */
+export const SET_MARK = "/* set */";
+/** The optional field that tells one named integer or string from another in the module Node runs (`declaration`, below). */
+export const FLAVOR = "__named";
 
 export type NumericKind = "int" | "SafeInt" | "I64" | "U64" | "I128" | "U128" | "I256" | "U256" | "BigInt";
 
@@ -338,7 +341,7 @@ function buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named,
 }
 
 /** A type named Secret<Something> marks its values secret (SPEC.md, "Secrets"; gen/secrecy.ts). */
-export const SECRET = /^Secret[A-Z0-9_]/;
+const SECRET = /^Secret[A-Z0-9_]/;
 
 interface SpellingOps {
   readonly module: string;
@@ -346,7 +349,6 @@ interface SpellingOps {
   readonly sealed: boolean;
   readonly isSecret: (t: Json | undefined) => boolean;
   readonly isWideInt: (t: Json | undefined) => boolean;
-  readonly numericKind: (t: Json | undefined) => NumericKind | undefined;
   readonly fields: (t: Json) => Json[];
   readonly typedef: (n: string) => Json;
   readonly resolve: (t: Json) => Json;
@@ -374,38 +376,37 @@ function buildTypeSpellings(ops: SpellingOps) {
     const d = named(t);
     return d ? typeName(d) : fail(`a ${t.kind} type is not in the Quint a spec may use (SPEC.md, "Supported Quint"); name it with \`type\` or use a supported one`);
   };
-  const valueType = (t: Json, own = false, marked = true): ValueType => {
-    if (own && t.kind === "const" && (isWideInt(t) || (typedef(t.name).type.kind !== "const" && ["int", "str"].includes(typedef(t.name).type.kind))))
-      return value(typeName(typedef(t.name)));
-    if (t.kind === "set" || t.kind === "list")
-      return { kind: t.kind === "set" && marked ? "set" : "list", item: valueType(t.kind === "set" ? setElem(t) : t.elem, false, marked) };
-    if (t.kind === "fun") return { kind: "map", key: mapKeyTsType(t), value: valueType(t.res, false, marked),
-      ...(isWideInt(t.arg) ? { wideKey: ops.numericKind(t.arg) } : {}) };
-    if (isWideInt(t) && !(sealed && isSecret(t))) return { kind: "value", name: "bigint", wide: ops.numericKind(t) };
-    return value(tsType(t));
+  /**
+   * A type as a declaration spells it in the module Node runs: `tsType`, with each set marked. An array does not say
+   * whether it may hold a value twice, and the Schema of gen/<name>.effect.vibe is read off these declarations (gen/vibe.ts).
+   */
+  const declared = (t: Json, own = false): string => {
+    // What an event carries keeps the name the spec gave an integer or a string, so that one kind is not sent for another.
+    if (own && t.kind === "const" && (isWideInt(t) || (typedef(t.name).type.kind !== "const" && ["int", "str"].includes(typedef(t.name).type.kind)))) return typeName(typedef(t.name));
+    if (t.kind === "set") return `${SET_MARK} ${tsType(t)}`;
+    if (t.kind === "list") return `${declared(t.elem)}[]`;
+    if (t.kind === "fun") return `Record<${mapKeyTsType(t)}, ${declared(t.res)}>`;
+    return tsType(t);
   };
-  const declared = (t: Json, own = false): string => typeText(valueType(t, own));
-  const typeDeclaration = (d: Json, marked = false): Declared => {
-    const self = { kind: "const", name: d.name };
-    const selfWide = isWideInt(self);
-    const secret = sealed && isSecret(self);
-    const t = secret && isSecret(d.type) ? resolve(d.type) : d.type;
-    const fieldList = (rec: Json) => fields(rec).map((f) => ({ name: f.fieldName as string, type: valueType(f.fieldType, false, marked) }));
-    const underlying = (): Shape => {
-      if (tagged(t)) return { kind: "variants", key: "tag", variants: fields(t).map((f) => ({
-        name: f.fieldName as string, fields: payload(f) ? fieldList(payload(f)) : [],
-      })) };
-      if (t.kind === "sum") return { kind: "literals", values: fields(t).map((f) => f.fieldName as string) };
-      if (t.kind === "rec") return { kind: "record", fields: fieldList(t) };
-      if (selfWide || t.kind === "int" || t.kind === "str")
-        return { kind: "alias", type: { kind: "value", name: selfWide ? "bigint" : PRIMITIVE[t.kind],
-          ...(marked && !secret ? { flavor: d.module + "." + d.name } : {}), ...(selfWide ? { wide: ops.numericKind(self) } : {}) } };
-      return { kind: "alias", type: valueType(t, false, marked) };
-    };
-    const held = underlying();
-    return { name: prefix + d.name, shape: secret ? { kind: "secret", key: d.module + "." + d.name, held } : held };
+  /** The TypeScript declaration of one of the module's own types; `marked` for the module Node runs, never for the prover's. */
+  const declaration = (d: Json, marked = false): string => {
+    const t = d.type;
+    const spelled = marked ? declared : tsType;
+    const selfWide = isWideInt({ kind: "const", name: d.name });
+    const variant = (f: Json) => `{ ${[`tag: ${JSON.stringify(f.fieldName)}`, ...(payload(f) ? fields(payload(f)).map((x: Json) => `${x.fieldName}: ${spelled(x.fieldType)}`) : [])].join("; ")} }`;
+    const record = () => `{ ${fields(t).map((f) => `${f.fieldName}: ${spelled(f.fieldType)}`).join("; ")} }`;
+    const literals = () => fields(t).map((f) => JSON.stringify(f.fieldName)).join(" | ");
+    // A secret holds what its type declares, behind a brand of its own (`Secret` in machine.ts), on one line.
+    if (sealed && isSecret({ kind: "const", name: d.name }))
+      return `export type ${prefix}${d.name} = Secret<${JSON.stringify(`${d.module}.${d.name}`)}, ${tagged(t) ? fields(t).map(variant).join(" | ") : t.kind === "sum" ? literals() : t.kind === "rec" ? record() : selfWide ? "bigint" : PRIMITIVE[t.kind] ?? spelled(t)}>;`;
+    if (tagged(t)) return `export type ${prefix}${d.name} =\n${fields(t).map((f) => `  | ${variant(f)}`).join("\n")};`;
+    if (t.kind === "sum") return `export type ${prefix}${d.name} = ${literals()};`;
+    if (t.kind === "rec") return `export interface ${prefix}${d.name} ${record()}`;
+    // An integer or a string under a name of its own is told from every other, and still takes and gives a bare one.
+    if (marked && (selfWide || t.kind === "int" || t.kind === "str")) return `export type ${d.name} = ${selfWide ? "bigint" : PRIMITIVE[t.kind]} & { readonly ${FLAVOR}?: ${JSON.stringify(`${d.module}.${d.name}`)} };`;
+    if (selfWide) return `export type ${prefix}${d.name} = bigint;`;
+    return `export type ${prefix}${d.name} = ${spelled(t)};`;
   };
-  const declaration = (d: Json, marked = false) => declareType(typeDeclaration(d, marked));
   /** A type as the harness writes it: named types by the module that defines them. */
   const qType = (t: Json): string => {
     if (PRIMITIVE[t.kind]) return t.kind;
@@ -426,7 +427,7 @@ function buildTypeSpellings(ops: SpellingOps) {
     if (t.kind === "sum" || PRIMITIVE[t.kind]) return "scalar";
     return fail(`a comparison of type ${t.kind} is not supported`);
   };
-  return { typeName, mapKeyTsType, tsType, declared, declaration, typeDeclaration, valueType, qType, comparison };
+  return { typeName, mapKeyTsType, tsType, declared, declaration, qType, comparison };
 }
 
 /**
@@ -663,8 +664,8 @@ export function typeWalks(typedefs: Json[], module: string, prefix = "", sealed 
   };
 
   // --- spellings -------------------------------------------------------------
-  const { typeName, mapKeyTsType, tsType, declared, declaration, typeDeclaration, valueType, qType, comparison } = buildTypeSpellings({
-    module, prefix, sealed, isSecret, isWideInt, numericKind, fields, typedef, resolve, payload, tagged, setElem, keyOf, named,
+  const { typeName, mapKeyTsType, tsType, declared, declaration, qType, comparison } = buildTypeSpellings({
+    module, prefix, sealed, isSecret, isWideInt, fields, typedef, resolve, payload, tagged, setElem, keyOf, named,
   });
 
   // --- untrusted values --------------------------------------------------------
@@ -674,6 +675,6 @@ export function typeWalks(typedefs: Json[], module: string, prefix = "", sealed 
   // --- values in a simulated trace -----------------------------------------------
   const { decode, canon } = buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named, needsCanon });
 
-  return { isSecret, numericKind, isWideInt, hasWideInt, fields, typedef, resolve, shape, payload, tagged, isScalar, setElem, keyOf, storedKey, mapKeyTsType, holdsSet, named, ownerOf, typeName, tsType, declared, declaration, typeDeclaration, valueType, qType, parsers, decode, canon, comparison };
+  return { isSecret, numericKind, isWideInt, hasWideInt, fields, typedef, resolve, shape, payload, tagged, isScalar, setElem, keyOf, storedKey, mapKeyTsType, holdsSet, named, ownerOf, typeName, tsType, declared, declaration, qType, parsers, decode, canon, comparison };
 }
 export type Types = ReturnType<typeof typeWalks>;

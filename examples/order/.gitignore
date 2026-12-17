@@ -3,7 +3,6 @@
 node_modules/
 dist/
 gen/
-generated/
 .cache/
 .spec-cache/
 .studio/

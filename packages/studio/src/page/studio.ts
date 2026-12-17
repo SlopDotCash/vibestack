@@ -6,7 +6,6 @@ import { enabled as allowed, type Event as SessionEvent, type Session } from "..
 import { enabled, step, type Event as Edit, type Outline, type Rule, type Story } from "../../gen/outline.ts";
 import { bodyOf, itemsOf, nodeId, nodesOfOutline, specOrder, textBody, textOf, type Item } from "../markdown.ts";
 import type { Result } from "../../../vibestack/src/pipeline.ts";
-import type { Reading, Submission } from "../proposal.ts";
 import type { DeviceView } from "../device.ts";
 import type { Snapshot, SpecView } from "../project.ts";
 import type { SimResult, SpecModelGraph } from "../graph.ts";
@@ -686,15 +685,11 @@ function merge(snap: Snapshot, mine: Working[]): Working[] {
 
 /** Which project a request is about; the server's own choice until the page knows. */
 const query = () => (S.project ? `?project=${encodeURIComponent(S.project)}` : "");
-async function api(route: string, body?: unknown, signal?: AbortSignal) {
-  const res = await fetch(`/api/${route}${query()}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal });
+async function api(route: string, body?: unknown) {
+  const res = await fetch(`/api/${route}${query()}`, body === undefined ? {} : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(json.error ?? res.statusText), { status: res.status, body: json });
   return json;
-}
-
-export function postProposal(body: Submission, signal: AbortSignal): Promise<Reading> {
-  return api("proposal", body, signal) as Promise<Reading>;
 }
 
 export function postSim(body: { module: string; state?: unknown; event?: unknown; by?: unknown }): Promise<SimResult> {
@@ -927,13 +922,10 @@ let pendingFocusRaf = 0;
 /** Focus after the next redraw, keeping an active field's selection (spec/outline.md, "A rule's heading and body can be changed"). */
 export const focusLater = (selector: string) => {
   if (pendingFocusRaf) cancelAnimationFrame(pendingFocusRaf);
-  const previous = document.activeElement;
   pendingFocusRaf = requestAnimationFrame(() => {
     pendingFocusRaf = 0;
-    const active = document.activeElement;
-    if (active !== previous && active !== document.body) return;
     const el = document.querySelector<HTMLInputElement>(selector);
-    if (!el || el === active) return;
+    if (!el || el === document.activeElement) return;
     el.focus();
     if ("selectionStart" in el && el.value !== undefined) el.selectionStart = el.selectionEnd = el.value.length;
   });

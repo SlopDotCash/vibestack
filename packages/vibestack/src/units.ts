@@ -2,17 +2,15 @@ import fs from "node:fs";
 import path from "node:path";
 import type * as TS from "typescript";
 import { cacheDirectory, isExcludedSpecPath, loadConfig, ownerConfigFor, ownerConfigsFor, type ResolvedOwnerConfig } from "./config.ts";
-import { bindFormal } from "./formal-english.ts";
 import { generate, kindModel, type Model, type Origin } from "./gen.ts";
 import { writeConformance } from "./conform.ts";
 import { refusalFile, simulated, witnessFile } from "./gen/harness.ts";
-import type { ModuleDeclarations } from "./gen/declarations.ts";
-import { instanceGroups } from "./kinds.ts";
-import { kindOf, instanceType, reflectFile } from "./gen/kinds.ts";
+import { kindOf, reflectFile } from "./gen/kinds.ts";
 import type { Held } from "./kinds.ts";
 import { fail, parseIrJson } from "./gen/types.ts";
 import type { Unit } from "./prove.ts";
-import { defines, isKind, modules, originalColumn, heading, type Spec } from "./parse.ts";
+import { isKind, modules, originalColumn, heading, type Spec } from "./parse.ts";
+import { defines, parsedSourceFile } from "./review.ts";
 import { act, type Ran } from "./action.ts";
 import type { Memory } from "./cache.ts";
 import { lasting } from "./installed.ts";
@@ -20,7 +18,7 @@ import { escapeRegex } from "./run.ts";
 import { plainText } from "./scan.ts";
 import { loadTarget } from "./targets/index.ts";
 import type { EmitContext, EvaluatedKindInstance } from "./targets/types.ts";
-import { codeDirOf, codeDirs, filesUnder, manifest, ownerFrom, parsedSourceFile, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
+import { codeDirOf, codeDirs, filesUnder, manifest, ownerFrom, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
 import { effectAdapterTs, everyKindsTs } from "./gen/effect-ts.ts";
 import { emitDafnyBundle, type DafnyBundle } from "./gen/dafny.ts";
 import { plainStoreTs } from "./gen/store-ts.ts";
@@ -183,8 +181,6 @@ function typeErrors(spec: Spec, ir: any, out: string, specs: Spec[]): Error {
   const errors = (ir?.errors ?? []).map((e: any) => {
     const at = e.locs?.[0];
     const owner = specs.find((s) => s.name === path.basename(at?.source ?? "", ".qnt")) ?? spec;
-    const clause = at && owner.rules.flatMap((r) => r.formal?.clauses ?? []).find((c) => c.span.line === at.start.line + 1);
-    if (clause) return owner.file + ":" + clause.span.line + ":" + clause.span.column + "  " + clause.id + "  " + clause.sentence + "\n  " + e.explanation;
     const col = at && originalColumn(owner.tangled, owner.qnt, at.start.line, at.start.col);
     return at ? `${owner.file}:${at.start.line + 1}${col === undefined ? "" : `:${col + 1}`}  ${e.explanation}` : e.explanation;
   });
@@ -210,14 +206,8 @@ export function generated(root: string, spec: Spec, ir: any, models: Map<string,
     return kind;
   }
   const origins = new Map<string, Origin>();
-  for (const r of spec.rules) for (const d of r.defs) {
-    const formal = r.formal;
-    const point = formal?.clauses.find((c) => d === formal.guard ? c.role === "guard" : c.role === "update" || c.role === "frame");
-    origins.set(d, { rule: r.key, line: point?.span.line ?? r.line, ...(formal ? { formal } : {}) });
-  }
+  for (const r of spec.rules) for (const d of r.defs) origins.set(d, { rule: r.key, line: r.line });
   const model = generate(ir, spec.name, spec.file, (d) => origins.get(d), models);
-  const bindings = spec.rules.flatMap((r) => r.formal ? bindFormal(r.formal, model.ir) : []);
-  if (bindings.length) model.formal = bindings;
   const write = (name: string, text: string) => put(root, path.join(dir, name), text, staged);
   write(`${spec.name}.run.qnt`, model.harness);
   if (model.guardHarness) write(`${spec.name}.guard.run.qnt`, model.guardHarness);
@@ -226,7 +216,7 @@ export function generated(root: string, spec: Spec, ir: any, models: Map<string,
   // A spec that holds instances has its module written once they are checked, with them in it (`instantiated`).
   if (!spec.instances.length) {
     write(`${spec.name}.ts`, model.ts);
-    writeFaces(root, root, dir, spec, model.declarations, rootOwner, staged);
+    writeFaces(root, root, dir, spec, model.ts, rootOwner, staged);
   }
   if (model.opaques.length) write(`${spec.name}.sim.qnt`, simulated(spec.qnt, model.opaques));
   writeConformance(model, write);
@@ -256,22 +246,13 @@ export function instantiated(root: string, spec: Spec, model: Model, held: Held,
         ...(origin ? { doc: heading(origin) } : {}),
       };
     });
-    const { type, doc } = instanceGroups(held.evaluated);
-    const declarations = { ...model.declarations, types: [...model.declarations.types], consts: [...model.declarations.consts] };
-    for (const e of evaluatedInstances) {
-      const name = instanceType(e.name);
-      declarations.types.push({ name, shape: { kind: "instance" } });
-      declarations.consts.push({ name: e.name, type: name, doc: e.doc ? e.doc.replace(/\*\//g, "* /") + " (" + spec.file + ")" : "" });
-    }
-    declarations.consts.push({ name: "instances", type, doc });
-    model.declarations = declarations;
     nextModel = { ...model, ir: { ...model.ir, evaluatedInstances } };
   }
   put(root, path.join(dir, `${spec.name}.ts`), nextModel.ts, staged);
   put(root, path.join(dir, reflectFile(spec.name)), held.reflect, staged);
   const kindsFile = everyKindsTs(spec.name, spec.file, held);
   if (kindsFile) put(root, path.join(dir, `${spec.name}.kinds.ts`), kindsFile, staged);
-  writeFaces(root, root, dir, spec, nextModel.declarations, rootOwner, staged);
+  writeFaces(root, root, dir, spec, nextModel.ts, rootOwner, staged);
   return nextModel;
 }
 
@@ -307,7 +288,7 @@ function writeFaces(
   dir: string,
   to: string,
   spec: Spec,
-  declarations: ModuleDeclarations,
+  text: string,
   ownerCfg: ResolvedOwnerConfig,
   staged?: Map<string, string>,
   info = packageFaceInfo(dir),
@@ -316,19 +297,19 @@ function writeFaces(
   const faces = new Map<string, string>();
   if (ownerCfg.lang === "vibelang") {
     if (ownerCfg.faces.effect) {
-      faces.set(path.join(to, `${spec.name}.effect.vibe`), effectAdapterVibe(spec.name, spec.file, declarations, info.ns));
+      faces.set(path.join(to, `${spec.name}.effect.vibe`), effectAdapterVibe(spec.name, spec.file, text, info.ns));
     }
   } else {
     if (ownerCfg.faces.effect) {
-      faces.set(path.join(to, `${spec.name}.effect.ts`), effectAdapterTs(spec.name, spec.file, declarations, info.ns));
+      faces.set(path.join(to, `${spec.name}.effect.ts`), effectAdapterTs(spec.name, spec.file, text, info.ns));
     }
     if (ownerCfg.faces.store) {
-      faces.set(path.join(to, `${spec.name}.store.ts`), plainStoreTs(spec.name, spec.file, declarations));
+      faces.set(path.join(to, `${spec.name}.store.ts`), plainStoreTs(spec.name, spec.file, text));
     }
   }
   const emitReact = ownerCfg.faces.react === true || (ownerCfg.faces.react === "auto" && info.hasReact);
   if (emitReact) {
-    const hook = reactHook(spec.name, spec.file, declarations, ownerCfg.runtime, ownerCfg.lang);
+    const hook = reactHook(spec.name, spec.file, text, ownerCfg.runtime, ownerCfg.lang);
     if (hook) faces.set(path.join(to, `${spec.name}.react.ts`), hook);
   }
   return [...faces].filter(([file, face]) => put(root, file, face, staged)).map(([file]) => file);
@@ -404,7 +385,7 @@ export function mirrorGen(
   specs: Spec[],
   scope?: { scratch: string; ownerDir: string },
   inMemory?: ReadonlyMap<string, string>,
-  models?: ReadonlyMap<string, Model>,
+  _models?: ReadonlyMap<string, Model>,
 ): string[] {
   const output = scope?.scratch ?? root;
   const cachedText = inMemory ?? stagedCopies.get(output);
@@ -465,10 +446,7 @@ export function mirrorGen(
       const info = packageFaceInfo(ownerDir);
       for (const spec of specs) {
         const tsText = copied.get(`${spec.name}.ts`);
-        if (tsText === undefined) continue;
-        const model = models?.get(spec.name);
-        if (!model || model.ts !== tsText) throw new Error(spec.file + " has no matching declaration descriptor. Regenerate all modules");
-        writeFaces(output, ownerDir, to, spec, model.declarations, ownerCfg, ownerStaged, info);
+        if (tsText !== undefined) writeFaces(output, ownerDir, to, spec, tsText, ownerCfg, ownerStaged, info);
       }
       if (ownerStaged.size) {
         fs.mkdirSync(to, { recursive: true });

@@ -171,7 +171,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
   const globalRuntimeToolchain = Array.isArray(config.globalDependencies)
     && config.globalDependencies.some((dep) => typeof dep === "string" && isRuntimeToolchainRef(dep));
   const globalEvaluator = Array.isArray(config.globalEnv)
-    && config.globalEnv.includes("VIBESTACK_QUINT_ENGINE");
+    && config.globalEnv.includes("VIBESTACK_QUINT_EVALUATOR");
   let toolchainFormal = globalFormalToolchain;
   let toolchainRuntime = globalRuntimeToolchain;
   let evaluator = globalEvaluator;
@@ -215,7 +215,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
       }
     }
     readNativeKeys(def.env);
-    if (!evaluator && Array.isArray(def.env) && def.env.includes("VIBESTACK_QUINT_ENGINE")) {
+    if (!evaluator && Array.isArray(def.env) && def.env.includes("VIBESTACK_QUINT_EVALUATOR")) {
       evaluator = true;
     }
     if (only || !Array.isArray(def.dependsOn)) continue;
@@ -569,7 +569,7 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
       }
     })() : undefined;
     if (installedMod) {
-      env.VIBESTACK_QUINT_ENGINE = installedMod.evaluatorIdentity(root) ?? randomUUID();
+      env.VIBESTACK_QUINT_EVALUATOR = installedMod.evaluatorIdentity(root) ?? randomUUID();
     }
     const [computed] = await Promise.all([toolchainPromise, nativePromise]);
     if (computed && toolchainMod) {

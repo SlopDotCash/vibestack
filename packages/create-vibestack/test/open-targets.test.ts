@@ -100,12 +100,6 @@ describe.concurrent("open-set directory targets and target version locking", () 
       "spec/index.md": "# Acme\n",
     });
 
-    writeTargetFixture(targetsRoot, "evm", {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" } }),
-      "foundry.toml": '[profile.default]\nsrc = "src"\n',
-      "CUSTOM_OVERRIDE.txt": "from targets/evm\n",
-    });
-
     writeTargetFixture(targetsRoot, "rust", {
       "Cargo.toml": "[package]\nname = \"custom_rust_override\"\nversion = \"0.1.0\"\n",
       "CUSTOM_OVERRIDE.txt": "from targets/rust\n",
@@ -123,13 +117,6 @@ describe.concurrent("open-set directory targets and target version locking", () 
     expect(fs.existsSync(path.join(acmeOut, ".gitignore"))).toBe(true);
     expect(fs.existsSync(path.join(acmeOut, "_gitignore"))).toBe(false);
     expect(fs.readFileSync(path.join(acmeOut, "README.md"), "utf8")).toContain("# my-acme");
-
-    await runCli(["custom-vault", "--target", "evm", "--no-install"], work, env);
-    const custom = path.join(work, "custom-vault");
-    expect(fs.readFileSync(path.join(custom, "CUSTOM_OVERRIDE.txt"), "utf8")).toBe("from targets/evm\n");
-    expect(fs.existsSync(path.join(custom, "foundry.toml"))).toBe(true);
-    expect(fs.existsSync(path.join(custom, "contracts"))).toBe(false);
-    expect(fs.existsSync(path.join(custom, "package.json"))).toBe(false);
 
     await runCli(["custom-rust", "--target", "rust", "--no-install"], work, env);
     const rustOut = path.join(work, "custom-rust");
@@ -416,7 +403,6 @@ describe.concurrent("open-set directory targets and target version locking", () 
     expect(errOut).toContain("acme-kit");
     expect(errOut).toContain("standard");
     expect(errOut).toContain("everything-dev");
-    for (const name of ["ts-web", "ts-api", "evm", "specs-only"]) expect(errOut).toContain(name);
     expect(errOut).toContain("rust");
     expect(fs.readdirSync(work)).toEqual([]);
   }));

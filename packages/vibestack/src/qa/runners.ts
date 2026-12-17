@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { cacheDirectory, type TargetLang } from "../config.ts";
-import { findBin, isExecutableFile, localBin, onPath, resolveSafeGradlewPath, startAttached, stopAttached } from "../run.ts";
+import { findBin, localBin, onPath, startAttached, stopAttached } from "../run.ts";
 import { withCargoLock } from "../targets/shared.ts";
 import { polyglotTestNames } from "../testing/check.ts";
 import { rustTestModule } from "../testing/rust-lex.ts";
@@ -72,6 +72,15 @@ function toPosix(rel: string): string {
   return rel.split(path.sep).join("/");
 }
 
+function isExecutableFile(candidate: string): boolean {
+  try {
+    fs.accessSync(candidate, fs.constants.X_OK);
+    return fs.statSync(candidate).isFile();
+  } catch {
+    return false;
+  }
+}
+
 export function assertPathWithinRoot(root: string, relFile: string): string {
   if (!relFile || relFile.includes("\0") || path.isAbsolute(relFile)) {
     throw new Error(`QA test path must be relative to project root: ${relFile}`);
@@ -91,6 +100,44 @@ export function assertPathWithinRoot(root: string, relFile: string): string {
     return realAbs;
   }
   return abs;
+}
+
+export function resolveSafeGradlewPath(root: string, ownerDir: string): string | undefined {
+  const canonicalRoot = fs.realpathSync(path.resolve(root));
+  const canonicalOwner = fs.realpathSync(path.resolve(ownerDir));
+  const ownerRel = path.relative(canonicalRoot, canonicalOwner);
+  if (ownerRel.startsWith("..") || path.isAbsolute(ownerRel)) {
+    throw new Error(`Gradle owner directory escapes project root: ${ownerDir}`);
+  }
+
+  const gradlew = path.join(canonicalOwner, process.platform === "win32" ? "gradlew.bat" : "gradlew");
+  const lstat = fs.lstatSync(gradlew, { throwIfNoEntry: false });
+  if (!lstat) return undefined;
+
+  let realGradlew: string;
+  try {
+    realGradlew = fs.realpathSync(gradlew);
+  } catch {
+    throw new Error(`Gradle wrapper is a broken symlink: ${gradlew}`);
+  }
+
+  const relToOwner = path.relative(canonicalOwner, realGradlew);
+  const relToRoot = path.relative(canonicalRoot, realGradlew);
+  if (
+    !relToOwner
+    || relToOwner.startsWith("..")
+    || path.isAbsolute(relToOwner)
+    || !relToRoot
+    || relToRoot.startsWith("..")
+    || path.isAbsolute(relToRoot)
+  ) {
+    throw new Error(`Gradle wrapper escapes repository containment: ${gradlew}`);
+  }
+
+  if (!isExecutableFile(realGradlew)) {
+    throw new Error(`Gradle wrapper is not executable: ${gradlew}`);
+  }
+  return realGradlew;
 }
 
 export function detectMissingPrebuildRemediation(messages: readonly string[]): string | undefined {

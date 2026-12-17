@@ -127,14 +127,7 @@ export function plan(c: Found, cap: number): Plan {
 
   for (const key of meta?.extra ?? []) diagnostics.push(`${c.name}: \`${key}\` is no field of ComponentMeta (vibestack/stories/meta.ts) and is not read; remove it from ${basename(meta!.file)}`);
   const manual = c.manual;
-  const mandatory = new Set(meta?.checked?.mandatory.map(pascal));
-  const generated = all.filter((s) => !manual?.exports.includes(s.name));
-  const kept = generated.filter((s, index) => index < cap || mandatory.has(s.name));
-  for (const name of mandatory) {
-    if (!kept.some((s) => s.name === name && (s.kind === "state" || s.kind === "example"))) {
-      diagnostics.push(`${c.name}: missing mandatory state ${name}`);
-    }
-  }
+  const kept = all.filter((s) => !manual?.exports.includes(s.name)).slice(0, cap);
   for (const key of meta?.play ?? []) {
     if (kept.some((s) => s.name === pascal(key))) continue;
     const why = !all.some((s) => s.name === pascal(key)) ? "is no story of it" : manual?.exports.includes(pascal(key)) ? `${basename(manual.file)} writes by hand` : `is past the cap of ${cap} stories`;

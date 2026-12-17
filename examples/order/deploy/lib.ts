@@ -1,4 +1,3 @@
-import { readWireJson } from "../gen/_machine.ts";
 import {
   type Event,
   type Role,
@@ -47,17 +46,19 @@ interface ParsedTokenTable {
 
 let cachedTokens: ParsedTokenTable | undefined;
 
-export const authenticateOrderPrincipal = async (
+export const authenticateOrderSender = async (
   rawTokens: string | undefined,
   authHeader: string | null,
-): Promise<{ readonly ok: true; readonly role: Role; readonly principal: string } | { readonly ok: false; readonly status: 401 | 500; readonly error: string }> => {
+): Promise<{ readonly ok: true; readonly role: Role } | { readonly ok: false; readonly status: 401 | 500; readonly error: string }> => {
   if (typeof rawTokens !== "string") {
     return { ok: false, status: 500, error: "SENDER_TOKENS is not configured" };
   }
   let table = cachedTokens?.raw === rawTokens ? cachedTokens : undefined;
   if (!table) {
-    const parsed = readWireJson(rawTokens);
-    if (parsed === undefined) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawTokens);
+    } catch {
       return { ok: false, status: 500, error: "SENDER_TOKENS is not valid JSON" };
     }
     if (!isRecord(parsed)) {
@@ -88,12 +89,7 @@ export const authenticateOrderPrincipal = async (
   if (matched === undefined) {
     return { ok: false, status: 401, error: "sign in: send Authorization: Bearer <token>" };
   }
-  return { ok: true, role: matched, principal: Array.from(candidate, (byte) => byte.toString(16).padStart(2, "0")).join("") };
-};
-
-export const authenticateOrderSender = async (rawTokens: string | undefined, authHeader: string | null) => {
-  const auth = await authenticateOrderPrincipal(rawTokens, authHeader);
-  return auth.ok ? { ok: true as const, role: auth.role } : auth;
+  return { ok: true, role: matched };
 };
 
 export const parseStoredOrderLogStrict = (raw: unknown): Sent[] => {
@@ -120,8 +116,10 @@ export const parseOrderEventRowsStrict = (
 ): Sent[] => {
   const log: Sent[] = [];
   for (const row of rows) {
-    const rawEvent = readWireJson(row.event);
-    if (rawEvent === undefined) {
+    let rawEvent: unknown;
+    try {
+      rawEvent = JSON.parse(row.event);
+    } catch {
       throw new CorruptStateError("persisted order_events row contains invalid JSON");
     }
     const event = parseEvent(rawEvent);

@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
-import { cargoWorkspaceMemberDirs, CITED_SPEC_PATH, expandWorkspacePattern, codeDirs, isRecord, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type WorkspaceGlobs } from "./config.ts";
+import { cargoWorkspaceMemberDirs, CITED_SPEC_PATH, expandWorkspacePattern, isExcludedSpecPath, isRecord, loadConfig, OWNER_MANIFEST_FILES, parsePnpmWorkspacePackages, workspaceGlobs, workspaceMemberDirs, type ResolvedVibestackConfig, type WorkspaceGlobs } from "./config.ts";
 import { escapeRegex, formatStamp, localBin, writeWhole } from "./run.ts";
 import { currentCheckMemo, evaluatorIdentity, invalidateCheckInputs, lasting, packageLocation } from "./installed.ts";
 import { heading, type Spec } from "./parse.ts";
@@ -19,7 +19,6 @@ import { REGISTRY, shellQuote } from "./skill-links.ts";
 import { hasPythonDirective, pythonContract, type PythonContract } from "./python-contracts.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 
-export { codeDirs, owner, ownerFrom, specOwnerPaths } from "./config.ts";
 export { invalidateCheckInputs, parsePnpmWorkspacePackages, shellQuote, workspaceGlobs, workspaceMemberDirs, writeWhole, type WorkspaceGlobs };
 
 /** Quote an executable path for a shell command on the current platform; undefined on Windows when it holds shell metacharacters. */
@@ -45,23 +44,6 @@ export function tsApi(): typeof TS {
   }
   const fromHere = createRequire(import.meta.url);
   return tsModule = fromHere("typescript") as typeof TS;
-}
-
-const SOURCE_FILE_CACHE_LIMIT = 64;
-const sourceFileCache = new Map<string, TS.SourceFile>();
-
-export function parsedSourceFile(file: string, code: string): TS.SourceFile {
-  const key = sha(file, code);
-  const cached = sourceFileCache.get(key);
-  if (cached) return cached;
-  const ts = tsApi();
-  const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
-  if (sourceFileCache.size >= SOURCE_FILE_CACHE_LIMIT) {
-    const oldest = sourceFileCache.keys().next().value;
-    if (oldest !== undefined) sourceFileCache.delete(oldest);
-  }
-  sourceFileCache.set(key, sf);
-  return sf;
 }
 
 export const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -121,7 +103,7 @@ const CITATIONS_CACHE_LIMIT = 4_096;
 const FORMAL_TOOL_REF = /(?:vibestack\/(?:src|dist|bin|formal)|@informalsystems\/quint|\blemmascript\b|\bspec\.(?:ts|js)\b)/;
 const contractMarker = (file: string, bytes: Buffer) => file.endsWith(".py") ? hasPythonDirective(bytes) : bytes.includes("//@");
 /** What a file is known to be while its stamp holds: its digest and lightweight boolean flags. */
-interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen: readonly string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; scriptInputs?: unknown; rustInputs?: unknown; cargoInputs?: unknown }
+interface Stamped { stamp: string | undefined; sha: string; genImport?: boolean; externalGen: readonly string[]; hasContract?: boolean; mayRunTools?: boolean; shelled?: string[]; rustInputs?: unknown; cargoInputs?: unknown }
 const fileDigestCache = new Map<string, Stamped>();
 const namesCache = new Map<string, { stamp: string; names: Names }>();
 const citationsCache = new Map<string, { stamp: string; items: Citation[] }>();
@@ -252,7 +234,7 @@ export function fileMayRunFormalTools(file: string): boolean {
 const PLAIN_TEST_SCRIPT_FORBIDDEN = /\b(?:spec(?:\.ts|\.js)?|vibestack|quint|dafny|lsc|lemmascript|node|sh|bash|zsh|tsx|ts-node)\b/;
 const FORMAL_DEP_NAMES = ["vibestack", "@informalsystems/quint", "lemmascript"] as const;
 
-export function packageRunsFormalTools(root: string, stage: "tests" | "traces", owners?: ReturnType<typeof workspacePackages>): boolean {
+export function packageRunsFormalTools(root: string, stage: "tests" | "traces"): boolean {
   const pkg = manifest(root);
   const scripts = pkg.scripts ?? {};
   if (stage === "tests") {
@@ -261,7 +243,7 @@ export function packageRunsFormalTools(root: string, stage: "tests" | "traces", 
   } else if (Object.keys(scripts).some((name) => name.startsWith("driver:"))) {
     return true;
   }
-  for (const { directory } of owners ?? workspacePackages(root)) {
+  for (const { directory } of workspacePackages(root)) {
     const depPkg = directory === root ? pkg : manifest(directory);
     if (depPkg.dependencies && FORMAL_DEP_NAMES.some((dep) => dep in depPkg.dependencies)) return true;
     for (const file of packageFiles(directory, isCodeFile)) {
@@ -271,7 +253,7 @@ export function packageRunsFormalTools(root: string, stage: "tests" | "traces", 
   return false;
 }
 
-export function cachedFileData<T>(file: string, key: "shelled" | "scriptInputs" | "rustInputs" | "cargoInputs", compute: (bytes: Buffer) => T): T {
+export function cachedFileData<T>(file: string, key: "shelled" | "rustInputs" | "cargoInputs", compute: (bytes: Buffer) => T): T {
   const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
   if (!stat) throw new Error(`ENOENT: no such file or directory, open '${file}'`);
   const at = heldStamp(stat);
@@ -283,14 +265,14 @@ export function cachedFileData<T>(file: string, key: "shelled" | "scriptInputs" 
   const bytes = fs.readFileSync(file);
   const computed = compute(bytes);
   if (cached && cached.stamp === at) {
-    Object.assign(cached, { [key]: computed });
+    cached[key] = computed as unknown as string[];
     return computed;
   }
   const entry: Stamped = {
     stamp: at,
     sha: createHash("sha256").update(bytes).digest("hex"),
     externalGen: generatedImports(file, bytes),
-    [key]: computed,
+    [key]: computed as unknown as string[],
   };
   putDigestCache(file, entry);
   return computed;
@@ -520,6 +502,73 @@ export function projectRoot(directory: string, base = process.cwd()): string {
 /** The declarations the VibeLang compiler writes for a `.vibe` module: its output, not the package's code. */
 const SIDECAR = /\.d\.vibex?\.ts$/;
 
+function specOwnerPathsFrom(declared: Readonly<Record<string, string>>, name: string): string[] {
+  const conventional = [`apps/${name}`, `packages/${name}`];
+  const entries = Object.entries(declared);
+  if (!entries.length) return conventional;
+  const claimed = new Set<string>();
+  let match: string | undefined;
+  for (const [area, dir] of entries) {
+    if (dir) claimed.add(dir);
+    if (area === name) match = dir;
+  }
+  if (match !== undefined) return match ? [match] : [];
+  return conventional.filter((dir) => !claimed.has(dir));
+}
+
+/** The directories a spec area may map to: an entry in `vibestack.json` `spec.owners` or `package.json` `specOwners`, or conventional `apps/<name>` and `packages/<name>`. */
+export function specOwnerPaths(root: string, name: string): string[] {
+  return specOwnerPathsFrom(loadConfig(root).spec.owners, name);
+}
+
+function isOwnerDir(root: string, dir: string, specDir: string, isDeclared: boolean, exists: (file: string) => boolean): boolean {
+  const full = path.join(root, dir);
+  if (!exists(full) || !fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()) return false;
+  if (exists(path.join(full, specDir))) return false;
+  if (isDeclared) return true;
+  return OWNER_MANIFEST_FILES.some((file) => exists(path.join(full, file)));
+}
+
+export function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConfig["spec"], observe?: (file: string) => void): string | undefined {
+  const prefix = `${specConfig.dir}/`;
+  if (!spec.startsWith(prefix)) return undefined;
+  const rest = spec.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  if (slash < 0) return undefined;
+  const name = rest.slice(0, slash);
+  if (isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig)) return undefined;
+  observe?.(path.join(root, "package.json"));
+  observe?.(path.join(root, "vibestack.json"));
+  const exists = observe ? (file: string) => { observe(file); return fs.existsSync(file); } : fs.existsSync;
+  const isDeclared = Object.hasOwn(specConfig.owners, name);
+  return specOwnerPathsFrom(specConfig.owners, name).find((dir) => isOwnerDir(root, dir, specConfig.dir, isDeclared, exists));
+}
+
+/**
+ * The workspace package a spec belongs to by name, as a path from the root: `<specDir>/<name>/…` is a declared owner
+ * or conventional `apps/<name>` / `packages/<name>`, if that directory has no `<specDir>/` of its own. The root's check
+ * generates into its `gen/` and checks its code (SPEC.md, "One spec tree").
+ */
+export function owner(root: string, spec: string, observe?: (file: string) => void): string | undefined {
+  return ownerFrom(root, spec, loadConfig(root).spec, observe);
+}
+/**
+ * The directories whose code a check reads, each as the prefix of a path from the root: "" for the root's own
+ * `src/` and `test/`, then `<dir>/` for each package that owns a directory of the spec tree.
+ */
+export const codeDirs = (root: string): string[] => {
+  const { spec: specConfig } = loadConfig(root);
+  const specRoot = path.join(root, specConfig.dir);
+  const discovered = !fs.existsSync(specRoot)
+    ? []
+    : fs.readdirSync(specRoot)
+      .filter((name) => !isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig))
+      .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []);
+  const declared = Object.values(specConfig.ownerConfigs)
+    .map((cfg) => cfg.dir)
+    .filter((dir) => dir !== "" && isOwnerDir(root, dir, specConfig.dir, true, fs.existsSync));
+  return ["", ...[...new Set([...discovered, ...declared])].sort().map((dir) => `${dir}/`)];
+};
 /** Parse a TOML string array value (e.g. `members = [...]`) under a matching `[section]`. */
 export function parseTomlStringArray(content: string, sectionHeaderRe: RegExp, keyName: string): string[] {
   const lines = content.split(/\r?\n/);
@@ -691,7 +740,7 @@ function splitYamlEntry(trimmed: string): [key: string, rest: string] | undefine
     }
     return undefined;
   }
-  const colon = trimmed.search(/:(?:\s|$)/);
+  const colon = trimmed.indexOf(":");
   if (colon <= 0) return undefined;
   return [trimmed.slice(0, colon).trim(), trimmed.slice(colon + 1).trim()];
 }
@@ -916,15 +965,9 @@ function turboTestConfig(owner: string, workspace?: string) {
     if (cached) data = cached;
     else {
       const source = readFileWithDigest(config);
-      let parsed: unknown;
-      try { parsed = JSON.parse(source.text); }
-      catch {
-        const jsonc = tsApi().parseConfigFileTextToJson(config, source.text);
-        if (jsonc.error) return undefined;
-        parsed = jsonc.config;
-      }
-      if (!isRecord(parsed)) return undefined;
-      data = parsed;
+      const parsed = tsApi().parseConfigFileTextToJson(config, source.text);
+      if (parsed.error || !isRecord(parsed.config)) return undefined;
+      data = parsed.config;
       putBounded(turboConfigs, 256, source.sha, data);
     }
   }
@@ -933,195 +976,7 @@ function turboTestConfig(owner: string, workspace?: string) {
   return { tasks, globalEnv: data.globalEnv, relative };
 }
 
-function stackPackageDigest(installed: string): string | undefined {
-  const files: string[] = [];
-  const stamps = createHash("sha256");
-  let settled = true;
-  const visit = (dir: string): boolean => {
-    for (const name of fs.readdirSync(path.join(installed, dir)).sort()) {
-      const relative = dir ? dir + "/" + name : name;
-      const stat = fs.lstatSync(path.join(installed, relative), { bigint: true });
-      if (stat.isDirectory()) {
-        if (!dir && ["node_modules", ".cache", ".turbo", ".git"].includes(name)) continue;
-        if (!visit(relative)) return false;
-      } else if (stat.isFile()) {
-        const stamp = heldStamp(stat);
-        if (!stamp) settled = false;
-        stamps.update(JSON.stringify([relative, stamp]));
-        files.push(relative);
-      } else return false;
-    }
-    return true;
-  };
-  if (!visit("")) return;
-  const cache = settled && lasting("installed-stack-v1 " + installed, [installed], stamps.digest("hex"));
-  if (cache && cache.value) return cache.value;
-  const result = digest(JSON.stringify(files.map((file) => [file, fileDigest(path.join(installed, file))])));
-  return cache ? cache.keep(result) : result;
-}
-
-function stackDependencies(root: string, installed: string, source: string): string | undefined {
-  const owners = [...new Set([root, testWorkspace(root), testWorkspace(source)])];
-  const locks = new Map<string, ParsedPnpmLock>();
-  const inputs: string[] = [];
-  const pkg = manifest(installed);
-  const names = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies });
-  const pending = names.sort().map((name) => ({ name, from: installed }));
-  const seen = new Set<string>();
-  for (const { name, from } of pending) {
-    if (!/^(?:@[\w.-]+\/)?[\w-][\w.-]*$/.test(name)) return;
-    const target = packageLocation(name, from);
-    if (!target) {
-      inputs.push(sha(name, "absent"));
-      continue;
-    }
-    const owner = owners.find((dir) => !outside(path.join(dir, "node_modules/.pnpm"), target));
-    if (!owner) return;
-    const store = path.join(owner, "node_modules/.pnpm");
-    const slot = path.relative(store, target).split(path.sep)[0];
-    const metadata = path.join(target, "package.json");
-    if (path.join(store, slot, "node_modules", name) !== target || !fs.lstatSync(metadata).isFile()) return;
-    const dep = manifest(target);
-    if (dep.name !== name || typeof dep.version !== "string") return;
-    const id = name + "@" + dep.version;
-    const prefix = id.replace("/", "+");
-    if (slot !== prefix && !slot.startsWith(prefix + "_")) return;
-    let lock = locks.get(owner);
-    if (!lock) {
-      const file = path.join(owner, "pnpm-lock.yaml");
-      if (!fs.lstatSync(file).isFile()) return;
-      const parsed = parsePnpmLock(file, fileDigest(file));
-      if (!parsed) return;
-      for (const snapshot of parsed.snapshots.values()) {
-        if (snapshot.deps.some(([, version]) => /^(?:file|link|workspace):/.test(version))) return;
-      }
-      lock = parsed;
-      locks.set(owner, parsed);
-    }
-    if (!lock.packages.get(id)?.includes("integrity: sha")) return;
-    inputs.push(sha(name, lock.sha, slot, fileDigest(metadata)));
-    if (!seen.has(target)) {
-      seen.add(target);
-      for (const peer of Object.keys(dep.peerDependencies ?? {}).sort()) pending.push({ name: peer, from: target });
-    }
-  }
-  return sha(...inputs);
-}
-
-function sharedStackInstallation(workspace: string, root: string, source: string, installed: string): boolean {
-  const relative = (base: string, dir: string) => path.relative(base, dir).split(path.sep).join("/") || ".";
-  if (!fs.lstatSync(path.join(workspace, "pnpm-workspace.yaml")).isFile()) return false;
-  if (root !== workspace && !workspaceMemberDirs(workspace).includes(relative(workspace, root))) return false;
-  if (outside(workspace, source)) {
-    const outer = testWorkspace(source);
-    if (outside(outer, workspace) || !workspaceMemberDirs(outer).includes(relative(outer, source))) return false;
-  }
-  const lock = path.join(workspace, "pnpm-lock.yaml");
-  if (!fs.lstatSync(lock).isFile()) return false;
-  const parsed = parsePnpmLock(lock, fileDigest(lock));
-  const ref = "file:" + relative(workspace, source);
-  const version = parsed?.importers.get(".")?.deps.find(([name]) => name === "vibestack")?.[1];
-  if (!version || version.split("(")[0] !== ref || !parsed?.packages.has("vibestack@" + ref) || !parsed.snapshots.has("vibestack@" + version)) return false;
-  const prefix = "vibestack@" + ref.replace(/[:/]/g, "+");
-  const store = path.join(workspace, "node_modules/.pnpm");
-  const slot = path.relative(store, installed).split(path.sep)[0];
-  if ((slot !== prefix && !slot.startsWith(prefix + "_")) || path.join(store, slot, "node_modules/vibestack") !== installed) return false;
-  return [...new Set([workspace, root])].every((dir) => {
-    const versions = parsed.importers.get(relative(workspace, dir))?.deps.filter(([name]) => name === "vibestack");
-    if (versions?.length !== 1 || versions[0][1] !== version || !fs.lstatSync(path.join(dir, "package.json")).isFile()) return false;
-    const pkg = manifest(dir);
-    const refs = [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies]
-      .map((deps) => deps?.vibestack).filter((value) => value !== undefined);
-    const target = relative(dir, source);
-    return refs.length === 1 && refs[0] === "file:" + (target.startsWith("../") ? target : "./" + target)
-      && fs.realpathSync(path.join(dir, "node_modules/vibestack")) === installed;
-  });
-}
-
-function installedStackInputs(owner: string, reference: string): string | undefined {
-  if (!/^file:(?:\.\.?\/)+(?:[\w@-][\w@.-]*\/)*vibestack\/?$/.test(reference)) return;
-  const root = fs.realpathSync(owner);
-  const installed = packageLocation("vibestack", root);
-  if (!installed) return;
-  const self = fs.realpathSync(path.resolve(import.meta.dirname, ".."));
-  const declared = path.resolve(root, reference.slice(5));
-  const source = fs.lstatSync(declared, { throwIfNoEntry: false }) && fs.realpathSync(declared);
-  if (source && declared !== source) return;
-  const modules = path.join(root, "node_modules");
-  const workspace = testWorkspace(root);
-  const shared = (workspace !== root && !outside(path.join(workspace, "node_modules/.pnpm"), installed))
-    || (source && outside(workspace, source) && fs.existsSync(path.join(workspace, "pnpm-workspace.yaml")));
-  if (shared && (!source || !sharedStackInstallation(workspace, root, source, installed))) return;
-  if (!shared && installed === self && outside(modules, installed)) {
-    if (source && source !== installed) return;
-    if (!source) {
-      if (fs.realpathSync(path.join(root, "node_modules/vibestack")) !== self) return;
-      let parent = path.dirname(declared);
-      while (!fs.lstatSync(parent, { throwIfNoEntry: false })) parent = path.dirname(parent);
-      if (fs.realpathSync(parent) !== parent) return;
-    }
-  } else {
-    if (!source || (!shared && source !== self && outside(workspace, source))) return;
-    if (source !== self) {
-      if (!fs.lstatSync(path.join(source, "package.json")).isFile()) return;
-      const declaredPackage = manifest(source);
-      if (declaredPackage.name !== "vibestack" || declaredPackage.version !== manifest(self).version) return;
-    }
-    if (!shared && outside(modules, installed)) {
-      const store = fs.realpathSync(path.join(modules, ".pnpm"));
-      if (source !== self || path.basename(store) !== ".pnpm" || outside(testWorkspace(self), store) || outside(store, installed)) return;
-    }
-    const nested = path.join(installed, "node_modules");
-    const stat = fs.lstatSync(nested, { throwIfNoEntry: false });
-    if (stat && (!stat.isDirectory() || fs.readdirSync(nested).some((entry) => entry !== ".bin" || !fs.lstatSync(path.join(nested, entry)).isDirectory()))) return;
-  }
-  const metadata = path.join(installed, "package.json");
-  if (!fs.lstatSync(metadata).isFile()) return;
-  const pkg = manifest(installed);
-  const tool = manifest(self);
-  const expected = source ? manifest(source) : tool;
-  if (pkg.name !== "vibestack" || pkg.version !== tool.version || !pkg.version
-    || JSON.stringify(pkg.exports) !== JSON.stringify(tool.exports) || JSON.stringify(pkg.bin) !== JSON.stringify(tool.bin)) return;
-  for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
-    for (const [name, version] of Object.entries(pkg[field] ?? {})) {
-      if (!Object.hasOwn(tool[field] ?? {}, name) || !Object.hasOwn(expected[field] ?? {}, name)
-        || typeof version !== "string" || !/^\^?\d+\.\d+\.\d+$/.test(version)) return;
-    }
-  }
-  const entry = createRequire(path.join(root, "package.json")).resolve("vibestack/testing/vitest");
-  if (outside(installed, entry) || !fs.statSync(entry).isFile()) return;
-  const deps = stackDependencies(root, installed, source ?? self);
-  if (!deps) return;
-  const content = stackPackageDigest(installed);
-  return content && sha("installed-vibestack", path.relative(installed, entry).split(path.sep).join("/"), String(process.env.VIBESTACK_DEV === "1"), deps, content);
-}
-
-function localPackageInputs(owner: string): string | undefined {
-  try {
-    const pkg = manifest(owner);
-    let stack = "";
-    for (const deps of [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies]) {
-      for (const [name, version] of Object.entries(deps ?? {})) {
-        if (typeof version !== "string" || !/^(?:link:|file:(?!.*\.tgz$))/.test(version)) continue;
-        if (stack || name !== "vibestack") return;
-        stack = installedStackInputs(owner, version) ?? "";
-        if (!stack) return;
-      }
-    }
-    return stack;
-  } catch {
-    return;
-  }
-}
-
-export function testEnvDigest(owner: string, workspace = owner, tracked?: Set<string>): string | undefined {
-  const environment = declaredTestEnvironment(owner, workspace, tracked);
-  const local = localPackageInputs(owner);
-  if (environment === undefined || local === undefined) return;
-  return local ? sha(environment, local) : environment;
-}
-
-function declaredTestEnvironment(owner: string, workspace = owner, tracked?: Set<string>): string | undefined {
+export function testEnvDigest(owner: string, workspace = owner): string | undefined {
   try {
     const root = turboTestConfig(workspace, workspace);
     const local = path.resolve(workspace) === path.resolve(owner) ? root : turboTestConfig(owner, workspace);
@@ -1146,7 +1001,6 @@ function declaredTestEnvironment(owner: string, workspace = owner, tracked?: Set
       for (const key of declaration) {
         if (typeof key !== "string" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) return undefined;
         names.add(key);
-        tracked?.add(key);
       }
     }
     return names.size ? digest(JSON.stringify([...names].sort().map((key) => [key, process.env[key] ?? null]))) : "";
@@ -1253,156 +1107,11 @@ function testNodePath(root: string): string {
   return value;
 }
 
-function scriptReads(file: string, bytes: Buffer) {
-  const paths = new Set<string>();
-  const environment = new Set<string>();
-  let dynamic = false;
-  const text = bytes.toString("utf8");
-  if (!/import|export|require|readFile|setupFiles|globalSetup|process|global/.test(text)) return { paths, environment, dynamic };
-  const ts = tsApi();
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const read = (node: TS.Node | undefined, base = "") => {
-    if (node && ts.isStringLiteralLike(node)) paths.add(base + node.text);
-    else dynamic = true;
-  };
-  const builtin = /^(?:node:)?(?:process|fs(?:\/promises)?)$/;
-  const readers = new Set(["readFile", "readFileSync"]);
-  const receivers = new Set(["process"]);
-  for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteralLike(statement.moduleSpecifier) || !builtin.test(statement.moduleSpecifier.text)) continue;
-    const clause = statement.importClause;
-    if (!clause || clause.isTypeOnly) continue;
-    if (clause.name) receivers.add(clause.name.text);
-    const bindings = clause.namedBindings;
-    if (!bindings) continue;
-    if (ts.isNamespaceImport(bindings)) receivers.add(bindings.name.text);
-    else for (const item of bindings.elements) {
-      const name = (item.propertyName ?? item.name).text;
-      if (name === "env" || readers.has(name) && item.name.text !== name) dynamic = true;
-      if (name === "promises" || name === "default") receivers.add(item.name.text);
-    }
-  }
-  const outer = (node: TS.Node) => {
-    while (ts.isParenthesizedExpression(node.parent) || ts.isAsExpression(node.parent) || ts.isNonNullExpression(node.parent) || ts.isSatisfiesExpression(node.parent)) node = node.parent;
-    return node;
-  };
-  const member = (node: TS.Node) => {
-    const parent = node.parent;
-    if (ts.isPropertyAccessExpression(parent) && parent.expression === node) return parent.name.text;
-    if (ts.isElementAccessExpression(parent) && parent.expression === node && ts.isStringLiteralLike(parent.argumentExpression)) return parent.argumentExpression.text;
-  };
-  const visit = (node: TS.Node): void => {
-    const parent = node.parent;
-    if (ts.isIdentifier(node) && receivers.has(node.text)
-      && !ts.isImportClause(parent) && !ts.isNamespaceImport(parent) && !ts.isImportSpecifier(parent)
-      && !ts.isTypeOfExpression(parent) && !(ts.isPropertyAccessExpression(parent) && parent.name === node)) {
-      const receiver = outer(node), key = member(receiver);
-      if (key === "env") {
-        const name = member(outer(receiver.parent));
-        if (name) environment.add(name);
-        else dynamic = true;
-      } else if (!key || key === "default" || key === "promises" && !member(outer(receiver.parent))) dynamic = true;
-    } else if (ts.isMetaProperty(node) && node.keywordToken === ts.SyntaxKind.ImportKeyword) {
-      const name = member(outer(node));
-      if (!name || name === "env") dynamic = true;
-    } else if (ts.isIdentifier(node) && (node.text === "globalThis" || node.text === "global")) {
-      const global = outer(node);
-      if (member(global) === "process" || ts.isElementAccessExpression(global.parent) && !member(global)) dynamic = true;
-    } else if (ts.isIdentifier(node) && readers.has(node.text) && !ts.isImportSpecifier(parent)) {
-      const ref = ts.isPropertyAccessExpression(parent) && parent.name === node ? parent : node;
-      if (ts.isCallExpression(ref.parent) && ref.parent.expression === ref) read(ref.parent.arguments[0], "cwd:");
-      else dynamic = true;
-    } else if (ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && readers.has(node.argumentExpression.text)) {
-      if (ts.isCallExpression(parent) && parent.expression === node) read(parent.arguments[0], "cwd:");
-      else dynamic = true;
-    } else if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-      if (node.moduleSpecifier && ts.isStringLiteralLike(node.moduleSpecifier)) {
-        read(node.moduleSpecifier);
-        if (ts.isExportDeclaration(node) && builtin.test(node.moduleSpecifier.text)) dynamic = true;
-      }
-    } else if (ts.isCallExpression(node)) {
-      const fn = node.expression;
-      const name = ts.isIdentifier(fn) ? fn.text : ts.isPropertyAccessExpression(fn) ? fn.name.text : "";
-      if (fn.kind === ts.SyntaxKind.ImportKeyword || name === "require") {
-        const module = node.arguments[0];
-        read(module);
-        if (module && ts.isStringLiteralLike(module) && builtin.test(module.text)) dynamic = true;
-      }
-    } else if (ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteralLike(node.name)) && /^(?:setupFiles|globalSetup)$/.test(node.name.text)) {
-      const value = node.initializer;
-      for (const item of ts.isArrayLiteralExpression(value) ? value.elements : [value]) read(item, "cwd:");
-    }
-    if (!dynamic) ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return { paths, environment, dynamic };
-}
-
-const SCRIPT = /\.(?:[cm]?[jt]sx?|vibex?)$/;
-const NODE_ENVIRONMENT = ["NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI", "VITEST_TRACE"];
-
-function outside(root: string, file: string) {
-  const rel = path.relative(root, file);
-  return rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel);
-}
-
-function testWorkspace(root: string) {
-  for (let dir = root; ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, "pnpm-workspace.yaml")) || manifest(dir).workspaces) return dir;
-    if (dir === path.dirname(dir) || fs.existsSync(path.join(dir, ".git"))) return root;
-  }
-}
-
-function trackedTestCommand(command: string, files: Set<string>, root: string) {
-  if (/\b(?:node|tsx|bun)\s+["']?(?:\.\.\/|\/)|\bprocess\.env\b|\$[{A-Za-z_]/.test(command)) return false;
-  if (!/\bnode(?:\.exe)?\b[^\n]*?\s(?:-[ep]|--(?:eval|print)\b)/.test(command)) return true;
-  const match = /^node\s+(?:-[ep]\s+|--(?:eval|print)(?:=|\s+))(?:"([^"\\$`]+)"|'([^']+)')(?:\s*&&\s*echo\s+[^&|;<>$`\n]+(?:>>?\s*[^&|;<>$`\n]+)?)?$/.exec(command);
-  if (!match) return false;
-  const ts = tsApi();
-  const { statements } = ts.createSourceFile("eval.js", match[1] ?? match[2], ts.ScriptTarget.Latest);
-  return statements.length > 0 && statements.every((statement) => {
-    if (!ts.isExpressionStatement(statement)) return false;
-    const call = statement.expression;
-    if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return false;
-    const target = call.expression.expression;
-    if (!ts.isCallExpression(target) || !ts.isIdentifier(target.expression) || target.expression.text !== "require"
-      || target.arguments.length !== 1 || !ts.isStringLiteralLike(target.arguments[0]) || !/^(?:node:)?fs$/.test(target.arguments[0].text)) return false;
-    const file = call.arguments[0];
-    return (call.expression.name.text === "readFileSync" || call.expression.name.text === "writeFileSync")
-      && !!file && ts.isStringLiteralLike(file) && call.arguments.every(ts.isStringLiteralLike)
-      && !path.isAbsolute(file.text) && !file.text.split(/[/\\]/).includes("..") && files.has(path.resolve(root, file.text));
-  });
-}
-
-function trackedScripts(root: string, files: Set<string>, pending: Set<string>, declared: Set<string>, generated: Set<string>, enclosing: Set<string>): boolean {
-  for (const file of pending) {
-    const reads = cachedFileData(file, "scriptInputs", (bytes) => scriptReads(file, bytes));
-    if (reads.dynamic || [...reads.environment].some((name) => !declared.has(name))) return false;
-    for (const name of reads.paths) {
-      const local = name.startsWith("cwd:");
-      const ref = local ? name.slice(4) : name;
-      if (ref.startsWith("file:") || path.isAbsolute(ref)) return false;
-      if (!local && !ref.startsWith(".")) continue;
-      const target = path.resolve(local ? root : path.dirname(file), ref.split(/[?#]/, 1)[0]);
-      const candidates = [target, target.replace(/\.([cm]?)js(x?)$/, ".$1ts$2")];
-      if (!path.extname(target)) for (const ext of [".ts", ".tsx", ".vibe", ".vibex", ".js", ".mjs", ".cjs", ".json"]) {
-        candidates.push(target + ext, path.join(target, "index" + ext));
-      }
-      const found = candidates.find((candidate) => files.has(candidate));
-      if (found) {
-        if (SCRIPT.test(found)) pending.add(found);
-      } else if (!enclosing.has(target) && !generated.has(path.dirname(target))
-        && (outside(root, target) || candidates.some((candidate) => fs.lstatSync(candidate, { throwIfNoEntry: false })))) return false;
-    }
-  }
-  return true;
-}
-
 export function nodeTestEnvironment(nodePath = process.env.NODE_PATH ?? ""): string {
   return JSON.stringify([
     process.versions.node, process.platform, process.arch, process.env.NODE_ENV ?? "test",
     process.env.NODE_OPTIONS ?? "", nodePath, process.env.NODE_PRESERVE_SYMLINKS,
-    process.env.NODE_PRESERVE_SYMLINKS_MAIN, process.env.TZ, process.env.CI, process.env.VITEST_TRACE,
+    process.env.NODE_PRESERVE_SYMLINKS_MAIN, process.env.TZ, process.env.CI,
   ]);
 }
 
@@ -1419,37 +1128,23 @@ export function testInputs(root: string, mode: TestProfile = "normal", read: Inp
 }
 
 function packageInputs(root: string, mode: TestProfile, read: Inputs, environment: string, fresh?: boolean): string | undefined {
-  if (fs.lstatSync(path.join(root, "package.json"), { throwIfNoEntry: false })?.isSymbolicLink()) return undefined;
-  const { lock } = packageManager(root);
-  if (lock && !fs.lstatSync(lock).isFile()) return undefined;
-  const parent = lock && path.dirname(lock);
-  const tracked = new Set(NODE_ENVIRONMENT);
   if (read === "tests") {
-    const declared = declaredTestEnvironment(root, parent, tracked);
+    const { lock } = packageManager(root);
+    const declared = testEnvDigest(root, lock && path.dirname(lock));
     if (declared === undefined) return undefined;
     if (declared) environment += "\0" + declared;
   }
   const memo = currentCheckMemo();
   const memoKey = memo && !fresh ? `${path.resolve(root)}\0${mode}\0${read}\0${environment}` : undefined;
   if (memoKey && memo!.testInputs.has(memoKey)) return memo!.testInputs.get(memoKey);
-  const real = fs.realpathSync(root);
-  const boundary = parent ? fs.realpathSync(parent) : testWorkspace(real);
-  let workspaces: ReturnType<typeof workspacePackages>;
-  const untracked = new Error("untracked workspace dependency");
-  try {
-    workspaces = workspacePackages(root, (directory) => {
-      if (outside(boundary, directory) || fs.lstatSync(path.join(directory, "package.json"), { throwIfNoEntry: false })?.isSymbolicLink()) throw untracked;
-    });
-  } catch (error) {
-    if (error === untracked) return undefined;
-    throw error;
-  }
   const needsEvaluator = (read === "tests" || read === "driver")
-    && packageRunsFormalTools(root, read === "driver" ? "traces" : "tests", workspaces);
+    && packageRunsFormalTools(root, read === "driver" ? "traces" : "tests");
   const evaluator = needsEvaluator ? evaluatorIdentity(root) : undefined;
   if (needsEvaluator && !evaluator) return undefined;
   const hash = createHash("sha256").update(JSON.stringify(["tests-v8", read, process.versions.node, process.platform, process.arch, profile(mode), ...evaluator ? [evaluator] : []]));
   hash.update(environment);
+  const { lock } = packageManager(root);
+  const parent = lock && path.dirname(lock);
   if (parent && path.resolve(root) !== path.resolve(parent)) {
     hash.update(JSON.stringify(["workspace", fileDigestIfExists(path.join(parent, "vibestack.json")), fileDigestIfExists(path.join(parent, "tsconfig.json"))]));
     if (read === "tests" && packageScripts(parent).test === `pnpm --filter ${manifest(root).name} test`) {
@@ -1458,14 +1153,10 @@ function packageInputs(root: string, mode: TestProfile, read: Inputs, environmen
       hash.update(shared);
     }
   }
-  const files = new Set<string>(), pending = new Set<string>();
-  let linked = false;
-  const onSymlink = () => { linked = true; };
   const externalGen = new Set<string>();
   const served = (file: string) => !isTestFile(file) && ![DRIVERS, TRACES, COUNTEREXAMPLES].some((dir) => file.startsWith(`${dir}/`));
   const update = (from: string, file: string, checkGenImport: boolean): boolean => {
     const full = path.join(from, file);
-    files.add(full);
     const hasGenImport = (text: string) => /(?:import|export|from|require)[\s\S]{0,80}gen\//.test(text)
       && tsApi().preProcessFile(text, true, true).importedFiles
         .some(({ fileName }) => /^\.\.?\//.test(fileName) && path.posix.join(path.posix.dirname(file), fileName).startsWith("gen/"));
@@ -1485,6 +1176,7 @@ function packageInputs(root: string, mode: TestProfile, read: Inputs, environmen
     if (!extra) return undefined;
     if (parent) for (const file of extra) hash.update(JSON.stringify(["workspace-test-input", file, fileDigest(path.join(parent, file))]));
   }
+  const workspaces = workspacePackages(root);
   for (const { directory: from, name } of workspaces) {
     hash.update(JSON.stringify(name));
     const own = name === ".";
@@ -1499,53 +1191,26 @@ function packageInputs(root: string, mode: TestProfile, read: Inputs, environmen
     };
     const keep = (file: string) => reads[read](file) && (own || (served(file) && !file.startsWith(`${specDir}/`) && !file.startsWith("gen/") && (!file.endsWith(".md") || /(?:^|\/)fixtures\//.test(file))));
     const pkg = manifest(from);
-    const localInputs = localPackageInputs(from);
-    if (localInputs === undefined) return undefined;
-    if (localInputs) hash.update(localInputs);
+    if ([pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some((deps) =>
+      Object.values(deps ?? {}).some((version) => typeof version === "string" && version.startsWith("link:")))) {
+      if (memoKey) memo!.testInputs.set(memoKey, undefined);
+      return undefined;
+    }
     let gen = own || /(?:^|["/.])gen\//.test(JSON.stringify([pkg.exports, pkg.main, pkg.module, pkg.types]));
-    const selected = own ? packageFiles(from, keep, { fixtures: true, onSymlink }) : dependencyFiles(from, keep, onSymlink);
-    if (linked) return undefined;
-    const command = own && read === "tests" ? String(pkg.scripts?.test ?? "") : "";
-    for (const file of selected) {
-      if (read !== "types" && SCRIPT.test(file) && (!own || /^tests?\//.test(file) || isTestFile(file)
-        || /^(?:vitest|vite)\.config\.|\.(?:schema|contract)\./.test(file) || command.includes(file))) pending.add(path.join(from, file));
+    for (const file of own ? packageFiles(from, keep, { fixtures: true }) : dependencyFiles(from, keep)) {
       const checkGen = !gen && /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file);
       if (update(from, file, checkGen)) gen = true;
     }
-    if (command && !trackedTestCommand(command, files, path.resolve(from))) return undefined;
-    const members = gen && fs.existsSync(path.join(from, "gen")) ? fs.readdirSync(path.join(from, "gen"), { withFileTypes: true }) : [];
-    if (members.some((e) => e.isSymbolicLink())) return undefined;
-    const top = members.filter((e) => e.isFile()).map((e) => `gen/${e.name}`).sort();
+    const top = gen && fs.existsSync(path.join(from, "gen")) ? fs.readdirSync(path.join(from, "gen"), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => `gen/${e.name}`).sort() : [];
     for (const file of top.filter(reads[read])) update(from, file, false);
   }
   for (const dir of [...externalGen].sort()) {
-    if (outside(boundary, dir)) return undefined;
     hash.update(JSON.stringify(["imported-gen", path.relative(root, dir)]));
     if (!fs.existsSync(dir)) continue;
-    if (fs.realpathSync(dir) !== dir) return undefined;
-    const members = fs.readdirSync(dir, { withFileTypes: true });
-    if (members.some((e) => e.isSymbolicLink())) return undefined;
-    for (const file of members.filter((e) => e.isFile()).map((e) => e.name).sort()) {
-      files.add(path.join(dir, file));
+    for (const file of fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort()) {
       hash.update(JSON.stringify([file, fileDigest(path.join(dir, file))]));
     }
   }
-  const enclosing = new Set<string>();
-  if (pending.size && !fs.existsSync(path.join(real, "package.json"))) {
-    for (let dir = real; dir !== path.dirname(dir); dir = path.dirname(dir)) {
-      if (fs.lstatSync(path.join(dir, "package.json"), { throwIfNoEntry: false })?.isFile()) {
-        for (const file of packageFiles(dir, (name) => SCRIPT.test(name) || name.endsWith(".json"), { onSymlink })) {
-          const absolute = path.join(dir, file);
-          enclosing.add(absolute);
-          hash.update(JSON.stringify(["enclosing-package", file, fileDigest(absolute)]));
-        }
-        if (linked) return undefined;
-        break;
-      }
-      if (fs.existsSync(path.join(dir, "vibestack.json"))) break;
-    }
-  }
-  if (!trackedScripts(real, files, pending, tracked, externalGen, enclosing)) return undefined;
   if (lock) hash.update(lockSliceDigest(lock, workspaces.map((w) => w.directory)));
   const result = hash.digest("hex");
   if (memoKey) memo!.testInputs.set(memoKey, result);
@@ -1980,16 +1645,16 @@ function namesIn(file: string): Names {
  * such as `**\/*.json` names nothing, so captures and build output that the package never names stay out, and an
  * ignored directory is listed only once it is named.
  */
-export function dependencyFiles(root: string, keep: (file: string) => boolean, onSymlink?: (file: string) => void): string[] {
+export function dependencyFiles(root: string, keep: (file: string) => boolean): string[] {
   const ignored = gitIgnored(root);
   const unnamed = new Map<string, () => string[]>();
   const enters = (dir: string) => {
     if (!ignored.has(`${dir}/`)) return true;
-    unnamed.set(dir, () => packageFiles(root, keep, { dir, onSymlink }));
+    unnamed.set(dir, () => packageFiles(root, keep, { dir }));
     return false;
   };
   const reached = new Set<string>();
-  for (const file of packageFiles(root, keep, { enters, onSymlink })) {
+  for (const file of packageFiles(root, keep, { enters })) {
     if (ignored.has(file)) unnamed.set(file, () => [file]);
     else reached.add(file);
   }
