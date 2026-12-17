@@ -2,7 +2,21 @@
 // `export const meta: ComponentMeta<Props>`. The story generator, tests, docs and the editor read the same
 // object, so it names nothing from Storybook, React or Effect.
 
+export interface ControlContract {
+  sourceHash: string;
+  props: string[];
+  slots: string[];
+  variants: string[];
+  accessibleName: string;
+  event: string;
+  focus: string;
+  overrides: string[];
+  dependencies: string[];
+  mandatory: string[];
+}
+
 export interface ComponentMeta<Props = Record<string, unknown>> {
+  checked?: ControlContract;
   /** Values every generated story starts from: what a required prop needs, or what makes the default look real. */
   args?: Partial<Props>;
   /** Named variations on `args`: each becomes a story of `args` with these on top. */

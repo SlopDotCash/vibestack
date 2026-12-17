@@ -20,6 +20,9 @@ import {
 import { findBin, findDafny, formatStamp, onPath, tryLock, writeWhole } from "./run.ts";
 import { IN_REPO_WORKTREES, TOOL_IGNORE_DIRS } from "./skill-links.ts";
 import { collectTargetFastStamps, pageEnvironment, POLYGLOT_TARGET_MANIFESTS, sameEntries, targetEnvironment } from "./targets/stamps.ts";
+import type * as Cache from "./cache.ts";
+import type * as Installed from "./installed.ts";
+import type * as Util from "./util.ts";
 
 export { sameEntries };
 
@@ -38,6 +41,7 @@ const ROOT_FILES_BY_LANG: Readonly<Record<TargetLang, readonly string[]>> = {
 const NON_TS_PAGE_CANDIDATES = ["static/index.html", "templates/index.html", "web/index.html", "public/index.html"] as const;
 
 const ext = path.extname(import.meta.filename);
+const requireHere = createRequire(import.meta.url);
 const TOOL_DIRS = ["", "gen", "testing", "stories", "design", "targets", "qa", "emulate", "proof"] as const;
 const POLYGLOT_TOOL_FILES: Readonly<Record<string, readonly TargetLang[]>> = {
   [`gen/rust${ext}`]: ["rust", "solana"],
@@ -66,7 +70,7 @@ const SKIP_DIRS = new Set<string>([
 const CHECK_ENV_KEYS = [
   "NODE_PATH", "NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN",
   "PATH", "HOME", "USERPROFILE", "LOCALAPPDATA", "QUINT_HOME", "XDG_CACHE_HOME", "VIBESTACK_CACHE", "VIBESTACK_FORMAL_CACHE",
-  "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV", "TZ",
+  "CHROME", "PLAYWRIGHT_BROWSERS_PATH", "PLAYWRIGHT_HOST_PLATFORM_OVERRIDE", "CI", "SPEC_TESTS", "DAFNY", "Z3", "NODE_ENV", "TZ", "VITEST_TRACE",
 ] as const;
 
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -351,18 +355,27 @@ export function quintFastStamps(root: string, clock?: { maxCtimeMs: number }): s
   return stamps;
 }
 
-function lscFastStamps(root: string, clock?: { maxCtimeMs: number }): [string, string][] | undefined {
-  const exe = findBin("lsc", root);
+export function lscFastStamps(exe: string | undefined, clock?: { maxCtimeMs: number }): [string, string][] | undefined {
   if (!exe) return [["lsc", ""]];
   const entries: [string, string][] = [["lsc:exe", `${exe}|${stampOf(exe, false, clock)}`]];
   try {
     const realExe = fs.realpathSync(exe);
     entries.push(["lsc:real", `${realExe}|${stampOf(realExe, true, clock)}`]);
-    const found = findPackageDir(realExe, "lemmascript");
-    if (!found) return undefined;
-    const pkgPath = path.join(found.dir, "package.json");
+    let dir = findPackageDir(realExe, "lemmascript")?.dir;
+    if (!dir) {
+      if (realExe !== exe || path.basename(realExe) !== "lsc") return undefined;
+      const { packageRoots }: typeof Installed = requireHere("./installed" + ext);
+      const { launcherInputs }: typeof Cache = requireHere("./cache" + ext);
+      [dir] = packageRoots(exe, "lemmascript");
+      if (!dir) return undefined;
+      const launcher = launcherInputs(exe, dir, fs.existsSync);
+      if (!launcher || launcher.entry !== path.join(dir, "tools/dist/lsc.js") || fs.realpathSync(launcher.entry) !== launcher.entry) return undefined;
+      if (JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).name !== "lemmascript") return undefined;
+      entries.push(["lsc:launcher", sha(dir, launcher.digest)]);
+    }
+    const pkgPath = path.join(dir, "package.json");
     entries.push(["lsc:pkg", stampOf(pkgPath, true, clock)]);
-    const distDir = path.join(found.dir, "tools", "dist");
+    const distDir = path.join(dir, "tools", "dist");
     entries.push(["lsc:dist-dir", stampOf(distDir, true, clock)]);
     for (const name of fs.readdirSync(distDir).filter((f) => f.endsWith(".js")).sort()) {
       entries.push([`lsc:dist/${name}`, stampOf(path.join(distDir, name), true, clock)]);
@@ -784,7 +797,7 @@ function collectToolchainStamps(
   ];
 
   if (hasTsLike) {
-    const lsc = lscFastStamps(root, clock);
+    const lsc = lscFastStamps(findBin("lsc", root), clock);
     if (!lsc) return undefined;
     entries.push(...lsc);
   }
@@ -797,6 +810,18 @@ function collectToolchainStamps(
   }
 
   for (const { lang, relDir, absDir } of owners.sort((a, b) => a.lang.localeCompare(b.lang) || a.relDir.localeCompare(b.relDir))) {
+    if ((lang === "vibelang" || lang === "ts") && fs.existsSync(path.join(absDir, "package.json"))) {
+      const { packageManager, testEnvDigest, workspaceTestFiles }: typeof Util = requireHere("./util" + ext);
+      const { lock } = packageManager(absDir);
+      const workspace = lock && path.dirname(lock);
+      const env = testEnvDigest(absDir, workspace);
+      const files = workspaceTestFiles(absDir, workspace);
+      if (env === undefined || !files) return undefined;
+      if (env || files.length) entries.push([`tests:${relDir || "."}`, sha(env, ...files.map((file) => {
+        const input = path.join(workspace!, file);
+        return file + ":" + stampOf(input, false, clock);
+      }))]);
+    }
     if (!POLYGLOT_TARGET_MANIFESTS[lang] || !fs.existsSync(absDir)) continue;
     entries.push([`target:${lang}:${relDir || "."}:environment`, targetEnvironment(lang)]);
     const stamps = collectTargetFastStamps(lang, absDir, root, clock);

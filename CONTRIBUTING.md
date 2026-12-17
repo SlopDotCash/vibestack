@@ -57,7 +57,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Resolves Vite preview dynamically from the target project, steps non-TS specs through `<cacheDir>/oracle/`, reads `vibestack.json#studio` commands, and delegates `check`/`accept` to the target project's `spec` |
-| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling `template/` for default omakase and fetching `examples/` on demand |
+| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling the starter in `template/` and the official examples in `dist/examples/` for offline scaffolding |
 | `packages/vibestack/src/prove.ts` | proves one unit: checks and splices the proof file, runs LemmaScript and `dafny audit`, verifies again with every assertion isolated each definition that fails, and alone every postcondition a failing one could hide |
 | `packages/vibestack/src/proof/lib.dfy` | the library proof files call |
 | `packages/vibestack/src/std/` | specs that ship with the tools, which any spec may import, each with its proof file |

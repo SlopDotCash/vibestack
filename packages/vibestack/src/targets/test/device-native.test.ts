@@ -136,6 +136,47 @@ describe("std/kinds/nativeBridge.md", () => {
 });
 
 describe("detectNativeMode", () => {
+  it("keeps web fallback, production Capacitor sync and native packages scoped to each owner", () => {
+    const root = makeTempDir("vs-release-");
+    expect(detectNativeMode(root)).toBe("web");
+    expect(() => planCapacitorRelease({ appDir: root })).toThrow(/No Capacitor config/);
+    for (const ext of ["ts", "js", "json"]) {
+      const config = path.join(root, `capacitor.config.${ext}`);
+      fs.writeFileSync(config, "{}");
+      expect(detectNativeMode(root)).toBe("capacitor");
+      for (const platform of ["ios", "android"] as const) {
+        const plan = planCapacitorRelease({ appDir: root, platform, runtimePlatform: "darwin" });
+        expect(plan.steps).toEqual([expect.objectContaining({
+          cwd: root, command: "cap", args: ["sync", platform], env: { NODE_ENV: "production" }, shell: false,
+        })]);
+      }
+      expect(() => planCapacitorRelease({ appDir: root, platform: "ios", runtimePlatform: "linux" })).toThrow(/macOS/);
+      expect(planPackage(root)).toMatchObject([{
+        target: "capacitor", cwd: root, command: "pnpm", args: ["exec", "cap", "sync"], env: { NODE_ENV: "production" },
+      }]);
+      expect(fs.readFileSync(config, "utf8")).toBe("{}");
+      fs.unlinkSync(config);
+      expect(detectNativeMode(root)).toBe("web");
+    }
+    fs.writeFileSync(path.join(root, "package.json"), '{ "name": "web" }');
+    expect(detectNativeMode(root)).toBe("web");
+    const ios = path.join(root, "ios"), android = path.join(root, "android");
+    fs.mkdirSync(ios);
+    fs.mkdirSync(android);
+    fs.writeFileSync(path.join(ios, "Package.swift"), "// swift-tools-version: 6.0\n");
+    fs.writeFileSync(path.join(android, "build.gradle.kts"), "plugins {}\n");
+    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({
+      spec: { owners: { ios: { dir: "ios", lang: "swift" }, android: { dir: "android", lang: "kotlin" } } },
+    }));
+    const plans = planPackage(root);
+    expect(plans).toHaveLength(2);
+    expect(plans.find((p) => p.target === "swift")).toMatchObject({ cwd: ios, command: "swift", args: ["build", "-c", "release"], expectedArtifacts: [".build/release"] });
+    expect(plans.find((p) => p.target === "kotlin")).toMatchObject({ cwd: android, command: "gradle", args: ["assemble"] });
+    const wrapper = process.platform === "win32" ? "gradlew.bat" : "gradlew";
+    fs.writeFileSync(path.join(android, wrapper), "#!/bin/sh\n", { mode: 0o755 });
+    expect(planPackage(root).find((p) => p.target === "kotlin")?.command).toBe(`./${wrapper}`);
+  });
+
   it.concurrent("detects Capacitor (.ts, .js, .json), Tauri, UniFFI (uniffi.toml and .udl), and web", () => {
     for (const file of ["capacitor.config.ts", "capacitor.config.js", "capacitor.config.json"]) {
       const dir = makeTempDir("vs-cap-detect-");

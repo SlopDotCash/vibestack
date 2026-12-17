@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import type { ControlContract } from "./meta.ts";
+import { observingHost, type Lookup } from "../qa/resolution.ts";
 import { existsSync, globSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import type * as TS from "typescript";
@@ -25,6 +26,7 @@ interface Meta {
   args: Values;
   examples: Record<string, Values>;
   states: Record<string, Values>;
+  checked?: ControlContract;
   /** As written: a pair of numbers, when the file is right. */
   bounds: Values;
   /** Whether `args` holds more than was read: a spread, a computed name or a call. */
@@ -141,7 +143,7 @@ export function beside(abs: string, names: string[], sourceText?: string): strin
  * Builds Programs over a project's components, their metadata and their models. Each reuses what the last
  * one parsed, so a rebuild reads only the files that changed.
  */
-export type Lookup = [kind: "file" | "directory", file: string] | [kind: "manifest" | "realpath", file: string, value: string];
+export type { Lookup };
 interface Imports { files: string[]; lookups: Lookup[] }
 
 export function programs(root: string, configs: Map<string, string | undefined>, configLookups: Lookup[]) {
@@ -237,33 +239,7 @@ export function programs(root: string, configs: Map<string, string | undefined>,
         record(op);
       };
       const ownedLiteral = (file: string) => owned(file, recordLiteral);
-      const observing: TS.ModuleResolutionHost = {
-        ...host,
-        fileExists(file) {
-          const exists = host.fileExists(file);
-          const input = !exists && ownedLiteral(file);
-          if (input) recordLiteral(["file", rel(input)]);
-          return exists;
-        },
-        directoryExists(dir) {
-          const exists = ts.sys.directoryExists(dir);
-          const input = !exists && ownedLiteral(dir);
-          if (input) recordLiteral(["directory", rel(input)]);
-          else if (!exists && /[\\/]node_modules(?:[\\/]@[^\\/]+)?(?:[\\/][^\\/]+)?$/.test(dir)) recordLiteral(["directory", rel(dir)]);
-          return exists;
-        },
-        readFile(file) {
-          const text = host.readFile(file);
-          const input = text !== undefined && ownedLiteral(file);
-          if (input && text !== undefined) recordLiteral(["manifest", rel(input), createHash("sha1").update(text).digest("hex")]);
-          return text;
-        },
-        realpath(file) {
-          const resolved = ts.sys.realpath!(file);
-          if (resolved !== file && !installed(resolved)) recordLiteral(["realpath", rel(file), rel(resolved)]);
-          return resolved;
-        },
-      };
+      const observing = observingHost(host, ts.sys, installed, rel, ownedLiteral, recordLiteral);
       const result = ts.resolveModuleName(literal.text, from, options, observing, undefined, redirected, mode);
       const file = result.resolvedModule?.resolvedFileName;
       const input = file && ownedLiteral(file);
@@ -350,7 +326,14 @@ function literal(ts: typeof TS, given: TS.Expression | undefined, seen = new Set
 const record = (value: unknown): Values => (value && typeof value === "object" && !Array.isArray(value) ? (value as Values) : {});
 const records = (value: unknown) => Object.fromEntries(Object.entries(record(value)).map(([name, v]) => [name, record(v)]));
 
-const FIELDS = ["args", "examples", "states", "bounds", "schema", "decorator", "play"];
+const FIELDS = ["args", "examples", "states", "bounds", "checked", "schema", "decorator", "play"];
+
+function contract(item: unknown): item is ControlContract {
+  const data = record(item);
+  return ["sourceHash", "accessibleName", "event", "focus"].every((key) => typeof data[key] === "string" && data[key].trim()) &&
+    ["props", "slots", "variants", "overrides", "dependencies", "mandatory"].every((key) =>
+      Array.isArray(data[key]) && data[key].every((entry) => typeof entry === "string" && entry.trim()));
+}
 
 function readMeta(ts: typeof TS, checker: TS.TypeChecker, file: TS.SourceFile): Meta | undefined {
   const node = declared(ts, file, "meta")?.initializer;
@@ -364,12 +347,13 @@ function readMeta(ts: typeof TS, checker: TS.TypeChecker, file: TS.SourceFile): 
     args: record(meta.args),
     examples: records(meta.examples),
     states: records(meta.states),
+    checked: contract(meta.checked) ? meta.checked : undefined,
     bounds: record(meta.bounds),
     open: meta.args === dynamic || dynamic in record(meta.args),
     schema: schema && (covered ? checker.getTypeOfSymbol(covered).getProperties().map((p) => p.name) : []),
     decorator: "decorator" in meta,
     play: Object.keys(record(meta.play)),
-    extra: Object.keys(meta).filter((name) => !FIELDS.includes(name)),
+    extra: Object.keys(meta).filter((name) => !FIELDS.includes(name) || name === "checked" && !contract(meta.checked)),
   };
 }
 
@@ -497,6 +481,8 @@ function variantDefaults(ts: typeof TS, decl: TS.Node | undefined): Values {
 
 export const STATE = /^(disabled|loading|error|invalid)$/;
 
+const sourceOrders = new WeakMap<TS.Program, Map<TS.SourceFile, number>>();
+
 export function analyze(built: TS.Program, abs: string): Found[] {
   const ts = tsApi();
   const checker = built.getTypeChecker();
@@ -542,8 +528,18 @@ export function analyze(built: TS.Program, abs: string): Found[] {
     symbols.sort((a, b) => {
       const left = a.valueDeclaration ?? a.declarations?.[0];
       const right = b.valueDeclaration ?? b.declarations?.[0];
-      return compare(left?.getSourceFile().fileName ?? "", right?.getSourceFile().fileName ?? "")
-        || (left?.pos ?? 0) - (right?.pos ?? 0) || compare(a.name, b.name);
+      if (!left || !right) return Number(!!left) - Number(!!right) || compare(a.name, b.name);
+      const l = left.getSourceFile(), r = right.getSourceFile();
+      if (l === r) return left.pos - right.pos || compare(a.name, b.name);
+      const local = own(left);
+      if (local !== own(right)) return local ? 1 : -1;
+      if (local) return compare(relative(pkg.dir, l.fileName).replaceAll("\\", "/"), relative(pkg.dir, r.fileName).replaceAll("\\", "/"));
+      let order = sourceOrders.get(built);
+      if (!order) {
+        order = new Map(built.getSourceFiles().map((file, i) => [file, i]));
+        sourceOrders.set(built, order);
+      }
+      return (order.get(l) ?? -1) - (order.get(r) ?? -1) || compare(a.name, b.name);
     });
     const props = symbols.map((p): Prop => {
       const type = checker.getTypeOfSymbolAtLocation(p, decl);

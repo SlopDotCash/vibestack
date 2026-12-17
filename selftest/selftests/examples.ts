@@ -70,7 +70,7 @@ export async function exampleCheckKeys(root: string, turbo: string, selected?: r
   for (const name of names) {
     const task = plan.tasks.find(({ taskId }) => taskId === `${TASK_PREFIX}${name}`);
     assert.ok(task, `${TASK_PREFIX}${name}`);
-    if (task.dependencies.some((dep) => dep !== "vibestack#build") || !task.resolvedTaskDefinition.cache) continue;
+    if (task.dependencies.some((dep) => dep !== "vibestack#build" && !(name === "order" && dep === "vibestack#checked-ui")) || !task.resolvedTaskDefinition.cache) continue;
     if (fs.existsSync(path.join(root, EXAMPLES, name, "test/__traces__/bombadil"))) continue;
     const { inputs, ...settings } = task;
     const sorted = Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b));
@@ -234,6 +234,11 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
           assert.equal(qa.fingerprint, planned.get(id), name + " rerun QA after refreshing the inputs for " + id);
         }
         await verifyJourneys(name, example);
+        if (name === "order") {
+          const { checkedJourney } = await import("./checked-form.ts");
+          const { commits } = await checkedJourney(project);
+          context.diagnostic("Checked form commits " + JSON.stringify(commits));
+        }
       })());
       if (isNodeExample && name === "everything-dev") {
         const ui = fs.realpathSync(path.join(example, "apps/app/ui"));

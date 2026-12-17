@@ -3,12 +3,13 @@ import { type FSWatcher, existsSync, readFileSync, readdirSync, realpathSync, rm
 import { basename, dirname, isAbsolute, join, matchesGlob, relative, resolve, sep } from "node:path";
 import { writeWhole } from "../run.ts";
 import { type Found, type Lookup, type Prop, analyze, beside, compare, componentSpec, isComponentSource, modelFile, modelTags, packageOf, programs, sources } from "./analyze.ts";
+import type { ControlContract } from "./meta.ts";
 import { type Plan, type Story, plan } from "./variants.ts";
 
 export type { Prop, Story };
 
 /** Part of every hash: raise it when the same inputs would be written differently. */
-const VERSION = 15;
+const VERSION = 17;
 
 export interface Component {
   id: string;
@@ -18,6 +19,7 @@ export interface Component {
   description: string;
   source: { file: string; line: number };
   props: Prop[];
+  checked?: ControlContract;
   stories: Story[];
   model?: { spec: string; module: string; state: string; events: string[] };
   design?: string[];
@@ -563,6 +565,7 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
           description: c.description,
           source: { file: rel(c.file), line: c.line },
           props: c.props,
+          checked: c.meta?.checked,
           stories: p.catalog,
           ...(c.model ? { model: { spec: c.model.spec, module: c.model.module, state: c.model.state, events: c.model.events } } : {}),
           ...(c.design.length ? { design: c.design } : {}),
@@ -576,6 +579,23 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
     }
 
     const sorted = Object.values(entries).flatMap((e) => e.components).sort((a, b) => compare(a.id, b.id));
+    const canonicalRoot = realpathSync(root);
+    for (const [i, component] of sorted.entries()) {
+      const checked = component.checked;
+      if (!checked) continue;
+      const source = join(root, component.source.file);
+      const files = [source, ...checked.dependencies.map((file) => join(dirname(source), file))];
+      const texts = files.map((file) => {
+        if (!inside(root, file)) return;
+        observe?.(file);
+        if (safeRealpath(file) !== join(canonicalRoot, rel(file))) return;
+        return readDisk(file);
+      });
+      const hash = createHash("sha256").update(JSON.stringify(texts)).digest("hex");
+      if (texts.includes(undefined) || hash !== checked.sourceHash) {
+        sorted[i] = { ...component, diagnostics: [...component.diagnostics, component.name + ": checked source or dependency changed, review the control before updating its sourceHash"] };
+      }
+    }
     const index: ComponentIndex = {
       version: 1,
       components: sorted.map((c, i) => (sorted[i - 1]?.id === c.id ? { ...c, diagnostics: [...c.diagnostics, `${c.name}: ${c.package} has two components of this name, and one's stories replace the other's; rename one`] } : c)),
@@ -586,7 +606,7 @@ export function generator({ root, out = outOf(root), cap = 12 }: Options): (obse
       observe?.(file);
       return existsSync(file);
     });
-    if (!previous || previous.manifest !== saved || stale.length || files.length !== Object.keys(known).length || previous.preview !== preview) {
+    if (!previous || previous.manifest !== saved || stale.length || files.length !== Object.keys(known).length || previous.preview !== preview || sorted.some((item) => item.checked)) {
       previous = {
         manifest: `${JSON.stringify(entries)}\n`, known: entries, catalog: `${JSON.stringify(index, null, 2)}\n`,
         smoke: smoke(tested), browser: browser(tested, preview && from(preview)), preview,

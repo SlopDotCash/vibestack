@@ -54,8 +54,29 @@ layer(OrderBookMemory, { buildPerTest: true })((it) => {
     effect function refused(path: string, body: unknown, by: Role) {
       return effect { try posted(path, body, signedIn(by)); return "accepted" } catch (error) => error._tag
     }
+    // spec/index.md, "Story: Fill a draft"
     try posted(at("addItem"), { qty: 2 }, signedIn("Shopper"))
+    const tooMany = try refused(at("addItem"), { qty: Number.MAX_SAFE_INTEGER }, "Shopper")
+    try Effect.try(() => assert.strictEqual(tooMany, "Rejected"))
     const submitted = (try posted(at("submit"), {}, signedIn("Shopper"))).status
+    // spec/index.md, "Story: Check out"
+    const oversized = try Effect.try(() => " ".repeat(16384) + '{"amount":4}')
+    const bad = [
+      { amount: 4, by: "Shopper" }, { amount: 4, type: "pay" }, { amount: 4, extra: 0 },
+      '{"amount":4,"amount":4}', '{"amount":4.0000000000000001}', '{"amount":4.5}', '{"amount":9007199254740992}',
+      '{"amount":4', '{"amount":"4"}', '{"amount":4,"by":"Shopper"}', '\uFEFF{"amount":4}', oversized,
+    ]
+    for (const body of bad) {
+      const result = try refused(at("pay"), body, "Shopper")
+      try Effect.try(() => assert.strictEqual(result, "NotAnEvent"))
+    }
+    const partial = try posted(at("pay"), '{"amount":40.0e-1}', signedIn("Shopper"))
+    const refusedAmounts = [
+      try refused(at("pay"), { amount: 0 }, "Shopper"), try refused(at("pay"), { amount: 7 }, "Shopper"),
+      try refused(at("pay"), { amount: Number.MAX_SAFE_INTEGER }, "Shopper"), try refused(at("pay"), { amount: 6 }, "Staff"),
+    ]
+    const due = try owed()
+    try Effect.try(() => assert.deepStrictEqual([partial.paid, due, ...refusedAmounts], [4, 6, "Rejected", "Rejected", "Rejected", "NotThisSender"]))
     const tried = [
       try refused(at("hold"), {}, "Shopper"),
       try refused(at("addItem"), { qty: "two" }, "Shopper"),
