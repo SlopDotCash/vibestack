@@ -1,7 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "globalPassThroughEnv": [
-    "QUINT_HOME",
     "CHROME"
   ],
   "globalDependencies": [
@@ -79,7 +78,7 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -97,7 +96,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -167,7 +166,7 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -190,7 +189,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -213,7 +212,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -236,7 +235,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -413,7 +412,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:b": {
@@ -446,7 +445,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:c": {
@@ -479,7 +478,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:cli": {
@@ -525,7 +524,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:d": {
@@ -558,7 +557,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:e": {
@@ -592,7 +591,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:f": {
@@ -625,7 +624,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:rest": {
@@ -678,7 +677,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:docs": {
@@ -729,7 +728,7 @@
         "examples/assistant/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -768,7 +767,7 @@
         "examples/dashboard/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -807,7 +806,7 @@
         "examples/everything-dev/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -846,7 +845,7 @@
         "examples/fullstack/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -885,7 +884,7 @@
         "examples/order/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -925,7 +924,7 @@
         "examples/python-llm/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_PYTHON_TOOLCHAIN",
         "VIBESTACK_EXPLORE_DEV",
@@ -972,7 +971,7 @@
         "examples/rust-game/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_RUST_TOOLCHAIN",
         "RUST_TEST_THREADS",
@@ -1019,7 +1018,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:targets:rust": {
@@ -1408,7 +1407,7 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",

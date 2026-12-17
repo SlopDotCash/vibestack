@@ -7,7 +7,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkChromiumReady, chromiumVerificationFiles, installChromium, resolveChromiumPath } from "./chromium.ts";
 import { detectOwnerLang, loadConfig, parsePnpmWorkspacePackages, workspaceMemberDirs, type ResolvedVibestackConfig, type TargetLang, type VerifyStageMode } from "./config.ts";
-import { evaluatorIdentity, type PinnedEvaluator, pinnedEvaluators } from "./installed.ts";
+import { quintRuntimePresent } from "./installed.ts";
 import { auditCargoTomlLints } from "./lint-polyglot.ts";
 import { cachedDafnyDir, exec, findBin, findDafny, onPath } from "./run.ts";
 import { agentsImportFor, claudeMdImportsOldBlock, claudeMdReads, GENERATED_AGENT_DIRECTORIES, holdsMarkedBlock, toolGuardStatus, vibestackCommand, worktreeHookStatus } from "./skill-links.ts";
@@ -104,9 +104,16 @@ function makeExecutable(dir: string, binName: string): void {
 }
 
 export async function installDafny(): Promise<string> {
-  const { asset, sha256: expectedHash } = dafnyReleaseAsset();
+  return installDafnyArchive(dafnyReleaseAsset(), cachedDafnyDir(), fetch);
+}
+
+export async function installDafnyArchive(
+  { asset, sha256: expectedHash }: { asset: string; sha256: string },
+  targetDir: string,
+  download: (url: string, init: RequestInit) => Promise<Response>,
+): Promise<string> {
+  if (asset !== path.basename(asset) || !asset.endsWith(".zip")) throw new Error("invalid Dafny archive");
   const url = `https://github.com/dafny-lang/dafny/releases/download/v${DAFNY_VERSION}/${asset}`;
-  const targetDir = cachedDafnyDir();
   const binName = process.platform === "win32" ? "dafny.exe" : "dafny";
   const targetBin = path.join(targetDir, binName);
   console.log(`downloading Dafny ${DAFNY_VERSION}, which the proof stage runs, from ${url} into ${targetDir}`);
@@ -117,7 +124,7 @@ export async function installDafny(): Promise<string> {
   const extracted = path.join(staging, "out");
   let backupDir: string | undefined;
   try {
-    const response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    const response = await download(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
     if (!response.ok) throw new Error(`failed to download ${url}: HTTP ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer());
     const actualHash = createHash("sha256").update(bytes).digest("hex");
@@ -157,85 +164,6 @@ export async function installDafny(): Promise<string> {
       throw error;
     }
     return targetBin;
-  } finally {
-    if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true });
-    fs.rmSync(staging, { recursive: true, force: true });
-  }
-}
-
-const QUINT_RELEASES = "https://github.com/quint-co/quint/releases/download";
-
-const QUINT_EVALUATOR_ASSETS: Readonly<Record<string, string>> = {
-  "darwin:arm64": "quint_evaluator-aarch64-apple-darwin.tar.gz",
-  "darwin:x64": "quint_evaluator-x86_64-apple-darwin.tar.gz",
-  "linux:arm64": "quint_evaluator-aarch64-unknown-linux-gnu.tar.gz",
-  "linux:x64": "quint_evaluator-x86_64-unknown-linux-gnu.tar.gz",
-  "win32:x64": "quint_evaluator-x86_64-pc-windows-msvc.zip",
-};
-
-/**
- * Downloads the evaluator a Quint pins from its release, where Quint's own first-run downloader asks GitHub's API,
- * which limits the addresses cloud containers, boxes and CI runners share.
- */
-export async function installQuintEvaluator(
-  { version, file, sha256: expectedSha256 }: Pick<PinnedEvaluator, "version" | "file"> & { sha256?: string },
-  download: typeof fetch = fetch,
-): Promise<void> {
-  const asset = QUINT_EVALUATOR_ASSETS[`${process.platform}:${process.arch}`];
-  if (!asset) throw new Error(`Quint publishes no evaluator for ${process.platform} ${process.arch}`);
-  const url = `${QUINT_RELEASES}/evaluator/${version}/${asset}`;
-  const target = path.dirname(path.resolve(file));
-  console.log(`downloading Quint's evaluator ${version}, which simulation runs, from ${url} into ${target}`);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  const staging = fs.mkdtempSync(path.join(path.dirname(target), ".evaluator-install-"));
-  let backupDir: string | undefined;
-  try {
-    const response = await download(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`failed to download ${url}: HTTP ${response.status}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
-    if (expectedSha256) {
-      const actualHash = createHash("sha256").update(bytes).digest("hex");
-      if (actualHash !== expectedSha256.toLowerCase()) {
-        throw new Error(`checksum mismatch for ${asset}: expected ${expectedSha256}, got ${actualHash}`);
-      }
-    }
-    const archive = path.join(staging, asset);
-    const extracted = path.join(staging, "out");
-    fs.writeFileSync(archive, bytes);
-    if (!asset.endsWith(".zip")) {
-      const listing = await exec("tar", ["-tzf", archive], staging);
-      if (listing.status !== 0 || listing.stopped) {
-        throw new Error(`failed to inspect ${asset}: ${listing.stderr || listing.stdout || listing.stopped}`);
-      }
-      for (const entry of listing.stdout.split(/\r?\n/).filter(Boolean)) {
-        const normalized = entry.replaceAll("\\", "/");
-        if (normalized.startsWith("/") || normalized.split("/").includes("..")) {
-          throw new Error(`refusing to extract unsafe archive entry ${entry} from ${asset}`);
-        }
-      }
-    }
-    fs.mkdirSync(extracted);
-    const unpack = asset.endsWith(".zip")
-      ? await exec("powershell", ["-NoProfile", "-Command", `Expand-Archive -Path ${psSingleQuote(archive)} -DestinationPath ${psSingleQuote(extracted)} -Force`], staging)
-      : await exec("tar", ["-xzf", archive, "-C", extracted], staging);
-    if (unpack.status !== 0 || unpack.stopped) throw new Error(`failed to extract ${asset}: ${unpack.stderr || unpack.stdout || unpack.stopped}`);
-    const binary = path.join(extracted, path.basename(file));
-    const binStat = fs.lstatSync(binary, { throwIfNoEntry: false });
-    if (!binStat?.isFile()) throw new Error(`${asset} did not contain regular file ${path.basename(file)}`);
-    if (process.platform !== "win32") fs.chmodSync(binary, 0o755);
-    if (fs.existsSync(target)) {
-      backupDir = `${target}.bak-${process.pid}-${Date.now()}`;
-      fs.renameSync(target, backupDir);
-    }
-    try {
-      fs.renameSync(extracted, target);
-    } catch (error) {
-      if (backupDir && fs.existsSync(backupDir) && !fs.existsSync(target)) {
-        fs.renameSync(backupDir, target);
-        backupDir = undefined;
-      }
-      throw error;
-    }
   } finally {
     if (backupDir) fs.rmSync(backupDir, { recursive: true, force: true });
     fs.rmSync(staging, { recursive: true, force: true });
@@ -475,7 +403,7 @@ async function checkSolver(hasNode: boolean): Promise<DoctorCheck> {
     (error: Error) => ({ name: "z3", status: "fail", detail: error.message }));
 }
 
-async function checkQuint(root: string, install: boolean, hasNode: boolean): Promise<DoctorCheck> {
+function checkQuint(root: string, hasNode: boolean): DoctorCheck {
   const quint = findBin("quint", root);
   if (!quint) {
     return {
@@ -484,19 +412,8 @@ async function checkQuint(root: string, install: boolean, hasNode: boolean): Pro
       detail: hasNode ? "quint CLI not found; run pnpm install" : "quint CLI not found; install @informalsystems/quint globally or add it to PATH",
     };
   }
-  if (install && !evaluatorIdentity(root)) {
-    try {
-      for (const pinned of pinnedEvaluators(root)?.pinned ?? []) {
-        if (!fs.existsSync(pinned.file)) await installQuintEvaluator(pinned);
-      }
-    } catch (error) {
-      return { name: "quint", status: "fail", detail: `evaluator install failed: ${(error as Error).message}` };
-    }
-  }
-  if (!evaluatorIdentity(root)) {
-    return { name: "quint", status: "warn", detail: `CLI found (${quint}), Rust evaluator missing: run \`${cmdHint(hasNode, "doctor --install")}\`, or the first check downloads it through GitHub's rate-limited API` };
-  }
-  return { name: "quint", status: "ok", detail: `CLI and Rust evaluator ready (${quint})` };
+  if (!quintRuntimePresent(root)) return { name: "quint", status: "fail", detail: "Quint TypeScript runtime incomplete. Run pnpm install." };
+  return { name: "quint", status: "ok", detail: `CLI and TypeScript runtime ready (${quint})` };
 }
 
 async function checkChromium(root: string, install: boolean, hasNode: boolean): Promise<DoctorCheck> {
@@ -1731,7 +1648,7 @@ export async function doctor(root: string, options: DoctorOptions = {}): Promise
   const [pnpmCheck, dafnyCheck, quintCheck, chromiumCheck, targetChecks, polyglotExtras, worktreesCheck, initialSolverCheck, lintCheck, versionCheck] = await Promise.all([
     hasNode ? checkPnpm(root, true) : Promise.resolve(undefined),
     checkDafny(installDafny, hasNode),
-    checkQuint(root, installAll, hasNode),
+    Promise.resolve(checkQuint(root, hasNode)),
     targetCtx.hasWebOwner ? checkChromium(root, installAll, hasNode) : Promise.resolve(undefined),
     checkTargetToolchains(root),
     checkPolyglotToolchainExtras(root, { includeOptionalNextest: false }),

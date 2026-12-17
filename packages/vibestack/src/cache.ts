@@ -6,7 +6,7 @@ import path from "node:path";
 import { constants as zlibConstants, gunzipSync, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { cacheDirectory } from "./config.ts";
 import { fileDigest, sha, tokenize } from "./util.ts";
-import { checkEvaluator, currentCheckMemo, type Evaluator, executableDigest, InstallationChanged, LASTING, lasting, packageLocation, packageRoots, withCheckMemo } from "./installed.ts";
+import { checkEvaluator, currentCheckMemo, type Evaluator, executableDigest, InstallationChanged, LASTING, lasting, hashFileBytes, isSkippedToolFile, packageFileEntry, packageInventory, withCheckMemo } from "./installed.ts";
 import { findBin, findDafny, formatStamp, isPidAlive, NEEDS_DAFNY, tryLock, writeWhole } from "./run.ts";
 import {
   cacheCredentials,
@@ -15,6 +15,7 @@ import {
   encodeStamps,
   fileStamp,
   findVibelangBinary,
+  NODE_FLAGS, nodeFlags, programIndexKey, resolvedNodeForShim,
   packageVersion,
   type ParsedStamp,
   parseStamps,
@@ -23,7 +24,7 @@ import {
   readDafnyVersion,
   resolveSolver,
   sameFiles,
-  sameParsed,
+  sameInstallation,
   solverCandidates,
   solverStamp,
 } from "./toolchain.ts";
@@ -35,7 +36,6 @@ const MAX_DECOMPRESS_BYTES = 256 * 1024 * 1024;
 const zstdFast = (input: string | Uint8Array) => zstdCompressSync(input, ZSTD_FAST);
 const zstdDecompressBounded = (input: Buffer) => zstdDecompressSync(input, { maxOutputLength: MAX_DECOMPRESS_BYTES });
 const gunzipBounded = (input: Buffer) => gunzipSync(input, { maxOutputLength: MAX_DECOMPRESS_BYTES });
-const hashFileBytes = (file: string) => createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 /**
  * Dafny's files and their stamps, as installed now: read once for each check (`steady`), and on
  * every call outside one.
@@ -215,82 +215,6 @@ const TOOL_PACKAGES: Record<"quint" | "lsc", { readonly pkg: string; readonly sk
 };
 const toolScriptName = (tool: keyof typeof TOOL_PACKAGES) => (tool === "quint" ? "simulator" : "lsc-worker");
 const toolScriptPath = (tool: keyof typeof TOOL_PACKAGES) => path.join(import.meta.dirname, `${toolScriptName(tool)}${ext}`);
-const SKIPPED_DOC_NAME = /^(?:README|CHANGELOG|HISTORY|CONTRIBUTING|AUTHORS|NOTICE|LICENSE|LICENCE|COPYING)(?:\.[^.]*)?$/i;
-const isSkippedToolFile = (pkgName: string, entryName: string) =>
-  /\.map$/i.test(entryName)
-  || /\.md$/i.test(entryName)
-  || SKIPPED_DOC_NAME.test(entryName)
-  || (pkgName !== "typescript" && /\.d\.[cm]?ts$/i.test(entryName));
-
-const MAX_PKG_DIGEST_ENTRIES = 512;
-type PkgDigestEntry = { sig: string; digest: string; at: number };
-let pkgDigestsCache: Record<string, PkgDigestEntry> | undefined;
-let pkgDigestsDirty = false;
-let pkgDigestsHooked = false;
-const pkgDigestsFile = () => path.join(path.dirname(LASTING), "programs", ".pkg-digests.json");
-
-function loadPkgDigests(): Record<string, PkgDigestEntry> {
-  if (pkgDigestsCache) return pkgDigestsCache;
-  try {
-    const raw: unknown = JSON.parse(fs.readFileSync(pkgDigestsFile(), "utf8"));
-    if (raw && typeof raw === "object") {
-      const valid: Record<string, PkgDigestEntry> = {};
-      for (const [k, v] of Object.entries(raw)) {
-        if (v && typeof v === "object" && "sig" in v && "digest" in v && typeof v.sig === "string" && typeof v.digest === "string") {
-          valid[k] = { sig: v.sig, digest: v.digest, at: "at" in v && typeof v.at === "number" ? v.at : 0 };
-        }
-      }
-      pkgDigestsCache = valid;
-      return valid;
-    }
-  } catch { /* fresh digest table */ }
-  pkgDigestsCache = {};
-  return pkgDigestsCache;
-}
-
-function flushPkgDigests() {
-  if (!pkgDigestsDirty || !pkgDigestsCache) return;
-  const file = pkgDigestsFile();
-  let release: (() => void) | number | undefined;
-  try {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    release = tryLock(`${file}.lock`);
-    if (typeof release === "number") return;
-    let disk: Record<string, PkgDigestEntry> = {};
-    try {
-      const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
-      if (parsed && typeof parsed === "object") disk = parsed as Record<string, PkgDigestEntry>;
-    } catch { /* fresh */ }
-    const merged = Object.entries({ ...disk, ...pkgDigestsCache })
-      .sort(([, a], [, b]) => (b.at ?? 0) - (a.at ?? 0))
-      .slice(0, MAX_PKG_DIGEST_ENTRIES);
-    writeWhole(file, JSON.stringify(Object.fromEntries(merged)));
-    pkgDigestsDirty = false;
-  } catch { /* optional cache */ } finally {
-    if (typeof release === "function") release();
-  }
-}
-
-function cachedPkgDigest(dir: string, sig: string, compute: () => string): string {
-  const table = loadPkgDigests();
-  const known = table[dir];
-  if (known && known.sig === sig) {
-    known.at = Date.now();
-    return known.digest;
-  }
-  const digest = compute();
-  table[dir] = { sig, digest, at: Date.now() };
-  pkgDigestsDirty = true;
-  if (!pkgDigestsHooked) {
-    pkgDigestsHooked = true;
-    process.once("exit", flushPkgDigests);
-  }
-  return digest;
-}
-
-const packageName = (name: string) => /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(name);
-const NODE_FLAGS = ["NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN"] as const;
-const nodeFlags = () => JSON.stringify(NODE_FLAGS.map((name) => process.env[name] ?? ""));
 type Isolated = { dir: string; entry: string; script?: string };
 type Program = { exe: string; unchanged: () => boolean; verifyIsolated?: () => boolean } & ({ id: string; isolated: Isolated } | { id: undefined; isolated?: never });
 const latest = new Map<string, Program>();
@@ -374,6 +298,7 @@ function verifyHardlinkCtimeOnly(
     if (!fs.readFileSync(file).equals(fs.readFileSync(copyPath))) return undefined;
     const after = fs.statSync(file, { bigint: true });
     if (!after.isFile() || after.dev !== prevDev || after.ino !== prevIno || after.size !== prevSize || after.mtimeNs !== prevMtimeNs || (after.mode & 0o700n) !== ownerMode) return undefined;
+    if (after.ctimeNs !== stat.ctimeNs || after.nlink < 2n) return undefined;
     return after;
   } catch { return undefined; }
 }
@@ -402,19 +327,21 @@ function verifyObservedFiles(
 }
 
 function verifyParsedSourceFiles(
+  latestKey: string,
   parsedFiles: ParsedStamp[],
   parsedLinks: readonly ParsedStamp[],
   sourceDirs: readonly { prefix: string; dst: string }[],
 ): boolean {
-  if (sameParsed(parsedFiles, true) && sameParsed(parsedLinks, false)) return true;
-  if (!sameParsed(parsedLinks, false)) return false;
+  if (sameInstallation(parsedFiles, true) && sameInstallation(parsedLinks, false)) return true;
+  if (!sameInstallation(parsedLinks, false)) return false;
   for (let i = 0; i < parsedFiles.length; i++) {
     const entry = parsedFiles[i];
-    if (sameParsed([entry], true)) continue;
+    if (sameInstallation([entry], true)) continue;
     const [file, empty, dev, ino, size, mtimeNs, , ownerMode] = entry;
     if (empty) return false;
     const after = verifyHardlinkCtimeOnly(file, dev, ino, size, mtimeNs, ownerMode, sourceDirs);
     if (!after) return false;
+    latest.delete(latestKey);
     parsedFiles[i] = [file, false, after.dev, after.ino, after.size, after.mtimeNs, after.ctimeNs, ownerMode];
   }
   return true;
@@ -564,7 +491,7 @@ function readStampList(value: unknown): [string, string][] | undefined {
   return decodeStamps(value) ?? (isStamps(value) ? value : undefined);
 }
 
-function readProgram(index: string, key: string, needsScript: boolean): { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined {
+function readProgram(index: string, key: string, needsScript: boolean, latestKey: string): { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined {
   const isoIndex = isoIndexPath(index);
   try {
     const data: unknown = JSON.parse(zstdDecompressBounded(fs.readFileSync(index)).toString("utf8"));
@@ -589,8 +516,9 @@ function readProgram(index: string, key: string, needsScript: boolean): { id: st
     const parsedSourceFiles = parseStamps(sourceFiles);
     const parsedSourceLinks = parseStamps(sourceLinks);
     const sourceDirs = buildSourceDirs(rawGraphDirs, isolated.dir);
-    const unchangedSource = () => verifyParsedSourceFiles(parsedSourceFiles, parsedSourceLinks, sourceDirs);
-    if (!unchangedSource() || !fs.existsSync(isolated.entry) || (isolated.script !== undefined && !fs.existsSync(isolated.script))) return undefined;
+    const unchangedSource = () => verifyParsedSourceFiles(latestKey, parsedSourceFiles, parsedSourceLinks, sourceDirs);
+    if (!sameInstallation(parsedSourceFiles, true) || !sameInstallation(parsedSourceLinks, false)
+      || !fs.existsSync(isolated.entry) || (isolated.script !== undefined && !fs.existsSync(isolated.script))) return undefined;
     let parsedIsolated: { files: ParsedStamp[]; links: ParsedStamp[] } | null | undefined;
     const unchangedIsolated = () => {
       if (parsedIsolated === undefined) {
@@ -608,7 +536,7 @@ function readProgram(index: string, key: string, needsScript: boolean): { id: st
           return false;
         }
       }
-      return parsedIsolated !== null && sameParsed(parsedIsolated.files, true) && sameParsed(parsedIsolated.links, false);
+      return parsedIsolated !== null && sameInstallation(parsedIsolated.files, true) && sameInstallation(parsedIsolated.links, false);
     };
     const resolved: Isolated = isolated.script !== undefined
       ? { dir: isolated.dir, entry: isolated.entry, script: isolated.script }
@@ -642,103 +570,8 @@ function readViewManifest(view: string): ViewManifest | undefined {
   }
 }
 
-function packageFileEntry(name: string, target: string | undefined, stamp: string | undefined, digest: string) {
-  if (!stamp) throw new InstallationChanged();
-  const ownerMode = stamp.split(":")[5];
-  return JSON.stringify([name, target, [ownerMode, digest]]);
-}
-
-function packageContents(
-  root: string,
-  pkgName: string,
-  observed: (file: string) => boolean,
-  observations: Map<string, string>,
-  links: Map<string, string>,
-  isolated = false,
-): string {
-  const files: { name: string; file?: string; target?: string }[] = [];
-  const signature = createHash("sha256");
-  const record = (file: string) => {
-    const exists = observed(file);
-    signature.update(JSON.stringify([file, observations.get(file), links.get(file)]));
-    return exists;
-  };
-  const walk = (dir: string, ancestors: Set<string>) => {
-    record(dir);
-    if (isolated && dir !== root && observed(path.join(dir, "node_modules"))) throw new Error("an isolated package has nested ambient modules");
-    const real = fs.realpathSync(dir);
-    if (ancestors.has(real)) return;
-    const parents = new Set(ancestors).add(real);
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === "node_modules" || entry.name === ".git") continue;
-      const isSym = entry.isSymbolicLink();
-      const isDir = entry.isDirectory();
-      if (!isDir && !isSym && isSkippedToolFile(pkgName, entry.name)) continue;
-      const file = path.join(dir, entry.name);
-      const rel = path.relative(root, file).split(path.sep).join("/");
-      if (isSym) links.set(file, fileStamp(file, false));
-      const target = isSym ? fs.readlinkSync(file) : undefined;
-      if (!record(file)) files.push({ name: rel, target });
-      else if (isDir || (isSym && fs.statSync(file).isDirectory())) {
-        files.push({ name: rel + "/", target });
-        walk(file, parents);
-      } else {
-        if (isSym && isSkippedToolFile(pkgName, entry.name)) continue;
-        files.push({ name: rel, file, target });
-      }
-    }
-  };
-  walk(root, new Set());
-  const digest = () => sha(...files.map(({ name: rel, file, target }) =>
-    file ? packageFileEntry(rel, target, observations.get(file), hashFileBytes(file)) : JSON.stringify([rel, target, undefined])).sort());
-  if (isolated) return digest();
-  return cachedPkgDigest(root, signature.digest("hex"), digest);
-}
-
 function packageGraph(exe: string, name: string, skipPackages?: readonly string[]) {
-  const skipSet = skipPackages?.length ? new Set(skipPackages) : undefined;
-  const observations = new Map<string, string>();
-  const links = new Map<string, string>();
-  const observed = (file: string) => {
-    if (!observations.has(file)) observations.set(file, fileStamp(file));
-    return observations.get(file) !== "";
-  };
-  const contents = (root: string, pkgName: string, isolated = false) => packageContents(root, pkgName, observed, observations, links, isolated);
-  const observeLocation = (file: string) => {
-    const present = observed(file);
-    if (present && path.basename(file) !== "package.json" && fs.lstatSync(file).isSymbolicLink()) links.set(file, fileStamp(file, false));
-    return present;
-  };
-  const seen = new Map<string, number>();
-  const graph: { dir: string; name: string; version: string; dependencies: [string, number | null][] }[] = [];
-  let complete = true;
-  const visit = (dir: string): number => {
-    const previous = seen.get(dir);
-    if (previous !== undefined) return previous;
-    const file = path.join(dir, "package.json");
-    observed(file);
-    const pkg = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (typeof pkg.name !== "string" || !packageName(pkg.name) || typeof pkg.version !== "string") throw new Error(`no ${pkg.name ?? name} with a version is installed at ${dir}`);
-    const index = graph.length;
-    seen.set(dir, index);
-    const dependencies: [string, number | null][] = [];
-    graph.push({ name: pkg.name, version: `${pkg.name}@${pkg.version}`, dir, dependencies });
-    const required = pkg.dependencies ?? {};
-    for (const dependency of Object.keys({ ...required, ...pkg.optionalDependencies, ...pkg.peerDependencies }).sort()) {
-      if (!packageName(dependency)) throw new Error(`invalid package dependency ${dependency}`);
-      if (skipSet?.has(dependency)) continue;
-      const at = packageLocation(dependency, dir, observeLocation);
-      if (!at && dependency in required) complete = false;
-      dependencies.push([dependency, at ? visit(at) : null]);
-    }
-    return index;
-  };
-  observed(exe);
-  if (fs.lstatSync(exe).isSymbolicLink()) links.set(exe, fileStamp(exe, false));
-  observed(path.dirname(exe));
-  const [main, loaded] = packageRoots(exe, name, observeLocation);
-  if (!main) throw new Error(`no ${name} with a version is installed beside ${exe} or these tools; run pnpm install`);
-  const roots = [visit(main), loaded && visit(loaded)];
+  const { graph, roots, main, contents, observeLocation, observed, observations, links, complete } = packageInventory(exe, name, skipPackages);
   const isolate = (id: string, entry: string, expected: readonly string[], scriptSpec?: { source: string; prefix: string }): Isolated => {
     if (!complete) throw new Error("a declared dependency needs ambient resolution");
     const script = scriptSpec?.source;
@@ -873,7 +706,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
       // Refresh top package dir stamps post-rename (in case a filesystem bumps dir ctime) and verify inner stamps.
       const refreshedFiles: [string, string][] = builtPackageFiles.map(([file, st]) =>
         path.dirname(file) === path.join(view, "packages") ? [file, fileStamp(file)] : [file, st]);
-      if (sameParsed(parseStamps(refreshedFiles), true) && sameParsed(parseStamps(builtPackageLinks), false)) {
+      if (sameInstallation(parseStamps(refreshedFiles), true) && sameInstallation(parseStamps(builtPackageLinks), false)) {
         for (const [f, st] of refreshedFiles) observations.set(f, st);
         for (const [f, st] of builtPackageLinks) links.set(f, st);
         manifestVerified = true;
@@ -885,7 +718,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
       const existing = readViewManifest(view);
       if (existing && existing.id === id && existing.expected.length === expected.length
         && existing.expected.every((hash, i) => hash === expected[i])
-        && sameParsed(parseStamps(existing.files), true) && sameParsed(parseStamps(existing.links), false)) {
+        && sameInstallation(parseStamps(existing.files), true) && sameInstallation(parseStamps(existing.links), false)) {
         for (const [f, st] of existing.files) observations.set(f, st);
         for (const [f, st] of existing.links) links.set(f, st);
         manifestVerified = true;
@@ -999,22 +832,6 @@ function viewByteSize(viewDir: string): number {
     }
   }
   return total;
-}
-
-function resolvedNodeForShim(exe: string): string {
-  const commandPath = process.env.PATH ?? "";
-  if (process.platform === "win32") return commandPath;
-  const executable = (file: string) => {
-    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
-  };
-  const adjacent = path.join(path.dirname(exe), "node");
-  if (executable(adjacent)) return `adjacent:${fs.realpathSync(adjacent)}`;
-  for (const dir of commandPath.split(path.delimiter)) {
-    if (!path.isAbsolute(dir)) return `relative:${commandPath}`;
-    const candidate = path.join(dir, "node");
-    if (executable(candidate)) return `path:${fs.realpathSync(candidate)}`;
-  }
-  return "";
 }
 
 function touchIfStale(target: string, maxAgeMs = USE_TOUCH_MS) {
@@ -1133,12 +950,14 @@ function prunePrograms(programsDir: string, keepViews: ReadonlySet<string>, cach
   }
 }
 
-let programSource: string | undefined;
 const programMeta = new WeakMap<Program, { index: string; viewDir: string; cacheDir: string; latestKey: string; unchangedSource: () => boolean }>();
 export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES): Program | undefined {
   const scope = checking.getStore();
   const key = `${tool}\0${path.resolve(root)}`;
-  if (scope?.programs.has(key)) return scope.programs.get(key);
+  if (scope?.programs.has(key)) {
+    const cached = scope.programs.get(key);
+    return tool === "quint" && cached && !cached.id ? { ...cached } : cached;
+  }
   const exe = findBin(tool, root);
   if (!exe) {
     scope?.programs.set(key, undefined);
@@ -1149,18 +968,18 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
   const scriptDigest = needsScript ? executableDigest(scriptSource) : "";
   const latestKey = `${tool}\0${exe}\0${scriptDigest}`;
   let previous = latest.get(latestKey);
-  if (!previous || !previous.unchanged()) {
+  if (!previous || !previous.unchanged() || !latest.has(latestKey)) {
     const searchPath = process.env.NODE_PATH;
     const commandPath = process.env.PATH;
     const resolvedNode = resolvedNodeForShim(exe);
     const nodeOptions = nodeFlags();
-    const indexKey = sha("install-v5", tool, programSource ??= code([`cache${ext}`, `installed${ext}`, `run${ext}`]), scriptDigest, import.meta.dirname, path.resolve(exe), searchPath ?? "", resolvedNode, nodeOptions ?? "", process.execPath, process.version, process.platform, process.arch);
+    const indexKey = programIndexKey(tool, exe, scriptDigest, resolvedNode);
     const name = `installed-${indexKey.slice(0, 24)}.json.zst`;
     const cacheDir = path.dirname(LASTING);
     const directory = path.join(cacheDir, "installations");
     const index = path.join(directory, name);
     const isoIndex = isoIndexPath(index);
-    let installed: { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined = isUnsure() || previous ? undefined : readProgram(index, indexKey, needsScript);
+    let installed: { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined = isUnsure() || previous ? undefined : readProgram(index, indexKey, needsScript, latestKey);
     const rememberLatest = (entry: Program) => {
       if (!latest.has(latestKey) && latest.size >= MAX_LATEST_PROGRAMS) latest.delete(latest.keys().next().value!);
       latest.delete(latestKey);
@@ -1211,8 +1030,8 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
           installed = {
             id,
             isolated,
-            unchangedSource: () => verifyParsedSourceFiles(parsedSourceFiles, parsedSourceLinks, sourceDirs),
-            unchangedIsolated: () => sameParsed(parsedIsolatedFiles, true) && sameParsed(parsedIsolatedLinks, false),
+            unchangedSource: () => verifyParsedSourceFiles(latestKey, parsedSourceFiles, parsedSourceLinks, sourceDirs),
+            unchangedIsolated: () => sameInstallation(parsedIsolatedFiles, true) && sameInstallation(parsedIsolatedLinks, false),
           };
           if (!isUnsure()) {
             try {
@@ -1432,10 +1251,11 @@ function loadTools() {
         }
       } catch { /* re-read below */ }
     }
-    const text = fs.readFileSync(file, "utf8");
+    const bytes = fs.readFileSync(file);
+    const text = bytes.toString("utf8");
     const imports = [...text.matchAll(IMPORT)].map(([, , to]) => path.join(path.dirname(f), to.replace(/\.ts$/, ext)));
     const codeHash = sha(...tokenize(text)?.map((t) => `${t.fresh ? "\n" : ""}${t.text}`) ?? [text]);
-    keep(JSON.stringify([codeHash, imports]));
+    keep(JSON.stringify([codeHash, imports]), createHash("sha256").update(bytes).digest("hex"));
     tools.set(f, { code: codeHash, imports });
     imports.forEach(load);
   };
@@ -1551,7 +1371,7 @@ async function toolchainId(root: string, stage: Stage, runsTools = true): Promis
   for (const tool of ["quint", "lsc"] as const) {
     if (!everything && !(tool === "quint" ? stage === "simulate" : stage === "prove")) continue;
     const program = installedProgram(root, tool);
-    if (program && !program.id) return undefined;
+    if (program ? !program.id : tool === "quint") return undefined;
     versions.push(program?.id ?? `no ${tool} launcher`);
   }
   const verifier = everything ? await verifierIdentity().catch((error: unknown) => error instanceof VersionUnsaid ? undefined : "no verifier") : proofVerifier;
