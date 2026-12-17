@@ -25,6 +25,17 @@ export interface Machine { domain: Oracle<any, any>; model: Model; found: Simula
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+export function widestOutput(traces: readonly Step[][]) {
+  let widest: Step[] | undefined;
+  let width = 1;
+  traces.forEach((trace) => {
+    for (const step of trace) {
+      if (step.out && step.out.length > width) { width = step.out.length; widest = trace; }
+    }
+  });
+  return widest;
+}
+
 export function conformanceFound(model: Model, spec: Spec, traces: Step[][], witnesses: { w: string; trace: Step[] }[]): Simulated {
   const events = new Map<string, any>();
   const sampleByType = new Map<string, any>();
@@ -50,7 +61,9 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
       }
     }
   }
-  const rawTraces = traces.map((trace) => trace.flatMap((step) => step.event ? [step.event] : [])).filter((trace) => trace.length > 0);
+  const eventsOf = (trace: Step[]) => trace.flatMap((step) => step.event ? [step.event] : []);
+  const rawTraces = traces.map(eventsOf).filter((trace) => trace.length > 0);
+  const widest = model.output && widestOutput(traces);
   const byTransition = new Map<string, Sent<any>[]>();
   for (const trace of rawTraces) {
     for (let i = 0; i < trace.length; i++) {
@@ -61,7 +74,7 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
     }
   }
   const keptTraces = new Map<string, Sent<any>[]>();
-  for (const trace of [...byTransition.values(), ...rawTraces]) {
+  for (const trace of [...byTransition.values(), ...(widest ? [eventsOf(widest)] : []), ...rawTraces]) {
     if (keptTraces.size >= 100) break;
     keptTraces.set(canonical(trace, "scalar"), trace);
   }

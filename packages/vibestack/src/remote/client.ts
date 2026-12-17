@@ -911,12 +911,6 @@ export async function acquireBox(worktree: Worktree): Promise<{ box: Box; provid
 const exists = (root: string, file: string) => fs.existsSync(path.join(root, file));
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
 
-/**
- * Downloads Quint's Rust evaluator from its release, as CI does: Quint's own
- * downloader asks GitHub's API, which limits the addresses boxes share.
- */
-const QUINT_EVALUATOR = `v=$(node -p "require('@informalsystems/quint/dist/src/rust/binaryManager.js').QUINT_EVALUATOR_VERSION" 2>/dev/null) || exit 0; d="$HOME/.quint/rust-evaluator-$v"; [ -x "$d/quint_evaluator" ] || { mkdir -p "$d" && curl -fsSL --retry 3 --retry-all-errors "https://github.com/quint-co/quint/releases/download/evaluator/$v/quint_evaluator-$(uname -m)-unknown-linux-gnu.tar.gz" | tar -xz -C "$d"; }`;
-
 function remoteNeedsChromium(root: string): boolean {
   const raw = readText(path.join(root, "vibestack.json"));
   if (!raw) return true;
@@ -955,8 +949,7 @@ function remoteNeedsChromium(root: string): boolean {
  * Provisioning for a project that names none. A project on vibestack, and vibestack's own checkout, run
  * `doctor --install`, which installs every tool `pnpm check` runs through vibestack's own Playwright and Quint.
  * Non-Node repos with `vibestack.json` or `spec/` use global `vibestack doctor --install` instead of pnpm.
- * Any other project gets Playwright's Chromium when its root declares Playwright and explore is not skipped,
- * and Quint's evaluator where its lockfile has Quint.
+ * Any other project gets Playwright's Chromium when its root declares Playwright and explore is not skipped.
  */
 export function defaultProvision(root: string): string[] {
   const hasPkg = exists(root, "package.json");
@@ -965,10 +958,8 @@ export function defaultProvision(root: string): string[] {
   if (exists(root, "packages/vibestack/src/spec.ts")) return ["node packages/vibestack/src/spec.ts doctor --install"];
   if (declares("vibestack")) return ["pnpm exec vibestack doctor --install"];
   if (!hasPkg && (exists(root, "vibestack.json") || exists(root, "spec"))) return ["vibestack doctor --install"];
-  return [
-    ...((declares("playwright") || declares("@playwright/test")) && remoteNeedsChromium(root) ? ["pnpm exec playwright install --with-deps chromium"] : []),
-    ...(readText(path.join(root, "pnpm-lock.yaml")).includes("@informalsystems/quint") ? [QUINT_EVALUATOR] : []),
-  ];
+  return (declares("playwright") || declares("@playwright/test")) && remoteNeedsChromium(root)
+    ? ["pnpm exec playwright install --with-deps chromium"] : [];
 }
 
 /** A box that has finished a run of a repository, and the upstream commits its runs were based on: the box holds those. */

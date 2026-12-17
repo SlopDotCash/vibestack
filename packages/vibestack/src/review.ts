@@ -3,8 +3,8 @@ import path from "node:path";
 import type * as TS from "typescript";
 import { loadConfig } from "./config.ts";
 import { lasting } from "./installed.ts";
-import { readSpecs, isStd, bareQuint as bare, codeOf, heading, type Import, type Spec, type Story, type Rule } from "./parse.ts";
-import { sha, short, readSrc, indent, writeWhole, citationHeading, citations, citationTargets, tsApi, type Citation, type SrcFile } from "./util.ts";
+import { readSpecs, isStd, defines, bareQuint as bare, codeOf, heading, type Import, type Spec, type Story, type Rule } from "./parse.ts";
+import { sha, short, readSrc, indent, writeWhole, citationHeading, citations, citationTargets, tsApi, parsedSourceFile, type Citation, type SrcFile } from "./util.ts";
 import { printFormal } from "./formal-english.ts";
 import { DECLASSIFY } from "./gen/secrecy.ts";
 
@@ -69,37 +69,6 @@ function mentions(code: string): { bare: Set<string>; qualified: [string, string
   const qualified: [string, string][] = [];
   const rest = bare(code).replace(/([A-Za-z_]\w*)\s*::\s*([A-Za-z_]\w*)/g, (_, q, n) => { qualified.push([q, n]); return " "; });
   return { bare: new Set(rest.match(/[A-Za-z_]\w*/g) ?? []), qualified };
-}
-const definesCache = new WeakMap<Rule, string[]>();
-/** The names a rule's Quint defines: its definitions and types, and the variants of its sum types. */
-export function defines(rule: Rule): string[] {
-  let cached = definesCache.get(rule);
-  if (cached) return cached;
-  const variants: string[] = [];
-  let typeBody: string[] | undefined;
-  const flushType = () => {
-    if (!typeBody) return;
-    const joined = typeBody.join("\n");
-    if (joined.includes("|") || joined.includes("(")) {
-      for (const line of typeBody) {
-        for (const m of line.matchAll(/(?:^|\|)\s*([A-Z]\w*)\s*(?=\(|\||$)/g)) variants.push(m[1]);
-      }
-    }
-    typeBody = undefined;
-  };
-  for (const line of bare(rule.code).split("\n")) {
-    const declared = line.match(/^\s*(?:pure\s+)?(?:def|val|type|import|var|const)\b/);
-    if (declared) {
-      flushType();
-      if (/^\s*type\s+\w+\s*=/.test(line)) typeBody = [line.slice(line.indexOf("=") + 1)];
-      continue;
-    }
-    if (typeBody) typeBody.push(line);
-  }
-  flushType();
-  cached = [...rule.defs, ...variants];
-  definesCache.set(rule, cached);
-  return cached;
 }
 const definedIn = new WeakMap<ReviewSpec, Map<string, Rule[]>>();
 function namesOf(spec: ReviewSpec): Map<string, Rule[]> {
@@ -488,23 +457,6 @@ export const reviewedLock = (root: string, specs: Spec[], src: SrcFile[], lock: 
 });
 
 // --- the contracts of hand-written verified code ------------------------------------
-
-const SOURCE_FILE_CACHE_LIMIT = 64;
-const sourceFileCache = new Map<string, TS.SourceFile>();
-
-export function parsedSourceFile(file: string, code: string): TS.SourceFile {
-  const key = sha(file, code);
-  const cached = sourceFileCache.get(key);
-  if (cached) return cached;
-  const ts = tsApi();
-  const sf = ts.createSourceFile(file, code, ts.ScriptTarget.Latest, true);
-  if (sourceFileCache.size >= SOURCE_FILE_CACHE_LIMIT) {
-    const oldest = sourceFileCache.keys().next().value;
-    if (oldest !== undefined) sourceFileCache.delete(oldest);
-  }
-  sourceFileCache.set(key, sf);
-  return sf;
-}
 
 /**
  * The contract of a file: every `//@` comment line, under the declarations it sits in (`f: //@ requires …`), so that

@@ -6,21 +6,22 @@ import type { Model } from "./gen.ts";
 import { canonical } from "./conformance.ts";
 import { SECRET, numericBounds, type Types, type Json } from "./gen/types.ts";
 import { SENDER } from "./gen/classify.ts";
-import { act, completed, violated, type Input } from "./action.ts";
-import { entry, evaluatorForCheck, remembered, type Memory } from "./cache.ts";
-import { InstallationChanged } from "./installed.ts";
-import { conformanceFound, type Simulated } from "./conform.ts";
+import { act, itfBatch, violated, type Input, type Ran } from "./action.ts";
+import { entry, remembered, type Memory } from "./cache.ts";
+import { InstallationChanged, evaluatorIdentity } from "./installed.ts";
+import { conformanceFound, widestOutput, type Simulated } from "./conform.ts";
 import { positiveGuardEvaluation, positiveGuardProbe, refusalEvaluation, refusalFile, simulated, witnessAction, witnessFile } from "./gen/harness.ts";
 import { codeOf, modules, type Rule, type Spec } from "./parse.ts";
 import type { Result } from "./pipeline.ts";
-import { observeInvariants } from "./qa/snapshot.ts";
-import { TABLE, compiledAs } from "./simulator.ts";
+import type { observeInvariants } from "./qa/snapshot.ts";
+import { TABLE, WIDEST, LOCATIONS, compiledAs, quintFailure } from "./simulator.ts";
 import { decodeCachedValue, encodeCachedValue } from "./trace-values.ts";
 import { allDone, digest, indent, SIMULATIONS, writeWhole } from "./util.ts";
 
 const SAMPLES = 10000;
 const WITNESS_SAMPLES = 20 * SAMPLES;
 const WITNESS_PREFLIGHT_SAMPLES = 32;
+const PREFLIGHT_WORKERS = 2;
 const COMPARED_SAMPLES = 2000;
 const REFUSAL_GUIDE_STEPS = 2;
 const REPLAYED = 200;
@@ -176,25 +177,13 @@ function installTables(domain: any, tables: NonNullable<Step["tables"]>, model?:
  */
 const seedFor = (seed: number, ...what: string[]) => String(parseInt(digest([String(seed), ...what].join("\0")).slice(0, 12), 16));
 
-/**
- * Quint installs its evaluator the first time it simulates, and runs started together would race to. Until it is
- * installed, the first run in this process goes alone and the others wait for it; once it is, nothing waits.
- */
-let firstRun: Promise<void> | undefined;
-async function simulating<T>(root: string, go: () => Promise<T>): Promise<T> {
-  if (evaluatorForCheck(root)) return go();
-  if (firstRun) { await firstRun; return go(); }
-  const run = go();
-  firstRun = run.then(() => {}, () => {}).finally(() => { firstRun = undefined; });
-  return run;
-}
-
 /** Simulated traces per run, at least: below this, a run is not split, since each run starts Quint's evaluator on the whole compiled harness. */
 const SHARD_SAMPLES = 1000;
 const MAX_SHARDS = 4;
+const replayByTrace = new WeakMap<Step[], string>();
 
 /** What a spec's runs of Quint share: the check's memory, the model, and every file of Quint its harness reads. */
-export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object; onCounterexample?: (states: Record<string, unknown>[]) => void }
+export interface Harness { memory: Memory; model: Model; files: Record<string, Input>; main?: string; reproduceIn?: string; compileKey?: object; breaksSafety?: (trace: Step[]) => boolean; onCounterexample?: (states: Record<string, unknown>[]) => void }
 /** What a spec's harness reads: its modules, the harness itself, and the spec as the harness reads it where it has opaque functions. */
 export function harnessFiles(spec: Spec, specs: Spec[], model: Model, witness?: { harness: string }): Record<string, Input> {
   const sim = model.opaques.length ? simulated(spec.qnt, model.opaques) : undefined;
@@ -216,7 +205,7 @@ async function ordinaryModelInput(spec: Spec, model: Model): Promise<Input | und
  * A harness as Quint parses and typechecks it, once for all its runs: the table of its definitions, and each `val` and
  * action of its run module as the expression a run names it by (simulator.ts). Undefined if Quint refuses the harness.
  */
-interface CompiledParts { get: (name: string) => Input | undefined }
+interface CompiledParts { get: (name: string) => Input | undefined; preflights: Promise<Ran>[] }
 const compilations = new WeakMap<object, Promise<CompiledParts | undefined>>();
 function compiled(harness: Harness): Promise<CompiledParts | undefined> {
   const { memory, model, files, main = `${model.name}.run.qnt` } = harness;
@@ -224,9 +213,10 @@ function compiled(harness: Harness): Promise<CompiledParts | undefined> {
   let parts = compilations.get(key);
   if (!parts) compilations.set(key, parts = act(memory, "simulator", ["compile", main, "--main", `${model.name}_run`], `${SIMULATIONS}/${main.replace(/\.run\.qnt$/, "")}.compiled`, files)
     .then((r): CompiledParts | undefined => {
-      if (!r.ok) return undefined;
+      if (!r.ok) throw new Error("Quint compilation failed " + (r.stopped ?? r.out));
       const cache = new Map<string, Input>();
       return {
+        preflights: [],
         get(name: string) {
           let input = cache.get(name);
           if (!input && Object.hasOwn(r.files, name)) {
@@ -244,14 +234,9 @@ function compiled(harness: Harness): Promise<CompiledParts | undefined> {
 
 /**
  * Simulate the harness until `invariant` breaks; returns the traces Quint wrote, and the command that runs the same
- * simulation again. Each run gives Quint's evaluator the compiled harness and writes the traces `quint run` writes for
- * the same arguments; a run that ends with no answer that way is run by `quint run` itself, which says why. One run uses
- * one core, so with `split` a large budget is split among up to four runs of a single thread, each with a seed of its
- * own; how it is split depends only on the budget, so the same harness always gives the same traces. When a run breaks
- * the invariant, the command is the one for that run. A run that ran is in gen/traces until the next check; one
- * remembered (action.ts) is not.
+ * simulation again.
  */
-export async function simulate(harness: Harness, invariant: string, traces: number, samples: number, step = "step", split = false, steps = STEPS, seed = 1, sampleLimit = samples): Promise<{ broken: boolean; traces: Step[][]; again: string }> {
+export async function simulate(harness: Harness, invariant: string, traces: number, samples: number, step = "step", split = false, steps = STEPS, seed = 1, sampleLimit = samples): Promise<{ broken: boolean; traces: Step[][]; widest?: Step[]; again: string }> {
   const { memory, model, files, main = `${model.name}.run.qnt`, reproduceIn = "gen" } = harness;
   const dir = `${SIMULATIONS}/${model.name}.${invariant}.${step}`;
   const witness = main === witnessFile(model.name);
@@ -261,36 +246,64 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
   const resolved = parts && needed.map((f) => [f, parts.get(f)] as const);
   const direct = resolved && resolved.every(([, input]) => input !== undefined)
     ? Object.fromEntries(resolved as [string, Input][]) : undefined;
-  const shards = !split ? 1 : Math.max(1, Math.min(MAX_SHARDS, Math.floor(samples / SHARD_SAMPLES)));
-  const found = shards > 1 && traces === 1 ? new AbortController() : undefined;
-  const shardMemory: Memory = found ? { ...memory, actionSignal: memory.actionSignal ? AbortSignal.any([memory.actionSignal, found.signal]) : found.signal } : memory;
+  const shards = !split ? 1 : Math.max(1, Math.min(MAX_SHARDS, sampleLimit, traces === 1 ? MAX_SHARDS : traces, Math.floor(samples / SHARD_SAMPLES)));
+  const lanes = shards > 1 && traces === 1 ? Array.from({ length: shards }, () => new AbortController()) : undefined;
+  const candidates: Step[][] = [];
+  const witnesses: Record<string, unknown>[][] = [];
   const runs = Array.from({ length: shards }, async (_, k) => {
+    const lane = lanes?.[k];
+    const shardMemory: Memory = lane ? { ...memory, actionSignal: memory.actionSignal ? AbortSignal.any([memory.actionSignal, lane.signal]) : lane.signal } : memory;
     const derivedSeed = seedFor(seed, files[main].text, invariant, step, String(samples), String(steps), ...(shards === 1 ? [] : [`${k} of ${shards}`]));
-    const args = ["--main", `${model.name}_run`, "--step", step, "--invariant", invariant,
-      "--max-samples", String(Math.ceil(sampleLimit / shards)), "--max-steps", String(steps), "--mbt", "--seed", derivedSeed, "--n-threads", "1"];
-    const traceCount = Math.ceil(traces / shards);
+    const count = Math.floor(sampleLimit / shards) + Number(k < sampleLimit % shards);
+    const args = (seed: string, samples: number) => ["--main", `${model.name}_run`, "--step", step, "--invariant", invariant,
+      "--max-samples", String(samples), "--max-steps", String(steps), "--mbt", "--seed", seed, "--n-threads", "1"];
+    const traceCount = Math.max(1, Math.floor(traces / shards) + Number(k < traces % shards));
     const bundleFile = "bundle.itf.json";
-    const useBundle = process.env.VIBESTACK_BUNDLE_ITF === "1" && traceCount > 1;
-    const simRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", useBundle ? bundleFile : "{seq}.itf.json"];
-    const cliRun = ["run", main, ...args, "--n-traces", String(traceCount), "--out-itf", "{seq}.itf.json"];
+    const useBundle = traceCount > 1;
+    const simRun = ["run", main, ...args(derivedSeed, count), "--n-traces", String(traceCount), "--out-itf", useBundle ? bundleFile : "{seq}.itf.json"];
+    if (!direct) throw new Error("Quint compilation omitted " + needed.filter((f) => !parts?.get(f)).join(", "));
     const where = shards === 1 ? dir : `${dir}/${k}`;
-    const again = `seed ${derivedSeed}; to simulate again: pnpm exec quint run ${reproduceIn}/${main} ${args.join(" ")}`;
+    const command = (seed: string, samples: number, traces: number) => `seed ${seed}; to simulate again: pnpm exec vibestack quint run ${reproduceIn}/${main} --backend=typescript ${args(seed, samples).join(" ")} --n-traces ${traces}`;
+    let again = command(derivedSeed, count, traceCount);
     const simulated = async (fresh: boolean) => {
-      const evaluated = direct && await simulating(shardMemory.root, () => act(shardMemory, "simulator", simRun, where, direct, { again: fresh }));
-      const r = evaluated && (completed(evaluated) || evaluated.stopped) ? evaluated : await simulating(shardMemory.root, () => act(shardMemory, "quint", cliRun, where, files, { again: fresh }));
-      if (r.stopped && found?.signal.aborted && !memory.actionSignal?.aborted) return { broken: false, traces: [] as Step[][], again };
-      const broken = violated(r);
-      if (broken) found?.abort();
-      const decode = (obj: { states: Record<string, unknown>[] }) => {
+      const execute = () => act(shardMemory, "simulator", simRun, where, direct, { again: fresh });
+      const batch = !split && traces === 1 && sampleLimit <= WITNESS_PREFLIGHT_SAMPLES ? parts?.preflights : undefined;
+      const prior = batch?.length === PREFLIGHT_WORKERS ? batch.shift() : undefined;
+      const pending = prior ? prior.then(execute, execute) : execute();
+      batch?.push(pending);
+      const r = await pending;
+
+      if (lane?.signal.aborted && !memory.actionSignal?.aborted && quintFailure(r) === "canceled") return { broken: false, traces: [] as Step[][], again };
+      const broken = !r.stopped && violated(r);
+      if (!r.ok && !broken) {
+        const positions: unknown = JSON.parse(parts?.get(LOCATIONS)?.text ?? "{}");
+        const message = (r.stopped ?? r.out).replace(/\[Quint #(\d+)\]/g, (full: string, id: string) => {
+          const loc = positions && typeof positions === "object" && Object.getOwnPropertyDescriptor(positions, id)?.value as unknown;
+          return typeof loc === "string" ? loc : full;
+        });
+        throw new Error(`Quint ${quintFailure(r)} (${again})\n${message}`);
+      }
+      if (broken) again = command(derivedSeed, count, 1);
+      const decode = (obj: { "#meta"?: { seed?: unknown }; states: Record<string, unknown>[] }) => {
         const steps = readTraceObject(obj, model, witness, refusal);
-        if (broken && steps.length) harness.onCounterexample?.(obj.states);
+        if (steps.length && (broken || model.leadsTo.length)) {
+          const seed = obj["#meta"]?.seed;
+          if (typeof seed !== "string" || !/^\d+$/.test(seed)) throw new SyntaxError("missing or invalid Quint trace seed");
+          replayByTrace.set(steps, command(seed, 1, 1));
+        }
+        if (broken && steps.length && harness.onCounterexample) {
+          if (lane) witnesses[k] = obj.states;
+          else harness.onCounterexample(obj.states);
+        }
         return steps;
       };
       const bundled = r.files[bundleFile];
       if (bundled !== undefined) {
-        const parsed = JSON.parse(bundled) as { states: any[] }[];
+        const parsed = itfBatch(r) as { states: any[] }[];
         if ((!r.ok && !broken) || !Array.isArray(parsed) || !parsed.length) throw new Error(`quint run did not complete (${again}):\n${r.out.trim()}`);
-        return { broken, traces: parsed.map(decode).filter((t) => t.length), again };
+        const decoded = parsed.map(decode).filter((t) => t.length);
+        if (!broken && r.files[WIDEST] !== undefined) candidates[k] = decode(JSON.parse(r.files[WIDEST]));
+        return { broken, traces: decoded, again };
       }
       // In the order Quint wrote them, so that the same simulation always gives the traces in the same order.
       const written = Object.keys(r.files).filter((f) => f.endsWith(".itf.json")).sort((x, y) => parseInt(x, 10) - parseInt(y, 10) || x.localeCompare(y));
@@ -300,14 +313,25 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
     };
     // A kept run whose trace does not parse was damaged where it ran, and is kept by every worktree and box that took
     // it: running it again keeps the new run in its place.
-    try { return await simulated(false); } catch (error) {
+    const run = await simulated(false).catch((error: unknown) => {
       if (!(error instanceof SyntaxError)) throw error;
       return simulated(true);
-    }
+    });
+    if (run.broken && lanes) for (const later of lanes.slice(k + 1)) later.abort();
+    return run;
   });
   // Every run finishes before anything is said, so that none is left writing into gen/.
   const done = await allDone(runs);
-  return { broken: done.some((d) => d.broken), traces: done.flatMap((d) => d.traces), again: (done.find((d) => d.broken) ?? done[0]).again };
+  const first = done.findIndex((d) => d.broken);
+  if (lanes) memory.actionSignal?.throwIfAborted();
+  if (lanes && first >= 0) {
+    if (witnesses[first]) harness.onCounterexample?.(witnesses[first]);
+    return done[first];
+  }
+  const retained = done.flatMap((d) => d.traces);
+  const best = first < 0 && candidates.length ? widestOutput(retained.concat(candidates)) : undefined;
+  const widest = best && candidates.includes(best) ? best : undefined;
+  return { broken: first >= 0, traces: retained, widest, again: done[Math.max(first, 0)].again };
 }
 
 /**
@@ -316,17 +340,31 @@ export async function simulate(harness: Harness, invariant: string, traces: numb
  */
 export async function search(harness: Harness, invariant: string, step = "step", depths = DEPTHS, samples = WITNESS_SAMPLES, seed = 1): ReturnType<typeof simulate> {
   const searches = depths.map((steps) => ({ steps, budget: Math.ceil(samples * STEPS / steps) }));
-  if (searches.length > 1) {
-    for (const { steps, budget } of searches) {
-      if (budget <= WITNESS_PREFLIGHT_SAMPLES) continue;
-      const run = await simulate(harness, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAMPLES);
-      if (run.broken) return run;
+  const fullSearch = async (levels: typeof searches) => {
+    let run!: Awaited<ReturnType<typeof simulate>>;
+    for (const { steps, budget } of levels) {
+      run = await simulate(harness, invariant, 1, budget, step, true, steps, seed);
+      if (run.broken) break;
     }
+    return run;
+  };
+  if (searches.length < 2) return fullSearch(searches);
+  const { model, onCounterexample } = harness;
+  const safety = model.always.length || model.steps.length || model.laws.length || model.refines;
+  let states: Record<string, unknown>[] | undefined;
+  const probe = onCounterexample ? { ...harness, compileKey: harness.compileKey ?? harness, onCounterexample: (s: Record<string, unknown>[]) => { states = s; } } : harness;
+  for (const [index, { steps, budget }] of searches.entries()) {
+    if (budget <= WITNESS_PREFLIGHT_SAMPLES) continue;
+    const run = await simulate(probe, invariant, 1, budget, step, false, steps, seed, WITNESS_PREFLIGHT_SAMPLES);
+    if (!run.broken) continue;
+    if (index > 0 && safety && !run.traces.some((t) => harness.breaksSafety?.(t))) {
+      const shallower = await fullSearch(searches.slice(0, index));
+      if (shallower.broken) return shallower;
+    }
+    if (states) onCounterexample?.(states);
+    return run;
   }
-  const splitSearch = process.env.VIBESTACK_SPLIT_SEARCH === "1";
-  let run!: Awaited<ReturnType<typeof simulate>>;
-  for (const { steps, budget } of searches) if ((run = await simulate(harness, invariant, 1, budget, step, splitSearch, steps, seed)).broken) break;
-  return run;
+  return fullSearch(searches);
 }
 const SEARCHED = `${WITNESS_SAMPLES} traces of ${STEPS} events and longer ones up to ${DEPTHS.at(-1)}`;
 
@@ -675,13 +713,6 @@ async function runMainAndAuxSimulations(
   startAux: (targetHarness: Harness, targetGuided: Harness | undefined) => ReturnType<typeof simulate>[],
   isBroken: (run: Awaited<ReturnType<typeof simulate>>) => boolean,
 ): Promise<{ sim: Awaited<ReturnType<typeof simulate>>; probe?: Awaited<ReturnType<typeof simulate>>; searches?: Awaited<ReturnType<typeof simulate>>[] }> {
-  const overlapAux = process.env.VIBESTACK_OVERLAP_AUX === "1" || memory.fresh;
-  if (!overlapAux || !evaluatorForCheck(memory.root)) {
-    const sim = await runMain();
-    if (isBroken(sim)) return { sim };
-    const [probe, ...searches] = await allDone(startAux(harness, guided));
-    return { sim, probe, searches };
-  }
   const auxAbort = new AbortController();
   const auxSignal = memory.actionSignal ? AbortSignal.any([memory.actionSignal, auxAbort.signal]) : auxAbort.signal;
   const auxMemory: Memory = { ...memory, actionSignal: auxSignal };
@@ -710,15 +741,14 @@ async function runMainAndAuxSimulations(
   }
 }
 
-function invariantEvidence(memory: Memory, spec: Spec, specs: Spec[], model: Model, seed: number, steps: number) {
-  const observe = observeInvariants(memory.root, specs, spec, model.always);
+function invariantEvidence(memory: Memory, model: Model, seed: number, steps: number, observe: ReturnType<typeof observeInvariants>) {
   return (retained: number, witness: string, result: Result) => observe?.({
     seed, samples: SAMPLES, steps, probeSamples: COMPARED_SAMPLES, probeSteps: STEPS, retained,
-    sampledChoices: model.exports.samples.map((sample) => sample.name), evaluator: evaluatorForCheck(memory.root)?.id,
+    sampledChoices: model.exports.samples.map((sample) => sample.name), evaluator: evaluatorIdentity(memory.root),
   }, witness, result);
 }
 
-export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number, retainQuint = false): Promise<Simulation> {
+function ruleCitations(spec: Spec) {
   const citation = (rule: Rule) => `"${rule.key}" (${spec.file}:\0${rule.key}\0)`;
   const ruleByDef = new Map<string, Rule>();
   for (const r of spec.rules) for (const d of r.defs) if (!ruleByDef.has(d)) ruleByDef.set(d, r);
@@ -726,6 +756,11 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     const rule = ruleByDef.get(def);
     return rule ? citation(rule) : def;
   };
+  return { citation, cite };
+}
+
+export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Model, domainOrLoad: any, seed: number, retainQuint = false, observeRun?: typeof observeInvariants): Promise<Simulation> {
+  const { citation, cite } = ruleCitations(spec);
   const simulationSteps = STEPS + Math.max(0, ...model.within.values());
   const files = harnessFiles(spec, specs, model);
   const modelFile = `${model.name}.qnt`;
@@ -743,16 +778,19 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
     refusal: model.refusal ? `${model.refusal.harness}\0${REFUSAL_GUIDE_STEPS}` : "",
     spec: spec.file,
     rules: spec.rules.map((r) => `${r.key}\0${r.defs.join(" ")}`).join("\n"),
-    profile: String(["bounded-v2", SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
+    traceValues: model.output ? "v3" : "v2",
+    profile: String(["bounded-v5", SHARD_SAMPLES, MAX_SHARDS, SAMPLES, WITNESS_SAMPLES, WITNESS_PREFLIGHT_SAMPLES, COMPARED_SAMPLES, REPLAYED, LASSO_TRACES, simulationSteps, ...DEPTHS, seed]),
     ...(retainQuint ? { quintReplay: "v1" } : {}),
     ...(model.opaques.length ? { opaqueReplay: "v2" } : {}),
   };
   let originalTraces: Step[][] | undefined;
   return remembered<Simulation>(memory, entry(memory.root, "simulate", spec.name, key), async (memory) => {
-    const observe = invariantEvidence(memory, spec, specs, model, seed, simulationSteps);
+    const observe = invariantEvidence(memory, model, seed, simulationSteps, observeRun?.(memory.root, specs, spec, model.always));
     const domain = typeof domainOrLoad === "function" ? await domainOrLoad() : domainOrLoad;
     const mainInput = await project();
     const harness: Harness = mainInput ? { memory, model, files: { ...files, [modelFile]: mainInput }, reproduceIn } : { memory, model, files };
+    const failure = (trace: Step[]) => standIn(domain, trace, model, () => firstBreak(domain, model, trace, cite));
+    harness.breaksSafety = (trace) => !!failure(trace);
     const guided = model.witness && { memory, model, files: harnessFiles(spec, specs, model, model.witness), main: witnessFile(model.name) } satisfies Harness;
     const said: Result[] = [];
     let tested: Simulated | undefined;
@@ -769,7 +807,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
        * the simulation it came from again; false if none breaks one.
        */
       const broke = (runs: Run[]): boolean => {
-        const bad = runs.filter((run) => run.broken).flatMap((run) => run.traces.flatMap((t) => { const b = standIn(domain, t, model, () => firstBreak(domain, model, t, cite)); return b ? [{ t: t.slice(0, b.steps), why: b.why, again: run.again }] : []; }))
+        const bad = runs.filter((run) => run.broken).flatMap((run) => run.traces.flatMap((t) => { const b = failure(t); return b ? [{ t: t.slice(0, b.steps), why: b.why, again: replayByTrace.get(t) ?? run.again }] : []; }))
           .sort((x, y) => x.t.length - y.t.length)[0];
         if (!bad) return false;
         const lastEvent = bad.t.findLast((s) => s.event)?.event?.type;
@@ -784,11 +822,6 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
         say(false, "always", `${bad.why}: fix the model, or add the rule that forbids this trace`, `${showTrace(model, bad.t)}${hint}\n      ${bad.again}`);
         return true;
       };
-      // The first run goes alone: Quint installs its evaluator on first use, and runs started together would race to.
-      // The rest are independent and overlap. The probe, in which the simulator also evaluates every definition it
-      // can, supplies more traces to replay. Each witness search stops at its goal or at a broken rule, whichever
-      // comes first (see the harness). All of them finish before anything is reported, failures included.
-      // The usual starting states each get a whole bounded interval after them.
       const tryGuide = (goal: string, invariant: string, target: Harness | undefined = guided) => {
         const path = model.witness?.paths.get(goal);
         return target && path && simulate(target, invariant, 1, 1, witnessAction(goal), false, path.length + 1 + Number(!!model.opaques.length), seed);
@@ -911,7 +944,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
           : `a fair run breaks ${cite(rule)}: no state after the one marked is one the rule relates it to, and the run ${loop === end
           ? "may stop at the last state, since no fair event is possible there. Declare fair the event that should come next (`fair_<event>`), or fix the model"
           : "may repeat its loop for ever, taking every fair event it must. Fix the model, or declare fair the event that should break the loop (\"strong\" if it is possible only at times)"}`,
-        `${temporal}\n      ${shown}\n      ${sim.again}`);
+        `${temporal}\n      ${shown}\n      Quint replays the states and checks the invariant. Vibestack checks the leadsTo rule on that trace.\n      ${replayByTrace.get(live.t) ?? sim.again}`);
         return { said, tested };
       }
       const retained = witnessedIn(probe.traces, witnesses.filter(({ w, run }) => !run.broken && !model.witness?.paths.has(w)).map(({ w }) => w));
@@ -942,6 +975,7 @@ export function simulation(memory: Memory, spec: Spec, specs: Spec[], model: Mod
       if (guarded.some((t) => seen.get(t.guard!)!.allows))
         say(true, "sometimes", `${guarded.filter((t) => seen.get(t.guard!)!.allows).length} of ${guarded.length} guards allow their event in some reachable state`
           + (neverRefused.length ? `; never seen to refuse it within ${STEPS} events or for any value tried, so check that each restricts what its rule says: ${neverRefused.join(", ")}` : ", and refuse it in another"));
+      if (sim.widest) traces.push(sim.widest);
       const replayed = refusalTraces.length ? [...traces, ...refusalTraces] : traces;
       for (const t of replayed) replayQuintSample(domain, t, model);
       if (retainQuint) originalTraces = replayed;

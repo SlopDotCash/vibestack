@@ -46,7 +46,7 @@
     "test:3": "vitest run --shard=3/3"
   },
   "dependencies": {
-    "@informalsystems/quint": "^0.33.1",
+    "@informalsystems/quint": "0.33.1",
     "lemmascript": "0.6.18",
     "parse5": "8.1.1",
     "smol-toml": "1.9.1",

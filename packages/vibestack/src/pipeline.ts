@@ -32,7 +32,7 @@ import { runTasks } from "./tasks.ts";
 import { checkPolyglotTestFiles, tests } from "./testing/check.ts";
 import { sha, digest, indent, citations, packageScripts, readSrc, codeDirs, codeDirOf, owner, ownerFrom, specOwnerPaths, projectRoot, allDone, pool, UNREAD, workspacePackages, fileDigestIfExists, filesUnder, withSpecDir, SIMULATIONS, TRACES, type Citation, type Reported, type SrcFile } from "./util.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { publishDeclarations } from "./qa/snapshot.ts";
+import { observeInvariants, publishDeclarations } from "./qa/snapshot.ts";
 import { readStoryMarkup } from "./qa/markup.ts";
 import { attachCitationsToStories, discoverCodeDirs, extractStoriesFromSpecs, storyLinkProblems } from "./qa/stories.ts";
 import { notesLine, pendingNotes, PROTOTYPE_NOTES } from "./prototype-notes.ts";
@@ -351,7 +351,7 @@ async function precomputedSimulations(root: string, specs: Spec[], targets: read
         fs.writeFileSync(file, model.ts);
         if (!requested.has(spec.name) || !canSimulate(model)) continue;
         const domain = await import(pathToFileURL(file).href);
-        const result = simulation(simulators, spec, specs, model, domain, seed, replayOwners.has(spec.name)).then(({ said }) => ({ said }));
+        const result = simulation(simulators, spec, specs, model, domain, seed, replayOwners.has(spec.name), observeInvariants).then(({ said }) => ({ said }));
         void result.catch(() => {});
         started.set(spec.name, result);
       }
@@ -1897,7 +1897,7 @@ async function checkLocked(
       report({ ok: true, stage: "model", summary: `${spec.file}: ${modelled(spec, model)}`, detail: "", where: spec.file });
       if (!needSim || !canSimulate(model) || (!isActiveSpec(spec) && !(needReplay && replayOwners.has(spec.name)))) continue;
       if (observe && !simulations.length) simulatedAll = observe("simulation");
-      const simulated = simulation(memory, spec, specs, model, () => loadDomain(spec.name), seed, replayOwners.has(spec.name)).then((simulation) => {
+      const simulated = simulation(memory, spec, specs, model, () => loadDomain(spec.name), seed, replayOwners.has(spec.name), observeInvariants).then((simulation) => {
         if (simulation.said.some((result) => !result.ok && result.stage === "sometimes")) proofWork.abort();
         return simulation;
       }, (error) => {
@@ -2522,6 +2522,7 @@ export async function regenerate(root: string): Promise<string[]> {
   try {
     const startedAtMs = Date.now();
     const manifestPath = path.join(cacheDirectory(root), "gen-manifest.json");
+    installedProgram(root, "quint");
     const before = !isUnsure() ? genManifestInputs(root) : undefined;
     if (before && before.maxCtimeMs < performance.timeOrigin) {
       try {
