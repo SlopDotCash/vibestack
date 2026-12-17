@@ -1,9 +1,10 @@
+import { zstdDecompressSync } from "node:zlib";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { detectOwnerLang, loadConfig, ownerConfigsFor, type TargetLang } from "./config.ts";
-import { executableDigest, InstallationChanged, isRestoredCiCache, lasting } from "./installed.ts";
+import { executableDigest, LASTING, InstallationChanged, isRestoredCiCache, lasting } from "./installed.ts";
 import { exec, findDafny, formatStamp, NEEDS_DAFNY, onPath, stamp } from "./run.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { PYTHON_BINS, RUST_BINS, rustSettingsFiles, targetEnvironment } from "./targets/stamps.ts";
@@ -46,6 +47,58 @@ export function fileStamp(file: string, follow = true): string {
   } catch {
     return "";
   }
+}
+
+export const NODE_FLAGS = ["NODE_OPTIONS", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN"] as const;
+export const nodeFlags = () => JSON.stringify(NODE_FLAGS.map((name) => process.env[name] ?? ""));
+export function resolvedNodeForShim(exe: string): string {
+  const commandPath = process.env.PATH ?? "";
+  if (process.platform === "win32") return commandPath;
+  const executable = (file: string) => {
+    try { fs.accessSync(file, fs.constants.X_OK); return fs.statSync(file).isFile(); } catch { return false; }
+  };
+  const adjacent = path.join(path.dirname(exe), "node");
+  if (executable(adjacent)) return `adjacent:${fs.realpathSync(adjacent)}`;
+  for (const dir of commandPath.split(path.delimiter)) {
+    if (!path.isAbsolute(dir)) return `relative:${commandPath}`;
+    const candidate = path.join(dir, "node");
+    if (executable(candidate)) return `path:${fs.realpathSync(candidate)}`;
+  }
+  return "";
+}
+
+export function programIndexKey(tool: string, exe: string, scriptDigest: string, resolvedNode: string) {
+  const ext = path.extname(import.meta.filename);
+  const sources = ["cache", "installed", "run", "toolchain"].map((name) => fileStamp(path.join(import.meta.dirname, name + ext)));
+  return createHash("sha256").update(JSON.stringify(["install-v6", tool, sources, scriptDigest, import.meta.dirname, path.resolve(exe),
+    process.env.NODE_PATH ?? "", resolvedNode, nodeFlags(), process.execPath, process.version, process.platform, process.arch])).digest("hex");
+}
+
+export function fastQuintIdentity(exe: string): string | undefined {
+  try {
+    const script = path.join(import.meta.dirname, "simulator" + path.extname(import.meta.filename));
+    const key = programIndexKey("quint", exe, createHash("sha256").update(fs.readFileSync(script)).digest("hex"), resolvedNodeForShim(exe));
+    const file = path.join(path.dirname(LASTING), "installations", "installed-" + key.slice(0, 24) + ".json.zst");
+    const bytes = zstdDecompressSync(fs.readFileSync(file), { maxOutputLength: 256 * 1024 * 1024 });
+    const data: unknown = JSON.parse(bytes.toString("utf8"));
+    if (!Array.isArray(data) || data.length !== 6 || data[0] !== key || typeof data[1] !== "string" || !/^[a-f0-9]{64}$/.test(data[1])) return undefined;
+    let launcher = false;
+    for (const index of [2, 3]) {
+      const groups: unknown = data[index];
+      if (!Array.isArray(groups)) return undefined;
+      for (const group of groups) {
+        if (!Array.isArray(group) || typeof group[0] !== "string" || !Array.isArray(group[1])) return undefined;
+        const dir = group[0] + path.sep;
+        for (const item of group[1]) {
+          if (!Array.isArray(item) || typeof item[0] !== "string" || typeof item[1] !== "string") return undefined;
+          const input = dir + item[0];
+          if (fileStamp(input, index === 2) !== item[1]) return undefined;
+          if (index === 2 && input === exe && item[1]) launcher = true;
+        }
+      }
+    }
+    return launcher ? data[1] + ":" + createHash("sha256").update(bytes).digest("hex") : undefined;
+  } catch { return undefined; }
 }
 
 export function parseStamps(entries: Stamps): ParsedStamp[] {

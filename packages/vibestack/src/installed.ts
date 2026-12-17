@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { findBin, formatStamp, stamp, tryLock, writeWhole } from "./run.ts";
@@ -196,30 +197,24 @@ export function packageRoots(exe: string, name: string, exists: (file: string) =
   return [packageLocation(name, path.resolve(exe, "../../.."), exists) ?? loaded, loaded] as const;
 }
 
-const evaluatorVersion = lastingFile("quint-eval-ver", (bytes) => bytes.toString("utf8").match(/QUINT_EVALUATOR_VERSION\s*=\s*['"]([^'"]+)['"]/)?.[1]);
-
-/** An evaluator a Quint that a project runs pins: the version its `binaryManager.js` names, and where it keeps that build. */
-export interface PinnedEvaluator { readonly manager: string; readonly version: string; readonly file: string }
-
-/** The evaluators each Quint that `root` runs looks for; undefined when one of them cannot say which. */
-export function pinnedEvaluators(root: string): { exe: string; home: string; pinned: PinnedEvaluator[] } | undefined {
+export function quintRuntimeFiles(root: string): string[] | undefined {
   const exe = findBin("quint", root);
-  const home = process.env.QUINT_HOME ?? path.join(os.homedir(), ".quint");
-  if (!exe || !path.isAbsolute(home)) return undefined;
-  const binary = process.platform === "win32" ? "quint_evaluator.exe" : "quint_evaluator";
-  const pinned: PinnedEvaluator[] = [];
+  if (!exe) return undefined;
+  const files = new Set<string>();
+  const modules = ["evaluator", "runtimeValue", "builder", "builtins", "nondet", "VarStorage", "Context"];
   for (const location of new Set(packageRoots(exe, "@informalsystems/quint"))) {
     if (!location) return undefined;
-    const manager = path.join(location, "dist/src/rust/binaryManager.js");
-    let version: string | undefined;
-    try { version = evaluatorVersion(manager); } catch { return undefined; }
-    if (!version) return undefined;
-    pinned.push({ manager, version, file: path.join(home, `rust-evaluator-${version}`, binary) });
+    files.add(path.join(location, "package.json"));
+    for (const name of ["runtime/trace", "itf", "rng", "version", ...modules.map((m) => "runtime/impl/" + m)]) {
+      files.add(path.join(location, "dist/src", name + ".js"));
+    }
   }
-  return { exe, home, pinned };
+  const script = path.join(import.meta.dirname, "simulator" + path.extname(import.meta.filename));
+  files.add(script);
+  return [...files];
 }
 
-interface ObservedManager {
+interface ObservedModule {
   file: string;
   dev: bigint;
   ino: bigint;
@@ -230,42 +225,22 @@ interface ObservedManager {
   digest: string;
 }
 
-function readEvaluator(root: string, observed?: string[], managers?: ObservedManager[]): string | undefined {
-  const found = pinnedEvaluators(root);
-  if (!found) return undefined;
-  const { exe, home } = found;
-  const digests = new Set<string>();
-  for (const { manager, file } of found.pinned) {
-    try {
-      fs.accessSync(file, fs.constants.X_OK);
+function readEvaluator(root: string, observed?: string[], modules?: ObservedModule[]): string | undefined {
+  try {
+    const files = quintRuntimeFiles(root);
+    if (!files) return undefined;
+    const digests: string[] = [];
+    for (const file of files) {
       const stat = fs.statSync(file, { bigint: true });
       if (!stat.isFile()) return undefined;
-      const at = formatStamp(stat);
-      if (observed) {
-        const directory = path.dirname(file);
-        const homeStat = fs.lstatSync(home, { bigint: true });
-        observed.push(exe, manager, file, fs.realpathSync(file), at,
-          `${homeStat.dev}:${homeStat.ino}:${homeStat.isSymbolicLink() ? "l" : "d"}`, fs.realpathSync(home),
-          formatStamp(fs.lstatSync(directory, { bigint: true })), stamp([directory]));
-      }
-      if (managers) {
-        const mStat = fs.statSync(manager, { bigint: true });
-        if (!mStat.isFile()) return undefined;
-        managers.push({
-          file: manager,
-          dev: mStat.dev,
-          ino: mStat.ino,
-          size: mStat.size,
-          mtimeNs: mStat.mtimeNs,
-          ctimeNs: mStat.ctimeNs,
-          mode: mStat.mode & 0o700n,
-          digest: executableDigest(manager, formatStamp(mStat)),
-        });
-      }
-      digests.add(executableDigest(file, at));
-    } catch { return undefined; }
-  }
-  return [...digests].join(" ");
+      const digest = executableDigest(file, formatStamp(stat));
+      observed?.push(file, fs.realpathSync(file));
+      modules?.push({ file, dev: stat.dev, ino: stat.ino, size: stat.size, mtimeNs: stat.mtimeNs,
+        ctimeNs: stat.ctimeNs, mode: stat.mode & 0o700n, digest });
+      digests.push(path.basename(file), digest);
+    }
+    return createHash("sha256").update(JSON.stringify(["quint-ts", process.version, ...digests])).digest("hex");
+  } catch { return undefined; }
 }
 
 export interface CheckMemo {
@@ -327,22 +302,25 @@ export function checkEvaluator(root: string): Evaluator | undefined {
   return evaluator;
 }
 
-export const evaluatorIdentity = (root: string) => {
-  const memo = checkMemoStore.getStore();
-  if (memo) return checkEvaluator(root)?.id;
-  return readEvaluator(root);
-};
+export const evaluatorIdentity = (root: string) => checkEvaluator(root)?.id;
+export const quintRuntimePresent = (root: string) => Boolean(readEvaluator(root));
 
 export interface Evaluator { id: string; unchanged: () => boolean }
 
 export function installedEvaluator(root: string): Evaluator | undefined {
   const observed: string[] = [];
-  const managers: ObservedManager[] = [];
-  const id = readEvaluator(root, observed, managers);
-  return id ? { id, unchanged: () => {
+  const modules: ObservedModule[] = [];
+  const runtime = readEvaluator(root, observed, modules);
+  if (!runtime) return undefined;
+  const { installedProgram } = createRequire(import.meta.url)("./cache" + path.extname(import.meta.filename)) as typeof import("./cache.ts");
+  const program = installedProgram(root, "quint");
+  if (!program?.id) return undefined;
+  const id = createHash("sha256").update(JSON.stringify([runtime, program.id])).digest("hex");
+  return { id, unchanged: () => {
+    if (!program.unchanged()) return false;
     const current: string[] = [];
-    if (readEvaluator(root, current) !== id || current.length !== observed.length || !current.every((value, i) => value === observed[i])) return false;
-    for (const m of managers) {
+    if (readEvaluator(root, current) !== runtime || current.length !== observed.length || !current.every((value, i) => value === observed[i])) return false;
+    for (const m of modules) {
       let stat: fs.BigIntStats;
       try { stat = fs.statSync(m.file, { bigint: true }); } catch { return false; }
       if (!stat.isFile() || stat.dev !== m.dev || stat.ino !== m.ino || stat.size !== m.size || stat.mtimeNs !== m.mtimeNs || (stat.mode & 0o700n) !== m.mode) return false;
@@ -356,5 +334,5 @@ export function installedEvaluator(root: string): Evaluator | undefined {
       } catch { return false; }
     }
     return true;
-  } } : undefined;
+  } };
 }

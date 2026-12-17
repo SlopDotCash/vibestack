@@ -453,14 +453,7 @@ describe("U6: runtime toolchain split and narrowed formal tool detection", () =>
 
     expect(packageRunsFormalTools(dir, "tests")).toBe(false);
 
-    const prevQuintHome = process.env.QUINT_HOME;
-    try {
-      process.env.QUINT_HOME = path.join(dir, "empty-quint-home");
-      expect(testInputs(dir, "normal", "tests")).toBeTruthy();
-    } finally {
-      if (prevQuintHome === undefined) delete process.env.QUINT_HOME;
-      else process.env.QUINT_HOME = prevQuintHome;
-    }
+    expect(testInputs(dir, "normal", "tests")).toBeTruthy();
 
     fs.writeFileSync(path.join(dir, "src", "formal.ts"), 'import { check } from "vibestack/formal";\nexport const c = check;\n');
     expect(packageRunsFormalTools(dir, "tests")).toBe(true);
