@@ -228,13 +228,24 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("pushes queue verification without a filter runner and PRs require a successful filter", () => {
-    const jobs: Record<string, { if: string }> = parseDocument(read(".github/workflows/ci.yml")).toJS().jobs;
+    const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string }> = parseDocument(read(".github/workflows/ci.yml")).toJS().jobs;
     assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' }}");
     assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
+    const linux = jobs["verify-linux"];
+    assert.equal(linux?.if, "${{ github.event_name == 'push' && github.repository == 'lalalune/vibestack' }}");
+    assert.equal(linux["runs-on"], "ubuntu-latest");
+    assert.equal(linux.needs, undefined);
+    assert.equal(linux.strategy, undefined);
+    assert.equal(jobs["native-windows"]["runs-on"], "windows-latest");
+    const simulation = "vibestack-precompute-simulations";
+    assert.ok(jobs[simulation].if.includes("github.repository != 'lalalune/vibestack'"));
     for (const [name, job] of Object.entries(jobs)) {
-      if (name === "changes" || name === "verify-docs") continue;
+      if (name === "changes" || name === "verify-docs" || name === "verify-linux") continue;
       const condition = job.if.replace(/\s+/g, " ");
-      assert.ok(condition.startsWith("${{ !cancelled() && (github.event_name == 'push' || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true'"), name);
+      const push = name === "native-windows" || name === simulation
+        ? "github.event_name == 'push'"
+        : "(github.event_name == 'push' && github.repository != 'lalalune/vibestack')";
+      assert.ok(condition.startsWith("${{ !cancelled() && (" + push + " || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true'"), name);
     }
   });
 
@@ -432,6 +443,19 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual([shards, exampleTasks, listed("selftest:examples").sort(), listed("selftest").sort(), listed("verify").filter((task) => task.includes("selftest")).sort()],
       [["selftest:tools:a", "selftest:tools:b", "selftest:tools:c", "selftest:tools:cli", "selftest:tools:d", "selftest:tools:e", "selftest:tools:f", "selftest:tools:rest"], nodeExampleDirs.map((name) => `selftest:examples:${name}`), allExampleTasks.map((task) => `//#${task}`), expectedSelftests, expectedSelftests], "pnpm selftest, pnpm selftest:examples and pnpm verify cover every example in every language");
     const ciText = read(".github/workflows/ci.yml");
+    type LinuxStep = { id?: string; run?: string; with?: Record<string, string>; env?: Record<string, string>; "continue-on-error"?: boolean };
+    const linux: LinuxStep[] = parseDocument(ciText).toJS().jobs["verify-linux"].steps;
+    const setupOptions = linux.find((step) => step.id === "setup")?.with;
+    assert.equal(setupOptions?.job, "release");
+    assert.equal(setupOptions?.["install-chromium"], "both");
+    for (const tool of ["dafny", "rust", "python", "foundry"]) assert.equal(setupOptions?.[`install-${tool}`], "true");
+    const commands = linux.filter((step) => step.run?.startsWith("pnpm "));
+    const pushTasks = commands.flatMap(({ run }) => run!.startsWith("pnpm selftest ") ? listed("selftest") : run!.split(" --")[0].split(" ").slice(2));
+    assert.deepEqual(pushTasks.sort(), [...listed("verify"), ...targetSelftests.map((task) => `//#${task}`)].sort());
+    assert.ok(commands.some(({ run }) => run?.startsWith("pnpm all check ") && run.includes(" -- --frozen")));
+    assert.equal(commands.find(({ run }) => run?.includes("//#selftest:diff-fuzz"))?.env?.VIBESTACK_DIFF_FUZZ_COUNT, "500");
+    assert.ok(linux.some(({ run }) => run?.includes("prototype-journey.ts") && run.includes('qa run "$project" --all --no-cache') && run.includes(".passing == .total")));
+    assert.ok(linux.filter(({ run }) => run?.startsWith("pnpm ") || run?.includes("prototype-journey.ts")).every((step) => !step["continue-on-error"]));
     const ciJobs: Record<string, { steps: { id?: string; uses?: string; with?: Record<string, string> }[] }> = parseDocument(ciText).toJS().jobs;
     for (const job of ["target-ts", "target-rust", "target-python", "target-web3", "examples-rust-game", "diff-fuzz-pr"]) {
       const { steps } = ciJobs[job];
@@ -516,6 +540,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const releaseSteps: { run?: string; if?: string }[] = parseDocument(release).toJS().jobs.release.steps;
     const gate = releaseSteps.find((step) => step.run?.includes("head_sha="))?.run;
     assert.ok(gate && gate.includes("head_sha=$GITHUB_SHA") && gate.includes('.conclusion == "success"'));
+    assert.ok(gate.includes('"verify-linux"'));
     for (const job of ["target-ts", "target-rust", "examples-rust-game", "target-python", "diff-fuzz-pr"]) {
       assert.ok(gate.includes(`"${job}"`), `release only reuses a passing ${job}`);
     }

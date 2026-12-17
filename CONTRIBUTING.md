@@ -643,7 +643,12 @@ on duplicated code. Their configured scopes are in `knip.config.js`,
 `--frozen`, so a pull request whose `spec/lock.json` misses a review fails
 instead of recording it in the runner's checkout.
 
-The `changes` job routes documentation-only changes through `verify-docs`
+On pushes to this repository's `main`, `verify-linux` shares one Ubuntu
+runner and one installation across all Linux checks. Windows native tests
+run separately. Each Linux step reports its own result and later checks
+continue after a failure if setup succeeded.
+
+On pull requests the `changes` job routes documentation-only changes through `verify-docs`
 and selects the TypeScript, Rust, Python, Web3, native, and differential
 checks for other pull requests. Alongside the Node examples, Rust and
 Python jobs check `examples/rust-game` and `examples/python-llm` with their
@@ -662,7 +667,7 @@ Each run's budget is in [Seeds and budgets](#seeds-and-budgets).
 Each `selftest:tools:a..f` task waits only for `vibestack#build`.
 The CLI and failed-proof journey runs as `selftest:tools:cli`.
 `selftest:tools:rest` waits for the three packaged builds (`vibestack`,
-`vibestack-studio`, `create-vibestack`); in CI, the `verify` matrix runs the
+`vibestack-studio`, `create-vibestack`). On pull requests the `verify` matrix runs the
 core builds, typechecks, tests, static checks and spec checks in parallel.
 The pnpm store cache holds public packages only because fork pull requests
 can read it.
@@ -679,7 +684,8 @@ pushes also restore and save that cache in GitHub Actions, so a new
 repository can reuse completed tasks before configuring a remote cache.
 Pushes to one branch run one at a time, and the newest pushed commit
 replaces any run still waiting. Re-run a specific commit when you need the
-results for that revision; a re-run starts at once.
+results for that revision. A re-run queues independently and still needs
+an available runner.
 Local `pnpm` task commands read the operator's cache credential from
 `~/.config/vibestack/turbo-cache.json`, outside the repository. Credentials
 are never part of a task fingerprint.
@@ -688,8 +694,9 @@ The standalone examples exercise the packaged tools. `pnpm selftest`,
 `pnpm selftest:examples` and `pnpm verify` include all seven examples. Install
 Rust and uv as well as Node and pnpm. The TypeScript examples install from
 their own lock files. Run a single example with `pnpm selftest:examples:rust-game`
-or `pnpm selftest:examples:python-llm`. CI runs native examples in dedicated
-jobs and the release reuses those jobs only for the same commit. Each
+or `pnpm selftest:examples:python-llm`. A release reuses a successful push's
+target and native example checks only for the same commit, whether they
+ran in `verify-linux` or in the dedicated target jobs. Each
 example checks the [story links](SPEC.md#story-links) in its prototype, verifies
 that every story links to its implementation and an active journey, and requires
 a current passing QA receipt for every story. Worker tests must stay in that

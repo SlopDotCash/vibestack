@@ -104,7 +104,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: [changes, vibestack-precompute-simulations]
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) &&
           (needs.vibestack-precompute-simulations.result == 'success' || needs.vibestack-precompute-simulations.result == 'skipped') }}
     runs-on: ubuntu-latest
@@ -302,7 +302,7 @@ jobs:
           exit $status
       - name: Verify passing journeys for every template and Studio story
         if: matrix.name == 'verify-app-tests'
-        run: |
+        run: &verify-journeys |
           node selftest/selftests/prototype-journey.ts
           for project in template packages/studio; do
             node packages/vibestack/src/spec.ts qa run "$project" --all --no-cache
@@ -513,7 +513,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: proof-${{ matrix.name }}-${{ github.run_attempt }}
-          path: |
+          path: &proof-artifacts |
             gen/proof/
             packages/studio/gen/proof/
             template/gen/proof/
@@ -523,7 +523,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: failures-${{ matrix.name }}-${{ github.run_attempt }}
-          path: |
+          path: &verification-failures |
             test/counterexamples/
             test/__traces__/
             apps/*/test/counterexamples/
@@ -542,6 +542,8 @@ jobs:
             template/packages/*/.cache/vitest/attachments/
             examples/*/test/counterexamples/
             examples/*/test/__traces__/
+            examples/*/tests/counterexamples/
+            examples/*/tests/__traces__/
           retention-days: 5
           if-no-files-found: ignore
           include-hidden-files: true
@@ -753,7 +755,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -777,7 +779,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -811,7 +813,7 @@ jobs:
     name: target-ts
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
            (needs.changes.outputs.core == 'true' || needs.changes.outputs.create == 'true' || needs.changes.outputs.studio == 'true'))) }}
     runs-on: ubuntu-latest
@@ -839,7 +841,7 @@ jobs:
     name: target-rust
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
            (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.native == 'true'))) }}
     runs-on: ubuntu-latest
@@ -875,7 +877,7 @@ jobs:
     name: examples-rust-game
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
            (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true'))) }}
     runs-on: ubuntu-latest
@@ -976,7 +978,7 @@ jobs:
     name: target-python
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
            (needs.changes.outputs.core == 'true' || needs.changes.outputs.python == 'true'))) }}
     runs-on: ubuntu-latest
@@ -1010,7 +1012,7 @@ jobs:
     name: target-web3
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
            (needs.changes.outputs.core == 'true' || needs.changes.outputs.web3 == 'true'))) }}
     runs-on: ubuntu-latest
@@ -1038,7 +1040,7 @@ jobs:
     name: diff-fuzz-pr
     needs: changes
     if: >-
-      ${{ !cancelled() && (github.event_name == 'push' ||
+      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
            (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.python == 'true'))) }}
     runs-on: ubuntu-latest
@@ -1064,3 +1066,74 @@ jobs:
       - *closed-pr-cache
       - *prune-turbo-cache
       - *save-turbo-cache
+
+  verify-linux:
+    if: ${{ github.event_name == 'push' && github.repository == 'lalalune/vibestack' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: *cache-environment
+    env: *cache-env
+    steps:
+      - uses: actions/checkout@v7
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          job: release
+          ignore-scripts: "true"
+          install-dafny: "true"
+          install-chromium: both
+          install-rust: "true"
+          install-python: "true"
+          install-foundry: "true"
+      - name: Build and typecheck
+        run: pnpm all build typecheck --concurrency=3 --continue=dependencies-successful --summarize
+      - name: Test tools, applications, browsers and deployment
+        if: &after-setup ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: pnpm all test test:browser @repo/app#test:deploy --concurrency=2 --continue=dependencies-successful --summarize
+      - name: Verify passing journeys for every template and Studio story
+        if: *after-setup
+        run: *verify-journeys
+      - name: Check frozen specs
+        if: *after-setup
+        run: pnpm all check --only --continue --summarize --concurrency=2 -- --frozen --skip-tests
+      - name: Lint and analyze
+        if: *after-setup
+        run: pnpm all //#lint:js //#lint:css //#analyze --concurrency=2 --continue=always --summarize
+      - name: Test tools, documentation and all seven examples
+        if: *after-setup
+        run: pnpm selftest --only --concurrency=2 --continue=always --summarize
+      - name: Verify all targets and differential cases
+        id: verify-tasks
+        if: *after-setup
+        env:
+          VIBESTACK_DIFF_FUZZ_COUNT: "500"
+        run: >-
+          pnpm all //#selftest:targets:ts //#selftest:targets:rust //#selftest:targets:native
+          //#selftest:targets:python //#selftest:targets:web3 //#selftest:diff-fuzz
+          --only --concurrency=1 --continue=always --summarize
+      - *task-timings
+      - *closed-pr-cache
+      - *prune-turbo-cache
+      - *save-turbo-cache
+      - if: success() && steps.setup.outputs.spec-cache-key != ''
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.setup.outputs.spec-cache-path }}
+          key: ${{ steps.setup.outputs.spec-cache-key }}
+      - if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: proof-linux-${{ github.run_attempt }}
+          path: *proof-artifacts
+          if-no-files-found: ignore
+      - if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: failures-linux-${{ github.run_attempt }}
+          path: *verification-failures
+          retention-days: 5
+          if-no-files-found: ignore
+          include-hidden-files: true

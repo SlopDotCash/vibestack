@@ -36,7 +36,8 @@ jobs:
             jq -er --arg sha "$GITHUB_SHA" '.workflow_runs[0] | select(.head_sha == $sha and .conclusion == "success") | .id') || exit 0
           gh api "$api/runs/$run/jobs?per_page=100" | jq -e --arg sha "$GITHUB_SHA" '
             [ .jobs[] | select(.head_sha == $sha and .conclusion == "success") | .name ] as $passed |
-            ["target-ts", "target-rust", "examples-rust-game", "target-python", "diff-fuzz-pr"] - $passed == []
+            ($passed | index("verify-linux") != null) or
+            (["target-ts", "target-rust", "examples-rust-game", "target-python", "diff-fuzz-pr"] - $passed == [])
           ' >/dev/null || exit 0
           echo "verified=true" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup
