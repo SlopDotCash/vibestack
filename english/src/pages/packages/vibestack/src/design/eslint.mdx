@@ -1,0 +1,90 @@
+---
+title: "eslint.ts"
+description: "Plain-English specification for packages/vibestack/src/design/eslint.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# eslint.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/eslint.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/eslint.ts","kind":"TypeScript","revision":"b57351ed4231","exportedCount":3,"internalCount":2,"uiCount":0,"testCount":8,"usedBy":[{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["designSystem"]}]}} />
+
+## Data Shapes & Contracts
+
+### DesignNode
+
+*Data Shape* · [eslint.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/eslint.ts#L14)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **type** | text | required |
+| **parent** | `DesignNode` | optional |
+| **name** | `{ name?: string }` | optional |
+| **key** | `{ name?: string; value?: unknown }` | optional |
+
+### DesignContext
+
+*Data Shape* · [eslint.ts:19–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/eslint.ts#L19-L22)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **sourceCode** | `{ getAllComments(): { value: string; loc?: object \| null }[] }` | required |
+| **report** | nothing | required |
+
+## Public API
+
+### designSystem
+
+*Exported Function* · [eslint.ts:78–123](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/eslint.ts#L78-L123)
+
+Flat-config entries that hold `.ts`/`.tsx` to the tokens. The caller passes the eslint-plugin-better-tailwindcss module, the parsed tokens.json and the Tailwind entry (generated/theme.css), and configures its own parser.
+
+Takes `tailwind` (`Plugin`), `tokens` ([`Tokens`](/packages/vibestack/src/design/tokens#tokens)), and `entryPoint` (text); returns `({ files: string[]; ignores: string[]; plugins: { "better-tailwindcss": Plugin; "design-system"?: undefined; }; settings: { "better-tailwindcss": { entryPoint: string; }; }; rules…`.
+
+:::details[Step-by-step logic (11 steps)]
+
+- Helper **`names(group, prefix)`** — Joins `Object.keys(group).map((name) => prefix + name)` with ", ".
+- Helper **`besides(tokens)`** — Joins `sizes.filter((size) => !tokens.includes(size))` with "|".
+- Sets the colors to ``Use a color token: ${names(tokens.color.light)}.``.
+- Sets the radii to `[...derived, ...Object.keys(tokens.rounded)]`.
+- Sets the radius to ``Use a radius token: ${radii.map((size) => `rounded-${size}`).join(", ")}.``.
+- Calls `Object.entries(scales).flatMap(([group, { utility, what, builtIn }]) => { const own = O…`.
+- Sets the shadow to ``Use a shadow token: ${names(tokens.shadow, "shadow-")}.``.
+- Calls `besides(radii)`.
+- Calls `besides(Object.keys(tokens.shadow))`.
+- Sets the restrict to `[ { pattern: `$\{variants\}[a-z-]+-(?:(?:$\{palette\})-\\d\{2,3\}|white|black)$\{opacity\}`…`.
+- Returns `[{ files: ["**/*.tsx", "**/cn.ts"], ignores: ["**/test/**", "**/deploy/**", "**/*.config.…`.
+
+:::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising eslint.ts" tests={[{"kind":"test","suite":null,"title":"generated CSS is deterministic and a token change touches only that token's lines","file":"packages/vibestack/src/design/test/design.test.ts","line":35},{"kind":"test","suite":null,"title":"apply accepts a valid change and rejects an unknown path, an invalid color and broken contrast","file":"packages/vibestack/src/design/test/design.test.ts","line":45},{"kind":"test","suite":null,"title":"a palette color, radius, size, blur, drop shadow and gradient each become a utility; a palette color without a dark value keeps its light one","file":"packages/vibestack/src/design/test/design.test.ts","line":67},{"kind":"test","suite":null,"title":"a font size may carry its line height and letter spacing; weights, line heights, letter spacing, layers and the focus ring are scales","file":"packages/vibestack/src/design/test/design.test.ts","line":78},{"kind":"test","suite":null,"title":"Tailwind compiles each scale into its utility, and design.md lists each part","file":"packages/vibestack/src/design/test/design.test.ts","line":114},{"kind":"test","suite":null,"title":"a token name Tailwind's utilities already give another meaning is refused, as is one name in two groups that share a utility","file":"packages/vibestack/src/design/test/design.test.ts","line":144},{"kind":"test","suite":null,"title":"check passes on the project's tokens and design.md, and detects a stale design.md","file":"packages/vibestack/src/design/test/design.test.ts","line":183},{"kind":"test","suite":null,"title":"a build rewrites only what changed and returns those files, and the ESLint config flags values that bypass the tokens and accepts token classes","file":"packages/vibestack/src/design/test/design.test.ts","line":191}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (2)]
+
+#### attribute
+
+*Internal Helper* · [eslint.ts:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/eslint.ts#L15)
+
+Takes `node` (optional [`DesignNode`](#designnode)); returns optional text.
+
+Returns whether the node exists and its type is `"JSXAttribute" ? node.name?.name : attribute(node.parent)`.
+
+#### scales
+
+*Configuration Table* · [eslint.ts:66–72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/eslint.ts#L66-L72)
+
+Tailwind's own values of each scale a project may declare; once it declares one, only its own names are allowed there.
+
+| Key | Value |
+| :--- | :--- |
+| `text` | \{ utility: "text", what: "font size", builtIn: ["xs", "sm", "base",… |
+| `weight` | \{ utility: "font", what: "font weight", builtIn: ["thin", "extralig… |
+| `leading` | \{ utility: "leading", what: "line height", builtIn: ["none", "tight… |
+| `tracking` | \{ utility: "-?tracking", what: "letter spacing", builtIn: ["tighter… |
+| `z` | \{ utility: "-?z", what: "z-index", builtIn: ["\\d+"] \} |
+
+:::

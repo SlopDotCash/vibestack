@@ -1,0 +1,40 @@
+---
+title: "clients.ts"
+description: "Provides mock synced and offline client fixtures so stories can demonstrate connection states without a real server."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# clients.ts
+
+Provides mock synced and offline client fixtures so stories can demonstrate connection states without a real server.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/clients.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/clients.ts","kind":"TypeScript","revision":"507c6bdae099","exportedCount":2,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### synced
+
+*Configuration Table* · [clients.ts:5–8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/clients.ts#L5-L8)
+
+Online and in step with the server.
+
+| Key | Value |
+| :--- | :--- |
+| `confirmed` | [\{ id: "a-1", title: "milk", done: true, deleted: false \}, \{ id: "a… |
+| `seen` | 2 |
+| `pending` | [] |
+| `online` | true |
+| `made` | 2 |
+| `refusals` | 0 |
+
+### offline
+
+*Exported Function* · [clients.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/clients.ts#L11)
+
+Offline, with a to-do the server has not heard of, after the server refused an edit.
+
+Returns `Client`.
+
+Sets the offline to an object containing `online`, `made`, `refusals`, `pending`, and `seq`.

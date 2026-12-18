@@ -1,0 +1,67 @@
+---
+title: "alchemy.run.ts"
+description: "Plain-English specification for examples/assistant/alchemy.run.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+
+# alchemy.run.ts
+
+<ModuleBanner {...{"sourcePath":"examples/assistant/alchemy.run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts","kind":"TypeScript","revision":"179666935cf8","exportedCount":1,"internalCount":5,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`AssistantWorkerEnv`** | type | `Workers.InferEnv<ReturnType<typeof assistantWorker>>` | [alchemy.run.ts:51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts#L51) |
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`SenderTokens`** | type | `Effect.Success<typeof makeSenderTokens>` | [alchemy.run.ts:27](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts#L27) |
+
+:::
+
+:::details[Internal helpers & plumbing (4)]
+
+#### makeSenderTokens
+
+*Internal Helper* · [alchemy.run.ts:21–25](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts#L21-L25)
+
+Returns `{ Person: unknown; Agent: unknown; World: unknown; }`.
+
+Runs `{ Person: Alchemy.makeRandom("PersonToken"), Agent: Alchemy…` concurrently.
+
+#### assistantWorker
+
+*Internal Helper* · [alchemy.run.ts:29–49](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts#L29-L49)
+
+Takes `tokens` (`SenderTokens`).
+
+Delegates to `Workers.Worker("AssistantWorker", { main: "./deploy/worker.ts", workersDev: true, env: …`.
+
+#### requestTextAndJson
+
+*Effect Function* · [alchemy.run.ts:53–71](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts#L53-L71)
+
+Takes `url` (text), `method` ("GET", "POST", or "DELETE"), and optional `options` (`{ readonly body?: unknown; readonly token?: Redacted.Redact…`); returns `{ status: number; text: string; data: unknown; }`; can fail with `HttpClientError`; requires `HttpClient.HttpClient`.
+
+:::warning[Typed Failures]
+Can fail with `HttpClientError`.
+:::
+
+Sets the headers to `{ authorization: `Bearer $\{Redacted.value(options.token)\}` }` when `options.token`, otherwise an empty object, sets the response to `yield* HttpClient.get(url, { headers })` when the method is "GET", otherwise whether the method is `"DELETE" ? …`, runs `response.text`, and returns an object containing `status` and `text`.
+
+#### VerifyAssistantDeploy
+
+*Internal Helper* · [alchemy.run.ts:73–179](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/assistant/alchemy.run.ts#L73-L179)
+
+Calls `Alchemy.Action( "VerifyAssistantDeploy", (input: { url: string; workerName: string; per…`.
+
+:::

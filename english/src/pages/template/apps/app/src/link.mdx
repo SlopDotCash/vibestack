@@ -1,0 +1,42 @@
+---
+title: "link.ts"
+description: "The address, relative to the page, of a link that greets `name`."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# link.ts
+
+The address, relative to the page, of a link that greets `name`.
+
+<ModuleBanner {...{"sourcePath":"template/apps/app/src/link.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/link.ts","kind":"TypeScript","revision":"ba9eb68a50e1","exportedCount":2,"internalCount":0,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"template/apps/app/src/link.contract.ts","route":"/template/apps/app/src/link.contract","symbols":["linkTo","nameIn"]},{"relFile":"template/apps/app/src/main.tsx","route":"/template/apps/app/src/main","symbols":["nameIn"]}]}} />
+
+## Public API
+
+### linkTo
+
+*Exported Function* · [link.ts:5](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/link.ts#L5)
+
+The address, relative to the page, of a link that greets `name`.
+
+Takes `name` (text); returns text.
+
+Returns ``?${new URLSearchParams({ name })}``.
+
+<TestSpecs compact title="Tests covering linkTo" tests={[{"kind":"it","suite":null,"title":"Say hello from a link, then one name after another, until the store is full","file":"template/apps/app/test/app.browser.test.tsx","line":73},{"kind":"it","suite":null,"title":"Hear back without changing the greeting, then start a fresh hello","file":"template/apps/app/test/app.browser.test.tsx","line":131},{"kind":"it","suite":null,"title":"Model-based traversal covers typed, linked, and refused greetings","file":"template/apps/app/test/app.browser.test.tsx","line":179}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### nameIn
+
+*Exported Function* · [link.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/template/apps/app/src/link.ts#L8)
+
+The name a link carries, or "" where it carries none.
+
+Takes `search` (text); returns text.
+
+Returns new URLSearchParams(search).get("name") ?? ".
+
+## Related tests
+
+<TestSpecs title="Test specs exercising link.ts" tests={[{"kind":"it","suite":null,"title":"Say hello from a link, then one name after another, until the store is full","file":"template/apps/app/test/app.browser.test.tsx","line":73},{"kind":"it","suite":null,"title":"Hear back without changing the greeting, then start a fresh hello","file":"template/apps/app/test/app.browser.test.tsx","line":131},{"kind":"it","suite":null,"title":"Model-based traversal covers typed, linked, and refused greetings","file":"template/apps/app/test/app.browser.test.tsx","line":179}]} repoUrl={"https://github.com/lalalune/vibestack"} />

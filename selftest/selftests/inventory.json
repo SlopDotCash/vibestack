@@ -1,0 +1,286 @@
+{
+  "vibestack": {
+    "packages/vibestack/src/design/test/design.test.ts": {
+      "count": 8,
+      "sha256": "48a9ee091bf22fff18ba7f2238aa826b54bb6d09bd755d669225f1b6f4265262"
+    },
+    "packages/vibestack/src/emulate/test/emulate.test.ts": {
+      "count": 40,
+      "sha256": "1d998a7768ba3828a1d1705d1fe0032c46ca88856a9e5fe4b3d00ca446de192b"
+    },
+    "packages/vibestack/src/emulate/test/polyglot.test.ts": {
+      "count": 9,
+      "sha256": "822f3dff30ffcbee6c61113f527bbcd005b27e8d34221db8f76f1edf05750db3"
+    },
+    "packages/vibestack/src/qa/test/polyglot.test.ts": {
+      "count": 13,
+      "sha256": "a256ca5a6b45988f59256fba6cfb7a56bed50f3c95f808e104f79f33b4404316"
+    },
+    "packages/vibestack/src/qa/test/qa.test.ts": {
+      "count": 50,
+      "sha256": "fcdc022f5133fd05d390826f2b7c8865946cf0540bf55ba4fcaf989f0705c450"
+    },
+    "packages/vibestack/src/qa/test/snapshot.test.ts": {
+      "count": 12,
+      "sha256": "ce8a1e4531d3a85359fe1eac7476100956f7b36328cd2819ed844de57932b345"
+    },
+    "packages/vibestack/src/remote/test/boat.test.ts": {
+      "count": 3,
+      "sha256": "0a986395b6140afcfaf68945c7f7cfbb6fd95837c4fd1b3829dad0f8c5c4f95c"
+    },
+    "packages/vibestack/src/remote/test/box.test.ts": {
+      "count": 3,
+      "sha256": "6cc6b7384fe500bc7494594368b38172050bf46e567170ecb739c2d85b5888f1"
+    },
+    "packages/vibestack/src/remote/test/cli.test.ts": {
+      "count": 11,
+      "sha256": "d8b3a4b8db0f83ec3a818dbf569c24b3bef2ef676c07efcfa97b01bb5580f9db"
+    },
+    "packages/vibestack/src/remote/test/client.test.ts": {
+      "count": 12,
+      "sha256": "27717fce3aa5daa39cdf68c4a7b67587302a2ae9c186bb24d64b9c1c6607cd59"
+    },
+    "packages/vibestack/src/remote/test/packs.test.ts": {
+      "count": 17,
+      "sha256": "e8d2bfe5623a16129cb04b67a31b4b7fead58654ec14e2a7fcf92de9225de48c"
+    },
+    "packages/vibestack/src/remote/test/presets.test.ts": {
+      "count": 23,
+      "sha256": "94cd715a54edd1421c67f88bcf0a73606ab8c2a18c30293bc6a1da02be16daac"
+    },
+    "packages/vibestack/src/remote/test/remote-core.test.ts": {
+      "count": 25,
+      "sha256": "bf75b33367625b81acb84e426c19431583e357c411d5d6cb0fbc035819e6469c"
+    },
+    "packages/vibestack/src/remote/test/remote-images-depot.test.ts": {
+      "count": 17,
+      "sha256": "844e3f41e081f6bac1d815afa3987478d3ca974a932d2df161ac11d07bbeb714"
+    },
+    "packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts": {
+      "count": 17,
+      "sha256": "dbe8380c8521ff64ea13971b00c11a8cb86c5403b58915518c360b16fdef4c33"
+    },
+    "packages/vibestack/src/remote/test/remote-links-client.test.ts": {
+      "count": 3,
+      "sha256": "34fe39339652dedb6188c2937f27e87513b10b8d7b59843f9cdb71fd7b4f8e5e"
+    },
+    "packages/vibestack/src/remote/test/remote-links-detach.test.ts": {
+      "count": 7,
+      "sha256": "8d82f529232c1f7c1bb21b952a137b97add9c18ffffca1d02bcb47d3fafc126c"
+    },
+    "packages/vibestack/src/remote/test/remote-links-history.test.ts": {
+      "count": 5,
+      "sha256": "0c6917c11381224082bc8fe336206111d754a26e6a3a3897a29173e0296b6b43"
+    },
+    "packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts": {
+      "count": 8,
+      "sha256": "2aa1ae8420fce5607bdb8ec09971fff480e427c9435bf948e62d531eca431072"
+    },
+    "packages/vibestack/src/remote/test/remote-links-limits.test.ts": {
+      "count": 5,
+      "sha256": "410c831e50843048d5c57d00ef1e74ceee38386f19bf15e42a66e17e71cbb6b0"
+    },
+    "packages/vibestack/src/remote/test/remote-links-outputs.test.ts": {
+      "count": 9,
+      "sha256": "a7d0df47abca0ce0b8a350051c0d52d26beceaa0799bd728c26f13bb8f48662d"
+    },
+    "packages/vibestack/src/remote/test/security-races.test.ts": {
+      "count": 9,
+      "sha256": "c50b5093e6233850ede45de30eae21069a354d7b5af4378d04f39766715b488f"
+    },
+    "packages/vibestack/src/remote/test/tree.test.ts": {
+      "count": 4,
+      "sha256": "3c22f49a2e0fecf7b330a10e5c6ff79f1465635336e77b2c95114ecaa2489fd7"
+    },
+    "packages/vibestack/src/stories/test/stories.test.ts": {
+      "count": 16,
+      "sha256": "61f0f007ef745c5f45c62ce4a479c35b2f541705217fde4bc283a52404d09f35"
+    },
+    "packages/vibestack/src/testing/test/ci-perf.test.ts": {
+      "count": 15,
+      "sha256": "990337bfe571284ec8d2f76a9456ec92ce0af5f3e3b17778b3b3878bd3b99fad"
+    },
+    "packages/vibestack/src/testing/test/core-engine-audit.test.ts": {
+      "count": 33,
+      "sha256": "606fc06e0262f992f3f0ccea32d16c398019c5095342a33c1b9c63900fe848b5"
+    },
+    "packages/vibestack/src/testing/test/core-tooling-audit.test.ts": {
+      "count": 21,
+      "sha256": "d3a7a590d293d84bdd3b94654e7630db226e6f67d87ffa77831d78528cf8282e"
+    },
+    "packages/vibestack/src/testing/test/formal-action.test.ts": {
+      "count": 28,
+      "sha256": "e89ee48c813bb19d0fffba077eeefad8ce39d5c0508bc70aba75b2cffd519d80"
+    },
+    "packages/vibestack/src/testing/test/formal-english.test.ts": {
+      "count": 32,
+      "sha256": "62030f6a48013dd83843f8274829bfbde5488b8dcc2e508be97d376574f06089"
+    },
+    "packages/vibestack/src/testing/test/guard-polyglot.test.ts": {
+      "count": 3,
+      "sha256": "950d3d07bdfef3d681a2615b327498cbcdd81e987a2650e5237d2bd11ee74671"
+    },
+    "packages/vibestack/src/testing/test/path-entries.test.ts": {
+      "count": 2,
+      "sha256": "45a0a59c78c5a6f4b57893e3217cb34b31c11f6cd2b89e0ccc3bf30d7306dc95"
+    },
+    "packages/vibestack/src/testing/test/polyglot-check.test.ts": {
+      "count": 4,
+      "sha256": "aabcbc4c8c5b32767a47f3c1b328508c10a827548490750815b2c84e744ddc67"
+    },
+    "packages/vibestack/src/testing/test/portable-cache.test.ts": {
+      "count": 31,
+      "sha256": "ed5b27915d3ce4382c33aa37698592feb8612826b42a664cdcf4da74995dada1"
+    },
+    "packages/vibestack/src/testing/test/proposal.test.ts": {
+      "count": 15,
+      "sha256": "8b01433bf7d1ba4b0cc11a343fac0d4f2d4e015cefaa6e5725dda1b3baf828c3"
+    },
+    "packages/vibestack/src/testing/test/quint-runtime.test.ts": {
+      "count": 25,
+      "sha256": "bbb343bccea2bfbc7275b1ec2830d1523410cc3d6dd7e04b0df453b77eb2f89a"
+    },
+    "packages/vibestack/src/testing/test/testing.test.ts": {
+      "count": 29,
+      "sha256": "46f440020f0ab4036ea4cbd3e5df6c162ae21a2afcbbdb52bab8a46c17bd9a4c"
+    },
+    "packages/vibestack/src/testing/test/typescript-check.test.ts": {
+      "count": 21,
+      "sha256": "ae74f962cdf8012b2b77d377b125b263cf786fce282bc82c8763f079a9868e64"
+    },
+    "packages/vibestack/src/testing/test/version-check.test.ts": {
+      "count": 10,
+      "sha256": "3e803ae97a124fc0187ade41a27a559951178e1eb32884b3a394627d18d0a6a2"
+    }
+  },
+  "studio": {
+    "packages/studio/.cache/generated/tests/gen/components.effect.test.ts": {
+      "count": 4,
+      "sha256": "26e4e8147be8e89593a60126d7c853f727063b71628c832ca2b7e1d9f47591a2"
+    },
+    "packages/studio/.cache/generated/tests/gen/index.effect.test.ts": {
+      "count": 8,
+      "sha256": "31d767df09e0de2ebc7694d68972e7fd2c1a0fce4a491a42644d65bb9b27aa60"
+    },
+    "packages/studio/.cache/generated/tests/gen/outline.effect.test.ts": {
+      "count": 8,
+      "sha256": "bd1604937b5f1f4ed4343788095a989ac0a7bf36f492088f5a38f5813e7c0bea"
+    },
+    "packages/studio/test/polyglot.test.ts": {
+      "count": 11,
+      "sha256": "608fa34c34e319f109a4f3946829b67b24164a568e310e24d02f872f7191e8cb"
+    },
+    "packages/studio/test/studio.test.vibe": {
+      "count": 17,
+      "sha256": "a49a34d95bf91c61ecddc53c146e3d20325ffb06c00ffbd1a5c3424af5921df3"
+    }
+  },
+  "create-vibestack": {
+    "packages/create-vibestack/test/cli.test.ts": {
+      "count": 28,
+      "sha256": "372b1d91549415010344c29ca7143df8b4fd2fc1794e751429732a7ad7734b06"
+    },
+    "packages/create-vibestack/test/everything-dev.live.test.ts": {
+      "count": 2,
+      "sha256": "06f9622f03fd7224e093798ed9502a4b39e7bf4b8ef0de91382426370d7b6e7e"
+    },
+    "packages/create-vibestack/test/everything-dev.test.ts": {
+      "count": 17,
+      "sha256": "675e097dd3c5b946d60c1547299f1598ba6a5d24a666202af4c5bdcaa624b50d"
+    },
+    "packages/create-vibestack/test/external.test.ts": {
+      "count": 5,
+      "sha256": "899712a52c74aaa6599dbd7e3d021a72a9fc25fdd78e85705868129f0a9315a6"
+    },
+    "packages/create-vibestack/test/open-targets.test.ts": {
+      "count": 9,
+      "sha256": "de14470c4bced5ec5ee70b0924ce39bf5bf291179e1789171dcf7a9047aa7390"
+    },
+    "packages/create-vibestack/test/plan.test.ts": {
+      "count": 14,
+      "sha256": "1c4a938e37fb73235d9f5a0e8e9e66a2be6a9ead9284a6d8ceba857de98b9a96"
+    },
+    "packages/create-vibestack/test/targets.test.ts": {
+      "count": 16,
+      "sha256": "e8fb060feb01c3ee0be1913e15a4e6325f4b905836c7d0f5679cadf955aafd4a"
+    }
+  },
+  "targets": {
+    "packages/vibestack/src/emulate/test/polyglot.test.ts": {
+      "count": 9,
+      "sha256": "822f3dff30ffcbee6c61113f527bbcd005b27e8d34221db8f76f1edf05750db3"
+    },
+    "packages/vibestack/src/qa/test/polyglot.test.ts": {
+      "count": 13,
+      "sha256": "a256ca5a6b45988f59256fba6cfb7a56bed50f3c95f808e104f79f33b4404316"
+    },
+    "packages/vibestack/src/remote/test/presets.test.ts": {
+      "count": 23,
+      "sha256": "94cd715a54edd1421c67f88bcf0a73606ab8c2a18c30293bc6a1da02be16daac"
+    },
+    "packages/vibestack/src/targets/test/config.test.ts": {
+      "count": 17,
+      "sha256": "0ed812a11b5f0776e9b346794771c097d1c203d371c89a51549152ad4824ee9d"
+    },
+    "packages/vibestack/src/targets/test/conform-oracle.test.ts": {
+      "count": 27,
+      "sha256": "3e60876ad85c1dec3f35dba280f590ee03f8f5ba392064c5a3e2b0a58e4f0ddf"
+    },
+    "packages/vibestack/src/targets/test/contract.test.ts": {
+      "count": 13,
+      "sha256": "8f50fdeb47b130f14ccebc658c4b525adbe1faaec726c05f9368b20660c19918"
+    },
+    "packages/vibestack/src/targets/test/core-perf.test.ts": {
+      "count": 38,
+      "sha256": "b4147fdffd89444f84b339d2c5bc50cc3e542eb34badb960cbedb267e7c786ea"
+    },
+    "packages/vibestack/src/targets/test/dafny-direct.test.ts": {
+      "count": 20,
+      "sha256": "e759f2b7fd0fc8a05e2e260786aa66905f63cd69c909b04f48f07735b33e0d34"
+    },
+    "packages/vibestack/src/targets/test/declarations.test.ts": {
+      "count": 7,
+      "sha256": "94b64e4116c1ca483aab4873070334daa6f1dc298f3de07092f3a5ff07c2ca6f"
+    },
+    "packages/vibestack/src/targets/test/device-native.test.ts": {
+      "count": 8,
+      "sha256": "02f454e4bd9183eab80d29be199eb4ec8cf758b7bd3be8798639277a0c6397ba"
+    },
+    "packages/vibestack/src/targets/test/differential.test.ts": {
+      "count": 7,
+      "sha256": "0f1f95ef19b8c8ead7781866ef23b39fd121b2b3f2e8043261fc644b5d8de71d"
+    },
+    "packages/vibestack/src/targets/test/doctor-upgrade.test.ts": {
+      "count": 44,
+      "sha256": "fde0dace3665866f492e2f69b5076f7bd2dd1f87697e37b03fab2213db125f00"
+    },
+    "packages/vibestack/src/targets/test/lint-polyglot.test.ts": {
+      "count": 18,
+      "sha256": "c59767c191d3c0b36cbb9cdd17aadd80691cfbb825ee629bf90372d9cd469d2d"
+    },
+    "packages/vibestack/src/targets/test/num-and-maps.test.ts": {
+      "count": 22,
+      "sha256": "a6e16e68522e6254174dbf99c4238b72312efee9522c193f3bcfe96c87b8a62a"
+    },
+    "packages/vibestack/src/targets/test/preflight.test.ts": {
+      "count": 86,
+      "sha256": "1976c8cc738e08b5eb41653e7ec6de8fbd346dd727f3ea1bc0c36ea7c8a78ccf"
+    },
+    "packages/vibestack/src/targets/test/solidity.test.ts": {
+      "count": 11,
+      "sha256": "db0b0a8315c02427ff97628c0dca8d2765cef90fe52aac9cd3acb34377608108"
+    },
+    "packages/vibestack/src/targets/test/swift-kotlin.test.ts": {
+      "count": 4,
+      "sha256": "18b96f12159f35f82077a5375e959a71e8e7d06be678ac26db8e01ef13ca9e19"
+    },
+    "packages/vibestack/src/targets/test/ts-faces.test.ts": {
+      "count": 11,
+      "sha256": "54eb1dfe74bae9c330dd41b5a7901411bbb1fab96fcc1588c433da732f11adfa"
+    },
+    "packages/vibestack/src/targets/test/wire-roundtrip.test.ts": {
+      "count": 4,
+      "sha256": "af7d3523748e671e71d65e0bb1818ffc1b37b7cc0f46e4605865f525ef1b0f98"
+    }
+  }
+}

@@ -1,0 +1,46 @@
+---
+title: "Button.tsx"
+description: "Supplies a reusable styled button primitive so the example UI stays consistent across actions."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# Button.tsx
+
+Supplies a reusable styled button primitive so the example UI stays consistent across actions.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/Button.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/Button.tsx","kind":"React UI","revision":"93390b6070fa","exportedCount":2,"internalCount":1,"uiCount":1,"testCount":0,"usedBy":[]}} />
+
+## UI Components
+
+### Button
+
+*UI Component* · [Button.tsx:18–20](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/Button.tsx#L18-L20)
+
+A square action showing one sign, named by its `aria-label`.
+
+<ComponentPreview spec={{"name":"Button","props":[{"name":"variant","type":"unknown","optional":false,"humanType":"any value"},{"name":"type","type":"unknown","optional":true,"humanType":"any value"},{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"button","tag":"button","inputType":"type"}}} />
+
+Takes `variant`, optional `type`, `className`, and `props`.
+
+Renders a layout.
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ButtonProps`** | type | `ComponentProps<"button"> & VariantProps<typeof buttonVariants>` | [Button.tsx:15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/Button.tsx#L15) |
+
+:::details[Internal helpers & plumbing (1)]
+
+#### buttonVariants
+
+*Internal Helper* · [Button.tsx:5–13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/web/components/Button.tsx#L5-L13)
+
+Calls `cva([focusRing, "inline-flex size-9 shrink-0 items-center justify-center rounded-md tex…`.
+
+:::

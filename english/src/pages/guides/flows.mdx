@@ -1,0 +1,181 @@
+---
+title: "Key End-to-End Flows"
+description: "Cross-file walkthroughs of the core workflows in VibeStack Docs."
+showAskAi: false
+---
+
+# Key End-to-End Flows
+
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
+:::
+
+## Scaffold, Specify, Check
+
+The scaffolder starts a project from a template or example. The agent writes stories, rules and models. The check pipeline reports the outcomes of configured checks.
+
+```mermaid
+flowchart LR
+  A["create-vibestack plan"] --> B["compose"]
+  B --> C["skeletons"]
+  C --> D["template workspace"]
+  D --> E["vibestack config"]
+  E --> F["check pipeline"]
+  F --> G["cache and memory"]
+```
+
+::::steps
+
+#### Plan the project
+
+[plan](/packages/create-vibestack/src/plan) parses arguments and decides the project mode, language target and runtime.
+
+#### Compose the files
+
+[compose](/packages/create-vibestack/src/compose) copies the template, resolves the Vibestack version and applies your project name.
+
+#### Add language skeletons
+
+[shared](/packages/create-vibestack/src/skeletons/shared) supplies helpers for the [TypeScript](/packages/create-vibestack/src/skeletons/ts) and [EVM](/packages/create-vibestack/src/skeletons/evm) skeletons.
+
+#### Read the stage modes
+
+[config](/packages/vibestack/src/config) defines how each stage (types, tests, explore, verify, format, audit) runs.
+
+#### Run the check
+
+[cache](/packages/vibestack/src/cache) skips unchanged work, [memory](/packages/vibestack/src/memory) leases resources across runs, and [run](/packages/vibestack/src/run) launches tools such as Dafny.
+
+::::
+
+:::info[Proved vs simulated]
+Simulation samples executions. A proof establishes its stated obligation under the model assumptions.
+:::
+
+## Edit Specs in Studio
+
+Studio displays the spec tree and can simulate transitions from the model.
+
+```mermaid
+sequenceDiagram
+  participant U as "Engineer"
+  participant P as "Studio page"
+  participant J as "project"
+  participant G as "graph"
+  U->>P: "Edit a story or rule"
+  P->>J: "Write spec and run check"
+  J-->>P: "Snapshot and job status"
+  P->>G: "Request model graph"
+  G-->>P: "Nodes, edges, simulation"
+  P-->>U: "Updated graph and stages"
+```
+
+::::steps
+
+#### Load the page state
+
+[studio](/packages/studio/src/page/studio) defines the views, stage marks and pipeline steps the UI tracks.
+
+#### Watch the project
+
+[project](/packages/studio/src/project) watches the spec tree and exposes specs, review items, jobs and publish plans.
+
+#### Build the graph
+
+[graph](/packages/studio/src/graph) turns a spec into nodes and edges and runs the `Simulator`.
+
+#### Render and edit
+
+[StateGraph](/packages/studio/src/page/StateGraph) draws the canvas, [Spec](/packages/studio/src/page/Spec) edits rules, and [Components](/packages/studio/src/page/Components) previews UI.
+
+#### Build and review
+
+[Build](/packages/studio/src/page/Build) shows stages, device QR codes, and the review and publish dialogs.
+
+::::
+
+:::tip[Same graph on the website]
+The marketing site reuses the idea in [StudioWindow](/apps/site/src/StudioWindow) and [StateCanvas](/apps/site/src/StateCanvas).
+:::
+
+## Shared To-Do: Spec to Running App
+
+The protocol and sync machine model how offline tabs reconcile with the server.
+
+```mermaid
+flowchart LR
+  A["protocol.vibe"] --> B["sync.vibe Tab"]
+  B --> C["TodoPage"]
+  C --> D["AddTodo and TodoList"]
+  B -->|"events"| E["worker TodoRoom"]
+  E --> F["deploy lib validation"]
+  G["served.vibe tests"] --> E
+```
+
+::::steps
+
+#### Define the wire format
+
+[protocol](/examples/fullstack/src/protocol) declares `Request`, `Answer` and `Snapshot`.
+
+#### Sync a tab
+
+[sync](/examples/fullstack/src/web/sync) provides the `Tab` service, parses SSE frames and handles unanswered requests.
+
+#### Render the page
+
+[TodoPage](/examples/fullstack/src/web/components/TodoPage) composes [AddTodo](/examples/fullstack/src/web/components/AddTodo) and [TodoList](/examples/fullstack/src/web/components/TodoList).
+
+#### Serve from the room
+
+[worker](/examples/fullstack/deploy/worker) runs `TodoRoom`, which stores events, handles requests and broadcasts to subscribers.
+
+#### Reject corrupt input
+
+[lib](/examples/fullstack/deploy/lib) enforces body limits and strictly parses stored state, raising `CorruptStateError`.
+
+#### Test against a real server
+
+[served](/examples/fullstack/test/served) starts the server and can stall events or drop connections.
+
+::::
+
+## Self-Test: Does the Toolchain Hold Up?
+
+The selftest harness exercises installs, examples and prototype journeys in isolation.
+
+```mermaid
+flowchart LR
+  A["selftest tools shards"] --> B["install"]
+  B --> C["examples"]
+  C --> D["prototype journey"]
+  C --> F["emulate and qa"]
+```
+
+::::steps
+
+#### Shard the tools
+
+[tools](/selftest/selftests/tools) lists the packed tool shards behind the `selftest:tools:*` scripts.
+
+#### Verify installs
+
+[install](/selftest/selftests/install) runs isolated installs and a hosted cached fixture.
+
+#### Verify examples
+
+[examples](/selftest/selftests/examples) checks reference links, example names and simulator parity.
+
+#### Walk the journeys
+
+[prototype-journey](/selftest/selftests/prototype-journey) exercises the prototype flows.
+
+#### Exercise emulation and QA
+
+[emulate-qa](/selftest/selftests/emulate-qa) verifies the emulator and QA CLI.
+
+::::
+
+:::info[Emulator]
+[server](/packages/vibestack/src/emulate/server) supplies the fault-injecting emulator these tests rely on.
+:::

@@ -1,0 +1,142 @@
+---
+title: "vitest.ts"
+description: "Plain-English specification for packages/vibestack/src/testing/vitest.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# vitest.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/vitest.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts","kind":"TypeScript","revision":"5ef66b6a5de9","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":19,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    built["built"]
+    entries["entries"]
+    builtDependencies["builtDependencies"]
+    project["project"]
+    wantsBrowserProject["wantsBrowserProject"]
+    built --> entries
+    builtDependencies --> built
+    project --> wantsBrowserProject
+```
+
+## Data Shapes & Contracts
+
+### Project
+
+*Data Shape* · [vitest.ts:11–15](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L11-L15)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | text | required |
+| **tests** | list of text | optional |
+| **plugins** | list of `PluginOption` | optional |
+
+## Public API
+
+### project
+
+*Exported Function* · [vitest.ts:68–179](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L68-L179)
+
+Takes `root`, optional `tests`, and optional `plugins`.
+
+Delegates to `defineConfig(async ({ mode }) => { const browser = wantsBrowserProject(process.argv) &&…`.
+
+## Related tests
+
+<TestSpecs title="Test specs exercising vitest.ts" tests={[{"kind":"it","suite":"Effect drivers","title":"an Effect driver builds its layer again on every reset and releases the last","file":"packages/vibestack/src/testing/test/testing.test.ts","line":23},{"kind":"it","suite":"model-based testing","title":"plans shortest, transition-covering, and simple paths with bounded abstraction and prefix deduplication","file":"packages/vibestack/src/testing/test/testing.test.ts","line":65},{"kind":"it","suite":"model-based testing","title":"handles emitting oracles, verifies state at every step, reports path on failure, and always tears down","file":"packages/vibestack/src/testing/test/testing.test.ts","line":86},{"kind":"it","suite":"model-based testing","title":"preserves a payload field named `by` when the oracle has no parseSender","file":"packages/vibestack/src/testing/test/testing.test.ts","line":162},{"kind":"it.effect","suite":"properties","title":"${name}, a branded, tagged, recursive or transforming schema, round-trips to a stable encoding","file":"packages/vibestack/src/testing/test/testing.test.ts","line":194},{"kind":"it.effect","suite":"properties","title":"${name} is falsified by what breaks it","file":"packages/vibestack/src/testing/test/testing.test.ts","line":204},{"kind":"it.effect","suite":"properties","title":"a property uses its fixed profile unless the property declares its own samples","file":"packages/vibestack/src/testing/test/testing.test.ts","line":208},{"kind":"it.effect","suite":"properties","title":"a falsified property names the seed, the shrunk counterexample and the rerun command","file":"packages/vibestack/src/testing/test/testing.test.ts","line":223},{"kind":"it","suite":"properties","title":"are the same bytes on every run, follow their sources, and pass for a package that keeps its contracts","file":"packages/vibestack/src/testing/test/testing.test.ts","line":252},{"kind":"it","suite":"properties","title":"runs the fixed normal and nightly sample counts despite obsolete environment overrides","file":"packages/vibestack/src/testing/test/testing.test.ts","line":378},{"kind":"it.effect","suite":"properties","title":"uses the selected profile","file":"packages/vibestack/src/testing/test/testing.test.ts","line":387},{"kind":"it","suite":"properties","title":"fail the package's run before any test when a module gets none, and say why","file":"packages/vibestack/src/testing/test/testing.test.ts","line":400},{"kind":"it","suite":"properties","title":"fail with the seed and the shrunk counterexample","file":"packages/vibestack/src/testing/test/testing.test.ts","line":411},{"kind":"it","suite":"properties","title":"loads a workspace dependency's built JavaScript as Node does, unless it reaches a workspace package's source, which stays one instance","file":"packages/vibestack/src/testing/test/testing.test.ts","line":426},{"kind":"it","suite":"properties","title":"built","file":"packages/vibestack/src/testing/test/testing.test.ts","line":444},{"kind":"it","suite":"properties","title":"does not record a passing receipt for positional file filters or unmatched filters","file":"packages/vibestack/src/testing/test/testing.test.ts","line":451},{"kind":"it","suite":"properties","title":"does not certify a smaller suite selected by a Vitest config or test directory override","file":"packages/vibestack/src/testing/test/testing.test.ts","line":479},{"kind":"it","suite":"properties","title":"handles shorthand adapter Schemas, reloads changed transitive ESM imports, and rejects empty exports in built()","file":"packages/vibestack/src/testing/test/testing.test.ts","line":507},{"kind":"it","suite":"properties","title":"handles `import { from }`, unclosed parens in JSX, and stdout/stderr separation in testing/check","file":"packages/vibestack/src/testing/test/testing.test.ts","line":557}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (5)]
+
+#### wantsBrowserProject
+
+*Internal Helper* · [vitest.ts:22–36](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L22-L36)
+
+Takes `argv` (list of text); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["wantsBrowserProject"])
+    s2{"!argv.some((arg) = /vitest/i.test(arg))?"}
+    s1 --> s2
+    s3["Return true"]
+    s2 -- "Yes" --> s3
+    s4["For let i = 0; i argv.length; i++"]
+    s2 --> s4
+    s5(["Return false"])
+    s4 --> s5
+```
+
+- Returns true if `!argv.some((arg) => /vitest/i.test(arg))`.
+- For let i = 0; i &lt; argv.length; i++:
+  - Sets the argument to the entry for `i` in argv.
+  - Returns true if the argument is "--browser" or the argument starts with "--browser=" or the argument starts with "--browser.".
+  - When the argument is "--project" or the argument is "-p":
+    - Sets the value to `argv[++i]`.
+    - Returns true if the value exists and the value is not "node" and `value !== "!browser"`.
+  - Otherwise:
+    - When the argument starts with "--project=" or the argument starts with "-p=":
+      - Calls `arg.slice(arg.indexOf("=") + 1)`.
+      - Returns true if the value exists and the value is not "node" and `value !== "!browser"`.
+- Returns false.
+
+#### entries
+
+*Internal Helper* · [vitest.ts:40–41](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L40-L41)
+
+The files a package's `exports`, or its `main` and `module`, name under the conditions Node and Vite resolve a test's imports by.
+
+Takes `route`; returns list of text.
+
+Returns whether `typeof route` is `"string" ? [route] : Object.entries(route ?? {}).flatMap(([key, target])…`.
+
+#### built
+
+*Internal Helper* · [vitest.ts:43–47](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L43-L47)
+
+Whether every entry of a workspace package, but its static assets, is JavaScript built into its `dist/`.
+
+Takes `directory` (text); returns yes/no flag.
+
+Calls `manifest(directory)`, calls `entries(pkg.exports ?? [pkg.main ?? "index.js", pkg.module])` (The files a package's `exports`, or its `main` and `module`, name under the conditions Node and Vite resolve a test's imports by.), and returns `files.length > 0 && files.every((file) => /^(?:\.\/)?dist\/.*\.[cm]?js$|\.(?!(?:[cm]?[jt]…`.
+
+#### builtDependencies
+
+*Internal Helper* · [vitest.ts:54–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L54-L56)
+
+The built JavaScript of each workspace package `root` depends on, for Node to load as it does an installed package's. None of a package that reaches, by the dependencies its built code may import, a workspace package not [`built`](#built): Node would load that one's source beside the copy Vite loads for the tests.
+
+Takes `root` (text); returns list of `RegExp`.
+
+Transforms each item of `workspacePackages(root).slice(1) .filter(({ directory }) => workspacePackages(directory, undefined, ["peerDependencies", "dependencies", "optionalDependencies"]).every((loaded) => built(loaded.directory)))`.
+
+#### usesVibe
+
+*Internal Helper* · [vitest.ts:58–66](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/testing/vitest.ts#L58-L66)
+
+Takes `root` (text); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["usesVibe"])
+    s2["Set isVibe(file)"]
+    s1 --> s2
+    s3["For each { directory } in workspacePackages(r…"]
+    s2 --> s3
+    s4(["Return false"])
+    s3 --> s4
+```
+
+- Helper **`isVibe(file)`** — Delegates to `/\.vibex?$/.test(file)`.
+- Walks through each item in `workspacePackages(root)`:
+  - Returns true if `packageFiles(directory, isVibe).length` exceeds 0.
+  - Builds a temporary path alongside the destination.
+  - Returns true if `fs.existsSync(genDir)` and `fs.readdirSync(genDir).some(isVibe)`.
+- Returns false.
+
+:::

@@ -1,0 +1,40 @@
+{
+  "defaults": {
+    "lang": "ts",
+    "runtime": "effect"
+  },
+  "spec": {
+    "owners": {
+      "counter": {
+        "dir": "apps/app/api",
+        "lang": "ts",
+        "runtime": "effect",
+        "faces": {
+          "effect": true,
+          "react": false
+        }
+      },
+      "ui": {
+        "dir": "apps/app/ui",
+        "lang": "ts",
+        "runtime": "plain",
+        "faces": {
+          "effect": false,
+          "react": false
+        },
+        "stages": {
+          "tests": "skip"
+        }
+      }
+    }
+  },
+  "explore": {
+    "command": "pnpm --filter @every/counter-api run serve:explore",
+    "page": "apps/app/ui/index.html",
+    "spec": "test/bombadil.ts",
+    "readyPath": "/counter"
+  },
+  "studio": {
+    "dev": "pnpm dev"
+  }
+}

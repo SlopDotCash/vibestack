@@ -1,0 +1,290 @@
+---
+title: "simulator.ts"
+description: "Plain-English specification for packages/vibestack/src/simulator.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# simulator.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/simulator.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts","kind":"TypeScript","revision":"2018b1afdaf7","exportedCount":5,"internalCount":14,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["TABLE"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TABLE","VALUES"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["TABLE"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["TABLE","VALUES"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Job"]},{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["TABLE"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["VALUES"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["VALUES"]},{"relFile":"packages/vibestack/src/run.ts","route":"/packages/vibestack/src/run","symbols":["Job"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["TABLE","compiledAs"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Job"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    typecheck["typecheck"]
+    loadParser["loadParser"]
+    compile["compile"]
+    compiledAs["compiledAs"]
+    TABLE["TABLE"]
+    evaluate["evaluate"]
+    VALUES["VALUES"]
+    normalizeItf["normalizeItf"]
+    bigIntText["bigIntText"]
+    run["run"]
+    readTableBuffer["readTableBuffer"]
+    answer["answer"]
+    expandOutItf["expandOutItf"]
+    typecheck --> loadParser
+    compile --> loadParser
+    compile --> typecheck
+    compile --> compiledAs
+    compile --> TABLE
+    evaluate --> loadParser
+    evaluate --> VALUES
+    normalizeItf --> bigIntText
+    run --> TABLE
+    run --> readTableBuffer
+    run --> answer
+    run --> normalizeItf
+    run --> expandOutItf
+    answer --> typecheck
+    answer --> compile
+    answer --> evaluate
+    answer --> run
+```
+
+### Job
+
+*Data Shape* · [simulator.ts:17](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L17)
+
+What a job is asked of this process (run.ts, `serve`): a command and its arguments, in a directory that holds its files.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **cwd** | text | required |
+| **args** | list of text | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Said`** | type | What this process says while it runs: that it is ready, what a job writes, and how the job ended. (`{ ready: true } \| { stream: "stdout" \| "stderr"; chunk: string } \| { status: number; retire?: true }`) | [simulator.ts:19](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L19) |
+
+### TABLE
+
+*Exported Function* · [simulator.ts:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L13)
+
+Returns `"table.json"`.
+
+Sets the table (`TABLE`) to "table.json".
+
+### compiledAs
+
+*Exported Function* · [simulator.ts:14](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L14)
+
+Takes `name` (text); returns text.
+
+Returns ``${name}.expr.json``.
+
+### VALUES
+
+*Exported Function* · [simulator.ts:117](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L117)
+
+The file an [`evaluate`](#evaluate) writes: one state, whose fields are the values asked for.
+
+Returns `"values.itf.json"`.
+
+Sets the values (`VALUES`) to "values.itf.json".
+
+:::details[Internal helpers & plumbing (14)]
+
+#### loadParser
+
+*Internal Helper* · [simulator.ts:55–79](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L55-L79)
+
+Returns function returning `Promise<{ load: typeof CliCommands.load; parse: typeof CliCommands.parse; typecheck: typeof CliCommands.typecheck; toExpr: typeof CliHelpers.toExpr; writeOutputToJson: typeo…`.
+
+Calls `(() => { let pending: Promise<{ load: typeof CliCommands.load; parse: typeof CliCommand…`.
+
+#### typecheck
+
+*Internal Helper* · [simulator.ts:99–104](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L99-L104)
+
+`quint typecheck --out <out> <input>`: the IR, or the errors, written where the CLI writes them.
+
+Takes `input` (text) and `out` (text); asynchronously returns `1` or `0`.
+
+Awaits `loadParser()`, awaits `(await (await quint.load({ input, out })).asyncChain(quint.parse)).asyncChain(quint.typ…`, calls `quint.writeOutputToJson(out, typed.isRight() ? typed.value : typed.value.stage)`, and returns `typed.isRight() ? 0 : 1`.
+
+#### compile
+
+*Internal Helper* · [simulator.ts:106–114](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L106-L114)
+
+Takes `input` (text) and `main` (text); asynchronously returns number.
+
+- Awaits `loadParser()`.
+- Calls `(await quint.typecheck((await quint.parse((await quint.load({ input, main })).unwrap())…`.
+- Sets the names to `typed.modules.find((m) => m.name === main)?.declarations.flatMap((d) => (d.kind ===…`.
+- Walks through each name in the names:
+  - Writes file `compiledAs(name)`.
+- Writes file [`TABLE`](#table).
+- Returns 0.
+
+#### evaluate
+
+*Internal Helper* · [simulator.ts:124–164](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L124-L164)
+
+`evaluate <input> --main <module> --out <ir>`: the IR of a typecheck, or its errors, where a typecheck writes them; and, where there is no error, the value of every `pure val` of the module named `eval_…`, as one state of a trace. Quint evaluates them here, in this process: nothing is simulated.
+
+Takes `input` (text), `main` (text), and `out` (text); asynchronously returns `1` or `0` or `2`.
+
+```mermaid
+flowchart TD
+    s1(["evaluate"])
+    s2["loadParser()"]
+    s1 --> s2
+    s3["(await (await quint.load({ input, main, out }…"]
+    s2 --> s3
+    s4["quint.writeOutputToJson(out, typed.isRight() …"]
+    s3 --> s4
+    s5{"typed.isLeft()?"}
+    s4 --> s5
+    s6["Return 1"]
+    s5 -- "Yes" --> s6
+    s7["Set names"]
+    s5 --> s7
+    s8["concurrent"]
+    s7 --> s8
+    s9["newRng(1n)"]
+    s8 --> s9
+    s10["Set evaluator"]
+    s9 --> s10
+    s11["quint.toExpr(typed.value, { ${names.map((name…"]
+    s10 --> s11
+    s12["evaluator.evaluate(asked)"]
+    s11 --> s12
+    s13{"state.isLeft()?"}
+    s12 --> s13
+    s14["Handle branch"]
+    s13 -- "Yes" --> s14
+    s15["toItf(names, [state.value])"]
+    s13 --> s15
+    s16{"trace.isLeft()?"}
+    s15 --> s16
+    s17["console.error(error: ${trace.value})"]
+    s16 -- "Yes" --> s17
+    s18["Set record"]
+    s16 --> s18
+    s19{"the record is not an app or the record's op…?"}
+    s18 --> s19
+    s20["Fail: an error (Quint did not return the re…"]
+    s19 -- "Yes" --> s20
+    s21["Set literals"]
+    s19 --> s21
+    s22["For let i = 0; i record.args.length; i += 2"]
+    s21 --> s22
+    s23["Writes file VALUES"]
+    s22 --> s23
+    s24(["Return 0"])
+    s23 --> s24
+```
+
+- Awaits `loadParser()`.
+- Awaits `(await (await quint.load({ input, main, out })).asyncChain(quint.parse)).asyncChain(qui…`.
+- Calls `quint.writeOutputToJson(out, typed.isRight() ? typed.value : typed.value.stage)`.
+- Returns 1 if `typed.isLeft()`.
+- Sets the names to `typed.value.modules.find((m) => m.name === main)?.declarations.flatMap((d) => (d.ki…`.
+- Runs `import("@informalsystems/quint/dist/src/runtime/impl/evalua…` and `import("@informalsystems/quint/dist/src/runtime/trace.js")` and `import("@informalsystems/quint/dist/src/rng.js")` and `import("@informalsystems/quint/dist/src/itf.js")` and `import("@informalsystems/quint/dist/src/ir/IRprinting.js")` concurrently.
+- Calls `newRng(1n)`.
+- Sets the evaluator to `new Evaluator(typed.value.resolver.table, newTraceRecorder(0, rng, 1), rng)`.
+- Calls `quint.toExpr(typed.value, `\{ $\{names.map((name) =&gt; `${name}: ${name}`).join(", ")\} \}`).…`.
+- Calls `evaluator.evaluate(asked)`.
+- When `state.isLeft()`:
+  - Walks through each name in the names:
+    - Calls `evaluator.evaluate(quint.toExpr(typed.value, name).unwrap())`.
+    - If `one.isLeft()`, calls `console.error(`error: $\{name\}: $\{one.value.message ?? one.value.code\}`)`.
+  - Returns 2.
+- Calls `toItf(names, [state.value])`.
+- When `trace.isLeft()`:
+  - Calls `console.error(`error: $\{trace.value\}`)`.
+  - Returns 2.
+- Sets the record to the state's value.
+- Throws an error ("Quint did not return the requested record") if the record is not an app or the record's opcode is not "Rec".
+- Sets the literals to an empty object.
+- For let i = 0; i &lt; record.args.length; i += 2:
+  - Sets the field to `record.args[i]`.
+  - Throws an error ("Quint returned an unnamed result") if the field is not a str.
+  - Updates `literals[field.value] = expressionToString(record.args[i + 1])`.
+- Writes file [`VALUES`](#values).
+- Returns 0.
+
+#### expandOutItf
+
+*Internal Helper* · [simulator.ts:166–174](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L166-L174)
+
+Takes `template` (text), `index` (number), and `autoAppend` (yes/no flag); returns text.
+
+- If `template.includes("{seq}")`, delegates to `template.replaceAll("{seq}", String(index))`.
+- When the auto append exists:
+  - Splits `template` on ".".
+  - Updates `parts[0] += `$\{index\}\`\`.
+  - Joins `parts` with ".".
+- Returns the template.
+
+#### run
+
+*Internal Helper* · [simulator.ts:272–387](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L272-L387)
+
+The simulator uses Quint’s TypeScript runtime to evaluate the model. The retained traces are samples of the executions it explores.
+
+#### answer
+
+*Internal Helper* · [simulator.ts:389–396](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L389-L396)
+
+Takes `args` (list of text); asynchronously returns number.
+
+```mermaid
+flowchart TD
+    s1(["answer"])
+    s2["Set text"]
+    s1 --> s2
+    s3["parseArgs({ args, allowPositionals: true, opt…"]
+    s2 --> s3
+    s4{"the command is typecheck?"}
+    s3 --> s4
+    s5["typecheck(input, values.out)"]
+    s4 -- "Yes" --> s5
+    s6{"the command is compile?"}
+    s4 --> s6
+    s7["compile(input, values.main)"]
+    s6 -- "Yes" --> s7
+    s8{"the command is evaluate?"}
+    s6 --> s8
+    s9["evaluate(input, values.main, values.out)"]
+    s8 -- "Yes" --> s9
+    s10["run(input, { main: values.main, step: values.…"]
+    s8 --> s10
+```
+
+- Sets the text to a `"string"` record with `default`.
+- Calls `parseArgs({ args, allowPositionals: true, options: { out: text, main: text, step: text,…`.
+- If the command is "typecheck", delegates to `typecheck(input, values.out)` (`quint typecheck --out <out> <input>`: the IR, or the errors, written where the CLI writes them.).
+- If the command is "compile", delegates to `compile(input, values.main)`.
+- If the command is "evaluate", delegates to `evaluate(input, values.main, values.out)` (`evaluate <input> --main <module> --out <ir>`: the IR of a typecheck, or its errors, where a typecheck writes them; and, where there is no error, the value of every `pure val` of the module named `eval_…`, as one state of a trace. Quint evaluates them here, in this process: nothing is simulated.).
+- Runs the model with the selected simulation options.
+
+#### Module Initialization
+
+*Module Entrypoint* · [simulator.ts:398–427](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/simulator.ts#L398-L427)
+
+- When `import.meta.main`:
+  - Helper **`say(said)`** — Delegates to `process.send!(said)`.
+  - Walks through each stream in `["stdout", "stderr"] as const`:
+    - Updates `process[stream].write = (chunk: string | Uint8Array, ...rest: unknown[]) => { say({…`.
+  - Calls `process.cwd()`.
+  - Helper **`process.on("message")`:**
+    - Sets the status to nothing (`undefined`).
+    - Tries the following:
+      - Calls `process.chdir(cwd)`.
+      - Updates the status to `await answer(args)`.
+      If `error (error)` occurs:
+        - Calls `console.error(error instanceof Error ? error.stack : String(error))`.
+        - Updates the status to 1.
+      Always afterwards: calls `process.chdir(home)`.
+    - Calls `say({ status })`.
+  - Calls `say({ ready: true })`.
+
+:::

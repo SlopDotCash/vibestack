@@ -1,0 +1,61 @@
+---
+title: "template Overview"
+description: "Conceptual architecture and reading guide for template."
+showAskAi: false
+---
+
+# template Overview
+
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
+:::
+
+## What `template` does
+
+`template` is the starter project that Vibestack generates for a new app. It bundles a command-line tool (`packages/cli`) that runs the project's checks and delegates to external tools, a shared React component library (`packages/ui`), and a sample app (`apps/app`) that consumes those components. Together they give you a working app whose stories, rules and state machines live in `spec/` and are checked by `pnpm check`.
+
+## How the pieces collaborate
+
+The CLI is the entry point for commands such as `dev`, `check` and `doctor`. `runner.ts` defines the command and flag contracts. `workspace.ts` locates binaries in the workspace, and `delegate.ts` builds arguments and runs those tools. The app imports building blocks from the UI package. Those blocks share the `cn` class-name helper.
+
+```mermaid
+flowchart LR
+  Runner["cli runner.ts"] --> Delegate["cli commands delegate.ts"]
+  Delegate --> Workspace["cli workspace.ts"]
+  App["apps app App.tsx"] --> Button["ui Button"]
+  App --> Card["ui Card"]
+  App --> Dialog["ui Dialog"]
+  App --> Forms["ui Input, Label, Checkbox, Textarea"]
+  App --> Feedback["ui Alert, Spinner, Skeleton, Progress, EmptyState"]
+  Button --> Cn["ui lib cn.ts"]
+  Card --> Cn
+  Forms --> Cn
+  Feedback --> Cn
+```
+
+## Recommended Reading Order
+
+| # | Module | Role |
+|---|--------|------|
+| 1 | [runner.ts](/template/packages/cli/src/runner) | Defines the CLI's types: flags, command specs, I/O and results. It is used by 10 modules, so start here. |
+| 2 | [workspace.ts](/template/packages/cli/src/workspace) | Finds binaries in the workspace and reads JSON records. |
+| 3 | [delegate.ts](/template/packages/cli/src/commands/delegate) | Builds arguments for external tools and runs them. |
+| 4 | [App.tsx](/template/apps/app/src/App) | The sample React app that composes the UI package. |
+| 5 | [cn.ts](/template/packages/ui/src/lib/cn) | The class-name helper and focus-ring style that every component shares. |
+| 6 | [Button.tsx](/template/packages/ui/src/components/Button) | The most widely used component (12 users). |
+| 7 | [Card.tsx](/template/packages/ui/src/components/Card) | A container with a title and footer. |
+| 8 | [Dialog.tsx](/template/packages/ui/src/components/Dialog) | Modal dialog with trigger, content, title and close. |
+| 9 | [Input.tsx](/template/packages/ui/src/components/Input) | Text input. |
+| 10 | [Label.tsx](/template/packages/ui/src/components/Label) | Form label. |
+| 11 | [Checkbox.tsx](/template/packages/ui/src/components/Checkbox) | Checkbox control. |
+| 12 | [Textarea.tsx](/template/packages/ui/src/components/Textarea) | Multi-line text input. |
+| 13 | [Alert.tsx](/template/packages/ui/src/components/Alert) | Inline message banner. |
+| 14 | [Spinner.tsx](/template/packages/ui/src/components/Spinner) | Loading indicator. |
+| 15 | [Skeleton.tsx](/template/packages/ui/src/components/Skeleton) | Placeholder shown while content loads. |
+| 16 | [Progress.tsx](/template/packages/ui/src/components/Progress) | Progress bar. |
+| 17 | [EmptyState.tsx](/template/packages/ui/src/components/EmptyState) | Message shown when there is nothing to display. |
+| 18 | [Label.stories.tsx](/template/packages/ui/src/components/Label.stories) | Storybook examples showing how a component is used. |
+
+:::tip[Where to start]
+Read the CLI trio (`runner`, `workspace`, `delegate`) first to see how commands run. Then read `cn.ts` and `Button.tsx`, since every other component follows the same pattern.
+:::

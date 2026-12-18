@@ -1,0 +1,1129 @@
+---
+title: "runners.ts"
+description: "Plain-English specification for packages/vibestack/src/qa/runners.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# runners.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/runners.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts","kind":"TypeScript","revision":"f8a603bfe15a","exportedCount":31,"internalCount":51,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["QaAssertionResult","QaBatchOutcome","QaFileOutcome","QaRunner","detectMissingPrebuildRemediation"]}]}} />
+
+### QaAssertionResult
+
+*Data Shape* · [runners.ts:15–24](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L15-L24)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **fullName** | text | required, read-only |
+| **title** | text | required, read-only |
+| **ancestorTitles** | list of text | optional, read-only |
+| **location** | `{ readonly line: number; readonly column: number }` | optional, read-only |
+| **status** | "passed", "failed", or "skipped" | required, read-only |
+| **durationMs** | number | required, read-only |
+| **failureMessages** | list of text | required, read-only |
+
+### QaFileOutcome
+
+*Data Shape* · [runners.ts:26–32](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L26-L32)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **passed** | yes/no flag | required, read-only |
+| **durationMs** | number | required, read-only |
+| **messages** | list of text | required, read-only |
+| **assertions** | list of [`QaAssertionResult`](#qaassertionresult) | required, read-only |
+| **testResults** | `ReadonlyMap<string, "pass"` or `"fail">` | optional, read-only |
+
+### QaBatchRequest
+
+*Data Shape* · [runners.ts:34–44](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L34-L44)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | text | required, read-only |
+| **ownerDir** | text | required, read-only |
+| **ownerRelPrefix** | text | required, read-only |
+| **testFiles** | list of text | required, read-only |
+| **storiesByFile** | `ReadonlyMap<string, readonly QaStory[]>` | required, read-only |
+| **specDir** | text | required, read-only |
+| **configPath** | text | optional, read-only |
+| **subProject** | text | optional, read-only |
+| **testNamePattern** | text | optional, read-only |
+
+### QaRunner
+
+*Data Shape* · [runners.ts:57–61](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L57-L61)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | `QaRunnerId` | required, read-only |
+| **matchesFile** | yes/no flag | required |
+| **runBatch** | async `QaBatchOutcome` | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`QaBatchOutcome`** | type | `{ readonly runnerId: QaRunnerId; readonly exitCode: number; readonly reportSuccess?: boolean; readonly stdout: string; readonly stderr: string; readonly durati…` | [runners.ts:46–55](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L46-L55) |
+
+### assertPathWithinRoot
+
+*Exported Function* · [runners.ts:84–103](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L84-L103)
+
+Takes `root` (text) and `relFile` (text); returns text.
+
+```mermaid
+flowchart TD
+    s1(["assertPathWithinRoot"])
+    s2{"the direction file is missing or relFile.in…?"}
+    s1 --> s2
+    s3["Fail: an error (QA test path must be relati…"]
+    s2 -- "Yes" --> s3
+    s4["fs.realpathSync(path.resolve(root))"]
+    s2 --> s4
+    s5["Resolves path from canonicalRoot / relFile"]
+    s4 --> s5
+    s6["Computes relative path from canonicalRoot to …"]
+    s5 --> s6
+    s7{"the direction is missing or the direction s…?"}
+    s6 --> s7
+    s8["Fail: an error (QA test path escapes projec…"]
+    s7 -- "Yes" --> s8
+    s9{"fs.existsSync(abs)?"}
+    s7 --> s9
+    s10["fs.realpathSync(abs)"]
+    s9 -- "Yes" --> s10
+    s11(["Return abs"])
+    s9 --> s11
+```
+
+Validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
+::::steps
+
+#### Check condition
+
+Throws an error (`QA test path must be relative to project root: ${relFile}`) if the direction file is missing or `relFile.includes("\0")` or the direction file is absolute.
+
+#### Step 2
+
+Calls `fs.realpathSync(path.resolve(root))`.
+
+#### Step 3
+
+Resolves path from `canonicalRoot` / `relFile`.
+
+#### Step 4
+
+Computes relative path from `canonicalRoot` to `abs`.
+
+#### Check condition
+
+Throws an error (`QA test path escapes project root: ${relFile}`) if the direction is missing or the direction starts with ".." or the direction is absolute.
+
+#### Check condition
+
+When `fs.existsSync(abs)`:
+  - Calls `fs.realpathSync(abs)`.
+  - Computes relative path from `canonicalRoot` to `realAbs`.
+  - Throws an error (`QA test path escapes project root via symlink: ${relFile}`) if the real direction is missing or the real direction starts with ".." or the real direction is absolute.
+  - Returns the real abs.
+
+#### Return result
+
+Returns the abs.
+
+::::
+
+:::::
+
+### resolveSafeGradlewPath
+
+*Exported Function* · [runners.ts:105–141](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L105-L141)
+
+Takes `root` (text) and `ownerDir` (text); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["resolveSafeGradlewPath"])
+    s2["fs.realpathSync(path.resolve(root))"]
+    s1 --> s2
+    s3["fs.realpathSync(path.resolve(ownerDir))"]
+    s2 --> s3
+    s4["Computes relative path from canonicalRoot to …"]
+    s3 --> s4
+    s5{"the owner direction starts with .. or the o…?"}
+    s4 --> s5
+    s6["Fail: an error (Gradle owner directory esca…"]
+    s5 -- "Yes" --> s6
+    s7["Builds path from canonicalOwner / process.pla…"]
+    s5 --> s7
+    s8["fs.lstatSync(gradlew, { throwIfNoEntry: false…"]
+    s7 --> s8
+    s9{"the lstat is missing?"}
+    s8 --> s9
+    s10["Return undefined"]
+    s9 -- "Yes" --> s10
+    s11["Set real gradlew"]
+    s9 --> s11
+    s12["Protected scope + error handlers"]
+    s11 --> s12
+    s13["Computes relative path from canonicalOwner to…"]
+    s12 --> s13
+    s14["Computes relative path from canonicalRoot to …"]
+    s13 --> s14
+    s15{"the direction to owner is missing or the di…?"}
+    s14 --> s15
+    s16["Fail: an error (Gradle wrapper escapes repo…"]
+    s15 -- "Yes" --> s16
+    s17{"the real gradlew is not executable file?"}
+    s15 --> s17
+    s18["Fail: an error (Gradle wrapper is not execu…"]
+    s17 -- "Yes" --> s18
+    s19(["Return realGradlew"])
+    s17 --> s19
+```
+
+Validates conditions and handles failures across 14 steps.
+
+:::details[Step-by-step logic (14 steps)]
+
+- Calls `fs.realpathSync(path.resolve(root))`.
+- Calls `fs.realpathSync(path.resolve(ownerDir))`.
+- Computes relative path from `canonicalRoot` to `canonicalOwner`.
+- Throws an error (`Gradle owner directory escapes project root: ${ownerDir}`) if the owner direction starts with ".." or the owner direction is absolute.
+- Builds a temporary path alongside the destination.
+- Calls `fs.lstatSync(gradlew, { throwIfNoEntry: false })`.
+- Returns nothing (`undefined`) if the lstat is missing.
+- Sets the real gradlew to nothing (`undefined`).
+- Tries to updates the real gradlew to `fs.realpathSync(gradlew)`; if that fails, throws an error (`Gradle wrapper is a broken symlink: ${gradlew}`).
+- Computes relative path from `canonicalOwner` to `realGradlew`.
+- Computes relative path from `canonicalRoot` to `realGradlew`.
+- Throws an error (`Gradle wrapper escapes repository containment: ${gradlew}`) if the direction to owner is missing or the direction to owner starts with ".." or the direction to owner is absolute or the direction to root is missing or the direction to root starts with ".." or `path.isAbsolute(re…`.
+- Throws an error (`Gradle wrapper is not executable: ${gradlew}`) if the real gradlew is not executable file.
+- Returns the real gradlew.
+
+:::
+
+### detectMissingPrebuildRemediation
+
+*Exported Function* · [runners.ts:143–156](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L143-L156)
+
+Takes `messages` (list of text); returns optional text.
+
+Iterates over entries across 2 steps.
+
+### DEFAULT_QA_TIMEOUT_MS
+
+*Exported Function* · [runners.ts:159](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L159)
+
+Returns `300000`.
+
+Sets the default qa timeout milliseconds (`DEFAULT_QA_TIMEOUT_MS`) to `300_000`.
+
+### buildSwiftTestFilter
+
+*Exported Function* · [runners.ts:243–247](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L243-L247)
+
+Takes `filters` (list of text); returns optional text.
+
+Returns nothing (`undefined`) if the filters is empty, then returns the first item in the filters when the filters' length is 1, otherwise returns ``(?:^|[./])(${filters.map((f) => f.replaceAll(".", "[./]")).join("|")})$``.
+
+<TestSpecs compact title="Tests covering buildSwiftTestFilter" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### matchAssertionToTestName
+
+*Exported Function* · [runners.ts:249–264](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L249-L264)
+
+Takes `assertion` ([`QaAssertionResult`](#qaassertionresult)), `testName` (text), and optional `file` (text); returns yes/no flag.
+
+Validates conditions across 9 steps.
+
+### resolvePolyglotStoryTests
+
+*Exported Function* · [runners.ts:314–360](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L314-L360)
+
+Takes `absFile` (text), `runnerId` (`QaRunnerId`), `selectedStories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and optional [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional map from text to list of text.
+
+### assertionFailure
+
+*Exported Function* · [runners.ts:362–365](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L362-L365)
+
+Takes `fullName` (text) and `failures` (list of text); returns text.
+
+Trims whitespace from `failures.join("\n")`, then returns `detail ? `$\{detail\} ($\{fullName\})` : fullName`.
+
+### vitestRunner
+
+*Exported Function* · [runners.ts:686–804](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L686-L804)
+
+Returns [`QaRunner`](#qarunner).
+
+Sets the vitest runner to `{ id: "vitest", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if …`.
+
+### parseFoundryTestJson
+
+*Exported Function* · [runners.ts:1562–1622](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1562-L1622)
+
+Parse `forge test --json` output into per-contract-path QA outcomes.
+
+Takes `stdout` (text); returns map from text to [`QaFileOutcome`](#qafileoutcome).
+
+```mermaid
+flowchart TD
+    s1(["parseFoundryTestJson"])
+    s2["Trims whitespace from stdout"]
+    s1 --> s2
+    s3["Set JSON text"]
+    s2 --> s3
+    s4{"the trimmed starts with {?"}
+    s3 --> s4
+    s5["jsonText = trimmed"]
+    s4 -- "Yes" --> s5
+    s6["Set out"]
+    s4 --> s6
+    s7{"the JSON text is missing?"}
+    s6 --> s7
+    s8["Return out"]
+    s7 -- "Yes" --> s8
+    s9["Set parsed"]
+    s7 --> s9
+    s10["Protected scope + error handlers"]
+    s9 --> s10
+    s11["Set by file"]
+    s10 --> s11
+    s12["For each [contractKey, contractRes] in Object…"]
+    s11 --> s12
+    s13["For each [file, bucket] in byFile"]
+    s12 --> s13
+    s14(["Return out"])
+    s13 --> s14
+```
+
+:::details[Step-by-step logic (11 steps)]
+
+- Trims whitespace from `stdout`.
+- Sets the JSON text to nothing (`undefined`).
+- When the trimmed starts with "\{":
+  - Updates the JSON text to the trimmed.
+- Otherwise:
+  - Splits `trimmed` on /\r?\n/.
+  - For let i = lines.length - 1; i &gt;= 0; i--:
+    - When `lines[i]!.trim().startsWith("{")`:
+      - Updates the JSON text to `lines.slice(i).join("\n").trim()`.
+      - Exits the loop.
+- Sets the out to `new Map<string, QaFileOutcome>()`.
+- Returns the out if the JSON text is missing.
+- Sets the parsed to nothing (`undefined`).
+- Tries to updates the parsed to `JSON.parse(jsonText) as Record<string, FoundryContractResul…`; if that fails, returns the out.
+- Sets the by file to `new Map<string, { assertions: QaAssertionResult[]; durationMs: number }>()`.
+- Walks through each entry (`contractKey` and `contractRes`) in `Object.entries(parsed)`:
+  - When the contract response exists or the contract response is not an object or the contract response's test results is missing:
+    - Calls `contractKey.lastIndexOf(":")`.
+    - Calls `(colon > 0 ? contractKey.slice(0, colon) : contractKey).replaceAll("\\", "/").replace(/…`.
+    - Sets the contract name to `contractKey.slice(colon + 1)` when the colon exceeds 0, otherwise the contract key.
+    - Sets the bucket to `byFile.get(rawFile)` (falling back to `{ assertions: [], durationMs: 0 }`).
+    - Updates `bucket.durationMs += parseFoundryDurationMs(contractRes.duration)`.
+    - Walks through each entry (`testSig` and `tc`) in `Object.entries(contractRes.test_results)`:
+      - Calls `(tc.status ?? "").toLowerCase()`.
+      - Sets the status to "passed" when the raw status is "success", otherwise rawStatus === "skipped" ? "skipped" : "failed.
+      - Calls `parseFoundryDurationMs(tc.duration)`.
+      - Sets the failure messages to an empty list.
+      - When the status is "failed":
+        - Sets the parts to an empty list.
+        - If `tc.reason`, appends the tc's reason to the parts.
+        - If `tc.decoded_logs?.length`, appends `tc.decoded_logs.join("\n")` to the parts.
+        - Appends whether `parts.join("\n")` or ``${contractName}::${testSig} failed`` to the failure messages.
+      - Appends an object containing `fullName`, `contractName`, `testSig`, and `title` to the bucket's assertions.
+    - Saves the raw file in the by file.
+- Walks through each entry (`file` and `bucket`) in the by file:
+  - Saves the file in the out.
+- Returns the out.
+
+:::
+
+### foundryRunner
+
+*Exported Function* · [runners.ts:1634–1703](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1634-L1703)
+
+Returns [`QaRunner`](#qarunner).
+
+Sets the foundry runner to `{ id: "foundry", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if…`.
+
+### swiftRunner
+
+*Exported Function* · [runners.ts:1747–1794](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1747-L1794)
+
+Returns [`QaRunner`](#qarunner).
+
+Sets the swift runner to `{ id: "swift", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if (…`.
+
+### gradleTestTask
+
+*Exported Function* · [runners.ts:1808–1832](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1808-L1832)
+
+Takes `req` ([`QaBatchRequest`](#qabatchrequest)); returns `{ missing: string; args?: undefined; classes?: undefined; reportDir?: undefined; } | { args: string[]; classes: Map<string, string>; reportDir: any; missing?: undefined; }`.
+
+```mermaid
+flowchart TD
+    s1(["gradleTestTask"])
+    s2["Set first"]
+    s1 --> s2
+    s3["Set target"]
+    s2 --> s3
+    s4{"the target is missing or the target's direc…?"}
+    s3 --> s4
+    s5["Fail: an error (No matching Gradle project …"]
+    s4 -- "Yes" --> s5
+    s6["Set classes"]
+    s4 --> s6
+    s7["Set filters"]
+    s6 --> s7
+    s8["For each file in req.testFiles"]
+    s7 --> s8
+    s9["Set arguments"]
+    s8 --> s9
+    s10(["Return { args, classes, reportDir: target.…"])
+    s9 --> s10
+```
+
+Validates conditions and iterates over entries across 8 steps.
+
+### gradleRunner
+
+*Exported Function* · [runners.ts:1834–1868](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1834-L1868)
+
+Returns [`QaRunner`](#qarunner).
+
+Sets the gradle runner to `{ id: "gradle", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if …`.
+
+### QA_RUNNERS
+
+*Exported Function* · [runners.ts:1874–1881](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1874-L1881)
+
+--------------------------------------------------------------------------- Runner Registry & Selection ---------------------------------------------------------------------------
+
+Returns list of [`QaRunner`](#qarunner).
+
+### selectQaRunner
+
+*Exported Function* · [runners.ts:1883–1894](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1883-L1894)
+
+Takes `relFile` (text) and optional `ownerLang` ([`TargetLang`](/packages/vibestack/src/config)); returns [`QaRunner`](#qarunner).
+
+```mermaid
+flowchart TD
+    s1(["selectQaRunner"])
+    s2["relFile.replaceAll(\\, /)"]
+    s1 --> s2
+    s3["For each runner in QA_RUNNERS"]
+    s2 --> s3
+    s4{"the owner language exists?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6(["Return vitestRunner"])
+    s4 --> s6
+```
+
+Iterates over entries and validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `relFile.replaceAll("\\", "/")`.
+
+#### Process each item
+
+Walks through each runner in the qa runners ([`QA_RUNNERS`](#qa_runners)):
+  - Returns the runner if `runner.matchesFile(normalized, undefined)`.
+
+#### Check condition
+
+When the owner language exists:
+  - Walks through each runner in the qa runners ([`QA_RUNNERS`](#qa_runners)):
+    - Returns the runner if `runner.matchesFile(normalized, ownerLang)`.
+
+#### Return result
+
+Returns the vitest runner.
+
+::::
+
+:::::
+
+## Related tests
+
+<TestSpecs title="Test specs exercising runners.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (11)]
+
+#### SpawnResult
+
+*Data Shape* · [runners.ts:168–173](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L168-L173)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **exitCode** | number | required, read-only |
+| **timedOut** | yes/no flag | required, read-only |
+| **stdout** | text | required, read-only |
+| **stderr** | text | required, read-only |
+
+#### PolyglotTestSpan
+
+*Data Shape* · [runners.ts:266–270](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L266-L270)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **startLine** | number | required, read-only |
+| **endLine** | number | required, read-only |
+
+#### SpawnAccumulator
+
+*Data Shape* · [runners.ts:496–501](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L496-L501)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **overallExit** | number | required |
+| **anyTimedOut** | yes/no flag | required |
+| **stdout** | list of text | required, read-only |
+| **stderr** | list of text | required, read-only |
+
+#### VitestJsonAssertionResult
+
+*Data Shape* · [runners.ts:665–673](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L665-L673)
+
+--------------------------------------------------------------------------- 1. Vitest Runner ---------------------------------------------------------------------------
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **location** | `QaAssertionResult["location"]` | optional |
+| **ancestorTitles** | list of text | optional |
+| **fullName** | text | optional |
+| **title** | text | optional |
+| **status** | text | optional |
+| **duration** | number | optional |
+| **failureMessages** | list of text | optional |
+
+#### VitestJsonFileResult
+
+*Data Shape* · [runners.ts:675–682](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L675-L682)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | optional |
+| **status** | text | optional |
+| **message** | text | optional |
+| **startTime** | number | optional |
+| **endTime** | number | optional |
+| **assertionResults** | list of [`VitestJsonAssertionResult`](#vitestjsonassertionresult) | optional |
+
+#### FoundryDurationObj
+
+*Data Shape* · [runners.ts:1523–1526](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1523-L1526)
+
+--------------------------------------------------------------------------- 4. Foundry Runner (`forge test --json`) ---------------------------------------------------------------------------
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **secs** | number | optional |
+| **nanos** | number | optional |
+
+#### FoundryTestCaseJson
+
+*Data Shape* · [runners.ts:1528–1533](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1528-L1533)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **status** | text | optional |
+| **reason** | text or none | optional |
+| **duration** | [`FoundryDurationObj`](#foundrydurationobj) or text or number | optional |
+| **decoded_logs** | list of text | optional |
+
+#### FoundryContractResultJson
+
+*Data Shape* · [runners.ts:1535–1538](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1535-L1538)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **duration** | [`FoundryDurationObj`](#foundrydurationobj) or text or number | optional |
+| **test_results** | map from text to [`FoundryTestCaseJson`](#foundrytestcasejson) | optional |
+
+:::
+
+:::details[Internal helpers & plumbing (40)]
+
+#### toPosix
+
+*Internal Helper* · [runners.ts:71–73](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L71-L73)
+
+Takes `rel` (text); returns text.
+
+Joins `rel.split(path.sep)` with "/".
+
+#### isExecutableFile
+
+*Internal Helper* · [runners.ts:75–82](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L75-L82)
+
+Takes `candidate` (text); returns yes/no flag.
+
+- Tries the following:
+  - Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
+  - Delegates to `fs.statSync(candidate).isFile()`.
+  On failure:
+    - Returns false.
+
+#### qaSpawnLimits
+
+*Internal Helper* · [runners.ts:161–166](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L161-L166)
+
+Returns `{ readonly timeoutMs: number; readonly maxOutputChars: number; }`.
+
+Parses the process's environment vibestack qa timeout milliseconds as a number, sets the timeout milliseconds to whether the configured timeout is an integer and the configured timeout exceeds 0 and the configured timeout is below `…`, and returns `{ timeoutMs, maxOutputChars: MAX_VITEST_OUTPUT_CHARS }`.
+
+#### spawnSafe
+
+*Internal Helper* · [runners.ts:175–210](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L175-L210)
+
+Takes `bin` (text), `args` (list of text), `cwd` (text), optional `extraEnv` (`Readonly<Record<string, string>>`), and optional `limits` (`{ readonly timeoutMs: number; readonly maxOutputChars: numb…`); asynchronously returns [`SpawnResult`](#spawnresult).
+
+Returns `new Promise<SpawnResult>((resolve, reject) => { const env = { ...process.env, NO_COLOR: "…`.
+
+#### ownerRelativePath
+
+*Internal Helper* · [runners.ts:212–215](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L212-L215)
+
+Takes `relFile` (text) and `ownerRelPrefix` (text); returns text.
+
+Calls `relFile.replaceAll("\\", "/")`, then returns whether the owner direction prefix exists and `norm.startsWith(ownerRelPrefix) ? norm.slice(ownerRelPrefix.length) : n…`.
+
+#### findToolchainBin
+
+*Internal Helper* · [runners.ts:217–226](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L217-L226)
+
+Takes `name` (text) and `extraDirs` (list of text); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["findToolchainBin"])
+    s2["onPath(name)"]
+    s1 --> s2
+    s3{"the from path exists?"}
+    s2 --> s3
+    s4["Return fromPath"]
+    s3 -- "Yes" --> s4
+    s5["Set exe name"]
+    s3 --> s5
+    s6["For each dir in extraDirs"]
+    s5 --> s6
+    s7(["Return undefined"])
+    s6 --> s7
+```
+
+- Calls `onPath(name)`.
+- Returns the from path if the from path exists.
+- Sets the exe name to ``${name}.exe`` when the process' platform is "win32" and the name does not end with ".exe", otherwise the name.
+- Walks through each directory in the extra dirs:
+  - Builds a temporary path alongside the destination.
+  - Returns the candidate if the candidate is executable file.
+- Returns nothing (`undefined`).
+
+#### envWithPrependedPath
+
+*Internal Helper* · [runners.ts:228–233](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L228-L233)
+
+Takes `binPath` (text); returns map from text to text.
+
+Gets the parent directory of `binPath`, sets the current to process.env.PATH ?? ", and returns an empty object when `current.split(path.delimiter).includes(dir)`, otherwise returns an object containing [`PATH`](/packages/vibestack/src/remote/box#path), `dir`, and `current`.
+
+#### readExistingLines
+
+*Internal Helper* · [runners.ts:272–280](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L272-L280)
+
+Takes `absFile` (text); returns optional `{ text: string; lines: string[]; }`.
+
+- Returns nothing (`undefined`) if `!fs.existsSync(absFile)`.
+- Tries the following:
+  - Reads file `absFile`.
+  - Returns `{ text, lines: text.split(/\r?\n/) }`.
+  On failure:
+    - Returns nothing (`undefined`).
+
+#### parsePolyglotTestSpans
+
+*Internal Helper* · [runners.ts:282–308](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L282-L308)
+
+Takes `lines` (list of text) and `runnerId` (`QaRunnerId`); returns `{ spans: PolyglotTestSpan[]; isSkippable: (t: string) => boolean; }`.
+
+```mermaid
+flowchart TD
+    s1(["parsePolyglotTestSpans"])
+    s2["Set spans"]
+    s1 --> s2
+    s3{"the runner ID is foundry?"}
+    s2 --> s3
+    s4["Handle branch"]
+    s3 -- "Yes" --> s4
+    s5{"the runner ID is swift?"}
+    s3 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["service_impl"]
+    s5 --> s7
+```
+
+- Sets the spans to an empty list.
+- When the runner ID is "foundry":
+  - For let i = 0; i &lt; lines.length; i += 1:
+    - Calls `/^\s*function\s+((?:test|invariant)[A-Za-z0-9_]*)\s*\(/.exec(lines[i]!)`.
+    - If `m` exists, appends an object containing `name`, `startLine`, and `endLine` to the spans.
+  - **`isSkippable(t)`** — Returns whether `t` is missing or `t` starts with "//" or `t` starts with "/*" or `t` starts with "*".
+- When the runner ID is "swift":
+  - Sets the current class to "".
+  - For let i = 0; i &lt; lines.length; i += 1:
+    - Calls `/^\s*(?:public\s+|internal\s+|final\s+)*class\s+([A-Za-z_][A-Za-z0-9_]*)\b/.exec(lines[…`.
+    - If the cls match exists, updates the current class to `clsMatch[1]!`.
+    - Calls `/^\s*(?:override\s+)?func\s+(test[A-Za-z0-9_]*)\s*\(/.exec(lines[i]!)`.
+    - If the function match exists, appends an object containing `name` and `currentClass` to the spans.
+  - Returns `{ spans, isSkippable: isCStyleAnnotationSkippable }`.
+- **`isSkippable()`** — Returns false.
+
+#### summarizeAssertions
+
+*Internal Helper* · [runners.ts:367–410](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L367-L410)
+
+Takes `assertions` (list of [`QaAssertionResult`](#qaassertionresult)), `fallbackPassed` (yes/no flag), `fallbackDurationMs` (number), and optional `fallbackMessage` (text); returns [`QaFileOutcome`](#qafileoutcome).
+
+```mermaid
+flowchart TD
+    s1(["summarizeAssertions"])
+    s2{"the assertions is empty?"}
+    s1 --> s2
+    s3["Return { passed: fallbackPassed, durationMs…"]
+    s2 -- "Yes" --> s3
+    s4["Set messages"]
+    s2 --> s4
+    s5["Set test results"]
+    s4 --> s5
+    s6["Set has failed"]
+    s5 --> s6
+    s7["Set duration milliseconds"]
+    s6 --> s7
+    s8["For each a in assertions"]
+    s7 --> s8
+    s9["Set all skipped"]
+    s8 --> s9
+    s10{"the all skipped exists?"}
+    s9 --> s10
+    s11["Appends all ${assertions.length} test(s) we…"]
+    s10 -- "Yes" --> s11
+    s12["Set passed"]
+    s10 --> s12
+    s13{"the passed is missing and the messages is e…?"}
+    s12 --> s13
+    s14["Appends fallbackMessage to messages"]
+    s13 -- "Yes" --> s14
+    s15(["Return { passed, durationMs: durationMs //…"])
+    s13 --> s15
+```
+
+- Returns an object containing `passed`, `durationMs`, and `messages` if the assertions is empty.
+- Sets the messages to an empty list.
+- Sets the test results to `new Map<string, "pass" | "fail">()`.
+- Sets the has failed to false.
+- Sets the duration milliseconds to 0.
+- Walks through each `a` in the assertions:
+  - Updates `durationMs += a.durationMs`.
+  - When its status is "passed" or its status is "failed":
+    - Sets the status to "pass" when its status is "passed", otherwise "fail".
+    - Saves its full name in the test results.
+    - Saves its title in the test results.
+  - When its status is "failed":
+    - Updates the has failed to true.
+    - Appends `assertionFailure(a.fullName, a.failureMessages)` to the messages.
+- Sets the all skipped to `assertions.length > 0 && assertions.every((a) => a.status === "skipped")`.
+- If the all skipped exists, appends \`\`all $\{assertions.length\} test(s) were skipped or not execu…\` to the messages.
+- Sets the passed to whether the has failed is missing and the all skipped is missing and the fallback passed exists.
+- If the passed is missing and the messages is empty and the fallback message exists, appends the fallback message to the messages.
+- Returns an object containing `passed` and `messages`.
+
+#### storyCitationLines
+
+*Internal Helper* · [runners.ts:412–443](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L412-L443)
+
+Takes `absFile` (text), `text` (text), `selectedStories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional map from text to list of number.
+
+```mermaid
+flowchart TD
+    s1(["storyCitationLines"])
+    s2{"the selected stories is empty?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["fileCitations(absFile, text, specDir)"]
+    s2 --> s4
+    s5{"the rows is empty?"}
+    s4 --> s5
+    s6["Return undefined"]
+    s5 -- "Yes" --> s6
+    s7["Set target to story IDs"]
+    s5 --> s7
+    s8["Set add(key, storyId)"]
+    s7 --> s8
+    s9["For each story in selectedStories"]
+    s8 --> s9
+    s10["Set lines by story"]
+    s9 --> s10
+    s11["For each story in selectedStories"]
+    s10 --> s11
+    s12["For each row in rows"]
+    s11 --> s12
+    s13(["Return linesByStory"])
+    s12 --> s13
+```
+
+- Returns nothing (`undefined`) if the selected stories is empty.
+- Calls `fileCitations(absFile, text, specDir)`.
+- Returns nothing (`undefined`) if the rows is empty.
+- Sets the target to story IDs to `new Map<string, string[]>()`.
+- Helper **`add(key, storyId)`:**
+  - Looks up the key in the target to story IDs.
+  - When the list exists:
+    - Appends the story ID to the list.
+  - Otherwise:
+    - Saves the key in the target to story IDs.
+- Walks through each story in the selected stories:
+  - Walks through each title in its citation headings:
+    - Calls `add(`$\{story.spec\}\0$\{title\}`, story.id)`.
+- Sets the lines by story to `new Map<string, number[]>()`.
+- Walks through each story in the selected stories:
+  - Saves its ID in the lines by story.
+- Walks through each row in the rows:
+  - Calls `targetToStoryIds.get(citationKey(row))`.
+  - When `matched?.length`:
+    - Calls `row.at.lastIndexOf(":")`.
+    - Sets the line number to `Number.parseInt(row.at.slice(colon + 1), 10)` when the colon exceeds 0, otherwise `NaN`.
+    - Returns nothing (`undefined`) if the line number is not finite.
+    - Walks through each story ID in the matched:
+      - Appends the line number to `linesByStory.get(storyId)!`.
+- Returns the lines by story.
+
+#### extractCitedTestNames
+
+*Internal Helper* · [runners.ts:445–490](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L445-L490)
+
+Takes `absFile` (text), `selectedStories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), [`specDir`](/packages/studio/src/page/studio#specdir) (text), and `options` (`{ readonly allTests: (lines: readonly string[]) => Map<numb…`); returns optional list of text.
+
+```mermaid
+flowchart TD
+    s1(["extractCitedTestNames"])
+    s2{"the selected stories is empty?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["readExistingLines(absFile)"]
+    s2 --> s4
+    s5{"the loaded is missing?"}
+    s4 --> s5
+    s6["Return undefined"]
+    s5 -- "Yes" --> s6
+    s7["Set { text, lines }"]
+    s5 --> s7
+    s8["options.allTests(lines)"]
+    s7 --> s8
+    s9{"the test at line's size is below 2?"}
+    s8 --> s9
+    s10["Return undefined"]
+    s9 -- "Yes" --> s10
+    s11["storyCitationLines(absFile, text, selectedSto…"]
+    s9 --> s11
+    s12{"the lines by story is missing?"}
+    s11 --> s12
+    s13["Return undefined"]
+    s12 -- "Yes" --> s13
+    s14["Set selected names"]
+    s12 --> s14
+    s15["For each citeLines in linesByStory.values()"]
+    s14 --> s15
+    s16{"the selected names' size is 0 or the select…?"}
+    s15 --> s16
+    s17["Return undefined"]
+    s16 -- "Yes" --> s17
+    s18["Sorts [...selectedNames]"]
+    s16 --> s18
+```
+
+- Returns nothing (`undefined`) if the selected stories is empty.
+- Calls `readExistingLines(absFile)`.
+- Returns nothing (`undefined`) if the loaded is missing.
+- Sets `{ text, lines }` to the loaded.
+- Calls `options.allTests(lines)`.
+- Returns nothing (`undefined`) if the test at line's size is below 2.
+- Calls `storyCitationLines(absFile, text, selectedStories, specDir)`.
+- Returns nothing (`undefined`) if the lines by story is missing.
+- Sets the selected names to `new Set<string>()`.
+- Walks through each cite lines in `linesByStory.values()`:
+  - Returns nothing (`undefined`) if the cite lines is empty.
+  - Sets the mapped for story to false.
+  - Walks through each cite line in the cite lines:
+    - Looks up the cite line in the test at line.
+    - When the found name is missing:
+      - For let ln = citeLine + 1; ln &lt;= lines.length; ln++:
+        - Looks up the ln in the test at line.
+        - When the candidate exists:
+          - Updates the found name to the candidate.
+          - Exits the loop.
+        - If `!options.isSkippableBetween(lines[ln - 1]!.trim(), ln)`, exits the loop.
+    - Returns nothing (`undefined`) if the found name is missing or `!options.validateName(foundName)`.
+    - Adds the found name to the selected names.
+    - Updates the mapped for story to true.
+  - Returns nothing (`undefined`) if the mapped for story is missing.
+- Returns nothing (`undefined`) if the selected names' size is 0 or the selected names' size is at least the test at line's size.
+- Sorts `[...selectedNames]`.
+
+#### missingToolOutcome
+
+*Internal Helper* · [runners.ts:492–494](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L492-L494)
+
+Takes `runnerId` (`QaRunnerId`), `stderr` (text), and `remediation` (text); returns `QaBatchOutcome`.
+
+Returns an object containing `runnerId`, `stdout`, `stderr`, and `fileResults`.
+
+#### recordSpawn
+
+*Internal Helper* · [runners.ts:503–508](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L503-L508)
+
+Takes `acc` ([`SpawnAccumulator`](#spawnaccumulator)) and `res` ([`SpawnResult`](#spawnresult)).
+
+```mermaid
+flowchart TD
+    s1(["recordSpawn"])
+    s2{"res.timedOut?"}
+    s1 --> s2
+    s3["acc.anyTimedOut = true"]
+    s2 -- "Yes" --> s3
+    s4{"the response's exit code is not 0?"}
+    s2 --> s4
+    s5["acc.overallExit = res.exitCode"]
+    s4 -- "Yes" --> s5
+    s6{"res.stdout?"}
+    s4 --> s6
+    s7["Appends res.stdout to acc.stdout"]
+    s6 -- "Yes" --> s7
+    s8{"res.stderr?"}
+    s6 --> s8
+    s9["Appends res.stderr to acc.stderr"]
+    s8 -- "Yes" --> s9
+```
+
+If `res.timedOut`, updates `acc.anyTimedOut = true`, if the response's exit code is not 0, updates `acc.overallExit = res.exitCode`, if `res.stdout`, appends the response's stdout to the acc's stdout, and if `res.stderr`, appends the response's stderr to the acc's stderr.
+
+#### finalizeAccBatchOutcome
+
+*Internal Helper* · [runners.ts:510–531](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L510-L531)
+
+Takes `runnerId` (`QaRunnerId`), `acc` ([`SpawnAccumulator`](#spawnaccumulator)), [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number), `started` (number), and `fileResults` (map from text to [`QaFileOutcome`](#qafileoutcome)); returns `QaBatchOutcome`.
+
+Joins `acc.stdout` with "\n", joins `acc.stderr` with "\n", calls `detectMissingPrebuildRemediation([stderr, stdout])`, and returns an object containing `runnerId`, `timedOut`, and [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms).
+
+#### recordFoundryFileResult
+
+*Internal Helper* · [runners.ts:533–551](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L533-L551)
+
+Takes `parsed` (`ReadonlyMap<string, QaFileOutcome>`), `relFile` (text), `localRel` (text), `res` ([`SpawnResult`](#spawnresult)), `durationMs` (number), [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number), and `fileResults` (map from text to [`QaFileOutcome`](#qafileoutcome)).
+
+- Sets the matched to `parsed.get(localRel) ?? parsed.get(relFile) ?? [...parsed.entries()].find(([k]) => …`.
+- When the matched exists and the response's timed out is missing:
+  - Saves the direction file in the file results.
+  - Returns.
+- Sets the fallback message to ``forge test timed out after ${timeoutMs}ms`` when `res.timedOut`, otherwise \`\`$\{res.stderr\}\n$\{res.…\`.
+- Saves the direction file in the file results.
+
+#### runClassJunitRunner
+
+*Internal Helper* · [runners.ts:553–571](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L553-L571)
+
+Takes `runnerId` (`QaRunnerId`), `bin` (text), `args` (list of text), `req` ([`QaBatchRequest`](#qabatchrequest)), `started` (number), `readXmlReports` (function returning list of text), and optional `exactClasses` (`ReadonlyMap<string, string>`); asynchronously returns `QaBatchOutcome`.
+
+- Calls `qaSpawnLimits()`.
+- Awaits `spawnSafe(bin, args, req.ownerDir, undefined, limits)`.
+- Calls `Math.round(performance.now() - started)`.
+- Sets the assertions by file to `new Map<string, QaAssertionResult[]>(req.testFiles.map((f) => [f, []]))`.
+- Sets the class to file to the exact classes (falling back to `buildClassToFileMap(req.root, req.testFiles)`).
+- Walks through each xml in `readXmlReports()`:
+  - Calls `appendJunitClassAssertions(xml, req.testFiles, assertionsByFile, classToFile, !!exactCl…`.
+- Delegates to `finalizeClassJunitBatch(runnerId, req.testFiles, assertionsByFile, res, durationMs, lim…`.
+
+#### finalizeClassJunitBatch
+
+*Internal Helper* · [runners.ts:573–605](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L573-L605)
+
+Takes `runnerId` (`QaRunnerId`), `testFiles` (list of text), `assertionsByFile` (`ReadonlyMap<string, QaAssertionResult[]>`), `res` ([`SpawnResult`](#spawnresult)), `durationMs` (number), and [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number); returns `QaBatchOutcome`.
+
+- Sets the file results to `new Map<string, QaFileOutcome>()`.
+- Sets the fallback message to ``${runnerId} batch timed out`` when `res.timedOut`, otherwise \`\`$\{res.stderr\}\n$\{res.stdout\}`.trim(…`.
+- Sets the failed case to whether the runner ID is "gradle" and the response's exit code is 1 and `[...assertionsByFile.values()].some(…`.
+- Walks through each `f` in the test files:
+  - Sets the list to `assertionsByFile.get(f)` (falling back to an empty list).
+  - If the list is non-empty or the response's exit code is not 0 or `res.timedOut`, saves `f` in the file results.
+- Calls `detectMissingPrebuildRemediation([res.stderr, res.stdout])`.
+- Returns an object containing `runnerId`, `timedOut`, and [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms).
+
+#### buildClassToFileMap
+
+*Internal Helper* · [runners.ts:607–618](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L607-L618)
+
+Takes `root` (text) and `testFiles` (list of text); returns map from text to text.
+
+```mermaid
+flowchart TD
+    s1(["buildClassToFileMap"])
+    s2["Set map"]
+    s1 --> s2
+    s3["For each relFile in testFiles"]
+    s2 --> s3
+    s4(["Return map"])
+    s3 --> s4
+```
+
+- Sets the map to `new Map<string, string>()`.
+- Walks through each direction file in the test files:
+  - Calls `readExistingLines(path.join(root, relFile))`.
+  - When the loaded exists:
+    - Walks through each line in the loaded's lines:
+      - Calls `/^\s*(?:public\s+|internal\s+|private\s+|open\s+|final\s+)*(?:class|struct)\s+([A-Za-z_…`.
+      - If `m` exists and the map does not contain `m[1]!`, saves `m[1]!` in the map.
+- Returns the map.
+
+#### appendJunitClassAssertions
+
+*Internal Helper* · [runners.ts:620–638](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L620-L638)
+
+Takes `xml` (text), `testFiles` (list of text), `assertionsByFile` (map from text to list of [`QaAssertionResult`](#qaassertionresult)), `classToFile` (`ReadonlyMap<string, string>`), and `exact` (yes/no flag).
+
+- Walks through each tc in `parseJunitXml(xml)`:
+  - Sets the mapped to `classToFile.get(tc.classname)` when the exact exists, otherwise `mapClassTestToRelFile(tc.classname, testFil…`.
+  - If the mapped exists, appends `{ fullName: tc.classname ? `$\{tc.classname\}.$\{tc.name\}` : t…` to `assertionsByFile.get(mapped)!`.
+
+#### extractLineRegexTestNames
+
+*Internal Helper* · [runners.ts:640–659](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L640-L659)
+
+Takes `absFile` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), [`specDir`](/packages/studio/src/page/studio#specdir) (text), `pattern` (`RegExp`), and `isSkippableBetween` (function returning yes/no flag); returns optional list of text.
+
+Delegates to `extractCitedTestNames(absFile, stories, specDir, { allTests: (lines) => { const map = n…`.
+
+#### parseFoundryDurationMs
+
+*Internal Helper* · [runners.ts:1540–1559](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1540-L1559)
+
+Takes `raw` ([`FoundryDurationObj`](#foundrydurationobj) or text or number); returns number.
+
+```mermaid
+flowchart TD
+    s1(["parseFoundryDurationMs"])
+    s2{"the raw is a number and the raw is finite?"}
+    s1 --> s2
+    s3["takes the larger of 0 and Math.round(raw)"]
+    s2 -- "Yes" --> s3
+    s4{"the raw exists and the raw is an object?"}
+    s2 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6{"the raw is a string?"}
+    s4 --> s6
+    s7["/^([0-9.]+)\s*(ns/µs/us/ms/s)$/i.exec(raw.t…"]
+    s6 -- "Yes" --> s7
+    s8(["Return 0"])
+    s6 --> s8
+```
+
+- If the raw is a number and the raw is finite, takes the larger of `0` and `Math.round(raw)`.
+- When the raw exists and the raw is an object:
+  - Sets the secs to its secs when its secs is a number, otherwise 0.
+  - Sets the nanos to its nanos when its nanos is a number, otherwise 0.
+  - Takes the larger of `0` and `Math.round(secs * 1000 + nanos / 1_000_000)`.
+- When the raw is a string:
+  - Calls `/^([0-9.]+)\s*(ns|µs|us|ms|s)$/i.exec(raw.trim())`.
+  - When `m` exists:
+    - Calls `Number.parseFloat(m[1]!)`.
+    - Calls `m[2]!.toLowerCase()`.
+    - If the unit is "s", delegates to `Math.round(val * 1000)`.
+    - If the unit is "ms", delegates to `Math.round(val)`.
+    - If the unit is "us" or the unit is "µs", delegates to `Math.round(val / 1000)`.
+    - If the unit is "ns", delegates to `Math.round(val / 1_000_000)`.
+- Returns 0.
+
+#### resolveSoliditySurgicalFunctions
+
+*Internal Helper* · [runners.ts:1624–1632](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1624-L1632)
+
+Takes `absFile` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional list of text.
+
+Delegates to `extractLineRegexTestNames( absFile, stories, specDir, /^\s*function\s+((?:test|invarian…`.
+
+#### isCStyleAnnotationSkippable
+
+*Internal Helper* · [runners.ts:1709–1710](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1709-L1710)
+
+--------------------------------------------------------------------------- 5. Swift Runner (`swift test --xunit-output`) ---------------------------------------------------------------------------
+
+Takes `t` (text); returns yes/no flag.
+
+Returns whether `t` is missing or `t` starts with "//" or `t` starts with "/*" or `t` starts with "*" or `t` starts with "@".
+
+#### resolveSwiftSurgicalFilters
+
+*Internal Helper* · [runners.ts:1712–1730](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1712-L1730)
+
+Takes `absFile` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional list of text.
+
+Delegates to `extractCitedTestNames(absFile, stories, specDir, { allTests: (lines) => { const map = n…`.
+
+#### mapClassTestToRelFile
+
+*Internal Helper* · [runners.ts:1732–1745](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1732-L1745)
+
+Takes `classname` (text), `testFiles` (list of text), and optional `classToFile` (`ReadonlyMap<string, string>`); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["mapClassTestToRelFile"])
+    s2["Set simple class"]
+    s1 --> s2
+    s3{"the simple class exists?"}
+    s2 --> s3
+    s4["classToFile?.get(simpleClass)"]
+    s3 -- "Yes" --> s4
+    s5(["Return testFiles.length === 1 ? testFiles[…"])
+    s3 --> s5
+```
+
+- Sets the simple class to `classname.split(".").at(-1)` (falling back to the classname).
+- When the simple class exists:
+  - Calls `classToFile?.get(simpleClass)`.
+  - Returns the by decl if the by decl exists.
+  - Finds the entry in the test files where `path.basename(f, path.extname(f))` is the simple class.
+  - Returns the exact if the exact exists.
+- Returns whether the test files' length is `1 ? testFiles[0] : undefined`.
+
+#### gradleReports
+
+*Internal Helper* · [runners.ts:1800–1806](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/qa/runners.ts#L1800-L1806)
+
+--------------------------------------------------------------------------- 6. Gradle Runner (`./gradlew test --tests <fqcn>`) ---------------------------------------------------------------------------
+
+Takes `root` (text) and `dir` (text).
+
+Returns an empty list if `!fs.existsSync(dir)`, calls `assertPathWithinRoot(root, path.relative(root, dir))`, and sorts `fs.readdirSync(dir, { withFileTypes: true }) .filter((entry) => entry.isFile() && /^TEST-.*\.xml$/.test(entry.name)) .map((entry) => path.join(dir, entry.name))`.
+
+:::

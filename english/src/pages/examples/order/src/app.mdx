@@ -1,0 +1,106 @@
+---
+title: "app.vibe"
+description: "Defines the core OrderBook app in VibeStack's language, showing ledger replay, balance, and in-memory behavior as the central example."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# app.vibe
+
+Defines the core OrderBook app in VibeStack's language, showing ledger replay, balance, and in-memory behavior as the central example.
+
+<ModuleBanner {...{"sourcePath":"examples/order/src/app.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe","kind":"VibeLang","revision":"74208954e8a0","exportedCount":5,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/order/src/demo.vibe","route":"/examples/order/src/demo","symbols":["OrderBookMemory"]},{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["OrderBook"]},{"relFile":"examples/order/test/drivers/index.ts","route":"/examples/order/test/drivers","symbols":["OrderBook","OrderBookMemory"]}]}} />
+
+## Data Shapes & Contracts
+
+### OrderBook
+
+*Service* · [app.vibe:19–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L19-L30)
+
+An event-sourced order book. Only events the rules allow are ever stored.
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`get`** | `id` (text) | `Order` | infallible |
+| **`dispatch`** | `id` (text), `input` (any value), `by` (`Sender<Role>`) | `Order` | `NotAnEvent` or `Rejected` |
+| **`balance`** | `id` (text) | number | infallible |
+
+## Public API
+
+### ledger.replay
+
+*Exported Function* · [app.vibe:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L11)
+
+src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
+
+Takes `log` (list of `L.Sent`); returns `Order`.
+
+Delegates to `L.replay(log)`.
+
+### ledger.balance
+
+*Exported Function* · [app.vibe:13](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L13)
+
+src/ledger.ts stays TypeScript, where `pnpm check` proves its contracts. What it throws is said here, as gen/index.effect.vibe says it of the generated module: nothing but the defect of a number past 2^53.
+
+Takes `order` (`Order`); returns number.
+
+Delegates to `L.balance(order)`.
+
+### OrderBookMemory
+
+*Effect Layer* · [app.vibe:32–51](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L32-L51)
+
+:::::details[Step-by-step logic (6 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `replay([])`.
+
+#### Step 2
+
+Runs `SynchronizedRef.make(HashMap.empty<string, { readonly order: Order; readonly log: Sent[…`.
+
+#### Step 3
+
+Helper **`entry(all, id)`** — Delegates to `Option.getOrElse(HashMap.get(all, id), () => ({ order: empty, log: [] as Sent[] }))`.
+
+#### Step 4
+
+Helper **`get(id)`** — Returns `entry( try SynchronizedRef.get(orders), id).order`.
+
+#### Step 5
+
+Helper **`send(id, event, by)`:**
+  - Atomically updates `orders`:
+    - Calls `entry(all, id)`.
+    - Runs `apply(current.order, event, by)`.
+    - Returns `[order, HashMap.set(all, id, { order, log: [...current.log, { event, by }] })]`.
+
+#### Step 6
+
+**`dispatch(id, input, by)`** — Runs `send(id, try decodeEvent(input), by)`.
+- **`balance(id)`** — Delegates to `balance( try get(id))`.
+
+::::
+
+:::::
+
+### reason
+
+*Exported Function* · [app.vibe:54–59](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/order/src/app.vibe#L54-L59)
+
+Why the book did not take an input, for the person who sent it.
+
+Takes `error` (`NotAnEvent` or `Rejected`); returns text.
+
+- When the error is `NotAnEvent`, returns "not a well-formed event".
+- When the error is `Rejected`, returns ``${error.event.type} is not allowed for a ${error.state.status} order``.
+
+## Related tests
+
+<TestSpecs title="Test specs exercising app.vibe" tests={[{"kind":"it.effect","suite":null,"title":"an order is filled, paid in part, cancelled with a refund, reopened and paid off","file":"examples/order/test/app.test.vibe","line":19},{"kind":"it.effect","suite":null,"title":"an order is filled and submitted at the shopper's routes, and held at staff's alone","file":"examples/order/test/app.test.vibe","line":52}]} repoUrl={"https://github.com/lalalune/vibestack"} />

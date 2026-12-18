@@ -1,0 +1,82 @@
+---
+title: "SiteHeader.tsx"
+description: "Renders the shared top navigation header so the landing and docs pages have consistent branding, links and theme control."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# SiteHeader.tsx
+
+Renders the shared top navigation header so the landing and docs pages have consistent branding, links and theme control.
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/SiteHeader.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx","kind":"React UI","revision":"417303325513","exportedCount":1,"internalCount":5,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["SiteHeader"]},{"relFile":"apps/site/src/docs/DocsPage.tsx","route":"/apps/site/src/docs/DocsPage","symbols":["SiteHeader"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    SiteHeader["SiteHeader"]
+    VibestackLogo["VibestackLogo"]
+    GitHubMark["GitHubMark"]
+    StarMark["StarMark"]
+    ThemeMarks["ThemeMarks"]
+    SiteHeader --> VibestackLogo
+    SiteHeader --> GitHubMark
+    SiteHeader --> StarMark
+    SiteHeader --> ThemeMarks
+```
+
+## UI Components
+
+### SiteHeader
+
+*UI Component* · [SiteHeader.tsx:91–124](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx#L91-L124)
+
+<ComponentPreview spec={{"name":"SiteHeader","props":[{"name":"inDocs","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"inDocs=true","props":{"inDocs":true}},{"label":"inDocs=false","props":{"inDocs":false}}],"tree":{"role":"header","tag":"header","children":[{"role":"link","tag":"a","label":"Vibestack home","href":"/","children":[{"role":"component","tag":"VibestackLogo","href":"#vibestacklogo"},{"role":"text","tag":"span","text":"vibestack"}]},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","label":"Switch between light and dark theme","children":[{"role":"component","tag":"ThemeMarks","href":"#thememarks"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","children":[{"role":"link","tag":"a","text":"Docs","href":"/docs"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","children":[{"role":"link","tag":"a","label":"Star Vibestack on GitHub","href":"GITHUB_URL","children":[{"role":"component","tag":"GitHubMark","href":"#githubmark"},{"role":"component","tag":"StarMark","href":"#starmark"},{"role":"text","tag":"span","text":"Star on GitHub"}]}],"href":"/template/packages/ui/src/components/Button#button"}]}]}}} />
+
+Takes optional `inDocs` (yes/no flag).
+
+Renders a "Vibestack home" layout, composed of [`VibestackLogo`](#vibestacklogo), [`Button`](/template/packages/ui/src/components/Button#button), [`ThemeMarks`](#thememarks), [`GitHubMark`](#githubmark), [`StarMark`](#starmark).
+
+:::details[Internal helpers & plumbing (5)]
+
+#### VibestackLogo
+
+*Internal Helper* · [SiteHeader.tsx:4–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx#L4-L22)
+
+Takes optional `className` (text).
+
+Renders a layout.
+
+#### GitHubMark
+
+*Internal Helper* · [SiteHeader.tsx:24–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx#L24-L30)
+
+Renders a layout.
+
+#### StarMark
+
+*Internal Helper* · [SiteHeader.tsx:32–45](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx#L32-L45)
+
+Renders a layout.
+
+#### ThemeMarks
+
+*Internal Helper* · [SiteHeader.tsx:47–72](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx#L47-L72)
+
+Renders a UI section.
+
+#### toggleTheme
+
+*Internal Helper* · [SiteHeader.tsx:76–89](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/apps/site/src/SiteHeader.tsx#L76-L89)
+
+- Sets the root to the document's document element.
+- Sets the dark to whether `root.classList.contains("dark")` or `(!root.classList.contains("light") && window.mat…`.
+- Sets the next to "light" when the dark exists, otherwise "dark".
+- Calls `root.classList.toggle("dark", next === "dark")`.
+- Calls `root.classList.toggle("light", next === "light")`.
+- Tries to call `window.localStorage.setItem(THEME_KEY, next)`; if that fails, returns.
+
+:::

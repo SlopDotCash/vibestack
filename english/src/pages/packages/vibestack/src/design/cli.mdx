@@ -1,0 +1,64 @@
+---
+title: "cli.ts"
+description: "Plain-English specification for packages/vibestack/src/design/cli.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# cli.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/design/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/cli.ts","kind":"TypeScript","revision":"b307da9b5a6e","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":11,"usedBy":[]}} />
+
+## Behavior
+
+### read
+
+*Internal Helper* · [cli.ts:8](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/cli.ts#L8)
+
+Takes [`file`](#file) (text).
+
+Reads file [`file`](#file).
+
+### directory
+
+*Internal Helper* · [cli.ts:9](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/cli.ts#L9)
+
+Calls `process.cwd()`.
+
+### file
+
+*Internal Helper* · [cli.ts:11](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/cli.ts#L11)
+
+Finds the entry in the rest where the word does not start with "--".
+
+### Module Initialization
+
+*Module Entrypoint* · [cli.ts:12–28](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/packages/vibestack/src/design/cli.ts#L12-L28)
+
+- Tries the following:
+  - When the command is "build":
+    - Calls `buildTokenProject(directory)`.
+  - Otherwise:
+    - When the command is "check":
+      - Calls `checkTokenProject(directory)`.
+      - Throws an error if `issues.length`.
+    - Otherwise:
+      - When the command is "apply" and the file exists:
+        - Calls `applyChanges(loadTokens(directory), JSON.parse(read(file)))`.
+        - Calls `console.log(diff)`.
+        - When `rest.includes("--write")`:
+          - Calls `writeWhole("tokens.json", `$\{JSON.stringify(tokens, null, 2)\}\n`)`.
+          - Calls `buildTokenProject(directory, tokens)`.
+        - Otherwise:
+          - Calls `console.log("Not written. Pass --write to apply.")`.
+      - Otherwise:
+        - Throws an error ("usage: cli.ts build | check | apply &lt;changes.json&gt; [--write]").
+  If `error (error)` occurs:
+    - Calls `console.error(error instanceof Error ? error.message : error)`.
+    - Updates `process.exitCode = 1`.
+
+## Related tests
+
+<TestSpecs title="Test specs exercising cli.ts" tests={[{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32},{"kind":"it","suite":"largestBoat","title":"is the largest type the plan offers within maxType","file":"packages/vibestack/src/remote/test/cli.test.ts","line":39},{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70},{"kind":"it","suite":"stoppedToDelete","title":"deletes stopped vibestack sandboxes whose worktree is gone or that stayed stopped past the window, and never a running one or another tool's","file":"packages/vibestack/src/remote/test/cli.test.ts","line":83},{"kind":"it","suite":"withAgentBlock","title":"tells every agent once, after its own instructions, never to turn the boxes off, and replaces what an older client told it","file":"packages/vibestack/src/remote/test/cli.test.ts","line":97},{"kind":"it","suite":"withShellBlock","title":"sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once","file":"packages/vibestack/src/remote/test/cli.test.ts","line":106}]} repoUrl={"https://github.com/lalalune/vibestack"} />

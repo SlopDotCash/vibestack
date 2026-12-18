@@ -1,0 +1,71 @@
+---
+title: "examples/order Overview"
+description: "Conceptual architecture and reading guide for examples/order."
+showAskAi: false
+---
+
+# examples/order Overview
+
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
+:::
+
+## What `examples/order` does
+
+`examples/order` is a self-contained example app: an order checkout that supports drafts, instalment payments, take-backs, holds, cancellation and reopening. It keeps orders as an event log, replays that log to compute state and balance, and exposes the result through an `OrderBook` service, HTTP-style routes, sign-in, and a Cloudflare Durable Object deployment. The spec defines the rules. The checks include running the order book against the model.
+
+## How the pieces fit together
+
+```mermaid
+flowchart LR
+  Ledger["ledger.ts: replay and balance"]
+  App["app.vibe: OrderBook service"]
+  Auth["sign-in.auth.vibe: signedIn"]
+  Endpoint["kinds/endpoint.vibe: Endpoint and Route"]
+  Routes["routes.vibe: route table"]
+  Lib["deploy/lib.ts: strict parsing and auth"]
+  Worker["deploy/worker.ts: OrderBookDO"]
+  Demo["demo.vibe: scripted session"]
+  Driver["test/drivers/index.ts: spec driver"]
+
+  Ledger --> App
+  App --> Routes
+  Auth --> Routes
+  Endpoint --> Routes
+  Lib --> Worker
+  App --> Demo
+  App --> Driver
+```
+
+:::info[Two halves]
+The **core** (`src/`) is the order logic, service and routes. The **deploy** side (`deploy/`) wraps it for Cloudflare, with strict validation of stored and incoming data.
+:::
+
+## Recommended Reading Order
+
+| # | Module | Role |
+|---|---|---|
+| 1 | [ledger](/examples/order/src/ledger) | Replays order events and computes the balance. The app uses its contracts. |
+| 2 | [app](/examples/order/src/app) | Defines the `OrderBook` service (storage, input decoding, rejection reporting) and an in-memory layer, `OrderBookMemory`. |
+| 3 | [endpoint](/examples/order/src/kinds/endpoint) | Defines the `Endpoint` and `Route` shapes, the `route` and `idOn` helpers, and the `NotThisSender` error. |
+| 4 | [sign-in.auth](/examples/order/src/sign-in.auth) | Provides `signedIn`, which checks the caller's identity. It has the most test coverage. |
+| 5 | [routes](/examples/order/src/routes) | Builds the route table, the `posted` handler and the `NoRoute` error. |
+| 6 | [demo](/examples/order/src/demo) | Runs a scripted checkout session, which is a quick way to see everything work. |
+| 7 | [deploy/lib](/examples/order/deploy/lib) | Shared deploy helpers: body size limit, safe ID pattern, content-type check, sender authentication and strict parsing of stored events. Throws `CorruptStateError` on bad data. |
+| 8 | [deploy/worker](/examples/order/deploy/worker) | `OrderBookDO`, the Durable Object that persists events, loads a snapshot, handles alarms and dispatches requests. |
+| 9 | [test driver](/examples/order/test/drivers) | The `driver` that lets `pnpm check` exercise the real order book against the spec. |
+
+:::tip[Where to start]
+Run `pnpm demo` from `examples/order`, then read the ledger and app. The deploy files matter only once you care about the Cloudflare side.
+:::
+
+::::steps
+#### Read the logic
+Start with the ledger, then the app, to see how events become state.
+
+#### Read the edges
+Look at the endpoint, sign-in and routes modules to see how requests reach the service.
+
+#### Read the deployment
+Finish with the deploy library and worker for validation and persistence.
+::::

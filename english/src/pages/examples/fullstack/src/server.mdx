@@ -1,0 +1,173 @@
+---
+title: "server.vibe"
+description: "Implements the Vibe server that listens for connections and serves the todo protocol, rejecting invalid state files."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# server.vibe
+
+Implements the Vibe server that listens for connections and serves the todo protocol, rejecting invalid state files.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/server.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe","kind":"VibeLang","revision":"6b3c0c307bb3","exportedCount":3,"internalCount":11,"uiCount":0,"testCount":3,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    postEvent["postEvent"]
+    answer["answer"]
+    getSnapshot["getSnapshot"]
+    snapshot["snapshot"]
+    getStream["getStream"]
+    toJson["toJson"]
+    server["server"]
+    Api["Api"]
+    postEvent --> answer
+    getSnapshot --> snapshot
+    getStream --> snapshot
+    getStream --> toJson
+    server --> Api
+```
+
+## Data Shapes & Contracts
+
+### Typed Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`NotAStateFile`** | payload `{ file: string; cause: unknown }` | [server.vibe:78](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L78) |
+
+## Public API
+
+### node.listening
+
+*Exported Function* · [server.vibe:10–12](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L10-L12)
+
+Takes `port` (number) and optional `create`.
+
+Delegates to `NodeHttpServer.layer(create, { port, host: "127.0.0.1", gracefulShutdownTimeout: 0 })`.
+
+### server
+
+*Effect Function* · [server.vibe:152–155](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L152-L155)
+
+Takes `web` (text), `listener` (`ReturnType<typeof listening>`), and `file` (text).
+
+Calls `Layer.mergeAll(Api, HttpStaticServer.layer({ root: web }))`, then delegates to `Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true …`.
+
+## Related tests
+
+<TestSpecs title="Test specs exercising server.vibe" tests={[{"kind":"it.live","suite":null,"title":"change the list over HTTP, and keep it across a restart","file":"examples/fullstack/test/app.test.vibe","line":23},{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (11)]
+
+#### securityHeaders
+
+*Configuration Table* · [server.vibe:18–22](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L18-L22)
+
+| Key | Value |
+| :--- | :--- |
+| `x-content-type-options` | "nosniff" |
+| `x-frame-options` | "DENY" |
+| `referrer-policy` | "strict-origin-when-cross-origin" |
+
+#### isJsonContentType
+
+*Internal Helper* · [server.vibe:27–30](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L27-L30)
+
+Takes `header` (optional text); returns yes/no flag.
+
+Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized is "application/json" or the normalized starts with "application/json;".
+
+#### snapshot
+
+*Internal Helper* · [server.vibe:32–34](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L32-L34)
+
+Takes `s` (`Server`); returns [`Snapshot`](/packages/studio/src/project#snapshot).
+
+Returns `{ version: s.version, todos: s.todos }`.
+
+#### answer
+
+*Effect Function* · [server.vibe:38–42](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L38-L42)
+
+spec/system.md, "Story: The server answers every request once"; spec/system.md, "Story: Nobody can answer for my edits" spec/todo.md, "Story: Edits survive being sent twice"
+
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)); returns [`Answer`](/examples/fullstack/src/protocol#answer).
+
+- Sets `{ client, seq, op }` to the request.
+- Tries to call `Machine.send(request)` on the [`Machine`](/packages/vibestack/src/conform#machine) service; if that fails, returns `rejected.state`.
+- Returns an object containing `ok`, `client`, and `seq`.
+
+#### postEvent
+
+*Effect Function* · [server.vibe:44–56](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L44-L56)
+
+- Tries the following:
+  - Obtains the `HttpServerRequest.HttpServerRequest` service.
+  - If the `content-type` header is not a JSON content type, responds with JSON `{ error: "send application/json" }` (\{ status: 415, headers: noStore \}).
+  - Runs `decodeEvent((yield* $run($catch(request.json, ($catchError => Effect.succeed((<$catchRe…`.
+  - Responds with JSON `try answer(event)` (\{ headers: noStore \}).
+  On failure:
+    - Runs `$gen(function* () { void error; { if (error is NotAnEvent) { return try HttpServerRespo…`.
+
+#### getSnapshot
+
+*Effect Function* · [server.vibe:58–60](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L58-L60)
+
+Responds with JSON `snapshot( (try (try Machine).get()))))` (\{ headers: noStore \}).
+
+#### toJson
+
+*Internal Helper* · [server.vibe:62](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L62)
+
+Takes `value`; returns text.
+
+- Tries to serializes `value` to JSON; if that fails, returns "null".
+
+#### getStream
+
+*Effect Function* · [server.vibe:64–70](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L64-L70)
+
+```mermaid
+sequenceDiagram
+    participant getStream as getStream
+    participant Stream as Stream
+    participant HttpServerResponse as HttpServerResponse
+    getStream->>Stream: changesWith
+    getStream->>HttpServerResponse: stream
+```
+
+Calls `Stream.changesWith(Stream.map((try Machine).changes, snapshot), (a, b) => a.version ===…`, then delegates to `HttpServerResponse.stream(Stream.encodeText(Stream.map(pushes, (s) => `data: $\{toJson(s…\`.
+
+#### Api
+
+*Effect Layer* · [server.vibe:72–76](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L72-L76)
+
+Calls `Layer.mergeAll( HttpRouter.add("POST", eventsRoute.instance.path, provideService(postEv…`.
+
+#### randomHex16
+
+*Effect Function* · [server.vibe:80–88](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L80-L88)
+
+- Runs `Effect.serviceOption(SecureRandom.SecureRandom)`.
+- If the secure is present, runs `secure.value.uuidV4()`.
+- Sets the parts to an empty list.
+- For let i = 0; i &lt; 4; i += 1:
+  - Appends `( try Random.nextIntBetween(0, 0x100000000)).toString(16).p…` to the parts.
+- Joins `parts` with "".
+
+#### kept
+
+*Effect Function* · [server.vibe:91–150](https://github.com/lalalune/vibestack/blob/0cb82c11200e6832700ba6e983a9477697ee934e/examples/fullstack/src/server.vibe#L91-L150)
+
+spec/server.md, "Story: A to-do keeps its id for ever"
+
+Takes `file` (text).
+
+Delegates to `Layer.effect(Machine, ()=> { return $gen(function* () { const fs = try FileSystem.FileS…`.
+
+:::
