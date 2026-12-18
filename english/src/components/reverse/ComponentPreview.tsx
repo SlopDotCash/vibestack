@@ -194,7 +194,7 @@ export function ComponentPreview({ spec }: { spec: ComponentPreviewSpec }) {
     <div className="rev-card not-prose">
       <div className="rev-header">
         <div className="rev-badges">
-          <span className="rev-badge rev-badge--accent">&lt;{spec.name} /&gt;</span>
+          <span className="rev-badge rev-badge-accent">&lt;{spec.name} /&gt;</span>
           <span style={{ fontSize: '0.75rem', color: 'var(--rev-subtle)' }}>Shallow UI Preview</span>
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem' }}>

@@ -17,24 +17,24 @@ function Reply({ name }: { name: string }) {
     return enter ? step(initial, enter) : initial;
   });
   const [sending, setSending] = useState(false);
-  const flight = useRef<AbortController | null>(null);
+  const flightRef = useRef<AbortController | null>(null);
   const section = useCallback((node: HTMLElement | null) => {
-    if (!node) flight.current?.abort();
+    if (!node) flightRef.current?.abort();
   }, []);
   const retry = canResend(echo);
   const focusRetry = useCallback((node: HTMLButtonElement | null) => {
     if (node && !sending && node.ownerDocument.activeElement === node.ownerDocument.body) node.focus();
   }, [sending]);
   const ask = async () => {
-    if (flight.current || (!retry && !canAsk(echo))) return;
+    if (flightRef.current || (!retry && !canAsk(echo))) return;
     const controller = new AbortController();
-    flight.current = controller;
+    flightRef.current = controller;
     setSending(true);
     try {
       const result = await Effect.runPromiseExit(hearBack(echo), { signal: controller.signal });
       if (!controller.signal.aborted && Exit.isSuccess(result)) setEcho(result.value);
     } finally {
-      flight.current = null;
+      flightRef.current = null;
       if (!controller.signal.aborted) setSending(false);
     }
   };

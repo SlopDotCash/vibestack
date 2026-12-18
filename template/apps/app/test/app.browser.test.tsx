@@ -211,7 +211,7 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     await expect.element(bar).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
     await expect.element(bar).toHaveAttribute("data-quint", "ask");
     await expect.element(bar).not.toHaveAttribute("aria-valuenow");
-    await act(() => { button.element().dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await act(() => Promise.resolve(button.element().dispatchEvent(new MouseEvent("click", { bubbles: true }))));
     expect(held).toHaveLength(count);
   };
   const lose = async (body: string | null) => {

@@ -23,18 +23,49 @@ async function openSummary(page: Page, control: Locator, label: string) {
   return detail.last();
 }
 
+// spec/app/echo.md, "Story: Hear back"
+async function requestReply(page: Page, immediate: boolean) {
+  const echo = binding(page, "app/echo", "Hear back");
+  const ask = echo("ask").and(page.getByRole("button", { name: "Ask for a reply", exact: true }));
+  const retry = echo("resend").and(page.getByRole("button", { name: "Try again", exact: true }));
+  const reply = echo("deliver").and(page.getByRole("status", { name: "Reply", exact: true }));
+  const attempts = page.getByRole("status", { name: "Request attempts", exact: true });
+  await page.getByText("Try service conditions", { exact: true }).click();
+  if (immediate) {
+    await ask.click();
+    await shown(reply, "Hello back!");
+    await shown(attempts, "1 attempt");
+    return;
+  }
+  const condition = page.getByRole("combobox", { name: "Service condition", exact: true });
+  await condition.selectOption({ label: "Lose two replies" });
+  await ask.click();
+  await shown(echo("lose"), "No reply yet. Try again.");
+  await shown(attempts, "2 attempts");
+  assert.ok(await retry.evaluate((node) => node === document.activeElement));
+  await condition.selectOption({ label: "Hold the reply" });
+  await retry.click();
+  assert.ok(await retry.isDisabled());
+  await shown(echo("ask").and(page.getByRole("status", { name: "Request in progress", exact: true })), "Waiting for a reply…");
+  await echo("deliver").and(page.getByRole("button", { name: "Deliver reply", exact: true })).click();
+  await shown(reply, "Hello back!");
+  await shown(attempts, "3 attempts");
+}
+
 async function template(page: Page) {
   const hello = binding(page, "app/index", "Say hello");
-  const echo = binding(page, "app/echo", "Hear back");
   const words = binding(page, "app/words", "Say something");
   const tally = binding(page, "app/tally", "Count greetings");
+  const direct = await page.context().newPage();
+  await direct.goto(page.url());
+  await openSummary(direct, binding(direct, "app/index", "Say hello")("greet"), "Say hello");
+  await requestReply(direct, true);
+  assert.deepEqual(await direct.pageErrors(), []);
+  await direct.close();
   await openSummary(page, hello("greet"), "Say hello");
   await shown(words("hello").first(), "Hello, Ada!");
   await shown(tally("greet").first(), "1 greeting");
-  await openSummary(page, echo("ask"), "Ask for a reply");
-  await shown(echo("deliver").first(), "Hello back!");
-  await openSummary(page, echo("resend"), "No reply yet? Try again");
-  await shown(echo("deliver").last(), "Hello back!");
+  await requestReply(page, false);
   await openSummary(page, hello("canGreet"), "Open the link that greets Ada");
   await shown(page.getByText("Ada was greeted last.", { exact: false }), "Ada was greeted last. The count stays at 1.");
   await openSummary(page, hello("greet"), "Type Grace and greet again");
@@ -230,24 +261,84 @@ async function counter(page: Page) {
 }
 
 async function fullstack(page: Page) {
+  // spec/client.md, "Story: Edit the list in the browser"
   const client = binding(page, "client", "Edit the list in the browser");
+  // spec/client.md, "Story: Hear back from the server"
   const server = binding(page, "client", "Hear back from the server");
   const edit = binding(page, "todo", "Keep a shared list of things to do")("edit");
-  await client("goOffline").click();
-  await openSummary(page, client("goOffline"), "Work offline");
-  await openSummary(page, client("queue"), "Add “Buy apples”");
-  await shown(client("visible"), "Buy apples");
-  assert.ok(await server("receiveAck").isHidden());
-  await openSummary(page, client("goOnline"), "Go online");
-  await shown(server("receiveAck"), "Buy apples is synced.");
-  for (const [label, outcome] of [
-    ["Mark Buy apples done", "✓ Buy apples"], ["Rename Buy apples", "Buy green apples"],
-    ["Remove Buy apples", "The list is empty."], ["Try a rename that gets refused", "1 edit refused. Your new title was not saved."],
-  ]) {
-    const choice = await openSummary(page, edit, label);
-    await shown(choice.locator("p"), outcome);
+  // spec/server.md, "Story: Change the list over HTTP"
+  const accepted = binding(page, "server", "Change the list over HTTP")("acceptedAs");
+  const button = (control: Locator, name: string, scope: Page | Locator = page) => control.and(scope.getByRole("button", { name, exact: true }));
+  const offline = button(client("goOffline"), "Work offline");
+  const online = button(client("goOnline"), "Go online");
+  const list = (tab: string) => client("visible").and(page.getByRole("list", { name: "To-dos in the " + tab + " tab", exact: true }));
+  const first = list("first");
+  const other = list("other");
+  const row = first.getByRole("listitem").and(server("receiveAck"));
+  const connection = server("receiveAck").and(page.getByRole("status"));
+  const refusal = server("receiveRefusal").and(page.getByRole("status"));
+  const form = client("queue").and(page.locator("form"));
+  const title = client("queue").and(form.getByRole("textbox", { name: "New to-do", exact: true }));
+  const add = button(client("queue"), "Add", form);
+  const item = (tab: Locator, name: string) => shown(button(edit, "Rename " + name, tab), name);
+  const rename = async (from: string, to: string) => {
+    await button(edit, "Rename " + from, first).click();
+    const field = edit.and(first.getByRole("textbox", { name: "New title of " + from, exact: true }));
+    const save = button(edit, "Save", edit.and(first.locator("form")));
+    await field.fill(" \u00a0 ");
+    assert.ok(await save.isDisabled());
+    await field.fill(" " + to + " ");
+    await save.click();
+    await item(first, to);
+  };
+  await offline.click();
+  await title.fill(" \u00a0 ");
+  assert.ok(await add.isDisabled());
+  await shown(connection, "Offline · 0 pending");
+  await title.fill(" Buy apples ");
+  await add.click();
+  await item(first, "Buy apples");
+  await shown(connection, "Offline · 1 pending");
+  assert.equal(await row.getAttribute("aria-busy"), "true");
+  assert.equal(await other.getByRole("listitem").count(), 0);
+  await online.click();
+  await shown(connection, "Online · Synced");
+  assert.equal(await row.getAttribute("aria-busy"), "false");
+  await item(other, "Buy apples");
+  await edit.and(first.getByRole("checkbox", { name: "Mark Buy apples done", exact: true })).click();
+  for (const tab of [first, other]) {
+    assert.ok(await edit.and(tab.getByRole("checkbox", { name: "Mark Buy apples not done", exact: true })).isChecked());
   }
-  assert.ok(await server("receiveRefusal").isVisible());
+  await rename("Buy apples", "Buy green apples");
+  await item(other, "Buy green apples");
+  await page.getByText("Sync details", { exact: true }).click();
+  const state = page.getByRole("status", { name: "Service state", exact: true });
+  const outcome = page.getByRole("status", { name: "Retry outcome", exact: true });
+  const retry = button(accepted, "Repeat last request");
+  const reuse = button(accepted, "Reuse number for another edit");
+  await shown(state, "Version 3 · 3 recorded · 0 removed");
+  await retry.click();
+  await shown(outcome, "Accepted before. No new change.");
+  await reuse.click();
+  await shown(outcome, "Refused. No new change.");
+  await shown(state, "Version 3 · 3 recorded · 0 removed");
+  await offline.click();
+  assert.ok(await retry.isDisabled() && await reuse.isDisabled());
+  await rename("Buy green apples", "Buy red apples");
+  await button(edit, "Remove Buy green apples", other).click();
+  await shown(connection, "Offline · 1 pending");
+  await item(first, "Buy red apples");
+  await shown(page.getByText("No items", { exact: true }), "No items");
+  await shown(state, "Version 4 · 4 recorded · 1 removed");
+  await online.click();
+  await shown(connection, "Online · Synced");
+  await shown(refusal, "1 edit refused.");
+  for (const tab of [first, other]) assert.equal(await tab.getByRole("listitem").count(), 0);
+  await shown(state, "Version 4 · 5 recorded · 1 removed");
+  await retry.click();
+  await shown(outcome, "Refused. No new change.");
+  await shown(refusal, "1 edit refused.");
+  await shown(state, "Version 4 · 5 recorded · 1 removed");
 }
 
 const prototypes: Record<string, Journey> = { template, assistant, dashboard, order, "everything-dev": counter, fullstack };
@@ -276,7 +367,8 @@ export async function verifyJourneys(name: string, root: string) {
   assert.ok(walk, "Add a prototype journey for " + name);
   const browser = await chromium.launch(name === "template" ? {} : { executablePath: chromium.executablePath() });
   try {
-    await exercise(await browser.newPage(), pathToFileURL(path.join(root, "prototype/index.html")).href, walk);
+    const context = await browser.newContext();
+    await exercise(await context.newPage(), pathToFileURL(path.join(root, "prototype/index.html")).href, walk);
   } finally {
     await browser.close();
   }

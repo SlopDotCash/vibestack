@@ -1,6 +1,6 @@
 import { projectedExpressions } from "./formal-projection.ts";
 import {
-  bindFormal, errorAt, lowerFormal, operators, phrases, printFormal, readFormal, reserved, safe,
+  bindFormal, bindName, errorAt, lowerFormal, operators, phrases, printFormal, readFormal, reserved, safe,
   type BoundClause, type FormalClause, type FormalRule, type FormalSpan, type FormalSymbols,
 } from "./formal-english.ts";
 import type { ModuleIR } from "./targets/types.ts";
@@ -158,10 +158,7 @@ export function readAction(source: string, file: string, line: number, module: s
   const guard = "can" + action[0].toUpperCase() + action.slice(1);
   const fields = symbols.shapes.get(record) ?? errorAt(span(), "unknown or unsupported local record " + record);
   const names = new Set([...words, ...symbols.declarations]);
-  const bind = (name: string) => {
-    if (names.has(name) || name.startsWith("std_")) errorAt(span(), "duplicate or shadowed name " + name);
-    names.add(name);
-  };
+  const bind = bindName(names, span);
   for (const name of [action, guard, before]) bind(name);
   const bindings = new Map<string, Slot>();
   const state = module + "." + record;

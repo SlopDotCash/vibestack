@@ -39,9 +39,9 @@ export function ModuleBanner({
       </p>
       <div className="rev-header">
         <div className="rev-badges">
-          <span className="rev-badge rev-badge--accent">{kind}</span>
+          <span className="rev-badge rev-badge-accent">{kind}</span>
           {exportedCount > 0 && <span className="rev-badge">{exportedCount} exported</span>}
-          {uiCount > 0 && <span className="rev-badge rev-badge--accent">{uiCount} UI preview{uiCount === 1 ? '' : 's'}</span>}
+          {uiCount > 0 && <span className="rev-badge rev-badge-accent">{uiCount} UI preview{uiCount === 1 ? '' : 's'}</span>}
           {testCount > 0 && <span className="rev-badge">{testCount} indexed test{testCount === 1 ? '' : 's'}</span>}
           {internalCount > 0 && <span className="rev-badge">{internalCount} hidden internal</span>}
         </div>

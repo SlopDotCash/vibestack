@@ -181,6 +181,13 @@ export function referencesOf(e: FormalExpr): string[] {
   }
 }
 
+export function bindName(names: Set<string>, span: () => FormalSpan) {
+  return (name: string) => {
+    if (names.has(name) || name.startsWith("std_")) errorAt(span(), "duplicate or shadowed name " + name);
+    names.add(name);
+  };
+}
+
 export function readFormal(source: string, file: string, line: number, module: string, symbols: FormalSymbols): FormalRule {
   const sentences = source.trimEnd().split("\n");
   let i = 0;
@@ -198,10 +205,7 @@ export function readFormal(source: string, file: string, line: number, module: s
   const guard = "can" + action[0].toUpperCase() + action.slice(1);
   const shape = symbols.records.get(record) ?? errorAt(span(), "unknown or unsupported record " + record);
   const names = new Set([...reserved, ...symbols.declarations]);
-  const bind = (name: string) => {
-    if (names.has(name) || name.startsWith("std_")) errorAt(span(), "duplicate or shadowed name " + name);
-    names.add(name);
-  };
+  const bind = bindName(names, span);
   bind(action);
   bind(guard);
   bind(before);

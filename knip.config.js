@@ -3,7 +3,7 @@
 //   ignore examples/**                      standalone projects with their own install, outside the workspace
 //   ignore **/test/fixtures/**              inputs the tools' tests read as text, never imported
 //   ignoreIssues server.vibe exports        AGENTS is used in its own file, in a body ignoreExportsUsedInFile cannot see
-//   @informalsystems/quint, lemmascript     run as executables by units.ts and prove.ts
+//   @informalsystems/quint                  run as an executable by units.ts
 //   root @vitest/browser                    loaded by Vitest's browser mode, beside @vitest/browser-playwright
 //   tailwindcss (ui, design-system, studio, apps)  resolved by @tailwindcss/vite and the lint plugin from CSS
 //   entry *.schema, *.contract              imported by the tests generate.ts writes under .cache/
@@ -38,7 +38,6 @@ export default {
         "@informalsystems/quint",
         "@vitest/browser",
         "jscpd",
-        "lemmascript",
         "madge",
         "vibelang-runtime",
         "vibelang-vite"
@@ -80,6 +79,7 @@ export default {
         "src/main.vibe",
         "src/project.ts",
         "src/doc.ts",
+        "scripts/lemmascript.mjs",
         "pack-page.ts"
       ],
       "project": [
@@ -88,7 +88,8 @@ export default {
         "scripts/*.mjs"
       ],
       "ignoreDependencies": [
-        "tailwindcss"
+        "tailwindcss",
+        "ts-morph"
       ]
     },
     "packages/create-vibestack": {
@@ -133,6 +134,7 @@ export default {
     "apps/*": {
       "entry": [
         "alchemy.run.ts",
+        "src/docs/preview-example.tsx",
         "deploy/**/*.ts"
       ],
       "project": [
