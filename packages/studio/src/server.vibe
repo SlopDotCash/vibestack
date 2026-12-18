@@ -332,6 +332,21 @@ effect function makePathChecker() {
   }
 }
 
+effect function readSnapshotInputs(tree: ProjectTree, agents: Record<string, Agent>, onPath: (program: string) => boolean!!) {
+  const { root } = tree
+  const read: Pick<Snapshot, "manifest" | "specs" | "review" | "problem" | "graphs" | "specDir"> =
+    effect { return { manifest: readManifest(root), ...readTree(tree) } } catch (e) => ({ problem: e.message, specs: [], review: [], graphs: {}, specDir: specDirOf(root) })
+  const context = { check: checkCommand(root) }
+  const prompt = promptFor(read.manifest, context)
+  const deeplinkPrompt = prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLINK_LIMIT)
+  const shown = []
+  for (const [id, a] of Object.entries(agents)) shown.push({
+    id, label: a.label, available: try onPath(a.command({ root, check: context.check })[0]),
+    link: a.link?.({ root, prompt: deeplinkPrompt }),
+  })
+  return { read, prompt, shown }
+}
+
 effect function setDirtyState(
   session: { readonly get: () => Session!! },
   act: (event: Event) => Session!Refused,
@@ -554,16 +569,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
 
   /** Everything the page shows for the project. */
   effect function snapshot(): Snapshot!(PlatformError.PlatformError | Error) {
-    const read: Pick<Snapshot, "manifest" | "specs" | "review" | "problem" | "graphs" | "specDir"> =
-      effect { return { manifest: readManifest(root), ...readTree(tree) } } catch (e) => ({ problem: e.message, specs: [], review: [], graphs: {}, specDir: specDirOf(root) })
-    const context = { check: checkCommand(root) }
-    const prompt = promptFor(read.manifest, context)
-    const deeplinkPrompt = prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLINK_LIMIT)
-    const shown = []
-    for (const [id, a] of Object.entries(agents)) shown.push({
-      id, label: a.label, available: try onPath(a.command({ root, check: context.check })[0]),
-      link: a.link?.({ root, prompt: deeplinkPrompt }),
-    })
+    const { read, prompt, shown } = try readSnapshotInputs(tree, agents, onPath)
     const current = try lock.withPermits(1)(effect { return { session: try session.get(), heard: specStamp(root) === lastHeard } })
     refreshAppMeta()
     return { project, ...current, ...read, signOff: signsOff(root), prompt, check, jobs: viewJobs(jobs), agents: shown,

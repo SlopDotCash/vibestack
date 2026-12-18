@@ -272,6 +272,9 @@ function buildSourceDirs(graphDirs: readonly string[], isolatedRoot: string) {
   })).sort((a, b) => b.prefix.length - a.prefix.length);
 }
 
+type SourceCopy = { prefix: string; dst: string } | { file: string; dst: string };
+const workerCopy = (file?: string, dst?: string): SourceCopy[] => file && dst ? [{ file, dst }] : [];
+
 function verifyHardlinkCtimeOnly(
   file: string,
   prevDev: bigint,
@@ -279,7 +282,7 @@ function verifyHardlinkCtimeOnly(
   prevSize: bigint,
   prevMtimeNs: bigint,
   ownerMode: bigint,
-  sourceDirs: readonly { prefix: string; dst: string }[],
+  copies: readonly SourceCopy[],
 ): fs.BigIntStats | undefined {
   let realFile: string;
   let stat: fs.BigIntStats;
@@ -289,9 +292,9 @@ function verifyHardlinkCtimeOnly(
     if (stat.dev !== prevDev || stat.ino !== prevIno || stat.size !== prevSize || stat.mtimeNs !== prevMtimeNs || (stat.mode & 0o700n) !== ownerMode) return undefined;
     realFile = fs.realpathSync(file);
   } catch { return undefined; }
-  const owner = sourceDirs.find((entry) => realFile.startsWith(entry.prefix));
+  const owner = copies.find((entry) => "file" in entry ? entry.file === realFile : realFile.startsWith(entry.prefix));
   if (!owner) return undefined;
-  const copyPath = path.join(owner.dst, realFile.slice(owner.prefix.length));
+  const copyPath = "file" in owner ? owner.dst : path.join(owner.dst, realFile.slice(owner.prefix.length));
   try {
     const copyStat = fs.statSync(copyPath, { bigint: true });
     if (!copyStat.isFile() || ownerMode !== (copyStat.mode & 0o700n)) return undefined;
@@ -308,10 +311,13 @@ function verifyObservedFiles(
   links: Map<string, string>,
   graph: readonly { dir: string }[],
   isolatedRoot: string,
+  script?: string,
+  privateScriptName?: string,
 ): boolean {
   if (sameFiles(observations, links)) return true;
   if (!sameFiles([], links)) return false;
-  const sourceDirs = buildSourceDirs(graph.map((node) => node.dir), isolatedRoot);
+  const copies = [...buildSourceDirs(graph.map((node) => node.dir), isolatedRoot),
+    ...workerCopy(script, privateScriptName && path.join(isolatedRoot, privateScriptName))];
   for (const [file, expectedStamp] of observations) {
     const current = fileStamp(file);
     if (current === expectedStamp) continue;
@@ -319,7 +325,7 @@ function verifyObservedFiles(
     const prev = expectedStamp.split(":");
     const next = current.split(":");
     if (prev.length !== 6 || next.length !== 6 || prev[0] !== next[0] || prev[1] !== next[1] || prev[2] !== next[2] || prev[3] !== next[3] || prev[5] !== next[5]) return false;
-    const after = verifyHardlinkCtimeOnly(file, BigInt(prev[0]), BigInt(prev[1]), BigInt(prev[2]), BigInt(prev[3]), BigInt(prev[5]), sourceDirs);
+    const after = verifyHardlinkCtimeOnly(file, BigInt(prev[0]), BigInt(prev[1]), BigInt(prev[2]), BigInt(prev[3]), BigInt(prev[5]), copies);
     if (!after) return false;
     observations.set(file, formatStamp(after));
   }
@@ -330,7 +336,7 @@ function verifyParsedSourceFiles(
   latestKey: string,
   parsedFiles: ParsedStamp[],
   parsedLinks: readonly ParsedStamp[],
-  sourceDirs: readonly { prefix: string; dst: string }[],
+  copies: readonly SourceCopy[],
 ): boolean {
   if (sameInstallation(parsedFiles, true) && sameInstallation(parsedLinks, false)) return true;
   if (!sameInstallation(parsedLinks, false)) return false;
@@ -339,7 +345,7 @@ function verifyParsedSourceFiles(
     if (sameInstallation([entry], true)) continue;
     const [file, empty, dev, ino, size, mtimeNs, , ownerMode] = entry;
     if (empty) return false;
-    const after = verifyHardlinkCtimeOnly(file, dev, ino, size, mtimeNs, ownerMode, sourceDirs);
+    const after = verifyHardlinkCtimeOnly(file, dev, ino, size, mtimeNs, ownerMode, copies);
     if (!after) return false;
     latest.delete(latestKey);
     parsedFiles[i] = [file, false, after.dev, after.ino, after.size, after.mtimeNs, after.ctimeNs, ownerMode];
@@ -491,7 +497,7 @@ function readStampList(value: unknown): [string, string][] | undefined {
   return decodeStamps(value) ?? (isStamps(value) ? value : undefined);
 }
 
-function readProgram(index: string, key: string, needsScript: boolean, latestKey: string): { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined {
+function readProgram(index: string, key: string, scriptSource: string | undefined, latestKey: string): { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined {
   const isoIndex = isoIndexPath(index);
   try {
     const data: unknown = JSON.parse(zstdDecompressBounded(fs.readFileSync(index)).toString("utf8"));
@@ -508,7 +514,7 @@ function readProgram(index: string, key: string, needsScript: boolean, latestKey
     const programsRootRaw = path.join(path.dirname(LASTING), "programs", "1");
     const programsRoot = (fs.existsSync(programsRootRaw) ? fs.realpathSync(programsRootRaw) : programsRootRaw) + path.sep;
     if (typeof isolated !== "object" || !isolated || typeof isolated.dir !== "string" || typeof isolated.entry !== "string"
-      || (needsScript ? typeof isolated.script !== "string" : isolated.script !== undefined)
+      || (scriptSource ? typeof isolated.script !== "string" : isolated.script !== undefined)
       || !isolated.dir.startsWith(programsRoot)
       || !isolated.entry.startsWith(isolated.dir + path.sep)
       || (isolated.script !== undefined && !isolated.script.startsWith(isolated.dir + path.sep))) return undefined;
@@ -536,7 +542,7 @@ function readProgram(index: string, key: string, needsScript: boolean, latestKey
           return false;
         }
       }
-      return parsedIsolated !== null && sameInstallation(parsedIsolated.files, true) && sameInstallation(parsedIsolated.links, false);
+      return parsedIsolated !== null && verifyParsedSourceFiles(latestKey, parsedIsolated.files, parsedIsolated.links, workerCopy(scriptSource, isolated.script));
     };
     const resolved: Isolated = isolated.script !== undefined
       ? { dir: isolated.dir, entry: isolated.entry, script: isolated.script }
@@ -676,7 +682,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
             const link = path.join(staged, "node_modules", name);
             fs.mkdirSync(path.dirname(link), { recursive: true });
             fs.symlinkSync(path.relative(path.dirname(link), path.join(staged, "packages", String(loadedIdx))), link, "dir");
-            if (!verifyObservedFiles(observations, links, graph, staged)) throw new InstallationChanged();
+            if (!verifyObservedFiles(observations, links, graph, staged, script, privateScriptName)) throw new InstallationChanged();
             try {
               fs.renameSync(staged, view);
               builtHere = !anyDirSymlink;
@@ -771,7 +777,7 @@ function packageGraph(exe: string, name: string, skipPackages?: readonly string[
       if (parent === path.dirname(parent)) break;
     }
     if (observeLocation(path.join(view, "packages", "node_modules"))) throw new Error("isolated packages have ambient modules");
-    if (!verifyObservedFiles(observations, links, graph, view)) throw new InstallationChanged();
+    if (!verifyObservedFiles(observations, links, graph, view, script, privateScriptName)) throw new InstallationChanged();
     return privateScript ? { dir: view, entry: privateEntry, script: privateScript } : { dir: view, entry: privateEntry };
   };
   const unchanged = () => sameFiles(observations, links);
@@ -979,7 +985,7 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
     const directory = path.join(cacheDir, "installations");
     const index = path.join(directory, name);
     const isoIndex = isoIndexPath(index);
-    let installed: { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined = isUnsure() || previous ? undefined : readProgram(index, indexKey, needsScript, latestKey);
+    let installed: { id: string; isolated: Isolated; unchangedSource: () => boolean; unchangedIsolated: () => boolean } | undefined = isUnsure() || previous ? undefined : readProgram(index, indexKey, needsScript ? scriptSource : undefined, latestKey);
     const rememberLatest = (entry: Program) => {
       if (!latest.has(latestKey) && latest.size >= MAX_LATEST_PROGRAMS) latest.delete(latest.keys().next().value!);
       latest.delete(latestKey);
@@ -1031,7 +1037,7 @@ export function installedProgram(root: string, tool: keyof typeof TOOL_PACKAGES)
             id,
             isolated,
             unchangedSource: () => verifyParsedSourceFiles(latestKey, parsedSourceFiles, parsedSourceLinks, sourceDirs),
-            unchangedIsolated: () => sameInstallation(parsedIsolatedFiles, true) && sameInstallation(parsedIsolatedLinks, false),
+            unchangedIsolated: () => verifyParsedSourceFiles(latestKey, parsedIsolatedFiles, parsedIsolatedLinks, workerCopy(scriptSource, isolated.script)),
           };
           if (!isUnsure()) {
             try {

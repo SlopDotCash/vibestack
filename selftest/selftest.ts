@@ -2010,6 +2010,7 @@ function eachCheckD() {
     assert.equal(closure.status, 0, closure.stderr);
     const xdgCache = scratch({});
     const peerDir = scratch({});
+    fs.utimesSync(path.join(hardlinked.root, "vibestack/simulator.ts"), 1700000000, 1700000000);
     for (const pass of ["fresh", "warm"] as const) {
       const linkRun = await exec(process.execPath, ["--input-type=module", "--eval", `
         import assert from "node:assert/strict";
@@ -2024,6 +2025,7 @@ function eachCheckD() {
         const source = fs.realpathSync("node_modules/@informalsystems/quint/cli.cjs");
         const manager = fs.realpathSync("node_modules/@informalsystems/quint/dist/src/runtime/impl/evaluator.js");
         const peerDir = ${JSON.stringify(peerDir)};
+        const worker = "vibestack/simulator.ts";
         const item = await entry(".", "action", ${JSON.stringify(`hardlink-${pass}`)}, { key: ${JSON.stringify(pass)} });
         const evaluator = installedEvaluator(".");
         assert.ok(evaluator);
@@ -2031,6 +2033,11 @@ function eachCheckD() {
           const program = installedProgram(".", "quint");
           assert.ok(program.id);
           store(memory, item, ${JSON.stringify(`ok-${pass}`)}, { program, began: performance.now() });
+          const peerWorker = path.join(peerDir, "simulator.ts");
+          fs.linkSync(worker, peerWorker);
+          assert.equal(program.unchanged(), true, "another example can install the same worker");
+          fs.unlinkSync(peerWorker);
+          assert.equal(program.unchanged(), true, "removing a peer preserves identical worker bytes");
           const peerCli = path.join(peerDir, ${JSON.stringify(`peer-cli-${pass}.cjs`)});
           const peerMgr = path.join(peerDir, ${JSON.stringify(`peer-mgr-${pass}.js`)});
           fs.linkSync(source, peerCli);
@@ -2121,6 +2128,13 @@ function eachCheckD() {
             fs.renameSync(values + ".old", values);
           }
           assert.equal(installedProgram(".", "quint").id, currentProgram.id);
+          const beforeEdit = installedProgram(".", "quint");
+          assert.ok(beforeEdit.verifyIsolated());
+          const changedWorker = fs.readFileSync(worker);
+          changedWorker[0] ^= 1;
+          fs.writeFileSync(worker, changedWorker);
+          fs.utimesSync(worker, when, when);
+          assert.equal(beforeEdit.unchanged(), false, "a same-size worker edit with restored mtime invalidates the program");
           const eval2 = installedEvaluator(".");
           assert.ok(eval2);
           fs.appendFileSync(manager, "// edited\\n");
