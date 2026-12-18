@@ -25,7 +25,6 @@ function results(name: string, args: string[]): unknown {
   run("vitest", "run", ...args, "--reporter=json", "--outputFile=" + file);
   return JSON.parse(readFileSync(file, "utf8"));
 }
-run("vite", "build");
 const check = cli("check", "--json", "--frozen").trim().split("\n").at(-1);
 if (!check) throw new Error("No frozen checkout check receipt");
 cli("qa", "run", "--changed");

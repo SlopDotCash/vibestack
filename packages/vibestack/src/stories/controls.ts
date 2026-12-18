@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { withStableInstallation } from "../cache.ts";
 import { loadConfig } from "../config.ts";
 import { located, readSpecs } from "../parse.ts";
 import { digest, fileDigestIfExists, manifest, tsApi } from "../util.ts";
@@ -116,11 +117,14 @@ export async function checkedForms(root: string, ui: string, output = ui) {
   const specs = readSpecs(root);
   const inputs = formInputs(root, ui, output, specs);
   const requirements = requirementsOf(root, specs);
-  const models = new Map<string, Model>();
-  for await (const { spec, model, error } of generating({ root, fresh: false, used: new Set() }, specs, root, new Map())) {
-    if (error) throw error;
-    models.set(spec.file, model);
-  }
+  const models = await withStableInstallation(async () => {
+    const generated = new Map<string, Model>();
+    for await (const { spec, model, error } of generating({ root, fresh: false, used: new Set() }, specs, root, new Map())) {
+      if (error) throw error;
+      generated.set(spec.file, model);
+    }
+    return generated;
+  });
   const catalog = generator({ root: ui });
   return (input: FormPlan) => {
     const model = models.get(input.spec);
