@@ -560,7 +560,7 @@ function collectCodeWatchDirs(root: string): string[] | undefined {
   };
   for (const rel of codeDirs(root)) {
     const pkgRoot = path.join(root, rel);
-    for (const sub of ["src", "test", "tests", "crates"]) {
+    for (const sub of ["src", "test", "tests"]) {
       const target = path.join(pkgRoot, sub);
       if (fs.statSync(target, { throwIfNoEntry: false })?.isDirectory() && !walk(target)) return undefined;
     }

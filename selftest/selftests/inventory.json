@@ -167,8 +167,8 @@
       "sha256": "bd1604937b5f1f4ed4343788095a989ac0a7bf36f492088f5a38f5813e7c0bea"
     },
     "packages/studio/test/polyglot.test.ts": {
-      "count": 9,
-      "sha256": "04444000a52b1e364eefcb12f3db23c3d94b63b82189f1db1cb1a6c0e1b4d00f"
+      "count": 10,
+      "sha256": "e7b43f91386c1d784930fe0dabe47c060146af6f859f03e91363337ba37484aa"
     },
     "packages/studio/test/studio.test.vibe": {
       "count": 17,

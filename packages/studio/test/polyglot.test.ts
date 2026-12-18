@@ -12,17 +12,20 @@ import {
   buildCommand,
   checkCommand,
   checkRunCommand,
+  closeTreeMeta,
   componentsOf,
   devCommand,
   hasReactOwner,
   parseCommandString,
   planPublish,
   projectName,
+  readTree,
   specCommand,
   STUDIO_ROOT,
   studioCliTarball,
   studioPreview,
   studioRoot,
+  type ProjectTree,
   type Snapshot,
 } from "../src/project.ts";
 
@@ -57,6 +60,24 @@ afterEach(() => {
 });
 
 describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the app")', () => {
+  it("keeps citation watchers for active code when a retired tree exceeds the watch limit", () => {
+    const root = makeTempDir("studio-citation-watch-");
+    const tree: ProjectTree = { root };
+    writeFiles(root, {
+      "src/nested/active.ts": "export const active = true;",
+      "crates/view/panel.tsx": "export const Panel = () => null;",
+    });
+    for (const dir of ["test", "tests"]) fs.mkdirSync(path.join(root, dir));
+    for (let i = 0; i < 130; i++) fs.mkdirSync(path.join(root, "crates", String(i)));
+    try {
+      readTree(tree);
+      expect(tree.meta?.watchers).toHaveLength(5);
+    } finally {
+      closeTreeMeta(tree);
+    }
+    expect(tree.meta?.watchers).toBeUndefined();
+  });
+
   it("resolves projectName across package.json, foundry.toml, and dirname", () => {
     const pkgDir = makeTempDir("studio-name-pkg-");
     writeFiles(pkgDir, { "package.json": JSON.stringify({ name: "@acme/web" }) });

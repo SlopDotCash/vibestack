@@ -2,8 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadGeneratedTsModule } from "./_helpers.ts";
+import { steady } from "../../cache.ts";
 import { compileScratchSpecs } from "../../compare.ts";
 import { checkContracts, compareContract, contractBindings, type ContractQuery } from "../../contract.ts";
 import { contractCommand } from "../../contract-cli.ts";
@@ -47,8 +48,13 @@ beforeAll(async () => {
 afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
 
 describe("bidirectional checked contracts", () => {
-  it("proves the balance body and exhibits an answer admitted by the weaker postconditions", async () => {
-    const r = await compareContract(balance);
+  it("proves the balance body and exhibits an answer admitted by the weaker postconditions", async ({ onTestFinished }) => {
+    const tmp = fs.mkdtempSync(path.join(scratch, "proof-"));
+    onTestFinished(() => { vi.unstubAllEnvs(); });
+    vi.stubEnv("TMPDIR", tmp).stubEnv("TEMP", tmp).stubEnv("TMP", tmp);
+    expect(os.tmpdir()).toBe(tmp);
+    const r = await steady(() => compareContract(balance));
+    expect(fs.readdirSync(tmp).filter((name) => name.startsWith("vibestack-contract-"))).toEqual([]);
     expect(r.contract.clauses.filter((c) => c.term).map(({ role, line }) => [role, code.split("\n")[line - 1].trim()])).toEqual([
       ["requires", "//@ requires inv(order)"],
       ["ensures", "//@ ensures \\result >= 0"],

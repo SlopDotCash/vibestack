@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { Memory } from "./cache.ts";
+import { steady, type Memory } from "./cache.ts";
 import { dafnyTerm, englishTerm, formalTerm, readContract, type Term } from "./contract-terms.ts";
 import { renderExpression, type Domain, type FormalExpr, type FormalRule } from "./formal-english.ts";
 import type { Model } from "./gen.ts";
@@ -11,7 +11,7 @@ import type { Spec } from "./parse.ts";
 import { proposalContext, proposedSource } from "./proposal.ts";
 import { abandonedProof, LIB_FILE, prove, type Unit } from "./prove.ts";
 import { proofUnits } from "./units.ts";
-import { sha, type SrcFile } from "./util.ts";
+import { allDone, sha, type SrcFile } from "./util.ts";
 
 type Contract = Awaited<ReturnType<typeof readContract>>;
 const fail = (why: string): never => { throw new Error(why); };
@@ -212,8 +212,8 @@ export async function compareContract(query: ContractQuery) {
   });
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-contract-"));
   const memory: Memory = { root: scratch, used: new Set(), fresh: true, actionSignal: signal };
-  try {
-    const [body, relation] = await Promise.all([verify(memory, unit), verify(memory, direct(claims.join("\n")), claims.length)]);
+  const check = async () => {
+    const [body, relation] = await allDone([verify(memory, unit), verify(memory, direct(claims.join("\n")), claims.length)]);
     const holds = (name: string) => relation.complete && relation.unproved.every((s) => /^contract_(callable|domain|sufficient|necessary|body|inhabited): /.test(s) && !s.startsWith("contract_" + name + ": "));
     const valid = body.proved && holds("inhabited") && holds("body");
     const refinement = valid && holds("callable") && holds("sufficient");
@@ -224,6 +224,9 @@ export async function compareContract(query: ContractQuery) {
     const verdict = equivalent ? "equivalent" : refinement ? "refines" : weaker && witness?.proved ? "weaker"
       : witness?.proved ? "different" : body.complete && !body.proved ? "unverified body" : "unknown";
     return { ...changes, verdict, equivalent, refinement, body, relation, witness, given };
+  };
+  try {
+    return await steady(check);
   } finally {
     fs.rmSync(scratch, { recursive: true, force: true });
   }
