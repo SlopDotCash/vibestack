@@ -62,7 +62,7 @@ Renders a link to `page.path`, with conditional content.
 
 Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`).
 
-Renders an article view, composed of [`Inlines`](/apps/site/src/docs/Markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/Markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
+Renders an article view, composed of [`Inlines`](/apps/site/src/docs/markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
 
 :::details[Component logic (5 steps)]
 
@@ -70,7 +70,7 @@ Renders an article view, composed of [`Inlines`](/apps/site/src/docs/Markdown#in
 - Sets the previous to the previous entry in the doc navigation order when there is a preceding entry, otherwise nothing (`undefined`).
 - Sets the next to the next entry in the doc navigation order when a matching entry was found, otherwise nothing (`undefined`).
 - Calls `partsOf(page, statesFigure)`.
-- Renders an article view, composed of [`Inlines`](/apps/site/src/docs/Markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/Markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
+- Renders an article view, composed of [`Inlines`](/apps/site/src/docs/markdown#inlines), [`MarkdownBlock`](/apps/site/src/docs/markdown#markdownblock), [`PageLink`](#pagelink), iterating over `parts`.
 
 :::
 
@@ -126,7 +126,7 @@ Returns the states figure when the key is "README.md#studio" and the states figu
 
 *Internal Helper* · [DocsPage.tsx:20–39](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/DocsPage.tsx#L20-L39)
 
-Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`); returns list of [`Part`](#part).
+Takes `page` (`DocPage`) and optional `statesFigure` (`ComponentType`); returns list of `Part`.
 
 ```mermaid
 flowchart TD

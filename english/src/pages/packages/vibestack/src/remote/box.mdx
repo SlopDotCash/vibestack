@@ -74,7 +74,7 @@ classDiagram
 
 The line a stopped run prints, for each reason the box stops one.
 
-Takes `reason` ([`StopReason`](/packages/vibestack/src/remote/job#stopreason) or `Exclude<StopWhy, "moved">`) and `run` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest) or none); returns text.
+Takes `reason` ([`StopReason`](/packages/vibestack/src/remote/job) or `Exclude<StopWhy, "moved">`) and `run` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest) or none); returns text.
 
 :::::details[Step-by-step logic (3 steps)]
 
@@ -158,7 +158,7 @@ Sets `[command, verb, sandbox]` to its argv, then returns the sandbox if the com
 
 <TestSpecs compact title="Tests covering sandboxOf" tests={[{"kind":"it","suite":"providers","title":"sizes boat sandboxes with headroom over the run limit","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":274},{"kind":"it","suite":"providers","title":"has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":282}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising box.ts" tests={[{"kind":"it","suite":"box memory","title":"reads a scope's peak and the processes the kernel killed in it from its cgroup files, and nothing from files that are gone","file":"packages/vibestack/src/remote/test/box.test.ts","line":66},{"kind":"it","suite":"box memory","title":"runs a command that asks for more than the box has under a limit below it, records both, and brings gen/ back","file":"packages/vibestack/src/remote/test/box.test.ts","line":77},{"kind":"it","suite":"jobs","title":"stops a job only by its lifetime: unconfirmed, ceiling and stall for checks, client silence for dev servers","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":29},{"kind":"it","suite":"jobs","title":"counts a check's ceiling from its command's start, bounds its preparation apart, gives a job that waits for a client's files the lease, and a server nobody can reach ten idle minutes","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":46},{"kind":"it","suite":"jobs","title":"keeps every frame but output in its journal, and the first and newest output past its limit, across a reopen","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":70},{"kind":"it","suite":"jobs","title":"replaces a job by the start of the same check on other files, or of the same dev server script, in one worktree and directory","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":99},{"kind":"it","suite":"jobs","title":"renews a stay-on command while its job lives and once more when it ends, keeps trying through a renewal that fails or hangs, and reports when that starts and stops","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":119},{"kind":"it","suite":"lock","title":"lets one process at a time past a lock whose holder died, however many take it over at once","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":177},{"kind":"it","suite":"lock","title":"never takes over a live holder's lock, however long it holds it or its holder waited for it","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":197},{"kind":"it","suite":"lock","title":"never takes over a live holder's lock that looks old because the machine was suspended, while its holder touches it again","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":213},{"kind":"it","suite":"lock","title":"recovers empty/zero pid locks and preserves a replacement holder's lock on release","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":228},{"kind":"it","suite":"lock","title":"takes over a lock another boot of the machine left though a process has its holder's pid, gives a caller with a deadline its turn back when a live holder keeps the lock, and fails on a path that can never be a lock","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":251},{"kind":"it","suite":"providers","title":"sizes boat sandboxes with headroom over the run limit","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":274},{"kind":"it","suite":"providers","title":"has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":282},{"kind":"it","suite":"providers","title":"believes an answer over ssh from a sandbox it renewed within its lifetime, asks boat about an older one, and resumes one boat has stopped though it still answers","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":300},{"kind":"it","suite":"providers","title":"asks boat again for a minute while this machine has no network, adopts a sandbox a `boat new` that never answered made instead of making a smaller one beside it, and names what boat said","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":333},{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371},{"kind":"it","suite":"providers","title":"names a worktree by its repository and path, reading origin from the repository's config","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":380},{"kind":"it","suite":"providers","title":"normalizes origins for keys and seeding","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":389},{"kind":"it","suite":"remote security and race fixes","title":"refuses to write or delete through a symlink ancestor directory in applyDelta","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":34},{"kind":"it","suite":"remote security and race fixes","title":"refuses symlink targets escaping the worktree and allows safe relative symlinks","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":67},{"kind":"it","suite":"remote security and race fixes","title":"restricts bootstrap.sh laptop_home regex to canonical /Users/<name> or /home/<name>","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":96},{"kind":"it","suite":"remote security and race fixes","title":"scopes GitHub credentials strictly to https://github.com via an atomic helper script","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":113},{"kind":"it","suite":"remote security and race fixes","title":"rejects traversal paths in wire RunRequest and machine.homeFiles","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":131}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -543,7 +543,7 @@ If `this.run` or `this.cancelled`, delegates to `Promise.resolve(this.run)`, the
 
 Stops the job by its Lifetime, a cancel or a newer start, saying why. A check stopped for what it did itself (too long, nothing, a server nobody reaches) is kept for the next client: that explains why there is no result. Any other is forgotten, and its line left for a client that comes back for it.
 
-Takes `reason` ([`StopReason`](/packages/vibestack/src/remote/job#stopreason) or `Exclude<StopWhy, "moved">`).
+Takes `reason` ([`StopReason`](/packages/vibestack/src/remote/job) or `Exclude<StopWhy, "moved">`).
 
 - Returns if `this.cancelled` or its served at is set.
 - Calls `stopLine(reason, this.run)` (The line a stopped run prints, for each reason the box stops one.).
@@ -1029,7 +1029,7 @@ Delegates to `lockAt(path.join(dir, "lock"), body)`.
 
 ------------------------------------------------------------- repository
 
-Takes `bare` (text) and `sha` ([`Sha`](/packages/vibestack/src/remote/wire#sha)); returns yes/no flag.
+Takes `bare` (text) and `sha` ([`Sha`](/packages/vibestack/src/remote/wire)); returns yes/no flag.
 
 Returns whether `spawnSync("git", ["cat-file", "-e", `$\{sha\}^\{commit\}`], { cwd: bare }).status` is 0.
 
@@ -1241,7 +1241,7 @@ flowchart TD
 
 Moves the box worktree to `state`, rewriting only the laptop's news.
 
-Takes `run` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)), `bare` (text), `wt` (text), and `state` ([`Sha`](/packages/vibestack/src/remote/wire#sha)).
+Takes `run` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)), `bare` (text), `wt` (text), and `state` ([`Sha`](/packages/vibestack/src/remote/wire)).
 
 ```mermaid
 flowchart TD
@@ -2347,7 +2347,7 @@ flowchart TD
 
 The job a fresh start runs as: the live or uncollected job with the same key when there is one, else `runId`, claimed for the key so that two starts at once make one job. Null: start `runId`'s owner.
 
-Takes `runId` (text) and `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey) or none); returns text or none.
+Takes `runId` (text) and `job` ([`JobKey`](/packages/vibestack/src/remote/wire) or none); returns text or none.
 
 - For ; ; :
   - Sets the found to whether the job exists and `findJob(job)`.
@@ -2378,7 +2378,7 @@ Takes `runId` (text), `startedAt` (number), and `info` ([`JobInfo`](/packages/vi
 
 `box.ts run <runId> [new [jobKey]]`: what each ssh link runs. Relays bytes between its stdio and the job's owner. `new` starts the job, or joins the live or uncollected job with the same key; a finished job whose owner has left is served from its journal.
 
-Takes `requested` (text), `fresh` (yes/no flag), and `key` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey) or none).
+Takes `requested` (text), `fresh` (yes/no flag), and `key` ([`JobKey`](/packages/vibestack/src/remote/wire) or none).
 
 ```mermaid
 flowchart TD

@@ -48,8 +48,6 @@ flowchart LR
     discoverStories --> attachCitationsToStories
 ```
 
-## Data Shapes & Contracts
-
 ### QaStory
 
 *Data Shape* · [stories.ts:16–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L16-L52)
@@ -72,14 +70,14 @@ Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` head
 | **testFiles** | list of text | required |
 | **qaFiles** | list of text | required |
 | **citationHeadings** | list of text | required |
-| **bindings** | list of [`StoryBinding`](/packages/studio/src/page/text#storybinding) | required |
+| **bindings** | list of [`StoryBinding`](/packages/studio/src/page/text) | required |
 | **prototypeFiles** | list of text | required |
 | **uiFiles** | list of text | required |
 | **journeyFiles** | list of text | required |
 | **supportFiles** | list of text | required |
 | **driverFiles** | list of text | required |
 | **traceFiles** | list of text | required |
-| **coverage** | [`StoryCoverage`](#storycoverage) | required |
+| **coverage** | `StoryCoverage` | required |
 
 ### DiscoverStoriesOptions
 
@@ -97,8 +95,6 @@ Canonical QA story record derived directly from `spec/**\/*.md` `## Story:` head
 | :--- | :--- | :--- | :--- |
 | **`StoryCoverage`** | type | "covered" or "uncovered" | [stories.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L13) |
 | **`QaStorySpecBase`** | type | Spec-only story metadata (before joining with citing `src/`, `test/`, and `qa/` files). (`Omit<QaStory, "srcFiles" \| "testFiles" \| "qaFiles" \| "coverage" \| "bindings" \| "prototypeFiles" \| "uiFiles" \| "journeyFiles" \| "supportFiles" \| "driverFiles" \|…`) | [stories.ts:341](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L341) |
-
-## Public API
 
 ### slugifyStory
 
@@ -170,77 +166,9 @@ Takes `file` (text) and optional `dirs` (list of text); returns text.
 
 Takes `file` (text), optional `dirs` (list of text), and optional `root` (text); returns yes/no flag.
 
-```mermaid
-flowchart TD
-    s1(["isRunnableTestPath"])
-    s2["file.replaceAll(\\, /).replace(/^\.\//, )"]
-    s1 --> s2
-    s3{"/(?:^/\/)(?:tests?\/drivers/generated\/stor…?"}
-    s2 --> s3
-    s4["Return false"]
-    s3 -- "Yes" --> s4
-    s5{"DRIVER_FILE_PATTERN.test(normalized)?"}
-    s3 --> s5
-    s6["Return false"]
-    s5 -- "Yes" --> s6
-    s7{"SOLIDITY_GENERATED_BASE_PATTERN.test(normal…?"}
-    s5 --> s7
-    s8["Return false"]
-    s7 -- "Yes" --> s8
-    s9["stripLeadingCodeDir(normalized, dirs)"]
-    s7 --> s9
-    s10{"JVM_TEST_FILE_PATTERN.test(local)?"}
-    s9 --> s10
-    s11["Return root ? !!gradleTarget(root, normaliz…"]
-    s10 -- "Yes" --> s11
-    s12{"the local is a test file?"}
-    s10 --> s12
-    s13["Return true"]
-    s12 -- "Yes" --> s13
-    s14{"RUST_TEST_FILE_PATTERN.test(local)?"}
-    s12 --> s14
-    s15["Return true"]
-    s14 -- "Yes" --> s15
-    s16{"PYTHON_TEST_FILE_PATTERN.test(local)?"}
-    s14 --> s16
-    s17["Return true"]
-    s16 -- "Yes" --> s17
-    s18{"SOLIDITY_TEST_FILE_PATTERN.test(local)?"}
-    s16 --> s18
-    s19["Return true"]
-    s18 -- "Yes" --> s19
-    s20{"SWIFT_TEST_FILE_PATTERN.test(local)?"}
-    s18 --> s20
-    s21["Return true"]
-    s20 -- "Yes" --> s21
-    s22{"the local ends with .rs and the root exists…?"}
-    s20 --> s22
-    s23["Return true"]
-    s22 -- "Yes" --> s23
-    s24(["Return false"])
-    s22 --> s24
-```
-
 Validates conditions across 12 steps.
 
-:::details[Step-by-step logic (12 steps)]
-
-- Calls `file.replaceAll("\\", "/").replace(/^\.\//, "")`.
-- Returns false if `/(?:^|\/)(?:tests?\/drivers|generated\/stories|src\/bin\/driver[^/]*)\//.test(normalized)`.
-- Returns false if `DRIVER_FILE_PATTERN.test(normalized)`.
-- Returns false if `SOLIDITY_GENERATED_BASE_PATTERN.test(normalized)`.
-- Calls `stripLeadingCodeDir(normalized, dirs)`.
-- Returns `root ? !!gradleTarget(root, normalized) : /(?:^|\/)src\/test\//.test(normalized)` if `JVM_TEST_FILE_PATTERN.test(local)`.
-- Returns true if the local is a test file.
-- Returns true if `RUST_TEST_FILE_PATTERN.test(local)`.
-- Returns true if `PYTHON_TEST_FILE_PATTERN.test(local)`.
-- Returns true if `SOLIDITY_TEST_FILE_PATTERN.test(local)`.
-- Returns true if `SWIFT_TEST_FILE_PATTERN.test(local)`.
-- Returns true when the local ends with ".rs" and the root exists and `rustFileHasInlineTests(path.join(root, normalized))`, otherwise returns false.
-
-:::
-
-<TestSpecs compact title="Tests covering isRunnableTestPath" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering isRunnableTestPath" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### gradleTarget
 
@@ -319,67 +247,13 @@ Collect root + spec-owner directories + workspace & polyglot project dirs inside
 
 Takes `root` (text); returns list of text.
 
-:::details[Step-by-step logic (15 steps)]
-
-- Calls `fs.realpathSync(path.resolve(root))`.
-- Calls `loadConfig(resolvedRoot)`.
-- Sets the spec directory to the config's spec directory.
-- Sets the dirs to `new Set<string>(codeDirs(resolvedRoot))`.
-- Helper **`tryAdd(dirPath)`:**
-  - Sets the abs to the directory path when the directory path is absolute, otherwise `path.join(resolvedRoot, dirPath)`.
-  - Returns if `!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()`.
-  - Sets the real to nothing (`undefined`).
-  - Tries to updates the real to `fs.realpathSync(abs)`; if that fails, returns.
-  - Joins `path.relative(resolvedRoot, real).split(path.sep)` with "/".
-  - Returns if the direction is missing or the direction is "." or the direction is ".." or the direction starts with "../" or the direction is absolute.
-  - Returns if `fs.existsSync(path.join(real, specDir))`.
-  - Adds ``${rel}/`` to the dirs.
-- Walks through each owner directory in `Object.values(config.spec.owners)`:
-  - Calls `tryAdd(ownerDir)`.
-- Tries the following:
-  - Walks through each item in `workspacePackages(resolvedRoot)`:
-    - Calls `tryAdd(directory)`.
-  On failure: handles it with \`\`.
-- Walks through each direction in `readPnpmWorkspaceDirs(resolvedRoot) ?? []`:
-  - Builds a temporary path alongside the destination.
-  - If `fs.existsSync(path.join(abs, "package.json"))`, calls `tryAdd(abs)`.
-- Builds a temporary path alongside the destination.
-- When `fs.existsSync(cargoToml)`:
-  - Tries the following:
-    - Reads file `cargoToml`.
-    - Walks through each pat in `parseTomlMembers(text, /^\[workspace\]$/i, "members")`:
-      - Walks through each member in `expandDirGlob(resolvedRoot, pat)`:
-        - Calls `tryAdd(member)`.
-    On failure: handles it with \`\`.
-- Builds a temporary path alongside the destination.
-- When `fs.existsSync(pyprojectToml)`:
-  - Tries the following:
-    - Reads file `pyprojectToml`.
-    - Walks through each pat in `[ ...parseTomlMembers(text, /^\[tool\.uv\.workspace\]$/i, "…`:
-      - Walks through each member in `expandDirGlob(resolvedRoot, pat)`:
-        - Calls `tryAdd(member)`.
-    On failure: handles it with \`\`.
-- Tries the following:
-  - Walks through each entry in `fs.readdirSync(resolvedRoot, { withFileTypes: true })`:
-    - When `entry.isDirectory()` or `UNREAD.test(entry.name)` or the skip discovery root dirs (`SKIP_DISCOVERY_ROOT_DIRS`) already contains its name or its name is the spec directory:
-      - Builds a temporary path alongside the destination.
-      - If `POLYGLOT_PROJECT_MANIFESTS.some((m) => fs.existsSync(path.join(childAbs, m)))`, calls `tryAdd(childAbs)`.
-  On failure: handles it with \`\`.
-- Walks through each directory in `new Set(["", ...dirs])`:
-  - Builds a temporary path alongside the destination.
-  - Walks through each mod in `parseGradleModules(project)`:
-    - Calls `tryAdd(path.join(project, mod))`.
-- Sorts `[...dirs]`.
-
-:::
-
 ### extractStoriesFromSpecs
 
 *Exported Function* · [stories.ts:344–389](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L344-L389)
 
 Extract deterministic spec-only story records from parsed specs (sorted by `spec.file` before slug disambiguation).
 
-Takes `root` (text) and `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)); returns list of [`QaStorySpecBase`](#qastoryspecbase).
+Takes `root` (text) and `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)); returns list of `QaStorySpecBase`.
 
 ```mermaid
 flowchart TD
@@ -470,67 +344,13 @@ flowchart TD
 
 Iterates over entries across 11 steps.
 
-:::details[Step-by-step logic (11 steps)]
-
-- Sets the spec directory to `loadConfig(root).spec.dir` when the root exists, otherwise "spec".
-- Sets the matches to `new Map<string, (row: Citation, line: number) => boolean>()`.
-- Sets the inline to `new Map<string, ReadonlySet<number>>()`.
-- Sets the test to `new Map<string, boolean>()`.
-- Sets the active to an empty list.
-- Sets the source to an empty list.
-- Sets the cases to an empty list.
-- Sets the support to an empty list.
-- Sets the flows to an empty list.
-- Walks through each row in the rows:
-  - Calls `row.at.lastIndexOf(":")`.
-  - Calls `row.at.slice(0, at)`.
-  - Parses `row.at.slice(at + 1)` as a number.
-  - When the drivers already contains the file:
-    - Appends the row to the support.
-    - Skips to the next iteration.
-  - Calls `stripLeadingCodeDir(file, dirs)`.
-  - If the test does not contain the file, saves the file in the test.
-  - Calls `isQaPath(file)`.
-  - If the qa exists, appends the row to the flows.
-  - When the root exists and the file ends with ".rs" and the local is not a test file and the file is not a support file:
-    - Looks up the file in the inline.
-    - When the spans is missing:
-      - Updates the spans to `rustInlineCitationLines(path.join(root, file), local, specD…`.
-      - Saves the file in the inline.
-    - When the spans does not contain the line:
-      - If the qa is missing, appends the row to the source.
-      - Skips to the next iteration.
-  - Otherwise:
-    - When `!test.get(file)`:
-      - If the qa is missing, appends the row to `(isSupportFile(file) ? support : source)`.
-      - Skips to the next iteration.
-  - Appends the row to the cases.
-  - When the root is missing or `!/\.(?:rs|py|kt|java|[cm]?[jt]sx?|vibex?)$/.test(file)`:
-    - Appends the row to the active.
-    - Skips to the next iteration.
-  - Looks up the file in the matches.
-  - When the matches test is missing:
-    - Builds a temporary path alongside the destination.
-    - When `/\.(rs|py|kt|java)$/.test(file)`:
-      - Calls `polyglotTestCitationLines(absolute, local, specDir)`.
-      - Updates the matches test to `(_, line) => evidence.has(line)`.
-    - Otherwise:
-      - Helper **`key(c)`** — Returns `c.at.slice(c.at.lastIndexOf(":")) + "\0" + citationKey(c)`.
-      - Sets the evidence to `new Set(typeScriptTestCitations(absolute, local, specDir).map(key))`.
-      - Updates the matches test to `(row) => evidence.has(key(row))`.
-    - Saves the file in the matches.
-  - If `matchesTest(row, line)`, appends the row to the active.
-- Returns `source`, `cases`, `active`, `flows`, and `support`.
-
-:::
-
 ### attachCitationsToStories
 
 *Exported Function* · [stories.ts:472–521](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L472-L521)
 
 Join spec-only story metadata with scanned citations into full [`QaStory`](#qastory) records.
 
-Takes `baseStories` (list of [`QaStorySpecBase`](#qastoryspecbase)), `rows` (list of [`Citation`](/packages/vibestack/src/util#citation)), optional `dirs` (list of text), optional `root` (text), and optional `markup` ([`StoryMarkup`](/packages/vibestack/src/qa/markup#storymarkup)); returns list of [`QaStory`](#qastory).
+Takes `baseStories` (list of `QaStorySpecBase`), `rows` (list of [`Citation`](/packages/vibestack/src/util#citation)), optional `dirs` (list of text), optional `root` (text), and optional `markup` ([`StoryMarkup`](/packages/vibestack/src/qa/markup#storymarkup)); returns list of [`QaStory`](#qastory).
 
 ```mermaid
 flowchart TD
@@ -721,9 +541,9 @@ flowchart TD
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising stories.ts" tests={[{"kind":"it","suite":null,"title":"finds the exported components and nothing else","file":"packages/vibestack/src/stories/test/stories.test.ts","line":30},{"kind":"it","suite":null,"title":"reads each kind of prop, with the defaults its destructuring gives","file":"packages/vibestack/src/stories/test/stories.test.ts","line":35},{"kind":"it","suite":null,"title":"varies one prop at a time from a derived default, with a spy for a function","file":"packages/vibestack/src/stories/test/stories.test.ts","line":49},{"kind":"it","suite":null,"title":"reads CVA variants in the order written, and their defaults, and varies them before an inherited prop","file":"packages/vibestack/src/stories/test/stories.test.ts","line":56},{"kind":"it","suite":null,"title":"caps the stories of a component, taking an option of each prop before a second of any","file":"packages/vibestack/src/stories/test/stories.test.ts","line":66},{"kind":"it","suite":null,"title":"reports a required prop it cannot give a value, and writes that component no stories","file":"packages/vibestack/src/stories/test/stories.test.ts","line":75},{"kind":"it","suite":null,"title":"uses a metadata file's args, examples, states, bounds, schema, decorator and play","file":"packages/vibestack/src/stories/test/stories.test.ts","line":87},{"kind":"it","suite":null,"title":"plays a disabled or loading story to check that a click, Enter or Space calls none of its spies","file":"packages/vibestack/src/stories/test/stories.test.ts","line":114},{"kind":"it","suite":null,"title":"links a component to its spec model and renders it from the generated initial state","file":"packages/vibestack/src/stories/test/stories.test.ts","line":128},{"kind":"it","suite":null,"title":"leaves a story to the hand-written file that has one of its name","file":"packages/vibestack/src/stories/test/stories.test.ts","line":216},{"kind":"it","suite":null,"title":"writes the catalog Studio reads, and tests that run every generated and manual story in a simulated DOM and in a browser","file":"packages/vibestack/src/stories/test/stories.test.ts","line":221},{"kind":"it","suite":null,"title":"writes the same bytes again, and nothing when nothing changed","file":"packages/vibestack/src/stories/test/stories.test.ts","line":232},{"kind":"it","suite":null,"title":"rewrites only what a change touches, and removes what a deleted component left","file":"packages/vibestack/src/stories/test/stories.test.ts","line":270},{"kind":"it","suite":null,"title":"records optional part, children, citations, and gen uses metadata and omits empty keys","file":"packages/vibestack/src/stories/test/stories.test.ts","line":403},{"kind":"it","suite":null,"title":"resolves per-component @model tags, single boolean literals, meta onClick in refuses, and exact fn() usage","file":"packages/vibestack/src/stories/test/stories.test.ts","line":442},{"kind":"it","suite":null,"title":"keeps component markup local, resolves custom spec roots and invalidates stale model links","file":"packages/vibestack/src/stories/test/stories.test.ts","line":502},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising stories.ts" tests={[{"kind":"it","suite":null,"title":"finds the exported components and nothing else","file":"packages/vibestack/src/stories/test/stories.test.ts","line":30},{"kind":"it","suite":null,"title":"reads each kind of prop, with the defaults its destructuring gives","file":"packages/vibestack/src/stories/test/stories.test.ts","line":35},{"kind":"it","suite":null,"title":"varies one prop at a time from a derived default, with a spy for a function","file":"packages/vibestack/src/stories/test/stories.test.ts","line":49},{"kind":"it","suite":null,"title":"reads CVA variants in the order written, and their defaults, and varies them before an inherited prop","file":"packages/vibestack/src/stories/test/stories.test.ts","line":56},{"kind":"it","suite":null,"title":"caps the stories of a component, taking an option of each prop before a second of any","file":"packages/vibestack/src/stories/test/stories.test.ts","line":66},{"kind":"it","suite":null,"title":"reports a required prop it cannot give a value, and writes that component no stories","file":"packages/vibestack/src/stories/test/stories.test.ts","line":75},{"kind":"it","suite":null,"title":"uses a metadata file's args, examples, states, bounds, schema, decorator and play","file":"packages/vibestack/src/stories/test/stories.test.ts","line":87},{"kind":"it","suite":null,"title":"plays a disabled or loading story to check that a click, Enter or Space calls none of its spies","file":"packages/vibestack/src/stories/test/stories.test.ts","line":114},{"kind":"it","suite":null,"title":"links a component to its spec model and renders it from the generated initial state","file":"packages/vibestack/src/stories/test/stories.test.ts","line":128},{"kind":"it","suite":null,"title":"leaves a story to the hand-written file that has one of its name","file":"packages/vibestack/src/stories/test/stories.test.ts","line":216},{"kind":"it","suite":null,"title":"writes the catalog Studio reads, and tests that run every generated and manual story in a simulated DOM and in a browser","file":"packages/vibestack/src/stories/test/stories.test.ts","line":221},{"kind":"it","suite":null,"title":"writes the same bytes again, and nothing when nothing changed","file":"packages/vibestack/src/stories/test/stories.test.ts","line":232},{"kind":"it","suite":null,"title":"rewrites only what a change touches, and removes what a deleted component left","file":"packages/vibestack/src/stories/test/stories.test.ts","line":270},{"kind":"it","suite":null,"title":"records optional part, children, citations, and gen uses metadata and omits empty keys","file":"packages/vibestack/src/stories/test/stories.test.ts","line":403},{"kind":"it","suite":null,"title":"resolves per-component @model tags, single boolean literals, meta onClick in refuses, and exact fn() usage","file":"packages/vibestack/src/stories/test/stories.test.ts","line":442},{"kind":"it","suite":null,"title":"keeps component markup local, resolves custom spec roots and invalidates stale model links","file":"packages/vibestack/src/stories/test/stories.test.ts","line":502}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (9)]
 
@@ -734,18 +554,6 @@ flowchart TD
 Takes `file` (text); returns yes/no flag.
 
 Delegates to `QA_FILE_PATTERN.test(file)`.
-
-#### rustFileHasInlineTests
-
-*Internal Helper* · [stories.ts:106–113](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L106-L113)
-
-Takes `absPath` (text); returns yes/no flag.
-
-- Tries the following:
-  - Reads file `absPath`.
-  - Returns whether `scanRustTestFns(text.split(/\r?\n/)).length` exceeds 0.
-  On failure:
-    - Returns false.
 
 #### expandDirGlob
 
@@ -881,7 +689,7 @@ Takes `rows` (list of [`Citation`](/packages/vibestack/src/util#citation)); retu
 
 *Internal Helper* · [stories.ts:391–413](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/stories.ts#L391-L413)
 
-Takes `root` (optional text) and `stories` (list of [`QaStorySpecBase`](#qastoryspecbase)); returns `{ byModule: Map<string, { driverFiles: string[]; traceFiles: string[]; }>; drivers: Set<string>; }`.
+Takes `root` (optional text) and `stories` (list of `QaStorySpecBase`); returns `{ byModule: Map<string, { driverFiles: string[]; traceFiles: string[]; }>; drivers: Set<string>; }`.
 
 ```mermaid
 flowchart TD
@@ -907,7 +715,6 @@ flowchart TD
       - Builds a temporary path alongside the destination.
       - Calls `ownerConfigFor(root, dir)`.
       - Sets the command to `cfg.drivers[specName]`.
-      - Sets the driver files to `command ? [...configuredPolyglotDrivers(base, { ...cfg, drivers: { [specName]: comm…`.
       - Sets the local to "test/drivers/" + specName + ".ts".
       - If `fs.statSync(path.join(base, local), { throwIfNoEntry: false })?.isFile()`, appends `dir + local` to the driver files.
       - Walks through each file in the driver files:

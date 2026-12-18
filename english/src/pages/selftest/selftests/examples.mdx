@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"selftest/selftests/examples.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts","kind":"TypeScript","revision":"35fc1402b13e","exportedCount":4,"internalCount":4,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["verifySimulatorParity"]}]}} />
 
-## Public API
-
 ### verifyReferenceLinks
 
 *Exported Function* · [examples.ts:22–38](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/examples.ts#L22-L38)
@@ -100,63 +98,7 @@ Sorts `fs.readdirSync(path.join(root, EXAMPLES), { withFileTypes: true }) .filte
 
 Takes `root` (text), `turbo` (text), and optional `selected` (list of text); asynchronously returns map from text to text.
 
-```mermaid
-flowchart TD
-    s1(["exampleCheckKeys"])
-    s2["Set names"]
-    s1 --> s2
-    s3{"the names' length is missing?"}
-    s2 --> s3
-    s4["Return new Map()"]
-    s3 -- "Yes" --> s4
-    s5["Maps each item of names ((name) = ${TASK_PREF…"]
-    s3 --> s5
-    s6["Set environment"]
-    s5 --> s6
-    s7["For each key in [CARGO_TARGET_DIR, SCCACHE_DI…"]
-    s6 --> s7
-    s8["exec(turbo, [run, ...taskIds, --dry=json, --c…"]
-    s7 --> s8
-    s9["assert.equal(planned.status, 0, planned.stder…"]
-    s8 --> s9
-    s10["import(effect/Schema)"]
-    s9 --> s10
-    s11["Schema.decodeUnknownSync(Schema.Struct({ glob…"]
-    s10 --> s11
-    s12["Set result"]
-    s11 --> s12
-    s13["For each name in names"]
-    s12 --> s13
-    s14(["Return result"])
-    s13 --> s14
-```
-
 Validates conditions and iterates over entries across 12 steps.
-
-:::details[Step-by-step logic (12 steps)]
-
-- Sets the names to `[...selected]` when the selected exists, otherwise `exampleNames(root)`.
-- Returns `new Map()` if the names' length is missing.
-- Transforms each item of the names.
-- Sets the environment to `{ ...process.env, TURBO_TELEMETRY_DISABLED: "1" }`.
-- Walks through each key in `["CARGO_TARGET_DIR", "SCCACHE_DIR", "UV_CACHE_DIR"]`:
-  - Reads `delete env[key]`.
-- Awaits `exec(turbo, ["run", ...taskIds, "--dry=json", "--cache=local:w"], root, env)`.
-- Calls `assert.equal(planned.status, 0, planned.stderr)`.
-- Awaits `import("effect/Schema")`.
-- Calls `Schema.decodeUnknownSync(Schema.Struct({ globalCacheInputs: Schema.Record(Schema.String…`.
-- Sets the result to `new Map<string, string>()`.
-- Walks through each name in the names:
-  - Finds the entry in the plan's tasks `({ taskId }) => taskId === `$\{TASK_PREFIX\}$\{name\}\`\`.
-  - Calls `assert.ok(task, `$\{TASK_PREFIX\}$\{name\}`)`.
-  - When `!(task.dependencies.some((dep) => dep !== "vibestack#build") || !task.resolvedTaskDefinition.cache)`:
-    - When `!(fs.existsSync(path.join(root, EXAMPLES, name, "test/__traces__/bombadil")))`:
-      - Sets `{ inputs, ...settings }` to the task.
-      - Sorts `Object.entries(inputs)`.
-      - Saves the name in the result.
-- Returns the result.
-
-:::
 
 ### verifySimulatorParity
 
@@ -222,7 +164,7 @@ Iterates over entries and runs work concurrently across 12 steps.
 
 <TestSpecs compact title="Tests covering verifySimulatorParity" tests={[{"kind":"test","suite":null,"title":"the simulator's workers write the IR `quint typecheck` writes, and the traces and verdict `quint run` writes, byte for byte, for order and representative fixtures","file":"selftest/selftest.ts","line":881}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising examples.ts" tests={[{"kind":"test","suite":null,"title":"batched dafny audit verifies multiple units in one stdin run, attributes findings to exact file and line, and falls back safely on parse errors","file":"selftest/selftest.ts","line":357},{"kind":"test","suite":null,"title":"rules too strict to ever reach a goal are caught by a `sometimes` rule","file":"selftest/selftest.ts","line":395},{"kind":"test","suite":null,"title":"selected simulations warm the ordinary check in another project and reject failed inputs","file":"selftest/selftest.ts","line":401},{"kind":"test","suite":null,"title":"an edit inside a body that leaves a module's signature alone typechecks that module alone, generates what imports it as a fresh generation would and simulates it again; a change to an exported type or effect typechecks it again","file":"selftest/selftest.ts","line":484},{"kind":"test","suite":null,"title":"the Effect adapter exports a Schema of each type, typed by it and tested on generated values; a proof stays with the state send returned, and a receipt carries the event it was accepted with","file":"selftest/selftest.ts","line":524},{"kind":"it.effect","suite":null,"title":"a till","file":"selftest/selftest.ts","line":565},{"kind":"test","suite":null,"title":"a quint block indented inside a list is still part of the model","file":"selftest/selftest.ts","line":589},{"kind":"test","suite":null,"title":"usage lists every command, check --json prints a line for each result and then the whole answer, and gen runs under the project's lock","file":"selftest/selftest.ts","line":594},{"kind":"test","suite":null,"title":"the explore stage finds a page that breaks a property, keeps the trace, replays it first, and drops it once fixed, while another process holds the page's port on [::1]","file":"selftest/selftest.ts","line":779},{"kind":"test","suite":null,"title":"a spec that refines another is held to it on every step, and proved to be","file":"selftest/selftest.ts","line":866},{"kind":"test","suite":null,"title":"the simulator's workers write the IR `quint typecheck` writes, and the traces and verdict `quint run` writes, byte for byte, for order and representative fixtures","file":"selftest/selftest.ts","line":881},{"kind":"test","suite":null,"title":"selected simulations reject broken rules and emit partial receipts that warm the ordinary check","file":"selftest/selftest.ts","line":902},{"kind":"test","suite":null,"title":"an explicitly reached probe goal keeps the independent search that exposes a broken rule","file":"selftest/selftest.ts","line":933},{"kind":"test","suite":null,"title":"gzip cache entries still work, truncated entries are recomputed and generated modules run in a CommonJS project","file":"selftest/selftest.ts","line":951},{"kind":"test","suite":null,"title":"a deeper reachable goal does not preempt a shallow safety counterexample","file":"selftest/selftest.ts","line":978},{"kind":"test","suite":null,"title":"a machine built from a component states and proves a rule that spans two of them","file":"selftest/selftest.ts","line":994},{"kind":"test","suite":null,"title":"spec watch tolerates a transiently malformed package.json and recovers once valid, finding each change by its scans when no watcher reports one","file":"selftest/selftest.ts","line":1000},{"kind":"test","suite":null,"title":"the simulator's workers end with the process that started them, one in the middle of a job too, and one that dies in a job is replaced: that job is not remembered and the next runs","file":"selftest/selftest.ts","line":1020},{"kind":"test","suite":null,"title":"a worker leaves each job's directory when the job ends, as Windows removes no directory a process works in","file":"selftest/selftest.ts","line":1071},{"kind":"test","suite":null,"title":"a program in the only command slot can start its child while the next worker waits","file":"selftest/selftest.ts","line":1085},{"kind":"test","suite":null,"title":"a check that is interrupted, or that exits, ends each tool it started and what the tool started, in its process group or out of it, as it ends a tool that writes too much","file":"selftest/selftest.ts","line":1099},{"kind":"test","suite":null,"title":"event weights, fairness and bounds name real events and rules and stay outside generated code; a weight repeats its event in the simulator's choice","file":"selftest/selftest.ts","line":1226},{"kind":"test","suite":null,"title":"simulation and probes preserve guarded transitions and outputs when only the state enables an event","file":"selftest/selftest.ts","line":1247},{"kind":"test","suite":null,"title":"machine-wide slot coordination tracks live peers and reclaims dead-PID slot and peer markers","file":"selftest/selftest.ts","line":1270}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

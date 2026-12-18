@@ -400,15 +400,17 @@ export function formatVersionDiagnostic(
   latest: string,
 ): string {
   const current = info.version ?? "unknown";
+  const preflight = `Back up the project. Extract the verified v${latest} CLI outside the project. Run \`node /path/to/package/dist/preflight.js /path/to/project --json\`. Stop unless it exits zero with compatible: true.`;
+  const next = info.mode === "vendored"
+    ? "Keep the vendored copy until you have reviewed and tested its migration."
+    : `After reviewing the changes, run \`pnpm exec vibestack upgrade ${latest}\` and re-run \`pnpm check\` and \`pnpm lint\`.`;
   if (drift === "moving-latest-url") {
-    return `Vibestack ${current} is pinned via the moving \`releases/latest/download/vibestack.tgz\` URL (latest is ${latest}), which pnpm freezes in pnpm-lock.yaml. Run \`pnpm exec vibestack upgrade\` to pin v${latest} and update.`;
+    return `Vibestack ${current} is pinned via the moving \`releases/latest/download/vibestack.tgz\` URL (latest is ${latest}), which pnpm freezes in pnpm-lock.yaml. ${preflight} ${next}`;
   }
   if (drift === "minor-or-patch") {
-    if (info.mode === "vendored") {
-      return `Vendored Vibestack ${current} is behind the latest release ${latest} (minor/point update required). Sync vibestack/ to v${latest} or switch to the installed \`vibestack\` package so \`pnpm exec vibestack upgrade\` updates in one command.`;
-    }
-    return `Vibestack ${current} is behind the latest release ${latest} (minor/point update required). Run \`pnpm exec vibestack upgrade\` to update, then re-run \`pnpm check\` and \`pnpm lint\`.`;
+    const prefix = info.mode === "vendored" ? "Vendored Vibestack" : "Vibestack";
+    return `${prefix} ${current} is behind the latest release ${latest} (minor/point update required). ${preflight} ${next}`;
   }
   const curMajor = parseSemver(current)?.major ?? 0;
-  return `Vibestack ${current} is behind major release ${latest}. Review breaking changes at ${GITHUB_RELEASES_BASE}/tag/v${latest} and run \`pnpm exec vibestack upgrade ${latest}\` when ready (or pass \`versionCheck: { allowMajor: ${curMajor} }\` in eslint.config.js to stay on v${curMajor}.x).`;
+  return `Vibestack ${current} is behind major release ${latest}. Review breaking changes at ${GITHUB_RELEASES_BASE}/tag/v${latest} (or pass \`versionCheck: { allowMajor: ${curMajor} }\` in eslint.config.js to stay on v${curMajor}.x). ${preflight} ${next}`;
 }

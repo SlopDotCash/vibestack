@@ -96,8 +96,6 @@ classDiagram
     SurgicalTestFilter --> SurgicalBlockMatcher : storyMatchers
 ```
 
-## Data Shapes & Contracts
-
 ### QaCliIo
 
 *Data Shape* · [cli.ts:41–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L41-L44)
@@ -116,7 +114,7 @@ classDiagram
 | **kind** | "describe" or "test" | required |
 | **fullName** | text | required |
 | **names** | list of text | optional |
-| **range** | [`TestRange`](#testrange) | optional |
+| **range** | `TestRange` | optional |
 
 ### SurgicalTestFilter
 
@@ -127,8 +125,6 @@ classDiagram
 | **pattern** | text | required |
 | **storyBlocks** | map from text to list of text | required |
 | **storyMatchers** | map from text to list of [`SurgicalBlockMatcher`](#surgicalblockmatcher) | required |
-
-## Public API
 
 ### QA_USAGE
 
@@ -331,9 +327,9 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising cli.ts" tests={[{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32},{"kind":"it","suite":"largestBoat","title":"is the largest type the plan offers within maxType","file":"packages/vibestack/src/remote/test/cli.test.ts","line":39},{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70},{"kind":"it","suite":"stoppedToDelete","title":"deletes stopped vibestack sandboxes whose worktree is gone or that stayed stopped past the window, and never a running one or another tool's","file":"packages/vibestack/src/remote/test/cli.test.ts","line":83},{"kind":"it","suite":"withAgentBlock","title":"tells every agent once, after its own instructions, never to turn the boxes off, and replaces what an older client told it","file":"packages/vibestack/src/remote/test/cli.test.ts","line":97},{"kind":"it","suite":"withShellBlock","title":"sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once","file":"packages/vibestack/src/remote/test/cli.test.ts","line":106},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising cli.ts" tests={[{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32},{"kind":"it","suite":"largestBoat","title":"is the largest type the plan offers within maxType","file":"packages/vibestack/src/remote/test/cli.test.ts","line":39},{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70},{"kind":"it","suite":"stoppedToDelete","title":"deletes stopped vibestack sandboxes whose worktree is gone or that stayed stopped past the window, and never a running one or another tool's","file":"packages/vibestack/src/remote/test/cli.test.ts","line":83},{"kind":"it","suite":"withAgentBlock","title":"tells every agent once, after its own instructions, never to turn the boxes off, and replaces what an older client told it","file":"packages/vibestack/src/remote/test/cli.test.ts","line":97},{"kind":"it","suite":"withShellBlock","title":"sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once","file":"packages/vibestack/src/remote/test/cli.test.ts","line":106},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (4)]
 
@@ -364,7 +360,7 @@ Takes `args` (list of text), optional `root`, and optional `io` ([`QaCliIo`](#qa
 | :--- | :--- | :--- |
 | **runnerName** | text | required |
 | **dynamic** | yes/no flag | required |
-| **source** | [`TestRange`](#testrange) | required |
+| **source** | `TestRange` | required |
 | **start** | number | required |
 | **end** | number | required |
 
@@ -476,7 +472,7 @@ Delegates to `BROWSER_TEST_FILE_RE.test(file)`.
 
 Takes `dir` (text); returns optional text.
 
-- Walks through each name in the vitest config names ([`VITEST_CONFIG_NAMES`](/packages/vibestack/src/testing/typescript-evidence#vitest-config-names)):
+- Walks through each name in the vitest config names ([`VITEST_CONFIG_NAMES`](/packages/vibestack/src/testing/typescript-evidence#vitest_config_names)):
   - Builds a temporary path alongside the destination.
   - Returns the candidate if `fs.existsSync(candidate)`.
 - Returns nothing (`undefined`).
@@ -505,7 +501,7 @@ flowchart TD
 - While the directory is not the resolved owner:
   - Computes relative path from `resolvedOwner` to `dir`.
   - Returns nothing (`undefined`) if the direction is missing or the direction starts with ".." or the direction is absolute.
-  - Walks through each name in the subdir vitest config names ([`SUBDIR_VITEST_CONFIG_NAMES`](/packages/vibestack/src/testing/typescript-evidence#subdir-vitest-config-names)):
+  - Walks through each name in the subdir vitest config names ([`SUBDIR_VITEST_CONFIG_NAMES`](/packages/vibestack/src/testing/typescript-evidence#subdir_vitest_config_names)):
     - Builds a temporary path alongside the destination.
     - Returns the candidate if `fs.existsSync(candidate)`.
   - Gets the parent directory of `dir`.
@@ -711,7 +707,7 @@ Returns an object containing `id`, `slug`, `spec`, `title`, and `line`.
 
 *Internal Helper* · [cli.ts:464–527](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cli.ts#L464-L527)
 
-Takes `planRoot` (text), [`specDir`](/packages/studio/src/page/studio#specdir) (text), [`storyId`](/packages/vibestack/src/stories/variants#storyid) (text), `testFile` (text), `batch` (optional [`QaBatchOutcome`](/packages/vibestack/src/qa/runners#qabatchoutcome)), `fileRes` ([`QaFileOutcome`](/packages/vibestack/src/qa/runners#qafileoutcome)), `surgicalFilters` (`ReadonlyMap<string, SurgicalTestFilter>`), `storiesByTestFile` (`ReadonlyMap<string, QaStory[]>`), and `polyglotStoryTestsCache` (map from text to optional map from text to list of text); returns `{ passed: boolean; durationMs: number; messages: string[]; }`.
+Takes `planRoot` (text), [`specDir`](/packages/studio/src/page/studio#specdir) (text), [`storyId`](/packages/vibestack/src/stories/variants#storyid) (text), `testFile` (text), `batch` (optional [`QaBatchOutcome`](/packages/vibestack/src/qa/runners)), `fileRes` ([`QaFileOutcome`](/packages/vibestack/src/qa/runners#qafileoutcome)), `surgicalFilters` (`ReadonlyMap<string, SurgicalTestFilter>`), `storiesByTestFile` (`ReadonlyMap<string, QaStory[]>`), and `polyglotStoryTestsCache` (map from text to optional map from text to list of text); returns `{ passed: boolean; durationMs: number; messages: string[]; }`.
 
 ```mermaid
 flowchart TD
@@ -939,20 +935,6 @@ Takes `targetRoot` (text), `flags` ([`ParsedFlags`](#parsedflags)), `cmd` (`Retu
   - Appends an object containing [`storyId`](/packages/vibestack/src/stories/variants#storyid) and `fingerprint` to the receipt inputs.
 - Calls `planQa(plan.root, { all: true, branch: plan.branch })`.
 - Sets the current to `new Map(refreshed.stories.map((entry) => [entry.story.id, entry]))`.
-- When the retry is missing and the failed count is missing and `plannedBatches.some((batch) => batch.runner.id === "cargo")`:
-  - Filters the runnable stories to items where `current.get(entry.story.id)?.fingerprint` is not `ent…`.
-  - Sets the new locks to `new Set<string>()`.
-  - Walks through each entry in the changed:
-    - Walks through each file in `current.get(entry.story.id)?.trackedFiles ?? []`:
-      - If `path.basename(file)` is "Cargo.lock" and `!entry.trackedFiles.includes(file)` and `entry.trackedFiles.includes(path.posix.join(path.posix.dirnam…`, calls `newLocks.add(path.join(plan.root, file))`.
-  - When `newLocks.size`:
-    - Calls `createQaFingerprintMemo(readSpecs(plan.root), plan.root)`.
-    - Walks through each lock in the new locks:
-      - Saves the lock in the memo's file exists.
-    - When `changed.every((entry) => { const fresh = current.get(entry.story.id); return fresh && computeStoryFingerprint(plan.root, fresh.story, { mem…`:
-      - Walks through each entry in the changed:
-        - Updates `entry.fingerprint = current.get(entry.story.id)!.fingerprint`.
-      - Delegates to `executeQaRun(targetRoot, flags, cmd, out, err, { plan, started })`.
 - Walks through each input in the receipt inputs:
   - When `current.get(input.storyId)?.fingerprint` is not its fingerprint and its status is "pass":
     - Updates `input.status = "fail"`.

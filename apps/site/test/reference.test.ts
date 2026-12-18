@@ -35,6 +35,14 @@ it("pins compiler declarations, contracts and owner-specific test references wit
     expect(sender.tests.some((t) => t.file.endsWith(".test.vibe"))).toBe(true);
     expect(sender.tests.every((t) => t.file.startsWith(owner + "/"))).toBe(true);
   }
+  const tasks = get("packages/vibestack/src/tasks.ts#runTasks");
+  const caller = tasks.tests.find((test) => test.file === "selftest/selftest.ts");
+  if (!caller) throw new Error("Missing workspace test for runTasks");
+  expect(readFileSync(path.resolve(import.meta.dirname, "../../..", caller.file), "utf8").split("\n")[caller.line - 1]).toContain("runTasks(");
+  expect(tasks.evidence).toBe("unknown");
+  for (const item of Object.values(declarations)) if (item.source.file.startsWith("examples/")) {
+    for (const test of item.tests) expect(files[test.file].owner).toBe(item.owner);
+  }
   const payment = get(order + "spec/index.md#canPay");
   expect(payment.dependencies).toContain(order + "spec/index.md#Status");
   expect(payment.dependencies).toContain(role.id);
@@ -54,6 +62,12 @@ it("pins compiler declarations, contracts and owner-specific test references wit
   expect(Object.keys(routes)).toHaveLength(Object.keys(declarations).length);
   expect(new Set(Object.keys(routes).map((route) => route.toLowerCase())).size).toBe(Object.keys(routes).length);
   expect(get("apps/site/src/docs/Steps.tsx#Steps").dependencies).toContain("template/packages/ui/src/components/Button.tsx#Button");
+  const emulator = "examples/everything-dev/emulators/webhook-emulator";
+  const start = get(emulator + ".d.mts#startWebhookEmulator");
+  expect(start.route).not.toBe(get(emulator + ".mjs#startWebhookEmulator").route);
+  expect(start.dependencies).toContain(emulator + ".d.mts#StartWebhookEmulatorOptions");
+  expect(start.dependencies).toContain(emulator + ".d.mts#WebhookEmulatorState");
+  expect(get(emulator + ".d.mts#WebhookEmulatorState").dependencies).toContain(emulator + ".d.mts#WebhookDelivery");
   const unresolved = get("examples/order/deploy/lib.ts#Event");
   expect(unresolved.kind).toBe("Unresolved export");
   expect(JSON.stringify(referencePage(data, unresolved.route))).toContain("Unresolved export Event");

@@ -84,8 +84,6 @@ classDiagram
     RemoteProject --> CommandOverride : commands
 ```
 
-## Data Shapes & Contracts
-
 ### CommandOverride
 
 *Data Shape* · [project.ts:7–17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L7-L17)
@@ -134,7 +132,7 @@ classDiagram
 | **cpus** | number | required, read-only |
 | **watch** | yes/no flag | required, read-only |
 | **local** | yes/no flag | required, read-only |
-| **lifetime** | [`Lifetime`](/packages/vibestack/src/remote/job#lifetime) | required, read-only |
+| **lifetime** | [`Lifetime`](/packages/vibestack/src/remote/job) | required, read-only |
 | **include** | list of text | required, read-only |
 | **outputs** | list of text | required, read-only |
 | **lazyOutputs** | list of text | required, read-only |
@@ -154,8 +152,6 @@ classDiagram
 | **`Tool`** | type | `(typeof SHIMMED)[number]` | [project.ts:287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L287) |
 | **`Route`** | type | `{ readonly where: "local" } \| { readonly where: "runner"; readonly command: RunnerCommand; readonly args: readonly st… \| { readonly where: "remote"; readonly argv: readonly string[]; readonly script: string \|…` | [project.ts:294–297](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L294-L297) |
 
-## Public API
-
 ### DEFAULTS
 
 *Configuration Table* · [project.ts:80–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/project.ts#L80-L93)
@@ -167,7 +163,6 @@ classDiagram
 | `include` | ["**/.env", "**/.env.*", "**/.dev.vars", "**/.dev.vars.*"] |
 | `outputs` | ["gen/**", "**/gen/**"] |
 | `lazyOutputs` | ["gen/traces/**", "**/gen/traces/**"] |
-| `setup` | ["pnpm install --frozen-lockfile --prefer-offline"] |
 | `setupInputs` | ["pnpm-lock.yaml", "pnpm-workspace.yaml", "package.json", ".npmrc",… |
 | `provisionInputs` | ["**/vibestack/src/doctor.ts"] |
 | `timeoutMinutes` | 1440 |
@@ -324,7 +319,7 @@ Takes `layers` (list of [`RemoteProject`](#remoteproject)) and `script` (text or
 
 :::
 
-<TestSpecs compact title="Tests covering requirementsFor" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering requirementsFor" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### isOutput
 
@@ -406,7 +401,7 @@ Takes `current` (number) and `stat` (text); returns number.
 
 :::
 
-<TestSpecs compact title="Tests covering workingSet" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797},{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering workingSet" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### oomAdvice
 
@@ -484,7 +479,7 @@ Takes `args` (list of text); returns `{ name: string | null; index: number; }`.
 
 The name `commands` overrides are looked up by.
 
-Takes `tool` ([`Tool`](#tool)) and `args` (list of text); returns text or none.
+Takes `tool` (`Tool`) and `args` (list of text); returns text or none.
 
 ```mermaid
 flowchart TD
@@ -538,7 +533,7 @@ Returns `pnpmScript(args).name`.
 
 :::::
 
-<TestSpecs compact title="Tests covering scriptOf" tests={[{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"project","title":"ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":260},{"kind":"it","suite":"project","title":"routes pnpm bookkeeping locally and everything else to the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":272}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering scriptOf" tests={[{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"project","title":"ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":260},{"kind":"it","suite":"project","title":"routes pnpm bookkeeping locally and everything else to the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":272}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### route
 
@@ -546,7 +541,7 @@ Returns `pnpmScript(args).name`.
 
 Pure. Decides where one shimmed invocation runs, given the project's requirements lookup.
 
-Takes `tool` ([`Tool`](#tool)), `args` (list of text), and `needsFor` (function returning [`Requirements`](#requirements)); returns [`Route`](#route).
+Takes `tool` (`Tool`), `args` (list of text), and `needsFor` (function returning [`Requirements`](#requirements)); returns [`Route`](#route).
 
 ```mermaid
 flowchart TD
@@ -596,9 +591,9 @@ flowchart TD
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising project.ts" tests={[{"kind":"it","suite":"box memory","title":"reads a scope's peak and the processes the kernel killed in it from its cgroup files, and nothing from files that are gone","file":"packages/vibestack/src/remote/test/box.test.ts","line":66},{"kind":"it","suite":"box memory","title":"runs a command that asks for more than the box has under a limit below it, records both, and brings gen/ back","file":"packages/vibestack/src/remote/test/box.test.ts","line":77},{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"history","title":"is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks","file":"packages/vibestack/src/remote/test/client.test.ts","line":68},{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising project.ts" tests={[{"kind":"it","suite":"box memory","title":"reads a scope's peak and the processes the kernel killed in it from its cgroup files, and nothing from files that are gone","file":"packages/vibestack/src/remote/test/box.test.ts","line":66},{"kind":"it","suite":"box memory","title":"runs a command that asks for more than the box has under a limit below it, records both, and brings gen/ back","file":"packages/vibestack/src/remote/test/box.test.ts","line":77},{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"history","title":"is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks","file":"packages/vibestack/src/remote/test/client.test.ts","line":68},{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 

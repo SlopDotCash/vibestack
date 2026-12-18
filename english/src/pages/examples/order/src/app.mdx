@@ -101,6 +101,6 @@ Takes `error` (`NotAnEvent` or `Rejected`); returns text.
 - When the error is `NotAnEvent`, returns "not a well-formed event".
 - When the error is `Rejected`, returns ``${error.event.type} is not allowed for a ${error.state.status} order``.
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising app.vibe" tests={[{"kind":"it.effect","suite":null,"title":"an order is filled, paid in part, cancelled with a refund, reopened and paid off","file":"examples/order/test/app.test.vibe","line":19},{"kind":"it.effect","suite":null,"title":"an order is filled and submitted at the shopper's routes, and held at staff's alone","file":"examples/order/test/app.test.vibe","line":52}]} repoUrl={"https://github.com/lalalune/vibestack"} />

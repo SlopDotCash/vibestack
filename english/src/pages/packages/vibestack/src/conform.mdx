@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # conform.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts","kind":"TypeScript","revision":"79eaaa607c5e","exportedCount":9,"internalCount":33,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Machine"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["Machine"]},{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Machine"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["Machine"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Machine"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Machine"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Machine"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Machine"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Machine","Simulated","resolveExternalDrivers"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Simulated"]},{"relFile":"packages/vibestack/src/testing/rust-evidence.ts","route":"/packages/vibestack/src/testing/rust-evidence","symbols":["Machine"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Machine","writeConformance"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts","kind":"TypeScript","revision":"79eaaa607c5e","exportedCount":9,"internalCount":33,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/src/agent.vibe","route":"/examples/assistant/src/agent","symbols":["Machine"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["Machine"]},{"relFile":"examples/dashboard/src/notify.vibe","route":"/examples/dashboard/src/notify","symbols":["Machine"]},{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["Machine"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Machine"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Machine"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["Machine"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Machine"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Machine","Simulated","resolveExternalDrivers"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Simulated"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Machine","writeConformance"]}]}} />
 
 ## Architecture
 
@@ -26,13 +26,11 @@ flowchart LR
     executeExternalStep["executeExternalStep"]
     shrinkExternalTrace["shrinkExternalTrace"]
     drive["drive"]
-    resolveDirectPythonCommand["resolveDirectPythonCommand"]
     compareDriver["compareDriver"]
     seededRandom["seededRandom"]
     malformedProbesFor["malformedProbesFor"]
     shelled["shelled"]
     normalizeShellModuleName["normalizeShellModuleName"]
-    pythonStub["pythonStub"]
     stub["stub"]
     resolveVibeRegister["resolveVibeRegister"]
     packageUsesVibe["packageUsesVibe"]
@@ -45,7 +43,6 @@ flowchart LR
     replayExternalTrace --> executeExternalStep
     shrinkExternalTrace --> replayExternalTrace
     drive --> resolveDriverCwd
-    drive --> resolveDirectPythonCommand
     drive --> compareDriver
     compareDriver --> shrinkExternalTrace
     compareDriver --> stringifyWire
@@ -55,15 +52,12 @@ flowchart LR
     compareDriver --> malformedProbesFor
     shelled --> driver
     shelled --> normalizeShellModuleName
-    conformance --> pythonStub
     conformance --> driver
     conformance --> stub
     conformance --> resolveVibeRegister
     conformance --> packageUsesVibe
     conformance --> resolveExternalDrivers
 ```
-
-## Data Shapes & Contracts
 
 ### Machine
 
@@ -73,7 +67,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **domain** | `Oracle<any, any>` | required |
 | **model** | [`Model`](/packages/vibestack/src/gen#model) | required |
-| **found** | [`Simulated`](#simulated) | required |
+| **found** | `Simulated` | required |
 
 ### ExternalDriverEntry
 
@@ -101,13 +95,11 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **`Simulated`** | type | `Found<any> & { traces: Sent<any>[][] }` | [conform.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L23) |
 
-## Public API
-
 ### conformanceFound
 
 *Exported Function* · [conform.ts:28–78](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L28-L78)
 
-Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `traces` (list of list of [`Step`](/apps/site/src/docs/Steps#step)), and `witnesses` (list of `{ w: string; trace: Step[] }`); returns [`Simulated`](#simulated).
+Takes `model` ([`Model`](/packages/vibestack/src/gen#model)), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), `traces` (list of list of [`Step`](/apps/site/src/docs/Steps#step)), and `witnesses` (list of `{ w: string; trace: Step[] }`); returns `Simulated`.
 
 Iterates over entries across 11 steps.
 
@@ -227,74 +219,7 @@ Returns `[...merged.values()]`.
 
 *Exported Function* · [conform.ts:756–836](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L756-L836)
 
-The machines whose generated adapter/module the package's `src/` shells (TS/VibeLang `.effect`/`.store` `apply`, Rust `<gen>::<m>` / `<m>_machine`, Python `gen.<m>`, or Solidity `is I<Name>`): a shell that keeps the machine's state itself, which only a driver compares with the spec.
-
 Takes `root` (text); returns set of text.
-
-```mermaid
-flowchart TD
-    s1(["shelled"])
-    s2["Set names"]
-    s1 --> s2
-    s3["filesUnder(root, src)"]
-    s2 --> s3
-    s4["For each file in srcFiles.filter((f) = /\.(?:…"]
-    s3 --> s4
-    s5["discoverCargoWorkspaceMembers(root)"]
-    s4 --> s5
-    s6["Set rust candidates"]
-    s5 --> s6
-    s7["Sorts [...new Set(rustCandidates)].filter((f)…"]
-    s6 --> s7
-    s8{"the rust files is non-empty?"}
-    s7 --> s8
-    s9["readCargoCrateName(path.join(root, gen, Car…"]
-    s8 -- "Yes" --> s9
-    s10["For each file in collectPythonShellFiles(root)"]
-    s8 --> s10
-    s11["For each file in srcFiles.filter((f) = f.ends…"]
-    s10 --> s11
-    s12(["Return names"])
-    s11 --> s12
-```
-
-:::details[Step-by-step logic (10 steps)]
-
-- Sets the names to `new Set<string>()`.
-- Calls `filesUnder(root, "src")`.
-- Walks through each file in `srcFiles.filter((f) => /\.(?:[mc]?tsx?|vibex?)$/.test(f))`:
-  - Calls `cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => { if (!bytes.incl…`.
-  - Walks through each name in the found:
-    - Adds the name to the names.
-- Calls `discoverCargoWorkspaceMembers(root)`.
-- Sets the rust candidates to `[ ...srcFiles.filter((f) => f.endsWith(".rs")), ...cargoMembers.flatMap((member) =>…`.
-- Sorts `[...new Set(rustCandidates)].filter((f) => !/(?:^|\/)src\/bin\/driver[^/]*(?:\/main)?\.rs$/.test(f))`.
-- When the rust files is non-empty:
-  - Calls `readCargoCrateName(path.join(root, "gen", "Cargo.toml"))`.
-  - Helper **`isGenCrate(crate)`** — Returns whether the crate is "gen" or the crate is the gen crate or the crate ends with "_gen".
-  - Walks through each file in the rust files:
-    - Joins `rustCodeLines(fs.readFileSync(path.join(root, file), "utf8"))` with "\n".
-    - Sets the aliases to `new Set<string>()`.
-    - Walks through each item in `rustPaths(code, true)`:
-      - When the crate exists:
-        - Sets the generated to whether the crate is a gen crate or the aliases already contains the crate.
-        - If the generated exists and the module is missing, adds the name to the aliases.
-        - Sets the raw to the module when the generated exists, otherwise `crate.endsWith("_machine") ? crate : undefined`.
-        - When the raw exists or the raw is "*" or the raw ends with "_conformance":
-          - Calls `normalizeShellModuleName(raw)`.
-          - If the norm exists, adds the norm to the names.
-- Walks through each file in `collectPythonShellFiles(root)`:
-  - When `!(/(?:^|\/)(?:tests?\/|test_[^/]+\.py$|[^/]+_test\.py$|driver_[^/]+\.py$)/.test(file))`:
-    - Calls `cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => { const raw = byt…`.
-    - Walks through each name in the found:
-      - Adds the name to the names.
-- Walks through each file in `srcFiles.filter((f) => f.endsWith(".sol") && !f.startsWith(…`:
-  - Calls `cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => { const clean = s…`.
-  - Walks through each name in the found:
-    - Adds the name to the names.
-- Returns the names.
-
-:::
 
 ### conformance
 
@@ -302,7 +227,7 @@ flowchart TD
 
 Every driver, configured program and recorded trace of the package `root`. A driver's pass is remembered until what External drivers configured via `vibestack.json` `drivers` or `package.json#scripts["driver:*"]` are cached by input hash when `cache !== false`. A shell with no driver gets one to fill in; what the stage writes is added to `wrote`.
 
-Takes `root` (text), `machines` (map from text to [`Machine`](#machine)), `scripts` (map from text to text), `remember` ([`Remember`](/packages/vibestack/src/util#remember)), `wrote` (map from text to text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional `options` ([`ConformanceOptions`](#conformanceoptions)); asynchronously returns list of `Reported<"traces">`.
+Takes `root` (text), `machines` (map from text to [`Machine`](#machine)), `scripts` (map from text to text), `remember` ([`Remember`](/packages/vibestack/src/util)), `wrote` (map from text to text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional `options` ([`ConformanceOptions`](#conformanceoptions)); asynchronously returns list of `Reported<"traces">`.
 
 ```mermaid
 flowchart TD
@@ -357,73 +282,9 @@ flowchart TD
     s24 --> s25
 ```
 
-:::details[Step-by-step logic (25 steps)]
+## Related tests
 
-- Sets the results to an empty list.
-- Helper **`add(where, machine, problem, subject)`** — Appends `[!problem, "traces", `$\{where\}: $\{problem ? /^(?:conformanc…\` to the results.
-- Sets the owner language to `options?.owner?.lang`.
-- Helper **`selected(name)`** — Returns whether the options' module name is undefined or the options' module name is the name.
-- Calls `Boolean(ownerLang && ownerLang !== "vibelang" && ownerLang !== "ts")`.
-- Walks through each name in `shelled(root)`:
-  - When `selected(name)`:
-    - Looks up the name in the machines.
-    - Sets the model to `machine?.model`.
-    - When the model exists:
-      - Sets the has configured driver to whether `Boolean(options?.owner?.drivers?.[name])` or \`\`driver:$\{name\}` in scripts`.
-      - Builds a temporary path alongside the destination.
-      - When `!(hasConfiguredDriver || fs.existsSync(file))`:
-        - When the is polyglot owner exists:
-          - When the owner language is "python":
-            - Builds a temporary path alongside the destination.
-            - When `!fs.existsSync(pyStubFile)`:
-              - Creates directory `path.dirname(pyStubFile)`.
-              - Calls `pythonStub(name, model)`.
-              - Writes file `pyStubFile`.
-              - Saves the py stub file in the wrote.
-          - Calls `add(`driver $\{name\}`, machine, `src/ shells $\{model.source\} without a configured confor…\`.
-        - Otherwise:
-          - Creates directory `path.dirname(file)`.
-          - Calls `stub(name, model)` (What `check` writes where a shell has no driver yet: a driver that fails until a person fills it in.).
-          - Writes file `file`.
-          - Saves the file in the wrote.
-- Filters `filesUnder(root, DRIVERS)` to items where `/^test\/drivers\/\w+\.ts$/.test(f)` and `selected(path.…`.
-- Sets the inputs to `testInputs(root, mode, "driver")` when `drivers.length`, otherwise nothing (`undefined`).
-- Sets the runs tools to `packageRunsFormalTools(root, "traces")` when `drivers.length`, otherwise false.
-- Sets the vibe register resolved to false.
-- Sets the cached vibe register to nothing (`undefined`).
-- Helper **`getVibeRegister()`:**
-  - When the vibe register resolved is missing:
-    - Updates the vibe register resolved to true.
-    - Updates the cached vibe register to `packageUsesVibe(root) ? resolveVibeRegister(root) : undefin…`.
-  - Returns the cached vibe register.
-- Sets the active wave to nothing (`undefined`).
-- Runs `drivers.map(async (file) => { const name = path.basename(fi…` concurrently.
-- Walks through each item in the driver outcomes:
-  - Calls `add(file, machine, problem, summary)`.
-- Builds a temporary path alongside the destination.
-- Walks through each file in `fs.existsSync(dir) ? fs.readdirSync(dir).filter((file) => f…`:
-  - Sets the name to `file.split(".")[0]`.
-  - When `selected(name)`:
-    - Looks up the name in the machines.
-    - Calls `fs.readFileSync(path.join(dir, file), "utf8").trimEnd()`.
-    - Sets the lines to `rawText ? rawText.split("\n").map((line) => { try { return JSON.parse(line); } catc…`.
-    - Sets the off to whether the machine exists and `departure(machine.domain, machine.found, lines)`.
-    - Calls `add(`$\{TRACES\}/$\{file\}`, machine, machine ? off && `line $\{off.line\}: $\{off.why\}` : "no…`.
-- Filters `resolveExternalDrivers(options?.owner?.drivers, scripts)` to items `({ specName }) => selected(specName)`.
-- Sets the ext runs tools to `packageRunsFormalTools(root, "traces")` when `externalDrivers.length`, otherwise false.
-- Sets the active ext wave to nothing (`undefined`).
-- Helper **`driverInputs(fresh)`** — Returns `options?.inputFingerprint ? options.inputFingerprint("driver", mode) : testInputs(root, m…`.
-- Sets the cached ext inputs to `driverInputs(false)` when `externalDrivers.some((d) => d.config?.cache)`, otherwise nothing (`undefined`).
-- Runs `externalDrivers.map(async ({ specName, label, config }) => …` concurrently.
-- Walks through each item in the ext outcomes:
-  - Calls `add(label, machine, problem, "simulated states and refused events")`.
-- Returns the results.
-
-:::
-
-## Verified By Tests
-
-<TestSpecs title="Test specs exercising conform.ts" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":401},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising conform.ts" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (4)]
 
@@ -667,61 +528,6 @@ flowchart TD
   - Returns the value.
 - **`end()`** — Closes the reader.
 
-#### resolveDirectPythonCommand
-
-*Internal Helper* · [conform.ts:312–333](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L312-L333)
-
-Takes `command` (text) and `cwd` (text); returns text.
-
-```mermaid
-flowchart TD
-    s1(["resolveDirectPythonCommand"])
-    s2["/^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+ru…"]
-    s1 --> s2
-    s3{"the match is missing?"}
-    s2 --> s3
-    s4["Return command"]
-    s3 -- "Yes" --> s4
-    s5["Set venv direction"]
-    s3 --> s5
-    s6["Set venv python"]
-    s5 --> s6
-    s7["Resolves path from cwd"]
-    s6 --> s7
-    s8["For let depth = 0; depth 6; depth += 1"]
-    s7 --> s8
-    s9{"the venv python is missing?"}
-    s8 --> s9
-    s10["Return command"]
-    s9 -- "Yes" --> s10
-    s11["Set environment prefix"]
-    s9 --> s11
-    s12["Set tail"]
-    s11 --> s12
-    s13(["Return ${envPrefix}${JSON.stringify(venvPy…"])
-    s12 --> s13
-```
-
-- Calls `/^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+run(?:\s+(?:--no-sync|--frozen|--quiet|-q))*…`.
-- Returns the command if the match is missing.
-- Sets the venv direction to `path.join(".venv", "Scripts", "python.exe")` when the process' platform is "win32", otherwise `path.j…`.
-- Sets the venv python to nothing (`undefined`).
-- Resolves path from `cwd`.
-- For let depth = 0; depth &lt; 6; depth += 1:
-  - Builds a temporary path alongside the destination.
-  - Tries the following:
-    - Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
-    - Updates the venv python to the candidate.
-    - Exits the loop.
-    On failure: handles it with \`\`.
-  - Gets the parent directory of `dir`.
-  - If the parent is the directory, exits the loop.
-  - Updates the directory to the parent.
-- Returns the command if the venv python is missing.
-- Sets the environment prefix to match[1] ?? ".
-- Sets the tail to `` ${match[2]}`` when `match[2]`, otherwise "".
-- Returns ``${envPrefix}${JSON.stringify(venvPython)}${tail}``.
-
 #### seededRandom
 
 *Internal Helper* · [conform.ts:335–343](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L335-L343)
@@ -784,7 +590,7 @@ Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine))
 
 *Internal Helper* · [conform.ts:421–441](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L421-L441)
 
-Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `keys` (list of text), `multiEntity` (yes/no flag), `steps` (list of [`ExternalTraceStep`](#externaltracestep)), and `traceLabel` (text); asynchronously returns optional text.
+Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `keys` (list of text), `multiEntity` (yes/no flag), `steps` (list of `ExternalTraceStep`), and `traceLabel` (text); asynchronously returns optional text.
 
 ```mermaid
 flowchart TD
@@ -827,7 +633,7 @@ flowchart TD
 
 *Internal Helper* · [conform.ts:443–462](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L443-L462)
 
-Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `keys` (list of text), `multiEntity` (yes/no flag), `steps` (list of [`ExternalTraceStep`](#externaltracestep)), and `initialWhy` (text); asynchronously returns `{ trace: ExternalTraceStep[]; why: string; }`.
+Takes `program` (`ReturnType<typeof driver>`), `machine` ([`Machine`](#machine)), `keys` (list of text), `multiEntity` (yes/no flag), `steps` (list of `ExternalTraceStep`), and `initialWhy` (text); asynchronously returns `{ trace: ExternalTraceStep[]; why: string; }`.
 
 - Sets the shrunk to `[...steps]`.
 - Sets the why to the initial why.
@@ -881,15 +687,13 @@ flowchart TD
 
 *Internal Helper* · [conform.ts:486–498](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L486-L498)
 
-Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)), `wrote` (map from text to text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); asynchronously returns optional text.
-
-Calls `resolveDriverCwd(root, cfg)`, awaits `resolveDirectCargoCommand(cfg.command, cwd)`, calls `resolveDirectPythonCommand(cargo ?? cfg.command, cwd)`, and delegates to `runDriver(root, machine.model.name, command, cwd, (child) => compareDriver(root, machin…`.
+Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)), `wrote` (map from text to text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); asynchronously returns optional text.
 
 #### compareDriver
 
 *Internal Helper* · [conform.ts:500–708](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L500-L708)
 
-Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)), `wrote` (map from text to text), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and `program` (`ReturnType<typeof driver>`); asynchronously returns optional text.
+Takes `root` (text), `machine` ([`Machine`](#machine)), `cfg` ([`ResolvedDriverConfig`](/packages/vibestack/src/config#resolveddriverconfig)), `wrote` (map from text to text), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and `program` (`ReturnType<typeof driver>`); asynchronously returns optional text.
 
 - Sets `{ domain, model, found }` to the machine.
 - Sets the keys to the config's keys when `cfg.keys` and the config's keys is non-empty, otherwise `["a"]`.
@@ -1103,38 +907,6 @@ Takes `text` (text); returns text.
 
 Delegates to `text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "")`.
 
-#### collectPythonShellFiles
-
-*Internal Helper* · [conform.ts:732–749](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L732-L749)
-
-Takes `root` (text); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["collectPythonShellFiles"])
-    s2["Set out"]
-    s1 --> s2
-    s3{"fs.existsSync(path.join(root, src))?"}
-    s2 --> s3
-    s4["Appends ...filesUnder(root, src).filter((f)…"]
-    s3 -- "Yes" --> s4
-    s5{"fs.existsSync(path.join(root, pyproject.tom…?"}
-    s3 --> s5
-    s6["Handle branch"]
-    s5 -- "Yes" --> s6
-    s7["Sorts [...new Set(out)]"]
-    s5 --> s7
-```
-
-- Sets the out to an empty list.
-- If `fs.existsSync(path.join(root, "src"))`, appends `...filesUnder(root, "src").filter((f) => f.endsWith(".py"))` to the out.
-- When `fs.existsSync(path.join(root, "pyproject.toml"))`:
-  - Tries the following:
-    - Walks through each entry in `fs.readdirSync(root, { withFileTypes: true })`:
-      - If `entry.isDirectory()` or its name starts with ".", if `!(["gen", "src", "test", "tests", "spec", "emulators", "venv", "__pycache__", "node_modules"].includes(entry.name))`, if `fs.existsSync(path.join(root, entry.name, "__init__.py"))`, appends `...filesUnder(root, entry.name).filter((f) => f.endsWith(".…` to the out.
-    On failure: handles it with \`\`.
-- Sorts `[...new Set(out)]`.
-
 #### stub
 
 *Internal Helper* · [conform.ts:839–854](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L839-L854)
@@ -1144,14 +916,6 @@ What `check` writes where a shell has no driver yet: a driver that fails until a
 Takes `name` (text) and `model` ([`Model`](/packages/vibestack/src/gen#model)); returns text.
 
 Returns \`\`// The driver of $\{model.source\}: how \`pnpm check\` reaches the application to compare …\`.
-
-#### pythonStub
-
-*Internal Helper* · [conform.ts:856–884](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L856-L884)
-
-Takes `name` (text) and `model` ([`Model`](/packages/vibestack/src/gen#model)); returns text.
-
-Returns \`\`# The conformance driver of $\{model.source\} (SPEC.md, "Conformance"). from __future__ im…\`.
 
 #### WORKER_SCRIPT
 
@@ -1171,7 +935,7 @@ Returns text.trim() ? text : "the driver failed without an error message.
 
 *Internal Helper* · [conform.ts:895–904](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L895-L904)
 
-Takes `stdout` (text); returns optional [`DriverVerdict`](#driververdict).
+Takes `stdout` (text); returns optional `DriverVerdict`.
 
 - Sets the terminal to stdout.trimEnd().split("\n").at(-1) ?? ".
 - Tries the following:
@@ -1255,7 +1019,7 @@ Takes `root` (text) and `name` (text); returns text.
 
 *Internal Helper* · [conform.ts:944–954](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform.ts#L944-L954)
 
-Takes `root` (text), `name` (text), `foundData` (`Uint8Array`), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), `wrote` (map from text to text), and `vibeRegister` (optional text); asynchronously returns [`DriverVerdict`](#driververdict).
+Takes `root` (text), `name` (text), `foundData` (`Uint8Array`), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), `wrote` (map from text to text), and `vibeRegister` (optional text); asynchronously returns `DriverVerdict`.
 
 - Sets the saved to ``${COUNTEREXAMPLES}/${name}``.
 - Sets the before to `new Set(filesUnder(root, saved))`.

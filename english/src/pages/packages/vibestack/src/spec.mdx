@@ -10,8 +10,6 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/spec.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts","kind":"TypeScript","revision":"c3f203b8c1c3","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
-## Data Shapes & Contracts
-
 ### ParsedDeviceArgs
 
 *Data Shape* · [spec.ts:47–65](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/spec.ts#L47-L65)
@@ -20,15 +18,10 @@ import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
 | :--- | :--- | :--- |
 | **help** | yes/no flag | required, read-only |
 | **json** | yes/no flag | required, read-only |
-| **mode** | "capacitor", "tauri", or "uniffi" | optional, read-only |
+| **mode** | "capacitor" | optional, read-only |
 | **platform** | "ios" or "android" | optional, read-only |
 | **target** | text | optional, read-only |
 | **simulator** | text | optional, read-only |
-| **scheme** | text | optional, read-only |
-| **bundleId** | text | optional, read-only |
-| **activity** | text | optional, read-only |
-| **crateDir** | text | optional, read-only |
-| **library** | text | optional, read-only |
 | **port** | number | optional, read-only |
 | **host** | text | optional, read-only |
 | **url** | text | optional, read-only |
@@ -185,93 +178,6 @@ Validates conditions across 8 steps.
 Takes `argv` (list of text); returns [`ParsedDeviceArgs`](#parseddeviceargs).
 
 Validates conditions and iterates over entries across 23 steps.
-
-:::details[Step-by-step logic (23 steps)]
-
-- Sets the help to whether `argv.includes("-h")` or `argv.includes("--help")`.
-- Calls `argv.includes("--json")`.
-- Sets the allow exposure to false.
-- Sets the mode to nothing (`undefined`).
-- Sets the platform to nothing (`undefined`).
-- Sets the target to nothing (`undefined`).
-- Sets the simulator to nothing (`undefined`).
-- Sets the scheme to nothing (`undefined`).
-- Sets the bundle ID to nothing (`undefined`).
-- Sets the activity to nothing (`undefined`).
-- Sets the crate directory to nothing (`undefined`).
-- Sets the library to nothing (`undefined`).
-- Sets the port to nothing (`undefined`).
-- Sets the host to nothing (`undefined`).
-- Sets the URL to nothing (`undefined`).
-- Sets the app directory to nothing (`undefined`).
-- Returns `help`, `json`, and `allowExposure` if the help exists.
-- Helper **`fail(error)`** — Returns `help`, `json`, `allowExposure`, and `error`.
-- Helper **`takeValue(flag, inline, next)`** — Returns `inline ? { value: inline, consumed: false } : { consumed: false, error: `$\{flag\} requires…` if the inline is present, then returns an object containing `consumed`, `error`, and `flag` when the next is missing or the next starts with "-", otherwise returns `\{ value: next, consumed: true \}\`.
-- Sets the value flags to `new Set([ "--target", "--simulator", "--scheme", "--bundle-id", "--activity", "--cr…`.
-- For let i = 0; i &lt; argv.length; i++:
-  - Sets the raw to the entry for `i` in argv.
-  - When `!(raw === "--" || raw === "--json")`:
-    - When the raw is "--allow-exposure":
-      - Updates the allow exposure to true.
-      - Skips to the next iteration.
-    - When the raw is "--capacitor" or the raw is "--tauri" or the raw is "--uniffi":
-      - Calls `raw.slice(2)`.
-      - If the mode exists and the mode is not the next mode, delegates to `fail("pass at most one of --capacitor, --tauri, or --uniffi")`.
-      - Updates the mode to the next mode.
-      - Skips to the next iteration.
-    - When the raw is "--ios" or the raw is "--android":
-      - Calls `raw.slice(2)`.
-      - If the platform exists and the platform is not the next platform, delegates to `fail("pass either --ios or --android, not both")`.
-      - Updates the platform to the next platform.
-      - Skips to the next iteration.
-    - Calls `raw.indexOf("=")`.
-    - Sets the flag to `raw.slice(0, eq)` when the eq is at least 0, otherwise the raw.
-    - Sets the inline to `raw.slice(eq + 1)` when the eq is at least 0, otherwise nothing (`undefined`).
-    - When the value flags already contains the flag:
-      - Calls `takeValue(flag, inline, argv[i + 1])`.
-      - If `taken.error` or the taken's value is missing, delegates to `fail(taken.error ?? `$\{flag\} requires a value`)`.
-      - If `taken.consumed`, increments `i`.
-      - When the flag is "--port":
-        - Parses the taken's value as a number.
-        - If the parsed is not an integer or the parsed is at most 0 or the parsed is at least 65536, delegates to `fail(`--port takes a port number, not "$\{taken.value\}"`)`.
-        - Updates the port to the parsed.
-      - Otherwise:
-        - When the flag is "--target":
-          - Updates the target to the taken's value.
-        - Otherwise:
-          - When the flag is "--simulator":
-            - Updates the simulator to the taken's value.
-          - Otherwise:
-            - When the flag is "--scheme":
-              - Updates the scheme to the taken's value.
-            - Otherwise:
-              - When the flag is "--bundle-id":
-                - Updates the bundle ID to the taken's value.
-              - Otherwise:
-                - When the flag is "--activity":
-                  - Updates the activity to the taken's value.
-                - Otherwise:
-                  - When the flag is "--crate-dir":
-                    - Updates the crate directory to the taken's value.
-                  - Otherwise:
-                    - When the flag is "--library":
-                      - Updates the library to the taken's value.
-                    - Otherwise:
-                      - When the flag is "--host":
-                        - Updates the host to the taken's value.
-                      - Otherwise:
-                        - When the flag is "--url":
-                          - Updates the URL to the taken's value.
-                        - Otherwise:
-                          - Updates the app directory to the taken's value.
-      - Skips to the next iteration.
-    - If the raw starts with "-", delegates to `fail(`unknown option: $\{raw\}`)`.
-    - If the app directory is present, delegates to `fail(`unexpected argument: $\{raw\}`)`.
-    - Updates the app directory to the raw.
-- If the target exists and the simulator exists and the target is not the simulator, delegates to `fail("pass either --target or --simulator, not conflicting values")`.
-- Returns an object containing `help`, `mode`, `target`, `scheme`, and `activity`.
-
-:::
 
 ### findLocalCapBin
 

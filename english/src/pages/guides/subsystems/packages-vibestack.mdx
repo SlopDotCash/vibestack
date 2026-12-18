@@ -6,16 +6,13 @@ showAskAi: false
 
 # packages/vibestack Overview
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
+
 ## Overview
 
-`packages/vibestack` is the engine behind the `vibestack` command. It reads the plain-English specs (stories, rules and formal models) that describe an app, runs the checks that prove the code keeps those rules, and records which rules changed so a human can review them. It also handles the practical work around that: caching results, running jobs on remote machines, testing against an emulator, and deploying.
-
-:::info[Scale]
-The subsystem has 159 modules, and most of them are core logic rather than UI. The digest lists 17 key modules, and this guide covers those.
-:::
+`packages/vibestack` reads the stories, rules and models in the spec. It runs the configured checks, records changes for human review and manages caching, remote jobs and emulation.
 
 ## How the pieces fit together
 
@@ -88,7 +85,7 @@ The test fixtures in [remote/test/helpers.ts](/packages/vibestack/src/remote/tes
 
 - [review.ts](/packages/vibestack/src/review): the review lock and the ledger of changed rules.
 - [alchemy.ts](/packages/vibestack/src/alchemy): stage guards, asset hashing and deployment verification.
-- [device-native.ts](/packages/vibestack/src/device-native): plans for running on Capacitor, Tauri and UniFFI devices.
+- [device-native.ts](/packages/vibestack/src/device-native) plans Capacitor device runs.
 
 #### Agent skills
 

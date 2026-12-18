@@ -48,7 +48,7 @@ Structural HTTP response contract shape.
 | :--- | :--- | :--- |
 | **status** | number | required, read-only |
 | **contentType** | text | required, read-only |
-| **body** | [`ShapeNode`](#shapenode) | required, read-only |
+| **body** | `ShapeNode` | required, read-only |
 
 ### ExtractShapeOptions
 
@@ -205,7 +205,7 @@ Result of comparing a local emulator response against a captured real-API exchan
 
 Extract a canonical structural JSON shape, normalizing volatile values and stripping ignored keys.
 
-Takes `value` and optional `options` ([`ExtractShapeOptions`](#extractshapeoptions)); returns [`ShapeNode`](#shapenode).
+Takes `value` and optional `options` ([`ExtractShapeOptions`](#extractshapeoptions)); returns `ShapeNode`.
 
 ```mermaid
 flowchart TD
@@ -279,7 +279,7 @@ Delegates to `contentType.split(";")[0]!.trim().toLowerCase()`.
 
 Compare two HTTP \{@link ResponseShape\} envelopes, two \{@link ShapeNode\} trees, or two raw JSON payloads. Strips volatile fields and reports status, content-type, missing/extra keys, nullability, and array item mismatches.
 
-Takes `expected` ([`ResponseShape`](#responseshape) or [`ShapeNode`](#shapenode) or any value), `actual` ([`ResponseShape`](#responseshape) or [`ShapeNode`](#shapenode) or any value), and optional `options` ([`DiffShapesOptions`](#diffshapesoptions)); returns [`ShapeDiffResult`](#shapediffresult).
+Takes `expected` ([`ResponseShape`](#responseshape) or `ShapeNode` or any value), `actual` ([`ResponseShape`](#responseshape) or `ShapeNode` or any value), and optional `options` ([`DiffShapesOptions`](#diffshapesoptions)); returns [`ShapeDiffResult`](#shapediffresult).
 
 ```mermaid
 flowchart TD
@@ -522,7 +522,7 @@ Takes `options` ([`VerifyEmulatorParityOptions`](#verifyemulatorparityoptions));
 
 *Internal Helper* · [verify.ts:116–124](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L116-L124)
 
-Takes `value` (text) and optional `key` (text); returns optional [`VolatileKind`](#volatilekind).
+Takes `value` (text) and optional `key` (text); returns optional `VolatileKind`.
 
 ```mermaid
 flowchart TD
@@ -603,7 +603,7 @@ flowchart TD
 
 *Internal Helper* · [verify.ts:147–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L147-L166)
 
-Takes `node` ([`ShapeNode`](#shapenode)); returns text.
+Takes `node` (`ShapeNode`); returns text.
 
 - Branches on its kind:
   When `"null"`:
@@ -624,7 +624,7 @@ Takes `node` ([`ShapeNode`](#shapenode)); returns text.
 
 *Internal Helper* · [verify.ts:168–209](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L168-L209)
 
-Takes `a` ([`ShapeNode`](#shapenode)) and `b` ([`ShapeNode`](#shapenode)); returns [`ShapeNode`](#shapenode).
+Takes `a` (`ShapeNode`) and `b` (`ShapeNode`); returns `ShapeNode`.
 
 - Returns `b` if `a` is an unknown.
 - Returns `a` if `b` is an unknown.
@@ -681,7 +681,7 @@ Delegates to `isResponseShapeLike(value)`.
 
 *Internal Helper* · [verify.ts:263–278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L263-L278)
 
-Takes `node` ([`ShapeNode`](#shapenode)); returns text.
+Takes `node` (`ShapeNode`); returns text.
 
 - Branches on its kind:
   When `"null"`:
@@ -701,7 +701,7 @@ Takes `node` ([`ShapeNode`](#shapenode)); returns text.
 
 *Internal Helper* · [verify.ts:280–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L280-L298)
 
-Takes `node` ([`ShapeNode`](#shapenode)), `ignore` (set of text), and `stripVolatileKeys` (yes/no flag); returns [`ShapeNode`](#shapenode).
+Takes `node` (`ShapeNode`), `ignore` (set of text), and `stripVolatileKeys` (yes/no flag); returns `ShapeNode`.
 
 ```mermaid
 flowchart TD
@@ -735,7 +735,7 @@ flowchart TD
 
 *Internal Helper* · [verify.ts:300–302](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L300-L302)
 
-Takes `node` ([`ShapeNode`](#shapenode)); returns yes/no flag.
+Takes `node` (`ShapeNode`); returns yes/no flag.
 
 Returns `node.kind === "null" || (node.kind === "union" && node.variants.some((v) => v.kind === "n…`.
 
@@ -743,7 +743,7 @@ Returns `node.kind === "null" || (node.kind === "union" && node.variants.some((v
 
 *Internal Helper* · [verify.ts:304–401](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/verify.ts#L304-L401)
 
-Takes `expected` ([`ShapeNode`](#shapenode)), `actual` ([`ShapeNode`](#shapenode)), `path` (text), `issues` (list of [`ShapeDiffIssue`](#shapediffissue)), and `allowExtraKeys` (yes/no flag).
+Takes `expected` (`ShapeNode`), `actual` (`ShapeNode`), `path` (text), `issues` (list of [`ShapeDiffIssue`](#shapediffissue)), and `allowExtraKeys` (yes/no flag).
 
 - Returns if the expected is an unknown or the actual is an unknown.
 - When the expected is an union:

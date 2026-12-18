@@ -18,6 +18,7 @@ const options = ["--log-order=stream", "--concurrency=2", "--summarize"];
 export const fallbackCommands = [
   ["build", "typecheck", "test", "test:browser", "@repo/app#test:deploy", ...options],
   ["check", "--only", ...options, "--", "--frozen"],
+  ["//#lint:js", "//#lint:css", "//#analyze", ...options],
   [...fallback.filter((task) => task !== "check"), ...options],
 ];
 const maxArchive = 256 * 1024 * 1024;
@@ -57,6 +58,12 @@ export const linuxSteps = [
   "Test tools, documentation and all five examples",
   "Verify all targets and differential cases",
 ] as const;
+export const splitJobs = [
+  "verify-core", "verify-app-tests", "verify-static", "verify-tools-1", "verify-tools-2", "verify-tools-3",
+  "examples-fullstack", "examples-everything-dev", "examples-rest",
+  "selftest-a", "selftest-b", "selftest-c", "selftest-cli", "selftest-d", "selftest-e", "selftest-f", "selftest-rest",
+  ...Object.keys(required),
+];
 export function verified(source: Source, run: unknown, page: unknown): boolean {
   if (source.branch !== "main" || !trusted(source, run) || !record(page) || !Array.isArray(page.jobs)
     || page.total_count !== page.jobs.length) return false;
@@ -73,10 +80,12 @@ export function verified(source: Source, run: unknown, page: unknown): boolean {
       return matches.length === 1 && record(step) && step.status === "completed" && step.conclusion === "success";
     });
   };
-  if (jobs.some((job) => record(job) && job.name === "verify-linux")) {
-    return passed("verify-linux", linuxSteps) && passed("native-windows", ["Verify Swift on Windows", "Verify native targets on Windows"]);
-  }
-  return ["verify-app-tests", ...Object.keys(required)].every((name) => passed(name, ["Execute required verification"]));
+  if (!passed("native-windows", ["Verify Swift on Windows", "Verify native targets on Windows"])) return false;
+  if (jobs.some((job) => record(job) && job.name === "verify-linux")) return passed("verify-linux", linuxSteps);
+  return splitJobs.every((name) => passed(name, [
+    "Execute required verification",
+    ...name === "verify-core" ? [linuxSteps[1]] : name === "verify-app-tests" ? [linuxSteps[3]] : [],
+  ]));
 }
 
 interface Artifact { id: number; size_in_bytes: number; digest: string }

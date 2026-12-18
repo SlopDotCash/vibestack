@@ -59,7 +59,7 @@ flowchart TD
     s10 --> s11
 ```
 
-Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`CopyMark`](#copymark), [`AgentMark`](#agentmark), iterating over [`AGENT_PROMPTS`](/apps/site/src/studioData#agent-prompts) and [`AGENT_LAUNCHERS`](/apps/site/src/studioData#agent-launchers).
+Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`CopyMark`](#copymark), [`AgentMark`](#agentmark), iterating over [`AGENT_PROMPTS`](/apps/site/src/studioData#agent_prompts) and [`AGENT_LAUNCHERS`](/apps/site/src/studioData#agent_launchers).
 
 :::details[Component logic (10 steps)]
 
@@ -97,7 +97,7 @@ Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/sr
     - Calls `setCopiedMode(activePrompt.id)`.
     On failure:
       - Returns.
-- Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`CopyMark`](#copymark), [`AgentMark`](#agentmark), iterating over [`AGENT_PROMPTS`](/apps/site/src/studioData#agent-prompts) and [`AGENT_LAUNCHERS`](/apps/site/src/studioData#agent-launchers).
+- Renders a "Project mode" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`CopyMark`](#copymark), [`AgentMark`](#agentmark), iterating over [`AGENT_PROMPTS`](/apps/site/src/studioData#agent_prompts) and [`AGENT_LAUNCHERS`](/apps/site/src/studioData#agent_launchers).
 
 :::
 
@@ -134,7 +134,7 @@ Renders a layout, with conditional content.
 
 *Internal Helper* · [App.tsx:46–66](https://github.com/lalalune/vibestack/blob/main/apps/site/src/App.tsx#L46-L66)
 
-Takes `id` ([`AgentLauncherId`](/apps/site/src/studioData#agentlauncherid)).
+Takes `id` ([`AgentLauncherId`](/apps/site/src/studioData)).
 
 If the ID is "muse", renders a layout, then renders a layout.
 

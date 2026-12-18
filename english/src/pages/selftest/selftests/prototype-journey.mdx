@@ -45,8 +45,6 @@ flowchart LR
     verifyJourneys --> exercise
 ```
 
-## Public API
-
 ### verifyJourneys
 
 *Exported Function* · [prototype-journey.ts:199–218](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L199-L218)
@@ -64,51 +62,7 @@ sequenceDiagram
 
 Validates conditions across 7 steps.
 
-:::::details[Step-by-step logic (7 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the walk to the entry for the name in prototypes.
-
-#### Step 2
-
-Sets the live to nothing (`undefined`).
-
-#### Check condition
-
-If the name is "rust-game", updates `{ rustPrototype: walk, rustJourney: liv… = await import("./rust-journey.ts")`.
-
-#### Check condition
-
-If the name is "python-llm", updates `{ pythonPrototype: walk, pythonJourney:… = await import("./python-journey.ts")`.
-
-#### Step 5
-
-Calls `assert.ok(walk, "Add a prototype journey for " + name)`.
-
-#### Step 6
-
-Awaits `chromium.launch(name === "template" ? {} : { executablePath: chromium.executablePath() …`.
-
-#### Ensure cleanup
-
-Runs with guaranteed cleanup:
-  - Awaits `exercise(await browser.newPage(), pathToFileURL(path.join(root, "prototype/index.html")…`.
-  - When the live exists:
-    - Sets the command to `ownerConfigFor(root, "").explore?.command`.
-    - Calls `assert.ok(command, "Set the same launch command used by exploration for " + name)`.
-    - Awaits `browser.newPage()`.
-    - Sets the journey to the live.
-    - Awaits `served(root, { command }, root, (url) => exercise(page, url, journey, false), (failure)…`.
-  Always afterwards: closes the browser.
-
-::::
-
-:::::
-
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising prototype-journey.ts" tests={[{"kind":"test","suite":null,"title":"the ${name} example installs from its own lock file and passes its check with --frozen against its committed spec/lock.json, its page explored where it has one","file":"selftest/selftests/examples.ts","line":164},{"kind":"test","suite":null,"title":"the ${name} example simulator workers write the IR quint typecheck writes and the traces quint run writes byte for byte","file":"selftest/selftests/examples.ts","line":256}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -383,7 +337,7 @@ Takes `page` (`Page`).
 
 *Internal Helper* · [prototype-journey.ts:180–197](https://github.com/lalalune/vibestack/blob/main/selftest/selftests/prototype-journey.ts#L180-L197)
 
-Takes `page` (`Page`), `address` (text), `journey` ([`Journey`](#journey)), and `prototype` (yes/no flag).
+Takes `page` (`Page`), `address` (text), `journey` (`Journey`), and `prototype` (yes/no flag).
 
 - Sets the errors to an empty list.
 - Calls `page.on("pageerror", (error) => errors.push(error.message))`.

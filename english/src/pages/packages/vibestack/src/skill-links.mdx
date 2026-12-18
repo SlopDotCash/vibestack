@@ -339,7 +339,7 @@ Takes `project` (text) and optional `warn` (function returning nothing); returns
 - When `fs.lstatSync(canonical, { throwIfNoEntry: false })?.isDirectory()`:
   - Sorts `fs.readdirSync(canonical, { withFileTypes: true }) .filter((entry) => entry.isDirectory() && !entry.name.startsWith(".") && fs.statSync(path.join(canonical, entry.name, "SKILL.md"), { throwIfNoEntry: false })?.isFile()) .map((entry) => entry.name)`.
   - Builds a temporary path alongside the destination.
-  - Walks through each agent in the generated agent directories ([`GENERATED_AGENT_DIRECTORIES`](#generated-agent-directories)):
+  - Walks through each agent in the generated agent directories ([`GENERATED_AGENT_DIRECTORIES`](#generated_agent_directories)):
     - Builds a temporary path alongside the destination.
     - When `availableDirectory(parent, warn)`:
       - Builds a temporary path alongside the destination.
@@ -398,7 +398,7 @@ Takes `assets` ([`PackageAssets`](#packageassets)); returns text.
 
 Returns `("claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid")[]`.
 
-Lists the keys of [`AGENT_HOOKS`](#agent-hooks).
+Lists the keys of [`AGENT_HOOKS`](#agent_hooks).
 
 ### claudeSettingsGenerated
 
@@ -821,7 +821,7 @@ Calls `throughLauncher(`worktrees hook post-checkout "$@"`)` (A shell line that 
 
 *Internal Helper* · [skill-links.ts:276](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/skill-links.ts#L276)
 
-Takes `host` ([`AgentHost`](#agenthost)); returns text.
+Takes `host` (`AgentHost`); returns text.
 
 Delegates to `throughLauncher(`worktrees hook session-start --host $\{host\}`)` (A shell line that runs the clone's launcher where there is one and never fails, so it is safe in any hook of any clone.).
 
@@ -955,7 +955,7 @@ Builds a temporary path alongside the destination, sets the own to `fs.lstatSync
 
 Each hook file of `hosts` and whether Vibestack's entries come out of it: Claude Code's local settings lose them once the link carries them, and every file does with `remove`; none in an agent's directory that is not the project's own.
 
-Takes `project` (text), `remove` (yes/no flag), and `hosts` (list of [`AgentHost`](#agenthost)); returns `["claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid", string, boolean][]`.
+Takes `project` (text), `remove` (yes/no flag), and `hosts` (list of `AgentHost`); returns `["claude" | "codex" | "antigravity" | "cursor" | "gemini" | "droid", string, boolean][]`.
 
 Filters `hosts.flatMap((host): [AgentHost, string, boolean][] => { if (host !== "claude") return [[host, AGENT_HOOKS[host].file, remove]]; return remove ? [[host, AGENT_HOOKS.claude.file, true], [host, CLAUDE_LOCAL_SETTINGS, true]] : claudeHookFile(project) === CLAUDE_LOCAL_SETTINGS ? [[host, CLAUDE_LOCAL_SETTINGS, false]] : [[host, AGENT_HOOKS.claude.file, false], [host, CLAUDE_LOCAL_SETTINGS, true]]; })` to items `([, file]) => { const agent = file.split("/")[0]!; return !…`.
 
@@ -965,7 +965,7 @@ Filters `hosts.flatMap((host): [AgentHost, string, boolean][] => { if (host !== 
 
 Put Vibestack's SessionStart entry, and where the host can refuse a tool call its PreToolUse guard, in each agent's hook file, or with `remove` take them out, in `only` that file when it is given; the files changed.
 
-Takes `project` (text), `warn` (function returning nothing), `remove` (yes/no flag), optional `hosts` (list of [`AgentHost`](#agenthost)), and optional `only` (text); returns list of text.
+Takes `project` (text), `warn` (function returning nothing), `remove` (yes/no flag), optional `hosts` (list of `AgentHost`), and optional `only` (text); returns list of text.
 
 ```mermaid
 flowchart TD
@@ -1233,7 +1233,7 @@ flowchart TD
 - Calls `wantedLauncher(place)` (The launcher's text, always for a Vibestack that is there and has the hook and the guard: the `vibestack` the main worktree has installed, which outlives any linked worktree; else this package, from the main worktree or when the launcher runs nothing or a Vibestack without the hook or the guard; else nothing, which keeps a working launcher. The installed one is run to see, also when the launcher names it already, as an older link wrote it.).
 - If the launcher exists and `writeExecutable(place.launcher, launcher)`, appends ``${LAUNCHER} (worktree hook launcher)`` to the changed.
 - When `configHooks(project)`:
-  - When `configHook(project)` is not the post checkout line ([`POST_CHECKOUT_LINE`](#post-checkout-line)):
+  - When `configHook(project)` is not the post checkout line ([`POST_CHECKOUT_LINE`](#post_checkout_line)):
     - Calls `git(project, ["config", "--local", `$\{CONFIG_HOOK\}.event`, "post-checkout"])`.
     - Calls `git(project, ["config", "--local", `$\{CONFIG_HOOK\}.command`, POST_CHECKOUT_LINE])`.
     - Appends ``${CONFIG_HOOK} (worktree hook)`` to the changed.

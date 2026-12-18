@@ -5,15 +5,11 @@ showAskAi: false
 ---
 # System Architecture
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
 
-VibeStack turns plain-English stories into rules, a formal model, and verified code. This guide maps the major subsystems, what each owns, and how work flows between them.
-
-:::info[Scale]
-The monorepo holds about 397 modules, 136 UI previews, 5,708 symbols, and 908 discovered test cases across 132 test files.
-:::
+This guide follows stories, rules and models through the major subsystems.
 
 ## Subsystem map
 
@@ -39,7 +35,7 @@ flowchart LR
 | `packages/studio` | The Studio app: spec editing, state graph, simulator, build drawer, review and publish | [packages/studio](/guides/subsystems/packages-studio) |
 | `apps/site` | Public site, docs pages, and an interactive Studio demo | [apps/site](/guides/subsystems/apps-site) |
 | `template` | The starter project: CLI runner, `@repo/ui` components, `spec/` layout | [template](/guides/subsystems/template) |
-| `packages/create-vibestack` | The scaffolder: plans a project, composes template or example, adds language skeletons (Rust, Python, EVM, Solana) | [packages/create-vibestack](/guides/subsystems/packages-create-vibestack) |
+| `packages/create-vibestack` | Plans the project and composes the template or an example with a selected skeleton | [packages/create-vibestack](/guides/subsystems/packages-create-vibestack) |
 | `examples/fullstack` | Shared to-do list with a Node server, React tabs, and a Cloudflare Durable Object | [examples/fullstack](/guides/subsystems/examples-fullstack) |
 | `examples/order` | Checkout state machine: instalments, hold, cancel, reopen | [examples/order](/guides/subsystems/examples-order) |
 | `examples/assistant` | An agent loop paying a bill under rules | [examples/assistant](/guides/subsystems/examples-assistant) |
@@ -61,13 +57,13 @@ You write stories in `spec/`. Your coding agent turns them into rules and Quint 
 #### Inspect
 Studio reads the same spec tree and builds a graph of states, transitions, rules, and stories. Its simulator replays event sequences and surfaces counterexamples.
 
-#### Accept
-Rules that are only simulated, not proved, fail `check` until a person runs `pnpm accept unproved`.
+#### Review
+Review changed rules and any unproved obligations separately. Accepting a simulation result does not establish a proof.
 ::::
 
 ## Key domain contracts
 
-- **Spec to code.** Stories become rules and a Quint model. Generated adapters (TypeScript and Effect) must keep every rule. Dafny proves it, or the rule is flagged *simulated only*.
+- **Spec to code.** Stories lead to rules and a Quint model. The pipeline reports simulation and proof results for the obligations it checks.
 - **Configuration.** `config.ts` defines modes and per-stage settings (types, tests, explore, verify, format, audit) plus target language and runtime.
 - **Remote jobs.** `remote/job.ts` models job state, journals, stop reasons, and verdicts; `remote/machine.ts` models worktrees, pooled boxes, and provider config.
 - **Emulation.** `emulate/server.ts` provides fault-injectable HTTP emulators with request logs and SSE, so tests run against realistic failures.

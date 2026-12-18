@@ -13,8 +13,6 @@ What the application did with an event. Anything else (a crash, a 500, a timeout
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/conformance.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts","kind":"TypeScript","revision":"5fb8207ae826","exportedCount":25,"internalCount":25,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/test/drivers/assistant.ts","route":"/examples/assistant/test/drivers/assistant","symbols":["Options"]},{"relFile":"examples/fullstack/test/drivers/client.ts","route":"/examples/fullstack/test/drivers/client","symbols":["Options"]},{"relFile":"examples/fullstack/test/drivers/server.ts","route":"/examples/fullstack/test/drivers/server","symbols":["Options"]},{"relFile":"packages/create-vibestack/src/plan.ts","route":"/packages/create-vibestack/src/plan","symbols":["Options"]},{"relFile":"packages/vibestack/src/conform-worker.ts","route":"/packages/vibestack/src/conform-worker","symbols":["ConformanceError"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["Found","Line","Oracle","compareObservation","planModel"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Line"]},{"relFile":"packages/vibestack/src/gen.ts","route":"/packages/vibestack/src/gen","symbols":["ComparisonShape"]},{"relFile":"packages/vibestack/src/guard.ts","route":"/packages/vibestack/src/guard","symbols":["Found"]},{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["Trace"]},{"relFile":"packages/vibestack/src/stories/analyze.ts","route":"/packages/vibestack/src/stories/analyze","symbols":["Found"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["Found"]}]}} />
 
-## Data Shapes & Contracts
-
 ### Driver
 
 *Data Shape* · [conformance.ts:9–32](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L9-L32)
@@ -24,11 +22,11 @@ The only hand-written part: how to reach the real application. It may import the
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **reset** | nothing or async completion | required |
-| **dispatch** | [`Outcome`](#outcome) or async [`Outcome`](#outcome) | required |
+| **dispatch** | `Outcome` or async `Outcome` | required |
 | **observe** | `V` or async `V` | required |
 | **observeOutput** | any value or async any value | optional |
 | **observeReceipts** | list of [`Filed`](#filed) or async list of [`Filed`](#filed) | optional |
-| **receive** | [`Outcome`](#outcome) or async [`Outcome`](#outcome) | optional |
+| **receive** | `Outcome` or async `Outcome` | optional |
 
 ### ModelStep
 
@@ -59,7 +57,7 @@ The only hand-written part: how to reach the real application. It may import the
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **strategy** | [`PathStrategy`](#pathstrategy) | optional, read-only |
+| **strategy** | `PathStrategy` | optional, read-only |
 | **stateKey** | function returning text | optional, read-only |
 | **includeRefusals** | yes/no flag | optional, read-only |
 | **maxStates** | number | optional, read-only |
@@ -87,7 +85,7 @@ The only hand-written part: how to reach the real application. It may import the
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **strategy** | [`PathStrategy`](#pathstrategy) | required, read-only |
+| **strategy** | `PathStrategy` | required, read-only |
 | **paths** | list of `ModelPath<S, E>` | required, read-only |
 | **prefixForTransition** | `ReadonlyMap<string, { readonly prefix: readonly Sent<E>[]; readonly eve…` | required, read-only |
 | **coverage** | `{ readonly states: number; readonly paths: number; readonly truncated: …` | required, read-only |
@@ -116,7 +114,7 @@ A receipt as the application filed it: for the accepted event of the transition 
 | **walks** | number | optional |
 | **steps** | number | optional |
 | **seed** | number | optional |
-| **paths** | [`PathStrategy`](#pathstrategy) or `false` | optional |
+| **paths** | `PathStrategy` or `false` | optional |
 | **stateKey** | function returning text | optional |
 | **receipts** | `{ readonly [Step in StepOf<E>]?: readonly string[] }` | optional |
 
@@ -148,8 +146,8 @@ What `pnpm check` found for one spec: the events the simulator took or tried a g
 | **sender** | yes/no flag | required |
 | **events** | list of `Sent<E>` | required |
 | **journeys** | list of `{ story: string; rule: string; events: Sent<E>[] }` | required |
-| **shape** | [`ComparisonShape`](#comparisonshape) | required |
-| **outputShape** | [`ComparisonShape`](#comparisonshape) | optional |
+| **shape** | `ComparisonShape` | required |
+| **outputShape** | `ComparisonShape` | optional |
 | **traces** | list of list of `Sent<E>` | optional |
 | **transitions** | list of text | optional |
 
@@ -189,13 +187,11 @@ A recorded line either starts from a state or applies an event; state observatio
 | **`Trace`** | type | Events sent to the application, each for one entity: what a failure carries and [`replay`](#replay) takes. (list of `[key: string, sent: Sent<E>]`) | [conformance.ts:136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L136) |
 | **`ComparisonShape`** | type | `"scalar" \| { set: ComparisonShape } \| { list: ComparisonShape } \| { map: ComparisonShape } \| { fields: Record<string, ComparisonShape> } \| { variants: Record<string, ComparisonShape> }` | [conformance.ts:961](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L961) |
 
-## Public API
-
 ### planModel
 
 *Exported Function* · [conformance.ts:471–675](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L471-L675)
 
-Takes `oracle` (`Oracle<S, E>`), `events` (list of `Sent<E>`), optional `shape` ([`ComparisonShape`](#comparisonshape)), and optional `options` (`PlanOptions<S, E>`); returns `ModelPlan<S, E>`.
+Takes `oracle` (`Oracle<S, E>`), `events` (list of `Sent<E>`), optional `shape` (`ComparisonShape`), and optional `options` (`PlanOptions<S, E>`); returns `ModelPlan<S, E>`.
 
 Iterates over entries and validates conditions across 33 steps.
 
@@ -467,7 +463,7 @@ Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`)
 
 *Exported Function* · [conformance.ts:1034–1038](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L1034-L1038)
 
-Takes `value` and `shape` ([`ComparisonShape`](#comparisonshape)); returns text.
+Takes `value` and `shape` (`ComparisonShape`); returns text.
 
 Validates conditions across 3 steps.
 
@@ -636,9 +632,9 @@ Returns an object containing `line` and `why` if the observed is missing.
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising conformance.ts" tests={[{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"parseIrJson and numericBounds","title":"preserves arbitrary-precision integers in IR JSON while keeping safe numbers and strings intact","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":77},{"kind":"it","suite":"parseIrJson and numericBounds","title":"defines exact inclusive bounds for every NumericKind","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":100},{"kind":"it","suite":"std/num.md parsing, codegen, and execution","title":"parses, typechecks, generates valid TS with bigint bounds, and evaluates predicates & laws","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":120},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"emits valid TS for U256 (10^18, 2^256 - 1), enforces strict wire codecs, and replays ITF #bigint traces","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":200},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"supports qualified num imports, Set[U256] canon/decode, and foldl over List[U256]","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":344},{"kind":"it","suite":"Prototype-safe $-free maps","title":"handles __proto__, constructor, toString, and $prefixed keys with zero $ prefix and zero Object.prototype pollution","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":439},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"redacts relative URL_LIKE_KEY values without leading slash and mixed benign URLs with inline secret params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":64},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":76},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"matches secrets ending in hyphen and redacts database/broker URIs and AWS/OAuth query params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":101},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"catches machine/casts intersection, index-type, and branded-alias bypasses and blocks src/gen exemption","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":122},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects dot paths in vibestack.json config","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":259},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"resolves macOS Chromium.app verification paths outside the app bundle","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":265},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"enforces SHA-256 verification, rejects tar-slip, and restores previous binary on failure in installQuintEvaluator","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":290},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"ignores path traversal entries in upgradeProject manifests","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":328},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects flag-like --base values in worktreesCommand","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":350},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"normalizes trailing dots and ports, supports wildcard domains, and enforces requireProductionOptIn","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":363},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"matches bidirectional SHA prefixes in verifyDeploymentEndpoints and preserves S3 endpoint pathname","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":393},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"provides boundedJsonBody, securityHeaders, and constantTimeTokenEqual","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":439},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"keeps side-effect imports intact in vibelangHmrGuard dependency scanning","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":470}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising conformance.ts" tests={[{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"parseIrJson and numericBounds","title":"preserves arbitrary-precision integers in IR JSON while keeping safe numbers and strings intact","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":77},{"kind":"it","suite":"parseIrJson and numericBounds","title":"defines exact inclusive bounds for every NumericKind","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":100},{"kind":"it","suite":"std/num.md parsing, codegen, and execution","title":"parses, typechecks, generates valid TS with bigint bounds, and evaluates predicates & laws","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":120},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"emits valid TS for U256 (10^18, 2^256 - 1), enforces strict wire codecs, and replays ITF #bigint traces","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":200},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"supports qualified num imports, Set[U256] canon/decode, and foldl over List[U256]","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":344},{"kind":"it","suite":"Prototype-safe $-free maps","title":"handles __proto__, constructor, toString, and $prefixed keys with zero $ prefix and zero Object.prototype pollution","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":439},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"redacts relative URL_LIKE_KEY values without leading slash and mixed benign URLs with inline secret params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":64},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":76},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"matches secrets ending in hyphen and redacts database/broker URIs and AWS/OAuth query params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":101},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"catches machine/casts intersection, index-type, and branded-alias bypasses and blocks src/gen exemption","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":122},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects dot paths in vibestack.json config","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":259},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"resolves macOS Chromium.app verification paths outside the app bundle","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":265},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"ignores path traversal entries in upgradeProject manifests","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":328},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects flag-like --base values in worktreesCommand","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":350},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"normalizes trailing dots and ports, supports wildcard domains, and enforces requireProductionOptIn","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":363},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"matches bidirectional SHA prefixes in verifyDeploymentEndpoints and preserves S3 endpoint pathname","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":393},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"provides boundedJsonBody, securityHeaders, and constantTimeTokenEqual","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":439},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"keeps side-effect imports intact in vibelangHmrGuard dependency scanning","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":470}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (3)]
 
@@ -1237,7 +1233,7 @@ Takes `oracle` (`Oracle<S, E>`), `found` (`Found<E>`), `driver` (`Driver<E, V>`)
 
 *Internal Helper* · [conformance.ts:963–1032](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conformance.ts#L963-L1032)
 
-Takes `raw`, `shape` ([`ComparisonShape`](#comparisonshape)), and optional `seen` (set of `object`); returns optional text.
+Takes `raw`, `shape` (`ComparisonShape`), and optional `seen` (set of `object`); returns optional text.
 
 - Sets the value to the raw.
 - If the value is set and the value is an object and the value's to JSON is a function, updates the value to `value.toJSON()`.

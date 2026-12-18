@@ -49,8 +49,6 @@ flowchart LR
     explore --> served
 ```
 
-## Data Shapes & Contracts
-
 ### ExplorePlan
 
 *Data Shape* · [explore.ts:33–42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L33-L42)
@@ -72,13 +70,11 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **`Explored`** | type | `{ kind: "held"; actions: number } \| { kind: "broke"; properties: string[]; report: string } \| { kind: "diverged"; output: string } \| { kind: "failed"; why: string; output: string }` | [explore.ts:44–48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L44-L48) |
 
-## Public API
-
 ### pageInputs
 
 *Exported Function* · [explore.ts:428–430](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L428-L430)
 
-Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional `project` (text); returns optional text.
+Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional `project` (text); returns optional text.
 
 Returns `pageInputsInfo(root, mode, project)?.fingerprint`.
 
@@ -261,61 +257,13 @@ Validates conditions and handles failures across 15 steps.
 
 Takes `relPosix` (text); returns yes/no flag.
 
-Calls `relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "")`, then returns whether `/(?:^|\/)tests\/.*\.rs$/.test(norm)` or `/(?:^|\/)bin\/driver[^/]*\.rs$/.test(norm)` or `/(?:…`.
-
-<TestSpecs compact title="Tests covering isExploreExcludedPath" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
 ### nonTsExploreInputs
 
 *Exported Function* · [explore.ts:548–623](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L548-L623)
 
-Takes `ownerDir` (text), `plan` ([`ExplorePlan`](#exploreplan)), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns optional text.
+Takes `ownerDir` (text), `plan` ([`ExplorePlan`](#exploreplan)), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
 Validates conditions and iterates over entries across 18 steps.
-
-:::details[Step-by-step logic (18 steps)]
-
-- Calls `getTarget(plan.owner.lang)`.
-- Calls `backend?.exploreFingerprint?.(ownerDir, mode)`.
-- Returns nothing (`undefined`) if `backend?.exploreFingerprint` or the plan's owner language is "rust" and the compiled is missing.
-- Sets the skip dirs to `new Set<string>([...EXPLORE_SKIP_DIRS, ...(backend?.ignoreDirs ?? [])])`.
-- Sets the manifests to `new Set<string>([ ...EXPLORE_MANIFEST_NAMES, ...(backend?.manifestFiles ?? []), ...…`.
-- Sets the exts to `new Set<string>([ ".rs", ".py", ".pyi", ".sol", ".swift", ".kt", ".html", ".htm", "…`.
-- Calls `createHash("sha256").update(JSON.stringify([ "explore-polyglot-v3", compiled, targetEnv…`.
-- Sets the files to `new Set<string>()`.
-- Sets the linked to false.
-- Calls `collectOwnerFiles( ownerDir, skipDirs, (name) => manifests.has(name) || exts.has(path.e…`.
-- Returns nothing (`undefined`) if the linked exists.
-- Walks through each abs in the collected:
-  - Joins `path.relative(ownerDir, abs).split(path.sep)` with "/".
-  - If `!(isExploreExcludedPath(rel))`, adds the abs to the files.
-- When `plan.specFile`:
-  - Builds a temporary path alongside the destination.
-  - If the abs spec is a file, adds the abs spec to the files.
-- When `plan.page` and `!/^https?:\/\//.test(plan.page)` and the plan's page does not start with "/":
-  - Builds a temporary path alongside the destination.
-  - When the abs page is a file:
-    - Adds the abs page to the files.
-    - Gets the parent directory of `absPage`.
-    - Joins `path.relative(ownerDir, pageDir).split(path.sep)` with "/".
-    - When the direction page directory exists and the direction page directory is not "." and the direction page directory does not start with "..":
-      - Walks through each direction in `filesUnder(ownerDir, relPageDir)`:
-        - Builds a temporary path alongside the destination.
-        - If the abs is a file, adds the abs to the files.
-- Walks through each sub in `["static", "templates", "public", "web"]`:
-  - Builds a temporary path alongside the destination.
-  - When `fs.statSync(subDir, { throwIfNoEntry: false })?.isDirectory()`:
-    - Walks through each direction in `filesUnder(ownerDir, sub)`:
-      - Builds a temporary path alongside the destination.
-      - If the abs is a file, adds the abs to the files.
-- Returns nothing (`undefined`) if the files' size is missing.
-- Walks through each file in `[...files].sort()`:
-  - Calls `hash.update(`$\{path.relative(ownerDir, file).split(path.sep).join("/")\}\0$\{fileDigest(f…\`.
-- Delegates to `hash.digest("hex")`.
-
-:::
-
-<TestSpecs compact title="Tests covering nonTsExploreInputs" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### recordPreviewBuild
 
@@ -457,83 +405,13 @@ Run the package's app script or configured explore command until it serves, expl
 
 Takes `root` (text), `launch` (`{ command: string; script?: "start" | "dev"; url?: string; …`), `checking` (text), [`explore`](#explore) (function returning async `T`), `onFailed` (function returning `T`), and optional `signal` (`AbortSignal`); asynchronously returns `T`.
 
-```mermaid
-flowchart TD
-    s1(["served"])
-    s2{"signal?.aborted?"}
-    s1 --> s2
-    s3["onFailed({ kind: failed, why: aborted, outp…"]
-    s2 -- "Yes" --> s3
-    s4["Set command"]
-    s2 --> s4
-    s5["Set direct vite"]
-    s4 --> s5
-    s6["Set direct python"]
-    s5 --> s6
-    s7["Set direct cargo"]
-    s6 --> s7
-    s8["Set environment"]
-    s7 --> s8
-    s9["startGroup(directVite ?? directPython ?? dire…"]
-    s8 --> s9
-    s10["app.child.stdin.end()"]
-    s9 --> s10
-    s11["Set said"]
-    s10 --> s11
-    s12["Set error"]
-    s11 --> s12
-    s13["Set readers"]
-    s12 --> s13
-    s14["Set onAbort()"]
-    s13 --> s14
-    s15["signal?.addEventListener(abort, onAbort, { on…"]
-    s14 --> s15
-    s16["Guaranteed cleanup block"]
-    s15 --> s16
-```
-
-:::details[Step-by-step logic (14 steps)]
-
-- If `signal?.aborted`, delegates to `onFailed({ kind: "failed", why: "aborted", output: "" })`.
-- Sets the command to the launch's command.
-- Sets the direct vite to `resolveViteServeCommand(root, launch.script)` when `launch.script`, otherwise nothing (`undefined`).
-- Sets the direct python to `resolveDirectPythonCommand(launch.command, root)` when the direct vite is missing, otherwise nothing (`undefined`).
-- Sets the direct cargo to whether the direct vite is missing and `!directPython ? await resolveDirectCargoCommand(launch.command, root…`.
-- Sets the environment to an object containing `FORCE_COLOR`, `NO_COLOR`, `BROWSER`, and `SPEC_TESTS`.
-- Calls `startGroup(directVite ?? directPython ?? directCargo ?? launch.command, root, env)`.
-- Calls `app.child.stdin.end()`.
-- Sets the said to an empty list.
-- Sets the error to nothing (`undefined`).
-- Sets the readers to an empty list.
-- Helper **`onAbort()`** — Reads `void app.stop()`.
-- Calls `signal?.addEventListener("abort", onAbort, { once: true })`.
-- Runs with guaranteed cleanup:
-  - Sets the origin to `new Promise<string | undefined>((resolve) => { if (signal?.aborted) { resolve(undef…`.
-  - If `signal?.aborted`, delegates to `onFailed({ kind: "failed", why: "aborted", output: "" })`.
-  - If the origin is missing, delegates to `onFailed({ kind: "failed", why: `\`$\{command\}\` printed no http\://localhost address $\{e…\`.
-  - Awaits `answering(origin, app.closed, signal, launch)` (`origin` at the loopback address that first answers it over HTTP, or nothing if none does within `ANSWERS_WITHIN` or before `ended`. `localhost` names both 127.0.0.1 and [::1], and Chrome tries [::1] first: a server listening on 127.0.0.1 alone is reached through `localhost` only while no other process holds its port on [::1].).
-  - If `signal?.aborted`, delegates to `onFailed({ kind: "failed", why: "aborted", output: "" })`.
-  - When the answered is missing:
-    - Sets the readiness to whether `launch.url` or `launch.readyPath ? `did not become ready at $\{new URL(launch.readyPat…\`.
-    - Sets the until to whether the app's child exit code is `null ? `within $\{(launch.url ? SAYS_WHERE_WITHIN : ANSWERS_W…\`.
-    - Sets the hint to `launch.url ? "serve the page at the configured address and make its readiness endpo…`.
-    - Delegates to `onFailed({ kind: "failed", why: `\`$\{command\}\` $\{readiness\} $\{until\}: $\{hint\}`, output…`.
-  - Delegates to `explore(answered)` (The explore stage of the package `directory`, checked from `checking`: nothing if it has no page. A trace saved by an earlier failure is replayed first; then the page is explored for the profile's time. A pass is remembered until what the page reads ([`pageInputs`](#pageinputs)), the installed Bombadil and the packages it loads, or the script change.).
-  Always afterwards:
-    - Calls `signal?.removeEventListener("abort", onAbort)`.
-    - Walks through each reader in the readers:
-      - Closes the reader.
-    - Awaits `app.stop()`.
-
-:::
-
 ### explore
 
 *Exported Function* · [explore.ts:861–960](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L861-L960)
 
 The explore stage of the package `directory`, checked from `checking`: nothing if it has no page. A trace saved by an earlier failure is replayed first; then the page is explored for the profile's time. A pass is remembered until what the page reads ([`pageInputs`](#pageinputs)), the installed Bombadil and the packages it loads, or the script change.
 
-Takes `directory` (text), `remember` ([`Remember`](/packages/vibestack/src/util#remember)), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), optional `checking` (text), and optional `options` (`{ findBombadil?: (root: string) => string | undefined; owne…`); asynchronously returns `Reported<"explore"` or list of `"skipped">`.
+Takes `directory` (text), `remember` ([`Remember`](/packages/vibestack/src/util)), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), optional `checking` (text), and optional `options` (`{ findBombadil?: (root: string) => string | undefined; owne…`); asynchronously returns `Reported<"explore"` or list of `"skipped">`.
 
 :::details[Step-by-step logic (26 steps)]
 
@@ -607,9 +485,9 @@ Takes `directory` (text), `remember` ([`Remember`](/packages/vibestack/src/util#
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising explore.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising explore.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (16)]
 
@@ -828,7 +706,7 @@ flowchart TD
 
 *Internal Helper* · [explore.ts:232–426](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L232-L426)
 
-Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), optional `project` (text), and optional `launch` (`{ readonly script?: "start" | "dev"; readonly command?: str…`); returns optional `{ fingerprint: string; runsTools: boolean; }`.
+Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), optional `project` (text), and optional `launch` (`{ readonly script?: "start" | "dev"; readonly command?: str…`); returns optional `{ fingerprint: string; runsTools: boolean; }`.
 
 - Calls `currentCheckMemo()`.
 - Sets the memo key to whether `memo ? `$\{path.resolve(root)\}\0$\{mode\}\0$\{project` is `undefined ? "" : path.resolve…\`.
@@ -1174,56 +1052,5 @@ flowchart TD
   On failure:
     - Returns nothing (`undefined`).
   Always afterwards: calls `done.abort()`.
-
-#### resolveDirectPythonCommand
-
-*Internal Helper* · [explore.ts:782–796](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/explore.ts#L782-L796)
-
-Takes `command` (text) and `root` (text); returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["resolveDirectPythonCommand"])
-    s2["Trims whitespace from command"]
-    s1 --> s2
-    s3{"/[;&/()$\r\n']/.test(trimmed)?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5["/^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+ru…"]
-    s3 --> s5
-    s6{"the match is missing?"}
-    s5 --> s6
-    s7["Return undefined"]
-    s6 -- "Yes" --> s7
-    s8["Set [, envPrefix, tool, rest]"]
-    s6 --> s8
-    s9["Builds path from root / .venv / process.platf…"]
-    s8 --> s9
-    s10["Set candidates"]
-    s9 --> s10
-    s11["Finds the matching item in candidates.map((na…"]
-    s10 --> s11
-    s12{"the exe is missing?"}
-    s11 --> s12
-    s13["Return undefined"]
-    s12 -- "Yes" --> s13
-    s14["quoteCommandBin(exe)"]
-    s12 --> s14
-    s15(["Return quoted ? ${envPrefix}${quoted} ${re…"])
-    s14 --> s15
-```
-
-- Trims whitespace from `command`.
-- Returns nothing (`undefined`) if `/[;&|<>()$`\r\n"']/.test(trimmed)\`.
-- Calls `/^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+run(?:\s+--no-sync)?\s+(python3?|uvicorn)\s+…`.
-- Returns nothing (`undefined`) if the match is missing.
-- Sets `[, envPrefix, tool, rest]` to the match.
-- Builds a temporary path alongside the destination.
-- Sets the candidates to `[`$\{tool\}.exe`]` when the process' platform is "win32", otherwise whether the tool is `"python" ? ["python", "py…`.
-- Finds the entry in `candidates.map((name) => path.join(binDir, name))` where `fs.existsSync(candidate)`.
-- Returns nothing (`undefined`) if the exe is missing.
-- Calls `quoteCommandBin(exe)`.
-- Returns `quoted ? `$\{envPrefix\}$\{quoted\} $\{rest\}` : undefined`.
 
 :::

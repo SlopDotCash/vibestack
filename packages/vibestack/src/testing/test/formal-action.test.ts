@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { compileScratchSpecs } from "../../compare.ts";
+import { compileScratchSpecs, scratchTypecheck } from "../../compare.ts";
 import { checkContracts } from "../../contract.ts";
 import { actionSupport, bindAction, lowerAction, printAction } from "../../formal-action.ts";
 import { parseSpec } from "../../parse.ts";
@@ -66,6 +66,15 @@ describe("controlled collection actions", () => {
   it("requires a version 1 rule for a LemmaScript binding and identifies the attempted source", async () => {
     const spec = parseSpec("", file, server.replace("```formal", "Bind LemmaScript src/api.ts#canRequest equals guard.\n\n```formal"));
     await expect(checkContracts(temp(), [spec], [], [], new AbortController().signal)).rejects.toThrow(/server.md:\d+ .*version 1/);
+  });
+
+  it("isolates concurrent reviews with the same module name and refuses missing or nonlocal inputs", async () => {
+    const input = (value: string) => ({ text: `module order { pure val total: int = ${value} }`, key: value });
+    const runs = await Promise.all(["2", "true", "3"].map((v) => scratchTypecheck("order.qnt", { "order.qnt": input(v) })));
+    expect(runs.map((r) => r.status)).toEqual([0, 1, 0]);
+    expect(runs[1].files["ir.json"]).toMatch(/bool/);
+    await expect(scratchTypecheck("order.qnt", {})).rejects.toThrow("Missing scratch module");
+    await expect(scratchTypecheck("order.qnt", { "order.qnt": input("2"), "../other.qnt": input("3") })).rejects.toThrow("local Quint module");
   });
 
   it("points to a mistyped expression and keeps opaque replies outside the migration", async () => {

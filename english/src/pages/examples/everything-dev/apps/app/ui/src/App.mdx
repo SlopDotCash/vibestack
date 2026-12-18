@@ -55,7 +55,7 @@ Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders 
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **role** | [`DemoRole`](#demorole) | required, read-only |
+| **role** | `DemoRole` | required, read-only |
 | **state** | `counter.State` | required, read-only |
 | **pending** | yes/no flag | required, read-only |
 | **error** | text or none | required, read-only |
@@ -105,7 +105,7 @@ Takes `next` ([`StoreSnapshot`](#storesnapshot)).
 
 *Internal Helper* · [App.tsx:36–70](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L36-L70)
 
-Takes `role` ([`DemoRole`](#demorole)) and optional `event` (`counter.Event`).
+Takes `role` (`DemoRole`) and optional `event` (`counter.Event`).
 
 ```mermaid
 flowchart TD
@@ -156,7 +156,7 @@ Returns the snapshot.
 
 *Internal Helper* · [App.tsx:87–89](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L87-L89)
 
-Takes `role` ([`DemoRole`](#demorole)).
+Takes `role` (`DemoRole`).
 
 Calls `publish({ ...snapshot, role, error: null })`.
 

@@ -6,12 +6,13 @@ showAskAi: false
 
 # Key End-to-End Flows
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
+
 ## Scaffold, Specify, Check
 
-Running `create-vibestack` starts a project from the starter template or an example; the agent then writes stories, rules and Quint models, and `pnpm check` guarantees every rule is either proved or explicitly accepted as simulated only.
+The scaffolder starts a project from a template or example. The agent writes stories, rules and models. The check pipeline reports the outcomes of configured checks.
 
 ```mermaid
 flowchart LR
@@ -35,7 +36,7 @@ flowchart LR
 
 #### Add language skeletons
 
-[shared](/packages/create-vibestack/src/skeletons/shared) holds the helpers used by per-language skeletons such as [rust](/packages/create-vibestack/src/skeletons/rust) and [python](/packages/create-vibestack/src/skeletons/python).
+[shared](/packages/create-vibestack/src/skeletons/shared) supplies helpers for the [TypeScript](/packages/create-vibestack/src/skeletons/ts) and [EVM](/packages/create-vibestack/src/skeletons/evm) skeletons.
 
 #### Read the stage modes
 
@@ -48,12 +49,12 @@ flowchart LR
 ::::
 
 :::info[Proved vs simulated]
-A rule that only held in simulation fails `pnpm check` until a person runs `pnpm accept unproved`.
+Simulation samples executions. A proof establishes its stated obligation under the model assumptions.
 :::
 
 ## Edit Specs in Studio
 
-Starting `pnpm studio` opens a live view of the spec tree; every edit is re-modelled and re-simulated so the state graph you see always matches the rules on disk.
+Studio displays the spec tree and can simulate transitions from the model.
 
 ```mermaid
 sequenceDiagram
@@ -99,7 +100,7 @@ The marketing site reuses the idea in [StudioWindow](/apps/site/src/StudioWindow
 
 ## Shared To-Do: Spec to Running App
 
-A `.vibe` protocol and sync machine generated from `spec/` guarantee that browser tabs, even offline, converge on the same list as the server.
+The protocol and sync machine model how offline tabs reconcile with the server.
 
 ```mermaid
 flowchart LR
@@ -141,14 +142,13 @@ flowchart LR
 
 ## Self-Test: Does the Toolchain Hold Up?
 
-Running `pnpm selftest` scaffolds and checks real projects in isolation, guaranteeing that install, examples and each language journey work before release.
+The selftest harness exercises installs, examples and prototype journeys in isolation.
 
 ```mermaid
 flowchart LR
   A["selftest tools shards"] --> B["install"]
   B --> C["examples"]
   C --> D["prototype journey"]
-  D --> E["rust and python journeys"]
   C --> F["emulate and qa"]
 ```
 
@@ -168,7 +168,7 @@ flowchart LR
 
 #### Walk the journeys
 
-[prototype-journey](/selftest/selftests/prototype-journey), [rust-journey](/selftest/selftests/rust-journey) and [python-journey](/selftest/selftests/python-journey) exercise each language path.
+[prototype-journey](/selftest/selftests/prototype-journey) exercises the prototype flows.
 
 #### Exercise emulation and QA
 

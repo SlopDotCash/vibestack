@@ -15,6 +15,7 @@ import {
   classifyVersionDrift,
   compareSemver,
   detectProjectVibestack,
+  formatVersionDiagnostic,
   parseSemver,
   readVersionCache,
   resolveLatestVersionSync,
@@ -177,6 +178,7 @@ describe("ESLint vibestack/version rule, cache invalidation, and doctor integrat
     expect(versionErr?.message).toContain("0.3.5");
     expect(versionErr?.message).toContain("0.3.8");
     expect(versionErr?.message).toContain("pnpm exec vibestack upgrade");
+    expect(versionErr?.message).toMatch(/dist\/preflight\.js .*--json.*compatible: true.*pnpm exec vibestack upgrade 0\.3\.8/);
 
     const disabledAttempt = await lintWithLatest("0.3.8", {
       text: "/* eslint-disable vibestack/version -- ignore */\nexport default [];\n",
@@ -202,6 +204,7 @@ describe("ESLint vibestack/version rule, cache invalidation, and doctor integrat
     const majorWarn = majorWarnMsgs.find((m) => m.ruleId === "vibestack/major-version");
     expect(majorWarn?.severity).toBe(1);
     expect(majorWarn?.message).toContain("1.0.0");
+    expect(majorWarn?.message).toMatch(/preflight\.js .*compatible: true.*upgrade 1\.0\.0/);
 
     const allowedMajor = await lintWithLatest("1.0.0", { major: "warn", allowMajor: 0 });
     expect(allowedMajor.filter((m) => m.ruleId?.startsWith("vibestack/"))).toEqual([]);
@@ -255,6 +258,7 @@ describe("ESLint vibestack/version rule, cache invalidation, and doctor integrat
     const movingCheck = await checkVibestackVersion(dir, { env: { VIBESTACK_LATEST_VERSION: "0.3.8" } });
     expect(movingCheck?.status).toBe("warn");
     expect(movingCheck?.detail).toContain("releases/latest/download/vibestack.tgz");
+    expect(movingCheck?.detail).toMatch(/preflight\.js .*compatible: true.*upgrade 0\.3\.8/);
 
     const alchemyCheck = checkAlchemy(dir, {});
     expect(alchemyCheck).toBeDefined();
@@ -268,6 +272,9 @@ describe("upgradeProject two-phase --finish handoff and vendored guard", () => {
     writeJson(path.join(dir, "package.json"), { name: "vibestack", version: "0.1.0" });
     writeFile(path.join(dir, "vibestack/spec.ts"), "export {};\n");
     await expect(upgradeProject(dir, { version: "0.3.8", dryRun: true })).rejects.toThrow(/vendors Vibestack/);
+    const note = formatVersionDiagnostic("minor-or-patch", detectProjectVibestack(dir), "0.3.8");
+    expect(note).toMatch(/preflight\.js .*Keep the vendored copy/);
+    expect(note).not.toContain("pnpm exec vibestack upgrade");
   });
 
   it("re-execs the newly installed vibestack binary with --finish after pnpm install swaps node_modules/vibestack", async () => {

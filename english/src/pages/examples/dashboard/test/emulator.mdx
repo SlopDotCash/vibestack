@@ -102,7 +102,7 @@ Takes `origin` (text), `handle` (text), `text` (text), and optional `namespace` 
 
 *Exported Function* · [emulator.ts:92–94](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/test/emulator.ts#L92-L94)
 
-Takes `origin` (text) and `fault` ([`FaultRuleInput`](/packages/vibestack/src/emulate/server#faultruleinput)).
+Takes `origin` (text) and `fault` ([`FaultRuleInput`](/packages/vibestack/src/emulate/server)).
 
 Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 
@@ -140,6 +140,6 @@ Validates conditions across 5 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising emulator.ts" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />

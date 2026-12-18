@@ -64,7 +64,7 @@ Takes `job` ([`JobView`](/packages/studio/src/project#jobview)).
 
 <ComponentPreview spec={{"name":"Stage","props":[{"name":"name","type":"string","optional":false,"humanType":"text"},{"name":"state","type":"StageState","optional":false,"humanType":"`StageState`"},{"name":"mark","type":"string | number","optional":false,"humanType":"text or number"},{"name":"label","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"box","tag":"div","text":"{name}","children":[{"role":"conditional","condition":"state === \"running\"","whenTrue":{"role":"component","tag":"Spinner","href":"/template/packages/ui/src/components/Spinner#spinner"},"whenFalse":{"role":"box","tag":"div","text":"{mark}","label":"`${name}: ${label}`"}}]}}} />
 
-Takes `name` (text), `state` ([`StageState`](/packages/studio/src/page/studio#stagestate)), `mark` (text or number), and `label` (text).
+Takes `name` (text), `state` ([`StageState`](/packages/studio/src/page/studio)), `mark` (text or number), and `label` (text).
 
 Renders a layout, composed of [`Spinner`](/template/packages/ui/src/components/Spinner#spinner).
 

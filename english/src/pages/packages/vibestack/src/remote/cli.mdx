@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/cli.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/cli.ts","kind":"TypeScript","revision":"b1cdd0e27033","exportedCount":9,"internalCount":43,"uiCount":0,"testCount":20,"usedBy":[]}} />
 
-## Public API
-
 ### USAGE
 
 *Exported Function* · [cli.ts:37–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/cli.ts#L37-L75)
@@ -27,7 +25,7 @@ Sets the usage (`USAGE`) to \`\`usage: vibestack-remote &lt;command&gt; (or: vib
 
 The largest boat type the plan allows, within `maxType`.
 
-Takes `available` (list of [`BoatType`](/packages/vibestack/src/remote/machine#boattype)) and optional `maxType` ([`BoatType`](/packages/vibestack/src/remote/machine#boattype)); returns `{ type: BoatType; memoryGb: number; cpus: number; rate?: number; }` or none.
+Takes `available` (list of [`BoatType`](/packages/vibestack/src/remote/machine)) and optional `maxType` ([`BoatType`](/packages/vibestack/src/remote/machine)); returns `{ type: BoatType; memoryGb: number; cpus: number; rate?: number; }` or none.
 
 Returns `BOAT_TYPES.slice(0, BOAT_TYPES.findIndex((t) => t.type === maxType) + 1).filter((t) => av…`.
 
@@ -216,7 +214,7 @@ Tries the following:
 
 :::::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising cli.ts" tests={[{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32},{"kind":"it","suite":"largestBoat","title":"is the largest type the plan offers within maxType","file":"packages/vibestack/src/remote/test/cli.test.ts","line":39},{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70},{"kind":"it","suite":"stoppedToDelete","title":"deletes stopped vibestack sandboxes whose worktree is gone or that stayed stopped past the window, and never a running one or another tool's","file":"packages/vibestack/src/remote/test/cli.test.ts","line":83},{"kind":"it","suite":"withAgentBlock","title":"tells every agent once, after its own instructions, never to turn the boxes off, and replaces what an older client told it","file":"packages/vibestack/src/remote/test/cli.test.ts","line":97},{"kind":"it","suite":"withShellBlock","title":"sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once","file":"packages/vibestack/src/remote/test/cli.test.ts","line":106},{"kind":"it","suite":"remote security and race fixes","title":"refuses to write or delete through a symlink ancestor directory in applyDelta","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":34},{"kind":"it","suite":"remote security and race fixes","title":"refuses symlink targets escaping the worktree and allows safe relative symlinks","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":67},{"kind":"it","suite":"remote security and race fixes","title":"restricts bootstrap.sh laptop_home regex to canonical /Users/<name> or /home/<name>","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":96},{"kind":"it","suite":"remote security and race fixes","title":"scopes GitHub credentials strictly to https://github.com via an atomic helper script","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":113},{"kind":"it","suite":"remote security and race fixes","title":"rejects traversal paths in wire RunRequest and machine.homeFiles","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":131},{"kind":"it","suite":"remote security and race fixes","title":"prevents shell injection in withShellBlock when bin contains metacharacters","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":168},{"kind":"it","suite":"remote security and race fixes","title":"streams bounded HTTP responses in packs.ts and accepts >16 MiB JSON with trailing newline","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":181},{"kind":"it","suite":"remote security and race fixes","title":"streams Journal.trim without losing non-output frames and preserves terminal stop precedence","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":221},{"kind":"it","suite":"remote security and race fixes","title":"computes setupMemoryBytes from merged command layers and applies atomic mode via writeAtomically","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":254}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -331,7 +329,7 @@ Returns \`\`$\{plan.plan ?? "unknown plan"\}, $\{plan.activeSandboxes ?? "?"\} o
 
 *Internal Helper* · [cli.ts:98–101](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/cli.ts#L98-L101)
 
-Takes `machine` ([`MachineConfig`](/packages/vibestack/src/remote/machine#machineconfig)) and `marker` ([`RepoMarker`](/packages/vibestack/src/remote/machine#repomarker) or none); asynchronously returns [`ProviderConfig`](/packages/vibestack/src/remote/machine#providerconfig).
+Takes `machine` ([`MachineConfig`](/packages/vibestack/src/remote/machine#machineconfig)) and `marker` ([`RepoMarker`](/packages/vibestack/src/remote/machine#repomarker) or none); asynchronously returns [`ProviderConfig`](/packages/vibestack/src/remote/machine).
 
 Awaits `import("./provider.ts")`, then returns `machine.providers[providerFor(machine, marker).name]`.
 
@@ -347,7 +345,7 @@ Calls `findWorktree(cwd)`, throws an error ("not inside a git worktree") if the 
 
 *Internal Helper* · [cli.ts:113–134](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/cli.ts#L113-L134)
 
-Takes `tool` ([`Tool`](/packages/vibestack/src/remote/project#tool)), `args` (list of text), and `cwd` (text); asynchronously returns number.
+Takes `tool` ([`Tool`](/packages/vibestack/src/remote/project)), `args` (list of text), and `cwd` (text); asynchronously returns number.
 
 ```mermaid
 flowchart TD
@@ -625,7 +623,6 @@ flowchart TD
   - Sets the name to option(args, "--name") ?? "boat.
   - When `spawnSync("boat", ["--version"], { stdio: "ignore" }).status` is not 0:
     - Calls `console.log("installing the boat CLI from https://boat.dev/install")`.
-    - Awaits `run("sh", ["-c", "curl -fsSL https://boat.dev/install | sh"])` (------------------------------------------------------------- providers).
     - When `spawnSync("boat", ["--version"], { stdio: "ignore" }).status` is not 0:
       - Calls `console.error("the boat CLI did not install")`.
       - Returns 1.

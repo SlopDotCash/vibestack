@@ -77,8 +77,6 @@ classDiagram
     SetupRecord --> SetupStep : steps
 ```
 
-## Data Shapes & Contracts
-
 ### SetupStep
 
 *Data Shape* · [prepare.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L51)
@@ -120,7 +118,7 @@ The command list that stopped a run before its command, and its exit code.
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **phase** | [`PreparePhase`](#preparephase) | required, read-only |
+| **phase** | `PreparePhase` | required, read-only |
 | **command** | text | required, read-only |
 | **code** | number | required, read-only |
 
@@ -148,8 +146,6 @@ The command list that stopped a run before its command, and its exit code.
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`PreparePhase`** | type | "setup", "provision", or "start" | [prepare.ts:241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L241) |
-
-## Public API
 
 ### planSetup
 
@@ -187,8 +183,6 @@ Returns `{ keep, run: wanted.steps.slice(keep) }`.
 ### provisionDue
 
 *Exported Function* · [prepare.ts:88–92](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/prepare.ts#L88-L92)
-
-Pure. Provision runs when its commands changed, when it never ran against these lockfiles and provision inputs (its commands read node_modules and vendored source: Playwright's browser, the Quint evaluator's version, the Dafny a vendored doctor.ts names), or when a tool home lost something it held. An apt upgrade, another repository's provision included, is none of these.
 
 Takes `record` ([`ProvisionRecord`](#provisionrecord) or none), `commands` (text), `locks` (text), and `tools` (list of text); returns yes/no flag.
 
@@ -369,7 +363,7 @@ Takes `want` ([`PrepareWant`](#preparewant)); asynchronously returns [`PrepareFa
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising prepare.ts" tests={[{"kind":"it","suite":"images","title":"calls an image stale when there is none, when it has no facts, when Node, setup or provision differ, when the box holds 500 more spec results or a fifth more, and after three days","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":27},{"kind":"it","suite":"images","title":"saves a stale image at most every six hours, and never replaces an image whose depot new boxes can use by one from a box that keeps its depot elsewhere","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":49},{"kind":"it","suite":"images","title":"starts a save after a green run when the image is behind, not within an hour of one that started or failed nor within six hours of one that worked; says a failed save once and keeps the image before it; keeps the image a save replaced until the next save removes it","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":67},{"kind":"it","suite":"images","title":"saves a box as the repository's image after its first green run; a new worktree's sandbox starts from it with the image's spec results and none of its worktrees; a sandbox whose image is gone starts without one and forgets it","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":166},{"kind":"it","suite":"depot","title":"keeps the longest matching prefix of the setup steps","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":277},{"kind":"it","suite":"depot","title":"runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew, a tool pruned its own cache or apt upgraded a package","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":294},{"kind":"it","suite":"depot","title":"keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own until one does","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":319},{"kind":"it","suite":"depot","title":"forgets pool entries nobody touched and Turbo artifacts nobody hit for long, an artifact aged by the newest of its files, and the oldest past a cap, once a day, and again after a pass that was cut short","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":333},{"kind":"it","suite":"depot","title":"copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":360},{"kind":"it","suite":"depot","title":"lists a result for other boxes only while a run may publish, once however often it is made again, the pool's recent ones once on a box upgraded from an older ledger, and learns which format a directory's cache.ts writes","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":444},{"kind":"it","suite":"depot","title":"clears what a box upgraded from before the depot still holds, the old pnpm store only on a sandbox and once no worktree was installed from it, and prunes the depot's store weekly, never while another job is live or where the store is copied","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":493},{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534},{"kind":"it","suite":"depot","title":"retries a failed provision or start step on a young box using VS_PREPARE_RETRY_MS","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":565}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

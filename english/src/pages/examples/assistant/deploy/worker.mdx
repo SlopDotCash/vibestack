@@ -155,7 +155,7 @@ Validates conditions across 14 steps.
 
 *Exported Function* · [worker.ts:205–229](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L205-L229)
 
-Takes `nextState` (`Model.Assistant`), `addedDone` (list of [`RedactedEffect`](/examples/assistant/deploy/lib#redactedeffect)), and `addedReceipts` (list of number).
+Takes `nextState` (`Model.Assistant`), `addedDone` (list of [`RedactedEffect`](/examples/assistant/deploy/lib)), and `addedReceipts` (list of number).
 
 Handles failures and iterates over entries across 6 steps.
 
@@ -232,7 +232,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `toPublicState(current.state
 
 *Exported Function* · [worker.ts:248–306](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L248-L306)
 
-Takes `session` (text), `payload`, and `by` (`Model.Actor`); asynchronously returns [`HearResult`](#hearresult).
+Takes `session` (text), `payload`, and `by` (`Model.Actor`); asynchronously returns `HearResult`.
 
 ```mermaid
 flowchart TD
@@ -354,7 +354,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 *Internal Helper* · [worker.ts:76–80](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L76-L80)
 
-Takes `state` (`Model.Assistant`), `type` (`Model.Event["type"]`), and `by` (`Model.Actor`); returns [`HearResult`](#hearresult).
+Takes `state` (`Model.Assistant`), `type` (`Model.Event["type"]`), and `by` (`Model.Actor`); returns `HearResult`.
 
 Returns an object containing `ok`, `status`, `error`, and `by`.
 
@@ -362,7 +362,7 @@ Returns an object containing `ok`, `status`, `error`, and `by`.
 
 *Internal Helper* · [worker.ts:82–124](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/worker.ts#L82-L124)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
 
 ```mermaid
 flowchart TD

@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/pipeline.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts","kind":"TypeScript","revision":"40f77c355a70","exportedCount":20,"internalCount":69,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["prepareProofReceipts","prepareSimulationReceipts"]},{"relFile":"packages/vibestack/src/testing/properties.ts","route":"/packages/vibestack/src/testing/properties","symbols":["CheckOptions"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["precomputeSimulations","prepareProofReceipts","prepareSimulationReceipts"]}]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -75,8 +73,6 @@ classDiagram
     OwnerTypecheckResult --> TargetTypecheckEntry : entries
 ```
 
-## Data Shapes & Contracts
-
 ### CheckOptions
 
 *Data Shape* · [pipeline.ts:54–57](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L54-L57)
@@ -105,8 +101,6 @@ classDiagram
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`CheckStage`** | type | `(typeof CHECK_STAGES)[number]` | [pipeline.ts:51](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L51) |
-
-## Public API
 
 ### CHECK_STAGES
 
@@ -153,63 +147,6 @@ Returns `results.every((r) => r.ok || r.stage === "review") && !results.some((r)
 The one most useful thing to do after a check, given what it found, whether the project signs off with `accept`, and whether the check was `--frozen`.
 
 Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)), `signOff` (yes/no flag), optional `frozen` (yes/no flag), optional `partial` (yes/no flag), optional `nightly` (yes/no flag), optional `checkCmd` (text), optional `acceptCmd` (text), optional `traceCmd` (text), and optional `targetLabel` (text); returns text.
-
-```mermaid
-flowchart TD
-    s1(["nextStep"])
-    s2["Finds the matching item in results ((r) = !r.…"]
-    s1 --> s2
-    s3["Set about"]
-    s2 --> s3
-    s4["Set retry"]
-    s3 --> s4
-    s5{"the first exists?"}
-    s4 --> s5
-    s6["/\b(?:kani/verus/halmos/kontrol/slither/ade…"]
-    s5 -- "Yes" --> s6
-    s7{"results.every((r) = r.ok)?"}
-    s5 --> s7
-    s8["Return partial ? the selected checks passed…"]
-    s7 -- "Yes" --> s8
-    s9{"!acceptable(results)?"}
-    s7 --> s9
-    s10["Return write the rules and Quint the review…"]
-    s9 -- "Yes" --> s10
-    s11{"results.some((r) = !r.ok && r.stage === rev…?"}
-    s9 --> s11
-    s12["Return a file the check read changed while …"]
-    s11 -- "Yes" --> s12
-    s13{"the partial exists?"}
-    s11 --> s13
-    s14["Return review is pending. Run \${retry}\ wi…"]
-    s13 -- "Yes" --> s14
-    s15{"the sign off exists?"}
-    s13 --> s15
-    s16["Return read each review item and compare pr…"]
-    s15 -- "Yes" --> s16
-    s17(["Return frozen ? inspect the review and run…"])
-    s15 --> s17
-```
-
-:::details[Step-by-step logic (9 steps)]
-
-- Finds the entry in the results where its ok is missing and its stage is not "review".
-- Sets the about to `` (${first.where})`` when `first?.where`, otherwise "".
-- Sets the retry to ``${checkCmd}${frozen ? " --frozen" : ""}${nightly ? " --nightly" : ""}``.
-- When the first exists:
-  - Calls `/\b(?:kani|verus|halmos|kontrol|slither|aderyn|crosshair|trident|audit|custom verify|ve…`.
-  - Sets the what to `{ model: first.summary.startsWith("unknown --only target") ? "select a stage or own…`.
-  - Sets the saved to whether the first's stage is "traces" and `first.detail.match(/Saved as (\S+), which/)?.[1]`.
-  - Sets the fix to `saved ? `it saved the counterexample $\{saved\}. Decide which side is wrong and fix t…\`.
-  - Sets the then to ", then run" when the first's stage is "prototype" and the first's where is the prototype notes ([`PROTOTYPE_NOTES`](/packages/vibestack/src/prototype-notes#prototype-notes)), otherwise . ….
-  - Returns \`\`$\{first.stage\}$\{about\} is the first ✗: $\{fix\}$\{then\} \`$\{retry\}\` again. Continue until …\`.
-- Returns `partial ? `the selected checks passed. Run \`$\{retry\}\` now with all stages, owners and t…` if `results.every((r) =&gt; r.ok)\`.
-- Returns ``write the rules and Quint the review items ask for, then run \`${retry}\` again`` if `!acceptable(results)`.
-- Returns \`\`a file the check read changed while it ran. Wait for the edit to finish and rerun \`$\{re…` if `results.some((r) =&gt; !r.ok && r.stage === "review" && r.summary.startsWith(SOURCES_CHANGED))\`.
-- Returns \`\`review is pending. Run \`$\{retry\}\` with all stages, owners and tests before reconciling…\` if the partial exists.
-- Returns \`\`read each review item and compare prose, Quint and contracts. Run \`$\{acceptCmd\}\` only …` when the sign off exists, otherwise returns `frozen ? `inspect the review and run \`$\{checkCmd\}\` without --frozen to record it. Commi…\`.
-
-:::
 
 <TestSpecs compact title="Tests covering nextStep" tests={[{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -260,7 +197,7 @@ Delegates to `withSelectedSpecs(root, specs, targets, { results: [] }, async (_r
 
 *Exported Function* · [pipeline.ts:416–504](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L416-L504)
 
-Takes `root` (text), optional `accept` (`false | "frozen" | "reviews" | "unproved"`), optional `log` (function returning nothing), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional `options` ([`CheckOptions`](#checkoptions)); asynchronously returns `{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string>; }`.
+Takes `root` (text), optional `accept` (`false | "frozen" | "reviews" | "unproved"`), optional `log` (function returning nothing), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional `options` ([`CheckOptions`](#checkoptions)); asynchronously returns `{ ok: boolean; results: Result[]; next: string; wrote: Map<string, string>; }`.
 
 ```mermaid
 flowchart TD
@@ -359,7 +296,7 @@ Validates conditions and handles failures across 18 steps.
         - Appends the result to the reported.
         - Calls `log(result)`.
     - Appends the shown (falling back to the result) to the results.
-  - Helper **`confirmReported()`** — Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if the diverged exists or the results' length is below the reported's length.
+  - Helper **`confirmReported()`** — Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the diverged exists or the results' length is below the reported's length.
   - Runs with guaranteed cleanup:
     - Calls `installedProgram(root, "quint")`.
     - Calls `fs.rmSync(loaded, { recursive: true, force: true })`.
@@ -439,13 +376,11 @@ Transforms each item of the tested's traces.
 
 :::::
 
-<TestSpecs compact title="Tests covering buildReplaySteps" tests={[{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
 ### runOwnerVerifyStages
 
 *Exported Function* · [pipeline.ts:1202–1313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1202-L1313)
 
-Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `modelsMap` (`ReadonlyMap<string, Model>`), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), `manifestExtraFiles` (set of text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), optional `frozen` (yes/no flag), and optional `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); asynchronously returns yes/no flag.
+Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `modelsMap` (`ReadonlyMap<string, Model>`), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), `manifestExtraFiles` (set of text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), optional `frozen` (yes/no flag), and optional `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); asynchronously returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -548,8 +483,6 @@ Validates conditions across 9 steps.
 
 :::
 
-<TestSpecs compact title="Tests covering runOwnerTestsStages" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"keeps static analysis separate from tests with linked, changing or stable inputs","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":757}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
 ### init
 
 *Exported Function* · [pipeline.ts:2207–2210](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2207-L2210)
@@ -588,7 +521,7 @@ Takes `root` (text); asynchronously returns list of text.
   - When the before exists and the before's maximum ctime milliseconds is below the performance's time origin:
     - Tries the following:
       - Parses `fs.readFileSync(manifestPath, "utf8")` as JSON.
-      - When the saved's version is the gen manifest version ([`GEN_MANIFEST_VERSION`](/packages/vibestack/src/gen-fast#gen-manifest-version)) and the saved's key is the before's key and the saved's outputs is an array:
+      - When the saved's version is the gen manifest version ([`GEN_MANIFEST_VERSION`](/packages/vibestack/src/gen-fast#gen_manifest_version)) and the saved's key is the before's key and the saved's outputs is an array:
         - Transforms each item of the before's dirs.
         - Returns an empty list if `sameManifestOutputs(saved.outputs, actual)`.
       On failure: handles it with \`\`.
@@ -659,7 +592,7 @@ Iterates over entries across 9 steps.
           - Otherwise:
             - When the argument is "--only" or the argument starts with "--only=":
               - Sets the raw to `args[++i]` when the argument is "--only", otherwise `arg.slice("--only=".length)`.
-              - Throws [`CliUsageError`](#cliusageerror) if the raw is missing or the argument is "--only" and the raw starts with "-".
+              - Throws `CliUsageError` if the raw is missing or the argument is "--only" and the raw starts with "-".
               - Transforms each item of `raw.split(",")`.
               - Throws an error (`check: --only contains an empty target in "${raw}"`) if `tokens.some((t) => !t)`.
               - Appends `...tokens` to the only.
@@ -671,8 +604,6 @@ Iterates over entries across 9 steps.
 - Returns `dir`, `json`, `nightly`, `frozen`, `timings`, `skipTests`, and `only`.
 
 :::
-
-<TestSpecs compact title="Tests covering parseCheckArgs" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses check --only, filters stages/owners without mutating spec/lock.json, and threads frozen into backends","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":922}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### main
 
@@ -863,9 +794,9 @@ Takes optional `argv`.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising pipeline.ts" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"replays original Quint observations for stateless imports in a Python owner on a cold and cached check","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":309},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising pipeline.ts" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (13)]
 
@@ -917,7 +848,7 @@ Takes optional `argv`.
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **lang** | [`TargetLang`](/packages/vibestack/src/config#targetlang) | required |
+| **lang** | [`TargetLang`](/packages/vibestack/src/config) | required |
 | **label** | text | required |
 | **primary** | yes/no flag | required |
 | **outcome** | [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome) | optional |
@@ -939,7 +870,7 @@ Takes optional `argv`.
 | :--- | :--- | :--- |
 | **spec** | [`Spec`](/packages/vibestack/src/parse#spec) | required |
 | **model** | [`Model`](/packages/vibestack/src/gen#model) | required |
-| **tested** | [`Simulated`](/packages/vibestack/src/conform#simulated) | optional |
+| **tested** | [`Simulated`](/packages/vibestack/src/conform) | optional |
 | **opaqueTraces** | `Simulation["opaqueTraces"]` | optional |
 | **quintTraces** | list of list of [`Step`](/apps/site/src/docs/Steps#step) | optional |
 
@@ -949,7 +880,7 @@ Takes optional `argv`.
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **selectedStages** | set of [`CheckStage`](#checkstage) | optional, read-only |
+| **selectedStages** | set of `CheckStage` | optional, read-only |
 | **selectedDirs** | set of text | optional, read-only |
 
 #### Type Definitions
@@ -959,7 +890,7 @@ Takes optional `argv`.
 | **`CliUsageError`** | class | `extends Error` | [pipeline.ts:61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L61) |
 | **`CheckPhase`** | type | `"generation" \| "simulation" \| "types" \| "proof" \| "tests" \| "traces" \| "explore" \| "review"` | [pipeline.ts:748](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L748) |
 | **`EndPhase`** | type | function returning nothing | [pipeline.ts:749](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L749) |
-| **`StartPhase`** | type | function returning [`EndPhase`](#endphase) | [pipeline.ts:750](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L750) |
+| **`StartPhase`** | type | function returning `EndPhase` | [pipeline.ts:750](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L750) |
 | **`CheckRound`** | type | How a check in a process of its own ended: stopped by a newer change, with its answer, or without one, as its errors say. (`{ kind: "stopped" } \| { kind: "answered"; next: string; wrote: Map<string, string> } \| { kind: "unanswered" }`) | [pipeline.ts:2223](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L2223) |
 
 :::
@@ -1013,7 +944,7 @@ Takes `root` (text) and optional `config` ([`ResolvedVibestackConfig`](/packages
 
 *Internal Helper* · [pipeline.ts:174–176](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L174-L176)
 
-Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)) and `fallback` (text); returns text.
+Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)) and `fallback` (text); returns text.
 
 Returns `getTarget(lang)?.label` (falling back to `(Object.hasOwn(TARGET_LABELS, lang) ? TARGET_LABELS[lang as Bui…`).
 
@@ -1021,7 +952,7 @@ Returns `getTarget(lang)?.label` (falling back to `(Object.hasOwn(TARGET_LABELS,
 
 *Internal Helper* · [pipeline.ts:178–188](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L178-L188)
 
-Takes `ownerConfigs` (`Iterable<ResolvedOwnerConfig>`); returns list of [`TargetLang`](/packages/vibestack/src/config#targetlang).
+Takes `ownerConfigs` (`Iterable<ResolvedOwnerConfig>`); returns list of [`TargetLang`](/packages/vibestack/src/config).
 
 ```mermaid
 flowchart TD
@@ -1204,7 +1135,6 @@ Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spe
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `configs` (`ReadonlyMap<string, ResolvedOwnerConfig>`); returns map from text to list of text.
 
 - Sets the owners to `new Map<string, string[]>()`.
-- Sets the native to `new Map([...configs].filter(([, cfg]) => cfg.targets.some((lang) => lang === "rust"…`.
 - Walks through each entry (`dir` and `names`) in `targetModules(root, specs, native)`:
   - Walks through each name in the names:
     - Sets the list to `owners.get(name)` (falling back to an empty list).
@@ -1249,7 +1179,7 @@ Takes `root` (text), `memory` ([`Memory`](/packages/vibestack/src/cache#memory))
     - Calls `said(false, emptySpec ? `$\{file\} has nothing to prove: $\{emptySpec\} defines no type or …\`.
   - Sets the dafny problem to whether the units is non-empty and `(await dafnyVersion()).problem`.
   - Throws an error if the dafny problem exists.
-  - Reads file [`LIB_FILE`](/packages/vibestack/src/prove#lib-file).
+  - Reads file [`LIB_FILE`](/packages/vibestack/src/prove#lib_file).
   - Helper **`writeIfChanged(file, text)`:**
     - Sets the existing to nothing (`undefined`).
     - Tries to updates the existing to `fs.readFileSync(file, "utf8")`; if that fails, updates the existing to nothing (`undefined`).
@@ -1605,7 +1535,7 @@ flowchart TD
 
 *Internal Helper* · [pipeline.ts:940–954](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L940-L954)
 
-Takes `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)) and `targetLang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
+Takes `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)) and `targetLang` ([`TargetLang`](/packages/vibestack/src/config)); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
 
 Returns the owner config if the target language is the owner config's language, sets the types mode to "vibelang" when the target language is "vibelang", otherwise whether `targetLang === "ts" ? "tsc" : targetLang =…`, and returns an object containing `lang`, `stages`, and `types`.
 
@@ -1613,13 +1543,11 @@ Returns the owner config if the target language is the owner config's language, 
 
 *Internal Helper* · [pipeline.ts:956–981](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L956-L981)
 
-Takes `root` (text), `dir` (text), and `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns `{ ok: boolean; summary: string; where: string; }`.
+Takes `root` (text), `dir` (text), and `lang` ([`TargetLang`](/packages/vibestack/src/config)); returns `{ ok: boolean; summary: string; where: string; }`.
 
 - When the language is "vibelang" or the language is "ts":
   - Filters `["src", "test"]` to items where `fs.existsSync(path.join(root, dir, d))`.
   - Returns an object containing `ok` and `summary`.
-- Sets the manifest name to "Anchor.toml" when the language is "solana", otherwise whether `lang === "rust" ? "Cargo.toml" : lang === "pyth…`.
-- Sets the dirs to check to `["src", "tests", "test"]` when the language is "python", otherwise whether the language is `"solidity" ? ["src", "test"…`.
 - Filters the dirs to check to items where `fs.existsSync(path.join(root, dir, d))`.
 - Returns an object containing `ok` and `summary`.
 
@@ -1627,7 +1555,7 @@ Takes `root` (text), `dir` (text), and `lang` ([`TargetLang`](/packages/vibestac
 
 *Internal Helper* · [pipeline.ts:983–1051](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L983-L1051)
 
-Takes `root` (text), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (list of [`Model`](/packages/vibestack/src/gen#model)), `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)), `unproved` (map from text to optional [`Accepted`](/packages/vibestack/src/review#accepted)), `accept` (`false | "frozen" | "reviews" | "unproved"`), `proofSignal` (`AbortSignal`), `proofTextsRead` (`ReadonlyMap<string, string>`), optional `observe` ([`StartPhase`](#startphase)), and optional `filter` (`{ readonly runTypes: boolean; readonly runProof: boolean; r…`); returns `{ anyTypes: boolean; typechecks: Promise<OwnerTypecheckResult>[]; proving: Promise<{ results: Result[]; ledger?: Record<string, Accepted>; }>; }`.
+Takes `root` (text), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `config` ([`ResolvedVibestackConfig`](/packages/vibestack/src/config#resolvedvibestackconfig)), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (list of [`Model`](/packages/vibestack/src/gen#model)), `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)), `unproved` (map from text to optional [`Accepted`](/packages/vibestack/src/review#accepted)), `accept` (`false | "frozen" | "reviews" | "unproved"`), `proofSignal` (`AbortSignal`), `proofTextsRead` (`ReadonlyMap<string, string>`), optional `observe` (`StartPhase`), and optional `filter` (`{ readonly runTypes: boolean; readonly runProof: boolean; r…`); returns `{ anyTypes: boolean; typechecks: Promise<OwnerTypecheckResult>[]; proving: Promise<{ results: Result[]; ledger?: Record<string, Accepted>; }>; }`.
 
 ```mermaid
 flowchart TD
@@ -1683,55 +1611,6 @@ flowchart TD
 - Sets the proving to `waitRootTypes.then(startProof, startProof)` when the wait root types exists, otherwise `startProof()`.
 - Returns `anyTypes`, `typechecks`, and `proving`.
 
-#### runReplayBatchForLang
-
-*Internal Helper* · [pipeline.ts:1079–1099](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1079-L1099)
-
-Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)) and `reqs` (list of [`ReplayRequest`](/packages/vibestack/src/targets/types#replayrequest)); asynchronously returns list of [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
-
-```mermaid
-flowchart TD
-    s1(["runReplayBatchForLang"])
-    s2{"the reqs is empty?"}
-    s1 --> s2
-    s3["Return []"]
-    s2 -- "Yes" --> s3
-    s4{"the language is rust?"}
-    s2 --> s4
-    s5["import(./targets/rust.ts)"]
-    s4 -- "Yes" --> s5
-    s6{"the language is python?"}
-    s4 --> s6
-    s7["import(./targets/python.ts)"]
-    s6 -- "Yes" --> s7
-    s8{"the language is solana?"}
-    s6 --> s8
-    s9["import(./targets/solana.ts)"]
-    s8 -- "Yes" --> s9
-    s10["loadTarget(lang)"]
-    s8 --> s10
-    s11{"!backend?.replay?"}
-    s10 --> s11
-    s12["Return []"]
-    s11 -- "Yes" --> s12
-    s13["concurrent"]
-    s11 --> s13
-```
-
-- Returns an empty list if the reqs is empty.
-- When the language is "rust":
-  - Awaits `import("./targets/rust.ts")`.
-  - Delegates to `replayRustBatch(reqs)`.
-- When the language is "python":
-  - Awaits `import("./targets/python.ts")`.
-  - Delegates to `replayPythonBatch(reqs)`.
-- When the language is "solana":
-  - Awaits `import("./targets/solana.ts")`.
-  - Delegates to `replaySolanaBatch(reqs)`.
-- Awaits `loadTarget(lang)`.
-- Returns an empty list if `!backend?.replay`.
-- Runs `reqs.map((req) => backend.replay!(req))` concurrently.
-
 #### replayTargetGroup
 
 *Internal Helper* · [pipeline.ts:1109–1160](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1109-L1160)
@@ -1765,24 +1644,15 @@ flowchart TD
     - Awaits `loadTarget(lang)`.
     - If `backend?.replay`, appends the language to the replay langs.
 - Returns an empty list if the replay langs' length is missing or the entries' length is missing.
-- Sets the projected to `replayLangs.some((lang) => lang !== "rust" && lang !== "python") ? await Promise.al…`.
 - Calls `entries.flatMap(({ spec, model, quintTraces }) => quintTraces ? [{ spec, model, traces:…`.
 - Runs `replayLangs.map(async (lang): Promise<Result[]> => { const …` concurrently.
 - Delegates to `perLangResults.flat()`.
-
-#### isCargoOwner
-
-*Internal Helper* · [pipeline.ts:1162–1164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1162-L1164)
-
-Takes `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns yes/no flag.
-
-Returns whether `ownerCfg.targets.includes("rust")` or `ownerCfg.targets.includes("solana")`.
 
 #### runCustomShellCommand
 
 *Internal Helper* · [pipeline.ts:1166–1183](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1166-L1183)
 
-Takes `command` (text), `cwd` (text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); asynchronously returns `{ ok: boolean; output: string; }`.
+Takes `command` (text), `cwd` (text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); asynchronously returns `{ ok: boolean; output: string; }`.
 
 - Sets the shell to "cmd" when the process' platform is "win32", otherwise "sh".
 - Sets the flag to "/c" when the process' platform is "win32", otherwise "-c".
@@ -1803,7 +1673,7 @@ Returns the owner config's test command when `ownerCfg.testCommand`, otherwise r
 
 *Internal Helper* · [pipeline.ts:1190–1200](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1190-L1200)
 
-Takes `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)) and `fn` (function returning async `T`); asynchronously returns `T`.
+Takes `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)) and `fn` (function returning async `T`); asynchronously returns `T`.
 
 - If the mode is not "nightly", delegates to `fn()`.
 - Sets the previous to the process's environment vibestack nightly.
@@ -1864,7 +1734,7 @@ flowchart TD
 
 *Internal Helper* · [pipeline.ts:1457–1499](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1457-L1499)
 
-Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), `running` (list of async any value), `exploreSignal` (`AbortSignal`), and optional `observe` ([`StartPhase`](#startphase)); returns `{ exploreRemembered: Map<string, number>; finish: () => Promise<Reported<"explore" | "skipped">[][]> | undefined; }`.
+Takes `root` (text), `dirs` (list of text), `ownerConfigs` (`ReadonlyMap<string, ResolvedOwnerConfig>`), `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), `running` (list of async any value), `exploreSignal` (`AbortSignal`), and optional `observe` (`StartPhase`); returns `{ exploreRemembered: Map<string, number>; finish: () => Promise<Reported<"explore" | "skipped">[][]> | undefined; }`.
 
 - Sets the explore remembered to `new Map<string, number>()`.
 - Checks whether any item in the dirs satisfies `ownerConfigs.get(dir)!.stages.explore !== "skip"`.
@@ -1942,7 +1812,7 @@ Takes `only` (optional list of text), `config` ([`ResolvedVibestackConfig`](/pac
 
 *Internal Helper* · [pipeline.ts:1585–1603](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1585-L1603)
 
-Takes optional `selectedStages` (set of [`CheckStage`](#checkstage)); returns `{ needAlways: boolean; needSometimes: boolean; needReplay: boolean; needTraces: boolean; needSim: boolean; needTypes: boolean; needProof: boolean; needVerify: boolean; needTests: …`.
+Takes optional `selectedStages` (set of `CheckStage`); returns `{ needAlways: boolean; needSometimes: boolean; needReplay: boolean; needTraces: boolean; needSim: boolean; needTypes: boolean; needProof: boolean; needVerify: boolean; needTests: …`.
 
 - Sets the need always to whether the selected stages is missing or the selected stages already contains "always".
 - Sets the need sometimes to whether the selected stages is missing or the selected stages already contains "sometimes".
@@ -2042,7 +1912,7 @@ flowchart TD
 
 *Internal Helper* · [pipeline.ts:1725–1746](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1725-L1746)
 
-Takes `dirs` (list of text), `explorePromise` (optional async list of list of [`Reported`](/packages/vibestack/src/util#reported)), `exploreRemembered` (`ReadonlyMap<string, number>`), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `toResult` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), and `skip` (function returning nothing); asynchronously returns yes/no flag.
+Takes `dirs` (list of text), `explorePromise` (optional async list of list of [`Reported`](/packages/vibestack/src/util)), `exploreRemembered` (`ReadonlyMap<string, number>`), `within` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `toResult` (function returning [`Result`](/packages/vibestack/src/gen-fast#result)), `report` (function returning nothing), and `skip` (function returning nothing); asynchronously returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -2140,7 +2010,7 @@ flowchart TD
 
 *Internal Helper* · [pipeline.ts:1780–2047](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/pipeline.ts#L1780-L2047)
 
-Takes `root` (text), `accept` (`false | "frozen" | "reviews" | "unproved"`), `loaded` (text), `log` (function returning nothing), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), `wrote` (map from text to text), `confirmReported` (function returning nothing), optional `observe` ([`StartPhase`](#startphase)), and optional `options` ([`CheckOptions`](#checkoptions)); asynchronously returns optional [`CheckManifestMeta`](#checkmanifestmeta).
+Takes `root` (text), `accept` (`false | "frozen" | "reviews" | "unproved"`), `loaded` (text), `log` (function returning nothing), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), `wrote` (map from text to text), `confirmReported` (function returning nothing), optional `observe` (`StartPhase`), and optional `options` ([`CheckOptions`](#checkoptions)); asynchronously returns optional [`CheckManifestMeta`](#checkmanifestmeta).
 
 - Sets the skip tests to whether the options' skip tests is true.
 - Calls `observe?.("generation")`.
@@ -2314,7 +2184,7 @@ Takes `root` (text), `accept` (`false | "frozen" | "reviews" | "unproved"`), `lo
 - Calls `checkPrototype(root, prototypeDirs, specs, report)`.
 - If the need review exists, calls `reconcileReviewStage({ root, specs, valid: activeValid, srcFiles: activeSrcFiles, dirs:…`.
 - When the selected stages exists:
-  - Filters the check stages ([`CHECK_STAGES`](#check-stages)) to items where `s` is not "model" and the selected stages does not contain `s`.
+  - Filters the check stages ([`CHECK_STAGES`](#check_stages)) to items where `s` is not "model" and the selected stages does not contain `s`.
   - If `omitted.length`, calls `skip(omitted.join(", "), "filtered by --only")`.
 - Returns whether the all ok exists and the full run exists and the manifest safe exists and `!isFiltered ? buildCheckManifestMeta(root, dirs, scri…`.
 
@@ -2444,7 +2314,6 @@ Takes `ctx` (`{ root: string; specs: Spec[]; valid: Spec[]; srcFiles: Src…`).
     - Calls `review(!todo.length, todo.length ? `$\{spec.file\}: $\{todo.length\} item(s) to reconcile, …\`.
 - Helper **`removedList(show)`** — Joins `removedSpecs.map((p) => "    " + show(p))` with "\n".
 - If `removedSpecs.length`, calls `review(record, record ? "removed specs recorded as reconciled" : `$\{removedSpecs.length…\`.
-- Extracts each item's file from `srcFiles.filter((u) => u.ts || u.python)`.
 - Walks through each directory in `new Set([...dirs, ...contractsToDo.map((t) => codeDirOf(t.w…`:
   - Sets the source to ``${dir}src/``.
   - Filters the contracts to do to items where `codeDirOf(t.where, dirs)` is the directory.
@@ -2455,7 +2324,6 @@ Takes `ctx` (`{ root: string; specs: Spec[]; valid: Spec[]; srcFiles: Src…`).
     - When `todo.length`:
       - Calls `review(false, `$\{src\}: $\{todo.length\} contract(s) to reconcile, $\{why\}`, items(todo, "T…`.
     - Otherwise:
-      - If the all exists, calls `review(true, `$\{src\}: the $\{proved.some((file) =&gt; file.endsWith(".py") && codeDirOf(fil…\`.
 - Sets the drift to whether the frozen exists and the recordable exists and the all ok exists and `formal ? ledgerDrift(root, reviewedLock(root, spec…`.
 - If the drift is present, calls `review(false, `$\{ledgerPath\}: a check would rewrite it, $\{why\}`, indent(drift), ledgerP…`.
 - Calls `reviewed?.()`.
@@ -2506,7 +2374,7 @@ flowchart TD
 
 `spec check --json` in a process of its own, its results shown as `spec check` shows them; `started` hears of the process, to stop it.
 
-Takes `root` (text) and `started` (function returning nothing); asynchronously returns [`CheckRound`](#checkround).
+Takes `root` (text) and `started` (function returning nothing); asynchronously returns `CheckRound`.
 
 - Calls `startAttached(process.execPath, [path.join(import.meta.dirname, `spec$\{path.extname(imp…\`.
 - Runs `child.stderr!` through `process.stderr → { end: false }`.
@@ -2691,8 +2559,6 @@ Takes `root` (text).
     - Sets the declared owners to `new Set(Object.values(cfg.spec.owners).filter(Boolean))`.
     - Helper **`own(dir)`:**
       - Builds a temporary path alongside the destination.
-      - Calls `cargoWorkspaceMemberDirs(base)`.
-      - Maps each item of `read(dir).filter((e) => { if (!e.isDirectory() || UNREAD.test(e.name) || e.name === "gen") return false; if (dir === "" && dynamicContainers.has(e.name)) return false; const relFromRoot = dir ? `$\{dir\}$\{e.name\}` : e.name; if (cargoMembers.has(e.name) && !declaredOwners.has(relFromRoot) && !fs.existsSync(path.join(base, e.name, specDir))) { return true; } return !OWNER_MANIFEST_FILES.some((m) => fs.existsSync(path.join(base, e.name, m))); })` ((e): [string, WatchMode] =&gt; [path.join(dir, e.name), "tree"]).
     - Updates the direct watches to `new Map([ ...allContainerWatches, ...candidates.map((dir): …`.
     - Walks through each owner directory in the owners:
       - Calls `workspacePackages(path.join(root, ownerDir), (directory) => { const dir = path.relative…`.

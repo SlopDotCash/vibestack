@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/review.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts","kind":"TypeScript","revision":"842bc32e3483","exportedCount":25,"internalCount":24,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Pending"]},{"relFile":"apps/site/src/StudioWindow.tsx","route":"/apps/site/src/StudioWindow","symbols":["Pending"]},{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Pending"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["Pending","ReviewSpec","ledgerFile","pendingContracts","pendingKey"]},{"relFile":"packages/vibestack/src/machine.ts","route":"/packages/vibestack/src/machine","symbols":["Accepted"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Accepted","ReviewLock","changesLedger","citationLookup","ledgerFile"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["parsedSourceFile"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Accepted","Pending","acceptContracts","acceptReviews","pendingContracts"]}]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -54,8 +52,6 @@ classDiagram
     ReviewLock --> Accepted : unproved
 ```
 
-## Data Shapes & Contracts
-
 ### Accepted
 
 *Data Shape* · [review.ts:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L16)
@@ -74,7 +70,7 @@ Obligations that hold in simulation but that Dafny cannot prove on its own, acce
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **version** | `1` | required |
-| **specs** | map from text to [`Lock`](#lock) | required |
+| **specs** | map from text to `Lock` | required |
 | **contracts** | map from text to text | required |
 | **unproved** | map from text to [`Accepted`](#accepted) | required |
 
@@ -100,8 +96,6 @@ Something a person has to reconcile before the spec can be accepted. `lines` are
 | :--- | :--- | :--- | :--- |
 | **`ReviewSpec`** | type | `Pick<Spec, "file" \| "name" \| "preamble" \| "rules" \| "stories" \| "uses"> & Partial<Pick<Spec, "kinds" \| "instances">>` | [review.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L20) |
 | **`Lock`** | type | map from text to list of text | [review.ts:299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L299) |
-
-## Public API
 
 ### ledgerFile
 
@@ -223,7 +217,7 @@ flowchart TD
 
 The rules whose Quint `rule` relies on, directly or through others, in its own spec and in the specs it imports. A bare name is looked up first in the spec that mentions it, then in the specs that one imports with `.*` or by that name; `A::n` only in the spec imported as `A` (or, if no import is called `A`, as a bare name would be). The scan is conservative: an identifier that happens to share a definition's name counts as a use of it.
 
-Takes `spec` ([`ReviewSpec`](#reviewspec)), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `specs` (list of [`ReviewSpec`](#reviewspec)); returns list of [`Dependency`](#dependency).
+Takes `spec` (`ReviewSpec`), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `specs` (list of `ReviewSpec`); returns list of [`Dependency`](#dependency).
 
 ```mermaid
 flowchart TD
@@ -377,7 +371,7 @@ Returns `byRule.get(`$\{file\}\0$\{title\}`)?.slice()` (falling back to an empty
 
 Stories and rules to reconcile since the review was last recorded. A rule's model is its own Quint and that of every rule it relies on (see [`dependencies`](#dependencies)), so a change to a helper, a type or an imported definition flags every rule that uses it.
 
-Takes `root` (text), `spec` ([`ReviewSpec`](#reviewspec)), optional `specs` (list of [`ReviewSpec`](#reviewspec)), optional `locks` (map from text to [`Lock`](#lock)), and optional `citedAt` (function returning list of text); returns list of [`Pending`](#pending).
+Takes `root` (text), `spec` (`ReviewSpec`), optional `specs` (list of `ReviewSpec`), optional `locks` (map from text to `Lock`), and optional `citedAt` (function returning list of text); returns list of [`Pending`](#pending).
 
 ```mermaid
 flowchart TD
@@ -486,7 +480,7 @@ Takes `root` (text), `spec` ([`Spec`](/packages/vibestack/src/parse#spec)), and 
 
 Deleted specs remain reviewable until the whole snapshot is accepted.
 
-Takes `root` (text), `specs` (list of [`ReviewSpec`](#reviewspec)), and optional `lock` ([`ReviewLock`](#reviewlock)); returns list of [`Pending`](#pending).
+Takes `root` (text), `specs` (list of `ReviewSpec`), and optional `lock` ([`ReviewLock`](#reviewlock)); returns list of [`Pending`](#pending).
 
 Sets the present to `new Set(specs.map((s) => s.file))`, then transforms each item of `Object.keys(lock.specs).filter((file) => !present.has(file))`.
 
@@ -557,8 +551,6 @@ Validates conditions across 8 steps.
 The contract of every proved src file, under its path from the root: `src/x.ts`, or `apps/app/src/x.ts` in an owner.
 
 Takes `root` (text) and optional `src` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); returns map from text to list of text.
-
-Returns `new Map(src.filter((u) => u.ts || u.python).map((u) => { let cached = contractCache.get(u…`.
 
 ### pendingContracts
 
@@ -660,7 +652,7 @@ Calls `writeReviewLock(root, { ...lock, unproved: ledger })` (Publish all sectio
 
 <TestSpecs compact title="Tests covering writeLedger" tests={[{"kind":"test","suite":null,"title":"tokenize and test rules inspect .tsx files containing JSX text apostrophes and parentheses","file":"selftest/selftest.ts","line":7246},{"kind":"test","suite":null,"title":"one lock holds reviews, contracts and proof acceptance and records deleted specs","file":"selftest/selftest.ts","line":7265}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising review.ts" tests={[{"kind":"it","suite":"qa stories discovery","title":"extracts Story headings from spec/**/*.md and maps citing src/test/qa files","file":"packages/vibestack/src/qa/test/qa.test.ts","line":161},{"kind":"it","suite":"qa stories discovery","title":"supports monorepo owner packages under apps/<area>","file":"packages/vibestack/src/qa/test/qa.test.ts","line":197},{"kind":"it","suite":"qa caching and surgical invalidation","title":"follows a deep cyclic dependency and tracks conformance files without treating a driver as a journey","file":"packages/vibestack/src/qa/test/qa.test.ts","line":243},{"kind":"it","suite":"qa caching and surgical invalidation","title":"marks new stories as new, caches after pass receipt, and invalidates ONLY affected stories","file":"packages/vibestack/src/qa/test/qa.test.ts","line":265},{"kind":"it","suite":"qa caching and surgical invalidation","title":"supports branch fallback to defaultBranch and tracks unmapped changed files in git repos","file":"packages/vibestack/src/qa/test/qa.test.ts","line":396},{"kind":"it","suite":"qa caching and surgical invalidation","title":"produces bit-for-bit identical fingerprints with shared QaFingerprintMemo vs standalone calls","file":"packages/vibestack/src/qa/test/qa.test.ts","line":424},{"kind":"it","suite":"qa evidence probes, redaction, and story flow descriptors","title":"captures console errors, page errors, HTTP 5xx, overflow, ARIA, emulator requests, and redacts secrets","file":"packages/vibestack/src/qa/test/qa.test.ts","line":448},{"kind":"it","suite":"qa evidence probes, redaction, and story flow descriptors","title":"validates defineStoryFlow descriptors","file":"packages/vibestack/src/qa/test/qa.test.ts","line":593},{"kind":"it","suite":"qa CLI commands","title":"keeps the invoking workspace launcher for nested package and native trace actions","file":"packages/vibestack/src/qa/test/qa.test.ts","line":624},{"kind":"it","suite":"qa CLI commands","title":"traces current automated receipts without writing the index or exposing private notes","file":"packages/vibestack/src/qa/test/qa.test.ts","line":648},{"kind":"it","suite":"qa CLI commands","title":"invalidates only QA receipts affected by the declared Turbo test environment without exposing values","file":"packages/vibestack/src/qa/test/qa.test.ts","line":695},{"kind":"it","suite":"qa CLI commands","title":"rejects damaged or misfiled receipts without losing other results or silently falling back","file":"packages/vibestack/src/qa/test/qa.test.ts","line":748},{"kind":"it","suite":"qa CLI commands","title":"checks the same shared workspace UI bindings as qa trace","file":"packages/vibestack/src/qa/test/qa.test.ts","line":770},{"kind":"it","suite":"qa CLI commands","title":"checks HTML and JSX bindings against an exact story, local Quint and active journey, invalidating only affected receipts","file":"packages/vibestack/src/qa/test/qa.test.ts","line":789},{"kind":"it","suite":"qa CLI commands","title":"checks modeled actions in both directions when a story has two interfaces","file":"packages/vibestack/src/qa/test/qa.test.ts","line":872},{"kind":"it","suite":"qa CLI commands","title":"requires a rendered binding on a configured page and refuses an all-uncovered automated run","file":"packages/vibestack/src/qa/test/qa.test.ts","line":893},{"kind":"it","suite":"qa CLI commands","title":"requires a qualified citation for repeated rule headings and maps it to only the owning story","file":"packages/vibestack/src/qa/test/qa.test.ts","line":920},{"kind":"it","suite":"qa CLI commands","title":"does not reuse a passing file for an inactive story, or a passing result after its inputs change","file":"packages/vibestack/src/qa/test/qa.test.ts","line":937},{"kind":"it","suite":"qa CLI commands","title":"supports plan, status, record, clean, and cached run with --json","file":"packages/vibestack/src/qa/test/qa.test.ts","line":962},{"kind":"it","suite":"qa CLI commands","title":"supports --summary on plan and status and env branch fallback when .git/HEAD is absent","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1097},{"kind":"it","suite":"qa CLI commands","title":"supports --changed --no-cache without expanding to untouched cached stories, plus --summary, --flag=value, and --note values starting with --","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1146},{"kind":"it","suite":"qa CLI commands","title":"never false-passes when Vitest skips a *.browser.test.* or unmatched file, and partitions browser tests","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1186},{"kind":"it","suite":"qa CLI commands","title":"uses surgical Vitest -t filtering for block-cited stories and falls back safely for file-level citations","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1228},{"kind":"it","suite":"qa disk index, branch detection, workspace imports, and evidence edge cases","title":"persists .cache/qa/index.json, serves settled hits, invalidates on edit, and supports batched recordQaReceipts","file":"packages/vibestack/src/qa/test/qa.test.ts","line":1284}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -674,7 +666,7 @@ A rule whose Quint another rule's Quint relies on, and the names it is relied on
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **spec** | [`ReviewSpec`](#reviewspec) | required |
+| **spec** | `ReviewSpec` | required |
 | **rule** | [`Rule`](/packages/vibestack/src/parse#rule) | required |
 | **names** | set of text | required |
 
@@ -695,7 +687,7 @@ A rule whose Quint another rule's Quint relies on, and the names it is relied on
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **key** | text | required |
-| **spec** | [`ReviewSpec`](#reviewspec) | required |
+| **spec** | `ReviewSpec` | required |
 | **rule** | [`Rule`](/packages/vibestack/src/parse#rule) | required |
 | **names** | list of text | required |
 
@@ -723,7 +715,7 @@ Returns an object containing `version`, `specs`, [`contracts`](#contracts), and 
 
 Every spec a spec imports: those whose definitions its module takes, and the kinds its instances are of.
 
-Takes `spec` ([`ReviewSpec`](#reviewspec)); returns list of [`Import`](/packages/vibestack/src/parse#import).
+Takes `spec` (`ReviewSpec`); returns list of [`Import`](/packages/vibestack/src/parse#import).
 
 Returns `spec.kinds?.length ? [...spec.uses, ...spec.kinds] : spec.uses`.
 
@@ -781,7 +773,7 @@ Sets the qualified to an empty list, calls `bare(code).replace(/([A-Za-z_]\w*)\s
 
 *Internal Helper* · [review.ts:104–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L104-L112)
 
-Takes `spec` ([`ReviewSpec`](#reviewspec)); returns map from text to list of [`Rule`](/packages/vibestack/src/parse#rule).
+Takes `spec` (`ReviewSpec`); returns map from text to list of [`Rule`](/packages/vibestack/src/parse#rule).
 
 ```mermaid
 flowchart TD
@@ -821,7 +813,7 @@ Takes `rule` ([`Rule`](/packages/vibestack/src/parse#rule)); returns `{ bare: Se
 
 *Internal Helper* · [review.ts:127–134](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L127-L134)
 
-Takes `specs` (list of [`ReviewSpec`](#reviewspec)); returns map from text to [`ReviewSpec`](#reviewspec).
+Takes `specs` (list of `ReviewSpec`); returns map from text to `ReviewSpec`.
 
 - Looks up the specs in the specs by name cache.
 - When the index is missing:
@@ -833,7 +825,7 @@ Takes `specs` (list of [`ReviewSpec`](#reviewspec)); returns map from text to [`
 
 *Internal Helper* · [review.ts:142–166](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L142-L166)
 
-Takes `spec` ([`ReviewSpec`](#reviewspec)); returns [`UseIndex`](#useindex).
+Takes `spec` (`ReviewSpec`); returns [`UseIndex`](#useindex).
 
 ```mermaid
 flowchart TD
@@ -877,7 +869,7 @@ flowchart TD
 
 *Internal Helper* · [review.ts:173–179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L173-L179)
 
-Takes `root` (`RuleCache<T>`), `specs` (list of [`ReviewSpec`](#reviewspec)), and `spec` ([`ReviewSpec`](#reviewspec)); returns `WeakMap<Rule, T>`.
+Takes `root` (`RuleCache<T>`), `specs` (list of `ReviewSpec`), and `spec` (`ReviewSpec`); returns `WeakMap<Rule, T>`.
 
 - Looks up the specs in the root.
 - If the by spec is missing, saves the specs in the root.
@@ -889,7 +881,7 @@ Takes `root` (`RuleCache<T>`), `specs` (list of [`ReviewSpec`](#reviewspec)), an
 
 *Internal Helper* · [review.ts:181–229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/review.ts#L181-L229)
 
-Takes `spec` ([`ReviewSpec`](#reviewspec)), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), `specs` (list of [`ReviewSpec`](#reviewspec)), and `byName` (map from text to [`ReviewSpec`](#reviewspec)); returns list of [`DirectDep`](#directdep).
+Takes `spec` (`ReviewSpec`), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), `specs` (list of `ReviewSpec`), and `byName` (map from text to `ReviewSpec`); returns list of [`DirectDep`](#directdep).
 
 - Calls `ruleCacheFor(directDepsCache, specs, spec)`.
 - Looks up the rule in the by rule.
@@ -981,7 +973,7 @@ Returns p.cited?.length ? `\n cited by ${p.cited.join(", ")}: read them again ag
 
 A spec's ledger. `locks` remembers the ones read, for a caller that reads many in a row while none of them changes.
 
-Takes `root` (text), `file` (text), and `locks` (map from text to [`Lock`](#lock)); returns [`Lock`](#lock).
+Takes `root` (text), `file` (text), and `locks` (map from text to `Lock`); returns `Lock`.
 
 ```mermaid
 flowchart TD
@@ -1021,7 +1013,7 @@ flowchart TD
 
 Record every story and rule of a spec as reconciled.
 
-Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)) and `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)); returns [`Lock`](#lock).
+Takes `spec` ([`Spec`](/packages/vibestack/src/parse#spec)) and `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)); returns `Lock`.
 
 Sorts `[ ...spec.stories.map((s) => ({ line: s.line, key: storyKey(s), value: [proseFingerprint(s.prose)] })), ...spec.rules.map((r) => { const deps = dependencyFingerprint(dependencies(spec, r, specs)); const fp = fingerprint(r); return { line: r.line, key: r.key, value: deps ? [fp[0], fp[1], deps] : [fp[0], fp[1]] }; }), ]`, then returns `{ "@document": [proseFingerprint(spec.preamble)], ...Object.fromEntries(entries.map((e) =…`.
 

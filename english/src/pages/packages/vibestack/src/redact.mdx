@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/redact.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts","kind":"TypeScript","revision":"d3997de2b726","exportedCount":13,"internalCount":24,"uiCount":0,"testCount":20,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["redactStringSecrets"]},{"relFile":"packages/vibestack/src/emulate/verify.ts","route":"/packages/vibestack/src/emulate/verify","symbols":["assertNoSecrets","isResponseShapeLike","isShapeNodeLike","redactPayload"]},{"relFile":"packages/vibestack/src/qa/evidence.ts","route":"/packages/vibestack/src/qa/evidence","symbols":["assertNoSecrets","redactPayload","redactStringSecrets","redactUrl"]}]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -30,8 +28,6 @@ classDiagram
     }
     SecretLeakError --> SecretMatch : matches
 ```
-
-## Data Shapes & Contracts
 
 ### SecretMatch
 
@@ -54,8 +50,6 @@ Error raised by \{@link assertNoSecrets\} whenever an unredacted secret is detec
 | :--- | :--- | :--- |
 | **matches** | list of [`SecretMatch`](#secretmatch) | required, read-only |
 
-## Public API
-
 ### REDACTED
 
 *Exported Function* · [redact.ts:2](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L2)
@@ -70,7 +64,7 @@ Sets the redacted (`REDACTED`) to "[REDACTED]".
 
 *Exported Function* · [redact.ts:158–199](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L158-L199)
 
-Structural runtime check for [`ShapeNode`](/packages/vibestack/src/emulate/verify#shapenode) descriptors (holds only type tags, never raw secret values).
+Structural runtime check for [`ShapeNode`](/packages/vibestack/src/emulate/verify) descriptors (holds only type tags, never raw secret values).
 
 Takes `value`; returns yes/no flag.
 
@@ -393,9 +387,9 @@ Takes `value` and optional `context` (text).
 
 Calls `findSecrets(value)` (Find all unredacted secrets in a string, header map, URL, or nested JSON structure.), then throws [`SecretLeakError`](#secretleakerror) (`matches, context`) if the matches is non-empty.
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising redact.ts" tests={[{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"redacts relative URL_LIKE_KEY values without leading slash and mixed benign URLs with inline secret params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":64},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":76},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"matches secrets ending in hyphen and redacts database/broker URIs and AWS/OAuth query params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":101},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"catches machine/casts intersection, index-type, and branded-alias bypasses and blocks src/gen exemption","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":122},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects dot paths in vibestack.json config","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":259},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"resolves macOS Chromium.app verification paths outside the app bundle","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":265},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"enforces SHA-256 verification, rejects tar-slip, and restores previous binary on failure in installQuintEvaluator","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":290},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"ignores path traversal entries in upgradeProject manifests","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":328},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects flag-like --base values in worktreesCommand","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":350},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"normalizes trailing dots and ports, supports wildcard domains, and enforces requireProductionOptIn","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":363},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"matches bidirectional SHA prefixes in verifyDeploymentEndpoints and preserves S3 endpoint pathname","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":393},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"provides boundedJsonBody, securityHeaders, and constantTimeTokenEqual","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":439},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"keeps side-effect imports intact in vibelangHmrGuard dependency scanning","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":470},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"canonicalizes Map/Set injectively, rejects cycles, detects .effect.ts in shelled, and clones Map/Set/Date in prove","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":480},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"fixes filesUnder dir-symlinks, pruneSidecars multi-root safety, servedAt punctuation, and tokenize edge cases","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":512},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"validates remote-cache prefix and returns 400 on content-length mismatch","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":543},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"reads valid appDirAt responses and caps oversized bodies","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":576},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"anchors explored() violation parsing and disables isFreshDist when vite.config uses proxy","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":609}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising redact.ts" tests={[{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"redacts relative URL_LIKE_KEY values without leading slash and mixed benign URLs with inline secret params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":64},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"handles shared DAG objects without marking them circular and scans shared nodes under both safe and secret keys","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":76},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"scans contentType on response-shape-like objects","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":91},{"kind":"it","suite":"redact.ts secret leak and DAG fixes","title":"matches secrets ending in hyphen and redacts database/broker URIs and AWS/OAuth query params","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":101},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"catches machine/casts intersection, index-type, and branded-alias bypasses and blocks src/gen exemption","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":122},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects dot paths in vibestack.json config","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":259},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"resolves macOS Chromium.app verification paths outside the app bundle","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":265},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"ignores path traversal entries in upgradeProject manifests","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":328},{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"rejects flag-like --base values in worktreesCommand","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":350},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"normalizes trailing dots and ports, supports wildcard domains, and enforces requireProductionOptIn","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":363},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"matches bidirectional SHA prefixes in verifyDeploymentEndpoints and preserves S3 endpoint pathname","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":393},{"kind":"it","suite":"alchemy.ts hardening and shared Worker helpers","title":"provides boundedJsonBody, securityHeaders, and constantTimeTokenEqual","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":439},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"keeps side-effect imports intact in vibelangHmrGuard dependency scanning","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":470},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"canonicalizes Map/Set injectively, rejects cycles, detects .effect.ts in shelled, and clones Map/Set/Date in prove","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":480},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"fixes filesUnder dir-symlinks, pruneSidecars multi-root safety, servedAt punctuation, and tokenize edge cases","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":512},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"validates remote-cache prefix and returns 400 on content-length mismatch","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":543},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"reads valid appDirAt responses and caps oversized bodies","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":576},{"kind":"it","suite":"vite.ts, conformance.ts, conform.ts, machine.ts, util.ts, remote-cache.ts, device.ts, and explore.ts fixes","title":"anchors explored() violation parsing and disables isFreshDist when vite.config uses proxy","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":609}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -475,7 +469,7 @@ Takes `value` (text); returns yes/no flag.
 Takes `text` (text); returns text.
 
 - Sets the out to the text.
-- Walks through each pattern in the secret value patterns ([`SECRET_VALUE_PATTERNS`](#secret-value-patterns)):
+- Walks through each pattern in the secret value patterns ([`SECRET_VALUE_PATTERNS`](#secret_value_patterns)):
   - Updates `pattern.regex.lastIndex = 0`.
   - Updates the out to `out.replace(pattern.regex, REDACTED)`.
 - Returns the out.
@@ -531,14 +525,6 @@ Takes `lowerKey` (text); returns yes/no flag.
 
 Returns whether the lower key is "location" or the lower key is "referer" or the lower key is "referrer" or `URL_LIKE_…`.
 
-#### isSolanaKeypairBytes
-
-*Internal Helper* · [redact.ts:323–329](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L323-L329)
-
-Takes `value`; returns yes/no flag.
-
-Returns `Array.isArray(value) && value.length === 64 && value.every((n) => typeof n === "number" &…`.
-
 #### hasEvmKeyContext
 
 *Internal Helper* · [redact.ts:331–336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L331-L336)
@@ -546,14 +532,6 @@ Returns `Array.isArray(value) && value.length === 64 && value.every((n) => typeo
 Takes optional `currentKey` (text) and optional `inheritedSecretKey` (text); returns yes/no flag.
 
 Delegates to `Boolean( (currentKey && EVM_PRIVATE_KEY_CONTEXT_RE.test(currentKey)) || (inheritedSecre…`.
-
-#### hasSolanaKeypairContext
-
-*Internal Helper* · [redact.ts:338–343](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/redact.ts#L338-L343)
-
-Takes optional `currentKey` (text) and optional `inheritedSecretKey` (text); returns yes/no flag.
-
-Delegates to `Boolean( (currentKey && SOLANA_KEYPAIR_CONTEXT_RE.test(currentKey)) || (inheritedSecret…`.
 
 #### redactContextualEvmPrivateKeys
 
@@ -706,7 +684,6 @@ flowchart TD
 - Adds the value to the seen.
 - Runs with guaranteed cleanup:
   - When the value is an array:
-    - Returns the redacted ([`REDACTED`](#redacted)) if `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and the value is a solana keypair bytes.
     - Transforms each item of the value.
   - Sets the out to an empty object.
   - Walks through each entry (`key` and `entry`) in `Object.entries(value as Record<string, unknown>)`:
@@ -735,7 +712,7 @@ flowchart TD
 Takes `text` (text); returns list of text.
 
 - Sets the reasons to an empty list.
-- Walks through each pattern in the secret value patterns ([`SECRET_VALUE_PATTERNS`](#secret-value-patterns)):
+- Walks through each pattern in the secret value patterns ([`SECRET_VALUE_PATTERNS`](#secret_value_patterns)):
   - Updates `pattern.regex.lastIndex = 0`.
   - If `pattern.regex.test(text)`, appends its name to the reasons.
 - Returns the reasons.
@@ -894,9 +871,6 @@ Takes `value`, `currentPath` (text), `out` (list of [`SecretMatch`](#secretmatch
 - Adds the value to the seen.
 - Runs with guaranteed cleanup:
   - When the value is an array:
-    - When `hasSolanaKeypairContext(currentKey, inheritedSecretKey)` and the value is a solana keypair bytes:
-      - Appends an object containing `path` and `reason` to the out.
-      - Returns.
     - For let i = 0; i &lt; value.length; i += 1:
       - Calls `scanSecretsInner(value[i], `$\{currentPath\}[$\{i\}]`, out, seen, inheritedSecretKey, curre…`.
     - Returns.

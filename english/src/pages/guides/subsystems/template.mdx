@@ -6,12 +6,13 @@ showAskAi: false
 
 # template Overview
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
+
 ## What `template` does
 
-`template` is the starter project that Vibestack generates for a new app. It bundles a command-line tool (`packages/cli`) that runs the project's checks and delegates to external tools, a shared React component library (`packages/ui`), and a sample app (`apps/app`) that consumes those components. Together they give you a working app whose stories, rules and state machines live in `spec/` and are verified by `pnpm check`.
+`template` is the starter project that Vibestack generates for a new app. It bundles a command-line tool (`packages/cli`) that runs the project's checks and delegates to external tools, a shared React component library (`packages/ui`), and a sample app (`apps/app`) that consumes those components. Together they give you a working app whose stories, rules and state machines live in `spec/` and are checked by `pnpm check`.
 
 ## How the pieces collaborate
 
@@ -31,10 +32,6 @@ flowchart LR
   Forms --> Cn
   Feedback --> Cn
 ```
-
-:::info[Scale]
-The subsystem has 57 modules (42 core, 15 UI) and 25 linked tests. Most of the tests sit around the CLI runner, `cn` and the app.
-:::
 
 ## Recommended Reading Order
 

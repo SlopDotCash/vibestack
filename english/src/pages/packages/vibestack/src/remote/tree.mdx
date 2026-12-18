@@ -126,9 +126,9 @@ Where git plumbing runs. `indexFile` is a private index: the user's index is nev
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **commit** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
-| **tree** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
-| **head** | [`Sha`](/packages/vibestack/src/remote/wire#sha) or none | required, read-only |
+| **commit** | [`Sha`](/packages/vibestack/src/remote/wire) | required, read-only |
+| **tree** | [`Sha`](/packages/vibestack/src/remote/wire) | required, read-only |
+| **head** | [`Sha`](/packages/vibestack/src/remote/wire) or none | required, read-only |
 | **skipped** | list of text | required, read-only |
 
 ### SnapshotOptions
@@ -146,7 +146,7 @@ Where git plumbing runs. `indexFile` is a private index: the user's index is nev
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **blob** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
+| **blob** | [`Sha`](/packages/vibestack/src/remote/wire) | required, read-only |
 | **mode** | text | required, read-only |
 
 ### PathDelta
@@ -165,7 +165,7 @@ Where git plumbing runs. `indexFile` is a private index: the user's index is nev
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **steps** | list of [`Step`](#step) | required, read-only |
+| **steps** | list of `Step` | required, read-only |
 | **keptContent** | `ReadonlyMap<string, Buffer>` | required, read-only |
 
 ### Type Definitions
@@ -358,7 +358,7 @@ Runs with guaranteed cleanup:
 
 `base`'s tree with `from`'s side at each path where they differ and `take` accepts the difference, and the differences it took and left. `base` and `from` are commits or trees of `repo`.
 
-Takes `repo` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `from` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `take` (function returning yes/no flag); asynchronously returns `{ readonly tree: Sha; readonly taken: readonly PathDelta[]; readonly left: readonly PathDelta[]; }`.
+Takes `repo` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire)), `from` ([`Sha`](/packages/vibestack/src/remote/wire)), and `take` (function returning yes/no flag); asynchronously returns `{ readonly tree: Sha; readonly taken: readonly PathDelta[]; readonly left: readonly PathDelta[]; }`.
 
 ```mermaid
 flowchart TD
@@ -408,7 +408,7 @@ flowchart TD
 
 `base` plus the files `from` adds to it that `keep` accepts, as a commit on `base`; `base` itself when there are none.
 
-Takes `repo` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `from` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `keep` (function returning yes/no flag); asynchronously returns `{ readonly commit: Sha; readonly tree: Sha; }`.
+Takes `repo` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire)), `from` ([`Sha`](/packages/vibestack/src/remote/wire)), and `keep` (function returning yes/no flag); asynchronously returns `{ readonly commit: Sha; readonly tree: Sha; }`.
 
 Awaits `overlay(repo, base, from, (d) => d.base === null && keep(d.path))` (`base`'s tree with `from`'s side at each path where they differ and `take` accepts the difference, and the differences it took and left. `base` and `from` are commits or trees of `repo`.), then returns `{ commit: base, tree }` when the taken's length is missing, otherwise returns an object containing `commit`, `tree`, and `base`.
 
@@ -418,7 +418,7 @@ Awaits `overlay(repo, base, from, (d) => d.base === null && keep(d.path))` (`bas
 
 Pure. `current` is what is on disk now (null when absent). `ours` says the runner itself wrote that content last (an earlier output), so nobody edited it.
 
-Takes `delta` (list of [`PathDelta`](#pathdelta)), `current` (function returning [`Entry`](#entry) or none), `priority` ([`Priority`](#priority)), and optional `ours` (function returning yes/no flag); returns list of [`Step`](#step).
+Takes `delta` (list of [`PathDelta`](#pathdelta)), `current` (function returning [`Entry`](#entry) or none), `priority` (`Priority`), and optional `ours` (function returning yes/no flag); returns list of `Step`.
 
 Transforms each item of the delta.
 
@@ -442,7 +442,7 @@ Returns `!file.startsWith("/") && !file.split("/").some((part) => part === ".." 
 
 The changed paths between two trees or commits; submodules (gitlinks) are left to git.
 
-Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `target` ([`Sha`](/packages/vibestack/src/remote/wire#sha)); asynchronously returns list of [`PathDelta`](#pathdelta).
+Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire)), and `target` ([`Sha`](/packages/vibestack/src/remote/wire)); asynchronously returns list of [`PathDelta`](#pathdelta).
 
 :::::details[Step-by-step logic (5 steps)]
 
@@ -484,7 +484,7 @@ Returns the out.
 
 `spare`: paths whose deletion is skipped (outputs the other side never sends back).
 
-Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `target` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `priority` ([`Priority`](#priority)), optional `ours` (function returning yes/no flag), and optional `spare` (function returning yes/no flag); asynchronously returns [`Applied`](#applied).
+Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire)), `target` ([`Sha`](/packages/vibestack/src/remote/wire)), `priority` (`Priority`), optional `ours` (function returning yes/no flag), and optional `spare` (function returning yes/no flag); asynchronously returns [`Applied`](#applied).
 
 ```mermaid
 flowchart TD
@@ -560,7 +560,7 @@ flowchart TD
 
 <TestSpecs compact title="Tests covering applyDelta" tests={[{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"remote security and race fixes","title":"refuses to write or delete through a symlink ancestor directory in applyDelta","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":34},{"kind":"it","suite":"remote security and race fixes","title":"refuses symlink targets escaping the worktree and allows safe relative symlinks","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":67}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising tree.ts" tests={[{"kind":"it","suite":"snapshot","title":"captures tracked edits, untracked files and included ignored files without touching the user's index","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":16},{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"snapshot","title":"leaves out files an earlier snapshot took while they were untracked once git ignores them, and keeps an ignored file HEAD tracks","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":51},{"kind":"it","suite":"snapshot","title":"records deletions of tracked files","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":64},{"kind":"it","suite":"snapshot","title":"leaves out untracked nested repositories, with commits or none yet, and keeps the files beside them","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":71},{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"safePath","title":"never lets a sync write outside the worktree or into a .git directory","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":172},{"kind":"it","suite":"admitsRun","title":"starts a run alone, and one that fits beside what runs","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":182},{"kind":"it","suite":"admitsRun","title":"keeps room for the run that has waited longest, so small runs do not pass a large one forever","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":187},{"kind":"it","suite":"admitsRun","title":"starts an overdue run only when none waits ahead of it","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":192},{"kind":"it","suite":"heldByRuns","title":"takes each run as its reservation or what it holds, whichever is more, and never less than the slice holds","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":199},{"kind":"it","suite":"oomAdvice","title":"asks nothing of a run the slice killed, fewer tasks of one that used the whole box, and a larger reservation of one squeezed to what it asked","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":208},{"kind":"it","suite":"spareLimit","title":"gives a run what the box can spare beside the other runs' reservations, never less than it asked for or more than the ceiling","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":220},{"kind":"it","suite":"project","title":"rejects unknown keys strictly and ignores them leniently","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":227},{"kind":"it","suite":"project","title":"derives per-command requirements, later layers winning","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":241},{"kind":"it","suite":"project","title":"ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":260},{"kind":"it","suite":"project","title":"routes pnpm bookkeeping locally and everything else to the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":272},{"kind":"it","suite":"project","title":"has vsr answer status, help, runs, attach and cancel about this worktree's box and runs itself, and run anything else on the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":295},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -603,7 +603,7 @@ Sets the found to `new Set(listed.split(NUL).filter((file) => file && !file.ends
 
 Drops from the snapshot's index the files an earlier snapshot added while they were untracked and git now ignores (build output someone has since put in .gitignore or .git/info/exclude): `git add -A` keeps what an index holds. A file HEAD tracks stays, ignored or not, and an ignored file `include` names is added back after.
 
-Takes `worktree` (text), `head` ([`Sha`](/packages/vibestack/src/remote/wire#sha) or none), and `env` (`NodeJS.ProcessEnv`).
+Takes `worktree` (text), `head` ([`Sha`](/packages/vibestack/src/remote/wire) or none), and `env` (`NodeJS.ProcessEnv`).
 
 - Filters `(await git(worktree, ["ls-files", "-z", "-c", "-i", "--exclude-standard"], { env })).toString().split(NUL)` to items `Boolean`.
 - Returns if the ignored's length is missing.
@@ -780,7 +780,7 @@ Returns ``${full}.vsr-${process.pid}-${randomBytes(4).toString("hex")}``.
 
 Streams blobs out of the object store in one `cat-file --batch` process directly to scratch files.
 
-Takes `worktree` (text), `root` (text), `realRoot` (text), `targetsByBlob` (map from [`Sha`](/packages/vibestack/src/remote/wire#sha) to [`BlobTargets`](#blobtargets)), and `keptContent` (map from text to `Buffer`).
+Takes `worktree` (text), `root` (text), `realRoot` (text), `targetsByBlob` (map from [`Sha`](/packages/vibestack/src/remote/wire) to [`BlobTargets`](#blobtargets)), and `keptContent` (map from text to `Buffer`).
 
 Sets the unique to `[...targetsByBlob.keys()]`, returns if the unique's length is missing, and reads `new Promise<void>((resolve, reject) => { const child = spawn("git", ["cat-file", "-…`.
 

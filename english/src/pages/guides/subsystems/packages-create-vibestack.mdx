@@ -6,10 +6,11 @@ showAskAi: false
 
 # packages/create-vibestack Overview
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
-`packages/create-vibestack` is the project scaffolder behind `pnpm dlx create-vibestack my-app`. It takes a project name and options, picks a starter template, example or external kit, and writes a ready-to-check Vibestack project to disk. Along the way it adds optional modules (design system, Capacitor, Alchemy, web3) and language skeletons (TypeScript, Rust, Python, EVM, and others).
+
+`packages/create-vibestack` plans a project from the requested options and writes the starter files. The following sections describe the scaffolder at the time of the import.
 
 ## How the pieces fit together
 
@@ -57,11 +58,7 @@ Read these together; they are short.
 Each file exports one `scaffold...` function that adds a language layer.
 
 - [ts.ts](/packages/create-vibestack/src/skeletons/ts): TypeScript and specs-only projects.
-- [rust.ts](/packages/create-vibestack/src/skeletons/rust): Rust workspace, toolchain, lints and a counter example.
-- [python.ts](/packages/create-vibestack/src/skeletons/python): Python pyproject, counter service, tests and driver.
 - [evm.ts](/packages/create-vibestack/src/skeletons/evm): EVM contracts layer.
-- [hybrid.ts](/packages/create-vibestack/src/skeletons/hybrid): combined-language setup.
-- [native-uniffi.ts](/packages/create-vibestack/src/skeletons/native-uniffi): native bindings through UniFFI.
 - [everything-dev.ts](/packages/create-vibestack/src/skeletons/everything-dev): overlay that patches the API contract, app config and root scripts.
 
 #### Then the everything-dev bootstrap
@@ -71,7 +68,6 @@ Each file exports one `scaffold...` function that adds a language layer.
 - [design-system.ts](/packages/create-vibestack/src/modules/design-system): adds the design system.
 - [capacitor.ts](/packages/create-vibestack/src/modules/capacitor): adds mobile packaging.
 - [alchemy.ts](/packages/create-vibestack/src/modules/alchemy): adds Alchemy deployment support.
-- [web3-addons.ts](/packages/create-vibestack/src/modules/web3-addons): adds web3 add-ons.
 ::::
 
 ## Summary table
@@ -85,10 +81,6 @@ Each file exports one `scaffold...` function that adds a language layer.
 | 5 | [excluded.ts](/packages/create-vibestack/src/excluded) | Copy exclusion rule |
 | 6 | [process.ts](/packages/create-vibestack/src/process) | Command execution helpers |
 | 7 | [bos-init.ts](/packages/create-vibestack/src/everything-dev/bos-init) | `bos` CLI bootstrap |
-
-:::tip[Where the tests are]
-Most of the 111 linked tests cover `plan.ts` and `compose.ts` (24 each), then `bos-init.ts` (11) and the everything-dev skeleton (10). Skim those tests to see the intended behavior before changing the scaffolder.
-:::
 
 :::info[Runtime requirements]
 The scaffolder needs Node 26 or later and refuses to run on an older version before writing anything. It also runs `git init` in the new project unless it is already inside a git repository.

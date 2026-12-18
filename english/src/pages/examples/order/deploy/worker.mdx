@@ -180,7 +180,7 @@ Calls `this.ensureLoaded(false)`, then delegates to `this.snapshotOf(id, current
 
 *Exported Function* · [worker.ts:214–240](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L214-L240)
 
-Takes `id` (text), `event` (`Event`), and `by` ([`Role`](/packages/vibestack/src/remote-cache#role)); asynchronously returns [`DispatchResult`](#dispatchresult).
+Takes `id` (text), `event` (`Event`), and `by` ([`Role`](/packages/vibestack/src/remote-cache)); asynchronously returns `DispatchResult`.
 
 ```mermaid
 flowchart TD
@@ -291,7 +291,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders,
 
 *Internal Helper* · [worker.ts:82–124](https://github.com/lalalune/vibestack/blob/main/examples/order/deploy/worker.ts#L82-L124)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
 
 ```mermaid
 flowchart TD

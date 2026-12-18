@@ -219,7 +219,7 @@ Renders a layout, composed of [`IconButton`](/packages/studio/src/page/text#icon
 
 <ComponentPreview spec={{"name":"EdgeInspector","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"edge","type":"GraphEdge","optional":false,"humanType":"`GraphEdge`"},{"name":"sim","type":"SimState","optional":false,"humanType":"`SimState`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"→ {edge.name}"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]},{"role":"box","tag":"div","text":"{fromLabel} → {toLabel}"}]},{"role":"box","tag":"div","children":[{"role":"box","tag":"div","text":"{edge.ruleHeading}"},{"role":"conditional","condition":"prose","whenTrue":{"role":"component","tag":"Markdown","href":"/packages/studio/src/page/text#markdown"},"whenFalse":null}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Story"},{"role":"text","tag":"span","text":"{edge.story}"},{"role":"text","tag":"span","text":"Params"},{"role":"text","tag":"span"}]},{"role":"component","tag":"InspectorSection","children":[{"role":"component","tag":"Quint","href":"/packages/studio/src/page/text#quint"}],"href":"#inspectorsection"}]}}} />
 
-Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)), and `sim` ([`SimState`](#simstate)).
+Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `edge` ([`GraphEdge`](/packages/studio/src/graph#graphedge)), and `sim` (`SimState`).
 
 Renders a "→" view, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`Markdown`](/packages/studio/src/page/text#markdown), [`InspectorSection`](#inspectorsection), [`Quint`](/packages/studio/src/page/text#quint), [`RuleLinkList`](#rulelinklist), iterating over `clauses`.
 
@@ -367,7 +367,7 @@ Renders a layout, composed of [`InspectorSection`](#inspectorsection), [`Button`
 
 <ComponentPreview spec={{"name":"SimulatorDock","props":[{"name":"graph","type":"SpecModelGraph","optional":false,"humanType":"`SpecModelGraph`"},{"name":"sim","type":"SimState","optional":false,"humanType":"`SimState`"},{"name":"stepping","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"paramDrafts","type":"Record<string, string>","optional":false,"humanType":"map from text to text"},{"name":"onParamChange","type":"(key: string, value: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"onStep","type":"(ev: NonNullable<SimResult[\"enabledEvents\"]>[number]) => vo…","optional":false,"humanType":"function returning `vo…`"},{"name":"onReset","type":"() => void","optional":false,"humanType":"function returning nothing"}],"variants":[{"label":"stepping=true","props":{"stepping":true}},{"label":"stepping=false","props":{"stepping":false}}],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"state ="},{"role":"conditional","condition":"stepCount > 0","whenTrue":{"role":"text","tag":"span","text":"step {stepCount}"},"whenFalse":null}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]}}} />
 
-Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `sim` ([`SimState`](#simstate)), `stepping` (yes/no flag), `paramDrafts` (map from text to text), `onParamChange` (function returning nothing), `onStep` (function returning `vo…`), and `onReset` (function returning nothing).
+Takes `graph` ([`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `sim` (`SimState`), `stepping` (yes/no flag), `paramDrafts` (map from text to text), `onParamChange` (function returning nothing), `onStep` (function returning `vo…`), and `onReset` (function returning nothing).
 
 :::details[Component logic (6 steps)]
 
@@ -1240,7 +1240,7 @@ flowchart TD
 
 --- Main StateGraph Workspace ----------------------------------------------------------------------------------
 
-Takes `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), optional `focusNode` (text), and optional `focusEdge` (text); returns [`InspectorMode`](#inspectormode).
+Takes `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), optional `focusNode` (text), and optional `focusEdge` (text); returns `InspectorMode`.
 
 ```mermaid
 flowchart TD

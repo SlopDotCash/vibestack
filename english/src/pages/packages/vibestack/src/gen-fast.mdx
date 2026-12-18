@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/gen-fast.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts","kind":"TypeScript","revision":"18b17795b8dc","exportedCount":15,"internalCount":36,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Result"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["Result"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["Result"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["GEN_MANIFEST_VERSION","Result","genManifestInputs","sameManifestOutputs","showFast"]},{"relFile":"packages/vibestack/src/simulate.ts","route":"/packages/vibestack/src/simulate","symbols":["Result"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["showFast","tryFastCheck","tryFastGen"]},{"relFile":"packages/vibestack/src/stories/cli.ts","route":"/packages/vibestack/src/stories/cli","symbols":["Result"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["Result"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Result"]}]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -46,8 +44,6 @@ classDiagram
     CheckManifest --> Result : results
 ```
 
-## Data Shapes & Contracts
-
 ### GenManifestOutput
 
 *Data Shape* · [gen-fast.ts:78–81](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L78-L81)
@@ -76,7 +72,7 @@ classDiagram
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **version** | same type as [`CHECK_MANIFEST_VERSION`](#check-manifest-version) | required |
+| **version** | same type as [`CHECK_MANIFEST_VERSION`](#check_manifest_version) | required |
 | **root** | text | required |
 | **toolDir** | text | required |
 | **envKey** | text | required |
@@ -87,8 +83,6 @@ classDiagram
 | **extraFiles** | list of `[string, string]` | required |
 | **results** | list of [`Result`](#result) | required |
 | **next** | text | required |
-
-## Public API
 
 ### GEN_MANIFEST_VERSION
 
@@ -388,36 +382,6 @@ flowchart TD
 
 Validates conditions and iterates over entries across 17 steps.
 
-:::details[Step-by-step logic (17 steps)]
-
-- Sets the clock to `{ maxCtimeMs: 0 }`.
-- Calls `quintFastStamps(root, clock)`.
-- Returns nothing (`undefined`) if the quint stamps is missing.
-- Calls `loadConfig(root)`.
-- Calls `specFileStamps(root, config.spec, clock)`.
-- Returns nothing (`undefined`) if the spec stamps is missing.
-- Calls `fastCodeDirs(root, config.spec)`.
-- Calls `activeTargetOwners(root, config, dirs)`.
-- Calls `ownerConfigByDir(config.spec)`.
-- Sets the owner stamps to an empty list.
-- Walks through each directory in the dirs:
-  - Strips trailing slashes from the directory.
-  - Sets the owner config to `byDir.get(cleanDir)` when the clean directory exists, otherwise the config's root owner.
-  - Walks through each file in `manifestFilesFor(ownerCfg, langs)`:
-    - Appends `[`$\{dir\}$\{file\}`, stampOf(path.join(root, dir, file), true,…` to the owner stamps.
-  - When the langs already contains "rust":
-    - Walks through each member in `[...cargoWorkspaceMemberDirs(path.join(root, dir))].sort()`:
-      - Builds a temporary path alongside the destination.
-      - Appends `[path.relative(root, file), stampOf(file, true, clock)]` to the owner stamps.
-- Calls `toolDirStamps(false, langs, clock)`.
-- Calls `containerStamps(root, config.spec, langs, clock)`.
-- Calls `rootFilesForLangs(langs)`.
-- Sets the config stamps to `[ ["vibestack.json", stampOf(path.join(root, "vibestack.json"), true, clock)], ...r…`.
-- Calls `sha( "gen-manifest-v3", import.meta.dirname, JSON.stringify(tools), JSON.stringify(quin…`.
-- Returns `{ key, dirs, maxCtimeMs: clock.maxCtimeMs }`.
-
-:::
-
 <TestSpecs compact title="Tests covering genManifestInputs" tests={[{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### writeGenManifest
@@ -484,7 +448,7 @@ Handles failures and validates conditions across 8 steps.
   - Calls `genManifestInputs(root)`.
   - Returns false if the before is missing or the before's maximum ctime milliseconds is at least the performance's time origin.
   - Parses `fs.readFileSync(manifestPath, "utf8")` as JSON.
-  - Returns false if the saved's version is not the gen manifest version ([`GEN_MANIFEST_VERSION`](#gen-manifest-version)) or the saved's key is not the before's key or the saved's outputs is not an array.
+  - Returns false if the saved's version is not the gen manifest version ([`GEN_MANIFEST_VERSION`](#gen_manifest_version)) or the saved's key is not the before's key or the saved's outputs is not an array.
   - Sets the out clock to `{ maxCtimeMs: 0 }`.
   - Transforms each item of the before's dirs.
   - Returns false if the out clock's maximum ctime milliseconds is at least the performance's time origin.
@@ -569,7 +533,7 @@ Validates conditions and handles failures across 10 steps.
 - Tries the following:
   - Calls `fs.realpathSync(root)`.
   - Parses `fs.readFileSync(manifestPath, "utf8")` as JSON.
-  - Returns nothing (`undefined`) if the saved's version is not the check manifest version ([`CHECK_MANIFEST_VERSION`](#check-manifest-version)) or the saved's root is not the real root or the saved's tool directory is not the import's metadata dirname or the saved's environment key is not `checkEnvKe…`.
+  - Returns nothing (`undefined`) if the saved's version is not the check manifest version ([`CHECK_MANIFEST_VERSION`](#check_manifest_version)) or the saved's root is not the real root or the saved's tool directory is not the import's metadata dirname or the saved's environment key is not `checkEnvKe…`.
   - Sets the clock to `{ maxCtimeMs: 0 }`.
   - Calls `loadConfig(realRoot)`.
   - Calls `activeTargetOwners(realRoot, config)`.
@@ -604,9 +568,9 @@ Takes `r` (`Pick<Result, "ok" | "summary" | "detail"> & { stage: string…`); re
 
 Returns whether \`\`$\{r.stage` is `"skipped" ? "-" : r.ok ? "✓" : "✗"\} $\{r.stage.padEnd(9)\} $\{r.summary\}$\{r.d…\`.
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising gen-fast.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising gen-fast.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -616,7 +580,7 @@ Returns whether \`\`$\{r.stage` is `"skipped" ? "-" : r.ok ? "✓" : "✗"\} $\{
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **version** | same type as [`GEN_MANIFEST_VERSION`](#gen-manifest-version) | required |
+| **version** | same type as [`GEN_MANIFEST_VERSION`](#gen_manifest_version) | required |
 | **key** | text | required |
 | **outputs** | list of [`GenManifestOutput`](#genmanifestoutput) | required |
 
@@ -633,10 +597,7 @@ Returns whether \`\`$\{r.stage` is `"skipped" ? "-" : r.ok ? "✓" : "✗"\} $\{
 | `vibelang` | JS_ROOT_FILES |
 | `ts` | JS_ROOT_FILES |
 | `specs-only` | JS_ROOT_FILES |
-| `rust` | ["Cargo.toml", "Cargo.lock", "rust-toolchain.toml", "rust-toolchain… |
-| `python` | ["pyproject.toml", "uv.lock", ".python-version"] |
 | `solidity` | ["foundry.toml", "remappings.txt", ".gitmodules"] |
-| `solana` | ["Anchor.toml", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", … |
 | `swift` | ["Package.swift", "Package.resolved"] |
 | `kotlin` | ["settings.gradle", "settings.gradle.kts", "build.gradle", "build.g… |
 
@@ -652,19 +613,10 @@ Calls `path.extname(import.meta.filename)`.
 
 | Key | Value |
 | :--- | :--- |
-| `[`gen/rust$\{ext\}`]` | ["rust", "solana"] |
-| `[`gen/python$\{ext\}`]` | ["python"] |
 | `[`gen/solidity$\{ext\}`]` | ["solidity"] |
-| `[`gen/solana$\{ext\}`]` | ["solana"] |
-| `[`targets/rust$\{ext\}`]` | ["rust", "solana"] |
-| `[`targets/rust-inputs$\{ext\}`]` | ["rust", "solana"] |
-| `[`targets/python$\{ext\}`]` | ["python"] |
 | `[`targets/solidity$\{ext\}`]` | ["solidity"] |
-| `[`targets/solana$\{ext\}`]` | ["solana"] |
-| `[`targets/solana-idl$\{ext\}`]` | ["solana"] |
 | `[`targets/swift$\{ext\}`]` | ["swift"] |
 | `[`targets/kotlin$\{ext\}`]` | ["kotlin"] |
-| `[`lint-polyglot$\{ext\}`]` | ["rust", "python", "solidity", "solana", "swift", "kotlin"] |
 
 #### digest
 
@@ -686,7 +638,7 @@ Delegates to `digest(JSON.stringify(parts))`.
 
 *Internal Helper* · [gen-fast.ts:113–119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L113-L119)
 
-Takes `langs` (set of [`TargetLang`](/packages/vibestack/src/config#targetlang)); returns list of text.
+Takes `langs` (set of [`TargetLang`](/packages/vibestack/src/config)); returns list of text.
 
 - Sets the files to `new Set<string>()`.
 - Walks through each language in the langs:
@@ -777,7 +729,7 @@ flowchart TD
 
 *Internal Helper* · [gen-fast.ts:182–195](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L182-L195)
 
-Takes optional `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)) and optional `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config#targetlang)); returns list of text.
+Takes optional `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)) and optional `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config)); returns list of text.
 
 ```mermaid
 flowchart TD
@@ -797,7 +749,7 @@ flowchart TD
 ```
 
 - Sets the langs to `ownerCfg?.targets` (falling back to the active langs).
-- Returns the owner manifest files ([`OWNER_MANIFEST_FILES`](/packages/vibestack/src/config#owner-manifest-files)) if the langs is missing.
+- Returns the owner manifest files ([`OWNER_MANIFEST_FILES`](/packages/vibestack/src/config#owner_manifest_files)) if the langs is missing.
 - Sets the files to `new Set<string>()`.
 - Walks through each language in the langs:
   - Sets the manifests to the entry for the language in POLYGLOT_TARGET_MANIFESTS.
@@ -913,7 +865,7 @@ flowchart TD
 
 *Internal Helper* · [gen-fast.ts:260–288](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L260-L288)
 
-Takes `includeLib` (yes/no flag), `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config#targetlang)), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
+Takes `includeLib` (yes/no flag), `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config)), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
 
 ```mermaid
 flowchart TD
@@ -1124,47 +1076,6 @@ Takes `file` (text); returns optional text.
   On failure:
     - Returns nothing (`undefined`).
 
-#### evaluatorFastStamps
-
-*Internal Helper* · [gen-fast.ts:466–479](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L466-L479)
-
-Takes optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
-
-```mermaid
-flowchart TD
-    s1(["evaluatorFastStamps"])
-    s2["Set home"]
-    s1 --> s2
-    s3{"the home is not absolute?"}
-    s2 --> s3
-    s4["Return [[quint-home, home]]"]
-    s3 -- "Yes" --> s4
-    s5["stampOf(home, false, clock)"]
-    s3 --> s5
-    s6{"the home stamp is missing?"}
-    s5 --> s6
-    s7["Return [[quint-home, ]]"]
-    s6 -- "Yes" --> s7
-    s8["Set entries"]
-    s6 --> s8
-    s9["Protected scope + error handlers"]
-    s8 --> s9
-    s10(["Return entries"])
-    s9 --> s10
-```
-
-- Sets the home to the process's environment quint home (falling back to `path.join(os.homedir(), ".quint")`).
-- Returns `[["quint-home", home]]` if the home is not absolute.
-- Calls `stampOf(home, false, clock)`.
-- Returns `[["quint-home", ""]]` if the home stamp is missing.
-- Sets the entries to `[["quint-home", `$\{home\}|$\{homeStamp\}`]]`.
-- Tries the following:
-  - Sets the binary to "quint_evaluator.exe" when the process' platform is "win32", otherwise "quint_evaluator".
-  - Walks through each name in `fs.readdirSync(home).filter((n) => n.startsWith("rust-evalu…`:
-    - Appends `[`quint-eval:$\{name\}`, stampOf(path.join(home, name, binary…` to the entries.
-  On failure: handles it with \`\`.
-- Returns the entries.
-
 #### binFastStamp
 
 *Internal Helper* · [gen-fast.ts:481–487](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L481-L487)
@@ -1239,7 +1150,7 @@ flowchart TD
 
 *Internal Helper* · [gen-fast.ts:512–540](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L512-L540)
 
-Takes `root` (text), `specConfig` (`ResolvedVibestackConfig["spec"]`), `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config#targetlang)), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
+Takes `root` (text), `specConfig` (`ResolvedVibestackConfig["spec"]`), `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config)), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
 
 ```mermaid
 flowchart TD
@@ -1615,13 +1526,12 @@ flowchart TD
 
 *Internal Helper* · [gen-fast.ts:811–895](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/gen-fast.ts#L811-L895)
 
-Takes `root` (text), `dirs` (list of text), `specConfig` (`ResolvedVibestackConfig["spec"]`), `workspaceDepDirs` (list of text), and `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config#targetlang)); returns `{ trees: [string, boolean][]; extra: string[]; }`.
+Takes `root` (text), `dirs` (list of text), `specConfig` (`ResolvedVibestackConfig["spec"]`), `workspaceDepDirs` (list of text), and `activeLangs` (set of [`TargetLang`](/packages/vibestack/src/config)); returns `{ trees: [string, boolean][]; extra: string[]; }`.
 
 - Sets the spec directory to the spec config's directory.
 - Calls `ownerConfigByDir(specConfig)`.
 - Calls `containerDirsOf(root, specConfig)`.
 - Sets the container set to `new Set(containers)`.
-- Sets the has cargo language to whether the active langs already contains "rust" or the active langs already contains "solana".
 - Sets the has ts like to whether the active langs already contains "vibelang" or the active langs already contains "ts".
 - Sets the trees to an empty list.
 - Sets the seen trees to `new Set<string>()`.
@@ -1653,13 +1563,10 @@ Takes `root` (text), `dirs` (list of text), `specConfig` (`ResolvedVibestackConf
   - Calls `addExtra(path.join(base, "test", "__traces__", "bombadil"))`.
   - If the directory exists, calls `addTree(path.join(base, "gen"), true)`.
   - When `fs.existsSync(base)`:
-    - Sets the cargo members to `cargoWorkspaceMemberDirs(base)` when the has cargo language exists, otherwise `new Set<string>()`.
     - Walks through each item in `fs.readdirSync(base, { withFileTypes: true }).sort((a, b) =…`:
       - When `item.isDirectory()` or the skip dirs (`SKIP_DIRS`) already contains its name or its name is "gen":
         - When the directory exists and the container set already contains its name or its name is the root spec top:
           - Sets the direction from root to ``${dir}${item.name}`` when the directory exists, otherwise its name.
-          - Sets the is cargo member to whether the cargo members already contains its name and the declared owner dirs does not contain the direction from root and `!fs.existsSyn…`.
-          - If the is cargo member exists and `hasAnyOwnerManifest(path.join(base, item.name))`, calls `addTree(path.join(base, item.name), true)`.
 - Sets the owner candidates to `new Set<string>(Object.values(specConfig.owners).filter(Boolean))`.
 - Walks through each container in the containers:
   - Builds a temporary path alongside the destination.

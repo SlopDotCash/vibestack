@@ -46,7 +46,7 @@ flowchart LR
 | **pendingCount** | number | required, read-only |
 | **delivered** | number | required, read-only |
 | **cardSaved** | yes/no flag | required, read-only |
-| **done** | list of [`RedactedEffect`](#redactedeffect) | required, read-only |
+| **done** | list of `RedactedEffect` | required, read-only |
 
 ### ValidatedHearInput
 
@@ -127,7 +127,7 @@ Returns value === "begin" || value === "confirm" || value === "decline" || value
 
 *Exported Function* · [lib.ts:55–64](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L55-L64)
 
-Takes `effect` (`Model.Effect`); returns [`RedactedEffect`](#redactedeffect).
+Takes `effect` (`Model.Effect`); returns `RedactedEffect`.
 
 - When its tag is `"Said"`, returns `{ tag: "Said", text: effect.text }`.
 - When its tag is `"Filled"`, returns an object containing `tag`, `page`, and `cardRedacted`.
@@ -137,7 +137,7 @@ Takes `effect` (`Model.Effect`); returns [`RedactedEffect`](#redactedeffect).
 
 *Exported Function* · [lib.ts:66–83](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L66-L83)
 
-Takes `raw`; returns optional [`RedactedEffect`](#redactedeffect).
+Takes `raw`; returns optional `RedactedEffect`.
 
 ```mermaid
 flowchart TD
@@ -177,7 +177,7 @@ Validates conditions across 4 steps.
 
 *Exported Function* · [lib.ts:85–102](https://github.com/lalalune/vibestack/blob/main/examples/assistant/deploy/lib.ts#L85-L102)
 
-Takes `state` (`Model.Assistant`) and `done` (list of [`RedactedEffect`](#redactedeffect)); returns [`PublicAssistantState`](#publicassistantstate).
+Takes `state` (`Model.Assistant`) and `done` (list of `RedactedEffect`); returns [`PublicAssistantState`](#publicassistantstate).
 
 Returns an object containing `seen`, `phase`, `budget`, and `page`.
 
@@ -305,7 +305,7 @@ Validates conditions across 9 steps.
   - Returns an object containing `ok`, `status`, and `error` when the event is missing, otherwise returns `{ ok: true, input: { event } }`.
 - Sets the save card to nothing (`undefined`).
 - When its save card is present:
-  - Returns an object containing `ok`, `status`, and `error` if its save card is not a string or its save card is empty or its save card length exceeds the maximum card length ([`MAX_CARD_LENGTH`](#max-card-length)).
+  - Returns an object containing `ok`, `status`, and `error` if its save card is not a string or its save card is empty or its save card length exceeds the maximum card length ([`MAX_CARD_LENGTH`](#max_card_length)).
   - Updates the save card to its save card.
 - Sets the said to nothing (`undefined`).
 - When its said is present:

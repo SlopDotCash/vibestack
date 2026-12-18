@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/guard.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts","kind":"TypeScript","revision":"60b54ae2b4b0","exportedCount":14,"internalCount":175,"uiCount":0,"testCount":4,"usedBy":[{"relFile":"examples/fullstack/src/web/sync.vibe","route":"/examples/fullstack/src/web/sync","symbols":["Verdict"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["Verdict"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Verdict"]},{"relFile":"packages/vibestack/src/prove.ts","route":"/packages/vibestack/src/prove","symbols":["Verdict"]},{"relFile":"packages/vibestack/src/remote/job.ts","route":"/packages/vibestack/src/remote/job","symbols":["Verdict"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["preToolCommand"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["readCall"]}]}} />
 
-## Data Shapes & Contracts
-
 ### EditPair
 
 *Data Shape* · [guard.ts:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L8)
@@ -44,8 +42,6 @@ A tool call an agent host is about to make, as its PreToolUse hook receives it: 
 
 *Data Shape* · [guard.ts:818](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L818)
 
-One simple command of a shell line: its words with quotes taken off, where it runs, the files its redirections write and read, and the command piped into it; `lost` when a `cd` before it went where the guard cannot know, so `dir` is a guess, or the directories it may be in when a `cd` went through a variable the guard knows several values of; `scripts` the inline programs it hands an interpreter such as `node -e` or `python3 -`, and `then` the operator after it.
-
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **words** | list of text | required |
@@ -53,7 +49,7 @@ One simple command of a shell line: its words with quotes taken off, where it ru
 | **writes** | list of text | required |
 | **reads** | list of text | required |
 | **feeder** | `Segment` | optional |
-| **lost** | [`Lost`](#lost) | optional |
+| **lost** | `Lost` | optional |
 | **scripts** | list of text | optional |
 | **then** | text | optional |
 
@@ -62,8 +58,6 @@ One simple command of a shell line: its words with quotes taken off, where it ru
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`Verdict`** | type | What the guard says: nothing, a refusal, or a question for the user, each with the reason the agent is shown. (`{ kind: "allow" } \| { kind: "deny" \| "ask"; reason: string }`) | [guard.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L21) |
-
-## Public API
 
 ### ownedReason
 
@@ -170,311 +164,6 @@ The simple commands of a shell line, split only on operators outside quotes, wit
 
 Takes [`command`](#command) (text), `cwd` (text), and optional `depth` (number); returns list of [`Segment`](#segment).
 
-:::details[Step-by-step logic (30 steps)]
-
-- Sets the out to an empty list.
-- Sets the place to an object containing `dir`, `lost`, [`listDir`](/packages/vibestack/src/memory#listdir), `listLost`, and `stack`.
-- Sets the words to an empty list.
-- Sets the writes to an empty list.
-- Sets the reads to an empty list.
-- Sets the stdin to an empty list.
-- Sets the word to "".
-- Sets the quoted to false.
-- Sets the redirect to false.
-- Sets the input to false.
-- Sets the here string to false.
-- Sets the heredocs to an empty list.
-- Sets the reader to an empty object.
-- Sets the before to "".
-- Sets the feeder to nothing (`undefined`).
-- Sets the pending function to false.
-- Sets the subshells to an empty list.
-- Sets the groups to an empty list.
-- Sets the cases to an empty list.
-- Sets the functions to an empty list.
-- Helper **`inner(body, dir)`** — If the depth is below 16, appends `...segments(body, dir, depth + 1)` to the out.
-- Helper **`found(from, to, backticks)`** — Delegates to `inner(backticks ? command.slice(from, to).replace(/\\([\\`$"])/g, "$1") : command.slice…\`.
-- Helper **`patterns()`** — Returns whether `cases.at(-1)?.pattern` is true.
-- Helper **`endWord()`:**
-  - When the word is not "" or the quoted exists:
-    - When the here string exists:
-      - Appends the word to the stdin.
-      - Updates the here string to false.
-    - Otherwise:
-      - When the input exists:
-        - Appends the word to the reads.
-        - Updates the input to false.
-      - Otherwise:
-        - When the redirect exists:
-          - Appends the word to the writes.
-          - Updates the redirect to false.
-        - Otherwise:
-          - When the quoted is missing and the word is "esac" and `cases.length` and the words' length is missing:
-            - Calls `cases.pop()`.
-          - Otherwise:
-            - Appends the word to the words.
-            - When the quoted is missing and the word is "in" and `!patterns()`:
-              - Sets the head to `strip(words).rest`.
-              - When the head's length is 3 and the first item in the head is "case":
-                - Appends `{ pattern: true }` to the cases.
-                - Updates the words to an empty list.
-  - Updates the word to "".
-  - Updates the quoted to false.
-- Helper **`variants(rest, piped)`:**
-  - Sets the known to `new Map<string, string[]>()`.
-  - Sets the pending to `new Map<string, () => string[]>()`.
-  - Walks through each name in `new Set([...rest, ...writes, ...reads].flatMap(usedIn))`:
-    - Calls `place.vars.get(name)`.
-    - When the binding is an array:
-      - Saves the name in the known.
-    - Otherwise:
-      - If the binding exists, saves the name in the pending.
-  - Transforms each item of the rest.
-  - When `pending.size` or `bodies.some((body) => body !== undefined)`:
-    - Sets the stand to `new Map([...known, ...[...pending.keys()].map((name): [string, string[]] => [name, …`.
-    - Calls `rest.flatMap((word, n) => bodies[n] === undefined ? putIn(word, stand) : [SENTINEL])`.
-    - When `touches(standing, place.dir)` or `writes.some((word) => putIn(word, stand).some((one) => one.includes(SENTINEL)))`:
-      - Walks through each entry (`name` and `work`) in the pending:
-        - Saves the name in the known.
-      - Updates the rest to `rest.flatMap((word, n) => { const printed = bodies[n] === u…`.
-  - Returns `[{ rest, writes, reads }]` if the known's size is missing.
-  - Sets the names to `[...known.keys()]`.
-  - Sets the combos to `[new Map()]`.
-  - Walks through each name in the names:
-    - Updates the combos to `combos.flatMap((combo) => known.get(name)!.map((value) => n…`.
-  - If the combos' length exceeds 256 or the piped exists, updates the combos to `[known]`.
-  - Transforms each item of the combos.
-- Helper **`assign(all, rest, piped)`:**
-  - Helper **`value(text)`:**
-    - Transforms each item of `putIn(text, new Map([...place.vars].filter((entry): entry is [string, string[]] => Array.isArray(entry[1]))))`.
-    - When the values' length is 1 and `substitutionBody(values[0]!) !== undefined`:
-      - Calls `substitutionBody(values[0]!)` (The command a word is wholly the output of: the body of the `$(…)` or backticks that make up the whole word.).
-      - Sets the directory to the place's directory.
-      - Returns `() => printedBy(body, dir, depth)`.
-    - Returns `values.some((one) => /[$`]/.test(one)) ? undefined : values\`.
-  - Helper **`set(name, binding)`** — Returns `binding ? place.vars.set(name, binding) : place.vars.delete(name)`.
-  - Sets the pairs to the all when the rest is empty, otherwise `/^(?:export|local|declare|typeset|readonly)$/.test(rest[0…`.
-  - When the piped is missing:
-    - Walks through each word in the pairs:
-      - Calls `/^([A-Za-z_]\w*)=([^]*)$/.exec(word)`.
-      - If the pair exists, calls `set(pair[1]!, value(pair[2]!))`.
-  - When the first item in the rest is "for" and `rest[2]` is "in" and `/^[A-Za-z_]\w*$/.test(rest[1] ?? "")`:
-    - Calls `rest.slice(3)`.
-    - Sets the directory to the place's directory.
-    - Sets the known to `new Map([...place.vars].filter((entry): entry is [string, string[]] => Array.isArra…`.
-    - Transforms each item of the list.
-    - Calls `list.flatMap((word) => putIn(word, known)).flatMap((word) => expandGlob(dir, word))`.
-    - Calls `set(rest[1]!, bodies.some((body) => body !== undefined) ? () => list.flatMap((word, n) …`.
-  - When the first item in the rest is "read" and the feeder exists:
-    - Calls `operands(rest.slice(1), ["-a", "-d", "-n", "-N", "-p", "-t", "-u"]).at(-1)`.
-    - Sets the from to the feeder.
-    - If the name exists and `/^[A-Za-z_]\w*$/.test(name)`, calls `set(name, () => produced(from).map((file) => resolveWord(from.dir, file)))`.
-- Helper **`endSegment(op)`:**
-  - Calls `endWord()`.
-  - Updates the redirect to false.
-  - Updates the input to false.
-  - Updates the here string to false.
-  - Calls `strip(words)` (A simple command as it runs, with what came off its front: a function header (`f() {`, `function f {`), leading assignments, wrappers such as `sudo`, `/usr/bin/env` and `timeout 60`, package runners such as `uv run` and `npx`, keywords such as `then`, the number of `{` that open a group there and of `if`, `while` and `until` that open a compound command. `flock file -c script` is `sh -c script`.).
-  - Sets the piped to whether `PIPE.test(op)` or `PIPE.test(before)`.
-  - Sets the first to nothing (`undefined`).
-  - Walks through each variant in `variants(rest, piped)`:
-    - Calls `runsOf(variant.rest, feeder, place.dir).forEach((run, n) => { let segment: Segment | un…`.
-  - Calls `assign(words, rest, piped)`.
-  - Sets the was to the place's directory.
-  - Sets the was lost to the place's lost.
-  - Sets the next to nothing (`undefined`) when the piped exists, otherwise `moved(rest, place)`.
-  - When the piped is missing and `/^(?:cd|pushd|popd)$/.test(rest[0] ?? "")`:
-    - Updates `place.old = was`.
-    - Updates `place.oldLost = wasLost`.
-  - When the next is present:
-    - Updates `place.dir = next.dir`.
-    - Updates `place.lost = next.lost`.
-  - For let n = braces + opens + (/^(…; n &gt; 0; n--:
-    - Appends an object containing `dir`, `lost`, and [`listDir`](/packages/vibestack/src/memory#listdir) to the groups.
-  - When `/^(?:\}|fi|done)$/.test(words[0] ?? "")` and `groups.length`:
-    - Calls `groups.pop()`.
-    - Updates `place.listDir = group.listDir`.
-    - Updates `place.listLost = group.listLost`.
-    - When `group.piped` or `PIPE.test(op)`:
-      - Updates `place.dir = group.dir`.
-      - Updates `place.lost = group.lost`.
-  - When the header exists or the pending function exists and the braces exists:
-    - If the braces exists, appends `{ dir: was, lost: wasLost, depth: braces }` to the functions.
-    - Updates the pending function to whether the header exists and the braces is missing.
-  - Otherwise:
-    - Updates the pending function to false.
-    - If `functions.length`, updates `functions.at(-1)!.depth += braces`.
-    - When the first item in the words is "\}" and `functions.length` and `--functions.at(-1)!.depth === 0`:
-      - Calls `functions.pop()`.
-      - Updates `place.dir = left.dir`.
-      - Updates `place.lost = left.lost`.
-  - When the op is "&":
-    - Updates `place.dir = place.listDir`.
-    - Updates `place.lost = place.listLost`.
-  - When `/^(?:;|;;|\n|&|\(|\)|)$/.test(op)`:
-    - Updates `place.listDir = place.dir`.
-    - Updates `place.listLost = place.lost`.
-  - Updates the feeder to `PIPE.test(op) ? first : undefined`.
-  - Updates the before to the op.
-  - Sets the passes to `PIPE.test(op) && rest[0] === "cat" && rest.slice(1).every((word) => word === "-") &…`.
-  - Updates the words to an empty list.
-  - Updates the writes to an empty list.
-  - Updates the reads to an empty list.
-  - Updates the stdin to an empty list.
-  - If the passes is missing, updates the reader to an empty object.
-- For let i = 0; i &lt; command.length; i++:
-  - Sets `c` to the entry for `i` in command.
-  - When `c` is "\\" and the next entry in the command is "\n":
-    - Increments `i`.
-    - Skips to the next iteration.
-  - When `c` is "\\" and `i + 1` is below the command's length:
-    - Updates `word += command[++i]`.
-    - Skips to the next iteration.
-  - When `c` is "#" and the word is "" and the quoted is missing:
-    - Updates `i` to `endOfLine(command, i) - 1`.
-    - Skips to the next iteration.
-  - When `c` is "'" or `c` is '"':
-    - Sets the close to `endOfSingle(command, i)` when `c` is "'", otherwise `endOfDouble(command, i, found)`.
-    - Calls `command.slice(i + 1, close)`.
-    - Updates `word += c === '"' ? body.replace(/\\([\n"\\$`])/g, (_, escaped: str…\`.
-    - Updates the quoted to true.
-    - Updates `i` to the close.
-    - Skips to the next iteration.
-  - When `c` is "$" and the next entry in the command is "\{":
-    - Calls `endOfBraces(command, i)` (Where the `${…}` whose `$` is at `i` closes, past quotes, nested braces and command substitutions.).
-    - Calls `substitutions(command, i + 2, close, found)` (Tell `found` where the body of each command substitution between `from` and `to` lies, as the shell expands a parameter expansion, an arithmetic expansion, an array's words or a heredoc's body: `$(…)`, backticks and `<(…)`, past single quotes and into double quotes, `${…}` and `$((…))`; in a heredoc (`quotes` false) a quote is a plain character.).
-    - Updates `word += command.slice(i, close + 1)`.
-    - Updates `i` to the close.
-    - Skips to the next iteration.
-  - When `c` is "`" or `c\` is "$" and the next entry in the command is "(":
-    - Sets the close to `endOfBackticks(command, i)` when `c` is "`", otherwise `endOfSubstitution(command, i + 1)\`.
-    - When `c` is "\`":
-      - Calls `inner(command.slice(i + 1, close).replace(/\\([\\`$])/g, "$1"))\`.
-    - Otherwise:
-      - When `command[i + 2]` is "(":
-        - Calls `substitutions(command, i + 3, close - 1, found)` (Tell `found` where the body of each command substitution between `from` and `to` lies, as the shell expands a parameter expansion, an arithmetic expansion, an array's words or a heredoc's body: `$(…)`, backticks and `<(…)`, past single quotes and into double quotes, `${…}` and `$((…))`; in a heredoc (`quotes` false) a quote is a plain character.).
-      - Otherwise:
-        - Calls `inner(command.slice(i + 2, close))`.
-    - Updates `word += command.slice(i, close + 1)`.
-    - Updates `i` to the close.
-    - Skips to the next iteration.
-  - When `c === "<"` or `c === ">"` and the next entry in the command is "(" and the word is "" and the quoted is missing:
-    - Calls `endOfSubstitution(command, i + 1)` (Where the `$(…)` whose parenthesis opens at `i` closes, past quotes, nested parentheses, comments, here-strings, heredoc bodies and the `)` that ends a `case` pattern.).
-    - Calls `inner(command.slice(i + 2, close))`.
-    - When the redirect exists:
-      - Updates the redirect to false.
-    - Otherwise:
-      - Updates the word to `command.slice(i, close + 1)`.
-      - Calls `endWord()`.
-    - Updates `i` to the close.
-    - Skips to the next iteration.
-  - When `c === "<"`:
-    - When the command starts with "&lt;&lt;&lt;", i:
-      - Calls `endWord()`.
-      - Updates the here string to true.
-      - Updates `i += 2`.
-      - Skips to the next iteration.
-    - When `command[i + 1] === "<"`:
-      - Calls `endWord()`.
-      - Calls `HEREDOC.exec(command.slice(i))`.
-      - When the tag exists:
-        - Appends `{ tag: tag[2]!, quoted: tag[1] !== "", reader }` to the heredocs.
-        - Updates `i += tag[0].length - 1`.
-      - Skips to the next iteration.
-    - If `/^\d+$/.test(word)`, updates the word to "".
-    - Calls `endWord()`.
-    - When the next entry in the command is "&":
-      - For i++; /[\d-]/.test(command[i + 1] ?…; i++:
-      - Skips to the next iteration.
-    - When `command[i + 1] === ">"`:
-      - Increments `i`.
-      - Updates the redirect to true.
-      - Skips to the next iteration.
-    - Updates the input to true.
-    - Skips to the next iteration.
-  - When `c === ">"`:
-    - If `/^\d+$/.test(word)` or the word is "&", updates the word to "".
-    - Calls `endWord()`.
-    - If `command[i + 1] === ">"` or the next entry in the command is "|", increments `i`.
-    - When the next entry in the command is "&":
-      - Increments `i`.
-      - Calls `/^[ \t]*(?:\d+|-)(?=$|[\s;|&)<>])/.exec(command.slice(i + 1))`.
-      - When the dup exists:
-        - Updates `i += dup[0].length`.
-        - Skips to the next iteration.
-    - Updates the redirect to true.
-    - Skips to the next iteration.
-  - When `patterns()`:
-    - When `c` is ")":
-      - Calls `endWord()`.
-      - When `patterns()`:
-        - Updates the words to an empty list.
-        - Updates `cases.at(-1)!.pattern = false`.
-        - Skips to the next iteration.
-    - Otherwise:
-      - When `c` is "(" and the word is "" and the quoted is missing and the words' length is missing:
-        - Skips to the next iteration.
-      - Otherwise:
-        - When `c` is "|" or `c` is " " or `c` is "\t" or `c` is "\n":
-          - Calls `endWord()`.
-          - Skips to the next iteration.
-  - When `c` is "\n" or `c` is ";" or `c` is "|" or `c` is "&" and `command[i + 1] !== ">"`:
-    - Sets the op to `c`.
-    - When `c` is "&" or `c` is "|" or `c` is ";" and the next entry in the command is `c`:
-      - Updates the op to `c + c`.
-      - Increments `i`.
-    - Otherwise:
-      - When `c` is "|" or `c` is ";" and the next entry in the command is "&":
-        - Updates the op to c === ";" ? ";;" : "|&.
-        - Increments `i`.
-    - If the op is ";;" and the next entry in the command is "&", increments `i`.
-    - Calls `endSegment(op)`.
-    - If the op is ";;" and `cases.length`, updates `cases.at(-1)!.pattern = true`.
-    - When `c` is "\n" and `heredocs.length`:
-      - Walks through each item in the heredocs:
-        - Sets the start to `i + 1`.
-        - Calls `endOfHeredoc(command, start, tag)` (Where the line after `at` that holds only `tag` ends: the end of a heredoc's body.).
-        - Takes the larger of `start` and `command.lastIndexOf("\n", end - 1) + 1`.
-        - Sets the stop to the last when `command.slice(last, end).replace(/^\t+/, "")` is the tag, otherwise the end.
-        - When the shell's directory is present:
-          - Calls `inner(command.slice(start, stop), shell.dir)`.
-        - Otherwise:
-          - If the literal is missing, calls `substitutions(command, start, stop, found, false)` (Tell `found` where the body of each command substitution between `from` and `to` lies, as the shell expands a parameter expansion, an arithmetic expansion, an array's words or a heredoc's body: `$(…)`, backticks and `<(…)`, past single quotes and into double quotes, `${…}` and `$((…))`; in a heredoc (`quotes` false) a quote is a plain character.).
-        - Calls `command.slice(start, stop)`.
-        - Sets the known to `new Map([...place.vars].filter((entry): entry is [string, string[]] => Array.isArra…`.
-        - Appends `...literal ? [body] : putIn(body, known).slice(0, 16)` to the shell's program scripts.
-        - Updates `i` to the end.
-      - Updates the heredocs to an empty list.
-    - Skips to the next iteration.
-  - When `c` is "(":
-    - When the word is not "" or the quoted exists:
-      - Calls `endOfSubstitution(command, i)` (Where the `$(…)` whose parenthesis opens at `i` closes, past quotes, nested parentheses, comments, here-strings, heredoc bodies and the `)` that ends a `case` pattern.).
-      - Calls `substitutions(command, i + 1, close, found)` (Tell `found` where the body of each command substitution between `from` and `to` lies, as the shell expands a parameter expansion, an arithmetic expansion, an array's words or a heredoc's body: `$(…)`, backticks and `<(…)`, past single quotes and into double quotes, `${…}` and `$((…))`; in a heredoc (`quotes` false) a quote is a plain character.).
-      - Updates `word += command.slice(i, close + 1)`.
-      - Updates `i` to the close.
-      - Skips to the next iteration.
-    - When the next entry in the command is ")":
-      - Updates the word to "()".
-      - Increments `i`.
-      - Skips to the next iteration.
-    - Calls `endSegment("(")`.
-    - Appends an object containing `stack` and `vars` to the subshells.
-    - Updates `place.listDir = place.dir`.
-    - Updates `place.listLost = place.lost`.
-    - Skips to the next iteration.
-  - When `c` is ")" and `subshells.length`:
-    - Calls `endSegment(")")`.
-    - Calls `Object.assign(place, subshells.pop())`.
-    - Skips to the next iteration.
-  - When `c` is " " or `c` is "\t":
-    - Calls `endWord()`.
-    - Skips to the next iteration.
-  - Updates `word += c`.
-- Calls `endSegment("")`.
-- Returns the out.
-
-:::
-
 ### shellWrites
 
 *Exported Function* · [guard.ts:1432–1434](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L1432-L1434)
@@ -501,7 +190,7 @@ Transforms each item of `deletesOf(segments(line, cwd))`.
 
 The guard's decision on one tool call.
 
-Takes `call` ([`ToolCall`](#toolcall)); returns [`Verdict`](#verdict).
+Takes `call` ([`ToolCall`](#toolcall)); returns `Verdict`.
 
 ```mermaid
 flowchart TD
@@ -576,7 +265,7 @@ Returns an object containing `tool` and `filePath`.
 
 The hook's reply in the PreToolUse schema Claude Code and Factory Droid share; nothing when the call may go ahead.
 
-Takes `verdict` ([`Verdict`](#verdict)); returns text.
+Takes `verdict` (`Verdict`); returns text.
 
 Returns "" if it is an allow, then serializes `{ hookSpecificOutput: { hookEventName: "PreToolUse", permis…` to JSON.
 
@@ -645,9 +334,9 @@ Returns 0.
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising guard.ts" tests={[{"kind":"it","suite":"guard.ts polyglot gen/ and non-git root protection","title":"guards gen/ across Rust, Solana, Python, Solidity, Swift, Kotlin without package.json or .git","file":"packages/vibestack/src/testing/test/guard-polyglot.test.ts","line":28},{"kind":"it","suite":"guard.ts polyglot test deletion and evidence protection","title":"asks before deleting polyglot test files or mutating/deleting traces under tests/ and Tests/","file":"packages/vibestack/src/testing/test/guard-polyglot.test.ts","line":99},{"kind":"it","suite":"guard.ts polyglot lint and stage config anti-weakening","title":"asks when Python configs (pyrightconfig.json, pyproject.toml, ruff.toml, mypy.ini) are weakened","file":"packages/vibestack/src/testing/test/guard-polyglot.test.ts","line":145},{"kind":"it","suite":"guard.ts polyglot lint and stage config anti-weakening","title":"asks when Rust, Solidity, Swift, Kotlin, and vibestack.json configs are weakened","file":"packages/vibestack/src/testing/test/guard-polyglot.test.ts","line":199}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising guard.ts" tests={[{"kind":"it","suite":"guard.ts polyglot test deletion and evidence protection","title":"asks before deleting polyglot test files or mutating/deleting traces under tests/ and Tests/","file":"packages/vibestack/src/testing/test/guard-polyglot.test.ts","line":99}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (17)]
 
@@ -696,13 +385,13 @@ Where the shell's directory stands: the directory and whether a `cd` lost it, th
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **dir** | text | required |
-| **lost** | [`Lost`](#lost) | required |
+| **lost** | `Lost` | required |
 | **listDir** | text | required |
-| **listLost** | [`Lost`](#lost) | required |
+| **listLost** | `Lost` | required |
 | **stack** | list of `{ dir: string; lost: Lost }` | required |
 | **old** | text | optional |
-| **oldLost** | [`Lost`](#lost) | optional |
-| **vars** | map from text to [`Binding`](#binding) | required |
+| **oldLost** | `Lost` | optional |
+| **vars** | map from text to `Binding` | required |
 
 #### Heredoc
 
@@ -756,7 +445,7 @@ A rule a config entry sets to a severity, for one of the entry's globs, past the
 | **glob** | text | required |
 | **ignores** | list of text | required |
 | **at** | number | required |
-| **options** | [`Option`](#option) | optional |
+| **options** | `Option` | optional |
 
 #### Leaf
 
@@ -1083,7 +772,7 @@ flowchart TD
 
 Tell `found` where the body of each command substitution between `from` and `to` lies, as the shell expands a parameter expansion, an arithmetic expansion, an array's words or a heredoc's body: `$(…)`, backticks and `<(…)`, past single quotes and into double quotes, `${…}` and `$((…))`; in a heredoc (`quotes` false) a quote is a plain character.
 
-Takes `s` (text), `from` (number), `to` (number), `found` ([`Found`](#found)), and optional `quotes` (yes/no flag).
+Takes `s` (text), `from` (number), `to` (number), `found` (`Found`), and optional `quotes` (yes/no flag).
 
 - For let j = from; j &lt; to; j++:
   - Sets `c` to the entry for `j` in s.
@@ -1117,8 +806,6 @@ Takes `s` (text), `from` (number), `to` (number), `found` ([`Found`](#found)), a
 #### unrun
 
 *Internal Helper* · [guard.ts:272–279](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L272-L279)
-
-The words after a package runner that run a command, from `at`, or undefined where these words run none: `uv run --with x python` is `python`.
 
 Takes `words` (list of text) and `at` (number); returns optional number.
 
@@ -1169,8 +856,6 @@ If the option starts with "--", delegates to `values.has(option)`, finds the pos
 
 *Internal Helper* · [guard.ts:302–344](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L302-L344)
 
-A simple command as it runs, with what came off its front: a function header (`f() {`, `function f {`), leading assignments, wrappers such as `sudo`, `/usr/bin/env` and `timeout 60`, package runners such as `uv run` and `npx`, keywords such as `then`, the number of `{` that open a group there and of `if`, `while` and `until` that open a compound command. `flock file -c script` is `sh -c script`.
-
 Takes `words` (list of text); returns `{ rest: string[]; header: boolean; braces: number; opens: number; }`.
 
 - Sets the at to 0.
@@ -1195,7 +880,6 @@ Takes `words` (list of text); returns `{ rest: string[]; header: boolean; braces
   - When `/^[A-Za-z_]\w*=/.test(words[at] ?? "")`:
     - Increments the at.
     - Skips to the next iteration.
-  - Calls `unrun(words, at)` (The words after a package runner that run a command, from `at`, or undefined where these words run none: `uv run --with x python` is `python`.).
   - When the run is present:
     - Updates the at to the run.
     - If the next entry in the words is "--" and `!words[at]!.startsWith("-")`, updates the words to `[...words.slice(0, at + 1), ...words.slice(at + 2)]`.
@@ -2287,8 +1971,6 @@ flowchart TD
 
 *Internal Helper* · [guard.ts:929–942](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L929-L942)
 
-The inline program an interpreter runs: the value of `node -e`, `python3 -c`, `ruby -e`, `perl -e` or `deno eval`; `stdin` when it reads its program from stdin.
-
 Takes `words` (list of text); returns optional text.
 
 ```mermaid
@@ -2315,20 +1997,16 @@ flowchart TD
 - Sets the verb to words[0] ?? ".
 - Returns nothing (`undefined`) if `!INTERPRETERS.test(verb)`.
 - Returns `words[1] === "eval" ? words.slice(2).find((word) => !word.startsWith("-")) : undefined` if the verb is "deno".
-- Sets the flag to `/^-[a-zA-Z]*c$/` when the verb starts with "python", otherwise `/^(?:-[a-zA-Z]*[eEp]|--eval|--print)$/`.
 - For let at = 1; at &lt; words.length; at++:
   - Sets the word to the entry for the at in words.
   - Returns the next entry in the words if `flag.test(word)`.
   - Returns "stdin" if the word is "-".
-  - Returns nothing (`undefined`) if the word does not start with "-" or the word is "-m" and the verb starts with "python".
   - If `PROGRAM_VALUES.some(([name, values]) => name.test(verb) && values.test(word))`, increments the at.
 - Returns "stdin".
 
 #### command
 
 *Internal Helper* · [guard.ts:1198–1216](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L1198-L1216)
-
-A segment's command with a package runner taken off its front: `pnpm exec vibestack accept`, `npx -p vibestack vibestack accept` and `pnpm run --filter app accept` (the project's `accept` script runs `spec accept`) are `vibestack accept` and `spec accept`.
 
 Takes `words` (list of text); returns list of text.
 
@@ -3409,7 +3087,7 @@ flowchart TD
 
 The options a literal gives, each name in it that a `const` of the config holds read as that const's literal (four deep at most), spreads taken in place, an inline list's too, and a spread list's `.map((item) => …)` read as what it gives for each item.
 
-Takes `text` (text), `literal` (text), and optional `depth` (number); returns [`Option`](#option).
+Takes `text` (text), `literal` (text), and optional `depth` (number); returns `Option`.
 
 - Calls `optionTokens(literal)` (The tokens of an option literal: strings by value behind a `"` (a `String.raw` template by its raw text), numbers, names and punctuation, with spacing and commas left out.).
 - Sets the at to 0.
@@ -3493,7 +3171,7 @@ Takes `text` (text), `literal` (text), and optional `depth` (number); returns [`
 
 Options as one line of text, the same for any spacing, commas, quotes or const that leaves them the same.
 
-Takes `option` ([`Option`](#option)); returns text.
+Takes `option` (`Option`); returns text.
 
 Returns whether `option.kind === "list" ? `[$\{option.items.map(optionText).join(",")\}]` : option.kind === …`.
 
@@ -3503,7 +3181,7 @@ Returns whether `option.kind === "list" ? `[$\{option.items.map(optionText).join
 
 The values at the ends of options, a message left out, and a selector of no-restricted-syntax where its bare string would be; one lets more through under an allow, ignore, except or skip key, or in the `from` of a boundaries policy that allows.
 
-Takes `option` ([`Option`](#option)), `rule` (text), optional `keys` (list of text), and optional `permits` (yes/no flag); returns list of [`Leaf`](#leaf).
+Takes `option` (`Option`), `rule` (text), optional `keys` (list of text), and optional `permits` (yes/no flag); returns list of [`Leaf`](#leaf).
 
 If the option is a list, delegates to `option.items.flatMap((item) => leavesOf(item, rule, keys, permits))`, returns `[{ kind: option.kind, path: keys.join("."), value: option.value, permits }]` if the option is not an object, sets the allows to `rule === "boundaries/dependencies" && option.entries.some(([key]) => key === "allow…`, and delegates to `option.entries.filter(([key]) => key !== "message").flatMap(([key, value]) => leavesOf(…`.
 
@@ -3513,7 +3191,7 @@ If the option is a list, delegates to `option.items.flatMap((item) => leavesOf(i
 
 Whether options `after` may let through what `before` did not: a string they held that holds back, gone; a string that lets through, added; a number at a key raised past one it replaces, or taken away; a name or flag changed. A term added to a list of bans, a lower limit or a narrower allow list is stricter and passes.
 
-Takes `before` (list of [`Option`](#option)), `after` (list of [`Option`](#option)), and `rule` (text); returns yes/no flag.
+Takes `before` (list of `Option`), `after` (list of `Option`), and `rule` (text); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -3779,7 +3457,7 @@ Takes `text` (text) and `name` (text); returns optional text.
 
 The severity a rule setting gives: `"error"`, `2` or a list that starts with one is an error; anything else set turns it off or to a warning.
 
-Takes `setting`; returns [`Severity`](#severity).
+Takes `setting`; returns `Severity`.
 
 Returns whether `setting === undefined ? undefined : (Array.isArray(setting) ? setting[0] : setting) === "…`.
 
@@ -3799,7 +3477,7 @@ If the value is an array, delegates to `Object.assign({}, ...value.map((item) =>
 
 What a preset a config extends says of a rule: a path through an installed module's `configs` read from the loaded module, as `js.configs.recommended` from `@eslint/js`; a call of a function a module exports, as `designSystem(…)`, or a const one gives, from the text of the file it comes from, which holds the rule at error or off where it says so.
 
-Takes `file` (text), `terms` ([`LintTerms`](#lintterms)), `expression` (text), `rule` (text), and optional `depth` (number); returns [`Severity`](#severity).
+Takes `file` (text), `terms` ([`LintTerms`](#lintterms)), `expression` (text), `rule` (text), and optional `depth` (number); returns `Severity`.
 
 ```mermaid
 flowchart TD
@@ -3902,7 +3580,7 @@ The options vibestackConfig gives the rules it sets whose options the guard read
 
 A ban of the import paths a regular expression matches, as the guard reads it.
 
-Takes `regex` (text); returns [`Option`](#option).
+Takes `regex` (text); returns `Option`.
 
 Returns a `"object"` record with `entries` and `value`.
 
@@ -3912,7 +3590,7 @@ Returns a `"object"` record with `entries` and `value`.
 
 The no-restricted-imports options vibestackConfig gives the files a glob names, as the guard reads them: the stack's patterns everywhere, React's ban in its shell files (which any glob may name), and the emulator's ban in an application's src/ where the glob may reach one.
 
-Takes `glob` (text) and `root` (text); returns [`Option`](#option).
+Takes `glob` (text) and `root` (text); returns `Option`.
 
 Returns a `"object"` record with `entries`, `items` and `value`.
 
@@ -4076,41 +3754,6 @@ flowchart TD
 - If `was.vibestack` and the is' vibestack is missing, appends "it no longer builds the config with vibestackConfig" to the what.
 - Returns `what.length ? what.join("; ") : undefined`.
 
-#### PYRIGHT_MODE_RANK
-
-*Configuration Table* · [guard.ts:2381](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2381)
-
-| Key | Value |
-| :--- | :--- |
-| `off` | 0 |
-| `basic` | 1 |
-| `standard` | 2 |
-| `strict` | 3 |
-
-#### PYRIGHT_DIAG_RANK
-
-*Configuration Table* · [guard.ts:2382](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2382)
-
-| Key | Value |
-| :--- | :--- |
-| `none` | 0 |
-| `false` | 0 |
-| `information` | 1 |
-| `warning` | 2 |
-| `error` | 3 |
-| `true` | 3 |
-
-#### CARGO_LINT_RANK
-
-*Configuration Table* · [guard.ts:2383](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2383)
-
-| Key | Value |
-| :--- | :--- |
-| `allow` | 0 |
-| `warn` | 1 |
-| `deny` | 2 |
-| `forbid` | 3 |
-
 #### stripHashComment
 
 *Internal Helper* · [guard.ts:2386–2400](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2386-L2400)
@@ -4258,58 +3901,6 @@ Takes `raw` (optional text); returns optional number.
 
 Calls `configScalar(raw)?.replaceAll("_", "")`, returns nothing (`undefined`) if `s` is missing or `!/^-?\d+(?:\.\d+)?$/.test(s)`, and parses `s` as a number.
 
-#### checkPyrightMap
-
-*Internal Helper* · [guard.ts:2466–2489](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2466-L2489)
-
-Compares two Pyright/Basedpyright key maps (from JSON or TOML) for weakening.
-
-Takes `was` (`ReadonlyMap<string, unknown>`), `is` (`ReadonlyMap<string, unknown>`), `label` (text), and `what` (list of text).
-
-```mermaid
-flowchart TD
-    s1(["checkPyrightMap"])
-    s2["Set modeOf(m)"]
-    s1 --> s2
-    s3["modeOf(was)"]
-    s2 --> s3
-    s4["modeOf(is)"]
-    s3 --> s4
-    s5{"the old mode is set and the new mode is mis…?"}
-    s4 --> s5
-    s6["Appends it lowers ${label} typeCheckingMode…"]
-    s5 -- "Yes" --> s6
-    s7["Set strList(v)"]
-    s5 --> s7
-    s8["For each key in [ignore, exclude]"]
-    s7 --> s8
-    s9["Set diagRank(v)"]
-    s8 --> s9
-    s10["For each key in new Set([...was.keys(), ...is…"]
-    s9 --> s10
-```
-
-- Helper **`modeOf(m)`** — Looks up "typeCheckingMode" in `m`, then returns whether `typeof raw` is `"string" ? PYRIGHT_MODE_RANK[raw.toLowerCase()] : undefined`.
-- Calls `modeOf(was)`.
-- Calls `modeOf(is)`.
-- When the old mode is set and the new mode is missing or the new mode is below the old mode:
-  - Appends ``it lowers ${label} typeCheckingMode`` to the what.
-- Otherwise:
-  - If the old mode is missing and the new mode is present and `newMode < PYRIGHT_MODE_RANK.strict!`, appends ``it sets ${label} typeCheckingMode below strict`` to the what.
-- Helper **`strList(v)`** — Returns `Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "st…`.
-- Walks through each key in `["ignore", "exclude"]`:
-  - Calls `gained(strList(was.get(key)), strList(is.get(key)))` (The entries of `after` that `before` has fewer of.).
-  - If `added.length`, appends ``it adds ${added.join(", ")} to ${label} ${key}`` to the what.
-- Helper **`diagRank(v)`** — Returns whether `v` is `undefined ? undefined : PYRIGHT_DIAG_RANK[String(v).toLowerCase()]`.
-- Walks through each key in `new Set([...was.keys(), ...is.keys()])`:
-  - When the key starts with "report":
-    - Calls `diagRank(was.get(key))`.
-    - Calls `diagRank(is.get(key))`.
-    - When the old r is present and the new r is present and the new r is below the old r:
-      - Appends ``it weakens ${label} ${key}`` to the what.
-    - Otherwise:
-      - If the old r is missing and the new r is present and `newR < PYRIGHT_DIAG_RANK.error!`, appends ``it disables or lowers ${label} ${key}`` to the what.
-
 #### checkVibestackJson
 
 *Internal Helper* · [guard.ts:2492–2514](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2492-L2514)
@@ -4370,136 +3961,6 @@ flowchart TD
 - Calls `asRec(asRec(newObj.spec).owners)`.
 - Walks through each name in `new Set([...Object.keys(oldOwners), ...Object.keys(newOwner…`:
   - Calls `checkScope(`owners.$\{name\}.`, asRec(oldOwners[name]), asRec(newOwners[name]))`.
-
-#### checkRuffSections
-
-*Internal Helper* · [guard.ts:2517–2536](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2517-L2536)
-
-Compares Ruff lint sections between two TOML section maps.
-
-Takes `was` (map from text to map from text to text), `is` (map from text to map from text to text), `prefix` (text), and `what` (list of text).
-
-```mermaid
-flowchart TD
-    s1(["checkRuffSections"])
-    s2["Set sec(m, suffix)"]
-    s1 --> s2
-    s3["sec(was, )"]
-    s2 --> s3
-    s4["sec(is, )"]
-    s3 --> s4
-    s5["sec(was, lint)"]
-    s4 --> s5
-    s6["sec(is, lint)"]
-    s5 --> s6
-    s7["For each [o, n] in [[oldRoot, newRoot], [oldL…"]
-    s6 --> s7
-    s8["sec(was, lint.per-file-ignores)"]
-    s7 --> s8
-    s9["sec(is, lint.per-file-ignores)"]
-    s8 --> s9
-    s10["For each [glob, val] in newPfi"]
-    s9 --> s10
-```
-
-- Helper **`sec(m, suffix)`** — Returns `m.get(prefix ? (suffix ? `$\{prefix\}.$\{suffix\}` : prefix) : suffix)` (falling back to `new Map<string, str…`).
-- Calls `sec(was, "")`.
-- Calls `sec(is, "")`.
-- Calls `sec(was, "lint")`.
-- Calls `sec(is, "lint")`.
-- Walks through each entry (`o` and `n`) in `[[oldRoot, newRoot], [oldLint, newLint]] as const`:
-  - Walks through each key in `["ignore", "extend-ignore", "exclude", "extend-exclude"]`:
-    - Calls `gained(configList(o.get(key)), configList(n.get(key)))` (The entries of `after` that `before` has fewer of.).
-    - If `added.length`, appends ``it adds ${added.join(", ")} to ruff ${key}`` to the what.
-  - Walks through each key in `["select", "extend-select"]`:
-    - Calls `gained(configList(n.get(key)), configList(o.get(key)))` (The entries of `after` that `before` has fewer of.).
-    - If `removed.length`, appends ``it removes ${removed.join(", ")} from ruff ${key}`` to the what.
-- Calls `sec(was, "lint.per-file-ignores")`.
-- Calls `sec(is, "lint.per-file-ignores")`.
-- Walks through each entry (`glob` and `val`) in the new pfi:
-  - Calls `gained(configList(oldPfi.get(glob)), configList(val))` (The entries of `after` that `before` has fewer of.).
-  - If `added.length`, appends \`\`it expands ruff per-file-ignores for $\{glob\} with $\{added.…\` to the what.
-
-#### checkMypySections
-
-*Internal Helper* · [guard.ts:2539–2556](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2539-L2556)
-
-Compares Mypy sections (from `pyproject.toml` or `mypy.ini`) for weakening.
-
-Takes `was` (map from text to map from text to text), `is` (map from text to map from text to text), `sectionNames` (list of text), and `what` (list of text).
-
-- Sets the strict bool keys to `["strict", "disallow_untyped_defs", "disallow_incomplete_defs", "check_untyped_defs…`.
-- Walks through each name in the section names:
-  - Sets `o` to `was.get(name)` (falling back to `new Map<string, string>()`).
-  - Sets `n` to `is.get(name)` (falling back to `new Map<string, string>()`).
-  - Walks through each key in the strict bool keys:
-    - If `configBool(o.get(key))` is true and `configBool(n.get(key))` is not true or `o.get(key)` is undefined and `configBool(n.get(key))` is false, appends ``it disables mypy ${key}`` to the what.
-  - If `configBool(o.get("ignore_errors"))` is not true and `configBool(n.get("ignore_errors"))` is true, appends ``it enables mypy ignore_errors in [${name}]`` to the what.
-  - Walks through each key in `["disable_error_code", "exclude"]`:
-    - Calls `gained(configList(o.get(key)), configList(n.get(key)))` (The entries of `after` that `before` has fewer of.).
-    - If `added.length`, appends ``it adds ${added.join(", ")} to mypy ${key}`` to the what.
-
-#### checkCargoLints
-
-*Internal Helper* · [guard.ts:2559–2578](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2559-L2578)
-
-Compares Cargo.toml `[lints.*]` and `[workspace.lints.*]` sections for weakening.
-
-Takes `was` (map from text to map from text to text), `is` (map from text to map from text to text), and `what` (list of text).
-
-- Helper **`levelOf(raw)`:**
-  - Returns nothing (`undefined`) if the raw is missing.
-  - Sets the inline to `/\blevel\s*=\s*["']?([a-z]+)["']?/i.exec(raw)?.[1] ?? configScalar(raw)`.
-  - Returns `inline ? CARGO_LINT_RANK[inline.toLowerCase()] : undefined`.
-- Walks through each name in `["lints.rust", "lints.clippy", "workspace.lints.rust", "wor…`:
-  - Sets `o` to `was.get(name)` (falling back to `new Map<string, string>()`).
-  - Sets `n` to `is.get(name)` (falling back to `new Map<string, string>()`).
-  - Walks through each key in `new Set([...o.keys(), ...n.keys()])`:
-    - Calls `levelOf(o.get(key))`.
-    - Calls `levelOf(n.get(key))`.
-    - When the old l is present and `oldL >= CARGO_LINT_RANK.deny!` and the new l is missing or the new l is below the old l:
-      - Appends ``it weakens Cargo [${name}] ${key}`` to the what.
-    - Otherwise:
-      - When the old l is missing and the new l is present and `newL <= CARGO_LINT_RANK.warn!`:
-        - Appends ``it sets Cargo [${name}] ${key} to allow/warn`` to the what.
-      - Otherwise:
-        - If the old l is present and the new l is present and the new l is below the old l, appends ``it lowers Cargo [${name}] ${key}`` to the what.
-
-#### checkClippyOrFoundry
-
-*Internal Helper* · [guard.ts:2581–2615](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2581-L2615)
-
-Compares `clippy.toml` or `foundry.toml` sections for lint/fuzz/security weakening.
-
-Takes `base` (text), `was` (map from text to map from text to text), `is` (map from text to map from text to text), and `what` (list of text).
-
-- When the base is "clippy.toml" or the base is ".clippy.toml":
-  - Sets `o` to `was.get("")` (falling back to `new Map<string, string>()`).
-  - Sets `n` to `is.get("")` (falling back to `new Map<string, string>()`).
-  - Walks through each entry (`k` and `v`) in `n`:
-    - If `/^allow-.*-in-tests$/.test(k)` and `configBool(v)` is true and `configBool(o.get(k))` is not true, appends ``it enables clippy ${k}`` to the what.
-    - When `/-threshold$/.test(k)`:
-      - Calls `configNum(o.get(k))`.
-      - Calls `configNum(v)`.
-      - If the old n is present and the new n is present and the new n exceeds the old n, appends ``it raises clippy ${k} from ${oldN} to ${newN}`` to the what.
-  - Walks through each `k` in `o.keys()`:
-    - If `/-threshold$/.test(k)` and `n` does not contain `k`, appends ``it removes clippy ${k}`` to the what.
-    - When `/^disallowed-/.test(k)`:
-      - Calls `gained(configList(n.get(k)), configList(o.get(k)))` (The entries of `after` that `before` has fewer of.).
-      - If `removed.length`, appends ``it removes entries from clippy ${k}`` to the what.
-  - Returns.
-- Walks through each name in `new Set([...was.keys(), ...is.keys()])`:
-  - Sets `o` to `was.get(name)` (falling back to `new Map<string, string>()`).
-  - Sets `n` to `is.get(name)` (falling back to `new Map<string, string>()`).
-  - Walks through each `k` in `["fuzz_runs", "runs", "depth"]`:
-    - Calls `configNum(o.get(k))`.
-    - Calls `configNum(n.get(k))`.
-    - If the old n is present and the new n is present and the new n is below the old n, appends ``it lowers foundry ${k} from ${oldN} to ${newN}`` to the what.
-  - If `configBool(o.get("fail_on_revert"))` is true and `configBool(n.get("fail_on_revert"))` is false, appends "it sets foundry fail_on_revert = false" to the what.
-  - If `configBool(o.get("ffi"))` is not true and `configBool(n.get("ffi"))` is true, appends "it enables foundry ffi = true" to the what.
-  - Walks through each `k` in `["ignored_error_codes", "exclude_lints", "ignore", "no_matc…`:
-    - Calls `gained(configList(o.get(k)), configList(n.get(k)))` (The entries of `after` that `before` has fewer of.).
-    - If `added.length`, appends ``it adds ${added.join(", ")} to foundry ${k}`` to the what.
 
 #### yamlList
 
@@ -4611,66 +4072,18 @@ How an edit of a polyglot lint, typecheck, or stage config weakens enforcement, 
 
 Takes `file` (text) and `call` ([`ToolCall`](#toolcall)); returns optional text.
 
-```mermaid
-flowchart TD
-    s1(["loosensPolyglotConfig"])
-    s2["editedText(file, call)"]
-    s1 --> s2
-    s3{"the edited is missing?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5["Set { before, after }"]
-    s3 --> s5
-    s6["Gets the file name of file"]
-    s5 --> s6
-    s7["Set what"]
-    s6 --> s7
-    s8{"the base is pyrightconfig.json?"}
-    s7 --> s8
-    s9["Handle branch"]
-    s8 -- "Yes" --> s9
-    s10(["Return what.length ? what.join(; ) : undef…"])
-    s8 --> s10
-```
-
 - Calls `editedText(file, call)` (Applies a Write or Edit tool call's replacement to the file currently on disk.).
 - Returns nothing (`undefined`) if the edited is missing.
 - Sets `{ before, after }` to the edited.
 - Gets the file name of `file`.
 - Sets the what to an empty list.
-- When the base is "pyrightconfig.json":
-  - Sets the old object to nothing (`undefined`).
-  - Sets the new object to nothing (`undefined`).
-  - Tries to updates the old object to `JSON.parse(before) as Record<string, unknown>`; if that fails, returns nothing (`undefined`).
-  - Tries to updates the new object to `JSON.parse(after) as Record<string, unknown>`; if that fails, returns "it leaves invalid JSON in pyrightconfig.json".
-  - Calls `checkPyrightMap(new Map(Object.entries(oldObj)), new Map(Object.entries(newObj)), "pyri…` (Compares two Pyright/Basedpyright key maps (from JSON or TOML) for weakening.).
 - Otherwise:
   - When the base is "vibestack.json":
     - Calls `checkVibestackJson(before, after, what)` (Compares two `vibestack.json` objects for disabled stages, verifiers, or strictness.).
   - Otherwise:
-    - When the base is "pyproject.toml" or the base is "ruff.toml" or the base is ".ruff.toml":
-      - Calls `parseSectionConfig(before)` (Parses `[section]` key/value pairs from a TOML or INI document, joining multi-line brackets.).
-      - Calls `parseSectionConfig(after)` (Parses `[section]` key/value pairs from a TOML or INI document, joining multi-line brackets.).
-      - Calls `checkRuffSections(was, is, base === "pyproject.toml" ? "tool.ruff" : "", what)` (Compares Ruff lint sections between two TOML section maps.).
-      - When the base is "pyproject.toml":
-        - Walks through each sec in `["tool.pyright", "tool.basedpyright"]`:
-          - When the was already contains the sec or the is already contains the sec:
-            - Helper **`toMap(m)`** — Returns `new Map([...(m ?? new Map<string, string>())].map(([k, v]) => [k, configScalar(v) ?? v]))`.
-            - Calls `checkPyrightMap(toMap(was.get(sec)), toMap(is.get(sec)), sec, what)` (Compares two Pyright/Basedpyright key maps (from JSON or TOML) for weakening.).
-        - Calls `checkMypySections(was, is, ["tool.mypy"], what)` (Compares Mypy sections (from `pyproject.toml` or `mypy.ini`) for weakening.).
     - Otherwise:
-      - When the base is "mypy.ini" or the base is ".mypy.ini":
-        - Calls `parseSectionConfig(before, true)` (Parses `[section]` key/value pairs from a TOML or INI document, joining multi-line brackets.).
-        - Calls `parseSectionConfig(after, true)` (Parses `[section]` key/value pairs from a TOML or INI document, joining multi-line brackets.).
-        - Filters `[...new Set([...was.keys(), ...is.keys()])]` to items where `k` is "mypy" or `k` starts with "mypy-".
-        - Calls `checkMypySections(was, is, names, what)` (Compares Mypy sections (from `pyproject.toml` or `mypy.ini`) for weakening.).
       - Otherwise:
-        - When the base is "Cargo.toml":
-          - Calls `checkCargoLints(parseSectionConfig(before), parseSectionConfig(after), what)` (Compares Cargo.toml `[lints.*]` and `[workspace.lints.*]` sections for weakening.).
         - Otherwise:
-          - When the base is "clippy.toml" or the base is ".clippy.toml" or the base is "foundry.toml":
-            - Calls `checkClippyOrFoundry(base, parseSectionConfig(before), parseSectionConfig(after), what)` (Compares `clippy.toml` or `foundry.toml` sections for lint/fuzz/security weakening.).
           - Otherwise:
             - If the base starts with ".swiftlint." or the base starts with "detekt.", calls `checkYamlLintConfig(base, before, after, what)` (Compares `.swiftlint.yml` or `detekt.yml` for lint weakening.).
 - Returns `what.length ? what.join("; ") : undefined`.
@@ -4718,7 +4131,7 @@ flowchart TD
 
 The guard's verdict on one segment's command, before what it writes and deletes.
 
-Takes `words` (list of text) and `dir` (text); returns optional [`Verdict`](#verdict).
+Takes `words` (list of text) and `dir` (text); returns optional `Verdict`.
 
 ```mermaid
 flowchart TD
@@ -4749,7 +4162,6 @@ flowchart TD
     s11 --> s13
 ```
 
-- Calls `command(words)` (A segment's command with a package runner taken off its front: `pnpm exec vibestack accept`, `npx -p vibestack vibestack accept` and `pnpm run --filter app accept` (the project's `accept` script runs `spec accept`) are `vibestack accept` and `spec accept`.).
 - Calls `/^(?:vibestack|spec|vibestack-hook)$/.test(tool)`.
 - Returns a `"ask"` record with `reason` if the vibestack exists and the first item in the arguments is "accept" and `args.some((arg) => /^(?:--)?unproved$/.test(arg))`.
 - Returns a `"ask"` record with `reason` if `(tool === "vibestack-remote" && (/^(?:destroy|setup|add|enable|disable)$/.test(args[0] ?? "") || (args[0] === "gc" && args.includes("--yes"…`.
@@ -4833,13 +4245,9 @@ The language an interpreter reads, as far as how its strings are written goes.
 
 Takes `verb` (text); returns text.
 
-Returns `/^python/.test(verb) ? "python" : /^(?:node|nodejs|bun|tsx|deno)$/.test(verb) ? "js" : ve…`.
-
 #### programStrings
 
 *Internal Helper* · [guard.ts:2805–2824](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/guard.ts#L2805-L2824)
-
-The strings of an inline program in order: a Python triple-quoted string whole, a JavaScript template literal across its lines, any other string on one line; backticks quote only in JavaScript, and a Python or Ruby comment holds none.
 
 Takes `script` (text) and `language` (text); returns list of [`ProgramString`](#programstring).
 
@@ -4857,16 +4265,7 @@ flowchart TD
 - Sets the out to an empty list.
 - For let i = 0; i &lt; script.length; i++:
   - Sets the ch to the entry for `i` in script.
-  - When the ch is "#" and the language is "python" or the language is "ruby":
-    - Updates `i` to `endOfLine(script, i) - 1`.
-    - Skips to the next iteration.
   - When `!(ch !== '"' && ch !== "'" && (ch !== "`" || language !== "js"))\`:
-    - When the language is "python" and `script.startsWith(ch.repeat(3), i)`:
-      - Calls `script.indexOf(ch.repeat(3), i + 3)`.
-      - Sets the end to the script's length when the close is -1, otherwise `close + 3`.
-      - Appends an object containing `at`, `end`, and `text` to the out.
-      - Updates `i` to `end - 1`.
-      - Skips to the next iteration.
     - Sets `j` to `i + 1`.
     - While `j` is below the script's length and the entry for `j` in script is not the ch and `(ch` is `"`" || scr…\`:
       - Updates `j += script[j] === "\\" ? 2 : 1`.
@@ -5125,7 +4524,7 @@ Returns true if `/\s/.test(string.text)`, then returns true when `/(?:\bnot\s+|!
 
 The guard's verdicts on the inline programs a segment hands an interpreter: each string in it that names a file the tools own (a glob that may match one too, where the program expands globs), recorded evidence, a hook file or an ESLint config beside a call that writes, or a test beside one that deletes, and a new Markdown document a call writes to. A string the program only reads from, or names only as text that no call writes to, is passed over. Perl's mode before a path (`">gen/a.ts"`) is taken off it.
 
-Takes `scripts`, `dir`, and `words`; returns list of [`Verdict`](#verdict).
+Takes `scripts`, `dir`, and `words`; returns list of `Verdict`.
 
 Calls `languageOf(words[0] ?? "")` (The language an interpreter reads, as far as how its strings are written goes.), then delegates to `(scripts ?? []).flatMap((script) => { const writes = SCRIPT_WRITES.test(script), delete…`.
 
@@ -5165,7 +4564,7 @@ Takes `parts` (list of [`Segment`](#segment)); returns function returning yes/no
 
 The guard's decision on one shell command line: a refusal over a question, a question over letting it through.
 
-Takes `line` (text) and `cwd` (text); returns [`Verdict`](#verdict).
+Takes `line` (text) and `cwd` (text); returns `Verdict`.
 
 - Updates the passed maybe to `new Set()`.
 - Calls `ignoredPaths.clear()`.

@@ -9,9 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # project.ts
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts","kind":"TypeScript","revision":"02ec6d5f3737","exportedCount":51,"internalCount":21,"uiCount":0,"testCount":16,"usedBy":[{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Check"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Check","Publish","projectName"]},{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["createServer"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["Snapshot"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Snapshot"]},{"relFile":"examples/fullstack/test/served.vibe","route":"/examples/fullstack/test/served","symbols":["createServer"]},{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/everything-dev/bos-init.ts","route":"/packages/create-vibestack/src/everything-dev/bos-init","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/external.ts","route":"/packages/create-vibestack/src/external","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/modules/web3-addons.ts","route":"/packages/create-vibestack/src/modules/web3-addons","symbols":["projectName"]}]}} />
-
-## Architecture
+<ModuleBanner {...{"sourcePath":"packages/studio/src/project.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts","kind":"TypeScript","revision":"02ec6d5f3737","exportedCount":51,"internalCount":21,"uiCount":0,"testCount":16,"usedBy":[{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Check"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Check","Publish","projectName"]},{"relFile":"examples/everything-dev/apps/app/api/src/server.ts","route":"/examples/everything-dev/apps/app/api/src/server","symbols":["createServer"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["Snapshot"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Snapshot"]},{"relFile":"examples/fullstack/test/served.vibe","route":"/examples/fullstack/test/served","symbols":["createServer"]},{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/everything-dev/bos-init.ts","route":"/packages/create-vibestack/src/everything-dev/bos-init","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/external.ts","route":"/packages/create-vibestack/src/external","symbols":["projectName"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["projectName"]}]}} />
 
 ### Data Shape Relationships
 
@@ -82,8 +80,6 @@ classDiagram
     Snapshot --> Check : check
     Snapshot --> JobView : jobs
 ```
-
-## Data Shapes & Contracts
 
 ### SpecCommandOptions
 
@@ -212,8 +208,6 @@ What the page asks to publish: each file as it was loaded (`base`, a hash) and a
 | :--- | :--- | :--- | :--- |
 | **`Plan`** | type | What publishing writes, or why it may not. (`{ status: 400 \| 409; body: { error: string; conflicts?: string[] } } \| { status: 200; disk: Record<string, string>; state: State; manifest: Manifest }`) | [project.ts:943–945](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts#L943-L945) |
 
-## Public API
-
 ### STUDIO_ROOT
 
 *Exported Function* · [project.ts:30](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts#L30)
@@ -230,7 +224,7 @@ Resolves path from `import.meta.dirname` / `".."`.
 
 The monorepo root directory, when developing inside the monorepo.
 
-Resolves path from [`STUDIO_ROOT`](#studio-root) / `".."` / `".."`.
+Resolves path from [`STUDIO_ROOT`](#studio_root) / `".."` / `".."`.
 
 <TestSpecs compact title="Tests covering REPO_ROOT" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -240,7 +234,7 @@ Resolves path from [`STUDIO_ROOT`](#studio-root) / `".."` / `".."`.
 
 The monorepo core toolchain source directory, when developing inside the monorepo.
 
-Resolves path from [`STUDIO_ROOT`](#studio-root) / `".."` / `"vibestack"` / `"src"`.
+Resolves path from [`STUDIO_ROOT`](#studio_root) / `".."` / `"vibestack"` / `"src"`.
 
 <TestSpecs compact title="Tests covering TOOLS" tests={[{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -265,8 +259,6 @@ Sets the node (`NODE`) to the process' exec path.
 ### specCommand
 
 *Exported Function* · [project.ts:58–94](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts#L58-L94)
-
-Resolve the target project's `spec` command in priority order: 1. Target project's `node_modules/.bin/{spec,vibestack}` 2. Target project's vendored `vibestack/spec.ts` 3. Target project's or monorepo sibling `packages/vibestack/{dist/spec.js,src/spec.ts}` 4. Global `vibestack` on [`PATH`](/packages/vibestack/src/remote/box#path) (for standalone non-Node repos) 5. Fallback `pnpm dlx --package=<GitHub Release tarball> vibestack`
 
 Takes `root` (text), `args` (list of text), and optional `options` ([`SpecCommandOptions`](#speccommandoptions)); returns `[string, string[]]`.
 
@@ -470,8 +462,6 @@ Takes `root` (text) and `onChange` (function returning nothing); returns [`SpecT
 
 *Exported Function* · [project.ts:308–320](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts#L308-L320)
 
-The project's name in `package.json`, `Cargo.toml`, `pyproject.toml`, `foundry.toml`, or its directory's. A trusted call.
-
 Calls `trusted((root: string) => { const pkgName = readJson<{ name?: string }>(path.join(root,…`.
 
 ### readManifest
@@ -536,15 +526,11 @@ Calls `trusted(function devCommand(root: string): ParsedCommand | undefined { co
 
 *Exported Function* · [project.ts:348](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts#L348)
 
-Whether the project can be built: it has a `studio.build` command, a `build` script, or a Cargo/Foundry/Python manifest (spec/index.md, "The app is built from published specs, when no job runs"). A trusted call.
-
 Calls `trusted((root: string) => buildCommand(root) !== undefined, [Error])`.
 
 ### buildCommand
 
 *Exported Function* · [project.ts:355–367](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/project.ts#L355-L367)
-
-How the project is built (spec/index.md, "The app is built from published specs, when no job runs"): `studio.build` when configured, else at a workspace root every app under `apps/` with a `build` script, else the project's own `build` script, else `cargo build` / `forge build` / `uv build` when those manifests exist. A trusted call.
 
 Calls `trusted(function buildCommand(root: string): ParsedCommand | undefined { const configur…`.
 
@@ -619,7 +605,7 @@ Takes `root` (text); returns yes/no flag.
 
 What a check found, as spec/index.md's verdict. `Reviewable` is what `accept` can record: every stage but review passed, every story has rules and every rule has Quint. Without sign-off the check records that itself, so what it left is `Failing`. @throws \{never\}
 
-Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)) and `signOff` (yes/no flag); returns [`Verdict`](/packages/vibestack/src/guard#verdict).
+Takes `results` (list of [`Result`](/packages/vibestack/src/gen-fast#result)) and `signOff` (yes/no flag); returns [`Verdict`](/packages/vibestack/src/guard).
 
 :::details[Step-by-step logic (4 steps)]
 
@@ -835,7 +821,7 @@ While the page build exists:
 
 #### Step 3
 
-Sets the studio to the studio root ([`STUDIO_ROOT`](#studio-root)).
+Sets the studio to the studio root ([`STUDIO_ROOT`](#studio_root)).
 
 #### Check condition
 
@@ -871,7 +857,7 @@ Check a publish against the project, and work out the manifest it leaves: the ba
 
 Calls `trusted(function planPublish(root: string, body: Publish): Plan { if (!body || !Array.i…`.
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising project.ts" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105},{"kind":"test","suite":null,"title":"the same installed Quint shares verification results across checkouts and distinct launchers and patches keep their own","file":"selftest/selftest.ts","line":1589},{"kind":"test","suite":null,"title":"a program starts once the memory its cgroups have left covers its learned peak, beside what started programs may still grow by","file":"selftest/selftest.ts","line":2817}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -884,7 +870,7 @@ Calls `trusted(function planPublish(root: string, body: Publish): Plan { if (!bo
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **baseline** | map from text to text | required |
-| **ids** | [`Ids`](/packages/studio/src/doc#ids) | required |
+| **ids** | [`Ids`](/packages/studio/src/doc) | required |
 
 :::
 

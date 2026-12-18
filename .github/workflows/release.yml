@@ -13,35 +13,20 @@ concurrency:
 
 permissions:
   actions: read
-  contents: write
+  contents: read
 
 jobs:
-  release:
+  verification:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: turbo-cache-read
-    env:
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
-      TURBO_TELEMETRY_DISABLED: "1"
+    timeout-minutes: 10
+    outputs:
+      verified: ${{ steps.verification.outputs.verified }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-      - id: verification
-        name: Check target verification on the tagged commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node selftest/selftests/verification.ts release
-      - uses: ./.github/actions/setup
-        with:
-          job: release
-          install-foundry: ${{ steps.verification.outputs.verified != 'true' }}
-          install-chromium: both
-          ignore-scripts: "true"
-          install-dafny: "true"
       - name: Verify package versions match tag
         run: |
           tag="${GITHUB_REF_NAME#v}"
@@ -49,13 +34,78 @@ jobs:
             ver=$(node -p "require('./$pkg/package.json').version")
             test "$ver" = "$tag" || { echo "::error::$pkg version $ver does not match tag $GITHUB_REF_NAME"; exit 1; }
           done
+      - id: verification
+        name: Check target verification on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node selftest/selftests/verification.ts release
+
+  native-windows:
+    needs: verification
+    if: needs.verification.outputs.verified != 'true'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: native-windows
+          verification: "false"
+          cache-verification: "false"
+          ignore-scripts: "true"
+      - uses: compnerd/gha-setup-swift@v0.5.1
+        with:
+          swift-version: swift-6.4.3-release
+          swift-build: 6.4.3-RELEASE
+      - name: Verify Swift on Windows
+        run: swift --version
+      - name: Verify native targets on Windows
+        run: pnpm selftest:targets:native
+
+  release:
+    needs: [verification, native-windows]
+    if: >-
+      ${{ !cancelled() && needs.verification.result == 'success' &&
+          ((needs.verification.outputs.verified == 'true' && needs.native-windows.result == 'skipped') ||
+           (needs.verification.outputs.verified != 'true' && needs.native-windows.result == 'success')) }}
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    environment: turbo-cache-read
+    env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: release
+          install-foundry: ${{ needs.verification.outputs.verified != 'true' }}
+          install-chromium: both
+          ignore-scripts: "true"
+          install-dafny: "true"
       - run: pnpm build
       - run: node selftest/selftests/inventory.ts
-      - if: steps.verification.outputs.verified != 'true'
+      - if: needs.verification.outputs.verified != 'true'
         name: Verify targets and examples before packaging
         env:
           VIBESTACK_DIFF_FUZZ_COUNT: "500"
         run: node selftest/selftests/verification.ts fallback
+      - if: needs.verification.outputs.verified != 'true'
+        name: Verify passing journeys for every template and Studio story
+        run: |
+          node selftest/selftests/prototype-journey.ts
+          for project in template packages/studio; do
+            node packages/vibestack/src/spec.ts qa run "$project" --all --no-cache
+            node packages/vibestack/src/spec.ts qa trace "$project" --json |
+              jq -e '.ok and (.summary | debug | .total > 0 and .passing == .total) and all(.stories[]; any(.bindings[]; .quint))'
+          done
       - run: pnpm all vibestack#typecheck vibestack#test:1 vibestack#test:2 vibestack#test:3 vibestack-studio#typecheck vibestack-studio#test create-vibestack#typecheck create-vibestack#test --concurrency=4
       - run: pnpm all //#selftest:tools:a //#selftest:tools:b //#selftest:tools:c //#selftest:tools:cli //#selftest:tools:d //#selftest:tools:e //#selftest:tools:f //#selftest:docs --only --concurrency=4
       - run: pnpm all //#selftest:tools:rest --only

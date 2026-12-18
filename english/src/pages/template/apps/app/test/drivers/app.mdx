@@ -46,7 +46,7 @@ One greeter, so one key; the initial greeter is the empty store.
 | `keys` | ["greeter"] |
 | `view` | (g) =&gt; g.count === 0 ? null : g |
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising app.ts" tests={[{"kind":"it.effect","suite":null,"title":"Say hello, then open the page again","file":"template/apps/app/test/app.test.vibe","line":16}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -66,7 +66,7 @@ One greeter, so one key; the initial greeter is the empty store.
 
 *Effect Layer* · [app.ts:12](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L12)
 
-Provides [`Said`](#said).
+Provides `Said`.
 
 Calls `Layer.effect(Said, Ref.make<Greeted["out"]>([]))`.
 
@@ -74,7 +74,7 @@ Calls `Layer.effect(Said, Ref.make<Greeted["out"]>([]))`.
 
 *Effect Function* · [app.ts:14](https://github.com/lalalune/vibestack/blob/main/template/apps/app/test/drivers/app.ts#L14)
 
-Returns `"refused"`; requires [`Said`](#said).
+Returns `"refused"`; requires `Said`.
 
 Runs `Said.use((said) => Ref.set(said, []))` through `Effect.as("refused" as const)`.
 

@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Demonstrates VibeStack's declarative language by modeling chat messages and undelivered notifications, serving as a sample source used by other examples and self-tests.
 
-<ModuleBanner {...{"sourcePath":"examples/dashboard/src/notify.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe","kind":"VibeLang","revision":"6fe955843b0b","exportedCount":5,"internalCount":2,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/python-llm/src/mini_llm/web/app.js","route":"/examples/python-llm/src/mini_llm/web/app","symbols":["Chat"]},{"relFile":"selftest/selftests/python-journey.ts","route":"/selftest/selftests/python-journey","symbols":["Chat"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/dashboard/src/notify.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe","kind":"VibeLang","revision":"6fe955843b0b","exportedCount":5,"internalCount":2,"uiCount":0,"testCount":3,"usedBy":[]}} />
 
 ## Architecture
 
@@ -29,8 +29,6 @@ flowchart LR
     pass --> messages
     pass --> deliverOne
 ```
-
-## Data Shapes & Contracts
 
 ### Message
 
@@ -53,8 +51,6 @@ flowchart LR
 | Error | Details / Payload | Source |
 | :--- | :--- | :--- |
 | **`Undelivered`** | payload `{ handle: string; cause: unknown; retryAfterSeconds?: number }` | [notify.vibe:33](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/notify.vibe#L33) |
-
-## Public API
 
 ### messages
 
@@ -137,7 +133,7 @@ Iterates over entries across 8 steps.
 :::details[Step-by-step logic (8 steps)]
 
 - Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service.
-- Obtains the [`Chat`](#chat) service.
+- Obtains the `Chat` service.
 - Runs `tracker.send({ type: "notify" }, signedIn("notifier"))`.
 - Calls `messages(out, handles)` (One message per person with a chat handle, in the order people first appear.).
 - For each item of outgoing:
@@ -149,7 +145,7 @@ Iterates over entries across 8 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising notify.vibe" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

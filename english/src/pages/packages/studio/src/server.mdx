@@ -87,15 +87,15 @@ sequenceDiagram
   - Calls `request.headers.host?.toLowerCase()`.
   - If the host is missing or `!LOOPBACK_HOST.test(host)`, delegates to `HttpServerResponse.setHeaders(json(403, { error: "use the local studio address" }), STU…`.
   - Tries the following:
-    - Tries to call `new URL(request.url, `http\://$\{host\}`)`; if that fails, fails with HTTP 400 ("invalid request URL") via [`Refused`](#refused).
+    - Tries to call `new URL(request.url, `http\://$\{host\}`)`; if that fails, fails with HTTP 400 ("invalid request URL") via `Refused`.
     On failure: returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
   - If the URL is missing, delegates to `HttpServerResponse.setHeaders(json(400, { error: "invalid request URL" }), STUDIO_SECUR…`.
   - When the URL's pathname starts with "/prototypes/":
     - Tries to call `handlePrototypeRequest(projects, protoToken, request, url, host)`; if that fails, returns `Effect.succeed(((e) => HttpServerResponse.setHeaders(json(e instanceof Refused ? e.status : 400, { erro…`.
   - Tries the following:
     - Sets the origin to the `origin` header.
-    - Fails with HTTP 403 ("cross-origin requests are not allowed") via [`Refused`](#refused) if the origin is set and the origin is not `http://${host}`.
-    - Fails with HTTP 403 ("cross-site requests are not allowed") via [`Refused`](#refused) if the `sec-fetch-site` header is "cross-site".
+    - Fails with HTTP 403 ("cross-origin requests are not allowed") via `Refused` if the origin is set and the origin is not `http://${host}`.
+    - Fails with HTTP 403 ("cross-site requests are not allowed") via `Refused` if the `sec-fetch-site` header is "cross-site".
     - When the request's method is "GET" and the URL's pathname does not start with "/api/":
       - Sets the direction path to "index.html" when the URL's pathname is "/", otherwise `path.normalize(url.pathname).replace(/^([/\\]…`.
       - Calls `url.pathname.startsWith("/assets/")`.
@@ -105,7 +105,7 @@ sequenceDiagram
       - Builds a temporary path alongside the destination.
       - Tries to call `files.realPath(file)`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
       - Sets the kind to `resolved ? ((yield* $run($catch(files.stat(resolved), ($catchError => Effect.succee…`.
-      - Fails with HTTP 404 ("not found") via [`Refused`](#refused) if the resolved is missing or the resolved does not start with publicRoot + path.sep or the kind's type is not "File".
+      - Fails with HTTP 404 ("not found") via `Refused` if the resolved is missing or the resolved does not start with publicRoot + path.sep or the kind's type is not "File".
       - Sets the mtime milliseconds to `Option.getOrUndefined(kind.mtime)?.getTime()` (falling back to 0).
       - If the cached exists and the cached's mtime milliseconds is the mtime milliseconds, delegates to `serveAsset(cached, ifNoneMatch)`.
       - Reads file `resolved`.
@@ -114,7 +114,7 @@ sequenceDiagram
       - Delegates to `serveAsset(entry, ifNoneMatch)`.
     - If the URL's pathname is "/api/projects", delegates to `json(200, { projects: projects.map(({ id, name }) => ({ id, name })), open })`.
     - Calls `lives.get(url.searchParams.get("project") ?? open)`.
-    - Fails with HTTP 404 ("no such project") via [`Refused`](#refused) if the live is missing.
+    - Fails with HTTP 404 ("no such project") via `Refused` if the live is missing.
     - Runs `live.handle(request.method, url.pathname, request, [...new Set([...allowedOrigins, `htt…\`.
     On failure: returns `Effect.succeed(((e) => json(e instanceof Refused ? e.status : 400, e instanceof Refused && e.conflicts …`.
   - Delegates to `HttpServerResponse.setHeaders(response, STUDIO_SECURITY_HEADERS)`.
@@ -129,10 +129,10 @@ sequenceDiagram
 
 The address `.studio/serving.json` names, when the Studio there answers for `root`.
 
-Takes `root` (text); can fail with [`NotServing`](#notserving).
+Takes `root` (text); can fail with `NotServing`.
 
 :::warning[Typed Failures]
-Can fail with [`NotServing`](#notserving).
+Can fail with `NotServing`.
 :::
 
 ```mermaid
@@ -169,10 +169,10 @@ flowchart TD
 - Obtains the `FileSystem.FileSystem` service.
 - Obtains the `HttpClient.HttpClient` service.
 - Runs `files.readFileString(servingFile(root))`.
-- Tries to call `JSON.parse(recorded).url`; if that fails, fails with [`NotServing`](#notserving) (`{ cause }`).
-- Fails with [`NotServing`](#notserving) (`{ cause: "invalid studio address" }`) if the URL is not a string.
-- Tries to call `new URL(url)`; if that fails, fails with [`NotServing`](#notserving) (`{ cause }`).
-- Fails with [`NotServing`](#notserving) if the parsed's protocol is not "http:" or `!LOOPBACK_HOST.test(parsed.host.toLowerCase())`.
+- Tries to call `JSON.parse(recorded).url`; if that fails, fails with `NotServing` (`{ cause }`).
+- Fails with `NotServing` (`{ cause: "invalid studio address" }`) if the URL is not a string.
+- Tries to call `new URL(url)`; if that fails, fails with `NotServing` (`{ cause }`).
+- Fails with `NotServing` if the parsed's protocol is not "http:" or `!LOOPBACK_HOST.test(parsed.host.toLowerCase())`.
 - Sets the API to `Object.assign(new URL("/api/project?project=.", parsed), { hostname: "127.0.0.1" })…`.
 - Runs `( try http.get(api)).json` with a 2 seconds timeout.
 - Returns whether the shown's project root is `root ? parsed.href : undefined`.
@@ -187,10 +187,10 @@ flowchart TD
 
 `spec studio [<directory>] [--port <n>] [--open]`: the selected project's spec tree, open until the program is stopped, its address in `.studio/serving.json` while it serves; opened in the browser from a terminal, or with `--open` (`pnpm dev` under Turborepo). When that file names a Studio of the project that answers, its address is shown and opened, and no second one starts.
 
-Takes `cwd` (text) and `argv` (list of text); can fail with [`Refused`](#refused).
+Takes `cwd` (text) and `argv` (list of text); can fail with `Refused`.
 
 :::warning[Typed Failures]
-Can fail with [`Refused`](#refused).
+Can fail with `Refused`.
 :::
 
 ```mermaid
@@ -209,7 +209,7 @@ sequenceDiagram
 - Filters the argv to items where `a` is not "--open".
 - Calls `args.indexOf("--port")`.
 - Sets the port to nothing (`undefined`) when the at is below 0, otherwise `Number(args[at + 1])`.
-- Fails with [`Refused`](#refused) if the port is set and `!(Number.isInteger(port) && port >= 0 && port < 65536)`.
+- Fails with `Refused` if the port is set and `!(Number.isInteger(port) && port >= 0 && port < 65536)`.
 - Sets the directory argument to args.find((a, i) =&gt; a !== "--port" && (at &lt; 0 || i !== at + 1)) ?? "..
 - Calls `studioRoot(cwd, dirArg)`.
 - Tries to call `servingAt(root)` (The address `.studio/serving.json` names, when the Studio there answers for `root`.); if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
@@ -230,7 +230,7 @@ sequenceDiagram
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising server.vibe" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -402,7 +402,7 @@ Takes `status` (number) and `body`; returns `HttpServerResponse.HttpServerRespon
 
 *Internal Helper* · [server.vibe:94](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L94)
 
-Takes `e`; returns [`Refused`](#refused).
+Takes `e`; returns `Refused`.
 
 Returns `e instanceof PrototypeError ? new Refused({ status: e.status, message: e.message }) : new…`.
 
@@ -410,10 +410,10 @@ Returns `e instanceof PrototypeError ? new Refused({ status: e.status, message: 
 
 *Effect Function* · [server.vibe:98–109](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L98-L109)
 
-Takes `request` (`HttpServerRequest.HttpServerRequest`) and optional `maxBytes` (number); can fail with [`Refused`](#refused).
+Takes `request` (`HttpServerRequest.HttpServerRequest`) and optional `maxBytes` (number); can fail with `Refused`.
 
 :::warning[Typed Failures]
-Can fail with [`Refused`](#refused).
+Can fail with `Refused`.
 :::
 
 ```mermaid
@@ -445,23 +445,23 @@ flowchart TD
     s11 --> s13
 ```
 
-- Fails with HTTP 415 ("send application/json") via [`Refused`](#refused) if the `content-type` header is not "application/json".
+- Fails with HTTP 415 ("send application/json") via `Refused` if the `content-type` header is not "application/json".
 - Parses the `content-length` header as a number.
-- Fails with HTTP 413 ("request body too large") via [`Refused`](#refused) if the declared is a valid number exceeding the maximum bytes.
-- Tries to read `request.text`; if that fails, fails with HTTP 400 ("could not read request body") via [`Refused`](#refused).
-- Fails with HTTP 413 ("request body too large") via [`Refused`](#refused) if the UTF-8 byte size of the text exceeds the maximum bytes.
+- Fails with HTTP 413 ("request body too large") via `Refused` if the declared is a valid number exceeding the maximum bytes.
+- Tries to read `request.text`; if that fails, fails with HTTP 400 ("could not read request body") via `Refused`.
+- Fails with HTTP 413 ("request body too large") via `Refused` if the UTF-8 byte size of the text exceeds the maximum bytes.
 - Sets the body to `text ? (try Effect.try({ try: () => JSON.parse(text), catch: () => new Refused({ st…`.
-- Fails with HTTP 400 ("the body is not a JSON object") via [`Refused`](#refused) if the body is not an object.
+- Fails with HTTP 400 ("the body is not a JSON object") via `Refused` if the body is not an object.
 - Returns the body.
 
 #### handlePrototypeRequest
 
 *Effect Function* · [server.vibe:109–149](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L109-L149)
 
-Takes `projects` (list of [`Project`](#project)), `protoToken` (text), `request` (`HttpServerRequest.HttpServerRequest`), `url` (`URL`), and `host` (text); returns `HttpServerResponse.HttpServerResponse`; can fail with [`Refused`](#refused).
+Takes `projects` (list of [`Project`](#project)), `protoToken` (text), `request` (`HttpServerRequest.HttpServerRequest`), `url` (`URL`), and `host` (text); returns `HttpServerResponse.HttpServerResponse`; can fail with `Refused`.
 
 :::warning[Typed Failures]
-Can fail with [`Refused`](#refused).
+Can fail with `Refused`.
 :::
 
 ```mermaid
@@ -480,20 +480,20 @@ sequenceDiagram
     handlePrototypeRequest->>HttpServerResponse: uint8Array
 ```
 
-- Fails with HTTP 405 ("method not allowed") via [`Refused`](#refused) if the request's method is neither "GET" nor "HEAD".
+- Fails with HTTP 405 ("method not allowed") via `Refused` if the request's method is neither "GET" nor "HEAD".
 - Sets the origin to the `origin` header.
-- Fails with HTTP 403 ("cross-origin requests are not allowed") via [`Refused`](#refused) if the origin is set and differs from ``http://${host}``.
+- Fails with HTTP 403 ("cross-origin requests are not allowed") via `Refused` if the origin is set and differs from ``http://${host}``.
 - Sets the referer to the `referer` header.
 - When the referer exists:
   - Tries to call `Effect.try(() => new URL(referer).origin)`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
-  - Fails with HTTP 403 ("cross-site requests are not allowed") via [`Refused`](#refused) if the referer origin is not `http://${host}`.
+  - Fails with HTTP 403 ("cross-site requests are not allowed") via `Refused` if the referer origin is not `http://${host}`.
 - Calls `/^\/prototypes\/([a-f0-9]{32})\/(.*)$/.exec(url.pathname)`.
-- Fails with HTTP 403 ("invalid prototype token") via [`Refused`](#refused) if the token match is missing or `!matchesProtoToken(tokenMatch[1], protoToken)`.
+- Fails with HTTP 403 ("invalid prototype token") via `Refused` if the token match is missing or `!matchesProtoToken(tokenMatch[1], protoToken)`.
 - Calls `/^(\d+)\/(.+)$/.exec(tokenMatch[2])`.
-- Fails with HTTP 404 ("not found") via [`Refused`](#refused) if the match is missing.
+- Fails with HTTP 404 ("not found") via `Refused` if the match is missing.
 - Parses `match[1]` as a number.
-- Fails with HTTP 404 ("no such project") via [`Refused`](#refused) if the slot is not an integer or the slot is below 0 or the slot is at least the projects' length or `String(slot)` is not `match[1]`.
-- Tries to call `match[2].split("/").map((part) => decodeURIComponent(part)).join("/")`; if that fails, fails with HTTP 400 ("invalid prototype URL encoding") via [`Refused`](#refused).
+- Fails with HTTP 404 ("no such project") via `Refused` if the slot is not an integer or the slot is below 0 or the slot is at least the projects' length or `String(slot)` is not `match[1]`.
+- Tries to call `match[2].split("/").map((part) => decodeURIComponent(part)).join("/")`; if that fails, fails with HTTP 400 ("invalid prototype URL encoding") via `Refused`.
 - Tries to call `resolvePrototypeAsset(projects[slot].root, relPath, `http\://$\{host\}`)`; if that fails, handles it with [`protoRefused`](#protorefused).
 - Sets the headers to `asset.isHtml ? { "content-security-policy": `sandbox allow-scripts allow-forms; def…\`.
 - If the request's method is "HEAD", delegates to `HttpServerResponse.empty({ status: 200, headers: { "content-type": asset.contentType, "…`.
@@ -521,7 +521,7 @@ Calls `Stream.callback<void>((queue) => ()=> { return $gen(function* () { ;(try 
 
 *Internal Helper* · [server.vibe:168–169](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L168-L169)
 
-Takes `spec` ([`SpawnCommand`](#spawncommand)); returns [`ParsedCommand`](/packages/vibestack/src/run#parsedcommand).
+Takes `spec` (`SpawnCommand`); returns [`ParsedCommand`](/packages/vibestack/src/run#parsedcommand).
 
 Returns `Array.isArray(spec) ? { command: spec[0], args: spec[1], env: {} } : spec`.
 
@@ -556,10 +556,10 @@ sequenceDiagram
 
 Handle read-only POST endpoints that do not mutate session state.
 
-Takes `tree` ([`ProjectTree`](/packages/studio/src/project#projecttree)), `simulator` ([`Simulator`](/packages/studio/src/graph#simulator)), `route` (text), and `body`; returns optional `HttpServerResponse.HttpServerResponse`; can fail with [`Refused`](#refused).
+Takes `tree` ([`ProjectTree`](/packages/studio/src/project#projecttree)), `simulator` ([`Simulator`](/packages/studio/src/graph#simulator)), `route` (text), and `body`; returns optional `HttpServerResponse.HttpServerResponse`; can fail with `Refused`.
 
 :::warning[Typed Failures]
-Can fail with [`Refused`](#refused).
+Can fail with `Refused`.
 :::
 
 ```mermaid
@@ -578,10 +578,10 @@ flowchart TD
 ```
 
 - When the route is "/api/graph":
-  - Fails with HTTP 400 ("file and text are required") via [`Refused`](#refused) if the body's file is not a string or the body's text is not a string.
+  - Fails with HTTP 400 ("file and text are required") via `Refused` if the body's file is not a string or the body's text is not a string.
   - Delegates to `json(200, graphOfDraft(tree, body.file, body.text))`.
 - When the route is "/api/sim":
-  - Fails with HTTP 400 ("module is required") via [`Refused`](#refused) if the body's module is not a string.
+  - Fails with HTTP 400 ("module is required") via `Refused` if the body's module is not a string.
   - Runs `tryPromise({ try: () => simulator.simulate(tree.root, body.module, { state: body.state,…`.
   - Delegates to `json(200, result)`.
 - Returns nothing (`undefined`).
@@ -592,10 +592,10 @@ flowchart TD
 
 Handle a request other than a POST that needs no session: the Components view's catalog (./page/Components.tsx), absent when the project has none, and the preview; any other is refused.
 
-Takes `tree` ([`ProjectTree`](/packages/studio/src/project#projecttree)), `slot` (number), `protoToken` (text), `method` (text), `route` (text), and `allowedOrigins` (list of text); returns `HttpServerResponse.HttpServerResponse`; can fail with [`Refused`](#refused).
+Takes `tree` ([`ProjectTree`](/packages/studio/src/project#projecttree)), `slot` (number), `protoToken` (text), `method` (text), `route` (text), and `allowedOrigins` (list of text); returns `HttpServerResponse.HttpServerResponse`; can fail with `Refused`.
 
 :::warning[Typed Failures]
-Can fail with [`Refused`](#refused).
+Can fail with `Refused`.
 :::
 
 ```mermaid
@@ -619,11 +619,11 @@ flowchart TD
 
 - When the method is "GET" and the route is "/api/components":
   - Calls `treeComponents(tree)`.
-  - Fails with HTTP 404 ("no component catalog: run the story generator") via [`Refused`](#refused) if the index is missing.
+  - Fails with HTTP 404 ("no component catalog: run the story generator") via `Refused` if the index is missing.
   - Delegates to `json(200, index)`.
 - If the method is "GET" and the route is "/api/preview", delegates to `json(200, (try tryPromise({ try: () => studioPreview(tree.root, allowedOrigins), catch:…`.
 - If the method is "GET" and the route is "/api/prototypes", delegates to `json(200, (try Effect.try({ try: () => listPrototypes(tree.root, slot, protoToken), cat…`.
-- Fails with HTTP 405 ("method not allowed") via [`Refused`](#refused).
+- Fails with HTTP 405 ("method not allowed") via `Refused`.
 
 #### appendLog
 
@@ -653,7 +653,7 @@ Returns ``event: ${event}\ndata: ${stringifyJson(data)}\n\n``.
 
 *Internal Helper* · [server.vibe:231–232](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L231-L232)
 
-Takes `jobs` (map from [`Kind`](#kind) to `Job>`); returns map from [`Kind`](#kind) to `JobView>`.
+Takes `jobs` (map from `Kind` to `Job>`); returns map from `Kind` to `JobView>`.
 
 Delegates to `Object.fromEntries(Object.entries(jobs).map(([kind, { fiber: _fiber, ...j }]) => [kind,…`.
 
@@ -750,10 +750,10 @@ Obtains the `ChildProcessSpawner` service, sets the available to `new Map<string
 
 *Effect Function* · [server.vibe:310–326](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/server.vibe#L310-L326)
 
-Takes `session` (`{ readonly get: () => Effect.Effect<Session, never, never> }`), `act` (function returning `Effect.Effect<Session, Refused, never>`), and `unpublished`; returns `{ session: any; }`; can fail with [`Refused`](#refused).
+Takes `session` (`{ readonly get: () => Effect.Effect<Session, never, never> }`), `act` (function returning `Effect.Effect<Session, Refused, never>`), and `unpublished`; returns `{ session: any; }`; can fail with `Refused`.
 
 :::warning[Typed Failures]
-Can fail with [`Refused`](#refused).
+Can fail with `Refused`.
 :::
 
 ```mermaid
@@ -773,7 +773,7 @@ flowchart TD
     s5 --> s7
 ```
 
-- Fails with HTTP 400 ("unpublished boolean is required") via [`Refused`](#refused) if the unpublished is not a boolean.
+- Fails with HTTP 400 ("unpublished boolean is required") via `Refused` if the unpublished is not a boolean.
 - Runs `session.get()`.
 - When the unpublished exists and the current's unpublished is missing:
   - Runs `act({ type: "edit" })`.
@@ -875,7 +875,7 @@ sequenceDiagram
 - Helper **`startApp()`:**
   - Calls `refreshAppMeta()`.
   - Calls `devCommand(root)`.
-  - Fails with [`Refused`](#refused) if the command is missing.
+  - Fails with `Refused` if the command is missing.
   - Runs `act({ type: "preview" })`.
   - Sets the run ID to `++app.runId`.
   - Updates `app.url = undefined`.
@@ -909,7 +909,7 @@ sequenceDiagram
   - Returns an object containing `project`, `signOff`, `prompt`, and `jobs`.
 - Helper **`publish(body)`:**
   - Calls `planPublish(root, body)`.
-  - Fails with [`Refused`](#refused) if the plan's status is not 200.
+  - Fails with `Refused` if the plan's status is not 200.
   - Runs `session.get()`.
   - Fails with `notNow("publish")` if `!enabled({ ...current, unpublished: true }, { type: "publish", changes: 0 })`.
   - Runs `writePublishedFiles(files, path, root, body, plan.disk)`.
@@ -922,7 +922,7 @@ sequenceDiagram
   - Returns `{ manifest: manifest.changes.length ? manifest : undefined }`.
 - Helper **`sync(name)`:**
   - Sets the agent to the entry for the name in agents when the name is a string and `Object.hasOwn(agents, name)`, otherwise nothing (`undefined`).
-  - Fails with [`Refused`](#refused) if the agent is missing.
+  - Fails with `Refused` if the agent is missing.
   - Calls `checkCommand(root)`.
   - Calls `promptFor(readManifest(root), { check })`.
   - Sets the sign off to `{ signOff: signsOff(root) }`.
@@ -938,7 +938,7 @@ sequenceDiagram
       - Runs `publish(body)`.
     When `"/api/build"`:
       - Calls `buildCommand(root)`.
-      - Fails with [`Refused`](#refused) if the command is missing.
+      - Fails with `Refused` if the command is missing.
       - Runs `act({ type: "build" })`.
       - Runs `run("build", "build", command, undefined, (l) => l, () => ()=> { return $gen(function* …`.
       - Returns an empty object.
@@ -968,12 +968,12 @@ sequenceDiagram
       - Runs `PubSub.publish(touched, undefined)`.
       - Returns an empty object.
     Default:
-      - Fails with HTTP 404 ("not found") via [`Refused`](#refused).
+      - Fails with HTTP 404 ("not found") via `Refused`.
 - Starts `watchSpecsDir(root, (handle) => { specWatcher = handle }, () => lock.withPermits(1)(()=> { retu…` in the background.
 - Runs `watchPrototypes(root, scope, protoTouched)`.
 - Calls `makeTrackedEventStream( ticks, session, touched, protoTouched, lock, () => ()=> { retur…`.
 - **`handle(method, route, request, allowedOrigins)`:**
-  - Fails with HTTP 405 ("method not allowed") via [`Refused`](#refused) if the route is "/api/events" and the method is not "GET".
+  - Fails with HTTP 405 ("method not allowed") via `Refused` if the route is "/api/events" and the method is not "GET".
   - If the route is "/api/events", delegates to `HttpServerResponse.stream(events, { contentType: "text/event-stream", headers: { "cache…`.
   - If the method is "GET" and the route is "/api/project", delegates to `json(200, try snapshot())`.
   - If the method is "GET" and the route is "/api/device", delegates to `json(200, (try tryPromise({ try: () => deviceView(root, app.url), catch: (e) => new Ref…`.

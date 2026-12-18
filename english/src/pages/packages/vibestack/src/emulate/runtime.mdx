@@ -237,7 +237,7 @@ flowchart TD
 :::details[Step-by-step logic (10 steps)]
 
 - Resolves path from `root`.
-- Sets the manifest path to `options?.manifestPath` (falling back to the default manifest path ([`DEFAULT_MANIFEST_PATH`](/packages/vibestack/src/emulate/registry#default-manifest-path))).
+- Sets the manifest path to `options?.manifestPath` (falling back to the default manifest path ([`DEFAULT_MANIFEST_PATH`](/packages/vibestack/src/emulate/registry#default_manifest_path))).
 - Calls `loadManifest(resolvedRoot, manifestPath)`.
 - Sets the timeout milliseconds to `options?.timeoutMs` (falling back to the default start timeout milliseconds (`DEFAULT_START_TIMEOUT_MS`)).
 - Sets the fetch impl to `options?.fetchImpl` (falling back to the fetch).

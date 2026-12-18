@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/run.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts","kind":"TypeScript","revision":"ab7af308f1ce","exportedCount":27,"internalCount":36,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["escapeRegex"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["ParsedCommand","localBin","onPath"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["ParsedCommand","onPath"]},{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["relativeTo"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["findBin","findDafny","formatStamp"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["findBin","localBin","onPath","startAttached"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["runDriver"]},{"relFile":"packages/vibestack/src/conformance.ts","route":"/packages/vibestack/src/conformance","symbols":["Outcome"]},{"relFile":"packages/vibestack/src/device-web.ts","route":"/packages/vibestack/src/device-web","symbols":["onPath","parseCommandString"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["cachedDafnyDir","findBin","findDafny","onPath"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["parseCommandString"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["escapeRegex"]}]}} />
 
-## Data Shapes & Contracts
-
 ### SlotOptions
 
 *Data Shape* · [run.ts:329](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L329)
@@ -45,8 +43,6 @@ What a program said: its exit status, all it wrote, and why it was stopped, if i
 | **command** | text | required, read-only |
 | **args** | list of text | required, read-only |
 | **env** | map from text to text | required, read-only |
-
-## Public API
 
 ### onPath
 
@@ -210,14 +206,6 @@ Iterates over entries across 2 steps.
 Takes `cmd` (text) and `root` (text); returns text.
 
 Validates conditions across 3 steps.
-
-:::details[Step-by-step logic (3 steps)]
-
-- Calls `findBin(cmd, root)` (An executable from the toolchain's dependencies, wherever npm put it: beside the tools, or in the project.).
-- Returns the exe if the exe exists.
-- Throws an error (`${cmd} is not installed; run pnpm install`).
-
-:::
 
 ### toolCpuSeconds
 
@@ -395,7 +383,7 @@ Validates conditions across 5 steps.
 
 Run a program to the end, once fewer than SLOTS are running, and return what it wrote. One that cannot be started is an error; one that writes too much, runs too long or is killed by a signal is stopped, and `stopped` says so.
 
-Takes `exe` (text), `args` (list of text or function returning `string[])`), `cwd` (text), optional `env` (`NodeJS.ProcessEnv`), optional `input` (text or `Uint8Array`), optional `cancellation` (`AbortSignal`), optional `priority` ([`Priority`](#priority)), and optional `slotOptions` ([`SlotOptions`](#slotoptions)); asynchronously returns [`Outcome`](#outcome).
+Takes `exe` (text), `args` (list of text or function returning `string[])`), `cwd` (text), optional `env` (`NodeJS.ProcessEnv`), optional `input` (text or `Uint8Array`), optional `cancellation` (`AbortSignal`), optional `priority` (`Priority`), and optional `slotOptions` ([`SlotOptions`](#slotoptions)); asynchronously returns [`Outcome`](#outcome).
 
 :::details[Step-by-step logic (4 steps)]
 
@@ -412,7 +400,7 @@ Takes `exe` (text), `args` (list of text or function returning `string[])`), `cw
 
 Run `job` on a worker started from `script` for `owner`, once fewer than SLOTS programs are running, and return what it wrote, as [`exec`](#exec) does for a program it starts. A worker that is stopped, or that ends during a job, is replaced by a new one for the next job.
 
-Takes `owner` (`object`), `script` (text), `flags` (list of text), `env` (optional `NodeJS.ProcessEnv`), `job` ([`Job`](/packages/vibestack/src/simulator#job)), optional `cancellation` (`AbortSignal`), optional `priority` ([`Priority`](#priority)), optional `scriptStamp` (text), and optional `memKey` (text); asynchronously returns [`Outcome`](#outcome).
+Takes `owner` (`object`), `script` (text), `flags` (list of text), `env` (optional `NodeJS.ProcessEnv`), `job` ([`Job`](/packages/vibestack/src/simulator#job)), optional `cancellation` (`AbortSignal`), optional `priority` (`Priority`), optional `scriptStamp` (text), and optional `memKey` (text); asynchronously returns [`Outcome`](#outcome).
 
 :::details[Step-by-step logic (4 steps)]
 
@@ -476,8 +464,6 @@ Awaits `withProgramCapacity(programKey("driver", name, root), undefined, 1, { gl
 *Exported Function* · [run.ts:1144](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L1144)
 
 What the proof stage needs installed.
-
-Returns `"the proof stage needs Dafny 4.11 on PATH or installed via `pnpm exec vibestack doctor --install-dafny`: https://github.com/dafny-lang/dafny/releases"`.
 
 Sets the needs dafny (`NEEDS_DAFNY`) to the proof stage needs Dafny 4.11 on PATH or installed via \`pnpm exec vibestack doc….
 
@@ -555,9 +541,9 @@ Takes `command` (text); returns optional [`ParsedCommand`](#parsedcommand).
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising run.ts" tests={[{"kind":"it","suite":"qa/runners parsers and selection","title":"parses JUnit XML with passed, failed, error, CDATA, XML entities, and skipped testcases","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":124},{"kind":"it","suite":"qa/runners parsers and selection","title":"parses cargo-nextest libtest-json-plus and standard cargo test output","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":159},{"kind":"it","suite":"qa/runners parsers and selection","title":"parses forge test --json output with compiler log preamble and mixed duration formats","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":201},{"kind":"it","suite":"qa/runners parsers and selection","title":"selects the right QaRunner for every language extension and ownerLang","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":232},{"kind":"it","suite":"qa/runners parsers and selection","title":"enforces path containment and Gradle wrapper symlink/executability safety","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":246},{"kind":"it","suite":"qa/runners parsers and selection","title":"uses the nested Gradle wrapper and scopes Android tasks, filters and reports to their modules","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":270},{"kind":"it","suite":"qa/runners parsers and selection","title":"resolves Cargo workspace package names, targets, compiled artifacts, and pytest PYTHONPYCACHEPREFIX env","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":340},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"links only Gradle unit journeys and selects the cited method in its own package","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":392},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"discovers polyglot codeDirs, strips owner prefixes by longest match, and classifies runnable tests","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":435},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"tracks multiline Python imports, fixture dependencies and pytest settings through the QA cache","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":471},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"rejects settled Python QA receipts for an external import through a symlink or pytest pythonpath","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":530},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"rejects cache hits for dynamic pytest plugins, retaining literal plugins and unaffected stories","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":567},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"invalidates Python receipts for sibling helpers, imported packages and pytest plugins","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":609},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"extracts direct imports across Rust, Python, Solidity (with remappings), Swift, and Kotlin and hashes polyglot locks","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":680},{"kind":"it","suite":"qa/runners live execution (pytest, cargo, forge) & injection safety","title":"detects Python/Rust missing-gen remediation and resolves #[rstest]/#[proptest] with string-aware braces","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":1350},{"kind":"it","suite":"qa/runners live execution (pytest, cargo, forge) & injection safety","title":"extracts Rust surgical test names nested inside proptest! macro blocks","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":1370},{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"escapes Dafny keywords and leading underscores identically to LemmaScript","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":73},{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"proves Python contracts with floor arithmetic and fails closed on invalid bodies or untranslated clauses","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":82},{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"locates Python contract mistakes at their source before handing them to the solver","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":169},{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590},{"kind":"it","suite":"Mode-1 Python native emitter and TargetBackend","title":"executes a linked pytest file and refuses to reuse a result across changes to the linked source","file":"packages/vibestack/src/targets/test/python-target.test.ts","line":690},{"kind":"it","suite":"Mode-1 Python native emitter and TargetBackend","title":"requires pytest to execute the suite despite selectors and rechecks supplied configuration paths","file":"packages/vibestack/src/targets/test/python-target.test.ts","line":707},{"kind":"it","suite":"Mode-1 Python native emitter and TargetBackend","title":"enforces uv lock --check on frozen and runs optional pip-audit with skip and offline handling","file":"packages/vibestack/src/targets/test/python-target.test.ts","line":1240},{"kind":"it","suite":"memory & process safety","title":"rejects non-positive and non-integer PIDs in isPidAlive","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":48}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising run.ts" tests={[{"kind":"it","suite":"qa/runners parsers and selection","title":"parses JUnit XML with passed, failed, error, CDATA, XML entities, and skipped testcases","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":124},{"kind":"it","suite":"qa/runners parsers and selection","title":"parses forge test --json output with compiler log preamble and mixed duration formats","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":201},{"kind":"it","suite":"qa/runners parsers and selection","title":"selects the right QaRunner for every language extension and ownerLang","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":232},{"kind":"it","suite":"qa/runners parsers and selection","title":"enforces path containment and Gradle wrapper symlink/executability safety","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":246},{"kind":"it","suite":"qa/runners parsers and selection","title":"uses the nested Gradle wrapper and scopes Android tasks, filters and reports to their modules","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":270},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"links only Gradle unit journeys and selects the cited method in its own package","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":392},{"kind":"it","suite":"qa/stories & qa/cache polyglot discovery and import closures","title":"discovers polyglot codeDirs, strips owner prefixes by longest match, and classifies runnable tests","file":"packages/vibestack/src/qa/test/polyglot.test.ts","line":435},{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"escapes Dafny keywords and leading underscores identically to LemmaScript","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":73},{"kind":"it","suite":"memory & process safety","title":"rejects non-positive and non-integer PIDs in isPidAlive","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":48}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (6)]
 
@@ -730,7 +716,7 @@ flowchart TD
 
 *Internal Helper* · [run.ts:249–276](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L249-L276)
 
-Takes `child` (`ChildProcess`) and `check` ([`CpuWatcher`](#cpuwatcher)); returns function returning nothing.
+Takes `child` (`ChildProcess`) and `check` (`CpuWatcher`); returns function returning nothing.
 
 - Saves the child in the watched.
 - Updates `watchTimer ??= setInterval(async () => { if (polling) return; const cycle …`.
@@ -839,7 +825,7 @@ Returns `waiting[0].size + waiting[1].size + waiting[2].size`.
 
 *Internal Helper* · [run.ts:616–638](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L616-L638)
 
-Takes [`signal`](#signal) (optional `AbortSignal`), `priority` ([`Priority`](#priority)), `global` (yes/no flag), `want` (number), `ready` (function returning yes/no flag), and `claim` (function returning nothing); asynchronously returns optional `{ count: number; slots: number[]; }`.
+Takes [`signal`](#signal) (optional `AbortSignal`), `priority` (`Priority`), `global` (yes/no flag), `want` (number), `ready` (function returning yes/no flag), and `claim` (function returning nothing); asynchronously returns optional `{ count: number; slots: number[]; }`.
 
 Sets the queue to the entry for the priority in waiting, then returns `new Promise((settle) => { const waiter: SlotWaiter = { global, want, ready, grant: (owned…`.
 
@@ -908,7 +894,7 @@ flowchart TD
 
 Do `work` once fewer than SLOTS programs are running, unless `cancellation` comes first.
 
-Takes `cancellation` (optional `AbortSignal`), `priority` ([`Priority`](#priority)), `work` (function returning `Promise<Outcome` or `undefined>`), `options` ([`SlotOptions`](#slotoptions)), `heavy` (optional text), and `park` (function returning nothing); asynchronously returns optional [`Outcome`](#outcome).
+Takes `cancellation` (optional `AbortSignal`), `priority` (`Priority`), `work` (function returning `Promise<Outcome` or `undefined>`), `options` ([`SlotOptions`](#slotoptions)), `heavy` (optional text), and `park` (function returning nothing); asynchronously returns optional [`Outcome`](#outcome).
 
 ```mermaid
 flowchart TD
@@ -1082,7 +1068,7 @@ flowchart TD
 
 *Internal Helper* · [run.ts:942–955](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/run.ts#L942-L955)
 
-Takes `key` (text), `cancellation` (optional `AbortSignal`), `priority` ([`Priority`](#priority)), `slots` ([`SlotOptions`](#slotoptions)), `heavy` (optional text), and `start` (function returning async [`Outcome`](#outcome)); asynchronously returns [`Outcome`](#outcome).
+Takes `key` (text), `cancellation` (optional `AbortSignal`), `priority` (`Priority`), `slots` ([`SlotOptions`](#slotoptions)), `heavy` (optional text), and `start` (function returning async [`Outcome`](#outcome)); asynchronously returns [`Outcome`](#outcome).
 
 - Calls `requestMemory(key)`.
 - Runs with guaranteed cleanup:

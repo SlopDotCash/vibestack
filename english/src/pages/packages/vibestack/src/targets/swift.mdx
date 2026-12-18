@@ -97,7 +97,7 @@ classDiagram
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **name** | text | required, read-only |
-| **type** | [`NativeType`](#nativetype) | required, read-only |
+| **type** | `NativeType` | required, read-only |
 
 ### NativeEnumDef
 
@@ -172,7 +172,7 @@ classDiagram
 | :--- | :--- | :--- |
 | **name** | text | required, read-only |
 | **params** | list of [`NativeField`](#nativefield) | required, read-only |
-| **result** | [`NativeType`](#nativetype) | required, read-only |
+| **result** | `NativeType` | required, read-only |
 | **expr** | `Json` | required, read-only |
 
 ### NativeModuleSpec
@@ -190,12 +190,12 @@ classDiagram
 | **variantToEnum** | `ReadonlyMap<string, { readonly enumName: string; readonly variant: stri…` | required, read-only |
 | **recordsByFieldKey** | `ReadonlyMap<string, NativeRecordDef>` | required, read-only |
 | **stateTypeName** | text | optional, read-only |
-| **stateType** | [`NativeType`](#nativetype) | optional, read-only |
+| **stateType** | `NativeType` | optional, read-only |
 | **initialExpr** | `Json` | optional, read-only |
-| **senderType** | [`NativeType`](#nativetype) | optional, read-only |
+| **senderType** | `NativeType` | optional, read-only |
 | **hasOutput** | yes/no flag | required, read-only |
 | **stepOutTypeName** | text | optional, read-only |
-| **outputElemType** | [`NativeType`](#nativetype) | optional, read-only |
+| **outputElemType** | `NativeType` | optional, read-only |
 | **transitions** | list of [`NativeTransitionSpec`](#nativetransitionspec) | required, read-only |
 | **invariants** | list of [`NativeRuleSpec`](#nativerulespec) | required, read-only |
 | **stepInvariants** | list of [`NativeRuleSpec`](#nativerulespec) | required, read-only |
@@ -937,7 +937,7 @@ Runs work concurrently and validates conditions across 5 steps.
 | `inputFingerprint` | swiftInputFingerprint |
 | [`isTestFile`](/packages/vibestack/src/util#istestfile) | isSwiftTestPath |
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising swift.ts" tests={[{"kind":"it","suite":"Swift and Kotlin TargetBackends","title":"emits idiomatic Kotlin, handles missing toolchain gracefully, and supports ./gradlew, kotlinc, and testCommand","file":"packages/vibestack/src/targets/test/swift-kotlin.test.ts","line":358}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -955,7 +955,7 @@ Returns the raw if the raw is a bigint, sets the text to `(Number.isInteger(raw)
 
 *Internal Helper* · [swift.ts:284–331](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L284-L331)
 
-Takes `t` ([`NativeType`](#nativetype)), `raw`, `spec` ([`NativeModuleSpec`](#nativemodulespec)), and `where` (text).
+Takes `t` (`NativeType`), `raw`, `spec` ([`NativeModuleSpec`](#nativemodulespec)), and `where` (text).
 
 ```mermaid
 flowchart TD
@@ -1075,7 +1075,7 @@ flowchart TD
 
 *Internal Helper* · [swift.ts:474–510](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L474-L510)
 
-Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)), `t0` (`Json`), and `targetKinds` (`ReadonlyMap<string, "enum"` or `"tagged"` or `"record">`); returns [`NativeType`](#nativetype).
+Takes `ir` ([`ModuleIR`](/packages/vibestack/src/targets/types#moduleir)), `t0` (`Json`), and `targetKinds` (`ReadonlyMap<string, "enum"` or `"tagged"` or `"record">`); returns `NativeType`.
 
 ```mermaid
 flowchart TD
@@ -1181,7 +1181,7 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")`, sets the safe to ``_${clean}`` when
 
 *Internal Helper* · [swift.ts:867–877](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L867-L877)
 
-Takes `t` ([`NativeType`](#nativetype)); returns text.
+Takes `t` (`NativeType`); returns text.
 
 - When its kind is `"bool"`, returns "Bool".
 - When its kind is `"int64"`, returns "Int64".
@@ -1382,7 +1382,7 @@ Joins `[ `// GENERATED from $\{spec.source\}; do not edit.`, "import Foundation"
 
 *Internal Helper* · [swift.ts:1082–1107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L1082-L1107)
 
-Takes `t` ([`NativeType`](#nativetype)), `expr` (text), and `spec` ([`NativeModuleSpec`](#nativemodulespec)); returns optional text.
+Takes `t` (`NativeType`), `expr` (text), and `spec` ([`NativeModuleSpec`](#nativemodulespec)); returns optional text.
 
 ```mermaid
 flowchart TD
@@ -1454,7 +1454,7 @@ Delegates to `computeOwnerFastStamps( root, collectSwiftFiles(ownerDir), clock, 
 
 *Internal Helper* · [swift.ts:1323–1325](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/swift.ts#L1323-L1325)
 
-Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns optional text.
+Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
 Delegates to `computeOwnerFingerprint(ownerDir, collectSwiftFiles(ownerDir), "swift-v1", kind, mode)`.
 

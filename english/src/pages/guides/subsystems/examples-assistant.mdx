@@ -5,8 +5,8 @@ showAskAi: false
 ---
 # Assistant Subsystem Overview
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
 
 `examples/assistant` is a worked example of an AI agent that pays a bill on a person's behalf. A model proposes each step, but a set of formally checked rules decide what is actually allowed: the sender comes from the session, the person must confirm before any charge, and card details only go to the biller's own page. The same agent loop runs in a scripted demo, in tests, and on a Cloudflare Durable Object deployment.

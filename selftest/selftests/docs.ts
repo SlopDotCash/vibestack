@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { hash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { isSeq, parseDocument } from "yaml";
-import { fallback, fallbackCommands, linuxSteps, required } from "./verification.ts";
+import { fallback, fallbackCommands, linuxSteps, required, splitJobs } from "./verification.ts";
 import { verifyReceipts } from "./receipts.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import type { StopReason, StopWhy } from "../../packages/vibestack/src/remote/job.ts";
@@ -157,12 +158,18 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   test("no Markdown document is added beside the spec trees, skills and fixtures: guidance goes in an existing document, a check or a tool's message", async () => {
     const documents = (await trackedEntries()).map((entry) => entry.file)
       .filter((file) => /\.mdx?$/.test(file) && !/(^|\/)spec\/|^\.agents\/skills\/|^selftest\/fixtures\/|^packages\/vibestack\/src\/std\//.test(file));
+    const pages = new Set([...read("english/vocs.config.ts").matchAll(/"link":\s*"\/([^"]*)"/g)].map(([, route]) => (route || "index") + ".mdx"));
+    const archive = [...pages].sort();
+    assert.equal(archive.length, 388);
+    assert.equal(hash("sha256", archive.join("\n")), "1208c6df03d3611d418bef82ac7e10d4ae4292c5b851a7d0e84930569fd24f68", "The imported English archive is closed to new pages");
     assert.deepEqual(documents.sort(), [
       "AGENTS.md",
       "CONTRIBUTING.md",
       "README.md",
       "SPEC.md",
       "apps/site/public/SKILL.md",
+      "english/README.md",
+      ...archive.map((file) => "english/src/pages/" + file),
       "examples/assistant/README.md",
       "examples/dashboard/README.md",
       "examples/everything-dev/README.md",
@@ -550,16 +557,35 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(jobs.filter(({ task }) => !splitOnce(jobs.filter((job) => job.task === task))), [],
       "each task of verify runs in one job of CI, or in two whose filters split the packages between them");
     const release = read(".github/workflows/release.yml");
-    assert.ok(release.includes('install-foundry: ${{ steps.verification.outputs.verified != \'true\' }}'));
-    const releaseSteps: { run?: string; if?: string }[] = parseDocument(release).toJS().jobs.release.steps;
+    assert.ok(release.includes('install-foundry: ${{ needs.verification.outputs.verified != \'true\' }}'));
+    const releaseJobs = parseDocument(release).toJS().jobs;
+    const releaseSteps: (LinuxStep & { if?: string })[] = releaseJobs.release.steps;
+    const gateSteps: (LinuxStep & { if?: string })[] = releaseJobs.verification.steps;
+    assert.deepEqual(splitJobs.toSorted(), [
+      ...["verify", "vibestack-example-selftests", "vibestack-fixture-selftests"].flatMap((job) =>
+        ciJobs[job].strategy!.matrix.include.map((entry) => entry.name)),
+      ...Object.keys(required).filter((job) => job !== "verify-check"),
+    ].sort());
+    assert.equal(releaseJobs.verification.outputs.verified, "${{ steps.verification.outputs.verified }}");
+    assert.deepEqual(releaseJobs.release.needs, ["verification", "native-windows"]);
+    assert.equal(releaseJobs["native-windows"].needs, "verification");
+    assert.equal(releaseJobs["native-windows"].if, "needs.verification.outputs.verified != 'true'");
+    assert.equal(releaseJobs["native-windows"]["runs-on"], "windows-latest");
+    assert.deepEqual(releaseJobs["native-windows"].steps, ciJobs["native-windows"].steps);
+    assert.equal(releaseJobs.release.if.trim().replace(/\s+/g, " "),
+      "${{ !cancelled() && needs.verification.result == 'success' && " +
+      "((needs.verification.outputs.verified == 'true' && needs.native-windows.result == 'skipped') || " +
+      "(needs.verification.outputs.verified != 'true' && needs.native-windows.result == 'success')) }}");
+    const journeys = linux.find((step) => step.run?.includes("prototype-journey.ts"))!;
+    assert.ok(releaseSteps.some((step) => step.run === journeys.run && step.if === "needs.verification.outputs.verified != 'true'" && !step["continue-on-error"]));
     const gate = "node selftest/selftests/verification.ts ";
     const publish = releaseSteps.find((step) => step.run?.includes("gh release create"));
     assert.ok(publish?.run?.includes('set -o pipefail\n' +
       'gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" | ' + gate + 'release-tag\n' +
       'gh release create "$GITHUB_REF_NAME" "$RUNNER_TEMP/release-tarballs"/*.tgz --verify-tag'));
     assert.doesNotMatch(release, /--clobber|gh release (?:upload|delete|edit)/);
-    assert.ok(releaseSteps.some((step) => step.run === gate + "release" && !step.if));
-    assert.ok(releaseSteps.some((step) => step.run === gate + "fallback" && step.if === "steps.verification.outputs.verified != 'true'"));
+    assert.ok(gateSteps.some((step) => step.id === "verification" && step.run === gate + "release" && !step.if && !step["continue-on-error"]));
+    assert.ok(releaseSteps.some((step) => step.run === gate + "fallback" && step.if === "needs.verification.outputs.verified != 'true'" && !step["continue-on-error"]));
     assert.deepEqual(fallback.toSorted(), ["check", ...targetSelftests.map((task) => "//#" + task)].sort());
     const apps = ciJobs.verify.strategy?.matrix.include.find((entry) => entry.name === "verify-app-tests");
     assert.equal(apps?.tasks, "test test:browser @repo/app#test:deploy");
@@ -567,6 +593,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.deepEqual(fallbackCommands, [
       ["build", "typecheck", "test", "test:browser", "@repo/app#test:deploy", ...options],
       ["check", "--only", ...options, "--", "--frozen"],
+      ["//#lint:js", "//#lint:css", "//#analyze", ...options],
       [...fallback.filter((task) => task !== "check"), ...options],
     ]);
     for (const [job, tasks] of Object.entries(required)) {

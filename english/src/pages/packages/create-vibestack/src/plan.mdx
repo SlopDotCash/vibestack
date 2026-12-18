@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Defines the shared types describing a scaffold plan, such as mode, language, runtime, modules and source.
 
-<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/plan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts","kind":"TypeScript","revision":"7f9e153685f3","exportedCount":36,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["CreateCommand","TARGETS_DIR_ENV","discoverDirectoryTargets","formatUsage","parseArgs"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["ExampleName","ProjectMode","ProjectSource","ScaffoldPlan","TARGET_MANIFEST_FILES"]},{"relFile":"packages/create-vibestack/src/external.ts","route":"/packages/create-vibestack/src/external","symbols":["isValidNpmSpecifier"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/web3-addons.ts","route":"/packages/create-vibestack/src/modules/web3-addons","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/hybrid.ts","route":"/packages/create-vibestack/src/skeletons/hybrid","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/native-uniffi.ts","route":"/packages/create-vibestack/src/skeletons/native-uniffi","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/python.ts","route":"/packages/create-vibestack/src/skeletons/python","symbols":["ScaffoldPlan"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/plan.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts","kind":"TypeScript","revision":"7f9e153685f3","exportedCount":36,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["CreateCommand","TARGETS_DIR_ENV","discoverDirectoryTargets","formatUsage","parseArgs"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["ExampleName","ProjectMode","ProjectSource","ScaffoldPlan","TARGET_MANIFEST_FILES"]},{"relFile":"packages/create-vibestack/src/external.ts","route":"/packages/create-vibestack/src/external","symbols":["isValidNpmSpecifier"]},{"relFile":"packages/create-vibestack/src/modules/alchemy.ts","route":"/packages/create-vibestack/src/modules/alchemy","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/capacitor.ts","route":"/packages/create-vibestack/src/modules/capacitor","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/modules/design-system.ts","route":"/packages/create-vibestack/src/modules/design-system","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["ScaffoldPlan"]},{"relFile":"packages/create-vibestack/src/skeletons/evm.ts","route":"/packages/create-vibestack/src/skeletons/evm","symbols":["ScaffoldPlan"]}]}} />
 
 ## Architecture
 
@@ -56,8 +56,6 @@ flowchart LR
     parseArgs --> resolvePlan
 ```
 
-## Data Shapes & Contracts
-
 ### ParseArgsOptions
 
 *Data Shape* · [plan.ts:55–58](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L55-L58)
@@ -76,16 +74,16 @@ flowchart LR
 | **targetArg** | text | required, read-only |
 | **targetDir** | text | required, read-only |
 | **projectName** | text | required, read-only |
-| **source** | [`ProjectSource`](#projectsource) | required, read-only |
-| **target** | [`ScaffoldTarget`](#scaffoldtarget) | required, read-only |
-| **lang** | [`ScaffoldLang`](#scaffoldlang) | required, read-only |
-| **runtime** | [`ScaffoldRuntime`](#scaffoldruntime) | required, read-only |
-| **mode** | optional [`ProjectMode`](#projectmode) | required, read-only |
-| **modules** | list of [`ScaffoldModule`](#scaffoldmodule) | required, read-only |
-| **withoutModules** | list of [`ScaffoldModule`](#scaffoldmodule) | required, read-only |
+| **source** | `ProjectSource` | required, read-only |
+| **target** | `ScaffoldTarget` | required, read-only |
+| **lang** | `ScaffoldLang` | required, read-only |
+| **runtime** | `ScaffoldRuntime` | required, read-only |
+| **mode** | optional `ProjectMode` | required, read-only |
+| **modules** | list of `ScaffoldModule` | required, read-only |
+| **withoutModules** | list of `ScaffoldModule` | required, read-only |
 | **allowExternal** | yes/no flag | required, read-only |
 | **install** | yes/no flag | required, read-only |
-| **dev** | [`DevStart`](#devstart) | required, read-only |
+| **dev** | `DevStart` | required, read-only |
 | **explicitVibestackVersion** | optional text | required, read-only |
 | **vibestackVersion** | text | required, read-only |
 | **usesDefaultOmakase** | yes/no flag | required, read-only |
@@ -106,15 +104,9 @@ flowchart LR
 | **`CliCommand`** | type | `{ readonly kind: "help" } \| { readonly kind: "version" } \| { readonly kind: "error"; readonly message: string } \| ({ readonly kind: "create" } & ScaffoldPlan)` | [plan.ts:79–83](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L79-L83) |
 | **`CreateCommand`** | type | `Extract<CliCommand, { kind: "create" }>` | [plan.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L85) |
 
-## Public API
-
 ### EXAMPLES
 
 *Exported Function* · [plan.ts:6](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L6)
-
-Returns `["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "rust-game"]`.
-
-Sets the examples (`EXAMPLES`) to `["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "r…`.
 
 ### MODES
 
@@ -128,17 +120,9 @@ Sets the modes (`MODES`) to `["vibelang", "typescript", "specs-only"]`.
 
 *Exported Function* · [plan.ts:8–22](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L8-L22)
 
-Returns `["standard", "everything-dev", "ts-web", "ts-api", "rust", "python", "hybrid-rust-ts", "hybrid-python-ts", "evm", "solana", "tauri", "native-uniffi", "specs-only"]`.
-
-Sets the builtin targets (`BUILTIN_TARGETS`) to `[ "standard", "everything-dev", "ts-web", "ts-api", "rust", "python", "hybrid-rust-…`.
-
 ### LANGS
 
 *Exported Function* · [plan.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L23)
-
-Returns `["vibelang", "ts", "rust", "python", "solidity", "solana", "specs-only"]`.
-
-Sets the langs (`LANGS`) to `["vibelang", "ts", "rust", "python", "solidity", "solana", "specs-only"]`.
 
 ### RUNTIMES
 
@@ -151,10 +135,6 @@ Sets the runtimes (`RUNTIMES`) to `["effect", "plain"]`.
 ### MODULES
 
 *Exported Function* · [plan.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L25)
-
-Returns `["capacitor", "alchemy", "design-system", "halmos", "revm", "trident"]`.
-
-Sets the modules (`MODULES`) to `["capacitor", "alchemy", "design-system", "halmos", "revm", "trident"]`.
 
 ### GITHUB_RELEASES_BASE
 
@@ -191,10 +171,6 @@ Sets the target name re (`TARGET_NAME_RE`) to `/^[a-z0-9][a-z0-9-]*$/`.
 ### TARGET_MANIFEST_FILES
 
 *Exported Function* · [plan.ts:31](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L31)
-
-Returns `["package.json", "Cargo.toml", "pyproject.toml", "vibestack.json"]`.
-
-Sets the target manifest files (`TARGET_MANIFEST_FILES`) to `["package.json", "Cargo.toml", "pyproject.toml", "vibestack.json"]`.
 
 ### TARGETS_DIR_ENV
 
@@ -309,8 +285,6 @@ Returns `[...names]`.
 
 Takes optional `discovered` (`ReadonlyMap<string, string>`); returns text.
 
-Calls `availableTargetNames(discovered)`, then joins `[ "Usage: create-vibestack <project-directory> [options]", "Built-in workspaces take their package scope from the project directory name.", "", "Options:", `  --target &lt;$\{targetNames.join("|")\}|npm:&lt;pkg&gt;&gt;`, "                                                   Select project target skeleton, bundled directory, or external kit", `  --lang &lt;$\{LANGS.join("|")\}&gt;`, "                                                   Select primary implementation language", `  --runtime &lt;$\{RUNTIMES.join("|")\}&gt;                                Select TypeScript runtime (default: effect)`, `  --with &lt;$\{MODULES.join(",")\}&gt;`, "                                                   Add composable feature modules (comma-separated or repeatable)", `  --without &lt;$\{MODULES.join(",")\}&gt;`, "                                                   Omit default feature modules (comma-separated or repeatable)", "  --allow-external                                 Allow non-@vibestack/ external npm:<pkg> target kits", `  --example &lt;$\{EXAMPLES.join("|")\}&gt;`, "                                                   Scaffold an official example", `  --mode &lt;$\{MODES.join("|")\}&gt;          Set project mode (legacy alias for --lang)`, "  --no-install                                     Skip pnpm install, init, and doctor --install", "  --dev                                            Start pnpm dev (Studio and the app) when done", "  --no-dev                                         Do not offer to start pnpm dev", "  --vibestack-version <ver|path>                   Pin a GitHub release, URL or local path", "  -v, --version                                    Show CLI version", "  -h, --help                                       Show this help message", "", ]` with "\n".
-
 ### releaseTarball
 
 *Exported Function* · [plan.ts:164–166](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L164-L166)
@@ -394,7 +368,7 @@ Validates conditions across 7 steps.
 
 #### Check condition
 
-Returns the vibestack latest URL ([`VIBESTACK_LATEST_URL`](#vibestack-latest-url)) if the raw is "latest".
+Returns the vibestack latest URL ([`VIBESTACK_LATEST_URL`](#vibestack_latest_url)) if the raw is "latest".
 
 #### Check condition
 
@@ -430,7 +404,7 @@ Returns `version ? releaseTarball("vibestack", version) : raw`.
 
 *Exported Function* · [plan.ts:475–615](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L475-L615)
 
-Takes `argv` (list of text), `cwd` (text), `defaultVersion` (text), and optional `options` ([`ParseArgsOptions`](#parseargsoptions)); returns [`CliCommand`](#clicommand).
+Takes `argv` (list of text), `cwd` (text), `defaultVersion` (text), and optional `options` ([`ParseArgsOptions`](#parseargsoptions)); returns `CliCommand`.
 
 Iterates over entries across 5 steps.
 
@@ -548,9 +522,9 @@ Delegates to `resolvePlan(raw, cwd)`.
 
 :::::
 
-<TestSpecs compact title="Tests covering parseArgs" tests={[{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275},{"kind":"test","suite":"plan.ts flag resolution","title":"default zero-flag invocation resolves to omakase standard vibelang","file":"packages/create-vibestack/test/plan.test.ts","line":20},{"kind":"test","suite":"plan.ts flag resolution","title":"maps legacy --mode typescript and --mode specs-only cleanly","file":"packages/create-vibestack/test/plan.test.ts","line":43},{"kind":"test","suite":"plan.ts flag resolution","title":"resolves --lang ts --runtime plain and multi-target flags","file":"packages/create-vibestack/test/plan.test.ts","line":62},{"kind":"test","suite":"plan.ts flag resolution","title":"rejects illegal flag combinations","file":"packages/create-vibestack/test/plan.test.ts","line":94},{"kind":"test","suite":"plan.ts flag resolution","title":"tracks explicitVibestackVersion separately and accepts --example everything-dev, python-llm, and rust-game","file":"packages/create-vibestack/test/plan.test.ts","line":206},{"kind":"test","suite":"plan.ts flag resolution","title":"keeps explicit registry specs, URLs, latest and existing local paths distinct from release tags","file":"packages/create-vibestack/test/plan.test.ts","line":225}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering parseArgs" tests={[{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275},{"kind":"test","suite":"plan.ts flag resolution","title":"default zero-flag invocation resolves to omakase standard vibelang","file":"packages/create-vibestack/test/plan.test.ts","line":20},{"kind":"test","suite":"plan.ts flag resolution","title":"maps legacy --mode typescript and --mode specs-only cleanly","file":"packages/create-vibestack/test/plan.test.ts","line":43},{"kind":"test","suite":"plan.ts flag resolution","title":"resolves --lang ts --runtime plain and multi-target flags","file":"packages/create-vibestack/test/plan.test.ts","line":62},{"kind":"test","suite":"plan.ts flag resolution","title":"rejects illegal flag combinations","file":"packages/create-vibestack/test/plan.test.ts","line":94},{"kind":"test","suite":"plan.ts flag resolution","title":"keeps explicit registry specs, URLs, latest and existing local paths distinct from release tags","file":"packages/create-vibestack/test/plan.test.ts","line":225}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising plan.ts" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144},{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188},{"kind":"test","suite":null,"title":"discovers fixture directory target dynamically, restores _gitignore, replaces project placeholders, and overrides same-name builtins","file":"packages/create-vibestack/test/open-targets.test.ts","line":91},{"kind":"test","suite":null,"title":"version locking matrix for directory targets: URL pin, semver pin, catalog pins (unquoted/quoted), and explicit override","file":"packages/create-vibestack/test/open-targets.test.ts","line":127},{"kind":"test","suite":null,"title":"refuses authoring-repo-only pins (file:, workspace:, link:, relative/abs paths, and catalog relative pins) with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":245},{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275},{"kind":"test","suite":null,"title":"--example order without --vibestack-version uses release tarball and never inherits in-repo file: pin","file":"packages/create-vibestack/test/open-targets.test.ts","line":334},{"kind":"test","suite":null,"title":"--mode merges into an existing target vibestack.json preserving spec.owners, defaults, and stages","file":"packages/create-vibestack/test/open-targets.test.ts","line":345},{"kind":"test","suite":null,"title":"malformed target JSON fails naming the exact file path with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":369},{"kind":"test","suite":null,"title":"unknown --target refuses naming available bundled and built-in targets with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":396},{"kind":"test","suite":"plan.ts flag resolution","title":"default zero-flag invocation resolves to omakase standard vibelang","file":"packages/create-vibestack/test/plan.test.ts","line":20},{"kind":"test","suite":"plan.ts flag resolution","title":"maps legacy --mode typescript and --mode specs-only cleanly","file":"packages/create-vibestack/test/plan.test.ts","line":43},{"kind":"test","suite":"plan.ts flag resolution","title":"resolves --lang ts --runtime plain and multi-target flags","file":"packages/create-vibestack/test/plan.test.ts","line":62},{"kind":"test","suite":"plan.ts flag resolution","title":"rejects illegal flag combinations","file":"packages/create-vibestack/test/plan.test.ts","line":94},{"kind":"test","suite":"plan.ts flag resolution","title":"validates npm specifiers strictly","file":"packages/create-vibestack/test/plan.test.ts","line":123},{"kind":"test","suite":"plan.ts flag resolution","title":"discovers open-set directory targets dynamically, enforces precedence, and ignores invalid entries","file":"packages/create-vibestack/test/plan.test.ts","line":133}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -563,16 +537,16 @@ Delegates to `resolvePlan(raw, cwd)`.
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **targetArg** | optional text | required |
-| **source** | [`ProjectSource`](#projectsource) | required |
-| **explicitTarget** | optional [`ScaffoldTarget`](#scaffoldtarget) | required |
-| **explicitLang** | optional [`ScaffoldLang`](#scaffoldlang) | required |
-| **explicitRuntime** | optional [`ScaffoldRuntime`](#scaffoldruntime) | required |
-| **explicitMode** | optional [`ProjectMode`](#projectmode) | required |
-| **withModules** | list of [`ScaffoldModule`](#scaffoldmodule) | required |
-| **withoutModules** | list of [`ScaffoldModule`](#scaffoldmodule) | required |
+| **source** | `ProjectSource` | required |
+| **explicitTarget** | optional `ScaffoldTarget` | required |
+| **explicitLang** | optional `ScaffoldLang` | required |
+| **explicitRuntime** | optional `ScaffoldRuntime` | required |
+| **explicitMode** | optional `ProjectMode` | required |
+| **withModules** | list of `ScaffoldModule` | required |
+| **withoutModules** | list of `ScaffoldModule` | required |
 | **allowExternal** | yes/no flag | required |
 | **install** | yes/no flag | required |
-| **dev** | [`DevStart`](#devstart) | required |
+| **dev** | `DevStart` | required |
 | **explicitVibestackVersion** | optional text | required |
 | **vibestackVersion** | text | required |
 
@@ -592,7 +566,7 @@ Gets the parent directory of `path.dirname(fileURLToPath(import.meta.url))`.
 
 Takes `dir` (text); returns yes/no flag.
 
-Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](#target-manifest-files)) satisfies `{ const stat = fs.statSync(path.join(dir, file), …`.
+Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](#target_manifest_files)) satisfies `{ const stat = fs.statSync(path.join(dir, file), …`.
 
 #### TARGET_DEFAULT_LANG
 
@@ -604,14 +578,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 | `everything-dev` | "ts" |
 | `ts-web` | "ts" |
 | `ts-api` | "ts" |
-| `rust` | "rust" |
-| `python` | "python" |
-| `hybrid-rust-ts` | "rust" |
-| `hybrid-python-ts` | "python" |
 | `evm` | "solidity" |
-| `solana` | "solana" |
-| `tauri` | "rust" |
-| `native-uniffi` | "rust" |
 | `specs-only` | "specs-only" |
 
 #### TARGET_ALLOWED_LANGS
@@ -624,14 +591,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 | `everything-dev` | ["ts"] |
 | `ts-web` | ["ts"] |
 | `ts-api` | ["ts"] |
-| `rust` | ["rust"] |
-| `python` | ["python"] |
-| `hybrid-rust-ts` | ["rust", "ts"] |
-| `hybrid-python-ts` | ["python", "ts"] |
 | `evm` | ["solidity"] |
-| `solana` | ["solana"] |
-| `tauri` | ["rust"] |
-| `native-uniffi` | ["rust"] |
 | `specs-only` | ["specs-only"] |
 
 #### LANG_DEFAULT_TARGET
@@ -642,10 +602,7 @@ Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](
 | :--- | :--- |
 | `vibelang` | "standard" |
 | `ts` | "ts-web" |
-| `rust` | "rust" |
-| `python` | "python" |
 | `solidity` | "evm" |
-| `solana` | "solana" |
 | `specs-only` | "specs-only" |
 
 #### isOneOf
@@ -736,7 +693,7 @@ flowchart TD
 
 *Internal Helper* · [plan.ts:331–374](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L331-L374)
 
-Takes `target` ([`ScaffoldTarget`](#scaffoldtarget)), `usesDefaultOmakase` (yes/no flag), `withModules` (list of [`ScaffoldModule`](#scaffoldmodule)), and `withoutModules` (list of [`ScaffoldModule`](#scaffoldmodule)); returns `{ ok: true; modules: readonly ScaffoldModule[]; without: readonly ScaffoldModule[]; } | { ok: false; message: string; }`.
+Takes `target` (`ScaffoldTarget`), `usesDefaultOmakase` (yes/no flag), `withModules` (list of `ScaffoldModule`), and `withoutModules` (list of `ScaffoldModule`); returns `{ ok: true; modules: readonly ScaffoldModule[]; without: readonly ScaffoldModule[]; } | { ok: false; message: string; }`.
 
 ```mermaid
 flowchart TD
@@ -776,8 +733,6 @@ flowchart TD
   - Returns an object containing `ok`, `message`, and `framework` if the framework is present.
 - When the target is a builtin:
   - Walks through each mod in the with set:
-    - Returns an object containing `ok`, `message`, and `mod` if the mod is "halmos" or the mod is "revm" and the target's name is not "evm".
-    - Returns an object containing `ok` and `message` if the mod is "trident" and the target's name is not "solana".
     - Returns an object containing `ok` and `message` if the mod is "capacitor" and the capacitor targets (`CAPACITOR_TARGETS`) does not contain the target's name.
     - Returns an object containing `ok`, `message`, and `mod` if the mod is "alchemy" or the mod is "design-system" and the node overlay targets (`NODE_OVERLAY_TARGETS`) does not contain the target's name.
 - Sets the base modules to `["alchemy", "design-system"]` when the uses default omakase exists, otherwise an empty list.
@@ -792,7 +747,7 @@ flowchart TD
 
 *Internal Helper* · [plan.ts:376–473](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/plan.ts#L376-L473)
 
-Takes `raw` ([`RawFlags`](#rawflags)) and `cwd` (text); returns [`CliCommand`](#clicommand).
+Takes `raw` ([`RawFlags`](#rawflags)) and `cwd` (text); returns `CliCommand`.
 
 ```mermaid
 flowchart TD

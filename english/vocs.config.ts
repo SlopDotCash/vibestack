@@ -1,8 +1,8 @@
 import { defineConfig } from 'vocs/config'
 
 export default defineConfig({
-  title: "VibeStack Docs",
-  description: "Auto-generated plain-English architecture, UI previews, and test-linked specifications.",
+  title: "Vibestack archive",
+  description: "Historical summaries of code, UI previews and related tests.",
   accentColor: 'light-dark(#4f46e5, #818cf8)',
   colorScheme: 'light dark',
   renderStrategy: 'full-static',
@@ -15,6 +15,10 @@ export default defineConfig({
     "text": "Start Here",
     "collapsed": false,
     "items": [
+      {
+        "text": "Current documentation",
+        "link": "https://vibestack.fun/docs"
+      },
       {
         "text": "Overview",
         "link": "/"
@@ -108,12 +112,8 @@ export default defineConfig({
             "link": "/apps/site/src/links"
           },
           {
-            "text": "markdown.ts",
-            "link": "/apps/site/src/docs/markdown"
-          },
-          {
             "text": "Markdown.tsx",
-            "link": "/apps/site/src/docs/Markdown"
+            "link": "/apps/site/src/docs/markdown"
           },
           {
             "text": "pages.ts",
@@ -616,30 +616,6 @@ export default defineConfig({
             ]
           }
         ]
-      },
-      {
-        "text": "python-llm",
-        "collapsed": true,
-        "items": [
-          {
-            "text": "app.js",
-            "link": "/examples/python-llm/src/mini_llm/web/app"
-          },
-          {
-            "text": "bombadil.ts",
-            "link": "/examples/python-llm/tests/bombadil"
-          }
-        ]
-      },
-      {
-        "text": "rust-game",
-        "collapsed": true,
-        "items": [
-          {
-            "text": "bombadil.ts",
-            "link": "/examples/rust-game/test/bombadil"
-          }
-        ]
       }
     ]
   },
@@ -712,14 +688,6 @@ export default defineConfig({
             "link": "/packages/create-vibestack/src/external"
           },
           {
-            "text": "hybrid.ts",
-            "link": "/packages/create-vibestack/src/skeletons/hybrid"
-          },
-          {
-            "text": "native-uniffi.ts",
-            "link": "/packages/create-vibestack/src/skeletons/native-uniffi"
-          },
-          {
             "text": "plan.ts",
             "link": "/packages/create-vibestack/src/plan"
           },
@@ -728,32 +696,12 @@ export default defineConfig({
             "link": "/packages/create-vibestack/src/process"
           },
           {
-            "text": "python.ts",
-            "link": "/packages/create-vibestack/src/skeletons/python"
-          },
-          {
-            "text": "rust.ts",
-            "link": "/packages/create-vibestack/src/skeletons/rust"
-          },
-          {
             "text": "shared.ts",
             "link": "/packages/create-vibestack/src/skeletons/shared"
           },
           {
-            "text": "solana.ts",
-            "link": "/packages/create-vibestack/src/skeletons/solana"
-          },
-          {
-            "text": "tauri.ts",
-            "link": "/packages/create-vibestack/src/skeletons/tauri"
-          },
-          {
             "text": "ts.ts",
             "link": "/packages/create-vibestack/src/skeletons/ts"
-          },
-          {
-            "text": "web3-addons.ts",
-            "link": "/packages/create-vibestack/src/modules/web3-addons"
           },
           {
             "text": "Config & Setup",
@@ -1280,18 +1228,6 @@ export default defineConfig({
             "link": "/packages/vibestack/src/remote/provider"
           },
           {
-            "text": "python-contracts.ts",
-            "link": "/packages/vibestack/src/python-contracts"
-          },
-          {
-            "text": "python-evidence.ts",
-            "link": "/packages/vibestack/src/testing/python-evidence"
-          },
-          {
-            "text": "python.ts",
-            "link": "/packages/vibestack/src/targets/python"
-          },
-          {
             "text": "Receipt.tsx",
             "link": "/packages/vibestack/src/stories/test/fixtures/src/Receipt"
           },
@@ -1328,22 +1264,6 @@ export default defineConfig({
             "link": "/packages/vibestack/src/emulate/runtime"
           },
           {
-            "text": "rust-evidence.ts",
-            "link": "/packages/vibestack/src/testing/rust-evidence"
-          },
-          {
-            "text": "rust-inputs.ts",
-            "link": "/packages/vibestack/src/targets/rust-inputs"
-          },
-          {
-            "text": "rust-lex.ts",
-            "link": "/packages/vibestack/src/testing/rust-lex"
-          },
-          {
-            "text": "rust.ts",
-            "link": "/packages/vibestack/src/targets/rust"
-          },
-          {
             "text": "scales.tsx",
             "link": "/packages/vibestack/src/design/test/fixtures/scales"
           },
@@ -1374,14 +1294,6 @@ export default defineConfig({
           {
             "text": "skill-links.ts",
             "link": "/packages/vibestack/src/skill-links"
-          },
-          {
-            "text": "solana-idl.ts",
-            "link": "/packages/vibestack/src/targets/solana-idl"
-          },
-          {
-            "text": "solana.ts",
-            "link": "/packages/vibestack/src/targets/solana"
           },
           {
             "text": "solidity.ts",
@@ -1598,14 +1510,6 @@ export default defineConfig({
           {
             "text": "prototype-journey.ts",
             "link": "/selftest/selftests/prototype-journey"
-          },
-          {
-            "text": "python-journey.ts",
-            "link": "/selftest/selftests/python-journey"
-          },
-          {
-            "text": "rust-journey.ts",
-            "link": "/selftest/selftests/rust-journey"
           },
           {
             "text": "tools.ts",

@@ -20,7 +20,6 @@ flowchart LR
     runPnpmAsync["runPnpmAsync"]
     runCommandAsync["runCommandAsync"]
     runEcosystemSetup["runEcosystemSetup"]
-    installNonNodeEcosystems["installNonNodeEcosystems"]
     installAndSetup["installAndSetup"]
     resolveVibestackCommand["resolveVibestackCommand"]
     PACKAGE_VERSION["PACKAGE_VERSION"]
@@ -36,11 +35,9 @@ flowchart LR
     runDev["runDev"]
     runPnpmAsync --> runCommandAsync
     runEcosystemSetup --> runCommandAsync
-    installNonNodeEcosystems --> runEcosystemSetup
     installAndSetup --> runPnpmAsync
     installAndSetup --> resolveVibestackCommand
     installAndSetup --> runEcosystemSetup
-    installAndSetup --> installNonNodeEcosystems
     PACKAGE_VERSION --> readPackageVersion
     PACKAGE_VERSION --> PACKAGE_ROOT
     main --> PACKAGE_VERSION
@@ -54,8 +51,6 @@ flowchart LR
     main --> printNextSteps
     main --> runDev
 ```
-
-## Data Shapes & Contracts
 
 ### VibestackRunner
 
@@ -196,7 +191,7 @@ Delegates to `runCommandAsync("pnpm", args, cwd)`.
 
 *Internal Helper* · [cli.ts:90–95](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L90-L95)
 
-Takes `targetDir` (text); returns [`Repository`](#repository).
+Takes `targetDir` (text); returns `Repository`.
 
 Validates conditions across 3 steps.
 
@@ -212,7 +207,7 @@ Validates conditions across 3 steps.
 
 *Internal Helper* · [cli.ts:97–106](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L97-L106)
 
-Takes `targetDir` (text), `repository` ([`Repository`](#repository)), and [`hasNodeManifest`](/packages/vibestack/src/upgrade#hasnodemanifest) (yes/no flag); returns list of text.
+Takes `targetDir` (text), `repository` (`Repository`), and [`hasNodeManifest`](/packages/vibestack/src/upgrade#hasnodemanifest) (yes/no flag); returns list of text.
 
 Validates conditions across 6 steps.
 
@@ -293,120 +288,6 @@ Validates conditions across 4 steps.
 
 :::
 
-### parseWorkspaceMembers
-
-*Internal Helper* · [cli.ts:146–154](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L146-L154)
-
-Takes `cargoToml` (text); returns list of text.
-
-Validates conditions across 5 steps.
-
-:::details[Step-by-step logic (5 steps)]
-
-- Sets the workspace section to `/(?:^|\n)\[workspace\]([\s\S]*?)(?=\n\[|$)/.exec(cargoToml)?.[1]`.
-- Returns an empty list if the workspace section is missing.
-- Calls `/\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(workspaceSection)`.
-- Returns an empty list if the members match is missing.
-- Filters `[...membersMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)] .map((m) => (m[1] ?? m[2] ?? "").replace(/^\.\//, "").replace(/\/+$/, ""))` to items where the entry is non-empty.
-
-:::
-
-### matchesWorkspaceMember
-
-*Internal Helper* · [cli.ts:156–166](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L156-L166)
-
-Takes `crateDir` (text) and `memberPatterns` (list of text); returns yes/no flag.
-
-```mermaid
-flowchart TD
-    s1(["matchesWorkspaceMember"])
-    s2["crateDir.replace(/^\.\//, ).replace(/\/+$/, )"]
-    s1 --> s2
-    s3["For each pattern in memberPatterns"]
-    s2 --> s3
-    s4(["Return false"])
-    s3 --> s4
-```
-
-Iterates over entries across 3 steps.
-
-:::::details[Step-by-step logic (3 steps)]
-
-::::steps
-
-#### Step 1
-
-Calls `crateDir.replace(/^\.\//, "").replace(/\/+$/, "")`.
-
-#### Process each item
-
-Walks through each pattern in the member patterns:
-  - Returns true if the pattern is the normalized.
-  - When `pattern.includes("*")`:
-    - Calls `pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+")`.
-    - Returns true if `new RegExp(`^$\{escaped\}$`).test(normalized)`.
-
-#### Return result
-
-Returns false.
-
-::::
-
-:::::
-
-### discoverCargoManifests
-
-*Internal Helper* · [cli.ts:168–202](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L168-L202)
-
-Takes `targetDir` (text); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["discoverCargoManifests"])
-    s2["Builds path from targetDir / Cargo.toml"]
-    s1 --> s2
-    s3["Checks whether rootCargoPath exists"]
-    s2 --> s3
-    s4["Set workspace members"]
-    s3 --> s4
-    s5["Set candidates"]
-    s4 --> s5
-    s6["Set addIfExists(rel)"]
-    s5 --> s6
-    s7["addIfExists(Cargo.toml)"]
-    s6 --> s7
-    s8["addIfExists(apps/api/Cargo.toml)"]
-    s7 --> s8
-    s9["addIfExists(src-tauri/Cargo.toml)"]
-    s8 --> s9
-    s10["For each parent in [crates, programs]"]
-    s9 --> s10
-    s11["Filters candidates ((rel) = { if (rel === Car…"]
-    s10 --> s11
-```
-
-Iterates over entries across 10 steps.
-
-:::details[Step-by-step logic (10 steps)]
-
-- Builds a temporary path alongside the destination.
-- Checks whether `rootCargoPath` exists.
-- Sets the workspace members to `parseWorkspaceMembers(fs.readFileSync(rootCargoPath, "utf8"))` when the has root cargo exists, otherwise an empty list.
-- Sets the candidates to an empty list.
-- Helper **`addIfExists(rel)`** — If `fs.existsSync(path.join(targetDir, rel))` and `!candidates.includes(rel)`, appends the direction to the candidates.
-- Calls `addIfExists("Cargo.toml")`.
-- Calls `addIfExists("apps/api/Cargo.toml")`.
-- Calls `addIfExists("src-tauri/Cargo.toml")`.
-- Walks through each parent in `["crates", "programs"]`:
-  - Builds a temporary path alongside the destination.
-  - When `fs.existsSync(parentAbs)` or `!fs.statSync(parentAbs).isDirectory()`:
-    - Sorts `fs.readdirSync(parentAbs, { withFileTypes: true })`.
-    - Walks through each entry in the entries:
-      - If `entry.isDirectory()`, calls `addIfExists(`$\{parent\}/$\{entry.name\}/Cargo.toml`)`.
-- Filters the candidates to items where `{ if (rel` is `"Cargo.toml" || workspaceMembers.len…`.
-
-:::
-
 ### runEcosystemSetup
 
 *Internal Helper* · [cli.ts:204–213](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L204-L213)
@@ -419,123 +300,13 @@ Takes `bin` (text), `args` (list of text), `cwd` (text), and `label` (text).
   On failure:
     - Calls `process.stderr.write(`\nWarning: $\{bin\} is not installed; skipping $\{label\}.\n`)`.
 
-### installNonNodeEcosystems
-
-*Internal Helper* · [cli.ts:215–232](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L215-L232)
-
-Takes `targetDir` (text).
-
-```mermaid
-flowchart TD
-    s1(["installNonNodeEcosystems"])
-    s2["For each rel in discoverCargoManifests(target…"]
-    s1 --> s2
-    s3["For each rel in [., apps/api]"]
-    s2 --> s3
-    s4["For each rel in [., contracts]"]
-    s3 --> s4
-```
-
-Iterates over entries across 3 steps.
-
-:::::details[Step-by-step logic (3 steps)]
-
-::::steps
-
-#### Process each item
-
-Walks through each direction in `discoverCargoManifests(targetDir)`:
-  - Builds a temporary path alongside the destination.
-  - Awaits `runEcosystemSetup("cargo", ["fetch", "--manifest-path", manifest], targetDir, `cargo fe…\`.
-
-#### Process each item
-
-Walks through each direction in `[".", "apps/api"]`:
-  - When `fs.existsSync(path.join(targetDir, rel, "pyproject.toml"))`:
-    - Builds a temporary path alongside the destination.
-    - Awaits `runEcosystemSetup("uv", ["sync"], cwd, rel === "." ? "uv sync" : `uv sync (in $\{rel\})`)`.
-
-#### Process each item
-
-Walks through each direction in `[".", "contracts"]`:
-  - When `fs.existsSync(path.join(targetDir, rel, "foundry.toml"))`:
-    - Builds a temporary path alongside the destination.
-    - Awaits `runEcosystemSetup("forge", ["install", "--no-git"], cwd, rel === "." ? "forge install" …`.
-
-::::
-
-:::::
-
 ### installAndSetup
 
 *Internal Helper* · [cli.ts:234–288](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L234-L288)
 
-Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan#createcommand)).
-
-```mermaid
-flowchart TD
-    s1(["installAndSetup"])
-    s2["Set { targetDir, vibestackVersion }"]
-    s1 --> s2
-    s3["Checks whether path.join(targetDir, package.j…"]
-    s2 --> s3
-    s4{"the has node manifest exists?"}
-    s3 --> s4
-    s5["Checks whether path.join(targetDir, pnpm-wo…"]
-    s4 -- "Yes" --> s5
-    s6["installNonNodeEcosystems(targetDir)"]
-    s4 --> s6
-```
+Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan)).
 
 Validates conditions across 4 steps.
-
-:::::details[Step-by-step logic (4 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets `{ targetDir, vibestackVersion }` to the command.
-
-#### Step 2
-
-Checks whether `path.join(targetDir, "package.json")` exists.
-
-#### Check condition
-
-When the has node manifest exists:
-  - Checks whether `path.join(targetDir, "pnpm-workspace.yaml")` exists.
-  - Sets the install arguments to `["install", "--no-frozen-lockfile", ...(hasWorkspace ? [] : ["--ignore-workspace"])]`.
-  - Helper **`install()`** — Awaits `runPnpmAsync(installArgs, targetDir)`, then throws an error (`pnpm ${installArgs.join(" ")} exited with status ${installStatus}.`) if the install status is not 0.
-  - Helper **`manifest()`** — Reads file `path.join(targetDir, "package.json")`.
-  - Awaits `install()`.
-  - Calls `manifest()`.
-  - Awaits `runPnpmAsync(INIT, targetDir)`.
-  - Throws an error (`${INIT_COMMAND} exited with status ${initStatus}.`) if the init status is not 0.
-  - If `manifest()` is not the installed manifest, awaits `install()`.
-  - When `generatesBosTypes(targetDir)`:
-    - Awaits `runPnpmAsync(BOS_TYPES, targetDir)`.
-    - If the types status is not 0, calls `process.stderr.write(`\nWarning: $\{BOS_TYPES_COMMAND\} exited with status $\{typesStatus\}…\`.
-  - Checks whether `path.join(targetDir, "packages", "design-system", "tokens.j…` exists.
-  - Sets the build tokens to `["--filter", `$\{workspacePackagePrefix(command)\}design-system`, "build"]`.
-  - Runs `hasTokens ? runPnpmAsync(buildTokens, targetDir) : Promise.…` and `runPnpmAsync(INSTALL_TOOLS, targetDir)` concurrently.
-  - Throws an error (`pnpm ${buildTokens.join(" ")} exited with status ${tokensStatus}.`) if the tokens status is not 0.
-  - If the tools status is not 0, calls `process.stderr.write(`\nWarning: $\{INSTALL_TOOLS_COMMAND\} exited with status $\{toolsSta…\`.
-- Otherwise:
-  - Calls `resolveVibestackCommand(vibestackVersion)`.
-  - When the runner exists:
-    - Awaits `runEcosystemSetup(runner.bin, [...runner.prefixArgs, "init", "--yes"], targetDir, `$\{ru…\`.
-    - Awaits `runEcosystemSetup(runner.bin, [...runner.prefixArgs, "doctor", "--install"], targetDir,…`.
-  - Otherwise:
-    - Calls `process.stderr.write( `\nWarning: vibestack, pnpm, and npx were not found on PATH; skip…\`.
-
-#### Step 4
-
-Awaits `installNonNodeEcosystems(targetDir)`.
-
-::::
-
-:::::
 
 ### devServes
 
@@ -621,19 +392,7 @@ Returns `/^[\w./:@+-]+$/.test(word) ? word : `"$\{word.replace(/[\\"$\`]/g, "\\$
 
 *Internal Helper* · [cli.ts:320–363](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L320-L363)
 
-Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan#createcommand)), `serves` ([`DevServes`](#devserves)), and `repository` ([`Repository`](#repository)).
-
-:::details[Step-by-step logic (7 steps)]
-
-- Checks whether `path.join(command.targetDir, "package.json")` exists.
-- Sets `{ run, says }` to the entry for the serves in SERVES.
-- Sets the runner to "pnpm exec vibestack" when the has node manifest exists, otherwise `resolveVibestackCommand(command.vibestack…`.
-- Sets the check to "pnpm check" when the has node manifest exists, otherwise ``${runner} check``.
-- Sets the no install steps to `hasNodeManifest ? [ " pnpm install", ` $\{INIT_COMMAND\}`, " pnpm install", ...(gener…`.
-- Sets the lines to `[ "", `Created $\{command.projectName\} in $\{command.targetDir\}`, "", "Next steps:", …`.
-- Calls `process.stdout.write(lines.join("\n"))`.
-
-:::
+Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan)), `serves` ([`DevServes`](#devserves)), and `repository` (`Repository`).
 
 ### confirmDev
 
@@ -661,7 +420,7 @@ Validates conditions across 9 steps.
 
 *Internal Helper* · [cli.ts:377–397](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/cli.ts#L377-L397)
 
-Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan#createcommand)) and `serves` ([`DevServes`](#devserves)); asynchronously returns yes/no flag.
+Takes `command` ([`CreateCommand`](/packages/create-vibestack/src/plan)) and `serves` ([`DevServes`](#devserves)); asynchronously returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -814,6 +573,6 @@ Branches on the command's kind:
 
 Awaits `main().catch((error: unknown) => { const message = error instanceof Error ? error.messa…`.
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising cli.ts" tests={[{"kind":"test","suite":null,"title":"scaffolds the starter template with placeholders replaced, restores .gitignore, and commits the workflow that runs pnpm check --frozen","file":"packages/create-vibestack/test/cli.test.ts","line":102},{"kind":"test","suite":null,"title":"a copied fullstack web build reuses complete outputs and repairs stale or missing assets regardless of mtime","file":"packages/create-vibestack/test/cli.test.ts","line":225},{"kind":"test","suite":null,"title":"defaults vibestack dependency to the matching GitHub Release tarball URL","file":"packages/create-vibestack/test/cli.test.ts","line":254},{"kind":"test","suite":null,"title":"pins the exact requested GitHub release across every starter workspace","file":"packages/create-vibestack/test/cli.test.ts","line":262},{"kind":"test","suite":null,"title":"rewrites catalog vibestack refs directly into manifests for file: version specs","file":"packages/create-vibestack/test/cli.test.ts","line":270},{"kind":"test","suite":null,"title":"writes vibestack.json and scaffolds clean TypeScript without .vibe files when --mode typescript is specified","file":"packages/create-vibestack/test/cli.test.ts","line":278},{"kind":"test","suite":null,"title":"refuses non-empty target directory and unknown options","file":"packages/create-vibestack/test/cli.test.ts","line":347},{"kind":"test","suite":null,"title":"help documents that default scaffolding runs install, init, and doctor","file":"packages/create-vibestack/test/cli.test.ts","line":387},{"kind":"test","suite":null,"title":"refuses a Node older than 26 before writing anything, and says how to get Node 26","file":"packages/create-vibestack/test/cli.test.ts","line":392},{"kind":"test","suite":null,"title":"escapes shell metacharacters in next-steps output and cleans up targetDir on failed download","file":"packages/create-vibestack/test/cli.test.ts","line":409},{"kind":"test","suite":"--target everything-dev runs everything.dev's bos init","title":"a bos init that cannot reach the network says so, and leaves no project behind","file":"packages/create-vibestack/test/cli.test.ts","line":502},{"kind":"test","suite":"--target everything-dev runs everything.dev's bos init","title":"a bos init that hangs is stopped","file":"packages/create-vibestack/test/cli.test.ts","line":519}]} repoUrl={"https://github.com/lalalune/vibestack"} />

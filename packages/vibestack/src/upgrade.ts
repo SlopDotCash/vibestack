@@ -1400,7 +1400,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
     throw new Error("cannot run `vibestack upgrade` inside the Vibestack authoring repository itself");
   }
   if (detected.mode === "vendored") {
-    throw new Error("this repository vendors Vibestack under vibestack/ instead of installing the vibestack package; remove vibestack/, install the released vibestack tarball in package.json, and then run `pnpm exec vibestack upgrade`");
+    throw new Error("this repository vendors Vibestack under vibestack/. Keep the vendored copy and a backup. Run the verified target CLI’s extracted preflight checker and review the migration in a disposable copy.");
   }
 
   const prevManifest = readManifest(root);

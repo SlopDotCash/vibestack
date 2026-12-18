@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { crc32, gzipSync, zstdCompressSync } from "node:zlib";
-import { artifactOf, baseSource, checkReleaseTag, importArchive, importDirectory, linuxSteps, required, trusted, verified } from "./verification.ts";
+import { artifactOf, baseSource, checkReleaseTag, importArchive, importDirectory, linuxSteps, required, splitJobs, trusted, verified } from "./verification.ts";
 
 const filename = "simulate-0123456789abcdef01234567.json.gz";
 const value = JSON.stringify({ stage: "simulate", subject: "checkout", parts: { compiler: "fixture" } }) + "\n" + JSON.stringify({ result: { ok: true }, used: [] });
@@ -67,37 +67,43 @@ export async function verifyReceipts() {
     assert.ok(!trusted(source, { ...run, ...wrong }));
   }
   const success = { status: "completed", conclusion: "success" };
-  const jobs = ["verify-app-tests", ...Object.keys(required)].map((name) => ({
+  const partial = ["verify-app-tests", ...Object.keys(required)].map((name) => ({
     name, ...success, run_id: run.id, run_attempt: run.run_attempt, head_sha: source.sha,
     steps: [{ name: "Execute required verification", ...success }],
   }));
   const accepts = (items: unknown[]) => verified(source, run, { total_count: items.length, jobs: items });
+  assert.ok(!accepts(partial));
+  const windows = { ...partial[0], name: "native-windows", steps: ["Verify Swift on Windows", "Verify native targets on Windows"].map((name) => ({ name, ...success })) };
+  assert.ok(!accepts([...partial, windows]));
+  const jobs = [...splitJobs.map((name) => {
+    const steps = [...partial[0].steps];
+    if (name === "verify-core") steps.push({ name: "Check registered test files and cases", ...success });
+    if (name === "verify-app-tests") steps.push({ name: "Verify passing journeys for every template and Studio story", ...success });
+    return { ...partial[0], name, steps };
+  }), windows];
   assert.ok(accepts(jobs));
   const combined = [
     { ...jobs[0], name: "verify-linux", steps: linuxSteps.map((name) => ({ name, ...success })) },
-    { ...jobs[0], name: "native-windows", steps: ["Verify Swift on Windows", "Verify native targets on Windows"].map((name) => ({ name, ...success })) },
+    windows,
   ];
   assert.ok(accepts(combined));
-  for (const job of combined) {
-    const rest = combined.filter((item) => item !== job);
-    assert.ok(!accepts(rest));
-    assert.ok(!accepts([...combined, job]));
-    for (const step of job.steps) {
-      const others = job.steps.filter((item) => item !== step);
-      for (const steps of [others, [...job.steps, step], [...others, { ...step, conclusion: "skipped" }], [...others, { ...step, conclusion: "failure" }]]) {
-        assert.ok(!accepts([...rest, { ...job, steps }]));
+  for (const suite of [combined, jobs]) {
+    for (const job of suite) {
+      const rest = suite.filter((item) => item !== job);
+      assert.ok(!accepts(rest));
+      assert.ok(!accepts([...suite, job]));
+      for (const step of job.steps) {
+        const others = job.steps.filter((item) => item !== step);
+        for (const steps of [others, [...job.steps, step], [...others, { ...step, conclusion: "skipped" }], [...others, { ...step, conclusion: "failure" }]]) {
+          assert.ok(!accepts([...rest, { ...job, steps }]));
+        }
+      }
+      for (const changed of [{ run_id: 0 }, { run_id: 99 }, { run_attempt: 1 }, { head_sha: "wrong" }, { conclusion: "skipped" }, { steps: [] }]) {
+        const invalid = [...rest, { ...job, ...changed }];
+        assert.ok(!accepts(invalid));
+        if (suite === combined) assert.ok(!accepts([...invalid, ...jobs.filter((item) => item !== windows)]));
       }
     }
-    for (const changed of [{ run_id: 0 }, { run_attempt: 1 }, { head_sha: "wrong" }, { conclusion: "skipped" }]) {
-      assert.ok(!accepts([...rest, { ...job, ...changed }, ...jobs]));
-    }
-  }
-  for (const job of jobs) {
-    const rest = jobs.filter((j) => j !== job);
-    assert.ok(!accepts(rest));
-    assert.ok(!accepts([...jobs, job]));
-    for (const missing of [{ conclusion: "skipped" }, { steps: [] }, { run_id: 99 }, { run_attempt: 1 }, { head_sha: "wrong" }])
-      assert.ok(!accepts([...rest, { ...job, ...missing }]));
   }
   const bytes = zip([{}]);
   const ref = { repository_id: repo.id, head_repository_id: repo.id, id: run.id, head_sha: source.sha, head_branch: source.branch };

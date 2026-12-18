@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
@@ -9,6 +10,28 @@ import { exercise } from "../src/docs/preview-observe.ts";
 import { asset, examples, fingerprint, previewPage, ui, verifyPreviews } from "../src/docs/preview-page.ts";
 import { hash } from "../src/docs/reference-inputs.ts";
 import { checkPages } from "./reference-output.ts";
+
+it("rejects a nested package hiding the reviewed preview import", async () => {
+  using work = mkdtempDisposableSync(path.join(tmpdir(), "preview-import-"));
+  const root = realpathSync(work.path);
+  const repo = path.resolve(import.meta.dirname, "../../..");
+  const deps = path.join(root, "apps/site/node_modules");
+  const design = "template/packages/design-system";
+  for (const file of [ui + "/package.json", ui + "/src/index.ts", design + "/package.json", design + "/generated/theme.css"]) {
+    cpSync(path.join(repo, file), path.join(root, file));
+  }
+  mkdirSync(path.join(deps, "@repo"), { recursive: true });
+  symlinkSync(path.join(root, ui), path.join(deps, "@repo/ui"), "junction");
+  symlinkSync(path.join(root, design), path.join(deps, "@repo/design-system"), "junction");
+  symlinkSync(path.join(repo, ui, "node_modules"), path.join(root, ui, "node_modules"), "junction");
+  for (const name of ["react", "react-dom"]) {
+    symlinkSync(realpathSync(path.join(repo, "apps/site/node_modules", name)), path.join(deps, name), "junction");
+  }
+  await expect(renderExamples(root, [])).resolves.toEqual([]);
+  const nested = path.join(root, "apps/site/src/docs/node_modules/@repo/ui");
+  for (const file of ["package.json", "src/index.ts"]) cpSync(path.join(root, ui, file), path.join(nested, file));
+  await expect(renderExamples(root, [])).rejects.toThrow(/Unexpected component preview package/);
+});
 
 it("exercises each mandatory component state in an isolated frame and rejects stale or inert previews", { timeout: 90_000 }, async () => {
   const repo = path.resolve(import.meta.dirname, "../../..");

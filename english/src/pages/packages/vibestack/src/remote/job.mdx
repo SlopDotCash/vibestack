@@ -117,12 +117,12 @@ What a job is, fixed by its start. `client` is the client that started it.
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **job** | [`JobKey`](/packages/vibestack/src/remote/wire#jobkey) | required, read-only |
+| **job** | [`JobKey`](/packages/vibestack/src/remote/wire) | required, read-only |
 | **key** | text | required, read-only |
 | **cwd** | text | required, read-only |
 | **script** | text or none | required, read-only |
 | **argv** | list of text | required, read-only |
-| **tree** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
+| **tree** | [`Sha`](/packages/vibestack/src/remote/wire) | required, read-only |
 | **kind** | `Lifetime["kind"]` | required, read-only |
 | **client** | text | required, read-only |
 
@@ -137,7 +137,7 @@ One line of `vibestack-remote runs`.
 | **runId** | text | required, read-only |
 | **argv** | list of text | required, read-only |
 | **script** | text or none | required, read-only |
-| **phase** | [`JobPhase`](/packages/vibestack/src/remote/wire#jobphase) | required, read-only |
+| **phase** | [`JobPhase`](/packages/vibestack/src/remote/wire) | required, read-only |
 | **startedAt** | number | required, read-only |
 | **exitCode** | number or none | required, read-only |
 
@@ -149,9 +149,9 @@ What a box worktree holds: the laptop state last moved into it (`tree` is its fi
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **state** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
-| **tree** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
-| **delivered** | [`Sha`](/packages/vibestack/src/remote/wire#sha) or none | required, read-only |
+| **state** | [`Sha`](/packages/vibestack/src/remote/wire) | required, read-only |
+| **tree** | [`Sha`](/packages/vibestack/src/remote/wire) | required, read-only |
+| **delivered** | [`Sha`](/packages/vibestack/src/remote/wire) or none | required, read-only |
 | **runs** | list of text | required, read-only |
 
 ### Type Definitions
@@ -208,7 +208,7 @@ Takes the larger of `1000` and `stallMs / 50`.
 
 Pure. The whole policy for when a job is stopped without being asked.
 
-Takes `clock` ([`JobClock`](#jobclock)), `lifetime` ([`Lifetime`](#lifetime)), and `now` (number); returns [`Verdict`](#verdict).
+Takes `clock` ([`JobClock`](#jobclock)), `lifetime` (`Lifetime`), and `now` (number); returns `Verdict`.
 
 ```mermaid
 flowchart TD
@@ -242,7 +242,7 @@ Returns whether the now minus the clock's last client at exceeds `LEASE_MS ? sto
 Branches on the lifetime's kind:
   When `"result"`:
     - When the clock's command at is not set:
-      - If the now minus the clock's started at exceeds the prepare milliseconds ([`PREPARE_MS`](#prepare-ms)), delegates to `stop("preparing")`.
+      - If the now minus the clock's started at exceeds the prepare milliseconds ([`PREPARE_MS`](#prepare_ms)), delegates to `stop("preparing")`.
     - Otherwise:
       - If the now minus the clock's command at exceeds the lifetime's ceiling milliseconds, delegates to `stop("ceiling")`.
     - Sets the idle to the now minus the clock's last progress at.
@@ -436,7 +436,7 @@ Builds a temporary path alongside the destination.
 
 *Exported Function* · [job.ts:304–309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L304-L309)
 
-Takes `runId` (text); returns [`JobState`](#jobstate) or none.
+Takes `runId` (text); returns `JobState` or none.
 
 - Tries the following:
   - Parses `fs.readFileSync(path.join(jobDir(runId), "job.json"), "utf8…` as JSON.
@@ -448,7 +448,7 @@ Takes `runId` (text); returns [`JobState`](#jobstate) or none.
 
 *Exported Function* · [job.ts:311–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L311-L313)
 
-Takes `runId` (text) and `state` ([`JobState`](#jobstate)).
+Takes `runId` (text) and `state` (`JobState`).
 
 Calls `writeAtomically(path.join(jobDir(runId), "job.json"), JSON.stringify(state))`.
 
@@ -468,7 +468,7 @@ Sets the owed milliseconds (`OWED_MS`) to `10 * 60_000`.
 
 *Exported Function* · [job.ts:325](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L325)
 
-Takes `runId` (text) and `state` ([`JobState`](#jobstate) or none); returns yes/no flag.
+Takes `runId` (text) and `state` (`JobState` or none); returns yes/no flag.
 
 Returns whether the state's s is "live" and the state's boot is `bootId()` and `runs(state.pid, runId)`.
 
@@ -478,7 +478,7 @@ Returns whether the state's s is "live" and the state's boot is `bootId()` and `
 
 The job a start with `job` joins: one that is live, or finished within JOIN_FINISHED_MS with a result no client has taken, on the files the worktree holds now. Null: start a new job. Once a client took the exit, a start runs anew: every retry is a new client, so one agent that detached and came back would otherwise be served the same result again; the clients still owed it collect it by its id.
 
-Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)); returns `{ readonly runId: string; readonly state: JobState; }` or none.
+Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)); returns `{ readonly runId: string; readonly state: JobState; }` or none.
 
 :::::details[Step-by-step logic (6 steps)]
 
@@ -518,7 +518,7 @@ Returns nothing (`null`).
 
 Names `runId` as the job for `job`; false when another start named one first.
 
-Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)) and `runId` (text); returns yes/no flag.
+Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)) and `runId` (text); returns yes/no flag.
 
 :::::details[Step-by-step logic (5 steps)]
 
@@ -616,7 +616,7 @@ Sorts `listJobs() .filter(({ runId, state }) => state.info?.key === key && (stat
 
 Pure. Whether the start `next` replaces the live job `job`, which has no linked client: never unless both are of one worktree, directory and kind. A check replaces the same command on other files: its result would describe files that have changed. A dev server replaces every server of its script, whatever its files and arguments: the ports and memory an abandoned one holds are the new one's.
 
-Takes `next` ([`Replacing`](#replacing)) and `job` ([`Replacing`](#replacing)); returns yes/no flag.
+Takes `next` (`Replacing`) and `job` (`Replacing`); returns yes/no flag.
 
 Returns false if the job's key is not the next's key or the job's working directory is not the next's working directory or the job's kind is not the next's kind, then returns whether the job's script is the next's script when the next is a service and the next's script is set, otherwise returns whether `sameArgv(job.argv, next.argv)` and the next is a service or the job's tree is not the next's tree.
 
@@ -626,7 +626,7 @@ Returns false if the job's key is not the next's key or the job's working direct
 
 The live jobs with no linked client that the start `next`, running as `self`, replaces. A job whose worktree another start moved runs on a mix of files, which no start's tree names: the same command replaces it whatever its files.
 
-Takes `self` (text) and `next` ([`Replacing`](#replacing)); returns list of `{ readonly runId: string; readonly startedAt: number; }`.
+Takes `self` (text) and `next` (`Replacing`); returns list of `{ readonly runId: string; readonly startedAt: number; }`.
 
 Delegates to `listJobs().flatMap(({ runId, state }) => { if (runId === self || state.s !== "live" || …`.
 
@@ -854,7 +854,7 @@ Returns `new Promise((resolve) => { let over = false; let failing = false; let t
 
 <TestSpecs compact title="Tests covering keepOn" tests={[{"kind":"it","suite":"jobs","title":"renews a stay-on command while its job lives and once more when it ends, keeps trying through a renewal that fails or hangs, and reports when that starts and stops","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":119}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising job.ts" tests={[{"kind":"it","suite":"jobs","title":"stops a job only by its lifetime: unconfirmed, ceiling and stall for checks, client silence for dev servers","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":29},{"kind":"it","suite":"jobs","title":"counts a check's ceiling from its command's start, bounds its preparation apart, gives a job that waits for a client's files the lease, and a server nobody can reach ten idle minutes","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":46},{"kind":"it","suite":"jobs","title":"keeps every frame but output in its journal, and the first and newest output past its limit, across a reopen","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":70},{"kind":"it","suite":"jobs","title":"replaces a job by the start of the same check on other files, or of the same dev server script, in one worktree and directory","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":99},{"kind":"it","suite":"jobs","title":"renews a stay-on command while its job lives and once more when it ends, keeps trying through a renewal that fails or hangs, and reports when that starts and stops","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":119},{"kind":"it","suite":"lock","title":"lets one process at a time past a lock whose holder died, however many take it over at once","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":177},{"kind":"it","suite":"lock","title":"never takes over a live holder's lock, however long it holds it or its holder waited for it","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":197},{"kind":"it","suite":"lock","title":"never takes over a live holder's lock that looks old because the machine was suspended, while its holder touches it again","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":213},{"kind":"it","suite":"lock","title":"recovers empty/zero pid locks and preserves a replacement holder's lock on release","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":228},{"kind":"it","suite":"lock","title":"takes over a lock another boot of the machine left though a process has its holder's pid, gives a caller with a deadline its turn back when a live holder keeps the lock, and fails on a path that can never be a lock","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":251},{"kind":"it","suite":"providers","title":"sizes boat sandboxes with headroom over the run limit","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":274},{"kind":"it","suite":"providers","title":"has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":282},{"kind":"it","suite":"providers","title":"believes an answer over ssh from a sandbox it renewed within its lifetime, asks boat about an older one, and resumes one boat has stopped though it still answers","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":300},{"kind":"it","suite":"providers","title":"asks boat again for a minute while this machine has no network, adopts a sandbox a `boat new` that never answered made instead of making a smaller one beside it, and names what boat said","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":333},{"kind":"it","suite":"providers","title":"reads boat's JSON and JSON-lines output","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":371},{"kind":"it","suite":"providers","title":"names a worktree by its repository and path, reading origin from the repository's config","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":380},{"kind":"it","suite":"providers","title":"normalizes origins for keys and seeding","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":389},{"kind":"it","suite":"run links: lifecycle","title":"keeps a run going through a dropped link and replays exactly what the client missed","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":72},{"kind":"it","suite":"run links: lifecycle","title":"keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":97},{"kind":"it","suite":"run links: lifecycle","title":"runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":170},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server whose client went silent for its orphan window, and forgets it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":202},{"kind":"it","suite":"run links: lifecycle","title":"replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":219},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":286},{"kind":"it","suite":"run links: lifecycle","title":"starts a check at once when the job the box records for its key died and another process has its pid","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":312}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -879,7 +879,7 @@ Returns `new Promise((resolve) => { let over = false; let failing = false; let t
 
 *Internal Helper* · [job.ts:66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L66)
 
-Takes `reason` ([`StopReason`](#stopreason)); returns [`Verdict`](#verdict).
+Takes `reason` (`StopReason`); returns `Verdict`.
 
 Returns a `"stop"` record with `reason`.
 
@@ -937,7 +937,7 @@ Builds a temporary path alongside the destination.
 
 *Internal Helper* · [job.ts:298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L298)
 
-Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)).
+Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)).
 
 Builds a temporary path alongside the destination.
 
@@ -969,7 +969,7 @@ Delegates to `writeFileAtomically(file, body, { dirMode: 0o700 })`.
 
 A finished job whose exit a client took more than OWED_MS ago: nobody is owed it any more.
 
-Takes `state` ([`JobState`](#jobstate)) and `now` (number); returns yes/no flag.
+Takes `state` (`JobState`) and `now` (number); returns yes/no flag.
 
 Returns whether the state's s is "finished" and the state's collected at is a number and `now - state.collectedA…`.
 
@@ -979,7 +979,7 @@ Returns whether the state's s is "finished" and the state's collected at is a nu
 
 Whether a job still stands for its key: the box worktree holds the files it started on and has held them since. A job that has not moved the worktree to its files yet stands for them until it does, and so does a live one whose start frame has not arrived: the key it was claimed for names those files.
 
-Takes `runId` (text) and `state` ([`JobState`](#jobstate)); returns yes/no flag.
+Takes `runId` (text) and `state` (`JobState`); returns yes/no flag.
 
 Returns false if `fs.existsSync(movedMark(runId))`, returns state.s === "live if the state's info is missing, calls `worktreeAt(state.info.key)`, and returns whether the at is not set or the at's tree is the state's info tree or `(state.s === "live" && state.phase === "pre…`.
 
@@ -987,7 +987,7 @@ Returns false if `fs.existsSync(movedMark(runId))`, returns state.s === "live if
 
 *Internal Helper* · [job.ts:371–373](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/job.ts#L371-L373)
 
-Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)) and `runId` (text).
+Takes `job` ([`JobKey`](/packages/vibestack/src/remote/wire)) and `runId` (text).
 
 - Tries to if `fs.readFileSync(byJob(job), "utf8")` is the run ID, calls `fs.rmSync(byJob(job), { force: true })`; if that fails, handles it with \`\`.
 

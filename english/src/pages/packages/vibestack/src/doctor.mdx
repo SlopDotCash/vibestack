@@ -9,9 +9,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 # doctor.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/doctor.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts","kind":"TypeScript","revision":"f544432ff32d","exportedCount":23,"internalCount":50,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["DoctorReport","formatDoctorReport"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["checkAlchemy","checkLint","checkSkillLinks","checkStack","installQuintEvaluator"]}]}} />
-
-## Architecture
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/doctor.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts","kind":"TypeScript","revision":"f544432ff32d","exportedCount":23,"internalCount":50,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["formatDoctorReport"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["DoctorReport","formatDoctorReport"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["checkAlchemy","checkLint","checkSkillLinks","checkStack"]}]}} />
 
 ### Data Shape Relationships
 
@@ -24,14 +22,6 @@ classDiagram
     }
     class DoctorOptions {
         +install
-    }
-    class TargetToolchainCheckOptions {
-        +findBinary
-        +readVersion
-        +runInstall
-        +install
-        +ci
-        +includeOptionalNextest
     }
     class DoctorReport {
         +ok
@@ -52,14 +42,6 @@ classDiagram
         +file
         +member
     }
-    class ActiveTargetContext {
-        +targets
-        +dirsByTarget
-        +verifyModesByTarget
-        +hasWebOwner
-        +hasNodeProject
-        +pythonUsesTy
-    }
     class ToolchainProbe {
         +name
         +bin
@@ -70,8 +52,6 @@ classDiagram
     }
     DoctorReport --> DoctorCheck : checks
 ```
-
-## Data Shapes & Contracts
 
 ### DoctorCheck
 
@@ -89,7 +69,7 @@ classDiagram
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **install** | [`DoctorInstall`](#doctorinstall) | optional |
+| **install** | `DoctorInstall` | optional |
 
 ### TargetToolchainCheckOptions
 
@@ -102,7 +82,6 @@ classDiagram
 | **runInstall** | function returning `Promise<{ ok: bo…` | optional |
 | **install** | yes/no flag | optional |
 | **ci** | yes/no flag | optional |
-| **includeOptionalNextest** | yes/no flag | optional |
 
 ### DoctorReport
 
@@ -118,9 +97,7 @@ classDiagram
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`DoctorInstall`** | type | What [`doctor`](#doctor) installs when it is missing: nothing, Dafny and its Z3 (`--install-dafny`), or every tool `pnpm check` runs (`--install`). ("none", "dafny", or "all") | [doctor.ts:34](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L34) |
-
-## Public API
+| **`DoctorInstall`** | type | Selects the scope of managed setup ("none", "dafny", or "all") | [doctor.ts:34](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L34) |
 
 ### installDafny
 
@@ -207,65 +184,6 @@ flowchart TD
     - Calls `fs.rmSync(staging, { recursive: true, force: true })`.
 
 :::
-
-### installQuintEvaluator
-
-*Exported Function* · [doctor.ts:180–243](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L180-L243)
-
-Downloads the evaluator a Quint pins from its release, where Quint's own first-run downloader asks GitHub's API, which limits the addresses cloud containers, boxes and CI runners share.
-
-Takes `version`, `file`, `expectedSha256`, and optional `download` (same type as `fetch`).
-
-:::details[Step-by-step logic (9 steps)]
-
-- Sets the asset to `QUINT_EVALUATOR_ASSETS[`$\{process.platform\}:$\{process.arch\}`]`.
-- Throws an error if the asset is missing.
-- Sets the URL to ``${QUINT_RELEASES}/evaluator/${version}/${asset}``.
-- Gets the parent directory of `path.resolve(file)`.
-- Calls `console.log(`downloading Quint's evaluator $\{version\}, which simulation runs, from $\{ur…\`.
-- Creates directory `path.dirname(target)`.
-- Calls `fs.mkdtempSync(path.join(path.dirname(target), ".evaluator-install-"))`.
-- Sets the backup directory to nothing (`undefined`).
-- Runs with guaranteed cleanup:
-  - Awaits `download(url, { redirect: "follow", signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })`.
-  - Throws an error (`failed to download ${url}: HTTP ${response.status}`) if the response's ok is missing.
-  - Calls `Buffer.from(await response.arrayBuffer())`.
-  - When the expected sha256 exists:
-    - Calls `createHash("sha256").update(bytes).digest("hex")`.
-    - Throws an error if the actual hash is not `expectedSha256.toLowerCase()`.
-  - Builds a temporary path alongside the destination.
-  - Builds a temporary path alongside the destination.
-  - Writes file `archive`.
-  - When the asset does not end with ".zip":
-    - Awaits `exec("tar", ["-tzf", archive], staging)`.
-    - Throws an error if the listing's status is not 0 or `listing.stopped`.
-    - Walks through each entry in `listing.stdout.split(/\r?\n/).filter(Boolean)`:
-      - Calls `entry.replaceAll("\\", "/")`.
-      - Throws an error (`refusing to extract unsafe archive entry ${entry} from ${asset}`) if the normalized starts with "/" or `normalized.split("/").includes("..")`.
-  - Creates directory `extracted`.
-  - Sets the unpack to `asset.endsWith(".zip") ? await exec("powershell", ["-NoProfile", "-Command", `Expan…\`.
-  - Throws an error if the unpack's status is not 0 or `unpack.stopped`.
-  - Builds a temporary path alongside the destination.
-  - Calls `fs.lstatSync(binary, { throwIfNoEntry: false })`.
-  - Throws an error (`${asset} did not contain regular file ${path.basename(file)}`) if `!binStat?.isFile()`.
-  - If the process' platform is not "win32", calls `fs.chmodSync(binary, 0o755)`.
-  - When `fs.existsSync(target)`:
-    - Updates the backup directory to ``${target}.bak-${process.pid}-${Date.now()}``.
-    - Calls `fs.renameSync(target, backupDir)`.
-  - Tries the following:
-    - Calls `fs.renameSync(extracted, target)`.
-    If `error (error)` occurs:
-      - When the backup directory exists and `fs.existsSync(backupDir)` and `!fs.existsSync(target)`:
-        - Calls `fs.renameSync(backupDir, target)`.
-        - Updates the backup directory to nothing (`undefined`).
-      - Throws `error`.
-  Always afterwards:
-    - If the backup directory exists, calls `fs.rmSync(backupDir, { recursive: true, force: true })`.
-    - Calls `fs.rmSync(staging, { recursive: true, force: true })`.
-
-:::
-
-<TestSpecs compact title="Tests covering installQuintEvaluator" tests={[{"kind":"it","suite":"config.ts, chromium.ts, doctor.ts, upgrade.ts, and worktrees.ts fixes","title":"enforces SHA-256 verification, rejects tar-slip, and restores previous binary on failure in installQuintEvaluator","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":290}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### otherPackageManager
 
@@ -497,7 +415,7 @@ Validates conditions and iterates over entries across 12 steps.
 - Returns an object containing `name`, `status`, and `detail` if `!fs.existsSync(canonical)`.
 - Sets the missing to an empty list.
 - Sets the elsewhere to an empty list.
-- Walks through each agent in the generated agent directories ([`GENERATED_AGENT_DIRECTORIES`](/packages/vibestack/src/skill-links#generated-agent-directories)):
+- Walks through each agent in the generated agent directories ([`GENERATED_AGENT_DIRECTORIES`](/packages/vibestack/src/skill-links#generated_agent_directories)):
   - Builds a temporary path alongside the destination.
   - When `!(fs.lstatSync(dest, { throwIfNoEntry: false }))`:
     - Calls `fs.lstatSync(path.join(root, agent), { throwIfNoEntry: false })`.
@@ -704,7 +622,7 @@ Takes `root` (text); returns yes/no flag.
 
 Returns `resolveActiveTargetContext(root).hasWebOwner`.
 
-<TestSpecs compact title="Tests covering projectNeedsChromium" tests={[{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"requires Chromium in doctor whenever a Rust or Python owner enables explore","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":605}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering projectNeedsChromium" tests={[{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### checkTargetToolchains
 
@@ -723,90 +641,6 @@ Runs work concurrently across 4 steps.
 
 :::
 
-<TestSpecs compact title="Tests covering checkTargetToolchains" tests={[{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":244},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"uses non-Node command hints in doctor(), probes advisory tools, and installs Rust/Python toolchains on --install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":780},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-### installPolyglotToolchains
-
-*Exported Function* · [doctor.ts:1338–1453](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1338-L1453)
-
-Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of text.
-
-Validates conditions across 8 steps.
-
-:::details[Step-by-step logic (8 steps)]
-
-- Calls `resolveToolchainEnv(root, options)`.
-- Sets the run install to the options' run install (falling back to the default run install).
-- Calls `polyglotBinDirs(resolvedRoot, ctx)`.
-- Sets the actions to an empty list.
-- When `ctx.targets.includes("rust")` or `ctx.targets.includes("solana")`:
-  - Calls `findBinary("rustup", cargoDirs)`.
-  - Calls `findBinary("cargo", cargoDirs)`.
-  - When the rustup bin exists:
-    - Calls `Boolean( findBinary("cargo-clippy", cargoDirs) || (cargoBin && await readVersion(cargoB…`.
-    - Calls `Boolean( findBinary("rustfmt", cargoDirs) || (cargoBin && await readVersion(cargoBin, […`.
-    - Sets the missing components to `[ ...(!hasClippy ? ["clippy"] : []), ...(!hasRustfmt ? ["rustfmt"] : []), ]`.
-    - When `missingComponents.length`:
-      - Awaits `runInstall(rustupBin, ["component", "add", ...missingComponents], resolvedRoot)`.
-      - If `res.ok`, appends ``rustup component add ${missingComponents.join(" ")}`` to the actions.
-  - When the cargo bin exists:
-    - Sets the rust dirs to `[...(ctx.dirsByTarget.get("rust") ?? []), ...(ctx.dirsByTarget.get("solana") ?? [])]`.
-    - When `projectHasFileInDirs(resolvedRoot, rustDirs, ".config/nextest.toml")` and `!findBinary("cargo-nextest", cargoDirs)`:
-      - Awaits `runInstall(cargoBin, ["install", "--locked", "cargo-nextest"], resolvedRoot)`.
-      - If `res.ok`, appends "cargo install --locked cargo-nextest" to the actions.
-    - Calls `Boolean( ctx.verifyModesByTarget.get("rust")?.has("audit") || ctx.verifyModesByTarget.g…`.
-    - When the needs audit exists and `!findBinary("cargo-audit", cargoDirs)`:
-      - Awaits `runInstall(cargoBin, ["install", "--locked", "cargo-audit"], resolvedRoot)`.
-      - If `res.ok`, appends "cargo install --locked cargo-audit" to the actions.
-    - When `projectHasFileInDirs(resolvedRoot, rustDirs, "deny.toml")` and the ctx's rust audit skipped is missing and `!findBinary("cargo-deny", cargoDirs)`:
-      - Awaits `runInstall(cargoBin, ["install", "--locked", "cargo-deny"], resolvedRoot)`.
-      - If `res.ok`, appends "cargo install --locked cargo-deny" to the actions.
-    - When `ctx.targets.includes("solana")`:
-      - Sets the solana dirs to `ctx.dirsByTarget.get("solana")` (falling back to an empty list).
-      - Sets the needs trident to whether `projectHasFileInDirs(resolvedRoot, solanaDirs, "Trident.toml")` or `projectHasFileInD…`.
-      - When the needs trident exists and `!findBinary("trident", cargoDirs)`:
-        - Awaits `runInstall(cargoBin, ["install", "--locked", "trident-cli"], resolvedRoot)`.
-        - If `res.ok`, appends "cargo install --locked trident-cli" to the actions.
-- When `ctx.targets.includes("python")`:
-  - Calls `findBinary("uv", pythonDirs)`.
-  - When the uv bin exists:
-    - Sets the active typecheckers to `ctx.pythonTypesModes.size > 0 ? [...ctx.pythonTypesModes].filter((m) => m !== "skip…`.
-    - Sorts `[...new Set([...(ctx.dirsByTarget.get("python") ?? []), resolvedRoot])]`.
-    - Walks through each directory in the py owners:
-      - When `fs.existsSync(path.join(dir, "pyproject.toml"))`:
-        - Sets the needs sync to whether `!fs.existsSync(venvBinFile(dir, "pytest"))` or `!fs.existsSync(venvBinFile(dir, "ruff…`.
-        - When the needs sync exists:
-          - Awaits `runInstall(uvBin, ["sync", "--dev"], dir)`.
-          - If `res.ok`, appends whether ``uv sync --dev (${path.relative(resolvedRoot, dir) || "."})`` to the actions.
-    - Helper **`installUvTool(binName, pkgName)`:**
-      - Returns if `findBinary(binName, pythonDirs)`.
-      - Awaits `runInstall(uvBin, ["tool", "install", pkgName], resolvedRoot)`.
-      - If `res.ok`, appends ``uv tool install ${pkgName}`` to the actions.
-    - Awaits `installUvTool("ruff")`.
-    - Walks through each checker in the active typecheckers:
-      - If the checker is "pyright" or the checker is "basedpyright" or the checker is "ty" or the checker is "mypy", awaits `installUvTool(checker)`.
-    - If `ctx.verifyModesByTarget.get("python")?.has("crosshair")`, awaits `installUvTool("crosshair", "crosshair-tool")`.
-    - If `ctx.verifyModesByTarget.get("python")?.has("audit")`, awaits `installUvTool("pip-audit")`.
-- When `ctx.targets.includes("solidity")`:
-  - When `!findBinary("forge", foundryDirs)`:
-    - Calls `findBinary("foundryup", foundryDirs)`.
-    - When the foundryup bin exists:
-      - Awaits `runInstall(foundryupBin, [], resolvedRoot)`.
-      - If `res.ok`, appends "foundryup" to the actions.
-  - Calls `findBinary("uv", [...pythonDirs, ...foundryDirs])`.
-  - Calls `ctx.verifyModesByTarget.get("solidity")`.
-  - When the uv bin exists and `solVerify?.has("halmos")` and `!findBinary("halmos", foundryDirs)`:
-    - Awaits `runInstall(uvBin, ["tool", "install", "halmos"], resolvedRoot)`.
-    - If `res.ok`, appends "uv tool install halmos" to the actions.
-  - When the uv bin exists and `solVerify?.has("slither")` or `solVerify?.has("audit")` and `!findBinary("slither", foundryDirs)`:
-    - Awaits `runInstall(uvBin, ["tool", "install", "slither-analyzer"], resolvedRoot)`.
-    - If `res.ok`, appends "uv tool install slither-analyzer" to the actions.
-- Returns the actions.
-
-:::
-
-<TestSpecs compact title="Tests covering installPolyglotToolchains" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"aligns cargo-deny doctor severity/install with deny.toml and checks globbed workspace member lint downgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":1032}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
 ### checkPolyglotToolchainExtras
 
 *Exported Function* · [doctor.ts:1455–1615](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1455-L1615)
@@ -814,147 +648,6 @@ Validates conditions across 8 steps.
 Takes `root` (text) and optional `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); asynchronously returns list of [`DoctorCheck`](#doctorcheck).
 
 Validates conditions across 13 steps.
-
-:::details[Step-by-step logic (13 steps)]
-
-- Calls `resolveToolchainEnv(root, options)`.
-- Calls `polyglotBinDirs(resolvedRoot, ctx)`.
-- Sets the checks to an empty list.
-- Helper **`probeOptional(name, bin, extraDirs, missingDetail, missingStatus)`:**
-  - Calls `findBinary(bin, extraDirs)`.
-  - When the found exists:
-    - Awaits `readVersion(found, ["--version"], resolvedRoot)`.
-    - Appends an object containing `name`, `detail`, `ver`, and `found` to the checks.
-  - Otherwise:
-    - Appends an object containing `name` and `detail` to the checks.
-- Calls `readRawVerifyModes(resolvedRoot)`.
-- When `ctx.targets.includes("rust")` or `ctx.targets.includes("solana")`:
-  - Calls `ctx.targets.includes("rust")`.
-  - Calls `findBinary("cargo", cargoDirs)`.
-  - Calls `findBinary("cargo-clippy", cargoDirs)`.
-  - Sets the clippy version to `await readVersion(cargoBin, ["clippy", "--version"], resolvedRoot)` when the cargo bin exists, otherwise `cli…`.
-  - Appends `clippyVersion ? { name: "clippy", status: "ok", detail: `$\{…\` to the checks.
-  - Calls `findBinary("rustfmt", cargoDirs)`.
-  - Sets the rustfmt version to `await readVersion(cargoBin, ["fmt", "--version"], resolvedRoot)` when the cargo bin exists, otherwise `rustfm…`.
-  - Appends `rustfmtVersion ? { name: "rustfmt", status: "ok", detail: `…\` to the checks.
-  - Sets the rust dirs to `[...(ctx.dirsByTarget.get("rust") ?? []), ...(ctx.dirsByTarget.get("solana") ?? [])]`.
-  - Calls `Boolean( ctx.verifyModesByTarget.get("rust")?.has("audit") || ctx.verifyModesByTarget.g…`.
-  - Calls `projectHasFileInDirs(resolvedRoot, rustDirs, ".config/nextest.toml")`.
-  - If the options' include optional nextest is not false or the has nextest config exists, awaits `probeOptional("cargo-nextest", "cargo-nextest", cargoDirs, "cargo-nextest not found (op…`.
-  - Calls `projectHasFileInDirs(resolvedRoot, rustDirs, "deny.toml")`.
-  - Sets the deny required to whether the has deny toml exists and the ctx's rust audit skipped is missing.
-  - If the has audit verify exists, awaits `probeOptional( "cargo-audit", "cargo-audit", cargoDirs, 'cargo-audit not found (require…`.
-  - If the has audit verify exists or the deny required exists, awaits `probeOptional( "cargo-deny", "cargo-deny", cargoDirs, denyRequired ? "deny.toml require…`.
-- When `ctx.targets.includes("solidity")`:
-  - Calls `ctx.verifyModesByTarget.get("solidity")`.
-  - Sets the wants audit to whether `solVerify?.has("audit")` or the raw verify modes already contains "audit".
-  - If `solVerify?.has("slither")` or the raw verify modes already contains "slither" or the wants audit exists, awaits `probeOptional("slither", "slither", foundryDirs, 'slither not found (required when veri…`.
-  - If `solVerify?.has("aderyn")` or the raw verify modes already contains "aderyn" or the wants audit exists, awaits `probeOptional("aderyn", "aderyn", foundryDirs, 'aderyn not found (required when verify …`.
-- When `ctx.targets.includes("solana")`:
-  - Sets the solana dirs to `ctx.dirsByTarget.get("solana")` (falling back to an empty list).
-  - If the raw verify modes already contains "trident" or `projectHasFileInDirs(resolvedRoot, solanaDirs, "trident-tests")` or `projectHasFileInDirs(resolvedRoot, sola…`, awaits `probeOptional("trident", "trident", cargoDirs, 'trident not found (install via `cargo i…\`.
-  - If `projectHasFileInDirs(resolvedRoot, solanaDirs, "codama.json")`, awaits `probeOptional("codama", "codama", cargoDirs, "codama CLI not found (install via `pnpm a…\`.
-- When `ctx.targets.includes("swift")`:
-  - Sets the swift dirs to `ctx.dirsByTarget.get("swift")` (falling back to an empty list).
-  - If `projectHasFileInDirs(resolvedRoot, swiftDirs, ".swiftlint.yml")`, awaits `probeOptional("swiftlint", "swiftlint", [], "swiftlint not found (recommended when .swi…`.
-  - Awaits `probeOptional("swift-format", "swift-format", [], "swift-format not found (optional Swi…`.
-- When `ctx.targets.includes("kotlin")`:
-  - Sets the kotlin dirs to `ctx.dirsByTarget.get("kotlin")` (falling back to an empty list).
-  - If `projectHasFileInDirs(resolvedRoot, kotlinDirs, "detekt.yml")`, awaits `probeOptional("detekt", "detekt", [], "detekt not found (recommended when detekt.yml is…`.
-  - Awaits `probeOptional("ktlint", "ktlint", [], "ktlint not found (optional Kotlin linter/formatt…`.
-- When `ctx.targets.includes("python")`:
-  - If `ctx.pythonUsesTy`, awaits `probeOptional( "ty", "ty", pythonDirs, 'ty not found (required when stages.types="ty"; …`.
-  - Sets the py dirs to `new Set<string>([...(ctx.dirsByTarget.get("python") ?? []), resolvedRoot])`.
-  - If `projectHasFileInDirs(resolvedRoot, [...pyDirs], "gen/_vibestack.semgrep.yml")`, awaits `probeOptional("semgrep", "semgrep", pythonDirs, "semgrep not found (optional Python sec…`.
-  - Walks through each directory in `[...pyDirs].sort()`:
-    - Builds a temporary path alongside the destination.
-    - When `fs.existsSync(pyproject)`:
-      - Sets the text to nothing (`undefined`).
-      - Tries to updates the text to `fs.readFileSync(pyproject, "utf8")`; if that fails, skips to the next iteration.
-      - Calls `detectPythonWebFrameworks(text)`.
-      - When the frameworks' length is at least 2:
-        - Sets the direction to path.relative(resolvedRoot, pyproject).split(path.sep).join("/") || "pyproject.toml.
-        - Appends an object containing `name`, `status`, `detail`, and `rel` to the checks.
-- When `ctx.hasWebOwner` and the ctx's has node project is missing:
-  - Calls `findBinary("bombadil", [path.join(os.homedir(), ".local", "bin")])`.
-  - If the bombadil bin is missing, appends an object containing `name`, `status`, and `detail` to the checks.
-- Returns the checks.
-
-:::
-
-<TestSpecs compact title="Tests covering checkPolyglotToolchainExtras" tests={[{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"audits weakened Python and Rust lint/typecheck configs and probes Solidity audit + Solana Trident/Codama","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":997},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"aligns cargo-deny doctor severity/install with deny.toml and checks globbed workspace member lint downgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":1032},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-### checkPolyglotLintConfigs
-
-*Exported Function* · [doctor.ts:1617–1677](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1617-L1677)
-
-Takes `root` (text); returns optional [`DoctorCheck`](#doctorcheck).
-
-Validates conditions across 6 steps.
-
-:::::details[Step-by-step logic (6 steps)]
-
-::::steps
-
-#### Step 1
-
-Resolves path from `root`.
-
-#### Step 2
-
-Calls `resolveActiveTargetContext(resolvedRoot)`.
-
-#### Step 3
-
-Sets the problems to an empty list.
-
-#### Check condition
-
-When `ctx.targets.includes("python")`:
-  - Sets the py dirs to `new Set<string>([...(ctx.dirsByTarget.get("python") ?? []), resolvedRoot])`.
-  - Walks through each directory in `[...pyDirs].sort()`:
-    - Builds a temporary path alongside the destination.
-    - When `fs.existsSync(pyrightPath)`:
-      - Joins `path.relative(resolvedRoot, pyrightPath).split(path.sep)` with "/".
-      - Tries the following:
-        - Parses `fs.readFileSync(pyrightPath, "utf8")` as JSON.
-        - If the parsed's type checking mode is "off" or the parsed's type checking mode is "basic", appends \`\`$\{rel\} sets typeCheckingMode=$\{JSON.stringify(parsed.typeC…\` to the problems.
-        - Walks through each key in `["ignore", "exclude"] as const`:
-          - Sets the list to the entry for the key in parsed.
-          - If the list is an array and `list.some((entry) => typeof entry === "string" && /^(?:\.\/)?gen(?:\/\*?\*?)?$/.test(entry.trim()))`, appends ``${rel} ${key}s gen/ from typechecking`` to the problems.
-        On failure:
-          - Appends ``${rel} is not valid JSON`` to the problems.
-    - Builds a temporary path alongside the destination.
-    - When `fs.existsSync(pyprojectPath)`:
-      - Joins `path.relative(resolvedRoot, pyprojectPath).split(path.sep)` with "/".
-      - Tries the following:
-        - Reads file `pyprojectPath`.
-        - If `/\[tool\.pyright\][\s\S]*?typeCheckingMode\s*=\s*["'](?:off|basic)["']/.test(text)`, appends \`\`$\{rel\} lowers [tool.pyright] typeCheckingMode below "stric…\` to the problems.
-        On failure: handles it with \`\`.
-
-#### Check condition
-
-When `ctx.targets.includes("rust")` or `ctx.targets.includes("solana")`:
-  - Sets the rust dirs to `new Set<string>([...(ctx.dirsByTarget.get("rust") ?? []), ...(ctx.dirsByTarget.get(…`.
-  - Sets the seen to `new Set<string>()`.
-  - Walks through each directory in `[...rustDirs].sort()`:
-    - Walks through each issue in `auditCargoTomlLints(dir)`:
-      - Resolves path from `dir` / `issue.file`.
-      - Sets the key to ``${abs}:${issue.line}:${issue.message}``.
-      - When `!(seen.has(key))`:
-        - Adds the key to the seen.
-        - Joins `path.relative(resolvedRoot, abs).split(path.sep)` with "/".
-        - Appends ``${rel}: ${issue.message}`` to the problems.
-
-#### Step 6
-
-Returns nothing (`undefined`) when the problems is empty, otherwise returns an object containing `name`, `status`, and `detail`.
-
-::::
-
-:::::
-
-<TestSpecs compact title="Tests covering checkPolyglotLintConfigs" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"audits weakened Python and Rust lint/typecheck configs and probes Solidity audit + Solana Trident/Codama","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":997}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### checkVibestackVersion
 
@@ -1028,37 +721,6 @@ Takes `root` (text) and optional `options` ([`DoctorOptions`](#doctoroptions)); 
 
 Handles failures, validates conditions, and runs work concurrently across 21 steps.
 
-:::details[Step-by-step logic (21 steps)]
-
-- Parses `process.versions.node.split(".")[0]` as a number.
-- Sets the node check to whether the node major is at least `MIN_NODE ? { name: "node", status: "ok", detail: `v$\{process.versions.…\`.
-- Tries the following:
-  - Calls `loadConfig(root)`.
-  If `error (error)` occurs:
-    - Sets the detail to the error's message when `error instanceof Error`, otherwise `String(error)`.
-    - Calls `cmdHint(fs.existsSync(path.join(root, "package.json")), "doctor")`.
-    - Returns an object containing `ok`, `checks`, `name`, `status`, and `detail`.
-- Calls `resolveActiveTargetContext(root)`.
-- Sets the has node to the target ctx's has node project.
-- Sets the install to options.install ?? "none.
-- Sets the install dafny to install !== "none.
-- Sets the install all to install === "all.
-- If the install all exists, awaits `installPolyglotToolchains(root)`.
-- Runs `hasNode ? checkPnpm(root, true) : Promise.resolve(undefined)` and `checkDafny(installDafny, hasNode)` and `checkQuint(root, installAll, hasNode)` and `targetCtx.hasWebOwner ? checkChromium(root, installAll, has…` and `checkTargetToolchains(root)` and `checkPolyglotToolchainExtras(root, { includeOptionalNextest…` and `checkWorktrees(root, hasNode)` and `installDafny ? Promise.resolve(undefined) : checkSolver(has…` and `hasNode ? checkLint(root) : Promise.resolve(undefined)` and `checkVibestackVersion(root)` concurrently.
-- Sets the solver check to the initial solver check (falling back to `await checkSolver(hasNode)`).
-- Calls `checkAlchemy(root)`.
-- Calls `checkWorktreeHook(root)`.
-- Calls `checkToolGuard(root)`.
-- Calls `checkPolyglotLintConfigs(root)`.
-- Sets the checks to `[ nodeCheck, ...(versionCheck ? [versionCheck] : []), ...(pnpmCheck ? [pnpmCheck] :…`.
-- Finds the entry in the checks whose status matches "fail".
-- Sets the recover to `!installAll && [dafnyCheck, quintCheck, chromiumCheck].some((c) => c && c.status !=…`.
-- Helper **`run(args)`** — Returns \`\`\`$\{cmdHint(hasNode, args)\}\`\`\`.
-- Sets the next to whether the failed's name is "node" or the failed's name is `"pnpm" ? `repair $\{failed.name\} as show…\`.
-- Returns `{ ok: !failed, checks, next }`.
-
-:::
-
 ### formatDoctorReport
 
 *Exported Function* · [doctor.ts:1783–1788](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1783-L1788)
@@ -1076,9 +738,9 @@ Validates conditions across 4 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising doctor.ts" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"omits Chromium, pnpm, stack, and unconfigured optional tools from doctor() on pure Rust, Python, and Solidity repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":204},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":244},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":330},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":560},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"requires Chromium in doctor whenever a Rust or Python owner enables explore","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":605},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"documents compare, mutate, and device in vibestack --help and accepts UniFFI flags on vibestack device","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":658}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising doctor.ts" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (6)]
 
@@ -1121,15 +783,11 @@ A source file of a workspace member that is the project's own code, and the memb
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **targets** | list of [`TargetLang`](/packages/vibestack/src/config#targetlang) | required, read-only |
+| **targets** | list of [`TargetLang`](/packages/vibestack/src/config) | required, read-only |
 | **dirsByTarget** | `ReadonlyMap<TargetLang, readonly string[]>` | required, read-only |
 | **verifyModesByTarget** | `ReadonlyMap<TargetLang, ReadonlySet<VerifyStageMode>>` | required, read-only |
 | **hasWebOwner** | yes/no flag | required, read-only |
 | **hasNodeProject** | yes/no flag | required, read-only |
-| **pythonUsesTy** | yes/no flag | required, read-only |
-| **pythonTypesModes** | set of text | required, read-only |
-| **pythonNeedsTests** | yes/no flag | required, read-only |
-| **rustAuditSkipped** | yes/no flag | required, read-only |
 
 #### ToolchainProbe
 
@@ -1215,18 +873,6 @@ flowchart TD
 - Walks through each entry in `fs.readdirSync(z3Dir)`:
   - Builds a temporary path alongside the destination.
   - If `fs.statSync(file).isFile()`, calls `fs.chmodSync(file, 0o755)`.
-
-#### QUINT_EVALUATOR_ASSETS
-
-*Configuration Table* · [doctor.ts:168–174](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L168-L174)
-
-| Key | Value |
-| :--- | :--- |
-| `darwin:arm64` | "quint_evaluator-aarch64-apple-darwin.tar.gz" |
-| `darwin:x64` | "quint_evaluator-x86_64-apple-darwin.tar.gz" |
-| `linux:arm64` | "quint_evaluator-aarch64-unknown-linux-gnu.tar.gz" |
-| `linux:x64` | "quint_evaluator-x86_64-unknown-linux-gnu.tar.gz" |
-| `win32:x64` | "quint_evaluator-x86_64-pc-windows-msvc.zip" |
 
 #### isRecord
 
@@ -1422,38 +1068,7 @@ Sets the managed to `(fs.existsSync(cachedDafnyDir()) ? fs.realpathSync(cachedDa
 
 *Internal Helper* · [doctor.ts:478–500](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L478-L500)
 
-Takes `root` (text), `install` (yes/no flag), and `hasNode` (yes/no flag); asynchronously returns [`DoctorCheck`](#doctorcheck).
-
-```mermaid
-flowchart TD
-    s1(["checkQuint"])
-    s2["findBin(quint, root)"]
-    s1 --> s2
-    s3{"the quint is missing?"}
-    s2 --> s3
-    s4["Return { name: quint, status: fail, detail:…"]
-    s3 -- "Yes" --> s4
-    s5{"the install exists and !evaluatorIdentity(r…?"}
-    s3 --> s5
-    s6["Handle branch"]
-    s5 -- "Yes" --> s6
-    s7{"!evaluatorIdentity(root)?"}
-    s5 --> s7
-    s8["Return { name: quint, status: warn, detail:…"]
-    s7 -- "Yes" --> s8
-    s9(["Return { name: quint, status: ok, detail: …"])
-    s7 --> s9
-```
-
-- Calls `findBin("quint", root)`.
-- Returns an object containing `name`, `status`, and `detail` if the quint is missing.
-- When the install exists and `!evaluatorIdentity(root)`:
-  - Tries the following:
-    - Walks through each pinned in `pinnedEvaluators(root)?.pinned ?? []`:
-      - If `!fs.existsSync(pinned.file)`, awaits `installQuintEvaluator(pinned)` (Downloads the evaluator a Quint pins from its release, where Quint's own first-run downloader asks GitHub's API, which limits the addresses cloud containers, boxes and CI runners share.).
-    If `error (error)` occurs:
-      - Returns an object containing `name`, `status`, and `detail`.
-- Returns an object containing `name`, `status`, `detail`, and `quint` when `!evaluatorIdentity(root)`, otherwise returns an object containing `name`, `status`, `detail`, and `quint`.
+The current doctor checks for the Quint CLI and its TypeScript runtime.
 
 #### checkChromium
 
@@ -1848,51 +1463,11 @@ Takes `root` (text), `dirs` (list of text), and `rel` (text); returns yes/no fla
   - Returns true if `fs.existsSync(path.join(dir, rel))`.
 - Returns false.
 
-#### projectUsesAnchor
-
-*Internal Helper* · [doctor.ts:935–962](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L935-L962)
-
-Takes `root` (text) and `solanaDirs` (list of text); returns yes/no flag.
-
-```mermaid
-flowchart TD
-    s1(["projectUsesAnchor"])
-    s2["Set dirs"]
-    s1 --> s2
-    s3{"!dirs.some((dir) = fs.existsSync(path.join(…?"}
-    s2 --> s3
-    s4["Return false"]
-    s3 -- "Yes" --> s4
-    s5["Set cargo files"]
-    s3 --> s5
-    s6["For each dir in dirs"]
-    s5 --> s6
-    s7["Checks whether any item in cargoFiles matches…"]
-    s6 --> s7
-```
-
-- Sets the dirs to `[...new Set<string>([root, ...solanaDirs])]`.
-- Returns false if `!dirs.some((dir) => fs.existsSync(path.join(dir, "Anchor.toml")))`.
-- Sets the cargo files to an empty list.
-- Walks through each directory in the dirs:
-  - Builds a temporary path alongside the destination.
-  - If `fs.existsSync(direct)`, appends the direct to the cargo files.
-  - Builds a temporary path alongside the destination.
-  - When `fs.existsSync(programsDir)`:
-    - Tries the following:
-      - Walks through each entry in `fs.readdirSync(programsDir, { withFileTypes: true })`:
-        - When `entry.isDirectory()`:
-          - Builds a temporary path alongside the destination.
-          - If `fs.existsSync(nested)`, appends the nested to the cargo files.
-      On failure:
-        - Skips to the next iteration.
-- Checks whether any item in the cargo files satisfies `{ try { return /\banchor-lang\b/.test(fs.readFile…`.
-
 #### readRawDefaultLang
 
 *Internal Helper* · [doctor.ts:964–973](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L964-L973)
 
-Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/config#targetlang).
+Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/config).
 
 - Builds a temporary path alongside the destination.
 - Returns nothing (`undefined`) if `!fs.existsSync(configFile)`.
@@ -1901,45 +1476,6 @@ Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/con
   - Returns `parsed?.defaults?.lang`.
   On failure:
     - Returns nothing (`undefined`).
-
-#### readRawVerifyModes
-
-*Internal Helper* · [doctor.ts:975–998](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L975-L998)
-
-Takes `root` (text); returns set of text.
-
-```mermaid
-flowchart TD
-    s1(["readRawVerifyModes"])
-    s2["Set modes"]
-    s1 --> s2
-    s3["Builds path from root / vibestack.json"]
-    s2 --> s3
-    s4{"!fs.existsSync(configFile)?"}
-    s3 --> s4
-    s5["Return modes"]
-    s4 -- "Yes" --> s5
-    s6["Protected scope + error handlers"]
-    s4 --> s6
-    s7(["Return modes"])
-    s6 --> s7
-```
-
-- Sets the modes to `new Set<string>()`.
-- Builds a temporary path alongside the destination.
-- Returns the modes if `!fs.existsSync(configFile)`.
-- Tries the following:
-  - Parses `fs.readFileSync(configFile, "utf8")` as JSON.
-  - Helper **`add(mode)`** — If the mode is a string and the mode exists and the mode is not "none", adds the mode to the modes.
-  - Calls `add(parsed?.stages?.verify)`.
-  - Calls `add(parsed?.defaults?.stages?.verify)`.
-  - Walks through each owner in `Object.values(parsed?.spec?.owners ?? {})`:
-    - When the owner exists and the owner is an object:
-      - Calls `add(owner.verify)`.
-      - Calls `add(owner.stages?.verify)`.
-  On failure:
-    - Returns the modes.
-- Returns the modes.
 
 #### resolveActiveTargetContext
 
@@ -1966,29 +1502,13 @@ Takes `root` (text); returns [`ActiveTargetContext`](#activetargetcontext).
 - Sets the owner configs to `Object.values(config.spec.ownerConfigs)` when the config exists, otherwise an empty list.
 - Calls `readRawDefaultLang(resolvedRoot)`.
 - Sets the has web owner to nothing (`undefined`).
-- Sets the python uses ty to false.
-- Sets the python types modes to `new Set<string>()`.
-- Sets the saw python owner to false.
-- Sets the python needs tests to false.
-- Sets the saw rust owner to false.
-- Sets the saw rust audit active to false.
-- Helper **`recordPythonOwner(typesMode, testsMode)`:**
-  - Updates the saw python owner to true.
   - When the types mode exists:
-    - Adds the types mode to the python types modes.
-    - If the types mode is "ty", updates the python uses ty to true.
-  - If the tests mode is not "skip", updates the python needs tests to true.
-- Helper **`recordRustAudit(auditMode)`** — Updates the saw rust owner to true, then if the audit mode is not "skip", updates the saw rust audit active to true.
 - When the owner configs is non-empty:
   - Walks through each owner in the owner configs:
     - Sets the abs directory to `path.join(resolvedRoot, owner.dir)` when `owner.dir`, otherwise the resolved root.
     - Walks through each language in its targets:
       - Calls `addTarget(lang, absDir, owner.stages.verify)`.
-    - If `owner.targets.includes("python")`, calls `recordPythonOwner(owner.stages.types, owner.stages.tests)`.
-    - If `owner.targets.includes("rust")` or `owner.targets.includes("solana")`, calls `recordRustAudit(owner.stages.audit)`.
   - If the raw default language exists and the targets set does not contain the raw default language, calls `addTarget(rawDefaultLang, resolvedRoot, config?.rootOwner.stages.verify ?? "none")`.
-  - If `config?.rootOwner.targets.includes("python")`, calls `recordPythonOwner(config.rootOwner.stages.types, config.rootOwner.stages.tests)`.
-  - If `config?.rootOwner.targets.includes("rust")` or `config?.rootOwner.targets.includes("solana")`, calls `recordRustAudit(config.rootOwner.stages.audit)`.
   - Sets the root explore active to whether `Boolean(config?.explore?.command || config?.explore?.url)` and `config?.rootOwner.stag…`.
   - Updates the has web owner to `rootExploreActive || ownerConfigs.some((owner) => { if (own…`.
 - Otherwise:
@@ -2004,8 +1524,6 @@ Takes `root` (text); returns [`ActiveTargetContext`](#activetargetcontext).
       - Otherwise:
         - Updates the root language to config?.defaults.lang ?? "vibelang.
   - Calls `addTarget(rootLang, resolvedRoot, config?.rootOwner.stages.verify ?? "none")`.
-  - If the root language is "python", calls `recordPythonOwner(config?.rootOwner.stages.types, config?.rootOwner.stages.tests)`.
-  - If the root language is "rust" or the root language is "solana", calls `recordRustAudit(config?.rootOwner.stages.audit)`.
   - Calls `Boolean( config?.explore?.command || config?.explore?.url || config?.rootOwner.explore?…`.
   - Sets the explore skipped to config?.rootOwner.stages.explore === "skip.
   - Updates the has web owner to whether the explore skipped is missing and `(hasConfiguredExplore || (WEB_LANGS.has(…`.
@@ -2080,48 +1598,20 @@ Takes `dirs` (list of text) and `root` (text); returns optional text.
 
 *Internal Helper* · [doctor.ts:1156–1236](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1156-L1236)
 
-Takes `root` (text), `ctx` ([`ActiveTargetContext`](#activetargetcontext)), [`findBinary`](/packages/vibestack/src/targets/solana#findbinary) (function returning text or `un…`), and `ci` (yes/no flag); returns list of [`ToolchainProbe`](#toolchainprobe).
-
-- Calls `polyglotBinDirs(root, ctx)`.
 - Sets the probes to an empty list.
 - Sets the seen to `new Set<string>()`.
 - Helper **`add(probe)`:**
   - Returns if the seen already contains the probe's name.
   - Adds the probe's name to the seen.
   - Appends the probe to the probes.
-- Helper **`addRustVerifiers(verifyModes)`** — If `verifyModes?.has("kani")`, calls `add({ name: "cargo-kani", bin: "cargo-kani", versionArgs: ["--version"], extraDirs: car…`, then if `verifyModes?.has("verus")`, calls `add({ name: "verus", bin: "verus", versionArgs: ["--version"], extraDirs: cargoDirs, mi…`.
 - Walks through each target in the ctx's targets:
-  - When the target is "rust":
-    - Calls `add({ name: "cargo", bin: "cargo", versionArgs: ["--version"], extraDirs: cargoDirs, mi…`.
-    - Calls `add({ name: "rustc", bin: "rustc", versionArgs: ["--version"], extraDirs: cargoDirs, mi…`.
-    - Calls `addRustVerifiers(ctx.verifyModesByTarget.get("rust"))`.
   - Otherwise:
-    - When the target is "python":
-      - Calls `Boolean(findBinary("uv", pythonDirs))`.
-      - Sets the require pyright to whether the ctx's python types modes already contains "pyright" or the ctx's python types modes size is 0.
-      - Calls `add({ name: "uv", bin: "uv", versionArgs: ["--version"], extraDirs: pythonDirs, missing…`.
-      - Calls `add({ name: "python3", bin: "python3", versionArgs: ["--version"], extraDirs: pythonDir…`.
-      - Calls `add({ name: "ruff", bin: "ruff", versionArgs: ["--version"], extraDirs: pythonDirs, mis…`.
-      - If the require pyright exists, calls `add({ name: "pyright", bin: "pyright", versionArgs: ["--version"], extraDirs: pythonDir…`.
-      - If the ctx's python types modes already contains "basedpyright", calls `add({ name: "basedpyright", bin: "basedpyright", versionArgs: ["--version"], extraDirs:…`.
-      - If the ctx's python types modes already contains "mypy", calls `add({ name: "mypy", bin: "mypy", versionArgs: ["--version"], extraDirs: pythonDirs, mis…`.
-      - Calls `add({ name: "pytest", bin: "pytest", versionArgs: ["--version"], extraDirs: pythonDirs,…`.
-      - If `ctx.verifyModesByTarget.get("python")?.has("crosshair")`, calls `add({ name: "crosshair", bin: "crosshair", versionArgs: ["check", "--help"], extraDirs:…`.
-      - If `ctx.verifyModesByTarget.get("python")?.has("audit")`, calls `add({ name: "pip-audit", bin: "pip-audit", versionArgs: ["--version"], extraDirs: pytho…`.
     - Otherwise:
       - When the target is "solidity":
         - Calls `ctx.verifyModesByTarget.get("solidity")`.
         - Calls `add({ name: "forge", bin: "forge", versionArgs: ["--version"], extraDirs: foundryDirs, …`.
         - Calls `add({ name: "anvil", bin: "anvil", versionArgs: ["--version"], extraDirs: foundryDirs, …`.
-        - If `verifyModes?.has("halmos")`, calls `add({ name: "halmos", bin: "halmos", versionArgs: ["--version"], extraDirs: foundryDirs…`.
-        - If `verifyModes?.has("kontrol")`, calls `add({ name: "kontrol", bin: "kontrol", versionArgs: ["--version"], extraDirs: foundryDi…`.
       - Otherwise:
-        - When the target is "solana":
-          - Calls `add({ name: "cargo", bin: "cargo", versionArgs: ["--version"], extraDirs: cargoDirs, mi…`.
-          - Calls `add({ name: "solana", bin: "solana", versionArgs: ["--version"], extraDirs: cargoDirs, …`.
-          - Calls `add({ name: "cargo-build-sbf", bin: "cargo-build-sbf", versionArgs: ["--version"], extr…`.
-          - If `projectUsesAnchor(root, ctx.dirsByTarget.get("solana") ?? [])`, calls `add({ name: "anchor", bin: "anchor", versionArgs: ["--version"], extraDirs: cargoDirs, …`.
-          - Calls `addRustVerifiers(ctx.verifyModesByTarget.get("solana"))`.
         - Otherwise:
           - When the target is "swift":
             - Calls `add({ name: "swift", bin: "swift", versionArgs: ["--version"], extraDirs: [], missingSt…`.
@@ -2139,63 +1629,5 @@ Takes `root` (text), `ctx` ([`ActiveTargetContext`](#activetargetcontext)), [`fi
 *Internal Helper* · [doctor.ts:1238–1246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1238-L1246)
 
 Takes `root` (text) and `options` ([`TargetToolchainCheckOptions`](#targettoolchaincheckoptions)); returns `{ resolvedRoot: any; ctx: ActiveTargetContext; findBinary: (name: string, extraDirs: readonly string[]) => string | undefined; readVersion: (bin: string, args: readonly string[], …`.
-
-Resolves path from `root`, then returns an object containing `resolvedRoot` and [`findBinary`](/packages/vibestack/src/targets/solana#findbinary).
-
-#### detectPythonWebFrameworks
-
-*Internal Helper* · [doctor.ts:1285–1296](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1285-L1296)
-
-Takes `pyprojectText` (text); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["detectPythonWebFrameworks"])
-    s2["Set found"]
-    s1 --> s2
-    s3["For each rawLine in pyprojectText.split(/\r?\…"]
-    s2 --> s3
-    s4["Sorts [...found]"]
-    s3 --> s4
-```
-
-- Sets the found to `new Set<string>()`.
-- Walks through each raw line in `pyprojectText.split(/\r?\n/)`:
-  - Calls `rawLine.replace(/#.*$/, "")`.
-  - Walks through each fw in the competing python web frameworks (`COMPETING_PYTHON_WEB_FRAMEWORKS`):
-    - If `new RegExp(`(?:["']\\s*|^\\s*)$\{fw\}(?:\\s*\\[|\\s*[=&lt;&gt;!~;,"'\\s]|$)`, "i").test(line)`, adds the fw to the found.
-- Sorts `[...found]`.
-
-#### venvBinDir
-
-*Internal Helper* · [doctor.ts:1298–1300](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1298-L1300)
-
-Takes `baseDir` (text); returns text.
-
-Builds a temporary path alongside the destination.
-
-#### venvBinFile
-
-*Internal Helper* · [doctor.ts:1302–1305](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1302-L1305)
-
-Takes `baseDir` (text) and `name` (text); returns text.
-
-Sets the exe to ``${name}.exe`` when the process' platform is "win32" and the name does not end with ".exe", otherwise the name, then builds a temporary path alongside the destination.
-
-#### polyglotBinDirs
-
-*Internal Helper* · [doctor.ts:1307–1323](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1307-L1323)
-
-Takes `root` (text) and `ctx` ([`ActiveTargetContext`](#activetargetcontext)); returns `{ readonly cargoDirs: readonly string[]; readonly foundryDirs: readonly string[]; readonly pythonDirs: readonly string[]; }`.
-
-Calls `os.homedir()`, then returns `{ cargoDirs: [path.join(home, ".cargo", "bin"), path.join(home, ".local", "share", "solan…`.
-
-#### defaultRunInstall
-
-*Internal Helper* · [doctor.ts:1325–1336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/doctor.ts#L1325-L1336)
-
-Takes `cmd` (text), `args` (list of text), and `cwd` (text); asynchronously returns `{ ok: boolean; output: string; }`.
-
-Awaits `exec(cmd, [...args], cwd).catch((error: unknown) => ({ status: 1, stdout: "", stderr: e…`, then returns an object containing `ok` and `output`.
 
 :::

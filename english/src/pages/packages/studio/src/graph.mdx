@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/studio/src/graph.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/graph.ts","kind":"TypeScript","revision":"df5f5af48c09","exportedCount":15,"internalCount":44,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["specDirOf"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["RuleMeta","SimResult","SpecModelGraph"]},{"relFile":"packages/studio/src/page/componentsModel.ts","route":"/packages/studio/src/page/componentsModel","symbols":["RuleRole","SimResult"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["RuleRole","SpecModelGraph","StoryMeta"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["SpecModelGraph"]},{"relFile":"packages/studio/src/page/StateGraph.tsx","route":"/packages/studio/src/page/StateGraph","symbols":["GraphEdge","GraphNode","SimResult","SpecModelGraph"]},{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["SimResult","SpecModelGraph"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["SpecModelGraph","specDirOf"]},{"relFile":"packages/studio/src/server.vibe","route":"/packages/studio/src/server","symbols":["Simulator","specDirOf"]},{"relFile":"packages/vibestack/src/device-native.ts","route":"/packages/vibestack/src/device-native","symbols":["Simulator"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Simulator"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["Simulator"]}]}} />
 
-## Data Shapes & Contracts
-
 ### GraphNode
 
 *Data Shape* · [graph.ts:23–30](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/graph.ts#L23-L30)
@@ -57,7 +55,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | **key** | text | required |
 | **story** | text | required |
 | **heading** | text | required |
-| **role** | [`RuleRole`](#rulerole) | required |
+| **role** | `RuleRole` | required |
 | **defs** | list of text | required |
 | **transition** | `{ name: string; from?: string; to?: string; sender?: string; guard?: st…` | optional |
 | **exprPreview** | text | optional |
@@ -136,8 +134,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`RuleRole`** | type | `"domain" \| "transition" \| "always" \| "step" \| "sometimes" \| "leadsTo" \| "law" \| "refines" \| "helper"` | [graph.ts:12–21](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/graph.ts#L12-L21) |
-
-## Public API
 
 ### specDirOf
 
@@ -539,9 +535,9 @@ Tries the following:
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising graph.ts" tests={[{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"resolves projectName across package.json, Cargo.toml, pyproject.toml, foundry.toml, and dirname","file":"packages/studio/test/polyglot.test.ts","line":47},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"supports vibestack.json#studio.{dev,build,check}, inline ENV=VAL prefixes, and polyglot build/check/spec fallbacks (spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/polyglot.test.ts","line":71},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"hides Components and returns mode 'none' preview when no React owner exists or studio.components is false","file":"packages/studio/test/polyglot.test.ts","line":150},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Capacitor --capacitor commands on macOS and Linux","file":"packages/studio/test/polyglot.test.ts","line":185},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Tauri device commands without requiring package.json cli script","file":"packages/studio/test/polyglot.test.ts","line":207},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces UniFFI device commands for Rust Core + UniFFI repositories","file":"packages/studio/test/polyglot.test.ts","line":220},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"parses both legacy plain-text and JSON /__vibestack/app-dir responses","file":"packages/studio/test/polyglot.test.ts","line":239},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scans configured studio.dev port, parses JSON app-dir, and emits vibestack device commands when !hasCli","file":"packages/studio/test/polyglot.test.ts","line":251},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scopes candidatePortsFor by ecosystem, skips /api/components on non-React repos, and formats non-Node app commands without pnpm","file":"packages/studio/test/polyglot.test.ts","line":301},{"kind":"it","suite":"polyglot Studio model simulation (spec/index.md, \"Story: Preview the app\")","title":"prefers the oracle, keeps model files inside the project, and preserves wide integers","file":"packages/studio/test/polyglot.test.ts","line":359}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising graph.ts" tests={[{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"supports vibestack.json#studio.{dev,build,check}, inline ENV=VAL prefixes, and polyglot build/check/spec fallbacks (spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/polyglot.test.ts","line":71},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"hides Components and returns mode 'none' preview when no React owner exists or studio.components is false","file":"packages/studio/test/polyglot.test.ts","line":150},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Capacitor --capacitor commands on macOS and Linux","file":"packages/studio/test/polyglot.test.ts","line":185},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"parses both legacy plain-text and JSON /__vibestack/app-dir responses","file":"packages/studio/test/polyglot.test.ts","line":239},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scans configured studio.dev port, parses JSON app-dir, and emits vibestack device commands when !hasCli","file":"packages/studio/test/polyglot.test.ts","line":251},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scopes candidatePortsFor by ecosystem, skips /api/components on non-React repos, and formats non-Node app commands without pnpm","file":"packages/studio/test/polyglot.test.ts","line":301},{"kind":"it","suite":"polyglot Studio model simulation (spec/index.md, \"Story: Preview the app\")","title":"prefers the oracle, keeps model files inside the project, and preserves wide integers","file":"packages/studio/test/polyglot.test.ts","line":359}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (9)]
 
@@ -1610,7 +1606,7 @@ flowchart TD
 
 *Internal Helper* · [graph.ts:798–808](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/graph.ts#L798-L808)
 
-Takes `block` ([`ParsedRuleBlock`](#parsedruleblock)), `transitions` (set of text), and `guards` (set of text); returns [`RuleRole`](#rulerole).
+Takes `block` ([`ParsedRuleBlock`](#parsedruleblock)), `transitions` (set of text), and `guards` (set of text); returns `RuleRole`.
 
 ```mermaid
 flowchart TD

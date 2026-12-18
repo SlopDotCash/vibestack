@@ -74,7 +74,7 @@ Helper **`sentAs(by)`** — Returns whether the by is the endpoint's as.
 #### Step 4
 
 **`answer(id, body, by)`:**
-  - Fails with [`NotThisSender`](#notthissender) if `!sentAs(by)`.
+  - Fails with `NotThisSender` if `!sentAs(by)`.
   - When the body is set and the body is not an object or the body is not set or the body is an array:
     - Runs `decode(body)`.
     - Runs `die(`$\{endpoint.path\} accepted non-object body`)`.

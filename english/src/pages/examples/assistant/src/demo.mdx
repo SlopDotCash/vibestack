@@ -38,7 +38,7 @@ Takes `value`; returns text.
 
 *Internal Helper* · [demo.vibe:10–16](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L10-L16)
 
-Takes `refusal` ([`Refusal`](/examples/assistant/src/agent#refusal)).
+Takes `refusal` ([`Refusal`](/examples/assistant/src/agent)).
 
 ```mermaid
 flowchart TD
@@ -61,7 +61,7 @@ flowchart TD
 
 - When the refusal is `Rejected`, returns ``the rules refuse ${toJson(refusal.event)} from the ${refusal.by}``.
 - When the refusal is `NotAnEvent`, returns ``${toJson(refusal.input)} is not an event``.
-- When the refusal is [`NoAnswer`](/examples/assistant/src/agent#noanswer), returns ``no answer from the ${refusal.from}``.
+- When the refusal is [`NoAnswer`](/examples/assistant/src/agent), returns ``no answer from the ${refusal.from}``.
 
 ### shown
 
@@ -102,7 +102,7 @@ Validates conditions across 3 steps.
 
 *Effect Function* · [demo.vibe:26–34](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L26-L34)
 
-Takes `said` ([`Said`](/examples/assistant/src/agent#said)).
+Takes `said` ([`Said`](/examples/assistant/src/agent)).
 
 Handles failures across 2 steps.
 

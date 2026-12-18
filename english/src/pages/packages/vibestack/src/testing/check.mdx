@@ -9,9 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # check.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/check.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts","kind":"TypeScript","revision":"98411e8b4323","exportedCount":11,"internalCount":28,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["polyglotTestNames"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["configuredPolyglotDrivers","polyglotTestCitationLines","rustInlineCitationLines","typeScriptTestCitations"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["VITEST_CONFIG"]}]}} />
-
-## Data Shapes & Contracts
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/testing/check.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts","kind":"TypeScript","revision":"98411e8b4323","exportedCount":11,"internalCount":28,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/runners.ts","route":"/packages/vibestack/src/qa/runners","symbols":["polyglotTestNames"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["polyglotTestCitationLines","typeScriptTestCitations"]},{"relFile":"packages/vibestack/src/upgrade.ts","route":"/packages/vibestack/src/upgrade","symbols":["VITEST_CONFIG"]}]}} />
 
 ### TestsOptions
 
@@ -34,8 +32,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 | **problems** | list of `Reported<"tests">` | required, read-only |
 | **notes** | list of `Reported<"tests">` | required, read-only |
 | **citations** | list of [`Citation`](/packages/vibestack/src/util#citation) | required, read-only |
-
-## Public API
 
 ### VITEST_CONFIG
 
@@ -109,7 +105,7 @@ Validates conditions across 10 steps.
 
 The tests stage of one of [`codeDirs`](/packages/vibestack/src/util#codedirs): the rules its tests are held to, then its own `test` script, run in its directory. A pass is remembered until something the tests read changes, and not at all when it changed while they ran, as a test that writes the code does; in a `check` that Turborepo runs, which waits for the package's `test`, the script has just run and is not run again.
 
-Takes `checking` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `remember` ([`Remember`](/packages/vibestack/src/util#remember)), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), optional `fresh` (yes/no flag), optional `autoVitest` (yes/no flag), and optional `options` ([`TestsOptions`](#testsoptions)); asynchronously returns `Reported<"tests"` or list of `"skipped">`.
+Takes `checking` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `remember` ([`Remember`](/packages/vibestack/src/util)), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), optional `fresh` (yes/no flag), optional `autoVitest` (yes/no flag), and optional `options` ([`TestsOptions`](#testsoptions)); asynchronously returns `Reported<"tests"` or list of `"skipped">`.
 
 ```mermaid
 flowchart TD
@@ -218,73 +214,6 @@ Returns `readTestsCached(absFile, relFile, specDir).result?.citations` (falling 
 
 <TestSpecs compact title="Tests covering typeScriptTestCitations" tests={[{"kind":"it","suite":"TypeScript test evidence","title":"keeps aliased and namespaced title citations separate even on one physical line","file":"packages/vibestack/src/testing/test/typescript-check.test.ts","line":182}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-### configuredPolyglotDrivers
-
-*Exported Function* · [check.ts:855–891](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L855-L891)
-
-Takes `ownerRoot` (text), `owner` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)), and optional `members` (list of text); returns set of text.
-
-```mermaid
-flowchart TD
-    s1(["configuredPolyglotDrivers"])
-    s2["Set files"]
-    s1 --> s2
-    s3["For each { command, cwd } in Object.values(ow…"]
-    s2 --> s3
-    s4["For each file in files"]
-    s3 --> s4
-    s5(["Return files"])
-    s4 --> s5
-```
-
-Iterates over entries across 4 steps.
-
-:::::details[Step-by-step logic (4 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the files to `new Set<string>()`.
-
-#### Process each item
-
-Walks through each item in `Object.values(owner.drivers)`:
-  - Calls `parseCargoRunCommand(command)`.
-  - When the cargo exists:
-    - Finds the position in the cargo's build arguments where the argument is "-p" or the argument is "--package".
-    - Sets the name to nothing (`undefined`) when the package is below 0, otherwise `cargo.buildArgs[pkg + 1]?.replaceAll("-", "_")`.
-    - Calls `path.posix.join(cwd, cargo.manifestPath ? path.posix.dirname(cargo.manifestPath) : ".")`.
-    - Walks through each directory in `["", ...members]`:
-      - When `!(scope !== "." && scope !== dir && !dir.startsWith(scope + "/"))`:
-        - Calls `readCargoPkgNameFromDir(path.join(ownerRoot, dir))`.
-        - When the name exists and the crate is the name:
-          - If the crate is `cargo.binName.replaceAll("-", "_")`, calls `files.add(path.posix.join(dir, "src/main.rs"))`.
-          - Calls `files.add(path.posix.join(dir, "src/bin", cargo.binName + ".rs"))`.
-          - Calls `files.add(path.posix.join(dir, "src/bin", cargo.binName, "main.rs"))`.
-  - Otherwise:
-    - Calls `parseCommandString(command)`.
-    - When the parsed exists:
-      - Finds the entry in `[parsed.command, ...parsed.args]` where the argument ends with ".py".
-      - If the script exists, calls `files.add(path.posix.join(cwd, script))`.
-      - Calls `parsed.args.indexOf("-m")`.
-      - Sets the module to nothing (`undefined`) when the module index is below 0, otherwise `parsed.args[moduleIndex + 1]`.
-      - When the module exists and `/^[\w.]+$/.test(module)`:
-        - Walks through each directory in `["", "src"]`:
-          - Calls `files.add(path.posix.join(cwd, dir, module.replaceAll(".", "/") + ".py"))`.
-
-#### Step 3
-
-Evicts any entries from the files where the file starts with "../" or the file is absolute or `!fs.statSync(path.join(ownerRoot, file), { throwIfNoEntry: false })?.isFile()`.
-
-#### Return result
-
-Returns the files.
-
-::::
-
-:::::
-
 ### polyglotTestNames
 
 *Exported Function* · [check.ts:1055–1057](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1055-L1057)
@@ -292,8 +221,6 @@ Returns the files.
 Takes `absFile` (text) and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns `ReadonlyMap<number, readonly string[]>`.
 
 Returns `polyglotBindings(absFile, absFile, specDir).byCitation`.
-
-<TestSpecs compact title="Tests covering polyglotTestNames" tests={[{"kind":"it","suite":"Python static story evidence","title":"does not attribute disabled or shadowed Python tests to an active sibling","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":201},{"kind":"it","suite":"Rust story evidence","title":"distinguishes local helper reachability from adjacent generated-only tests and orphan comments","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":326}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### polyglotTestCitationLines
 
@@ -303,112 +230,15 @@ Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/p
 
 Returns `new Set()` when `POLYGLOT_DRIVER_FILE_RE.test(relFile)`, otherwise returns `polyglotBindings(absFile, relFile, specDir).active`.
 
-<TestSpecs compact title="Tests covering polyglotTestCitationLines" tests={[{"kind":"it","suite":"Rust story evidence","title":"distinguishes local helper reachability from adjacent generated-only tests and orphan comments","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":326}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-### rustInlineCitationLines
-
-*Exported Function* · [check.ts:1064–1066](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1064-L1066)
-
-Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns set of number.
-
-Returns `polyglotBindings(absFile, relFile, specDir).all`.
-
 ### checkPolyglotTestFiles
 
 *Exported Function* · [check.ts:1078–1219](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1078-L1219)
 
-Enforce all Vibestack static test rules across polyglot owners (`.rs`, `.py`, `.sol`, `.swift`, `.kt`): dangling citations, test-function citations, reach-past-`gen/`, driver oracle isolation, and unchecked-story notes.
-
 Takes `root` (text), `dir` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), and `ownerCfg` ([`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig)); returns [`PolyglotTestCheckResult`](#polyglottestcheckresult).
 
-:::details[Step-by-step logic (44 steps)]
+## Related tests
 
-- Sets the directory prefix to "" when the directory is missing or the directory is ".", otherwise `dir.endsWith("/") ? dir : `$\{dir\}/\`\`.
-- Sets the owner root to `path.join(root, dirPrefix)` when the directory prefix exists, otherwise the root.
-- Sets the problems to an empty list.
-- Sets the notes to an empty list.
-- Returns `{ problems, notes, citations: [] }` if `!fs.existsSync(ownerRoot)`.
-- Sets the spec directory to `loadConfig(root).spec.dir`.
-- Calls `collectCargoWorkspaceMembers(root, ownerRoot, dirPrefix)`.
-- Sets the code file set to `new Set(packageCode(ownerRoot))`.
-- Walks through each member direction in the workspace members:
-  - Walks through each file in `packageCode(path.join(ownerRoot, memberRel))`:
-    - Adds ``${memberRel}/${file}`` to the code file set.
-- Filters `[...codeFileSet] .sort()` to items where `!/(?:^|\/)venv\//.test(file)` and `!(ownerCfg.lang =…`.
-- Sets the cache key to ``${path.resolve(ownerRoot)}\0${dirPrefix}\0${specDir}``.
-- Calls `polyglotCacheSig(ownerRoot, specDir, codeFiles, specs, ownerCfg, workspaceMembers)`.
-- Looks up the cache key in the polyglot test check cache.
-- Returns the cached's result if the cached exists and the cached's sig is the sig.
-- Calls `codeFiles.flatMap((file) => cachedFileCitations(dirPrefix + file, path.join(ownerRoot, …`.
-- Calls `missingCitations([...specs], dirCitations)`.
-- If `dangling.length`, appends `[false, "tests", `$\{dangling.length\} citations name no stor…\` to the problems.
-- Calls `readCargoPkgNameFromDir(path.join(ownerRoot, "gen"))`.
-- Sets the app crate names to `new Set<string>()`.
-- Calls `readCargoPkgNameFromDir(ownerRoot)`.
-- If the root app crate exists, adds the root app crate to the app crate names.
-- Walks through each member direction in the workspace members:
-  - Calls `readCargoPkgNameFromDir(path.join(ownerRoot, memberRel))`.
-  - If the member crate exists, adds the member crate to the app crate names.
-- Calls `configuredPolyglotDrivers(ownerRoot, ownerCfg, workspaceMembers)`.
-- Filters the code files to items where `POLYGLOT_DRIVER_FILE_RE.test(file)` or `configured.…`.
-- Filters the driver files to items where `/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`.
-- Filters the driver files to items where `POLYGLOT_EXT_RE.test(file)`.
-- Sets the oracle issues to `[ ...driverImportsCached(ownerRoot, tsDrivers).map((p) => dirPrefix + p), ...checkP…`.
-- If `oracleIssues.length`, appends `[ false, "tests", "a driver imports gen/ oracle logic direc…` to the problems.
-- Sets the citation lines by file to `new Map<string, number[]>()`.
-- Walks through each row in the directory citations:
-  - Calls `row.at.lastIndexOf(":")`.
-  - When `!(colon <= 0)`:
-    - Calls `row.at.slice(0, colon)`.
-    - Calls `Number.parseInt(row.at.slice(colon + 1), 10)`.
-    - When the line number is finite:
-      - Sets the list to `citationLinesByFile.get(f)` (falling back to an empty list).
-      - Appends the line number to the list.
-      - Saves `f` in the citation lines by file.
-- Sets the generated only to an empty list.
-- Sets the uncited to an empty list.
-- Sets the inactive to an empty list.
-- Sets the checked lines to `new Set<string>()`.
-- Walks through each file in the code files:
-  - Sets the inline to `!isPolyglotTestFile(file)`.
-  - When `!(inline && (!file.endsWith(".rs") || POLYGLOT_DRIVER_FILE_RE.test(file)))`:
-    - Calls `readPolyglotSourceLines(ownerRoot, file)`.
-    - When `!(inline && !rawLines.some((line) => line.includes("test")))`:
-      - Sets the label to `dirPrefix + file`.
-      - Sets the cite lines to `citationLinesByFile.get(label)` (falling back to an empty list).
-      - Calls `analyzeTestCitations(rawLines, codeLines, ext, inline, citeLines, genCrateName, appCrat…`.
-      - When `!(inline && !result.fns.length)`:
-        - If `result.fileGenerated`, appends label + ": imports nothing but gen/ and test libraries to the generated only.
-        - Walks through each line in the result's generated:
-          - Appends `label + ":" + line` to the generated only.
-        - If the result's fns length is missing and the cite lines' length is missing, appends label + ":1 to the uncited.
-        - Walks through each line in the result's uncited:
-          - Appends `label + ":" + line` to the uncited.
-        - Walks through each line in the result's inactive:
-          - Appends `label + ":" + line` to the inactive.
-        - Walks through each line in the result's active:
-          - Adds `label + ":" + line` to the checked lines.
-- If `inactive.length`, appends `[false, "tests", inactive.length + " skipped or empty tests…` to the problems.
-- If `generatedOnly.length`, appends `[ false, "tests", `$\{generatedOnly.length\} tests touch only…\` to the problems.
-- If `uncited.length`, appends `[ false, "tests", `$\{uncited.length\} tests cite no story or…\` to the problems.
-- Sets the has impl directory to `["src", "Sources", "app/src/main"].some((d) => fs.existsSync(path.join(ownerRoot, d…`.
-- When the has impl directory exists:
-  - Sets the checked to `new Set(dirCitations.filter((c) => checkedLines.has(c.at)).map((c) => c.spec))`.
-  - Calls `specBelongsTo(root, dirPrefix, specDir)`.
-  - Filters the specs to items where its stories is non-empty and its file is not a std and `!isKind(s)…`.
-  - If `unchecked.length`, appends `[ true, "tests", `note: no test or driver checks $\{unchecke…\` to the notes.
-- Sets the result to `{ problems, notes, citations: dirCitations }`.
-- If the polyglot test check cache's size is at least 512, removes `polyglotTestCheckCache.keys().next().value!` from the polyglot test check cache.
-- Saves the cache key in the polyglot test check cache.
-- Returns the result.
-
-:::
-
-<TestSpecs compact title="Tests covering checkPolyglotTestFiles" tests={[{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"checkPolyglotTestFiles on Cargo workspaces","title":"catches multiline Python driver oracle imports including `from gen import <mod>`","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":171}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-## Verified By Tests
-
-<TestSpecs title="Test specs exercising check.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"detects Rust, Python, and Solidity shells","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":946},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1271}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising check.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (2)]
 
@@ -976,48 +806,13 @@ Takes `root` (text) and `entries` (list of `(readonly [string, string])`); retur
 - Calls `ts.createModuleResolutionCache(root, (file) => file, options)`.
 - Delegates to `entries.flatMap(([file, text]) => { const source = ts.createSourceFile(path.resolve(roo…`.
 
-#### readCargoPkgNameFromDir
-
-*Internal Helper* · [check.ts:661](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L661)
-
-Takes `dir` (text); returns optional text.
-
-Delegates to `readCargoPackageName(path.join(dir, "Cargo.toml"))`.
-
 #### stripLineCommentsByExt
 
 *Internal Helper* · [check.ts:663–688](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L663-L688)
 
 Takes `lines` (list of text) and `ext` (text); returns list of text.
 
-```mermaid
-flowchart TD
-    s1(["stripLineCommentsByExt"])
-    s2{"the ext is .java or the ext is .kt?"}
-    s1 --> s2
-    s3["Splits jvmSource(lines.join(\n)).code on \n"]
-    s2 -- "Yes" --> s3
-    s4{"the ext is .rs?"}
-    s2 --> s4
-    s5["rustCodeLines(lines.join(\n))"]
-    s4 -- "Yes" --> s5
-    s6{"the ext is .py?"}
-    s4 --> s6
-    s7["Return scanPythonLines(lines).code"]
-    s6 -- "Yes" --> s7
-    s8["Set out"]
-    s6 --> s8
-    s9["Set in block"]
-    s8 --> s9
-    s10["For each raw in lines"]
-    s9 --> s10
-    s11(["Return out"])
-    s10 --> s11
-```
-
 - If the ext is ".java" or the ext is ".kt", splits `jvmSource(lines.join("\n")).code` on "\n".
-- If the ext is ".rs", delegates to `rustCodeLines(lines.join("\n"))`.
-- Returns `scanPythonLines(lines).code` if the ext is ".py".
 - Sets the out to an empty list.
 - Sets the in block to false.
 - Walks through each raw in the lines:
@@ -1046,11 +841,6 @@ flowchart TD
 Takes `lines` (list of text), `ext` (text), and `code` (list of text); returns list of [`PolyglotTestFn`](#polyglottestfn).
 
 - Sets the fns to an empty list.
-- When the ext is ".rs":
-  - Walks through each span in `scanRustTestFns(lines, code)`:
-    - Appends `{ ...span, line: span.startLine }` to the fns.
-  - Returns the fns.
-- If the ext is ".py", transforms each item of `scanPythonTestDefs(lines, code)`.
 - When the ext is ".sol":
   - For let i = 0; i &lt; lines.length; i += 1:
     - Calls `/^\s*function\s+((?:test|invariant)[A-Za-z0-9_]*)\s*\(/.exec(lines[i]!)`.
@@ -1095,70 +885,14 @@ Takes `lines` (list of text), `ext` (text), and `code` (list of text); returns l
       - If the trimmed exists and the trimmed does not start with "@" and the trimmed does not start with "//", updates the saw test attribute to false.
 - Returns the fns.
 
-#### rustInlineModules
-
-*Internal Helper* · [check.ts:754–766](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L754-L766)
-
-Takes `code` (list of text); returns list of `{ start: number; body: number; end: number; }`.
-
-```mermaid
-flowchart TD
-    s1(["rustInlineModules"])
-    s2["Set modules"]
-    s1 --> s2
-    s3["For let i = 0; i code.length; i++"]
-    s2 --> s3
-    s4(["Return modules"])
-    s3 --> s4
-```
-
-- Sets the modules to an empty list.
-- For let i = 0; i &lt; code.length; i++:
-  - When `/^\s*#\s*\[\s*cfg\s*\(\s*test\s*\)\s*\]/.test(code[i]!)`:
-    - Sets `j` to `i`.
-    - While `j` is below its length and `/^\s*(?:#\s*\[[^\]]*\]\s*)?$/.test(code[…`:
-      - Increments `j`.
-    - When `!(j >= code.length || !/^(?:\s*#\s*\[[^\]]*\])*\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*(?:\{|$)/.test(code[j]!))`:
-      - Calls `findCodeBraceBlockEnd(code, j, ".rs")`.
-      - Appends `{ start: i + 1, body: j + 2, end }` to the modules.
-      - Updates `i` to `end - 1`.
-- Returns the modules.
-
 #### classifyPolyglotImports
 
 *Internal Helper* · [check.ts:768–839](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L768-L839)
 
-Takes `codeLines` (list of text), `ext` (text), `genCrateName` (optional text), and `appCrateNames` (set of text); returns `{ hasGen: boolean; hasOutside: boolean; }`.
+Takes `codeLines` (list of text) and `ext` (text); returns `{ hasGen: boolean; hasOutside: boolean; }`.
 
 - Sets the has gen to false.
 - Sets the has outside to false.
-- Helper **`isGenCrate(crate)`** — Returns whether the crate is "gen" or the crate is the gen crate name or the crate ends with "_gen".
-- When the ext is ".rs":
-  - Joins `codeLines` with "\n".
-  - Walks through each `m` in `joined.matchAll(/\b(?:use|extern\s+crate)\s+(?:::\s*)?([A-Z…`:
-    - Sets the crate to `m[1]`.
-    - When the crate is a gen crate:
-      - Updates the has gen to true.
-    - Otherwise:
-      - When the app crate names already contains the crate or the crate is "crate" or the crate is "super" or the crate is "self":
-        - Updates the has outside to true.
-      - Otherwise:
-        - If the rust std and test crates (`RUST_STD_AND_TEST_CRATES`) does not contain the crate, updates the has outside to true.
-  - Walks through each `m` in `joined.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)\s*::/g)`:
-    - Sets the crate to `m[1]`.
-    - When the crate is a gen crate:
-      - Updates the has gen to true.
-    - Otherwise:
-      - If the app crate names already contains the crate, updates the has outside to true.
-  - Returns `hasGen` and `hasOutside`.
-- When the ext is ".py":
-  - Walks through each item in `pythonImports(codeLines)`:
-    - Sets the top to `module.split(".")[0]`.
-    - When the top is "gen":
-      - Updates the has gen to true.
-    - Otherwise:
-      - If the python std and test mods (`PYTHON_STD_AND_TEST_MODS`) does not contain the top, updates the has outside to true.
-  - Returns `hasGen` and `hasOutside`.
 - When the ext is ".sol":
   - Walks through each line in the code lines:
     - Calls `/^\s*import\s+(?:[^"']*\s+from\s+)?["']([^"']+)["']/.exec(line)`.
@@ -1202,31 +936,6 @@ Takes `codeLines` (list of text), `ext` (text), `genCrateName` (optional text), 
 
 Takes `trimmed` (text) and `ext` (text); returns yes/no flag.
 
-```mermaid
-flowchart TD
-    s1(["isSkippableLeadingLine"])
-    s2{"the trimmed is missing?"}
-    s1 --> s2
-    s3["Return true"]
-    s2 -- "Yes" --> s3
-    s4{"the ext is .kt or the ext is .java and the …?"}
-    s2 --> s4
-    s5["/^(?:@[\w.]+(?:\([^)]*\))?\s*)+$/.test(trim…"]
-    s4 -- "Yes" --> s5
-    s6{"the ext is .py?"}
-    s4 --> s6
-    s7["Return trimmed.startsWith(#) // trimmed.sta…"]
-    s6 -- "Yes" --> s7
-    s8{"the ext is .rs?"}
-    s6 --> s8
-    s9["Return trimmed.startsWith(//) // trimmed.st…"]
-    s8 -- "Yes" --> s9
-    s10(["Return trimmed.startsWith(//) // trimmed.s…"])
-    s8 --> s10
-```
-
-Returns true if the trimmed is missing, if the ext is ".kt" or the ext is ".java" and the trimmed starts with "@", delegates to `/^(?:@[\w.]+(?:\([^)]*\))?\s*)+$/.test(trimmed)`, returns whether the trimmed starts with "#" or the trimmed starts with "@" if the ext is ".py", and returns whether the trimmed starts with "//" or the trimmed starts with "/*" or the trimmed starts with "*" or `/^#\s*…` when the ext is ".rs", otherwise returns whether the trimmed starts with "//" or the trimmed starts with "/*" or the trimmed starts with "*" or `trimme…`.
-
 #### readPolyglotSourceLines
 
 *Internal Helper* · [check.ts:849–853](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L849-L853)
@@ -1239,7 +948,7 @@ Calls `path.extname(file).toLowerCase()`, splits `readFileWithDigest(path.join(o
 
 *Internal Helper* · [check.ts:893–928](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L893-L928)
 
-Takes `ownerRoot` (text), `driverFiles` (list of text), and `genCrateName` (optional text); returns list of text.
+Takes `ownerRoot` (text) and `driverFiles` (list of text); returns list of text.
 
 ```mermaid
 flowchart TD
@@ -1255,13 +964,7 @@ flowchart TD
 - Sets the problems to an empty list.
 - Walks through each file in the driver files:
   - Calls `readPolyglotSourceLines(ownerRoot, file)`.
-  - When the ext is ".rs":
-    - Walks through each issue in `rustOracleIssues(codeLines, genCrateName)`:
-      - Appends `file + ":" + issue` to the problems.
   - Otherwise:
-    - When the ext is ".py":
-      - Walks through each item in `pythonImports(codeLines)`:
-        - If `/^gen(?:\.|$)/.test(module)` or `/^gen\.\w*_conformance$/.test(module)`, appends \`\`$\{file\}:$\{line\}: imports oracle module $\{module\}. Import t…\` to the problems.
     - Otherwise:
       - When the ext is ".sol":
         - For let i = 0; i &lt; codeLines.length; i += 1:
@@ -1274,34 +977,6 @@ flowchart TD
             - Sets the line to the entry for `i` in codeLines.
             - If `/\bgen\b.*\b(?:step|enabled|inv|initial)\b/.test(line)`, appends ``${file}:${i + 1}: references gen oracle directly`` to the problems.
 - Returns the problems.
-
-#### collectCargoWorkspaceMembers
-
-*Internal Helper* · [check.ts:930–940](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L930-L940)
-
-Takes `root` (text), `ownerRoot` (text), and `dirPrefix` (text); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["collectCargoWorkspaceMembers"])
-    s2["Set normRel(rel)"]
-    s1 --> s2
-    s3["Set declared owners"]
-    s2 --> s3
-    s4["Protected scope + error handlers"]
-    s3 --> s4
-    s5["discoverCargoWorkspaceMembers(ownerRoot, { ex…"]
-    s4 --> s5
-```
-
-- Helper **`normRel(rel)`** — Delegates to `rel.replaceAll("\\", "/").replace(/^\.\//, "").replace(/\/+$/, "")`.
-- Sets the declared owners to `new Set<string>()`.
-- Tries the following:
-  - Walks through each owner directory in `Object.values(loadConfig(root).spec.owners)`:
-    - Calls `normRel(ownerDir)`.
-    - If the norm exists, adds the norm to the declared owners.
-  On failure: handles it with \`\`.
-- Delegates to `discoverCargoWorkspaceMembers(ownerRoot, { excludeDirs: declaredOwners, dirPrefix, skip…`.
 
 #### polyglotCacheSig
 
@@ -1342,52 +1017,11 @@ flowchart TD
 
 *Internal Helper* · [check.ts:975–1037](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L975-L1037)
 
-Takes `lines` (list of text), `code` (list of text), `ext` (text), `inline` (yes/no flag), `citeLines` (list of number), `genCrateName` (optional text), and `appCrateNames` (set of text); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.
-
-```mermaid
-flowchart TD
-    s1(["analyzeTestCitations"])
-    s2["parsePolyglotTestFunctions(lines, ext, code)"]
-    s1 --> s2
-    s3["Set modules"]
-    s2 --> s3
-    s4["classifyPolyglotImports(code, ext, genCrateNa…"]
-    s3 --> s4
-    s5["Set file generated"]
-    s4 --> s5
-    s6["Set is generated"]
-    s5 --> s6
-    s7["Set generated"]
-    s6 --> s7
-    s8["Set active"]
-    s7 --> s8
-    s9["Set by citation"]
-    s8 --> s9
-    s10["Set all"]
-    s9 --> s10
-    s11["Set uncited"]
-    s10 --> s11
-    s12["Set inactive"]
-    s11 --> s12
-    s13["Set leading(line)"]
-    s12 --> s13
-    s14["Set headerEnd(at)"]
-    s13 --> s14
-    s15["Set file header"]
-    s14 --> s15
-    s16["For each mod in modules"]
-    s15 --> s16
-    s17["For each fn in fns"]
-    s16 --> s17
-    s18(["Return { fns, active, all, byCitation, unc…"])
-    s17 --> s18
-```
+Takes `lines` (list of text), `code` (list of text), `ext` (text) and `citeLines` (list of line numbers).
 
 - Calls `parsePolyglotTestFunctions(lines, ext, code)`.
-- Sets the modules to `rustInlineModules(code)` when the inline exists, otherwise an empty list.
-- Calls `classifyPolyglotImports(code, ext, genCrateName, appCrateNames)`.
-- Sets the file generated to whether the has gen exists and the has outside is missing and the inline is missing.
-- Sets the is generated to nothing (`undefined`) when the has gen is missing or the file generated exists, otherwise whether the ext is `".py" ? pythonTestReach(code, PYTHON…`.
+- Calls `classifyPolyglotImports(code, ext)`.
+- Sets the file generated to whether the has gen exists and the has outside is missing.
 - Sets the generated to an empty list.
 - Sets the active to `new Set<number>()`.
 - Sets the by citation to `new Map<number, string[]>()`.
@@ -1439,43 +1073,14 @@ flowchart TD
 
 Takes `absFile` (text), `relFile` (text), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns `{ fns: PolyglotTestFn[]; active: Set<number>; all: Set<number>; byCitation: Map<number, string[]>; uncited: number[]; inactive: number[]; fileGenerated: boolean; generated: number…`.
 
-```mermaid
-flowchart TD
-    s1(["polyglotBindings"])
-    s2["Maps each item of cachedFileCitations(relFile…"]
-    s1 --> s2
-    s3["readPolyglotSourceLines(path.dirname(absFile)…"]
-    s2 --> s3
-    s4["Set generated"]
-    s3 --> s4
-    s5["Set app crates"]
-    s4 --> s5
-    s6{"the ext is .rs?"}
-    s5 --> s6
-    s7["Handle branch"]
-    s6 -- "Yes" --> s7
-    s8["analyzeTestCitations(rawLines, codeLines, ext…"]
-    s6 --> s8
-```
-
 - Transforms each item of `cachedFileCitations(relFile, absFile, specDir)`.
 - Calls `readPolyglotSourceLines(path.dirname(absFile), path.basename(absFile))`.
-- Sets the generated to nothing (`undefined`).
-- Sets the app crates to `new Set<string>()`.
-- When the ext is ".rs":
-  - For let dir = path.dirname(absFil…; dir !== path.dirname(dir); dir = path.dirname(dir):
-    - Calls `readCargoPkgNameFromDir(dir)`.
-    - If the name exists, adds the name to the app crates.
-    - Updates `generated ??= readCargoPkgNameFromDir(path.join(dir, "gen"))`.
-    - If `fs.existsSync(path.join(dir, specDir))` or `fs.existsSync(path.join(dir, ".git"))`, exits the loop.
-- Delegates to `analyzeTestCitations(rawLines, codeLines, ext, ext === ".rs" && !isPolyglotTestFile(rel…`.
+- Classifies the imports in the test file.
 
 #### isPolyglotTestFile
 
 *Internal Helper* · [check.ts:1068–1072](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/testing/check.ts#L1068-L1072)
 
 Takes `file` (text); returns yes/no flag.
-
-Returns false if `!POLYGLOT_EXT_RE.test(file)`, then returns false when `POLYGLOT_DRIVER_FILE_RE.test(file)` or `SOLIDITY_GEN_BASE_RE.test(file)`, otherwise returns whether the file is a test file or `/(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/.test(file)` or `/^tests?\/.*\.…`.
 
 :::

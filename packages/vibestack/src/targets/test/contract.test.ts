@@ -133,6 +133,20 @@ describe("bidirectional checked contracts", () => {
     expect(r.assumptions).toHaveLength(0);
   }, 120_000);
 
+  it("checks imports in executable contract bodies before bundling the generated module", async () => {
+    const missing = guard.replace("step, canPay", "step");
+    const unit = (text: string) => () => proofUnits(current.root, [...current.models.values()], [source(current, text).src]);
+    await expect(compareContract(source(current, missing))).rejects.toThrow(/src\/ledger.ts:\d+: .*canPay/);
+    expect(unit(guard.replace("step, canPay", "step, type canPay"))).toThrow(/canPay.*import type/);
+    expect(unit(guard.replace("return canPay", "return inv(order) && canPay"))).toThrow(/Cannot find name 'inv'/);
+    expect(unit(guard.replace("type Order,", "Order,"))).toThrow(/Order.*type-only import/);
+    expect(unit(missing.replace("return canPay", "// @ts-ignore\n  return canPay"))).toThrow(/suppressed TypeScript/);
+    expect(unit(guard.replace("initial, step", "step"))).toThrow(/Cannot find name 'initial'/);
+    expect(unit(guard.replace("step, canPay", "step, canPay as allowed"))).toThrow(/may not rename/);
+    expect(unit(guard.replace("return canPay", "const canPay = order; return canPay"))).toThrow(/not callable/);
+    expect(unit(guard.replace("step, canPay", "step, inv, canPay").replace("return canPay", "return inv(order) && canPay"))).not.toThrow();
+  }, 120_000);
+
   it("refuses a stale checked rule body even when the copied sentences have the original IDs", async () => {
     const altered = structuredClone(current.rule);
     altered.condition = { kind: "literal", type: "bool", value: false, span: altered.condition.span };

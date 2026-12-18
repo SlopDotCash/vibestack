@@ -227,7 +227,7 @@ Validates conditions across 3 steps.
 
 *Exported Function* · [lib.ts:174–208](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L174-L208)
 
-Takes `meta` (optional [`TrackerMetaRow`](#trackermetarow)) and `sentRows` (list of `{ readonly note: string }`).
+Takes `meta` (optional `TrackerMetaRow`) and `sentRows` (list of `{ readonly note: string }`).
 
 ```mermaid
 flowchart TD
@@ -397,7 +397,7 @@ Returns `tracker` and `projects`.
 
 :::::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising lib.ts" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

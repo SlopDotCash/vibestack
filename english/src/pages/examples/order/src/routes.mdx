@@ -39,10 +39,10 @@ Sets the routes to `[ // spec/index.md, "Story: Fill a draft"; spec/index.md, "S
 
 What a signed-in caller's POST does: the step of the route at that path, sent as the caller.
 
-Takes `pathname` (text), `body`, and `by` (`Sender<Role>`); can fail with [`NoRoute`](#noroute).
+Takes `pathname` (text), `body`, and `by` (`Sender<Role>`); can fail with `NoRoute`.
 
 :::warning[Typed Failures]
-Can fail with [`NoRoute`](#noroute).
+Can fail with `NoRoute`.
 :::
 
 :::details[Step-by-step logic (2 steps)]
@@ -50,11 +50,11 @@ Can fail with [`NoRoute`](#noroute).
 - Walks through each item in `(yield* $each(routes))`:
   - Calls `idOn(endpoint, pathname)`.
   - If the ID is present, runs `answer(id, body, by)`.
-- Fails with [`NoRoute`](#noroute) (`{ path: pathname }`).
+- Fails with `NoRoute` (`{ path: pathname }`).
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising routes.vibe" tests={[{"kind":"it.effect","suite":null,"title":"an order is filled, paid in part, cancelled with a refund, reopened and paid off","file":"examples/order/test/app.test.vibe","line":19},{"kind":"it.effect","suite":null,"title":"an order is filled and submitted at the shopper's routes, and held at staff's alone","file":"examples/order/test/app.test.vibe","line":52}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

@@ -8,7 +8,6 @@ import { readSpecs, specFiles, type Spec } from "./parse.ts";
 import { requireSupportedProject } from "./preflight.ts";
 import { proposalContext, proposedSource, reviewProposal, type Origin } from "./proposal.ts";
 import { readStoryMarkup } from "./qa/markup.ts";
-import { typecheck } from "./simulator.ts";
 import { assertNoSecrets } from "./redact.ts";
 import { dependencies, pending, pendingContracts, readReviewLock, ruleMeaning } from "./review.ts";
 import { codeDirs, digest, owner, readSrc, sha, writeWhole } from "./util.ts";
@@ -129,16 +128,7 @@ async function compile(texts: Base["texts"]) {
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, text);
     }
-    const { models } = await compileScratchSpecs(scratch, async (own, inputs) => {
-      for (const [file, { text }] of Object.entries(inputs)) {
-        if (path.basename(file) !== file) throw new Error("expected a local module");
-        fs.writeFileSync(path.join(scratch, file), text);
-      }
-      const out = path.join(scratch, own + ".json");
-      const status = await typecheck(path.join(scratch, own), out);
-      return { ok: status === 0, status, out: "", stderr: "", files: { "ir.json": fs.readFileSync(out, "utf8") } };
-    });
-    return models;
+    return (await compileScratchSpecs(scratch)).models;
   } finally { fs.rmSync(scratch, { recursive: true, force: true }); }
 }
 

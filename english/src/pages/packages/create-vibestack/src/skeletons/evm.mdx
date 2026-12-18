@@ -12,22 +12,11 @@ Scaffolds the EVM smart-contract project skeleton for users targeting Ethereum-c
 
 <ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/evm.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/evm.ts","kind":"TypeScript","revision":"c45afedfa378","exportedCount":1,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldEvm"]}]}} />
 
-## Public API
-
 ### scaffoldEvm
 
 *Exported Function* · [evm.ts:475–573](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/evm.ts#L475-L573)
 
 Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
-
-:::details[Step-by-step logic (4 steps)]
-
-- Calls `toPascal(plan.projectName)`.
-- Calls `plan.modules.includes("halmos")`.
-- Calls `plan.modules.includes("revm")`.
-- Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}contracts/out/\ncontrac…\`.
-
-:::
 
 :::details[Internal helpers & plumbing (2)]
 

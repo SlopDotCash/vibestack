@@ -19,6 +19,8 @@ import {
   planPublish,
   projectName,
   specCommand,
+  STUDIO_ROOT,
+  studioCliTarball,
   studioPreview,
   studioRoot,
   type Snapshot,
@@ -140,6 +142,17 @@ describe('polyglot Studio project metadata (spec/index.md, "Story: Preview the a
         resolveOnPath: () => undefined,
       }),
     ).toEqual(["pnpm", ["dlx", expect.stringMatching(/^--package=https:\/\/github\.com\/.*\.tgz$/), "vibestack", "check", "--json"]]);
+    const { version } = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, "package.json"), "utf8")) as { version: string };
+    const fallback = specCommand(foundryDir, ["check"], { includeMonorepoSibling: false, resolveOnPath: () => undefined });
+    expect(fallback[1][1]).toBe(`--package=https://github.com/lalalune/vibestack/releases/download/v${version}/vibestack-${version}.tgz`);
+    const studio = makeTempDir("studio-cli-pin-");
+    expect(() => studioCliTarball(studio)).toThrow(/Studio release/);
+    for (const bad of [undefined, 42, "latest", "1.2", "1.2.3-rc..1", "1.2.3/../latest"]) {
+      writeFiles(studio, { "package.json": JSON.stringify({ name: "vibestack-studio", version: bad }) });
+      expect(() => studioCliTarball(studio)).toThrow(/Studio release/);
+    }
+    writeFiles(studio, { "package.json": JSON.stringify({ name: "vibestack-studio", version: "1.2.3-rc.1" }) });
+    expect(studioCliTarball(studio)).toMatch(/\/v1\.2\.3-rc\.1\/vibestack-1\.2\.3-rc\.1\.tgz$/);
     const local = process.platform === "win32" ? "vibestack.cmd" : "vibestack";
     writeFiles(foundryDir, { ["node_modules/.bin/" + local]: "exit 1" });
     expect(checkRunCommand(foundryDir)).toEqual({

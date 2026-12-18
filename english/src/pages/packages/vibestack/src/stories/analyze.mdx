@@ -304,7 +304,7 @@ Takes `abs` (text), `names` (list of text), and optional `sourceText` (text); re
 
 *Exported Function* · [analyze.ts:147–298](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L147-L298)
 
-Takes `root` (text), `configs` (map from text to optional text), and `configLookups` (list of [`Lookup`](#lookup)); returns function returning `string | undefined, valid?: (lookup: Lookup) => boolean) => { program: any; imports: Map<string, Imports>; }`.
+Takes `root` (text), `configs` (map from text to optional text), and `configLookups` (list of `Lookup`); returns function returning `string | undefined, valid?: (lookup: Lookup) => boolean) => { program: any; imports: Map<string, Imports>; }`.
 
 Validates conditions across 26 steps.
 
@@ -393,10 +393,10 @@ A `<Component>.meta.ts(x)` as far as it can be read without running it (meta.ts,
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **file** | text | required |
-| **args** | [`Values`](#values) | required |
-| **examples** | map from text to [`Values`](#values) | required |
-| **states** | map from text to [`Values`](#values) | required |
-| **bounds** | [`Values`](#values) | required |
+| **args** | `Values` | required |
+| **examples** | map from text to `Values` | required |
+| **states** | map from text to `Values` | required |
+| **bounds** | `Values` | required |
 | **open** | yes/no flag | required |
 | **schema** | list of text | optional |
 | **decorator** | yes/no flag | required |
@@ -437,7 +437,7 @@ A hand-written `<Component>.stories.tsx`: its stories replace generated ones of 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **files** | list of text | required |
-| **lookups** | list of [`Lookup`](#lookup) | required |
+| **lookups** | list of `Lookup` | required |
 
 #### Type Definitions
 
@@ -604,7 +604,7 @@ flowchart TD
 
 *Internal Helper* · [analyze.ts:350](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L350)
 
-Takes `value`; returns [`Values`](#values).
+Takes `value`; returns `Values`.
 
 Returns whether the value exists and the value is an object and `!Array.isArray(value) ? (value as Values) : {}`.
 
@@ -831,7 +831,7 @@ flowchart TD
 
 *Internal Helper* · [analyze.ts:493–496](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/analyze.ts#L493-L496)
 
-Takes `ts` (same type as `TS`) and `decl` (optional `TS.Node`); returns [`Values`](#values).
+Takes `ts` (same type as `TS`) and `decl` (optional `TS.Node`); returns `Values`.
 
 Sets the call to `decl && ts.findAncestor(decl, (n): n is TS.CallExpression => ts.isCallExpression(n)…`, then delegates to `record(record(literal(ts, call?.arguments[1])).defaultVariants)`.
 

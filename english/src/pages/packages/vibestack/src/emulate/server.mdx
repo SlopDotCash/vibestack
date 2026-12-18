@@ -705,7 +705,7 @@ Takes `headers` (`Readonly<Record<string, string>>`), `cookies` (`Readonly<Recor
 
 :::details[Step-by-step logic (5 steps)]
 
-- Sets the safe default to `sanitizeNamespace(defaultNamespace)` (falling back to the default namespace ([`DEFAULT_NAMESPACE`](#default-namespace))).
+- Sets the safe default to `sanitizeNamespace(defaultNamespace)` (falling back to the default namespace ([`DEFAULT_NAMESPACE`](#default_namespace))).
 - Calls `sanitizeNamespace(ownGet(headers, NAMESPACE_HEADER))`.
 - Returns `{ namespace: fromHeader, explicit: fromHeader }` if the from header exists.
 - Calls `sanitizeNamespace(ownGet(cookies, NAMESPACE_COOKIE))`.
@@ -1312,7 +1312,7 @@ Delegates to `compilePathGlob(pattern)(pathname)`.
 
 *Exported Function* · [server.ts:1064–1085](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/server.ts#L1064-L1085)
 
-Takes `rule` ([`FaultRuleInput`](#faultruleinput)); returns [`FaultRule`](#faultrule).
+Takes `rule` (`FaultRuleInput`); returns [`FaultRule`](#faultrule).
 
 Validates conditions across 6 steps.
 
@@ -1527,7 +1527,7 @@ flowchart TD
 :::details[Step-by-step logic (20 steps)]
 
 - Sets the maximum body bytes to `options?.maxBodyBytes` (falling back to the default maximum body bytes (`DEFAULT_MAX_BODY_BYTES`)).
-- Sets the default namespace to `options?.defaultNamespace` (falling back to the default namespace ([`DEFAULT_NAMESPACE`](#default-namespace))).
+- Sets the default namespace to `options?.defaultNamespace` (falling back to the default namespace ([`DEFAULT_NAMESPACE`](#default_namespace))).
 - Sets the URL to `new URL(req.url ?? "/", "http://127.0.0.1")`.
 - Sets the query to an empty object.
 - Walks through each entry (`key` and `value`) in the URL's search parameters:
@@ -1536,7 +1536,7 @@ flowchart TD
 - Calls `ownGet(headers, "content-length")` (Safe own-property lookup on plain object dictionaries, preventing prototype chain reads.).
 - When the declared length is present:
   - Parses the declared length as a number.
-  - Throws [`PayloadTooLargeError`](#payloadtoolargeerror) (`maxBodyBytes`) if the parsed length is a valid number exceeding the maximum body bytes.
+  - Throws `PayloadTooLargeError` (`maxBodyBytes`) if the parsed length is a valid number exceeding the maximum body bytes.
 - Calls `parseCookies(ownGet(headers, "cookie"))` (Parse a `Cookie` header into a safe key-value map.).
 - Calls `resolveNamespace(headers, cookies, defaultNamespace)` (Resolve request namespace from `x-vibestack-namespace` header, then `vibestack-ns` cookie, else default. Rejects prototype-polluting keys.).
 - Sets the chunks to an empty list.
@@ -1544,7 +1544,7 @@ flowchart TD
 - Walks through each chunk in the request:
   - Sets the buffer to the chunk when the chunk is a buffer, otherwise `Buffer.from(String(chunk), "utf8")`.
   - Updates `totalBytes += buffer.byteLength`.
-  - Throws [`PayloadTooLargeError`](#payloadtoolargeerror) (`maxBodyBytes`) if the total bytes exceeds the maximum body bytes.
+  - Throws `PayloadTooLargeError` (`maxBodyBytes`) if the total bytes exceeds the maximum body bytes.
   - Appends the buffer to the chunks.
 - Calls `Buffer.concat(chunks)`.
 - Calls `rawBytes.toString("utf8")`.
@@ -1843,7 +1843,7 @@ Helper **`callControl(method, pathname, options)`:**
 
 :::::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising server.ts" tests={[{"kind":"it","suite":"upstreamed Grace fixes (emulate CORS/discovery, Dafny Event disambiguation, TS NoInfer)","title":"reflects Origin with Access-Control-Allow-Credentials on preflight and faults, and strips VITE_/NEXT_PUBLIC_ prefixes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":324}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -2014,7 +2014,7 @@ Returns `() => true` if the pattern is "*" or the pattern is "**", returns `(pat
 
 Takes `status` (optional number); returns optional number.
 
-Returns nothing (`undefined`) if the status is missing, throws [`InvalidFaultError`](#invalidfaulterror) if the status is not an integer or the status is below 100 or the status exceeds 599, and returns the status.
+Returns nothing (`undefined`) if the status is missing, throws `InvalidFaultError` if the status is not an integer or the status is below 100 or the status exceeds 599, and returns the status.
 
 #### sanitizeHeadersRecord
 
@@ -2260,7 +2260,7 @@ flowchart TD
     - Sets the raw status to nothing (`undefined`).
     - When the rec's status is present:
       - Calls `asNumber(rec.status)` (Safe narrow to finite number (parsing numeric strings from query/form payloads).).
-      - Throws [`InvalidFaultError`](#invalidfaulterror) if the parsed status is missing.
+      - Throws `InvalidFaultError` if the parsed status is missing.
       - Updates the raw status to `validateFaultStatus(parsedStatus)`.
     - Sets the status to the raw status (falling back to whether the delay milliseconds is missing and the stall is missing and `!dropConnection ? 503 : undefined`).
     - Calls `sanitizeHeadersRecord(rec.headers)`.

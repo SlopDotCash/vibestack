@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/emulate/registry.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts","kind":"TypeScript","revision":"e12dcfdc461d","exportedCount":25,"internalCount":36,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["DEFAULT_MANIFEST_PATH","auditExternalServices","computeContractHash","loadManifest","resolveManifestStatus"]},{"relFile":"packages/vibestack/src/emulate/runtime.ts","route":"/packages/vibestack/src/emulate/runtime","symbols":["DEFAULT_MANIFEST_PATH","EmulatorEntry","loadManifest"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["DEFAULT_MANIFEST_PATH","readPnpmWorkspaceDirs"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["readPnpmWorkspaceDirs"]}]}} />
 
-## Data Shapes & Contracts
-
 ### EmulatorEntry
 
 *Data Shape* · [registry.ts:28–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L28-L44)
@@ -22,12 +20,12 @@ Single emulated external service entry recorded in `emulators/manifest.json`.
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **service** | text | required, read-only |
-| **kind** | [`EmulatorKind`](#emulatorkind) | required, read-only |
-| **provider** | [`EmulatorProvider`](#emulatorprovider) | required, read-only |
+| **kind** | `EmulatorKind` | required, read-only |
+| **provider** | `EmulatorProvider` | required, read-only |
 | **baseUrlEnv** | text | required, read-only |
 | **docsUrl** | text | optional, read-only |
 | **files** | list of text | required, read-only |
-| **status** | [`EmulatorVerificationStatus`](#emulatorverificationstatus) | required, read-only |
+| **status** | `EmulatorVerificationStatus` | required, read-only |
 | **contractHash** | text | required, read-only |
 | **verifiedAt** | text | optional, read-only |
 | **verifiedEndpoints** | list of text | optional, read-only |
@@ -59,7 +57,7 @@ Entry decorated with live hash resolution and staleness diagnostics.
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **currentContractHash** | text | required, read-only |
-| **effectiveStatus** | [`EmulatorVerificationStatus`](#emulatorverificationstatus) | required, read-only |
+| **effectiveStatus** | `EmulatorVerificationStatus` | required, read-only |
 | **missingFiles** | list of text | required, read-only |
 | **reason** | text | optional, read-only |
 
@@ -157,7 +155,7 @@ Options for \{@link wrapEmulateService\}.
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **service** | text | required, read-only |
-| **target** | [`EmulateServiceInput`](#emulateserviceinput) | required, read-only |
+| **target** | `EmulateServiceInput` | required, read-only |
 | **options** | [`EmulatorOptions`](/packages/vibestack/src/emulate/server#emulatoroptions) | optional, read-only |
 
 ### WrappedEmulateService
@@ -178,8 +176,6 @@ Running Vibestack-wrapped server over an external Fetch/`vercel-labs/emulate` ha
 | **`EmulatorProvider`** | type | "emulate-builtin", "vibestack-custom", "local-model", or "canned-fixture" | [registry.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L24) |
 | **`EmulatorVerificationStatus`** | type | "verified", "unverified", or "stale" | [registry.ts:25](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L25) |
 | **`EmulateServiceInput`** | type | Function or object accepted by \{@link wrapEmulateService\}. (function returning `Response` or `Promise<Response>)` or [`FetchEmulatorLike`](#fetchemulatorlike)) | [registry.ts:1662](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1662) |
-
-## Public API
 
 ### DEFAULT_MANIFEST_PATH
 
@@ -369,181 +365,11 @@ Validates conditions and iterates over entries across 8 steps.
 
 *Exported Function* · [registry.ts:1192–1395](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1192-L1395)
 
-Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers.
-
 Takes `content` (text) and optional `ext` (text); returns list of text.
-
-:::details[Step-by-step logic (11 steps)]
-
-- Calls `ext.toLowerCase()`.
-- If the lower ext is ".py", delegates to `stripPythonCommentsPreservingLines(content)`.
-- If the lower ext is ".rs" or the lower ext is ".swift" or the lower ext is ".kt", delegates to `stripNestedCStyleCommentsPreservingLines(content, lowerExt)`.
-- Sets the out to "".
-- Sets the state to "code".
-- Sets the in regex char class to false.
-- Sets the brace depth to 0.
-- Sets the template depths to an empty list.
-- Sets the can start regex to true.
-- For let i = 0; i &lt; content.length; i += 1:
-  - Sets the ch to the entry for `i` in content.
-  - Sets the next to the next entry in the content.
-  - When the state is "line-comment":
-    - When the ch is "\n":
-      - Updates `out += "\n"`.
-      - Updates the state to "code".
-    - Skips to the next iteration.
-  - When the state is "block-comment":
-    - When the ch is "*" and the next is "/":
-      - Updates `out += " "`.
-      - Updates `i += 1`.
-      - Updates the state to "code".
-    - Otherwise:
-      - If the ch is "\n", updates `out += "\n"`.
-    - Skips to the next iteration.
-  - When the state is "single" or the state is "double" or the state is "template":
-    - When the ch is "\\" and `i + 1` is below the content's length:
-      - When the next is "\r" and `content[i + 2]` is "\n":
-        - Updates `out += "\\\n"`.
-        - Updates `i += 2`.
-      - Otherwise:
-        - Updates `out += ch + next`.
-        - Updates `i += 1`.
-      - Skips to the next iteration.
-    - When the state is "template":
-      - When the ch is "\`":
-        - Updates `out += ch`.
-        - Updates the state to "code".
-        - Updates the can start regex to false.
-        - Skips to the next iteration.
-      - When the ch is "$" and the next is "\{":
-        - Updates `out += "${"`.
-        - Updates `i += 1`.
-        - Appends the brace depth to the template depths.
-        - Updates `braceDepth += 1`.
-        - Updates the state to "code".
-        - Updates the can start regex to true.
-        - Skips to the next iteration.
-    - Otherwise:
-      - Sets the delim to "'" when the state is "single", otherwise '"'.
-      - When the ch is the delim:
-        - Updates `out += ch`.
-        - Updates the state to "code".
-        - Updates the can start regex to false.
-        - Skips to the next iteration.
-      - When the ch is "\n":
-        - Updates `out += "\n"`.
-        - Updates the state to "code".
-        - Updates the can start regex to true.
-        - Skips to the next iteration.
-    - If the ch is not "\r", updates `out += ch`.
-    - Skips to the next iteration.
-  - When the state is "regex":
-    - When the ch is "\\" and `i + 1` is below the content's length and the next is not "\n" and the next is not "\r":
-      - Updates `out += ch + next`.
-      - Updates `i += 1`.
-      - Skips to the next iteration.
-    - When the ch is "[":
-      - Updates the in regex char class to true.
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is "]":
-      - Updates the in regex char class to false.
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is "/" and the in regex char class is missing:
-      - Updates `out += ch`.
-      - Updates the state to "code".
-      - Updates the can start regex to false.
-      - Skips to the next iteration.
-    - When the ch is "\n":
-      - Updates the in regex char class to false.
-      - Updates `out += "\n"`.
-      - Updates the state to "code".
-      - Updates the can start regex to true.
-      - Skips to the next iteration.
-    - If the ch is not "\r", updates `out += ch`.
-    - Skips to the next iteration.
-  - When the ch is not "\r":
-    - When the ch is "/" and the next is "/":
-      - Updates the state to "line-comment".
-      - Updates `i += 1`.
-      - Skips to the next iteration.
-    - When the ch is "/" and the next is "*":
-      - Updates the state to "block-comment".
-      - Updates `out += " "`.
-      - Updates `i += 1`.
-      - Skips to the next iteration.
-    - When the ch is "/" and the can start regex exists:
-      - Updates the state to "regex".
-      - Updates the in regex char class to false.
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is "'":
-      - Updates the state to "single".
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is '"':
-      - Updates the state to "double".
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is "\`":
-      - Updates the state to "template".
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is "\{":
-      - Updates `braceDepth += 1`.
-      - Updates `out += ch`.
-      - Updates the can start regex to true.
-      - Skips to the next iteration.
-    - When the ch is "\}":
-      - Updates the brace depth to `Math.max(0, braceDepth - 1)`.
-      - Updates `out += ch`.
-      - When the template depths is non-empty and `templateDepths[templateDepths.length - 1]` is the brace depth:
-        - Calls `templateDepths.pop()`.
-        - Updates the state to "template".
-      - Otherwise:
-        - Updates the can start regex to true.
-      - Skips to the next iteration.
-    - When `/[A-Za-z_$]/.test(ch)`:
-      - Sets the end to `i + 1`.
-      - While the end is below the content's length and `/[A-Za-z0-9_$]/.test(content[end]!)`:
-        - Updates `end += 1`.
-      - Calls `content.slice(i, end)`.
-      - Updates `out += word`.
-      - Updates `i` to `end - 1`.
-      - Updates the can start regex to `REGEX_PRECEDING_KEYWORDS.has(word)`.
-      - Skips to the next iteration.
-    - When `/[0-9]/.test(ch)`:
-      - Sets the end to `i + 1`.
-      - While the end is below the content's length and `/[0-9A-Za-z_.]/.test(content[end]!)`:
-        - Updates `end += 1`.
-      - Updates `out += content.slice(i, end)`.
-      - Updates `i` to `end - 1`.
-      - Updates the can start regex to false.
-      - Skips to the next iteration.
-    - When `/\s/.test(ch)`:
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - When the ch is ")" or the ch is "]":
-      - Updates `out += ch`.
-      - Updates the can start regex to false.
-      - Skips to the next iteration.
-    - When the ch is "+" and the next is "+" or the ch is "-" and the next is "-":
-      - Updates `out += ch + next`.
-      - Updates `i += 1`.
-      - Updates the can start regex to false.
-      - Skips to the next iteration.
-    - Updates `out += ch`.
-    - Updates the can start regex to true.
-- Splits `out` on "\n".
-
-:::
 
 ### auditExternalServices
 
 *Exported Function* · [registry.ts:1414–1646](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1414-L1646)
-
-Scan workspace source files across TS/JS/VibeLang/Rust/Python/Solidity/Swift/Kotlin for external URLs, `*_API_KEY`/`*_BASE_URL` env patterns, external SDK imports, and generic HTTP clients, cross-referencing against `emulators/manifest.json` to flag uncovered external services.
 
 Takes `root` (text) and optional `options` ([`AuditExternalServicesOptions`](#auditexternalservicesoptions)); returns [`ExternalServiceAudit`](#externalserviceaudit).
 
@@ -559,166 +385,6 @@ sequenceDiagram
     auditExternalServices->>SWIFT_IMPORT_RE: exec
     auditExternalServices->>KOTLIN_IMPORT_RE: exec
 ```
-
-:::details[Step-by-step logic (26 steps)]
-
-- Resolves path from `root`.
-- Sets the manifest path to `options?.manifestPath` (falling back to the default manifest path ([`DEFAULT_MANIFEST_PATH`](#default-manifest-path))).
-- Calls `loadManifest(resolvedRoot, manifestPath)` (Load and validate `emulators/manifest.json` (returning an empty manifest if absent).).
-- Calls `resolveManifestStatus(resolvedRoot, manifestData, manifestPath)` (Resolve every manifest entry against current files on disk. Any `"verified"` entry whose current `contractHash` differs from its stored `contractHash` (or whose referenced files are missing) automatically resolves to `"stale"`.).
-- Sets the ignore hosts to `[ ...(manifestData.ignoreHosts ?? []), ...(options?.ignoreHosts ?? []).map((h) => h…`.
-- Sets the ignore dirs to `[ ...(manifestData.ignoreDirs ?? []), ...(options?.ignoreDirs ?? []).map((d) => nor…`.
-- Sets the scan dirs to `[...options.scanDirs]` when `options?.scanDirs`, otherwise `discoverSrcDirs(resolvedRoot, ignoreDir…`.
-- Sets the raw files to an empty list.
-- Walks through each directory in the scan dirs:
-  - Calls `walkSourceFiles(resolvedRoot, dir, ignoreDirs, rawFiles)`.
-- Sorts `[...new Set(rawFiles)]`.
-- Sets the by service to `new Map<string, ExternalServiceReference[]>()`.
-- Sets the HTTP clients to an empty list.
-- Sets the file HTTP clients to `new Map<string, Set<string>>()`.
-- Sets the file services to `new Map<string, Set<string>>()`.
-- Sets the file has base URL environment to `new Set<string>()`.
-- Helper **`record(ref)`:**
-  - Sets the list to `byService.get(ref.service)` (falling back to an empty list).
-  - When `!list.some((item) => item.kind === ref.kind && item.value === ref.value && item.file === ref.file && item.line === ref.line)`:
-    - Appends the reference to the list.
-    - Saves the reference's service in the by service.
-  - Looks up the reference's file in the file services.
-  - When the svcs is missing:
-    - Updates the svcs to `new Set()`.
-    - Saves the reference's file in the file services.
-  - Adds the reference's service to the svcs.
-- Helper **`recordHttpClient(client, value, file, line)`:**
-  - If `!httpClients.some((item) => item.service === client && item.file === file && item.line === line)`, appends a `"http-client"` record with `service`, `value` and `line` to the HTTP clients.
-  - Looks up the file in the file HTTP clients.
-  - When the set is missing:
-    - Updates the set to `new Set()`.
-    - Saves the file in the file HTTP clients.
-  - Adds the client to the set.
-- Walks through each direction file in the files:
-  - Calls `path.extname(relFile).toLowerCase()`.
-  - Reads file `path.join(resolvedRoot, relFile)`.
-  - Calls `stripCommentsPreservingLines(content, ext)` (Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers.).
-  - For let i = 0; i &lt; lines.length; i += 1:
-    - Sets the line to the entry for `i` in lines.
-    - When `line.trim()`:
-      - Sets the line no to `i + 1`.
-      - When the ext is ".rs":
-        - When `line.includes("use ")` or `line.includes("extern ")`:
-          - Updates `RUST_USE_OR_EXTERN_RE.lastIndex = 0`.
-          - Walks through each match in `line.matchAll(RUST_USE_OR_EXTERN_RE)`:
-            - Sets the crate name to `match[1]`.
-            - Calls `inferServiceFromRustCrate(crateName)`.
-            - If the service exists, calls `record({ kind: "sdk", service, value: crateName, file: relFile, line: lineNo })`.
-            - If the rust HTTP clients (`RUST_HTTP_CLIENTS`) already contains the crate name, calls `recordHttpClient(crateName, crateName, relFile, lineNo)`.
-        - When `line.includes("::")`:
-          - Updates `RUST_QUALIFIED_HTTP_RE.lastIndex = 0`.
-          - Walks through each match in `line.matchAll(RUST_QUALIFIED_HTTP_RE)`:
-            - Sets the client to `match[1]`.
-            - Calls `recordHttpClient(client, `$\{client\}::`, relFile, lineNo)`.
-      - Otherwise:
-        - When the ext is ".py":
-          - Sets the effective line to the line.
-          - When `/^\s*(?:from\s+[A-Za-z0-9_.]+\s+import\b|import\s+)/.test(line)`:
-            - Sets the open parens to `(line.match(/\(/g)?.length ?? 0) - (line.match(/\)/g)?.length ?? 0)`.
-            - Sets the needs continuation to whether the open parens exceeds 0 or `line.trimEnd().endsWith("\\")`.
-            - Sets the next index to `i`.
-            - Sets the joined parts to `[line.trimEnd().replace(/\\$/, "")]`.
-            - While the needs continuation exists and `nextIdx + 1` is below the lines' length:
-              - Updates `nextIdx += 1`.
-              - Sets the cont to the entry for the next index in lines.
-              - Updates `openParens += (cont.match(/\(/g)?.length ?? 0) - (cont.match(/\)/g)?.leng…`.
-              - Appends `cont.trim().replace(/\\$/, "")` to the joined parts.
-              - Updates the needs continuation to whether the open parens exceeds 0 or `cont.trimEnd().endsWith("\\")`.
-            - Updates the effective line to `joinedParts.join(" ").replace(/[()]/g, " ")`.
-            - Updates `i` to the next index.
-          - Calls `PY_FROM_IMPORT_RE.exec(effectiveLine)`.
-          - When the from match exists:
-            - Sets the mod path to `fromMatch[1]`.
-            - Sets the imported to `fromMatch[2]`.
-            - Calls `inferServiceFromPythonModule(modPath)`.
-            - If the service is missing and the mod path is "google" and `/\bgenai\b/.test(imported)`, updates the service to "google-ai".
-            - If the service exists, calls `record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo })`.
-            - Calls `inferPythonOutboundClient(modPath, imported)`.
-            - If the py client exists, calls `recordHttpClient(pyClient, modPath, relFile, lineNo)`.
-          - Otherwise:
-            - Calls `PY_IMPORT_RE.exec(effectiveLine)`.
-            - When the imp match exists:
-              - Walks through each raw part in `impMatch[1]!.split(",")`:
-                - Trims whitespace from `rawPart.trim().split(/\s+as\s+/i, 1)[0]`.
-                - When the mod path exists:
-                  - Calls `inferServiceFromPythonModule(modPath)`.
-                  - If the service exists, calls `record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo })`.
-                  - Calls `inferPythonOutboundClient(modPath)`.
-                  - If the py client exists, calls `recordHttpClient(pyClient, modPath, relFile, lineNo)`.
-        - Otherwise:
-          - When the ext is ".swift":
-            - Calls `SWIFT_IMPORT_RE.exec(line)`.
-            - When the swift match exists:
-              - Sets the mod to `swiftMatch[1]`.
-              - If `Object.hasOwn(SWIFT_SDK_TO_SERVICE, mod)`, calls `record({ kind: "sdk", service: SWIFT_SDK_TO_SERVICE[mod]!, value: mod, file: relFile, l…`.
-            - When `line.includes("URLSession")`:
-              - Updates `SWIFT_HTTP_RE.lastIndex = 0`.
-              - Walks through each match in `line.matchAll(SWIFT_HTTP_RE)`:
-                - Calls `recordHttpClient("URLSession", match[1]!, relFile, lineNo)`.
-          - Otherwise:
-            - When the ext is ".kt":
-              - Calls `KOTLIN_IMPORT_RE.exec(line)`.
-              - When the kt match exists:
-                - Sets the imp path to `ktMatch[1]`.
-                - Calls `inferServiceFromKotlinImport(impPath)`.
-                - If the service exists, calls `record({ kind: "sdk", service, value: impPath, file: relFile, line: lineNo })`.
-                - Calls `inferHttpClientFromKotlinImport(impPath)`.
-                - If the HTTP client exists, calls `recordHttpClient(httpClient, impPath, relFile, lineNo)`.
-              - When `line.includes("OkHttpClient")`:
-                - Updates `KOTLIN_HTTP_RE.lastIndex = 0`.
-                - Walks through each match in `line.matchAll(KOTLIN_HTTP_RE)`:
-                  - Calls `recordHttpClient("okhttp3", match[1]!, relFile, lineNo)`.
-            - Otherwise:
-              - When `line.includes("from")` or `line.includes("import")` or `line.includes("require")`:
-                - Updates `IMPORT_SPECIFIER_RE.lastIndex = 0`.
-                - Walks through each match in `line.matchAll(IMPORT_SPECIFIER_RE)`:
-                  - Sets the specifier to `match[1]`.
-                  - Calls `inferServiceFromSdk(specifier)`.
-                  - If the service exists, calls `record({ kind: "sdk", service, value: specifier, file: relFile, line: lineNo })`.
-      - When `line.includes("://")`:
-        - Updates `URL_LITERAL_RE.lastIndex = 0`.
-        - Walks through each match in `line.matchAll(URL_LITERAL_RE)`:
-          - Sets the raw URL to `match[1]`.
-          - Calls `rawUrl.indexOf("://")`.
-          - Sets the authority to schemeEnd &gt;= 0 ? rawUrl.slice(schemeEnd + 3).split(/[/?#]/, 1)[0] ?? "" : ".
-          - When the authority exists or `/[{}$\\]/.test(authority)`:
-            - Tries the following:
-              - Sets the parsed to `new URL(rawUrl.replace(/\$\{[^}]+\}|\{[^}]*\}/g, "placeholder"))`.
-              - Calls `inferServiceFromHost(parsed.hostname, parsed.pathname, ignoreHosts)`.
-              - If the service exists, calls `record({ kind: "url", service, value: rawUrl, file: relFile, line: lineNo })`.
-              On failure: handles it with \`\`.
-      - When `line.includes("_")`:
-        - Updates `ENV_PATTERN_RE.lastIndex = 0`.
-        - Walks through each match in `line.matchAll(ENV_PATTERN_RE)`:
-          - Sets the environment name to `match[1]`.
-          - If `BASE_URL_ENV_RE.test(envName)`, adds the direction file to the file has base URL environment.
-          - Calls `inferServiceFromEnv(envName)`.
-          - If the service exists and the service is not "app" and the service is not "vite" and the service is not "public" and the service is not "node", calls `record({ kind: "env", service, value: envName, file: relFile, line: lineNo })`.
-- Sets the services to an empty list.
-- Walks through each service in `[...byService.keys()].sort()`:
-  - Looks up the service in the by service.
-  - Finds the entry in the resolved manifest's entries where `entryCoversService(entry, service, references)`.
-  - Appends `{ service, covered: manifestEntry !== undefined, ...(manife…` to the services.
-- Filters the services to items where `s.covered`.
-- Filters the services to items where its covered is missing.
-- Sets the covered service set to `new Set(covered.map((s) => s.service))`.
-- Sets the warnings to an empty list.
-- Walks through each entry (`relFile` and `clients`) in `[...fileHttpClients.entries()].sort(([a], [b]) => a.localeC…`:
-  - When `!(fileHasBaseUrlEnv.has(relFile))`:
-    - Looks up the direction file in the file services.
-    - Sets the has covered service to `referencedServices ? [...referencedServices].some((svc) => coveredServiceSet.has(sv…`.
-    - If `!(hasCoveredService)`, appends \`\`$\{relFile\}: imports generic HTTP client ($\{[...clients].so…\` to the warnings.
-- Returns an object containing `ok`, `root`, `scannedFiles`, and `manifest`.
-
-:::
-
-<TestSpecs compact title="Tests covering auditExternalServices" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### wrapEmulateService
 
@@ -739,9 +405,9 @@ Takes `config` ([`WrapEmulateServiceOptions`](#wrapemulateserviceoptions)); asyn
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising registry.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"detects Rust, Python, and Solidity shells","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":946},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1271}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising registry.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (36)]
 
@@ -922,40 +588,6 @@ Takes `root` (text) and `files` (list of text); returns `{ readonly contractHash
   - Calls `hash.update("\0")`.
 - Returns an object containing `contractHash` and `missingFiles`.
 
-#### RUST_SDK_TO_SERVICE
-
-*Configuration Table* · [registry.ts:502–509](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L502-L509)
-
-| Key | Value |
-| :--- | :--- |
-| `async_openai` | "openai" |
-| `anthropic_sdk` | "anthropic" |
-| `async_stripe` | "stripe" |
-| `octocrab` | "github" |
-| `slack_morphism` | "slack" |
-| `teloxide` | "telegram" |
-
-#### PYTHON_SDK_TO_SERVICE
-
-*Configuration Table* · [registry.ts:511–526](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L511-L526)
-
-| Key | Value |
-| :--- | :--- |
-| `openai` | "openai" |
-| `anthropic` | "anthropic" |
-| `google.genai` | "google-ai" |
-| `stripe` | "stripe" |
-| `slack_sdk` | "slack" |
-| `twilio` | "twilio" |
-| `resend` | "resend" |
-| `boto3` | "aws" |
-| `botocore` | "aws" |
-| `github` | "github" |
-| `cartesia` | "cartesia" |
-| `elevenlabs` | "elevenlabs" |
-| `deepgram` | "deepgram" |
-| `sendgrid` | "sendgrid" |
-
 #### SWIFT_SDK_TO_SERVICE
 
 *Configuration Table* · [registry.ts:528–532](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L528-L532)
@@ -965,35 +597,6 @@ Takes `root` (text) and `files` (list of text); returns `{ readonly contractHash
 | `Stripe` | "stripe" |
 | `StripePaymentSheet` | "stripe" |
 | `OpenAI` | "openai" |
-
-#### inferPythonOutboundClient
-
-*Internal Helper* · [registry.ts:543–549](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L543-L549)
-
-Takes `modPath` (text) and optional `imported` (text); returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["inferPythonOutboundClient"])
-    s2{"the mod path is urllib.request or the mod p…?"}
-    s1 --> s2
-    s3["Return urllib.request"]
-    s2 -- "Yes" --> s3
-    s4{"the mod path is urllib and the imported exi…?"}
-    s2 --> s4
-    s5["Return urllib.request"]
-    s4 -- "Yes" --> s5
-    s6["Set top"]
-    s4 --> s6
-    s7{"the python HTTP clients (PYTHON_HTTP_CLIENT…?"}
-    s6 --> s7
-    s8["Return top"]
-    s7 -- "Yes" --> s8
-    s9(["Return undefined"])
-    s7 --> s9
-```
-
-Returns "urllib.request" if the mod path is "urllib.request" or the mod path starts with "urllib.request.", returns "urllib.request" if the mod path is "urllib" and the imported exists and `/\brequest\b/.test(imported)`, sets the top to `modPath.split(".")[0]`, and returns the top when the python HTTP clients (`PYTHON_HTTP_CLIENTS`) already contains the top, otherwise returns nothing (`undefined`).
 
 #### normalizeServiceSlug
 
@@ -1042,51 +645,6 @@ flowchart TD
 - Returns the entry for the package name in KNOWN_SDK_TO_SERVICE if `Object.hasOwn(KNOWN_SDK_TO_SERVICE, pkgName)`.
 - Returns "aws" if the package name starts with "@aws-sdk/".
 - Returns "github" when the package name starts with "@octokit/", otherwise returns nothing (`undefined`).
-
-#### inferServiceFromRustCrate
-
-*Internal Helper* · [registry.ts:578–582](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L578-L582)
-
-Takes `crateName` (text); returns optional text.
-
-Returns the entry for the crate name in RUST_SDK_TO_SERVICE if `Object.hasOwn(RUST_SDK_TO_SERVICE, crateName)`, then returns "aws" when the crate name starts with "aws_sdk_", otherwise returns nothing (`undefined`).
-
-#### inferServiceFromPythonModule
-
-*Internal Helper* · [registry.ts:584–594](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L584-L594)
-
-Takes `modPath` (text); returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["inferServiceFromPythonModule"])
-    s2{"Object.hasOwn(PYTHON_SDK_TO_SERVICE, modPat…?"}
-    s1 --> s2
-    s3["Return PYTHON_SDK_TO_SERVICE[modPath]"]
-    s2 -- "Yes" --> s3
-    s4["Splits modPath on ."]
-    s2 --> s4
-    s5{"the segments' length is at least 2?"}
-    s4 --> s5
-    s6["Handle branch"]
-    s5 -- "Yes" --> s6
-    s7["Set top"]
-    s5 --> s7
-    s8{"Object.hasOwn(PYTHON_SDK_TO_SERVICE, top)?"}
-    s7 --> s8
-    s9["Return PYTHON_SDK_TO_SERVICE[top]"]
-    s8 -- "Yes" --> s9
-    s10(["Return undefined"])
-    s8 --> s10
-```
-
-- Returns the entry for the mod path in PYTHON_SDK_TO_SERVICE if `Object.hasOwn(PYTHON_SDK_TO_SERVICE, modPath)`.
-- Splits `modPath` on ".".
-- When the segments' length is at least 2:
-  - Sets the two to ``${segments[0]}.${segments[1]}``.
-  - Returns the entry for the two in PYTHON_SDK_TO_SERVICE if `Object.hasOwn(PYTHON_SDK_TO_SERVICE, two)`.
-- Sets the top to the first item in the segments.
-- Returns the entry for the top in PYTHON_SDK_TO_SERVICE when `Object.hasOwn(PYTHON_SDK_TO_SERVICE, top)`, otherwise returns nothing (`undefined`).
 
 #### inferServiceFromKotlinImport
 
@@ -1366,18 +924,6 @@ flowchart TD
       On failure: handles it with \`\`.
 - Returns `[...new Set(modules)]`.
 
-#### hasDirectPythonFiles
-
-*Internal Helper* · [registry.ts:788–795](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L788-L795)
-
-Takes `dirPath` (text); returns yes/no flag.
-
-- Tries the following:
-  - Walks through each entry in `fs.readdirSync(dirPath, { withFileTypes: true })`:
-    - Returns true if `entry.isFile()` and its name ends with ".py".
-  On failure: handles it with \`\`.
-- Returns false.
-
 #### discoverSrcDirs
 
 *Internal Helper* · [registry.ts:797–892](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L797-L892)
@@ -1405,26 +951,6 @@ Takes `root` (text) and `ignoreDirs` (list of text); returns list of text.
   - Calls `candidate(`$\{prefix\}src/main/kotlin`)`.
   - Calls `candidate(`$\{prefix\}src/main/java`)`.
   - Calls `candidate(`$\{prefix\}src/main`)`.
-  - When `fs.existsSync(path.join(absBase, "Cargo.toml"))`:
-    - Tries the following:
-      - Reads file `path.join(absBase, "Cargo.toml")`.
-      - Calls `parseTomlStringArray(cargoText, /^\[workspace\]$/i, "members")`.
-      - Walks through each pat in the members:
-        - Walks through each member directory in `expandWorkspacePattern(absBase, pat)`:
-          - Sets the direction member to ``${prefix}${memberDir}``.
-          - If `!(isIgnoredDir(relMember, ignoreDirs))`, calls `candidate(`$\{relMember\}/src`)`.
-      On failure: handles it with \`\`.
-  - When `fs.existsSync(path.join(absBase, "pyproject.toml"))`:
-    - Tries the following:
-      - Reads file `path.join(absBase, "pyproject.toml")`.
-      - Walks through each package in `[ ...parseTomlStringArray(pyText, /^\[tool\.hatch\.build\.t…`:
-        - Calls `candidate(`$\{prefix\}$\{pkg\}`)`.
-      On failure: handles it with \`\`.
-    - Tries the following:
-      - Walks through each entry in `fs.readdirSync(absBase, { withFileTypes: true })`:
-        - If `entry.isDirectory()` or the skip directory names (`SKIP_DIR_NAMES`) already contains its name, if `!(entry.name === "test" || entry.name === "tests" || entry.name === "spec" || entry.name === "emulators")`, if `fs.existsSync(path.join(absBase, entry.name, "__init__.py"))`, calls `candidate(`$\{prefix\}$\{entry.name\}`)`.
-      On failure: handles it with \`\`.
-  - If the dirs' size is the before and the base direction exists and the abs base has direct python files, calls `candidate(baseRel)`.
 - Calls `addPolyglotDirCandidates("")`.
 - Tries the following:
   - Calls `loadConfig(root)`.
@@ -1482,130 +1008,6 @@ flowchart TD
     - Otherwise:
       - If `entry.isFile()` and `SOURCE_FILE_RE.test(entry.name)` and its name does not end with ".d.ts" and `!SKIP_FIXTURE_FILE_RE.test(entry.name)`, appends the child direction to the out.
 
-#### isPythonDocstringPrefix
-
-*Internal Helper* · [registry.ts:917–920](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L917-L920)
-
-Takes `prefixOut` (text); returns yes/no flag.
-
-Trims whitespace from `prefixOut`, then returns whether the trimmed is "" or `/^[rRuUbBfF]{1,2}$/.test(trimmed)`.
-
-#### stripPythonCommentsPreservingLines
-
-*Internal Helper* · [registry.ts:922–1011](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L922-L1011)
-
-Takes `content` (text); returns list of text.
-
-- Splits `content` on /\r?\n/.
-- Sets the result to an empty list.
-- Sets the triple quote to nothing (`undefined`).
-- Sets the triple is docstring to false.
-- Sets the triple is raw to false.
-- Walks through each raw line in the raw lines:
-  - Sets the out to "".
-  - Sets the single quote to nothing (`undefined`).
-  - Sets the single is raw to false.
-  - Sets the escaped to false.
-  - For let i = 0; i &lt; rawLine.length; i += 1:
-    - Sets the ch to the entry for `i` in rawLine.
-    - When the triple quote exists:
-      - When the escaped exists:
-        - Updates the escaped to false.
-        - If the triple is docstring is missing, updates `out += ch`.
-        - Skips to the next iteration.
-      - When the triple is raw is missing and the ch is "\\":
-        - Updates the escaped to true.
-        - If the triple is docstring is missing, updates `out += ch`.
-        - Skips to the next iteration.
-      - When the raw line starts with tripleQuote, i:
-        - When the triple is docstring is missing:
-          - Updates `out += tripleQuote`.
-        - Otherwise:
-          - Updates `out += " "`.
-        - Updates `i += 2`.
-        - Updates the triple quote to nothing (`undefined`).
-        - Updates the triple is docstring to false.
-        - Updates the triple is raw to false.
-        - Skips to the next iteration.
-      - If the triple is docstring is missing, updates `out += ch`.
-      - Skips to the next iteration.
-    - When the single quote exists:
-      - Updates `out += ch`.
-      - When the escaped exists:
-        - Updates the escaped to false.
-        - Skips to the next iteration.
-      - When the single is raw is missing and the ch is "\\":
-        - Updates the escaped to true.
-        - Skips to the next iteration.
-      - When the ch is the single quote:
-        - Updates the single quote to nothing (`undefined`).
-        - Updates the single is raw to false.
-      - Skips to the next iteration.
-    - If the ch is "#", exits the loop.
-    - When the ch is '"' or the ch is "'" and `rawLine.startsWith(ch.repeat(3), i)`:
-      - Calls `rawLine.slice(Math.max(0, i - 2), i)`.
-      - Sets the is raw to whether `/[rR]$/.test(prevSlice)` or `/[rR][bBfFuU]$/.test(prevSlice)`.
-      - Updates the triple quote to whether the ch is '"' ? '"""' : "'''".
-      - Updates the triple is docstring to `isPythonDocstringPrefix(out)`.
-      - Updates the triple is raw to the is raw.
-      - When the triple is docstring exists:
-        - Updates the out to "".
-      - Otherwise:
-        - Updates `out += tripleQuote`.
-      - Updates `i += 2`.
-      - Skips to the next iteration.
-    - When the ch is '"' or the ch is "'":
-      - Calls `rawLine.slice(Math.max(0, i - 2), i)`.
-      - Updates the single is raw to whether `/[rR]$/.test(prevSlice)` or `/[rR][bBfFuU]$/.test(prevSlice)`.
-      - Updates the single quote to the ch.
-      - Updates `out += ch`.
-      - Skips to the next iteration.
-    - Updates `out += ch`.
-  - Appends the out to the result.
-- Returns the result.
-
-#### matchRustRawStringStart
-
-*Internal Helper* · [registry.ts:1013–1029](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1013-L1029)
-
-Takes `line` (text) and `idx` (number); returns optional `{ hashes: number; quoteIdx: number; }`.
-
-```mermaid
-flowchart TD
-    s1(["matchRustRawStringStart"])
-    s2["Set ch"]
-    s1 --> s2
-    s3{"the ch is not r?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5{"the index exceeds 0 and /[A-Za-z0-9_]/.test…?"}
-    s3 --> s5
-    s6["Handle branch"]
-    s5 -- "Yes" --> s6
-    s7["Set j"]
-    s5 --> s7
-    s8["For j line.length && line[j] === #"]
-    s7 --> s8
-    s9{"the entry for j in line is ''?"}
-    s8 --> s9
-    s10["Return { hashes: j - idx - 1, quoteIdx: j }"]
-    s9 -- "Yes" --> s10
-    s11(["Return undefined"])
-    s9 --> s11
-```
-
-- Sets the ch to the entry for the index in line.
-- Returns nothing (`undefined`) if the ch is not "r".
-- When the index exceeds 0 and `/[A-Za-z0-9_]/.test(line[idx - 1]!)`:
-  - Sets the previous to the previous entry in the line.
-  - Sets the before previous to `line[idx - 2]` when the index exceeds 1, otherwise nothing (`undefined`).
-  - Returns nothing (`undefined`) if `!((prev === "b" || prev === "c") && (!beforePrev || !/[A-Za-z0-9_]/.test(beforePrev)))`.
-- Sets `j` to `idx + 1`.
-- While `j` is below the line's length and the entry for `j` in line is "#":
-  - Updates `j += 1`.
-- Returns `{ hashes: j - idx - 1, quoteIdx: j }` when the entry for `j` in line is '"', otherwise returns nothing (`undefined`).
-
 #### matchCharLiteralEnd
 
 *Internal Helper* · [registry.ts:1031–1046](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1031-L1046)
@@ -1657,9 +1059,7 @@ Takes `content` (text) and `ext` (text); returns list of text.
 - Splits `content` on /\r?\n/.
 - Sets the result to an empty list.
 - Sets the block depth to 0.
-- Sets the rust raw hashes to nothing (`undefined`).
 - Sets the triple double quote to false.
-- Sets the is rust to ext === ".rs.
 - Sets the is swift or kotlin to ext === ".swift" || ext === ".kt.
 - Walks through each raw line in the raw lines:
   - Sets the out to "".
@@ -1677,19 +1077,6 @@ Takes `content` (text) and `ext` (text); returns list of text.
           - Updates `blockDepth -= 1`.
           - Updates `i += 1`.
           - If the block depth is 0, updates `out += " "`.
-      - Skips to the next iteration.
-    - When the rust raw hashes is present:
-      - Updates `out += ch`.
-      - When the ch is '"':
-        - Sets the matched to true.
-        - For let h = 0; h &lt; rustRawHashes; h += 1:
-          - When `rawLine[i + 1 + h]` is not "#":
-            - Updates the matched to false.
-            - Exits the loop.
-        - When the matched exists:
-          - Updates `out += "#".repeat(rustRawHashes)`.
-          - Updates `i += rustRawHashes`.
-          - Updates the rust raw hashes to nothing (`undefined`).
       - Skips to the next iteration.
     - When the triple double quote exists:
       - Updates `out += ch`.
@@ -1714,13 +1101,6 @@ Takes `content` (text) and `ext` (text); returns list of text.
       - Updates `i += 1`.
       - Updates `out += " "`.
       - Skips to the next iteration.
-    - When the is rust exists and the ch is "r":
-      - Calls `matchRustRawStringStart(rawLine, i)`.
-      - When the raw start exists:
-        - Updates `out += rawLine.slice(i, rawStart.quoteIdx + 1)`.
-        - Updates `i` to the raw start's quote index.
-        - Updates the rust raw hashes to the raw start's hashes.
-        - Skips to the next iteration.
     - When the is swift or kotlin exists and the raw line starts with '"""', i:
       - Updates `out += '"""'`.
       - Updates `i += 2`.
@@ -1730,12 +1110,6 @@ Takes `content` (text) and `ext` (text); returns list of text.
       - Updates the in double quote to true.
       - Updates `out += ch`.
       - Skips to the next iteration.
-    - When the ch is "'" and the is rust exists or the ext is ".kt":
-      - Calls `matchCharLiteralEnd(rawLine, i)`.
-      - When the end is present:
-        - Updates `out += rawLine.slice(i, end + 1)`.
-        - Updates `i` to the end.
-        - Skips to the next iteration.
     - Updates `out += ch`.
   - Appends the out to the result.
 - Returns the result.
@@ -1775,7 +1149,7 @@ flowchart TD
 
 *Internal Helper* · [registry.ts:1676–1681](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1676-L1681)
 
-Takes `target` ([`EmulateServiceInput`](#emulateserviceinput)); returns [`FetchEmulatorLike`](#fetchemulatorlike).
+Takes `target` (`EmulateServiceInput`); returns [`FetchEmulatorLike`](#fetchemulatorlike).
 
 Returns `{ fetch: target }` when the target is a function, otherwise returns the target.
 
@@ -1849,7 +1223,7 @@ flowchart TD
 
 *Internal Helper* · [registry.ts:1738–1753](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/emulate/registry.ts#L1738-L1753)
 
-Takes `parsed` ([`ParsedRequest`](/packages/vibestack/src/emulate/server#parsedrequest)) and `origin` (text); returns [`Request`](/examples/fullstack/src/protocol#request).
+Takes `parsed` ([`ParsedRequest`](/packages/vibestack/src/emulate/server#parsedrequest)) and `origin` (text); returns [`Request`](/examples/fullstack/src/protocol).
 
 - Sets the effective origin to ``http://${parsed.headers.host}`` when `parsed.headers.host`, otherwise the origin.
 - Sets the URL to `new URL(parsed.url.pathname + parsed.url.search, effectiveOrigin)`.

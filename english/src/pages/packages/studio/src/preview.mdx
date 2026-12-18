@@ -117,8 +117,6 @@ classDiagram
     PreviewEntry --> PreviewServer : server
 ```
 
-## Data Shapes & Contracts
-
 ### PreviewInfo
 
 *Data Shape* · [preview.ts:13–17](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/preview.ts#L13-L17)
@@ -139,8 +137,6 @@ classDiagram
 | **build** | text | optional, read-only |
 | **check** | text | optional, read-only |
 | **components** | yes/no flag | optional, read-only |
-
-## Public API
 
 ### readStudioConfig
 
@@ -365,9 +361,9 @@ Takes `root` (text).
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising preview.ts" tests={[{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"resolves projectName across package.json, Cargo.toml, pyproject.toml, foundry.toml, and dirname","file":"packages/studio/test/polyglot.test.ts","line":47},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"supports vibestack.json#studio.{dev,build,check}, inline ENV=VAL prefixes, and polyglot build/check/spec fallbacks (spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/polyglot.test.ts","line":71},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"hides Components and returns mode 'none' preview when no React owner exists or studio.components is false","file":"packages/studio/test/polyglot.test.ts","line":150},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Capacitor --capacitor commands on macOS and Linux","file":"packages/studio/test/polyglot.test.ts","line":185},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Tauri device commands without requiring package.json cli script","file":"packages/studio/test/polyglot.test.ts","line":207},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces UniFFI device commands for Rust Core + UniFFI repositories","file":"packages/studio/test/polyglot.test.ts","line":220},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"parses both legacy plain-text and JSON /__vibestack/app-dir responses","file":"packages/studio/test/polyglot.test.ts","line":239},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scans configured studio.dev port, parses JSON app-dir, and emits vibestack device commands when !hasCli","file":"packages/studio/test/polyglot.test.ts","line":251},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scopes candidatePortsFor by ecosystem, skips /api/components on non-React repos, and formats non-Node app commands without pnpm","file":"packages/studio/test/polyglot.test.ts","line":301},{"kind":"it","suite":"polyglot Studio model simulation (spec/index.md, \"Story: Preview the app\")","title":"prefers the oracle, keeps model files inside the project, and preserves wide integers","file":"packages/studio/test/polyglot.test.ts","line":359}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising preview.ts" tests={[{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"supports vibestack.json#studio.{dev,build,check}, inline ENV=VAL prefixes, and polyglot build/check/spec fallbacks (spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/polyglot.test.ts","line":71},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"hides Components and returns mode 'none' preview when no React owner exists or studio.components is false","file":"packages/studio/test/polyglot.test.ts","line":150},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Capacitor --capacitor commands on macOS and Linux","file":"packages/studio/test/polyglot.test.ts","line":185},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"parses both legacy plain-text and JSON /__vibestack/app-dir responses","file":"packages/studio/test/polyglot.test.ts","line":239},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scans configured studio.dev port, parses JSON app-dir, and emits vibestack device commands when !hasCli","file":"packages/studio/test/polyglot.test.ts","line":251},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scopes candidatePortsFor by ecosystem, skips /api/components on non-React repos, and formats non-Node app commands without pnpm","file":"packages/studio/test/polyglot.test.ts","line":301},{"kind":"it","suite":"polyglot Studio model simulation (spec/index.md, \"Story: Preview the app\")","title":"prefers the oracle, keeps model files inside the project, and preserves wide integers","file":"packages/studio/test/polyglot.test.ts","line":359}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (9)]
 
@@ -757,7 +753,7 @@ Takes `dirs` (list of text) and `specifier` (text); asynchronously returns any v
 
 *Internal Helper* · [preview.ts:354–360](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/preview.ts#L354-L360)
 
-Takes `mod`; returns optional [`CreateViteServer`](#createviteserver).
+Takes `mod`; returns optional `CreateViteServer`.
 
 - When the mod exists and the mod is an object and `"createServer" in mod`:
   - Sets the function to `(mod as { createServer: unknown }).createServer`.
@@ -768,7 +764,7 @@ Takes `mod`; returns optional [`CreateViteServer`](#createviteserver).
 
 *Internal Helper* · [preview.ts:362–373](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/preview.ts#L362-L373)
 
-Takes `mod`; returns optional [`PluginFactory`](#pluginfactory).
+Takes `mod`; returns optional `PluginFactory`.
 
 ```mermaid
 flowchart TD

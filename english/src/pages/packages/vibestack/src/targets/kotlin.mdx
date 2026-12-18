@@ -222,7 +222,7 @@ Takes `spec` ([`NativeModuleSpec`](/packages/vibestack/src/targets/swift#nativem
 | `inputFingerprint` | kotlinInputFingerprint |
 | [`isTestFile`](/packages/vibestack/src/util#istestfile) | isKotlinTestPath |
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising kotlin.ts" tests={[{"kind":"it","suite":"Swift and Kotlin TargetBackends","title":"emits idiomatic Kotlin, handles missing toolchain gracefully, and supports ./gradlew, kotlinc, and testCommand","file":"packages/vibestack/src/targets/test/swift-kotlin.test.ts","line":358}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -240,7 +240,7 @@ Calls `name.replace(/[^A-Za-z0-9_]/g, "_")`, sets the safe to ``_${clean}`` when
 
 *Internal Helper* · [kotlin.ts:63–73](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L63-L73)
 
-Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift#nativetype)); returns text.
+Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)); returns text.
 
 - When its kind is `"bool"`, returns "Boolean".
 - When its kind is `"int64"`, returns "Long".
@@ -287,7 +287,7 @@ Returns [`NativeExprDialect`](/packages/vibestack/src/targets/swift#nativeexprdi
 
 *Internal Helper* · [kotlin.ts:114–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L114-L128)
 
-Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift#nativetype)) and `expr` (text); returns text.
+Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)) and `expr` (text); returns text.
 
 - Branches on the t's kind:
   When `"bool"`:
@@ -308,7 +308,7 @@ Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift#nativetype)) and
 
 *Internal Helper* · [kotlin.ts:130–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L130-L153)
 
-Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift#nativetype)) and `expr` (text); returns text.
+Takes `t` ([`NativeType`](/packages/vibestack/src/targets/swift)) and `expr` (text); returns text.
 
 - Branches on the t's kind:
   When `"bool"`:
@@ -436,7 +436,7 @@ Delegates to `computeOwnerFastStamps( root, collectKotlinFiles(ownerDir), clock,
 
 *Internal Helper* · [kotlin.ts:646–648](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/kotlin.ts#L646-L648)
 
-Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns optional text.
+Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
 Delegates to `computeOwnerFingerprint(ownerDir, collectKotlinFiles(ownerDir), "kotlin-v1", kind, mode)`.
 

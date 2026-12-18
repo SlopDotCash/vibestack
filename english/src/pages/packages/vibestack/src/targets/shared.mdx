@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # shared.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts","kind":"TypeScript","revision":"a801f550ec2c","exportedCount":21,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["resolveDirectCargoCommand"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["collectOwnerFiles","resolveDirectCargoCommand"]},{"relFile":"packages/vibestack/src/targets/kotlin.ts","route":"/packages/vibestack/src/targets/kotlin","symbols":["collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/python.ts","route":"/packages/vibestack/src/targets/python","symbols":["EXE_SUFFIX","PreparedReplay","ReplayItem","collectOwnerFiles","missingReplayEvidence"]},{"relFile":"packages/vibestack/src/targets/rust.ts","route":"/packages/vibestack/src/targets/rust","symbols":["PreparedReplay","ReplayItem","collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint"]},{"relFile":"packages/vibestack/src/targets/solana.ts","route":"/packages/vibestack/src/targets/solana","symbols":["collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn","isFormatSkipped"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectOwnerFiles","computeOwnerFingerprint","isFormatSkipped","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/swift.ts","route":"/packages/vibestack/src/targets/swift","symbols":["EXE_SUFFIX","collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn"]},{"relFile":"packages/vibestack/src/testing/check.ts","route":"/packages/vibestack/src/testing/check","symbols":["parseCargoRunCommand"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/shared.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts","kind":"TypeScript","revision":"a801f550ec2c","exportedCount":21,"internalCount":11,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["collectOwnerFiles"]},{"relFile":"packages/vibestack/src/targets/kotlin.ts","route":"/packages/vibestack/src/targets/kotlin","symbols":["collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectOwnerFiles","computeOwnerFingerprint","isFormatSkipped","probeToolVersion"]},{"relFile":"packages/vibestack/src/targets/swift.ts","route":"/packages/vibestack/src/targets/swift","symbols":["EXE_SUFFIX","collectOwnerFiles","computeOwnerFastStamps","computeOwnerFingerprint","findBinaryIn"]}]}} />
 
 ## Architecture
 
@@ -22,11 +22,7 @@ flowchart LR
     probeToolVersion["probeToolVersion"]
     withSccacheEnv["withSccacheEnv"]
     findBinaryIn["findBinaryIn"]
-    runCargoCommand["runCargoCommand"]
-    withCargoLock["withCargoLock"]
-    parseCargoRunCommand["parseCargoRunCommand"]
     tokenizeSimpleCommand["tokenizeSimpleCommand"]
-    resolveDirectCargoCommand["resolveDirectCargoCommand"]
     shellQuoteArg["shellQuoteArg"]
     runVerifyTool["runVerifyTool"]
     finishVerifyOutcome["finishVerifyOutcome"]
@@ -34,18 +30,8 @@ flowchart LR
     buildToolProbeKey --> binaryStatKey
     probeToolVersion --> buildToolProbeKey
     withSccacheEnv --> findBinaryIn
-    runCargoCommand --> findBinaryIn
-    runCargoCommand --> withCargoLock
-    runCargoCommand --> withSccacheEnv
-    parseCargoRunCommand --> tokenizeSimpleCommand
-    resolveDirectCargoCommand --> parseCargoRunCommand
-    resolveDirectCargoCommand --> findBinaryIn
-    resolveDirectCargoCommand --> withCargoLock
-    resolveDirectCargoCommand --> shellQuoteArg
     runVerifyTool --> finishVerifyOutcome
 ```
-
-## Data Shapes & Contracts
 
 ### ReplayItem
 
@@ -56,28 +42,11 @@ flowchart LR
 | **req** | [`ReplayRequest`](/packages/vibestack/src/targets/types#replayrequest) | required, read-only |
 | **resolve** | function returning nothing | required, read-only |
 
-### ParsedCargoRunCommand
-
-*Data Shape* · [shared.ts:373–382](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L373-L382)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **binName** | text | required, read-only |
-| **buildArgs** | list of text | required, read-only |
-| **binArgs** | list of text | required, read-only |
-| **release** | yes/no flag | required, read-only |
-| **profile** | text | optional, read-only |
-| **target** | text | optional, read-only |
-| **targetDir** | text | optional, read-only |
-| **manifestPath** | text | optional, read-only |
-
 ### Type Definitions
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`PreparedReplay`** | type | `{ readonly immediate: StageOutcome } \| PreparedTrace` | [shared.ts:23](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L23) |
-
-## Public API
 
 ### isFormatSkipped
 
@@ -232,8 +201,6 @@ Returns nothing (`undefined`).
 
 :::::
 
-<TestSpecs compact title="Tests covering findBinaryIn" tests={[{"kind":"it","suite":"Rust frozen, toolchain parity, Verus workspace, and nextest checks","title":"keeps version probes distinct across shared launchers and Cargo plugin updates","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":1334}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
 ### collectOwnerFiles
 
 *Exported Function* · [shared.ts:97–118](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L97-L118)
@@ -352,7 +319,7 @@ Returns the stamps.
 
 *Exported Function* · [shared.ts:149–167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L149-L167)
 
-Takes `ownerDir` (text), `files` (list of text), `tag` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns optional text.
+Takes `ownerDir` (text), `files` (list of text), `tag` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
 Validates conditions and iterates over entries across 5 steps.
 
@@ -396,8 +363,6 @@ Delegates to `hash.digest("hex")`.
 *Exported Function* · [shared.ts:174–177](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L174-L177)
 
 Calls `toolVersionCache.clear()`, then calls `toolVersionInFlight.clear()`.
-
-<TestSpecs compact title="Tests covering clearToolVersionCache" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"walks Cargo workspace member crates in packageCode while skipping unrelated nested packages","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":634},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"persists probeToolVersion on disk keyed by binary stat across clearToolVersionCache","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":658},{"kind":"it","suite":"Rust frozen, toolchain parity, Verus workspace, and nextest checks","title":"keeps version probes distinct across shared launchers and Cargo plugin updates","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":1334}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### probeToolVersion
 
@@ -459,299 +424,11 @@ Validates conditions across 10 steps.
 
 :::
 
-<TestSpecs compact title="Tests covering probeToolVersion" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"walks Cargo workspace member crates in packageCode while skipping unrelated nested packages","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":634},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"persists probeToolVersion on disk keyed by binary stat across clearToolVersionCache","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":658},{"kind":"it","suite":"Rust frozen, toolchain parity, Verus workspace, and nextest checks","title":"keeps version probes distinct across shared launchers and Cargo plugin updates","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":1334}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering probeToolVersion" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-### resolveCargoWorkspaceRoot
+## Related tests
 
-*Exported Function* · [shared.ts:303–318](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L303-L318)
-
-Takes `cwd` (text); returns text.
-
-```mermaid
-flowchart TD
-    s1(["resolveCargoWorkspaceRoot"])
-    s2["Resolves path from cwd"]
-    s1 --> s2
-    s3["Set nearest manifest"]
-    s2 --> s3
-    s4["For let cur = start; ; cur = path.dirname(cur)"]
-    s3 --> s4
-    s5(["Return nearestManifest ?? start"])
-    s4 --> s5
-```
-
-Iterates over entries across 4 steps.
-
-:::::details[Step-by-step logic (4 steps)]
-
-::::steps
-
-#### Step 1
-
-Resolves path from `cwd`.
-
-#### Step 2
-
-Sets the nearest manifest to nothing (`undefined`).
-
-#### Process each item
-
-For let cur = start; ; cur = path.dirname(cur):
-  - Builds a temporary path alongside the destination.
-  - When `fs.existsSync(manifestPath)`:
-    - Updates `nearestManifest ??= cur`.
-    - Tries to returns the cur if `/^\s*\[workspace\]/m.test(fs.readFileSync(manifestPath, "utf8"))`; if that fails, handles it with \`\`.
-  - Gets the parent directory of `cur`.
-  - If the parent is the cur or `fs.existsSync(path.join(cur, ".git"))`, exits the loop.
-
-#### Return result
-
-Returns the nearest manifest (falling back to the start).
-
-::::
-
-:::::
-
-### withCargoLock
-
-*Exported Function* · [shared.ts:320–336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L320-L336)
-
-Takes `cwd` (text) and `fn` (function returning async `T`); asynchronously returns `T`.
-
-:::details[Step-by-step logic (8 steps)]
-
-- Sets the lock key to `path.resolve(cwd, process.env.CARGO_TARGET_DIR)` when `process.env.CARGO_TARGET_DIR`, otherwise `re…`.
-- Sets the prior to `cargoLocks.get(lockKey)` (falling back to `Promise.resolve()`).
-- Sets the release to nothing (`undefined`).
-- Sets the current to `new Promise<void>((resolve) => { release = resolve; })`.
-- Calls `prior.then(() => current, () => current)`.
-- Saves the lock key in the cargo locks.
-- Awaits `prior.catch(() => {})`.
-- Runs with guaranteed cleanup:
-  - Delegates to `fn()`.
-  Always afterwards:
-    - Calls `release()`.
-    - If `cargoLocks.get(lockKey)` is the tail, removes the lock key from the cargo locks.
-
-:::
-
-### runCargoCommand
-
-*Exported Function* · [shared.ts:349–371](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L349-L371)
-
-Takes `args` (list of text), `cwd` (text), optional `env` (`NodeJS.ProcessEnv`), and optional `cancellation` (`AbortSignal`); asynchronously returns `{ ok: boolean; output: string; }`.
-
-Validates conditions across 3 steps.
-
-:::details[Step-by-step logic (3 steps)]
-
-- Calls `findBinaryIn("cargo", [path.join(os.homedir(), ".cargo", "bin")])`.
-- Returns an object containing `ok` and `output` if the cargo exe is missing.
-- Delegates to `withCargoLock(cwd, async () => { const mergedEnv = withSccacheEnv(env); const runEnv = …`.
-
-:::
-
-### parseCargoRunCommand
-
-*Exported Function* · [shared.ts:412–458](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L412-L458)
-
-Takes `command` (text); returns optional [`ParsedCargoRunCommand`](#parsedcargoruncommand).
-
-```mermaid
-flowchart TD
-    s1(["parseCargoRunCommand"])
-    s2["tokenizeSimpleCommand(command)"]
-    s1 --> s2
-    s3{"the tokens is missing or the tokens' length…?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5["tokens.indexOf(--, 2)"]
-    s3 --> s5
-    s6["Set cargo flags"]
-    s5 --> s6
-    s7["Set bin arguments"]
-    s6 --> s7
-    s8["Set bin name"]
-    s7 --> s8
-    s9["Set release"]
-    s8 --> s9
-    s10["Set profile"]
-    s9 --> s10
-    s11["Set target"]
-    s10 --> s11
-    s12["Set target directory"]
-    s11 --> s12
-    s13["Set manifest path"]
-    s12 --> s13
-    s14["Set build arguments"]
-    s13 --> s14
-    s15["For let i = 0; i cargoFlags.length; i++"]
-    s14 --> s15
-    s16{"the bin name is missing?"}
-    s15 --> s16
-    s17["Return undefined"]
-    s16 -- "Yes" --> s17
-    s18(["Return { binName, buildArgs, binArgs, rele…"])
-    s16 --> s18
-```
-
-Validates conditions and iterates over entries across 14 steps.
-
-:::details[Step-by-step logic (14 steps)]
-
-- Calls `tokenizeSimpleCommand(command)`.
-- Returns nothing (`undefined`) if the tokens is missing or the tokens' length is below 3 or the first item in the tokens is not "cargo" or `tokens[1]` is not "run".
-- Calls `tokens.indexOf("--", 2)`.
-- Sets the cargo flags to `tokens.slice(2, sep)` when the sep is at least 0, otherwise `tokens.slice(2)`.
-- Sets the bin arguments to `tokens.slice(sep + 1)` when the sep is at least 0, otherwise an empty list.
-- Sets the bin name to nothing (`undefined`).
-- Sets the release to false.
-- Sets the profile to nothing (`undefined`).
-- Sets the target to nothing (`undefined`).
-- Sets the target directory to nothing (`undefined`).
-- Sets the manifest path to nothing (`undefined`).
-- Sets the build arguments to an empty list.
-- For let i = 0; i &lt; cargoFlags.length; i++:
-  - Sets the tok to the entry for `i` in cargoFlags.
-  - When the cargo bool flags (`CARGO_BOOL_FLAGS`) already contains the tok:
-    - If the tok is "--release", updates the release to true.
-    - If the tok is neither "-q" nor "--quiet", appends the tok to the build arguments.
-    - Skips to the next iteration.
-  - Calls `tok.indexOf("=")`.
-  - Sets the flag to `tok.slice(0, eq)` when the eq is at least 0, otherwise the tok.
-  - Returns nothing (`undefined`) if the cargo value flags (`CARGO_VALUE_FLAGS`) does not contain the flag.
-  - Sets the value to `tok.slice(eq + 1)` when the eq is at least 0, otherwise `cargoFlags[++i]`.
-  - Returns nothing (`undefined`) if the value is missing.
-  - When the flag is "--bin":
-    - Updates the bin name to the value.
-  - Otherwise:
-    - When the flag is "--profile":
-      - Updates the profile to the value.
-    - Otherwise:
-      - When the flag is "--target":
-        - Updates the target to the value.
-      - Otherwise:
-        - When the flag is "--target-dir":
-          - Updates the target directory to the value.
-        - Otherwise:
-          - If the flag is "--manifest-path", updates the manifest path to the value.
-  - Appends the flag to the build arguments.
-- Returns nothing (`undefined`) when the bin name is missing, otherwise returns an object containing `binName`, `binArgs`, and `profile`.
-
-:::
-
-<TestSpecs compact title="Tests covering parseCargoRunCommand" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses cargo run --bin commands and resolves CARGO_TARGET_DIR binary paths cleanly","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":736}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-### resolveCargoTargetExecutable
-
-*Exported Function* · [shared.ts:460–475](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L460-L475)
-
-Takes `parsed` ([`ParsedCargoRunCommand`](#parsedcargoruncommand)), `cwd` (text), and optional `env` (`NodeJS.ProcessEnv`); returns text.
-
-:::details[Step-by-step logic (4 steps)]
-
-- Sets the base directory to `path.dirname(path.resolve(cwd, parsed.manifestPath))` when `parsed.manifestPath`, otherwise the working directory.
-- Sets the target directory to `path.resolve(cwd, parsed.targetDir)` when `parsed.targetDir`, otherwise `env.CARGO_TARGET_DIR ? pat…`.
-- Sets the profile directory to the parsed's profile (falling back to `(parsed.release ? "release" : "debug")`).
-- Returns `parsed.target ? path.join(targetDir, parsed.target, profileDir, `$\{parsed.binName\}$\{EXE_S…\`.
-
-:::
-
-<TestSpecs compact title="Tests covering resolveCargoTargetExecutable" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses cargo run --bin commands and resolves CARGO_TARGET_DIR binary paths cleanly","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":736}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-### resolveDirectCargoCommand
-
-*Exported Function* · [shared.ts:484–517](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L484-L517)
-
-Takes `command` (text), `cwd` (text), and optional `env` (`NodeJS.ProcessEnv`); asynchronously returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["resolveDirectCargoCommand"])
-    s2["parseCargoRunCommand(command)"]
-    s1 --> s2
-    s3{"the parsed is missing?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5["findBinaryIn(cargo, [path.join(os.homedir(), …"]
-    s3 --> s5
-    s6{"the cargo exe is missing?"}
-    s5 --> s6
-    s7["Return undefined"]
-    s6 -- "Yes" --> s7
-    s8["Set build arguments"]
-    s6 --> s8
-    s9["withCargoLock(cwd, async () = { const first =…"]
-    s8 --> s9
-    s10{"the built's status is not 0 or built.stopped?"}
-    s9 --> s10
-    s11["Return undefined"]
-    s10 -- "Yes" --> s11
-    s12["Set executable"]
-    s10 --> s12
-    s13["For each line in built.stdout.split(/\r?\n/)"]
-    s12 --> s13
-    s14["Set candidate"]
-    s13 --> s14
-    s15{"!fs.existsSync(candidate)?"}
-    s14 --> s15
-    s16["Return undefined"]
-    s15 -- "Yes" --> s16
-    s17["Joins [shellQuoteArg(candidate), ...parsed.bi…"]
-    s15 --> s17
-```
-
-Validates conditions and iterates over entries across 12 steps.
-
-:::details[Step-by-step logic (12 steps)]
-
-- Calls `parseCargoRunCommand(command)`.
-- Returns nothing (`undefined`) if the parsed is missing.
-- Calls `findBinaryIn("cargo", [path.join(os.homedir(), ".cargo", "bin")])`.
-- Returns nothing (`undefined`) if the cargo exe is missing.
-- Sets the build arguments to `["build", "--message-format=json-render-diagnostics", ...parsed.buildArgs]`.
-- Awaits `withCargoLock(cwd, async () => { const first = await exec(cargoExe, buildArgs, cwd, env…`.
-- Returns nothing (`undefined`) if the built's status is not 0 or `built.stopped`.
-- Sets the executable to nothing (`undefined`).
-- Walks through each line in `built.stdout.split(/\r?\n/)`:
-  - When the line starts with "\{":
-    - Tries the following:
-      - Parses `line` as JSON.
-      - If the message's reason is "compiler-artifact" and the message's target name is the parsed's bin name and `msg.target?.kind?.includes("bin")` and `typeof msg.executable` is `…`, updates the executable to the message's executable.
-      On failure: handles it with \`\`.
-- Sets the candidate to the executable (falling back to `resolveCargoTargetExecutable(parsed, cwd, env)`).
-- Returns nothing (`undefined`) if `!fs.existsSync(candidate)`.
-- Joins `[shellQuoteArg(candidate), ...parsed.binArgs.map(shellQuoteArg)]` with " ".
-
-:::
-
-### finishVerifyOutcome
-
-*Exported Function* · [shared.ts:519–533](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L519-L533)
-
-Takes `ok` (yes/no flag), `output` (text), `okSummary` (text), `failSummary` (text), and optional `onSuccess` (function returning nothing); returns `{ readonly ok: boolean; readonly summary: string; readonly detail: string; readonly cacheable: boolean; }`.
-
-If the ok exists, calls `onSuccess?.()`, then returns an object containing `ok`, `detail`, and `cacheable`.
-
-### runVerifyTool
-
-*Exported Function* · [shared.ts:535–547](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L535-L547)
-
-Takes `exe` (text), `args` (list of text), `cwd` (text), `okSummary` (text), `failSummary` (text), optional `cancellation` (`AbortSignal`), and optional `onSuccess` (function returning nothing); asynchronously returns `{ readonly ok: boolean; readonly summary: string; readonly detail: string; readonly cacheable: boolean; }`.
-
-:::details[Step-by-step logic (3 steps)]
-
-- Awaits `exec(exe, args, cwd, process.env, undefined, cancellation)`.
-- Trims whitespace from ``${r.stdout}\n${r.stderr}``.
-- Delegates to `finishVerifyOutcome(r.status === 0 && !r.stopped, out, okSummary, failSummary, onSucces…`.
-
-:::
-
-## Verified By Tests
-
-<TestSpecs title="Test specs exercising shared.ts" tests={[{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"replays original Quint observations for stateless imports in a Python owner on a cold and cached check","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":309},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parses explore config, auto-enables explore on non-TS owners, and builds a non-Node launch plan","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":458},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"walks Cargo workspace member crates in packageCode while skipping unrelated nested packages","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":634},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"persists probeToolVersion on disk keyed by binary stat across clearToolVersionCache","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":658},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses cargo run --bin commands and resolves CARGO_TARGET_DIR binary paths cleanly","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":736},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"keeps static analysis separate from tests with linked, changing or stable inputs","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":757},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"accepts ty, basedpyright, mypy, and stages.format in config and executes testCommand, verifyCommand, and --nightly mode","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":790},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"supports stages.audit, slither/aderyn/audit verify modes, swift/kotlin defaults, and gen-fast swift/kotlin stamps","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":879}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising shared.ts" tests={[{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parses explore config, auto-enables explore on non-TS owners, and builds a non-Node launch plan","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":458},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -804,7 +481,6 @@ flowchart TD
 
 - Sets the directory to nothing (`undefined`).
 - Tries to updates the directory to `fs.realpathSync(path.resolve(cwd))`; if that fails, returns nothing (`undefined`).
-- Sets the markers to `["vibestack.json", ".spec-cache", "Cargo.toml", "pyproject.toml", "foundry.toml", "…`.
 - For let cur = dir; ; cur = path.dirname(cur):
   - When `fs.existsSync(path.join(cur, "vibestack.json"))`:
     - Tries to builds a temporary path alongside the destination; if that fails, builds a temporary path alongside the destination.
@@ -840,19 +516,6 @@ Takes [`cacheFile`](/packages/vibestack/src/cache#cachefile) (text), `key` (text
   - Calls `writeWhole(cacheFile, JSON.stringify({ version: TOOL_VERSION_CACHE_VERSION, entries }))`.
   On failure: handles it with \`\`.
 
-#### rustToolchainStamp
-
-*Internal Helper* · [shared.ts:232–243](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L232-L243)
-
-Takes `cwd` (text), `command` (text), and `args` (list of text); returns text.
-
-- Sets the rustup to whether `process.env.RUSTUP_HOME` or `path.join(os.homedir(), ".rustup")`.
-- Sets the cargo to whether `process.env.CARGO_HOME` or `path.join(os.homedir(), ".cargo")`.
-- Sets the subcommand to the first item in the arguments when the command is "cargo" and `args[0]` and `!args[0].startsWith("-")`, otherwise nothing (`undefined`).
-- Sets the plugin to whether the subcommand exists and `findBinaryIn(`cargo-$\{subcommand\}`, [path.join(cargo, "bin")])`.
-- Sets the stamps to `[ rustup, cargo, process.env.RUSTUP_TOOLCHAIN, process.env.RUSTC, subcommand === "k…`.
-- Serializes `stamps` to JSON.
-
 #### buildToolProbeKey
 
 *Internal Helper* · [shared.ts:245–262](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L245-L262)
@@ -863,25 +526,8 @@ Takes `exe` (text), `args` (list of text), and `cwd` (text); returns `{ memKey: 
 - Resolves path from `cwd`.
 - Transforms each item of the arguments.
 - Calls `path.basename(exe).replace(/\.exe$/i, "").toLowerCase()`.
-- Sets the context to `/^(?:cargo(?:-.+)?|rustc|rustfmt|verus)$/.test(baseName) ? rustToolchainStamp(resol…`.
 - Calls `createHash("sha256").update(JSON.stringify([exe, exeStat, argStamps, context, resolvedC…`.
 - Returns `{ memKey, diskKey: exeStat ? memKey : undefined }`.
-
-#### isCargoNetworkFailure
-
-*Internal Helper* · [shared.ts:338–340](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L338-L340)
-
-Takes `output` (text); returns yes/no flag.
-
-Delegates to `/failed to download|could not connect|network|failed to get `|spurious network|failed t…\`.
-
-#### withSccacheEnv
-
-*Internal Helper* · [shared.ts:342–347](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/shared.ts#L342-L347)
-
-Takes optional `env` (`NodeJS.ProcessEnv`).
-
-Returns the environment if `process.env.RUSTC_WRAPPER` or `env?.RUSTC_WRAPPER`, calls `findBinaryIn("sccache", [path.join(os.homedir(), ".cargo", "bin")])`, and returns the environment when the sccache is missing, otherwise returns `{ ...env, RUSTC_WRAPPER: sccache }`.
 
 #### tokenizeSimpleCommand
 

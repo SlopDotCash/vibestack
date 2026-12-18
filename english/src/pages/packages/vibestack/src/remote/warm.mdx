@@ -104,7 +104,7 @@ What the pool did for one run; kept in its RunRecord.
 | **node** | text | required, read-only |
 | **packs** | [`PackRemote`](/packages/vibestack/src/remote/packs#packremote) or none | required, read-only |
 | **seeded** | number | required, read-only |
-| **initial** | [`ShareTotals`](#sharetotals) | optional, read-only |
+| **initial** | `ShareTotals` | optional, read-only |
 | **say** | function returning nothing | required, read-only |
 
 ### Warming
@@ -307,12 +307,12 @@ Sets the known to `new Set(before.fresh)`, then returns `{ ...returned, fresh: [
 
 One exchange before seeding, so a fresh box starts with other boxes' spec results: over within `ms` however long another run holds the exchange, and at once when `cancelled` resolves. Never throws: what went wrong is its `trouble`.
 
-Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancelled` (async any value), and optional `ms` (number); asynchronously returns [`ShareTotals`](#sharetotals).
+Takes `want` (`Pick<WarmWant, "depot" | "repoKey" | "node" | "packs">`), `cancelled` (async any value), and optional `ms` (number); asynchronously returns `ShareTotals`.
 
 :::details[Step-by-step logic (4 steps)]
 
 - Sets `{ packs }` to the want.
-- Returns the nothing shared ([`NOTHING_SHARED`](#nothing-shared)) if the packs is missing.
+- Returns the nothing shared ([`NOTHING_SHARED`](#nothing_shared)) if the packs is missing.
 - Calls `swapPacks(depotPaths(want.depot, want.repoKey), want.repoKey, want.node, packs, Date.no…`.
 - Races `[swapped, cancelled.then(() => NOTHING_SHARED)]` and takes whichever finishes first.
 
@@ -331,7 +331,7 @@ Takes `want` ([`WarmWant`](#warmwant)), `child` (`{ readonly exited: Promise<unk
 - Calls `depotPaths(want.depot, want.repoKey)`.
 - Sets the sharing to `want.packs?.mode` (falling back to nothing (`null`)).
 - Sets the harvested to 0.
-- Sets the shared to the want's initial (falling back to the nothing shared ([`NOTHING_SHARED`](#nothing-shared))).
+- Sets the shared to the want's initial (falling back to the nothing shared ([`NOTHING_SHARED`](#nothing_shared))).
 - Sets the failure to nothing (`null`).
 - Helper **`failed(error)`** — Updates `failure ??= (error as Error).message`.
 - Calls `Promise.resolve()`.
@@ -346,7 +346,7 @@ Takes `want` ([`WarmWant`](#warmwant)), `child` (`{ readonly exited: Promise<unk
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising warm.ts" tests={[{"kind":"it","suite":"images","title":"calls an image stale when there is none, when it has no facts, when Node, setup or provision differ, when the box holds 500 more spec results or a fifth more, and after three days","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":27},{"kind":"it","suite":"images","title":"saves a stale image at most every six hours, and never replaces an image whose depot new boxes can use by one from a box that keeps its depot elsewhere","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":49},{"kind":"it","suite":"images","title":"starts a save after a green run when the image is behind, not within an hour of one that started or failed nor within six hours of one that worked; says a failed save once and keeps the image before it; keeps the image a save replaced until the next save removes it","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":67},{"kind":"it","suite":"images","title":"saves a box as the repository's image after its first green run; a new worktree's sandbox starts from it with the image's spec results and none of its worktrees; a sandbox whose image is gone starts without one and forgets it","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":166},{"kind":"it","suite":"depot","title":"keeps the longest matching prefix of the setup steps","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":277},{"kind":"it","suite":"depot","title":"runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew, a tool pruned its own cache or apt upgraded a package","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":294},{"kind":"it","suite":"depot","title":"keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own until one does","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":319},{"kind":"it","suite":"depot","title":"forgets pool entries nobody touched and Turbo artifacts nobody hit for long, an artifact aged by the newest of its files, and the oldest past a cap, once a day, and again after a pass that was cut short","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":333},{"kind":"it","suite":"depot","title":"copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":360},{"kind":"it","suite":"depot","title":"lists a result for other boxes only while a run may publish, once however often it is made again, the pool's recent ones once on a box upgraded from an older ledger, and learns which format a directory's cache.ts writes","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":444},{"kind":"it","suite":"depot","title":"clears what a box upgraded from before the depot still holds, the old pnpm store only on a sandbox and once no worktree was installed from it, and prunes the depot's store weekly, never while another job is live or where the store is copied","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":493},{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534},{"kind":"it","suite":"depot","title":"retries a failed provision or start step on a young box using VS_PREPARE_RETRY_MS","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":565}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -438,7 +438,7 @@ flowchart TD
 
 Takes `value`; returns yes/no flag.
 
-Checks whether any item in the entry formats ([`ENTRY_FORMATS`](/packages/vibestack/src/remote/packs#entry-formats)) satisfies the format is the value.
+Checks whether any item in the entry formats ([`ENTRY_FORMATS`](/packages/vibestack/src/remote/packs#entry_formats)) satisfies the format is the value.
 
 #### isObject
 
@@ -564,7 +564,7 @@ Takes `pool` (text) and `now` (number); returns list of text.
 
 *Internal Helper* · [warm.ts:215–218](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/warm.ts#L215-L218)
 
-Takes `a` ([`ShareTotals`](#sharetotals)) and `b` ([`ShareTotals`](#sharetotals)); returns [`ShareTotals`](#sharetotals).
+Takes `a` (`ShareTotals`) and `b` (`ShareTotals`); returns `ShareTotals`.
 
 Returns an object containing `pulled`, `pulledBytes`, and `pushed`.
 
@@ -574,7 +574,7 @@ Returns an object containing `pulled`, `pulledBytes`, and `pushed`.
 
 One exchange for a repository, done by `deadline` (epoch ms) whether it waits for another run's exchange or runs: null when that one held its turn past the deadline.
 
-Takes `paths` ([`DepotPaths`](/packages/vibestack/src/remote/depot#depotpaths)), `repoKey` (text), `node` (text), `packs` ([`PackRemote`](/packages/vibestack/src/remote/packs#packremote)), and `deadline` (number); asynchronously returns [`ShareTotals`](#sharetotals) or none.
+Takes `paths` ([`DepotPaths`](/packages/vibestack/src/remote/depot#depotpaths)), `repoKey` (text), `node` (text), `packs` ([`PackRemote`](/packages/vibestack/src/remote/packs#packremote)), and `deadline` (number); asynchronously returns `ShareTotals` or none.
 
 Delegates to `withLockBy(`$\{paths.ledger\}.exchange`, deadline, async () => { const before = readLedge…`.
 

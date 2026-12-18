@@ -48,7 +48,7 @@ flowchart LR
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **bosInit** | [`BosInitRunner`](/packages/create-vibestack/src/everything-dev/bos-init#bosinitrunner) | optional, read-only |
+| **bosInit** | [`BosInitRunner`](/packages/create-vibestack/src/everything-dev/bos-init) | optional, read-only |
 
 ## Public API
 
@@ -229,7 +229,7 @@ Delegates to `json(value).replace(/^( *)("[^"]*": )?\[\n((?:\1 {2}(?:"(?:[^"\\]|
 
 api/tsconfig.json with test/ and gen/ type-checked, and the .ts-suffixed imports vibestack's generated code uses allowed.
 
-Takes `config` ([`JsonObject`](#jsonobject)); returns [`JsonObject`](#jsonobject).
+Takes `config` (`JsonObject`); returns `JsonObject`.
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -441,7 +441,7 @@ Runs with guaranteed cleanup:
 
 :::::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising everything-dev.ts" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144},{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -575,7 +575,7 @@ Returns whether the value is an object and the value is set and the value is not
 
 *Internal Helper* · [everything-dev.ts:587–591](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/everything-dev.ts#L587-L591)
 
-Takes `file` (text), `rel` (text), and `release` (text); returns [`JsonObject`](#jsonobject).
+Takes `file` (text), `rel` (text), and `release` (text); returns `JsonObject`.
 
 Parses `fs.readFileSync(file, "utf8")` as JSON, throws [`EverythingDevError`](/packages/create-vibestack/src/everything-dev/bos-init#everythingdeverror) if the parsed is not an object, and returns the parsed.
 

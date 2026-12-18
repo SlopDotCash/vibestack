@@ -33,12 +33,16 @@ export function ModuleBanner({
 }: ModuleBannerProps) {
   return (
     <div className="rev-card not-prose">
+      <p className="rev-body">
+        Historical source summary. Counts and line numbers describe the original import.
+        Source links open the current branch. See the <a href="https://vibestack.fun/docs">maintained reference</a> for setup and supported targets.
+      </p>
       <div className="rev-header">
         <div className="rev-badges">
           <span className="rev-badge rev-badge--accent">{kind}</span>
           {exportedCount > 0 && <span className="rev-badge">{exportedCount} exported</span>}
           {uiCount > 0 && <span className="rev-badge rev-badge--accent">{uiCount} UI preview{uiCount === 1 ? '' : 's'}</span>}
-          {testCount > 0 && <span className="rev-badge rev-badge--green">{testCount} linked test{testCount === 1 ? '' : 's'}</span>}
+          {testCount > 0 && <span className="rev-badge">{testCount} indexed test{testCount === 1 ? '' : 's'}</span>}
           {internalCount > 0 && <span className="rev-badge">{internalCount} hidden internal</span>}
         </div>
         <div style={{ fontSize: '0.75rem', color: 'var(--rev-subtle)' }}>

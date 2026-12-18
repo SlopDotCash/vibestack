@@ -68,8 +68,6 @@ flowchart LR
     strayProofFiles --> proofFiles
 ```
 
-## Public API
-
 ### publishGen
 
 *Exported Function* · [units.ts:127–177](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L127-L177)
@@ -126,7 +124,7 @@ Handles failures and validates conditions across 12 steps.
 
 :::
 
-<TestSpecs compact title="Tests covering publishGen" tests={[{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"imports targets/index without loading any target backend or emitter","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1115},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"keeps package.json first in OWNER_MANIFEST_FILES and skips .spec-cache/oracle/ on pure TS projects","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1126}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering publishGen" tests={[{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"imports targets/index without loading any target backend or emitter","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1115},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"keeps package.json first in OWNER_MANIFEST_FILES and skips .spec-cache/oracle/ on pure TS projects","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1126}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### generated
 
@@ -342,7 +340,7 @@ Validates conditions and iterates over entries across 23 steps.
 
 :::
 
-<TestSpecs compact title="Tests covering mirrorGen" tests={[{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547},{"kind":"test","suite":null,"title":"a package's generated tests cover the adapters of its own areas: an owner's in its gen/, and the root's those of no owner, never its copies of an owner's","file":"selftest/selftest.ts","line":8377}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering mirrorGen" tests={[{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"test","suite":null,"title":"a package's generated tests cover the adapters of its own areas: an owner's in its gen/, and the root's those of no owner, never its copies of an owner's","file":"selftest/selftest.ts","line":8377}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### targetModules
 
@@ -404,79 +402,7 @@ Emit any non-TS or multi-target owner (including root when `defaults.lang` is no
 
 Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (`ReadonlyMap<string, Model>`), optional `scope` (`{ ownerDir: string }`), and optional `held` (`ReadonlyMap<string, Held>`); asynchronously returns list of text.
 
-:::::details[Step-by-step logic (5 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the wrote to an empty list.
-
-#### Step 2
-
-Sets the dirs to `[scope.ownerDir]` when the scope exists, otherwise `codeDirs(root)`.
-
-#### Step 3
-
-Calls `ownerConfigsFor(root, dirs)`.
-
-#### Process each item
-
-Walks through each entry (`dir` and `needed`) in `targetModules(root, specs, owners)`:
-  - Looks up the directory in the owners.
-  - When `needed.size`:
-    - Builds a temporary path alongside the destination.
-    - Builds a temporary path alongside the destination.
-    - Calls `namespace(ownerDir, manifest(ownerDir).name)` (What tells the [`Machine`](/packages/vibestack/src/conform#machine) services of one package from another's (gen/vibe.ts): the package's name, or else its path from the workspace or repository root, "." for that root, or its directory's name where there is neither. Never where a checkout happens to be, which would differ from one machine to the next in generated and built code.).
-    - Sets the gen written to `new Set<string>()`.
-    - Sets the owner root written to `new Set<string>()`.
-    - Sets the owner root gen dirs to `new Set<string>()`.
-    - When `ownerCfg.targets.includes("python")`:
-      - Builds a temporary path alongside the destination.
-      - If `fs.existsSync(pycache)`, adds the pycache to the gen written.
-    - When the directory is "":
-      - Calls `genWritten.add(path.join(root, SIMULATIONS))`.
-      - Calls `genWritten.add(path.join(root, "gen", "proof"))`.
-      - When `fs.existsSync(to)`:
-        - Calls `isTsFamilyOwner(ownerCfg)`.
-        - Walks through each `f` in `fs.readdirSync(to)`:
-          - If `f` ends with ".qnt" or the keep ts exists and `f` ends with ".ts" or `f` ends with ".vibe" or `f` is "package.json", calls `genWritten.add(path.join(to, f))`.
-    - Sets the emitted any to false.
-    - Walks through each target language in the owner config's targets:
-      - When the target language is not "specs-only":
-        - Awaits `loadTarget(targetLang)`.
-        - When the backend exists:
-          - Updates the emitted any to true.
-          - Sets the target owner to the owner config when the target language is the owner config's language, otherwise `{ ...ownerCfg, lang: targetLang }`.
-          - Sets the ctx to an object containing `root`, [`namespace`](#namespace), `owner`, and `specs`.
-          - Awaits `backend.emitOwner(ctx)`.
-          - Walks through each file in the emitted's files:
-            - Sets the dest to `safeEmittedPath(ownerDir, file.path, "owner directory")` when `file.ownerRoot`, otherwise `safeEmit…`.
-            - When `file.ownerRoot`:
-              - Adds the dest to the owner root written.
-              - Gets the parent directory of `dest`.
-              - If `path.basename(parentDir)` is "gen", adds the parent directory to the owner root gen dirs.
-            - Otherwise:
-              - Adds the dest to the gen written.
-            - Sets the was to nothing (`undefined`).
-            - Tries to updates the was to `fs.readFileSync(dest, "utf8")`; if that fails, updates the was to nothing (`undefined`).
-            - When the was is not its content:
-              - Calls `writeWhole(dest, file.content)`.
-              - Appends the dest to the wrote.
-    - When the emitted any exists:
-      - If `fs.existsSync(to)`, calls `sweepTree(to, genWritten, wrote)`.
-      - Walks through each gen subdir in the owner root gen dirs:
-        - If `fs.existsSync(genSubdir)`, calls `sweepTree(genSubdir, ownerRootWritten, wrote)`.
-
-#### Return result
-
-Returns the wrote.
-
-::::
-
-:::::
-
-<TestSpecs compact title="Tests covering emitTargetOwners" tests={[{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering emitTargetOwners" tests={[{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### keepLast
 
@@ -599,102 +525,6 @@ LemmaScript verifies one file at a time and does not carry definitions across im
 
 Takes `root` (text), `models` (list of [`Model`](/packages/vibestack/src/gen#model)), and optional `srcFiles` (list of [`SrcFile`](/packages/vibestack/src/util#srcfile)); returns list of [`Unit`](/packages/vibestack/src/prove#unit).
 
-:::details[Step-by-step logic (29 steps)]
-
-- Sets the by name to `new Map(models.map((m) => [m.name, m]))`.
-- Helper **`withoutImports(text, file)`:**
-  - Calls `tsApi()`.
-  - Filters the file's statements to items `ts.isImportDeclaration`.
-  - Calls `imports.reduceRight((rest, d) => rest.slice(0, d.getFullStart()) + rest.slice(d.getEnd(…`.
-  - Returns `{ kept, from: imports.map((d) => (d.moduleSpecifier as TS.StringLiteral).text) }`.
-- Helper **`withoutObligations(text)`** — Delegates to `text.replace(/^\s*\/\/@ ensures .*\n/gm, "")`.
-- Sets the doc regex cache to `new Map<string, RegExp>()`.
-- Helper **`withoutDocsOf(text, source)`:**
-  - Looks up the source in the doc regex cache.
-  - If the re is missing, updates `Stores `source` → `re = new RegExp(`^\\/\\*\\* [^\\n]* \\(${escape…` in \`docRegexCache\`\`.
-  - Delegates to `text.replace(re, "")`.
-- Sets the renderings to `new Map<string, string>()`.
-- Helper **`rendered(name, prefix)`:**
-  - Sets the key to ``${name}:${prefix}``.
-  - Looks up the key in the renderings.
-  - Returns the known if the known is present.
-  - Calls `byName.get(name)!.render(prefix, true)`.
-  - Saves the key in the renderings.
-  - Returns the text.
-- Sets the docless renderings to `new Map<string, string>()`.
-- Helper **`renderedWithoutDocs(name, prefix)`:**
-  - Sets the key to ``${name}:${prefix}``.
-  - Looks up the known for the key in the docless renderings, creating one with `withoutDocsOf(rendered(name, prefix), byName.get(name)!.sou…` if absent.
-  - Returns the known.
-- Sets the dep renderings to `new Map<string, string>()`.
-- Sets the dep docless renderings to `new Map<string, string>()`.
-- Helper **`asDependency(name)`** — Looks up the known for the name in the dep renderings, creating one with `withoutObligations(rendered(name, `$\{name\}_`))` if absent, then returns the known.
-- Helper **`asDependencyWithoutDocs(name)`** — Looks up the known for the name in the dep docless renderings, creating one with `withoutDocsOf(asDependency(name), byName.get(name)!.source)` if absent, then returns the known.
-- Sets the needs cache to `new Map<string, string[]>()`.
-- Helper **`needs(m)`:**
-  - Looks up the m's name in the needs cache.
-  - Returns the cached if the cached exists.
-  - Sets the seen to `new Set<string>()`.
-  - Sets the order to an empty list.
-  - Helper **`visit(cur)`:**
-    - Walks through each dep in the cur's imports:
-      - When `!(seen.has(dep))`:
-        - Adds the dep to the seen.
-        - Calls `visit(byName.get(dep)!)`.
-        - Appends the dep to the order.
-  - Calls `visit(m)`.
-  - Saves the m's name in the needs cache.
-  - Returns the order.
-- Helper **`proving(m)`** — Returns `[...m.laws.map((l) => l.name), ...(m.stateType ? [...m.transitions.map((t) => t.name), "s…`.
-- Helper **`imported(beside)`** — Returns `{ get text() { return beside.map(([n, prefix]) => renderedWithoutDocs(n, prefix)).join("\…`.
-- Helper **`prefixed(names)`** — Transforms each item of the names.
-- Helper **`assumptions(m)`** — Returns an object containing `externs` and `assumed`.
-- Transforms each item of `models.filter(definesAnything)`.
-- Walks through each item in the source files:
-  - If the python exists, appends an object containing `unit` and `backend` to the units.
-- Finds the entry in the source files where its ts is missing and its python is missing.
-- Throws an error if the other exists.
-- Sets the models by package to `new Map<string, Map<string, string>>()`.
-- Helper **`genLookupFor(dir)`:**
-  - Looks up the directory in the models by package.
-  - When the lookup is missing:
-    - Updates the lookup to `new Map(models.map((m) => [path.join(root, `$\{dir\}gen/$\{m.n…\`.
-    - Saves the directory in the models by package.
-  - Returns the lookup.
-- Walks through each item in `srcFiles.filter((u) => u.ts)`:
-  - Transforms each item of `[...code.matchAll(/\/\/@\s*([\w-]*)/g)]`.
-  - Finds the entry in the used where `!ANNOTATIONS.includes(k)`.
-  - Throws an error if the refused is present.
-  - Builds a temporary path alongside the destination.
-  - Calls `sha("verified-src-v1", f, code)`.
-  - Calls `lasting(`verified-src-v1 $\{absFile\}`, [absFile], cacheKey)`.
-  - Sets the parsed source to nothing (`undefined`).
-  - When the cached parsed is present:
-    - Tries the following:
-      - Parses `cachedParsed` as JSON.
-      - If the object exists and the object is an object and `"kept" in obj` and the object's kept is a string and `"from" in obj` and the object's from is an array and `obj.from.eve…`, updates the parsed source to `{ kept: obj.kept, from: obj.from }`.
-      On failure: handles it with \`\`.
-  - When the parsed source is missing:
-    - Calls `checkVerifiedSource(f, code)` (Refuse in hand-written verified code what the proof would read one way and Node another: a renamed, default or namespace import, an export other than of a function, constant, type or interface declared in the file, any other top-level statement (LemmaScript does not model one, though Node runs it), and a `//@` that is not in a `//` comment (one in a block comment or a string is not an annotation, though it looks like one), and the names `Std` and `ProofLib`, which the proof gives to Dafny's libraries. And NUL, which no source needs.).
-    - Updates the parsed source to `withoutImports(code, sf)`.
-    - Calls `keep(JSON.stringify(parsedSrc))`.
-  - Sets `{ kept, from }` to the parsed source.
-  - Calls `genLookupFor(codeDirOf(f, root))`.
-  - Transforms each item of the from.
-  - Throws an error if `new Set(deps).size` exceeds 1.
-  - Sets `d` to the first item in the deps.
-  - Sets the dep model to `byName.get(d)!` when `d` exists, otherwise nothing (`undefined`).
-  - Sets the dep needs to `needs(depModel)` when the dep model exists, otherwise an empty list.
-  - Calls `imported(d ? [...prefixed(depNeeds), [d, ""]] : [])`.
-  - Appends `{ requires: used.filter((k) => k === "requires").length, un…` to the units.
-- Sets the seen units to `new Set<string>()`.
-- Walks through each `u` in the units:
-  - Throws an error if the seen units already contains its unit.
-  - Adds its unit to the seen units.
-- Returns the units.
-
-:::
-
 ### checkVerifiedSource
 
 *Exported Function* · [units.ts:960–1028](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/units.ts#L960-L1028)
@@ -807,9 +637,9 @@ Transforms each item of `proofFiles(root) .filter((f) => !unitProofFiles.has(f) 
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising units.ts" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":401},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"replays original Quint observations for stateless imports in a Python owner on a cold and cached check","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":309},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising units.ts" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (2)]
 

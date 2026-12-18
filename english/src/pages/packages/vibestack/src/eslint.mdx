@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/eslint.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts","kind":"TypeScript","revision":"9277e52b2def","exportedCount":9,"internalCount":183,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["vibestackConfig"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["vibestackConfig"]},{"relFile":"packages/vibestack/src/guard.ts","route":"/packages/vibestack/src/guard","symbols":["vibestackConfig"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["STACK_IMPORT_PATTERNS","machineRules","vibestackConfig","withWorkspaceBarrels"]}]}} />
 
-## Data Shapes & Contracts
-
 ### FlatConfig
 
 *Data Shape* · [eslint.ts:40–54](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L40-L54)
@@ -91,8 +89,6 @@ Options for \{@link withWorkspaceBarrels\}.
 | **allowImports** | map from text to list of text | optional |
 | **versionCheck** | yes/no flag or [`VibestackVersionCheckOptions`](#vibestackversioncheckoptions) | optional |
 | **extra** | list of [`FlatConfig`](#flatconfig) | optional |
-
-## Public API
 
 ### withWorkspaceBarrels
 
@@ -255,9 +251,9 @@ Takes `options` ([`VibestackConfigOptions`](#vibestackconfigoptions)); returns l
 
 <TestSpecs compact title="Tests covering vibestackConfig" tests={[{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"eslint.ts security, bypass, and false-positive fixes","title":"supports custom spec.dir in code/comments, avoids TSPropertySignature false positives in code/effects, and parses flow workspace YAML","file":"packages/vibestack/src/testing/test/core-tooling-audit.test.ts","line":226},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"errors on minor/point drift and moving /latest/ URLs, refuses disable comments, and emits non-breaking major notice by default","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":138},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"invalidates ESLint content cache on eslint.config.js when latest version changes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":210}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising eslint.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"detects Rust, Python, and Solidity shells","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":946},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1271}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising eslint.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (24)]
 
@@ -305,7 +301,7 @@ Takes `options` ([`VibestackConfigOptions`](#vibestackconfigoptions)); returns l
 | :--- | :--- | :--- |
 | **key** | text | required, read-only |
 | **keyLoc** | [`SourceLoc`](#sourceloc) | required, read-only |
-| **value** | [`JsonNode`](#jsonnode) | required, read-only |
+| **value** | `JsonNode` | required, read-only |
 
 #### WorkspaceGlobs
 
@@ -322,9 +318,9 @@ Takes `options` ([`VibestackConfigOptions`](#vibestackconfigoptions)); returns l
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **name** | [`PackageName`](#packagename) | required, read-only |
-| **manifestPath** | [`RelPath`](#relpath) | required, read-only |
-| **allowedAssetSubpaths** | set of [`Subpath`](#subpath) | required, read-only |
+| **name** | `PackageName` | required, read-only |
+| **manifestPath** | `RelPath` | required, read-only |
+| **allowedAssetSubpaths** | set of `Subpath` | required, read-only |
 
 #### WorkspaceIndex
 
@@ -480,7 +476,7 @@ flowchart TD
 
 *Internal Helper* · [eslint.ts:186–192](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L186-L192)
 
-Takes `canonicalRoot` (text), `cwd` (text), and `filename` (text); returns optional [`RelPath`](#relpath).
+Takes `canonicalRoot` (text), `cwd` (text), and `filename` (text); returns optional `RelPath`.
 
 Returns nothing (`undefined`) if the filename is missing or `filename === "<input>"` or `filename === "<text>"`, calls `canonicalPath(resolve(cwd, filename))`, calls `toPosix(posix.relative(toPosix(canonicalRoot), toPosix(fileAbs)))`, and returns nothing (`undefined`) when the direction is missing or the direction starts with "../" or the direction is ".." or the direction is absolute, otherwise returns the direction.
 
@@ -712,7 +708,7 @@ flowchart TD
 
 *Internal Helper* · [eslint.ts:402–407](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L402-L407)
 
-Takes `raw` (text) and `label` (text); returns [`RelPath`](#relpath).
+Takes `raw` (text) and `label` (text); returns `RelPath`.
 
 Throws an error if the raw is missing or `raw.includes("\\")` or the raw starts with "./" or the raw starts with "/" or the raw is "." or `raw.split("/").includes("..")`, then returns the raw.
 
@@ -779,7 +775,7 @@ Delegates to `workspaceGlobs(root)`.
 
 *Internal Helper* · [eslint.ts:458–467](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L458-L467)
 
-Takes `node` (optional [`JsonNode`](#jsonnode)); returns [`ExportsField`](#exportsfield).
+Takes `node` (optional `JsonNode`); returns `ExportsField`.
 
 ```mermaid
 flowchart TD
@@ -866,7 +862,7 @@ flowchart TD
 
 *Internal Helper* · [eslint.ts:492–508](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L492-L508)
 
-Takes `node` ([`JsonNode`](#jsonnode)) and `underTypes` (yes/no flag); returns [`TargetLeaves`](#targetleaves).
+Takes `node` (`JsonNode`) and `underTypes` (yes/no flag); returns [`TargetLeaves`](#targetleaves).
 
 ```mermaid
 flowchart TD
@@ -901,7 +897,7 @@ flowchart TD
 
 *Internal Helper* · [eslint.ts:510–531](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L510-L531)
 
-Takes `prop` ([`JsonProperty`](#jsonproperty)); returns [`SubpathVerdict`](#subpathverdict).
+Takes `prop` ([`JsonProperty`](#jsonproperty)); returns `SubpathVerdict`.
 
 ```mermaid
 flowchart TD
@@ -954,7 +950,7 @@ flowchart TD
 
 *Internal Helper* · [eslint.ts:533–544](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L533-L544)
 
-Takes `rootNode` ([`JsonNode`](#jsonnode)); returns yes/no flag.
+Takes `rootNode` (`JsonNode`); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -1191,7 +1187,7 @@ flowchart TD
 
 *Internal Helper* · [eslint.ts:661–725](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/eslint.ts#L661-L725)
 
-Takes `rootNode` ([`JsonNode`](#jsonnode)) and `allowed` (optional set of [`Subpath`](#subpath)); returns list of `{ readonly loc: SourceLoc; readonly message: string; }`.
+Takes `rootNode` (`JsonNode`) and `allowed` (optional set of `Subpath`); returns list of `{ readonly loc: SourceLoc; readonly message: string; }`.
 
 - Sets the issues to an empty list.
 - Returns the issues if the root node is not an object.
@@ -2676,7 +2672,7 @@ Returns false if `(node.computed ? node.property?.value : node.property?.name)` 
 
 Visitors joined: where two handle the same node, both run.
 
-Takes `all` (list of [`Visitors`](#visitors)); returns [`Visitors`](#visitors).
+Takes `all` (list of `Visitors`); returns `Visitors`.
 
 - Sets the merged to an empty object.
 - Walks through each visitors in the all:
@@ -2768,7 +2764,7 @@ Returns `/^(?:TSNonNullExpression|TSAsExpression|TSSatisfiesExpression|TSTypeAss
 
 Timers reached other than by name: a computed or quoted key, `Reflect.get`, a class component's lifecycle, `scheduler.wait` of node:timers/promises however it is imported or destructured.
 
-Takes `found` (list of any value); returns [`Visitors`](#visitors).
+Takes `found` (list of any value); returns `Visitors`.
 
 - Sets the schedulers to `new Set<string>()`.
 - Sets the modules to `new Set<string>()`.
@@ -2905,7 +2901,7 @@ Sets the statement to whether the node's parent type is "ReturnStatement" or the
 
 What a test file may not do: compare a snapshot, mock the project's own code, skip a test or leave one unwritten, run on node:test.
 
-Takes `context` and `root` (text); returns [`Visitors`](#visitors).
+Takes `context` and `root` (text); returns `Visitors`.
 
 ```mermaid
 flowchart TD
@@ -3061,7 +3057,7 @@ Sets the body to `bare(fn.body)` when `/Function/.test(fn?.type ?? "")`, otherwi
 
 A known default for a secret read from the environment, and a secret that `import.meta.env` would compile into the page.
 
-Takes `context`; returns [`Visitors`](#visitors).
+Takes `context`; returns `Visitors`.
 
 - Calls `/(^|[\\/])test[\\/]|\.(?:test|spec)\.[^\\/]+$|(?:^|[\\/])(?:vitest|test)\.setup\.[^\\/]…`.
 - Helper **`keyOf(member)`** — Returns `member.computed ? extractStaticString(member.property) : member.property?.name`.

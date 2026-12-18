@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/config.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts","kind":"TypeScript","revision":"a480dd23d644","exportedCount":43,"internalCount":36,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/skeletons/shared.ts","route":"/packages/create-vibestack/src/skeletons/shared","symbols":["defineConfig"]},{"relFile":"packages/studio/src/device.ts","route":"/packages/studio/src/device","symbols":["loadConfig"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["loadConfig"]},{"relFile":"packages/studio/src/preview.ts","route":"/packages/studio/src/preview","symbols":["detectOwnerLang","loadConfig"]},{"relFile":"packages/studio/src/project.ts","route":"/packages/studio/src/project","symbols":["loadConfig"]},{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["cacheDirectory"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["TargetLang","VibestackMode","cacheDirectory","loadConfig"]},{"relFile":"packages/vibestack/src/conform.ts","route":"/packages/vibestack/src/conform","symbols":["ResolvedDriverConfig","ResolvedOwnerConfig","isProbeRawExplicitlyDisabled"]},{"relFile":"packages/vibestack/src/device-web.ts","route":"/packages/vibestack/src/device-web","symbols":["loadConfig"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["TargetLang","VerifyStageMode","detectOwnerLang","loadConfig","parsePnpmWorkspacePackages"]},{"relFile":"packages/vibestack/src/emulate/registry.ts","route":"/packages/vibestack/src/emulate/registry","symbols":["expandWorkspacePattern","loadConfig"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["CITED_SPEC_PATH","WorkspaceGlobs","loadConfig","workspaceGlobs","workspaceMemberDirs"]}]}} />
 
-## Data Shapes & Contracts
-
 ### OwnerFacesConfig
 
 *Data Shape* · [config.ts:15–22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L15-L22)
@@ -22,9 +20,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | **effect** | yes/no flag | optional |
 | **store** | yes/no flag | optional |
 | **react** | yes/no flag | optional |
-| **uniffi** | yes/no flag | optional |
-| **hypothesis** | yes/no flag | optional |
-| **proptest** | yes/no flag | optional |
 
 ### OwnerExploreConfig
 
@@ -44,12 +39,12 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **types** | [`TypesStageMode`](#typesstagemode) | optional |
-| **tests** | [`TestsStageMode`](#testsstagemode) | optional |
-| **explore** | [`ExploreStageMode`](#explorestagemode) | optional |
-| **verify** | [`VerifyStageMode`](#verifystagemode) | optional |
-| **format** | [`FormatStageMode`](#formatstagemode) | optional |
-| **audit** | [`AuditStageMode`](#auditstagemode) | optional |
+| **types** | `TypesStageMode` | optional |
+| **tests** | `TestsStageMode` | optional |
+| **explore** | `ExploreStageMode` | optional |
+| **verify** | `VerifyStageMode` | optional |
+| **format** | `FormatStageMode` | optional |
+| **audit** | `AuditStageMode` | optional |
 
 ### DriverConfig
 
@@ -71,14 +66,14 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **dir** | text | required |
-| **lang** | [`TargetLang`](#targetlang) | optional |
-| **targets** | list of [`TargetLang`](#targetlang) | optional |
-| **runtime** | [`TsRuntime`](#tsruntime) | optional |
+| **lang** | `TargetLang` | optional |
+| **targets** | list of `TargetLang` | optional |
+| **runtime** | `TsRuntime` | optional |
 | **faces** | [`OwnerFacesConfig`](#ownerfacesconfig) | optional |
 | **stages** | [`OwnerStagesConfig`](#ownerstagesconfig) | optional |
-| **drivers** | map from text to [`OwnerDriverEntry`](#ownerdriverentry) | optional |
+| **drivers** | map from text to `OwnerDriverEntry` | optional |
 | **explore** | [`OwnerExploreConfig`](#ownerexploreconfig) | optional |
-| **verify** | [`VerifyStageMode`](#verifystagemode) | optional |
+| **verify** | `VerifyStageMode` | optional |
 | **testCommand** | text | optional |
 | **verifyCommand** | text | optional |
 
@@ -88,8 +83,8 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **lang** | [`TargetLang`](#targetlang) | optional |
-| **runtime** | [`TsRuntime`](#tsruntime) | optional |
+| **lang** | `TargetLang` | optional |
+| **runtime** | `TsRuntime` | optional |
 | **faces** | [`OwnerFacesConfig`](#ownerfacesconfig) | optional |
 | **stages** | [`OwnerStagesConfig`](#ownerstagesconfig) | optional |
 
@@ -119,12 +114,12 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **mode** | [`VibestackMode`](#vibestackmode) | optional |
+| **mode** | `VibestackMode` | optional |
 | **defaults** | [`VibestackDefaultsConfig`](#vibestackdefaultsconfig) | optional |
 | **spec** | [`VibestackSpecConfig`](#vibestackspecconfig) | optional |
 | **cacheDir** | text | optional |
 | **stages** | [`OwnerStagesConfig`](#ownerstagesconfig) | optional |
-| **drivers** | map from text to [`OwnerDriverEntry`](#ownerdriverentry) | optional |
+| **drivers** | map from text to `OwnerDriverEntry` | optional |
 | **explore** | [`OwnerExploreConfig`](#ownerexploreconfig) | optional |
 | **studio** | [`VibestackStudioConfig`](#vibestackstudioconfig) | optional |
 | **signOff** | yes/no flag | optional |
@@ -151,10 +146,9 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | :--- | :--- | :--- |
 | **area** | text | required |
 | **dir** | text | required |
-| **lang** | [`TargetLang`](#targetlang) | required |
-| **targets** | list of [`TargetLang`](#targetlang) | required |
-| **runtime** | [`TsRuntime`](#tsruntime) | required |
-| **faces** | `{ effect: boolean; store: boolean; react: boolean \| "auto"; uniffi: boo…` | required |
+| **lang** | `TargetLang` | required |
+| **targets** | list of `TargetLang` | required |
+| **runtime** | `TsRuntime` | required |
 | **stages** | `{ types: Exclude<TypesStageMode, "auto">; tests: Exclude<TestsStageMode…` | required |
 | **drivers** | map from text to [`ResolvedDriverConfig`](#resolveddriverconfig) | required |
 | **explore** | [`OwnerExploreConfig`](#ownerexploreconfig) | optional |
@@ -167,7 +161,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **mode** | [`VibestackMode`](#vibestackmode) | required |
+| **mode** | `VibestackMode` | required |
 | **defaults** | `{ lang: TargetLang; runtime: TsRuntime; }` | required |
 | **spec** | `{ dir: string; exclude: string[]; owners: Record<string, string>; owner…` | required |
 | **rootOwner** | [`ResolvedOwnerConfig`](#resolvedownerconfig) | required |
@@ -191,18 +185,12 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`VibestackMode`** | type | "vibelang", "typescript", or "specs-only" | [config.ts:4](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L4) |
-| **`TargetLang`** | type | `"vibelang" \| "ts" \| "rust" \| "python" \| "solidity" \| "solana" \| "swift" \| "kotlin" \| "specs-only"` | [config.ts:5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L5) |
 | **`TsRuntime`** | type | "effect" or "plain" | [config.ts:6](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L6) |
-| **`TypesStageMode`** | type | `"auto" \| "vibelang" \| "tsc" \| "cargo" \| "pyright" \| "basedpyright" \| "ty" \| "mypy" \| "forge" \| "anchor" \| "swift" \| "kotlin" \| "gradle" \| "skip"` | [config.ts:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L8) |
-| **`TestsStageMode`** | type | `"auto" \| "vitest" \| "cargo" \| "pytest" \| "forge" \| "swift" \| "kotlin" \| "gradle" \| "custom" \| "skip"` | [config.ts:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L9) |
 | **`ExploreStageMode`** | type | "auto" or "skip" | [config.ts:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L10) |
-| **`VerifyStageMode`** | type | `"none" \| "kani" \| "verus" \| "halmos" \| "kontrol" \| "slither" \| "aderyn" \| "audit" \| "crosshair" \| "custom"` | [config.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L11) |
 | **`FormatStageMode`** | type | "auto" or "skip" | [config.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L12) |
 | **`AuditStageMode`** | type | "auto" or "skip" | [config.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L13) |
 | **`VibestackStagesConfig`** | type | [`OwnerStagesConfig`](#ownerstagesconfig) | [config.ts:41](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L41) |
 | **`OwnerDriverEntry`** | type | text or [`DriverConfig`](#driverconfig) | [config.ts:52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L52) |
-
-## Public API
 
 ### CITED_SPEC_PATH
 
@@ -218,61 +206,15 @@ Sets the cited spec path (`CITED_SPEC_PATH`) to "(?:[A-Za-z0-9]+\\/)*[A-Za-z0-9]
 
 *Exported Function* · [config.ts:167–176](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L167-L176)
 
-Returns `["package.json", "Anchor.toml", "foundry.toml", "Cargo.toml", "pyproject.toml", "Package.swift", "build.gradle.kts", "build.gradle"]`.
-
-Sets the owner manifest files (`OWNER_MANIFEST_FILES`) to `[ "package.json", "Anchor.toml", "foundry.toml", "Cargo.toml", "pyproject.toml", "P…`.
-
 <TestSpecs compact title="Tests covering OWNER_MANIFEST_FILES" tests={[{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"imports gen-fast without loading polyglot target backends, emitters, or typescript","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1104},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"imports targets/index without loading any target backend or emitter","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1115},{"kind":"it","suite":"runtime lazy-loading, manifest scoping, and zero-oracle TS debloat","title":"keeps package.json first in OWNER_MANIFEST_FILES and skips .spec-cache/oracle/ on pure TS projects","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1126}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### detectOwnerLang
 
 *Exported Function* · [config.ts:195–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L195-L203)
 
-Takes `dir` (text); returns optional [`TargetLang`](#targetlang).
-
-```mermaid
-flowchart TD
-    s1(["detectOwnerLang"])
-    s2{"fs.existsSync(path.join(dir, Anchor.toml))?"}
-    s1 --> s2
-    s3["Return solana"]
-    s2 -- "Yes" --> s3
-    s4{"fs.existsSync(path.join(dir, foundry.toml))?"}
-    s2 --> s4
-    s5["Return solidity"]
-    s4 -- "Yes" --> s5
-    s6{"fs.existsSync(path.join(dir, Cargo.toml))?"}
-    s4 --> s6
-    s7["Return rust"]
-    s6 -- "Yes" --> s7
-    s8{"fs.existsSync(path.join(dir, pyproject.toml…?"}
-    s6 --> s8
-    s9["Return python"]
-    s8 -- "Yes" --> s9
-    s10{"fs.existsSync(path.join(dir, Package.swift))?"}
-    s8 --> s10
-    s11["Return swift"]
-    s10 -- "Yes" --> s11
-    s12{"fs.existsSync(path.join(dir, build.gradle.k…?"}
-    s10 --> s12
-    s13["Return kotlin"]
-    s12 -- "Yes" --> s13
-    s14(["Return undefined"])
-    s12 --> s14
-```
+Takes `dir` (text); returns optional `TargetLang`.
 
 Validates conditions across 6 steps.
-
-:::details[Step-by-step logic (6 steps)]
-
-- Returns "solana" if `fs.existsSync(path.join(dir, "Anchor.toml"))`.
-- Returns "solidity" if `fs.existsSync(path.join(dir, "foundry.toml"))`.
-- Returns "rust" if `fs.existsSync(path.join(dir, "Cargo.toml"))`.
-- Returns "python" if `fs.existsSync(path.join(dir, "pyproject.toml"))`.
-- Returns "swift" if `fs.existsSync(path.join(dir, "Package.swift"))`.
-- Returns "kotlin" when `fs.existsSync(path.join(dir, "build.gradle.kts"))` or `fs.existsSync(path.join(dir, "build.gradle"))`, otherwise returns nothing (`undefined`).
-
-:::
 
 ### defineConfig
 
@@ -383,7 +325,7 @@ Takes `root` (text); returns [`ResolvedVibestackConfig`](#resolvedvibestackconfi
 
 Returns `loadConfigEntry(root).config`.
 
-<TestSpecs compact title="Tests covering loadConfig" tests={[{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects duplicate and overlapping ancestor/descendant owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":361},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering loadConfig" tests={[{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects duplicate and overlapping ancestor/descendant owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":361},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### ownerConfigsFor
 
@@ -463,7 +405,7 @@ Delegates to `conventionalOwner(resolvedRoot, config, normalized)`.
 
 :::::
 
-<TestSpecs compact title="Tests covering ownerConfigFor" tests={[{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"supports stages.audit, slither/aderyn/audit verify modes, swift/kotlin defaults, and gen-fast swift/kotlin stamps","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":879},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"checkPolyglotTestFiles on Cargo workspaces","title":"catches multiline Python driver oracle imports including `from gen import <mod>`","file":"packages/vibestack/src/testing/test/polyglot-check.test.ts","line":171}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering ownerConfigFor" tests={[{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### isExcludedSpecPath
 
@@ -873,71 +815,9 @@ Validates conditions and iterates over entries across 11 steps.
 
 :::
 
-### cargoWorkspaceMemberDirs
+## Related tests
 
-*Exported Function* · [config.ts:1222–1241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L1222-L1241)
-
-Takes `dir` (text); returns set of text.
-
-```mermaid
-flowchart TD
-    s1(["cargoWorkspaceMemberDirs"])
-    s2["Builds path from dir / Cargo.toml"]
-    s1 --> s2
-    s3{"!fs.existsSync(manifestPath)?"}
-    s2 --> s3
-    s4["Return new Set()"]
-    s3 -- "Yes" --> s4
-    s5["Set text"]
-    s3 --> s5
-    s6["Protected scope + error handlers"]
-    s5 --> s6
-    s7["parseTomlSectionStringArray(text, /^\[workspa…"]
-    s6 --> s7
-    s8{"the member patterns' length is missing?"}
-    s7 --> s8
-    s9["Return new Set()"]
-    s8 -- "Yes" --> s9
-    s10["parseTomlSectionStringArray(text, /^\[workspa…"]
-    s8 --> s10
-    s11["Set excluded"]
-    s10 --> s11
-    s12["For each pat in excludePatterns"]
-    s11 --> s12
-    s13["Set members"]
-    s12 --> s13
-    s14["For each pat in memberPatterns"]
-    s13 --> s14
-    s15(["Return members"])
-    s14 --> s15
-```
-
-Validates conditions, handles failures, and iterates over entries across 12 steps.
-
-:::details[Step-by-step logic (12 steps)]
-
-- Builds a temporary path alongside the destination.
-- Returns `new Set()` if `!fs.existsSync(manifestPath)`.
-- Sets the text to nothing (`undefined`).
-- Tries to updates the text to `fs.readFileSync(manifestPath, "utf8")`; if that fails, returns `new Set()`.
-- Calls `parseTomlSectionStringArray(text, /^\[workspace\]$/i, "members")`.
-- Returns `new Set()` if the member patterns' length is missing.
-- Calls `parseTomlSectionStringArray(text, /^\[workspace\]$/i, "exclude")`.
-- Sets the excluded to `new Set<string>(["gen"])`.
-- Walks through each pat in the exclude patterns:
-  - Walks through each hit in `expandWorkspacePattern(dir, pat)`:
-    - Adds the hit to the excluded.
-- Sets the members to `new Set<string>()`.
-- Walks through each pat in the member patterns:
-  - Walks through each hit in `expandWorkspacePattern(dir, pat)`:
-    - If the excluded does not contain the hit, adds the hit to the members.
-- Returns the members.
-
-:::
-
-## Verified By Tests
-
-<TestSpecs title="Test specs exercising config.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"resolves polyglot owners, defaults, drivers, studio, and remote pass-through","file":"packages/vibestack/src/targets/test/config.test.ts","line":148},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"accepts generalized non-apps/packages owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":317}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising config.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"resolves polyglot owners, defaults, drivers, studio, and remote pass-through","file":"packages/vibestack/src/targets/test/config.test.ts","line":148},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"accepts generalized non-apps/packages owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":317}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -945,7 +825,7 @@ Validates conditions, handles failures, and iterates over entries across 12 step
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`OwnerRuntimeDefault`** | type | [`TsRuntime`](#tsruntime) or `"legacy-ts"` | [config.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L7) |
+| **`OwnerRuntimeDefault`** | type | `TsRuntime` or `"legacy-ts"` | [config.ts:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L7) |
 
 :::
 
@@ -991,7 +871,7 @@ Throws an error (`${source}: ${field} must be a non-empty string`) if the value 
 
 *Internal Helper* · [config.ts:265–270](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L265-L270)
 
-Takes `value`, `field` (text), and `source` (text); returns [`TargetLang`](#targetlang).
+Takes `value`, `field` (text), and `source` (text); returns `TargetLang`.
 
 Throws an error (`${source}: ${field} must be one of ${[...TARGET_LANGS].join(", ")}`) if the value is not a string or the target langs (`TARGET_LANGS`) does not contain the value, then returns the value.
 
@@ -999,7 +879,7 @@ Throws an error (`${source}: ${field} must be one of ${[...TARGET_LANGS].join(",
 
 *Internal Helper* · [config.ts:272–277](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L272-L277)
 
-Takes `value`, `field` (text), and `source` (text); returns [`TsRuntime`](#tsruntime).
+Takes `value`, `field` (text), and `source` (text); returns `TsRuntime`.
 
 Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value is not a string or the ts runtimes (`TS_RUNTIMES`) does not contain the value, then returns the value.
 
@@ -1009,27 +889,8 @@ Throws an error (`${source}: ${field} must be "effect" or "plain"`) if the value
 
 Takes `raw`, `field` (text), and `source` (text); returns [`OwnerFacesConfig`](#ownerfacesconfig).
 
-```mermaid
-flowchart TD
-    s1(["parseFaces"])
-    s2{"the raw is not a record?"}
-    s1 --> s2
-    s3["Fail: an error (${source}: ${field} must be…"]
-    s2 -- "Yes" --> s3
-    s4["Set faces"]
-    s2 --> s4
-    s5["For each key in [effect, store, react, uniffi…"]
-    s4 --> s5
-    s6(["Return faces"])
-    s5 --> s6
-```
-
 - Throws an error (`${source}: ${field} must be an object`) if the raw is not a record.
 - Sets the faces to an empty object.
-- Walks through each key in `["effect", "store", "react", "uniffi", "hypothesis", "propt…`:
-  - When the entry for the key in raw is not undefined:
-    - Throws an error (`${source}: ${field}.${key} must be true or false`) if `typeof raw[key]` is not "boolean".
-    - Updates `faces[key] = raw[key]`.
 - Returns the faces.
 
 #### parseExplore
@@ -1158,7 +1019,7 @@ flowchart TD
 
 *Internal Helper* · [config.ts:366–407](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L366-L407)
 
-Takes `raw`, `field` (text), and `source` (text); returns map from text to [`OwnerDriverEntry`](#ownerdriverentry).
+Takes `raw`, `field` (text), and `source` (text); returns map from text to `OwnerDriverEntry`.
 
 ```mermaid
 flowchart TD
@@ -1312,7 +1173,7 @@ Calls `Symbol("explicitProbeRawFalse")`.
 
 *Internal Helper* · [config.ts:547–575](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L547-L575)
 
-Takes `entries` (optional map from text to [`OwnerDriverEntry`](#ownerdriverentry)); returns map from text to [`ResolvedDriverConfig`](#resolveddriverconfig).
+Takes `entries` (optional map from text to `OwnerDriverEntry`); returns map from text to [`ResolvedDriverConfig`](#resolveddriverconfig).
 
 ```mermaid
 flowchart TD
@@ -1372,14 +1233,9 @@ Calls `ownerPackage(dir)`, returns true if the package's scripts is a record and
 
 *Internal Helper* · [config.ts:598–610](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L598-L610)
 
-Takes `lang` ([`TargetLang`](#targetlang)); returns `"vibelang" | "swift" | "kotlin" | "tsc" | "cargo" | "pyright" | "basedpyright" | "ty" | "mypy" | "forge" | "anchor" | "gradle" | "skip"`.
-
 - When the language is `"vibelang"`, returns "vibelang".
 - When the language is `"ts"`, returns "tsc".
-- When the language is `"rust"`, returns "cargo".
-- When the language is `"python"`, returns "pyright".
 - When the language is `"solidity"`, returns "forge".
-- When the language is `"solana"`, returns "anchor".
 - When the language is `"swift"`, returns "swift".
 - When the language is `"kotlin"`, returns "gradle".
 - When the language is `"specs-only"`, returns "skip".
@@ -1388,18 +1244,11 @@ Takes `lang` ([`TargetLang`](#targetlang)); returns `"vibelang" | "swift" | "kot
 
 *Internal Helper* · [config.ts:612–624](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L612-L624)
 
-Takes `lang` ([`TargetLang`](#targetlang)) and `absDir` (text); returns `"swift" | "kotlin" | "cargo" | "forge" | "gradle" | "skip" | "vitest" | "pytest" | "custom"`.
-
 - Branches on the language:
   When `"vibelang"`:
     - Returns "vitest".
   When `"ts"`:
     - Returns pkgUsesVitest(absDir) ? "vitest" : "custom.
-  When `"rust"`:
-  When `"solana"`:
-    - Returns "cargo".
-  When `"python"`:
-    - Returns "pytest".
   When `"solidity"`:
     - Returns "forge".
   When `"swift"`:
@@ -1413,7 +1262,7 @@ Takes `lang` ([`TargetLang`](#targetlang)) and `absDir` (text); returns `"swift"
 
 *Internal Helper* · [config.ts:626–629](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L626-L629)
 
-Takes `lang` ([`TargetLang`](#targetlang)) and optional `explore` ([`OwnerExploreConfig`](#ownerexploreconfig)); returns [`ExploreStageMode`](#explorestagemode).
+Takes `lang` (`TargetLang`) and optional `explore` ([`OwnerExploreConfig`](#ownerexploreconfig)); returns `ExploreStageMode`.
 
 Returns "auto" when `explore?.command` or `explore?.url`, otherwise returns lang === "vibelang" || lang === "ts" ? "auto" : "skip.
 
@@ -1421,7 +1270,7 @@ Returns "auto" when `explore?.command` or `explore?.url`, otherwise returns lang
 
 *Internal Helper* · [config.ts:631–697](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L631-L697)
 
-Takes `resolvedRoot` (text), `area` (text), `dir` (text), `ownerCfg` (optional `Partial<OwnerTargetConfig>`), `defaultLang` ([`TargetLang`](#targetlang)), `defaultRuntime` ([`OwnerRuntimeDefault`](#ownerruntimedefault)), `defaultFaces` (optional [`OwnerFacesConfig`](#ownerfacesconfig)), `defaultStages` (optional [`OwnerStagesConfig`](#ownerstagesconfig)), and `allowDetect` (yes/no flag); returns [`ResolvedOwnerConfig`](#resolvedownerconfig).
+Takes `resolvedRoot` (text), `area` (text), `dir` (text), `ownerCfg` (optional `Partial<OwnerTargetConfig>`), `defaultLang` (`TargetLang`), `defaultRuntime` (`OwnerRuntimeDefault`), `defaultFaces` (optional [`OwnerFacesConfig`](#ownerfacesconfig)), `defaultStages` (optional [`OwnerStagesConfig`](#ownerstagesconfig)), and `allowDetect` (yes/no flag); returns [`ResolvedOwnerConfig`](#resolvedownerconfig).
 
 - Sets the abs directory to `path.join(resolvedRoot, dir)` when the directory exists, otherwise the resolved root.
 - Sets the detected to `detectOwnerLang(absDir)` when the allow detect exists and the default language is not "specs-only", otherwise nothing (`undefined`).
@@ -1673,58 +1522,5 @@ Takes `flowBody` (text); returns list of text.
 - Calls `unquoteYamlScalar(flowBody.slice(start))`.
 - If the tail exists, appends the tail to the items.
 - Returns the items.
-
-#### parseTomlSectionStringArray
-
-*Internal Helper* · [config.ts:1146–1179](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/config.ts#L1146-L1179)
-
-Takes `text` (text), `sectionRe` (`RegExp`), and `key` (text); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["parseTomlSectionStringArray"])
-    s2["Splits text on /\r?\n/"]
-    s1 --> s2
-    s3["Set in section"]
-    s2 --> s3
-    s4["Set collecting"]
-    s3 --> s4
-    s5["Set buf"]
-    s4 --> s5
-    s6["Set key re"]
-    s5 --> s6
-    s7["For each rawLine in lines"]
-    s6 --> s7
-    s8(["Return []"])
-    s7 --> s8
-```
-
-- Splits `text` on /\r?\n/.
-- Sets the in section to false.
-- Sets the collecting to false.
-- Sets the buf to "".
-- Sets the key re to `new RegExp(`^\\s*$\{key\}\\s*=\\s*(.*)$`)`.
-- Walks through each raw line in the lines:
-  - Calls `rawLine.replace(/#.*$/, "")`.
-  - Trims whitespace from `line`.
-  - When the collecting is missing and `/^\[[^\]]+\]$/.test(trimmed)`:
-    - Updates the in section to `sectionRe.test(trimmed)`.
-    - Skips to the next iteration.
-  - When the in section exists:
-    - When the collecting is missing:
-      - Calls `keyRe.exec(line)`.
-      - When `m` exists:
-        - Updates the buf to `m[1]`.
-        - Updates the collecting to true.
-    - Otherwise:
-      - Updates `buf += ` $\{line\}\`\`.
-    - When the collecting exists and `buf.includes("]")`:
-      - Calls `buf.indexOf("]")`.
-      - Calls `buf.slice(0, closeIdx + 1)`.
-      - Sets the out to an empty list.
-      - Walks through each match in `slice.matchAll(/["']([^"']+)["']/g)`:
-        - If `match[1]`, appends `match[1]` to the out.
-      - Returns the out.
-- Returns an empty list.
 
 :::

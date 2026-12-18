@@ -114,7 +114,7 @@ classDiagram
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **kind** | [`FlagKind`](#flagkind) | required, read-only |
+| **kind** | `FlagKind` | required, read-only |
 | **short** | text | optional, read-only |
 | **multiple** | yes/no flag | optional, read-only |
 | **description** | text | required, read-only |
@@ -172,8 +172,8 @@ classDiagram
 | **name** | text | required, read-only |
 | **summary** | text | required, read-only |
 | **usage** | text | optional, read-only |
-| **flags** | [`FlagSpecs`](#flagspecs) | required, read-only |
-| **execute** | function returning async [`CommandResult`](#commandresult) | required, read-only |
+| **flags** | `FlagSpecs` | required, read-only |
+| **execute** | function returning async `CommandResult` | required, read-only |
 | **parse** | function returning `\| { readonly kind: "ok"; readonly json: bo…` | optional, read-only |
 
 ### RunCliOptions
@@ -329,7 +329,7 @@ Validates conditions across 13 steps.
 
 <TestSpecs compact title="Tests covering runCli" tests={[{"kind":"test","suite":"project CLI","title":"lists registered commands in human and JSON help output","file":"template/packages/cli/test/cli.test.ts","line":194},{"kind":"test","suite":"project CLI","title":"status inspects workspace packages and specs and supports filtering","file":"template/packages/cli/test/cli.test.ts","line":324},{"kind":"test","suite":"project CLI","title":"returns exit code 2 on unknown commands and unknown flags","file":"template/packages/cli/test/cli.test.ts","line":364},{"kind":"test","suite":"project CLI","title":"defineCommand parses typed flags and positionals for custom levers","file":"template/packages/cli/test/cli.test.ts","line":397}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising runner.ts" tests={[{"kind":"test","suite":"project CLI","title":"returns exit code 2 on unknown commands and unknown flags","file":"template/packages/cli/test/cli.test.ts","line":364},{"kind":"test","suite":"project CLI","title":"defineCommand parses typed flags and positionals for custom levers","file":"template/packages/cli/test/cli.test.ts","line":397},{"kind":"test","suite":"project CLI","title":"lists registered commands in human and JSON help output","file":"template/packages/cli/test/cli.test.ts","line":194},{"kind":"test","suite":"project CLI","title":"status inspects workspace packages and specs and supports filtering","file":"template/packages/cli/test/cli.test.ts","line":324}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -339,7 +339,7 @@ Validates conditions across 13 steps.
 
 *Internal Helper* · [runner.ts:78–91](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/runner.ts#L78-L91)
 
-Takes `flags` ([`FlagSpecs`](#flagspecs)); returns `ParseArgsOptionsConfig`.
+Takes `flags` (`FlagSpecs`); returns `ParseArgsOptionsConfig`.
 
 - Sets the config to an object containing `json`, `help`, and `short`.
 - Walks through each entry (`name` and `spec`) in `Object.entries(flags)`:
@@ -350,7 +350,7 @@ Takes `flags` ([`FlagSpecs`](#flagspecs)); returns `ParseArgsOptionsConfig`.
 
 *Internal Helper* · [runner.ts:93–106](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/runner.ts#L93-L106)
 
-Takes `flags` ([`FlagSpecs`](#flagspecs)).
+Takes `flags` (`FlagSpecs`).
 
 - Sets the shorts to `new Set<string>(["h"])`.
 - Walks through each entry (`name` and `spec`) in `Object.entries(flags)`:
@@ -555,7 +555,7 @@ flowchart TD
 
 *Internal Helper* · [runner.ts:352–367](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/runner.ts#L352-L367)
 
-Takes `flags` ([`FlagSpecs`](#flagspecs)) and `argv` (list of text); returns `{ readonly json: boolean; readonly help: boolean; readonly positionals: readonly string[]; }`.
+Takes `flags` (`FlagSpecs`) and `argv` (list of text); returns `{ readonly json: boolean; readonly help: boolean; readonly positionals: readonly string[]; }`.
 
 Calls `parseArgs({ args: [...argv], options: buildParseConfig(flags), allowPositionals: true, …`, then returns an object containing `json`, `help`, and `positionals`.
 

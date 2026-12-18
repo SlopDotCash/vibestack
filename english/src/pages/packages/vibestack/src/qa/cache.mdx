@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/cache.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts","kind":"TypeScript","revision":"ff2eb48420f6","exportedCount":29,"internalCount":72,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["QaPlan","QaPlanEntry","QaReceipt","QaStoryPlanStatus","clearQaCache"]}]}} />
 
-## Data Shapes & Contracts
-
 ### QaReceipt
 
 *Data Shape* · [cache.ts:58–69](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L58-L69)
@@ -22,7 +20,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 | **manual** | yes/no flag | optional |
 | **storyId** | text | required |
 | **fingerprint** | text | required |
-| **status** | [`QaReceiptStatus`](#qareceiptstatus) | required |
+| **status** | `QaReceiptStatus` | required |
 | **recordedAt** | text | required |
 | **branch** | text | required |
 | **durationMs** | number | optional |
@@ -36,7 +34,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **version** | same type as [`QA_SCHEMA_VERSION`](#qa-schema-version) | required |
+| **version** | same type as [`QA_SCHEMA_VERSION`](#qa_schema_version) | required |
 | **defaultBranch** | text | required |
 | **branches** | map from text to map from text to [`QaReceipt`](#qareceipt) | required |
 
@@ -77,10 +75,6 @@ Per-call memoization state shared across stories in [`planQa`](#planqa) (zero be
 | **workspaceSig** | text | optional |
 | **codeDirs** | list of text | optional |
 | **solidityRemappings** | map from text to list of `[string, string]` | optional |
-| **pythonPaths** | map from text to list of text | optional |
-| **pytestSettings** | map from text to optional [`PytestSettings`](#pytestsettings) | optional |
-| **cargoPackageNames** | map from text to text or none | optional |
-| **cargoWorkspaceCrates** | map from text to text | optional |
 | **targetModuleFiles** | map from text to list of text | optional |
 | **lockFile** | text or none | optional |
 | **disk** | [`QaDiskIndexState`](#qadiskindexstate) | optional |
@@ -132,7 +126,7 @@ Per-call memoization state shared across stories in [`planQa`](#planqa) (zero be
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **story** | [`QaStory`](/packages/vibestack/src/qa/stories#qastory) | required |
-| **status** | [`QaStoryPlanStatus`](#qastoryplanstatus) | required |
+| **status** | `QaStoryPlanStatus` | required |
 | **selected** | yes/no flag | required |
 | **fingerprint** | text | required |
 | **closureFiles** | list of text | required |
@@ -168,7 +162,7 @@ Per-call memoization state shared across stories in [`planQa`](#planqa) (zero be
 | **manual** | yes/no flag | optional |
 | **storyId** | text | required |
 | **fingerprint** | text | required |
-| **status** | [`QaReceiptStatus`](#qareceiptstatus) | required |
+| **status** | `QaReceiptStatus` | required |
 | **durationMs** | number | optional |
 | **testFiles** | list of text | optional |
 | **evidenceDir** | text | optional |
@@ -181,8 +175,6 @@ Per-call memoization state shared across stories in [`planQa`](#planqa) (zero be
 | :--- | :--- | :--- | :--- |
 | **`QaReceiptStatus`** | type | "pass" or "fail" | [cache.ts:55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L55) |
 | **`QaStoryPlanStatus`** | type | `"cached" \| "stale" \| "failed" \| "new" \| "uncovered"` | [cache.ts:56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L56) |
-
-## Public API
 
 ### QA_SCHEMA_VERSION
 
@@ -230,7 +222,7 @@ Sets the qa index file (`QA_INDEX_FILE`) to ".cache/qa/index.json".
 
 Returns `"emulators/manifest.json"`.
 
-Sets the default emulator manifest (`DEFAULT_EMULATOR_MANIFEST`) to the default manifest path ([`DEFAULT_MANIFEST_PATH`](/packages/vibestack/src/emulate/registry#default-manifest-path)).
+Sets the default emulator manifest (`DEFAULT_EMULATOR_MANIFEST`) to the default manifest path ([`DEFAULT_MANIFEST_PATH`](/packages/vibestack/src/emulate/registry#default_manifest_path)).
 
 ### createQaFingerprintMemo
 
@@ -434,99 +426,6 @@ Extract direct local/workspace/module dependencies of a source or test file acro
 
 Takes `root` (text), `absFile` (text), `text` (text), optional `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)), and optional `aliases` (map from text to text or none); returns `{ files: string[]; hasUnresolvedImport: boolean; }`.
 
-```mermaid
-flowchart TD
-    s1(["extractDirectImports"])
-    s2["Set resolved root"]
-    s1 --> s2
-    s3["Set active memo"]
-    s2 --> s3
-    s4["Set found"]
-    s3 --> s4
-    s5["Set has unresolved import"]
-    s4 --> s5
-    s6["path.extname(absFile).toLowerCase()"]
-    s5 --> s6
-    s7{"the ext is .rs?"}
-    s6 --> s7
-    s8["Joins rustCodeLines(text) with \n"]
-    s7 -- "Yes" --> s8
-    s9(["Return { files: [...found].sort(), hasUnre…"])
-    s7 --> s9
-```
-
-:::::details[Step-by-step logic (7 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the resolved root to `memo?.root` (falling back to `fs.realpathSync(path.resolve(root))`).
-
-#### Step 2
-
-Sets the active memo to the memo (falling back to `createQaFingerprintMemo(undefined, resolvedRoot)`).
-
-#### Step 3
-
-Sets the found to `new Set<string>()`.
-
-#### Step 4
-
-Sets the has unresolved import to false.
-
-#### Step 5
-
-Calls `path.extname(absFile).toLowerCase()`.
-
-#### Check condition
-
-When the ext is ".rs":
-  - Joins `rustCodeLines(text)` with "\n".
-  - Updates the has unresolved import to `extractRustImports(resolvedRoot, absFile, code, text, activ…`.
-  - Walks through each include in `rustIncludes(text, code)`:
-    - Calls `resolveRustInclude(resolvedRoot, absFile, include)`.
-    - Sets the target to whether the asset exists and `resolveExactWithinRoot(resolvedRoot, asset, activeMemo)`.
-    - If the target exists, adds the target to the found.
-    - If the target is missing or `include?.source` and the target does not end with ".rs", updates the has unresolved import to true.
-- Otherwise:
-  - When the ext is ".py":
-    - Updates the has unresolved import to `extractPythonImports(resolvedRoot, absFile, text, activeMem…`.
-  - Otherwise:
-    - When the ext is ".sol":
-      - Calls `extractSolidityImports(resolvedRoot, absFile, text, activeMemo, found)`.
-    - Otherwise:
-      - When `TARGET_MODULE_FILE.test(absFile)`:
-        - Calls `toRelWithinRoot(resolvedRoot, absFile)`.
-        - Walks through each file in `targetSources(resolvedRoot, absFile, activeMemo)`:
-          - If the file is not the self, adds the file to the found.
-      - Otherwise:
-        - Walks through each pattern in `[FROM_IMPORT_RE, SIDE_EFFECT_IMPORT_RE, CALL_IMPORT_RE]`:
-          - Updates `pattern.lastIndex = 0`.
-          - Walks through each match in `text.matchAll(pattern)`:
-            - Sets the spec to `match[2]`.
-            - When the spec starts with "./" or the spec starts with "../":
-              - Calls `resolveLocalImport(resolvedRoot, absFile, spec, activeMemo)`.
-              - Saves the spec in the aliases.
-              - When the target exists:
-                - Adds the target to the found.
-              - Otherwise:
-                - Updates the has unresolved import to true.
-            - Otherwise:
-              - Sets the name to `spec.split("?", 1)[0]`.
-              - Calls `bareImportTargets(resolvedRoot, absFile, name, activeMemo)`.
-              - Saves the name in the aliases.
-              - Walks through each target in the targets:
-                - Adds the target to the found.
-
-#### Return result
-
-Returns an object containing `files` and `hasUnresolvedImport`.
-
-::::
-
-:::::
-
 ### computeStoryFingerprint
 
 *Exported Function* · [cache.ts:2054–2180](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L2054-L2180)
@@ -534,107 +433,6 @@ Returns an object containing `files` and `hasUnresolvedImport`.
 Compute a content-addressed SHA-256 fingerprint for a single story over: - QA schema version, - Story prose, rules under the story, rule dependencies in shared domain/imported specs, and imported spec files, - Citing `src/`, `test/`, and `qa/` files plus their local & workspace imports, - Owning `package.json`, `tsconfig.json`, `vitest.config.*`, and lockfile slice digest, - `emulators/manifest.json` and its referenced emulator files (if present).
 
 Takes `root` (text), `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and optional `options` ([`StoryFingerprintOptions`](#storyfingerprintoptions)); returns [`StoryFingerprintResult`](#storyfingerprintresult).
-
-:::details[Step-by-step logic (38 steps)]
-
-- Sets the resolved root to `options.memo?.root` (falling back to `fs.realpathSync(path.resolve(root))`).
-- Sets the maximum depth to the options' maximum import depth (falling back to the number's maximum safe integer).
-- Sets the manifest path to the options' emulator manifest (falling back to the default emulator manifest ([`DEFAULT_EMULATOR_MANIFEST`](#default-emulator-manifest))).
-- Calls `options.memo?.specSectionHashes.get(story.id)`.
-- Sets the specs to `(options.specs ?? options.memo?.specs ?? [])` when the precomputed spec hash is present, otherwise `…`.
-- Sets the memo to the options' memo (falling back to `createQaFingerprintMemo(specs, resolvedRoot)`).
-- When the precomputed spec hash is missing and the memo's specs by file size is 0 and the specs is non-empty:
-  - Walks through each spec in the specs:
-    - Saves its file in the memo's specs by file.
-- Calls `memo.specsByFile.get(story.spec)`.
-- Sets the spec section hash to the precomputed spec hash (falling back to `computeSpecSectionHash(story, ownerSpec, specs, memo)`).
-- Calls `collectEmulatorFilesWithChunk(resolvedRoot, manifestPath, memo)`.
-- Sets the seed files to `[...story.srcFiles, ...story.testFiles, ...story.qaFiles, ...story.prototypeFiles, …`.
-- Appends `...scriptConfigInputs(resolvedRoot, seedFiles, memo)` to the seed files.
-- Sets the pytest issue to nothing (`undefined`).
-- Walks through each file in the story's test files:
-  - When the file ends with ".rs":
-    - Calls `rustTestModule(path.join(resolvedRoot, file))`.
-    - When the module exists:
-      - Walks through each entry in the module's entries:
-        - Appends `toPosix(path.relative(resolvedRoot, entry))` to the seed files.
-  - When the file ends with ".py":
-    - If `process.env.PYTEST_PLUGINS` or `volatilePytestOptions(process.env.PYTEST_ADDOPTS ?? "")`, updates the pytest issue to cannot safely track pytest options from PYTEST_ADDOPTS or ….
-    - Splits `file` on "/".
-    - While `parts.pop()`:
-      - Walks through each config in `[...PYTEST_CONFIG_FILES, "__init__.py", "conftest.py"]`:
-        - Joins `[...parts, config]` with "/".
-        - Builds a temporary path alongside the destination.
-        - When `isFileMemo(abs, memo)`:
-          - When `!resolveExactWithinRoot(resolvedRoot, abs, memo)`:
-            - Updates `pytestIssue ??= "cannot safely track external pytest input " + rel + ". Rer…`.
-            - Skips to the next iteration.
-          - Appends the direction to the seed files.
-          - If the pytest issue is missing and the pytest config files ([`PYTEST_CONFIG_FILES`](/packages/vibestack/src/testing/python-evidence#pytest-config-files)) already contains the config and `volatilePytestOptions(pytestSettings(abs, memo)?.addopts ?? "")`, updates the pytest issue to cannot safely track pytest addopts in " + rel + ". Rerun t….
-- Sorts `[...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))]`.
-- Serializes `[canonicalSeeds, story.journeyFiles]` to JSON.
-- Sets the imported spec parts to an empty list.
-- Walks through each imported spec in the story's imported specs:
-  - Calls `located(resolvedRoot, importedSpec)`.
-  - Appends \`\`\0IMPORT_SPEC\0$\{importedSpec\}\0$\{fileDigestMemo(resolvedR…\` to the imported spec parts.
-- Joins `importedSpecParts` with "".
-- Helper **`buildTrackedFiles(closureFiles, configFiles, emulatorFiles)`:**
-  - Sets the extras to `[story.spec]`.
-  - Walks through each `f` in the story's imported specs:
-    - If `f` does not start with "std/", appends `f` to the extras.
-  - Walks through each `f` in the config files:
-    - Appends `f` to the extras.
-  - Walks through each `f` in the emulator files:
-    - Appends `f` to the extras.
-  - If the closure files is empty, sorts `[...new Set(extras)]`.
-  - Sorts `extras`.
-  - Sets the out to an empty list.
-  - Sets `i` to 0.
-  - Sets `j` to 0.
-  - Sets the last to "".
-  - Helper **`pushUnique(val)`:**
-    - When the value is not the last:
-      - Appends the value to the out.
-      - Updates the last to the value.
-  - While `i` is below the closure files' length and `j` is below the extras' length:
-    - Sets `a` to the entry for `i` in closureFiles.
-    - Sets `b` to the entry for `j` in extras.
-    - When `a` is below `b`:
-      - Calls `pushUnique(a)`.
-      - Increments `i`.
-    - Otherwise:
-      - When `b` is below `a`:
-        - Calls `pushUnique(b)`.
-        - Increments `j`.
-      - Otherwise:
-        - Calls `pushUnique(a)`.
-        - Increments `i`.
-        - Increments `j`.
-  - While `i` is below the closure files' length:
-    - Calls `pushUnique(closureFiles[i++])`.
-  - While `j` is below the extras' length:
-    - Calls `pushUnique(extras[j++])`.
-  - Returns the out.
-- Calls `collectImportClosure(resolvedRoot, canonicalSeeds, maxDepth, memo)`.
-- Calls `collectStoryConfigAndLock( resolvedRoot, story, closure.pkgIndices, closure.files, memo…`.
-- Calls `createHash("sha256")`.
-- Calls `hash.update("vibestack-qa-fp-v7\0")`.
-- Calls `hash.update(specSectionHash)`.
-- Calls `hash.update(seedKey)`.
-- If the imported specs chunk exists, calls `hash.update(importedSpecsChunk)`.
-- If `closure.codeChunk`, calls `hash.update(closure.codeChunk)`.
-- If the config chunk exists, calls `hash.update(configChunk)`.
-- If the lock digest exists, calls `hash.update(`\0LOCK\0$\{lockDigest\}`)`.
-- If `emulatorData.chunk`, calls `hash.update(emulatorData.chunk)`.
-- Calls `hash.digest("hex")`.
-- Sets the closure files to `[...closure.files]`.
-- Sets the emulator files to `[...emulatorData.files]`.
-- Calls `buildTrackedFiles(closureFiles, configFiles, emulatorFiles)`.
-- Sets the unresolved to `memo.unresolvedInput && closureFiles.find((file) => memo.unresolvedInput!.has(file))`.
-- Sets the unresolved input to `memo.unresolvedInput!.get(unresolved)` when the unresolved exists, otherwise the config issue (falling back to the pytest issue).
-- Returns an object containing `fingerprint` and `emulatorFiles`.
-
-:::
 
 ### readQaReceipts
 
@@ -890,9 +688,9 @@ flowchart TD
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising cache.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"detects Rust, Python, and Solidity shells","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":946},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1271}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising cache.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (8)]
 
@@ -950,7 +748,7 @@ flowchart TD
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **version** | same type as [`QA_INDEX_VERSION`](#qa-index-version) | required |
+| **version** | same type as [`QA_INDEX_VERSION`](#qa_index_version) | required |
 | **specIndex** | [`QaSpecIndexCache`](#qaspecindexcache) | optional |
 | **files** | map from text to [`QaCachedFileEntry`](#qacachedfileentry) | required |
 
@@ -979,7 +777,6 @@ flowchart TD
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`PytestSettings`** | type | `{ paths: string[]; addopts: string }` | [cache.ts:1202](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1202) |
 
 :::
 
@@ -1256,7 +1053,7 @@ flowchart TD
 - Tries the following:
   - Reads file `file`.
   - Parses `previousText` as JSON.
-  - Returns `{ index: empty, nowNs, dirty: false }` if the parsed is missing or the parsed is not an object or `(parsed as { version?: unknown }).version` is not the qa index version ([`QA_INDEX_VERSION`](#qa-index-version)) or `typeof (parsed as { files?: unkn…`.
+  - Returns `{ index: empty, nowNs, dirty: false }` if the parsed is missing or the parsed is not an object or `(parsed as { version?: unknown }).version` is not the qa index version ([`QA_INDEX_VERSION`](#qa_index_version)) or `typeof (parsed as { files?: unkn…`.
   - Sets the raw to the parsed.
   - Sets the index to an object containing `version` and `files`.
   - Returns `{ index, nowNs, previousText, dirty: false }`.
@@ -1476,13 +1273,6 @@ flowchart TD
     - Saves the package name in the map.
 - Walks through each directory direction in `["", ...memo.codeDirs]`:
   - Sets the abs directory to `path.join(root, dirRel)` when the directory direction exists, otherwise the root.
-  - Walks through each manifest name in `["Cargo.toml", "foundry.toml", ...PYTEST_CONFIG_FILES]`:
-    - Builds a temporary path alongside the destination.
-    - Calls `statStampMemo(manifestAbs, memo)`.
-    - When the st exists:
-      - If the pytest config files ([`PYTEST_CONFIG_FILES`](/packages/vibestack/src/testing/python-evidence#pytest-config-files)) already contains the manifest name, appends "python-imports-v5" to the sig parts.
-      - If the manifest name is "Cargo.toml", appends "rust-paths-v3" to the sig parts.
-      - Appends \`\`poly\0$\{dirRel\}$\{manifestName\}\0$\{st.stamp\}\0$\{fileDigestM…\` to the sig parts.
 - Calls `createHash("sha256").update(sigParts.sort().join("\n")).digest("hex").slice(0, 16)`.
 - Updates `memo.workspaceMap = map`.
 - Updates `memo.workspaceList = [...map.values()].sort((a, b) => b.relDir.length - a.relDir…`.
@@ -1561,51 +1351,6 @@ Takes `root` (text), `id` (number), and `memo` ([`QaFingerprintMemo`](#qafingerp
 - Updates `memo.idToDigestLine[id] = line`.
 - Returns the line.
 
-#### cargoTargets
-
-*Internal Helper* · [cache.ts:790–815](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L790-L815)
-
-Takes `root` (text), `file` (text), and `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["cargoTargets"])
-    s2["Set targets"]
-    s1 --> s2
-    s3["Gets the parent directory of path.join(root, …"]
-    s2 --> s3
-    s4{"the file ends with .rs?"}
-    s3 --> s4
-    s5["Handle branch"]
-    s4 -- "Yes" --> s5
-    s6(["Return targets"])
-    s4 --> s6
-```
-
-- Sets the targets to an empty list.
-- Gets the parent directory of `path.join(root, file)`.
-- When the file ends with ".rs":
-  - For let base = dir; ; base = path.dirname(base):
-    - Builds a temporary path alongside the destination.
-    - If `isFileMemo(manifest, memo)`, appends `toPosix(path.relative(root, manifest))` to the targets.
-    - If the base is the root or the base is `path.dirname(base)`, exits the loop.
-- Otherwise:
-  - When `path.basename(file)` is "Cargo.toml":
-    - Builds a temporary path alongside the destination.
-    - Calls `untrackedRustInput(root, manifest)`.
-    - When the issue exists:
-      - Saves the file in `(memo.unresolvedInput ??= new Map())`.
-      - Returns the targets.
-    - Calls `cargoInputs(manifest)`.
-    - Walks through each input in `["build.rs", library, ...paths.map((dep) => path.join(dep, …`:
-      - Resolves path from `dir` / `input`.
-      - Calls `resolveExactWithinRoot(root, candidate, memo)`.
-      - When the target exists:
-        - Appends the target to the targets.
-      - Otherwise:
-        - If `isFileMemo(candidate, memo)`, saves the file in `(memo.unresolvedInput ??= new Map())`.
-- Returns the targets.
-
 #### directImportIdsOf
 
 *Internal Helper* · [cache.ts:817–828](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L817-L828)
@@ -1617,7 +1362,6 @@ Takes `root` (text), `id` (number), and `memo` ([`QaFingerprintMemo`](#qafingerp
 - Sets the file to `memo.idToFile[id]`.
 - Calls `directImportsOf(root, file, memo)`.
 - Updates the IDs to `targets.map((target) => internFileId(root, target, memo))`.
-- If the file ends with ".rs" or the file ends with "Cargo.toml", updates the IDs to `[...ids, ...cargoTargets(root, file, memo).map((target) => …`.
 - Updates `memo.idToDirectIds[id] = ids`.
 - Returns the IDs.
 
@@ -1977,416 +1721,6 @@ Takes `root` (text), `file` (text), `name` (text), and `memo` ([`QaFingerprintMe
 
 Takes `root` (text), `file` (text), `entry` ([`QaCachedFileEntry`](#qacachedfileentry)), and `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)); returns yes/no flag.
 
-Returns true if `!entry.scriptAliases?.length`, if the file ends with ".py", checks whether every item in the entry's script aliases `([candidate, target]) => candidate === "" ? JSON.stringify(…`, and checks whether every item in the entry's script aliases `([name, target]) => { const resolved = name.startsWith("./"…`.
-
-#### getCargoPackageName
-
-*Internal Helper* · [cache.ts:1048–1073](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1048-L1073)
-
-Takes `cargoDir` (text) and `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)); returns text or none.
-
-```mermaid
-flowchart TD
-    s1(["getCargoPackageName"])
-    s2["memo.cargoPackageNames ??= new Map()"]
-    s1 --> s2
-    s3["memo.cargoPackageNames.get(cargoDir)"]
-    s2 --> s3
-    s4{"the cached is present?"}
-    s3 --> s4
-    s5["Return cached"]
-    s4 -- "Yes" --> s5
-    s6["Set result"]
-    s4 --> s6
-    s7["Protected scope + error handlers"]
-    s6 --> s7
-    s8["Stores cargoDir → result in memo.cargoPackage…"]
-    s7 --> s8
-    s9(["Return result"])
-    s8 --> s9
-```
-
-- Updates `memo.cargoPackageNames ??= new Map()`.
-- Calls `memo.cargoPackageNames.get(cargoDir)`.
-- Returns the cached if the cached is present.
-- Sets the result to nothing (`null`).
-- Tries the following:
-  - Reads file `path.join(cargoDir, "Cargo.toml")`.
-  - Sets the in package to false.
-  - Walks through each raw line in `text.split(/\r?\n/)`:
-    - Trims whitespace from `rawLine.replace(/#.*$/, "")`.
-    - When the line exists:
-      - When the line starts with "[":
-        - Updates the in package to `/^\[package\]$/i.test(line)`.
-        - Skips to the next iteration.
-      - When the in package exists:
-        - Calls `/^name\s*=\s*["']([^"']+)["']/.exec(line)`.
-        - When `m` exists:
-          - Updates the result to `m[1]!.trim().replaceAll("-", "_")`.
-          - Exits the loop.
-  On failure: handles it with \`\`.
-- Saves the cargo directory in the memo's cargo package names.
-- Returns the result.
-
-#### getCargoWorkspaceCrates
-
-*Internal Helper* · [cache.ts:1075–1127](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1075-L1127)
-
-Takes `root` (text) and `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)); returns map from text to text.
-
-- Returns the memo's cargo workspace crates if `memo.cargoWorkspaceCrates`.
-- Sets the crates to `new Map<string, string>()`.
-- Sets the seen dirs to `new Set<string>()`.
-- Helper **`registerCrateDir(crateDir)`:**
-  - Resolves path from `crateDir`.
-  - Returns if the seen dirs already contains the resolved.
-  - Adds the resolved to the seen dirs.
-  - Builds a temporary path alongside the destination.
-  - Returns if `!isFileMemo(cargoPath, memo)`.
-  - Calls `getCargoPackageName(resolved, memo)`.
-  - When the package name exists:
-    - Sets the source directory to `path.join(resolved, "src")` when `fs.existsSync(path.join(resolved, "src"))`, otherwise the resolved.
-    - Saves the package name in the crates.
-  - Builds a temporary path alongside the destination.
-  - If `isFileMemo(path.join(genDir, "Cargo.toml"), memo)`, calls `registerCrateDir(genDir)`.
-  - Tries the following:
-    - Reads file `cargoPath`.
-    - Walks through each `m` in `text.matchAll(/\bpath\s*=\s*["']([^"']+)["']/g)`:
-      - Resolves path from `resolved` / `m[1]!`.
-      - Calls `toPosix(path.relative(root, depDir))`.
-      - If the direction exists and the direction does not start with "../" and the direction is not absolute and `isFileMemo(path.join(depDir, "Cargo.toml"), memo)`, calls `registerCrateDir(depDir)`.
-    On failure: handles it with \`\`.
-- Calls `registerCrateDir(root)`.
-- Builds a temporary path alongside the destination.
-- When `isFileMemo(rootCargo, memo)`:
-  - Tries the following:
-    - Reads file `rootCargo`.
-    - Walks through each pat in `parseTomlStringArray(text, /^\[workspace\]$/i, "members")`:
-      - When `!pat.includes("*")`:
-        - Calls `registerCrateDir(path.join(root, pat))`.
-      - Otherwise:
-        - Walks through each found in `fs.globSync(pat, { cwd: root })`:
-          - Calls `registerCrateDir(path.join(root, found))`.
-    On failure: handles it with \`\`.
-- Updates `memo.codeDirs ??= discoverCodeDirs(root)`.
-- Walks through each directory direction in the memo's code dirs:
-  - If the directory direction exists, calls `registerCrateDir(path.join(root, dirRel))`.
-- Updates `memo.cargoWorkspaceCrates = crates`.
-- Returns the crates.
-
-#### resolveRustModulePath
-
-*Internal Helper* · [cache.ts:1129–1153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1129-L1153)
-
-Takes `root` (text), `baseDir` (text), `segments` (list of text), `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)), and `found` (set of text); returns yes/no flag.
-
-```mermaid
-flowchart TD
-    s1(["resolveRustModulePath"])
-    s2["Set matched"]
-    s1 --> s2
-    s3["For let len = segments.length; len = 1; len--"]
-    s2 --> s3
-    s4(["Return matched"])
-    s3 --> s4
-```
-
-- Sets the matched to false.
-- For let len = segments.length; len &gt;= 1; len--:
-  - Calls `segments.slice(0, len)`.
-  - Calls `resolveExactWithinRoot(root, path.join(baseDir, ...sub.slice(0, -1), `$\{sub[sub.length …\`.
-  - When the as file exists:
-    - Adds the as file to the found.
-    - Updates the matched to true.
-    - Exits the loop.
-  - Calls `resolveExactWithinRoot(root, path.join(baseDir, ...sub, "mod.rs"), memo)`.
-  - When the as mod exists:
-    - Adds the as mod to the found.
-    - Updates the matched to true.
-    - Exits the loop.
-- Returns the matched.
-
-#### extractRustImports
-
-*Internal Helper* · [cache.ts:1155–1200](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1155-L1200)
-
-Takes `root` (text), `absFile` (text), `text` (text), `raw` (text), `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)), and `found` (set of text); returns yes/no flag.
-
-```mermaid
-flowchart TD
-    s1(["extractRustImports"])
-    s2["Set unresolved"]
-    s1 --> s2
-    s3["Gets the parent directory of absFile"]
-    s2 --> s3
-    s4["Gets the file name of absFile"]
-    s3 --> s4
-    s5["baseName.replace(/\.rs$/, )"]
-    s4 --> s5
-    s6["Set is mod entry"]
-    s5 --> s6
-    s7["For each { candidates, explicit } in rustModu…"]
-    s6 --> s7
-    s8["findEnclosingManifestDir(root, absFile, Cargo…"]
-    s7 --> s8
-    s9["Set crate source directory"]
-    s8 --> s9
-    s10["Set crate package name"]
-    s9 --> s10
-    s11["getCargoWorkspaceCrates(root, memo)"]
-    s10 --> s11
-    s12["For each { path: [origin, ...segments]… in ru…"]
-    s11 --> s12
-    s13(["Return unresolved"])
-    s12 --> s13
-```
-
-- Sets the unresolved to false.
-- Gets the parent directory of `absFile`.
-- Gets the file name of `absFile`.
-- Calls `baseName.replace(/\.rs$/, "")`.
-- Sets the is mod entry to baseName === "lib.rs" || baseName === "main.rs" || baseName === "mod.rs.
-- Walks through each item in `rustModules(absFile, raw, text)`:
-  - Finds the entry in `candidates.map((candidate) => resolveExactWithinRoot(root, candidate, memo))` `Boolean`.
-  - When the hit exists:
-    - Adds the hit to the found.
-  - Otherwise:
-    - If the explicit exists, updates the unresolved to true.
-- Calls `findEnclosingManifestDir(root, absFile, "Cargo.toml")`.
-- Sets the crate source directory to whether the cargo directory exists and `fs.existsSync(path.join(cargoDir, "src")) ? path.join(cargoDir, "src") …`.
-- Sets the crate package name to `getCargoPackageName(cargoDir, memo)` when the cargo directory exists, otherwise nothing (`null`).
-- Calls `getCargoWorkspaceCrates(root, memo)`.
-- Walks through each item in `rustPaths(text, true)`:
-  - Filters the segments to items where the seg is not "*".
-  - When the origin is "super":
-    - Sets the super directory to `path.dirname(dir)` when the is mod entry exists, otherwise the directory.
-    - If `!resolveRustModulePath(root, superDir, segs, memo, found)`, calls `resolveRustModulePath(root, path.dirname(dir), segs, memo, found)`.
-  - Otherwise:
-    - When the origin is "self":
-      - Calls `resolveRustModulePath(root, isModEntry ? dir : path.join(dir, stem), segs, memo, found)`.
-    - Otherwise:
-      - When the origin exists:
-        - Sets the target to the crate source directory when the origin is "crate" or the origin is the crate package name, otherwise `workspaceCrates.get(o…`.
-        - When the target exists:
-          - Calls `resolveRustModulePath(root, target, segs, memo, found)`.
-          - When the resolved is missing or the origin is not "crate":
-            - Calls `resolveExactWithinRoot(root, path.join(target, "lib.rs"), memo)`.
-            - If the lib exists, adds the lib to the found.
-- Returns the unresolved.
-
-#### pytestSettings
-
-*Internal Helper* · [cache.ts:1204–1208](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1204-L1208)
-
-Takes `file` (text) and `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)); returns optional [`PytestSettings`](#pytestsettings).
-
-Sets the cache to the memo's pytest settings (falling back to `= new Map()`), if the cache does not contain the file, saves the file in the cache, and looks up the file in the cache.
-
-#### parsePytestSettings
-
-*Internal Helper* · [cache.ts:1210–1240](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1210-L1240)
-
-Takes `name` (text) and `text` (text); returns optional [`PytestSettings`](#pytestsettings).
-
-```mermaid
-flowchart TD
-    s1(["parsePytestSettings"])
-    s2["Set words(value)"]
-    s1 --> s2
-    s3{"the name ends with .toml?"}
-    s2 --> s3
-    s4["Handle branch"]
-    s3 -- "Yes" --> s4
-    s5["Set section"]
-    s3 --> s5
-    s6["Maps each item of text.split(/\r?\n/) ((s) = …"]
-    s5 --> s6
-    s7["Finds the index in lines ((s) = s.trim() === …"]
-    s6 --> s7
-    s8["Set settings"]
-    s7 --> s8
-    s9{"the start is below 0?"}
-    s8 --> s9
-    s10["Return name.endsWith(pytest.ini) ? settings…"]
-    s9 -- "Yes" --> s10
-    s11["Set collecting"]
-    s9 --> s11
-    s12["For each line in lines.slice(start + 1)"]
-    s11 --> s12
-    s13(["Return settings"])
-    s12 --> s13
-```
-
-- Helper **`words(value)`** — Transforms each item of `[...value.matchAll(/"([^"]+)"|'([^']+)'|(\S+)/g)]`.
-- When the name ends with ".toml":
-  - Tries the following:
-    - Calls `parseToml(text)`.
-    - Sets the table to whether the toml's tool is a record and `toml.tool.pytest` when the name is "pyproject.toml", otherwise the toml's pytest.
-    - Returns whether the name is `"pyproject.toml" ? undefined : { paths: [], addopts: "" }` if the table is not a record.
-    - Sets `{ pythonpath, addopts }` to the table's ini options when the table's ini options is a record, otherwise the table.
-    - Sets the paths to `pythonpath.map(String)` when the pythonpath is an array, otherwise `words(String(pythonpath ?? ""))`.
-    - Returns `{ paths, addopts: Array.isArray(addopts) ? addopts.join(" ") : String(addopts ?? "") }`.
-    On failure:
-      - Returns nothing (`undefined`).
-- Sets the section to "[tool:pytest]" when the name is "setup.cfg", otherwise "[pytest]".
-- Transforms each item of `text.split(/\r?\n/)`.
-- Finds the position in the lines where `s.trim()` is the section.
-- Sets the settings to `{ paths: [], addopts: "" }`.
-- Returns `name.endsWith("pytest.ini") ? settings : undefined` if the start is below 0.
-- Sets the collecting to "".
-- Walks through each line in `lines.slice(start + 1)`:
-  - When the line exists:
-    - If `line.trimStart().startsWith("[")`, exits the loop.
-    - Calls `/^\s*(\w+)\s*[:=]\s*(.*)$/.exec(line)`.
-    - If the key exists or `!/^\s/.test(line)`, updates the collecting to key?.[1] ?? ".
-    - Sets the value to `key?.[2]` (falling back to the line).
-    - If the collecting is "pythonpath", appends `...words(value)` to the settings' paths.
-    - If the collecting is "addopts", updates `settings.addopts += " " + value`.
-- Returns the settings.
-
-#### volatilePytestOptions
-
-*Internal Helper* · [cache.ts:1242–1244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1242-L1244)
-
-Takes `value` (text); returns yes/no flag.
-
-Delegates to `/(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|sw|stepwise)\b|-p(?!\s*no:)|(?…`.
-
-#### pytestPaths
-
-*Internal Helper* · [cache.ts:1246–1263](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1246-L1263)
-
-Takes `root` (text), `dir` (text), and `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["pytestPaths"])
-    s2["memo.pythonPaths ??= new Map()"]
-    s1 --> s2
-    s3["memo.pythonPaths.get(dir)"]
-    s2 --> s3
-    s4{"the cached exists?"}
-    s3 --> s4
-    s5["Return cached"]
-    s4 -- "Yes" --> s5
-    s6["Set paths"]
-    s4 --> s6
-    s7["For each name in PYTEST_CONFIG_FILES"]
-    s6 --> s7
-    s8["paths ??= dir === root // path.dirname(dir) =…"]
-    s7 --> s8
-    s9["Stores dir → paths in memo.pythonPaths"]
-    s8 --> s9
-    s10(["Return paths"])
-    s9 --> s10
-```
-
-- Updates `memo.pythonPaths ??= new Map()`.
-- Calls `memo.pythonPaths.get(dir)`.
-- Returns the cached if the cached exists.
-- Sets the paths to nothing (`undefined`).
-- Walks through each name in the pytest config files ([`PYTEST_CONFIG_FILES`](/packages/vibestack/src/testing/python-evidence#pytest-config-files)):
-  - Builds a temporary path alongside the destination.
-  - When `resolveExactWithinRoot(root, file, memo)`:
-    - Sets the entries to `pytestSettings(file, memo)?.paths`.
-    - When the entries exists:
-      - Updates the paths to `entries.map((p) => path.resolve(dir, p))`.
-      - Exits the loop.
-- Updates `paths ??= dir === root || path.dirname(dir) === dir ? [] : pytestPath…`.
-- Saves the directory in the memo's python paths.
-- Returns the paths.
-
-#### resolvePythonModule
-
-*Internal Helper* · [cache.ts:1265–1272](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1265-L1272)
-
-Takes `base` (text), `parts` (list of text), and `resolve` (optional function returning text); returns optional text.
-
-- For let len = parts.length; len &gt; 0; len--:
-  - Builds a temporary path alongside the destination.
-  - Sets the file to `resolve(path.join(stem, "__init__.py"))` (falling back to `resolve(stem + ".py")`).
-  - Returns the file if the file exists.
-- Returns nothing (`undefined`).
-
-#### extractPythonImports
-
-*Internal Helper* · [cache.ts:1274–1332](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1274-L1332)
-
-Takes `root` (text), `absFile` (text), `text` (text), `memo` ([`QaFingerprintMemo`](#qafingerprintmemo)), `found` (set of text), and optional `aliases` (map from text to text or none); returns yes/no flag.
-
-```mermaid
-flowchart TD
-    s1(["extractPythonImports"])
-    s2["Gets the parent directory of absFile"]
-    s1 --> s2
-    s3["findEnclosingManifestDir(root, absFile, pypro…"]
-    s2 --> s3
-    s4["/(?:^/\/)tests?\//(?:^/\/)(?:conftest/test_[^…"]
-    s3 --> s4
-    s5["pytestPaths(root, dir, memo)"]
-    s4 --> s5
-    s6["Stores → JSON.stringify([configured, process.…"]
-    s5 --> s6
-    s7["Set search bases"]
-    s6 --> s7
-    s8["Set external"]
-    s7 --> s8
-    s9["Set resolve(candidate)"]
-    s8 --> s9
-    s10["Splits text on \n"]
-    s9 --> s10
-    s11["Set code"]
-    s10 --> s11
-    s12["pythonImports(code)"]
-    s11 --> s12
-    s13["pytestPlugins(lines, code)"]
-    s12 --> s13
-    s14["For each module in plugins.modules"]
-    s13 --> s14
-    s15["For each { module, member } in imports"]
-    s14 --> s15
-    s16(["Return external // plugins.dynamic // impo…"])
-    s15 --> s16
-```
-
-- Gets the parent directory of `absFile`.
-- Calls `findEnclosingManifestDir(root, absFile, "pyproject.toml")`.
-- Calls `/(?:^|\/)tests?\/|(?:^|\/)(?:conftest|test_[^/]+|[^/]+_test)\.py$/.test(toPosix(path.re…`.
-- Calls `pytestPaths(root, dir, memo)`.
-- Saves "" in the aliases.
-- Sets the search bases to `[...new Set([ ...(testFile && !isFileMemo(path.join(dir, "__init__.py"), memo) ? [d…`.
-- Sets the external to false.
-- Helper **`resolve(candidate)`:**
-  - Calls `toPosix(path.relative(root, candidate))`.
-  - When the direction starts with "../" or the direction is absolute:
-    - Updates the external to true.
-    - Returns nothing (`undefined`).
-  - Calls `resolveExactWithinRoot(root, candidate, memo)`.
-  - If the hit is missing and `isFileMemo(candidate, memo)`, updates the external to true.
-  - Saves the direction in the aliases.
-  - Returns the hit.
-- Splits `text` on "\n".
-- Sets the code to `scanPythonLines(lines).code`.
-- Calls `pythonImports(code)`.
-- Calls `pytestPlugins(lines, code)`.
-- Walks through each module in the plugins' modules:
-  - Appends `{ module }` to the imports.
-- Walks through each item in the imports:
-  - Sets the dots to `/^\.+/.exec(module)?.[0].length` (falling back to 0).
-  - Filters `module.split(".")` to items `Boolean`.
-  - Sets the bases to `[path.resolve(dir, "../".repeat(dots - 1))]` when the dots exists, otherwise the search bases.
-  - Walks through each base in the bases:
-    - Calls `resolvePythonModule(base, parts, resolve)`.
-    - Sets the child to whether the member exists and `resolvePythonModule(base, [...parts, member], resolve)`.
-    - When the hit exists or the child exists:
-      - If the hit exists, adds the hit to the found.
-      - If the child exists, adds the child to the found.
-      - For let len = 1; len &lt; parts.length; len++:
-        - Calls `resolve(path.join(base, ...parts.slice(0, len), "__init__.py"))`.
-        - If the parent exists, adds the parent to the found.
-      - Exits the loop.
-- Returns `external || plugins.dynamic || imports.some(({ binding }) => binding === "pytest_plugins")`.
-
 #### getSolidityRemappings
 
 *Internal Helper* · [cache.ts:1334–1371](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/cache.ts#L1334-L1371)
@@ -2665,11 +1999,7 @@ flowchart TD
 - Sets the aliases to `new Map<string, string | null>()`.
 - Calls `extractDirectImports(root, abs, text, memo, aliases)` (Extract direct local/workspace/module dependencies of a source or test file across all supported languages.).
 - Sets the result to the imports' files.
-- Sets the dynamic to whether the file ends with ".rs" and `(text.includes("env") || path.basename(file)` is `"build.rs"…`.
 - Sets the has unresolved import to whether `imports.hasUnresolvedImport` or `!!dynamic`.
-- When the has unresolved import exists and the file ends with ".rs" or the file ends with ".py":
-  - Sets the reason to `file.endsWith(".py") ? "cannot safely track external Python imports or dynamic pyte…`.
-  - Saves the file in `(memo.unresolvedInput ??= new Map())`.
 - Saves the file in the memo's direct imports.
 - When the disk exists:
   - Calls `statStampMemo(abs, memo)`.
@@ -3017,11 +2347,6 @@ Takes `root` (text), `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qas
   - When the package exists:
     - Adds ``${pkg.relDir}/`` to the dirs.
     - Adds the package's abs directory to the workspace dirs.
-- Checks whether any item in the story's test files satisfies the file ends with ".rs".
-- When the rust exists:
-  - Walks through each file in the closure files:
-    - If the file ends with "/Cargo.toml", calls `dirs.add(path.posix.dirname(file) + "/")`.
-- Checks whether any item in the story's test files satisfies the file ends with ".py".
 - Checks whether any item in the story's test files satisfies `/\.(?:[cm]?[jt]sx?|vibex?)$/.test(file)`.
 - Checks whether any item in the story's test files satisfies `/\.(?:kt|java)$/.test(file)`.
 - Sets the gradle tests to `new Map<string, NonNullable<ReturnType<typeof gradleTarget>>>()`.
@@ -3045,7 +2370,6 @@ Takes `root` (text), `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qas
         - If `files.length`, adds the owner to the test owners.
         - If the environment exists, saves `toPosix(path.relative(root, owner))` in the environments.
 - Sets the test environment to `environments.size ? JSON.stringify([...environments].sort(([a], [b]) => a.localeCom…`.
-- Serializes `[rust, python, node, jvm, [...gradleTests], [...dirs].sort(…` to JSON.
 - Calls `memo.configChunks.get(dirsKey)`.
 - When the config info is missing:
   - Sets the config set to `new Set<string>()`.
@@ -3071,24 +2395,12 @@ Takes `root` (text), `story` ([`QaStory`](/packages/vibestack/src/qa/stories#qas
     - Sets the sets to "\{test,debug,testDebug\}" when the task ends with ":testDebugUnitTest", otherwise "test".
     - For each `file` in `moduleSources(root, moduleDir, `src/$\{sets\}/\{java,kotlin\}/*…\`:
       - Adds the file to the config set.
-  - If the python exists, appends \0PYTEST-v3\0" + targetEnvironment("python") to the parts.
-  - When the rust exists:
-    - Appends \0CARGO-v2\0" + targetEnvironment("rust") to the parts.
-    - Sets the settings to `new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)))`.
-    - Walks through each file in the settings:
-      - Calls `toRelWithinRoot(root, file)`.
-      - When the direction exists:
-        - Adds the direction to the config set.
-      - Otherwise:
-        - Updates `configIssue ??= untrackedRustInput(root, file)`.
-        - Appends \`\`\0RUST\0$\{path.basename(file)\}\0$\{fileDigestIfExists(file)…\` to the parts.
   - Walks through each directory in the dirs:
     - Walks through each name in the story config files (`STORY_CONFIG_FILES`):
       - Sets the direction to ``${dir}${name}``.
       - If `isFileMemo(path.join(root, rel), memo)`, adds the direction to the config set.
   - Sorts `[...configSet]`.
   - Walks through each file in the config files:
-    - If the rust exists, updates `configIssue ??= untrackedRustInput(root, path.join(root, file))`.
     - When `gradleProjects.size` and `/(?:^|\/)build\.gradle(?:\.kts)?$/.test(file)` and `gradleProjects.has(path.dirname(path.join(root, file)))`:
       - Calls `jvmSource(fs.readFileSync(path.join(root, file), "utf8"))`.
       - If `/\b(?:sourceSets|srcDirs?|setSrcDirs)\b/.test(code)`, updates `configIssue ??= "cannot safely track custom source sets in " + file`.
@@ -3154,7 +2466,7 @@ flowchart TD
 - Calls `recordStamp("package.json")`.
 - Calls `recordStamp("vibestack.json")`.
 - Walks through each owner directory in `Object.values(loadConfig(root).spec.owners)`:
-  - Walks through each manifest name in the owner manifest files ([`OWNER_MANIFEST_FILES`](/packages/vibestack/src/config#owner-manifest-files)):
+  - Walks through each manifest name in the owner manifest files ([`OWNER_MANIFEST_FILES`](/packages/vibestack/src/config#owner_manifest_files)):
     - Calls `recordStamp(`$\{ownerDir\}/$\{manifestName\}`)`.
   - Updates `out[`$\{ownerDir\}/$\{specDir\}`] = fs.existsSync(path.join(root, ownerDir, specDir)) ? "1" : "…`.
 - Builds a temporary path alongside the destination.
@@ -3394,7 +2706,7 @@ flowchart TD
 - If `!fs.existsSync(file)`, delegates to `emptyStore(defaultBranch)`.
 - Tries the following:
   - Parses `fs.readFileSync(file, "utf8")` as JSON.
-  - If the parsed's version is not the qa schema version ([`QA_SCHEMA_VERSION`](#qa-schema-version)) or the parsed's branches is missing or the parsed's branches is not an object or the parsed's branches is an array, delegates to `emptyStore(defaultBranch)`.
+  - If the parsed's version is not the qa schema version ([`QA_SCHEMA_VERSION`](#qa_schema_version)) or the parsed's branches is missing or the parsed's branches is not an object or the parsed's branches is an array, delegates to `emptyStore(defaultBranch)`.
   - Calls `nullProtoRecord<Record<string, unknown> | null>()`.
   - Walks through each entry (`name` and `entries`) in `Object.entries(parsed.branches)`:
     - Updates `branches[name] = entries && typeof entries === "object" && !Array.isArray(en…`.

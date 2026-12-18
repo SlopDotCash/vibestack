@@ -41,7 +41,7 @@ flowchart LR
 
 <ComponentPreview spec={{"name":"StatusIndicator","props":[{"name":"status","type":"StateId","optional":false,"humanType":"`StateId`"}],"variants":[],"tree":{"role":"text","tag":"span","text":"{status}","children":[{"role":"text","tag":"span"}]}}} />
 
-Takes `status` ([`StateId`](/apps/site/src/studioData#stateid)).
+Takes `status` ([`StateId`](/apps/site/src/studioData)).
 
 Sets the dot color to "bg-ok" when the status is "Paid", otherwise whether `status === "OnHold" ? "bg-warn" : status === "Pending…`, then renders a layout.
 
@@ -61,7 +61,7 @@ Sets `{ snapshot, inspect }` to the cursor, then renders a [`Card`](/template/pa
 
 <ComponentPreview spec={{"name":"CompositionBar","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"activePart","type":"LayoutPartId | null","optional":false,"humanType":"`LayoutPartId` or none"},{"name":"onSelectPart","type":"(partId: LayoutPartId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"div","label":"Component tree","children":[{"role":"repeat","collection":"spec.partOrder","sample":{"role":"text","tag":"span","children":[{"role":"button","tag":"button","text":"{partId}","inputType":"button"}]}}]}}} />
 
-Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `activePart` ([`LayoutPartId`](/apps/site/src/studioData#layoutpartid) or none), and `onSelectPart` (function returning nothing).
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `activePart` ([`LayoutPartId`](/apps/site/src/studioData) or none), and `onSelectPart` (function returning nothing).
 
 Renders a "Component tree" layout, iterating over `spec.partOrder`.
 
@@ -71,7 +71,7 @@ Renders a "Component tree" layout, iterating over `spec.partOrder`.
 
 <ComponentPreview spec={{"name":"StoriesPane","props":[{"name":"spec","type":"SpecRegistry","optional":false,"humanType":"`SpecRegistry`"},{"name":"density","type":"DensityMode","optional":false,"humanType":"`DensityMode`"},{"name":"view","type":"StudioProjection","optional":false,"humanType":"`StudioProjection`"},{"name":"onSelectRule","type":"(ruleId: RuleId) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"repeat","collection":"spec.storyOrder","sample":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"{story.title}"},{"role":"text","tag":"span","text":"✓ {story.rules.length}"}]},{"role":"repeat","collection":"story.rules","sample":null}]}}}} />
 
-Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `density` ([`DensityMode`](/apps/site/src/studioData#densitymode)), `view` ([`StudioProjection`](/apps/site/src/studioData#studioprojection)), and `onSelectRule` (function returning nothing).
+Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)), `density` ([`DensityMode`](/apps/site/src/studioData)), `view` ([`StudioProjection`](/apps/site/src/studioData#studioprojection)), and `onSelectRule` (function returning nothing).
 
 Renders a layout, composed of [`QuintSnippet`](#quintsnippet), iterating over `spec.storyOrder` and `story.rules`.
 
@@ -93,7 +93,7 @@ Sets the active transition to `spec.transitions[cursor.focus.transitionId]` when
 
 Takes `spec` ([`SpecRegistry`](/apps/site/src/studioData#specregistry)).
 
-Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline-steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
+Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline_steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
 
 :::details[Component logic (7 steps)]
 
@@ -103,7 +103,7 @@ Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/u
 - Sets the all invariants hold to whether the held count is the view's invariants length.
 - Helper **`setFocus(focus)`** — Calls `setCursor((prev) => ({ ...prev, focus }))`.
 - Helper **`triggerTransition(id)`** — Calls `setCursor((prev) => stepCursor(spec, prev, id))`.
-- Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline-steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
+- Renders a "Vibestack Studio" layout, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`StoriesPane`](#storiespane), [`CompositionBar`](#compositionbar), [`OrderPreviewCard`](#orderpreviewcard), [`StateCanvas`](/apps/site/src/StateCanvas#statecanvas), [`StatesInspector`](#statesinspector), iterating over [`PIPELINE_STEPS`](/apps/site/src/studioData#pipeline_steps), `(["prose", "quint"] as const)`, `[ ["status", cursor.snapshot.status], […`, and `view.transitions .filter((item) => item…`.
 
 :::
 

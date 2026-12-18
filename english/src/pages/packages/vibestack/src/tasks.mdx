@@ -55,8 +55,6 @@ flowchart LR
     runTasks --> withDynamicConcurrency
 ```
 
-## Public API
-
 ### runTasks
 
 *Exported Function* · [tasks.ts:540–620](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L540-L620)
@@ -104,51 +102,6 @@ flowchart TD
 
 Validates conditions across 14 steps.
 
-:::details[Step-by-step logic (14 steps)]
-
-- Calls `invokedTasks(args)`.
-- Sets the environment to `{ ...process.env, TURBO_TELEMETRY_DISABLED: "1" }`.
-- Sets the turbo JSON cache to `new Map<string, Record<string, unknown> | undefined>()`.
-- Helper **`cachedJson(file)`** — If the turbo JSON cache does not contain the file, saves the file in the turbo JSON cache, then looks up the file in the turbo JSON cache.
-- Calls `resolveTaskNeeds(root, args, tasks, env, cachedJson)`.
-- When the needs' native is missing:
-  - Walks through each key in `Object.values(nativeKeys)`:
-    - Updates `env[key] ||= randomUUID()`.
-- Sets the native to `[...(needs.native ?? [])]`.
-- When `needs.toolchainFormal` or `needs.toolchainRuntime` or `needs.evaluator` or `native.length`:
-  - Runs `needs.toolchainFormal || needs.toolchainRuntime || native.l…` and `needs.evaluator ? import("./installed.ts") : Promise.resolv…` concurrently.
-  - Sets the toolchain promise to whether the toolchain mod exists and `(needs.toolchainFormal || needs.toolchainRuntime) ? toolchainMod.to…`.
-  - Sets the native promise to `native.length && toolchainMod ? (async () => { const { loadTarget } = await import(…`.
-  - If the installed mod exists, updates `env.VIBESTACK_QUINT_EVALUATOR = installedMod.evaluatorIdentity(root) ?? randomUUID()`.
-  - Runs `toolchainPromise` and `nativePromise` concurrently.
-  - When the computed exists and the toolchain mod exists:
-    - Helper **`writeIfChanged(file, value)`** — Sets the text to JSON.stringify(value) + "\n, then if `!fs.existsSync(file)` or `fs.readFileSync(file, "utf8")` is not the text, calls `writeWhole(file, text)`.
-    - If `needs.toolchainFormal`, calls `writeIfChanged(path.join(root, ".cache", "toolchain.json"), computed)`.
-    - If `needs.toolchainRuntime` or `needs.toolchainFormal`, calls `writeIfChanged(path.join(root, ".cache", "toolchain-runtime.json"), toolchainMod.runtim…`.
-- Builds a temporary path alongside the destination.
-- When the environment's turbo token is missing and `fs.existsSync(credentials)`:
-  - Runs `import("./toolchain.ts")` and `declaredRemoteApiUrl(root, cachedJson)` concurrently.
-  - Tries the following:
-    - Parses `fs.readFileSync(credentials, "utf8")` as JSON.
-    - If the cache exists and the cache is an object, updates the environment to `cacheCredentials(env, args, declared, cache)`.
-    If `error (error)` occurs:
-      - Calls `console.error(`warning: ignoring malformed $\{credentials\}: $\{error instanceof Error ? e…\`.
-- Calls `createRequire(bin("turbo", root)).resolve("turbo/package.json")`.
-- Calls `resolveTurboBinary(turboPackage)`.
-- Awaits `legacyGenerationConfig(root, args, env, needs.reachesGen)`.
-- Runs with guaranteed cleanup:
-  - Sets the config to nothing (`undefined`) when the legacy exists, otherwise `await generationConfig(root, args, env)`.
-  - Sets the base options to `legacy?.args` (falling back to `(config ? args.toSpliced(config.index, config.count, "--root-turbo-…`).
-  - Calls `withDynamicConcurrency(baseOptions, env)`.
-  - Calls `pathToFileURL(path.join(import.meta.dirname, `memory-preload$\{path.extname(import.meta.…\`.
-  - Saves "dir" in the preload's search parameters.
-  - Sets the task environment to `withPreload(env, preload.href)` when `memoryLimited()`, otherwise the environment.
-  - Calls `startAttached(turboBin.exe, [...turboBin.prefixArgs, "run", ...options], root, "inherit…`.
-  - Returns `new Promise((resolve, reject) => { child.once("error", reject); child.once("exit", resolv…`.
-  Always afterwards: if the legacy exists, calls `fs.rmSync(legacy.directory, { recursive: true, force: true })`.
-
-:::
-
 :::details[Internal types & shapes (4)]
 
 #### TaskNeeds
@@ -157,7 +110,7 @@ Validates conditions across 14 steps.
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **native** | set of [`NativeTarget`](#nativetarget) | optional, read-only |
+| **native** | set of `NativeTarget` | optional, read-only |
 | **toolchainFormal** | yes/no flag | required, read-only |
 | **toolchainRuntime** | yes/no flag | required, read-only |
 | **evaluator** | yes/no flag | required, read-only |
@@ -369,8 +322,6 @@ Returns whether the value is an object and the value is set and the value is not
 
 | Key | Value |
 | :--- | :--- |
-| `python` | "VIBESTACK_PYTHON_TOOLCHAIN" |
-| `rust` | "VIBESTACK_RUST_TOOLCHAIN" |
 
 #### matchingTaskKeys
 
@@ -470,7 +421,6 @@ Takes `root` (text), `args` (list of text), `tasks` (list of text), `env` (`Node
       - If the toolchain formal is missing and `def.inputs.some((input) => typeof input === "string" && isFormalToolchainRef(input))`, updates the toolchain formal to true.
       - If the toolchain runtime is missing and `def.inputs.some((input) => typeof input === "string" && isRuntimeToolchainRef(input))`, updates the toolchain runtime to true.
     - Calls `readNativeKeys(def.env)`.
-    - If the evaluator is missing and the def's environment is an array and `def.env.includes("VIBESTACK_QUINT_EVALUATOR")`, updates the evaluator to true.
     - When `!(only || !Array.isArray(def.dependsOn))`:
       - Calls `key.indexOf("#")`.
       - Sets the context package to `key.slice(0, hash)` when the hash is at least 0, otherwise nothing (`undefined`).
@@ -705,7 +655,7 @@ flowchart TD
 
 *Internal Helper* · [tasks.ts:375–403](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/tasks.ts#L375-L403)
 
-Takes `root` (text) and `scopes` (list of text); asynchronously returns list of [`LegacySpecInput`](#legacyspecinput).
+Takes `root` (text) and `scopes` (list of text); asynchronously returns list of `LegacySpecInput`.
 
 ```mermaid
 flowchart TD

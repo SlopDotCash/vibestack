@@ -1,6 +1,7 @@
 // What Studio reads of a project, through the tools' own synchronous API, and the
 // Node edges Effect has no service for. Everything that runs, writes or serves is ./server.vibe's.
 // README, "Studio".
+import { GITHUB_RELEASES_BASE, parseSemver } from "../../vibestack/src/version-check.ts";
 import { requireSupportedProject } from "../../vibestack/src/preflight.ts";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -40,7 +41,6 @@ export const NODE = process.execPath;
 
 const SPEC_BIN = process.platform === "win32" ? "spec.cmd" : "spec";
 const VIBESTACK_BIN = process.platform === "win32" ? "vibestack.cmd" : "vibestack";
-const VIBESTACK_RELEASE_TARBALL = "https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz";
 
 export interface SpecCommandOptions {
   readonly includeMonorepoSibling?: boolean;
@@ -91,7 +91,7 @@ export const specCommand = trusted(function specCommand(root: string, args: stri
   const globalBin = (options?.resolveOnPath ?? onPath)("vibestack");
   if (globalBin) return [globalBin, args];
 
-  return ["pnpm", ["dlx", `--package=${VIBESTACK_RELEASE_TARBALL}`, "vibestack", ...args]];
+  return ["pnpm", ["dlx", `--package=${studioCliTarball(STUDIO_ROOT)}`, "vibestack", ...args]];
 }, [Error]);
 
 /** @throws {never} */
@@ -280,6 +280,17 @@ export function watchSpecTree(root: string, onChange: () => void): SpecTreeWatch
 }
 
 const readJson = <T>(file: string): T | undefined => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined);
+
+export function studioCliTarball(studio: string): string {
+  const manifest = readJson<{ name?: unknown; version?: unknown }>(path.join(studio, "package.json"));
+  const version = manifest?.version;
+  const parsed = typeof version === "string" ? parseSemver(version) : undefined;
+  if (manifest?.name !== "vibestack-studio" || !parsed || parsed.raw !== version
+    || parsed.prerelease?.split(".").some((part) => !part || /^0\d+$/.test(part))) {
+    throw new Error("Cannot determine the Studio release from its package.json. Install the matching Vibestack CLI locally.");
+  }
+  return `${GITHUB_RELEASES_BASE}/download/v${version}/vibestack-${version}.tgz`;
+}
 
 function parseTomlSectionName(file: string, section: string): string | undefined {
   if (!fs.existsSync(file)) return undefined;

@@ -161,7 +161,7 @@ Validates conditions across 5 steps.
 
 One repository's authenticated artifact service; R2 and credentials are Cloudflare bindings.
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
 
 :::::details[Step-by-step logic (4 steps)]
 
@@ -189,7 +189,7 @@ Returns the response.
 
 :::::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising remote-cache.ts" tests={[{"kind":"it","suite":"packs","title":"round-trips entries through the archive format and refuses anything else","file":"packages/vibestack/src/remote/test/packs.test.ts","line":148},{"kind":"it","suite":"packs","title":"admits only well-formed spec results, in the format the reader's cache.ts keeps","file":"packages/vibestack/src/remote/test/packs.test.ts","line":157},{"kind":"it","suite":"packs","title":"places an entry only under a spec cache directory's slug, which seeding can turn back into a directory inside the worktree","file":"packages/vibestack/src/remote/test/packs.test.ts","line":200},{"kind":"it","suite":"packs","title":"shares results only between boxes that run the same Node, whatever Node the box agent runs","file":"packages/vibestack/src/remote/test/packs.test.ts","line":214},{"kind":"it","suite":"packs","title":"one box publishes what it computed and another box imports every entry, once","file":"packages/vibestack/src/remote/test/packs.test.ts","line":221},{"kind":"it","suite":"packs","title":"keeps the two entry formats apart: a box publishes each under its own slot, drops what no cache.ts would keep, and pulls only the formats its directories write","file":"packages/vibestack/src/remote/test/packs.test.ts","line":246},{"kind":"it","suite":"packs","title":"a box made from another's image owns none of its packs, and a box whose results another already published uploads only its own","file":"packages/vibestack/src/remote/test/packs.test.ts","line":281},{"kind":"it","suite":"packs","title":"rejects a pack whose bytes do not match its key and drops a bad entry while the others land, asking for no pack twice","file":"packages/vibestack/src/remote/test/packs.test.ts","line":303},{"kind":"it","suite":"packs","title":"two boxes that publish to one slot at once lose nothing once each publishes again","file":"packages/vibestack/src/remote/test/packs.test.ts","line":342},{"kind":"it","suite":"packs","title":"a box whose slot another box replaced writes it again, in the round that lost it and in a later round with nothing new","file":"packages/vibestack/src/remote/test/packs.test.ts","line":357},{"kind":"it","suite":"packs","title":"retries a request the cache fails, and keeps what it could not publish for the next round","file":"packages/vibestack/src/remote/test/packs.test.ts","line":384},{"kind":"it","suite":"packs","title":"stops at its deadline: no request starts after it, and one in flight is cut off","file":"packages/vibestack/src/remote/test/packs.test.ts","line":404},{"kind":"it","suite":"packs","title":"merges a box's small packs into one, so a slot lists a few packs however many rounds published","file":"packages/vibestack/src/remote/test/packs.test.ts","line":422},{"kind":"it","suite":"packs","title":"keeps a slot bounded: it lists the newest packs only, and a slot body past the limit is not read","file":"packages/vibestack/src/remote/test/packs.test.ts","line":454},{"kind":"it","suite":"packs","title":"republishes the results still in use when their pack ages out, so they stay shared past 30 days","file":"packages/vibestack/src/remote/test/packs.test.ts","line":476},{"kind":"it","suite":"packs","title":"a read-only box imports and never writes, and holds no list of results to publish","file":"packages/vibestack/src/remote/test/packs.test.ts","line":507},{"kind":"it","suite":"packs","title":"the cache worker serves the read and write tokens whatever the box secret holds, and a box whose token it refuses stops asking","file":"packages/vibestack/src/remote/test/packs.test.ts","line":521},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"tracks forwarded workspace fixtures, configuration and imports from another generated owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":40},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":138},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"invalidates test and driver results when Node resolution or the runtime environment changes","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":160},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"checks package receipts against the declared Turbo test environment for each owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":178},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"writes and validates typecheck receipts and invalidates on source edits","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":231},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"pushes and pulls .spec-cache packs via Turbo v8 artifact API","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":250},{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -273,7 +273,7 @@ Throws [`RequestError`](#requesterror) (`400, "Invalid artifact hash"`) if `!HAS
 
 Where a role looks for an artifact, in order; a role writes only to the first.
 
-Takes `hash` (text), `role` ([`Role`](#role)), and `prefix` (text); returns list of text.
+Takes `hash` (text), `role` (`Role`), and `prefix` (text); returns list of text.
 
 Returns whether the role is `"box" ? [keyOf(hash, prefix, "box/"), keyOf(hash, prefix)] : [keyOf(hash, prefix…`.
 
@@ -341,7 +341,7 @@ flowchart TD
 
 *Internal Helper* · [remote-cache.ts:119–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote-cache.ts#L119-L136)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)) and `env` ([`CacheEnvironment`](#cacheenvironment)); asynchronously returns [`Role`](#role).
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `env` ([`CacheEnvironment`](#cacheenvironment)); asynchronously returns `Role`.
 
 ```mermaid
 flowchart TD
@@ -478,7 +478,7 @@ Returns `new FixedLengthStream(expected)` if `FixedLengthStream` is a function, 
 
 *Internal Helper* · [remote-cache.ts:197–227](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote-cache.ts#L197-L227)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)), `env` ([`CacheEnvironment`](#cacheenvironment)), and `key` (text); asynchronously returns `Response`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)), `env` ([`CacheEnvironment`](#cacheenvironment)), and `key` (text); asynchronously returns `Response`.
 
 ```mermaid
 flowchart TD
@@ -545,7 +545,7 @@ flowchart TD
 
 *Internal Helper* · [remote-cache.ts:229–252](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote-cache.ts#L229-L252)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)); asynchronously returns any value.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously returns any value.
 
 ```mermaid
 flowchart TD
@@ -597,7 +597,7 @@ flowchart TD
 
 *Internal Helper* · [remote-cache.ts:254–353](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote-cache.ts#L254-L353)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)), `env` ([`CacheEnvironment`](#cacheenvironment)), and optional `ctx` ([`ExecutionContextLike`](#executioncontextlike)); asynchronously returns `Response`.
 
 - Awaits `authorize(request, env)`.
 - Sets the URL to `new URL(request.url)`.

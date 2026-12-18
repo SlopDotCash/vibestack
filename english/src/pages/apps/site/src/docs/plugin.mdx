@@ -196,7 +196,7 @@ Helper **`getCompiledDocs(watch)`:**
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **file** | [`DocFile`](#docfile) | required, read-only |
+| **file** | `DocFile` | required, read-only |
 | **base** | text | required, read-only |
 | **group** | text | required, read-only |
 | **intro** | text | required, read-only |
@@ -287,7 +287,7 @@ Delegates to `tokensOf(Lexer.lex(markdown))`.
 
 *Internal Helper* · [plugin.ts:87–130](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L87-L130)
 
-Takes `tokens` (list of `MarkedToken`) and `resolve` ([`Resolve`](/apps/site/src/docs/markdown#resolve)); returns list of `Inline`.
+Takes `tokens` (list of `MarkedToken`) and `resolve` ([`Resolve`](/apps/site/src/docs/markdown)); returns list of `Inline`.
 
 Delegates to `tokens.flatMap((token): Inline[] => { switch (token.type) { case "text": return token.t…`.
 
@@ -312,7 +312,7 @@ Delegates to `slugOf(plainText(inlines(tokensOf(heading.tokens), UNRESOLVED)))`.
 
 *Internal Helper* · [plugin.ts:139–187](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L139-L187)
 
-Takes `tokens` (list of `MarkedToken`) and `resolve` ([`Resolve`](/apps/site/src/docs/markdown#resolve)); returns list of `Block`.
+Takes `tokens` (list of `MarkedToken`) and `resolve` ([`Resolve`](/apps/site/src/docs/markdown)); returns list of `Block`.
 
 Delegates to `tokens.flatMap((token): Block[] => { switch (token.type) { case "heading": return [{ ki…`.
 
@@ -567,23 +567,23 @@ flowchart TD
 
 *Internal Helper* · [plugin.ts:458–472](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L458-L472)
 
-Takes `compiled` ([`CompiledDocs`](#compileddocs)); returns text.
+Takes `compiled` (`CompiledDocs`); returns text.
 
-Sets `{ pages, assets, pipeline, stages, reli…` to the compiled, calls `emitPagesLiteral(pages, assets)`, transforms each item of the doc sources ([`DOC_SOURCES`](#doc-sources)), and joins `[ ...imports, `export const DOC_PAGES = $\{literal\};`, `const GROUP_META = $\{JSON.stringify(groupMeta)\};`, `export const DOC_GROUPS = GROUP_META.map((group) =&gt; (\{ label: group.label, pages: DOC_PAGES.filter((page) =&gt; page.file === group.file) \}));`, `export const PIPELINE = $\{JSON.stringify(pipeline)\};`, `export const STAGES = $\{JSON.stringify(stages)\};`, `export const RELIES = $\{JSON.stringify(relies)\};`, "", ]` with "\n".
+Sets `{ pages, assets, pipeline, stages, reli…` to the compiled, calls `emitPagesLiteral(pages, assets)`, transforms each item of the doc sources ([`DOC_SOURCES`](#doc_sources)), and joins `[ ...imports, `export const DOC_PAGES = $\{literal\};`, `const GROUP_META = $\{JSON.stringify(groupMeta)\};`, `export const DOC_GROUPS = GROUP_META.map((group) =&gt; (\{ label: group.label, pages: DOC_PAGES.filter((page) =&gt; page.file === group.file) \}));`, `export const PIPELINE = $\{JSON.stringify(pipeline)\};`, `export const STAGES = $\{JSON.stringify(stages)\};`, `export const RELIES = $\{JSON.stringify(relies)\};`, "", ]` with "\n".
 
 #### buildDocsNavModule
 
 *Internal Helper* · [plugin.ts:474–487](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L474-L487)
 
-Takes `compiled` ([`CompiledDocs`](#compileddocs)); returns text.
+Takes `compiled` (`CompiledDocs`); returns text.
 
-Sets `{ pages, pipeline, stages, relies }` to the compiled, transforms each item of the pages, transforms each item of the doc sources ([`DOC_SOURCES`](#doc-sources)), and joins `[ `export const DOC_NAV_ORDER = $\{JSON.stringify(navOrder)\};`, `const GROUP_META = $\{JSON.stringify(groupMeta)\};`, `export const DOC_NAV_GROUPS = GROUP_META.map((group) =&gt; (\{ label: group.label, pages: DOC_NAV_ORDER.filter((page) =&gt; page.file === group.file) \}));`, `export const PIPELINE = $\{JSON.stringify(pipeline)\};`, `export const STAGES = $\{JSON.stringify(stages)\};`, `export const RELIES = $\{JSON.stringify(relies)\};`, "", ]` with "\n".
+Sets `{ pages, pipeline, stages, relies }` to the compiled, transforms each item of the pages, transforms each item of the doc sources ([`DOC_SOURCES`](#doc_sources)), and joins `[ `export const DOC_NAV_ORDER = $\{JSON.stringify(navOrder)\};`, `const GROUP_META = $\{JSON.stringify(groupMeta)\};`, `export const DOC_NAV_GROUPS = GROUP_META.map((group) =&gt; (\{ label: group.label, pages: DOC_NAV_ORDER.filter((page) =&gt; page.file === group.file) \}));`, `export const PIPELINE = $\{JSON.stringify(pipeline)\};`, `export const STAGES = $\{JSON.stringify(stages)\};`, `export const RELIES = $\{JSON.stringify(relies)\};`, "", ]` with "\n".
 
 #### buildDocsFileModule
 
 *Internal Helper* · [plugin.ts:489–494](https://github.com/lalalune/vibestack/blob/main/apps/site/src/docs/plugin.ts#L489-L494)
 
-Takes `file` ([`DocFile`](#docfile)) and `compiled` ([`CompiledDocs`](#compileddocs)); returns text.
+Takes `file` (`DocFile`) and `compiled` (`CompiledDocs`); returns text.
 
 Sets `{ pages, assets }` to the compiled, filters the pages to items whose file matches the file, calls `emitPagesLiteral(subset, assets)`, and joins `[...imports, `export const DOC_FILE_PAGES = $\{literal\};`, ""]` with "\n".
 

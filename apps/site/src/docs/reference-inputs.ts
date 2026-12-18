@@ -7,7 +7,7 @@ import path from "node:path";
 import type * as Compiler from "vibelang/project";
 
 export const hash = (text: string) => createHash("sha256").update(text).digest("hex");
-export const codeFile = /\.(?:tsx?|m?js|vibex?)$/;
+export const codeFile = /\.(?:[cm]?[jt]s|[jt]sx|vibex?)$/;
 export const isVibe = /\.vibex?$/;
 export const testFile = /(?:^|\/)(?:selftest|tests?|__tests__|e2e)\/|\.(?:test|spec)\.[^.]+$/;
 export const fixtureFile = /(?:^|\/)fixtures?\//;

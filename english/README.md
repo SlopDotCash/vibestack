@@ -1,17 +1,5 @@
-# VibeStack Docs
+# Vibestack documentation archive
 
-Plain-English Vocs documentation generated directly from source by the VibeLang Reverse Compiler.
+Read the [current documentation](https://vibestack.fun/docs) for setup, supported targets and the generated reference. The maintained site is built in [apps/site](../apps/site).
 
-## Run locally
-
-```bash
-pnpm install
-pnpm dev
-```
-
-## Highlights
-- **397** reverse-compiled modules
-- **136** Storybook-inspired shallow UI component previews (`<ComponentPreview />`)
-- **908** test cases discovered and linked directly to modules & exported symbols (`<TestSpecs />`)
-- **5708** Go-to-Definition type & symbol cross-links
-- **3307** private helpers & internal types progressively hidden under Vocs `:::details[...]`
+This directory preserves a historical import from the VibeLang Reverse Compiler. It includes architecture guides, module summaries, shallow UI previews and links to test definitions. Some retired sections have been removed. Source excerpts and counts describe the original import and can differ from the current code. Test links do not establish a passing run.

@@ -79,7 +79,7 @@ classDiagram
 | :--- | :--- | :--- |
 | **phase** | text | required, read-only |
 | **budget** | number | required, read-only |
-| **page** | [`AssistantPage`](#assistantpage) | required, read-only |
+| **page** | `AssistantPage` | required, read-only |
 | **waiting** | yes/no flag | required, read-only |
 | **bill** | `{ readonly amount: number; readonly reviewed: boolean; readonly paid: b…` | required, read-only |
 
@@ -99,7 +99,7 @@ classDiagram
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **page** | [`AssistantPage`](#assistantpage) | required |
+| **page** | `AssistantPage` | required |
 | **bills** | list of number | required |
 | **done** | list of any value | required |
 | **receipts** | list of number | required |
@@ -121,7 +121,7 @@ classDiagram
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **page** | [`AssistantPage`](#assistantpage) | optional, read-only |
+| **page** | `AssistantPage` | optional, read-only |
 | **bills** | list of number | optional, read-only |
 
 ### Type Definitions
@@ -175,7 +175,7 @@ Delegates to `requestJson( origin, "POST", "/v1/model/choose", { model, seen }, 
 
 *Exported Function* · [emulator.ts:268–281](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L268-L281)
 
-Takes `origin` (text) and optional `namespace` (text); asynchronously returns [`AssistantPage`](#assistantpage).
+Takes `origin` (text) and optional `namespace` (text); asynchronously returns `AssistantPage`.
 
 Validates conditions across 4 steps.
 
@@ -192,7 +192,7 @@ Validates conditions across 4 steps.
 
 *Exported Function* · [emulator.ts:283–298](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L283-L298)
 
-Takes `origin` (text), `page` ([`AssistantPage`](#assistantpage)), and optional `namespace` (text).
+Takes `origin` (text), `page` (`AssistantPage`), and optional `namespace` (text).
 
 Awaits `requestJson( origin, "POST", "/v1/world/page", { page }, namespace ? { "x-vibestack-nam…`, then throws an error (`failed to set world page (${res.status})`) if the response's status is not 200.
 
@@ -216,7 +216,7 @@ Delegates to `requestJson( origin, "POST", "/v1/world/perform", { delivery, carr
 
 *Exported Function* · [emulator.ts:329–331](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/emulator.ts#L329-L331)
 
-Takes `origin` (text) and `fault` ([`FaultRuleInput`](/packages/vibestack/src/emulate/server#faultruleinput)).
+Takes `origin` (text) and `fault` ([`FaultRuleInput`](/packages/vibestack/src/emulate/server)).
 
 Awaits `createEmulatorControlClient(origin, fault.namespace).armFault(fault)`.
 

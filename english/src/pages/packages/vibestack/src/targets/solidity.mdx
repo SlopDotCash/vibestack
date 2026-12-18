@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/solidity.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts","kind":"TypeScript","revision":"b2006af34ebd","exportedCount":16,"internalCount":37,"uiCount":0,"testCount":5,"usedBy":[]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -23,26 +21,10 @@ classDiagram
         +skipped
         +failures
     }
-    class HalmosResult {
-        +ok
-        +passed
-        +failed
-        +counterexamples
-    }
     class WagmiSyncResult {
         +checked
         +ok
         +message
-    }
-    class SolidityAuditFinding {
-        +severity
-        +check
-        +description
-    }
-    class SolidityAuditResult {
-        +ok
-        +tool
-        +findings
     }
     class NormalizedSolidityStep {
         +traceIndex
@@ -52,10 +34,7 @@ classDiagram
         +sender
         +senderAddr
     }
-    SolidityAuditResult --> SolidityAuditFinding : findings
 ```
-
-## Data Shapes & Contracts
 
 ### ForgeTestSummary
 
@@ -68,17 +47,6 @@ classDiagram
 | **skipped** | number | required, read-only |
 | **failures** | list of text | required, read-only |
 
-### HalmosResult
-
-*Data Shape* · [solidity.ts:47–52](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L47-L52)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **ok** | yes/no flag | required, read-only |
-| **passed** | number | required, read-only |
-| **failed** | number | required, read-only |
-| **counterexamples** | list of `{ readonly test: string; readonly detail: string }` | required, read-only |
-
 ### WagmiSyncResult
 
 *Data Shape* · [solidity.ts:54–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L54-L58)
@@ -88,26 +56,6 @@ classDiagram
 | **checked** | yes/no flag | required, read-only |
 | **ok** | yes/no flag | required, read-only |
 | **message** | text | optional, read-only |
-
-### SolidityAuditFinding
-
-*Data Shape* · [solidity.ts:60–64](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L60-L64)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **severity** | text | required, read-only |
-| **check** | text | required, read-only |
-| **description** | text | required, read-only |
-
-### SolidityAuditResult
-
-*Data Shape* · [solidity.ts:66–70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L66-L70)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **ok** | yes/no flag | required, read-only |
-| **tool** | "slither" or "aderyn" | required, read-only |
-| **findings** | list of [`SolidityAuditFinding`](#solidityauditfinding) | required, read-only |
 
 ### NormalizedSolidityStep
 
@@ -124,8 +72,6 @@ classDiagram
 | **hasArgs** | yes/no flag | required, read-only |
 | **args** | map from text to any value | required, read-only |
 | **state** | map from text to any value | required, read-only |
-
-## Public API
 
 ### checkWagmiAbiSync
 
@@ -176,8 +122,6 @@ Validates conditions and iterates over entries across 10 steps.
 - Returns `{ checked: true, ok: true }`.
 
 :::
-
-<TestSpecs compact title="Tests covering checkWagmiAbiSync" tests={[{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"detects wagmi ABI drift and parses forge test + Halmos output","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":482}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### parseForgeTestJson
 
@@ -237,76 +181,6 @@ Walks through each line in the lines:
 #### Return result
 
 Returns an object containing `passed`, `failed`, `skipped`, and `failures`.
-
-::::
-
-:::::
-
-### parseHalmosOutput
-
-*Exported Function* · [solidity.ts:381–403](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L381-L403)
-
-Takes `output` (text); returns [`HalmosResult`](#halmosresult).
-
-```mermaid
-flowchart TD
-    s1(["parseHalmosOutput"])
-    s2["Set passed"]
-    s1 --> s2
-    s3["Set failed"]
-    s2 --> s3
-    s4["Set counterexamples"]
-    s3 --> s4
-    s5["Splits output on \n"]
-    s4 --> s5
-    s6["For let i = 0; i lines.length; i++"]
-    s5 --> s6
-    s7(["Return { ok: failed === 0, passed, failed,…"])
-    s6 --> s7
-```
-
-Iterates over entries across 6 steps.
-
-:::::details[Step-by-step logic (6 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the passed to 0.
-
-#### Step 2
-
-Sets the failed to 0.
-
-#### Step 3
-
-Sets the counterexamples to an empty list.
-
-#### Step 4
-
-Splits `output` on "\n".
-
-#### Process each item
-
-For let i = 0; i &lt; lines.length; i++:
-  - Sets the line to the entry for `i` in lines.
-  - When `/\[PASS\]/.test(line)`:
-    - Increments the passed.
-  - Otherwise:
-    - When `/\[FAIL\]/.test(line)`:
-      - Increments the failed.
-      - Calls `line.match(/\[FAIL\]\s+([^\s(]+)/)`.
-      - Sets the test to testMatch?.[1] ?? "check.
-      - Sets the detail lines to `[line.trim()]`.
-      - While `i + 1` is below the lines' length and `/^\s+(?:Counterexample|p_|├|└|│)/.t…`:
-        - Increments `i`.
-        - Appends `lines[i].trim()` to the detail lines.
-      - Appends `{ test, detail: detailLines.join("\n") }` to the counterexamples.
-
-#### Return result
-
-Returns an object containing `ok`, `passed`, and `counterexamples`.
 
 ::::
 
@@ -415,170 +289,9 @@ Validates conditions across 6 steps.
 
 *Exported Function* · [solidity.ts:937–939](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L937-L939)
 
-Takes `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns list of text.
+Takes `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns list of text.
 
 Returns `["test", "--json", "--fuzz-runs", mode === "nightly" ? "2048" : "256"]`.
-
-### parseSlitherJson
-
-*Exported Function* · [solidity.ts:977–1018](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L977-L1018)
-
-Takes `stdout` (text); returns [`SolidityAuditResult`](#solidityauditresult).
-
-```mermaid
-flowchart TD
-    s1(["parseSlitherJson"])
-    s2["Trims whitespace from stdout"]
-    s1 --> s2
-    s3["trimmed.indexOf({)"]
-    s2 --> s3
-    s4{"the start is below 0?"}
-    s3 --> s4
-    s5["Return { ok: false, tool: slither, findings…"]
-    s4 -- "Yes" --> s5
-    s6["Protected scope + error handlers"]
-    s4 --> s6
-```
-
-Validates conditions and handles failures across 4 steps.
-
-:::::details[Step-by-step logic (4 steps)]
-
-::::steps
-
-#### Step 1
-
-Trims whitespace from `stdout`.
-
-#### Step 2
-
-Calls `trimmed.indexOf("{")`.
-
-#### Check condition
-
-Returns an object containing `ok`, `tool`, `findings`, `severity`, and `check` if the start is below 0.
-
-#### Handle failures
-
-Tries the following:
-  - Parses `trimmed.slice(start)` as JSON.
-  - Returns an object containing `ok`, `tool`, `findings`, `severity`, and `check` if the parsed is missing or the parsed is not an object or the parsed's results is missing or the parsed's results is not an object.
-  - Sets the detectors to the parsed's results detectors when the parsed's results detectors is an array, otherwise an empty list.
-  - Transforms each item of `detectors .filter((d) => d.impact === "High" || d.impact === "Medium")`.
-  - Returns an object containing `ok`, `tool`, and `findings`.
-  If `error (error)` occurs:
-    - Returns an object containing `ok`, `tool`, `findings`, `severity`, and `check`.
-
-::::
-
-:::::
-
-### parseAderynJson
-
-*Exported Function* · [solidity.ts:1020–1050](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L1020-L1050)
-
-Takes `jsonText` (text); returns [`SolidityAuditResult`](#solidityauditresult).
-
-- Tries the following:
-  - Parses `jsonText` as JSON.
-  - Returns an object containing `ok`, `tool`, `findings`, `severity`, and `check` if the parsed is missing or the parsed is not an object or the parsed is an array or the parsed's high issues issues is not an array.
-  - Sets the raw issues to the parsed's high issues issues.
-  - Transforms each item of the raw issues.
-  - Returns an object containing `ok`, `tool`, and `findings`.
-  If `error (error)` occurs:
-    - Returns an object containing `ok`, `tool`, `findings`, `severity`, and `check`.
-
-### runSolidityStaticAudit
-
-*Exported Function* · [solidity.ts:1052–1144](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L1052-L1144)
-
-Takes `req` ([`VerifyRequest`](/packages/vibestack/src/targets/types#verifyrequest)) and `tool` ("slither" or "aderyn"); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
-
-```mermaid
-flowchart TD
-    s1(["runSolidityStaticAudit"])
-    s2["findBinary(tool, foundryExtraDirs())"]
-    s1 --> s2
-    s3{"the exe is missing?"}
-    s2 --> s3
-    s4["Boolean(process.env.CI)"]
-    s3 -- "Yes" --> s4
-    s5["lookupSolidityVerifyCache( req, solidity-veri…"]
-    s3 --> s5
-    s6{"the cached exists?"}
-    s5 --> s6
-    s7["Return cached"]
-    s6 -- "Yes" --> s7
-    s8{"the tool is slither?"}
-    s6 --> s8
-    s9["exec( exe, [., --foundry-ignore-compile, --…"]
-    s8 -- "Yes" --> s9
-    s10["cacheDirectory(req.root)"]
-    s8 --> s10
-    s11["Creates directory cacheDir"]
-    s10 --> s11
-    s12["Builds path from cacheDir / aderyn-${digest(r…"]
-    s11 --> s12
-    s13["exec( exe, [., --src, src, --path-excludes, g…"]
-    s12 --> s13
-    s14{"r.stopped or the r's status is not 0 and !f…?"}
-    s13 --> s14
-    s15["Trims whitespace from ${r.stdout}\n${r.stde…"]
-    s14 -- "Yes" --> s15
-    s16["Set report text"]
-    s14 --> s16
-    s17["parseAderynJson(reportText)"]
-    s16 --> s17
-    s18{"the parsed's ok is missing?"}
-    s17 --> s18
-    s19["Return { ok: false, summary: Aderyn found $…"]
-    s18 -- "Yes" --> s19
-    s20["Set ok summary"]
-    s18 --> s20
-    s21{"the kept exists?"}
-    s20 --> s21
-    s22["store(req.memory, kept, okSummary)"]
-    s21 -- "Yes" --> s22
-    s23(["Return { ok: true, summary: okSummary, det…"])
-    s21 --> s23
-```
-
-Validates conditions across 16 steps.
-
-:::details[Step-by-step logic (16 steps)]
-
-- Calls `findBinary(tool, foundryExtraDirs())`.
-- When the exe is missing:
-  - Calls `Boolean(process.env.CI)`.
-  - Sets the install cmd to "cargo install aderyn" when the tool is "aderyn", otherwise "pip install slither-analyzer".
-  - Returns an object containing `ok`, `summary`, and `tool`.
-- Awaits `lookupSolidityVerifyCache( req, `solidity-verify-$\{tool\}`, `solidity-verify-$\{tool\}-v1`…`.
-- Returns the cached if the cached exists.
-- When the tool is "slither":
-  - Awaits `exec( exe, [".", "--foundry-ignore-compile", "--exclude-dependencies", "--filter-paths"…`.
-  - Calls `parseSlitherJson(r.stdout)`.
-  - Returns an object containing `ok` and `summary` if the parsed's ok is missing.
-  - When `r.stopped` or the r's status is not 0 and `!r.stdout.includes('"results"')`:
-    - Trims whitespace from ``${r.stdout}\n${r.stderr}``.
-    - Returns an object containing `ok`, `summary`, and `detail`.
-  - Sets the ok summary to "Slither static audit passed (0 high/medium findings)".
-  - If the kept exists, calls `store(req.memory, kept, okSummary)`.
-  - Returns an object containing `ok`, `summary`, `detail`, and `cacheable`.
-- Calls `cacheDirectory(req.root)`.
-- Creates directory [`cacheDir`](/packages/vibestack/src/remote/machine#cachedir).
-- Builds a temporary path alongside the destination.
-- Awaits `exec( exe, [".", "--src", "src", "--path-excludes", "gen/", "--skip-build", "--skip-clo…`.
-- When `r.stopped` or the r's status is not 0 and `!fs.existsSync(reportPath)`:
-  - Trims whitespace from ``${r.stdout}\n${r.stderr}``.
-  - Returns an object containing `ok`, `summary`, and `detail`.
-- Sets the report text to `fs.readFileSync(reportPath, "utf8")` when `fs.existsSync(reportPath)`, otherwise "\{\}".
-- Calls `parseAderynJson(reportText)`.
-- Returns an object containing `ok` and `summary` if the parsed's ok is missing.
-- Sets the ok summary to "Aderyn static audit passed (0 high findings)".
-- If the kept exists, calls `store(req.memory, kept, okSummary)`.
-- Returns an object containing `ok`, `summary`, `detail`, and `cacheable`.
-
-:::
 
 ### solidityTarget
 
@@ -588,11 +301,11 @@ Returns [`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend).
 
 Sets the solidity target to an object containing `id`, `label`, and `mode`.
 
-<TestSpecs compact title="Tests covering solidityTarget" tests={[{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"compiles emitted IVault.sol + ConformanceBase + implementing Vault contract with real forge build and forge test","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":465},{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"enforces forge fmt --check, wires verify: kontrol, and honors nightly mode in verify","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":606}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering solidityTarget" tests={[{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"compiles emitted IVault.sol + ConformanceBase + implementing Vault contract with real forge build and forge test","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":465}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising solidity.ts" tests={[{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"compiles emitted IVault.sol + ConformanceBase + implementing Vault contract with real forge build and forge test","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":465},{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"detects wagmi ABI drift and parses forge test + Halmos output","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":482},{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"enforces forge fmt --check, wires verify: kontrol, and honors nightly mode in verify","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":606},{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"replays Quint traces natively via Foundry VaultReplay.t.sol, runs deploy script dry-run, and audits with Aderyn/Slither","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":689},{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"runs static audit alongside halmos and under verify: none","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":1140}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising solidity.ts" tests={[{"kind":"it","suite":"Mode-2 EVM/Solidity emitter and TargetBackend","title":"compiles emitted IVault.sol + ConformanceBase + implementing Vault contract with real forge build and forge test","file":"packages/vibestack/src/targets/test/solidity.test.ts","line":465}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (37)]
 
@@ -601,8 +314,6 @@ Sets the solidity target to an object containing `id`, `label`, and `mode`.
 *Internal Helper* · [solidity.ts:86–93](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L86-L93)
 
 Returns list of text.
-
-Returns `[ path.join(os.homedir(), ".foundry", "bin"), path.join(os.homedir(), ".cargo", "bin"), p…`.
 
 #### isSolidityFile
 
@@ -632,7 +343,7 @@ Delegates to `collectTargetFastStamps("solidity", ownerDir, root, clock)`.
 
 *Internal Helper* · [solidity.ts:106–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L106-L108)
 
-Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); returns optional text.
+Takes `ownerDir` (text), `kind` ("types", "tests", or "driver"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); returns optional text.
 
 Delegates to `computeOwnerFingerprint(ownerDir, collectSolidityFiles(ownerDir), "solidity-v1", kind, …`.
 
@@ -650,44 +361,8 @@ Delegates to `probeToolVersion(findBinary(name, foundryExtraDirs()), args, cwd)`
 
 Takes `ownerDir` (text); asynchronously returns [`TargetFingerprint`](/packages/vibestack/src/targets/types#targetfingerprint).
 
-```mermaid
-flowchart TD
-    s1(["fingerprintSolidity"])
-    s2["Set working directory"]
-    s1 --> s2
-    s3["concurrent"]
-    s2 --> s3
-    s4["Set extra"]
-    s3 --> s4
-    s5{"the halmos ver exists?"}
-    s4 --> s5
-    s6["extra.halmos = halmosVer"]
-    s5 -- "Yes" --> s6
-    s7{"the kontrol ver exists?"}
-    s5 --> s7
-    s8["extra.kontrol = kontrolVer"]
-    s7 -- "Yes" --> s8
-    s9{"the slither ver exists?"}
-    s7 --> s9
-    s10["extra.slither = slitherVer"]
-    s9 -- "Yes" --> s10
-    s11{"the aderyn ver exists?"}
-    s9 --> s11
-    s12["extra.aderyn = aderynVer"]
-    s11 -- "Yes" --> s12
-    s13["For each manifest in [foundry.toml, remapping…"]
-    s11 --> s13
-    s14(["Return { id: solidity, version: forgeVer ?…"])
-    s13 --> s14
-```
-
 - Sets the working directory to the owner directory when `fs.existsSync(ownerDir)`, otherwise `process.cwd()`.
-- Runs `toolVersion("forge", ["--version"], cwd)` and `toolVersion("halmos", ["--version"], cwd)` and `toolVersion("kontrol", ["--version"], cwd)` and `toolVersion("slither", ["--version"], cwd)` and `toolVersion("aderyn", ["--version"], cwd)` concurrently.
 - Sets the extra to an empty object.
-- If the halmos ver exists, updates `extra.halmos = halmosVer`.
-- If the kontrol ver exists, updates `extra.kontrol = kontrolVer`.
-- If the slither ver exists, updates `extra.slither = slitherVer`.
-- If the aderyn ver exists, updates `extra.aderyn = aderynVer`.
 - Walks through each manifest in `["foundry.toml", "remappings.txt", ".gitmodules"]`:
   - Builds a temporary path alongside the destination.
   - If `fs.existsSync(full)`, updates `extra[manifest] = fileDigestIfExists(full)`.
@@ -856,19 +531,11 @@ Takes `configText` (text); returns list of text.
   - If the value exists, appends the value to the outputs.
 - Returns `outputs.length ? [...new Set(outputs)] : ["src/gen/wagmi.ts"]`.
 
-#### hasHalmosTests
-
-*Internal Helper* · [solidity.ts:405–417](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L405-L417)
-
-Takes `ownerDir` (text); returns yes/no flag.
-
-Builds a temporary path alongside the destination, returns false if `!fs.existsSync(testDir)`, calls `collectSolidityFiles(testDir)`, and checks whether any item in the files satisfies `{ if (file.endsWith(".halmos.t.sol")) return true…`.
-
 #### prepareFoundryStage
 
 *Internal Helper* · [solidity.ts:419–439](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L419-L439)
 
-Takes `ownerDir` (text), `kind` ("types" or "tests"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); asynchronously returns `StageOutcome | { forgeExe: string; fp: TargetFingerprint; inputs: string | undefined; } | undefined`.
+Takes `ownerDir` (text), `kind` ("types" or "tests"), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)); asynchronously returns `StageOutcome | { forgeExe: string; fp: TargetFingerprint; inputs: string | undefined; } | undefined`.
 
 Returns nothing (`undefined`) if `!fs.existsSync(path.join(ownerDir, "foundry.toml"))`, calls `findBinary("forge", foundryExtraDirs())`, and returns an object containing `ok`, `summary`, and `detail` when the forge exe is missing, otherwise returns an object containing `forgeExe` and `inputs`.
 
@@ -1215,41 +882,6 @@ flowchart TD
 - If the batch is non-empty, appends `JSON.stringify({ stepCount: batch.length, steps: batch })` to the payloads.
 - Returns the payloads.
 
-#### findZeroArgReplayArtifact
-
-*Internal Helper* · [solidity.ts:789–809](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L789-L809)
-
-Takes `ownerDir` (text) and `pascalName` (text); returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["findZeroArgReplayArtifact"])
-    s2["Builds path from ownerDir / out / ${pascalNam…"]
-    s1 --> s2
-    s3{"!fs.existsSync(artifactPath)?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5["Protected scope + error handlers"]
-    s3 --> s5
-    s6(["Return undefined"])
-    s5 --> s6
-```
-
-- Builds a temporary path alongside the destination.
-- Returns nothing (`undefined`) if `!fs.existsSync(artifactPath)`.
-- Tries the following:
-  - Parses `fs.readFileSync(artifactPath, "utf8")` as JSON.
-  - Sets the abi to the parsed's abi when the parsed's abi is an array, otherwise an empty list.
-  - Checks whether any item in the abi has type matches `"function" && item.name === "stateS…`.
-  - Finds the entry in the abi whose type matches "constructor".
-  - Sets the has ctor arguments to whether the ctor's inputs is an array and the ctor's inputs is non-empty.
-  - Sets the bytecode object to parsed.bytecode?.object ?? ".
-  - Returns ``${pascalName}.sol:${pascalName}`` if the has snapshot exists and the has ctor arguments is missing and the bytecode object's length exceeds 2.
-  On failure:
-    - Returns nothing (`undefined`).
-- Returns nothing (`undefined`).
-
 #### replaySolidityOwner
 
 *Internal Helper* · [solidity.ts:811–917](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L811-L917)
@@ -1410,220 +1042,5 @@ flowchart TD
 - Returns the deploy failure if the deploy failure exists.
 - If the kept exists, calls `store(req.memory, kept, true)`.
 - Returns an object containing `ok` and `summary`.
-
-#### lookupSolidityVerifyCache
-
-*Internal Helper* · [solidity.ts:1146–1167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L1146-L1167)
-
-Takes `req` ([`VerifyRequest`](/packages/vibestack/src/targets/types#verifyrequest)), `keyName` (text), `format` (text), `isNightly` (yes/no flag), and `extra` (map from text to text); asynchronously returns `{ kept: Awaited<ReturnType<typeof entry>> | undefined; cached?: StageOutcome; }`.
-
-- Awaits `fingerprintSolidity(req.ownerDir)`.
-- Calls `solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal")`.
-- Sets the kept to `inputs ? await entry(req.root, "action", `$\{keyName\}:$\{req.dirPrefix\}`, { format, f…`.
-- Sets the cached summary to `recall<string>(req.memory, kept)` when the kept exists, otherwise nothing (`undefined`).
-- Returns `cachedSummary ? { kept, cached: { ok: true, summary: `$\{cachedSummary\} (cached)`, detail:…`.
-
-#### runSolidityAuditSelection
-
-*Internal Helper* · [solidity.ts:1169–1190](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L1169-L1190)
-
-Takes `req` ([`VerifyRequest`](/packages/vibestack/src/targets/types#verifyrequest)) and `selector` (text); asynchronously returns optional [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
-
-```mermaid
-flowchart TD
-    s1(["runSolidityAuditSelection"])
-    s2{"the selector is slither or the selector is …?"}
-    s1 --> s2
-    s3["runSolidityStaticAudit(req, selector)"]
-    s2 -- "Yes" --> s3
-    s4["Boolean(findBinary(aderyn, foundryExtraDirs()…"]
-    s2 --> s4
-    s5["Boolean(findBinary(slither, foundryExtraDirs(…"]
-    s4 --> s5
-    s6{"the has aderyn is missing and the has slith…?"}
-    s5 --> s6
-    s7["Return selector === audit ? runSolidityStat…"]
-    s6 -- "Yes" --> s7
-    s8["Set tools"]
-    s6 --> s8
-    s9{"the has aderyn exists?"}
-    s8 --> s9
-    s10["Appends aderyn to tools"]
-    s9 -- "Yes" --> s10
-    s11{"the has slither exists?"}
-    s9 --> s11
-    s12["Appends slither to tools"]
-    s11 -- "Yes" --> s12
-    s13["concurrent"]
-    s11 --> s13
-    s14["Finds the matching item in outcomes ((res) = …"]
-    s13 --> s14
-    s15{"the failed exists?"}
-    s14 --> s15
-    s16["Return failed"]
-    s15 -- "Yes" --> s16
-    s17(["Return { ok: true, summary: outcomes.map((…"])
-    s15 --> s17
-```
-
-- If the selector is "slither" or the selector is "aderyn", delegates to `runSolidityStaticAudit(req, selector)`.
-- Calls `Boolean(findBinary("aderyn", foundryExtraDirs()))`.
-- Calls `Boolean(findBinary("slither", foundryExtraDirs()))`.
-- Returns whether the selector is `"audit" ? runSolidityStaticAudit(req, "aderyn") : undefined` if the has aderyn is missing and the has slither is missing.
-- Sets the tools to an empty list.
-- If the has aderyn exists, appends "aderyn" to the tools.
-- If the has slither exists, appends "slither" to the tools.
-- Runs `tools.map((tool) => runSolidityStaticAudit(req, tool))` concurrently.
-- Finds the entry in the outcomes where its ok is missing.
-- Returns the failed when the failed exists, otherwise returns an object containing `ok`, `summary`, and `detail`.
-
-#### runSymbolicSolidityVerify
-
-*Internal Helper* · [solidity.ts:1192–1305](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L1192-L1305)
-
-Takes `req` ([`VerifyRequest`](/packages/vibestack/src/targets/types#verifyrequest)), `verifyMode` ("halmos" or "kontrol"), and `isNightly` (yes/no flag); asynchronously returns [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
-
-```mermaid
-flowchart TD
-    s1(["runSymbolicSolidityVerify"])
-    s2{"the verify mode is kontrol?"}
-    s1 --> s2
-    s3["findBinary(kontrol, foundryExtraDirs())"]
-    s2 -- "Yes" --> s3
-    s4["findBinary(halmos, foundryExtraDirs())"]
-    s2 --> s4
-    s5{"the halmos exe is missing?"}
-    s4 --> s5
-    s6["Boolean(process.env.CI)"]
-    s5 -- "Yes" --> s6
-    s7{"the request's owner directory does not have…?"}
-    s5 --> s7
-    s8["Return { ok: true, summary: Halmos found no…"]
-    s7 -- "Yes" --> s8
-    s9["Set loop bound"]
-    s7 --> s9
-    s10["lookupSolidityVerifyCache( req, solidity-veri…"]
-    s9 --> s10
-    s11{"the cached exists?"}
-    s10 --> s11
-    s12["Return cached"]
-    s11 -- "Yes" --> s12
-    s13["exec( halmosExe, [--root, req.ownerDir, --sol…"]
-    s11 --> s13
-    s14["Trims whitespace from ${r.stdout}\n${r.stderr}"]
-    s13 --> s14
-    s15["parseHalmosOutput(output)"]
-    s14 --> s15
-    s16["Set ok"]
-    s15 --> s16
-    s17{"the ok is missing?"}
-    s16 --> s17
-    s18["Handle branch"]
-    s17 -- "Yes" --> s18
-    s19["Set ok summary"]
-    s17 --> s19
-    s20{"the kept exists?"}
-    s19 --> s20
-    s21["store(req.memory, kept, okSummary)"]
-    s20 -- "Yes" --> s21
-    s22(["Return { ok: true, summary: okSummary, det…"])
-    s20 --> s22
-```
-
-- When the verify mode is "kontrol":
-  - Calls `findBinary("kontrol", foundryExtraDirs())`.
-  - When the kontrol exe is missing:
-    - Calls `Boolean(process.env.CI)`.
-    - Returns an object containing `ok` and `summary`.
-  - Awaits `lookupSolidityVerifyCache( req, "solidity-verify-kontrol", "solidity-verify-kontrol-v1"…`.
-  - Returns the cached if the cached exists.
-  - Sets the arguments to `["prove", "--max-depth", "1000"]` when the is nightly exists, otherwise `["prove"]`.
-  - Awaits `exec(kontrolExe, args, req.ownerDir, process.env, undefined, req.memory.actionSignal)`.
-  - Trims whitespace from ``${r.stdout}\n${r.stderr}``.
-  - Sets the ok to whether the r's status is 0 and the r's stopped is missing.
-  - Sets the ok summary to ``Kontrol proofs verified${isNightly ? " (nightly)" : ""}``.
-  - If the ok exists and the kept exists, calls `store(req.memory, kept, okSummary)`.
-  - Returns an object containing `ok` and `detail`.
-- Calls `findBinary("halmos", foundryExtraDirs())`.
-- When the halmos exe is missing:
-  - Calls `Boolean(process.env.CI)`.
-  - Returns an object containing `ok` and `summary`.
-- Returns an object containing `ok`, `summary`, `detail`, and `cacheable` if the request's owner directory does not have halmos tests.
-- Sets the loop bound to "4" when the is nightly exists, otherwise "2".
-- Awaits `lookupSolidityVerifyCache( req, "solidity-verify", "solidity-verify-halmos-v1", isNight…`.
-- Returns the cached if the cached exists.
-- Awaits `exec( halmosExe, ["--root", req.ownerDir, "--solver-timeout-assertion", "30000", "--loo…`.
-- Trims whitespace from ``${r.stdout}\n${r.stderr}``.
-- Calls `parseHalmosOutput(output)`.
-- Sets the ok to whether the r's status is 0 and the r's stopped is missing and `parsed.ok`.
-- When the ok is missing:
-  - Sets the rule origins to `new Map<string, string>()`.
-  - Walks through each model in `req.models.values()`:
-    - Walks through each rule in `[...model.always, ...model.steps.map((s) => s.name)]`:
-      - Calls `model.ir.origin(rule)`.
-      - If the orig exists, updates `Stores `rule.toLowerCase()` → ``${model.source}, "${orig.rule}"`` in `ruleOrigins\`\`.
-  - Transforms each item of the parsed's counterexamples.
-  - Returns an object containing `ok`, `summary`, and `detail`.
-- Sets the ok summary to ``Halmos verified ${parsed.passed} check(s) (loop bound ${loopBound})``.
-- If the kept exists, calls `store(req.memory, kept, okSummary)`.
-- Returns an object containing `ok`, `summary`, `detail`, and `cacheable`.
-
-#### verifySolidityOwner
-
-*Internal Helper* · [solidity.ts:1307–1343](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/solidity.ts#L1307-L1343)
-
-Takes `req` ([`VerifyRequest`](/packages/vibestack/src/targets/types#verifyrequest)); asynchronously returns optional [`StageOutcome`](/packages/vibestack/src/targets/types#stageoutcome).
-
-```mermaid
-flowchart TD
-    s1(["verifySolidityOwner"])
-    s2["Set verify mode"]
-    s1 --> s2
-    s3["Set audit mode"]
-    s2 --> s3
-    s4{"the verify mode is slither or the verify mo…?"}
-    s3 --> s4
-    s5["Handle branch"]
-    s4 -- "Yes" --> s5
-    s6{"the verify mode is neither halmos nor kontr…?"}
-    s4 --> s6
-    s7["Handle branch"]
-    s6 -- "Yes" --> s7
-    s8["Set is nightly"]
-    s6 --> s8
-    s9["Set wants audit"]
-    s8 --> s9
-    s10["concurrent"]
-    s9 --> s10
-    s11{"the symbolic response's ok is missing?"}
-    s10 --> s11
-    s12["Return symbolicRes"]
-    s11 -- "Yes" --> s12
-    s13{"the audit response exists and the audit res…?"}
-    s11 --> s13
-    s14["Return auditRes"]
-    s13 -- "Yes" --> s14
-    s15{"the audit response exists?"}
-    s13 --> s15
-    s16["Return { ok: true, summary: ${symbolicRes.s…"]
-    s15 -- "Yes" --> s16
-    s17(["Return symbolicRes"])
-    s15 --> s17
-```
-
-- Sets the verify mode to its owner stages verify.
-- Sets the audit mode to its owner stages audit.
-- When the verify mode is "slither" or the verify mode is "aderyn" or the verify mode is "audit":
-  - Returns nothing (`undefined`) if the audit mode is "skip".
-  - Delegates to `runSolidityAuditSelection(req, verifyMode)`.
-- When the verify mode is neither "halmos" nor "kontrol":
-  - If the audit mode is not "skip" and the audit mode is present and `fs.existsSync(path.join(req.ownerDir, "src"))`, delegates to `runSolidityAuditSelection(req, auditMode)`.
-  - Returns nothing (`undefined`).
-- Sets the is nightly to whether `(req as VerifyRequest & { readonly mode?: TestProfile }).mode` is "nightly" or `proc…`.
-- Sets the wants audit to whether the audit mode is not "skip" and the audit mode is present and `fs.existsSync(path.join(req.owne…`.
-- Runs `runSymbolicSolidityVerify(req, verifyMode, isNightly)` and `wantsAudit ? runSolidityAuditSelection(req, auditMode) : Pr…` concurrently.
-- Returns the symbolic response if the symbolic response's ok is missing.
-- Returns the audit response if the audit response exists and the audit response's ok is missing.
-- Returns an object containing `ok`, `summary`, and `detail` when the audit response exists, otherwise returns the symbolic response.
 
 :::

@@ -9,7 +9,7 @@ import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
 
 # text.tsx
 
-<ModuleBanner {...{"sourcePath":"packages/studio/src/page/text.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx","kind":"React UI","revision":"f57a8a98d1ff","exportedCount":14,"internalCount":6,"uiCount":8,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/Markdown.tsx","route":"/apps/site/src/docs/Markdown","symbols":["Markdown"]},{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Quint"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Quint"]},{"relFile":"examples/fullstack/src/web/components/Checkbox.meta.tsx","route":"/examples/fullstack/src/web/components/Checkbox.meta","symbols":["Mark"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Quint"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["Markdown","Quint"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Dot","Icon","IconButton","Markdown","Quint"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["CollapsibleSection","Dot","Icon","IconButton","InlineMarkdown"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Icon","IconButton","Tooltip","ViewportToggle"]},{"relFile":"packages/studio/src/page/Rail.tsx","route":"/packages/studio/src/page/Rail","symbols":["Dot","Icon","IconButton"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Code","Icon","IconButton","InlineMarkdown","Mark"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["IconButton"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/text.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx","kind":"React UI","revision":"f57a8a98d1ff","exportedCount":14,"internalCount":6,"uiCount":8,"testCount":0,"usedBy":[{"relFile":"apps/site/src/docs/Markdown.tsx","route":"/apps/site/src/docs/markdown","symbols":["Markdown"]},{"relFile":"apps/site/src/docs/plugin.ts","route":"/apps/site/src/docs/plugin","symbols":["Quint"]},{"relFile":"apps/site/src/studioData.ts","route":"/apps/site/src/studioData","symbols":["Quint"]},{"relFile":"examples/fullstack/src/web/components/Checkbox.meta.tsx","route":"/examples/fullstack/src/web/components/Checkbox.meta","symbols":["Mark"]},{"relFile":"packages/studio/src/doc.ts","route":"/packages/studio/src/doc","symbols":["Quint"]},{"relFile":"packages/studio/src/graph.ts","route":"/packages/studio/src/graph","symbols":["Markdown","Quint"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Dot","Icon","IconButton","Markdown","Quint"]},{"relFile":"packages/studio/src/page/Components.tsx","route":"/packages/studio/src/page/Components","symbols":["CollapsibleSection","Dot","Icon","IconButton","InlineMarkdown"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Icon","IconButton","Tooltip","ViewportToggle"]},{"relFile":"packages/studio/src/page/Rail.tsx","route":"/packages/studio/src/page/Rail","symbols":["Dot","Icon","IconButton"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Code","Icon","IconButton","InlineMarkdown","Mark"]},{"relFile":"packages/studio/src/page/SplitView.tsx","route":"/packages/studio/src/page/SplitView","symbols":["IconButton"]}]}} />
 
 ## Architecture
 
@@ -69,7 +69,7 @@ Renders a [`Tooltip`](#tooltip) component, composed of [`Button`](/template/pack
 
 <ComponentPreview spec={{"name":"Dot","props":[{"name":"mark","type":"Mark","optional":false,"humanType":"`Mark`"},{"name":"label","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"text","tag":"span","label":"label || \"in step\""}}} />
 
-Takes `mark` ([`Mark`](#mark)) and `label` (text).
+Takes `mark` (`Mark`) and `label` (text).
 
 Renders a layout.
 
@@ -135,8 +135,6 @@ Renders a [`IconButton`](#iconbutton) component.
 
 :::
 
-## Data Shapes & Contracts
-
 ### Type Definitions
 
 | Name | Kind | Definition | Source |
@@ -145,13 +143,11 @@ Renders a [`IconButton`](#iconbutton) component.
 | **`StoryBinding`** | type | `{ "data-story"?: string; "data-quint"?: string }` | [text.tsx:99](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L99) |
 | **`Mark`** | type | Where a spec, story or rule stands: failing a check, waiting for review, unpublished, or in step (no dot). (`"bad" \| "review" \| "dirty" \| "ok" \| ""`) | [text.tsx:148](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L148) |
 
-## Public API
-
 ### Icon
 
 *Exported Function* · [text.tsx:45–49](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/text.tsx#L45-L49)
 
-Takes `name` ([`IconName`](#iconname)) and optional `className` (text).
+Takes `name` (`IconName`) and optional `className` (text).
 
 Renders a layout.
 

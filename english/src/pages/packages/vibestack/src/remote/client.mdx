@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/client.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts","kind":"TypeScript","revision":"b09ea5574944","exportedCount":20,"internalCount":62,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["NoBox","acquireBox","attachJob","boxJobs","cancelJob"]},{"relFile":"packages/vibestack/src/remote/machine.ts","route":"/packages/vibestack/src/remote/machine","symbols":["defaultProvision"]},{"relFile":"packages/vibestack/src/remote/presets.ts","route":"/packages/vibestack/src/remote/presets","symbols":["defaultProvision"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["jobKey"]}]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -77,8 +75,6 @@ classDiagram
     Session --> Input : input
 ```
 
-## Data Shapes & Contracts
-
 ### Invocation
 
 *Data Shape* · [client.ts:24–30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L24-L30)
@@ -112,8 +108,6 @@ Why a question about a worktree's box has no box to ask: the worktree has none y
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **why** | "none" or "stopped" | required, read-only |
-
-## Public API
 
 ### note
 
@@ -202,68 +196,9 @@ Calls `boxContext(worktree)`, then returns an object containing `box`, `provider
 
 *Exported Function* · [client.ts:961–972](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L961-L972)
 
-Provisioning for a project that names none. A project on vibestack, and vibestack's own checkout, run `doctor --install`, which installs every tool `pnpm check` runs through vibestack's own Playwright and Quint. Non-Node repos with `vibestack.json` or `spec/` use global `vibestack doctor --install` instead of pnpm. Any other project gets Playwright's Chromium when its root declares Playwright and explore is not skipped, and Quint's evaluator where its lockfile has Quint.
-
 Takes `root` (text); returns list of text.
 
-```mermaid
-flowchart TD
-    s1(["defaultProvision"])
-    s2["exists(root, package.json)"]
-    s1 --> s2
-    s3["Set manifest"]
-    s2 --> s3
-    s4["Set declares(name)"]
-    s3 --> s4
-    s5{"exists(root, packages/vibestack/src/spec.ts)?"}
-    s4 --> s5
-    s6["Return [node packages/vibestack/src/spec.ts…"]
-    s5 -- "Yes" --> s6
-    s7{"declares(vibestack)?"}
-    s5 --> s7
-    s8["Return [pnpm exec vibestack doctor --instal…"]
-    s7 -- "Yes" --> s8
-    s9{"the has package is missing and exists(root,…?"}
-    s7 --> s9
-    s10["Return [vibestack doctor --install]"]
-    s9 -- "Yes" --> s10
-    s11(["Return [ ...((declares(playwright) // decl…"])
-    s9 --> s11
-```
-
-:::::details[Step-by-step logic (6 steps)]
-
-::::steps
-
-#### Step 1
-
-Calls `exists(root, "package.json")`.
-
-#### Step 2
-
-Sets the manifest to `hasPkg ? JSON.parse(readText(path.join(root, "package.json")) || "{}") as Record<st…`.
-
-#### Step 3
-
-Helper **`declares(name)`** — Checks whether any item in `["dependencies", "devDependencies"]` satisfies `manifest[field]?.[name]` is not undefined.
-
-#### Check condition
-
-Returns `["node packages/vibestack/src/spec.ts doctor --install"]` if `exists(root, "packages/vibestack/src/spec.ts")`.
-
-#### Check condition
-
-Returns `["pnpm exec vibestack doctor --install"]` if `declares("vibestack")`.
-
-#### Step 6
-
-Returns `["vibestack doctor --install"]` when the has package is missing and `exists(root, "vibestack.json")` or `exists(root, "spec")`, otherwise returns `[ ...((declares("playwright") || declares("@playwright/test")) && remoteNeedsChromium(roo…`.
-
-::::
-
-:::::
-
-<TestSpecs compact title="Tests covering defaultProvision" tests={[{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering defaultProvision" tests={[{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### runRemote
 
@@ -353,7 +288,7 @@ Runs work concurrently, validates conditions, and handles failures across 22 ste
 
 Pure. The job a run is: the same worktree, directory, command, script, files and environment make the same job. The files are the snapshot's tree, not its commit, so a `git commit` of them between two runs keeps the job.
 
-Takes `inv` ([`Invocation`](#invocation)), `snap` (`Pick<Snapshot, "tree">`), and `env` (`Readonly<Record<string, string>>`); returns [`JobKey`](/packages/vibestack/src/remote/wire#jobkey).
+Takes `inv` ([`Invocation`](#invocation)), `snap` (`Pick<Snapshot, "tree">`), and `env` (`Readonly<Record<string, string>>`); returns [`JobKey`](/packages/vibestack/src/remote/wire).
 
 :::details[Step-by-step logic (3 steps)]
 
@@ -470,7 +405,7 @@ flowchart TD
 - Returns the result's code if the result is a done.
 - If the result is a left or the result is a gone, delegates to `leave(result)` (A run this client left, or the box lost: the code says "run the same command again".).
 - Calls `note(result.kind === "no-agent" ? "the box agent did not start" : `could not reach the …\`.
-- Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit-unavailable)).
+- Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit_unavailable)).
 
 :::
 
@@ -520,9 +455,9 @@ Returns 0.
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising client.ts" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"history","title":"is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks","file":"packages/vibestack/src/remote/test/client.test.ts","line":68},{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"looks overrides up by the tool pnpm exec, pnpm dlx and vsr run","file":"packages/vibestack/src/remote/test/client.test.ts","line":98},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"default provision","title":"runs doctor --install for vibestack and the projects on it, and otherwise Chromium where the root declares Playwright and Quint's evaluator where Quint is locked","file":"packages/vibestack/src/remote/test/client.test.ts","line":148},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising client.ts" tests={[{"kind":"it","suite":"box sizing","title":"sizes the box for the largest remote command, ignoring local ones","file":"packages/vibestack/src/remote/test/client.test.ts","line":17},{"kind":"it","suite":"box sizing","title":"reserves a named limit in full and at most 2 GB of a default one","file":"packages/vibestack/src/remote/test/client.test.ts","line":24},{"kind":"it","suite":"outputs","title":"parses relative globs, defaults to gen/, and keeps them out of include","file":"packages/vibestack/src/remote/test/client.test.ts","line":34},{"kind":"it","suite":"outputs","title":"leaves lazy outputs, by default the traces under any gen/, on the box and brings every other file back","file":"packages/vibestack/src/remote/test/client.test.ts","line":42},{"kind":"it","suite":"env","title":"copies a named variable from the shell and sets NAME=value itself, whatever the value holds","file":"packages/vibestack/src/remote/test/client.test.ts","line":57},{"kind":"it","suite":"history","title":"is never uploaded past 50 MB of what the box lacks, unless VSR_UPLOAD_HISTORY=1 asks","file":"packages/vibestack/src/remote/test/client.test.ts","line":68},{"kind":"it","suite":"outage","title":"gives up on a box after 30 minutes awake and six failed tries since this machine last woke, never counting a sleep","file":"packages/vibestack/src/remote/test/client.test.ts","line":78},{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"shared spec results","title":"are granted to boxes only with a box token, as remote.json's sharedCache.spec allows, and a box with a box token never receives the write token","file":"packages/vibestack/src/remote/test/client.test.ts","line":163},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (11)]
 
@@ -603,7 +538,7 @@ How one ssh link ended: `gone`, `left` and `down` are the box's own last word on
 | :--- | :--- | :--- |
 | **code** | number | required, read-only |
 | **stderr** | text | required, read-only |
-| **gone** | [`Gone`](#gone) or none | required, read-only |
+| **gone** | `Gone` or none | required, read-only |
 | **left** | number or none | required, read-only |
 | **down** | text or none | required, read-only |
 | **sawLine** | yes/no flag | required, read-only |
@@ -989,7 +924,7 @@ Sets the known to `[...(readState<string[]>("pushed", pushedKey(box, worktree)) 
 
 *Internal Helper* · [client.ts:363–413](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/client.ts#L363-L413)
 
-Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box)), `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)), `frame` ([`Offer`](#offer)), `runId` (text), and `sent` ([`Sent`](#sent) or none); asynchronously returns yes/no flag.
+Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box)), `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)), `frame` (`Offer`), `runId` (text), and `sent` ([`Sent`](#sent) or none); asynchronously returns yes/no flag.
 
 - Sets the local to ``refs/vibestack-remote/${worktree.key}/${runId}``.
 - Sets the until to `Date.now() + 180_000`.
@@ -1138,7 +1073,7 @@ Updates `input.accepted = true`, updates `input.chunks.length = 0`, and updates 
 
 Brings a run's result back, and says why when it did not.
 
-Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box)), `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)), `frame` ([`Offer`](#offer)), `runId` (text), `sent` ([`Sent`](#sent)), and `label` (text).
+Takes `boxOf` (function returning [`Box`](/packages/vibestack/src/remote/ssh#box)), `worktree` ([`Worktree`](/packages/vibestack/src/remote/machine#worktree)), `frame` (`Offer`), `runId` (text), `sent` ([`Sent`](#sent)), and `label` (text).
 
 - Tries the following:
   - Returns if `await fetchAndApply(boxOf, worktree, frame, runId, sent)`.
@@ -1524,7 +1459,6 @@ flowchart TD
 - Sets the explore to the config's explore.
 - Returns true if `explore?.command` or `explore?.url`.
 - Sets the language to the defaults' language when `typeof defaults?.lang` is "string", otherwise nothing (`undefined`).
-- Sets the non web langs to `new Set(["rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"])`.
 - When the language exists and the non web langs already contains the language:
   - Sets the owners to `(config.spec as Record<string, unknown> | undefined)?.owners` (falling back to an empty object).
   - Checks whether any item in `Object.values(owners)` satisfies `{ if (!entry || typeof entry !== "object") retur…`.
@@ -1597,7 +1531,7 @@ Takes `result` (`Extract<Attempt, { kind: "left" | "gone" }>`); returns number.
   - Sets `{ gone }` to the result.
   - Sets the why to the gone's detail when the gone's why is "stopped", otherwise whether the gone's why is `"restarted" ? "it restarted und…`.
   - Calls `note(`the box no longer has this run ($\{why\}); run the command again`)`.
-- Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit-unavailable)).
+- Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit_unavailable)).
 
 #### wake
 
@@ -1675,6 +1609,6 @@ Takes `inv` ([`Invocation`](#invocation)) and `why` (text); asynchronously retur
   - Delegates to `runLocal(inv.argv, inv.cwd)`.
 - Calls `note(`no box available: $\{why\}`)`.
 - Calls `note("wait a minute and retry once; `vibestack-remote doctor` says what is wrong if it …`.
-- Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit-unavailable)).
+- Returns the exit unavailable ([`EXIT_UNAVAILABLE`](/packages/vibestack/src/remote/machine#exit_unavailable)).
 
 :::

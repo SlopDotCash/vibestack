@@ -35,11 +35,11 @@ One spec as this page holds it: the outline being edited, and what it was when l
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **file** | text | required, read-only |
-| **xy** | [`PctPoint`](/packages/studio/src/prototype-types#pctpoint) | required, read-only |
+| **xy** | [`PctPoint`](/packages/studio/src/prototype-types) | required, read-only |
 | **sel** | text | optional, read-only |
 | **txt** | text | optional, read-only |
-| **at** | [`PctPoint`](/packages/studio/src/prototype-types#pctpoint) | optional, read-only |
-| **vp** | [`PrototypeViewport`](/packages/studio/src/prototype-types#prototypeviewport) | optional, read-only |
+| **at** | [`PctPoint`](/packages/studio/src/prototype-types) | optional, read-only |
+| **vp** | [`PrototypeViewport`](/packages/studio/src/prototype-types) | optional, read-only |
 
 ### EditableItem
 
@@ -77,7 +77,7 @@ What is being dragged, for drop targets across Spec and Rail.
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **name** | text | required |
-| **state** | [`StageState`](#stagestate) | required |
+| **state** | `StageState` | required |
 | **count** | number | required |
 | **label** | text | required |
 
@@ -225,7 +225,7 @@ Takes `text` (text) and optional `action` (`{ label: string; run: () => void }`)
 
 --- view, theme and navigation helpers ------------------------------------------------------------------------
 
-Takes `v` ([`StudioView`](#studioview)).
+Takes `v` (`StudioView`).
 
 ```mermaid
 flowchart TD
@@ -626,7 +626,7 @@ Calls `openPrototype(note.file, note.id)`.
 
 *Exported Function* · [studio.ts:452–456](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L452-L456)
 
-Takes `mode` ([`ProtoMode`](/packages/studio/src/prototype-types#protomode)).
+Takes `mode` ([`ProtoMode`](/packages/studio/src/prototype-types)).
 
 Validates conditions across 3 steps.
 
@@ -742,7 +742,7 @@ Validates conditions across 5 steps.
 
 *Exported Function* · [studio.ts:524–562](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L524-L562)
 
-Takes `op` ([`ProtoNoteOp`](/packages/studio/src/prototype-types#protonoteop)); asynchronously returns optional [`ProtoNoteMutationResult`](/packages/studio/src/prototype-types#protonotemutationresult).
+Takes `op` ([`ProtoNoteOp`](/packages/studio/src/prototype-types)); asynchronously returns optional [`ProtoNoteMutationResult`](/packages/studio/src/prototype-types#protonotemutationresult).
 
 Handles failures across 2 steps.
 
@@ -1818,7 +1818,7 @@ flowchart TD
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising studio.ts" tests={[{"kind":"it.live","suite":null,"title":"a spec is published with its origins, checked, and synced by an agent (spec/index.md, \"Story: Edit, then publish\"; spec/index.md, \"Story: Sync with an agent\")","file":"packages/studio/test/studio.test.vibe","line":154},{"kind":"it.live","suite":null,"title":"sign-off records the review and a disk write rechecks it (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":254},{"kind":"it.live","suite":null,"title":"unsigned projects record reviews automatically and preview specs under spec.dir (spec/index.md, \"Story: Sign off\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":294},{"kind":"it.live","suite":null,"title":"the app runs beside a check, can be built, and a running check can be stopped (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/studio.test.vibe","line":335},{"kind":"it.live","suite":null,"title":"a rule is edited, a story added and both published from the page","file":"packages/studio/test/studio.test.vibe","line":440},{"kind":"it.live","suite":null,"title":"an invalid outline cannot publish and discarding restores the story and rule order","file":"packages/studio/test/studio.test.vibe","line":510},{"kind":"it.live","suite":null,"title":"component controls follow the selected story and clear overrides when another preview is chosen","file":"packages/studio/test/studio.test.vibe","line":571},{"kind":"it.live","suite":null,"title":"a model-bound preview follows the simulation in the split view","file":"packages/studio/test/studio.test.vibe","line":617},{"kind":"it.live","suite":null,"title":"new and nested specs are published, deleted specs leave their ledger for review, and paths stay inside spec/","file":"packages/studio/test/studio.test.vibe","line":648},{"kind":"it.live","suite":null,"title":"the studio opens only the current project or the requested project path","file":"packages/studio/test/studio.test.vibe","line":770},{"kind":"it.live","suite":null,"title":"prototypes appear live without rechecking specs, support click-to-comment notes, and sync in-frame navigation (spec/index.md, \"Story: Preview the app\"; spec/index.md, \"A change to the specs on disk makes the last verdict unknown\")","file":"packages/studio/test/studio.test.vibe","line":843},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993},{"kind":"it.live","suite":null,"title":"enforces dirty session state, custom spec.dir publishing, GET-only events, and loopback servingAt validation (spec/index.md, \"Story: Edit, then publish\")","file":"packages/studio/test/studio.test.vibe","line":1065},{"kind":"it.live","suite":null,"title":"runs configured studio.check and studio.dev commands with inline ENV=VAL prefixes (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":1105}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -1862,7 +1862,7 @@ Returns whether the value is an array and its length is 2 and `typeof value[0]` 
 
 *Internal Helper* · [studio.ts:280–301](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L280-L301)
 
-Takes `data`; returns optional [`ProtoToParentMessage`](/packages/studio/src/prototype-types#prototoparentmessage).
+Takes `data`; returns optional [`ProtoToParentMessage`](/packages/studio/src/prototype-types).
 
 ```mermaid
 flowchart TD
@@ -1911,7 +1911,7 @@ Takes `file` (text); returns list of [`ProtoPin`](/packages/studio/src/prototype
 
 *Internal Helper* · [studio.ts:320–324](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/studio.ts#L320-L324)
 
-Takes `msg` ([`ParentToProtoMessage`](/packages/studio/src/prototype-types#parenttoprotomessage)).
+Takes `msg` ([`ParentToProtoMessage`](/packages/studio/src/prototype-types)).
 
 Sets the win to `protoFrame?.contentWindow`, returns if the win is missing, and calls `win.postMessage(msg, "*")`.
 

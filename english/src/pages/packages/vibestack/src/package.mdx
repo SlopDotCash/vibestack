@@ -17,27 +17,18 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 flowchart LR
     findSolidityDeployScripts["findSolidityDeployScripts"]
     isFile["isFile"]
-    cargoArtifactPattern["cargoArtifactPattern"]
-    resolveCargoTargetRoot["resolveCargoTargetRoot"]
     planNativeShellSteps["planNativeShellSteps"]
-    findUniffiPackageScript["findUniffiPackageScript"]
     planPackage["planPackage"]
     findBosAppManifests["findBosAppManifests"]
     collectOwnerCandidates["collectOwnerCandidates"]
-    findAnchorRootForOwner["findAnchorRootForOwner"]
-    cargoIsWorkspace["cargoIsWorkspace"]
     runPackage["runPackage"]
     verifyManifestStep["verifyManifestStep"]
     runPackageCommand["runPackageCommand"]
     findSolidityDeployScripts --> isFile
-    cargoArtifactPattern --> resolveCargoTargetRoot
-    planNativeShellSteps --> findUniffiPackageScript
     planPackage --> findBosAppManifests
     planPackage --> collectOwnerCandidates
     planPackage --> planNativeShellSteps
-    planPackage --> findAnchorRootForOwner
     planPackage --> isFile
-    planPackage --> cargoIsWorkspace
     runPackage --> planPackage
     runPackage --> verifyManifestStep
     runPackageCommand --> runPackage
@@ -87,8 +78,6 @@ classDiagram
     PackageReport --> PackageStepResult : steps
     RunPackageOptions --> PackageStep : runCommand
 ```
-
-## Data Shapes & Contracts
 
 ### PackageStep
 
@@ -151,8 +140,6 @@ classDiagram
 | **dryRun** | yes/no flag | optional, read-only |
 | **runCommand** | function returning `Promise<{ ok: boolean; exitCode: number; output:…` | optional, read-only |
 
-## Public API
-
 ### planPackage
 
 *Exported Function* · [package.ts:226–459](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L226-L459)
@@ -160,86 +147,6 @@ classDiagram
 Takes `root` (text) and optional `opts` ([`PlanPackageOptions`](#planpackageoptions)); returns list of [`PackageStep`](#packagestep).
 
 Handles failures and iterates over entries across 13 steps.
-
-:::details[Step-by-step logic (13 steps)]
-
-- Resolves path from `root`.
-- Sets the has bin to the opts' has bin (falling back to `((name: string) => Boolean(onPath(name)))`).
-- Sets the config to nothing (`undefined`).
-- Tries to updates the config to `loadConfig(resolvedRoot)`; if that fails, updates the config to nothing (`undefined`).
-- Sets the raw steps to an empty list.
-- Calls `findBosAppManifests(resolvedRoot)`.
-- Sets the has everything dev to whether the bos manifests at root is non-empty.
-- Calls `collectOwnerCandidates(resolvedRoot, config)`.
-- Walks through each item in the candidates:
-  - Calls `detectNativeMode(cwd)`.
-  - Appends `...planNativeShellSteps(owner, cwd, resolvedRoot, nativeMod…` to the raw steps.
-  - Sets the bos manifests to the bos manifests at root when the working directory is the resolved root, otherwise `findBosAppManifests(cwd)`.
-  - When the bos manifests is non-empty:
-    - If `isFile(path.join(resolvedRoot, "package.json"))`, appends an object containing `target` and `owner` to the raw steps.
-    - Walks through each manifest path in the bos manifests:
-      - Joins `path.relative(resolvedRoot, manifestPath).split(path.sep)` with "/".
-      - Appends an object containing `target`, `owner`, and `rel` to the raw steps.
-  - Calls `findAnchorRootForOwner(cwd, resolvedRoot, lang)`.
-  - Calls `Boolean(anchorRoot)`.
-  - Calls `isFile(path.join(cwd, "foundry.toml"))`.
-  - Calls `isFile(path.join(cwd, "Cargo.toml"))`.
-  - Calls `isFile(path.join(cwd, "pyproject.toml"))`.
-  - Calls `isFile(path.join(cwd, "Package.swift"))`.
-  - Sets the has gradle to whether `isFile(path.join(cwd, "build.gradle.kts"))` or `isFile(path.join(cwd, "build.gradle")…`.
-  - Calls `isFile(path.join(cwd, "package.json"))`.
-  - When the has anchor exists and the anchor root exists:
-    - When "anchor" has bin:
-      - Appends an object containing `target` and `owner` to the raw steps.
-    - Otherwise:
-      - When "cargo-build-sbf" has bin:
-        - Appends an object containing `target` and `owner` to the raw steps.
-      - Otherwise:
-        - Appends an object containing `target` and `owner` to the raw steps.
-  - Otherwise:
-    - When the has cargo exists and the native mode is not "tauri" and the native mode is not "uniffi":
-      - Calls `cargoIsWorkspace(cwd)`.
-      - Calls `isFile(path.join(cwd, "Cargo.lock"))`.
-      - Appends an object containing `target` and `owner` to the raw steps.
-  - If the has swift package exists, appends an object containing `target` and `owner` to the raw steps.
-  - When the has gradle exists:
-    - Sets the wrapper name to "gradlew.bat" when the process' platform is "win32", otherwise "gradlew".
-    - Calls `isFile(path.join(cwd, wrapperName))`.
-    - Appends an object containing `target` and `owner` to the raw steps.
-  - When the has pyproject exists:
-    - Calls `hasBin("uv")`.
-    - Appends an object containing `target` and `owner` to the raw steps.
-  - When the has foundry exists:
-    - Appends an object containing `target` and `owner` to the raw steps.
-    - Walks through each direction script in `findSolidityDeployScripts(cwd)`:
-      - Appends an object containing `target` and `owner` to the raw steps.
-  - When the has everything dev is missing and the has anchor is missing and the has foundry is missing and the has cargo is missing and the has pyproject is missing and the has swift package is missing and the has gradle is missing and the native mode is "web":
-    - Sets the studio build to `config?.studio.build` when the working directory is the resolved root, otherwise nothing (`undefined`).
-    - Sets the scripts to `packageScripts(cwd)` when the has package JSON exists, otherwise an empty object.
-    - Sets the js target to "vibelang" when the language is "vibelang", otherwise "ts".
-    - Calls `isFile(path.join(cwd, "alchemy.run.ts"))`.
-    - Sets the alchemy note to " (deploy: pnpm exec alchemy deploy)" when the has alchemy exists, otherwise "".
-    - When the studio build exists:
-      - Calls `parseCommandString(studioBuild)`.
-      - If the parsed exists, appends an object containing `target`, `owner`, and `studioBuild` to the raw steps.
-    - Otherwise:
-      - If `scripts.build`, appends an object containing `target` and `owner` to the raw steps.
-  - Builds a temporary path alongside the destination.
-  - When the dockerfile path is a file:
-    - Sets the direction to whether `path.relative(resolvedRoot, dockerfilePath).split(path.sep).join("/")` or `"Dockerfil…`.
-    - Appends an object containing `target`, `owner`, and `rel` to the raw steps.
-- Sets the deduped to an empty list.
-- Sets the seen key to `new Set<string>()`.
-- Walks through each step in the raw steps:
-  - When `opts.owner` and its owner is the opts' owner:
-    - When `opts.target` and its target is the opts' target:
-      - Serializes `[step.kind, step.command ?? "", step.args ?? [], step.cwd, …` to JSON.
-      - When `!(seenKey.has(key))`:
-        - Adds the key to the seen key.
-        - Appends the step to the deduped.
-- Returns the deduped.
-
-:::
 
 <TestSpecs compact title="Tests covering planPackage" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"plans and executes vibestack package --dry-run --json across polyglot targets and Dockerfiles","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":914}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -407,9 +314,9 @@ Validates conditions and iterates over entries across 12 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising package.ts" tests={[{"kind":"it","suite":"std/kinds/nativeBridge.md","title":"parses via readSpecs, typechecks, registers all wf rules, and catches violations in Quint","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":34},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"identifies loopback hosts accurately","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":180},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses non-loopback host or serverUrl without allowExposure, and warns when acknowledged","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":189},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"uses cap sync on first run or plugin dep change, cap copy when unchanged, never mutates capacitor.config.json, and cleans ephemeral config","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":223},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"cleans up ephemeral dev config even when a Capacitor command fails","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":285},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses Capacitor --ios on non-macOS","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":307},{"kind":"it","suite":"planTauriDev and planUniffiDev","title":"plans UniFFI iOS (macOS-only) and Android pipelines with exact arg arrays and shell: false","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":360},{"kind":"it","suite":"planTauriDev and planUniffiDev","title":"resolves workspace-root uniffi.toml to crates/core with --features uniffi and honors CARGO_TARGET_DIR, Anchor workspace root, Swift/Kotlin, and pnpm exec cap sync in package.ts","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":503},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"omits Chromium, pnpm, stack, and unconfigured optional tools from doctor() on pure Rust, Python, and Solidity repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":204},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":244},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":330},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising package.ts" tests={[{"kind":"it","suite":"std/kinds/nativeBridge.md","title":"parses via readSpecs, typechecks, registers all wf rules, and catches violations in Quint","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":34},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"identifies loopback hosts accurately","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":180},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses non-loopback host or serverUrl without allowExposure, and warns when acknowledged","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":189},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"uses cap sync on first run or plugin dep change, cap copy when unchanged, never mutates capacitor.config.json, and cleans ephemeral config","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":223},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"cleans up ephemeral dev config even when a Capacitor command fails","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":285},{"kind":"it","suite":"planCapacitorDev and runNativeDevice (Capacitor)","title":"refuses Capacitor --ios on non-macOS","file":"packages/vibestack/src/targets/test/device-native.test.ts","line":307},{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -486,80 +393,6 @@ Takes `cwd` (text); returns list of text.
 
 Builds a temporary path alongside the destination, returns an empty list if the script directory is not a directory, and transforms each item of `fs.readdirSync(scriptDir) .filter((name) => name.endsWith(".s.sol") && isFile(path.join(scriptDir, name))) .sort()`.
 
-#### cargoIsWorkspace
-
-*Internal Helper* · [package.ts:81–89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L81-L89)
-
-Takes `cwd` (text); returns yes/no flag.
-
-- Builds a temporary path alongside the destination.
-- Returns false if the manifest is not a file.
-- Tries to delegates to `/^\s*\[workspace\]/m.test(fs.readFileSync(manifest, "utf8"))`; if that fails, returns false.
-
-#### resolveCargoTargetRoot
-
-*Internal Helper* · [package.ts:91–99](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L91-L99)
-
-Takes `cwd` (text) and `resolvedRoot` (text); returns text.
-
-```mermaid
-flowchart TD
-    s1(["resolveCargoTargetRoot"])
-    s2["Trims whitespace from process.env.CARGO_TARGE…"]
-    s1 --> s2
-    s3{"the environment target exists?"}
-    s2 --> s3
-    s4["Resolves path from cwd / envTarget"]
-    s3 -- "Yes" --> s4
-    s5["For let cur = path.resolve(cwd); ; cur = path…"]
-    s3 --> s5
-    s6["Builds path from cwd / target"]
-    s5 --> s6
-```
-
-- Trims whitespace from `process.env.CARGO_TARGET_DIR`.
-- If the environment target exists, resolves path from `cwd` / `envTarget`.
-- For let cur = path.resolve(cwd); ; cur = path.dirname(cur):
-  - If `cargoIsWorkspace(cur)`, builds a temporary path alongside the destination.
-  - If the cur is the resolved root or `path.dirname(cur)` is the cur, exits the loop.
-- Builds a temporary path alongside the destination.
-
-#### cargoArtifactPattern
-
-*Internal Helper* · [package.ts:101–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L101-L108)
-
-Takes `cwd` (text), `resolvedRoot` (text), and `subPattern` (text); returns text.
-
-Calls `resolveCargoTargetRoot(cwd, resolvedRoot)`, calls `path.relative(cwd, targetDir).replaceAll(path.sep, "/")`, and returns ``${targetDir.replaceAll(path.sep, "/")}/${subPattern}`` when the direction is missing or the direction starts with ".." or the direction is absolute, otherwise returns ``${rel}/${subPattern}``.
-
-#### findAnchorRootForOwner
-
-*Internal Helper* · [package.ts:110–119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L110-L119)
-
-Takes `cwd` (text), `resolvedRoot` (text), and optional `lang` (text); returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["findAnchorRootForOwner"])
-    s2{"isFile(path.join(cwd, Anchor.toml))?"}
-    s1 --> s2
-    s3["Return cwd"]
-    s2 -- "Yes" --> s3
-    s4{"the language is solana?"}
-    s2 --> s4
-    s5["Handle branch"]
-    s4 -- "Yes" --> s5
-    s6(["Return undefined"])
-    s4 --> s6
-```
-
-- Returns the working directory if `isFile(path.join(cwd, "Anchor.toml"))`.
-- When the language is "solana":
-  - For let cur = path.resolve(cwd); ; cur = path.dirname(cur):
-    - Returns the cur if `isFile(path.join(cur, "Anchor.toml"))`.
-    - If the cur is the resolved root or `path.dirname(cur)` is the cur, exits the loop.
-- Returns nothing (`undefined`).
-
 #### resolveSimpleArtifactPattern
 
 *Internal Helper* · [package.ts:121–137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L121-L137)
@@ -577,16 +410,6 @@ Takes `cwd` (text) and `pattern` (text); returns list of text.
 - Returns an empty list if the abs directory is not a directory.
 - Sets the regex to `new RegExp(`^$\{filePart.replace(/[.+?^$\{\}()|[\]\\]/g, "\\$&").replaceAll("*", ".*")…\`.
 - Transforms each item of `fs.readdirSync(absDir) .filter((name) => regex.test(name)) .sort()`.
-
-#### findUniffiPackageScript
-
-*Internal Helper* · [package.ts:139–144](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L139-L144)
-
-Takes `cwd` (text); returns optional text.
-
-- Walks through each direction in `["scripts/package-uniffi.sh", "scripts/package-native.sh"]`:
-  - Returns the direction if `isFile(path.join(cwd, rel))`.
-- Returns nothing (`undefined`).
 
 #### collectOwnerCandidates
 
@@ -625,53 +448,6 @@ flowchart TD
     - Calls `add(area, cfg.dir ? path.join(resolvedRoot, cfg.dir) : resolvedRoot, cfg.lang)`.
 - Calls `add(".", resolvedRoot, config?.rootOwner.lang)`.
 - Returns the candidates.
-
-#### planNativeShellSteps
-
-*Internal Helper* · [package.ts:170–224](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/package.ts#L170-L224)
-
-Takes `owner` (text), `cwd` (text), `resolvedRoot` (text), and `nativeMode` (`ReturnType<typeof detectNativeMode>`); returns list of [`PackageStep`](#packagestep).
-
-```mermaid
-flowchart TD
-    s1(["planNativeShellSteps"])
-    s2{"the native mode is capacitor?"}
-    s1 --> s2
-    s3["Return [{ target: capacitor, owner, label: …"]
-    s2 -- "Yes" --> s3
-    s4{"the native mode is tauri?"}
-    s2 --> s4
-    s5["Return [{ target: tauri, owner, label: carg…"]
-    s4 -- "Yes" --> s5
-    s6{"the native mode is not uniffi?"}
-    s4 --> s6
-    s7["Return []"]
-    s6 -- "Yes" --> s7
-    s8["Set crate directory"]
-    s6 --> s8
-    s9["Set feature arguments"]
-    s8 --> s9
-    s10["Set steps"]
-    s9 --> s10
-    s11["findUniffiPackageScript(cwd)"]
-    s10 --> s11
-    s12{"the package script exists?"}
-    s11 --> s12
-    s13["Appends { target: uniffi, owner, label: ver…"]
-    s12 -- "Yes" --> s13
-    s14(["Return steps"])
-    s12 --> s14
-```
-
-- Returns `[{ target: "capacitor", owner, label: "pnpm exec cap sync (production)", kind: "command",…` if the native mode is "capacitor".
-- Returns `[{ target: "tauri", owner, label: "cargo tauri build", kind: "command", command: "cargo",…` if the native mode is "tauri".
-- Returns an empty list if the native mode is not "uniffi".
-- Sets the crate directory to `findUniffiCrateDir(cwd)` (falling back to the working directory).
-- Sets the feature arguments to `["--features", "uniffi"]` when `cargoHasUniffiFeature(crateDir)`, otherwise an empty list.
-- Sets the steps to `[{ target: "uniffi", owner, label: "cargo build --release (uniffi)", kind: "command…`.
-- Calls `findUniffiPackageScript(cwd)`.
-- If the package script exists, appends an object containing `target`, `owner`, and `pkgScript` to the steps.
-- Returns the steps.
 
 #### verifyManifestStep
 

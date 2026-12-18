@@ -81,7 +81,7 @@
         "7852183b7781"
       ],
       "## Story: Edit the list in the browser": [
-        "8a7a6fcf565b"
+        "99d8799bddae"
       ],
       "Story: Edit the list in the browser / The user sees the queued edits applied over the confirmed copy, in order": [
         "ad4df57e83b2",
@@ -109,7 +109,7 @@
         "c1725b75133f"
       ],
       "## Story: Hear back from the server": [
-        "41c09bb4ec95"
+        "77def067bb80"
       ],
       "Story: Hear back from the server / An answer takes its edit out of the queue": [
         "02dd233ae5ba",

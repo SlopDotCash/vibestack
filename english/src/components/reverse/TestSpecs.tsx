@@ -13,7 +13,7 @@ export interface LinkedTestCase {
 }
 
 export function TestSpecs({
-  title = 'Verified By Tests',
+  title = 'Related tests',
   tests,
   repoUrl = '',
   compact = false,
@@ -38,10 +38,10 @@ export function TestSpecs({
         aria-expanded={open}
       >
         <div className="rev-badges">
-          <span className="rev-badge rev-badge--green">✓ {tests.length} test{tests.length === 1 ? '' : 's'}</span>
+          <span className="rev-badge">{tests.length} test{tests.length === 1 ? '' : 's'}</span>
           <span style={{ fontWeight: 600 }}>{title}</span>
           <span style={{ fontSize: '0.75rem', color: 'var(--rev-subtle)' }}>
-            across {files.size} test file{files.size === 1 ? '' : 's'}
+            indexed across {files.size} test file{files.size === 1 ? '' : 's'}. No run results recorded here.
           </span>
         </div>
         <span style={{ fontSize: '0.75rem', color: 'var(--rev-subtle)' }}>{open ? 'Hide ▲' : 'Show ▼'}</span>

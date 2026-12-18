@@ -521,11 +521,13 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
         const resolved = local.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(local) : local;
         const target = items.get(resolved)?.entry;
         if (target && consumer && target !== consumer) consumer.dependencies.push(target.id);
-        if (target && !consumer && files[file]?.kind === "test" && files[file].owner === target.owner && target.source.file !== file) {
-          const at = span(node, outputs.get(relative(tree, from.fileName)));
+        const imp = local.declarations?.find(ts.isImportSpecifier);
+        if (target && !consumer && files[file]?.kind === "test" && target.source.file !== file) {
+          const workspace = files[file].owner === "." && file.startsWith("selftest/") && target.owner.startsWith("packages/")
+            && imp && !imp.isTypeOnly && !imp.parent.parent.isTypeOnly;
+          const at = (files[file].owner === target.owner || workspace) && span(node, outputs.get(relative(tree, from.fileName)));
           if (at && !target.tests.some((item) => item.file === file)) target.tests.push(source(file, at.line, at.end));
         }
-        const imp = local.declarations?.find(ts.isImportSpecifier);
         if (!target && consumer && imp) {
           const specifier = imp.parent.parent.parent.moduleSpecifier;
           if (ts.isStringLiteral(specifier) && specifier.text.startsWith(".")) {

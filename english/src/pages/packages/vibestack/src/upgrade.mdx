@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/upgrade.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts","kind":"TypeScript","revision":"752c61bc7c0c","exportedCount":15,"internalCount":69,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/plan.ts","route":"/packages/create-vibestack/src/plan","symbols":["GITHUB_RELEASES_BASE"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["InitOptions","ReleasePackage","versionedReleaseTarballUrl"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["InitOptions","formatUpgradeResult","initProject","linkAgents","upgradeProject"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["formatUpgradeResult","initProject","linkAgents","upgradeProject"]},{"relFile":"packages/vibestack/src/version-check.ts","route":"/packages/vibestack/src/version-check","symbols":["GITHUB_RELEASES_BASE"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["GITIGNORE_ENTRIES"]}]}} />
 
-## Data Shapes & Contracts
-
 ### ManagedManifest
 
 *Data Shape* · [upgrade.ts:67–70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L67-L70)
@@ -28,8 +26,8 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **lang** | [`TargetLang`](/packages/vibestack/src/config#targetlang) | optional |
-| **mode** | [`VibestackMode`](/packages/vibestack/src/config#vibestackmode) | optional |
+| **lang** | [`TargetLang`](/packages/vibestack/src/config) | optional |
+| **mode** | [`VibestackMode`](/packages/vibestack/src/config) | optional |
 | **exclude** | list of text | optional |
 | **yes** | yes/no flag | optional |
 | **warn** | function returning nothing | optional |
@@ -73,8 +71,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | :--- | :--- | :--- | :--- |
 | **`ReleasePackage`** | type | "vibestack", "vibestack-studio", or "create-vibestack" | [upgrade.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L19) |
 
-## Public API
-
 ### MANIFEST_PATH
 
 *Exported Function* · [upgrade.ts:15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L15)
@@ -97,7 +93,7 @@ Sets the github releases base (`GITHUB_RELEASES_BASE`) to "https\://github.com/l
 
 *Exported Function* · [upgrade.ts:24–27](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L24-L27)
 
-Takes `pkg` ([`ReleasePackage`](#releasepackage)) and `version` (text); returns text.
+Takes `pkg` (`ReleasePackage`) and `version` (text); returns text.
 
 Sets the bare to `version.slice(1)` when the version starts with "v", otherwise the version, then returns ``${GITHUB_RELEASES_BASE}/download/v${bare}/${pkg}-${bare}.tgz``.
 
@@ -123,58 +119,9 @@ Sets the gitignore entries (`GITIGNORE_ENTRIES`) to `[ "node_modules/", ...TOOL_
 
 *Exported Function* · [upgrade.ts:477–536](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L477-L536)
 
-Takes `root` (text), optional `explicitLang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), and optional `explicitMode` ([`VibestackMode`](/packages/vibestack/src/config#vibestackmode)); returns list of text.
+Takes `root` (text), optional `explicitLang` ([`TargetLang`](/packages/vibestack/src/config)), and optional `explicitMode` ([`VibestackMode`](/packages/vibestack/src/config)); returns list of text.
 
 Validates conditions and iterates over entries across 22 steps.
-
-:::details[Step-by-step logic (22 steps)]
-
-- Sets the langs to `new Set<TargetLang>()`.
-- If the explicit language exists, adds the explicit language to the langs.
-- When `fs.existsSync(path.join(root, "vibestack.json"))`:
-  - Tries the following:
-    - Calls `loadConfig(root)`.
-    - Adds the config's defaults language to the langs.
-    - Walks through each owner in `Object.values(cfg.spec.ownerConfigs)`:
-      - Walks through each `t` in its targets:
-        - Adds `t` to the langs.
-    On failure: handles it with \`\`.
-- Checks whether `path.join(root, "Anchor.toml")` exists.
-- If the has anchor exists, adds "solana" to the langs.
-- If `fs.existsSync(path.join(root, "Cargo.toml"))` and the has anchor is missing, adds "rust" to the langs.
-- If `fs.existsSync(path.join(root, "pyproject.toml"))`, adds "python" to the langs.
-- If `fs.existsSync(path.join(root, "foundry.toml"))`, adds "solidity" to the langs.
-- If `fs.existsSync(path.join(root, "Package.swift"))`, adds "swift" to the langs.
-- If `fs.existsSync(path.join(root, "build.gradle.kts"))` or `fs.existsSync(path.join(root, "build.gradle"))`, adds "kotlin" to the langs.
-- Sets the is explicit non js to whether the explicit language is set and the non js targets (`NON_JS_TARGETS`) already contains the explicit language.
-- Sets the is non js only to `isExplicitNonJs || (langs.size > 0 && [...langs].every((lang) => NON_JS_TARGETS.has…`.
-- Sets the is specs only to whether the explicit language is "specs-only" or `(langs.has("specs-only") && !langs.has("vibelang")…`.
-- Sets the is vibelang mode to whether `explicitMode === undefined ? explicitLang === "vibelang"` or `(explicitLang` is `undef…`.
-- Sets the include js to whether the langs already contains "vibelang" or the langs already contains "ts" or `(hasNodeManifest(root) && !isNonJsOnly)…`.
-- Sets the entries to an empty list.
-- Sets the seen to `new Set<string>()`.
-- Helper **`add(list)`:**
-  - Walks through each item in the list:
-    - When the seen does not contain the item:
-      - Adds the item to the seen.
-      - Appends the item to the entries.
-- When the include js exists:
-  - When the is vibelang mode exists:
-    - Calls `add(JS_GITIGNORE_ENTRIES)`.
-  - Otherwise:
-    - Calls `add(["node_modules/", "dist/"])`.
-    - If `projectUsesVibelang(root)`, calls `add([".vibe/"])`.
-    - If `fs.existsSync(path.join(root, "turbo.json"))`, calls `add([".turbo/"])`.
-    - If `projectUsesAlchemy(root)` or `projectUsesWrangler(root)`, calls `add([".alchemy/", ".wrangler/"])`.
-    - If `projectHasJsTests(root)`, calls `add(["test/__traces__/"])`.
-- Otherwise:
-  - If the is specs only exists and `fs.existsSync(path.join(root, "package.json"))`, calls `add(["node_modules/"])`.
-- Walks through each language in `["rust", "python", "solidity", "solana", "swift", "kotlin",…`:
-  - If the langs already contains the language, calls `add(TARGET_GITIGNORE_ENTRIES[lang])`.
-- Calls `add(UNIVERSAL_GITIGNORE_ENTRIES)`.
-- Returns the entries.
-
-:::
 
 ### initProject
 
@@ -184,135 +131,7 @@ Takes `root` (text) and optional `options` ([`InitOptions`](#initoptions)); retu
 
 Validates conditions and iterates over entries across 45 steps.
 
-:::details[Step-by-step logic (45 steps)]
-
-- Sets the warn to the options' warn (falling back to `((message: string) => console.warn(`note: $\{message\}`))`).
-- Calls `resolvePackageAssets()`.
-- Sets the explicit language to the options' language.
-- Sets the non js language to whether the explicit language is not `undefined ? (NON_JS_TARGETS.has(explicitLang) ? explicitLang : und…`.
-- Sets the is non js to whether the non js language is present.
-- Sets the mode to the options' mode (falling back to whether `(explicitLang === "specs-only" ? "specs-only" : explicitLang === "t…`).
-- Sets the done to an empty list.
-- Checks whether `path.join(root, "pnpm-workspace.yaml")` exists.
-- Builds a temporary path alongside the destination.
-- Checks whether `configPath` exists.
-- Sets the should write config to whether the is non js exists or the explicit language is present or the mode is not "vibelang" or `(options.exclude &&…`.
-- When the should write config exists:
-  - Sets the existing raw to `fs.readFileSync(configPath, "utf8")` when the has config file exists, otherwise nothing (`undefined`).
-  - Sets the existing to `JSON.parse(existingRaw)` when the existing raw exists, otherwise an empty object.
-  - Sets the exclude block to `options.exclude?.length ? { spec: { ...(existing.spec ?? {}), exclude: [...new Set(…`.
-  - Sets the next config to nothing (`undefined`).
-  - When the is non js exists:
-    - Sets the write mode to `{ mode: options.mode }` when `options.mode`, otherwise whether `(nonJsLang === "specs-only" && (!hasConfigF…`.
-    - Sets the write defaults to whether the non js language is not "specs-only" and `(!hasConfigFile || explicitLang !== undefined) ? { de…`.
-    - Updates the next config to `{ ...existing, ...writeMode, ...writeDefaults, ...excludeBl…`.
-  - Otherwise:
-    - When the explicit language is "ts" or the explicit language is "vibelang":
-      - Updates the next config to `{ ...existing, mode, defaults: { ...(existing.defaults ?? {…`.
-    - Otherwise:
-      - Updates the next config to `{ ...existing, mode, ...excludeBlock }`.
-  - Sets the next raw to ``${JSON.stringify(nextConfig, null, 2)}\n``.
-  - When the has config file is missing or the existing raw is not the next raw:
-    - Calls `writeWhole(configPath, nextRaw)`.
-    - Appends "vibestack.json" to the done.
-- Calls `agentsProcedureFor(root, assets, nonJsLang)`.
-- Calls `claudeMdCopiesAgents(root)` (Whether CLAUDE.md is a file of the project's own that copies AGENTS.md, but for Vibestack's marked block, which either may lack or hold in an older form, or but for the marker lines alone, which one of them may have gained.).
-- If the procedure is set and `updateAgentsProcedure(root, procedure, false, warn, claudeCopies)` is "updated", appends "AGENTS.md (Vibestack instructions)" to the done.
-- If `refreshClaudeMdCopy(root, claudeCopies)`, appends "CLAUDE.md (copy of AGENTS.md)" to the done.
-- Calls `makeSkillFilter(root, isNonJs, mode)`.
-- Calls `existingSkillFiles(root)`.
-- Calls `setupProjectAgents(root, warn)`.
-- Sets the agent added to an empty list.
-- Sets the skill prefix to ``${SKILL_ROOT}/``.
-- Walks through each item in the raw agent added:
-  - When the item starts with skillPrefix:
-    - Calls `item.slice(skillPrefix.length)`.
-    - When `!skillFilter(rel)` and the pre existing skills does not contain the item:
-      - Builds a temporary path alongside the destination.
-      - Calls `fs.rmSync(target, { force: true })`.
-      - Calls `pruneEmptyDirs(root, path.dirname(target))`.
-      - Skips to the next iteration.
-  - Appends the item to the agent added.
-- If `agentAdded.length`, appends `...agentAdded` to the done.
-- If `updateGitignore(root, false, warn, explicitLang, options.mode)`, appends ".gitignore" to the done.
-- Calls `collectManagedAssets(assets, skillFilter)`.
-- Builds a temporary path alongside the destination.
-- When `!fs.lstatSync(specTarget, { throwIfNoEntry: false })` and the managed already contains "SPEC.md":
-  - Calls `writeWhole(specTarget, managed.get("SPEC.md")!)`.
-  - Appends "SPEC.md" to the done.
-- When `fs.lstatSync(path.join(root, ".agents"), { throwIfNoEntry: false })?.isDirectory()`:
-  - Calls `readManifest(root)`.
-  - Sets the manifest files to `{ ...(prevManifest?.files ?? {}) }`.
-  - Walks through each entry (`rel` and `content`) in the managed:
-    - When `!(manifestFiles[rel])`:
-      - Builds a temporary path alongside the destination.
-      - If `fs.existsSync(target)` and `fs.lstatSync(target).isFile()` and `fs.readFileSync(target).equals(content)`, updates `manifestFiles[rel] = sha256(content)`.
-  - Sets the next manifest to an object containing `version` and `files`.
-  - Sets the next sorted to `JSON.stringify({ version: nextManifest.version, files: Object.fromEntries(Object.en…`.
-  - Builds a temporary path alongside the destination.
-  - Sets the previous raw to `fs.readFileSync(manifestFile, "utf8")` when `fs.existsSync(manifestFile)`, otherwise nothing (`undefined`).
-  - When the previous raw is not the next sorted:
-    - Calls `writeManifest(root, nextManifest)`.
-    - If the previous manifest is missing, appends the manifest path ([`MANIFEST_PATH`](#manifest-path)) to the done.
-- Helper **`addIfMissing(file, content)`:**
-  - Builds a temporary path alongside the destination.
-  - Returns if `fs.lstatSync(target, { throwIfNoEntry: false })`.
-  - Calls `writeWhole(target, content())`.
-  - Appends the file to the done.
-- When the is non js is missing and the mode is "vibelang":
-  - Calls `addIfMissing("tsconfig.json", () => JSON.stringify({ compilerOptions: { target: "es2023…`.
-  - Calls `addIfMissing("vitest.config.ts", () => VITEST_CONFIG)`.
-- Sets the spec directory to `loadConfig(root).spec.dir`.
-- If `!fs.existsSync(path.join(root, specDir))`, calls `addIfMissing(`$\{specDir\}/index.md`, () => "")`.
-- When the non js language is "python":
-  - Sets the package slug to `path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").repla…`.
-  - Calls `pkgSlug.replace(/[-_]+/g, "_")`.
-  - Sets the module directory to the module name when `fs.existsSync(path.join(root, moduleName))`, otherwise ``src/${moduleName}``.
-  - Calls `addIfMissing("pyproject.toml", () => [ "[build-system]", 'requires = ["hatchling"]', 'b…`.
-  - Calls `addIfMissing("pyrightconfig.json", () => `$\{JSON.stringify(\{ typeCheckingMode: "strict"…\`.
-- Otherwise:
-  - When the non js language is "rust":
-    - Sets the crate slug to `path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").repla…`.
-    - Calls `addIfMissing("Cargo.toml", () => [ "[package]", `name = $\{JSON.stringify(crateSlug)\}`, …`.
-    - Calls `addIfMissing("rust-toolchain.toml", () => [ "[toolchain]", 'channel = "stable"', 'compo…`.
-- Returns the done if the is non js exists.
-- Builds a temporary path alongside the destination.
-- Sets the JSON to `JSON.parse(fs.readFileSync(pkgFile, "utf8"))` when `fs.existsSync(pkgFile)`, otherwise an empty object.
-- Calls `addMissingScripts(json, mode, isWorkspace)`.
-- Sets the manifest changed to whether the added scripts is non-empty.
-- If `addedScripts.length`, appends ``package.json scripts: ${addedScripts.join(", ")}`` to the done.
-- When the mode is "vibelang" and the is workspace is missing:
-  - Calls `toolchainPins(assets)`.
-  - Sets the has to `{ ...(json.dependencies ?? {}), ...(json.devDependencies ?? {}) }`.
-  - Calls `Object.fromEntries(VIBELANG_DEPS.filter((n) => !(n in has) && pins[n]).map((n) => [n, p…`.
-  - Calls `Object.fromEntries(VIBELANG_DEV_DEPS.filter((n) => !(n in has) && pins[n]).map((n) => […`.
-  - Sets the needed to `[...Object.keys(missingDeps), ...Object.keys(missingDev)]`.
-  - When `needed.length`:
-    - Updates `json.dependencies = { ...(json.dependencies ?? {}), ...missingDeps }`.
-    - Updates `json.devDependencies = { ...(json.devDependencies ?? {}), ...missingDev }`.
-    - If `pins["@effect/platform-node"]`, updates `json.pnpm = { ...(json.pnpm ?? {}), overrides: { "@effect/platform-node…`.
-    - Updates the manifest changed to true.
-    - Appends \`\`package.json VibeLang toolchain: $\{needed.join(", ")\} (run…\` to the done.
-- When the JSON's package manager is missing:
-  - Updates `json.packageManager = "pnpm@10.24.0"`.
-  - Updates the manifest changed to true.
-  - Appends "package.json packageManager: pnpm@10.24.0" to the done.
-- When the JSON's engines node is undefined:
-  - Updates `json.engines = { ...(json.engines ?? {}), node: `&gt;=$\{MIN_NODE\}` }`.
-  - Updates the manifest changed to true.
-  - Appends whether ``package.json engines.node:` is at least `${MIN_NODE}`` to the done.
-- When the JSON's type is missing:
-  - Updates `json.type = "module"`.
-  - Updates the manifest changed to true.
-  - Appends 'package.json "type": "module"' to the done.
-- Otherwise:
-  - If the JSON is not a module, calls `warn(`package.json: "type" is $\{JSON.stringify(json.type)\}; ES imports in src/ and test…\`.
-- If the manifest changed exists, calls `writeWhole(pkgFile, JSON.stringify(json, null, 2) + "\n")`.
-- Returns the done.
-
-:::
-
-<TestSpecs compact title="Tests covering initProject" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":330},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering initProject" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### upgradeProject
 
@@ -322,151 +141,7 @@ Takes `root` (text) and optional `options` ([`UpgradeOptions`](#upgradeoptions))
 
 Validates conditions across 18 steps.
 
-:::details[Step-by-step logic (18 steps)]
-
-- Calls `Boolean(options.dryRun)`.
-- Calls `Boolean(options.force)`.
-- Calls `Boolean(options.finish)`.
-- Sets the warn to the options' warn (falling back to `((message: string) => console.warn(`note: $\{message\}`))`).
-- Calls `detectProjectVibestack(root)`.
-- Throws an error if the detected's mode is "authoring".
-- Throws an error if the detected's mode is "vendored".
-- Calls `readManifest(root)`.
-- Sets the from version to the options' from version (falling back to `prevManifest?.version`).
-- Sets the bumped to `readHandedOffList("VIBESTACK_UPGRADE_BUMPED")` when the finish exists, otherwise an empty list.
-- Sets the handed off pre repaired to `readHandedOffList("VIBESTACK_UPGRADE_PRE_REPAIRED")` when the finish exists, otherwise an empty list.
-- Calls `detectNonJsTarget(root)`.
-- Sets the is non js to whether the non js language is present.
-- Calls `hasNodeManifest(root)`.
-- Sets the upgraded to latest to whether the options' from is missing and the options' version is missing or the options' version is "latest".
-- Sets the local source directory to nothing (`undefined`).
-- Sets the temp extract directory to nothing (`undefined`).
-- Runs with guaranteed cleanup:
-  - When the finish is missing:
-    - When `options.from`:
-      - Calls `resolveLocalPackage(root, options.from)`.
-      - Updates the local source directory to the local's directory.
-      - If the has node exists, appends `...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs, wa…` to the bumped.
-    - Otherwise:
-      - When the has node exists:
-        - Awaits `resolveReleaseSpec(options.version)`.
-        - Appends `...bumpVibestackSpec(root, spec, dryRun, !isNonJs, warn)` to the bumped.
-        - Sets the version from spec to `/\/vibestack-([^/]+)\.tgz$/.exec(spec)?.[1]`.
-        - If the version from spec exists, calls `bumpStudioSpecIfDeclared(root, versionFromSpec, dryRun, bumped)`.
-      - Otherwise:
-        - When `options.version`:
-          - Awaits `fetchAndExtractReleasePackage(root, options.version)`.
-          - Updates the local source directory to the fetched's directory.
-          - Updates the temp extract directory to the fetched's temp directory.
-  - Calls `loadConfig(root)`.
-  - Sets the needs repair to whether the is non js is missing and the has node exists and the from version is missing or `atMost(fromVersion, UNREPAIRED_THROUGH)`.
-  - Calls `resolvePackageAssets(localSourceDir)`.
-  - Sets the pre repaired to the handed off pre repaired when the finish exists, otherwise `(needsRepair ? repairWorkspaceRoot(root, preAssets,…`.
-  - When the finish is missing and the dry run is missing and the bumped is non-empty or the pre repaired is non-empty:
-    - Awaits `exec("pnpm", ["install"], root)`.
-    - Throws an error if the installed's status is not 0 or `installed.stopped`.
-  - Builds a temporary path alongside the destination.
-  - When the finish is missing and the dry run is missing and the bumped is non-empty and `fs.existsSync(path.join(installedPkgDir, "package.json"))`:
-    - Resolves path from `import.meta.dirname` / `".."`.
-    - Calls `fs.realpathSync(installedPkgDir)`.
-    - Sets the current real to `fs.realpathSync(currentPkgDir)` when `fs.existsSync(currentPkgDir)`, otherwise the current package directory.
-    - Sets the installed entry to `resolveInstalledEntry(installedPkgDir)` when the installed real is not the current real, otherwise nothing (`undefined`).
-    - When the installed entry exists:
-      - Sets the finish arguments to `[ installedEntry, "upgrade", "--finish", ...(force ? ["--force"] : []), ...(fromVer…`.
-      - Calls `spawnSync(process.execPath, finishArgs, { cwd: root, stdio: "inherit", env: { ...proces…`.
-      - Throws `handoff.error` if `handoff.error`.
-      - Parses `fs.readFileSync(path.join(installedPkgDir, "package.json"),…` as JSON.
-      - Returns an object containing `fromVersion` and [`dryRun`](/packages/vibestack/src/guard#dryrun).
-  - Sets the asset base to the local source directory (falling back to `(fs.existsSync(path.join(installedPkgDir, "package.json")) ? inst…`).
-  - Calls `resolvePackageAssets(assetBase)`.
-  - If the has node is missing and `options.version` and the previous manifest's version is not the assets' version, appends whether ``vibestack -` exceeds `${assets.version}`` to the bumped.
-  - Sets the post repaired to whether the dry run is missing and `needsRepair ? repairWorkspaceRoot(root, assets, config.mode, false, warn…`.
-  - Sets the repaired to `[...new Set([...preRepaired, ...postRepaired])]`.
-  - Calls `makeSkillFilter(root, isNonJs, config.mode)`.
-  - Calls `collectManagedAssets(assets, skillFilter)`.
-  - Sets the previous files to `prevManifest?.files` (falling back to an empty object).
-  - Sets the next files to an empty object.
-  - Sets the added to an empty list.
-  - Sets the updated to an empty list.
-  - Sets the removed to an empty list.
-  - Sets the conflicts to an empty list.
-  - Walks through each entry (`rel` and `content`) in the managed:
-    - Calls `resolveSafeManifestTarget(root, rel)`.
-    - When the target exists:
-      - Calls `sha256(content)`.
-      - Sets the previous hash to the entry for the direction in prevFiles.
-      - Calls `fs.lstatSync(target, { throwIfNoEntry: false })`.
-      - When the stat is missing:
-        - If the dry run is missing, calls `writeWhole(target, content)`.
-        - Appends the direction to the added.
-        - Updates `nextFiles[rel] = nextHash`.
-        - Skips to the next iteration.
-      - When `!stat.isFile()`:
-        - Appends the direction to the conflicts.
-        - If the previous hash exists, updates `nextFiles[rel] = prevHash`.
-        - Calls `warn(`Preserved non-file $\{rel\} (expected a regular file)`)`.
-        - Skips to the next iteration.
-      - Calls `sha256(fs.readFileSync(target))`.
-      - When the current hash is the next hash:
-        - Updates `nextFiles[rel] = nextHash`.
-        - Skips to the next iteration.
-      - Sets the unmodified to whether the previous hash is set and the current hash is the previous hash.
-      - When the unmodified exists or the force exists:
-        - If the dry run is missing, calls `writeWithHardLink(target, content, rel === ".agents/claude-settings.json" ? path.join(r…`.
-        - Appends the direction to the updated.
-        - Updates `nextFiles[rel] = nextHash`.
-      - Otherwise:
-        - Appends the direction to the conflicts.
-        - If the previous hash exists, updates `nextFiles[rel] = prevHash`.
-        - Calls `warn(`Preserved locally modified $\{rel\} (pass --force to overwrite)`)`.
-  - Walks through each entry (`rel` and `prevHash`) in `Object.entries(prevFiles)`:
-    - When `!(managed.has(rel))`:
-      - Calls `resolveSafeManifestTarget(root, rel)`.
-      - When the target is missing:
-        - Calls `warn(`Ignored unsafe manifest path $\{rel\}`)`.
-        - Skips to the next iteration.
-      - Calls `fs.lstatSync(target, { throwIfNoEntry: false })`.
-      - When the stat exists:
-        - When `!stat.isFile()`:
-          - Appends ``${rel} (obsolete upstream, non-file preserved)`` to the conflicts.
-          - Updates `nextFiles[rel] = prevHash`.
-          - Calls `warn(`Preserved non-file $\{rel\}`)`.
-          - Skips to the next iteration.
-        - Calls `sha256(fs.readFileSync(target))`.
-        - When the current hash is the previous hash or the force exists:
-          - When the dry run is missing:
-            - Calls `fs.rmSync(target, { force: true })`.
-            - Calls `pruneEmptyDirs(root, path.dirname(target))`.
-          - Appends the direction to the removed.
-        - Otherwise:
-          - Appends ``${rel} (obsolete upstream, locally modified)`` to the conflicts.
-          - Updates `nextFiles[rel] = prevHash`.
-          - Calls `warn(`Preserved obsolete locally modified $\{rel\} (pass --force to remove)`)`.
-  - Calls `agentsProcedureFor(root, assets, nonJsLang)`.
-  - Calls `claudeMdCopiesAgents(root)` (Whether CLAUDE.md is a file of the project's own that copies AGENTS.md, but for Vibestack's marked block, which either may lack or hold in an older form, or but for the marker lines alone, which one of them may have gained.).
-  - Sets the prospect to an empty object.
-  - Sets the agents to nothing (`undefined`) when the procedure is missing, otherwise `updateAgentsProcedure(root, procedure, dryRun…`.
-  - If the agents is "updated", appends "AGENTS.md (Vibestack instructions)" to the updated.
-  - If `refreshClaudeMdCopy(root, claudeCopies, dryRun, prospect.text)`, appends "CLAUDE.md (copy of AGENTS.md)" to the updated.
-  - If the agents is "unmarked", appends "AGENTS.md (Vibestack instructions without markers)" to the conflicts.
-  - If `updateGitignore(root, dryRun, warn)`, appends ".gitignore" to the updated.
-  - If the dry run is missing and `fs.lstatSync(path.join(root, SKILL_ROOT), { throwIfNoEntry: false })?.isDirectory()`, appends `...linkAgentHooks(root, warn)` to the updated.
-  - If the dry run is missing, calls `writeManifest(root, { version: assets.version, files: nextFiles })`.
-  - Sets the aligned to whether the is non js is missing and the has node exists and the config's mode is `"vibelang" ? alignToolchainPins(root, assets…`.
-  - When the dry run is missing and the post repaired is non-empty or the aligned is non-empty:
-    - Awaits `exec("pnpm", ["install"], root)`.
-    - If the synced's status is not 0 or `synced.stopped`, calls `warn(`pnpm install after catalog pin update exited $\{synced.status\}`)`.
-  - Sets the unchosen to whether the from version is missing or `atMost(fromVersion, SIGN_OFF_NOTICE_THROUGH) ? recordsReviewsUnchos…`.
-  - If `unchosen.length`, calls `warn(signOffNotice(unchosen, isNonJs))`.
-  - If the dry run is missing, calls `updateCachedLatestAfterUpgrade(assets.version, upgradedToLatest)`.
-  - Sets the linked to an empty list when the dry run exists, otherwise `linkProjectAgents(root, warn)`.
-  - Sets the doctor report to nothing (`undefined`) when the dry run exists, otherwise `await doctor(root)`.
-  - Returns an object containing `fromVersion`, [`dryRun`](/packages/vibestack/src/guard#dryrun), `added`, and `removed`.
-  Always afterwards: if the temp extract directory exists, calls `fs.rmSync(tempExtractDir, { recursive: true, force: true })`.
-
-:::
-
-<TestSpecs compact title="Tests covering upgradeProject" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":560},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering upgradeProject" tests={[{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### linkAgents
 
@@ -475,37 +150,6 @@ Validates conditions across 18 steps.
 `vibestack link`: the agents' links, after repairing a workspace root that a release before 0.3.3 made or last upgraded, which is where such a release's upgrade leaves it when it installs this one and pnpm runs the root's postinstall link. The install that follows a repair brings node_modules in step; the link it runs finds nothing left to repair.
 
 Takes `root` (text) and `warn` (function returning nothing); returns list of text.
-
-:::::details[Step-by-step logic (5 steps)]
-
-::::steps
-
-#### Step 1
-
-Calls `resolvePackageAssets()`.
-
-#### Step 2
-
-Calls `readManifest(root)`.
-
-#### Step 3
-
-Sets the repaired to whether `detectNonJsTarget(root)` is undefined and the root has node manifest and the manifest exists and `atMos…`.
-
-#### Check condition
-
-When the repaired is non-empty:
-  - Calls `warn(`Vibestack $\{assets.version\} repaired $\{repaired.join(", ")\}; running pnpm install…\`.
-  - Calls `spawnSync("pnpm", ["install"], { cwd: root, stdio: "inherit", shell: process.platform =…`.
-  - If the installed's status is not 0, calls `warn(`pnpm install after that repair exited $\{installed.status ?? installed.error?.mess…\`.
-
-#### Step 5
-
-Delegates to `linkProjectAgents(root, warn)`.
-
-::::
-
-:::::
 
 ### formatUpgradeResult
 
@@ -584,9 +228,9 @@ Validates conditions across 13 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising upgrade.ts" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"omits Chromium, pnpm, stack, and unconfigured optional tools from doctor() on pure Rust, Python, and Solidity repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":204},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":244},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":330},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":560},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"requires Chromium in doctor whenever a Rust or Python owner enables explore","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":605},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"documents compare, mutate, and device in vibestack --help and accepts UniFFI flags on vibestack device","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":658}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising upgrade.ts" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (2)]
 
@@ -778,7 +422,7 @@ Returns true if `["test", "vitest.config.ts", "vitest.config.mts", "vitest.confi
 
 *Internal Helper* · [upgrade.ts:177–186](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L177-L186)
 
-Takes `root` (text), `isNonJs` (yes/no flag), and `mode` ([`VibestackMode`](/packages/vibestack/src/config#vibestackmode)); returns [`SkillFilter`](#skillfilter).
+Takes `root` (text), `isNonJs` (yes/no flag), and `mode` ([`VibestackMode`](/packages/vibestack/src/config)); returns `SkillFilter`.
 
 ```mermaid
 flowchart TD
@@ -850,10 +494,6 @@ flowchart TD
 
 | Key | Value |
 | :--- | :--- |
-| `rust` | "Cargo (`cargo nextest run` / `cargo test`), strict Clippy (\`cargo … |
-| `python` | "`uv`, strict Pyright (`pyright`/`basedpyright`/`ty`/`mypy`), Ruff … |
-| `solidity` | "Foundry (`forge build`, `forge test`), static audits (`slither`/\`a… |
-| `solana` | "Cargo, Solana SBF (`cargo build-sbf`), Anchor/Pinocchio tests, Cod… |
 | `swift` | "SwiftPM (`swift build`, `swift test`), `swiftlint`/`swift-format`,… |
 | `kotlin` | "Gradle (`./gradlew test`), `ktlint`/`detekt`, and policy lints" |
 | `specs-only` | "Quint model checking and Dafny proofs" |
@@ -878,7 +518,7 @@ Takes `root` (text) and `lang` (`Exclude<TargetLang, "vibelang"` or `"ts">`); re
 
 *Internal Helper* · [upgrade.ts:294–299](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L294-L299)
 
-Takes `root` (text), `assets` ([`PackageAssets`](/packages/vibestack/src/skill-links#packageassets)), and `nonJsLang` (optional [`TargetLang`](/packages/vibestack/src/config#targetlang)); returns optional text.
+Takes `root` (text), `assets` ([`PackageAssets`](/packages/vibestack/src/skill-links#packageassets)), and `nonJsLang` (optional [`TargetLang`](/packages/vibestack/src/config)); returns optional text.
 
 If the non js language is set and the non js targets (`NON_JS_TARGETS`) already contains the non js language, delegates to `buildNonJsAgentsMd(root, nonJsLang as Exclude<TargetLang, "vibelang" | "ts">)`, then returns `fs.existsSync(assets.agentsMd) ? fs.readFileSync(assets.agentsMd, "utf8") : undefined`.
 
@@ -886,7 +526,7 @@ If the non js language is set and the non js targets (`NON_JS_TARGETS`) already 
 
 *Internal Helper* · [upgrade.ts:301–326](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L301-L326)
 
-Takes `assets` ([`PackageAssets`](/packages/vibestack/src/skill-links#packageassets)) and optional `skillFilter` ([`SkillFilter`](#skillfilter)); returns map from text to `Buffer`.
+Takes `assets` ([`PackageAssets`](/packages/vibestack/src/skill-links#packageassets)) and optional `skillFilter` (`SkillFilter`); returns map from text to `Buffer`.
 
 ```mermaid
 flowchart TD
@@ -1168,10 +808,7 @@ Takes `root` (text); returns yes/no flag.
 
 | Key | Value |
 | :--- | :--- |
-| `rust` | ["target/"] |
-| `python` | [".venv/", "__pycache__/", "*.pyc", "*.egg-info/", ".coverage", ".p… |
 | `solidity` | ["out/", "cache/", "broadcast/"] |
-| `solana` | ["target/", ".anchor/", "test-ledger/"] |
 | `swift` | [".build/", ".swiftpm/", "DerivedData/"] |
 | `kotlin` | [".gradle/", "build/"] |
 | `specs-only` | [] |
@@ -1180,7 +817,7 @@ Takes `root` (text); returns yes/no flag.
 
 *Internal Helper* · [upgrade.ts:538–557](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L538-L557)
 
-Takes `root` (text), optional [`dryRun`](/packages/vibestack/src/guard#dryrun) (yes/no flag), optional `warn` (function returning nothing), optional `explicitLang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), and optional `explicitMode` ([`VibestackMode`](/packages/vibestack/src/config#vibestackmode)); returns yes/no flag.
+Takes `root` (text), optional [`dryRun`](/packages/vibestack/src/guard#dryrun) (yes/no flag), optional `warn` (function returning nothing), optional `explicitLang` ([`TargetLang`](/packages/vibestack/src/config)), and optional `explicitMode` ([`VibestackMode`](/packages/vibestack/src/config)); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -1247,32 +884,7 @@ Sets the package to its package JSON, then returns `{ ...(pkg.dependencies ?? {}
 
 *Internal Helper* · [upgrade.ts:570–588](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L570-L588)
 
-Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/config#targetlang).
-
-```mermaid
-flowchart TD
-    s1(["detectNonJsTarget"])
-    s2["Builds path from root / vibestack.json"]
-    s1 --> s2
-    s3{"fs.existsSync(configPath)?"}
-    s2 --> s3
-    s4["loadConfig(root)"]
-    s3 -- "Yes" --> s4
-    s5{"fs.existsSync(path.join(root, Anchor.toml))?"}
-    s3 --> s5
-    s6["Return solana"]
-    s5 -- "Yes" --> s6
-    s7{"fs.existsSync(path.join(root, foundry.toml))?"}
-    s5 --> s7
-    s8["Return solidity"]
-    s7 -- "Yes" --> s8
-    s9{"!fs.existsSync(path.join(root, package.json…?"}
-    s7 --> s9
-    s10["detectOwnerLang(root)"]
-    s9 -- "Yes" --> s10
-    s11(["Return undefined"])
-    s9 --> s11
-```
+Takes `root` (text); returns optional [`TargetLang`](/packages/vibestack/src/config).
 
 - Builds a temporary path alongside the destination.
 - When `fs.existsSync(configPath)`:
@@ -1280,7 +892,6 @@ flowchart TD
   - Returns the config's defaults language if the non js targets (`NON_JS_TARGETS`) already contains the config's defaults language.
   - Lists the values of `config.spec.ownerConfigs`.
   - Returns `ownerConfigs[0].lang` when the owner configs is non-empty and `ownerConfigs.every((owner) => NON_JS_TARGETS.has(owner.lang) && !owner.targets.includes("vibelang") && !owner.ta…`, otherwise returns nothing (`undefined`).
-- Returns "solana" if `fs.existsSync(path.join(root, "Anchor.toml"))`.
 - Returns "solidity" if `fs.existsSync(path.join(root, "foundry.toml"))`.
 - If `!fs.existsSync(path.join(root, "package.json"))`, delegates to `detectOwnerLang(root)`.
 - Returns nothing (`undefined`).
@@ -1297,7 +908,7 @@ Returns whether `fs.existsSync(path.join(root, "package.json"))` or `fs.existsSy
 
 *Internal Helper* · [upgrade.ts:594–605](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L594-L605)
 
-Takes `root` (text); returns [`VibestackMode`](/packages/vibestack/src/config#vibestackmode).
+Takes `root` (text); returns [`VibestackMode`](/packages/vibestack/src/config).
 
 ```mermaid
 flowchart TD
@@ -1376,7 +987,7 @@ Returns an object containing `changed` and `value` if `scripts["pnpm:devPreinsta
 
 *Internal Helper* · [upgrade.ts:621–659](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/upgrade.ts#L621-L659)
 
-Takes `json` (map from text to any value), `mode` ([`VibestackMode`](/packages/vibestack/src/config#vibestackmode)), and `isWorkspace` (yes/no flag); returns list of text.
+Takes `json` (map from text to any value), `mode` ([`VibestackMode`](/packages/vibestack/src/config)), and `isWorkspace` (yes/no flag); returns list of text.
 
 ```mermaid
 flowchart TD
@@ -2161,7 +1772,7 @@ flowchart TD
 
 What a workspace root made before 0.3.3 lacks, each change named: build permissions pnpm reads and, in VibeLang mode, the template's overrides it names no pin for and `vibelang-runtime`, which the root's generated `.effect.vibe` code imports. It only adds what is missing, so a second run changes nothing and a pin the root names stays. Overrides written other than as a block of indented lines are left as they are, with a warning naming what they lack.
 
-Takes `root` (text), `assets` ([`PackageAssets`](/packages/vibestack/src/skill-links#packageassets)), `mode` ([`VibestackMode`](/packages/vibestack/src/config#vibestackmode)), [`dryRun`](/packages/vibestack/src/guard#dryrun) (yes/no flag), and `warn` (function returning nothing); returns list of text.
+Takes `root` (text), `assets` ([`PackageAssets`](/packages/vibestack/src/skill-links#packageassets)), `mode` ([`VibestackMode`](/packages/vibestack/src/config)), [`dryRun`](/packages/vibestack/src/guard#dryrun) (yes/no flag), and `warn` (function returning nothing); returns list of text.
 
 ```mermaid
 flowchart TD
@@ -2248,7 +1859,6 @@ Takes `trees` (list of text) and optional `nonJs` (yes/no flag); returns text.
 - Transforms each item of the trees.
 - Sets the one to whether the names' length is 1.
 - Sets the check cmd to "vibestack check" when the non js exists, otherwise "pnpm check".
-- Sets the accept cmd to "vibestack accept" when the non js exists, otherwise "pnpm accept".
 - Returns \`\`signOff now defaults to false: $\{names.join(" and ")\} $\{one ? "records reviews in its" :…\`.
 
 #### releaseParts

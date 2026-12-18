@@ -6,9 +6,10 @@ showAskAi: false
 
 # apps/site Overview
 
-:::tip[AI-Synthesized Guide]
-Generated from the verified reverse-compiled codebase IR. Every code link below is checked against real source modules.
+:::info[Historical guide]
+This guide describes a source snapshot. See the [current documentation](https://vibestack.fun/docs) for the maintained reference and setup instructions.
 :::
+
 ## What `apps/site` does
 
 `apps/site` is the public website for Vibestack. It renders the marketing home page (hero, prompt picker, explainer video, an interactive "Studio" mock-up) and a documentation section built from Markdown. Pages are prerendered to static HTML at build time and deployed with health probes that check the result.
@@ -58,7 +59,7 @@ flowchart LR
 | 9 | [links](/apps/site/src/links) | Shared URLs (GitHub, skill file, explainer video) and the `repositoryFileUrl` helper. Covered by tests. |
 | 10 | [DocsPage](/apps/site/src/docs/DocsPage) | Docs layout: sidebar nav, article, not-found view. |
 | 11 | [markdown](/apps/site/src/docs/markdown) | Helpers such as `slugOf` and `plainText` for headings and text. |
-| 12 | [Markdown](/apps/site/src/docs/Markdown) | Renders Markdown blocks, inline content and code blocks. |
+| 12 | [Markdown](/apps/site/src/docs/markdown) | Renders Markdown blocks, inline content and code blocks. |
 | 13 | [Steps](/apps/site/src/docs/Steps) | Step-by-step component used in docs. |
 | 14 | [figures](/apps/site/src/docs/figures) | Table of diagrams that docs can embed (pipeline, check stages, and so on). Tested. |
 | 15 | [StatesFigure](/apps/site/src/docs/StatesFigure) | State-machine diagram shared by home and docs. |

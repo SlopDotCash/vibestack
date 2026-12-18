@@ -73,13 +73,13 @@ Renders a layout.
 
 Takes `spec`, `view`, `onSelectState`, and `onTriggerTransition`.
 
-Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge-routes) and `spec.stateOrder`.
+Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge_routes) and `spec.stateOrder`.
 
 :::details[Component logic (3 steps)]
 
 - Calls `useId().replace(/:/g, "")`.
 - Memoizes `enabledSet` when [view.transitions] changes.
-- Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge-routes) and `spec.stateOrder`.
+- Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode), [`GraphEdgePill`](#graphedgepill), iterating over [`EDGE_ROUTES`](#edge_routes) and `spec.stateOrder`.
 
 :::
 
@@ -104,7 +104,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`StateId`](/apps/site/src/studioData#stateid) | required, read-only |
+| **id** | [`StateId`](/apps/site/src/studioData) | required, read-only |
 | **x** | number | required, read-only |
 | **y** | number | required, read-only |
 | **w** | number | required, read-only |
@@ -116,7 +116,7 @@ Renders a "Initial state" layout, composed of [`GraphStateNode`](#graphstatenode
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`TransitionId`](/apps/site/src/studioData#transitionid) | required, read-only |
+| **id** | [`TransitionId`](/apps/site/src/studioData) | required, read-only |
 | **path** | text | required, read-only |
 | **pillX** | number | required, read-only |
 | **pillY** | number | required, read-only |

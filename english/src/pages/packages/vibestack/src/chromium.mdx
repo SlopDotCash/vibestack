@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/chromium.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts","kind":"TypeScript","revision":"e644b0b4f346","exportedCount":12,"internalCount":16,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["installChromium","prepareChromiumShell"]},{"relFile":"packages/vibestack/src/doctor.ts","route":"/packages/vibestack/src/doctor","symbols":["checkChromiumReady","chromiumVerificationFiles","installChromium","resolveChromiumPath"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["chromiumForExplore"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["depsInstaller"]},{"relFile":"selftest/selftests/install.ts","route":"/selftest/selftests/install","symbols":["hostedCiWorkspace"]}]}} />
 
-## Public API
-
 ### hostedCiWorkspace
 
 *Exported Function* · [chromium.ts:14–20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L14-L20)
@@ -53,15 +51,11 @@ Takes `host` (`{ linux: boolean; root: boolean; terminal: boolean; passwor…`) 
 
 Returns `{ by: "check" }` when the host's linux is missing or `host.root` or `host.passwordlessSudo()`, otherwise returns `host.terminal ? { by: "terminal" } : { by: "person", command: ["sudo", ...installDeps].ma…`.
 
-<TestSpecs compact title="Tests covering depsInstaller" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797},{"kind":"test","suite":null,"title":"doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command","file":"selftest/selftest.ts","line":2806}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering depsInstaller" tests={[{"kind":"test","suite":null,"title":"moving an unchanged contract to another function requires review","file":"selftest/selftest.ts","line":2797}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### MISSING_PLAYWRIGHT_MESSAGE
 
 *Exported Function* · [chromium.ts:82–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L82-L83)
-
-Returns `"Playwright is not installed; add \"playwright\" to devDependencies (e.g. `pnpm add -D playwright`) to install Chromium, or skip the explore stage."`.
-
-Sets the missing playwright message (`MISSING_PLAYWRIGHT_MESSAGE`) to Playwright is not installed; add "playwright" to devDependencies (e.g. \`pnpm add -….
 
 <TestSpecs compact title="Tests covering MISSING_PLAYWRIGHT_MESSAGE" tests={[{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -117,7 +111,7 @@ Returns nothing (`undefined`).
 
 *Exported Function* · [chromium.ts:114–146](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L114-L146)
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)), optional `fullExecutable` (text), and optional `cwd`; returns optional list of text.
+Takes `mode` (`BrowserInstall`), optional `fullExecutable` (text), and optional `cwd`; returns optional list of text.
 
 ```mermaid
 flowchart TD
@@ -190,7 +184,7 @@ Returns `shellFiles ? [fullExecutable, ...shellFiles] : undefined`.
 
 *Exported Function* · [chromium.ts:152–155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L152-L155)
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)) and optional `cwd`; asynchronously returns yes/no flag.
+Takes `mode` (`BrowserInstall`) and optional `cwd`; asynchronously returns yes/no flag.
 
 Awaits `resolveChromiumPath(cwd)`, then delegates to `verifiedChromiumFiles(mode, chromiumVerificationFiles(mode, fullExecutable, cwd))`.
 
@@ -200,7 +194,7 @@ Awaits `resolveChromiumPath(cwd)`, then delegates to `verifiedChromiumFiles(mode
 
 Checks whether the requested Chromium binary is already installed and launchable without re-running `playwright install`.
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)) and optional `cwd`; asynchronously returns yes/no flag.
+Takes `mode` (`BrowserInstall`) and optional `cwd`; asynchronously returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -274,7 +268,7 @@ Tries the following:
 
 Installs the Chromium of Vibestack's own Playwright, which explore and `doctor` look for, and the system libraries it fails to launch without.
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)), optional `cwd`, and optional `options` (`{ resolvePlaywright?: (dir: string) => string | undefined }`).
+Takes `mode` (`BrowserInstall`), optional `cwd`, and optional `options` (`{ resolvePlaywright?: (dir: string) => string | undefined }`).
 
 ```mermaid
 flowchart TD
@@ -417,9 +411,9 @@ Returns whether the executable exists and `fs.existsSync(executable) ? { CHROME:
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising chromium.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"tracks forwarded workspace fixtures, configuration and imports from another generated owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":40},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":138},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"invalidates test and driver results when Node resolution or the runtime environment changes","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":160},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"checks package receipts against the declared Turbo test environment for each owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":178},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"writes and validates typecheck receipts and invalidates on source edits","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":231},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"pushes and pulls .spec-cache packs via Turbo v8 artifact API","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":250},{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising chromium.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"tracks forwarded workspace fixtures, configuration and imports from another generated owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":40},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":138},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"invalidates test and driver results when Node resolution or the runtime environment changes","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":160},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"checks package receipts against the declared Turbo test environment for each owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":178},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"writes and validates typecheck receipts and invalidates on source edits","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":231},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"pushes and pulls .spec-cache packs via Turbo v8 artifact API","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":250},{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -497,7 +491,7 @@ Takes `fullExecutable` (text); returns optional `{ baseDir: string; revision?: s
 
 *Internal Helper* · [chromium.ts:148–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L148-L150)
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)) and `files` (list of text); returns text.
+Takes `mode` (`BrowserInstall`) and `files` (list of text); returns text.
 
 Returns \`\`chromium-verified:$\{mode\}:$\{process.platform\}:$\{process.arch\}:$\{os.release()\}:$\{files.jo…\`.
 
@@ -505,7 +499,7 @@ Returns \`\`chromium-verified:$\{mode\}:$\{process.platform\}:$\{process.arch\}:
 
 *Internal Helper* · [chromium.ts:157–164](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L157-L164)
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)) and `files` (optional list of text); returns yes/no flag.
+Takes `mode` (`BrowserInstall`) and `files` (optional list of text); returns yes/no flag.
 
 Returns false if the files is missing, returns true if the process's environment vibestack chromium cache hit is "true" or the process's environment vibestack chromium cache hit is "1", calls `lasting(verificationKey(mode, files), files)`, and returns value === "ok.
 
@@ -513,7 +507,7 @@ Returns false if the files is missing, returns true if the process's environment
 
 *Internal Helper* · [chromium.ts:166–170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L166-L170)
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)) and `files` (optional list of text).
+Takes `mode` (`BrowserInstall`) and `files` (optional list of text).
 
 Returns if the files is missing, calls `lasting(verificationKey(mode, files), files)`, and calls `keep("ok")`.
 
@@ -521,7 +515,7 @@ Returns if the files is missing, calls `lasting(verificationKey(mode, files), fi
 
 *Internal Helper* · [chromium.ts:172–182](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/chromium.ts#L172-L182)
 
-Takes `mode` ([`BrowserInstall`](#browserinstall)), `cwd` (text), and `playwright` (text).
+Takes `mode` (`BrowserInstall`), `cwd` (text), and `playwright` (text).
 
 Awaits `run(cwd, process.execPath, ["--input-type=module", "-e", ` const \{ chromium \} = await i…\`.
 

@@ -20,12 +20,12 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **status** | [`StateId`](#stateid) | required, read-only |
+| **status** | `StateId` | required, read-only |
 | **units** | number | required, read-only |
 | **due** | number | required, read-only |
 | **paid** | number | required, read-only |
 | **stepCount** | number | required, read-only |
-| **lastTransition** | [`TransitionId`](#transitionid) or none | required, read-only |
+| **lastTransition** | `TransitionId` or none | required, read-only |
 
 ### StateSpec
 
@@ -33,12 +33,12 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`StateId`](#stateid) | required, read-only |
+| **id** | `StateId` | required, read-only |
 | **label** | text | required, read-only |
 | **initial** | `true` | optional, read-only |
 | **goal** | `true` | optional, read-only |
 | **invariantLines** | list of text | required, read-only |
-| **rules** | list of [`RuleId`](#ruleid) | required, read-only |
+| **rules** | list of `RuleId` | required, read-only |
 
 ### TransitionSpec
 
@@ -46,14 +46,14 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`TransitionId`](#transitionid) | required, read-only |
+| **id** | `TransitionId` | required, read-only |
 | **label** | text | required, read-only |
-| **from** | [`StateId`](#stateid) | required, read-only |
-| **to** | [`StateId`](#stateid) | required, read-only |
-| **sender** | [`ActorRole`](#actorrole) | required, read-only |
-| **ruleId** | [`RuleId`](#ruleid) | required, read-only |
-| **storyId** | [`StoryId`](#storyid) | required, read-only |
-| **controlId** | [`ControlId`](#controlid) | required, read-only |
+| **from** | `StateId` | required, read-only |
+| **to** | `StateId` | required, read-only |
+| **sender** | `ActorRole` | required, read-only |
+| **ruleId** | `RuleId` | required, read-only |
+| **storyId** | `StoryId` | required, read-only |
+| **controlId** | `ControlId` | required, read-only |
 | **liveness** | `true` | optional, read-only |
 | **canFire** | function returning yes/no flag | required, read-only |
 | **apply** | function returning [`ModelSnapshot`](#modelsnapshot) | required, read-only |
@@ -64,13 +64,13 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`RuleId`](#ruleid) | required, read-only |
-| **storyId** | [`StoryId`](#storyid) | required, read-only |
+| **id** | `RuleId` | required, read-only |
+| **storyId** | `StoryId` | required, read-only |
 | **kind** | "transition", "always", or "sometimes" | required, read-only |
 | **heading** | text | required, read-only |
 | **quint** | text | required, read-only |
-| **states** | list of [`StateId`](#stateid) | required, read-only |
-| **transitions** | list of [`TransitionId`](#transitionid) | required, read-only |
+| **states** | list of `StateId` | required, read-only |
+| **transitions** | list of `TransitionId` | required, read-only |
 | **check** | function returning yes/no flag | optional, read-only |
 
 ### StorySpec
@@ -79,9 +79,9 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`StoryId`](#storyid) | required, read-only |
+| **id** | `StoryId` | required, read-only |
 | **title** | text | required, read-only |
-| **rules** | list of [`RuleId`](#ruleid) | required, read-only |
+| **rules** | list of `RuleId` | required, read-only |
 
 ### LayoutPartSpec
 
@@ -89,8 +89,8 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`LayoutPartId`](#layoutpartid) | required, read-only |
-| **transitions** | list of [`TransitionId`](#transitionid) | required, read-only |
+| **id** | `LayoutPartId` | required, read-only |
+| **transitions** | list of `TransitionId` | required, read-only |
 
 ### PreviewControlSpec
 
@@ -98,10 +98,10 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`ControlId`](#controlid) | required, read-only |
+| **id** | `ControlId` | required, read-only |
 | **label** | function returning text | required, read-only |
 | **variant** | "primary", "secondary", or "outline" | required, read-only |
-| **transitions** | list of [`TransitionId`](#transitionid) | required, read-only |
+| **transitions** | list of `TransitionId` | required, read-only |
 
 ### AgentPromptOption
 
@@ -109,7 +109,7 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`PromptModeId`](#promptmodeid) | required, read-only |
+| **id** | `PromptModeId` | required, read-only |
 | **label** | text | required, read-only |
 | **suffix** | text | required, read-only |
 | **prompt** | text | required, read-only |
@@ -120,7 +120,7 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`AgentLauncherId`](#agentlauncherid) | required, read-only |
+| **id** | `AgentLauncherId` | required, read-only |
 | **label** | text | required, read-only |
 | **external** | yes/no flag | required, read-only |
 | **buildUrl** | function returning text | required, read-only |
@@ -136,17 +136,17 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 | **genFile** | text | required, read-only |
 | **stateType** | text | required, read-only |
 | **initial** | [`ModelSnapshot`](#modelsnapshot) | required, read-only |
-| **stateOrder** | list of [`StateId`](#stateid) | required, read-only |
+| **stateOrder** | list of `StateId` | required, read-only |
 | **states** | `Readonly<Record<StateId, StateSpec>>` | required, read-only |
-| **transitionOrder** | list of [`TransitionId`](#transitionid) | required, read-only |
+| **transitionOrder** | list of `TransitionId` | required, read-only |
 | **transitions** | `Readonly<Record<TransitionId, TransitionSpec>>` | required, read-only |
-| **storyOrder** | list of [`StoryId`](#storyid) | required, read-only |
+| **storyOrder** | list of `StoryId` | required, read-only |
 | **stories** | `Readonly<Record<StoryId, StorySpec>>` | required, read-only |
-| **ruleOrder** | list of [`RuleId`](#ruleid) | required, read-only |
+| **ruleOrder** | list of `RuleId` | required, read-only |
 | **rules** | `Readonly<Record<RuleId, RuleSpec>>` | required, read-only |
-| **partOrder** | list of [`LayoutPartId`](#layoutpartid) | required, read-only |
+| **partOrder** | list of `LayoutPartId` | required, read-only |
 | **parts** | `Readonly<Record<LayoutPartId, LayoutPartSpec>>` | required, read-only |
-| **controlOrder** | list of [`ControlId`](#controlid) | required, read-only |
+| **controlOrder** | list of `ControlId` | required, read-only |
 | **controls** | `Readonly<Record<ControlId, PreviewControlSpec>>` | required, read-only |
 
 ### StudioCursor
@@ -156,8 +156,8 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **snapshot** | [`ModelSnapshot`](#modelsnapshot) | required, read-only |
-| **focus** | [`StudioFocus`](#studiofocus) | required, read-only |
-| **density** | [`DensityMode`](#densitymode) | required, read-only |
+| **focus** | `StudioFocus` | required, read-only |
+| **density** | `DensityMode` | required, read-only |
 | **inspect** | yes/no flag | required, read-only |
 
 ### TransitionAvailability
@@ -184,13 +184,13 @@ Defines the typed IDs and sample data that drive the studio demo and state diagr
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **activeState** | [`StateId`](#stateid) | required, read-only |
+| **activeState** | `StateId` | required, read-only |
 | **paidRatio** | number | required, read-only |
-| **highlightedStates** | set of [`StateId`](#stateid) | required, read-only |
-| **highlightedTransitions** | set of [`TransitionId`](#transitionid) | required, read-only |
-| **highlightedControls** | set of [`ControlId`](#controlid) | required, read-only |
-| **highlightedRules** | set of [`RuleId`](#ruleid) | required, read-only |
-| **highlightedPart** | [`LayoutPartId`](#layoutpartid) or none | required, read-only |
+| **highlightedStates** | set of `StateId` | required, read-only |
+| **highlightedTransitions** | set of `TransitionId` | required, read-only |
+| **highlightedControls** | set of `ControlId` | required, read-only |
+| **highlightedRules** | set of `RuleId` | required, read-only |
+| **highlightedPart** | `LayoutPartId` or none | required, read-only |
 | **transitions** | list of [`TransitionAvailability`](#transitionavailability) | required, read-only |
 | **invariants** | list of [`InvariantStatus`](#invariantstatus) | required, read-only |
 | **isInitial** | yes/no flag | required, read-only |
@@ -302,7 +302,7 @@ Returns an object containing `snapshot`, `focus`, `density`, and `inspect`.
 
 *Exported Function* · [studioData.ts:442–452](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L442-L452)
 
-Takes `spec` ([`SpecRegistry`](#specregistry)), `cursor` ([`StudioCursor`](#studiocursor)), and `id` ([`TransitionId`](#transitionid)); returns [`StudioCursor`](#studiocursor).
+Takes `spec` ([`SpecRegistry`](#specregistry)), `cursor` ([`StudioCursor`](#studiocursor)), and `id` (`TransitionId`); returns [`StudioCursor`](#studiocursor).
 
 Sets the transition to `spec.transitions[id]`, then returns an object containing `focus` and `transitionId` when the cursor's snapshot cannot fire, otherwise returns an object containing `snapshot` and `focus`.
 
@@ -326,7 +326,7 @@ Returns ``${cents}¢``.
 
 *Exported Function* · [studioData.ts:466–477](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L466-L477)
 
-Takes `spec` ([`SpecRegistry`](#specregistry)), `controlId` ([`ControlId`](#controlid)), and `snapshot` ([`ModelSnapshot`](#modelsnapshot)); returns [`TransitionSpec`](#transitionspec).
+Takes `spec` ([`SpecRegistry`](#specregistry)), `controlId` (`ControlId`), and `snapshot` ([`ModelSnapshot`](#modelsnapshot)); returns [`TransitionSpec`](#transitionspec).
 
 Iterates over entries across 3 steps.
 
@@ -470,7 +470,7 @@ flowchart TD
 
 *Internal Helper* · [studioData.ts:209–211](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L209-L211)
 
-Takes `id` ([`StoryId`](#storyid)) and `rules` (list of [`RuleId`](#ruleid)); returns [`StorySpec`](#storyspec).
+Takes `id` (`StoryId`) and `rules` (list of `RuleId`); returns [`StorySpec`](#storyspec).
 
 Returns `{ id, title: STORY_TITLES[id], rules }`.
 
@@ -478,7 +478,7 @@ Returns `{ id, title: STORY_TITLES[id], rules }`.
 
 *Internal Helper* · [studioData.ts:213–217](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L213-L217)
 
-Takes `id` ([`RuleId`](#ruleid)), [`storyId`](/packages/vibestack/src/stories/variants#storyid) ([`StoryId`](#storyid)), `heading` (text), and `shown` (`Pick<RuleSpec, "states"` or `"transitions"` or `"check">`); returns [`RuleSpec`](#rulespec).
+Takes `id` (`RuleId`), [`storyId`](/packages/vibestack/src/stories/variants#storyid) (`StoryId`), `heading` (text), and `shown` (`Pick<RuleSpec, "states"` or `"transitions"` or `"check">`); returns [`RuleSpec`](#rulespec).
 
 Sets the extracted to the entry for the ID in ORDER_QUINT_RULES, throws an error (`Missing extracted Quint rule "${id}"`) if the extracted is missing, and returns an object containing `id` and `heading`.
 

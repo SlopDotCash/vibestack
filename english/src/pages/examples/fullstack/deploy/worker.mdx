@@ -288,7 +288,7 @@ Returns an object containing `ok`, `seq`, and `version`.
 
 *Exported Function* · [worker.ts:257–337](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L257-L337)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)); asynchronously returns `Response`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)); asynchronously returns `Response`.
 
 - Tries the following:
   - Sets the URL to `new URL(request.url)`.
@@ -302,7 +302,7 @@ Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)); asynchr
     - Delegates to `jsonResponse({ ok: true, example: "fullstack", version: state.version })`.
   - If its method is "GET" and the URL's pathname is the snapshot route's path, delegates to `jsonResponse(snapshotOf(this.ensureLoaded(false)))`.
   - When its method is "GET" and the URL's pathname is the stream route's path:
-    - If the this's subscribers size is at least the maximum subscribers ([`MAX_SUBSCRIBERS`](/examples/fullstack/deploy/lib#max-subscribers)), delegates to `jsonResponse({ error: "too many subscribers" }, 503)`.
+    - If the this's subscribers size is at least the maximum subscribers ([`MAX_SUBSCRIBERS`](/examples/fullstack/deploy/lib#max_subscribers)), delegates to `jsonResponse({ error: "too many subscribers" }, 503)`.
     - Calls `snapshotOf(this.ensureLoaded(false))`.
     - Sets `{ readable, writable }` to `new TransformStream<Uint8Array, Uint8Array>( undefined, { highWaterMark: 16 }, { hi…`.
     - Calls `writable.getWriter()`.
@@ -389,7 +389,7 @@ Delegates to `encoder.encode(`data: $\{JSON.stringify(snapshot)\}\n\n`)`.
 
 *Internal Helper* · [worker.ts:67–103](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/worker.ts#L67-L103)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly text: string; } | { readonly ok: false; readonly status: 400 | 413; }`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly text: string; } | { readonly ok: false; readonly status: 400 | 413; }`.
 
 ```mermaid
 flowchart TD

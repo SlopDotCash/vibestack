@@ -62,7 +62,7 @@ Delegates to `serve(flags, ctx).catch((error: unknown) => { if (error instanceof
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **platform** | [`Platform`](#platform) | required, read-only |
+| **platform** | `Platform` | required, read-only |
 | **device** | text | required, read-only |
 | **name** | text | required, read-only |
 | **booted** | yes/no flag | required, read-only |
@@ -401,7 +401,7 @@ flowchart TD
 
 *Internal Helper* · [device.ts:276–288](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L276-L288)
 
-Takes `target` (optional text); asynchronously returns [`Choice`](#choice).
+Takes `target` (optional text); asynchronously returns `Choice`.
 
 - Awaits `execute("xcrun", ["simctl", "list", "devices", "available", "--json"])`.
 - Throws [`Refusal`](#refusal) if the listed's ok is missing.
@@ -418,7 +418,7 @@ Takes `target` (optional text); asynchronously returns [`Choice`](#choice).
 
 *Internal Helper* · [device.ts:290–317](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L290-L317)
 
-Takes `target` (optional text); asynchronously returns [`Choice`](#choice).
+Takes `target` (optional text); asynchronously returns `Choice`.
 
 ```mermaid
 flowchart TD
@@ -594,7 +594,7 @@ Delegates to `must("xcrun", ["simctl", "launch", udid, app])`.
 
 *Internal Helper* · [device.ts:359–370](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L359-L370)
 
-Takes `choice` ([`Choice`](#choice)); asynchronously returns [`Booted`](#booted).
+Takes `choice` (`Choice`); asynchronously returns `Booted`.
 
 - When its platform is "ios":
   - Sets `{ udid, name, booted }` to its simulator.
@@ -610,7 +610,7 @@ Takes `choice` ([`Choice`](#choice)); asynchronously returns [`Booted`](#booted)
 
 *Internal Helper* · [device.ts:372–382](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L372-L382)
 
-Takes `booted` ([`Booted`](#booted)), `ports` (`NonEmpty<number>`), and `url` (text); asynchronously returns [`Opened`](#opened).
+Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), and `url` (text); asynchronously returns [`Opened`](#opened).
 
 ```mermaid
 flowchart TD
@@ -637,7 +637,7 @@ flowchart TD
 
 *Internal Helper* · [device.ts:384–390](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L384-L390)
 
-Takes `flags` ([`DeviceFlags`](#deviceflags)), `app` (text), [`appDir`](/template/alchemy.run#appdir) (text), and `platforms` (list of [`Platform`](#platform)); returns optional [`CommandResult`](/packages/vibestack/src/commands#commandresult).
+Takes `flags` ([`DeviceFlags`](#deviceflags)), `app` (text), [`appDir`](/template/alchemy.run#appdir) (text), and `platforms` (list of `Platform`); returns optional [`CommandResult`](/packages/vibestack/src/commands#commandresult).
 
 ```mermaid
 flowchart TD
@@ -668,7 +668,7 @@ Returns nothing (`undefined`) if the flags' capacitor is missing, returns an obj
 
 *Internal Helper* · [device.ts:392–420](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L392-L420)
 
-Takes `booted` ([`Booted`](#booted)), `ports` (`NonEmpty<number>`), `url` (text), [`appDir`](/template/alchemy.run#appdir) (text), [`rootDir`](/template/packages/cli/src/main#rootdir) (text), and `host` (optional text); asynchronously returns [`Opened`](#opened).
+Takes `booted` (`Booted`), `ports` (`NonEmpty<number>`), `url` (text), [`appDir`](/template/alchemy.run#appdir) (text), [`rootDir`](/template/packages/cli/src/main#rootdir) (text), and `host` (optional text); asynchronously returns [`Opened`](#opened).
 
 ```mermaid
 flowchart TD
@@ -724,7 +724,7 @@ Returns (await accepts("localhost", port)) ? "taken" : "free if `!(await accepts
 
 *Internal Helper* · [device.ts:429–435](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/device.ts#L429-L435)
 
-Takes `candidates` (list of number) and `state` (function returning async [`PortState`](#portstate)); asynchronously returns [`Picked`](#picked).
+Takes `candidates` (list of number) and `state` (function returning async [`PortState`](#portstate)); asynchronously returns `Picked`.
 
 - Runs `candidates.map(state)` concurrently.
 - Sets the ours to `candidates[settled.indexOf("ours")]`.

@@ -60,8 +60,6 @@ flowchart LR
     toolchainFingerprint --> inferActiveTargets
 ```
 
-## Data Shapes & Contracts
-
 ### DafnyInstall
 
 *Data Shape* · [toolchain.ts:281–290](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L281-L290)
@@ -85,7 +83,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **formal** | yes/no flag | optional |
 | **root** | text | optional |
-| **targets** | list of [`TargetLang`](/packages/vibestack/src/config#targetlang) | optional |
+| **targets** | list of [`TargetLang`](/packages/vibestack/src/config) | optional |
 | **resolveTarget** | function returning `Promise<TargetBackend` or `undefined>` or `TargetBacken…` | optional |
 
 ### Type Definitions
@@ -95,13 +93,11 @@ flowchart LR
 | **`ParsedStamp`** | type | `[file: string, empty: boolean, dev: bigint, ino: bigint, size: bigint, mtimeNs: bigint, ctimeNs: bigint, ownerMode: bigint]` | [toolchain.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L13) |
 | **`GroupedStamps`** | type | list of `[dir: string, entries: [name: string, stamp: string][]]` | [toolchain.ts:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L14) |
 
-## Public API
-
 ### encodeStamps
 
 *Exported Function* · [toolchain.ts:16–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L16-L26)
 
-Takes `entries` ([`Stamps`](#stamps)); returns [`GroupedStamps`](#groupedstamps).
+Takes `entries` (`Stamps`); returns `GroupedStamps`.
 
 Iterates over entries across 3 steps.
 
@@ -200,7 +196,7 @@ Takes `file` (text) and optional `follow` (yes/no flag); returns text.
 
 *Exported Function* · [toolchain.ts:51–70](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L51-L70)
 
-Takes `entries` ([`Stamps`](#stamps)); returns list of [`ParsedStamp`](#parsedstamp).
+Takes `entries` (`Stamps`); returns list of `ParsedStamp`.
 
 ```mermaid
 flowchart TD
@@ -249,7 +245,7 @@ Returns the out.
 
 *Exported Function* · [toolchain.ts:72–95](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L72-L95)
 
-Takes `entries` (list of [`ParsedStamp`](#parsedstamp)) and `follow` (yes/no flag); returns yes/no flag.
+Takes `entries` (list of `ParsedStamp`) and `follow` (yes/no flag); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -315,7 +311,7 @@ Returns true.
 
 *Exported Function* · [toolchain.ts:97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L97)
 
-Takes `files` ([`Stamps`](#stamps)) and `links` ([`Stamps`](#stamps)); returns yes/no flag.
+Takes `files` (`Stamps`) and `links` (`Stamps`); returns yes/no flag.
 
 Returns whether `sameParsed(parseStamps(files), true)` and `sameParsed(parseStamps(links), false)`.
 
@@ -439,7 +435,7 @@ Returns the dep.
 
 *Exported Function* · [toolchain.ts:132–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L132-L136)
 
-Takes `file` (text) and `stat` (optional `fs.BigIntStats`); returns [`ParsedStamp`](#parsedstamp).
+Takes `file` (text) and `stat` (optional `fs.BigIntStats`); returns `ParsedStamp`.
 
 Returns `stat ? [file, false, stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs, stat.mode…`.
 
@@ -492,7 +488,7 @@ Takes `inst` (optional [`DafnyInstall`](#dafnyinstall)) and optional `onCompute`
     - Updates the installed to `lasting(`dafny --version $\{inst.files[0]\}`, [inst.files[0]]…`.
   - Delegates to `queryDafnyVersion(inst?.launchers[0] ?? findDafny() ?? "dafny", installed, onCompute)`.
   If `error (e)` occurs:
-    - Returns an object containing `problem` and [`NEEDS_DAFNY`](/packages/vibestack/src/run#needs-dafny).
+    - Returns an object containing `problem` and [`NEEDS_DAFNY`](/packages/vibestack/src/run#needs_dafny).
 
 ### readDafnyVersionFast
 
@@ -518,7 +514,7 @@ Asynchronously returns `{ version?: string; problem?: string; }`.
   - Calls `lasting(`dafny --version-fast $\{real\}`, [real], stamp(watched))`.
   - Delegates to `queryDafnyVersion(real, installed)`.
   If `error (e)` occurs:
-    - Returns an object containing `problem` and [`NEEDS_DAFNY`](/packages/vibestack/src/run#needs-dafny).
+    - Returns an object containing `problem` and [`NEEDS_DAFNY`](/packages/vibestack/src/run#needs_dafny).
 
 ### readDafnyIdentity
 
@@ -531,8 +527,6 @@ Sets `{ launchers, assemblies, runtime }` to the inst (falling back to `dafnyIns
 ### solverCandidates
 
 *Exported Function* · [toolchain.ts:401–418](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L401-L418)
-
-The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, [`findDafny`](/packages/vibestack/src/run#finddafny)), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, [`verifierIdentity`](/packages/vibestack/src/cache#verifieridentity)).
 
 Takes optional `knownDafny` (text or none); returns list of text.
 
@@ -601,23 +595,6 @@ flowchart TD
     s16(["Return { path: real, version: keep(version…"])
     s14 --> s16
 ```
-
-:::details[Step-by-step logic (12 steps)]
-
-- Calls `solverCandidates(knownDafny)` (The solvers a proof may run, in a fixed order: those bundled with the Dafny in use, which is the managed one of `vibestack doctor --install-dafny` once installed (run.ts, [`findDafny`](/packages/vibestack/src/run#finddafny)), the one Dafny 4.11 is tested with first; then the one installed beside Dafny's launcher, as a package manager installs Dafny's solver with it; and last the one the PATH finds. The first is taken, and its version and bytes are part of every proof's key (cache.ts, [`verifierIdentity`](/packages/vibestack/src/cache#verifieridentity)).).
-- Calls `onCandidates?.(solverStamp(candidates))`.
-- Sets `[chosen]` to the candidates.
-- Throws [`SolverUnavailable`](#solverunavailable) if the chosen is missing.
-- Calls `fs.realpathSync(chosen)`.
-- Calls `lasting(`z3 --version $\{chosen\}`, [chosen, real])`.
-- Returns `{ path: real, version: value }` if the value exists.
-- Calls `onCompute?.()`.
-- Awaits `exec(chosen, ["--version"], path.dirname(chosen)).catch((error: Error) => ({ status: -1…`.
-- Sets the version to whether the result's status is 0 and the result's stopped is missing and `result.stdout.match(/Z3 version (\d+\.\d+…`.
-- Throws [`SolverUnavailable`](#solverunavailable) if the version is missing.
-- Returns `{ path: real, version: keep(version) }`.
-
-:::
 
 ### findVibelangBinary
 
@@ -714,7 +691,7 @@ Runs work concurrently and validates conditions across 18 steps.
 - If the z3 exists, calls `fs.accessSync(z3.path, fs.constants.X_OK)`.
 - Sets the computed dafny to false.
 - Sets the dafny to whether the include formal exists and `dafnyBin ? await readDafnyIdentity((installed = readDafnyInstallat…`.
-- Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if the include formal exists and `((installed && (computedDafny || !installed.files) && (installed.files ? !installed.unchanged() : readDafnyInstallation().…`.
+- Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the include formal exists and `((installed && (computedDafny || !installed.files) && (installed.files ? !installed.unchanged() : readDafnyInstallation().…`.
 - Sets the target toolchains to nothing (`undefined`).
 - When the extra targets is non-empty:
   - Runs `extraTargets.map(async (lang) => { const backend = await op…` concurrently.
@@ -725,9 +702,9 @@ Runs work concurrently and validates conditions across 18 steps.
 
 <TestSpecs compact title="Tests covering toolchainFingerprint" tests={[{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising toolchain.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory","file":"packages/vibestack/src/remote/test/presets.test.ts","line":53},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync","file":"packages/vibestack/src/remote/test/presets.test.ts","line":75},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Foundry preset with forge install and gates halmos on verify=halmos","file":"packages/vibestack/src/remote/test/presets.test.ts","line":118},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision","file":"packages/vibestack/src/remote/test/presets.test.ts","line":137},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"detects Solana preset with 10 GB memory and lockfile-aware cargo fetch","file":"packages/vibestack/src/remote/test/presets.test.ts","line":171},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"union-merges hybrid Rust + TS repositories without duplicating shared entries","file":"packages/vibestack/src/remote/test/presets.test.ts","line":195},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising toolchain.ts" tests={[{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps default resources, setup and implicit provisioning in Node projects","file":"packages/vibestack/src/remote/test/presets.test.ts","line":41},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"applies automatic presets beneath marker fallback and checked-out project overrides","file":"packages/vibestack/src/remote/test/presets.test.ts","line":224},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"adds normal doctor provisioning to a hybrid unless either project layer declares its own","file":"packages/vibestack/src/remote/test/presets.test.ts","line":239},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"routes polyglot tools through vsr remotely while keeping vibestack device local","file":"packages/vibestack/src/remote/test/presets.test.ts","line":267},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"merges empty preset layers cleanly","file":"packages/vibestack/src/remote/test/presets.test.ts","line":279},{"kind":"it","suite":"detectTargetPresets & remote layering","title":"keeps every file under src/remote/ self-contained with zero parent imports","file":"packages/vibestack/src/remote/test/presets.test.ts","line":283},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"declares playwright and @antithesishq/bombadil as optional peerDependencies in vibestack and devDependencies in template","file":"packages/vibestack/src/remote/test/presets.test.ts","line":296},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"returns actionable message instead of MODULE_NOT_FOUND when Playwright is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":318},{"kind":"it","suite":"optional Playwright & Bombadil graceful fallbacks","title":"skips explore cleanly with an actionable message when Bombadil is absent","file":"packages/vibestack/src/remote/test/presets.test.ts","line":324},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"omits targetToolchains for TS-only targets and caches non-TS target fingerprints via lasting()","file":"packages/vibestack/src/remote/test/presets.test.ts","line":345},{"kind":"it","suite":"polyglot toolchainFingerprint and gen-fast v3","title":"discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests","file":"packages/vibestack/src/remote/test/presets.test.ts","line":392},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (2)]
 
@@ -746,7 +723,7 @@ Runs work concurrently and validates conditions across 18 steps.
 
 *Internal Helper* · [toolchain.ts:138–143](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L138-L143)
 
-Takes `file` (text), `follow` (yes/no flag), and `target` (map from text to [`ParsedStamp`](#parsedstamp)); returns text.
+Takes `file` (text), `follow` (yes/no flag), and `target` (map from text to `ParsedStamp`); returns text.
 
 - Sets the stat to nothing (`undefined`).
 - Tries to updates the stat to `(follow ? fs.statSync : fs.lstatSync)(file, { bigint: true,…`; if that fails, updates the stat to nothing (`undefined`).
@@ -757,7 +734,7 @@ Takes `file` (text), `follow` (yes/no flag), and `target` (map from text to [`Pa
 
 *Internal Helper* · [toolchain.ts:145–194](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L145-L194)
 
-Takes `directory` (text), optional `layout` (map from text to [`ParsedStamp`](#parsedstamp)), and optional `layoutHash` (`ReturnType<typeof createHash>`); returns list of text.
+Takes `directory` (text), optional `layout` (map from text to `ParsedStamp`), and optional `layoutHash` (`ReturnType<typeof createHash>`); returns list of text.
 
 - Helper **`addLayout(file, stat)`:**
   - Returns if the layout is missing or the layout already contains the file.
@@ -959,7 +936,7 @@ flowchart TD
 
 Takes `version` (optional text), optional `stopped` (text), and optional `out` (text); returns `{ version: string | undefined; problem: string | undefined; }`.
 
-Sets the problem to whether `!version ? `Dafny could not be run ($\{out.trim().split("\n")[0] || "it printed no v…`, then returns an object containing `version`, `problem\`, and [`NEEDS_DAFNY`](/packages/vibestack/src/run#needs-dafny).
+Sets the problem to whether `!version ? `Dafny could not be run ($\{out.trim().split("\n")[0] || "it printed no v…`, then returns an object containing `version`, `problem\`, and [`NEEDS_DAFNY`](/packages/vibestack/src/run#needs_dafny).
 
 #### queryDafnyVersion
 
@@ -980,10 +957,6 @@ Takes `executable` (text), `installed` (optional `ReturnType<typeof lasting>`), 
 
 | Key | Value |
 | :--- | :--- |
-| `rust` | RUST_BINS |
-| `python` | PYTHON_BINS |
-| `solidity` | ["forge", "anvil", "halmos"] |
-| `solana` | ["rustc", "cargo", "cargo-build-sbf", "anchor", "cargo-kani"] |
 | `swift` | ["swift", "swiftc"] |
 | `kotlin` | ["kotlinc", "gradle"] |
 
@@ -993,16 +966,13 @@ Takes `executable` (text), `installed` (optional `ReturnType<typeof lasting>`), 
 
 | Key | Value |
 | :--- | :--- |
-| `rust` | ["rust-toolchain.toml", "rust-toolchain"] |
-| `python` | [".python-version"] |
 | `solidity` | ["remappings.txt", ".gitmodules"] |
-| `solana` | ["rust-toolchain.toml", "codama.json"] |
 
 #### inferActiveTargets
 
 *Internal Helper* · [toolchain.ts:476–500](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L476-L500)
 
-Takes `root` (optional text) and optional `explicit` (list of [`TargetLang`](/packages/vibestack/src/config#targetlang)); asynchronously returns `{ targets: TargetLang[]; resolvedRoot: any; dirsFor: (lang: TargetLang) => any[]; }`.
+Takes `root` (optional text) and optional `explicit` (list of [`TargetLang`](/packages/vibestack/src/config)); asynchronously returns `{ targets: TargetLang[]; resolvedRoot: any; dirsFor: (lang: TargetLang) => any[]; }`.
 
 ```mermaid
 flowchart TD
@@ -1049,51 +1019,10 @@ flowchart TD
 
 *Internal Helper* · [toolchain.ts:502–556](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/toolchain.ts#L502-L556)
 
-Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), `ownerDir` (text), `backend` ([`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend)), and `root` (text); asynchronously returns [`TargetFingerprint`](/packages/vibestack/src/targets/types#targetfingerprint).
-
-```mermaid
-flowchart TD
-    s1(["fingerprintTargetCached"])
-    s2["Set stamp entries"]
-    s1 --> s2
-    s3["Set watched files"]
-    s2 --> s3
-    s4["Set extra dirs"]
-    s3 --> s4
-    s5{"the language is rust or the language is sol…?"}
-    s4 --> s5
-    s6["Appends path.join(process.env.CARGO_HOME ??…"]
-    s5 -- "Yes" --> s6
-    s7["For each binName in TARGET_TOOL_BINS[lang] ??…"]
-    s5 --> s7
-    s8{"the language is rust or the language is sol…?"}
-    s7 --> s8
-    s9["Handle branch"]
-    s8 -- "Yes" --> s9
-    s10["Set manifest names"]
-    s8 --> s10
-    s11["For each name in [...manifestNames].sort()"]
-    s10 --> s11
-    s12["createHash(sha256) .update(JSON.stringify([la…"]
-    s11 --> s12
-    s13["lasting(target-toolchain ${lang} ${ownerDir},…"]
-    s12 --> s13
-    s14{"the value is present?"}
-    s13 --> s14
-    s15["Handle branch"]
-    s14 -- "Yes" --> s15
-    s16["backend.fingerprint(ownerDir, root)"]
-    s14 --> s16
-    s17["keep(JSON.stringify(fp))"]
-    s16 --> s17
-    s18(["Return fp"])
-    s17 --> s18
-```
+Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)), `ownerDir` (text), `backend` ([`TargetBackend`](/packages/vibestack/src/targets/types#targetbackend)), and `root` (text); asynchronously returns [`TargetFingerprint`](/packages/vibestack/src/targets/types#targetfingerprint).
 
 - Sets the stamp entries to an empty list.
 - Sets the watched files to an empty list.
-- Sets the extra dirs to `lang === "python" ? [ownerDir, root].map((dir) => path.join(dir, ".venv", process.p…`.
-- If the language is "rust" or the language is "solana", appends `path.join(process.env.CARGO_HOME ?? path.join(os.homedir(),…` to the extra dirs.
 - Walks through each bin name in `TARGET_TOOL_BINS[lang] ?? []`:
   - Walks through each directory in the extra dirs:
     - Builds a temporary path alongside the destination.
@@ -1106,9 +1035,6 @@ flowchart TD
   - Tries to updates the real to `fs.realpathSync(found)`; if that fails, handles it with \`\`.
   - Appends `[`bin:$\{binName\}`, `$\{found\}|$\{fileStamp(found, false)\}|$\{r…\` to the stamp entries.
   - If the real exists and the watched files' length is below 8, appends the real to the watched files.
-- When the language is "rust" or the language is "solana":
-  - Walks through each file in `rustSettingsFiles(ownerDir, true)`:
-    - Appends `[file, fileStamp(file)]` to the stamp entries.
 - Sets the manifest names to `new Set<string>([ ...backend.manifestFiles, ...backend.lockFiles, ...(TARGET_EXTRA_…`.
 - Walks through each name in `[...manifestNames].sort()`:
   - Builds a temporary path alongside the destination.

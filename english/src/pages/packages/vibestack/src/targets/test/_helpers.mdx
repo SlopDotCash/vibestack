@@ -22,8 +22,6 @@ flowchart LR
     compileSpecMarkdown --> compileSpecsWithQuint
 ```
 
-## Public API
-
 ### fixtureCitation
 
 *Exported Function* · [_helpers.ts:14–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L14-L16)
@@ -32,7 +30,7 @@ Takes `spec` (text) and `heading` (text); returns text.
 
 Returns ``${spec}, ${JSON.stringify(heading)}``.
 
-<TestSpecs compact title="Tests covering fixtureCitation" tests={[{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"discovers polyglot owners, computes root-aware codeDirOf, and skips gen/ and nested packages","file":"packages/vibestack/src/targets/test/config.test.ts","line":449},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering fixtureCitation" tests={[{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"discovers polyglot owners, computes root-aware codeDirOf, and skips gen/ and nested packages","file":"packages/vibestack/src/targets/test/config.test.ts","line":449}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### writeTestFiles
 
@@ -76,7 +74,7 @@ Returns `{ root, fresh: false, used: new Set<string>() }`.
 
 *Exported Function* · [_helpers.ts:46–63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L46-L63)
 
-Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), `types` (`Exclude<TypesStageMode, "auto">`), `tests` (`Exclude<TestsStageMode, "auto">`), and optional `overrides` (`Partial<ResolvedOwnerConfig>`); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
+Takes `lang` ([`TargetLang`](/packages/vibestack/src/config)), `types` (`Exclude<TypesStageMode, "auto">`), `tests` (`Exclude<TestsStageMode, "auto">`), and optional `overrides` (`Partial<ResolvedOwnerConfig>`); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
 
 Returns an object containing `area`, `dir`, `lang`, `runtime`, and `faces`.
 
@@ -265,8 +263,6 @@ Takes [`genDir`](/packages/vibestack/src/units#gendir) (text) and `files` (list 
   - Creates directory `path.dirname(target)`.
   - Writes file `target`.
 
-<TestSpecs compact title="Tests covering writeEmittedFiles" tests={[{"kind":"it","suite":"Solana Codama IDL parity and TargetBackend","title":"compiles generated Solana spec crate, runs native replay + proptest, checks Anchor IDL drift, and runs cargo-audit","file":"packages/vibestack/src/targets/test/solana.test.ts","line":563}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
 ### loadGeneratedTsModule
 
 *Exported Function* · [_helpers.ts:139–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L139-L154)
@@ -300,41 +296,6 @@ Delegates to `import(`$\{pathToFileURL(path.join(dir, `${mainModule}.ts`)).href\
 
 :::::
 
-### runCargoTestWithFallback
+## Related tests
 
-*Exported Function* · [_helpers.ts:156–175](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L156-L175)
-
-Takes `root` (text), `manifest` (text), `testName` (text), `targetDir` (text), and `errorLabel` (text).
-
-Handles failures across 3 steps.
-
-:::::details[Step-by-step logic (3 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the environment to `{ ...process.env, CARGO_TARGET_DIR: targetDir }`.
-
-#### Step 2
-
-Sets the arguments to `["test", "--manifest-path", manifest, "--test", testName, "--quiet"]`.
-
-#### Handle failures
-
-Tries the following:
-  - Calls `execFileSync("cargo", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe…`.
-  If `error (err)` occurs:
-    - Sets the output to ``${err?.stdout ?? ""}\n${err?.stderr ?? ""}``.
-    - When `/download|network|connect|query/i.test(output)`:
-      - Calls `execFileSync("cargo", [args[0], "--offline", ...args.slice(1)], { cwd: root, env, encod…`.
-    - Otherwise:
-      - Throws an error.
-
-::::
-
-:::::
-
-## Verified By Tests
-
-<TestSpecs title="Test specs exercising _helpers.ts" tests={[{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"resolves polyglot owners, defaults, drivers, studio, and remote pass-through","file":"packages/vibestack/src/targets/test/config.test.ts","line":148},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"accepts generalized non-apps/packages owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":317},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects path traversal, absolute paths, NUL bytes, and reserved roots","file":"packages/vibestack/src/targets/test/config.test.ts","line":334},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects duplicate and overlapping ancestor/descendant owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":361},{"kind":"it","suite":"target registry and detectOwnerLang","title":"registers, lazily loads, retrieves, and enumerates target backends and extensions","file":"packages/vibestack/src/targets/test/config.test.ts","line":385},{"kind":"it","suite":"target registry and detectOwnerLang","title":"detects target languages from manifest files with Anchor taking precedence over Cargo","file":"packages/vibestack/src/targets/test/config.test.ts","line":431},{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"discovers polyglot owners, computes root-aware codeDirOf, and skips gen/ and nested packages","file":"packages/vibestack/src/targets/test/config.test.ts","line":449},{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"recognizes polyglot CODE_EXT, isTestFile, and fileCitations across .rs, .py, .sol, .swift, .kt","file":"packages/vibestack/src/targets/test/config.test.ts","line":515},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":401},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising _helpers.ts" tests={[{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"resolves polyglot owners, defaults, drivers, studio, and remote pass-through","file":"packages/vibestack/src/targets/test/config.test.ts","line":148},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"accepts generalized non-apps/packages owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":317},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects path traversal, absolute paths, NUL bytes, and reserved roots","file":"packages/vibestack/src/targets/test/config.test.ts","line":334},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects duplicate and overlapping ancestor/descendant owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":361},{"kind":"it","suite":"target registry and detectOwnerLang","title":"registers, lazily loads, retrieves, and enumerates target backends and extensions","file":"packages/vibestack/src/targets/test/config.test.ts","line":385},{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"discovers polyglot owners, computes root-aware codeDirOf, and skips gen/ and nested packages","file":"packages/vibestack/src/targets/test/config.test.ts","line":449},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598}]} repoUrl={"https://github.com/lalalune/vibestack"} />

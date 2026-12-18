@@ -777,19 +777,23 @@ const definesAnything = (m: Model) => m.exports.types.length > 0 || m.exports.va
 function checkedExecution(file: string, code: string, declarations: () => string) {
   const ts = tsApi();
   const source = ts.createSourceFile("/verified.ts", code, ts.ScriptTarget.Latest, true);
-  let checker: TS.TypeChecker | undefined;
-  const types = () => {
-    if (!checker) {
+  let program: TS.Program | undefined;
+  const authored = () => {
+    if (!program) {
       const generated = ts.createSourceFile("/generated.ts", declarations(), ts.ScriptTarget.Latest, true);
-      const options = { strict: true, noResolve: true, noEmit: true, types: [], lib: ["lib.es2023.d.ts"] };
+      const options = {
+        target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true, allowImportingTsExtensions: true,
+        strict: true, noResolve: true, noEmit: true, types: [], lib: ["lib.es2023.d.ts"],
+      };
       const host = ts.createCompilerHost(options);
       const read = host.getSourceFile;
       host.getSourceFile = (name, ...args) => name === source.fileName ? source : name === generated.fileName ? generated : read(name, ...args);
       host.resolveModuleNameLiterals = (names) => names.map(() => ({ resolvedModule: { resolvedFileName: generated.fileName, extension: ts.Extension.Ts } }));
-      checker = ts.createProgram([source.fileName, generated.fileName], options, host).getTypeChecker();
+      program = ts.createProgram([source.fileName, generated.fileName], options, host);
     }
-    return checker;
+    return program;
   };
+  const types = () => authored().getTypeChecker();
   const flags = ts.TypeFlags;
   const primitive = (t: TS.Type): boolean => t.isUnion() ? t.types.every(primitive) : t.isIntersection() ? t.types.some(primitive)
     : !!(t.flags & (flags.StringLike | flags.BooleanLike | flags.NumberLike | flags.BigIntLike | flags.Null | flags.Undefined | flags.Never));
@@ -817,6 +821,22 @@ function checkedExecution(file: string, code: string, declarations: () => string
     ts.forEachChild(n, visit);
   };
   visit(source);
+  if (source.statements.some(ts.isImportDeclaration)) {
+    if (/@ts-/i.test(code)) {
+      const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, code);
+      for (let k = scanner.scan(); k !== ts.SyntaxKind.EndOfFileToken; k = scanner.scan()) {
+        if (k !== ts.SyntaxKind.SingleLineCommentTrivia && k !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
+        if (!/^\s*[/*]*\s*@ts-(ignore|expect-error|nocheck)/im.test(scanner.getTokenText())) continue;
+        const line = source.getLineAndCharacterOfPosition(scanner.getTokenStart()).line + 1;
+        throw new Error(file + ":" + line + ": verified imports cannot rely on suppressed TypeScript diagnostics");
+      }
+    }
+    const [issue] = authored().getSemanticDiagnostics(source);
+    if (issue) {
+      const line = source.getLineAndCharacterOfPosition(issue.start ?? 0).line + 1;
+      throw new Error(file + ":" + line + ": " + ts.flattenDiagnosticMessageText(issue.messageText, "\n"));
+    }
+  }
   return () => proofArithmetic(file, source, types);
 }
 

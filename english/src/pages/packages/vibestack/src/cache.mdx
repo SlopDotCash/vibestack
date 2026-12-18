@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/cache.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts","kind":"TypeScript","revision":"1e7017ed7741","exportedCount":38,"internalCount":89,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/action.ts","route":"/packages/vibestack/src/action","symbols":["Memory","dafnyLauncher","inSteadyCheck","installedProgram","recoverIsolatedProgram"]},{"relFile":"packages/vibestack/src/commands.ts","route":"/packages/vibestack/src/commands","symbols":["Memory","openCache","withStableInstallation"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["Memory"]},{"relFile":"packages/vibestack/src/emulate/cli.ts","route":"/packages/vibestack/src/emulate/cli","symbols":["Key"]},{"relFile":"packages/vibestack/src/emulate/server.ts","route":"/packages/vibestack/src/emulate/server","symbols":["Key"]},{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["installedPackages","otherToolBuild","toolScripts","withExploreTools"]},{"relFile":"packages/vibestack/src/guard.ts","route":"/packages/vibestack/src/guard","symbols":["Why"]},{"relFile":"packages/vibestack/src/kinds.ts","route":"/packages/vibestack/src/kinds","symbols":["Memory"]},{"relFile":"packages/vibestack/src/parse.ts","route":"/packages/vibestack/src/parse","symbols":["Why"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Memory","certifyInstallation","collectGarbage","dafnyVersion","explainMisses"]},{"relFile":"packages/vibestack/src/prove.ts","route":"/packages/vibestack/src/prove","symbols":["Memory","dafnyLauncher","inSteadyCheck","installedProgram","verifierIdentity"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["Why"]}]}} />
 
-## Architecture
-
 ### Data Shape Relationships
 
 ```mermaid
@@ -62,8 +60,6 @@ classDiagram
     Miss --> Changed : changed
 ```
 
-## Data Shapes & Contracts
-
 ### Memory
 
 *Data Shape* · [cache.ts:1587–1596](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1587-L1596)
@@ -88,7 +84,7 @@ How an entry was keyed, as `cache why` reads it: what it is for, when it was wri
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **stage** | [`Stage`](#stage) | required |
+| **stage** | `Stage` | required |
 | **subject** | text | required |
 | **at** | text | required |
 | **parts** | map from text to text | required |
@@ -113,7 +109,7 @@ An entry written for a subject that already had one: the result was produced aga
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **stage** | [`Stage`](#stage) | required |
+| **stage** | `Stage` | required |
 | **subject** | text | required |
 | **at** | text | required |
 | **was** | text | required |
@@ -125,8 +121,6 @@ An entry written for a subject that already had one: the result was produced aga
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`Key`** | type | What a key is made of, each part by its name. A part that cannot be known makes the entry one never reused. (map from text to optional text) | [cache.ts:1598](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1598) |
-
-## Public API
 
 ### inSteadyCheck
 
@@ -193,7 +187,7 @@ Calls `publishDafny(check, true)`.
 
 #### Check condition
 
-Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if `check.changed`.
+Throws [`InstallationChanged`](/packages/vibestack/src/installed) if `check.changed`.
 
 #### Process each item
 
@@ -301,7 +295,7 @@ Validates conditions across 12 steps.
 
 *Exported Function* · [cache.ts:1138–1259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1138-L1259)
 
-Takes `root` (text) and `tool` (`keyof typeof TOOL_PACKAGES`); returns optional [`Program`](#program).
+Takes `root` (text) and `tool` (`keyof typeof TOOL_PACKAGES`); returns optional `Program`.
 
 Validates conditions across 16 steps.
 
@@ -414,7 +408,7 @@ Validates conditions across 16 steps.
 
 *Exported Function* · [cache.ts:1261–1278](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1261-L1278)
 
-Takes `program` ([`Program`](#program)); returns yes/no flag.
+Takes `program` (`Program`); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -479,7 +473,7 @@ Validates conditions across 11 steps.
 
 *Exported Function* · [cache.ts:1280–1314](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1280-L1314)
 
-Takes `root` (text), `tool` (`keyof typeof TOOL_PACKAGES`), and `current` ([`Program`](#program)); returns optional [`Program`](#program).
+Takes `root` (text), `tool` (`keyof typeof TOOL_PACKAGES`), and `current` (`Program`); returns optional `Program`.
 
 ```mermaid
 flowchart TD
@@ -521,7 +515,7 @@ Validates conditions across 13 steps.
 - Looks up the current in the program metadata.
 - When the metadata is missing or `findBin(tool, root)` is not the current's exe or `!meta.unchangedSource()`:
   - Calls `stableInstallation(false)`.
-  - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged).
+  - Throws [`InstallationChanged`](/packages/vibestack/src/installed).
 - Calls `checking.getStore()`.
 - Sets the key to ``${tool}\0${path.resolve(root)}``.
 - Removes the key from the scope's programs.
@@ -533,7 +527,7 @@ Validates conditions across 13 steps.
   - Calls `installedProgram(root, tool)`.
   - When the refreshed's exe is not the current's exe or `refreshed.id` and the refreshed's ID is not the current's ID or `!meta.unchangedSource()`:
     - Calls `stableInstallation(false)`.
-    - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged).
+    - Throws [`InstallationChanged`](/packages/vibestack/src/installed).
   - Returns the refreshed if `refreshed.isolated` and `verifyIsolatedProgram(refreshed)`.
   - Returns the refreshed if the release prune is not a function or `activeLeasedViews(meta.cacheDir, process.pid).has(path.basename(meta.viewDir))`.
   - Calls `fs.rmSync(meta.index, { force: true })`.
@@ -787,7 +781,7 @@ Takes `directory` (text) and `run` (function returning async `T`); asynchronousl
 
 The entry that remembers a result of `stage` for `subject`, under the tools that produce it and `key`. The subject names what the result is for across changes, a unit or a package, so that `cache why` can tell what changed between its entries; it is part of the key, which must still hold everything that decides the result.
 
-Takes `root` (text), `stage` ([`Stage`](#stage)), `subject` (text), `key` ([`Key`](#key)), and optional `evaluates`; asynchronously returns [`Entry`](#entry).
+Takes `root` (text), `stage` (`Stage`), `subject` (text), `key` (`Key`), and optional `evaluates`; asynchronously returns [`Entry`](#entry).
 
 :::details[Step-by-step logic (11 steps)]
 
@@ -845,7 +839,7 @@ Takes `memory` ([`Memory`](#memory)), `raw` ([`Entry`](#entry)), `value`, and op
       - When `!verifyIsolatedProgram(action.program)`:
         - Updates `check.changed = true`.
         - Calls `resetPending(check)`.
-        - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged).
+        - Throws [`InstallationChanged`](/packages/vibestack/src/installed).
 - Sets the compact to whether the projected exists and `memory.actionProjection?.encode(value)`.
 - Sets `{ name, file }` to the projected when the projected exists and the compact is present, otherwise the raw.
 - Calls `zstdFast(`$\{JSON.stringify(\{ ...raw.why, at: new Date().toISOString() \} satisfies Why)\}…\`.
@@ -1043,9 +1037,9 @@ Takes `memory` ([`Memory`](#memory)) and optional `conservative` (yes/no flag).
 
 <TestSpecs compact title="Tests covering collectGarbage" tests={[{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"matches space-joined multi-file stamps on restored CI caches","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":438},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"handles malformed BigInt fields in parseStamps without throwing","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":453},{"kind":"it","suite":"installed, toolchain, gen-fast, and cache fixes","title":"preserves fresh transient .tmp/.seed files in collectGarbage and prunes stale ones","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":458}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising cache.ts" tests={[{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"replays original Quint observations for stateless imports in a Python owner on a cold and cached check","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":309},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parses explore config, auto-enables explore on non-TS owners, and builds a non-Node launch plan","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":458},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"preserves unchanged non-TS root gen/ files across mirrorGen + emitTargetOwners and writes stable check manifests","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":547},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"walks Cargo workspace member crates in packageCode while skipping unrelated nested packages","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":634},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"persists probeToolVersion on disk keyed by binary stat across clearToolVersionCache","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":658},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"excludes Rust/Python tests and drivers from nonTsExploreInputs while tracking app sources and bombadil spec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":685},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"parses cargo run --bin commands and resolves CARGO_TARGET_DIR binary paths cleanly","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":736},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"keeps static analysis separate from tests with linked, changing or stable inputs","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":757},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"accepts ty, basedpyright, mypy, and stages.format in config and executes testCommand, verifyCommand, and --nightly mode","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":790},{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"supports stages.audit, slither/aderyn/audit verify modes, swift/kotlin defaults, and gen-fast swift/kotlin stamps","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":879}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising cache.ts" tests={[{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from server log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":157},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parses explore config, auto-enables explore on non-TS owners, and builds a non-Node launch plan","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":458},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"parameterizes nextStep messages for non-Node repos","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":517},{"kind":"it","suite":"non-Node explore config and launch plan + parameterized nextStep","title":"distinguishes partial checks, user decisions and recoverable proof failures","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":533}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (9)]
 
@@ -1127,7 +1121,7 @@ Delegates to `createHash("sha256").update(fs.readFileSync(file)).digest("hex")`.
 
 *Internal Helper* · [cache.ts:75–77](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L75-L77)
 
-Takes `check` ([`Check`](#check)); returns yes/no flag.
+Takes `check` (`Check`); returns yes/no flag.
 
 Returns whether `check.pending.size + check.pendingDafny.size` is at least the maximum pending entries (`MAX_PENDING_ENTRIES`) or `check.bytes + chec…`.
 
@@ -1135,7 +1129,7 @@ Returns whether `check.pending.size + check.pendingDafny.size` is at least the m
 
 *Internal Helper* · [cache.ts:79–87](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L79-L87)
 
-Takes `check` ([`Check`](#check)) and optional `scope` ("all" or "lsc").
+Takes `check` (`Check`) and optional `scope` ("all" or "lsc").
 
 ```mermaid
 flowchart TD
@@ -1158,7 +1152,7 @@ flowchart TD
 
 *Internal Helper* · [cache.ts:89–96](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L89-L96)
 
-Takes `check` ([`Check`](#check)).
+Takes `check` (`Check`).
 
 - Calls `check.pending.clear()`.
 - Calls `check.pendingDafny.clear()`.
@@ -1171,7 +1165,7 @@ Takes `check` ([`Check`](#check)).
 
 *Internal Helper* · [cache.ts:98–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L98-L107)
 
-Takes `check` ([`Check`](#check)) and `scope` ("none", "lsc", or "all"); returns yes/no flag.
+Takes `check` (`Check`) and `scope` ("none", "lsc", or "all"); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -1206,7 +1200,7 @@ flowchart TD
 - Returns true if the replaced is missing and the check's changed is missing.
 - Updates `check.changed = true`.
 - Calls `resetPending(check)`.
-- Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if the replaced exists.
+- Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the replaced exists.
 - Returns false.
 
 #### publishChecked
@@ -1251,7 +1245,7 @@ flowchart TD
 
 *Internal Helper* · [cache.ts:119–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L119-L147)
 
-Takes `check` ([`Check`](#check)) and optional `complete` (yes/no flag).
+Takes `check` (`Check`) and optional `complete` (yes/no flag).
 
 ```mermaid
 flowchart TD
@@ -1289,13 +1283,13 @@ flowchart TD
   - When the replaced exists or `check.changed`:
     - Updates `check.changed = true`.
     - Calls `resetPending(check)`.
-    - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if the replaced exists.
+    - Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the replaced exists.
     - Returns.
 - Sets the installed to the check's installation.
 - When the installed exists and `installed.files ? !installed.unchanged() : checking.exit(installation).at !== installed.at` or `(check.solverAt` is not `undefine…`:
   - Updates `check.changed = true`.
   - Calls `resetPending(check)`.
-  - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged).
+  - Throws [`InstallationChanged`](/packages/vibestack/src/installed).
 - Walks through each entry (`file`, `{ root`, and `bytes }`) in the check's pending dafny:
   - Calls `writeCacheReceipt(root, file, bytes)`.
 - Calls `check.pendingDafny.clear()`.
@@ -1366,7 +1360,7 @@ Builds a temporary path alongside the destination.
 
 *Internal Helper* · [cache.ts:232–249](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L232-L249)
 
-Returns map from text to [`PkgDigestEntry`](#pkgdigestentry).
+Returns map from text to `PkgDigestEntry`.
 
 ```mermaid
 flowchart TD
@@ -1667,7 +1661,7 @@ flowchart TD
 
 *Internal Helper* · [cache.ts:404–421](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L404-L421)
 
-Takes `parsedFiles` (list of [`ParsedStamp`](/packages/vibestack/src/toolchain#parsedstamp)), `parsedLinks` (list of [`ParsedStamp`](/packages/vibestack/src/toolchain#parsedstamp)), and `sourceDirs` (list of `{ prefix: string; dst: string }`); returns yes/no flag.
+Takes `parsedFiles` (list of [`ParsedStamp`](/packages/vibestack/src/toolchain)), `parsedLinks` (list of [`ParsedStamp`](/packages/vibestack/src/toolchain)), and `sourceDirs` (list of `{ prefix: string; dst: string }`); returns yes/no flag.
 
 ```mermaid
 flowchart TD
@@ -1732,7 +1726,7 @@ flowchart TD
   - Calls `tryLock(lockFile)`.
   - Returns the held if the held is a function.
   - Returns nothing (`undefined`) if `view ? fs.existsSync(view) : held` is the process' pid.
-  - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if the current time is at least the deadline.
+  - Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the current time is at least the deadline.
   - Calls `sleepSync(delay)`.
   - Updates the delay to `Math.min(200, delay * 2)`.
 
@@ -1974,7 +1968,7 @@ Takes `view` (text); returns optional [`ViewManifest`](#viewmanifest).
 
 Takes `name` (text), `target` (optional text), `stamp` (optional text), and `digest` (text); returns text.
 
-Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if the stamp is missing, sets the owner mode to `stamp.split(":")[5]`, and serializes `[name, target, [ownerMode, digest]]` to JSON.
+Throws [`InstallationChanged`](/packages/vibestack/src/installed) if the stamp is missing, sets the owner mode to `stamp.split(":")[5]`, and serializes `[name, target, [ownerMode, digest]]` to JSON.
 
 #### packageContents
 
@@ -2179,7 +2173,7 @@ Takes `exe` (text), `name` (text), and optional `skipPackages` (list of text); r
           - Builds a temporary path alongside the destination.
           - Creates directory `path.dirname(link)`.
           - Calls `fs.symlinkSync(path.relative(path.dirname(link), path.join(staged, "packages", String(l…`.
-          - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if `!verifyObservedFiles(observations, links, graph, staged)`.
+          - Throws [`InstallationChanged`](/packages/vibestack/src/installed) if `!verifyObservedFiles(observations, links, graph, staged)`.
           - Tries the following:
             - Calls `fs.renameSync(staged, view)`.
             - Updates the built here to `!anyDirSymlink`.
@@ -2258,7 +2252,7 @@ Takes `exe` (text), `name` (text), and optional `skipPackages` (list of text); r
     - Throws an error ("an isolated installation has ambient modules") if `observeLocation(path.join(parent, "node_modules"))`.
     - If the parent is `path.dirname(parent)`, exits the loop.
   - Throws an error ("isolated packages have ambient modules") if `observeLocation(path.join(view, "packages", "node_modules"))`.
-  - Throws [`InstallationChanged`](/packages/vibestack/src/installed#installationchanged) if `!verifyObservedFiles(observations, links, graph, view)`.
+  - Throws [`InstallationChanged`](/packages/vibestack/src/installed) if `!verifyObservedFiles(observations, links, graph, view)`.
   - Returns `privateScript ? { dir: view, entry: privateEntry, script: privateScript } : { dir: view, …`.
 - Helper **`unchanged()`** — Delegates to `sameFiles(observations, links)`.
 - Returns an object containing `graph`, `main`, `observeLocation`, `files`, and `links`.
@@ -2619,7 +2613,7 @@ Delegates to `closure(...names.filter((f) => tools.has(f + ext)))` (The scripts 
 
 *Internal Helper* · [cache.ts:1541–1584](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1541-L1584)
 
-Takes `root` (text), `stage` ([`Stage`](#stage)), and optional `runsTools` (yes/no flag); asynchronously returns optional [`Key`](#key).
+Takes `root` (text), `stage` (`Stage`), and optional `runsTools` (yes/no flag); asynchronously returns optional `Key`.
 
 ```mermaid
 flowchart TD
@@ -2789,7 +2783,7 @@ flowchart TD
 - Tries the following:
   - Calls `Date.now()`.
   - Sets the mtime milliseconds to the known mtime milliseconds (falling back to `fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs`).
-  - Returns false if the mtime milliseconds is missing or the now milliseconds minus the mtime milliseconds is below the use touch milliseconds ([`USE_TOUCH_MS`](#use-touch-ms)).
+  - Returns false if the mtime milliseconds is missing or the now milliseconds minus the mtime milliseconds is below the use touch milliseconds ([`USE_TOUCH_MS`](#use_touch_ms)).
   - Sets the now to `new Date(nowMs)`.
   - Calls `fs.utimesSync(file, now, now)`.
   - Returns true.
@@ -2808,7 +2802,7 @@ Returns nothing (`undefined`) if the memory's action projection is missing or th
 
 *Internal Helper* · [cache.ts:1688–1697](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1688-L1697)
 
-Takes `check` ([`Check`](#check)) and `dir` (text); returns set of text.
+Takes `check` (`Check`) and `dir` (text); returns set of text.
 
 ```mermaid
 flowchart TD
@@ -2885,7 +2879,7 @@ flowchart TD
 
 *Internal Helper* · [cache.ts:1713–1763](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/cache.ts#L1713-L1763)
 
-Takes `root` (text); returns [`SharedCasInfo`](#sharedcasinfo).
+Takes `root` (text); returns `SharedCasInfo`.
 
 ```mermaid
 flowchart TD

@@ -58,7 +58,7 @@ Takes `web` (text), `listener` (`ReturnType<typeof listening>`), and `file` (tex
 
 Calls `Layer.mergeAll(Api, HttpStaticServer.layer({ root: web }))`, then delegates to `Layer.provideMerge(HttpRouter.serve(app, { disableLogger: true, disableListenLog: true …`.
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising server.vibe" tests={[{"kind":"it.live","suite":null,"title":"change the list over HTTP, and keep it across a restart","file":"examples/fullstack/test/app.test.vibe","line":23},{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -96,7 +96,7 @@ Returns `{ version: s.version, todos: s.todos }`.
 
 spec/system.md, "Story: The server answers every request once"; spec/system.md, "Story: Nobody can answer for my edits" spec/todo.md, "Story: Edits survive being sent twice"
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)); returns [`Answer`](/examples/fullstack/src/protocol#answer).
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)); returns [`Answer`](/examples/fullstack/src/protocol#answer).
 
 - Sets `{ client, seq, op }` to the request.
 - Tries to call `Machine.send(request)` on the [`Machine`](/packages/vibestack/src/conform#machine) service; if that fails, returns `rejected.state`.

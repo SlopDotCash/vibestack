@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/qa/runners.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts","kind":"TypeScript","revision":"f8a603bfe15a","exportedCount":31,"internalCount":51,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/qa/cli.ts","route":"/packages/vibestack/src/qa/cli","symbols":["QaAssertionResult","QaBatchOutcome","QaFileOutcome","QaRunner","detectMissingPrebuildRemediation"]}]}} />
 
-## Data Shapes & Contracts
-
 ### QaAssertionResult
 
 *Data Shape* · [runners.ts:15–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L15-L24)
@@ -21,7 +19,6 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 | :--- | :--- | :--- |
 | **fullName** | text | required, read-only |
 | **title** | text | required, read-only |
-| **pytestName** | text | optional, read-only |
 | **ancestorTitles** | list of text | optional, read-only |
 | **location** | `{ readonly line: number; readonly column: number }` | optional, read-only |
 | **status** | "passed", "failed", or "skipped" | required, read-only |
@@ -62,18 +59,15 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **id** | [`QaRunnerId`](#qarunnerid) | required, read-only |
+| **id** | `QaRunnerId` | required, read-only |
 | **matchesFile** | yes/no flag | required |
-| **runBatch** | async [`QaBatchOutcome`](#qabatchoutcome) | required |
+| **runBatch** | async `QaBatchOutcome` | required |
 
 ### Type Definitions
 
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
-| **`QaRunnerId`** | type | `"vitest" \| "cargo" \| "pytest" \| "foundry" \| "swift" \| "gradle"` | [runners.ts:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L13) |
 | **`QaBatchOutcome`** | type | `{ readonly runnerId: QaRunnerId; readonly exitCode: number; readonly reportSuccess?: boolean; readonly stdout: string; readonly stderr: string; readonly durati…` | [runners.ts:46–55](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L46-L55) |
-
-## Public API
 
 ### assertPathWithinRoot
 
@@ -224,16 +218,6 @@ Takes `messages` (list of text); returns optional text.
 
 Iterates over entries across 2 steps.
 
-:::details[Step-by-step logic (2 steps)]
-
-- Walks through each message in the messages:
-  - When `MISSING_PREBUILD_ERROR_RE.test(msg)`:
-    - Returns Remediation: generated Python modules in gen/ appear missing. Run `vibestack gen` (or `p… if `/ModuleNotFoundError:\s*No module named ['"]gen/i.test(msg)\`.
-    - Returns Remediation: generated Rust crate in gen/ appears missing or unbuilt. Run `vibestack gen… when `/can't find crate for `[A-Za-z0-9_]*gen`|unresolved import `[A-Za-z0-9_]*gen/i.test(msg)`, otherwise returns Remediation: generated or built artifacts appear missing (e.g. gen/, generated/, dist/).….
-- Returns nothing (`undefined`).
-
-:::
-
 ### DEFAULT_QA_TIMEOUT_MS
 
 *Exported Function* · [runners.ts:159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L159)
@@ -241,26 +225,6 @@ Iterates over entries across 2 steps.
 Returns `300000`.
 
 Sets the default qa timeout milliseconds (`DEFAULT_QA_TIMEOUT_MS`) to `300_000`.
-
-### buildPytestPythonPath
-
-*Exported Function* · [runners.ts:235–241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L235-L241)
-
-Takes `ownerDir` (text) and optional `existing`; returns text.
-
-Validates conditions across 5 steps.
-
-:::details[Step-by-step logic (5 steps)]
-
-- Sets the parts to `[ownerDir]`.
-- Builds a temporary path alongside the destination.
-- If `fs.existsSync(srcDir)`, appends the source directory to the parts.
-- If the existing exists, appends the existing to the parts.
-- Joins `parts` with path.delimiter.
-
-:::
-
-<TestSpecs compact title="Tests covering buildPytestPythonPath" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### buildSwiftTestFilter
 
@@ -270,7 +234,7 @@ Takes `filters` (list of text); returns optional text.
 
 Returns nothing (`undefined`) if the filters is empty, then returns the first item in the filters when the filters' length is 1, otherwise returns ``(?:^|[./])(${filters.map((f) => f.replaceAll(".", "[./]")).join("|")})$``.
 
-<TestSpecs compact title="Tests covering buildSwiftTestFilter" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering buildSwiftTestFilter" tests={[{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### matchAssertionToTestName
 
@@ -278,103 +242,13 @@ Returns nothing (`undefined`) if the filters is empty, then returns the first it
 
 Takes `assertion` ([`QaAssertionResult`](#qaassertionresult)), `testName` (text), and optional `file` (text); returns yes/no flag.
 
-```mermaid
-flowchart TD
-    s1(["matchAssertionToTestName"])
-    s2{"the file exists and /\.(?:kt/java)$/.test(f…?"}
-    s1 --> s2
-    s3["Return assertion.fullName.split(/[([]/, 1)[…"]
-    s2 -- "Yes" --> s3
-    s4{"the assertion's pytest name is present?"}
-    s2 --> s4
-    s5["Return assertion.pytestName === testName"]
-    s4 -- "Yes" --> s5
-    s6{"file?.endsWith(.rs)?"}
-    s4 --> s6
-    s7["Return assertion.fullName === testName // (…"]
-    s6 -- "Yes" --> s7
-    s8{"the assertion's full name is the test name …?"}
-    s6 --> s8
-    s9["Return true"]
-    s8 -- "Yes" --> s9
-    s10["Set base title"]
-    s8 --> s10
-    s11{"the base title is the test name?"}
-    s10 --> s11
-    s12["Return true"]
-    s11 -- "Yes" --> s12
-    s13{"the assertion's full name ends with ::${tes…?"}
-    s11 --> s13
-    s14["Return true"]
-    s13 -- "Yes" --> s14
-    s15["Set base full"]
-    s13 --> s15
-    s16(["Return baseFull === testName // baseFull.e…"])
-    s15 --> s16
-```
-
 Validates conditions across 9 steps.
-
-:::details[Step-by-step logic (9 steps)]
-
-- Returns whether `assertion.fullName.split(/[([]/, 1)[0]` is the test name if the file exists and `/\.(?:kt|java)$/.test(file)`.
-- Returns whether the assertion's pytest name is the test name if the assertion's pytest name is present.
-- Returns whether the assertion's full name is the test name or `(assertion.fullName.startsWith(testName + "::") && /^(…` if `file?.endsWith(".rs")`.
-- Returns true if the assertion's full name is the test name or the assertion's title is the test name.
-- Sets the base title to `assertion.title.replace(/\(.*\)$/, "").split("[", 1)[0]`.
-- Returns true if the base title is the test name.
-- Returns true if the assertion's full name ends with `::${testName}` or the assertion's full name ends with `.${testName}` or the assertion's full name ends with `/${testName}`.
-- Sets the base full to `assertion.fullName.replace(/\(.*\)$/, "").split("[", 1)[0]`.
-- Returns whether the base full is the test name or the base full ends with `::${testName}` or `baseFull.endsWith(`.$\{test…\`.
-
-:::
-
-<TestSpecs compact title="Tests covering matchAssertionToTestName" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### resolvePolyglotStoryTests
 
 *Exported Function* · [runners.ts:314–360](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L314-L360)
 
-Map each selected story in a shared polyglot test file (`.rs`, `.py`, `.t.sol`, `.swift`, `.kt`) to the specific test functions citing that story or its rules for per-story pass/fail attribution.
-
-Takes `absFile` (text), `runnerId` ([`QaRunnerId`](#qarunnerid)), `selectedStories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and optional [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional map from text to list of text.
-
-:::details[Step-by-step logic (13 steps)]
-
-- Returns nothing (`undefined`) if the runner ID is "vitest" or the selected stories is empty.
-- Calls `readExistingLines(absFile)`.
-- Returns nothing (`undefined`) if the loaded is missing.
-- Sets `{ text, lines }` to the loaded.
-- Calls `storyCitationLines(absFile, text, selectedStories, specDir)`.
-- Returns nothing (`undefined`) if the lines by story is missing.
-- Sets the result to `new Map<string, string[]>()`.
-- When the runner ID is "cargo" or the runner ID is "pytest" or the runner ID is "gradle":
-  - Calls `polyglotTestNames(absFile, specDir)`.
-  - Sets the prefix to runnerId === "cargo" ? rustTestModule(absFile)?.prefix ?? "" : ".
-  - Walks through each entry ([`storyId`](/packages/vibestack/src/stories/variants#storyid) and `citeLines`) in the lines by story:
-    - Sets the names to `new Set(citeLines.flatMap((line) => tests.get(line) ?? []))`.
-    - If `names.size`, saves the story ID in the result.
-  - Returns `result.size ? result : undefined`.
-- Calls `parsePolyglotTestSpans(lines, runnerId)`.
-- Returns nothing (`undefined`) if the spans is empty.
-- Sets the span by start to `new Map<number, PolyglotTestSpan>(spans.map((s) => [s.startLine, s]))`.
-- Walks through each entry ([`storyId`](/packages/vibestack/src/stories/variants#storyid) and `citeLines`) in the lines by story:
-  - Sets the names to `new Set<string>()`.
-  - Walks through each cite line in the cite lines:
-    - Looks up the cite line in the span by start.
-    - When the matched is missing:
-      - For let ln = citeLine + 1; ln &lt;= lines.length; ln += 1:
-        - Looks up the ln in the span by start.
-        - When the candidate exists:
-          - Updates the matched to the candidate.
-          - Exits the loop.
-        - If `!isSkippable(lines[ln - 1]!.trim())`, exits the loop.
-    - If the matched is missing, updates the matched to `spans.find((s) => s.startLine <= citeLine && citeLine <= s.…`.
-    - If the matched exists, adds the matched's name to the names.
-  - If the names' size exceeds 0, saves the story ID in the result.
-- Returns whether the result's size exceeds `0 ? result : undefined`.
-
-:::
+Takes `absFile` (text), `runnerId` (`QaRunnerId`), `selectedStories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and optional [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional map from text to list of text.
 
 ### assertionFailure
 
@@ -391,239 +265,6 @@ Trims whitespace from `failures.join("\n")`, then returns `detail ? `$\{detail\}
 Returns [`QaRunner`](#qarunner).
 
 Sets the vitest runner to `{ id: "vitest", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if …`.
-
-### parseCargoNextestJson
-
-*Exported Function* · [runners.ts:811–813](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L811-L813)
-
-Parse `cargo nextest run --message-format libtest-json-plus` NDJSON stdout into QA assertions.
-
-Takes `stdout` (text); returns list of [`QaAssertionResult`](#qaassertionresult).
-
-Transforms each item of `parseCargoNextestJsonWithTargets(stdout)`.
-
-### readCargoManifestPackageName
-
-*Exported Function* · [runners.ts:874–876](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L874-L876)
-
-Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file.
-
-Takes `cargoTomlPath` (text); returns optional text.
-
-Delegates to `readRawCargoPackageName(cargoTomlPath)`.
-
-### resolveCargoFileTarget
-
-*Exported Function* · [runners.ts:890–935](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L890-L935)
-
-Takes `root` (text), `ownerDir` (text), `ownerRelPrefix` (text), `relFile` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns [`CargoFileTarget`](#cargofiletarget).
-
-```mermaid
-flowchart TD
-    s1(["resolveCargoFileTarget"])
-    s2["ownerRelativePath(relFile, ownerRelPrefix)"]
-    s1 --> s2
-    s3["Builds path from root / relFile"]
-    s2 --> s3
-    s4["Resolves path from ownerDir"]
-    s3 --> s4
-    s5["Set crate directory"]
-    s4 --> s5
-    s6["Set package name"]
-    s5 --> s6
-    s7["For let cur = path.dirname(path.r…; ; cur = p…"]
-    s6 --> s7
-    s8["rustTestModule(absFile)"]
-    s7 --> s8
-    s9["toPosix(path.relative(crateDir, module?.entry…"]
-    s8 --> s9
-    s10["Set integration match"]
-    s9 --> s10
-    s11["Set target kind"]
-    s10 --> s11
-    s12["Set test target name"]
-    s11 --> s12
-    s13["Set bin name"]
-    s12 --> s13
-    s14{"the integration match exists and SAFE_TARGE…?"}
-    s13 --> s14
-    s15["targetKind = test"]
-    s14 -- "Yes" --> s15
-    s16{"module?.ambiguous?"}
-    s14 --> s16
-    s17["Return { relFile, localRel, absFile, crateD…"]
-    s16 -- "Yes" --> s17
-    s18["resolveRustSurgicalFunctions(absFile, stories…"]
-    s16 --> s18
-    s19(["Return { relFile, localRel, absFile, crate…"])
-    s18 --> s19
-```
-
-Iterates over entries and validates conditions across 16 steps.
-
-:::details[Step-by-step logic (16 steps)]
-
-- Calls `ownerRelativePath(relFile, ownerRelPrefix)`.
-- Builds a temporary path alongside the destination.
-- Resolves path from `ownerDir`.
-- Sets the crate directory to the resolved owner.
-- Sets the package name to nothing (`undefined`).
-- For let cur = path.dirname(path.r…; ; cur = path.dirname(cur):
-  - Builds a temporary path alongside the destination.
-  - Calls `readCargoManifestPackageName(candidate)` (Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file.).
-  - When the found exists and `SAFE_TARGET_NAME_RE.test(found)`:
-    - Updates the package name to the found.
-    - Updates the crate directory to the cur.
-    - Exits the loop.
-  - If the cur is the resolved owner or the cur is `path.dirname(cur)`, exits the loop.
-- Calls `rustTestModule(absFile)`.
-- Calls `toPosix(path.relative(crateDir, module?.entry ?? absFile))`.
-- Sets the integration match to `/^tests\/([^/]+)(?:\/main)?\.rs$/.exec(crateRel)` (falling back to `(packageName ? null : /^(?:.*\/…`).
-- Sets the target kind to "all".
-- Sets the test target name to nothing (`undefined`).
-- Sets the bin name to the package name when the crate direction is "src/main.rs", otherwise `/^src\/bin\/([^/]+?)(?:\/main)?\.rs$/.ex…`.
-- When the integration match exists and `SAFE_TARGET_NAME_RE.test(integrationMatch[1]!)`:
-  - Updates the target kind to "test".
-  - Updates the test target name to `integrationMatch[1]!`.
-- Otherwise:
-  - When the bin name exists and `SAFE_TARGET_NAME_RE.test(binName)`:
-    - Updates the target kind to "bin".
-    - Updates the test target name to the bin name.
-  - Otherwise:
-    - If the crate direction starts with "src/" and `fs.existsSync(path.join(crateDir, "src/lib.rs"))`, updates the target kind to "lib".
-- Returns an object containing `relFile`, `absFile`, [`packageName`](/packages/vibestack/src/cache#packagename), and `testTargetName` if `module?.ambiguous`.
-- Calls `resolveRustSurgicalFunctions(absFile, stories, specDir, !module && targetKind !== "all")`.
-- Returns an object containing `relFile`, `absFile`, [`packageName`](/packages/vibestack/src/cache#packagename), and `testTargetName`.
-
-:::
-
-### parseCargoArtifactExecutables
-
-*Exported Function* · [runners.ts:945–961](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L945-L961)
-
-Extract compiled test executables from `cargo test --no-run --message-format=json*` NDJSON stdout.
-
-Takes `stdout` (text); returns list of [`CargoCompiledArtifact`](#cargocompiledartifact).
-
-```mermaid
-flowchart TD
-    s1(["parseCargoArtifactExecutables"])
-    s2["Set artifacts"]
-    s1 --> s2
-    s3["For each evt in parseJsonLines(stdout)"]
-    s2 --> s3
-    s4(["Return artifacts"])
-    s3 --> s4
-```
-
-:::::details[Step-by-step logic (3 steps)]
-
-::::steps
-
-#### Step 1
-
-Sets the artifacts to an empty list.
-
-#### Process each item
-
-Walks through each evt in `parseJsonLines(stdout)`:
-  - When its reason is "compiler-artifact":
-    - When `!(typeof evt.executable !== "string" || !evt.executable)`:
-      - Sets the profile to its profile.
-      - When the profile exists and the profile's test is not false:
-        - Sets the target to its target.
-        - Sets the target name to the target's name when `typeof target?.name` is "string", otherwise "".
-        - Sets the target kinds to `Array.isArray(target?.kind) ? target.kind.filter((k): k is string => typeof k === "…`.
-        - Sets the source path to the target's source path when `typeof target?.src_path` is "string", otherwise nothing (`undefined`).
-        - Appends an object containing `executable` and `targetName` to the artifacts.
-
-#### Return result
-
-Returns the artifacts.
-
-::::
-
-:::::
-
-### parseCargoTestOutput
-
-*Exported Function* · [runners.ts:1002–1031](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1002-L1031)
-
-Parse standard `cargo test` text output (`test <name> ... ok|FAILED|ignored`) into QA assertions.
-
-Takes `stdout` (text) and optional `stderr` (text); returns list of [`QaAssertionResult`](#qaassertionresult).
-
-```mermaid
-flowchart TD
-    s1(["parseCargoTestOutput"])
-    s2["Set failure details"]
-    s1 --> s2
-    s3["Set combined"]
-    s2 --> s3
-    s4["Set detail re"]
-    s3 --> s4
-    s5["For each match in combined.matchAll(detailRe)"]
-    s4 --> s5
-    s6["Set assertions"]
-    s5 --> s6
-    s7["Set line re"]
-    s6 --> s7
-    s8["stdout.replace(/^failures:\r?\n[\s\S]*?(?=^te…"]
-    s7 --> s8
-    s9["For each match in harness.matchAll(lineRe)"]
-    s8 --> s9
-    s10(["Return assertions"])
-    s9 --> s10
-```
-
-:::details[Step-by-step logic (9 steps)]
-
-- Sets the failure details to `new Map<string, string>()`.
-- Sets the combined to ``${stdout}\n${stderr}``.
-- Sets the detail re to `/^---- (\S+) stdout ----\r?\n([\s\S]*?)(?=^---- \S+ stdout ----|^failures:|^test re…`.
-- Walks through each match in `combined.matchAll(detailRe)`:
-  - Sets the name to `match[1]`.
-  - Trims whitespace from `match[2]!`.
-  - If the body exists, saves the name in the failure details.
-- Sets the assertions to an empty list.
-- Sets the line re to whether `/^test\s+([A-Za-z0-9_:$<>-]+)(?: - should panic)?\s+\.\.\.\s+(ok|FAILED|ignored)\b/…`.
-- Calls `stdout.replace(/^failures:\r?\n[\s\S]*?(?=^test result:|(?![\s\S]))/gm, "")`.
-- Walks through each match in `harness.matchAll(lineRe)`:
-  - Sets the full name to `match[1]`.
-  - Sets the raw status to `match[2]`.
-  - Sets the title to `fullName.split("::").at(-1)` (falling back to the full name).
-  - Sets the status to "passed" when the raw status is "ok", otherwise rawStatus === "ignored" ? "skipped" : "failed.
-  - Looks up the full name in the failure details.
-  - Appends an object containing `fullName`, `status`, and `failureMessages` to the assertions.
-- Returns the assertions.
-
-:::
-
-<TestSpecs compact title="Tests covering parseCargoTestOutput" tests={[{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127}]} repoUrl={"https://github.com/lalalune/vibestack"} />
-
-### cargoRunner
-
-*Exported Function* · [runners.ts:1049–1265](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1049-L1265)
-
-Returns [`QaRunner`](#qarunner).
-
-Sets the cargo runner to `{ id: "cargo", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if (…`.
-
-### buildQaPytestEnv
-
-*Exported Function* · [runners.ts:1333–1340](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1333-L1340)
-
-Takes `ownerDir` (text) and optional `reportDir` (text); returns map from text to text.
-
-Builds a temporary path alongside the destination, then returns an object containing `PYTHONPATH` and `PYTHONPYCACHEPREFIX`.
-
-### pytestRunner
-
-*Exported Function* · [runners.ts:1409–1517](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1409-L1517)
-
-Returns [`QaRunner`](#qarunner).
-
-Sets the pytest runner to `{ id: "pytest", matchesFile(relFile: string, ownerLang?: TargetLang): boolean { if …`.
 
 ### parseFoundryTestJson
 
@@ -753,29 +394,6 @@ flowchart TD
 
 Validates conditions and iterates over entries across 8 steps.
 
-:::details[Step-by-step logic (8 steps)]
-
-- Sets the first to `req.testFiles[0]`.
-- Sets the target to whether the first exists and `gradleTarget(req.root, first)`.
-- Throws an error ("No matching Gradle project for this test batch") if the target is missing or the target's directory is not its owner directory.
-- Sets the classes to `new Map<string, string>()`.
-- Sets the filters to `new Set<string>()`.
-- Walks through each file in its test files:
-  - Throws an error ("Mixed Gradle test modules") if the file is not the first and `gradleTarget(req.root, file)?.moduleDir` is not the target's module directory.
-  - Sets the stories to `req.storiesByFile.get(file)` (falling back to an empty list).
-  - Calls `resolvePolyglotStoryTests(path.join(req.root, file), "gradle", stories, req.specDir)` (Map each selected story in a shared polyglot test file (`.rs`, `.py`, `.t.sol`, `.swift`, `.kt`) to the specific test functions citing that story or its rules for per-story pass/fail attribution.).
-  - Returns `{ missing: file }` if `!methods?.size`.
-  - Walks through each names in `methods.values()`:
-    - Walks through each name in the names:
-      - Calls `name.slice(0, name.lastIndexOf("."))`.
-      - Throws an error if `!SAFE_GRADLE_FILTER_RE.test(cls)` or the classes already contains the cls and `classes.get(cls)` is not the file.
-      - Saves the cls in the classes.
-      - Calls `filters.add(SAFE_GRADLE_FILTER_RE.test(name) ? name : cls)`.
-- Sets the arguments to `[target.task, "--rerun", ...[...filters].flatMap((filter) => ["--tests", filter])]`.
-- Returns `{ args, classes, reportDir: target.reportDir }`.
-
-:::
-
 ### gradleRunner
 
 *Exported Function* · [runners.ts:1834–1868](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1834-L1868)
@@ -792,13 +410,11 @@ Sets the gradle runner to `{ id: "gradle", matchesFile(relFile: string, ownerLan
 
 Returns list of [`QaRunner`](#qarunner).
 
-Sets the qa runners (`QA_RUNNERS`) to `[ cargoRunner, pytestRunner, foundryRunner, swiftRunner, gradleRunner, vitestRunner…`.
-
 ### selectQaRunner
 
 *Exported Function* · [runners.ts:1883–1894](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1883-L1894)
 
-Takes `relFile` (text) and optional `ownerLang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)); returns [`QaRunner`](#qarunner).
+Takes `relFile` (text) and optional `ownerLang` ([`TargetLang`](/packages/vibestack/src/config)); returns [`QaRunner`](#qarunner).
 
 ```mermaid
 flowchart TD
@@ -827,13 +443,13 @@ Calls `relFile.replaceAll("\\", "/")`.
 
 #### Process each item
 
-Walks through each runner in the qa runners ([`QA_RUNNERS`](#qa-runners)):
+Walks through each runner in the qa runners ([`QA_RUNNERS`](#qa_runners)):
   - Returns the runner if `runner.matchesFile(normalized, undefined)`.
 
 #### Check condition
 
 When the owner language exists:
-  - Walks through each runner in the qa runners ([`QA_RUNNERS`](#qa-runners)):
+  - Walks through each runner in the qa runners ([`QA_RUNNERS`](#qa_runners)):
     - Returns the runner if `runner.matchesFile(normalized, ownerLang)`.
 
 #### Return result
@@ -844,9 +460,9 @@ Returns the vitest runner.
 
 :::::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising runners.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":44},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"passes cleanly on compliant Python owner","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":133},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":152},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":181},{"kind":"it","suite":"lintPolyglotOwner (Python AST linter)","title":"enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":261},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":358},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":437},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":447},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":545},{"kind":"it","suite":"lintPolyglotOwner (Rust & Solana lexer linter)","title":"threads opaque tables through buildReplaySteps via standIn for cross-target replay","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":581},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"detects Rust, Python, and Solidity shells","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":946},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"covers all 7 polyglot QA fixes","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1127},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1212},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1231},{"kind":"it","suite":"Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks","title":"blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1271}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising runners.ts" tests={[{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":648},{"kind":"it","suite":"lintPolyglotOwner (Solidity linter)","title":"enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":681},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Swift policy rules and passes compliant Swift code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":737},{"kind":"it","suite":"lintPolyglotOwner (Swift & Kotlin policy linters)","title":"enforces Kotlin policy rules and passes compliant Kotlin code","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":801},{"kind":"it","suite":"shelled() polyglot detection and conformance missing-driver reporting","title":"flags polyglot shell missing configured driver instead of writing TS stub","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":979},{"kind":"it","suite":"ESLint fixes (machine/senders auth.ts & switch-exhaustiveness-check)","title":"allows both auth.ts and *.auth.ts in machine/senders and enables switch-exhaustiveness-check","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":996},{"kind":"it","suite":"generateTests discovers gen/*.store.ts without Effect imports","title":"emits .cache/generated/tests/gen/counter.store.test.ts using describeStoreProperties","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":1109}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (11)]
 
@@ -910,42 +526,6 @@ Returns the vitest runner.
 | **startTime** | number | optional |
 | **endTime** | number | optional |
 | **assertionResults** | list of [`VitestJsonAssertionResult`](#vitestjsonassertionresult) | optional |
-
-#### NextestParsedEvent
-
-*Data Shape* · [runners.ts:815–818](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L815-L818)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **binaryTarget** | text | optional, read-only |
-| **assertion** | [`QaAssertionResult`](#qaassertionresult) | required, read-only |
-
-#### CargoFileTarget
-
-*Data Shape* · [runners.ts:878–888](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L878-L888)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **relFile** | text | required, read-only |
-| **localRel** | text | required, read-only |
-| **absFile** | text | required, read-only |
-| **crateDir** | text | required, read-only |
-| **packageName** | text | optional, read-only |
-| **targetKind** | "test", "lib", "bin", or "all" | required, read-only |
-| **testTargetName** | text | optional, read-only |
-| **surgicalFns** | list of text | optional, read-only |
-| **ambiguousModule** | text | optional, read-only |
-
-#### CargoCompiledArtifact
-
-*Data Shape* · [runners.ts:937–942](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L937-L942)
-
-| Field | Type | Notes |
-| :--- | :--- | :--- |
-| **executable** | text | required, read-only |
-| **targetName** | text | required, read-only |
-| **targetKinds** | list of text | required, read-only |
-| **srcPath** | text | optional, read-only |
 
 #### FoundryDurationObj
 
@@ -1082,7 +662,7 @@ Takes `absFile` (text); returns optional `{ text: string; lines: string[]; }`.
 
 *Internal Helper* · [runners.ts:282–308](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L282-L308)
 
-Takes `lines` (list of text) and `runnerId` ([`QaRunnerId`](#qarunnerid)); returns `{ spans: PolyglotTestSpan[]; isSkippable: (t: string) => boolean; }`.
+Takes `lines` (list of text) and `runnerId` (`QaRunnerId`); returns `{ spans: PolyglotTestSpan[]; isSkippable: (t: string) => boolean; }`.
 
 ```mermaid
 flowchart TD
@@ -1314,7 +894,7 @@ flowchart TD
 
 *Internal Helper* · [runners.ts:492–494](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L492-L494)
 
-Takes `runnerId` ([`QaRunnerId`](#qarunnerid)), `stderr` (text), and `remediation` (text); returns [`QaBatchOutcome`](#qabatchoutcome).
+Takes `runnerId` (`QaRunnerId`), `stderr` (text), and `remediation` (text); returns `QaBatchOutcome`.
 
 Returns an object containing `runnerId`, `stdout`, `stderr`, and `fileResults`.
 
@@ -1351,7 +931,7 @@ If `res.timedOut`, updates `acc.anyTimedOut = true`, if the response's exit code
 
 *Internal Helper* · [runners.ts:510–531](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L510-L531)
 
-Takes `runnerId` ([`QaRunnerId`](#qarunnerid)), `acc` ([`SpawnAccumulator`](#spawnaccumulator)), [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number), `started` (number), and `fileResults` (map from text to [`QaFileOutcome`](#qafileoutcome)); returns [`QaBatchOutcome`](#qabatchoutcome).
+Takes `runnerId` (`QaRunnerId`), `acc` ([`SpawnAccumulator`](#spawnaccumulator)), [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number), `started` (number), and `fileResults` (map from text to [`QaFileOutcome`](#qafileoutcome)); returns `QaBatchOutcome`.
 
 Joins `acc.stdout` with "\n", joins `acc.stderr` with "\n", calls `detectMissingPrebuildRemediation([stderr, stdout])`, and returns an object containing `runnerId`, `timedOut`, and [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms).
 
@@ -1372,7 +952,7 @@ Takes `parsed` (`ReadonlyMap<string, QaFileOutcome>`), `relFile` (text), `localR
 
 *Internal Helper* · [runners.ts:553–571](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L553-L571)
 
-Takes `runnerId` ([`QaRunnerId`](#qarunnerid)), `bin` (text), `args` (list of text), `req` ([`QaBatchRequest`](#qabatchrequest)), `started` (number), `readXmlReports` (function returning list of text), and optional `exactClasses` (`ReadonlyMap<string, string>`); asynchronously returns [`QaBatchOutcome`](#qabatchoutcome).
+Takes `runnerId` (`QaRunnerId`), `bin` (text), `args` (list of text), `req` ([`QaBatchRequest`](#qabatchrequest)), `started` (number), `readXmlReports` (function returning list of text), and optional `exactClasses` (`ReadonlyMap<string, string>`); asynchronously returns `QaBatchOutcome`.
 
 - Calls `qaSpawnLimits()`.
 - Awaits `spawnSafe(bin, args, req.ownerDir, undefined, limits)`.
@@ -1387,7 +967,7 @@ Takes `runnerId` ([`QaRunnerId`](#qarunnerid)), `bin` (text), `args` (list of te
 
 *Internal Helper* · [runners.ts:573–605](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L573-L605)
 
-Takes `runnerId` ([`QaRunnerId`](#qarunnerid)), `testFiles` (list of text), `assertionsByFile` (`ReadonlyMap<string, QaAssertionResult[]>`), `res` ([`SpawnResult`](#spawnresult)), `durationMs` (number), and [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number); returns [`QaBatchOutcome`](#qabatchoutcome).
+Takes `runnerId` (`QaRunnerId`), `testFiles` (list of text), `assertionsByFile` (`ReadonlyMap<string, QaAssertionResult[]>`), `res` ([`SpawnResult`](#spawnresult)), `durationMs` (number), and [`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) (number); returns `QaBatchOutcome`.
 
 - Sets the file results to `new Map<string, QaFileOutcome>()`.
 - Sets the fallback message to ``${runnerId} batch timed out`` when `res.timedOut`, otherwise \`\`$\{res.stderr\}\n$\{res.stdout\}`.trim(…`.
@@ -1441,349 +1021,6 @@ Takes `xml` (text), `testFiles` (list of text), `assertionsByFile` (map from tex
 Takes `absFile` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), [`specDir`](/packages/studio/src/page/studio#specdir) (text), `pattern` (`RegExp`), and `isSkippableBetween` (function returning yes/no flag); returns optional list of text.
 
 Delegates to `extractCitedTestNames(absFile, stories, specDir, { allTests: (lines) => { const map = n…`.
-
-#### extractNextestBinaryTarget
-
-*Internal Helper* · [runners.ts:820–830](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L820-L830)
-
-Takes `rawName` (text); returns `{ readonly binaryTarget?: string; readonly testName: string; }`.
-
-- Calls `rawName.indexOf("$")`.
-- Returns `{ testName: rawName }` if the dollar is at most 0.
-- Calls `rawName.slice(0, dollar)`.
-- Sets the test name to whether `rawName.slice(dollar + 1)` or the raw name exists.
-- Calls `binaryId.lastIndexOf("::")`.
-- Returns an object containing `binaryTarget` and `testName`.
-
-#### parseJsonLines
-
-*Internal Helper* · [runners.ts:832–844](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L832-L844)
-
-Takes `stdout` (text); returns list of map from text to any value.
-
-```mermaid
-flowchart TD
-    s1(["parseJsonLines"])
-    s2["Set records"]
-    s1 --> s2
-    s3["For each rawLine in stdout.split(/\r?\n/)"]
-    s2 --> s3
-    s4(["Return records"])
-    s3 --> s4
-```
-
-- Sets the records to an empty list.
-- Walks through each raw line in `stdout.split(/\r?\n/)`:
-  - Trims whitespace from `rawLine`.
-  - When the line starts with "\{":
-    - Tries to appends `JSON.parse(line) as Record<string, unknown>` to the records; if that fails, skips to the next iteration.
-- Returns the records.
-
-#### parseCargoNextestJsonWithTargets
-
-*Internal Helper* · [runners.ts:846–871](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L846-L871)
-
-Takes `stdout` (text); returns list of [`NextestParsedEvent`](#nextestparsedevent).
-
-```mermaid
-flowchart TD
-    s1(["parseCargoNextestJsonWithTargets"])
-    s2["Set events"]
-    s1 --> s2
-    s3["For each evt in parseJsonLines(stdout)"]
-    s2 --> s3
-    s4(["Return events"])
-    s3 --> s4
-```
-
-- Sets the events to an empty list.
-- Walks through each evt in `parseJsonLines(stdout)`:
-  - When it is a test:
-    - Sets the event kind to its event.
-    - When `!(eventKind !== "ok" && eventKind !== "failed" && eventKind !== "ignored")`:
-      - Sets the raw name to its name when its name is a string, otherwise "test".
-      - Calls `extractNextestBinaryTarget(rawName)`.
-      - Sets the full name to the test name.
-      - Sets the title to `fullName.split("::").at(-1)` (falling back to the full name).
-      - Sets the status to "passed" when the event kind is "ok", otherwise eventKind === "ignored" ? "skipped" : "failed.
-      - Sets the exec time to whether its exec time is a number and `Number.isFinite(evt.exec_time) ? evt.exec_time…`.
-      - Takes the larger of `0` and `Math.round(execTime * 1000)`.
-      - Sets the failure messages to an empty list.
-      - When the status is "failed":
-        - Joins `[ typeof evt.stdout === "string" ? evt.stdout.trim() : "", typeof evt.stderr === "string" ? evt.stderr.trim() : "", ].filter(Boolean)` with "\n".
-        - Appends whether the out exists or ``${fullName} failed`` to the failure messages.
-      - Appends an object containing `binaryTarget`, `fullName`, and `status` to the events.
-- Returns the events.
-
-#### buildCargoTargetArgs
-
-*Internal Helper* · [runners.ts:963–978](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L963-L978)
-
-Takes `targets` (list of [`CargoFileTarget`](#cargofiletarget)); returns list of text.
-
-```mermaid
-flowchart TD
-    s1(["buildCargoTargetArgs"])
-    s2["Set arguments"]
-    s1 --> s2
-    s3["Set seen tests"]
-    s2 --> s3
-    s4["Set include lib"]
-    s3 --> s4
-    s5["For each t in targets"]
-    s4 --> s5
-    s6{"the include lib exists?"}
-    s5 --> s6
-    s7["Appends --lib to args"]
-    s6 -- "Yes" --> s7
-    s8(["Return args"])
-    s6 --> s8
-```
-
-- Sets the arguments to an empty list.
-- Sets the seen tests to `new Set<string>()`.
-- Sets the include lib to false.
-- Walks through each `t` in the targets:
-  - Sets the ID to `t.targetKind + ":" + t.testTargetName`.
-  - When its target kind is "test" or its target kind is "bin" and `t.testTargetName` and the seen tests does not contain the ID:
-    - Adds the ID to the seen tests.
-    - Appends --" + t.targetKind to the arguments.
-  - Otherwise:
-    - If its target kind is "lib", updates the include lib to true.
-- If the include lib exists, appends "--lib" to the arguments.
-- Returns the arguments.
-
-#### matchCompiledArtifact
-
-*Internal Helper* · [runners.ts:980–999](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L980-L999)
-
-Takes `target` ([`CargoFileTarget`](#cargofiletarget)) and `artifacts` (list of [`CargoCompiledArtifact`](#cargocompiledartifact)); returns optional [`CargoCompiledArtifact`](#cargocompiledartifact).
-
-```mermaid
-flowchart TD
-    s1(["matchCompiledArtifact"])
-    s2["Set real abs"]
-    s1 --> s2
-    s3["Protected scope + error handlers"]
-    s2 --> s3
-    s4["For each art in artifacts"]
-    s3 --> s4
-    s5{"the target's target kind is test or the tar…?"}
-    s4 --> s5
-    s6["Finds the matching item in artifacts ((art)…"]
-    s5 -- "Yes" --> s6
-    s7{"the target's target kind is lib?"}
-    s5 --> s7
-    s8["Finds the matching item in artifacts ((art)…"]
-    s7 -- "Yes" --> s8
-    s9(["Return undefined"])
-    s7 --> s9
-```
-
-- Sets the real abs to nothing (`undefined`).
-- Tries to updates the real abs to `fs.realpathSync(target.absFile)`; if that fails, updates the real abs to `path.resolve(target.absFile)`.
-- Walks through each art in the artifacts:
-  - When `art.srcPath`:
-    - Sets the art real to nothing (`undefined`).
-    - Tries to updates the art real to `fs.realpathSync(art.srcPath)`; if that fails, updates the art real to `path.resolve(art.srcPath)`.
-    - Returns the art if the art real is the real abs.
-- If the target's target kind is "test" or the target's target kind is "bin" and `target.testTargetName`, finds the entry in the artifacts where `art.targetKinds.includes(target.targetKind)` and `art…`.
-- If the target's target kind is "lib", finds the entry in the artifacts where `art.targetKinds.some((k) => k === "lib" || k === "…`.
-- Returns nothing (`undefined`).
-
-#### resolveRustSurgicalFunctions
-
-*Internal Helper* · [runners.ts:1033–1041](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1033-L1041)
-
-Takes `absFile` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), [`specDir`](/packages/studio/src/page/studio#specdir) (text), and `targetRoot` (yes/no flag); returns optional list of text.
-
-```mermaid
-flowchart TD
-    s1(["resolveRustSurgicalFunctions"])
-    s2["resolvePolyglotStoryTests(absFile, cargo, sto…"]
-    s1 --> s2
-    s3{"the mapped is missing or !stories.every((st…?"}
-    s2 --> s3
-    s4["Return undefined"]
-    s3 -- "Yes" --> s4
-    s5["Set selected"]
-    s3 --> s5
-    s6["Set lines"]
-    s5 --> s6
-    s7{"the lines is missing or the target root exi…?"}
-    s6 --> s7
-    s8["Return undefined"]
-    s7 -- "Yes" --> s8
-    s9{"[...selected].some((name) = name.split(::).…?"}
-    s7 --> s9
-    s10["Return undefined"]
-    s9 -- "Yes" --> s10
-    s11["Sorts [...selected]"]
-    s9 --> s11
-```
-
-- Calls `resolvePolyglotStoryTests(absFile, "cargo", stories, specDir)` (Map each selected story in a shared polyglot test file (`.rs`, `.py`, `.t.sol`, `.swift`, `.kt`) to the specific test functions citing that story or its rules for per-story pass/fail attribution.).
-- Returns nothing (`undefined`) if the mapped is missing or `!stories.every((story) => mapped.has(story.id))`.
-- Sets the selected to `new Set([...mapped.values()].flat())`.
-- Sets the lines to `readExistingLines(absFile)?.lines`.
-- Returns nothing (`undefined`) if the lines is missing or the target root exists and the selected's size is at least `scanRustTestFns(lines).length`.
-- Returns nothing (`undefined`) if `[...selected].some((name) => name.split("::").some((part) => !SAFE_IDENT_RE.test(part)))`.
-- Sorts `[...selected]`.
-
-#### cargoTestFilters
-
-*Internal Helper* · [runners.ts:1043–1047](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1043-L1047)
-
-Takes `target` ([`CargoFileTarget`](#cargofiletarget)); returns list of text.
-
-Returns an empty list if `!target.surgicalFns?.length`, then returns the target's surgical fns when `/\brstest\b/.test(fs.readFileSync(target.absFile, "utf8"))`, otherwise returns `["--exact", ...target.surgicalFns]`.
-
-#### resolvePytestInvocation
-
-*Internal Helper* · [runners.ts:1271–1295](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1271-L1295)
-
---------------------------------------------------------------------------- 3. Pytest Runner (uv run pytest / .venv/bin/pytest / pytest + --junitxml) ---------------------------------------------------------------------------
-
-Takes `root` (text) and `ownerDir` (text); returns optional `{ bin: string; prefixArgs: string[]; }`.
-
-```mermaid
-flowchart TD
-    s1(["resolvePytestInvocation"])
-    s2["Set venv direction"]
-    s1 --> s2
-    s3["Set venv candidates"]
-    s2 --> s3
-    s4["For each candidate in venvCandidates"]
-    s3 --> s4
-    s5["onPath(uv)"]
-    s4 --> s5
-    s6["Set has uv environment"]
-    s5 --> s6
-    s7{"the uv bin exists and the has uv environmen…?"}
-    s6 --> s7
-    s8["Return { bin: uvBin, prefixArgs: [run, pyte…"]
-    s7 -- "Yes" --> s8
-    s9["onPath(pytest)"]
-    s7 --> s9
-    s10{"the sys pytest exists?"}
-    s9 --> s10
-    s11["Return { bin: sysPytest, prefixArgs: [] }"]
-    s10 -- "Yes" --> s11
-    s12{"the uv bin exists?"}
-    s10 --> s12
-    s13["Return { bin: uvBin, prefixArgs: [run, pyte…"]
-    s12 -- "Yes" --> s13
-    s14(["Return undefined"])
-    s12 --> s14
-```
-
-- Sets the venv direction to `path.join(".venv", "Scripts", "pytest.exe")` when the process' platform is "win32", otherwise `path.j…`.
-- Sets the venv candidates to `[ path.join(ownerDir, venvRel), path.join(root, venvRel), ]`.
-- Walks through each candidate in the venv candidates:
-  - Returns `{ bin: candidate, prefixArgs: [] }` if the candidate is executable file.
-- Calls `onPath("uv")`.
-- Sets the has uv environment to whether `fs.existsSync(path.join(ownerDir, ".venv"))` or `fs.existsSync(path.join(ownerDir, "u…`.
-- Returns `{ bin: uvBin, prefixArgs: ["run", "pytest"] }` if the uv bin exists and the has uv environment exists.
-- Calls `onPath("pytest")`.
-- Returns `{ bin: sysPytest, prefixArgs: [] }` if the sys pytest exists.
-- Returns `{ bin: uvBin, prefixArgs: ["run", "pytest"] }` when the uv bin exists, otherwise returns nothing (`undefined`).
-
-#### mapPytestCaseToRelFile
-
-*Internal Helper* · [runners.ts:1297–1315](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1297-L1315)
-
-Takes `tc` ([`ParsedJunitTestCase`](/packages/vibestack/src/testing/junit#parsedjunittestcase)) and `ownerRelFiles` (list of `{ relFile: string; localRel: string }`); returns optional text.
-
-```mermaid
-flowchart TD
-    s1(["mapPytestCaseToRelFile"])
-    s2{"tc.file?"}
-    s1 --> s2
-    s3["tc.file.replaceAll(\\, /).replace(/^\.\//, )"]
-    s2 -- "Yes" --> s3
-    s4{"tc.classname?"}
-    s2 --> s4
-    s5["Splits tc.classname on ."]
-    s4 -- "Yes" --> s5
-    s6(["Return ownerRelFiles.length === 1 ? ownerR…"])
-    s4 --> s6
-```
-
-- When `tc.file`:
-  - Calls `tc.file.replaceAll("\\", "/").replace(/^\.\//, "")`.
-  - Finds the entry in the owner direction files whose local direction matches `norm || f.relFile === norm || norm.en…`.
-  - Returns the exact's direction file if the exact exists.
-- When `tc.classname`:
-  - Splits `tc.classname` on ".".
-  - For let len = classParts.length; len &gt;= 1; len--:
-    - Sets the candidate path to ``${classParts.slice(0, len).join("/")}.py``.
-    - Finds the entry in the owner direction files whose local direction matches `candidatePath || f.localRel.endsWith(…`.
-    - Returns the hit's direction file if the hit exists.
-- Returns whether `ownerRelFiles.length === 1 ? ownerRelFiles[0]!.relFile : undefined`.
-
-#### initBatchState
-
-*Internal Helper* · [runners.ts:1317–1331](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1317-L1331)
-
-Returns `{ started: number; fileResults: Map<string, QaFileOutcome>; allStdout: string[]; allStderr: string[]; overallExit: number; }`.
-
-Returns an object containing `started`, `fileResults`, and `allStdout`.
-
-#### resolvePythonSurgicalNodeIds
-
-*Internal Helper* · [runners.ts:1342–1352](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1342-L1352)
-
-Takes `absFile` (text), `localRel` (text), `stories` (list of [`QaStory`](/packages/vibestack/src/qa/stories#qastory)), and [`specDir`](/packages/studio/src/page/studio#specdir) (text); returns optional list of text.
-
-Calls `resolvePolyglotStoryTests(absFile, "pytest", stories, specDir)` (Map each selected story in a shared polyglot test file (`.rs`, `.py`, `.t.sol`, `.swift`, `.kt`) to the specific test functions citing that story or its rules for per-story pass/fail attribution.), returns nothing (`undefined`) if the tests is missing or `!stories.every((story) => tests.has(story.id))`, sets the selected to `new Set([...tests.values()].flat())`, and transforms each item of `[...selected]`.
-
-#### pytestCaseName
-
-*Internal Helper* · [runners.ts:1354–1359](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1354-L1359)
-
-Takes `file` (text) and `tc` ([`ParsedJunitTestCase`](/packages/vibestack/src/testing/junit#parsedjunittestcase)); returns text.
-
-Splits `tc.classname` on ".", calls `parts.lastIndexOf(path.basename(file, ".py"))`, sets the classes to an empty list when the module index is below 0, otherwise `parts.slice(moduleIndex + 1)`, and joins `[...classes, tc.name]` with "::".
-
-#### pytestSelection
-
-*Internal Helper* · [runners.ts:1388–1407](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/qa/runners.ts#L1388-L1407)
-
-Takes `dir` (text), `plugin` (text), and `successful` (yes/no flag); returns `{ passed: Map<string, Set<string>>; dropped: Map<string, Set<string>>; }`.
-
-```mermaid
-flowchart TD
-    s1(["pytestSelection"])
-    s2["Filters fs.readdirSync(dir) ((name) = name.st…"]
-    s1 --> s2
-    s3{"the reports' length is missing and the succ…?"}
-    s2 --> s3
-    s4["Fail: an error (pytest did not report which…"]
-    s3 -- "Yes" --> s4
-    s5["Set dropped"]
-    s3 --> s5
-    s6["Set passed"]
-    s5 --> s6
-    s7["For each report in reports"]
-    s6 --> s7
-    s8(["Return { passed, dropped }"])
-    s7 --> s8
-```
-
-- Filters `fs.readdirSync(dir)` to items where the name starts with plugin + "." and `name.endsWith(".…`.
-- Throws an error ("pytest did not report which tests it selected") if the reports' length is missing and the successful exists.
-- Sets the dropped to `new Map<string, Set<string>>()`.
-- Sets the passed to `new Map<string, Set<string>>()`.
-- Walks through each report in the reports:
-  - Parses `fs.readFileSync(path.join(dir, report), "utf8")` as JSON.
-  - Throws an error ("Invalid pytest selection report") if the rows is not an array.
-  - Walks through each row in the rows:
-    - Throws an error ("Invalid pytest selection report") if the row is not an array or `typeof row[0]` is not "string" or `typeof row[1]` is not "string" or `row[2]` is not "passed" and `row[2]` is not "dropped".
-    - Sets the outcomes to the passed when `row[2]` is "passed", otherwise the dropped.
-    - Sets the cases to `outcomes.get(row[0])` (falling back to `new Set<string>()`).
-    - Adds `row[1]` to the cases.
-    - Saves the first item in the row in the outcomes.
-- Returns `passed` and `dropped`.
 
 #### parseFoundryDurationMs
 

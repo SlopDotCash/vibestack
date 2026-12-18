@@ -233,7 +233,7 @@ Delegates to `listChatTasks(this.ensureLoaded(false).tracker, by, page)`.
 
 *Exported Function* · [worker.ts:270–336](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L270-L336)
 
-Takes `room` (text), `payload`, and `by` (text); asynchronously returns [`EventResult`](#eventresult).
+Takes `room` (text), `payload`, and `by` (text); asynchronously returns `EventResult`.
 
 ```mermaid
 sequenceDiagram
@@ -329,7 +329,7 @@ Returns `new Response(JSON.stringify(body), { status, headers: jsonHeaders })`.
 
 *Internal Helper* · [worker.ts:92–134](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/worker.ts#L92-L134)
 
-Takes `request` ([`Request`](/examples/fullstack/src/protocol#request)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
+Takes `request` ([`Request`](/examples/fullstack/src/protocol)) and `maxBytes` (number); asynchronously returns `{ readonly ok: true; readonly data: unknown; } | { readonly ok: false; readonly status: 400 | 413; readonly error: string; }`.
 
 ```mermaid
 flowchart TD

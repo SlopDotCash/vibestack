@@ -10,6 +10,7 @@ import { newTraceRecorder } from "@informalsystems/quint/dist/src/runtime/trace.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { conformanceFound, simultaneousOutputs } from "../../conform.ts";
 import { openCache, type Memory } from "../../cache.ts";
+import { scratchTypecheck } from "../../compare.ts";
 import type { Model } from "../../gen.ts";
 import { parseSpec, readSpecs } from "../../parse.ts";
 import { serve } from "../../run.ts";
@@ -424,6 +425,37 @@ describe("pinned Quint runtime", () => {
       }
     }
     expect(encodeQuint(a.table)).toBe(bytes);
+  });
+
+  // examples/order/spec/index.md, "Story: Take back a payment"
+  it("checks a payment reversal directly with Quint before changing the order", async () => {
+    const root = inventoryRoot("reversal");
+    const spec = readSpecs(path.resolve(import.meta.dirname, "../../../../../examples/order")).find((s) => s.name === "index")!;
+    const memory = { root, fresh: true, used: new Set<string>() };
+    const typed = typecheckAll(memory, [spec], root, undefined, scratchTypecheck);
+    const model = generated(root, spec, await typed.get(spec.name), new Map());
+    const source = "index.run.qnt";
+    const { table, expression } = await quintModule(path.join(root, "gen", source), "index_run");
+    const step = expression('if (last == "") addItem else if (last == "addItem") submit else if (last == "submit") pay else eval_canTakeBack');
+    const program = { table, step, init: expression("init"), invariant: expression("inv") };
+    const target = path.join(root, "order.ts");
+    fs.writeFileSync(target, model.ts);
+    const domain = await import(pathToFileURL(target).href);
+    const integer = (value: number) => ({ bound: 8n, index: BigInt(value + 1) });
+    const shopper = { bound: 2n, index: 0n };
+    for (const [amount, by, allowed] of [[3, "Shopper", true], [4, "Shopper", true], [5, "Shopper", false], [0, "Shopper", false], [-1, "Shopper", false], [3, "Staff", false]] as const) {
+      const choices = [integer(5), shopper, shopper, integer(4), shopper, integer(amount), by === "Shopper" ? shopper : { bound: 2n, index: 1n }];
+      const result = await runQuint(program, { ...options, source, steps: 4, choices });
+      expect(result.status).toBe("ok");
+      const trace = readTrace(JSON.stringify(result.payloads[0]), model, false, false);
+      expect(trace.slice(1, 4).map((s) => s.event?.type)).toEqual(["addItem", "submit", "pay"]);
+      expect(trace[3].state).toEqual({ status: "Pending", units: 5, due: 25, paid: 4 });
+      expect(trace[4].state).toEqual(trace[3].state);
+      const evaluated = { name: "canTakeBack", picks: { amount, by }, result: allowed };
+      expect(trace[4].evaluated).toEqual(evaluated);
+      replay(domain, trace, model);
+      expect(() => replay(domain, [...trace.slice(0, 4), { ...trace[4], evaluated: { ...evaluated, result: !allowed } }], model)).toThrow(/canTakeBack/);
+    }
   });
 
   // examples/dashboard/spec/tracker.md, "A pass sends exactly the notes it records"

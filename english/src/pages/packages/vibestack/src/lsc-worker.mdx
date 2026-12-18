@@ -161,12 +161,12 @@ classDiagram
 | **peepholeModule** | `{ decls: unknown[] }` | required |
 | **emitDafnyFile** | text | required |
 | **dafnyGen** | nothing | required |
-| **DEFAULT_OPTIONS** | [`LscOptions`](#lscoptions) | required |
+| **DEFAULT_OPTIONS** | `LscOptions` | required |
 | **findUp** | text or none | required |
 | **parseFileOptions** | map from text to any value | required |
 | **parseOptionValue** | any value | required |
 | **resolveDafnyArtifactDir** | text | required |
-| **resolveOptions** | [`LscOptions`](#lscoptions) | required |
+| **resolveOptions** | `LscOptions` | required |
 | **validateOptions** | map from text to any value | required |
 | **tsMorph** | [`TsMorphModule`](#tsmorphmodule) | required |
 
@@ -412,7 +412,7 @@ Takes `lsc` ([`LscModules`](#lscmodules)), `sourcePath` (text), `sourceText` (te
 
 *Internal Helper* · [lsc-worker.ts:183–201](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L183-L201)
 
-Takes `lsc` ([`LscModules`](#lscmodules)), `source` ([`SourceFileLike`](#sourcefilelike)), `options` ([`LscOptions`](#lscoptions)), and optional `configPath` (text); returns function returning nothing.
+Takes `lsc` ([`LscModules`](#lscmodules)), `source` ([`SourceFileLike`](#sourcefilelike)), `options` (`LscOptions`), and optional `configPath` (text); returns function returning nothing.
 
 ```mermaid
 flowchart TD
@@ -742,7 +742,7 @@ Validates conditions, handles failures, and iterates over entries across 15 step
 
 *Internal Helper* · [lsc-worker.ts:325–336](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/lsc-worker.ts#L325-L336)
 
-Takes `lsc` ([`LscModules`](#lscmodules)), `sourceFile` ([`SourceFileLike`](#sourcefilelike)), `basename` (text), `options` ([`LscOptions`](#lscoptions)), and optional `configPath` (text); returns text.
+Takes `lsc` ([`LscModules`](#lscmodules)), `sourceFile` ([`SourceFileLike`](#sourcefilelike)), `basename` (text), `options` (`LscOptions`), and optional `configPath` (text); returns text.
 
 Validates conditions across 10 steps.
 

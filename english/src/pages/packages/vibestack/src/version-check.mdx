@@ -49,8 +49,6 @@ flowchart LR
     resolveLatestVersionSync --> writeVersionCache
 ```
 
-## Data Shapes & Contracts
-
 ### ParsedSemver
 
 *Data Shape* · [version-check.ts:18–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L18-L24)
@@ -111,8 +109,6 @@ flowchart LR
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`VersionDriftKind`** | type | "ok", "minor-or-patch", "major", or "moving-latest-url" | [version-check.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L26) |
-
-## Public API
 
 ### GITHUB_RELEASES_BASE
 
@@ -192,7 +188,7 @@ Returns whether the specifier is a string and `MOVING_LATEST_URL_RE.test(specifi
 
 *Exported Function* · [version-check.ts:101–119](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/version-check.ts#L101-L119)
 
-Takes `current` (text), `latest` (text), and optional `options` ([`VersionDriftOptions`](#versiondriftoptions)); returns [`VersionDriftKind`](#versiondriftkind).
+Takes `current` (text), `latest` (text), and optional `options` ([`VersionDriftOptions`](#versiondriftoptions)); returns `VersionDriftKind`.
 
 ```mermaid
 flowchart TD
@@ -592,9 +588,9 @@ Validates conditions across 5 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising version-check.ts" tests={[{"kind":"it","suite":"version-check semver, cache, and project detection","title":"classifies minor/point drift as minor-or-patch, major drift as major, and moving /latest/ URLs","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":47},{"kind":"it","suite":"version-check semver, cache, and project detection","title":"detects installed, moving-URL, local-link, vendored, and authoring repos accurately","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":66},{"kind":"it","suite":"version-check semver, cache, and project detection","title":"honors cache TTL, negative cache, offline fail-open, CI skip, and env overrides","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":114},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"errors on minor/point drift and moving /latest/ URLs, refuses disable comments, and emits non-breaking major notice by default","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":138},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"invalidates ESLint content cache on eslint.config.js when latest version changes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":210},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"reports version freshness and detects apps/*/alchemy.run.ts in doctor","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":245},{"kind":"it","suite":"upgradeProject two-phase --finish handoff and vendored guard","title":"refuses upgrade inside a vendored repository","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":266},{"kind":"it","suite":"upgradeProject two-phase --finish handoff and vendored guard","title":"re-execs the newly installed vibestack binary with --finish after pnpm install swaps node_modules/vibestack","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":273},{"kind":"it","suite":"upstreamed Grace fixes (emulate CORS/discovery, Dafny Event disambiguation, TS NoInfer)","title":"reflects Origin with Access-Control-Allow-Credentials on preflight and faults, and strips VITE_/NEXT_PUBLIC_ prefixes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":324},{"kind":"it","suite":"upstreamed Grace fixes (emulate CORS/discovery, Dafny Event disambiguation, TS NoInfer)","title":"disambiguates colliding Event destructor types in Dafny and emits NoInfer on TS mapPut/mapHas","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":369}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising version-check.ts" tests={[{"kind":"it","suite":"version-check semver, cache, and project detection","title":"classifies minor/point drift as minor-or-patch, major drift as major, and moving /latest/ URLs","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":47},{"kind":"it","suite":"version-check semver, cache, and project detection","title":"detects installed, moving-URL, local-link, vendored, and authoring repos accurately","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":66},{"kind":"it","suite":"version-check semver, cache, and project detection","title":"honors cache TTL, negative cache, offline fail-open, CI skip, and env overrides","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":114},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"errors on minor/point drift and moving /latest/ URLs, refuses disable comments, and emits non-breaking major notice by default","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":138},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"invalidates ESLint content cache on eslint.config.js when latest version changes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":210},{"kind":"it","suite":"ESLint vibestack/version rule, cache invalidation, and doctor integration","title":"reports version freshness and detects apps/*/alchemy.run.ts in doctor","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":245},{"kind":"it","suite":"upgradeProject two-phase --finish handoff and vendored guard","title":"refuses upgrade inside a vendored repository","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":266},{"kind":"it","suite":"upstreamed Grace fixes (emulate CORS/discovery, Dafny Event disambiguation, TS NoInfer)","title":"reflects Origin with Access-Control-Allow-Credentials on preflight and faults, and strips VITE_/NEXT_PUBLIC_ prefixes","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":324},{"kind":"it","suite":"upstreamed Grace fixes (emulate CORS/discovery, Dafny Event disambiguation, TS NoInfer)","title":"disambiguates colliding Event destructor types in Dafny and emits NoInfer on TS mapPut/mapHas","file":"packages/vibestack/src/testing/test/version-check.test.ts","line":369}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (7)]
 

@@ -14,6 +14,7 @@ import type { Json } from "./gen/types.ts";
 import { isStd, modules, readSpecs } from "./parse.ts";
 import { LIB_FILE, prove, type Unit } from "./prove.ts";
 import { simulate } from "./simulate.ts";
+import { typecheck } from "./simulator.ts";
 import { generated, typecheckAll, type Typecheck } from "./units.ts";
 
 export interface CompareOptions {
@@ -239,11 +240,23 @@ function quintSampleFor(model: Model, alias: string, p: Param): string {
   return TRIED_QUINT[t.kind] ?? `Set()`;
 }
 
-export async function compileScratchSpecs(scratch: string, check?: Typecheck): Promise<{ specs: ReturnType<typeof readSpecs>; models: Map<string, Model>; memory: Memory }> {
+export const scratchTypecheck: Typecheck = async (own, inputs) => {
+  if (!Object.hasOwn(inputs, own)) throw new Error("Missing scratch module " + own);
+  using dir = fs.mkdtempDisposableSync(path.join(os.tmpdir(), "vibestack-typecheck-"));
+  for (const [file, { text }] of Object.entries(inputs)) {
+    if (path.basename(file) !== file || !file.endsWith(".qnt")) throw new Error("Expected a local Quint module");
+    fs.writeFileSync(path.join(dir.path, file), text, { flag: "wx" });
+  }
+  const out = path.join(dir.path, "ir.json");
+  const status = await typecheck(path.join(dir.path, own), out);
+  return { ok: status === 0, status, out: "", stderr: "", files: { "ir.json": fs.readFileSync(out, "utf8") } };
+};
+
+export async function compileScratchSpecs(scratch: string): Promise<{ specs: ReturnType<typeof readSpecs>; models: Map<string, Model>; memory: Memory }> {
   const memory: Memory = { root: scratch, fresh: true, used: new Set() };
   const specs = readSpecs(scratch);
   const staged = new Map<string, string>();
-  const irs = typecheckAll(memory, specs, scratch, staged, check);
+  const irs = typecheckAll(memory, specs, scratch, staged, scratchTypecheck);
   const models = new Map<string, Model>();
   for (const s of specs) {
     const ir = await irs.get(s.name)!;

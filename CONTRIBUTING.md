@@ -271,6 +271,13 @@ for that tag. Prereleases are marked separately. Check the exact release assets
 and their digests before use. A moving `latest` URL may still select an older
 release. The last compatible tag and existing release tags cannot be reused.
 (The unscoped `vibestack` name on npm belongs to an unrelated package, so releases are distributed via GitHub Releases.)
+
+The breaking cut is staged as `0.6.0-rc.1`. Changing the manifests does
+not publish those files. Keep all three `v0.5.0` archives and the consumer's
+original manifest and lockfile together for rollback. Run the compatibility
+check before writing to the consumer. Test the packed CLI, Studio and
+scaffolder together from an empty install, then restore the pinned inputs
+and verify the original project before deciding whether to tag.
 Projects install or adopt Vibestack as [README.md, "Add to an existing project"](README.md#add-to-an-existing-project) says.
 ## Architecture
 
@@ -598,8 +605,12 @@ The `changes` job routes documentation-only changes through `verify-docs`
 and selects TypeScript, native, Solidity and differential checks for other
 pull requests. Windows checks Swift and native support. Nightly runs
 exercise the larger differential budget, Foundry and macOS native checks.
-The release reuses required verification only for a matching commit
-with complete receipts. Otherwise it runs those checks again.
+The release reuses a successful push run for the tagged commit only if the
+required Linux jobs and the Windows native job each have complete results.
+Missing, skipped or duplicate checks require a fresh run. In that case the
+release waits for Windows and runs Linux verification, lint, analysis and
+the prototype and application journeys before packaging. Both paths check
+the three package versions, test inventory and package suites.
 
 This repository runs its root specs in the ordinary check. Consumer
 workflows can reuse `lalalune/vibestack/.github/actions/setup@vX` and invoke

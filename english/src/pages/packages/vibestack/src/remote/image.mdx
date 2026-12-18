@@ -9,7 +9,7 @@ import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
 
 # image.ts
 
-<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/image.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts","kind":"TypeScript","revision":"1a0046d16f43","exportedCount":14,"internalCount":9,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"examples/python-llm/src/mini_llm/web/app.js","route":"/examples/python-llm/src/mini_llm/web/app","symbols":["Saved"]},{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Stale"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Saved"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["imageOf","recordImage"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["describeImage","saveImage"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["afterRun"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Saved","Stale"]},{"relFile":"selftest/selftests/python-journey.ts","route":"/selftest/selftests/python-journey","symbols":["Saved"]}]}} />
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/image.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts","kind":"TypeScript","revision":"1a0046d16f43","exportedCount":14,"internalCount":9,"uiCount":0,"testCount":13,"usedBy":[{"relFile":"packages/vibestack/src/eslint.ts","route":"/packages/vibestack/src/eslint","symbols":["Stale"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["Saved"]},{"relFile":"packages/vibestack/src/remote/boat.ts","route":"/packages/vibestack/src/remote/boat","symbols":["imageOf","recordImage"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["describeImage","saveImage"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["afterRun"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Saved","Stale"]}]}} />
 
 ## Architecture
 
@@ -36,8 +36,6 @@ flowchart LR
     describeImage --> stateKey
     describeImage --> readSave
 ```
-
-## Data Shapes & Contracts
 
 ### ImageFacts
 
@@ -83,15 +81,13 @@ What a saved image holds, recorded when it was saved.
 | **`ImageDebt`** | type | `{ readonly kind: "fresh" } \| { readonly kind: "stale"; readonly why: Stale }` | [image.ts:43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L43) |
 | **`Saved`** | type | `{ readonly kind: "saved"; readonly image: ImageFacts; readonly replaced: string \| null;… \| { readonly kind: "fresh"; readonly image: ImageFacts } \| { readonly kind: "busy"; readonly jobs: number }` | [image.ts:201–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L201-L204) |
 
-## Public API
-
 ### debt
 
 *Exported Function* · [image.ts:68–78](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L68-L78)
 
 Pure. Stale when there is no image, when it was saved before images had facts, when Node, setup or provision differ, when the box holds 500 more spec results than the image or a fifth more, or when the image is older than three days.
 
-Takes `image` ([`ImageFacts`](#imagefacts) or none), `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)), and `now` (number); returns [`ImageDebt`](#imagedebt).
+Takes `image` ([`ImageFacts`](#imagefacts) or none), `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)), and `now` (number); returns `ImageDebt`.
 
 ```mermaid
 flowchart TD
@@ -148,7 +144,7 @@ flowchart TD
 
 Pure. Why a save of `box` should start now, or null: the image is stale, none was saved in the last six hours, and the box's depot can stand in for the image's. Boxes keep their depot under the laptop's home path when they can mirror it; a box that could not never replaces the image of one that could, which is the one most new boxes can use.
 
-Takes `image` ([`ImageFacts`](#imagefacts) or none), `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)), `now` (number), and `home` (text); returns [`Stale`](#stale) or none.
+Takes `image` ([`ImageFacts`](#imagefacts) or none), `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)), `now` (number), and `home` (text); returns `Stale` or none.
 
 :::::details[Step-by-step logic (4 steps)]
 
@@ -321,7 +317,7 @@ flowchart TD
 
 Seals the box, saves it under a new name, records the image, keeps the one it replaces and removes the one kept before. One at a time per repository on this machine. A failure anywhere is recorded for the next run to say, and thrown; the image recorded before stays in use. A box with jobs still writing is not saved: a green run ten minutes on tries again.
 
-Takes `provider`, `worktree`, `seal`, `force`, and optional `now`; asynchronously returns [`Saved`](#saved).
+Takes `provider`, `worktree`, `seal`, `force`, and optional `now`; asynchronously returns `Saved`.
 
 :::details[Step-by-step logic (4 steps)]
 
@@ -352,7 +348,7 @@ Takes `provider` (text), `worktree` (`Pick<Worktree, "key"` or `"repoKey">`), an
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising image.ts" tests={[{"kind":"it","suite":"images","title":"calls an image stale when there is none, when it has no facts, when Node, setup or provision differ, when the box holds 500 more spec results or a fifth more, and after three days","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":27},{"kind":"it","suite":"images","title":"saves a stale image at most every six hours, and never replaces an image whose depot new boxes can use by one from a box that keeps its depot elsewhere","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":49},{"kind":"it","suite":"images","title":"starts a save after a green run when the image is behind, not within an hour of one that started or failed nor within six hours of one that worked; says a failed save once and keeps the image before it; keeps the image a save replaced until the next save removes it","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":67},{"kind":"it","suite":"images","title":"saves a box as the repository's image after its first green run; a new worktree's sandbox starts from it with the image's spec results and none of its worktrees; a sandbox whose image is gone starts without one and forgets it","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":166},{"kind":"it","suite":"depot","title":"keeps the longest matching prefix of the setup steps","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":277},{"kind":"it","suite":"depot","title":"runs provision when its commands, the lockfiles it saw or its tools changed, never because a tool home grew, a tool pruned its own cache or apt upgraded a package","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":294},{"kind":"it","suite":"depot","title":"keeps the depot under the laptop's home when a hard link from it reaches the worktree, else under the box's own until one does","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":319},{"kind":"it","suite":"depot","title":"forgets pool entries nobody touched and Turbo artifacts nobody hit for long, an artifact aged by the newest of its files, and the oldest past a cap, once a day, and again after a pass that was cut short","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":333},{"kind":"it","suite":"depot","title":"copies spec results where the depot is on another device, whole and with their times, and takes none back that it forgot","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":360},{"kind":"it","suite":"depot","title":"lists a result for other boxes only while a run may publish, once however often it is made again, the pool's recent ones once on a box upgraded from an older ledger, and learns which format a directory's cache.ts writes","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":444},{"kind":"it","suite":"depot","title":"clears what a box upgraded from before the depot still holds, the old pnpm store only on a sandbox and once no worktree was installed from it, and prunes the depot's store weekly, never while another job is live or where the store is copied","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":493},{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534},{"kind":"it","suite":"depot","title":"retries a failed provision or start step on a young box using VS_PREPARE_RETRY_MS","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":565}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
@@ -435,7 +431,7 @@ Takes the larger of `0` and `Math.round(ms / 60_000)`, then returns whether `min
 
 *Internal Helper* · [image.ts:149](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/image.ts#L149)
 
-Takes `why` ([`Stale`](#stale)), `image` ([`ImageFacts`](#imagefacts) or none), and `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)); returns text.
+Takes `why` (`Stale`), `image` ([`ImageFacts`](#imagefacts) or none), and `box` ([`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts)); returns text.
 
 Returns whether the why is "none" or `!image ? "it has none yet" : BEHIND[why](image, box)`.
 

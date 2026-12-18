@@ -35,8 +35,6 @@ flowchart LR
     runWebDevice --> planWebDevice
 ```
 
-## Data Shapes & Contracts
-
 ### WebDeviceOptions
 
 *Data Shape* · [device-web.ts:20–31](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/device-web.ts#L20-L31)
@@ -79,7 +77,7 @@ flowchart LR
 
 | Field | Type | Notes |
 | :--- | :--- | :--- |
-| **executor** | [`NativeCommandExecutor`](/packages/vibestack/src/device-native#nativecommandexecutor) | optional, read-only |
+| **executor** | [`NativeCommandExecutor`](/packages/vibestack/src/device-native) | optional, read-only |
 | **probeAppDir** | function returning `Promise<AppDirInfo` or `undefined>` | optional, read-only |
 | **probeAccepts** | function returning async yes/no flag | optional, read-only |
 | **startServer** | function returning `Promise<{ localUrl: string; …` | optional, read-only |
@@ -101,8 +99,6 @@ flowchart LR
 | **qr** | text | optional, read-only |
 | **steps** | list of [`NativeStepResult`](/packages/vibestack/src/device-native#nativestepresult) | required, read-only |
 | **child** | `ChildProcess` | optional, read-only |
-
-## Public API
 
 ### appInfoAt
 
@@ -341,9 +337,9 @@ Validates conditions and iterates over entries across 15 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising device-web.ts" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"omits Chromium, pnpm, stack, and unconfigured optional tools from doctor() on pure Rust, Python, and Solidity repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":204},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"checks Rust, Python, Solidity, Solana, Swift, and Kotlin toolchains accurately","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":244},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"initializes pure Rust, Python, Solidity, and Solana repos without creating package.json or forcing VibeLang","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":330},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"upgrades a pure Rust repo cleanly without creating package.json or running pnpm install","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":415},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"classifies Anchor and Foundry repos with companion package.json as solana/solidity in initProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":560},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"requires Chromium in doctor whenever a Rust or Python owner enables explore","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":605},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"reports optional rustfmt and configured ty checks in checkPolyglotToolchainExtras","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":631},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"documents compare, mutate, and device in vibestack --help and accepts UniFFI flags on vibestack device","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":658}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising device-web.ts" tests={[{"kind":"it","suite":"targets/index.ts registry","title":"registers and lazily loads all 8 built-in targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":54},{"kind":"it","suite":"targets/index.ts registry","title":"aggregates code extensions and ignore dirs from registered targets","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":73},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"prints usage with --help","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":87},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"validates mutually exclusive and malformed flags in --json mode","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":96},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"returns UNSUPPORTED_MODE on a directory with no native app config","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":112},{"kind":"it","suite":"vibestack device CLI (spec.ts)","title":"enforces Capacitor config presence and non-loopback exposure guardrails","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":119},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"detects whether a project needs Chromium based on active owners","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":137},{"kind":"it","suite":"doctor Chromium skipping and polyglot target toolchains","title":"stops before installing tools for an invalid owner instead of assuming a Node project","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":194},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"does not force module type, pnpm@10.24.0, or vibelang deps when default target is non-JS even if package.json exists","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":399},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a project's own .agents/claude-settings.json, which was there before init, through init and two upgrades","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":443},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps hard-linked instructions and settings connected when upgrade replaces their sources","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":466},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md that copies AGENTS.md a copy through init and upgrade, without a stale copy plus an import","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":491},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md copy that AGENTS.md outgrew to copy again, and on init imports AGENTS.md in place of its older Vibestack block","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":510},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"tells a CLAUDE.md that imports AGENTS.md beside an older Vibestack block, as init once wrote, and on init takes the block out","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":520},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"keeps a CLAUDE.md copy of an AGENTS.md that holds Vibestack's procedure unmarked a copy once AGENTS.md gains the markers","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":538},{"kind":"it","suite":"initProject and upgradeProject on non-Node / polyglot repos","title":"honors explicit <version> on non-Node repos in upgradeProject","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":583}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (12)]
 
@@ -436,7 +432,7 @@ flowchart TD
 Takes `text` (text); returns optional list of list of yes/no flag.
 
 - Sets the bytes to `[...Buffer.from(text, "utf8")]`.
-- Finds the entry in the qr versions ([`QR_VERSIONS`](#qr-versions)) where `bytes.length + 2` is at most its data bytes.
+- Finds the entry in the qr versions ([`QR_VERSIONS`](#qr_versions)) where `bytes.length + 2` is at most its data bytes.
 - Returns nothing (`undefined`) if the spec is missing.
 - Sets the bits to an empty list.
 - Helper **`pushBits(val, len)`:**
@@ -593,11 +589,11 @@ flowchart TD
     s4 --> s5
     s6["Joins out with"]
     s5 --> s6
-    s7{"the set host is missing and /(?:mini_llm\.s…?"}
+    s7{"Host missing for server.ts or Vite?"}
     s6 --> s7
     s8["Appends --host to out"]
     s7 -- "Yes" --> s8
-    s9{"the set port is missing and /(?:mini_llm\.s…?"}
+    s9{"Port missing for server.ts?"}
     s7 --> s9
     s10["Appends --port to out"]
     s9 -- "Yes" --> s10
@@ -628,8 +624,8 @@ flowchart TD
           - Updates `out[i] = `--host=$\{host\}\`\`.
           - Updates the set host to true.
 - Joins `out` with " ".
-- If the set host is missing and `/(?:mini_llm\.server|vaultbound|server\.ts|uvicorn|vite)/.test(joined)`, appends "--host" to the out.
-- If the set port is missing and `/(?:mini_llm\.server|vaultbound|server\.ts|uvicorn)/.test(joined)`, appends "--port" to the out.
+- If the set host is missing and `/(?:server\.ts|vite)/.test(joined)`, appends "--host" to the out.
+- If the set port is missing and `/(?:server\.ts)/.test(joined)`, appends "--port" to the out.
 - Returns the out.
 
 #### resolveAdbBin

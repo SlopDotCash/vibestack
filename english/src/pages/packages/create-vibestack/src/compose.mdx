@@ -13,8 +13,6 @@ Orchestrates project composition, combining skeletons, modules, and external kit
 
 <ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/compose.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts","kind":"TypeScript","revision":"ca0c69f87b89","exportedCount":11,"internalCount":21,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/create-vibestack/src/cli.ts","route":"/packages/create-vibestack/src/cli","symbols":["composeProject"]},{"relFile":"packages/vibestack/src/tasks.ts","route":"/packages/vibestack/src/tasks","symbols":["parseJsonText"]}]}} />
 
-## Data Shapes & Contracts
-
 ### ComposeProjectOptions
 
 *Data Shape* · [compose.ts:605–609](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L605-L609)
@@ -22,7 +20,7 @@ Orchestrates project composition, combining skeletons, modules, and external kit
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **unpacker** | `LoadExternalTargetOptions["unpacker"]` | optional, read-only |
-| **bosInit** | [`BosInitRunner`](/packages/create-vibestack/src/everything-dev/bos-init#bosinitrunner) | optional, read-only |
+| **bosInit** | [`BosInitRunner`](/packages/create-vibestack/src/everything-dev/bos-init) | optional, read-only |
 
 ### ComposeResult
 
@@ -32,8 +30,6 @@ Orchestrates project composition, combining skeletons, modules, and external kit
 | :--- | :--- | :--- |
 | **externalKit** | [`ExternalKitResult`](/packages/create-vibestack/src/external#externalkitresult) | optional, read-only |
 | **resolvedVibestackVersion** | text | required, read-only |
-
-## Public API
 
 ### parseJsonText
 
@@ -258,7 +254,7 @@ Validates conditions across 8 steps.
 
 *Exported Function* · [compose.ts:560–603](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L560-L603)
 
-Takes `targetDir` (text), [`projectName`](/packages/studio/src/project#projectname) (text), `vibestackVersion` (text), and `mode` (optional [`ProjectMode`](/packages/create-vibestack/src/plan#projectmode)).
+Takes `targetDir` (text), [`projectName`](/packages/studio/src/project#projectname) (text), `vibestackVersion` (text), and `mode` (optional [`ProjectMode`](/packages/create-vibestack/src/plan)).
 
 ```mermaid
 flowchart TD
@@ -369,80 +365,11 @@ flowchart TD
 
 Validates conditions across 14 steps.
 
-:::details[Step-by-step logic (14 steps)]
-
-- When the plan's source kind is "example":
-  - Creates directory `plan.targetDir`.
-  - Awaits `populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir)`.
-  - If `!fs.existsSync(path.join(plan.targetDir, "package.json"))`, calls `writeFiles(plan.targetDir, { ".github/workflows/check.yml": baseCheckWorkflow({ node: f…`.
-  - Calls `applyCapacitorModule(plan.targetDir, plan)`.
-  - Calls `applyAlchemyModule(plan.targetDir, plan)`.
-  - Calls `applyDesignSystemModule(plan.targetDir, plan)`.
-  - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, pla…`.
-  - Returns `{ resolvedVibestackVersion: plan.vibestackVersion }`.
-- When the plan's target kind is "directory":
-  - Calls `preflightDirectoryTarget( plan.target.dir, plan.target.name, plan.explicitVibestackVers…`.
-  - Creates directory `plan.targetDir`.
-  - Awaits `copyDirectory(plan.target.dir, plan.targetDir, { skipLockfile: true })`.
-  - Sets the effective plan to the plan when the resolved version is the plan's vibestack version, otherwise `{ ...plan, vibestackVersion: res…`.
-  - Calls `applyCapacitorModule(plan.targetDir, effectivePlan)`.
-  - Calls `applyAlchemyModule(plan.targetDir, effectivePlan)`.
-  - Calls `applyDesignSystemModule(plan.targetDir, effectivePlan)`.
-  - Calls `applyWeb3Addons(plan.targetDir, effectivePlan)`.
-  - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode)`.
-  - Returns `{ resolvedVibestackVersion: resolvedVersion }`.
-- When the plan's target kind is "external":
-  - Sets the resolved version to the plan's vibestack version.
-  - Calls `loadExternalTarget(plan.target.specifier, plan.targetDir, { allowExternal: plan.allowEx…`.
-  - Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode)`.
-  - Returns `{ externalKit, resolvedVibestackVersion: resolvedVersion }`.
-- Creates directory `plan.targetDir`.
-- Sets the target name to the plan's target name.
-- Branches on the target name:
-  When `"standard"`:
-    - Awaits `populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir)`.
-  When `"specs-only"`:
-    - Calls `scaffoldSpecsOnly(plan)`.
-  When `"ts-web"`:
-  When `"ts-api"`:
-    - Calls `scaffoldTypeScript(plan)`.
-  When `"everything-dev"`:
-    - Awaits `scaffoldEverythingDev(plan, options?.bosInit ? { bosInit: options.bosInit } : {})`.
-  When `"rust"`:
-    - Calls `scaffoldRust(plan)`.
-  When `"python"`:
-    - Calls `scaffoldPython(plan)`.
-  When `"hybrid-rust-ts"`:
-    - Calls `scaffoldHybrid(plan, "rust")`.
-  When `"hybrid-python-ts"`:
-    - Calls `scaffoldHybrid(plan, "python")`.
-  When `"evm"`:
-    - Calls `scaffoldEvm(plan)`.
-  When `"solana"`:
-    - Calls `scaffoldSolana(plan)`.
-  When `"tauri"`:
-    - Calls `scaffoldTauri(plan)`.
-  When `"native-uniffi"`:
-    - Calls `scaffoldNativeUniffi(plan)`.
-  Default:
-    - Sets the exhaustive to the target name.
-    - Throws an error (`Unhandled target: ${String(_exhaustive)}`).
-- Calls `applyCapacitorModule(plan.targetDir, plan)`.
-- Calls `applyAlchemyModule(plan.targetDir, plan)`.
-- Calls `applyDesignSystemModule(plan.targetDir, plan)`.
-- Calls `applyWeb3Addons(plan.targetDir, plan)`.
-- Calls `workspacePackagePrefix(plan)`.
-- If the target name is "standard" and the package prefix is not the template package prefix ([`TEMPLATE_PACKAGE_PREFIX`](/packages/create-vibestack/src/plan#template-package-prefix)), calls `renderWorkspaceScope(plan.targetDir, packagePrefix)`.
-- Calls `applyProjectCustomizations(plan.targetDir, plan.projectName, plan.vibestackVersion, pla…`.
-- Returns `{ resolvedVibestackVersion: plan.vibestackVersion }`.
-
-:::
-
 <TestSpecs compact title="Tests covering composeProject" tests={[{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188},{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising compose.ts" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144},{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188},{"kind":"test","suite":null,"title":"discovers fixture directory target dynamically, restores _gitignore, replaces project placeholders, and overrides same-name builtins","file":"packages/create-vibestack/test/open-targets.test.ts","line":91},{"kind":"test","suite":null,"title":"version locking matrix for directory targets: URL pin, semver pin, catalog pins (unquoted/quoted), and explicit override","file":"packages/create-vibestack/test/open-targets.test.ts","line":127},{"kind":"test","suite":null,"title":"refuses authoring-repo-only pins (file:, workspace:, link:, relative/abs paths, and catalog relative pins) with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":245},{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275},{"kind":"test","suite":null,"title":"--example order without --vibestack-version uses release tarball and never inherits in-repo file: pin","file":"packages/create-vibestack/test/open-targets.test.ts","line":334},{"kind":"test","suite":null,"title":"--mode merges into an existing target vibestack.json preserving spec.owners, defaults, and stages","file":"packages/create-vibestack/test/open-targets.test.ts","line":345},{"kind":"test","suite":null,"title":"malformed target JSON fails naming the exact file path with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":369},{"kind":"test","suite":null,"title":"unknown --target refuses naming available bundled and built-in targets with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":396},{"kind":"test","suite":null,"title":"--lang ts --runtime plain emits gen/counter.store.ts with zero effect, zero .vibe files, eslint.config.js, vibestack/testing/vitest, and JSONL v2 driver","file":"packages/create-vibestack/test/targets.test.ts","line":109},{"kind":"test","suite":null,"title":"--target everything-dev lays the vibestack overlay over everything.dev's own bos init shell","file":"packages/create-vibestack/test/targets.test.ts","line":141},{"kind":"test","suite":null,"title":"--target rust scaffolds pure Cargo workspace with gen/ member, forbid(unsafe_code), strict workspace lints, zero duplicated state, and JSONL v2 driver","file":"packages/create-vibestack/test/targets.test.ts","line":236},{"kind":"test","suite":null,"title":"--target python scaffolds canonical Python omakase pyproject, gen/ machine imports, zero duplicated state, and JSONL v2 run_driver","file":"packages/create-vibestack/test/targets.test.ts","line":296},{"kind":"test","suite":null,"title":"--target hybrid-rust-ts and --target hybrid-python-ts share spec/ with gen/ imports, owner-relative drivers, and JSONL v2","file":"packages/create-vibestack/test/targets.test.ts","line":355},{"kind":"test","suite":null,"title":"--target evm with halmos and revm modules scaffolds Foundry, src/gen/IVault.sol, JSONL v2 drivers, wagmi, Halmos, and revm crate","file":"packages/create-vibestack/test/targets.test.ts","line":429}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising compose.ts" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144},{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188},{"kind":"test","suite":null,"title":"discovers fixture directory target dynamically, restores _gitignore, replaces project placeholders, and overrides same-name builtins","file":"packages/create-vibestack/test/open-targets.test.ts","line":91},{"kind":"test","suite":null,"title":"version locking matrix for directory targets: URL pin, semver pin, catalog pins (unquoted/quoted), and explicit override","file":"packages/create-vibestack/test/open-targets.test.ts","line":127},{"kind":"test","suite":null,"title":"refuses authoring-repo-only pins (file:, workspace:, link:, relative/abs paths, and catalog relative pins) with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":245},{"kind":"test","suite":null,"title":"applies target version locking and fail-closed relative-pin guard to external npm:<pkg> kits","file":"packages/create-vibestack/test/open-targets.test.ts","line":275},{"kind":"test","suite":null,"title":"--example order without --vibestack-version uses release tarball and never inherits in-repo file: pin","file":"packages/create-vibestack/test/open-targets.test.ts","line":334},{"kind":"test","suite":null,"title":"--mode merges into an existing target vibestack.json preserving spec.owners, defaults, and stages","file":"packages/create-vibestack/test/open-targets.test.ts","line":345},{"kind":"test","suite":null,"title":"malformed target JSON fails naming the exact file path with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":369},{"kind":"test","suite":null,"title":"unknown --target refuses naming available bundled and built-in targets with nothing written","file":"packages/create-vibestack/test/open-targets.test.ts","line":396},{"kind":"test","suite":null,"title":"--lang ts --runtime plain emits gen/counter.store.ts with zero effect, zero .vibe files, eslint.config.js, vibestack/testing/vitest, and JSONL v2 driver","file":"packages/create-vibestack/test/targets.test.ts","line":109},{"kind":"test","suite":null,"title":"--target everything-dev lays the vibestack overlay over everything.dev's own bos init shell","file":"packages/create-vibestack/test/targets.test.ts","line":141}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal helpers & plumbing (21)]
 
@@ -646,111 +573,11 @@ Takes `packageRoot` (text); returns text.
   - Returns the candidate if `fs.existsSync(path.join(candidate, "package.json"))`.
 - Throws an error ("Bundled template directory could not be found.").
 
-#### detectTarFlavor
-
-*Internal Helper* · [compose.ts:287–297](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L287-L297)
-
-Asynchronously returns "bsd", "gnu", or "other".
-
-- Tries the following:
-  - Awaits `execFileAsync("tar", ["--version"], { encoding: "utf8" })`.
-  - Sets the text to ``${stdout}\n${stderr}``.
-  - Returns "bsd" if `/bsdtar/i.test(text)`.
-  - Returns "gnu" if `/GNU tar/i.test(text)`.
-  On failure:
-    - Returns "other".
-- Returns "other".
-
-#### extractExampleStream
-
-*Internal Helper* · [compose.ts:299–326](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L299-L326)
-
-Takes `body` (`ReadableStream<Uint8Array>`), `name` ([`ExampleName`](/packages/create-vibestack/src/plan#examplename)), `targetDir` (text), and `flavor` ("bsd" or "gnu").
-
-- Sets the arguments to whether `flavor === "bsd" ? ["-xzf", "-", "--strip-components=3", "-C", targetDir, `--includ…\`.
-- Calls `spawn("tar", args, { stdio: ["pipe", "ignore", "pipe"] })`.
-- Sets the stderr to "".
-- Helper **`child.stderr.on("data")`** — Updates `stderr += chunk.toString("utf8")`.
-- Sets the exit promise to `new Promise<number>((resolve, reject) => { child.once("error", reject); child.once(…`.
-- Calls `pipeline( Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]), child.stdin…`.
-- Runs `exitPromise` and `streamPromise` concurrently.
-- Throws an error (`Failed to extract example "${name}": ${stderr.trim()}`) if the status is not 0.
-- Throws an error (`Example "${name}" was not found in the downloaded archive.`) if `fs.readdirSync(targetDir).length` is 0.
-
-#### downloadExampleFromGitHub
-
-*Internal Helper* · [compose.ts:328–381](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L328-L381)
-
-Takes `name` ([`ExampleName`](/packages/create-vibestack/src/plan#examplename)), `version` (text), and `targetDir` (text).
-
-```mermaid
-flowchart TD
-    s1(["downloadExampleFromGitHub"])
-    s2["Set urls"]
-    s1 --> s2
-    s3["detectTarFlavor()"]
-    s2 --> s3
-    s4["Set response"]
-    s3 --> s4
-    s5["For each url in urls"]
-    s4 --> s5
-    s6{"the response is missing?"}
-    s5 --> s6
-    s7["Fail: an error (Failed to download example …"]
-    s6 -- "Yes" --> s7
-    s8["Set flavor"]
-    s6 --> s8
-    s9{"the flavor is not other and response.body?"}
-    s8 --> s9
-    s10["extractExampleStream(response.body, name, t…"]
-    s9 -- "Yes" --> s10
-    s11["Buffer.from(await response.arrayBuffer())"]
-    s9 --> s11
-    s12["fs.mkdtempSync(path.join(os.tmpdir(), create-…"]
-    s11 --> s12
-    s13["Builds path from tmpDir / vibestack.tar.gz"]
-    s12 --> s13
-    s14["Guaranteed cleanup block"]
-    s13 --> s14
-```
-
-- Sets the urls to `[ `https\://github.com/lalalune/vibestack/archive/refs/tags/v$\{version\}.tar.gz`, "ht…`.
-- Calls `detectTarFlavor()`.
-- Sets the response to nothing (`undefined`).
-- Walks through each URL in the urls:
-  - Awaits `fetch(url, { redirect: "follow", signal: AbortSignal.timeout(60_000) })`.
-  - When `attempt.ok`:
-    - Updates the response to the attempt.
-    - Exits the loop.
-  - Awaits `attempt.body?.cancel().catch(() => {})`.
-- Throws an error (`Failed to download example "${name}" from GitHub.`) if the response is missing.
-- Sets the flavor to the flavor promise.
-- When the flavor is not "other" and `response.body`:
-  - Awaits `extractExampleStream(response.body, name, targetDir, flavor)`.
-  - Calls `fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true })`.
-  - Returns.
-- Calls `Buffer.from(await response.arrayBuffer())`.
-- Calls `fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-"))`.
-- Builds a temporary path alongside the destination.
-- Runs with guaranteed cleanup:
-  - Writes file `tarballPath`.
-  - Calls `spawnSync("tar", ["-tzf", tarballPath], { encoding: "utf8" })`.
-  - Throws an error (`Failed to read downloaded archive: ${listed.stderr.trim()}`) if the listed's status is not 0.
-  - Finds the entry in `listed.stdout.split("\n")` where `line.includes(`/examples/$\{name\}/`)`.
-  - Throws an error (`Example "${name}" was not found in the downloaded archive.`) if the first entry is missing.
-  - Sets the archive root to `firstEntry.split("/", 1)[0]`.
-  - Throws an error (`Unexpected archive layout for example "${name}".`) if the archive root is missing.
-  - Sets the member to ``${archiveRoot}/examples/${name}``.
-  - Calls `spawnSync("tar", ["-xzf", tarballPath, "--strip-components=3", "-C", targetDir, member]…`.
-  - Throws an error (`Failed to extract example "${name}": ${extracted.stderr.trim()}`) if the extracted's status is not 0.
-  - Calls `fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true })`.
-  Always afterwards: calls `fs.rmSync(tmpDir, { recursive: true, force: true })`.
-
 #### populateFromTemplateOrExample
 
 *Internal Helper* · [compose.ts:383–407](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/compose.ts#L383-L407)
 
-Takes `source` ([`ProjectSource`](/packages/create-vibestack/src/plan#projectsource)), `packageRoot` (text), `pkgVersion` (text), and `targetDir` (text).
+Takes `source` ([`ProjectSource`](/packages/create-vibestack/src/plan)), `packageRoot` (text), `pkgVersion` (text), and `targetDir` (text).
 
 ```mermaid
 flowchart TD
@@ -780,7 +607,7 @@ flowchart TD
   - Awaits `copyDirectory(templateDir, targetDir, { skipLockfile: false })`.
   - Returns.
 - Resolves path from `packageRoot` / `".."` / `".."` / `"examples"` / `source.name`.
-- Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](/packages/create-vibestack/src/plan#target-manifest-files)) satisfies `fs.existsSync(path.join(localExampleDir, file))`.
+- Checks whether any item in the target manifest files ([`TARGET_MANIFEST_FILES`](/packages/create-vibestack/src/plan#target_manifest_files)) satisfies `fs.existsSync(path.join(localExampleDir, file))`.
 - When the has local manifest exists:
   - Awaits `copyDirectory(localExampleDir, targetDir, { skipLockfile: true })`.
 - Otherwise:

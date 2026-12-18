@@ -11,8 +11,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/commands.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts","kind":"TypeScript","revision":"b6a2e8890a7e","exportedCount":18,"internalCount":22,"uiCount":0,"testCount":16,"usedBy":[{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["USAGE","createNewSpec","launchCreate","launchStudio","parseInitArgs"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["USAGE"]},{"relFile":"packages/vibestack/src/spec.ts","route":"/packages/vibestack/src/spec","symbols":["USAGE","createNewSpec","launchCreate","launchStudio","parseInitArgs"]},{"relFile":"template/packages/cli/src/commands/delegate.ts","route":"/template/packages/cli/src/commands/delegate","symbols":["CommandResult"]},{"relFile":"template/packages/cli/src/commands/deploy.ts","route":"/template/packages/cli/src/commands/deploy","symbols":["CommandResult"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["CommandResult"]},{"relFile":"template/packages/cli/src/commands/emulate.ts","route":"/template/packages/cli/src/commands/emulate","symbols":["CommandResult"]},{"relFile":"template/packages/cli/src/commands/qa.ts","route":"/template/packages/cli/src/commands/qa","symbols":["CommandResult"]},{"relFile":"template/packages/cli/src/runner.ts","route":"/template/packages/cli/src/runner","symbols":["CommandResult"]}]}} />
 
-## Data Shapes & Contracts
-
 ### CommandResult
 
 *Data Shape* · [commands.ts:22–28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L22-L28)
@@ -65,8 +63,6 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 | :--- | :--- | :--- | :--- |
 | **`SimulationPrepFn`** | interface | value | [commands.ts:30–36](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L30-L36) |
 | **`ProofPrepFn`** | interface | value | [commands.ts:582–588](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L582-L588) |
-
-## Public API
 
 ### USAGE
 
@@ -147,7 +143,7 @@ Returns `dir` and `options`.
 
 :::::
 
-<TestSpecs compact title="Tests covering parseInitArgs" tests={[{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":687},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":709}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs compact title="Tests covering parseInitArgs" tests={[{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":709}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 ### parseUpgradeArgs
 
@@ -363,7 +359,7 @@ Validates conditions across 8 steps.
 
 *Exported Function* · [commands.ts:289–388](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L289-L388)
 
-Takes `root` (text), optional `moduleName` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (function returning function returning nothing); asynchronously returns yes/no flag.
+Takes `root` (text), optional `moduleName` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (function returning function returning nothing); asynchronously returns yes/no flag.
 
 Runs work concurrently and iterates over entries across 6 steps.
 
@@ -404,7 +400,7 @@ Checks whether every item in the results satisfies `r.ok`.
 
 *Exported Function* · [commands.ts:390–418](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L390-L418)
 
-Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), and optional [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (function returning function returning nothing); asynchronously returns yes/no flag.
+Takes `root` (text), optional `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), and optional [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (function returning function returning nothing); asynchronously returns yes/no flag.
 
 Runs work concurrently, validates conditions, and iterates over entries across 5 steps.
 
@@ -482,7 +478,7 @@ Delegates to `assignWeightedShard(specs, shard, shards, (spec) => proofShardWeig
 
 *Exported Function* · [commands.ts:776–810](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L776-L810)
 
-Takes `root` (text), `args` (list of text), [`prepareSimulationReceipts`](/packages/vibestack/src/pipeline#preparesimulationreceipts) ([`SimulationPrepFn`](#simulationprepfn)), and optional [`prepareProofReceipts`](/packages/vibestack/src/pipeline#prepareproofreceipts) ([`ProofPrepFn`](#proofprepfn)); asynchronously returns number.
+Takes `root` (text), `args` (list of text), [`prepareSimulationReceipts`](/packages/vibestack/src/pipeline#preparesimulationreceipts) (`SimulationPrepFn`), and optional [`prepareProofReceipts`](/packages/vibestack/src/pipeline#prepareproofreceipts) (`ProofPrepFn`); asynchronously returns number.
 
 ```mermaid
 flowchart TD
@@ -687,9 +683,9 @@ Validates conditions across 9 steps.
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising commands.ts" tests={[{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"tracks forwarded workspace fixtures, configuration and imports from another generated owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":40},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":138},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"invalidates test and driver results when Node resolution or the runtime environment changes","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":160},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"checks package receipts against the declared Turbo test environment for each owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":178},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"writes and validates typecheck receipts and invalidates on source edits","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":231},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"pushes and pulls .spec-cache packs via Turbo v8 artifact API","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":250},{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350},{"kind":"it","suite":"U3: generalized lazy Chromium workspace detection","title":"recognizes any repository workflow and job name on GitHub Actions","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":385},{"kind":"it","suite":"U5: weighted proof sharding","title":"partitions specs deterministically across shards with full coverage","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":419},{"kind":"it","suite":"U6: runtime toolchain split and narrowed formal tool detection","title":"strips formal tools from runtime toolchain fingerprint","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":443},{"kind":"it","suite":"U6: runtime toolchain split and narrowed formal tool detection","title":"does not treat ordinary child_process usage as formal tools and skips evaluator lookup","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":448},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"resolves CACHE_PREFIX with default fallback and slash normalization","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":471},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"uses vite preview when dist/index.html is fresh and falls back to vite when stale or absent","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":478},{"kind":"it","suite":"bounded package concurrency for the tests stage","title":"runs at most the given number at once and throws only after every lane stops","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":543},{"kind":"it","suite":"doctor Chromium for polyglot explore, toolchain extras, CLI help, device --uniffi flags, and remote lockfile guard","title":"uses --locked/--frozen in remote detectTargetPresets only when Cargo.lock/uv.lock exist","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":687},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":709}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising commands.ts" tests={[{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"tracks forwarded workspace fixtures, configuration and imports from another generated owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":40},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"accepts complete 1..N sharded test receipts and rejects incomplete or mismatched shards","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":138},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"invalidates test and driver results when Node resolution or the runtime environment changes","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":160},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"checks package receipts against the declared Turbo test environment for each owner","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":178},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"writes and validates typecheck receipts and invalidates on source edits","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":231},{"kind":"it","suite":"U1: sharded test receipts, typecheck receipts, and remote spec-cache sync","title":"pushes and pulls .spec-cache packs via Turbo v8 artifact API","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":250},{"kind":"it","suite":"U2: restored CI cache stamp matching","title":"matches tar-restored stamps under CI=true while still rejecting in-place edits and non-CI mismatches","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":350},{"kind":"it","suite":"U3: generalized lazy Chromium workspace detection","title":"recognizes any repository workflow and job name on GitHub Actions","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":385},{"kind":"it","suite":"U5: weighted proof sharding","title":"partitions specs deterministically across shards with full coverage","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":419},{"kind":"it","suite":"U6: runtime toolchain split and narrowed formal tool detection","title":"strips formal tools from runtime toolchain fingerprint","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":443},{"kind":"it","suite":"U6: runtime toolchain split and narrowed formal tool detection","title":"does not treat ordinary child_process usage as formal tools and skips evaluator lookup","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":448},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"resolves CACHE_PREFIX with default fallback and slash normalization","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":471},{"kind":"it","suite":"U7: configurable remote-cache prefix and vite preview explore command","title":"uses vite preview when dist/index.html is fresh and falls back to vite when stale or absent","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":478},{"kind":"it","suite":"bounded package concurrency for the tests stage","title":"runs at most the given number at once and throws only after every lane stops","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":543},{"kind":"it","suite":"init --lang, target-aware .gitignore, doctor polyglot --install, device-web, and vibestack package","title":"parses init --lang and writes ecosystem-specific .gitignore entries without JS boilerplate on non-Node repos","file":"packages/vibestack/src/targets/test/doctor-upgrade.test.ts","line":709}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (1)]
 
@@ -728,7 +724,7 @@ Returns whether \`\`$\{stage` is `"skipped" ? "-" : ok ? "✓" : "✗"\} $\{stag
 
 *Internal Helper* · [commands.ts:227–233](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L227-L233)
 
-Takes `dir` (text) and \`[ok, stage, summary, detail = "…` ([`Reported\`](/packages/vibestack/src/util#reported)); returns [`CommandResult`](#commandresult).
+Takes `dir` (text) and \`[ok, stage, summary, detail = "…` ([`Reported\`](/packages/vibestack/src/util)); returns [`CommandResult`](#commandresult).
 
 Returns an object containing `ok`, `summary`, `summary`, and `detail`.
 
@@ -736,7 +732,7 @@ Returns an object containing `ok`, `summary`, `summary`, and `detail`.
 
 *Internal Helper* · [commands.ts:266–280](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L266-L280)
 
-Takes `root` (text), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)), [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (optional function returning function returning `void)`), and `run` (function returning async list of [`CommandResult`](#commandresult)); asynchronously returns list of [`CommandResult`](#commandresult).
+Takes `root` (text), `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile)), [`lockProject`](/packages/vibestack/src/pipeline#lockproject) (optional function returning function returning `void)`), and `run` (function returning async list of [`CommandResult`](#commandresult)); asynchronously returns list of [`CommandResult`](#commandresult).
 
 - Awaits `import("./cache.ts")`.
 - Calls `openCache(root)`.
@@ -749,7 +745,7 @@ Takes `root` (text), `mode` ([`TestProfile`](/packages/vibestack/src/testing/pro
 
 *Internal Helper* · [commands.ts:282–287](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L282-L287)
 
-Takes `root` (text) and `run` (function returning async list of [`Reported`](/packages/vibestack/src/util#reported)); asynchronously returns list of [`CommandResult`](#commandresult).
+Takes `root` (text) and `run` (function returning async list of [`Reported`](/packages/vibestack/src/util)); asynchronously returns list of [`CommandResult`](#commandresult).
 
 Awaits `import("./util.ts")`, calls `codeDirs(root)`, awaits `allDone(dirs.map(run))`, and delegates to `dirs.flatMap((dir, i) => allRows[i].map((r) => toCommandResult(dir, r)))`.
 
@@ -888,7 +884,7 @@ Calls `console.log(JSON.stringify({ shard, shards, totalSpecs, estimatedWeight: 
 
 *Internal Helper* · [commands.ts:514–580](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L514-L580)
 
-Takes `root` (text), `args` (list of text), and [`prepareSimulationReceipts`](/packages/vibestack/src/pipeline#preparesimulationreceipts) ([`SimulationPrepFn`](#simulationprepfn)); asynchronously returns number.
+Takes `root` (text), `args` (list of text), and [`prepareSimulationReceipts`](/packages/vibestack/src/pipeline#preparesimulationreceipts) (`SimulationPrepFn`); asynchronously returns number.
 
 - Runs `import("./parse.ts")` and `import("./util.ts")` concurrently.
 - Calls `parseShardCli(root, args)`.
@@ -1111,7 +1107,7 @@ flowchart TD
 
 *Internal Helper* · [commands.ts:739–754](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/commands.ts#L739-L754)
 
-Takes `root` (text), `args` (list of text), and [`prepareProofReceipts`](/packages/vibestack/src/pipeline#prepareproofreceipts) ([`ProofPrepFn`](#proofprepfn)); asynchronously returns number.
+Takes `root` (text), `args` (list of text), and [`prepareProofReceipts`](/packages/vibestack/src/pipeline#prepareproofreceipts) (`ProofPrepFn`); asynchronously returns number.
 
 ```mermaid
 flowchart TD

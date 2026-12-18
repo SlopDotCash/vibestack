@@ -10,8 +10,6 @@ import { ModuleBanner } from '../../components/reverse/ModuleBanner'
 
 <ModuleBanner {...{"sourcePath":"selftest/selftest.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts","kind":"TypeScript","revision":"c28ec5f41e98","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
 
-## Data Shapes & Contracts
-
 ### Type Definitions
 
 | Name | Kind | Definition | Source |
@@ -192,19 +190,19 @@ Takes `list` (list of text).
 
 *Internal Helper* · [selftest.ts:110](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L110)
 
-Takes `name` (text) and `fn` ([`TestBody`](#testbody)).
+Takes `name` (text) and `fn` (`TestBody`).
 
 ### test
 
 *Internal Helper* · [selftest.ts:111](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L111)
 
-Takes `name` (text), `options` (`TestOptions`), and `fn` ([`TestBody`](#testbody)).
+Takes `name` (text), `options` (`TestOptions`), and `fn` (`TestBody`).
 
 ### test
 
 *Internal Helper* · [selftest.ts:112–126](https://github.com/lalalune/vibestack/blob/main/selftest/selftest.ts#L112-L126)
 
-Takes `name` (text), `optionsOrFn` (`TestOptions` or [`TestBody`](#testbody)), and optional `maybeFn` ([`TestBody`](#testbody)).
+Takes `name` (text), `optionsOrFn` (`TestOptions` or `TestBody`), and optional `maybeFn` (`TestBody`).
 
 :::::details[Step-by-step logic (4 steps)]
 
@@ -1691,7 +1689,7 @@ sequenceDiagram
   - Calls `acceptContracts(root)`.
   - Writes file `path.join(root, "src/count.ts")`.
   - Calls `assert.deepEqual(pendingContracts(root).map((p) => p.status), ["contract changed"])`.
-- Helper **`test("doctor --install runs Chromium's install-deps where sudo can ask for a password, and otherwise names the command")`:**
+- Checks how Chromium dependency setup handles interactive and unattended systems.
   - Sets the deps to `["/opt/node 26/bin/node", "/p/playwright/cli.js", "install-deps", "chromium"]`.
   - Helper **`unasked()`** — Throws an error ("sudo is asked only of a Linux user who is not root").
   - Helper **`by(linux, root, passwordless, terminal)`** — Delegates to `depsInstaller({ linux, root, terminal, passwordlessSudo: typeof passwordless === "funct…`.
@@ -2234,7 +2232,7 @@ flowchart TD
   - Calls `fs.rmSync(path.join(root, "src/extra.ts"))`.
   - Calls `assert.deepEqual(contract(), ["src/extra.ts: contract removed", "src/ledger.ts: contrac…`.
 - Helper **`test("a proof file reaches Std only by the tools' own Std.Collections.Seq, added where the unit uses it, and the tools' library only by its own")`:**
-  - Reads file [`LIB_FILE`](/packages/vibestack/src/prove#lib-file).
+  - Reads file [`LIB_FILE`](/packages/vibestack/src/prove#lib_file).
   - Sets the gen to function f(xs: seq&lt;int&gt;): bool\n\{\n Std.Collections.Seq.All(xs, (x: int) =&gt; x &gt; 0)….
   - Sets the header to "lemma f_ensures(xs: seq&lt;int&gt;)\n ensures (f(xs) == true)\n\{\n".
   - Helper **`spliced(body)`** — Delegates to `splice(gen, { proof: { file: "p.dfy", text: `$\{header\}$\{body\}\n\}\n` }, axioms: [], lib …`.
@@ -2439,7 +2437,7 @@ flowchart TD
   - Awaits `run(root)` (Check a project, sharing deterministic Quint/Dafny tool runs across selftest fixtures via STORE.).
   - Calls `assert.deepEqual(before.failed, ["review"], before.text)`.
   - Calls `assert.ok(before.said("review", /story changed/) && before.said("review", /src\/ledger\…`.
-  - Calls `assert.match(before.next, /pnpm accept/)`.
+  - Checks that project review is offered after a changed story.
   - Awaits `run(root, "reviews")` (Check a project, sharing deterministic Quint/Dafny tool runs across selftest fixtures via STORE.).
   - Awaits `run(root)` (Check a project, sharing deterministic Quint/Dafny tool runs across selftest fixtures via STORE.).
   - Calls `assert.deepEqual(after.failed, [], after.text)`.
@@ -3945,18 +3943,6 @@ sequenceDiagram
   - Calls `checkAlchemy(alchemyRoot, {})`.
   - Calls `assert.equal(alchemyOffline?.name, "alchemy")`.
   - Calls `assert.equal(alchemyOffline?.status, "warn")`.
-  - When the process' platform is not "win32":
-    - Calls `scratch({ "pack/quint_evaluator": "#!/bin/sh\necho evaluator\n" })` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
-    - Calls `fs.chmodSync(path.join(quintHome, "pack/quint_evaluator"), 0o755)`.
-    - Calls `assert.equal(spawnSync("tar", ["-czf", "evaluator.tar.gz", "-C", "pack", "quint_evaluat…`.
-    - Sets the evaluator to an object containing `version` and `file`.
-    - Sets the asked to an empty list.
-    - Helper **`release(status)`** — Returns `(url: RequestInfo | URL) => { asked.push(String(url)); return Promise.resolve(new Respons…`.
-    - Awaits `assert.rejects(installQuintEvaluator(evaluator, release(404)), /HTTP 404/)`.
-    - Calls `assert.equal(fs.existsSync(path.dirname(evaluator.file)), false, "a failed download lea…`.
-    - Awaits `installQuintEvaluator(evaluator, release(200))`.
-    - Calls `assert.match(asked[1], /^https:\/\/github\.com\/quint-co\/quint\/releases\/download\/ev…`.
-    - Calls `assert.deepEqual([spawnSync(evaluator.file).stdout.toString(), fs.readdirSync(quintHome…`.
 - Helper **`test("projected Quint typecheck entries store projectedIr as a native JSON object without inner ir.json double-encoding")`:**
   - Calls `oneRule("proj", "Counting", COUNTER)` (A scratch project with one spec made of a single rule.).
   - Calls `readSpecs(root)`.
@@ -4038,7 +4024,7 @@ Iterates over entries across 8 steps.
   - Calls `assert.deepEqual(stackProblems(path.join(project, "template")), [], "and so does the te…`.
   - Calls `assert.deepEqual([".env", ".env.*", "!.env.example"].map((entry) => GITIGNORE_ENTRIES.i…`.
 - Helper **`test("doctor fails when the project's ESLint config ignores its own code or does not hold it to the rules vibestackConfig sets there, and passes on the repository, the template and a new project")`:**
-  - Sets the ts eslint config js ([`TS_ESLINT_CONFIG_JS`](/packages/create-vibestack/src/skeletons/shared#ts-eslint-config-js)) to import js from "@eslint/js";\nimport tseslint from "typescript-eslint";\nimport \{ ….
+  - Sets the ts eslint config js ([`TS_ESLINT_CONFIG_JS`](/packages/create-vibestack/src/skeletons/shared)) to import js from "@eslint/js";\nimport tseslint from "typescript-eslint";\nimport \{ ….
   - Helper **`linted(config, installed, files)`:**
     - Calls `scratch({ "package.json": '{"name":"linted","type":"module"}\n', "pnpm-workspace.yaml":…` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
     - If the installed exists, calls `fs.symlinkSync(nodeModules, path.join(root, "node_modules"), "dir")`.
@@ -4581,7 +4567,7 @@ Iterates over entries across 8 steps.
       - Calls `assert.ok(checked.results.some((r: Result) => r.stage === stage && r.ok), stage)`.
     - Calls `assert.match(checked.next, /vibestack accept.*explicit user request/)`.
     - Calls `assert.match(checked.next, /Run commands from "a project"/)`.
-    - Calls `assert.doesNotMatch(checked.next, /pnpm accept/, "the bare project has no package scrip…`.
+    - Checks that review instructions for the bare project avoid a missing package script.
     - Calls `assert.ok(fs.existsSync(path.join(root, "gen/tally.ts")))`.
     - Calls `assert.ok(!fs.existsSync(path.join(parent, "gen")))`.
     - Awaits `cli(parent, "accept", root)`.
@@ -4870,7 +4856,7 @@ sequenceDiagram
   - Calls `assert.deepEqual(judged(functions), functions, "a function's body is checked where it i…`.
   - Sets the indirect to `[ ["echo test/a.test.ts | xargs rm", "ask"], ["echo test/a.test.ts | xargs -I{} rm …`.
   - Calls `assert.deepEqual(judged(indirect), indirect, "xargs runs its command on what is piped t…`.
-  - Sets the wrapped to `[ ["timeout 600 pnpm accept unproved", "ask"], ["timeout -k10 -s KILL 60 rm test/a.…`.
+  - Defines wrapped commands that should require explicit review.
   - Calls `assert.deepEqual(judged(wrapped), wrapped, "timeout, doas, stdbuf and caffeinate wrap a…`.
   - Sets the redirects to `[ ["echo x >& gen/a.ts", "deny"], ["echo x >&gen/a.ts", "deny"], ["echo {} > \\\n s…`.
   - Calls `assert.deepEqual(judged(redirects), redirects, ">& file writes the file, and a backslas…`.
@@ -4940,10 +4926,6 @@ sequenceDiagram
   - Calls `spawnSync("git", ["init", "-q"], { cwd: ignoredOwn })`.
   - Sets the owned roots to `[ ["find apps/app/gen -name '*.ts' -exec sed -i '' s/a/b/ {} +", "deny"], ["find ge…`.
   - Calls `assert.deepEqual(ownedRoots.map(([command]) => [command, decide({ tool: "Bash", cwd: ig…`.
-  - Calls `scratch({ ".gitignore": "__pycache__/\n", "tests/test_a.py": "", "tests/__pycache__/tes…` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
-  - Calls `spawnSync("git", ["init", "-q"], { cwd: python })`.
-  - Calls `spawnSync("git", ["add", "."], { cwd: python })`.
-  - Calls `assert.deepEqual(["git clean -fdX", "git clean -fdx", "rm tests/test_a.py"].map((comman…`.
   - Sets the moved to `[ ["git mv src/x.ts gen/a.ts", "deny"], ["git -C apps/app mv src/x.ts gen/x.ts", "d…`.
   - Calls `assert.deepEqual(judged(moved), moved, "git mv is judged as mv is")`.
   - Sets the documents to `[ ["cat > NOTES.md <<EOF\nhi\nEOF", "deny"], ['printf "# Notes\\n" > NOTES.md', "de…`.
@@ -4958,11 +4940,7 @@ sequenceDiagram
   - Calls `assert.deepEqual(judged(braces), braces, "a brace list or a glob deletes or writes each…`.
   - Sets the printed paths to `[ ["git rm -r $(git ls-files test)", "ask"], ["rm $(find test -name '*.test.ts')", …`.
   - Calls `assert.deepEqual(judged(printedPaths), printedPaths, "a command substitution or pipe an…`.
-  - Sets the programs to `[ [`node -e "require('fs').writeFileSync('gen/a.ts', 'x')"`, "ask"], [`python3 -c "…\`.
-  - Calls `assert.deepEqual(judged(programs), programs, "an inline node, python, ruby, perl, deno …`.
-  - Calls `scratch({ "pr.md": "" })` (A scratch project holding the given files; one with specs and no configuration of its own signs off with `accept` (`SIGN_OFF`), so that a review left pending fails its check.).
-  - Sets the targeted to `[ ["python3 - <<'EOF'\nimport os, tempfile\nout = os.path.join(tempfile.gettempdir(…`.
-  - Calls `assert.deepEqual(judged(targeted), targeted, "an inline program adds a Markdown documen…`.
+  - Checks that inline programs receive the same protections for generated files and new documents.
   - Builds a temporary path alongside the destination.
   - Helper **`from(cases)`** — Transforms each item of the cases.
   - Sets the project directory to the process's environment claude project directory.

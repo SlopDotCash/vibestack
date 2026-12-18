@@ -51,8 +51,8 @@ flowchart LR
 | **`dispatch`** | `event` (`Event`) | yes/no flag | infallible |
 | **`edit`** | `op` (`Op`) | nothing | infallible |
 | **`enqueue`** | `op` (`Op`) | nothing | infallible |
-| **`send`** | `p` ([`Pending`](/packages/vibestack/src/review#pending)) | nothing | [`Unanswered`](#unanswered) |
-| **`refresh`** | — | nothing | [`Unanswered`](#unanswered) |
+| **`send`** | `p` ([`Pending`](/packages/vibestack/src/review#pending)) | nothing | `Unanswered` |
+| **`refresh`** | — | nothing | `Unanswered` |
 | **`goOnline`** | — | nothing | infallible |
 | **`listen`** | — | nothing | infallible |
 
@@ -172,7 +172,7 @@ sequenceDiagram
   - Sets the buffered to "".
   - Walks through each read in `(yield* $eachStream(Stream.decodeText(response.stream)))`:
     - Sets the combined to `buffered + read`.
-    - Fails with [`Unanswered`](#unanswered) if the combined's length exceeds the maximum sse buffer (`MAX_SSE_BUFFER`).
+    - Fails with `Unanswered` if the combined's length exceeds the maximum sse buffer (`MAX_SSE_BUFFER`).
     - Splits `combined` on /\r?\n\r?\n/.
     - Updates the buffered to frames.pop() ?? ".
     - Walks through each frame in `(yield* $each(frames))`:
@@ -207,7 +207,7 @@ Takes `base` (text) and `name` (text).
 - Provides `FetchHttpClient.layer` to:
   - Calls `Layer.provideMerge(Layer.effect(Tab, open(base, name)), machine())`.
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising sync.vibe" tests={[{"kind":"it.live","suite":null,"title":"change the list over HTTP, and keep it across a restart","file":"examples/fullstack/test/app.test.vibe","line":23},{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

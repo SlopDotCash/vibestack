@@ -91,10 +91,11 @@ function save(repo: string, file: string, value: string) {
 }
 
 export async function renderExamples(repo: string, cases: Example[]) {
-  const installed = createRequire(path.join(repo, "apps/site/package.json"));
+  const installed = createRequire(path.join(repo, entry));
   const local = (name: string) => realpathSync(path.join(repo, "apps/site/node_modules", name));
   if (local("@repo/ui") !== path.join(repo, ui) || local("@repo/design-system") !== path.join(repo, "template/packages/design-system") ||
-    ["react", "react-dom"].some((name) => local(name) !== realpathSync(path.join(repo, ui, "node_modules", name))) ||
+    ["react", "react-dom"].some((name) => local(name) !== realpathSync(path.join(repo, ui, "node_modules", name))
+      || installed.resolve(name + "/package.json") !== path.join(local(name), "package.json")) ||
     installed.resolve("@repo/ui") !== path.join(repo, ui, "src/index.ts") ||
     installed.resolve("@repo/design-system/theme.css") !== path.join(repo, design, "theme.css")) {
     throw new Error("Unexpected component preview package");

@@ -11,7 +11,7 @@ import { TestSpecs } from '../../../../components/reverse/TestSpecs'
 
 Defines the core assistant agent model: world, turns, answers, refusals, and deliver/remember behavior, shared by demo, deployment, and durable code.
 
-<ModuleBanner {...{"sourcePath":"examples/assistant/src/agent.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe","kind":"VibeLang","revision":"034c09219de4","exportedCount":9,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["World"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Said","World"]},{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["NoAnswer","Refusal","Said"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["World"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["World"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["Said"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Said"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["Turn"]},{"relFile":"packages/vibestack/src/targets/solana-idl.ts","route":"/packages/vibestack/src/targets/solana-idl","symbols":["Refusal"]},{"relFile":"selftest/selftests/rust-journey.ts","route":"/selftest/selftests/rust-journey","symbols":["Turn"]},{"relFile":"template/apps/app/test/drivers/app.ts","route":"/template/apps/app/test/drivers/app","symbols":["Said"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["Refusal"]}]}} />
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/agent.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe","kind":"VibeLang","revision":"034c09219de4","exportedCount":9,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/assistant/alchemy.run.ts","route":"/examples/assistant/alchemy.run","symbols":["World"]},{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Said","World"]},{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["NoAnswer","Refusal","Said"]},{"relFile":"examples/assistant/src/durable.vibe","route":"/examples/assistant/src/durable","symbols":["World"]},{"relFile":"examples/assistant/src/scripted.vibe","route":"/examples/assistant/src/scripted","symbols":["World"]},{"relFile":"packages/vibestack/src/installed.ts","route":"/packages/vibestack/src/installed","symbols":["Said"]},{"relFile":"packages/vibestack/src/lsc-worker.ts","route":"/packages/vibestack/src/lsc-worker","symbols":["Said"]},{"relFile":"packages/vibestack/src/qa/stories.ts","route":"/packages/vibestack/src/qa/stories","symbols":["Turn"]},{"relFile":"template/apps/app/test/drivers/app.ts","route":"/template/apps/app/test/drivers/app","symbols":["Said"]},{"relFile":"template/packages/cli/src/commands/device.ts","route":"/template/packages/cli/src/commands/device","symbols":["Refusal"]}]}} />
 
 ## Architecture
 
@@ -29,8 +29,6 @@ flowchart LR
     hear --> observe
 ```
 
-## Data Shapes & Contracts
-
 ### Turn
 
 *Data Shape* · [agent.vibe:32–35](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L32-L35)
@@ -40,7 +38,7 @@ Where a turn stopped, and each answer of the model that ended it instead of beco
 | Field | Type | Notes |
 | :--- | :--- | :--- |
 | **state** | `T.Assistant` | required, read-only |
-| **refused** | list of [`Refusal`](#refusal) | required, read-only |
+| **refused** | list of `Refusal` | required, read-only |
 
 ### World
 
@@ -50,9 +48,9 @@ Websites and devices: the biller's answer to a request, the page the browser sho
 
 | Operation | Inputs | Returns | Failures |
 | :--- | :--- | :--- | :--- |
-| **`bill`** | `request` (number) | number | [`NoAnswer`](#noanswer) |
+| **`bill`** | `request` (number) | number | `NoAnswer` |
 | **`page`** | — | `T.Page` | infallible |
-| **`perform`** | `delivery` (number), `carried` (`T.Effect`) | nothing | [`NoAnswer`](#noanswer) |
+| **`perform`** | `delivery` (number), `carried` (`T.Effect`) | nothing | `NoAnswer` |
 
 ### Services
 
@@ -71,9 +69,7 @@ Websites and devices: the biller's answer to a request, the page the browser sho
 | Name | Kind | Definition | Source |
 | :--- | :--- | :--- | :--- |
 | **`Said`** | type | What the person can say with a word: the events the spec lets the Person send that carry nothing more. (`Bare<SentBy<T.Event, typeof admits, "Person">>`) | [agent.vibe:28](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L28) |
-| **`Refusal`** | type | `Rejected` or `NotAnEvent` or [`NoAnswer`](#noanswer) | [agent.vibe:29](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L29) |
-
-## Public API
+| **`Refusal`** | type | `Rejected` or `NotAnEvent` or `NoAnswer` | [agent.vibe:29](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L29) |
 
 ### deliver
 
@@ -140,14 +136,14 @@ Calls `Machine.send({ type: "saveCard", card }, sentBy("Person"))` on the [`Mach
 
 *Effect Function* · [agent.vibe:81–108](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/agent.vibe#L81-L108)
 
-What the person said, then the agent's actions until the turn ends or asks the person. `Rejected` refuses what the person said; [`NoAnswer`](#noanswer) leaves an unconfirmed delivery queued for the next attempt.
+What the person said, then the agent's actions until the turn ends or asks the person. `Rejected` refuses what the person said; `NoAnswer` leaves an unconfirmed delivery queued for the next attempt.
 
-Takes `said` ([`Said`](#said)); returns [`Turn`](#turn).
+Takes `said` (`Said`); returns [`Turn`](#turn).
 
 :::details[Step-by-step logic (10 steps)]
 
 - Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service.
-- Obtains the [`Model`](#model) service.
+- Obtains the `Model` service.
 - Sets the refused to an empty list.
 - Runs `deliver()`.
 - Runs `observe()`.
@@ -162,7 +158,7 @@ Takes `said` ([`Said`](#said)); returns [`Turn`](#turn).
 
 :::
 
-## Verified By Tests
+## Related tests
 
 <TestSpecs title="Test specs exercising agent.vibe" tests={[{"kind":"it.effect","suite":null,"title":"take a turn, look up the bill and pay it once, whatever the model says, and survive a restart","file":"examples/assistant/test/assistant.test.vibe","line":83},{"kind":"it.effect","suite":null,"title":"emulates model and biller over loopback HTTP with strict canned rules, fault retries and wire logs","file":"examples/assistant/test/assistant.test.vibe","line":315},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 

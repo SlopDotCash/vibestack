@@ -71,7 +71,7 @@ Calls `createPgliteStateStore()`.
 
 *Internal Helper* · [counter.ts:21–35](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/test/drivers/counter.ts#L21-L35)
 
-Provides [`TraceScope`](#tracescope).
+Provides `TraceScope`.
 
 Calls `Layer.sync(TraceScope, () => { const prefix = `t$\{++traceSeq\}`; const services = new Ma…`.
 
@@ -87,9 +87,9 @@ Returns an object containing `session`, `user`, `id`, and `activeOrganizationRol
 
 *Effect Function* · [counter.ts:47–71](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/test/drivers/counter.ts#L47-L71)
 
-Takes `key` (text), `input`, and optional `by`; returns "accepted" or "refused"; requires [`TraceScope`](#tracescope).
+Takes `key` (text), `input`, and optional `by`; returns "accepted" or "refused"; requires `TraceScope`.
 
-- Obtains the [`TraceScope`](#tracescope) service.
+- Obtains the `TraceScope` service.
 - Calls `scope.serviceFor(key)`.
 - Calls `authForRole(by)`.
 - Sets the kind to whether the input is an object and the input is not `null ? (input as { readonly type?: unknown }…`.
@@ -99,7 +99,7 @@ Takes `key` (text), `input`, and optional `by`; returns "accepted" or "refused";
 
 *Effect Function* · [counter.ts:73–82](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/test/drivers/counter.ts#L73-L82)
 
-Takes `key` (text); returns [`State`](/packages/studio/src/project#state); requires [`TraceScope`](#tracescope).
+Takes `key` (text); returns [`State`](/packages/studio/src/project#state); requires `TraceScope`.
 
 ```mermaid
 sequenceDiagram
@@ -111,7 +111,7 @@ sequenceDiagram
     Note right of observe: Fail(Error)
 ```
 
-- Obtains the [`TraceScope`](#tracescope) service.
+- Obtains the `TraceScope` service.
 - Runs `Effect.promise(() => scope.serviceFor(key).rpc.get())`.
 - Runs `sharedStore.readRaw(`counter:$\{scope.prefix\}:$\{key\}`)`.
 - Throws an error ("The public counter and its persisted state disagree") if `raw === undefined ? state.totalUpdates !== 0 : !isDeepStrictEqual(JSON.parse(raw), state)`.

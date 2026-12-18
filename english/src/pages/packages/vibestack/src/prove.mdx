@@ -13,8 +13,6 @@ The proof stage for one unit: LemmaScript turns the unit's TypeScript into Dafny
 
 <ModuleBanner {...{"sourcePath":"packages/vibestack/src/prove.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts","kind":"TypeScript","revision":"a026867133db","exportedCount":16,"internalCount":46,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/order/src/kinds/endpoint.vibe","route":"/examples/order/src/kinds/endpoint","symbols":["Proof"]},{"relFile":"packages/vibestack/src/compare.ts","route":"/packages/vibestack/src/compare","symbols":["LIB_FILE"]},{"relFile":"packages/vibestack/src/mutate.ts","route":"/packages/vibestack/src/mutate","symbols":["LIB_FILE"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["LIB_FILE","Proof","abandonedProof","createBatchAuditor","libraryFor"]},{"relFile":"packages/vibestack/src/units.ts","route":"/packages/vibestack/src/units","symbols":["Unit"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["LIB_FILE","Unit","createBatchAuditor","isolatedCopies","parseProofFile"]}]}} />
 
-## Data Shapes & Contracts
-
 ### Offered
 
 *Data Shape* · [prove.ts:499](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L499)
@@ -72,8 +70,6 @@ An `_ensures` lemma of an imported module, `<fn>_ensures` as this unit spells it
 | **meaning** | text | required |
 | **requires** | number | optional |
 | **transitions** | list of `{ name: string; params: string[] }` | optional |
-
-## Public API
 
 ### LIB_FILE
 
@@ -263,63 +259,6 @@ flowchart TD
 *Exported Function* · [prove.ts:427–483](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/prove.ts#L427-L483)
 
 The final Dafny for a unit: what LemmaScript generated, with the bodies the proof file supplies inside the empty generated lemmas, and after it the tools' lemmas, the proof file's helpers and the library. Only lines are added; nothing generated changes. Each line is recorded with the definition it belongs to, so that a failure is charged to where it really is.
-
-Takes `gen` (text), `proof`, [`stepBody`](#stepbody), `python`, `axioms`, `lib`, optional `where` (text), and optional `prelude` (set of text); returns [`Spliced`](#spliced).
-
-:::details[Step-by-step logic (21 steps)]
-
-- Sets the lemmas to `parseProofFile(proof.text, proof.file)` when the proof exists, otherwise an empty list.
-- Calls `emptyLemmas(gen)` (The generated `<fn>_ensures` lemmas with an empty body: where each one's header ends, its lines and its tokens.).
-- Sets the bodies to `new Map<string, string>()`.
-- Sets the helpers to an empty list.
-- Calls `declaredNames([gen, ...axioms.map((a) => a.text)].join("\n"))` (Every name a Dafny text declares at the top level, constructors of its datatypes included.).
-- Calls `taken.add(LIB_MODULE).add(STD_MODULE)`.
-- Walks through each `l` in the lemmas:
-  - Looks up its name in the empty.
-  - When the generated exists:
-    - Throws an error if the generated's header is not its header.
-    - Saves its name in the bodies.
-  - Otherwise:
-    - When the taken already contains its name:
-      - Throws an error.
-    - Otherwise:
-      - Appends `l` to the helpers.
-- If the proof exists, calls `checkNames(proof, lib)` (A proof file may reach `Std` and the library of the tools only by the functions and lemmas the tools declare in them.).
-- Sets the used library to `libraryFor(lib, proof.text)` when the lib exists and the proof exists, otherwise nothing (`undefined`).
-- If the step body exists and the empty already contains "step_ensures" and the bodies does not contain "step_ensures", saves "step_ensures" in the bodies.
-- When the python exists:
-  - Walks through each entry (`name` and `{ lines }`) in the empty:
-    - When the name ends with "_feasible_ensures" or the bodies already contains the name:
-      - Sets the ints to `new Set(["0", "1", "-1"])`.
-      - Walks through each literal in `lines.match(/\b\d{1,24}\b/g) ?? []`:
-        - Calls `BigInt(literal)`.
-        - Walks through each `i` in `[n, n + 1n, n - 1n, -n, -n - 1n, 1n - n]`:
-          - Calls `ints.add(String(i))`.
-        - If the ints' size is at least 24, exits the loop.
-      - Calls `[...ints].map((n) => `PyInt($\{n\})`).concat("PyBool(false)", "PyBool(true)")`.
-      - Updates `Stores `name` → `` assert ${terms.join(" && ")};`` in `bodies\`\`.
-- Sets the lines to an empty list.
-- Sets the regions to an empty list.
-- Helper **`add(text, region)`:**
-  - Walks through each `l` in `text.split("\n")`:
-    - Appends `l` to the lines.
-    - Appends the region to the regions.
-- Sets the opens to `new Map([...empty].map(([name, { bodyAt }]) => [gen.slice(0, bodyAt).split("\n").le…`.
-- Calls `regionsOf(gen, prelude)` (For each line of generated Dafny, the definition it belongs to: each declaration starts one, which runs to the next. A declaration that is not callable, such as a datatype or a constant, is a definition without obligations.).
-- Calls `gen.split("\n").forEach((line, i) => { add(line, genRegions[i]); const body = bodies.ge…`.
-- Sets the tail to `[ ...axioms.map((a, i): [string, Region] => [`$\{i ? "" : "// ---- taken as given: w…\`.
-- If `[gen, proof?.text, usedLibrary, ...axioms.map((a) => a.text)].some((text) => text?.includes(`$\{STD_MODULE\}.`))`, appends `[`// ---- Std.Collections.Seq, as Dafny's standard library …\` to the tail.
-- When `tail.length`:
-  - While `lines.length` and `!lines.at(-1)!.trim()`:
-    - Calls `lines.pop()`.
-    - Calls `regions.pop()`.
-  - Updates `lines[lines.length - 1] = lines.at(-1)!.trimEnd()`.
-  - Walks through each entry (`text` and `r`) in the tail:
-    - Calls `add(`\n$\{text\}`, r)`.
-  - Calls `add("", genRegions.at(-1)!)`.
-- Returns `{ dfy: lines.join("\n"), regions }`.
-
-:::
 
 ### ensuresOf
 
@@ -707,9 +646,9 @@ Takes `memory` ([`Memory`](/packages/vibestack/src/cache#memory)), `u` ([`Unit`]
 
 :::
 
-## Verified By Tests
+## Related tests
 
-<TestSpecs title="Test specs exercising prove.ts" tests={[{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"escapes Dafny keywords and leading underscores identically to LemmaScript","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":73},{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"proves Python contracts with floor arithmetic and fails closed on invalid bodies or untranslated clauses","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":82},{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"locates Python contract mistakes at their source before handing them to the solver","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":169},{"kind":"it","suite":"memory & process safety","title":"rejects non-positive and non-integer PIDs in isPidAlive","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":48},{"kind":"it","suite":"memory & process safety","title":"normalizes cgroup root trailing slash in limitedLevels","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":56},{"kind":"it","suite":"memory & process safety","title":"parses Linux /proc/<pid>/status VmRSS independent of page size","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":68},{"kind":"it","suite":"memory & process safety","title":"handles cyclic process parent graphs in treeMemory without looping","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":83},{"kind":"it","suite":"admitsNow","title":"starts the first program of a run whatever it is expected to take","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":107},{"kind":"it","suite":"admitsNow","title":"counts what a running program may still grow by, beside the margin","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":111},{"kind":"it","suite":"admitsNow","title":"leaves out a lease that holds mine, and accounts a task by the leases within it","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":118},{"kind":"it","suite":"admitsNow","title":"does not count a task whose only program within it is waiting, and keeps room for that program","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":128},{"kind":"it","suite":"admitsNow","title":"lets a program an admitted task waits on go before tasks not started, and still asks it to fit","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":137},{"kind":"it","suite":"admitsNow","title":"makes programs not inside admitted ones keep room for the first that is, and for the oldest of their own","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":148},{"kind":"it","suite":"admitsNow","title":"orders programs inside admitted ones by when they asked, however deep, and keeps room only for the first of each kind","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":164},{"kind":"it","suite":"admitsNow","title":"keeps room for the program that has waited longest, and lets it go first when nothing runs","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":184},{"kind":"it","suite":"admitsNow","title":"forgets a waiter that stopped asking","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":194},{"kind":"it","suite":"admitsNow","title":"counts another run's programs only at the levels they share with mine","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":199},{"kind":"it","suite":"admitsNow","title":"measures a tree along each thread's children, and backs off waiters","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":210},{"kind":"it","suite":"admitsNow","title":"learns a task's own resident and swapped bytes from the same scan that measures its full resident tree","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":228},{"kind":"it","suite":"admitsNow","title":"names a task by where it runs, and keeps a task's processes from loading the preload again","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":247},{"kind":"it","suite":"admitsNow","title":"writes files atomically via writeWhole with mode and recovers stale/corrupt locks","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":273},{"kind":"it","suite":"command quoting and portability","title":"quotes cmd.exe arguments safely and rejects newlines or NUL bytes","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":297},{"kind":"it","suite":"command quoting and portability","title":"starts a .cmd shim or a bare name through cmd.exe on Windows, and an .exe or anything elsewhere directly","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":309},{"kind":"it","suite":"secrecy structural tainting","title":"rejects leaking a Secret via record equality into a public bool","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":318}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+<TestSpecs title="Test specs exercising prove.ts" tests={[{"kind":"it","suite":"direct Quint IR -> Dafny 4.11 proof spine","title":"escapes Dafny keywords and leading underscores identically to LemmaScript","file":"packages/vibestack/src/targets/test/dafny-direct.test.ts","line":73},{"kind":"it","suite":"memory & process safety","title":"rejects non-positive and non-integer PIDs in isPidAlive","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":48},{"kind":"it","suite":"memory & process safety","title":"normalizes cgroup root trailing slash in limitedLevels","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":56},{"kind":"it","suite":"memory & process safety","title":"parses Linux /proc/<pid>/status VmRSS independent of page size","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":68},{"kind":"it","suite":"memory & process safety","title":"handles cyclic process parent graphs in treeMemory without looping","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":83},{"kind":"it","suite":"admitsNow","title":"starts the first program of a run whatever it is expected to take","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":107},{"kind":"it","suite":"admitsNow","title":"counts what a running program may still grow by, beside the margin","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":111},{"kind":"it","suite":"admitsNow","title":"leaves out a lease that holds mine, and accounts a task by the leases within it","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":118},{"kind":"it","suite":"admitsNow","title":"does not count a task whose only program within it is waiting, and keeps room for that program","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":128},{"kind":"it","suite":"admitsNow","title":"lets a program an admitted task waits on go before tasks not started, and still asks it to fit","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":137},{"kind":"it","suite":"admitsNow","title":"makes programs not inside admitted ones keep room for the first that is, and for the oldest of their own","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":148},{"kind":"it","suite":"admitsNow","title":"orders programs inside admitted ones by when they asked, however deep, and keeps room only for the first of each kind","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":164},{"kind":"it","suite":"admitsNow","title":"keeps room for the program that has waited longest, and lets it go first when nothing runs","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":184},{"kind":"it","suite":"admitsNow","title":"forgets a waiter that stopped asking","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":194},{"kind":"it","suite":"admitsNow","title":"counts another run's programs only at the levels they share with mine","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":199},{"kind":"it","suite":"admitsNow","title":"measures a tree along each thread's children, and backs off waiters","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":210},{"kind":"it","suite":"admitsNow","title":"learns a task's own resident and swapped bytes from the same scan that measures its full resident tree","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":228},{"kind":"it","suite":"admitsNow","title":"names a task by where it runs, and keeps a task's processes from loading the preload again","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":247},{"kind":"it","suite":"admitsNow","title":"writes files atomically via writeWhole with mode and recovers stale/corrupt locks","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":273},{"kind":"it","suite":"command quoting and portability","title":"quotes cmd.exe arguments safely and rejects newlines or NUL bytes","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":297},{"kind":"it","suite":"command quoting and portability","title":"starts a .cmd shim or a bare name through cmd.exe on Windows, and an .exe or anything elsewhere directly","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":309},{"kind":"it","suite":"secrecy structural tainting","title":"rejects leaking a Secret via record equality into a public bool","file":"packages/vibestack/src/testing/test/core-engine-audit.test.ts","line":318}]} repoUrl={"https://github.com/lalalune/vibestack"} />
 
 :::details[Internal types & shapes (11)]
 
@@ -748,7 +687,6 @@ One lemma of a proof file.
 | :--- | :--- | :--- |
 | **proof** | `{ file: string; text: string }` | optional |
 | **stepBody** | text | optional |
-| **python** | yes/no flag | optional |
 | **axioms** | list of `{ name: string; text: string }` | required |
 | **lib** | text | optional |
 

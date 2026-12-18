@@ -94,7 +94,7 @@ Renders a "Layout elements" layout, iterating over `descendants`.
 
 <ComponentPreview spec={{"name":"LivePreviewStage","props":[{"name":"target","type":"Component","optional":false,"humanType":"`Component`"},{"name":"inspected","type":"Component","optional":false,"humanType":"`Component`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"preview","type":"PreviewInfo","optional":false,"humanType":"`PreviewInfo`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"args","type":"Record<string, unknown>","optional":false,"humanType":"map from text to any value"},{"name":"scalarEdits","type":"Record<string, Arg>","optional":true,"humanType":"map from text to `Arg`"},{"name":"inspect","type":"boolean","optional":false,"humanType":"yes/no flag"},{"name":"viewport","type":"\"desktop\" | \"mobile\"","optional":false,"humanType":"\"desktop\" or \"mobile\""},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"onSelectComponent","type":"(name: string) => void","optional":true,"humanType":"function returning nothing"},{"name":"onAction","type":"(prop: string, actionArgs: unknown[]) => void","optional":true,"humanType":"function returning nothing"}],"variants":[{"label":"inspect=true","props":{"inspect":true}},{"label":"inspect=false","props":{"inspect":false}},{"label":"viewport=\"desktop\"","props":{"viewport":"desktop"}},{"label":"viewport=\"mobile\"","props":{"viewport":"mobile"}}],"tree":{"role":"component","tag":"StructuredFallback","href":"#structuredfallback"}}} />
 
-Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), `inspected` ([`Component`](/packages/vibestack/src/stories/emit#component)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `preview` ([`PreviewInfo`](/packages/studio/src/preview#previewinfo)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `args` (map from text to any value), optional `scalarEdits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)), `inspect` (yes/no flag), `viewport` ("desktop" or "mobile"), optional `compact` (yes/no flag), optional `onSelectComponent` (function returning nothing), and optional `onAction` (function returning nothing).
+Takes `target` ([`Component`](/packages/vibestack/src/stories/emit#component)), `inspected` ([`Component`](/packages/vibestack/src/stories/emit#component)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `preview` ([`PreviewInfo`](/packages/studio/src/preview#previewinfo)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `args` (map from text to any value), optional `scalarEdits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)), `inspect` (yes/no flag), `viewport` ("desktop" or "mobile"), optional `compact` (yes/no flag), optional `onSelectComponent` (function returning nothing), and optional `onAction` (function returning nothing).
 
 Renders a layout, composed of [`StructuredFallback`](#structuredfallback).
 
@@ -214,7 +214,7 @@ Renders a layout.
 
 <ComponentPreview spec={{"name":"PropsTable","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"edits","type":"Record<string, Arg>","optional":false,"humanType":"map from text to `Arg`"},{"name":"onEdit","type":"(name: string, value: Arg) => void","optional":false,"humanType":"function returning nothing"},{"name":"compact","type":"boolean","optional":true,"humanType":"yes/no flag"}],"variants":[{"label":"compact=true","props":{"compact":true}},{"label":"compact=false","props":{"compact":false}}],"tree":{"role":"table","tag":"table","label":"Props and live controls","children":[{"role":"box","tag":"tr","children":[{"role":"box","tag":"th","text":"Prop"},{"role":"box","tag":"th","text":"Type"},{"role":"box","tag":"th","text":"Control"},{"role":"box","tag":"th","text":"Description"}]},{"role":"repeat","collection":"component.props","sample":null}]}}} />
 
-Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `edits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)), `onEdit` (function returning nothing), and optional `compact` (yes/no flag).
+Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `edits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)), `onEdit` (function returning nothing), and optional `compact` (yes/no flag).
 
 Renders a "Props and live controls" layout, composed of [`PropControl`](#propcontrol), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), iterating over `component.props`.
 
@@ -232,7 +232,7 @@ Renders a "Props and live controls" layout, composed of [`PropControl`](#propcon
 
 <ComponentPreview spec={{"name":"ElementInspector","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"story","type":"Story | undefined","optional":false,"humanType":"optional `Story`"},{"name":"hierarchy","type":"Hierarchy","optional":false,"humanType":"`Hierarchy`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"},{"name":"sim","type":"SimResult | undefined","optional":false,"humanType":"optional `SimResult`"},{"name":"edits","type":"Record<string, Arg>","optional":false,"humanType":"map from text to `Arg`"},{"name":"onEdit","type":"(name: string, value: Arg) => void","optional":false,"humanType":"function returning nothing"},{"name":"onSelectComponent","type":"(name: string) => void","optional":false,"humanType":"function returning nothing"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Element inspector","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{component.name}"},{"role":"repeat","collection":"fileLinks","sample":{"role":"component","tag":"FileLink","href":"#filelink"}}]},{"role":"repeat","collection":"component.diagnostics","sample":{"role":"text","tag":"p","text":"{d}"}},{"role":"component","tag":"CollapsibleSection","children":[{"role":"component","tag":"PropsTable","href":"#propstable"}],"href":"/packages/studio/src/page/text#collapsiblesection"}]}}} />
 
-Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `sim` (optional [`SimResult`](/packages/studio/src/graph#simresult)), `edits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)), `onEdit` (function returning nothing), and `onSelectComponent` (function returning nothing).
+Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `story` (optional [`Story`](/packages/vibestack/src/parse#story)), `hierarchy` ([`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy)), `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), `sim` (optional [`SimResult`](/packages/studio/src/graph#simresult)), `edits` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)), `onEdit` (function returning nothing), and `onSelectComponent` (function returning nothing).
 
 Renders a "Element inspector" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`FileLink`](#filelink), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), [`CollapsibleSection`](/packages/studio/src/page/text#collapsiblesection), [`PropsTable`](#propstable), iterating over `crumb`, `fileLinks`, `component.diagnostics`, and `fields`.
 
@@ -424,7 +424,7 @@ flowchart TD
 | **hierarchy** | [`Hierarchy`](/packages/studio/src/page/componentsModel#hierarchy) | required |
 | **preview** | [`PreviewInfo`](/packages/studio/src/preview#previewinfo) | required |
 | **canChooseStory** | function returning yes/no flag | required |
-| **edits** | map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg) | required |
+| **edits** | map from text to [`Arg`](/packages/studio/src/page/componentsModel) | required |
 | **onChooseStory** | function returning nothing | required |
 | **onEdit** | function returning nothing | required |
 | **onSelectComponent** | function returning nothing | required |
@@ -437,7 +437,7 @@ flowchart TD
 
 *Internal Helper* · [Components.tsx:24–30](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L24-L30)
 
-Takes `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)); returns text.
+Takes `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)); returns text.
 
 - Helper **`safe(s)`** — Delegates to `/^[\w .-]*$/.test(s)`.
 - Joins `Object.entries(args) .filter(([, v]) => typeof v !== "string" || safe(v)) .map(([k, v]) => `$\{k\}:$\{typeof v === "boolean" ? `!${v}` : encodeURIComponent(String(v))\}`)` with ";".
@@ -446,7 +446,7 @@ Takes `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel
 
 *Internal Helper* · [Components.tsx:32–35](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Components.tsx#L32-L35)
 
-Takes `storybook` (text), `story` (text), and optional `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel#arg)); returns text.
+Takes `storybook` (text), `story` (text), and optional `args` (map from text to [`Arg`](/packages/studio/src/page/componentsModel)); returns text.
 
 Calls `argsParam(args)`, then returns \`\`$\{storybook.replace(/\/$/, "")\}/iframe.html?id=$\{encodeURIComponent(story)\}&viewMode=sto…\`.
 
