@@ -10,7 +10,7 @@ on:
 
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_attempt == '1' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository == 'lalalune/vibestack' && github.run_attempt == '1') }}
 
 env:
   TURBO_TELEMETRY_DISABLED: "1"

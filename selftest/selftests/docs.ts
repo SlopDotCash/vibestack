@@ -270,7 +270,10 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("pushes queue verification without a filter runner and PRs require a successful filter", () => {
-    const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string }> = parseDocument(read(".github/workflows/ci.yml")).toJS().jobs;
+    const workflow = parseDocument(read(".github/workflows/ci.yml")).toJS();
+    assert.match(workflow.concurrency.group, /github\.run_attempt == '1' && github\.ref \|\| github\.run_id/);
+    assert.equal(workflow.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository == 'lalalune/vibestack' && github.run_attempt == '1') }}");
+    const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string }> = workflow.jobs;
     assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' }}");
     assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
     const linux = jobs["verify-linux"];

@@ -596,7 +596,9 @@ instead of recording it in the runner's checkout.
 On pushes to this repository's `main`, `verify-linux` shares one Ubuntu
 runner and one installation across all Linux checks. Windows native tests
 run separately. Each Linux step reports its own result and later checks
-continue after a failure if setup succeeded.
+continue after a failure if setup succeeded. A newer push cancels the
+previous push's queued or running CI. A manual rerun has its own group
+so it can verify an older commit independently.
 
 A push with `[no deploy]` in the head commit message still verifies the site
 and examples locally on the runner and holds their live deployments.
