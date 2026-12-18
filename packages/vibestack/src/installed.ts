@@ -412,7 +412,7 @@ function evaluatorPackages(): Evaluator | undefined {
     const snapshot = readEvaluatorPackages();
     if (!snapshot) return undefined;
     const { id, observations, links } = snapshot;
-    const unchanged = () => {
+    const unchanged = (retries = 2): boolean => {
       for (const [file, before] of links) if (fileStamp(file, false) !== before) return false;
       let relinked: Map<string, string> | undefined;
       for (const [file, before] of observations) {
@@ -422,14 +422,14 @@ function evaluatorPackages(): Evaluator | undefined {
         const after = current.split(":");
         if (parts.length !== 6 || after.length !== 6 || !parts.every((part, index) => index === 4 || part === after[index])) return false;
         const stat = fs.statSync(file, { throwIfNoEntry: false });
-        if (!stat?.isFile() || stat.nlink < 2) return false;
+        if (!stat?.isFile()) return false;
         (relinked ??= new Map()).set(file, current);
       }
       if (!relinked) return true;
       const verified = readEvaluatorPackages();
       if (verified?.id !== id) return false;
       for (const [file, current] of relinked) {
-        if (verified.observations.get(file) !== current || fileStamp(file) !== current) return false;
+        if (verified.observations.get(file) !== current || fileStamp(file) !== current) return retries > 0 && unchanged(retries - 1);
       }
       for (const [file, current] of relinked) observations.set(file, current);
       return true;
@@ -567,12 +567,11 @@ export function installedEvaluator(root: string): Evaluator | undefined {
       try { stat = fs.statSync(m.file, { bigint: true }); } catch { return false; }
       if (!stat.isFile() || stat.dev !== m.dev || stat.ino !== m.ino || stat.size !== m.size || stat.mtimeNs !== m.mtimeNs || (stat.mode & 0o700n) !== m.mode) return false;
       if (stat.ctimeNs === m.ctimeNs) continue;
-      if (stat.nlink < 2n) return false;
       try {
         if (createHash("sha256").update(fs.readFileSync(m.file)).digest("hex") !== m.digest) return false;
         const after = fs.statSync(m.file, { bigint: true });
         if (!after.isFile() || after.dev !== m.dev || after.ino !== m.ino || after.size !== m.size || after.mtimeNs !== m.mtimeNs || (after.mode & 0o700n) !== m.mode) return false;
-        if (after.ctimeNs !== stat.ctimeNs || after.nlink < 2n) return false;
+        if (after.ctimeNs !== stat.ctimeNs) return false;
         m.ctimeNs = after.ctimeNs;
       } catch { return false; }
     }

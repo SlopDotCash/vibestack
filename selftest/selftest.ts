@@ -2042,6 +2042,15 @@ function eachCheckD() {
           fs.readdirSync = (...args) => { scans++; return list(...args); };
           try { assert.equal(evaluator.unchanged(), true); } finally { fs.readdirSync = list; }
           assert.equal(scans, 0, "a verified link change should not rescan all packages on every validation");
+          if (${JSON.stringify(pass)} === "fresh") {
+            fs.unlinkSync(peerMgr);
+            fs.unlinkSync(peerCli);
+            assert.equal(fs.statSync(manager).nlink, 1);
+            assert.equal(evaluator.unchanged(), true, "removing the last peer link preserves identical evaluator bytes");
+            assert.equal(program.unchanged(), true, "removing the last peer link preserves identical launcher bytes");
+            fs.linkSync(source, peerCli);
+            fs.linkSync(manager, peerMgr);
+          }
         });
         assert.equal(recall(memory, item), ${JSON.stringify(`ok-${pass}`)}, "a hardlink ctime bump on a pnpm store file keeps the program certified");
         const renewed = installedProgram(".", "quint");

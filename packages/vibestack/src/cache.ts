@@ -285,7 +285,7 @@ function verifyHardlinkCtimeOnly(
   let stat: fs.BigIntStats;
   try {
     stat = fs.statSync(file, { bigint: true });
-    if (!stat.isFile() || stat.nlink < 2n) return undefined;
+    if (!stat.isFile()) return undefined;
     if (stat.dev !== prevDev || stat.ino !== prevIno || stat.size !== prevSize || stat.mtimeNs !== prevMtimeNs || (stat.mode & 0o700n) !== ownerMode) return undefined;
     realFile = fs.realpathSync(file);
   } catch { return undefined; }
@@ -298,7 +298,7 @@ function verifyHardlinkCtimeOnly(
     if (!fs.readFileSync(file).equals(fs.readFileSync(copyPath))) return undefined;
     const after = fs.statSync(file, { bigint: true });
     if (!after.isFile() || after.dev !== prevDev || after.ino !== prevIno || after.size !== prevSize || after.mtimeNs !== prevMtimeNs || (after.mode & 0o700n) !== ownerMode) return undefined;
-    if (after.ctimeNs !== stat.ctimeNs || after.nlink < 2n) return undefined;
+    if (after.ctimeNs !== stat.ctimeNs) return undefined;
     return after;
   } catch { return undefined; }
 }
