@@ -261,7 +261,7 @@ function getPristine(): string {
 function ensurePristine(): Promise<void> {
   return (pristineReady ??= (async () => {
     const dir = getPristine();
-    for (const file of ["spec/index.md", "src", "test"]) fs.cpSync(path.join(EXAMPLE, file), path.join(dir, file), {
+    for (const file of ["spec/index.md", "src", "test", "scripts/checkout-path.ts"]) fs.cpSync(path.join(EXAMPLE, file), path.join(dir, file), {
       recursive: true, mode: fs.constants.COPYFILE_FICLONE,
       filter: (source) => source !== path.join(EXAMPLE, "src/web"),
     });

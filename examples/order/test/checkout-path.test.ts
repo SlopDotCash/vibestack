@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { checkoutPath } from "../scripts/checkout-path.ts";
 
+// spec/index.md, "Story: Check out"
 it("anchors pnpm's checkout launcher and preserves the order of all other search paths", () => {
   const root = path.resolve(import.meta.dirname, "..");
   const bin = path.join(root, "node_modules", ".bin");
