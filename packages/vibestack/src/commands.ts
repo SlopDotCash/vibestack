@@ -49,7 +49,7 @@ const COMMANDS = [
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe); a workspace root a release before 0.3.3 made gains the template's overrides it lacks, then one pnpm install"],
   ["contract", "[<dir>] <rule.id#guard> <src/file.ts#name> [--given JSON] [--baseline file] [--json]", "check both implications, satisfiability and the body of a typed contract"],
   ["review", "<spec> <rule.id> --request|--offline <reply.json>|--local <model:tag>|--project|--reject|--cancel [--rebase|--apply <confirmation>] [--components <names>] [--port <n>] [--json]", "inspect a versioned rule and its dependencies, or explicitly apply a reviewed change without sign-off"],
-  ["propose", "<spec> <rule.id> --request|--offline <reply.json>|--local <model:tag> [--components <names>] [--port <n>] [--json]", "review a proposal from stdin with typed examples, without changing or accepting the rule"],
+  ["propose", "<spec> <rule.id|story / rule> --request|--offline <reply.json>|--local <model:tag> [--components <names>] [--port <n>] [--json]", "draft a prose-only rule or inspect an edit with typed examples, without writing or accepting"],
   ["preflight", "[<dir>] [--json]", "check compatibility before upgrading without writing any files"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny | --install] [--json]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, target toolchains, skills, and manifest; install Dafny, or every tool check runs"],

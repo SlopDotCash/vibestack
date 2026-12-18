@@ -156,7 +156,7 @@ describe("controlled collection actions", () => {
           const payment = spec.rules.find((r) => r.formal?.id === "checkout.payment")!.formal!;
           expect(payment.version).toBe(1);
           expect(new Set(payment.clauses.map((c) => c.role))).toEqual(new Set(Object.keys(actionSupport)));
-          expect(() => printAction(payment, model.ir)).toThrow("version 2");
+          expect(printAction(payment, model.ir)).toBe(printAction(payment));
           const draft = { status: "Draft", units: 1, due: 5, paid: 0 };
           check(draft, {}, true, { ...draft, status: "Pending" }, "Shopper");
           check(draft, {}, false, draft, "Staff");

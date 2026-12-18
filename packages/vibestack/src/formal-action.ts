@@ -1,6 +1,6 @@
 import { projectedExpressions } from "./formal-projection.ts";
 import {
-  bindFormal, bindName, errorAt, lowerFormal, operators, phrases, printFormal, readFormal, reserved, safe,
+  bindFormal, bindName, checkFormal, errorAt, lowerFormal, operators, phrases, printFormal, readFormal, reserved, safe,
   type BoundClause, type FormalClause, type FormalRule, type FormalSpan, type FormalSymbols,
 } from "./formal-english.ts";
 import type { ModuleIR } from "./targets/types.ts";
@@ -223,11 +223,12 @@ export function readAction(source: string, file: string, line: number, module: s
 }
 
 export function printAction(r: FormalAction, checked?: ModuleIR): string {
-  if (r.version === 1) {
-    if (checked) return errorAt(r.clauses[0].span, "checked reverse projection requires a version 2 action");
-    return printFormal(r);
+  if (checked) {
+    if (r.version === 1) checkFormal(r, checked);
+    else checkStructured(r, checked);
   }
   const typed = checked && projectedExpressions(r, checked);
+  if (r.version === 1) return printFormal(r, typed);
   return [
     "Rule " + r.id + " version 2.",
     "Action " + r.action + " changes " + r.record + " as " + r.before + (r.actor ? " with actor by of " + r.actor.type : "") + ".",
@@ -259,12 +260,7 @@ export function lowerAction(r: FormalAction): string[] {
   });
 }
 
-export function bindAction(r: FormalAction, ir: ModuleIR, qnt: string): BoundClause[] {
-  const original = ir.origin(r.action)?.formal;
-  if (!original || original.id !== r.id || original.clauses[0].span.file !== r.clauses[0].span.file ||
-      original.clauses[0].span.line !== r.clauses[0].span.line || printAction(original) !== printAction(r))
-    return errorAt(r.condition.span, "typed projection disagrees with " + r.id);
-  if (r.version === 1) return bindFormal(r, ir);
+function checkStructured(r: Structured, ir: ModuleIR): void {
   const action = ir.roles.transitions.find((t) => t.name === r.action);
   if (ir.name !== r.module || !action || action.guard !== r.guard || action.emits)
     return errorAt(r.clauses[1].span, "expected one typed non-emitting transition " + r.module + "." + r.action);
@@ -277,7 +273,8 @@ export function bindAction(r: FormalAction, ir: ModuleIR, qnt: string): BoundCla
       return errorAt(r.clauses[1].span, "typed parameters disagree with " + name);
     const fields = ir.types.fields(ir.types.resolve(actual[0].type));
     const frame = new Set([...r.kept, ...r.updates.map((u) => u.field)]);
-    if (fields.length !== frame.size || fields.some((f) => !frame.has(f.fieldName))) return errorAt(r.clauses[1].span, "incomplete typed frame");
+    if (frame.size !== r.kept.length + r.updates.length || fields.length !== frame.size || fields.some((f) => !frame.has(f.fieldName)))
+      return errorAt(r.clauses[1].span, "incomplete typed frame");
   }
   for (const expr of [r.condition, ...r.updates.map((u) => u.value)]) for (const name of expr.helpers) {
     const imported = ir.cameFrom.get(name);
@@ -286,7 +283,15 @@ export function bindAction(r: FormalAction, ir: ModuleIR, qnt: string): BoundCla
         !owner.funs.some((d) => d.name === name && d.qualifier === "puredef"))
       return errorAt(expr.span, "unsupported or opaque helper " + name);
   }
-  if (printAction(r, ir) !== printAction(r)) return errorAt(r.condition.span, "typed projection disagrees with " + r.id);
+}
+
+export function bindAction(r: FormalAction, ir: ModuleIR, qnt: string): BoundClause[] {
+  const original = ir.origin(r.action)?.formal;
+  const canonical = printAction(r);
+  if (!original || original.id !== r.id || original.clauses[0].span.file !== r.clauses[0].span.file ||
+      original.clauses[0].span.line !== r.clauses[0].span.line || printAction(original) !== canonical || printAction(r, ir) !== canonical)
+    return errorAt(r.condition.span, "typed projection disagrees with " + r.id);
+  if (r.version === 1) return bindFormal(r, ir);
   const lines = qnt.split("\n");
   const start = r.clauses.find((c) => c.role === "update" || c.role === "frame")!;
   return r.clauses.map((c) => {

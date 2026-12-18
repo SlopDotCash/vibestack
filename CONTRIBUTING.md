@@ -272,7 +272,7 @@ and their digests before use. A moving `latest` URL may still select an older
 release. The last compatible tag and existing release tags cannot be reused.
 (The unscoped `vibestack` name on npm belongs to an unrelated package, so releases are distributed via GitHub Releases.)
 
-The breaking cut is staged as `0.6.0-rc.1`. Changing the manifests does
+The breaking cut is staged as `0.6.0`. Changing the manifests does
 not publish those files. Keep all three `v0.5.0` archives and the consumer's
 original manifest and lockfile together for rollback. Run the compatibility
 check before writing to the consumer. Test the packed CLI, Studio and

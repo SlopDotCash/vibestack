@@ -35,6 +35,8 @@ describe("controlled rule proposals", () => {
     expect(r).toMatchObject({ decision: "review", accepted: false, proof: "pending", original: strict, origin: { method: "offline" } });
     expect(r.mappings).toMatchObject([{ start: 0, end: strict.length, text: strict, components: ["Button"], clauses: [{ id: clause, role: "guard" }] }]);
     expect(r.mappings[0].clauses[0].projection).toContain("pure def canPay(");
+    expect(r.mappings[0].clauses[0]).toMatchObject({ declaration: "index.canPay", generated: { file: "index.qnt" } });
+    expect(r.roundTrip).toMatchObject({ matches: true, projected: r.proposed, quint: expect.stringContaining("amount <") });
     expect(r.observations.map((c) => [c.previous.allowed, c.proposed.allowed, c.changed])).toEqual([[true, true, false], [true, false, true], [false, false, false]]);
     expect(r.observations[1]).toMatchObject({ previous: { after: { paid: 10, status: "Paid" } }, proposed: { after: { paid: 4, status: "Pending" } } });
     expect(showProposal(r)).toContain("Changed ");
@@ -51,6 +53,10 @@ describe("controlled rule proposals", () => {
     expect(r.mappings.map((m) => text.slice(m.start, m.end))).toEqual(text.split("\n"));
     expect(r).toMatchObject({ decision: "unresolved", accepted: false, observations: [], assumptions: p.assumptions });
     await expect(read(proposal(), context(text))).rejects.toThrow("mappings");
+    const separate = await read(p, context("Only shoppers may pay. Ship exactly when full."));
+    expect(separate.open[0]).toContain("necessary only");
+    const lower = await read(proposal(), context("Allow payment exactly when the amount is at least 1 cent."));
+    expect(lower.open[0]).toContain("is at least");
   });
   it("submits only the explicitly selected context and rejects stale requests", () => {
     const ctx = context(strict, checkout().replace("# Order", "# Private heading"));
@@ -159,6 +165,10 @@ describe("review decisions", () => {
     try {
       await w.prepare();
       const previous = fs.readFileSync(w.spec, "utf8");
+      const projected = (await w.run(["--project"])).review;
+      expect(projected).toMatchObject({ matches: true, accepted: false, written: false, decision: "read-only" });
+      expect(projected.projected).toEqual(projected.original);
+      expect(projected.quint).toContain("amount <=");
       const contract = fs.readFileSync(w.src, "utf8");
       const { review: r } = await w.inspect();
       expect(r).toMatchObject({ decision: "review", accepted: false, written: false, proof: "pending" });
@@ -340,4 +350,42 @@ describe("review decisions", () => {
       expect(fs.readFileSync(target, "utf8")).toBe(source);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
+
+  it("applies a confirmed version 2 comparison only after typed projection and distinguishing examples", async () => {
+    const w = workspace();
+    try {
+      const file = "spec/index.md";
+      const action = "checkout.submit";
+      const before = checkout([
+        "Rule " + action + " version 2.", ...actions[0][4], "Emit nothing.", "On refusal keep all and emit nothing.",
+      ].join("\n"));
+      fs.writeFileSync(w.spec, before);
+      const words = "A shopper can submit a draft exactly when it has at least two units.";
+      const run = async (...options: string[]) => {
+        const result = await reviewCommand([file, action, ...options], w.root, Readable.from([Buffer.from(words)]));
+        return JSON.parse(result.output);
+      };
+      const { request, dictionary } = await run("--request");
+      expect(dictionary.slots.map((s: { name: string }) => s.name)).toEqual(["old", "by"]);
+      const changed = actions[0][4][1].replace("greater than 0", "at least 2");
+      const guard = action + "#guard";
+      const sample = (units: number) => ({ given: { old: { status: "Draft", units, due: 10, paid: 0 }, by: "Shopper" }, allowed: units >= 2 });
+      const inspect = async (sentence: string, cases = [sample(1), sample(2)]) => {
+        const proposal = { rule: action, edits: [{ clause: guard, sentence }], questions: [], assumptions: [], cases,
+          mappings: [{ index: 0, clauses: [guard], components: [] }] };
+        fs.writeFileSync(w.reply, JSON.stringify({ request, proposal }));
+        return run("--offline", w.reply);
+      };
+      for (const invalid of [changed.replace("old.units", "old.status"), "Allow exactly when call forged(old).", "Allow exactly when true."])
+        expect((await inspect(invalid)).decision).toBe("invalid");
+      expect((await inspect(changed, [sample(0), sample(2)])).decision).toBe("unresolved");
+      const comparison = await inspect(changed);
+      expect(comparison).toMatchObject({ grammar: 2, decision: "review", accepted: false, written: false, roundTrip: { matches: true } });
+      expect(comparison.changedWitnesses).toMatchObject([{ previous: { allowed: true }, proposed: { allowed: false, after: sample(1).given.old } }]);
+      expect(fs.readFileSync(w.spec, "utf8")).toBe(before);
+      expect(await run("--offline", w.reply, "--apply", comparison.confirmation)).toMatchObject({ written: true, accepted: false });
+      expect(fs.readFileSync(w.spec, "utf8")).toBe(before.replace(actions[0][4][1], changed));
+      expect((await run("--offline", w.reply)).decision).toBe("conflict");
+    } finally { w.dispose(); }
+  }, 45_000);
 });

@@ -34,7 +34,7 @@ export async function reviewCommand(args: string[], dir = ".", input: AsyncItera
       return signal?.aborted ? cancelled() : !current(base) ? conflict() : result(projection, projection.matches ? 0 : 1);
     }
     const words = (await bounded(input, 32000)).trimEnd();
-    const ctx = requestContext(base, words, values.components?.split(","));
+    const ctx = await requestContext(base, words, values.components?.split(","));
     const request = proposalRequest(ctx);
     safeReview(request);
     if (signal?.aborted) return cancelled();

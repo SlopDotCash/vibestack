@@ -108,6 +108,10 @@
       "count": 21,
       "sha256": "d3a7a590d293d84bdd3b94654e7630db226e6f67d87ffa77831d78528cf8282e"
     },
+    "packages/vibestack/src/testing/test/draft.test.ts": {
+      "count": 7,
+      "sha256": "48e9726d16a30de010615e100b0a742604863fd47ec37dcbb9d52e065ce0af32"
+    },
     "packages/vibestack/src/testing/test/formal-action.test.ts": {
       "count": 28,
       "sha256": "e89ee48c813bb19d0fffba077eeefad8ce39d5c0508bc70aba75b2cffd519d80"
@@ -132,9 +136,13 @@
       "count": 31,
       "sha256": "ed5b27915d3ce4382c33aa37698592feb8612826b42a664cdcf4da74995dada1"
     },
+    "packages/vibestack/src/testing/test/proposal-cases.test.ts": {
+      "count": 4,
+      "sha256": "434155c0e1d9caf8bd0bbcbbbc63dde5ec89c9fa96379171674ce9b213f1dbc0"
+    },
     "packages/vibestack/src/testing/test/proposal.test.ts": {
-      "count": 15,
-      "sha256": "8b01433bf7d1ba4b0cc11a343fac0d4f2d4e015cefaa6e5725dda1b3baf828c3"
+      "count": 16,
+      "sha256": "e0d19ecc311e16db87eda01b4595f92217af04d7ad5eeb0e4418f45a9788d6d5"
     },
     "packages/vibestack/src/testing/test/quint-runtime.test.ts": {
       "count": 25,
