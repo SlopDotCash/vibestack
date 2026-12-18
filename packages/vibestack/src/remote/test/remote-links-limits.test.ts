@@ -38,11 +38,14 @@ describe("run links: limits and images", () => {
   }, 300_000);
 
   it.concurrent("stops a check at its own timeoutMinutes, counted from the command's start and not while the box was suspended, or once it has written nothing for its own stallMinutes, and says which key lengthens each", async () => {
-    const stopped = async (label: string, script: string, limits: Record<string, number>, setup: string[] = []) => {
+    const prepare = (label: string, script: string, limits: Record<string, number>, setup: string[] = []) => {
       const { home, request, worktree } = boxFor(script);
       const project = parseRemoteProject({ setup, include: [], node: process.versions.node, timeoutMinutes: 600, commands: { check: limits } }, "vibestack.json: remote", "strict");
       const runId = `${label}-${path.basename(home)}`;
-      const run = await startRun(home, runId, { ...request, script: "check", needs: requirementsFor([project], "check") });
+      return { label, home, worktree, runId, request: { ...request, script: "check", needs: requirementsFor([project], "check") } };
+    };
+    const stopped = async ({ label, home, worktree, runId, request }: ReturnType<typeof prepare>) => {
+      const run = await startRun(home, runId, request);
       const exit = await until(() => run.find("exit"), "the exit frame").catch((error: unknown) => {
         const job = path.join(home, ".vibestack", "runs", runId, "job.json");
         if (label === "suspend" && fs.existsSync(job)) {
@@ -70,13 +73,13 @@ describe("run links: limits and images", () => {
       echo finished
     `;
     const [ceiling, stall, prepared, suspended] = await Promise.all([
-      stopped("limit", "echo started; sleep 60; touch late", { timeoutMinutes: 0.04 }),
+      prepare("limit", "echo started; sleep 60; touch late", { timeoutMinutes: 0.04 }),
       // It writes for longer than its stall window: output is progress.
-      stopped("stall", "for i in 1 2 3 4 5; do echo $i; sleep 0.6; done; sleep 60; touch late", { stallMinutes: 0.05 }),
+      prepare("stall", "for i in 1 2 3 4 5; do echo $i; sleep 0.6; done; sleep 60; touch late", { stallMinutes: 0.05 }),
       // Its setup alone takes longer than its timeoutMinutes, which count from the command's start.
-      stopped("late", "echo ran", { timeoutMinutes: 0.08 }, ["sleep 6"]),
-      stopped("suspend", suspend, { timeoutMinutes: 0.25 }),
-    ]);
+      prepare("late", "echo ran", { timeoutMinutes: 0.08 }, ["sleep 6"]),
+      prepare("suspend", suspend, { timeoutMinutes: 0.25 }),
+    ].map(stopped));
     expect(suspended).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "started\nfinished\n" });
     expect(suspended.record && suspended.record.durationMs).toBeGreaterThan(15_000);
     expect(prepared).toMatchObject({ record: { outcome: "exited", exitCode: 0 }, out: "ran\n" });
