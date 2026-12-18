@@ -1,0 +1,93 @@
+---
+title: "main.tsx"
+description: "Plain-English specification for apps/site/src/main.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# main.tsx
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/main.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/main.tsx","kind":"React UI","revision":"124f379ba6e2","exportedCount":1,"internalCount":4,"uiCount":1,"testCount":0,"usedBy":[]}} />
+
+## UI Components
+
+### mount
+
+*UI Component* · [main.tsx:15–27](https://github.com/lalalune/vibestack/blob/main/apps/site/src/main.tsx#L15-L27)
+
+<ComponentPreview spec={{"name":"mount","props":[],"variants":[],"tree":{"role":"component","tag":"StrictMode","text":"{route.element}"}}} />
+
+```mermaid
+flowchart TD
+    s1(["mount"])
+    s2{"the container is missing?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["loadSiteRoute(pathname)"]
+    s2 --> s4
+    s5["renders a StrictMode component"]
+    s4 --> s5
+    s6{"the root exists?"}
+    s5 --> s6
+    s7["root.render(page)"]
+    s6 -- "Yes" --> s7
+```
+
+Renders a `StrictMode` component.
+
+:::details[Component logic (4 steps)]
+
+- Returns if the container is missing.
+- Awaits `loadSiteRoute(pathname)`.
+- Renders a `StrictMode` component.
+- When the root exists:
+  - Calls `root.render(page)`.
+- Otherwise:
+  - When `container.firstElementChild` and the container's dataset route is the route's kind:
+    - Updates the root to `hydrateRoot(container, page)`.
+  - Otherwise:
+    - Updates the root to `createRoot(container)`.
+    - Calls `root.render(page)`.
+
+:::
+
+:::details[Internal types & shapes (1)]
+
+#### HotState
+
+*Data Shape* · [main.tsx:6–8](https://github.com/lalalune/vibestack/blob/main/apps/site/src/main.tsx#L6-L8)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **root** | `Root` | optional |
+
+:::
+
+:::details[Internal helpers & plumbing (3)]
+
+#### container
+
+*Internal Helper* · [main.tsx:11](https://github.com/lalalune/vibestack/blob/main/apps/site/src/main.tsx#L11)
+
+Returns `HTMLElement` or none.
+
+Calls `document.getElementById("root")`.
+
+#### Module Initialization
+
+*Module Entrypoint* · [main.tsx:29–34](https://github.com/lalalune/vibestack/blob/main/apps/site/src/main.tsx#L29-L34)
+
+- When `import.meta.hot`:
+  - Calls `import.meta.hot.accept()`.
+  - Calls `import.meta.hot.dispose((data: HotState) => { data.root = root; })`.
+
+#### Module Initialization
+
+*Module Entrypoint* · [main.tsx:36–40](https://github.com/lalalune/vibestack/blob/main/apps/site/src/main.tsx#L36-L40)
+
+Calls `mount().catch(() => { if (container && !container.firstElementChild) { container.textCo…`.
+
+:::

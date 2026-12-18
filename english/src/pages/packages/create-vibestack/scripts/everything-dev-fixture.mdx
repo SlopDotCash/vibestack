@@ -1,0 +1,62 @@
+---
+title: "everything-dev-fixture.mjs"
+description: "Generates the everything-dev shell fixture by running bos init so tests can use a recorded scaffold output."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# everything-dev-fixture.mjs
+
+Generates the everything-dev shell fixture by running bos init so tests can use a recorded scaffold output.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/scripts/everything-dev-fixture.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs","kind":"TypeScript","revision":"2fde03b04d37","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### here
+
+*Internal Helper* · [everything-dev-fixture.mjs:10](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L10)
+
+Gets the parent directory of `fileURLToPath(import.meta.url)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [everything-dev-fixture.mjs:24](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L24)
+
+Reads `delete process.env[BOS_ENV]`.
+
+### Module Initialization
+
+*Module Entrypoint* · [everything-dev-fixture.mjs:28–36](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L28-L36)
+
+- Runs with guaranteed cleanup:
+  - Walks through each direction in the recorded (`RECORDED`):
+    - Builds a temporary path alongside the destination.
+    - Throws an error (`${shell} has no ${rel}`) if `!fs.existsSync(file)`.
+    - Updates `files[rel] = fs.readFileSync(file, "utf8")`.
+  Always afterwards: calls `stage?.dispose()`.
+
+### out
+
+*Internal Helper* · [everything-dev-fixture.mjs:37](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L37)
+
+Builds a temporary path alongside the destination.
+
+### Module Initialization
+
+*Module Entrypoint* · [everything-dev-fixture.mjs:38](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L38)
+
+Creates directory `path.dirname(out)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [everything-dev-fixture.mjs:39](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L39)
+
+Writes file [`out`](#out).
+
+### Module Initialization
+
+*Module Entrypoint* · [everything-dev-fixture.mjs:40](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/everything-dev-fixture.mjs#L40)
+
+Calls `process.stdout.write(`Recorded $\{Object.keys(files).length\} files in $\{path.relative(pr…\`.

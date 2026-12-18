@@ -1,0 +1,79 @@
+---
+title: "echo.vibe"
+description: "Plain-English specification for template/apps/app/src/echo.vibe"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# echo.vibe
+
+<ModuleBanner {...{"sourcePath":"template/apps/app/src/echo.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/echo.vibe","kind":"VibeLang","revision":"76d796b66d86","exportedCount":1,"internalCount":3,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"template/apps/app/src/App.tsx","route":"/template/apps/app/src/App","symbols":["hearBack"]}]}} />
+
+## Public API
+
+### hearBack
+
+*Effect Function* · [echo.vibe:23–41](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/echo.vibe#L23-L41)
+
+Takes `name` (text) and optional `previous` (`Echo`).
+
+```mermaid
+sequenceDiagram
+    participant hearBack as hearBack
+    participant Layer as Layer
+    participant Effect as Effect
+    hearBack->>Layer: succeed
+    hearBack->>Effect: provide
+```
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `Layer.succeed(FetchHttpClient.RequestInit, { credentials: "omit", referrerPolicy: "no-r…`.
+- Runs `Effect.provide([machine(previous), FetchHttpClient.layer, options])($gen(function* () {…`.
+- Delegates to `$unboxed($c)`.
+
+:::
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Answer`** | schema | ``readonly id: number; readonly reply: string`` | [echo.vibe:4](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/echo.vibe#L4) |
+
+:::
+
+:::details[Internal helpers & plumbing (2)]
+
+#### request
+
+*Effect Function* · [echo.vibe:6–11](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/echo.vibe#L6-L11)
+
+Takes `id` (number).
+
+```mermaid
+sequenceDiagram
+    participant request as request
+    participant HttpClient as HttpClient
+    participant Schema as Schema
+    request->>HttpClient: filterStatusOk
+    request->>Schema: decodeUnknownEffect
+```
+
+Calls `HttpClient.filterStatusOk(try HttpClient.HttpClient)`, runs `client.get(`/echo/$\{id\}.json`)`, runs `Schema.decodeUnknownEffect(Answer)(try response.json)`, and returns whether the answer's ID is the ID and the answer's reply is not `"" ? answer.reply : undefined`.
+
+#### hear
+
+*Internal Helper* · [echo.vibe:13–21](https://github.com/lalalune/vibestack/blob/main/template/apps/app/src/echo.vibe#L13-L21)
+
+Takes `sent` (`Echo`) and `reply` (text).
+
+- Sets the previous to the opaque's reply.
+- Runs with guaranteed cleanup:
+  - Updates `opaque.reply = () => reply`.
+  - Delegates to `step(sent, { type: "deliver", i: 0 })`.
+  Always afterwards: updates `opaque.reply = previous`.
+
+:::

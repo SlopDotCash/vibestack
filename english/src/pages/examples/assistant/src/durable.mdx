@@ -1,0 +1,120 @@
+---
+title: "durable.vibe"
+description: "Makes the assistant's agent persistent by defining how sessions are opened and stored durably across requests."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# durable.vibe
+
+Makes the assistant's agent persistent by defining how sessions are opened and stored durably across requests.
+
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/durable.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe","kind":"VibeLang","revision":"1eca63c55776","exportedCount":2,"internalCount":1,"uiCount":0,"testCount":2,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    opened["opened"]
+    randomHex16["randomHex16"]
+    durable["durable"]
+    opened --> randomHex16
+    durable --> opened
+```
+
+## Public API
+
+### opened
+
+*Effect Function* · [durable.vibe:33–83](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe#L33-L83)
+
+Takes `file` (text).
+
+```mermaid
+sequenceDiagram
+    participant opened as opened
+    participant Effect as Effect
+    participant temp as temp
+    opened->>Effect: try
+    opened->>Effect: addFinalizer
+    opened->>temp: writeAll
+```
+
+:::details[Step-by-step logic (9 steps)]
+
+- Obtains the `FileSystem.FileSystem` service.
+- Obtains the `Path.Path` service.
+- Gets the parent directory of `file`.
+- Gets the file name of `file`.
+- Sets the cached to nothing (`undefined`).
+- Helper **`save(state)`:**
+  - Runs `Effect.try(() => JSON.stringify(state))`.
+  - Returns if the cached is set and the cached's raw is the raw.
+  - Calls `encoder.encode(raw)`.
+  - For let attempt = 0; attempt &lt; 8; attempt += 1:
+    - Builds a temporary path alongside the destination.
+    - Sets the created to false.
+    - Sets the renamed to false.
+    - Tries the following:
+      - Within a managed resource scope (scoped resource lifetime):
+        - Runs `Effect.addFinalizer(() => created && !renamed ? Effect.ignore(fs.remove(temporary)) : E…`.
+        - Within a managed resource scope (scoped resource lifetime):
+          - Runs `fs.open(temporary, { flag: "wx", mode: 0o600 })`.
+          - Updates the created to true.
+          - Runs `temp.writeAll(encoded)`.
+          - Runs `temp.sync`.
+        - Runs `fs.rename(temporary, file)`.
+        - Updates the renamed to true.
+        - Tries the following:
+          - Within a managed resource scope (scoped resource lifetime):
+            - Runs `( try fs.open(dir)).sync`.
+          On failure: returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+        - Returns true.
+      If `PlatformError` occurs: returns `error.reason._tag === "AlreadyExists" && attempt < 7 ? Effect.succee…`.
+    - When the done exists:
+      - Updates the cached to `raw` and `state`.
+      - Returns.
+- Helper **`load()`:**
+  - When `!( try fs.exists(file))`:
+    - Updates the cached to nothing (`undefined`).
+    - Returns the initial.
+  - Runs `fs.readFileString(file)`.
+  - Returns the cached's state if the cached is set and the cached's raw is the text.
+  - Runs `mapError(flatMap(Effect.try(() => JSON.parse(text)), decodeState), () => new NotAState(…`.
+  - Updates the cached to `{ raw: text, state }`.
+  - Returns the state.
+- Runs `save(( (try apply( try load(), { type: "restart" }, sentBy("World")))))).state)`.
+- Runs `machineOver(load, (next) => orDie(save(next)))`.
+
+:::
+
+### durable
+
+*Effect Function* · [durable.vibe:86–88](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe#L86-L88)
+
+`opened(file)` as the Machine service.
+
+Takes `file` (text).
+
+Delegates to `Layer.effect(Machine, opened(file))`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising durable.vibe" tests={[{"kind":"it.effect","suite":null,"title":"take a turn, look up the bill and pay it once, whatever the model says, and survive a restart","file":"examples/assistant/test/assistant.test.vibe","line":83},{"kind":"it.effect","suite":null,"title":"emulates model and biller over loopback HTTP with strict canned rules, fault retries and wire logs","file":"examples/assistant/test/assistant.test.vibe","line":315}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (1)]
+
+#### randomHex16
+
+*Effect Function* · [durable.vibe:23–31](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/durable.vibe#L23-L31)
+
+- Runs `Effect.serviceOption(SecureRandom.SecureRandom)`.
+- If the secure is present, runs `secure.value.uuidV4()`.
+- Sets the parts to an empty list.
+- For let i = 0; i &lt; 4; i += 1:
+  - Appends `( try Random.nextIntBetween(0, 0x100000000)).toString(16).p…` to the parts.
+- Joins `parts` with "".
+
+:::

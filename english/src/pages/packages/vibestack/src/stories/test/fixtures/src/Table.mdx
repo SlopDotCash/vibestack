@@ -1,0 +1,34 @@
+---
+title: "Table.tsx"
+description: "Plain-English specification for packages/vibestack/src/stories/test/fixtures/src/Table.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../../../components/reverse/ModuleBanner'
+
+# Table.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/test/fixtures/src/Table.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Table.tsx","kind":"React UI","revision":"8f99f160535c","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["Row"]}]}} />
+
+## UI Components
+
+### Table
+
+*UI Component* · [Table.tsx:3–5](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Table.tsx#L3-L5)
+
+<ComponentPreview spec={{"name":"Table","props":[{"name":"rows","type":"Row[]","optional":false,"humanType":"list of `Row`"},{"name":"sort","type":"{ by: string }","optional":false,"humanType":"`{ by: string }`"}],"variants":[],"tree":{"role":"table","tag":"table","children":[{"role":"repeat","collection":"rows","sample":null}]}}} />
+
+Takes `rows` (list of [`Row`](#row)) and `sort` (`{ by: string }`).
+
+Renders a layout, iterating over `rows`.
+
+## Data Shapes & Contracts
+
+### Row
+
+*Data Shape* · [Table.tsx:1](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Table.tsx#L1)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | number | required |

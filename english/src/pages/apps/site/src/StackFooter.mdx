@@ -1,0 +1,60 @@
+---
+title: "StackFooter.tsx"
+description: "Renders the shared footer across the landing and docs pages with common site links and stack information."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# StackFooter.tsx
+
+Renders the shared footer across the landing and docs pages with common site links and stack information.
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/StackFooter.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/StackFooter.tsx","kind":"React UI","revision":"780ad8a0a89d","exportedCount":1,"internalCount":2,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["StackFooter"]},{"relFile":"apps/site/src/docs/DocsPage.tsx","route":"/apps/site/src/docs/DocsPage","symbols":["StackFooter"]}]}} />
+
+## UI Components
+
+### StackFooter
+
+*UI Component* · [StackFooter.tsx:129–168](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StackFooter.tsx#L129-L168)
+
+<ComponentPreview spec={{"name":"StackFooter","props":[],"variants":[],"tree":{"role":"footer","tag":"footer","children":[{"role":"box","tag":"div","children":[{"role":"repeat","collection":"STACK_LINKS","sample":{"role":"link","tag":"a","text":"{item.icon}","href":"item.href"}},{"role":"text","tag":"p","text":"Made by","children":[{"role":"link","tag":"a","text":"Shaw","href":"SHAW_URL"}]}]}]}}} />
+
+Renders a layout, iterating over [`STACK_LINKS`](#stack-links).
+
+:::details[Internal types & shapes (1)]
+
+#### StackLink
+
+*Data Shape* · [StackFooter.tsx:5–9](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StackFooter.tsx#L5-L9)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | text | required, read-only |
+| **href** | text | required, read-only |
+| **icon** | `ReactNode` | required, read-only |
+
+:::
+
+:::details[Internal helpers & plumbing (1)]
+
+#### STACK_LINKS
+
+*Configuration Table* · [StackFooter.tsx:11–127](https://github.com/lalalune/vibestack/blob/main/apps/site/src/StackFooter.tsx#L11-L127)
+
+| name | href | icon |
+| :--- | :--- | :--- |
+| "Quint" | "https\://quint-lang.org" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "Vibelang" | "https\://github.com/smithersai/vibelang" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "Dafny" | "https\://dafny.org" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "LemmaScript" | "https\://github.com/midspiral/LemmaScript" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "Bombadil" | "https\://github.com/antithesishq/bombadil" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "Storybook" | "https\://storybook.js.org" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "Effect.ts" | "https\://effect.website" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "React" | "https\://react.dev" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "Tailwind" | "https\://tailwindcss.com" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "shadcn/ui" | "https\://ui.shadcn.com" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+| "ESLint" | "https\://eslint.org" | ( &lt;svg viewBox="0 0 24 24" aria-hidden classNam… |
+
+:::

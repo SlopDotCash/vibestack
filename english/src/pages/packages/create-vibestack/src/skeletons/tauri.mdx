@@ -1,0 +1,31 @@
+---
+title: "tauri.ts"
+description: "Scaffolds a Tauri desktop app skeleton for users building cross-platform desktop applications."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# tauri.ts
+
+Scaffolds a Tauri desktop app skeleton for users building cross-platform desktop applications.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/tauri.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/tauri.ts","kind":"TypeScript","revision":"5d8512bec033","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldTauri"]}]}} />
+
+## Public API
+
+### scaffoldTauri
+
+*Exported Function* · [tauri.ts:26–259](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/tauri.ts#L26-L259)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
+
+:::details[Step-by-step logic (5 steps)]
+
+- Calls `toIdent(plan.projectName)`.
+- Sets the core name to ``${ident}_core``.
+- Sets the tauri name to ``${ident}_tauri``.
+- Sets the gen crate name to "crates_core_gen".
+- Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}target/\nsrc-tauri/targ…\`.
+
+:::

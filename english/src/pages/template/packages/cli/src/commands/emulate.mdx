@@ -1,0 +1,52 @@
+---
+title: "emulate.ts"
+description: "Plain-English specification for template/packages/cli/src/commands/emulate.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# emulate.ts
+
+<ModuleBanner {...{"sourcePath":"template/packages/cli/src/commands/emulate.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/emulate.ts","kind":"TypeScript","revision":"e7b80552d8ed","exportedCount":1,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### runEmulate
+
+*Exported Function* · [emulate.ts:21–51](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/emulate.ts#L21-L51)
+
+Takes `flags` ([`EmulateFlags`](#emulateflags)), `positionals` (list of text), and `ctx` ([`CliContext`](/template/packages/cli/src/runner#clicontext)); asynchronously returns [`CommandResult`](/packages/vibestack/src/commands#commandresult).
+
+:::details[Step-by-step logic (3 steps)]
+
+- Awaits `import("vibestack/emulate")`.
+- Calls `buildDelegatedArgs({ positionals, strings: [ ["--manifest", flags.manifest], ["--servic…`.
+- Delegates to `runDelegatedTool("emulate", positionals, args, ctx, runEmulateCommand)`.
+
+:::
+
+:::details[Internal types & shapes (1)]
+
+#### EmulateFlags
+
+*Data Shape* · [emulate.ts:4–19](https://github.com/lalalune/vibestack/blob/main/template/packages/cli/src/commands/emulate.ts#L4-L19)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **manifest** | optional text | required, read-only |
+| **"strict-verified"** | yes/no flag | required, read-only |
+| **service** | optional text | required, read-only |
+| **url** | optional text | required, read-only |
+| **run** | optional text | required, read-only |
+| **method** | optional text | required, read-only |
+| **header** | list of text | required, read-only |
+| **body** | optional text | required, read-only |
+| **out** | optional text | required, read-only |
+| **capture** | optional text | required, read-only |
+| **"emulator-url"** | optional text | required, read-only |
+| **path** | optional text | required, read-only |
+| **"allow-extra-keys"** | yes/no flag | required, read-only |
+| **"ignore-key"** | list of text | required, read-only |
+
+:::

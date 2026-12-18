@@ -1,0 +1,105 @@
+---
+title: "rust.ts"
+description: "Scaffolds the Rust project skeleton, supplying toolchain, lint, deny config and counter crate templates."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# rust.ts
+
+Scaffolds the Rust project skeleton, supplying toolchain, lint, deny config and counter crate templates.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/rust.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts","kind":"TypeScript","revision":"ad2df66dd423","exportedCount":10,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldRust"]},{"relFile":"packages/create-vibestack/src/skeletons/hybrid.ts","route":"/packages/create-vibestack/src/skeletons/hybrid","symbols":["RUST_DENY_TOML","RUST_TOOLCHAIN_TOML","buildRustCounterCargoToml","buildRustCounterDriverRs","buildRustCounterLibRs"]}]}} />
+
+## Data Shapes & Contracts
+
+### RustCounterFilesOptions
+
+*Data Shape* · [rust.ts:4–8](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L4-L8)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **packageName** | text | required, read-only |
+| **genCrateName** | text | required, read-only |
+| **displayName** | text | optional, read-only |
+
+## Public API
+
+### RUST_TOOLCHAIN_TOML
+
+*Exported Function* · [rust.ts:10–13](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L10-L13)
+
+Returns `"[toolchain]\nchannel = \"stable\"\ncomponents = [\"clippy\", \"rustfmt\"]\n"`.
+
+Sets the rust toolchain toml (`RUST_TOOLCHAIN_TOML`) to ``[toolchain] channel = "stable" components = ["clippy", "rustfmt"] ``.
+
+### RUST_DENY_TOML
+
+*Exported Function* · [rust.ts:15–37](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L15-L37)
+
+Returns `"[advisories]\nyanked = \"deny\"\n\n[licenses]\nallow = [\n \"MIT\",\n \"Apache-2.0\",\n \"Apache-2.0 WITH LLVM-exception\",\n \"BSD-2-Clause\",\n \"BSD-3-Clause\",\n \"ISC\",\n \…`.
+
+Sets the rust deny toml (`RUST_DENY_TOML`) to \`\`[advisories] yanked = "deny" [licenses] allow = [ "MIT", "Apache-2.0", "Apache-2.0…\`.
+
+### buildRustLintsSection
+
+*Exported Function* · [rust.ts:39–54](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L39-L54)
+
+Takes `prefix` ("workspace.lints" or "lints"); returns text.
+
+Returns \`\`[$\{prefix\}.rust] unsafe_code = "forbid" [$\{prefix\}.clippy] unwrap_used = "deny" expect_u…\`.
+
+### buildRustWorkspaceCargoHeader
+
+*Exported Function* · [rust.ts:56–72](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L56-L72)
+
+Takes `members` (list of text) and optional `resolver` ("2" or "3"); returns text.
+
+Joins `members.map((member) => JSON.stringify(member))` with ", ", then returns \`\`[workspace] members = [$\{memberList\}] resolver = "$\{resolver\}" $\{buildRustLintsSection("…\`.
+
+### buildRustCounterCargoToml
+
+*Exported Function* · [rust.ts:74–89](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L74-L89)
+
+Takes `options` ([`RustCounterFilesOptions`](#rustcounterfilesoptions)); returns text.
+
+Returns \`\`$\{buildRustWorkspaceCargoHeader(["gen"])\} [package] name = "$\{options.packageName\}" vers…\`.
+
+### buildRustCounterLibRs
+
+*Exported Function* · [rust.ts:91–134](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L91-L134)
+
+Takes `genCrateName` (text); returns text.
+
+Returns \`\`#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" use core::convert::I…\`.
+
+### buildRustCounterDriverRs
+
+*Exported Function* · [rust.ts:136–231](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L136-L231)
+
+Takes [`packageName`](/packages/vibestack/src/cache#packagename) (text) and `genCrateName` (text); returns text.
+
+Returns \`\`#![forbid(unsafe_code)] // spec/counter/index.md, "Story: Count up" use core::convert::I…\`.
+
+### buildRustCounterTestRs
+
+*Exported Function* · [rust.ts:233–256](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L233-L256)
+
+Takes [`packageName`](/packages/vibestack/src/cache#packagename) (text); returns text.
+
+Returns \`\`// spec/counter/index.md, "Story: Count up" use $\{packageName\}::CounterService; #[test] …\`.
+
+### scaffoldRust
+
+*Exported Function* · [rust.ts:258–327](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/rust.ts#L258-L327)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `toIdent(plan.projectName)`.
+- Sets the gen crate name to "vs_spec_gen".
+- Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}target/\n`, ".github/wo…`.
+
+:::

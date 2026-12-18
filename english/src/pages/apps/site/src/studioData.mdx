@@ -1,0 +1,498 @@
+---
+title: "studioData.ts"
+description: "Defines the typed IDs and sample data that drive the studio demo and state diagrams on the site."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# studioData.ts
+
+Defines the typed IDs and sample data that drive the studio demo and state diagrams on the site.
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/studioData.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts","kind":"TypeScript","revision":"5f57a4aac196","exportedCount":38,"internalCount":4,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"apps/site/src/App.tsx","route":"/apps/site/src/App","symbols":["AGENT_LAUNCHERS","AGENT_PROMPTS","AgentLauncherId"]},{"relFile":"apps/site/src/docs/StatesFigure.tsx","route":"/apps/site/src/docs/StatesFigure","symbols":["ORDER_SPEC","initialCursor","projectStudio"]},{"relFile":"apps/site/src/StateCanvas.tsx","route":"/apps/site/src/StateCanvas","symbols":["SpecRegistry","StateId","StateSpec","StudioProjection","TransitionId"]},{"relFile":"apps/site/src/StudioWindow.tsx","route":"/apps/site/src/StudioWindow","symbols":["ControlId","DensityMode","LayoutPartId","PIPELINE_STEPS","RuleId"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["CHECK_STAGES"]}]}} />
+
+## Data Shapes & Contracts
+
+### ModelSnapshot
+
+*Data Shape* · [studioData.ts:18–25](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L18-L25)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **status** | [`StateId`](#stateid) | required, read-only |
+| **units** | number | required, read-only |
+| **due** | number | required, read-only |
+| **paid** | number | required, read-only |
+| **stepCount** | number | required, read-only |
+| **lastTransition** | [`TransitionId`](#transitionid) or none | required, read-only |
+
+### StateSpec
+
+*Data Shape* · [studioData.ts:27–34](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L27-L34)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`StateId`](#stateid) | required, read-only |
+| **label** | text | required, read-only |
+| **initial** | `true` | optional, read-only |
+| **goal** | `true` | optional, read-only |
+| **invariantLines** | list of text | required, read-only |
+| **rules** | list of [`RuleId`](#ruleid) | required, read-only |
+
+### TransitionSpec
+
+*Data Shape* · [studioData.ts:36–48](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L36-L48)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`TransitionId`](#transitionid) | required, read-only |
+| **label** | text | required, read-only |
+| **from** | [`StateId`](#stateid) | required, read-only |
+| **to** | [`StateId`](#stateid) | required, read-only |
+| **sender** | [`ActorRole`](#actorrole) | required, read-only |
+| **ruleId** | [`RuleId`](#ruleid) | required, read-only |
+| **storyId** | [`StoryId`](#storyid) | required, read-only |
+| **controlId** | [`ControlId`](#controlid) | required, read-only |
+| **liveness** | `true` | optional, read-only |
+| **canFire** | function returning yes/no flag | required, read-only |
+| **apply** | function returning [`ModelSnapshot`](#modelsnapshot) | required, read-only |
+
+### RuleSpec
+
+*Data Shape* · [studioData.ts:50–59](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L50-L59)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`RuleId`](#ruleid) | required, read-only |
+| **storyId** | [`StoryId`](#storyid) | required, read-only |
+| **kind** | "transition", "always", or "sometimes" | required, read-only |
+| **heading** | text | required, read-only |
+| **quint** | text | required, read-only |
+| **states** | list of [`StateId`](#stateid) | required, read-only |
+| **transitions** | list of [`TransitionId`](#transitionid) | required, read-only |
+| **check** | function returning yes/no flag | optional, read-only |
+
+### StorySpec
+
+*Data Shape* · [studioData.ts:61–65](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L61-L65)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`StoryId`](#storyid) | required, read-only |
+| **title** | text | required, read-only |
+| **rules** | list of [`RuleId`](#ruleid) | required, read-only |
+
+### LayoutPartSpec
+
+*Data Shape* · [studioData.ts:67–70](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L67-L70)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`LayoutPartId`](#layoutpartid) | required, read-only |
+| **transitions** | list of [`TransitionId`](#transitionid) | required, read-only |
+
+### PreviewControlSpec
+
+*Data Shape* · [studioData.ts:72–77](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L72-L77)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`ControlId`](#controlid) | required, read-only |
+| **label** | function returning text | required, read-only |
+| **variant** | "primary", "secondary", or "outline" | required, read-only |
+| **transitions** | list of [`TransitionId`](#transitionid) | required, read-only |
+
+### AgentPromptOption
+
+*Data Shape* · [studioData.ts:79–84](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L79-L84)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`PromptModeId`](#promptmodeid) | required, read-only |
+| **label** | text | required, read-only |
+| **suffix** | text | required, read-only |
+| **prompt** | text | required, read-only |
+
+### AgentLauncher
+
+*Data Shape* · [studioData.ts:86–91](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L86-L91)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **id** | [`AgentLauncherId`](#agentlauncherid) | required, read-only |
+| **label** | text | required, read-only |
+| **external** | yes/no flag | required, read-only |
+| **buildUrl** | function returning text | required, read-only |
+
+### SpecRegistry
+
+*Data Shape* · [studioData.ts:93–111](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L93-L111)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **projectName** | text | required, read-only |
+| **specFile** | text | required, read-only |
+| **genFile** | text | required, read-only |
+| **stateType** | text | required, read-only |
+| **initial** | [`ModelSnapshot`](#modelsnapshot) | required, read-only |
+| **stateOrder** | list of [`StateId`](#stateid) | required, read-only |
+| **states** | `Readonly<Record<StateId, StateSpec>>` | required, read-only |
+| **transitionOrder** | list of [`TransitionId`](#transitionid) | required, read-only |
+| **transitions** | `Readonly<Record<TransitionId, TransitionSpec>>` | required, read-only |
+| **storyOrder** | list of [`StoryId`](#storyid) | required, read-only |
+| **stories** | `Readonly<Record<StoryId, StorySpec>>` | required, read-only |
+| **ruleOrder** | list of [`RuleId`](#ruleid) | required, read-only |
+| **rules** | `Readonly<Record<RuleId, RuleSpec>>` | required, read-only |
+| **partOrder** | list of [`LayoutPartId`](#layoutpartid) | required, read-only |
+| **parts** | `Readonly<Record<LayoutPartId, LayoutPartSpec>>` | required, read-only |
+| **controlOrder** | list of [`ControlId`](#controlid) | required, read-only |
+| **controls** | `Readonly<Record<ControlId, PreviewControlSpec>>` | required, read-only |
+
+### StudioCursor
+
+*Data Shape* · [studioData.ts:121–126](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L121-L126)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **snapshot** | [`ModelSnapshot`](#modelsnapshot) | required, read-only |
+| **focus** | [`StudioFocus`](#studiofocus) | required, read-only |
+| **density** | [`DensityMode`](#densitymode) | required, read-only |
+| **inspect** | yes/no flag | required, read-only |
+
+### TransitionAvailability
+
+*Data Shape* · [studioData.ts:128–131](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L128-L131)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **spec** | [`TransitionSpec`](#transitionspec) | required, read-only |
+| **enabled** | yes/no flag | required, read-only |
+
+### InvariantStatus
+
+*Data Shape* · [studioData.ts:133–136](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L133-L136)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **rule** | [`RuleSpec`](#rulespec) | required, read-only |
+| **holds** | yes/no flag | required, read-only |
+
+### StudioProjection
+
+*Data Shape* · [studioData.ts:138–149](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L138-L149)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **activeState** | [`StateId`](#stateid) | required, read-only |
+| **paidRatio** | number | required, read-only |
+| **highlightedStates** | set of [`StateId`](#stateid) | required, read-only |
+| **highlightedTransitions** | set of [`TransitionId`](#transitionid) | required, read-only |
+| **highlightedControls** | set of [`ControlId`](#controlid) | required, read-only |
+| **highlightedRules** | set of [`RuleId`](#ruleid) | required, read-only |
+| **highlightedPart** | [`LayoutPartId`](#layoutpartid) or none | required, read-only |
+| **transitions** | list of [`TransitionAvailability`](#transitionavailability) | required, read-only |
+| **invariants** | list of [`InvariantStatus`](#invariantstatus) | required, read-only |
+| **isInitial** | yes/no flag | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`StateId`** | type | "Draft", "Pending", "OnHold", or "Paid" | [studioData.ts:7](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L7) |
+| **`TransitionId`** | type | `"addItem" \| "submit" \| "hold" \| "release" \| "pay"` | [studioData.ts:8](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L8) |
+| **`ControlId`** | type | "add-unit", "submit-order", "toggle-hold", or "pay-balance" | [studioData.ts:9](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L9) |
+| **`LayoutPartId`** | type | "OrderCheckout", "BalanceMeter", or "ActionBar" | [studioData.ts:10](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L10) |
+| **`RuleId`** | type | `"r-add" \| "r-submit" \| "r-hold" \| "r-pay" \| "r-paid-off" \| "r-due" \| "r-paid" \| "r-pending"` | [studioData.ts:11](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L11) |
+| **`StoryId`** | type | "fill-draft", "checkout", or "hold-order" | [studioData.ts:12](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L12) |
+| **`PromptModeId`** | type | "new" or "existing" | [studioData.ts:13](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L13) |
+| **`AgentLauncherId`** | type | `"chatgpt" \| "claude" \| "grok" \| "cursor" \| "muse"` | [studioData.ts:14](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L14) |
+| **`DensityMode`** | type | "prose" or "quint" | [studioData.ts:15](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L15) |
+| **`ActorRole`** | type | "Shopper" or "Staff" | [studioData.ts:16](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L16) |
+| **`StudioFocus`** | type | `{ readonly kind: "none" } \| { readonly kind: "state"; readonly stateId: StateId } \| { readonly kind: "transition"; readonly transitionId: TransitionId } \| { readonly kind: "part"; readonly partId: LayoutPartId } \| { readonly kind: "control"; readonly controlId: ControlId } \| { readonly kind: "rule"; readonly ruleId: RuleId }` | [studioData.ts:113–119](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L113-L119) |
+
+## Public API
+
+### UNIT_PRICE
+
+*Exported Function* · [studioData.ts:4](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L4)
+
+Returns `5`.
+
+Sets the unit price (`UNIT_PRICE`) to 5.
+
+### MAX_UNITS
+
+*Exported Function* · [studioData.ts:5](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L5)
+
+Returns `60`.
+
+Sets the maximum units (`MAX_UNITS`) to 60.
+
+### AGENT_PROMPTS
+
+*Configuration Table* · [studioData.ts:151–164](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L151-L164)
+
+| ID | label | suffix | prompt |
+| :--- | :--- | :--- | :--- |
+| "new" | "New Project" | "and create a new project." | `Read ${SKILL_URL} and create a new project.` |
+| "existing" | "Existing Project" | "and upgrade an existing project." | \`Read $\{SKILL_URL\} and upgrade an existing proj… |
+
+### AGENT_LAUNCHERS
+
+*Configuration Table* · [studioData.ts:166–198](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L166-L198)
+
+| ID | label | external | build URL |
+| :--- | :--- | :--- | :--- |
+| "chatgpt" | "ChatGPT (Codex)" | false | (prompt) =&gt; \`codex://new?prompt=$\{encodeURIComp… |
+| "claude" | "Claude Code" | false | (prompt) =&gt; \`claude://code/new?q=$\{encodeURICom… |
+| "grok" | "Grok Bot" | false | (prompt) =&gt; \`grokbot://app/v1/prompt?text=$\{enc… |
+| "cursor" | "Cursor" | false | (prompt) =&gt; \`cursor://anysphere.cursor-deeplink… |
+| "muse" | "Muse" | true | (prompt) =&gt; \`https\://www.meta.ai/?prompt=$\{enco… |
+
+### PIPELINE_STEPS
+
+*Exported Function* · [studioData.ts:200](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L200)
+
+Returns `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
+
+Sets the pipeline steps (`PIPELINE_STEPS`) to `["Edit", "Publish", "Sync", "Check", "Sign off"]`.
+
+### CHECK_STAGES
+
+*Exported Function* · [studioData.ts:201](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L201)
+
+Returns `["model", "replay", "proof", "tests"]`.
+
+Sets the check stages (`CHECK_STAGES`) to `["model", "replay", "proof", "tests"]`.
+
+### ORDER_SPEC
+
+*Configuration Table* · [studioData.ts:228–431](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L228-L431)
+
+| Key | Value |
+| :--- | :--- |
+| [`projectName`](/packages/studio/src/project#projectname) | "order" |
+| `specFile` | "spec/index.md" |
+| `genFile` | "gen/index.ts" |
+| `stateType` | "Order" |
+| `initial` | INITIAL_SNAPSHOT |
+| `stateOrder` | ["Draft", "Pending", "OnHold", "Paid"] |
+| `states` | \{ Draft: \{ id: "Draft", label: "Draft", initial: true, invariantLin… |
+| `transitionOrder` | ["addItem", "submit", "hold", "release", "pay"] |
+| `transitions` | \{ addItem: \{ id: "addItem", label: "addItem", from: "Draft", to: "D… |
+| `storyOrder` | ["fill-draft", "checkout", "hold-order"] |
+| `stories` | \{ "fill-draft": story("fill-draft", ["r-add", "r-due"]), checkout: … |
+| `ruleOrder` | ["r-add", "r-due", "r-submit", "r-pay", "r-paid", "r-pending", "r-p… |
+| `rules` | \{ "r-add": rule("r-add", "fill-draft", "Items can only be added to … |
+| `partOrder` | ["OrderCheckout", "BalanceMeter", "ActionBar"] |
+| `parts` | \{ OrderCheckout: \{ id: "OrderCheckout", transitions: ["addItem", "s… |
+| `controlOrder` | ["add-unit", "submit-order", "pay-balance", "toggle-hold"] |
+| `controls` | \{ "add-unit": \{ id: "add-unit", label: () =&gt; "+1 unit", variant: "o… |
+
+### initialCursor
+
+*Exported Function* · [studioData.ts:433–440](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L433-L440)
+
+Takes `spec` ([`SpecRegistry`](#specregistry)); returns [`StudioCursor`](#studiocursor).
+
+Returns an object containing `snapshot`, `focus`, `density`, and `inspect`.
+
+### stepCursor
+
+*Exported Function* · [studioData.ts:442–452](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L442-L452)
+
+Takes `spec` ([`SpecRegistry`](#specregistry)), `cursor` ([`StudioCursor`](#studiocursor)), and `id` ([`TransitionId`](#transitionid)); returns [`StudioCursor`](#studiocursor).
+
+Sets the transition to `spec.transitions[id]`, then returns an object containing `focus` and `transitionId` when the cursor's snapshot cannot fire, otherwise returns an object containing `snapshot` and `focus`.
+
+### resetCursor
+
+*Exported Function* · [studioData.ts:454–460](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L454-L460)
+
+Takes `spec` ([`SpecRegistry`](#specregistry)) and `cursor` ([`StudioCursor`](#studiocursor)); returns [`StudioCursor`](#studiocursor).
+
+Returns an object containing `snapshot` and `focus`.
+
+### formatCents
+
+*Exported Function* · [studioData.ts:462–464](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L462-L464)
+
+Takes `cents` (number); returns text.
+
+Returns ``${cents}¢``.
+
+### resolveControlTransition
+
+*Exported Function* · [studioData.ts:466–477](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L466-L477)
+
+Takes `spec` ([`SpecRegistry`](#specregistry)), `controlId` ([`ControlId`](#controlid)), and `snapshot` ([`ModelSnapshot`](#modelsnapshot)); returns [`TransitionSpec`](#transitionspec).
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the control to `spec.controls[controlId]`.
+
+#### Process each item
+
+Walks through each tid in the control's transitions:
+  - Sets the candidate to `spec.transitions[tid]`.
+  - Returns the candidate if the snapshot can fire.
+
+#### Return result
+
+Returns `spec.transitions[control.transitions[0]]`.
+
+::::
+
+:::::
+
+### projectStudio
+
+*Exported Function* · [studioData.ts:479–580](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L479-L580)
+
+Takes `spec` ([`SpecRegistry`](#specregistry)) and `cursor` ([`StudioCursor`](#studiocursor)); returns [`StudioProjection`](#studioprojection).
+
+```mermaid
+flowchart TD
+    s1(["projectStudio"])
+    s2["Set { snapshot, focus }"]
+    s1 --> s2
+    s3["Set highlighted states"]
+    s2 --> s3
+    s4["Set highlighted transitions"]
+    s3 --> s4
+    s5["Set highlighted controls"]
+    s4 --> s5
+    s6["Set highlighted rules"]
+    s5 --> s6
+    s7["Set highlighted part"]
+    s6 --> s7
+    s8["match"]
+    s7 --> s8
+    s9["Maps each item of spec.transitionOrder ((tid)…"]
+    s8 --> s9
+    s10["spec.ruleOrder.flatMap((rid) = { const rule =…"]
+    s9 --> s10
+    s11["Set paid ratio"]
+    s10 --> s11
+    s12["Set is initial"]
+    s11 --> s12
+    s13(["Return { activeState: snapshot.status, pai…"])
+    s12 --> s13
+```
+
+:::details[Step-by-step logic (12 steps)]
+
+- Sets `{ snapshot, focus }` to the cursor.
+- Sets the highlighted states to `new Set<StateId>()`.
+- Sets the highlighted transitions to `new Set<TransitionId>()`.
+- Sets the highlighted controls to `new Set<ControlId>()`.
+- Sets the highlighted rules to `new Set<RuleId>()`.
+- Sets the highlighted part to nothing (`null`).
+- Branches on the focus' kind:
+  When `"none"`:
+  When `"state"`:
+    - Sets the state to `spec.states[focus.stateId]`.
+    - Adds the state's ID to the highlighted states.
+    - Walks through each `r` in the state's rules:
+      - Adds `r` to the highlighted rules.
+    - Walks through each tid in the spec's transition order:
+      - Sets `t` to `spec.transitions[tid]`.
+      - When the t's from is the state's ID or the t's to is the state's ID:
+        - Adds the t's ID to the highlighted transitions.
+        - Adds the t's control ID to the highlighted controls.
+    - Exits the loop.
+  When `"transition"`:
+    - Sets `t` to `spec.transitions[focus.transitionId]`.
+    - Adds the t's ID to the highlighted transitions.
+    - Adds the t's from to the highlighted states.
+    - Adds the t's to to the highlighted states.
+    - Adds the t's control ID to the highlighted controls.
+    - Adds the t's rule ID to the highlighted rules.
+    - Exits the loop.
+  When `"part"`:
+    - Updates the highlighted part to the focus' part ID.
+    - Sets the part to `spec.parts[focus.partId]`.
+    - Walks through each tid in the part's transitions:
+      - Sets `t` to `spec.transitions[tid]`.
+      - Adds the tid to the highlighted transitions.
+      - Adds the t's control ID to the highlighted controls.
+      - Adds the t's rule ID to the highlighted rules.
+    - Exits the loop.
+  When `"control"`:
+    - Adds the focus' control ID to the highlighted controls.
+    - Sets the control to `spec.controls[focus.controlId]`.
+    - Walks through each tid in the control's transitions:
+      - Sets `t` to `spec.transitions[tid]`.
+      - Adds the tid to the highlighted transitions.
+      - Adds the t's from to the highlighted states.
+      - Adds the t's to to the highlighted states.
+      - Adds the t's rule ID to the highlighted rules.
+    - Exits the loop.
+  When `"rule"`:
+    - Sets the rule to `spec.rules[focus.ruleId]`.
+    - Adds the rule's ID to the highlighted rules.
+    - Walks through each `s` in the rule's states:
+      - Adds `s` to the highlighted states.
+    - Walks through each tid in the rule's transitions:
+      - Adds the tid to the highlighted transitions.
+      - Adds `spec.transitions[tid].controlId` to the highlighted controls.
+    - Exits the loop.
+  Default:
+    - Sets the exhaustive to the focus.
+- Transforms each item of the spec's transition order.
+- Calls `spec.ruleOrder.flatMap((rid) => { const rule = spec.rules[rid]; return rule.check ? [{ …`.
+- Sets the paid ratio to `Math.round((snapshot.paid / snapshot.due) * 100)` when the snapshot's due exceeds 0, otherwise 0.
+- Sets the is initial to whether the snapshot's status is the spec's initial status and the snapshot's units is the spec's initial units and `…`.
+- Returns an object containing `activeState`, `paidRatio`, and `highlightedTransitions`.
+
+:::
+
+:::details[Internal helpers & plumbing (4)]
+
+#### STORY_TITLES
+
+*Configuration Table* · [studioData.ts:203–207](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L203-L207)
+
+| Key | Value |
+| :--- | :--- |
+| `fill-draft` | "Story: Fill a draft" |
+| `checkout` | "Story: Check out" |
+| `hold-order` | "Story: Put an order on hold" |
+
+#### story
+
+*Internal Helper* · [studioData.ts:209–211](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L209-L211)
+
+Takes `id` ([`StoryId`](#storyid)) and `rules` (list of [`RuleId`](#ruleid)); returns [`StorySpec`](#storyspec).
+
+Returns `{ id, title: STORY_TITLES[id], rules }`.
+
+#### rule
+
+*Internal Helper* · [studioData.ts:213–217](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L213-L217)
+
+Takes `id` ([`RuleId`](#ruleid)), [`storyId`](/packages/vibestack/src/stories/variants#storyid) ([`StoryId`](#storyid)), `heading` (text), and `shown` (`Pick<RuleSpec, "states"` or `"transitions"` or `"check">`); returns [`RuleSpec`](#rulespec).
+
+Sets the extracted to the entry for the ID in ORDER_QUINT_RULES, throws an error (`Missing extracted Quint rule "${id}"`) if the extracted is missing, and returns an object containing `id` and `heading`.
+
+#### INITIAL_SNAPSHOT
+
+*Configuration Table* · [studioData.ts:219–226](https://github.com/lalalune/vibestack/blob/main/apps/site/src/studioData.ts#L219-L226)
+
+| Key | Value |
+| :--- | :--- |
+| `status` | "Draft" |
+| `units` | 2 |
+| `due` | 10 |
+| `paid` | 0 |
+| `stepCount` | 0 |
+| `lastTransition` | null |
+
+:::

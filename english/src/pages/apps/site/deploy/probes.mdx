@@ -1,0 +1,33 @@
+---
+title: "probes.ts"
+description: "Defines the SITE_PROBES health checks used to verify the deployed VibeStack docs site is live and serving expected routes."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# probes.ts
+
+Defines the SITE_PROBES health checks used to verify the deployed VibeStack docs site is live and serving expected routes.
+
+<ModuleBanner {...{"sourcePath":"apps/site/deploy/probes.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/deploy/probes.ts","kind":"TypeScript","revision":"f15f7f1d1ee5","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":1,"usedBy":[]}} />
+
+## Public API
+
+### SITE_PROBES
+
+*Configuration Table* · [probes.ts:3–20](https://github.com/lalalune/vibestack/blob/main/apps/site/deploy/probes.ts#L3-L20)
+
+| path | expected status | expected headers | body includes |
+| :--- | :--- | :--- | :--- |
+| "/" | 200 | \{ "x-content-type-options": "nosniff", "x-frame… | ["Vibestack", "Ship apps. Not slop."] |
+| "/SKILL.md" | 200 | — | ["Vibestack"] |
+| "/docs" | 200 | \{ "x-content-type-options": "nosniff" \} | ["&lt;title&gt;What it is · Vibestack docs&lt;/title&gt;"] |
+| "/docs/how-it-works" | 200 | — | ["&lt;title&gt;How it works · Vibestack docs&lt;/title&gt;"… |
+| "/docs/spec/writing-a-spec" | 200 | — | ["&lt;title&gt;Writing a spec · Vibestack docs&lt;/title… |
+| "/docs/no-such-page" | 404 | — | ["&lt;title&gt;Not found · Vibestack&lt;/title&gt;", "Page … |
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising probes.ts" tests={[{"kind":"test","suite":null,"title":"serves the landing page, SKILL.md, the docs routes, and a 404 for a path it has no page for, in local workerd","file":"apps/site/deploy/worker.test.ts","line":45}]} repoUrl={"https://github.com/lalalune/vibestack"} />

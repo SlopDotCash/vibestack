@@ -1,0 +1,33 @@
+---
+title: "bombadil.ts"
+description: "Defines a Bombadil property-based UI test checking that the mini LLM web controls always respect the current phase of the app."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# bombadil.ts
+
+Defines a Bombadil property-based UI test checking that the mini LLM web controls always respect the current phase of the app.
+
+<ModuleBanner {...{"sourcePath":"examples/python-llm/tests/bombadil.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/python-llm/tests/bombadil.ts","kind":"TypeScript","revision":"3298bca936e1","exportedCount":1,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### controlsAlwaysRespectPhase
+
+*Exported Function* · [bombadil.ts:28](https://github.com/lalalune/vibestack/blob/main/examples/python-llm/tests/bombadil.ts#L28)
+
+Checkpoint save and chat send stay disabled until the model is Ready (and prompt is non-blank).
+
+Calls `always(() => controlsRespectModelPhase.current)`.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### controlsRespectModelPhase
+
+*Internal Helper* · [bombadil.ts:10–25](https://github.com/lalalune/vibestack/blob/main/examples/python-llm/tests/bombadil.ts#L10-L25)
+
+Calls `extract(({ document }) => { const badge = document.querySelector<HTMLElement>("#model-p…`.
+
+:::

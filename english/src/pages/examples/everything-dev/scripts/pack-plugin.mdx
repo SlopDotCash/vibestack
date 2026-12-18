@@ -1,0 +1,68 @@
+---
+title: "pack-plugin.mjs"
+description: "Packages the example plugin into a distributable artifact using the BOS app definition."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# pack-plugin.mjs
+
+Packages the example plugin into a distributable artifact using the BOS app definition.
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/scripts/pack-plugin.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs","kind":"TypeScript","revision":"aec6fb335d0d","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    uiIndex["uiIndex"]
+    root["root"]
+    manifestPath["manifestPath"]
+    uiIndex --> root
+    manifestPath --> root
+```
+
+## Behavior
+
+### root
+
+*Internal Helper* · [pack-plugin.mjs:6](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L6)
+
+Resolves path from `path.dirname(fileURLToPath(import.meta.…` / `".."`.
+
+### uiIndex
+
+*Internal Helper* · [pack-plugin.mjs:7](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L7)
+
+Builds a temporary path alongside the destination.
+
+### Module Initialization
+
+*Module Entrypoint* · [pack-plugin.mjs:8–10](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L8-L10)
+
+Throws an error if `!fs.existsSync(uiIndex)`.
+
+### manifestPath
+
+*Internal Helper* · [pack-plugin.mjs:12](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L12)
+
+Builds a temporary path alongside the destination.
+
+### Module Initialization
+
+*Module Entrypoint* · [pack-plugin.mjs:13–15](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L13-L15)
+
+Throws an error (`Missing plugin manifest at ${manifestPath}.`) if `!fs.existsSync(manifestPath)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [pack-plugin.mjs:19–28](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L19-L28)
+
+Throws an error if the manifest is missing or the manifest's ID is not a string or the manifest's ID is empty or the manifest's mounts is not an array or the manifest's mounts length is `0…`.
+
+### Module Initialization
+
+*Module Entrypoint* · [pack-plugin.mjs:30–32](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/scripts/pack-plugin.mjs#L30-L32)
+
+Calls `process.stdout.write( `$\{JSON.stringify(\{ ok: true, id: manifest.id, mounts: manifest.m…\`.

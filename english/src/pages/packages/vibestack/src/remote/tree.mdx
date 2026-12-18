@@ -1,0 +1,797 @@
+---
+title: "tree.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/tree.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# tree.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/tree.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts","kind":"TypeScript","revision":"c55fad1fe8a6","exportedCount":20,"internalCount":18,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/cache.ts","route":"/packages/vibestack/src/cache","symbols":["Entry"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["PathDelta","applyDelta","safePath"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["Applied","applyDelta","diffTrees","safePath"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["expandInclude"]},{"relFile":"packages/vibestack/src/run.ts","route":"/packages/vibestack/src/run","symbols":["Priority"]},{"relFile":"packages/vibestack/src/stories/emit.ts","route":"/packages/vibestack/src/stories/emit","symbols":["Entry"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Entry","Repo"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Entry"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    text["text"]
+    git["git"]
+    expandInclude["expandInclude"]
+    filterExpanded["filterExpanded"]
+    expandIncludeAsync["expandIncludeAsync"]
+    pruneFlags["pruneFlags"]
+    forgetIgnored["forgetIgnored"]
+    snapshot["snapshot"]
+    cloneIndex["cloneIndex"]
+    overlay["overlay"]
+    diffTrees["diffTrees"]
+    withAdded["withAdded"]
+    planDelta["planDelta"]
+    Step["Step"]
+    assertNoSymlinkAncestors["assertNoSymlinkAncestors"]
+    inspectAncestors["inspectAncestors"]
+    ensureSafeParent["ensureSafeParent"]
+    onDisk["onDisk"]
+    hashGitBlob["hashGitBlob"]
+    streamBlobs["streamBlobs"]
+    applyDelta["applyDelta"]
+    safePath["safePath"]
+    removeEmptyParents["removeEmptyParents"]
+    text --> git
+    expandInclude --> git
+    expandInclude --> filterExpanded
+    expandIncludeAsync --> git
+    expandIncludeAsync --> pruneFlags
+    expandIncludeAsync --> filterExpanded
+    forgetIgnored --> git
+    snapshot --> cloneIndex
+    snapshot --> git
+    snapshot --> text
+    snapshot --> forgetIgnored
+    overlay --> text
+    overlay --> diffTrees
+    overlay --> git
+    withAdded --> overlay
+    planDelta --> Step
+    assertNoSymlinkAncestors --> inspectAncestors
+    ensureSafeParent --> assertNoSymlinkAncestors
+    diffTrees --> git
+    onDisk --> hashGitBlob
+    streamBlobs --> git
+    applyDelta --> diffTrees
+    applyDelta --> safePath
+    applyDelta --> onDisk
+    applyDelta --> planDelta
+    applyDelta --> assertNoSymlinkAncestors
+    applyDelta --> removeEmptyParents
+    applyDelta --> streamBlobs
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class Repo {
+        +worktree
+        +indexFile
+    }
+    class Snapshot {
+        +commit
+        +tree
+        +head
+        +skipped
+    }
+    class SnapshotOptions {
+        +include
+        +maxFileBytes
+    }
+    class Entry {
+        +blob
+        +mode
+    }
+    class PathDelta {
+        +path
+        +base
+        +target
+    }
+    class BlobTargets {
+        +writes
+        +keptPaths
+    }
+    class Applied {
+        +steps
+        +keptContent
+    }
+    PathDelta --> Entry : base
+    PathDelta --> Entry : target
+```
+
+## Data Shapes & Contracts
+
+### Repo
+
+*Data Shape* · [tree.ts:12–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L12-L15)
+
+Where git plumbing runs. `indexFile` is a private index: the user's index is never written.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **worktree** | text | required, read-only |
+| **indexFile** | text | required, read-only |
+
+### Snapshot
+
+*Data Shape* · [tree.ts:17–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L17-L24)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **commit** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
+| **tree** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
+| **head** | [`Sha`](/packages/vibestack/src/remote/wire#sha) or none | required, read-only |
+| **skipped** | list of text | required, read-only |
+
+### SnapshotOptions
+
+*Data Shape* · [tree.ts:26–30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L26-L30)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **include** | list of text | required, read-only |
+| **maxFileBytes** | number | required, read-only |
+
+### Entry
+
+*Data Shape* · [tree.ts:213](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L213)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **blob** | [`Sha`](/packages/vibestack/src/remote/wire#sha) | required, read-only |
+| **mode** | text | required, read-only |
+
+### PathDelta
+
+*Data Shape* · [tree.ts:214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L214)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **path** | text | required, read-only |
+| **base** | [`Entry`](#entry) or none | required, read-only |
+| **target** | [`Entry`](#entry) or none | required, read-only |
+
+### Applied
+
+*Data Shape* · [tree.ts:521–525](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L521-L525)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **steps** | list of [`Step`](#step) | required, read-only |
+| **keptContent** | `ReadonlyMap<string, Buffer>` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Priority`** | type | `target-wins`: the box takes the laptop's news whatever is on disk. `keep-if-edited`: an output lands only where the file still equals base. ("target-wins" or "keep-if-edited") | [tree.ts:220](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L220) |
+| **`Step`** | type | `{ readonly kind: "write"; readonly path: string; readonly entry: Entry } \| { readonly kind: "delete"; readonly path: string } \| { readonly kind: "same"; readonly path: string } \| { readonly kind: "kept"; readonly path: string; readonly entry: Entry \| null }` | [tree.ts:222–226](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L222-L226) |
+
+## Public API
+
+### IDENTITY
+
+*Configuration Table* · [tree.ts:32–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L32-L35)
+
+| Key | Value |
+| :--- | :--- |
+| `GIT_AUTHOR_NAME` | "vibestack remote" |
+| `GIT_AUTHOR_EMAIL` | "remote@vibestack.invalid" |
+| `GIT_AUTHOR_DATE` | "1970-01-01T00:00:00Z" |
+| `GIT_COMMITTER_NAME` | "vibestack remote" |
+| `GIT_COMMITTER_EMAIL` | "remote@vibestack.invalid" |
+| `GIT_COMMITTER_DATE` | "1970-01-01T00:00:00Z" |
+
+### git
+
+*Exported Function* · [tree.ts:38–60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L38-L60)
+
+[`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.
+
+Takes `cwd` (text), `args` (list of text), and optional `options` (`{ env?: NodeJS.ProcessEnv; input?: string | Buffer; timeout…`); asynchronously returns `Buffer`.
+
+Returns `new Promise((resolve, reject) => { const bounded = options.timeoutMs !== undefined || opt…`.
+
+### pruneFlags
+
+*Exported Function* · [tree.ts:69–72](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L69-L72)
+
+Pure. The `git ls-files` flags that keep the walk for `include` out of node_modules and of every PRUNED directory no glob names.
+
+Takes `include` (list of text); returns list of text.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Helper **`named(dir)`** — Checks whether any item in the include satisfies `glob.split("/").some((part) => part !== "*" && pa…`.
+- Returns `["-x", "node_modules", ...PRUNED.filter((dir) => !named(dir)).flatMap((dir) => ["-x", `$\{…\`.
+
+:::
+
+<TestSpecs compact title="Tests covering pruneFlags" tests={[{"kind":"it","suite":"expandInclude","title":"finds ignored secrets and outputs at any depth, never inside node_modules, nested repositories, worktrees or submodules","file":"packages/vibestack/src/remote/test/tree.test.ts","line":44},{"kind":"it","suite":"expandInclude","title":"walks caches and build output (.turbo, .spec-cache, dist, gen) only for a glob that names them, and still finds what is tracked there","file":"packages/vibestack/src/remote/test/tree.test.ts","line":50}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### expandInclude
+
+*Exported Function* · [tree.ts:91–100](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L91-L100)
+
+Takes `worktree` (text), `include` (list of text), and optional `submodules`; returns list of text.
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns an empty list if the include is empty.
+
+#### Step 2
+
+Transforms each item of the include.
+
+#### Step 3
+
+Helper **`list(flags)`** — Delegates to `execFileSync("git", ["ls-files", "-z", ...flags, "--", ...patterns], { cwd: worktree, e…`.
+
+#### Step 4
+
+Sets the listed to whether `list(["-c", "-o", ...pruneFlags(include)]) + (submodules && fs.existsSync(path.join…`.
+
+#### Step 5
+
+Delegates to `filterExpanded(worktree, include, listed)` (Expands include globs over the files git sees: tracked, untracked and ignored. Git does the walk, so it prunes by pattern prefix, never enters node_modules, a PRUNED directory no glob names, nested repositories, worktrees or submodules (which `git add` would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps the glob semantics exact (git's `**` also matches dot directories). Brace patterns are not expanded.).
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering expandInclude" tests={[{"kind":"it","suite":"expandInclude","title":"finds ignored secrets and outputs at any depth, never inside node_modules, nested repositories, worktrees or submodules","file":"packages/vibestack/src/remote/test/tree.test.ts","line":44},{"kind":"it","suite":"expandInclude","title":"walks caches and build output (.turbo, .spec-cache, dist, gen) only for a glob that names them, and still finds what is tracked there","file":"packages/vibestack/src/remote/test/tree.test.ts","line":50},{"kind":"it","suite":"expandInclude","title":"matches tracked and untracked inputs too, for the box's setup digest, and reads tracked files inside submodules only when asked","file":"packages/vibestack/src/remote/test/tree.test.ts","line":69}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### expandIncludeAsync
+
+*Exported Function* · [tree.ts:102–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L102-L112)
+
+Takes `worktree` (text), `include` (list of text), and optional `submodules`; asynchronously returns list of text.
+
+Validates conditions and runs work concurrently across 7 steps.
+
+:::details[Step-by-step logic (7 steps)]
+
+- Returns an empty list if the include is empty.
+- Transforms each item of the include.
+- Calls `git(worktree, ["ls-files", "-z", "-c", "-o", ...pruneFlags(include), "--", ...patterns])` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+- Sets the sub list to whether the submodules exists and `fs.existsSync(path.join(worktree, ".gitmodules")) ? git(worktree, ["l…`.
+- Runs `mainList` and `subList` concurrently.
+- Sets the listed to ``${mainBuf.toString()}${NUL}${subBuf.toString()}`` when `subBuf.byteLength`, otherwise `mainBuf.toS…`.
+- Delegates to `filterExpanded(worktree, include, listed)` (Expands include globs over the files git sees: tracked, untracked and ignored. Git does the walk, so it prunes by pattern prefix, never enters node_modules, a PRUNED directory no glob names, nested repositories, worktrees or submodules (which `git add` would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps the glob semantics exact (git's `**` also matches dot directories). Brace patterns are not expanded.).
+
+:::
+
+### snapshot
+
+*Exported Function* · [tree.ts:140–182](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L140-L182)
+
+Captures the worktree as a commit without touching the user's index, refs or working files. The stat cache in `indexFile` keeps warm runs cheap; the first run seeds it from the worktree's own index.
+
+Takes `repo` ([`Repo`](#repo)) and `options` ([`SnapshotOptions`](#snapshotoptions)); asynchronously returns [`Snapshot`](#snapshot).
+
+```mermaid
+flowchart TD
+    s1(["snapshot"])
+    s2["Set { worktree }"]
+    s1 --> s2
+    s3["Set head"]
+    s2 --> s3
+    s4["Set scratch"]
+    s3 --> s4
+    s5["Set environment"]
+    s4 --> s5
+    s6["Guaranteed cleanup block"]
+    s5 --> s6
+```
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets `{ worktree }` to the repository.
+
+#### Step 2
+
+Sets the head to `await text(worktree, ["rev-parse", "--verify", "-q", "HEAD"]).catch(() => "") || nu…`.
+
+#### Step 3
+
+Sets the scratch to ``${repo.indexFile}.${process.pid}.${Math.random().toString(36).slice(2, 8)}``.
+
+#### Step 4
+
+Sets the environment to `{ GIT_INDEX_FILE: scratch }`.
+
+#### Ensure cleanup
+
+Runs with guaranteed cleanup:
+  - When `fs.existsSync(repo.indexFile)`:
+    - Calls `cloneIndex(repo.indexFile, scratch)`.
+  - Otherwise:
+    - Awaits `text(worktree, ["rev-parse", "--path-format=absolute", "--git-path", "index"])`.
+    - When `fs.existsSync(own)`:
+      - Calls `cloneIndex(own, scratch)`.
+    - Otherwise:
+      - If the head exists, awaits `git(worktree, ["read-tree", head], { env })` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+  - Awaits `forgetIgnored(worktree, head, env)` (Drops from the snapshot's index the files an earlier snapshot added while they were untracked and git now ignores (build output someone has since put in .gitignore or .git/info/exclude): `git add -A` keeps what an index holds. A file HEAD tracks stays, ignored or not, and an ignored file `include` names is added back after.).
+  - Runs `git(worktree, ["ls-files", "-z", "-o", "--exclude-standard"…` and `expandIncludeAsync(worktree, options.include)` concurrently.
+  - Filters `untrackedBuf.toString().split(NUL)` to items `Boolean`.
+  - Filters the untracked to items where `{ try { return fs.lstatSync(path.join(worktree, f…`.
+  - Sets the skipped set to `new Set(skipped)`.
+  - Transforms each item of `untracked.filter((file) => file.endsWith("/"))`.
+  - Sets the pathspec to `[".", ...[...skipped, ...nested].map((file) => `:(exclude,literal)$\{file\}`)]`.
+  - Awaits `git(worktree, ["-c", "core.untrackedCache=true", "add", "-A", "--", ...pathspec], { env…` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+  - Filters the included all to items where the skipped set does not contain the file.
+  - If `included.length`, awaits `git(worktree, ["add", "-f", "--pathspec-from-file=-", "--pathspec-file-nul"], { env, in…` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+  - Awaits `text(worktree, ["write-tree"], env)`.
+  - Looks up the repository's index file in the last snapshots.
+  - Sets the reuse to whether the previous exists and the previous' tree is the tree and the previous' head is the head and `await git(worktree, ["cat-file"…`.
+  - Sets the commit to the previous' commit when the reuse exists, otherwise `await text(worktree, ["commit-tree", tree, ...(head ? ["-p", …`.
+  - Saves the repository's index file in the last snapshots.
+  - Calls `fs.renameSync(scratch, repo.indexFile)`.
+  - Returns `commit`, `tree`, `head`, and `skipped`.
+  Always afterwards: calls `fs.rmSync(scratch, { force: true })`.
+
+::::
+
+:::::
+
+### overlay
+
+*Exported Function* · [tree.ts:188–204](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L188-L204)
+
+`base`'s tree with `from`'s side at each path where they differ and `take` accepts the difference, and the differences it took and left. `base` and `from` are commits or trees of `repo`.
+
+Takes `repo` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `from` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `take` (function returning yes/no flag); asynchronously returns `{ readonly tree: Sha; readonly taken: readonly PathDelta[]; readonly left: readonly PathDelta[]; }`.
+
+```mermaid
+flowchart TD
+    s1(["overlay"])
+    s2["text(repo, [rev-parse, ${base}^{tree}])"]
+    s1 --> s2
+    s3["diffTrees(repo, base, from)"]
+    s2 --> s3
+    s4["Set taken"]
+    s3 --> s4
+    s5["Set left"]
+    s4 --> s5
+    s6["For each d in delta"]
+    s5 --> s6
+    s7{"the taken's length is missing?"}
+    s6 --> s7
+    s8["Return { tree, taken, left }"]
+    s7 -- "Yes" --> s8
+    s9["Set environment"]
+    s7 --> s9
+    s10["Guaranteed cleanup block"]
+    s9 --> s10
+```
+
+:::details[Step-by-step logic (8 steps)]
+
+- Awaits `text(repo, ["rev-parse", `$\{base\}^\{tree\}`])`.
+- Awaits `diffTrees(repo, base, from)` (The changed paths between two trees or commits; submodules (gitlinks) are left to git.).
+- Sets the taken to an empty list.
+- Sets the left to an empty list.
+- Walks through each `d` in the delta:
+  - Appends `d` to `(take(d) ? taken : left)`.
+- Returns `tree`, `taken`, and `left` if the taken's length is missing.
+- Sets the environment to `{ GIT_INDEX_FILE: path.join(repo, `index.$\{process.pid\}.$\{Math.random().toString(36…\`.
+- Runs with guaranteed cleanup:
+  - Awaits `git(repo, ["read-tree", tree], { env })` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+  - Transforms each item of the taken.
+  - Awaits `git(repo, ["update-index", "-z", "--index-info"], { env, input: entries.join(NUL) + NUL…` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+  - Returns an object containing `tree` and `taken`.
+  Always afterwards: calls `fs.rmSync(env.GIT_INDEX_FILE, { force: true })`.
+
+:::
+
+### withAdded
+
+*Exported Function* · [tree.ts:207–211](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L207-L211)
+
+`base` plus the files `from` adds to it that `keep` accepts, as a commit on `base`; `base` itself when there are none.
+
+Takes `repo` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `from` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `keep` (function returning yes/no flag); asynchronously returns `{ readonly commit: Sha; readonly tree: Sha; }`.
+
+Awaits `overlay(repo, base, from, (d) => d.base === null && keep(d.path))` (`base`'s tree with `from`'s side at each path where they differ and `take` accepts the difference, and the differences it took and left. `base` and `from` are commits or trees of `repo`.), then returns `{ commit: base, tree }` when the taken's length is missing, otherwise returns an object containing `commit`, `tree`, and `base`.
+
+### planDelta
+
+*Exported Function* · [tree.ts:234–241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L234-L241)
+
+Pure. `current` is what is on disk now (null when absent). `ours` says the runner itself wrote that content last (an earlier output), so nobody edited it.
+
+Takes `delta` (list of [`PathDelta`](#pathdelta)), `current` (function returning [`Entry`](#entry) or none), `priority` ([`Priority`](#priority)), and optional `ours` (function returning yes/no flag); returns list of [`Step`](#step).
+
+Transforms each item of the delta.
+
+<TestSpecs compact title="Tests covering planDelta" tests={[{"kind":"it","suite":"snapshot","title":"records deletions of tracked files","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":64},{"kind":"it","suite":"snapshot","title":"leaves out untracked nested repositories, with commits or none yet, and keeps the files beside them","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":71},{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### safePath
+
+*Exported Function* · [tree.ts:244](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L244)
+
+A path a sync may write: relative, inside the worktree, never into a .git directory.
+
+Takes `file` (text); returns yes/no flag.
+
+Returns `!file.startsWith("/") && !file.split("/").some((part) => part === ".." || part === "." ||…`.
+
+<TestSpecs compact title="Tests covering safePath" tests={[{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"safePath","title":"never lets a sync write outside the worktree or into a .git directory","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":172}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### diffTrees
+
+*Exported Function* · [tree.ts:296–309](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L296-L309)
+
+The changed paths between two trees or commits; submodules (gitlinks) are left to git.
+
+Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), and `target` ([`Sha`](/packages/vibestack/src/remote/wire#sha)); asynchronously returns list of [`PathDelta`](#pathdelta).
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `(await git(worktree, ["diff-tree", "-r", "-z", "--no-renames", "--no-commit-id", base, …`.
+
+#### Step 2
+
+Splits `raw` on NUL.
+
+#### Step 3
+
+Sets the out to an empty list.
+
+#### Process each item
+
+For let i = 0; i + 1 &lt; parts.length; i += 2:
+  - Splits `parts[i]!.replace(/^:/, "")` on " ".
+  - Sets the file to the next entry in the parts.
+  - Sets `[oldMode, newMode, oldBlob, newBlob]` to the metadata.
+  - When `!(oldMode === "160000" || newMode === "160000")`:
+    - Helper **`entry(mode, blob)`** — Returns `/^0+$/.test(mode) ? null : { mode, blob }`.
+    - Appends an object containing `path`, `base`, and `target` to the out.
+
+#### Return result
+
+Returns the out.
+
+::::
+
+:::::
+
+### applyDelta
+
+*Exported Function* · [tree.ts:533–568](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L533-L568)
+
+`spare`: paths whose deletion is skipped (outputs the other side never sends back).
+
+Takes `worktree` (text), `base` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `target` ([`Sha`](/packages/vibestack/src/remote/wire#sha)), `priority` ([`Priority`](#priority)), optional `ours` (function returning yes/no flag), and optional `spare` (function returning yes/no flag); asynchronously returns [`Applied`](#applied).
+
+```mermaid
+flowchart TD
+    s1(["applyDelta"])
+    s2["Filters (await diffTrees(worktree, base, targ…"]
+    s1 --> s2
+    s3["Finds the matching item in delta ((d) = !safe…"]
+    s2 --> s3
+    s4{"the unsafe exists?"}
+    s3 --> s4
+    s5["Fail: an error (refusing to write ${JSON.st…"]
+    s4 -- "Yes" --> s5
+    s6["Set algo"]
+    s4 --> s6
+    s7["onDisk(worktree, delta.map((d) = d.path), alg…"]
+    s6 --> s7
+    s8["planDelta(delta, (file) = disk.get(file) ?? n…"]
+    s7 --> s8
+    s9["Resolves path from worktree"]
+    s8 --> s9
+    s10["fs.realpathSync(root)"]
+    s9 --> s10
+    s11["Set targets by blob"]
+    s10 --> s11
+    s12["Set targetFor(blob)"]
+    s11 --> s12
+    s13["For each step in steps"]
+    s12 --> s13
+    s14["For each step in steps"]
+    s13 --> s14
+    s15["Set kept content"]
+    s14 --> s15
+    s16["streamBlobs(worktree, root, realRoot, targets…"]
+    s15 --> s16
+    s17(["Return { steps, keptContent }"])
+    s16 --> s17
+```
+
+:::details[Step-by-step logic (15 steps)]
+
+- Filters `(await diffTrees(worktree, base, target))` to items where `!(d.target === null && spare?.(d.path))`.
+- Finds the entry in the delta where `!safePath(d.path)`.
+- Throws an error (`refusing to write ${JSON.stringify(unsafe.path)}`) if the unsafe exists.
+- Sets the algo to "sha256" when the target's length is 64, otherwise "sha1".
+- Calls `onDisk(worktree, delta.map((d) => d.path), algo)` (What is on disk for each path, hashed the way `git add` would.).
+- Calls `planDelta(delta, (file) => disk.get(file) ?? null, priority, ours)` (Pure. `current` is what is on disk now (null when absent). `ours` says the runner itself wrote that content last (an earlier output), so nobody edited it.).
+- Resolves path from `worktree`.
+- Calls `fs.realpathSync(root)`.
+- Sets the targets by blob to `new Map<Sha, BlobTargets>()`.
+- Helper **`targetFor(blob)`:**
+  - Looks up the blob in the targets by blob.
+  - If the entry is missing, saves the blob in the targets by blob.
+  - Returns the entry.
+- Walks through each step in the steps:
+  - When it is a delete:
+    - Calls `assertNoSymlinkAncestors(root, step.path)`.
+    - Resolves path from `root` / `step.path`.
+    - Calls `fs.rmSync(full, { force: true })`.
+    - Calls `removeEmptyParents(root, path.dirname(full))`.
+- Walks through each step in the steps:
+  - When it is not a delete:
+    - Calls `assertNoSymlinkAncestors(root, step.path)`.
+    - Resolves path from `root` / `step.path`.
+    - When it is a write:
+      - Appends `{ rel: step.path, full, mode: step.entry.mode }` to `targetFor(step.entry.blob).writes`.
+    - Otherwise:
+      - If it is a kept and `step.entry`, appends its path to `targetFor(step.entry.blob).keptPaths`.
+- Sets the kept content to `new Map<string, Buffer>()`.
+- Awaits `streamBlobs(worktree, root, realRoot, targetsByBlob, keptContent)` (Streams blobs out of the object store in one `cat-file --batch` process directly to scratch files.).
+- Returns `steps` and `keptContent`.
+
+:::
+
+<TestSpecs compact title="Tests covering applyDelta" tests={[{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"remote security and race fixes","title":"refuses to write or delete through a symlink ancestor directory in applyDelta","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":34},{"kind":"it","suite":"remote security and race fixes","title":"refuses symlink targets escaping the worktree and allows safe relative symlinks","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":67}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising tree.ts" tests={[{"kind":"it","suite":"snapshot","title":"captures tracked edits, untracked files and included ignored files without touching the user's index","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":16},{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"snapshot","title":"leaves out files an earlier snapshot took while they were untracked once git ignores them, and keeps an ignored file HEAD tracks","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":51},{"kind":"it","suite":"snapshot","title":"records deletions of tracked files","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":64},{"kind":"it","suite":"snapshot","title":"leaves out untracked nested repositories, with commits or none yet, and keeps the files beside them","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":71},{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"safePath","title":"never lets a sync write outside the worktree or into a .git directory","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":172},{"kind":"it","suite":"admitsRun","title":"starts a run alone, and one that fits beside what runs","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":182},{"kind":"it","suite":"admitsRun","title":"keeps room for the run that has waited longest, so small runs do not pass a large one forever","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":187},{"kind":"it","suite":"admitsRun","title":"starts an overdue run only when none waits ahead of it","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":192},{"kind":"it","suite":"heldByRuns","title":"takes each run as its reservation or what it holds, whichever is more, and never less than the slice holds","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":199},{"kind":"it","suite":"oomAdvice","title":"asks nothing of a run the slice killed, fewer tasks of one that used the whole box, and a larger reservation of one squeezed to what it asked","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":208},{"kind":"it","suite":"spareLimit","title":"gives a run what the box can spare beside the other runs' reservations, never less than it asked for or more than the ceiling","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":220},{"kind":"it","suite":"project","title":"rejects unknown keys strictly and ignores them leniently","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":227},{"kind":"it","suite":"project","title":"derives per-command requirements, later layers winning","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":241},{"kind":"it","suite":"project","title":"ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":260},{"kind":"it","suite":"project","title":"routes pnpm bookkeeping locally and everything else to the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":272},{"kind":"it","suite":"project","title":"has vsr answer status, help, runs, attach and cancel about this worktree's box and runs itself, and run anything else on the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":295},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (1)]
+
+#### BlobTargets
+
+*Data Shape* · [tree.ts:335–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L335-L338)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **writes** | list of `{ readonly rel: string; readonly full: string; readonly mode: string }` | required, read-only |
+| **keptPaths** | list of text | required, read-only |
+
+:::
+
+:::details[Internal helpers & plumbing (17)]
+
+#### text
+
+*Internal Helper* · [tree.ts:62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L62)
+
+Takes `cwd` (text), `args` (list of text), and optional `env` (`NodeJS.ProcessEnv`); asynchronously returns any value.
+
+Trims whitespace from `(await git(cwd, args, { env })).toString()`.
+
+#### filterExpanded
+
+*Internal Helper* · [tree.ts:82–89](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L82-L89)
+
+Expands include globs over the files git sees: tracked, untracked and ignored. Git does the walk, so it prunes by pattern prefix, never enters node_modules, a PRUNED directory no glob names, nested repositories, worktrees or submodules (which `git add` would refuse; `submodules` adds their tracked files, for reading), and stays fast in a big worktree; `matchesGlob` then keeps the glob semantics exact (git's `**` also matches dot directories). Brace patterns are not expanded.
+
+Takes `worktree` (text), `include` (list of text), and `listed` (text); returns list of text.
+
+Sets the found to `new Set(listed.split(NUL).filter((file) => file && !file.endsWith("/") && !file.spl…`, then sorts `[...found].filter((file) => { try { return fs.statSync(path.join(worktree, file)).isFile(); } catch { return false; } })`.
+
+#### forgetIgnored
+
+*Internal Helper* · [tree.ts:121–127](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L121-L127)
+
+Drops from the snapshot's index the files an earlier snapshot added while they were untracked and git now ignores (build output someone has since put in .gitignore or .git/info/exclude): `git add -A` keeps what an index holds. A file HEAD tracks stays, ignored or not, and an ignored file `include` names is added back after.
+
+Takes `worktree` (text), `head` ([`Sha`](/packages/vibestack/src/remote/wire#sha) or none), and `env` (`NodeJS.ProcessEnv`).
+
+- Filters `(await git(worktree, ["ls-files", "-z", "-c", "-i", "--exclude-standard"], { env })).toString().split(NUL)` to items `Boolean`.
+- Returns if the ignored's length is missing.
+- Sets the added to `head ? new Set((await git(worktree, ["diff-index", "--cached", "-z", "--name-only",…`.
+- Filters the ignored to items where the added is missing or the added already contains the file.
+- If `stale.length`, awaits `git(worktree, ["update-index", "-z", "--force-remove", "--stdin"], { env, input: stale.…` ([`timeoutMs`](/packages/create-vibestack/src/everything-dev/bos-init#timeoutms) and `signal` end git and every process it started (SIGKILL): a fetch from a stalled server otherwise never ends.).
+
+#### cloneIndex
+
+*Internal Helper* · [tree.ts:129–133](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L129-L133)
+
+Takes `src` (text) and `dest` (text).
+
+Calls `fs.statSync(src)`, calls `fs.copyFileSync(src, dest, fs.constants.COPYFILE_FICLONE)`, and calls `fs.utimesSync(dest, st.atime, st.mtime)`.
+
+#### sameEntry
+
+*Internal Helper* · [tree.ts:228](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L228)
+
+Takes `a` ([`Entry`](#entry) or none) and `b` ([`Entry`](#entry) or none); returns yes/no flag.
+
+Returns whether `a` is `b` or `a` is set and `b` is set and the a's blob is the b's blob and the a's mode is the b's mode.
+
+#### isInsideRoot
+
+*Internal Helper* · [tree.ts:246–248](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L246-L248)
+
+Takes `realRoot` (text) and `candidate` (text); returns yes/no flag.
+
+Returns whether the candidate is the real root or the candidate starts with realRoot + path.sep.
+
+#### inspectAncestors
+
+*Internal Helper* · [tree.ts:250–264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L250-L264)
+
+Takes `root` (text), `relPath` (text), and `throwOnError` (yes/no flag); returns "symlink" or "non-dir".
+
+```mermaid
+flowchart TD
+    s1(["inspectAncestors"])
+    s2["Splits relPath on /"]
+    s1 --> s2
+    s3["Set cur"]
+    s2 --> s3
+    s4["For let i = 0; i parts.length - 1; i++"]
+    s3 --> s4
+    s5(["Return null"])
+    s4 --> s5
+```
+
+- Splits `relPath` on "/".
+- Sets the cur to the root.
+- For let i = 0; i &lt; parts.length - 1; i++:
+  - Updates the cur to `path.join(cur, parts[i]!)`.
+  - Sets the stat to nothing (`undefined`).
+  - Tries the following:
+    - Updates the stat to `fs.lstatSync(cur)`.
+    If `error (error)` occurs:
+      - Returns nothing (`null`) if `(error as NodeJS.ErrnoException).code` is "ENOENT" or the throw on error is missing.
+      - Throws `error`.
+  - Returns "symlink" if `stat.isSymbolicLink()`.
+  - Returns "non-dir" if `!stat.isDirectory()`.
+- Returns nothing (`null`).
+
+#### hasSymlinkAncestor
+
+*Internal Helper* · [tree.ts:266](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L266)
+
+Takes `root` (text) and `relPath` (text); returns yes/no flag.
+
+Returns inspectAncestors(root, relPath, false) === "symlink.
+
+#### assertNoSymlinkAncestors
+
+*Internal Helper* · [tree.ts:268–272](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L268-L272)
+
+Takes `root` (text) and `relPath` (text).
+
+Calls `inspectAncestors(root, relPath, true)`, throws an error if the bad is "symlink", and throws an error if the bad is "non-dir".
+
+#### ensureSafeParent
+
+*Internal Helper* · [tree.ts:274–282](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L274-L282)
+
+Takes `realRoot` (text), `root` (text), `full` (text), and `relPath` (text).
+
+- Calls `assertNoSymlinkAncestors(root, relPath)`.
+- Gets the parent directory of `full`.
+- Creates directory `dir`.
+- Calls `fs.realpathSync(dir)`.
+- Throws an error (`refusing to write outside worktree for ${JSON.stringify(relPath)}`) if `!isInsideRoot(realRoot, realDir)`.
+
+#### assertSafeSymlinkTarget
+
+*Internal Helper* · [tree.ts:284–293](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L284-L293)
+
+Takes `realRoot` (text), `linkFull` (text), `target` (text), and `relPath` (text).
+
+Throws an error if the target is missing or the target is absolute, calls `fs.realpathSync(path.dirname(linkFull))`, resolves path from [`realDir`](/packages/studio/src/device#realdir) / `target`, and throws an error if `!isInsideRoot(realRoot, resolved)`.
+
+#### hashGitBlob
+
+*Internal Helper* · [tree.ts:311–313](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L311-L313)
+
+Takes `bytes` (`Buffer`) and `algo` ("sha1" or "sha256"); returns text.
+
+Delegates to `createHash(algo).update(`blob $\{bytes.byteLength\}\0`).update(bytes).digest("hex")`.
+
+#### onDisk
+
+*Internal Helper* · [tree.ts:316–333](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L316-L333)
+
+What is on disk for each path, hashed the way `git add` would.
+
+Takes `worktree` (text), `files` (list of text), and `algo` ("sha1" or "sha256"); returns map from text to [`Entry`](#entry) or none.
+
+```mermaid
+flowchart TD
+    s1(["onDisk"])
+    s2["Set result"]
+    s1 --> s2
+    s3["Resolves path from worktree"]
+    s2 --> s3
+    s4["For each file in files"]
+    s3 --> s4
+    s5(["Return result"])
+    s4 --> s5
+```
+
+- Sets the result to `new Map<string, Entry | null>()`.
+- Resolves path from `worktree`.
+- Walks through each file in the files:
+  - When `hasSymlinkAncestor(root, file)`:
+    - Saves the file in the result.
+    - Skips to the next iteration.
+  - Builds a temporary path alongside the destination.
+  - Sets the stat to nothing (`undefined`).
+  - Tries the following:
+    - Updates the stat to `fs.lstatSync(full)`.
+    On failure:
+      - Saves the file in the result.
+      - Skips to the next iteration.
+  - When `stat.isSymbolicLink()`:
+    - Calls `Buffer.from(fs.readlinkSync(full), "utf8")`.
+    - Saves the file in the result.
+  - Otherwise:
+    - When `stat.isFile()`:
+      - Reads file `full`.
+      - Saves the file in the result.
+    - Otherwise:
+      - Saves the file in the result.
+- Returns the result.
+
+#### commitWriteTarget
+
+*Internal Helper* · [tree.ts:340–343](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L340-L343)
+
+Takes `scratch` (text) and `full` (text).
+
+- Tries to if `fs.lstatSync(full).isDirectory()`, calls `fs.rmSync(full, { recursive: true, force: true })`; if that fails, handles it with \`\`.
+- Calls `fs.renameSync(scratch, full)`.
+
+#### scratchPath
+
+*Internal Helper* · [tree.ts:345](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L345)
+
+Takes `full` (text); returns text.
+
+Returns ``${full}.vsr-${process.pid}-${randomBytes(4).toString("hex")}``.
+
+#### streamBlobs
+
+*Internal Helper* · [tree.ts:348–519](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L348-L519)
+
+Streams blobs out of the object store in one `cat-file --batch` process directly to scratch files.
+
+Takes `worktree` (text), `root` (text), `realRoot` (text), `targetsByBlob` (map from [`Sha`](/packages/vibestack/src/remote/wire#sha) to [`BlobTargets`](#blobtargets)), and `keptContent` (map from text to `Buffer`).
+
+Sets the unique to `[...targetsByBlob.keys()]`, returns if the unique's length is missing, and reads `new Promise<void>((resolve, reject) => { const child = spawn("git", ["cat-file", "-…`.
+
+#### removeEmptyParents
+
+*Internal Helper* · [tree.ts:570–575](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/tree.ts#L570-L575)
+
+Takes `root` (text) and `dir` (text).
+
+- While the directory starts with root + path.sep:
+  - Tries to call `fs.rmdirSync(dir)`; if that fails, returns.
+  - Updates the directory to `path.dirname(dir)`.
+
+:::

@@ -1,0 +1,62 @@
+---
+title: "bombadil.ts"
+description: "Defines property-based invariants (HP stays in bounds, score never negative, controls disabled on terminal states) that Bombadil checks to verify the Rust game"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# bombadil.ts
+
+Defines property-based invariants (HP stays in bounds, score never negative, controls disabled on terminal states) that Bombadil checks to verify the Rust game example behaves correctly.
+
+<ModuleBanner {...{"sourcePath":"examples/rust-game/test/bombadil.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/rust-game/test/bombadil.ts","kind":"TypeScript","revision":"f5682934c5e6","exportedCount":3,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    hpWithinBounds["hpWithinBounds"]
+    hudSnapshot["hudSnapshot"]
+    scoreNeverNegative["scoreNeverNegative"]
+    controlsDisabledOnTerminal["controlsDisabledOnTerminal"]
+    hpWithinBounds --> hudSnapshot
+    scoreNeverNegative --> hudSnapshot
+    controlsDisabledOnTerminal --> hudSnapshot
+```
+
+## Public API
+
+### hpWithinBounds
+
+*Exported Function* · [bombadil.ts:24–27](https://github.com/lalalune/vibestack/blob/main/examples/rust-game/test/bombadil.ts#L24-L27)
+
+Displayed HP is always an integer in 0..=10.
+
+Calls `always(() => { const s = hudSnapshot.current; return !s.loaded || (Number.isInteger(s.h…`.
+
+### scoreNeverNegative
+
+*Exported Function* · [bombadil.ts:30–33](https://github.com/lalalune/vibestack/blob/main/examples/rust-game/test/bombadil.ts#L30-L33)
+
+Displayed score is never negative or NaN.
+
+Calls `always(() => { const s = hudSnapshot.current; return !s.loaded || (Number.isSafeInteger…`.
+
+### controlsDisabledOnTerminal
+
+*Exported Function* · [bombadil.ts:36–39](https://github.com/lalalune/vibestack/blob/main/examples/rust-game/test/bombadil.ts#L36-L39)
+
+Movement controls are disabled once a run reaches Won or Lost.
+
+Calls `always(() => { const s = hudSnapshot.current; return !s.loaded || (s.bound && (s.phase …`.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### hudSnapshot
+
+*Internal Helper* · [bombadil.ts:8–21](https://github.com/lalalune/vibestack/blob/main/examples/rust-game/test/bombadil.ts#L8-L21)
+
+Calls `extract(({ document }) => { const phaseEl = document.querySelector<HTMLElement>('[data-…`.
+
+:::

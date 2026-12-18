@@ -1,0 +1,526 @@
+---
+title: "wire.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/wire.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# wire.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/wire.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts","kind":"TypeScript","revision":"a2880db0d8ab","exportedCount":20,"internalCount":14,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"examples/assistant/deploy/lib.ts","route":"/examples/assistant/deploy/lib","symbols":["Phase"]},{"relFile":"packages/vibestack/src/remote/box.ts","route":"/packages/vibestack/src/remote/box","symbols":["FromBox","JobKey","LEASE_MS","RunRequest","Sha"]},{"relFile":"packages/vibestack/src/remote/cli.ts","route":"/packages/vibestack/src/remote/cli","symbols":["RunRecord"]},{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["FromBox","JobKey","Link","RunRecord","RunRequest"]},{"relFile":"packages/vibestack/src/remote/job.ts","route":"/packages/vibestack/src/remote/job","symbols":["JobKey","JobPhase","LEASE_MS","Sha","StayOn"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["RunRequest"]},{"relFile":"packages/vibestack/src/remote/ssh.ts","route":"/packages/vibestack/src/remote/ssh","symbols":["StayOn"]},{"relFile":"packages/vibestack/src/remote/test/helpers.ts","route":"/packages/vibestack/src/remote/test/helpers","symbols":["FromBox","JobKey","Link","Numbered","RunRecord"]},{"relFile":"packages/vibestack/src/remote/tree.ts","route":"/packages/vibestack/src/remote/tree","symbols":["Sha"]},{"relFile":"packages/vibestack/src/worktrees.ts","route":"/packages/vibestack/src/worktrees","symbols":["Link"]},{"relFile":"selftest/selftest.ts","route":"/selftest/selftest","symbols":["Phase"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    numbered["numbered"]
+    parse["parse"]
+    decodeToBox["decodeToBox"]
+    toBox["toBox"]
+    decodeFromBox["decodeFromBox"]
+    fromBox["fromBox"]
+    numbered --> parse
+    decodeToBox --> numbered
+    decodeToBox --> toBox
+    decodeFromBox --> numbered
+    decodeFromBox --> fromBox
+```
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class StayOn {
+        +argv
+        +everyMs
+        +idleMs
+    }
+    class RunRequest {
+        +agent
+        +repoKey
+        +key
+        +worktree
+        +home
+        +cwd
+    }
+    class RunRecord {
+        +runId
+        +box
+        +worktree
+        +script
+        +argv
+        +outcome
+    }
+    class Numbered {
+        +n
+        +frame
+    }
+    RunRequest --> StayOn : stayOn
+```
+
+## Data Shapes & Contracts
+
+### StayOn
+
+*Data Shape* · [wire.ts:24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L24)
+
+How a box keeps itself on while it has work: run `argv` every `everyMs`, which leaves it on for `idleMs`.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **argv** | list of text | required, read-only |
+| **everyMs** | number | required, read-only |
+| **idleMs** | number | required, read-only |
+
+### RunRequest
+
+*Data Shape* · [wire.ts:26–56](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L26-L56)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **agent** | text | required, read-only |
+| **repoKey** | text | required, read-only |
+| **key** | text | required, read-only |
+| **worktree** | text | required, read-only |
+| **home** | text | required, read-only |
+| **cwd** | text | required, read-only |
+| **origin** | text or none | required, read-only |
+| **upstream** | [`Sha`](#sha) or none | required, read-only |
+| **state** | [`Sha`](#sha) | required, read-only |
+| **tree** | [`Sha`](#sha) | required, read-only |
+| **head** | [`Sha`](#sha) or none | required, read-only |
+| **delivered** | [`Sha`](#sha) or none | required, read-only |
+| **argv** | list of text | required, read-only |
+| **script** | text or none | required, read-only |
+| **env** | `Readonly<Record<string, string>>` | required, read-only |
+| **needs** | [`Requirements`](/packages/vibestack/src/remote/project#requirements) | required, read-only |
+| **job** | [`JobKey`](#jobkey) | required, read-only |
+| **stayOn** | [`StayOn`](#stayon) or none | required, read-only |
+| **packs** | [`PackRemote`](/packages/vibestack/src/remote/packs#packremote) or none | required, read-only |
+
+### RunRecord
+
+*Data Shape* · [wire.ts:60–94](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L60-L94)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **runId** | text | required, read-only |
+| **box** | text | required, read-only |
+| **worktree** | text | required, read-only |
+| **script** | text or none | required, read-only |
+| **argv** | list of text | required, read-only |
+| **outcome** | [`Outcome`](#outcome) | required, read-only |
+| **exitCode** | number | required, read-only |
+| **waitedMs** | number | required, read-only |
+| **setupMs** | number | required, read-only |
+| **durationMs** | number | required, read-only |
+| **requestedBytes** | number | required, read-only |
+| **limitBytes** | number | required, read-only |
+| **peakBytes** | number | required, read-only |
+| **cgroupPeakBytes** | number | required, read-only |
+| **swapPeakBytes** | number | optional, read-only |
+| **oomKills** | number | required, read-only |
+| **oomCause** | "limit" or "slice" | optional, read-only |
+| **boxMemoryBytes** | number | required, read-only |
+| **endedAt** | text | required, read-only |
+| **warm** | [`WarmReport`](/packages/vibestack/src/remote/warm#warmreport) | optional, read-only |
+| **facts** | [`BoxFacts`](/packages/vibestack/src/remote/adopt#boxfacts) | optional, read-only |
+
+### Numbered
+
+*Data Shape* · [wire.ts:132](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L132)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **n** | number | required, read-only |
+| **frame** | `F` | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Sha`** | type | text | [wire.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L17) |
+| **`JobKey`** | type | Same worktree, directory, command, environment and files: two starts with one JobKey are one job. (`string & { readonly __job: unique symbol }`) | [wire.ts:20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L20) |
+| **`Outcome`** | type | "exited", "oom", "cancelled", or "failed" | [wire.ts:58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L58) |
+| **`ToBox`** | type | `{ readonly t: "start"; readonly run: RunRequest } /** A state is in the box's repository under `ref`, which the box deletes once applied. */ \| { readonly t: …` | [wire.ts:96–108](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L96-L108) |
+| **`JobPhase`** | type | "preparing", "running", or "finished" | [wire.ts:110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L110) |
+| **`Link`** | type | Unnumbered, never replayed: opens a link, acknowledges frames, and says whose job it carries. (`{ readonly t: "hello"; readonly seen: number; readonly client: string; readonly tail?: number } /** Client: the last box frame it handled. Box: the last fram…`) | [wire.ts:113–130](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L113-L130) |
+| **`Phase`** | type | `"seeding" \| "worktree" \| "setup" \| "provision" \| "start" \| "waiting"` | [wire.ts:139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L139) |
+| **`FromBox`** | type | `{ readonly t: "need"; readonly state: Sha; readonly repo: string } /** The box is about to fetch from origin and asks for a token to do it with. */ \| { reado…` | [wire.ts:141–153](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L141-L153) |
+
+## Public API
+
+### isJobKey
+
+*Exported Function* · [wire.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L21)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is a string and `/^[0-9a-f]{32}$/.test(value)`.
+
+### PING_MS
+
+*Exported Function* · [wire.ts:135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L135)
+
+How often a linked client acknowledges; also its keepalive.
+
+Returns `15000`.
+
+Sets the ping milliseconds (`PING_MS`) to `15_000`.
+
+### LEASE_MS
+
+*Exported Function* · [wire.ts:137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L137)
+
+A job no client confirmed within this long is dropped: nothing of the user's ran for it.
+
+Returns number.
+
+Parses `process.env.VS_LEASE_MS ?? 240_000` as a number.
+
+### encode
+
+*Exported Function* · [wire.ts:155](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L155)
+
+Takes `frame` ([`ToBox`](#tobox) or [`FromBox`](#frombox) or [`Link`](#link)) and optional `n` (number); returns text.
+
+Returns JSON.stringify(n === undefined ? frame : \{ n, ...frame \}) + "\n.
+
+### decodeToBox
+
+*Exported Function* · [wire.ts:205](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L205)
+
+Takes `line` (text); returns [`Link`](#link) or `Numbered<ToBox>`.
+
+Delegates to `numbered(line, toBox)` (Splits a line into a control line or a numbered run frame.).
+
+<TestSpecs compact title="Tests covering decodeToBox" tests={[{"kind":"it","suite":"project","title":"has vsr answer status, help, runs, attach and cancel about this worktree's box and runs itself, and run anything else on the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":295},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311},{"kind":"it","suite":"remote security and race fixes","title":"rejects traversal paths in wire RunRequest and machine.homeFiles","file":"packages/vibestack/src/remote/test/security-races.test.ts","line":131}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### decodeFromBox
+
+*Exported Function* · [wire.ts:206](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L206)
+
+Takes `line` (text); returns `Numbered<FromBox>` or [`Link`](#link).
+
+Delegates to `numbered(line, fromBox)` (Splits a line into a control line or a numbered run frame.).
+
+<TestSpecs compact title="Tests covering decodeFromBox" tests={[{"kind":"it","suite":"project","title":"has vsr answer status, help, runs, attach and cancel about this worktree's box and runs itself, and run anything else on the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":295},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311},{"kind":"it","suite":"jobs","title":"keeps every frame but output in its journal, and the first and newest output past its limit, across a reopen","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":70}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### MAX_LINE_BYTES
+
+*Exported Function* · [wire.ts:261](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L261)
+
+Returns number.
+
+Sets the maximum line bytes (`MAX_LINE_BYTES`) to 16 MB.
+
+### lineReader
+
+*Exported Function* · [wire.ts:264–296](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L264-L296)
+
+Splits a byte stream into lines and hands each complete one to `onLine`.
+
+Takes `onLine` (function returning nothing) and optional `options` (`{ maxLength?: number; onOverflow?: (error: Error) => void }`); returns function returning nothing.
+
+```mermaid
+flowchart TD
+    s1(["lineReader"])
+    s2["Set maximum length"]
+    s1 --> s2
+    s3["Set decoder"]
+    s2 --> s3
+    s4["Set pending"]
+    s3 --> s4
+    s5["Set overflowed"]
+    s4 --> s5
+    s6{"the overflowed exists?"}
+    s5 --> s6
+    s7["Return void"]
+    s6 -- "Yes" --> s7
+    s8["pending += typeof chunk === string ? chunk : …"]
+    s6 --> s8
+    s9["Set offset"]
+    s8 --> s9
+    s10["pending.indexOf(\n, offset)"]
+    s9 --> s10
+    s11["For newline = 0"]
+    s10 --> s11
+    s12{"the offset exceeds 0?"}
+    s11 --> s12
+    s13["pending = pending.slice(offset)"]
+    s12 -- "Yes" --> s13
+    s14{"the pending's length exceeds the maximum le…?"}
+    s12 --> s14
+    s15["overflowed = true"]
+    s14 -- "Yes" --> s15
+```
+
+:::details[Step-by-step logic (11 steps)]
+
+- Sets the maximum length to the options' maximum length (falling back to the maximum line bytes ([`MAX_LINE_BYTES`](#max-line-bytes))).
+- Sets the decoder to `new StringDecoder("utf8")`.
+- Sets the pending to "".
+- Sets the overflowed to false.
+- Returns if the overflowed exists.
+- Updates `pending += typeof chunk === "string" ? chunk : decoder.write(chunk)`.
+- Sets the offset to 0.
+- Calls `pending.indexOf("\n", offset)`.
+- While the newline is at least 0:
+  - When the newline minus the offset exceeds the maximum length:
+    - Updates the overflowed to true.
+    - Updates the pending to "".
+    - Sets the error to `new Error(`wire line exceeds $\{maxLength\} character limit`)`.
+    - When `options.onOverflow`:
+      - Calls `options.onOverflow(error)`.
+      - Returns.
+    - Throws `error`.
+  - Calls `pending.slice(offset, newline)`.
+  - Updates the offset to `newline + 1`.
+  - If `line.trim()`, calls `onLine(line)`.
+  - Updates the newline to `pending.indexOf("\n", offset)`.
+- If the offset exceeds 0, updates the pending to `pending.slice(offset)`.
+- When the pending's length exceeds the maximum length:
+  - Updates the overflowed to true.
+  - Updates the pending to "".
+  - Sets the error to `new Error(`wire line exceeds $\{maxLength\} character limit`)`.
+  - When `options.onOverflow`:
+    - Calls `options.onOverflow(error)`.
+    - Returns.
+  - Throws `error`.
+
+:::
+
+<TestSpecs compact title="Tests covering lineReader" tests={[{"kind":"it","suite":"wire","title":"rejects oversized lines in lineReader","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":354}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising wire.ts" tests={[{"kind":"it","suite":"box memory","title":"reads a scope's peak and the processes the kernel killed in it from its cgroup files, and nothing from files that are gone","file":"packages/vibestack/src/remote/test/box.test.ts","line":66},{"kind":"it","suite":"box memory","title":"runs a command that asks for more than the box has under a limit below it, records both, and brings gen/ back","file":"packages/vibestack/src/remote/test/box.test.ts","line":77},{"kind":"it","suite":"suggestLimit","title":"includes compressed overflow in the memory suggested for a completed run","file":"packages/vibestack/src/remote/test/cli.test.ts","line":13},{"kind":"it","suite":"suggestLimit","title":"is the p95 RSS peak plus 30%, in whole GB, ignoring cancelled runs","file":"packages/vibestack/src/remote/test/cli.test.ts","line":16},{"kind":"it","suite":"suggestLimit","title":"counts an oom as a peak at its limit, whatever RSS it reached","file":"packages/vibestack/src/remote/test/cli.test.ts","line":21},{"kind":"it","suite":"suggestLimit","title":"learns nothing of a command's need from a run killed because the runs together filled the box","file":"packages/vibestack/src/remote/test/cli.test.ts","line":25},{"kind":"it","suite":"suggestLimit","title":"never suggests more than 90% of the largest box, and says so","file":"packages/vibestack/src/remote/test/cli.test.ts","line":32},{"kind":"it","suite":"largestBoat","title":"is the largest type the plan offers within maxType","file":"packages/vibestack/src/remote/test/cli.test.ts","line":39},{"kind":"it","suite":"the shim","title":"keeps a command that turned remote runs off here, and the pnpm it starts through a task runner that drops VIBESTACK_REMOTE","file":"packages/vibestack/src/remote/test/cli.test.ts","line":47},{"kind":"it","suite":"turboPassesChrome","title":"says when a strict turbo.json would keep the box's browser from the page explores it starts","file":"packages/vibestack/src/remote/test/cli.test.ts","line":70},{"kind":"it","suite":"stoppedToDelete","title":"deletes stopped vibestack sandboxes whose worktree is gone or that stayed stopped past the window, and never a running one or another tool's","file":"packages/vibestack/src/remote/test/cli.test.ts","line":83},{"kind":"it","suite":"withAgentBlock","title":"tells every agent once, after its own instructions, never to turn the boxes off, and replaces what an older client told it","file":"packages/vibestack/src/remote/test/cli.test.ts","line":97},{"kind":"it","suite":"withShellBlock","title":"sends pnpm to the shim in zsh and bash even when a command puts another Node's bin first, and writes its block once","file":"packages/vibestack/src/remote/test/cli.test.ts","line":106},{"kind":"it","suite":"snapshot","title":"captures tracked edits, untracked files and included ignored files without touching the user's index","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":16},{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"snapshot","title":"leaves out files an earlier snapshot took while they were untracked once git ignores them, and keeps an ignored file HEAD tracks","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":51},{"kind":"it","suite":"snapshot","title":"records deletions of tracked files","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":64},{"kind":"it","suite":"snapshot","title":"leaves out untracked nested repositories, with commits or none yet, and keeps the files beside them","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":71},{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (14)]
+
+#### isRecord
+
+*Internal Helper* · [wire.ts:158](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L158)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is an object and the value is set and the value is not an array.
+
+#### isSha
+
+*Internal Helper* · [wire.ts:159](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L159)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is a string and `SHA.test(value)`.
+
+#### parse
+
+*Internal Helper* · [wire.ts:161–165](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L161-L165)
+
+Takes `line` (text); returns map from text to any value.
+
+Parses `line` as JSON, throws an error (`not a frame: ${line.slice(0, 80)}`) if the value is not a record or the value's t is not a string, and returns the value.
+
+#### isSeq
+
+*Internal Helper* · [wire.ts:167](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L167)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is safe integer and `(value as number)` is at least 0.
+
+#### isName
+
+*Internal Helper* · [wire.ts:168](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L168)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is a string and `/^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(value)`.
+
+#### isJobPhase
+
+*Internal Helper* · [wire.ts:170](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L170)
+
+Takes `value`; returns yes/no flag.
+
+Delegates to `PHASES_OF_JOB.has(value)`.
+
+#### numbered
+
+*Internal Helper* · [wire.ts:173–203](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L173-L203)
+
+Splits a line into a control line or a numbered run frame.
+
+Takes `line` (text) and `decode` (function returning `F`); returns [`Link`](#link) or `Numbered<F>`.
+
+```mermaid
+flowchart TD
+    s1(["numbered"])
+    s2["parse(line)"]
+    s1 --> s2
+    s3["match"]
+    s2 --> s3
+    s4["Set { n, ...rest }"]
+    s3 --> s4
+    s5{"n is not safe integer or (n as number) is b…?"}
+    s4 --> s5
+    s6["Fail: an error (unnumbered frame: ${String(…"]
+    s5 -- "Yes" --> s6
+    s7(["Return { n: n as number, frame: decode(res…"])
+    s5 --> s7
+```
+
+- Calls `parse(line)`.
+- Branches on the frame's t:
+  When `"hello"`:
+    - Returns whether the frame's tail is `undefined ? { t: "hello", seen: frame.seen, client: frame.client } : { t: …` if the frame's n is missing and the frame's seen is a seq and the frame's client is a name and the frame's tail is missing or the frame's tail is a seq.
+    - Throws an error ("bad hello").
+  When `"ack"`:
+    - Returns whether the frame's run is `undefined ? { t: "ack", n: frame.n } : { t: "ack", n: frame.n, run: frame.r…` if the frame's n is a seq and the frame's run is missing or the frame's run is a string.
+    - Throws an error ("bad ack").
+  When `"attached"`:
+    - Returns an object containing `t`, `run`, `startedAt`, `phase`, and `trimmed` if the frame's run is a name and the frame's started at is a seq and the frame's phase is a job phase and the frame's trimmed is a boolean.
+    - Throws an error ("bad attached").
+  When `"left"`:
+    - Returns `{ t: "left", followers: frame.followers }` if the frame's followers is a seq.
+    - Throws an error ("bad left").
+  When `"down"`:
+    - Returns `{ t: "down", detail: frame.detail }` if the frame's detail is a string.
+    - Throws an error ("bad down").
+  When `"gone"`:
+    - Returns `{ t: "gone", why: frame.why }` if the frame's why is "unknown" or the frame's why is "restarted".
+    - Returns an object containing `t`, `why`, and `detail` if the frame's why is "stopped" and the frame's detail is a string.
+    - Throws an error ("bad gone").
+- Sets `{ n, ...rest }` to the frame.
+- Throws an error (`unnumbered frame: ${String(frame.t)}`) if `n` is not safe integer or `(n as number)` is below 1.
+- Returns `{ n: n as number, frame: decode(rest) }`.
+
+#### isMs
+
+*Internal Helper* · [wire.ts:208](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L208)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is a number and the value is finite and the value exceeds 0.
+
+#### isLifetime
+
+*Internal Helper* · [wire.ts:210–214](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L210-L214)
+
+Takes `value`; returns yes/no flag.
+
+Returns false if the value is not a record, then returns whether the value's ceiling milliseconds is a milliseconds and the value's stall milliseconds is a milliseconds when the value is a result, otherwise returns whether the value is a service and the value's orphan milliseconds is a milliseconds.
+
+#### isStayOn
+
+*Internal Helper* · [wire.ts:216–217](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L216-L217)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is a record and its argv is an array and its argv is non-empty and `value.argv.every…`.
+
+#### isPackRemote
+
+*Internal Helper* · [wire.ts:219–220](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L219-L220)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is a record and its API URL is a string and its token is a string and `…`.
+
+#### isRunRequest
+
+*Internal Helper* · [wire.ts:222–229](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L222-L229)
+
+Takes `run`; returns yes/no flag.
+
+Returns whether the run is a record and its repository key is a name and its key is a name and its state is a sha and `isSha(run.…`.
+
+#### toBox
+
+*Internal Helper* · [wire.ts:231–241](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L231-L241)
+
+Takes `frame` (map from text to any value); returns [`ToBox`](#tobox).
+
+```mermaid
+flowchart TD
+    s1(["toBox"])
+    s2{"the frame's t is start and the frame's run …?"}
+    s1 --> s2
+    s3["Return { t: start, run: frame.run }"]
+    s2 -- "Yes" --> s3
+    s4{"the frame's t is pushed and the frame's sta…?"}
+    s2 --> s4
+    s5["Return { t: pushed, state: frame.state, ref…"]
+    s4 -- "Yes" --> s5
+    s6{"the frame's t is stdin and the frame's data…?"}
+    s4 --> s6
+    s7["Return { t: stdin, data: frame.data }"]
+    s6 -- "Yes" --> s7
+    s8{"the frame's t is stdin-end?"}
+    s6 --> s8
+    s9["Return { t: stdin-end }"]
+    s8 -- "Yes" --> s9
+    s10{"the frame's t is token and the frame's toke…?"}
+    s8 --> s10
+    s11["Return { t: token, token: frame.token }"]
+    s10 -- "Yes" --> s11
+    s12{"the frame's t is signal and the frame's nam…?"}
+    s10 --> s12
+    s13["Return { t: signal, name: frame.name }"]
+    s12 -- "Yes" --> s13
+    s14{"the frame's t is detach?"}
+    s12 --> s14
+    s15["Return { t: detach }"]
+    s14 -- "Yes" --> s15
+    s16{"the frame's t is bye?"}
+    s14 --> s16
+    s17["Return { t: bye }"]
+    s16 -- "Yes" --> s17
+    s18["Fail: an error (unexpected frame from client: $…"]
+    s16 --> s18
+```
+
+- Returns `{ t: "start", run: frame.run }` if its t is "start" and its run is a run request.
+- Returns an object containing `t`, `state`, and `ref` if its t is "pushed" and its state is a sha and its reference is a string and `/^refs\/vs\/[A-Za-z0-9._/-]+$/.test(frame.ref)`.
+- Returns `{ t: "stdin", data: frame.data }` if its t is "stdin" and its data is a string.
+- Returns `{ t: "stdin-end" }` if its t is "stdin-end".
+- Returns `{ t: "token", token: frame.token }` if its t is "token" and its token is not set or its token is a string.
+- Returns `{ t: "signal", name: frame.name }` if its t is "signal" and its name is "SIGINT" or its name is "SIGTERM".
+- Returns `{ t: "detach" }` if its t is "detach".
+- Returns `{ t: "bye" }` if its t is "bye".
+- Throws an error (`unexpected frame from client: ${String(frame.t)}`).
+
+#### fromBox
+
+*Internal Helper* · [wire.ts:245–259](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/wire.ts#L245-L259)
+
+Takes `frame` (map from text to any value); returns [`FromBox`](#frombox).
+
+- Branches on its t:
+  When `"need"`:
+    - Returns an object containing `t`, `state`, and `repo` if its state is a sha and its repository is a string.
+  When `"ask-token"`:
+    - Returns `{ t: "ask-token" }`.
+  When `"phase"`:
+    - Returns the frame if its phase is a string and the phases (`PHASES`) already contains its phase and its detail is a string.
+  When `"out"`:
+  When `"err"`:
+    - Returns `{ t: frame.t, data: frame.data }` if its data is a string.
+  When `"port"`:
+    - Returns an object containing `t`, `port`, and `open` if its port is an integer and its open is a boolean.
+  When `"synced"`:
+    - Returns `{ t: "synced", state: frame.state }` if its state is a sha.
+  When `"stay-on"`:
+    - Returns `{ t: "stay-on", by: frame.by, why: frame.why }` if its by is "self" or its by is "laptop" and its why is a string.
+  When `"result"`:
+    - Returns an object containing `t`, `base`, `result`, and `ref` if its base is a sha and its result is a sha and its reference is a string.
+  When `"exit"`:
+    - Returns the frame if its record is a record and its record exit code is an integer.
+  When `"fatal"`:
+    - Returns `{ t: "fatal", message: frame.message }` if its message is a string.
+- Throws an error (`unexpected frame from box: ${String(frame.t)}`).
+
+:::

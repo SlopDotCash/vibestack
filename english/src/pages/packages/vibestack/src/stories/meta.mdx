@@ -1,0 +1,31 @@
+---
+title: "meta.ts"
+description: "What a component says about itself beyond its types, in `<Component>.meta.ts(x)` beside it, as `export const meta: ComponentMeta<Props>`. The story generator, t"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# meta.ts
+
+What a component says about itself beyond its types, in `<Component>.meta.ts(x)` beside it, as `export const meta: ComponentMeta<Props>`. The story generator, tests, docs and the editor read the same object, so it names nothing from Storybook, React or Effect.
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/meta.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/meta.ts","kind":"TypeScript","revision":"953fc8133f23","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/src/web/components/Button.meta.tsx","route":"/examples/fullstack/src/web/components/Button.meta","symbols":["ComponentMeta"]},{"relFile":"examples/fullstack/src/web/components/Checkbox.meta.tsx","route":"/examples/fullstack/src/web/components/Checkbox.meta","symbols":["ComponentMeta"]},{"relFile":"examples/fullstack/src/web/components/Input.meta.tsx","route":"/examples/fullstack/src/web/components/Input.meta","symbols":["ComponentMeta"]},{"relFile":"examples/fullstack/src/web/components/SyncStatus.meta.tsx","route":"/examples/fullstack/src/web/components/SyncStatus.meta","symbols":["ComponentMeta"]},{"relFile":"examples/fullstack/src/web/components/TodoList.meta.tsx","route":"/examples/fullstack/src/web/components/TodoList.meta","symbols":["ComponentMeta"]},{"relFile":"examples/fullstack/src/web/components/TodoPage.meta.tsx","route":"/examples/fullstack/src/web/components/TodoPage.meta","symbols":["ComponentMeta"]},{"relFile":"examples/fullstack/src/web/components/TodoRow.meta.tsx","route":"/examples/fullstack/src/web/components/TodoRow.meta","symbols":["ComponentMeta"]},{"relFile":"packages/vibestack/src/stories/test/fixtures/src/Meter.meta.ts","route":"/packages/vibestack/src/stories/test/fixtures/src/Meter.meta","symbols":["ComponentMeta"]},{"relFile":"packages/vibestack/src/stories/variants.ts","route":"/packages/vibestack/src/stories/variants","symbols":["ComponentMeta"]},{"relFile":"template/packages/ui/src/components/Button.meta.tsx","route":"/template/packages/ui/src/components/Button.meta","symbols":["ComponentMeta"]},{"relFile":"template/packages/ui/src/components/Card.meta.tsx","route":"/template/packages/ui/src/components/Card.meta","symbols":["ComponentMeta"]},{"relFile":"template/packages/ui/src/components/Checkbox.meta.tsx","route":"/template/packages/ui/src/components/Checkbox.meta","symbols":["ComponentMeta"]}]}} />
+
+## Data Shapes & Contracts
+
+### ComponentMeta
+
+*Data Shape* · [meta.ts:5–20](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/meta.ts#L5-L20)
+
+What a component says about itself beyond its types, in `<Component>.meta.ts(x)` beside it, as `export const meta: ComponentMeta<Props>`. The story generator, tests, docs and the editor read the same object, so it names nothing from Storybook, React or Effect.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **args** | `Partial<Props>` | optional |
+| **examples** | map from text to `Partial<Props>` | optional |
+| **states** | map from text to `Props` | optional |
+| **bounds** | `{ [K in keyof Props]?: readonly [min: number, max: number] }` | optional |
+| **schema** | any value | optional |
+| **decorator** | function returning `any) => unknown` | optional |
+| **play** | map from text to function returning any value | optional |

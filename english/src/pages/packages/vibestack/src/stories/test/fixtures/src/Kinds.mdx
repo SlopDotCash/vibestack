@@ -1,0 +1,62 @@
+---
+title: "Kinds.tsx"
+description: "Plain-English specification for packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../../../components/reverse/ModuleBanner'
+
+# Kinds.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx","kind":"React UI","revision":"c7f37575d71a","exportedCount":4,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[]}} />
+
+## UI Components
+
+### Kinds
+
+*UI Component* · [Kinds.tsx:17–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L17-L24)
+
+One prop of every kind.
+
+<ComponentPreview spec={{"name":"Kinds","props":[{"name":"label","type":"unknown","optional":false,"humanType":"any value"},{"name":"flag","type":"unknown","optional":false,"humanType":"any value"},{"name":"count","type":"unknown","optional":true,"humanType":"any value"},{"name":"tone","type":"unknown","optional":true,"humanType":"any value"},{"name":"onPick","type":"unknown","optional":false,"humanType":"any value"},{"name":"icon","type":"unknown","optional":false,"humanType":"any value"},{"name":"items","type":"unknown","optional":true,"humanType":"any value"}],"variants":[],"tree":{"role":"button","tag":"button","text":"{icon} {label} {count}"}}} />
+
+Takes `label`, `flag`, optional `count`, optional `tone`, `onPick`, `icon`, and optional `items`.
+
+Renders a layout.
+
+## Data Shapes & Contracts
+
+### KindsProps
+
+*Data Shape* · [Kinds.tsx:3–14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L3-L14)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **label** | text | required |
+| **flag** | yes/no flag | optional |
+| **count** | number | optional |
+| **tone** | "info", "warn", or "bad" | optional |
+| **onPick** | function returning nothing | optional |
+| **icon** | `ReactNode` | optional |
+| **box** | `{ width: number }` | optional |
+| **items** | list of text | optional |
+| **anything** | any value | optional |
+
+## Public API
+
+### helper
+
+*Exported Function* · [Kinds.tsx:26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L26)
+
+Returns `1`.
+
+Sets the helper to 1.
+
+### notAComponent
+
+*Exported Function* · [Kinds.tsx:27–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/src/Kinds.tsx#L27-L29)
+
+Returns number.
+
+Returns 1.

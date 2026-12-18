@@ -1,0 +1,52 @@
+---
+title: "client.ts"
+description: "Supplies the client-side test driver and options that let the fullstack example's tests operate the web app as a user would."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# client.ts
+
+Supplies the client-side test driver and options that let the fullstack example's tests operate the web app as a user would.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/test/drivers/client.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/client.ts","kind":"TypeScript","revision":"a6e108f5f548","exportedCount":2,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### driver
+
+*Configuration Table* · [client.ts:11–20](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/client.ts#L11-L20)
+
+| Key | Value |
+| :--- | :--- |
+| `reset` | async () =&gt; \{ await tab.dispose(); tab = fresh(); \} |
+| `dispatch` | async (_key, event) =&gt; ((await tab.runPromise(Tab.use((t) =&gt; t.disp… |
+| `observe` | () =&gt; tab.runPromise(Tab.use((t) =&gt; t.get())) |
+| `[Symbol.asyncDispose]` | () =&gt; tab.dispose() |
+
+### options
+
+*Exported Function* · [client.ts:23](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/client.ts#L23)
+
+One tab, so one key.
+
+Returns [`Options`](/packages/vibestack/src/conformance#options).
+
+Sets the options to `{ keys: ["tab"] }`.
+
+:::details[Internal helpers & plumbing (2)]
+
+#### fresh
+
+*Internal Helper* · [client.ts:8](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/client.ts#L8)
+
+Delegates to `ManagedRuntime.make(browser("http://localhost", "ann"))`.
+
+#### tab
+
+*Internal Helper* · [client.ts:9](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/test/drivers/client.ts#L9)
+
+Calls `fresh()`.
+
+:::

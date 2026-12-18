@@ -1,0 +1,413 @@
+---
+title: "Spec.tsx"
+description: "Plain-English specification for packages/studio/src/page/Spec.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# Spec.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/Spec.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx","kind":"React UI","revision":"6649fa6876f2","exportedCount":14,"internalCount":8,"uiCount":14,"testCount":15,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Failure["Failure"]
+    Status["Status"]
+    StoryEditor["StoryEditor"]
+    TextBox["TextBox"]
+    DoneButton["DoneButton"]
+    RuleEditor["RuleEditor"]
+    RuleGlyph["RuleGlyph"]
+    ComponentPeek["ComponentPeek"]
+    Conflict["Conflict"]
+    keys["keys"]
+    HeadEditor["HeadEditor"]
+    Spec["Spec"]
+    Failure --> Status
+    StoryEditor --> TextBox
+    StoryEditor --> Status
+    StoryEditor --> DoneButton
+    RuleEditor --> RuleGlyph
+    RuleEditor --> TextBox
+    RuleEditor --> DoneButton
+    ComponentPeek --> RuleGlyph
+    Conflict --> keys
+    HeadEditor --> TextBox
+    HeadEditor --> DoneButton
+    Spec --> Failure
+    Spec --> Conflict
+    Spec --> HeadEditor
+```
+
+## UI Components
+
+### RuleGlyph
+
+*UI Component* · [Spec.tsx:65–72](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L65-L72)
+
+<ComponentPreview spec={{"name":"RuleGlyph","props":[{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"text","tag":"span","text":"{g.symbol}"}],"href":"/packages/studio/src/page/text#tooltip"}}} />
+
+Takes `role` (optional [`RuleRole`](/packages/studio/src/graph#rulerole)).
+
+Sets `g` to `ROLE_GLYPH_META[role ?? "domain"]`, then renders a [`Tooltip`](/packages/studio/src/page/text#tooltip) component.
+
+### MoveMenu
+
+*UI Component* · [Spec.tsx:82–96](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L82-L96)
+
+"Move to…": every story of every spec for a rule, every other spec for a story. Keyboard users' drag and drop.
+
+<ComponentPreview spec={{"name":"MoveMenu","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"kind","type":"\"story\" | \"rule\"","optional":false,"humanType":"\"story\" or \"rule\""}],"variants":[{"label":"kind=\"story\"","props":{"kind":"story"}},{"label":"kind=\"rule\"","props":{"kind":"rule"}}],"tree":{"role":"input","tag":"select","label":"Move to","children":[{"role":"box","tag":"option","text":"Move ▾"}]}}} />
+
+Takes `id` (text) and `kind` ("story" or "rule").
+
+:::details[Component logic (4 steps)]
+
+- Calls `useStudioSelector(structureVersion)`.
+- Sets the home to `find(id)?.spec.file`.
+- Filters the s' specs to items where its deleted is missing.
+- Renders a "Move to" layout, iterating over `spec.outline.stories`.
+
+:::
+
+### TextBox
+
+*UI Component* · [Spec.tsx:99–110](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L99-L110)
+
+A text box that grows with what it holds; in code, Tab indents.
+
+<ComponentPreview spec={{"name":"TextBox","props":[{"name":"value","type":"string","optional":false,"humanType":"text"},{"name":"onChange","type":"(v: string) => void","optional":false,"humanType":"function returning nothing"},{"name":"code","type":"boolean","optional":true,"humanType":"yes/no flag"},{"name":"placeholder","type":"string","optional":true,"humanType":"text"},{"name":"label","type":"string","optional":false,"humanType":"text"},{"name":"className","type":"string","optional":true,"humanType":"text"}],"variants":[{"label":"code=true","props":{"code":true}},{"label":"code=false","props":{"code":false}}],"tree":{"role":"component","tag":"Textarea","label":"label","placeholder":"placeholder","href":"/template/packages/ui/src/components/Textarea#textarea"}}} />
+
+Takes `value` (text), `onChange` (function returning nothing), optional `code` (yes/no flag), optional `placeholder` (text), `label` (text), and optional `className` (text).
+
+Renders a [`Textarea`](/template/packages/ui/src/components/Textarea#textarea) component.
+
+### Status
+
+*UI Component* · [Spec.tsx:112–114](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L112-L114)
+
+<ComponentPreview spec={{"name":"Status","props":[{"name":"mark","type":"\"review\" | \"bad\"","optional":false,"humanType":"\"review\" or \"bad\""},{"name":"children","type":"ReactNode","optional":false,"humanType":"`ReactNode`"}],"variants":[{"label":"mark=\"review\"","props":{"mark":"review"}},{"label":"mark=\"bad\"","props":{"mark":"bad"}}],"tree":{"role":"box","tag":"div","text":"{children}"}}} />
+
+Takes `mark` ("review" or "bad") and `children` (`ReactNode`).
+
+Renders a layout.
+
+### Failure
+
+*UI Component* · [Spec.tsx:117–122](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L117-L122)
+
+A failing check result: its stage and summary, and what it found, such as a counterexample trace.
+
+<ComponentPreview spec={{"name":"Failure","props":[{"name":"r","type":"Result","optional":false,"humanType":"`Result`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"component","tag":"Status","text":"{r.stage} : {r.summary}","href":"#status"},{"role":"conditional","condition":"r.detail","whenTrue":{"role":"component","tag":"Code","text":"{r.detail}","href":"/packages/studio/src/page/text#code"},"whenFalse":null}]}}} />
+
+Takes `r` ([`Result`](/packages/vibestack/src/gen-fast#result)).
+
+Renders a layout, composed of [`Status`](#status), [`Code`](/packages/studio/src/page/text#code).
+
+### ModelSummaryStrip
+
+*UI Component* · [Spec.tsx:129–182](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L129-L182)
+
+Quiet inline Model & UI Summary Strip beneath the spec title and intro.
+
+<ComponentPreview spec={{"name":"ModelSummaryStrip","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"},{"name":"failingCount","type":"number","optional":false,"humanType":"number"}],"variants":[],"tree":{"role":"text","tag":"span","children":[{"role":"conditional","condition":"failingCount > 0","whenTrue":{"role":"text","tag":"span","text":"✗ {failingCount} failing"},"whenFalse":null}]}}} />
+
+Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)), and `failingCount` (number).
+
+:::details[Component logic (7 steps)]
+
+- Returns nothing (`null`) if the graph is missing.
+- Sets the has content to whether the graph's nodes is non-empty or the graph's roles is non-empty or the graph's components is non-empty or `…`.
+- Returns nothing (`null`) if the has content is missing.
+- Calls `reviewCount(spec.file)`.
+- Calls `spec.outline.stories.reduce((n, s) => n + s.rules.length, 0)`.
+- Sets the verdict to `S.snap?.session.verdict`.
+- Renders a layout, iterating over `graph.nodes` and `graph.components`.
+
+:::
+
+### StoryTraceStrip
+
+*UI Component* · [Spec.tsx:185–234](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L185-L234)
+
+Quiet Story Trace Strip summarizing state path, transitions, rule counts, tests, and review/proof status.
+
+<ComponentPreview spec={{"name":"StoryTraceStrip","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"meta","type":"StoryMeta | undefined","optional":false,"humanType":"optional `StoryMeta`"},{"name":"review","type":"string | undefined","optional":false,"humanType":"optional text"}],"variants":[],"tree":{"role":"conditional","condition":"review","whenTrue":{"role":"text","tag":"span","text":"{review}"},"whenFalse":null}}} />
+
+Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)), `meta` (optional [`StoryMeta`](/packages/studio/src/graph#storymeta)), and `review` (optional text).
+
+```mermaid
+flowchart TD
+    s1(["StoryTraceStrip"])
+    s2{"the metadata is missing?"}
+    s1 --> s2
+    s3["Return null"]
+    s2 -- "Yes" --> s3
+    s4["Set parts"]
+    s2 --> s4
+    s5{"meta.counts.invariants?"}
+    s4 --> s5
+    s6["Appends ${meta.counts.invariants} invariant…"]
+    s5 -- "Yes" --> s6
+    s7{"meta.counts.goals?"}
+    s5 --> s7
+    s8["Appends ${meta.counts.goals} goal${meta.cou…"]
+    s7 -- "Yes" --> s8
+    s9{"meta.counts.steps?"}
+    s7 --> s9
+    s10["Appends ${meta.counts.steps} step${meta.cou…"]
+    s9 -- "Yes" --> s10
+    s11{"meta.counts.liveness?"}
+    s9 --> s11
+    s12["Appends ${meta.counts.liveness} liveness to…"]
+    s11 -- "Yes" --> s12
+    s13["Set has data"]
+    s11 --> s13
+    s14{"the has data is missing?"}
+    s13 --> s14
+    s15["Return null"]
+    s14 -- "Yes" --> s15
+    s16["renders a layout, iterating over meta.transit…"]
+    s14 --> s16
+```
+
+:::details[Component logic (9 steps)]
+
+- Returns nothing (`null`) if the metadata is missing.
+- Sets the parts to an empty list.
+- If `meta.counts.invariants`, appends \`\`$\{meta.counts.invariants\} invariant$\{meta.counts.invariant…\` to the parts.
+- If `meta.counts.goals`, appends whether \`\`$\{meta.counts.goals\} goal$\{meta.counts.goals` is `1 ? "" : …\` to the parts.
+- If `meta.counts.steps`, appends whether \`\`$\{meta.counts.steps\} step$\{meta.counts.steps` is `1 ? "" : …\` to the parts.
+- If `meta.counts.liveness`, appends ``${meta.counts.liveness} liveness`` to the parts.
+- Sets the has data to whether the metadata's states is non-empty or the metadata's transitions is non-empty or the parts is non-empty or `meta.t…`.
+- Returns nothing (`null`) if the has data is missing.
+- Renders a layout, iterating over `meta.transitions`.
+
+:::
+
+### DoneButton
+
+*UI Component* · [Spec.tsx:236–242](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L236-L242)
+
+<ComponentPreview spec={{"name":"DoneButton","props":[{"name":"id","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"component","tag":"Tooltip","children":[{"role":"component","tag":"Button","text":"Done","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}],"href":"/packages/studio/src/page/text#tooltip"}}} />
+
+Takes `id` (text).
+
+Renders a [`Tooltip`](/packages/studio/src/page/text#tooltip) component, composed of [`Button`](/template/packages/ui/src/components/Button#button), [`Icon`](/packages/studio/src/page/text#icon).
+
+### StoryEditor
+
+*UI Component* · [Spec.tsx:252–270](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L252-L270)
+
+True in-place story editor (replaces the story heading and narrative without duplicating a header row).
+
+<ComponentPreview spec={{"name":"StoryEditor","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"story","type":"Story","optional":false,"humanType":"`Story`"},{"name":"review","type":"string | undefined","optional":false,"humanType":"optional text"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"Input","label":"Story: As a … I want …","placeholder":"Story: As a … I want …","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"component","tag":"TextBox","placeholder":"As a …, I want …, so that …","href":"#textbox"},{"role":"conditional","condition":"review","whenTrue":{"role":"component","tag":"Status","text":"{review}","href":"#status"},"whenFalse":null}]}}} />
+
+Takes `id` (text), `story` ([`Story`](/packages/vibestack/src/parse#story)), and `review` (optional text).
+
+:::details[Component logic (3 steps)]
+
+- Tracks UI state `draftBody` (initially `() => stripQuote(story.body)`).
+- Sets the use quote to whether the story's title starts with "Story:" or `story.body.trim().startsWith("` exceeds `")`.
+- Renders a "Story: As a … I want …" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox), [`Status`](#status).
+
+:::
+
+### RuleEditor
+
+*UI Component* · [Spec.tsx:432–478](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L432-L478)
+
+True in-place rule editor inside a single primary-accented card, with integrated Quint micro-toolbar.
+
+<ComponentPreview spec={{"name":"RuleEditor","props":[{"name":"id","type":"string","optional":false,"humanType":"text"},{"name":"rule","type":"Rule","optional":false,"humanType":"`Rule`"},{"name":"role","type":"RuleRole | undefined","optional":false,"humanType":"optional `RuleRole`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"RuleGlyph","href":"#ruleglyph"},{"role":"component","tag":"Input","label":"One checkable sentence","placeholder":"One checkable sentence","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"repeat","collection":"items","sample":{"role":"component","tag":"TextBox","placeholder":"item.quint ? \"pure def …\" : \"Prose (optional)\"","href":"#textbox"}},{"role":"box","tag":"div","children":[{"role":"component","tag":"Button","text":"Prose","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Quint","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"MoveMenu","href":"#movemenu"},{"role":"text","tag":"span"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]}}} />
+
+Takes `id` (text), `rule` ([`Rule`](/packages/vibestack/src/parse#rule)), and `role` (optional [`RuleRole`](/packages/studio/src/graph#rulerole)).
+
+:::details[Component logic (4 steps)]
+
+- Helper **`fallback (memoized on [rule.body])`** — Calls `itemsOf(rule.body)`, then returns `parsed.length ? parsed.map((item) => makeEditableItem(item.quint, item.text)) : [makeEdit…`.
+- Sets the items to `S.items.get(id)` (falling back to the fallback).
+- Helper **`set(next)`:**
+  - Saves the ID in the s' items.
+  - Calls `editRule(id, rule.title, next)`.
+  - Calls `redraw()`.
+- Renders a "One checkable sentence" layout, composed of [`RuleGlyph`](#ruleglyph), [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`IconButton`](/packages/studio/src/page/text#iconbutton), [`TextBox`](#textbox), [`Button`](/template/packages/ui/src/components/Button#button), iterating over `items`.
+
+:::
+
+### ComponentPeek
+
+*UI Component* · [Spec.tsx:481–547](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L481-L547)
+
+On-demand right Component Peek Drawer showing live story states, wired guards, and linked rules.
+
+<ComponentPreview spec={{"name":"ComponentPeek","props":[{"name":"component","type":"Component","optional":false,"humanType":"`Component`"},{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"},{"name":"graph","type":"SpecModelGraph | undefined","optional":false,"humanType":"optional `SpecModelGraph`"}],"variants":[],"tree":{"role":"box","tag":"aside","label":"Component peek","children":[{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"heading","tag":"h2","text":"{component.name}"},{"role":"box","tag":"div","children":[{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"},{"role":"component","tag":"IconButton","href":"/packages/studio/src/page/text#iconbutton"}]}]},{"role":"box","tag":"div","text":"{component.source.file} : {component.source.line}"}]},{"role":"conditional","condition":"component.description","whenTrue":{"role":"component","tag":"InlineMarkdown","href":"/packages/studio/src/page/text#inlinemarkdown"},"whenFalse":null}]}}} />
+
+Takes `component` ([`Component`](/packages/vibestack/src/stories/emit#component)), `spec` ([`Working`](/packages/studio/src/page/studio#working)), and `graph` (optional [`SpecModelGraph`](/packages/studio/src/graph#specmodelgraph)).
+
+Sets the wired rules to `graph ? Object.values(graph.rules).filter((rm) => rm.components.some((c) => c.name …`, then renders a "Component peek" layout, composed of [`IconButton`](/packages/studio/src/page/text#iconbutton), [`InlineMarkdown`](/packages/studio/src/page/text#inlinemarkdown), [`RuleGlyph`](#ruleglyph), iterating over `component.stories.slice(0, 6)`, `component.uses`, and `wiredRules`.
+
+### Conflict
+
+*UI Component* · [Spec.tsx:550–563](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L550-L563)
+
+A spec changed on disk while this page edits it: what changed there, so that keeping these edits is a choice.
+
+<ComponentPreview spec={{"name":"Conflict","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"component","tag":"Alert","children":[{"role":"text","tag":"span"},{"role":"component","tag":"Button","text":"Keep mine","href":"/template/packages/ui/src/components/Button#button"},{"role":"component","tag":"Button","text":"Take disk","href":"/template/packages/ui/src/components/Button#button"}],"href":"/template/packages/ui/src/components/Alert#alert"}}} />
+
+Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
+
+:::details[Component logic (6 steps)]
+
+- Finds the entry in `S.snap!.specs` whose file matches its file.
+- Helper **`titles(o)`** — Returns `new Map(nodesOfOutline(spec.file, o).map((n) => [n.key, (n.rule ?? n.story).body]))`.
+- Calls `titles(spec.was)`.
+- Sets the now to `titles(fresh.outline)` when the fresh exists, otherwise `new Map<string, string>()`.
+- Calls `[...now].filter(([k, v]) => was.get(k) !== v).map(([k]) => k).concat([...was.keys()].fi…`.
+- Renders a [`Alert`](/template/packages/ui/src/components/Alert#alert) component, composed of [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::
+
+### HeadEditor
+
+*UI Component* · [Spec.tsx:567–582](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L567-L582)
+
+<ComponentPreview spec={{"name":"HeadEditor","props":[{"name":"headId","type":"string","optional":false,"humanType":"text"},{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"Input","label":"Title","placeholder":"Title","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"DoneButton","href":"#donebutton"}]},{"role":"component","tag":"TextBox","href":"#textbox"}]}}} />
+
+Takes `headId` (text) and `spec` ([`Working`](/packages/studio/src/page/studio#working)).
+
+Renders a "Title" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox).
+
+:::details[Component logic (3 steps)]
+
+- Sets `o` to the spec's outline.
+- Tracks UI state `draftBody` (initially `() => o.body.trim()`).
+- Renders a "Title" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`DoneButton`](#donebutton), [`TextBox`](#textbox).
+
+:::
+
+### Spec
+
+*UI Component* · [Spec.tsx:584–643](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L584-L643)
+
+<ComponentPreview spec={{"name":"Spec","props":[{"name":"spec","type":"Working","optional":false,"humanType":"`Working`"}],"variants":[],"tree":{"role":"box","tag":"div","children":[{"role":"box","tag":"div","children":[{"role":"conditional","condition":"S.conflicts.includes(spec.file)","whenTrue":{"role":"component","tag":"Conflict","href":"#conflict"},"whenFalse":null},{"role":"conditional","condition":"spec.deleted","whenTrue":{"role":"component","tag":"Alert","href":"/template/packages/ui/src/components/Alert#alert"},"whenFalse":null},{"role":"component","tag":"ModelSummaryStrip","href":"#modelsummarystrip"},{"role":"repeat","collection":"o.stories","sample":{"role":"component","tag":"StoryCard","href":"#storycard"}},{"role":"component","tag":"Button","text":"Story","children":[{"role":"component","tag":"Icon","href":"/packages/studio/src/page/text#icon"}],"href":"/template/packages/ui/src/components/Button#button"}]},{"role":"conditional","condition":"peeked","whenTrue":{"role":"component","tag":"ComponentPeek","href":"#componentpeek"},"whenFalse":null}]}}} />
+
+Takes `spec` ([`Working`](/packages/studio/src/page/studio#working)).
+
+Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`Alert`](/template/packages/ui/src/components/Alert#alert), [`Button`](/template/packages/ui/src/components/Button#button), [`HeadEditor`](#headeditor), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `specFails` and `o.stories`.
+
+:::details[Component logic (10 steps)]
+
+- Calls `failures()`.
+- Sets `o` to its outline.
+- Calls `ui(spec.file, "head")`.
+- Filters `bySpec.get(spec.file)` to items where `!r.rules?.length`.
+- Sets the all spec fails to `bySpec.get(spec.file)?.length` (falling back to 0).
+- Calls `graphOf(spec.file)`.
+- Sets the peeked to `S.peekComponent ? S.components?.components.find((c) => c.name === S.peekComponent |…`.
+- Sets the all open to `o.stories.length > 0 && o.stories.every((s) => S.open.has(ui(spec.file, s.id)))`.
+- Checks whether any item in the o's stories satisfies `S.open.has(ui(spec.file, s.id))`.
+- Renders a layout, composed of [`Conflict`](#conflict), [`Failure`](#failure), [`Alert`](/template/packages/ui/src/components/Alert#alert), [`Button`](/template/packages/ui/src/components/Button#button), [`HeadEditor`](#headeditor), [`IconButton`](/packages/studio/src/page/text#iconbutton), iterating over `specFails` and `o.stories`.
+
+:::
+
+<TestSpecs compact title="Tests covering Spec" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"handles nested local imports and index.md resolution in copyLocalImports and mutateSpec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1030},{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"parseIrJson and numericBounds","title":"defines exact inclusive bounds for every NumericKind","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":100},{"kind":"it","suite":"std/num.md parsing, codegen, and execution","title":"parses, typechecks, generates valid TS with bigint bounds, and evaluates predicates & laws","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":120},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"emits valid TS for U256 (10^18, 2^256 - 1), enforces strict wire codecs, and replays ITF #bigint traces","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":200},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307},{"kind":"it","suite":"Prototype-safe $-free maps","title":"handles __proto__, constructor, toString, and $prefixed keys with zero $ prefix and zero Object.prototype pollution","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":439}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising Spec.tsx" tests={[{"kind":"it","suite":"mirrorGen preservation, Cargo workspace packageCode, explore exclusions, and direct cargo resolution","title":"handles nested local imports and index.md resolution in copyLocalImports and mutateSpec","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":1030},{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"parseIrJson and numericBounds","title":"defines exact inclusive bounds for every NumericKind","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":100},{"kind":"it","suite":"std/num.md parsing, codegen, and execution","title":"parses, typechecks, generates valid TS with bigint bounds, and evaluates predicates & laws","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":120},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"emits valid TS for U256 (10^18, 2^256 - 1), enforces strict wire codecs, and replays ITF #bigint traces","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":200},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307},{"kind":"it","suite":"Prototype-safe $-free maps","title":"handles __proto__, constructor, toString, and $prefixed keys with zero $ prefix and zero Object.prototype pollution","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":439},{"kind":"it","suite":"Mode-1 Rust native emitter & TargetBackend","title":"connects generated Kani proof names to the source rules of this Rust owner","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":246},{"kind":"it","suite":"Mode-1 Rust native emitter & TargetBackend","title":"can reach every variant of a large symbolic enum and isolates proof counts per crate","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":257},{"kind":"it","suite":"Mode-1 Rust native emitter & TargetBackend","title":"reads Copy fields directly and clones only the owned field from a borrowed Rust record","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":284},{"kind":"it","suite":"Rust frozen, toolchain parity, Verus workspace, and nextest checks","title":"emits standalone [workspace], enforces --frozen missing/drifted Cargo.lock, and verifies optional vs required cargo audit/deny","file":"packages/vibestack/src/targets/test/rust-target.test.ts","line":1576},{"kind":"it","suite":"Solana Codama IDL parity and TargetBackend","title":"compiles generated Solana spec crate, runs native replay + proptest, checks Anchor IDL drift, and runs cargo-audit","file":"packages/vibestack/src/targets/test/solana.test.ts","line":563},{"kind":"it","suite":"Cross-language JSON wire roundtrip and negative rejection matrix","title":"completes Quint ITF -> TS -> Rust -> Python -> TS roundtrip and negative rejection matrix across all 3 targets","file":"packages/vibestack/src/targets/test/wire-roundtrip.test.ts","line":249},{"kind":"it","suite":"U5: weighted proof sharding","title":"partitions specs deterministically across shards with full coverage","file":"packages/vibestack/src/testing/test/ci-perf.test.ts","line":419}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Drop`** | type | "before", "after", or "into" | [Spec.tsx:19](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L19) |
+
+:::
+
+:::details[Internal helpers & plumbing (7)]
+
+#### useDrag
+
+*Internal Helper* · [Spec.tsx:22–62](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L22-L62)
+
+Drag a story or rule, and drop one before or after it, or a rule into a story.
+
+Takes `uid` (text), `kind` ("story" or "rule"), and `accepts` (function returning yes/no flag); returns `{ drop: any; lifted: any; props: { draggable: boolean; onDragStart: (e: DragEvent) => void; onDragEnd: () => void; onDragOver: (e: DragEvent) => void; onDragLeave: () => any; onDr…`.
+
+- Tracks UI state `drop` (initially `null`).
+- Tracks UI state `lifted` (initially `false`).
+- Keeps a mutable reference `liftRafRef` across renders (starting at `0`).
+- Within a managed resource scope (on mount/change of []):
+- Returns an object containing `drop`, `props`, `draggable`, and `onDragStart`.
+
+#### DROP
+
+*Configuration Table* · [Spec.tsx:63](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L63)
+
+| Key | Value |
+| :--- | :--- |
+| `before` | "border-t-2 border-t-primary" |
+| `after` | "border-b-2 border-b-primary" |
+| `into` | "outline-2 outline-dashed outline-primary" |
+
+#### keys
+
+*Internal Helper* · [Spec.tsx:75–79](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L75-L79)
+
+The keys on a focused story or rule, beside opening it: move up or down with Alt, delete with Ctrl or ⌘.
+
+Takes `e` (`KeyboardEvent`) and `id` (text).
+
+- When `e.altKey` and the e's key is "ArrowUp":
+  - Calls `e.preventDefault()`.
+  - Calls `nudge(id, -1)`.
+- Otherwise:
+  - When `e.altKey` and the e's key is "ArrowDown":
+    - Calls `e.preventDefault()`.
+    - Calls `nudge(id, 1)`.
+  - Otherwise:
+    - When `e.metaKey` or `e.ctrlKey` and the e's key is "Delete" or the e's key is "Backspace":
+      - Calls `e.preventDefault()`.
+      - Calls `removeNode(id)`.
+
+#### markOf
+
+*Internal Helper* · [Spec.tsx:125–126](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L125-L126)
+
+The mark a story or rule carries: failing a check, waiting for review, or unpublished.
+
+Takes `changed` (yes/no flag), `fails` (optional list of [`Result`](/packages/vibestack/src/gen-fast#result)), and `review` (optional text); returns `[Mark, string]`.
+
+Returns `fails?.length ? ["bad", fails.map((r) => `$\{r.stage\}: $\{r.summary\}`).join("\n")] : review…`.
+
+#### focusFirstTextarea
+
+*Internal Helper* · [Spec.tsx:244–249](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L244-L249)
+
+Takes `e` (`KeyboardEvent<HTMLInputElement>`).
+
+- When its key is "Enter":
+  - Calls `e.preventDefault()`.
+  - Calls `e.currentTarget.closest("[data-edit]")?.querySelector("textarea")?.focus()`.
+
+#### StoryCard
+
+*Internal Helper* · [Spec.tsx:272–336](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L272-L336)
+
+Calls `memo(function StoryCard({ spec, was: _was, stories, story, s, byKey, graph }: { spec: W…`.
+
+#### RuleItem
+
+*Internal Helper* · [Spec.tsx:338–429](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/Spec.tsx#L338-L429)
+
+Calls `memo(function RuleItem({ spec, was: _was, story, rule, r, byKey, ruleMeta }: { spec: Wo…`.
+
+:::

@@ -1,0 +1,491 @@
+---
+title: "stamps.ts"
+description: "Plain-English specification for packages/vibestack/src/targets/stamps.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# stamps.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/stamps.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts","kind":"TypeScript","revision":"92d5563ded5b","exportedCount":10,"internalCount":5,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/explore.ts","route":"/packages/vibestack/src/explore","symbols":["pageEnvironment"]},{"relFile":"packages/vibestack/src/gen-fast.ts","route":"/packages/vibestack/src/gen-fast","symbols":["POLYGLOT_TARGET_MANIFESTS","collectTargetFastStamps","pageEnvironment","sameEntries"]},{"relFile":"packages/vibestack/src/pipeline.ts","route":"/packages/vibestack/src/pipeline","symbols":["sameEntries"]},{"relFile":"packages/vibestack/src/qa/cache.ts","route":"/packages/vibestack/src/qa/cache","symbols":["rustSettingsFiles","targetEnvironment"]},{"relFile":"packages/vibestack/src/targets/python.ts","route":"/packages/vibestack/src/targets/python","symbols":["inheritedPytestFiles","isPythonInput","targetEnvironment"]},{"relFile":"packages/vibestack/src/targets/rust.ts","route":"/packages/vibestack/src/targets/rust","symbols":["RUST_BINS","rustSettingsFiles","targetEnvironment"]},{"relFile":"packages/vibestack/src/targets/solidity.ts","route":"/packages/vibestack/src/targets/solidity","symbols":["collectTargetFastStamps"]},{"relFile":"packages/vibestack/src/targets/ts.ts","route":"/packages/vibestack/src/targets/ts","symbols":["sameEntries"]},{"relFile":"packages/vibestack/src/toolchain.ts","route":"/packages/vibestack/src/toolchain","symbols":["rustSettingsFiles","targetEnvironment"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    collectTargetFastStamps["collectTargetFastStamps"]
+    walkMatchingFiles["walkMatchingFiles"]
+    rustSettingsFiles["rustSettingsFiles"]
+    RUST_BINS["RUST_BINS"]
+    stampPaths["stampPaths"]
+    inheritedPytestFiles["inheritedPytestFiles"]
+    isPythonInput["isPythonInput"]
+    PYTHON_BINS["PYTHON_BINS"]
+    solanaIdlPaths["solanaIdlPaths"]
+    collectTargetFastStamps --> walkMatchingFiles
+    collectTargetFastStamps --> rustSettingsFiles
+    collectTargetFastStamps --> RUST_BINS
+    collectTargetFastStamps --> stampPaths
+    collectTargetFastStamps --> inheritedPytestFiles
+    collectTargetFastStamps --> isPythonInput
+    collectTargetFastStamps --> PYTHON_BINS
+    collectTargetFastStamps --> solanaIdlPaths
+```
+
+## Public API
+
+### sameEntries
+
+*Exported Function* · [stamps.ts:9–13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L9-L13)
+
+Takes `a` (list of `[string, string]`) and `b` (list of `[string, string]`); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["sameEntries"])
+    s2{"the a's length is not the b's length?"}
+    s1 --> s2
+    s3["Return false"]
+    s2 -- "Yes" --> s3
+    s4["For let i = 0; i a.length; i++"]
+    s2 --> s4
+    s5(["Return true"])
+    s4 --> s5
+```
+
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns false if the a's length is not the b's length.
+
+#### Process each item
+
+For let i = 0; i &lt; a.length; i++:
+  - Returns false if `a[i][0]` is not `b[i][0]` or `a[i][1]` is not `b[i][1]`.
+
+#### Return result
+
+Returns true.
+
+::::
+
+:::::
+
+### POLYGLOT_TARGET_MANIFESTS
+
+*Configuration Table* · [stamps.ts:15–22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L15-L22)
+
+| Key | Value |
+| :--- | :--- |
+| `rust` | ["Cargo.toml"] |
+| `python` | ["pyproject.toml"] |
+| `solidity` | ["foundry.toml", "remappings.txt"] |
+| `solana` | ["Anchor.toml", "Cargo.toml", "codama.json"] |
+| `swift` | ["Package.swift"] |
+| `kotlin` | ["build.gradle.kts", "build.gradle", "settings.gradle.kts", "settin… |
+
+### isPythonInput
+
+*Exported Function* · [stamps.ts:68–71](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L68-L71)
+
+Takes `name` (text); returns yes/no flag.
+
+Returns whether `/\.(?:pyi?|html?|[cm]?js|css|jinja2?|j2)$/i.test(name)` or `PYTEST_CONFIG_FILES.has(name) |…`.
+
+### inheritedPytestFiles
+
+*Exported Function* · [stamps.ts:75–86](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L75-L86)
+
+Takes `root` (text) and `ownerDir` (text); returns list of text.
+
+```mermaid
+flowchart TD
+    s1(["inheritedPytestFiles"])
+    s2["Resolves path from root"]
+    s1 --> s2
+    s3["Set inherited"]
+    s2 --> s3
+    s4["For let current = path.resolve(ow…; current !…"]
+    s3 --> s4
+    s5(["Return inherited"])
+    s4 --> s5
+```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Resolves path from `root`.
+
+#### Step 2
+
+Sets the inherited to an empty list.
+
+#### Process each item
+
+For let current = path.resolve(ow…; current !== project && curren…; :
+  - Updates the current to `path.dirname(current)`.
+  - Walks through each name in the inherited pytest files (`INHERITED_PYTEST_FILES`):
+    - Builds a temporary path alongside the destination.
+    - If `fs.statSync(file, { throwIfNoEntry: false })?.isFile()`, appends the file to the inherited.
+
+#### Return result
+
+Returns the inherited.
+
+::::
+
+:::::
+
+### pageEnvironment
+
+*Exported Function* · [stamps.ts:104–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L104-L107)
+
+Returns text.
+
+Sets the keys to `["VIBESTACK_EXPLORE_DEV", ...Object.keys(process.env).filter((key) => key.startsWit…`, then delegates to `createHash("sha256").update(JSON.stringify(keys.map((key) => [key, process.env[key]])))…`.
+
+### targetEnvironment
+
+*Exported Function* · [stamps.ts:109–120](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L109-L120)
+
+Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)) and optional `tests` (yes/no flag); returns text.
+
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the keys to whether the language is "rust" or the language is `"solana" ? [...RUST_ENV, ...Object.keys(process.env).fi…`.
+- If the tests exists, appends "VIBESTACK_NIGHTLY" to the keys.
+- Delegates to `createHash("sha256").update(JSON.stringify(keys.map((key) => [key, process.env[key]])))…`.
+
+:::
+
+<TestSpecs compact title="Tests covering targetEnvironment" tests={[{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### RUST_BINS
+
+*Exported Function* · [stamps.ts:122](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L122)
+
+Returns `["rustc", "cargo", "cargo-clippy", "rustfmt", "cargo-nextest", "cargo-audit", "cargo-deny", "cargo-kani", "verus"]`.
+
+Sets the rust bins (`RUST_BINS`) to `["rustc", "cargo", "cargo-clippy", "rustfmt", "cargo-nextest", "cargo-audit", "carg…`.
+
+### PYTHON_BINS
+
+*Exported Function* · [stamps.ts:123](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L123)
+
+Returns `["python", "python3", "uv", "ruff", "pyright", "basedpyright", "ty", "mypy", "pytest", "semgrep", "crosshair", "pip-audit"]`.
+
+Sets the python bins (`PYTHON_BINS`) to `["python", "python3", "uv", "ruff", "pyright", "basedpyright", "ty", "mypy", "pytes…`.
+
+### rustSettingsFiles
+
+*Exported Function* · [stamps.ts:249–264](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L249-L264)
+
+Takes `ownerDir` (text) and optional `tests` (yes/no flag); returns list of text.
+
+```mermaid
+flowchart TD
+    s1(["rustSettingsFiles"])
+    s2["Set rustup"]
+    s1 --> s2
+    s3["Set cargo"]
+    s2 --> s3
+    s4["Builds path from rustup / update-hashes"]
+    s3 --> s4
+    s5["Set files"]
+    s4 --> s5
+    s6{"the tests exists?"}
+    s5 --> s6
+    s7["Appends path.join(ownerDir, .config, nextes…"]
+    s6 -- "Yes" --> s7
+    s8{"fs.existsSync(hashes)?"}
+    s6 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10["For let dir = path.resolve(ownerD…; ; dir = p…"]
+    s8 --> s10
+    s11["Filters files ((f) = fs.existsSync(f))"]
+    s10 --> s11
+```
+
+Validates conditions and iterates over entries across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
+- Sets the rustup to whether `process.env.RUSTUP_HOME` or `path.join(os.homedir(), ".rustup")`.
+- Sets the cargo to whether `process.env.CARGO_HOME` or `path.join(os.homedir(), ".cargo")`.
+- Builds a temporary path alongside the destination.
+- Sets the files to `[path.join(rustup, "settings.toml"), path.join(cargo, "config.toml"), path.join(car…`.
+- When the tests exists:
+  - Appends `path.join(ownerDir, ".config", "nextest.toml")` to the files.
+  - If `process.env.NEXTEST_USER_CONFIG_FILE`, appends `path.resolve(ownerDir, process.env.NEXTEST_USER_CONFIG_FILE)` to the files.
+- When `fs.existsSync(hashes)`:
+  - Walks through each name in `fs.readdirSync(hashes).sort()`:
+    - Appends `path.join(hashes, name)` to the files.
+- For let dir = path.resolve(ownerD…; ; dir = path.dirname(dir):
+  - Walks through each name in `["rust-toolchain.toml", "rust-toolchain", ".cargo/config.to…`:
+    - Appends `path.join(dir, name)` to the files.
+  - If `path.dirname(dir)` is the directory, exits the loop.
+- Filters the files to items where `fs.existsSync(f)`.
+
+:::
+
+### collectTargetFastStamps
+
+*Exported Function* · [stamps.ts:266–338](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L266-L338)
+
+Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), `ownerDir` (text), `root` (text), and optional `clock` (`{ maxCtimeMs: number }`); returns list of `[string, string]`.
+
+Validates conditions across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns an empty list if `!fs.existsSync(ownerDir)`.
+
+#### Step 2
+
+Calls `os.homedir()`.
+
+#### Step 3
+
+Sets the gen prefix to ``${path.resolve(ownerDir, "gen")}${path.sep}``.
+
+#### Branch on language
+
+Branches on the language:
+  When `"rust"`:
+    - Sets the extra dirs to `[path.join(process.env.CARGO_HOME || path.join(home, ".cargo"), "bin"), path.join(h…`.
+    - Sets the links to an empty list.
+    - Calls `walkMatchingFiles(ownerDir, RUST_SKIP, (n) => n.endsWith(".rs") || RUST_CONFIG_FILES.ha…`.
+    - Sorts `[...new Set([...walked, ...rustSettingsFiles(ownerDir, true)])]`.
+    - Delegates to `stampPaths(root, files, clock, [genPrefix], RUST_BINS.map((name) => ({ name, path: loca…`.
+  When `"python"`:
+    - Builds a temporary path alongside the destination.
+    - Sets the extra dirs to `[venvBin, path.join(root, ".venv", process.platform === "win32" ? "Scripts" : "bin"…`.
+    - Filters `[ ...inheritedPytestFiles(root, ownerDir), ...PYTHON_ROOT_FILES.map((n) => path.join(ownerDir, n)), path.join(ownerDir, ".venv", "pyvenv.cfg"), path.join(root, ".venv", "pyvenv.cfg"), ]` to items where `fs.existsSync(f)`.
+    - Sets the links to an empty list.
+    - Calls `walkMatchingFiles(ownerDir, PYTHON_SKIP, isPythonInput, true, links)`.
+    - Sorts `[...new Set([...rootFiles, ...walked])]`.
+    - Delegates to `stampPaths(root, unique, clock, [genPrefix], PYTHON_BINS.map((name) => ({ name, path: l…`.
+  When `"solidity"`:
+    - Sets the extra dirs to `[ path.join(home, ".foundry", "bin"), path.join(process.env.CARGO_HOME || path.join…`.
+    - Sets the sol gen prefixes to `[ genPrefix, `$\{path.resolve(ownerDir, "src", "gen")\}$\{path.sep\}`, `$\{path.resolve(…\`.
+    - Calls `walkMatchingFiles(ownerDir, SOLIDITY_SKIP, (n) => n.endsWith(".sol") || n === "foundry.…`.
+    - Delegates to `stampPaths(root, files, clock, solGenPrefixes, SOLIDITY_BINS.map((name) => ({ name, pat…`.
+  When `"solana"`:
+    - Sets the extra dirs to `[ path.join(process.env.CARGO_HOME || path.join(home, ".cargo"), "bin"), path.join(…`.
+    - Calls `walkMatchingFiles( ownerDir, SOLANA_SKIP, (n) => n.endsWith(".rs") || RUST_CONFIG_FILES…`.
+    - Sorts `[...new Set([...walked, ...rustSettingsFiles(ownerDir), ...solanaIdlPaths(ownerDir)])]`.
+    - Delegates to `stampPaths(root, files, clock, [genPrefix], SOLANA_BINS.map((name) => ({ name, path: lo…`.
+  When `"swift"`:
+    - Calls `walkMatchingFiles(ownerDir, SWIFT_SKIP, (n) => n.endsWith(".swift") || n === "Package.s…`.
+    - Delegates to `stampPaths(root, files, clock, [genPrefix], SWIFT_BINS.map((name) => ({ name, path: loc…`.
+  When `"kotlin"`:
+    - Calls `walkMatchingFiles(ownerDir, KOTLIN_SKIP, (n) => n.endsWith(".kt") || n.endsWith(".kts")…`.
+    - Delegates to `stampPaths(root, files, clock, [genPrefix], KOTLIN_BINS.map((name) => ({ name, path: lo…`.
+  When `"vibelang"`:
+  When `"ts"`:
+  When `"specs-only"`:
+    - Returns an empty list.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering collectTargetFastStamps" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising stamps.ts" tests={[{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":401},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"canonicalizes dir '.' and './' to root '' and rejects duplicate root ownership","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":54},{"kind":"it","suite":"root owner dir '.' and config faces/explore extensions","title":"defaults faces.proptest to true for Rust and allows explicit override","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":100},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"discovers declared owners on disk even without matching spec/<area>/ folders","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":121},{"kind":"it","suite":"codeDirs auxiliary owners and servedAt punctuation stripping","title":"strips trailing punctuation from uvicorn/axum log lines in servedAt","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":145},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"keeps pure Rust/Python root gen/ free of TS/package.json while writing .spec-cache/oracle/","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":154},{"kind":"it","suite":"single emitOwner pass, clean non-TS root gen/, held plumbing, ownerRoot, and multi-target","title":"calls emitOwner once per target (no double emit in mirrorGen), plumbs held, and supports ownerRoot containment","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":179},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"enables property tests for secondary targets and invalidates generation on member dependency edits","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":258},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refreshes the owner snapshot and fingerprints all same-language owners and compiler settings","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":276},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"replays original Quint observations for stateless imports in a Python owner on a cold and cached check","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":309},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"keys conformance by typed trace values across worker and cache round trips","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":349},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"refuses unsupported verification and never reuses an arbitrary command after external inputs change","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":357},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"hits gen-manifest.json on version 3 in regenerate without invoking Quint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":388},{"kind":"it","suite":"GEN_MANIFEST_VERSION fast-path cache hit, memoized tool probes, and fileDigest fingerprinting","title":"memoizes probeToolVersion subprocesses and uses cached fileDigest in computeOwnerFingerprint","file":"packages/vibestack/src/targets/test/core-perf.test.ts","line":418}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (5)]
+
+#### isExecutableFile
+
+*Internal Helper* · [stamps.ts:129–136](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L129-L136)
+
+Takes `candidate` (text); returns yes/no flag.
+
+- Tries the following:
+  - Calls `fs.accessSync(candidate, fs.constants.X_OK)`.
+  - Returns true.
+  On failure:
+    - Returns false.
+
+#### locateExecutable
+
+*Internal Helper* · [stamps.ts:138–150](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L138-L150)
+
+Takes `name` (text), optional `extraDirs` (list of text), and optional `preferExtra` (yes/no flag); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["locateExecutable"])
+    s2["Set candidates"]
+    s1 --> s2
+    s3["Set fromExtra()"]
+    s2 --> s3
+    s4(["Return preferExtra ? (fromExtra() ?? onPat…"])
+    s3 --> s4
+```
+
+- Sets the candidates to `[`$\{name\}.exe`, name]` when the process' platform is "win32", otherwise `[name]`.
+- Helper **`fromExtra()`:**
+  - Walks through each directory in the extra dirs:
+    - Walks through each file in the candidates:
+      - Builds a temporary path alongside the destination.
+      - Returns the full if the full is executable file.
+  - Returns nothing (`undefined`).
+- Returns `preferExtra ? (fromExtra() ?? onPath(name)) : (onPath(name) ?? fromExtra())`.
+
+#### walkMatchingFiles
+
+*Internal Helper* · [stamps.ts:152–181](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L152-L181)
+
+Takes [`rootDir`](/template/packages/cli/src/main#rootdir) (text), `skipDirs` (set of text), `matchFile` (function returning yes/no flag), optional `skipHiddenDirs` (yes/no flag), and optional `links` (list of text); returns list of text.
+
+```mermaid
+flowchart TD
+    s1(["walkMatchingFiles"])
+    s2["Set collected"]
+    s1 --> s2
+    s3["Set visit(dir)"]
+    s2 --> s3
+    s4["visit(rootDir)"]
+    s3 --> s4
+    s5(["Return collected"])
+    s4 --> s5
+```
+
+- Sets the collected to an empty list.
+- Helper **`visit(dir)`:**
+  - Sets the items to nothing (`undefined`).
+  - Tries to updates the items to `fs.readdirSync(dir, { withFileTypes: true })`; if that fails, returns.
+  - Sorts `items`.
+  - Walks through each item in the items:
+    - When `item.isDirectory()`:
+      - If `!(skipDirs.has(item.name) || (skipHiddenDirs && item.name.startsWith(".")))`, calls `visit(path.join(dir, item.name))`.
+    - Otherwise:
+      - When `item.isFile()` and `matchFile(item.name)`:
+        - Appends `path.join(dir, item.name)` to the collected.
+      - Otherwise:
+        - If `item.isSymbolicLink()` and the links exists and the skip dirs does not contain its name and `!(skipHiddenDirs && item.name.startsWith(".") && !matchFile(item.name))`, appends `path.join(dir, item.name)` to the links.
+- Calls `visit(rootDir)`.
+- Returns the collected.
+
+#### stampPaths
+
+*Internal Helper* · [stamps.ts:183–222](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L183-L222)
+
+Takes `root` (text), `files` (list of text), optional `clock` (`{ maxCtimeMs: number }`), optional `genPrefixes` (list of text), optional `bins` (`{ readonly name: string; readonly path: string | u…`), and optional `links` (list of text); returns list of `[string, string]`.
+
+```mermaid
+flowchart TD
+    s1(["stampPaths"])
+    s2["Set out"]
+    s1 --> s2
+    s3["For each file in links ?? []"]
+    s2 --> s3
+    s4["For each file in files"]
+    s3 --> s4
+    s5{"the bins exists?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7(["Return out"])
+    s5 --> s7
+```
+
+- Sets the out to an empty list.
+- Walks through each file in `links ?? []`:
+  - Calls `fs.lstatSync(file, { bigint: true, throwIfNoEntry: false })`.
+  - If the stat exists, appends `[`link:$\{path.relative(root, file).replaceAll(path.sep, "/"…\` to the out.
+- Walks through each file in the files:
+  - Tries the following:
+    - Calls `fs.statSync(file, { bigint: true })`.
+    - Sets the resolved to `path.resolve(file)` when the clock exists and `genPrefixes?.length`, otherwise nothing (`undefined`).
+    - When the clock exists and `!genPrefixes?.length` or `!genPrefixes.some((prefix) => resolved!.startsWith(prefix))`:
+      - Parses `stat.ctimeNs / 1_000_000n` as a number.
+      - If the ctime milliseconds exceeds the clock's maximum ctime milliseconds, updates `clock.maxCtimeMs = ctimeMs`.
+    - Appends `[path.relative(root, file).replaceAll(path.sep, "/"), forma…` to the out.
+    On failure:
+      - Skips to the next iteration.
+- When the bins exists:
+  - Walks through each item in the bins:
+    - When the bin path exists:
+      - Tries the following:
+        - Calls `fs.statSync(binPath, { bigint: true })`.
+        - If the clock exists, updates `clock.maxCtimeMs = Math.max(clock.maxCtimeMs, Number(stat.ctimeNs) / 1e6)`.
+        - Appends `[`bin:$\{name\}`, formatStamp(stat)]` to the out.
+        On failure:
+          - Skips to the next iteration.
+- Returns the out.
+
+#### solanaIdlPaths
+
+*Internal Helper* · [stamps.ts:224–247](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/stamps.ts#L224-L247)
+
+Takes `ownerDir` (text); returns list of text.
+
+```mermaid
+flowchart TD
+    s1(["solanaIdlPaths"])
+    s2["Set paths"]
+    s1 --> s2
+    s3["Builds path from ownerDir / codama.json"]
+    s2 --> s3
+    s4{"fs.existsSync(codamaPath)?"}
+    s3 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6["Builds path from ownerDir / target / idl"]
+    s4 --> s6
+    s7{"fs.existsSync(targetIdl)?"}
+    s6 --> s7
+    s8["Handle branch"]
+    s7 -- "Yes" --> s8
+    s9["Builds path from ownerDir / idl.json"]
+    s7 --> s9
+    s10{"fs.existsSync(rootIdl)?"}
+    s9 --> s10
+    s11["paths.add(rootIdl)"]
+    s10 -- "Yes" --> s11
+    s12(["Return [...paths]"])
+    s10 --> s12
+```
+
+- Sets the paths to `new Set<string>()`.
+- Builds a temporary path alongside the destination.
+- When `fs.existsSync(codamaPath)`:
+  - Tries the following:
+    - Parses `fs.readFileSync(codamaPath, "utf8")` as JSON.
+    - When the parsed's idl is a string:
+      - Resolves path from `ownerDir` / `parsed.idl`.
+      - If `fs.existsSync(resolved)`, adds the resolved to the paths.
+    On failure: handles it with \`\`.
+- Builds a temporary path alongside the destination.
+- When `fs.existsSync(targetIdl)`:
+  - Walks through each entry in `fs.readdirSync(targetIdl).sort()`:
+    - If the entry ends with ".json", calls `paths.add(path.join(targetIdl, entry))`.
+- Builds a temporary path alongside the destination.
+- If `fs.existsSync(rootIdl)`, adds the root idl to the paths.
+- Returns `[...paths]`.
+
+:::

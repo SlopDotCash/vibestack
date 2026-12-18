@@ -1,0 +1,21 @@
+---
+title: "setup.ts"
+description: "Provides the deploy-time entry point that prepares static assets before the fullstack example is published."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# setup.ts
+
+Provides the deploy-time entry point that prepares static assets before the fullstack example is published.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/deploy/setup.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/setup.ts","kind":"TypeScript","revision":"936eca9375ac","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Public API
+
+### prepareAssets
+
+*Exported Function* · [setup.ts:4–12](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/deploy/setup.ts#L4-L12)
+
+Sets the windows to process.platform === "win32, then calls `execFileSync(windows ? "pnpm.cmd" : "pnpm", ["run", "build:web"], { cwd: path.resolve(i…`.

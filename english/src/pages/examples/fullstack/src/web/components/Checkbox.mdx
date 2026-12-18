@@ -1,0 +1,36 @@
+---
+title: "Checkbox.tsx"
+description: "Supplies a reusable checkbox primitive used to toggle todo completion consistently."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# Checkbox.tsx
+
+Supplies a reusable checkbox primitive used to toggle todo completion consistently.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/Checkbox.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/Checkbox.tsx","kind":"React UI","revision":"db1c969a8b76","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[]}} />
+
+## UI Components
+
+### Checkbox
+
+*UI Component* · [Checkbox.tsx:8–21](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/Checkbox.tsx#L8-L21)
+
+A yes-or-no choice. Name it with `aria-label`.
+
+<ComponentPreview spec={{"name":"Checkbox","props":[{"name":"className","type":"unknown","optional":false,"humanType":"any value"},{"name":"props","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"component","tag":"CheckboxPrimitive.Root","children":[{"role":"component","tag":"CheckboxPrimitive.Indicator"}]}}} />
+
+Takes `className` and `props`.
+
+Renders a `CheckboxPrimitive.Root` component, composed of `CheckboxPrimitive.Indicator`.
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CheckboxProps`** | type | `Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "children">` | [Checkbox.tsx:5](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/Checkbox.tsx#L5) |

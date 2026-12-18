@@ -1,0 +1,183 @@
+---
+title: "conform-worker.ts"
+description: "Plain-English specification for packages/vibestack/src/conform-worker.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# conform-worker.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/conform-worker.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts","kind":"TypeScript","revision":"c1a83b57a1c9","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### decimalInt
+
+*Internal Helper* · [conform-worker.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L11)
+
+Takes `_key` (text) and `value`.
+
+Returns whether `typeof value` is `"bigint" ? value.toString() : value`.
+
+### problemText
+
+*Internal Helper* · [conform-worker.ts:13–15](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L13-L15)
+
+Takes `text` (text); returns text.
+
+Returns text.trim() ? text : "the driver failed without an error message.
+
+### errorDetail
+
+*Internal Helper* · [conform-worker.ts:17–26](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L17-L26)
+
+Takes `value`; returns text.
+
+```mermaid
+flowchart TD
+    s1(["errorDetail"])
+    s2{"the value is a string?"}
+    s1 --> s2
+    s3["Return value"]
+    s2 -- "Yes" --> s3
+    s4{"the value is a number or the value is a boo…?"}
+    s2 --> s4
+    s5["String(value)"]
+    s4 -- "Yes" --> s5
+    s6["Protected scope + error handlers"]
+    s4 --> s6
+```
+
+Validates conditions and handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns the value if the value is a string.
+
+#### Check condition
+
+If the value is a number or the value is a boolean, delegates to `String(value)`.
+
+#### Handle failures
+
+Tries the following:
+  - Serializes `value` to JSON.
+  - Returns whether the text exists and the text's length is at most `160 ? text : `$\{(text ?? String(value)).slice(0, 157)\}...\`\`.
+  On failure:
+    - Delegates to `String(value)`.
+
+::::
+
+:::::
+
+### errorText
+
+*Internal Helper* · [conform-worker.ts:28–42](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L28-L42)
+
+Takes `error`; returns text.
+
+```mermaid
+flowchart TD
+    s1(["errorText"])
+    s2{"error instanceof Error?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4["String(error)"]
+    s2 --> s4
+```
+
+Validates conditions across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
+- When `error instanceof Error`:
+  - Returns its message if `error.message.trim()`.
+  - Sets the tag to _tag" in error && typeof error._tag === "string" && error._tag.trim() ? error._tag….
+  - Sets the label to whether the tag exists or `error.name` and its name is not "Error" ? error.name : "".
+  - Returns "" if the label is missing.
+  - Joins `Object.entries(error) .filter(([key, value]) => key !== "_tag" && key !== "message" && !(key === "name" && (!tag || value === tag || value === "Error")) && value !== undefined) .slice(0, 4) .map(([key, value]) => `$\{key\}=$\{errorDetail(value)\}`)` with ", ".
+  - Returns `details ? `$\{label\}: $\{details\}` : label`.
+- Delegates to `String(error)`.
+
+:::
+
+### main
+
+*Internal Helper* · [conform-worker.ts:44–79](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L44-L79)
+
+Takes `name` (text), `foundInput` (text), and `mode` ([`TestProfile`](/packages/vibestack/src/testing/profile#testprofile)); asynchronously returns text.
+
+```mermaid
+flowchart TD
+    s1(["main"])
+    s2["process.cwd()"]
+    s1 --> s2
+    s3["Set saved"]
+    s2 --> s3
+    s4["Set found"]
+    s3 --> s4
+    s5["import(pathToFileURL(path.join(root, gen, ${n…"]
+    s4 --> s5
+    s6["import(pathToFileURL(path.join(root, DRIVERS,…"]
+    s5 --> s6
+    s7{"the driver is missing?"}
+    s6 --> s7
+    s8["Fail: an error"]
+    s7 -- "Yes" --> s8
+    s9["profile(mode)"]
+    s7 --> s9
+    s10["takes the smaller of options.walks ?? Infinit…"]
+    s9 --> s10
+    s11["Protected scope + error handlers"]
+    s10 --> s11
+```
+
+Validates conditions and handles failures across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
+- Calls `process.cwd()`.
+- Sets the saved to ``${COUNTEREXAMPLES}/${name}``.
+- Sets the found to `deserialize(fs.readFileSync(0))` when the found input is "-", otherwise `JSON.parse(fs.readFileSync(f…`.
+- Awaits `import(pathToFileURL(path.join(root, "gen", `$\{name\}.ts`)).href)`.
+- Awaits `import(pathToFileURL(path.join(root, DRIVERS, `$\{name\}.ts`)).href)`.
+- Throws an error if the driver is missing.
+- Calls `profile(mode)`.
+- Takes the smaller of `options.walks ?? Infinity` and `runs`.
+- Tries the following:
+  - Builds a temporary path alongside the destination.
+  - Sets the files to `fs.existsSync(savedDir) ? fs.readdirSync(savedDir).filter((f) => f.endsWith(".json"…`.
+  - Walks through each file in the files:
+    - Awaits `replay(oracle, found, driver, JSON.parse(fs.readFileSync(path.join(savedDir, file), "ut…`.
+  - Awaits `check(oracle, found, driver, { ...options, seed, walks })`.
+  - Calls `[ [files.length, "saved counterexamples"], [plans, plans === 1 ? "model path" : "model …`.
+  - Sets the cov to `coverage.total ? `($\{coverage.accepted.length\}/$\{coverage.total\} transitions accept…\`.
+  - Returns [parts.join(", "), cov].filter(Boolean).join(" ") || "driver comparisons.
+  If `error (error)` occurs:
+    - Throws `error` if `!(error instanceof ConformanceError)` or the error's origin is "replay".
+    - Sets the file to \`\`$\{saved\}/$\{createHash("sha256").update(JSON.stringify(error.trace, decimalInt)).di…\`.
+    - Creates directory `path.join(root, saved)`.
+    - Writes file `path.join(root, file)`.
+    - Throws an error.
+  Always afterwards:
+    - When `typeof driver[Symbol.asyncDispose]` is "function":
+      - Awaits `driver[Symbol.asyncDispose]()`.
+    - Otherwise:
+      - If `typeof driver[Symbol.dispose]` is "function", calls `driver[Symbol.dispose]()`.
+
+:::
+
+### Module Initialization
+
+*Module Entrypoint* · [conform-worker.ts:81–88](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/conform-worker.ts#L81-L88)
+
+- When `import.meta.main`:
+  - Awaits `main(process.argv[2], process.argv[3], process.argv[4] === "nightly" ? "nightly" : "nor…`.
+  - If `"problem" in verdict`, updates `process.exitCode ||= 1`.
+  - Helper **`process.stderr.write("")`** — Calls `process.stdout.write(`\n$\{JSON.stringify(verdict)\}\n`, () => process.exit())`.

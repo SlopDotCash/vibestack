@@ -1,0 +1,32 @@
+---
+title: "sign-in.auth.vibe"
+description: "Defines the dashboard's sign-in authentication rule in VibeStack source, showing how a signedIn condition gates access to the app."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# sign-in.auth.vibe
+
+Defines the dashboard's sign-in authentication rule in VibeStack source, showing how a signedIn condition gates access to the app.
+
+<ModuleBanner {...{"sourcePath":"examples/dashboard/src/sign-in.auth.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/sign-in.auth.vibe","kind":"VibeLang","revision":"2d24ae5e137b","exportedCount":1,"internalCount":0,"uiCount":0,"testCount":8,"usedBy":[]}} />
+
+## Public API
+
+### signedIn
+
+*Exported Function* · [sign-in.auth.vibe:9](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/src/sign-in.auth.vibe#L9)
+
+spec/tracker.md, "Story: Edit the spreadsheet directly"
+
+Takes `name` (text); returns `Sender<string>`.
+
+Delegates to `authenticated(name)`.
+
+<TestSpecs compact title="Tests covering signedIn" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201},{"kind":"it.effect","suite":null,"title":"an order is filled and submitted at the shopper's routes, and held at staff's alone","file":"examples/order/test/app.test.vibe","line":52},{"kind":"test","suite":null,"title":"the Effect adapter exports a Schema of each type, typed by it and tested on generated values; a proof stays with the state send returned, and a receipt carries the event it was accepted with","file":"selftest/selftest.ts","line":524},{"kind":"test","suite":null,"title":"a proof, a receipt or a sender the shell writes down itself, or a sender the transition's guard never admits, does not fit the generated contract, and each made the one way does","file":"selftest/selftest.ts","line":3426},{"kind":"test","suite":null,"title":"every generated module has an Effect adapter, which the compiler accepts inside gen/ with a shell that uses it, for a library, a machine built on it, one built on a machine, one with a sender and one with effects","file":"selftest/selftest.ts","line":5346},{"kind":"test","suite":null,"title":"who a guard's own conditions refuse cannot send its event, one named string is not sent for another, and a predicate on a sum names the variants it holds of; a condition that also reads the state refuses nobody","file":"selftest/selftest.ts","line":6777}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising sign-in.auth.vibe" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201},{"kind":"it.effect","suite":null,"title":"an order is filled and submitted at the shopper's routes, and held at staff's alone","file":"examples/order/test/app.test.vibe","line":52},{"kind":"test","suite":null,"title":"the Effect adapter exports a Schema of each type, typed by it and tested on generated values; a proof stays with the state send returned, and a receipt carries the event it was accepted with","file":"selftest/selftest.ts","line":524},{"kind":"test","suite":null,"title":"a proof, a receipt or a sender the shell writes down itself, or a sender the transition's guard never admits, does not fit the generated contract, and each made the one way does","file":"selftest/selftest.ts","line":3426},{"kind":"test","suite":null,"title":"every generated module has an Effect adapter, which the compiler accepts inside gen/ with a shell that uses it, for a library, a machine built on it, one built on a machine, one with a sender and one with effects","file":"selftest/selftest.ts","line":5346},{"kind":"test","suite":null,"title":"who a guard's own conditions refuse cannot send its event, one named string is not sent for another, and a predicate on a sum names the variants it holds of; a condition that also reads the state refuses nobody","file":"selftest/selftest.ts","line":6777}]} repoUrl={"https://github.com/lalalune/vibestack"} />

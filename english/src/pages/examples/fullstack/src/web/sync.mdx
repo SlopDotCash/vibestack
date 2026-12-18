@@ -1,0 +1,222 @@
+---
+title: "sync.vibe"
+description: "Provides the browser-side sync layer for the fullstack example, handling client IDs, SSE frame parsing, and connection options so the todo UI stays updated with"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# sync.vibe
+
+Provides the browser-side sync layer for the fullstack example, handling client IDs, SSE frame parsing, and connection options so the todo UI stays updated with the server.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/sync.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe","kind":"VibeLang","revision":"130d07e6955b","exportedCount":7,"internalCount":1,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/fullstack/src/web/components/AddTodo.tsx","route":"/examples/fullstack/src/web/components/AddTodo","symbols":["newId"]},{"relFile":"examples/fullstack/src/web/main.tsx","route":"/examples/fullstack/src/web/main","symbols":["Tab"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    open["open"]
+    Unanswered["Unanswered (error)"]
+    Verdict["Verdict"]
+    parseSseFrameData["parseSseFrameData"]
+    browser["browser"]
+    Tab[("Tab")]
+    open --> Unanswered
+    open --> Verdict
+    open --> parseSseFrameData
+    browser --> Tab
+    browser --> open
+```
+
+## Data Shapes & Contracts
+
+### SyncOptions
+
+*Data Shape* · [sync.vibe:12–15](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L12-L15)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **retry** | `Duration.Input` | optional, read-only |
+| **responseTimeout** | `Duration.Input` | optional, read-only |
+
+### Tab
+
+*Service* · [sync.vibe:19–29](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L19-L29)
+
+| Operation | Inputs | Returns | Failures |
+| :--- | :--- | :--- | :--- |
+| **`get`** | — | `Client` | infallible |
+| **`dispatch`** | `event` (`Event`) | yes/no flag | infallible |
+| **`edit`** | `op` (`Op`) | nothing | infallible |
+| **`enqueue`** | `op` (`Op`) | nothing | infallible |
+| **`send`** | `p` ([`Pending`](/packages/vibestack/src/review#pending)) | nothing | [`Unanswered`](#unanswered) |
+| **`refresh`** | — | nothing | [`Unanswered`](#unanswered) |
+| **`goOnline`** | — | nothing | infallible |
+| **`listen`** | — | nothing | infallible |
+
+### Typed Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`Unanswered`** | payload `{ cause: unknown }` | [sync.vibe:17](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L17) |
+
+## Public API
+
+### newId
+
+*Exported Function* · [sync.vibe:31–33](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L31-L33)
+
+Takes `name` (text) and `c` (`Client`); returns text.
+
+Returns ``${name}-${c.made + 1}``.
+
+<TestSpecs compact title="Tests covering newId" tests={[{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### parseSseFrameData
+
+*Exported Function* · [sync.vibe:35–45](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L35-L45)
+
+Takes `frame` (text); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["parseSseFrameData"])
+    s2["Set data lines"]
+    s1 --> s2
+    s3["For each line in frame.split(/\r?\n/)"]
+    s2 --> s3
+    s4(["Return dataLines.length 0 ? dataLines.join…"])
+    s3 --> s4
+```
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the data lines to an empty list.
+
+#### Process each item
+
+Walks through each line in `frame.split(/\r?\n/)`:
+  - When `!(line.startsWith(":"))`:
+    - When the line starts with "data:":
+      - Calls `line.slice("data:".length)`.
+      - Appends `value.startsWith(" ") ? value.slice(1) : value` to the data lines.
+
+#### Return result
+
+Returns whether the data lines' length exceeds `0 ? dataLines.join("\n") : undefined`.
+
+::::
+
+:::::
+
+### open
+
+*Exported Function* · [sync.vibe:49–152](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L49-L152)
+
+Takes `base` (text), `name` (text), and optional `options` ([`SyncOptions`](#syncoptions)); returns `Effect<{ changes: any; get: () => any; dispatch: (event: Event) => Effect<boolean, never, never>; edit(op: Op): Effect<void, never, never>; enqueue(op: Op): Effect<void, never, ne…`.
+
+```mermaid
+sequenceDiagram
+    participant open as open
+    participant HttpClient as HttpClient
+    participant Semaphore as Semaphore
+    participant Schema as Schema
+    participant Stream as Stream
+    open->>HttpClient: mapRequest
+    open->>Semaphore: make
+    Note right of open: Fail(NotAnEvent)
+    open->>Schema: decodeUnknownEffect
+    Note right of open: Fail(NotAnEvent)
+    open->>Semaphore: withPermit
+    open->>Semaphore: withPermitsIfAvailable
+    Note right of open: Fail(Unanswered)
+    open->>Stream: runHead
+```
+
+:::details[Step-by-step logic (18 steps)]
+
+- Sets the retry to `options?.retry` (falling back to the retry (`RETRY`)).
+- Sets the response timeout to `options?.responseTimeout` (falling back to the response timeout (`RESPONSE_TIMEOUT`)).
+- Calls `HttpClient.mapRequest(HttpClient.filterStatusOk(try HttpClient.HttpClient), HttpClientR…`.
+- Obtains the [`Machine`](/packages/vibestack/src/conform#machine) service.
+- Runs `Semaphore.make(1)`.
+- Sets the needs flush to false.
+- Helper **`get()`** — Delegates to `held.get()`.
+- Helper **`asked(answer)`** — Delegates to `mapError(timeout(answer, responseTimeout), (cause) => new Unanswered({ cause }))`.
+- Helper **`dispatch(event)`:**
+  - Tries to call `held.send(event)`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+  - Returns whether the sent is present.
+- Helper **`hear(type, said)`:**
+  - Fails with `NotAnEvent` (`{ input: said }`) if the said is not an object or the said is not set.
+  - Tries to call `held.receive({ ...said, type })`; if that fails, runs `$gen(function* () { void error; { if (error is Rejected) { return undefined; } } return…`.
+- Helper **`send(p)`:**
+  - Sets the request to a `"request"` record with `client`, `seq` and `op`.
+  - Runs `( (try client.execute( (try HttpClientRequest.bodyJson(HttpClientRequest.post(e…`.
+  - Runs `Schema.decodeUnknownEffect(Verdict)(said)`.
+  - Fails with `NotAnEvent` (`{ input: said }`) if the seq is not the request's seq.
+  - Runs `hear(ok ? "receiveAck" : "receiveRefusal", said)`.
+- Helper **`refresh()`** — Runs `hear("receiveSnapshot", (try ( try client.get(snapshotRoute.path)).json))))`.
+- Helper **`drain()`** — Reads `do { needsFlush = false while (true) { const { online, pending: [oldest] } = try get() …`.
+- Calls `Semaphore.withPermit(sending, drain)`.
+- Helper **`flushIfIdle()`** — Updates the needs flush to true, then runs `Semaphore.withPermitsIfAvailable(sending, 1)(drain)`.
+- Helper **`pushes()`:**
+  - Runs `client.get(streamRoute.path)`.
+  - Sets the buffered to "".
+  - Walks through each read in `(yield* $eachStream(Stream.decodeText(response.stream)))`:
+    - Sets the combined to `buffered + read`.
+    - Fails with [`Unanswered`](#unanswered) if the combined's length exceeds the maximum sse buffer (`MAX_SSE_BUFFER`).
+    - Splits `combined` on /\r?\n\r?\n/.
+    - Updates the buffered to frames.pop() ?? ".
+    - Walks through each frame in `(yield* $each(frames))`:
+      - Calls `parseSseFrameData(frame)`.
+      - When the payload is present:
+        - Tries to run `hear("receiveSnapshot", (try Effect.try(() => JSON.parse(payload))))))`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+- Calls `Stream.runHead(Stream.filter(held.changes, (c) => !c.online))`.
+- **`edit(op)`** — Runs `dispatch({ type: "queue", op })`, then runs `flush`.
+- **`enqueue(op)`** — Runs `dispatch({ type: "queue", op })`, then runs `flushIfIdle`.
+- **`send(p)`** — Delegates to `asked(send(p))`.
+- **`refresh()`** — Delegates to `asked(refresh())`.
+- **`goOnline()`:**
+  - Runs `dispatch({ type: "goOnline" })`.
+  - Tries to call `asked(refresh())`; if that fails, returns `Effect.succeed((<$catchResult,>($catchHandler: (error: typeof $catchError) => $catchResult) => $catchHa…`.
+  - Runs `flush`.
+- **`listen()`:**
+  - While true exists:
+    - When `!( try get()).online`:
+      - Runs `Stream.runHead(Stream.filter(held.changes, (c) => c.online))`.
+      - Skips to the next iteration.
+    - Races `()=> { return $gen(function* () { ;(yield* $run($catch(push…` and `waitOffline` and takes whichever finishes first.
+    - If `( try get()).online`, waits retry.
+
+:::
+
+### browser
+
+*Effect Function* · [sync.vibe:154–156](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L154-L156)
+
+Takes `base` (text) and `name` (text).
+
+- Provides `FetchHttpClient.layer` to:
+  - Calls `Layer.provideMerge(Layer.effect(Tab, open(base, name)), machine())`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising sync.vibe" tests={[{"kind":"it.live","suite":null,"title":"change the list over HTTP, and keep it across a restart","file":"examples/fullstack/test/app.test.vibe","line":23},{"kind":"it.live","suite":null,"title":"two tabs, one of them offline for a while, end up with the server's list","file":"examples/fullstack/test/app.test.vibe","line":183},{"kind":"it.live","suite":null,"title":"a lone user's queued edits reach the server in order, and none is refused","file":"examples/fullstack/test/app.test.vibe","line":248}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Verdict`** | schema | ``readonly ok: boolean; readonly seq: number`` | [sync.vibe:47](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/sync.vibe#L47) |
+
+:::

@@ -1,0 +1,580 @@
+---
+title: "helpers.ts"
+description: "Plain-English specification for packages/vibestack/src/remote/test/helpers.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
+
+# helpers.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/remote/test/helpers.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts","kind":"TypeScript","revision":"aa7b687147c7","exportedCount":35,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/remote/client.ts","route":"/packages/vibestack/src/remote/client","symbols":["onBox"]},{"relFile":"packages/vibestack/src/remote/prepare.ts","route":"/packages/vibestack/src/remote/prepare","symbols":["BOOTSTRAP"]}]}} />
+
+## Data Shapes & Contracts
+
+### LaptopFixtureOptions
+
+*Data Shape* · [helpers.ts:189–195](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L189-L195)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **files** | map from text to text | required, read-only |
+| **remote** | map from text to any value | required, read-only |
+| **machine** | map from text to any value | optional, read-only |
+| **box** | text | optional, read-only |
+| **prepared** | yes/no flag | optional, read-only |
+
+## Public API
+
+### dirs
+
+*Exported Function* · [helpers.ts:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L12)
+
+Returns list of text.
+
+Sets the dirs to an empty list.
+
+### registerCleanup
+
+*Exported Function* · [helpers.ts:13–17](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L13-L17)
+
+Calls `afterAll(() => { for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, fo…`.
+
+### repo
+
+*Exported Function* · [helpers.ts:19–30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L19-L30)
+
+Takes `files` (map from text to text); returns text.
+
+Iterates over entries across 10 steps.
+
+:::details[Step-by-step logic (10 steps)]
+
+- Calls `fs.mkdtempSync(path.join(os.tmpdir(), "vsr-test-"))`.
+- Appends the directory to the dirs.
+- Helper **`run(args)`** — Delegates to `execFileSync("git", args, { cwd: dir, stdio: "pipe" })`.
+- Calls `run("init", "-q", "-b", "main")`.
+- Calls `run("config", "user.email", "t@example.com")`.
+- Calls `run("config", "user.name", "t")`.
+- Walks through each entry (`file` and `body`) in `Object.entries(files)`:
+  - Calls `write(dir, file, body)`.
+- Calls `run("add", "-A")`.
+- Calls `run("commit", "-q", "-m", "initial")`.
+- Returns the directory.
+
+:::
+
+### write
+
+*Exported Function* · [helpers.ts:32–35](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L32-L35)
+
+Takes `dir` (text), `file` (text), and `body` (text).
+
+Creates directory `path.dirname(path.join(dir, file))`, then writes file `path.join(dir, file)`.
+
+### fakeTools
+
+*Exported Function* · [helpers.ts:37–43](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L37-L43)
+
+Returns `{ cache: any; bin: any; script: (name: string, body: string) => void; }`.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `fs.mkdtempSync(path.join(os.tmpdir(), "vsr-cache-"))`.
+
+#### Step 2
+
+Calls `fs.mkdtempSync(path.join(os.tmpdir(), "vsr-bin-"))`.
+
+#### Step 3
+
+Appends the cache to the dirs.
+
+#### Step 4
+
+Helper **`script(name, body)`** — Calls `write(bin, name, `#!/bin/sh\n$\{body\}\n`)`, then calls `fs.chmodSync(path.join(bin, name), 0o755)`.
+
+#### Return result
+
+Returns `cache`, `bin`, and `script`.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering fakeTools" tests={[{"kind":"it","suite":"providers","title":"has a boat box keep itself on for its idle time, renewed at a third of it and every four minutes at least, and leaves an ssh box alone","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":282},{"kind":"it","suite":"providers","title":"believes an answer over ssh from a sandbox it renewed within its lifetime, asks boat about an older one, and resumes one boat has stopped though it still answers","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":300},{"kind":"it","suite":"providers","title":"asks boat again for a minute while this machine has no network, adopts a sandbox a `boat new` that never answered made instead of making a smaller one beside it, and names what boat said","file":"packages/vibestack/src/remote/test/remote-jobs-lock-providers.test.ts","line":333}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### read
+
+*Exported Function* · [helpers.ts:45](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L45)
+
+Takes `dir` (text) and `file` (text).
+
+Reads file `path.join(dir, file)`.
+
+### git
+
+*Exported Function* · [helpers.ts:46](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L46)
+
+Takes `dir` (text) and `args` (list of text).
+
+Trims whitespace from `execFileSync("git", args, { cwd: dir, encoding: "utf8" })`.
+
+### opts
+
+*Configuration Table* · [helpers.ts:47](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L47)
+
+| Key | Value |
+| :--- | :--- |
+| `include` | ["**/.env"] |
+| `maxFileBytes` | 1024 |
+
+### sleep
+
+*Exported Function* · [helpers.ts:48](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L48)
+
+Takes `ms` (number); asynchronously returns any value.
+
+Returns `new Promise((resolve) => setTimeout(resolve, ms))`.
+
+### until
+
+*Exported Function* · [helpers.ts:50–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L50-L58)
+
+Takes `readFn` (optional function returning `T`), `what` (text), and optional `ms` (number); asynchronously returns `T`.
+
+Iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Sets the deadline to `Date.now() + ms`.
+- For ; ; :
+  - Calls `readFn()`.
+  - Returns the value if the value is present.
+  - Throws an error (`timed out waiting for ${what}`) if the current time exceeds the deadline.
+  - Awaits `sleep(25)`.
+
+:::
+
+### BOOTSTRAP
+
+*Exported Function* · [helpers.ts:60](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L60)
+
+Builds a temporary path alongside the destination.
+
+<TestSpecs compact title="Tests covering BOOTSTRAP" tests={[{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### FAKE_NODE
+
+*Exported Function* · [helpers.ts:61](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L61)
+
+Returns `"9.9.9"`.
+
+Sets the fake node (`FAKE_NODE`) to "9.9.9".
+
+<TestSpecs compact title="Tests covering FAKE_NODE" tests={[{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### hasXz
+
+*Exported Function* · [helpers.ts:62](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L62)
+
+Returns yes/no flag.
+
+Sets the has xz to whether `spawnSync("xz", ["--version"]).status` is 0.
+
+<TestSpecs compact title="Tests covering hasXz" tests={[{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### fakeToolchain
+
+*Exported Function* · [helpers.ts:64–75](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L64-L75)
+
+Returns text.
+
+:::details[Step-by-step logic (10 steps)]
+
+- Calls `fs.mkdtempSync(path.join(os.tmpdir(), "vsr-tools-"))`.
+- Appends the directory to the dirs.
+- Helper **`script(file, body)`** — Calls `write(dir, file, body)`, then calls `fs.chmodSync(path.join(dir, file), 0o755)`.
+- Sets the pnpm to whether \`\`#!/bin/sh\necho "$*" &gt;&gt; "$HOME/pnpm-calls"\ncase "$1" in -v) echo 10.0.0 ;; instal…\`.
+- Calls `script(`dist/node-v$\{FAKE_NODE\}/bin/node`, `#!/bin/bash\nif [ "$1" = -v ]; then echo v$…\`.
+- Calls `script(`dist/node-v$\{FAKE_NODE\}/bin/npm`, `#!/usr/bin/env node\nprintf '%s' '$\{pnpm\}' &gt;…\`.
+- Calls `execFileSync("tar", ["-cJf", path.join(dir, "node.tar.xz"), "-C", path.join(dir, "dist"…`.
+- Calls `script("bin/curl", `#!/bin/sh\n\{ readlink "$HOME/.vibestack/node" || echo none; \} &gt;&gt; "$…\`.
+- Calls `script("bin/sudo", "#!/bin/sh\nexit 1\n")`.
+- Builds a temporary path alongside the destination.
+
+:::
+
+<TestSpecs compact title="Tests covering fakeToolchain" tests={[{"kind":"it","suite":"depot","title":"keeps the ledger an exchange returned, with the results harvested and the formats learned while it ran","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":534}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### jobKey
+
+*Exported Function* · [helpers.ts:77–81](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L77-L81)
+
+Takes `seed` (text); returns [`JobKey`](/packages/vibestack/src/remote/wire#jobkey).
+
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `seed.padEnd(32, "0")`.
+- Throws an error (`not a job key: ${key}`) if the key is not a job key.
+- Returns the key.
+
+:::
+
+<TestSpecs compact title="Tests covering jobKey" tests={[{"kind":"it","suite":"command names","title":"treats a dev-server name in any colon segment as a watch run","file":"packages/vibestack/src/remote/test/client.test.ts","line":120},{"kind":"it","suite":"job key","title":"is one job for the same worktree, directory, command, script, files and environment, and another when any of them differs","file":"packages/vibestack/src/remote/test/client.test.ts","line":128},{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311},{"kind":"it","suite":"depot","title":"retries a failed provision or start step on a young box using VS_PREPARE_RETRY_MS","file":"packages/vibestack/src/remote/test/remote-images-depot.test.ts","line":565},{"kind":"it","suite":"run links: lifecycle","title":"keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":97},{"kind":"it","suite":"run links: lifecycle","title":"runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":170},{"kind":"it","suite":"run links: lifecycle","title":"replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":219}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### BOX
+
+*Exported Function* · [helpers.ts:83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L83)
+
+Builds a temporary path alongside the destination.
+
+<TestSpecs compact title="Tests covering BOX" tests={[{"kind":"it","suite":"run links: outputs and setup","title":"leaves lazy outputs on the box, says once what stayed and how to pull it, and hands over on a pull only the ones asked for, also of a lazy glob outside outputs, and takes traces that once came back and are lazy now as not on the laptop","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":36}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### GATE
+
+*Exported Function* · [helpers.ts:84](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L84)
+
+Returns `"n=0; while [ ! -f go ] && [ $n -lt 900 ]; do sleep 0.2; n=$((n+1)); done"`.
+
+Sets the gate (`GATE`) to "n=0; while [ ! -f go ] && [ $n -lt 900 ]; do sleep 0.2; n=$((n+1)); done".
+
+<TestSpecs compact title="Tests covering GATE" tests={[{"kind":"it","suite":"run links: lifecycle","title":"keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":97},{"kind":"it","suite":"run links: lifecycle","title":"runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":170},{"kind":"it","suite":"run links: lifecycle","title":"replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":219}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### isAck
+
+*Exported Function* · [helpers.ts:85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L85)
+
+Takes `line` (`Numbered<FromBox>` or [`Link`](/packages/vibestack/src/remote/wire#link)); returns yes/no flag.
+
+Returns !("frame" in line) && line.t === "ack.
+
+### boxFor
+
+*Exported Function* · [helpers.ts:87–107](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L87-L107)
+
+Takes `script` (text), optional `setup` (list of text), and optional `files` (map from text to text); returns `{ dir: string; home: any; bare: any; request: RunRequest; worktree: any; advance: (changed: Record<string, string>) => any; }`.
+
+:::details[Step-by-step logic (10 steps)]
+
+- Calls `repo({ "a.txt": "a\n", ...files })`.
+- Calls `fs.mkdtempSync("/tmp/vsb-")`.
+- Appends the home to the dirs.
+- Builds a temporary path alongside the destination.
+- Calls `execFileSync("git", ["init", "-q", "--bare", bare])`.
+- Calls `execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir })`.
+- Calls `git(dir, "rev-parse", "HEAD")`.
+- Sets the request to an object containing `agent`, `repoKey`, `key`, `worktree`, and `home`.
+- Helper **`advance(changed)`:**
+  - Walks through each entry (`file` and `body`) in `Object.entries(changed)`:
+    - Calls `write(dir, file, body)`.
+  - Calls `execFileSync("git", ["commit", "-q", "-a", "-m", "next"], { cwd: dir })`.
+  - Calls `execFileSync("git", ["push", "-q", bare, "HEAD:refs/heads/main"], { cwd: dir })`.
+  - Delegates to `git(dir, "rev-parse", "HEAD")`.
+- Returns an object containing `dir`, `bare`, `worktree`, and `advance`.
+
+:::
+
+<TestSpecs compact title="Tests covering boxFor" tests={[{"kind":"it","suite":"run links: lifecycle","title":"keeps a run going through a dropped link and replays exactly what the client missed","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":72},{"kind":"it","suite":"run links: lifecycle","title":"keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":97},{"kind":"it","suite":"run links: lifecycle","title":"runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":170},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server whose client went silent for its orphan window, and forgets it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":202},{"kind":"it","suite":"run links: lifecycle","title":"replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":219},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":286},{"kind":"it","suite":"run links: lifecycle","title":"starts a check at once when the job the box records for its key died and another process has its pid","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":312},{"kind":"it","suite":"run links: outputs and setup","title":"brings outputs back once, and a run's outputs survive the pruning of older runs","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":14}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### link
+
+*Exported Function* · [helpers.ts:109–128](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L109-L128)
+
+Takes `home` (text), `runId` (text), `fresh` (yes/no flag), optional `acknowledge` (yes/no flag), optional `client` (text), optional `key` ([`JobKey`](/packages/vibestack/src/remote/wire#jobkey)), and optional `env` (`NodeJS.ProcessEnv`); returns `{ child: any; client: string; lines: (Numbered<FromBox> | Link)[]; send: (frame: ToBox | Link, n?: number) => void; hello: (seen: number) => void; frames: () => Numbered<FromBox>[…`.
+
+:::details[Step-by-step logic (13 steps)]
+
+- Calls `spawn(process.execPath, [BOX, "run", runId, ...(fresh ? ["new", ...(key ? [key] : [])] …`.
+- Sets the out lines to an empty list.
+- Calls `child.stdout.on("data", lineReader((line) => outLines.push(decodeFromBox(line))))`.
+- Calls `child.stdin.on("error", () => undefined)`.
+- Helper **`send(frame, n)`** — If `child.stdin.writable`, calls `child.stdin.write(encode(frame, n))`.
+- Helper **`hello(seen)`** — Delegates to `send({ t: "hello", seen, client })`.
+- Helper **`frames()`** — Filters the out lines to items `(line): line is Numbered<FromBox> => "frame" in line`.
+- Sets the acknowledging to the acknowledge.
+- Calls `setInterval(() => { if (acknowledging && outLines.some(isAck)) send({ t: "ack", n: fram…`.
+- Helper **`fallSilent()`** — Updates the acknowledging to false.
+- Sets the closed to `new Promise<void>((resolve) => child.on("close", () => { clearInterval(ping); resol…`.
+- Helper **`find(t)`** — Finds the entry in `frames()` where its frame t is `t`.
+- Returns an object containing `child`, [`lines`](#lines), `send`, `frames`, and `closed`.
+
+:::
+
+### startRun
+
+*Exported Function* · [helpers.ts:130–139](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L130-L139)
+
+Takes `home` (text), `runId` (text), `request` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)), optional `acknowledge` (yes/no flag), and optional `env` (`NodeJS.ProcessEnv`); asynchronously returns `Promise<{ child: any; client: string; lines: (Numbered<FromBox> | Link)[]; send: (frame: ToBox | Link, n?: number) => void; hello: (seen: number) => void; frames: () => Numbered<F…`.
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `link(home, runId, true, { acknowledge, key: request.job, env })`.
+
+#### Step 2
+
+Calls `first.hello(0)`.
+
+#### Step 3
+
+Calls `first.send({ t: "start", run: request }, 1)`.
+
+#### Check condition
+
+When the acknowledge exists:
+  - Awaits `until(() => first.lines.find(isAck), "the box's ack")`.
+  - Calls `first.send({ t: "ack", n: 0 })`.
+
+#### Return result
+
+Returns the first.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering startRun" tests={[{"kind":"it","suite":"run links: lifecycle","title":"keeps a run going through a dropped link and replays exactly what the client missed","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":72},{"kind":"it","suite":"run links: lifecycle","title":"keeps a check going with no client for longer than the lease and through a client that joins and leaves unheard, gives the next start of the same command every line once and the exit, and again from its journal after the owner left","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":97},{"kind":"it","suite":"run links: lifecycle","title":"runs a check anew for the same command once a client that acknowledged its exit lost its link before its bye, and once it finished more than an hour ago with no client taking it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":170},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server whose client went silent for its orphan window, and forgets it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":202},{"kind":"it","suite":"run links: lifecycle","title":"replaces an abandoned check by the same command in the same directory on other files and says so, leaves it for another command or directory on its own files and for another command on other files, which it is told of, and runs a replaced, cancelled or moved check anew when it is asked for again","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":219},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":286},{"kind":"it","suite":"run links: lifecycle","title":"starts a check at once when the job the box records for its key died and another process has its pid","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":312},{"kind":"it","suite":"run links: outputs and setup","title":"brings outputs back once, and a run's outputs survive the pruning of older runs","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":14}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### text
+
+*Exported Function* · [helpers.ts:141–142](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L141-L142)
+
+Takes `frames` (list of `Numbered<FromBox>`) and optional `stream` ("out" or "err"); returns text.
+
+Joins `frames.map(({ frame }) => (frame.t === stream ? Buffer.from(frame.data, "base64").toString() : ""))` with "".
+
+### records
+
+*Exported Function* · [helpers.ts:144–147](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L144-L147)
+
+Takes `home` (text); returns list of [`RunRecord`](/packages/vibestack/src/remote/wire#runrecord).
+
+Builds a temporary path alongside the destination, then returns `fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON…`.
+
+### runsLeft
+
+*Exported Function* · [helpers.ts:149–152](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L149-L152)
+
+Takes `home` (text); returns list of any value.
+
+Returns `[ ...fs.readdirSync(path.join(home, ".vibestack", "runs")).filter((name) => name !== "by-…`.
+
+<TestSpecs compact title="Tests covering runsLeft" tests={[{"kind":"it","suite":"run links: lifecycle","title":"keeps a run going through a dropped link and replays exactly what the client missed","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":72},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server whose client went silent for its orphan window, and forgets it","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":202},{"kind":"it","suite":"run links: lifecycle","title":"stops a dev server left without a client when its script is started again, and starts the new one only once the old one is gone","file":"packages/vibestack/src/remote/test/remote-links-lifecycle.test.ts","line":286},{"kind":"it","suite":"run links: outputs and setup","title":"waits for boat to finish restoring a resumed box's disk before it touches the repository or the worktree, and asks on every run, as a resume can keep the boot, once with whether the box is shutting down","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":238},{"kind":"it","suite":"run links: outputs and setup","title":"gives a run the box token even beside a write token, and no shared cache at all, said once, when the cache worker refuses it","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":307}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### owned
+
+*Exported Function* · [helpers.ts:154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L154)
+
+Takes `home` (text) and `runId` (text).
+
+Checks whether `path.join(home, ".vibestack", "runs", `$\{runId\}.sock`)` exists.
+
+### onBox
+
+*Exported Function* · [helpers.ts:156–157](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L156-L157)
+
+Takes `home` (text) and `args` (list of text).
+
+Parses `execFileSync(process.execPath, [BOX, ...args], { env: { ...…` as JSON.
+
+### finish
+
+*Exported Function* · [helpers.ts:159–172](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L159-L172)
+
+Takes `home` (text), `runId` (text), `request` ([`RunRequest`](/packages/vibestack/src/remote/wire#runrequest)), and optional `env` (`NodeJS.ProcessEnv`); asynchronously returns `Promise<{ record: RunRecord | null; out: string; err: string; phases: string[]; warm: string[]; result: { readonly t: "result"; readonly base: Sha; readonly result: Sha; readonly …`.
+
+:::details[Step-by-step logic (7 steps)]
+
+- Awaits `startRun(home, runId, { ...request, job: jobKey(digest(runId, 32)) }, true, env)`.
+- Awaits `until(() => run.find("exit"), "the exit frame")`.
+- Calls `run.send({ t: "bye" }, 2)`.
+- Reads `run.closed`.
+- Calls `text(run.frames(), "err")`.
+- Sets the result to `run.find("result")?.frame`.
+- Returns an object containing `record` and `out`.
+
+:::
+
+### lines
+
+*Exported Function* · [helpers.ts:174](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L174)
+
+Takes `file` (text).
+
+Returns `fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n") : []`.
+
+### withServer
+
+*Exported Function* · [helpers.ts:176–185](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L176-L185)
+
+Takes `handler` (`http.RequestListener`) and `body` (function returning async completion).
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `http.createServer(handler)`.
+
+#### Step 2
+
+Reads `new Promise<void>((resolve) => worker.listen(0, "127.0.0.1", resolve))`.
+
+#### Ensure cleanup
+
+Runs with guaranteed cleanup:
+  - Awaits `body(`http\://127.0.0.1:$\{(worker.address() as \{ port: number \}).port\}`)`.
+  Always afterwards:
+    - Calls `worker.closeAllConnections()`.
+    - Reads `new Promise((resolve) => worker.close(resolve))`.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering withServer" tests={[{"kind":"it","suite":"run links: outputs and setup","title":"gives a run the box token even beside a write token, and no shared cache at all, said once, when the cache worker refuses it","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":307},{"kind":"it","suite":"run links: outputs and setup","title":"publishes spec results to the shared cache after exit and pulls them into a fresh box before its first run","file":"packages/vibestack/src/remote/test/remote-links-outputs.test.ts","line":331}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### POOL
+
+*Configuration Table* · [helpers.ts:187](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L187)
+
+| Key | Value |
+| :--- | :--- |
+| `defaultProvider` | "pool" |
+| `providers` | \{ pool: \{ kind: "ssh", boxes: [\{ name: "b", host: "box.test" \}] \} \} |
+| `homeFiles` | [] |
+
+### laptopFixture
+
+*Exported Function* · [helpers.ts:197–222](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L197-L222)
+
+Takes `files`, `remote`, optional `machine`, optional `box`, and optional `prepared`; returns `{ laptop: any; home: any; dir: string; startCli: (args: readonly string[], env?: NodeJS.ProcessEnv, cwd?: string) => { child: any; said: { out: string; err: string; }; code: Promi…`.
+
+Validates conditions across 12 steps.
+
+:::details[Step-by-step logic (12 steps)]
+
+- Calls `fs.mkdtempSync(path.join(os.tmpdir(), "vsr-laptop-"))`.
+- Calls `fs.mkdtempSync("/tmp/vsb-")`.
+- Appends the laptop to the dirs.
+- Calls `repo({ "a.txt": "a\n", "vibestack.json": JSON.stringify({ remote: { setup: [], provisio…`.
+- Calls `write(dir, ".git/vibestack-remote.json", "{}")`.
+- Calls `write(laptop, ".config/vibestack/remote.json", JSON.stringify(machine))`.
+- Calls `agentDigest(agentFiles())`.
+- Creates directory `path.join(home, ".vibestack", "node", "bin")`.
+- Calls `fs.symlinkSync(process.execPath, path.join(home, ".vibestack", "node", "bin", "node"))`.
+- When the prepared exists:
+  - Walks through each file in `agentFiles()`:
+    - Calls `write(home, path.join(".vibestack", "agent", agent, path.basename(file)), fs.readFileSy…`.
+  - Calls `write(laptop, path.join(".cache", "vibestack", "remote", "box", `$\{digest(box)\}.json`),…`.
+- Helper **`startCli(args, env, cwd)`:**
+  - Calls `spawn(process.execPath, [path.join(import.meta.dirname, "..", "cli.ts"), ...args], { cw…`.
+  - Sets the said to `{ out: "", err: "" }`.
+  - Helper **`child.stdout.on("data")`** — Updates `said.out += chunk.toString()`.
+  - Helper **`child.stderr.on("data")`** — Updates `said.err += chunk.toString()`.
+  - Returns an object containing `child` and `code`.
+- Returns `laptop`, `home`, `dir`, and `startCli`.
+
+:::
+
+### laptopFor
+
+*Exported Function* · [helpers.ts:224–246](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L224-L246)
+
+Takes `files` (map from text to text), optional `remote` (map from text to any value), optional `prepared` (yes/no flag), optional `control` (text), optional `before` (text), and optional `boxEnv` (text); returns `{ laptop: any; home: any; dir: string; vsr: (...args: string[]) => { child: any; said: { out: string; err: string; }; code: Promise<number | null>; }; client: (command: string) =>…`.
+
+:::::details[Step-by-step logic (7 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `laptopFixture({ files, remote, prepared })`.
+
+#### Step 2
+
+Calls `write(laptop, "bin/ssh", `#!/bin/sh BOX="$\{home\}" while [ $# -gt 0 ]; do case "$1" in -…\`.
+
+#### Step 3
+
+Calls `fs.chmodSync(path.join(laptop, "bin", "ssh"), 0o755)`.
+
+#### Step 4
+
+Helper **`vsr(args)`** — Delegates to `startCli(["exec", "vsr", ...args])`.
+
+#### Step 5
+
+Helper **`client(command)`** — Delegates to `vsr("sh", "-c", command)`.
+
+#### Step 6
+
+Helper **`boxWorktree()`** — Builds a temporary path alongside the destination.
+
+#### Return result
+
+Returns `laptop`, `home`, `dir`, `vsr`, `client`, and `boxWorktree`.
+
+::::
+
+:::::
+
+### runOf
+
+*Exported Function* · [helpers.ts:248](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L248)
+
+Takes `err` (text); returns optional text.
+
+Returns `/(?:\(run|attached to run) ([\w-]+)/.exec(err)?.[1]`.
+
+### laptopWith
+
+*Exported Function* · [helpers.ts:250–269](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/remote/test/helpers.ts#L250-L269)
+
+Takes `remote` (map from text to any value), optional `files` (map from text to text), optional `machine` (map from text to any value), and optional `box` (text); returns `{ laptop: any; home: any; dir: string; tool: (name: string, body: string) => void; cli: (args: readonly string[], env?: NodeJS.ProcessEnv, cwd?: string) => Promise<{ out: string; …`.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `laptopFixture({ files, remote, machine, box })`.
+
+#### Step 2
+
+Helper **`tool(name, body)`** — Calls `write(laptop, `bin/$\{name\}`, `#!/bin/sh\n$\{body\}`)`, then calls `fs.chmodSync(path.join(laptop, "bin", name), 0o755)`.
+
+#### Step 3
+
+Calls `tool("ssh", `while [ $# -gt 0 ]; do case "$1" in -O) [ ! -f "$HOME/boat-state" ] || [ -…\`.
+
+#### Step 4
+
+Helper **`cli(args, env, cwd)`** — Calls `startCli(args, { VSR_UPLOAD_HISTORY: "", ...env }, cwd)`, then returns `{ code: await run.code, ...run.said }`.
+
+#### Step 5
+
+**`vsr(args, env, cwd)`** — Delegates to `cli(["exec", "vsr", ...args], env, cwd)`.
+
+::::
+
+:::::
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising helpers.ts" tests={[{"kind":"it","suite":"snapshot","title":"captures tracked edits, untracked files and included ignored files without touching the user's index","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":16},{"kind":"it","suite":"snapshot","title":"is deterministic: the same files give the same commit, and committing them keeps their tree and so the job a command is","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":34},{"kind":"it","suite":"snapshot","title":"leaves out files an earlier snapshot took while they were untracked once git ignores them, and keeps an ignored file HEAD tracks","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":51},{"kind":"it","suite":"snapshot","title":"records deletions of tracked files","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":64},{"kind":"it","suite":"snapshot","title":"leaves out untracked nested repositories, with commits or none yet, and keeps the files beside them","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":71},{"kind":"it","suite":"planDelta","title":"target-wins writes whatever is on disk unless it already matches","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":85},{"kind":"it","suite":"planDelta","title":"treats content the runner wrote itself as not edited","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":93},{"kind":"it","suite":"planDelta","title":"keep-if-edited only lands where the file still equals base","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":97},{"kind":"it","suite":"applyDelta","title":"moves a worktree between states, keeps mtimes of unchanged files, and is idempotent","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":109},{"kind":"it","suite":"applyDelta","title":"keeps local edits when outputs come back and hands back the box's version","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":133},{"kind":"it","suite":"applyDelta","title":"streams empty files, duplicate blobs, executable bits, and symlinks cleanly","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":148},{"kind":"it","suite":"safePath","title":"never lets a sync write outside the worktree or into a .git directory","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":172},{"kind":"it","suite":"admitsRun","title":"starts a run alone, and one that fits beside what runs","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":182},{"kind":"it","suite":"admitsRun","title":"keeps room for the run that has waited longest, so small runs do not pass a large one forever","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":187},{"kind":"it","suite":"admitsRun","title":"starts an overdue run only when none waits ahead of it","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":192},{"kind":"it","suite":"heldByRuns","title":"takes each run as its reservation or what it holds, whichever is more, and never less than the slice holds","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":199},{"kind":"it","suite":"oomAdvice","title":"asks nothing of a run the slice killed, fewer tasks of one that used the whole box, and a larger reservation of one squeezed to what it asked","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":208},{"kind":"it","suite":"spareLimit","title":"gives a run what the box can spare beside the other runs' reservations, never less than it asked for or more than the ceiling","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":220},{"kind":"it","suite":"project","title":"rejects unknown keys strictly and ignores them leniently","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":227},{"kind":"it","suite":"project","title":"derives per-command requirements, later layers winning","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":241},{"kind":"it","suite":"project","title":"ends a check by its ceiling and stall window, a command's own before the project's, and a dev server by its client's silence","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":260},{"kind":"it","suite":"project","title":"routes pnpm bookkeeping locally and everything else to the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":272},{"kind":"it","suite":"project","title":"has vsr answer status, help, runs, attach and cancel about this worktree's box and runs itself, and run anything else on the box","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":295},{"kind":"it","suite":"wire","title":"round-trips numbered frames and link lines, and rejects malformed ones","file":"packages/vibestack/src/remote/test/remote-core.test.ts","line":311}]} repoUrl={"https://github.com/lalalune/vibestack"} />

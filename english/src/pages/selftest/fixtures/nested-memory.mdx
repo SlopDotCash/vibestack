@@ -1,0 +1,96 @@
+---
+title: "nested-memory.mjs"
+description: "Plain-English specification for selftest/fixtures/nested-memory.mjs"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../components/reverse/ModuleBanner'
+
+# nested-memory.mjs
+
+<ModuleBanner {...{"sourcePath":"selftest/fixtures/nested-memory.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/selftest/fixtures/nested-memory.mjs","kind":"TypeScript","revision":"241082a5cad1","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Behavior
+
+### marker
+
+*Internal Helper* · [nested-memory.mjs:11](https://github.com/lalalune/vibestack/blob/main/selftest/fixtures/nested-memory.mjs#L11)
+
+Takes `name`.
+
+Builds a temporary path alongside the destination.
+
+### until
+
+*Internal Helper* · [nested-memory.mjs:12–14](https://github.com/lalalune/vibestack/blob/main/selftest/fixtures/nested-memory.mjs#L12-L14)
+
+Takes `ready` and `signal`.
+
+- While `!ready()`:
+  - Awaits `delay(10, undefined, { signal })`.
+
+### command
+
+*Internal Helper* · [nested-memory.mjs:15](https://github.com/lalalune/vibestack/blob/main/selftest/fixtures/nested-memory.mjs#L15)
+
+Takes `args`, `key`, and `signal`.
+
+Delegates to `exec(process.execPath, args, root, undefined, undefined, signal, 1, { memoryKey: key })`.
+
+### Module Initialization
+
+*Module Entrypoint* · [nested-memory.mjs:17–76](https://github.com/lalalune/vibestack/blob/main/selftest/fixtures/nested-memory.mjs#L17-L76)
+
+- When `process.argv[2]` is "parent":
+  - Writes file `marker("parent-started")`.
+  - Awaits `until(() => fs.existsSync(marker("child-requested")), AbortSignal.timeout(30_000))`.
+  - Awaits `command(["-e", "process.stdout.write('nested')"], "child")`.
+  - Calls `assert.equal(child.stdout, "nested")`.
+  - Writes file `marker("child-finished")`.
+- Otherwise:
+  - When `process.argv[2]` is "hold":
+    - Awaits `lease("parent")`.
+    - Calls `held.track(process.pid)`.
+    - Calls `process.send("ready")`.
+    - Awaits `once(process, "message")`.
+    - Calls `held.release()`.
+  - Otherwise:
+    - When `process.send`:
+      - Helper **`process.on("message")`** — Calls `process.send({ stream: "stdout", chunk: fs.existsSync(marker("child-finished")) ? "work…`, then calls `process.send({ status: 0 })`.
+      - Calls `process.send({ ready: true })`.
+    - Otherwise:
+      - Calls `AbortSignal.timeout(30_000)`.
+      - Sets the owner to an empty object.
+      - Builds a temporary path alongside the destination.
+      - Sets the job to `{ cwd: root, args: ["typecheck"] }`.
+      - Calls `command([worker, "parent"], "parent", signal)`.
+      - Awaits `until(() => fs.existsSync(marker("parent-started")), signal)`.
+      - Calls `serve(owner, worker, [], process.env, job, signal, 1, "", "queued")`.
+      - Sets the cancel to `new AbortController()`.
+      - Calls `command(["-e", "require('node:fs').writeFileSync('cancelled-started', '')"], "queued", …`.
+      - Reads `new Promise((resume) => setImmediate(resume))`.
+      - Calls `cancel.abort()`.
+      - Writes file `marker("child-requested")`.
+      - Runs `active` and `later` and `cancelled` concurrently.
+      - Calls `assert.equal(outer.status, 0, JSON.stringify(outer))`.
+      - Calls `assert.equal(next.stdout, "worker next", JSON.stringify(next))`.
+      - Calls `assert.ok(stopped.stopped)`.
+      - Calls `assert.ok(!fs.existsSync(marker("cancelled-started")))`.
+      - Calls `assert.equal((await serve(owner, worker, [], process.env, job, signal, 1, "", "queued")…`.
+      - Calls `spawn(process.execPath, [worker, "hold"], { stdio: ["ignore", "inherit", "inherit", "ip…`.
+      - Calls `once(other, "exit")`.
+      - Runs with guaranteed cleanup:
+        - Awaits `once(other, "message", { signal })`.
+        - Writes file `marker("group/memory.current")`.
+        - Sets the abort to `new AbortController()`.
+        - Calls `command(["-e", "require('node:fs').writeFileSync('memory-cancelled-started', '')"], "qu…`.
+        - Helper **`waiting()`** — Checks whether any item in `fs.globSync(path.join(root, "memory/leases/**/*.json"))` satisfies `{ const record = JSON.parse(fs.readFileSync(file,…`.
+        - Awaits `until(waiting, signal)`.
+        - Calls `abort.abort()`.
+        - Calls `assert.ok((await denied).stopped)`.
+        - Calls `assert.ok(!waiting() && !fs.existsSync(marker("memory-cancelled-started")))`.
+        - Writes file `marker("group/memory.current")`.
+        - Calls `assert.equal((await command(["-e", "process.stdout.write('released')"], "child", signal…`.
+        Always afterwards:
+          - If `other.connected`, calls `other.send("release")`.
+          - Reads `closed`.

@@ -1,0 +1,115 @@
+---
+title: "assistant.ts"
+description: "Provides the test driver and options that exercise the assistant example in automated tests."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# assistant.ts
+
+Provides the test driver and options that exercise the assistant example in automated tests.
+
+<ModuleBanner {...{"sourcePath":"examples/assistant/test/drivers/assistant.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts","kind":"TypeScript","revision":"412eb358e1e4","exportedCount":2,"internalCount":5,"uiCount":0,"testCount":2,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    file["file"]
+    directory["directory"]
+    open["open"]
+    node["node"]
+    outcome["outcome"]
+    file --> directory
+    open --> file
+    open --> node
+    outcome --> node
+    outcome --> open
+```
+
+## Public API
+
+### driver
+
+*Configuration Table* · [assistant.ts:35–48](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L35-L48)
+
+`by` is one of the spec's senders: the check sends no other (vibestack's conformance.ts, `transition`).
+
+| Key | Value |
+| :--- | :--- |
+| `reset` | async () =&gt; \{ rmSync(file, \{ force: true \}); machine = await open()… |
+| `dispatch` | (_key, event, by) =&gt; outcome(machine.send(event, sentBy(by as Actor… |
+| `receive` | (_key, raw, by) =&gt; outcome(machine.receive(raw, sentBy(by as Actor)… |
+| `observe` | () =&gt; node.runPromise(machine.get()) |
+| `observeOutput` | () =&gt; out |
+| `[Symbol.asyncDispose]` | async () =&gt; \{ await node.dispose(); rmSync(directory, \{ recursive: … |
+
+### options
+
+*Configuration Table* · [assistant.ts:51](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L51)
+
+One assistant, so one key; a write to disk per event keeps the walks few.
+
+| Key | Value |
+| :--- | :--- |
+| `keys` | ["assistant"] |
+| `walks` | 50 |
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising assistant.ts" tests={[{"kind":"it.effect","suite":null,"title":"take a turn, look up the bill and pay it once, whatever the model says, and survive a restart","file":"examples/assistant/test/assistant.test.vibe","line":83},{"kind":"it.effect","suite":null,"title":"emulates model and biller over loopback HTTP with strict canned rules, fault retries and wire logs","file":"examples/assistant/test/assistant.test.vibe","line":315}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (5)]
+
+#### directory
+
+*Internal Helper* · [assistant.ts:15](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L15)
+
+Calls `mkdtempSync(join(tmpdir(), "assistant-"))`.
+
+#### file
+
+*Internal Helper* · [assistant.ts:16](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L16)
+
+Builds a temporary path alongside the destination.
+
+#### node
+
+*Internal Helper* · [assistant.ts:17](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L17)
+
+Calls `ManagedRuntime.make(NodeServices.layer)`.
+
+#### open
+
+*Internal Helper* · [assistant.ts:18](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L18)
+
+Asynchronously returns any value.
+
+Delegates to `node.runPromise(opened(file))`.
+
+#### outcome
+
+*Internal Helper* · [assistant.ts:23–32](https://github.com/lalalune/vibestack/blob/main/examples/assistant/test/drivers/assistant.ts#L23-L32)
+
+What the machine did with an event, and what it output; a refusal by the rules or the decoder outputs nothing.
+
+Takes `send` (`Effect.Effect<Chosen, { _tag: string }>`) and `restart` (yes/no flag); asynchronously returns "accepted" or "refused".
+
+```mermaid
+sequenceDiagram
+    participant outcome as outcome
+    participant Effect as Effect
+    participant node as node
+    outcome->>Effect: succeed
+    outcome->>node: runPromise
+```
+
+- Helper **`refused()`** — Delegates to `Effect.succeed({ did: "refused" as const, out: [] })`.
+- Awaits `node.runPromise(send.pipe( Effect.map((chosen) => ({ did: "accepted" as const, out: cho…`.
+- Updates the out to the done's out.
+- If the done's did is "accepted" and the restart exists, updates the machine to `await open()`.
+- Returns the done's did.
+
+:::

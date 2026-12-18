@@ -1,0 +1,338 @@
+---
+title: "bos-init.ts"
+description: "Wraps the everything-dev bos init CLI with a pinned version, timeouts and errors so scaffolding can stage a shell."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# bos-init.ts
+
+Wraps the everything-dev bos init CLI with a pinned version, timeouts and errors so scaffolding can stage a shell.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/everything-dev/bos-init.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts","kind":"TypeScript","revision":"f690283db5a9","exportedCount":14,"internalCount":5,"uiCount":0,"testCount":11,"usedBy":[{"relFile":"packages/create-vibestack/scripts/everything-dev-fixture.mjs","route":"/packages/create-vibestack/scripts/everything-dev-fixture","symbols":["BOS_ENV"]},{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["BosInitRunner"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["BosInitRunner","EverythingDevError","runBosInit","stageEverythingDevShell"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    resolveBosInvocation["resolveBosInvocation"]
+    BOS_ENV["BOS_ENV"]
+    timeoutMs["timeoutMs"]
+    BOS_TIMEOUT_ENV["BOS_TIMEOUT_ENV"]
+    runBosInit["runBosInit"]
+    EverythingDevError["EverythingDevError"]
+    stageEverythingDevShell["stageEverythingDevShell"]
+    bosInitArgs["bosInitArgs"]
+    SHELL_FILES["SHELL_FILES"]
+    shellRelease["shellRelease"]
+    resolveBosInvocation --> BOS_ENV
+    timeoutMs --> BOS_TIMEOUT_ENV
+    runBosInit --> resolveBosInvocation
+    runBosInit --> EverythingDevError
+    runBosInit --> timeoutMs
+    stageEverythingDevShell --> bosInitArgs
+    stageEverythingDevShell --> SHELL_FILES
+    stageEverythingDevShell --> EverythingDevError
+    stageEverythingDevShell --> shellRelease
+```
+
+## Data Shapes & Contracts
+
+### EverythingDevError
+
+*Class* · [bos-init.ts:45–47](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L45-L47)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **name** | `"EverythingDevError"` | required, read-only |
+
+### BosInvocation
+
+*Data Shape* · [bos-init.ts:53–59](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L53-L59)
+
+How create-vibestack starts `bos`: the override, else the pinned release through `pnpm --package=… dlx bos`. Not npx: npm installs 2.0.0-rc.48 without a dependency its router needs (@babel/generator), and `bos` fails to start.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **bin** | text | required, read-only |
+| **prefixArgs** | list of text | required, read-only |
+| **label** | text | required, read-only |
+| **shell** | yes/no flag | required, read-only |
+
+### StagedShell
+
+*Data Shape* · [bos-init.ts:217–224](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L217-L224)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **dir** | text | required, read-only |
+| **release** | text | required, read-only |
+| **dispose** | function returning nothing | required, read-only |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`BosInitRunner`** | type | Runs `bos init` with `args` in `cwd`; rejects with an EverythingDevError when it cannot start, fails or times out. (function returning async completion) | [bos-init.ts:90](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L90) |
+
+## Public API
+
+### EVERYTHING_DEV_CLI_PIN
+
+*Exported Function* · [bos-init.ts:17](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L17)
+
+The everything-dev release whose `bos init` scaffolds the shell, and the one the overlay is verified against. npm's `latest` tag (1.53.x) has a broken `bos init`, so the CLI is never run unpinned. `bos init` itself takes the template from the release the parent app last published, which no flag pins (ADR 0034); stageEverythingDevShell warns when the two differ.
+
+Returns `"2.0.0-rc.48"`.
+
+Sets the everything dev CLI pin (`EVERYTHING_DEV_CLI_PIN`) to "2.0.0-rc.48".
+
+<TestSpecs compact title="Tests covering EVERYTHING_DEV_CLI_PIN" tests={[{"kind":"test","suite":null,"title":"still writes a shell the overlay attaches to","file":"packages/create-vibestack/test/everything-dev.live.test.ts","line":36},{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144},{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### BOS_ENV
+
+*Exported Function* · [bos-init.ts:19](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L19)
+
+A path to a `bos` executable (or a .js/.mjs script, run with this Node) to run instead of the pinned release: a local build, or a test's stub.
+
+Returns `"CREATE_VIBESTACK_BOS"`.
+
+Sets the bos environment (`BOS_ENV`) to "CREATE_VIBESTACK_BOS".
+
+<TestSpecs compact title="Tests covering BOS_ENV" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### BOS_TIMEOUT_ENV
+
+*Exported Function* · [bos-init.ts:21](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L21)
+
+How long `bos init` may take, in milliseconds; a cold `pnpm dlx` fetch plus the template download takes about a minute.
+
+Returns `"CREATE_VIBESTACK_BOS_TIMEOUT_MS"`.
+
+Sets the bos timeout environment (`BOS_TIMEOUT_ENV`) to "CREATE_VIBESTACK_BOS_TIMEOUT_MS".
+
+### PLACEHOLDER_ACCOUNT
+
+*Exported Function* · [bos-init.ts:26](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L26)
+
+The account the shell is scaffolded under: a placeholder the user replaces in bos.app.ts before publishing.
+
+Returns `"dev.everything.near"`.
+
+Sets the placeholder account (`PLACEHOLDER_ACCOUNT`) to "dev.everything.near".
+
+### SHELL_FILES
+
+*Exported Function* · [bos-init.ts:29–41](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L29-L41)
+
+The files of the shell the overlay builds on; `bos init` exiting 0 without one of them is a failed scaffold.
+
+Returns `["bos.app.ts", "package.json", "pnpm-workspace.yaml", "api/package.json", "api/tsconfig.json", "api/vitest.config.ts", "api/src/index.ts", "api/src/contract.ts", "ui/pack…`.
+
+Sets the shell files (`SHELL_FILES`) to `[ "bos.app.ts", "package.json", "pnpm-workspace.yaml", "api/package.json", "api/tsc…`.
+
+### resolveBosInvocation
+
+*Exported Function* · [bos-init.ts:61–73](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L61-L73)
+
+Takes optional `env` (`NodeJS.ProcessEnv`) and optional `cwd`; returns optional [`BosInvocation`](#bosinvocation).
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Trims whitespace from `env[BOS_ENV]`.
+
+#### Check condition
+
+When the named exists:
+  - Sets the override to `path.resolve(cwd, named)` when `/[\\/]/.test(named)`, otherwise the named.
+  - Returns `/\.[cm]?js$/.test(override) ? { bin: process.execPath, prefixArgs: [override], label: nam…`.
+
+#### Check condition
+
+Returns nothing (`undefined`) if `!commandExists("pnpm")`.
+
+#### Step 4
+
+Sets the prefix arguments to `[`--package=everything-dev@$\{EVERYTHING_DEV_CLI_PIN\}`, "--package=better-near-auth@…`.
+
+#### Return result
+
+Returns an object containing `bin`, `prefixArgs`, and `shell`.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering resolveBosInvocation" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### bosInitArgs
+
+*Exported Function* · [bos-init.ts:76–87](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L76-L87)
+
+`bos init`'s arguments: non-interactive (with stdin closed it otherwise cancels silently), no install, the simple starter, and the app's own ui and api workspaces.
+
+Takes [`projectName`](/packages/studio/src/project#projectname) (text); returns list of text.
+
+Returns `[ "init", "--directory", SHELL_DIR, "--account", PLACEHOLDER_ACCOUNT, "--domain", project…`.
+
+<TestSpecs compact title="Tests covering bosInitArgs" tests={[{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### runBosInit
+
+*Exported Function* · [bos-init.ts:134–210](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L134-L210)
+
+The default runner: spawns `bos init` with stdin closed and its output kept, shown only when it fails. `bos` runs in a process group of its own (under pnpm dlx it is a grandchild), so a timeout, or this process ending, stops all of it.
+
+Takes `args` (list of text) and `cwd` (text).
+
+:::details[Step-by-step logic (7 steps)]
+
+- Sets the environment to the process' environment.
+- Calls `resolveBosInvocation(env)`.
+- If the invocation is missing, delegates to `Promise.reject(new EverythingDevError( `--target everything-dev scaffolds its app shell…\`.
+- Calls `timeoutMs(env)`.
+- Sets the what to \`\`bos init ($\{env[BOS_ENV]?.trim() ? invocation.label : `everything-dev@${EVERYTHING…`.
+- Calls `process.stdout.write(`Scaffolding the everything.dev shell: $\{what\} (needs the network)…\`.
+- Returns `new Promise((resolve, reject) => { const argv = [...invocation.prefixArgs, ...args]; cons…`.
+
+:::
+
+### shellRelease
+
+*Exported Function* · [bos-init.ts:213–215](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L213-L215)
+
+The release `bos.app.ts` targets, from its `release: "…"` field.
+
+Takes [`bosApp`](/examples/everything-dev/apps/app/bos.app#bosapp) (text); returns optional text.
+
+Returns `/\brelease:\s*["']([^"']+)["']/.exec(bosApp)?.[1]`.
+
+<TestSpecs compact title="Tests covering shellRelease" tests={[{"kind":"test","suite":null,"title":"still writes a shell the overlay attaches to","file":"packages/create-vibestack/test/everything-dev.live.test.ts","line":36},{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### stageEverythingDevShell
+
+*Exported Function* · [bos-init.ts:230–258](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L230-L258)
+
+Runs `bos init` into a fresh staging directory and checks the shell it wrote: every file the overlay builds on, and a release of the 2.0.0-rc line. Throws an EverythingDevError (after removing the staging directory) when it cannot.
+
+Takes [`projectName`](/packages/studio/src/project#projectname) (text) and optional `runner` ([`BosInitRunner`](#bosinitrunner)); asynchronously returns [`StagedShell`](#stagedshell).
+
+```mermaid
+flowchart TD
+    s1(["stageEverythingDevShell"])
+    s2["fs.mkdtempSync(path.join(os.tmpdir(), create-…"]
+    s1 --> s2
+    s3["Set dispose()"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+```
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-bos-"))`.
+
+#### Step 2
+
+Helper **`dispose()`** — Delegates to `fs.rmSync(stage, { recursive: true, force: true })`.
+
+#### Handle failures
+
+Tries the following:
+  - Awaits `runner(bosInitArgs(projectName), stage)`.
+  - Builds a temporary path alongside the destination.
+  - Finds the entry in the shell files ([`SHELL_FILES`](#shell-files)) where `!fs.existsSync(path.join(dir, file))`.
+  - Throws [`EverythingDevError`](#everythingdeverror) if the missing is present.
+  - Calls `shellRelease(fs.readFileSync(path.join(dir, "bos.app.ts"), "utf8"))` (The release `bos.app.ts` targets, from its `release: "…"` field.).
+  - Throws [`EverythingDevError`](#everythingdeverror) if the release is missing or the release does not start with "2.0.0-rc.".
+  - If the release is not the everything dev CLI pin ([`EVERYTHING_DEV_CLI_PIN`](#everything-dev-cli-pin)), calls `process.stderr.write( `Warning: bos init scaffolded everything.dev $\{release\} (the pare…\`.
+  - Returns `dir`, `release`, and `dispose`.
+  If `error (error)` occurs:
+    - Calls `dispose()`.
+    - Throws `error`.
+
+::::
+
+:::::
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising bos-init.ts" tests={[{"kind":"test","suite":null,"title":"still writes a shell the overlay attaches to","file":"packages/create-vibestack/test/everything-dev.live.test.ts","line":36},{"kind":"test","suite":"bos init","title":"is run pinned, non-interactive, without install, for the app's ui and api","file":"packages/create-vibestack/test/everything-dev.test.ts","line":66},{"kind":"test","suite":"bos init","title":"never runs an unpinned bos; an override wins, and a script override runs with this Node","file":"packages/create-vibestack/test/everything-dev.test.ts","line":73},{"kind":"test","suite":"bos init","title":"the release comes from bos.app.ts","file":"packages/create-vibestack/test/everything-dev.test.ts","line":84},{"kind":"test","suite":"the overlay's edits to the shell","title":"bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's","file":"packages/create-vibestack/test/everything-dev.test.ts","line":91},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/contract.ts gains the counter's routes and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":105},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/src/index.ts gains the counter's secret, layer and handlers and keeps its own","file":"packages/create-vibestack/test/everything-dev.test.ts","line":113},{"kind":"test","suite":"the overlay's edits to the shell","title":"a shell that moved under an anchor is refused, naming the file and the anchor","file":"packages/create-vibestack/test/everything-dev.test.ts","line":125},{"kind":"test","suite":"the overlay's edits to the shell","title":"api/vitest.config.ts and api/tsconfig.json take in test/ and gen/","file":"packages/create-vibestack/test/everything-dev.test.ts","line":134},{"kind":"test","suite":"the overlay's edits to the shell","title":"root scripts run spec gen before dev, build and deploy, and keep the shell's lint and typecheck","file":"packages/create-vibestack/test/everything-dev.test.ts","line":144},{"kind":"test","suite":"a failed scaffold writes nothing","title":"a shell of another 2.0.0-rc release is scaffolded, with a warning","file":"packages/create-vibestack/test/everything-dev.test.ts","line":188}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal helpers & plumbing (5)]
+
+#### tail
+
+*Internal Helper* · [bos-init.ts:92](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L92)
+
+Takes `text` (text) and `lines` (number); returns text.
+
+Joins `text.trimEnd().split("\n").slice(-lines)` with "\n".
+
+#### hint
+
+*Internal Helper* · [bos-init.ts:94–102](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L94-L102)
+
+Takes `output` (text); returns text.
+
+Returns bos init needs the network: registry.npmjs.org, FastKV and api.github.com. It has no off… if `/ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|fetch failed|getaddrinfo/i.test(output)`, then returns GitHub's unauthenticated API limit (60 requests an hour per address) was hit while downl… when `/rate limit|\b403 Forbidden\b|\bstatus(?: code)?:? 403\b/i.test(output)`, otherwise returns "".
+
+#### timeoutMs
+
+*Internal Helper* · [bos-init.ts:107–110](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L107-L110)
+
+Takes `env` (`NodeJS.ProcessEnv`); returns number.
+
+Parses the entry for the bos timeout environment ([`BOS_TIMEOUT_ENV`](#bos-timeout-env)) in env as a number, then returns whether the asked exceeds `0 ? Math.min(asked, MAX_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS`.
+
+#### duration
+
+*Internal Helper* · [bos-init.ts:112](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L112)
+
+Takes `ms` (number); returns text.
+
+Returns whether the milliseconds is below `1000 ? `$\{ms\} ms` : `$\{Math.round(ms / 1000)\} s\`\`.
+
+#### killTree
+
+*Internal Helper* · [bos-init.ts:115–128](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/everything-dev/bos-init.ts#L115-L128)
+
+Sends `signal` to `child` and everything it started: its process group on POSIX, its tree on Windows.
+
+Takes `child` (`ChildProcess`) and `signal` (`NodeJS.Signals`).
+
+```mermaid
+flowchart TD
+    s1(["killTree"])
+    s2{"the child's pid is missing?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4{"the process' platform is win32?"}
+    s2 --> s4
+    s5["Handle branch"]
+    s4 -- "Yes" --> s5
+    s6["Protected scope + error handlers"]
+    s4 --> s6
+```
+
+- Returns if the child's pid is missing.
+- When the process' platform is "win32":
+  - Returns if the child's exit code is set.
+  - Calls `spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" })`.
+  - Returns.
+- Tries to call `process.kill(-child.pid, signal)`; if that fails, if the child's exit code is not set, calls `child.kill(signal)`.
+
+:::

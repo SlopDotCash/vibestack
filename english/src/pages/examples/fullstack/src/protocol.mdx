@@ -1,0 +1,50 @@
+---
+title: "protocol.vibe"
+description: "Declares the shared Request, Answer, and Snapshot types so client, server, and workers agree on one message protocol."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# protocol.vibe
+
+Declares the shared Request, Answer, and Snapshot types so client, server, and workers agree on one message protocol.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/protocol.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe","kind":"VibeLang","revision":"7b0e15d14099","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/deploy/worker.ts","route":"/examples/assistant/deploy/worker","symbols":["Request"]},{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["Request"]},{"relFile":"examples/fullstack/deploy/worker.ts","route":"/examples/fullstack/deploy/worker","symbols":["Answer","Request"]},{"relFile":"examples/fullstack/src/server.vibe","route":"/examples/fullstack/src/server","symbols":["Answer","Request"]},{"relFile":"examples/fullstack/test/served.vibe","route":"/examples/fullstack/test/served","symbols":["Answer"]},{"relFile":"examples/order/deploy/worker.ts","route":"/examples/order/deploy/worker","symbols":["Request"]},{"relFile":"packages/vibestack/src/alchemy.ts","route":"/packages/vibestack/src/alchemy","symbols":["Request"]},{"relFile":"packages/vibestack/src/emulate/registry.ts","route":"/packages/vibestack/src/emulate/registry","symbols":["Request"]},{"relFile":"packages/vibestack/src/emulate/server.ts","route":"/packages/vibestack/src/emulate/server","symbols":["Request"]},{"relFile":"packages/vibestack/src/remote-cache.ts","route":"/packages/vibestack/src/remote-cache","symbols":["Request"]},{"relFile":"template/apps/app/src/echo.vibe","route":"/template/apps/app/src/echo","symbols":["Answer"]}]}} />
+
+## Data Shapes & Contracts
+
+### Answer
+
+*Data Shape* · [protocol.vibe:10](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe#L10)
+
+The server's answer to one request: was it applied, and the list as it now is.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **ok** | yes/no flag | required |
+| **seq** | number | required |
+| **version** | number | required |
+| **todos** | list of `Todo` | required |
+
+### Snapshot
+
+*Data Shape* · [protocol.vibe:13](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe#L13)
+
+The list at a version, as `GET /api/snapshot` returns it and `GET /api/stream` pushes it.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **version** | number | required |
+| **todos** | list of `Todo` | required |
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Request`** | type | What a client asks the server to do: one queued edit, under the client's name and number for it. (`Event`) | [protocol.vibe:7](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/protocol.vibe#L7) |
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising protocol.vibe" tests={[{"kind":"test","suite":null,"title":"retries a lost hello without sending the visitor’s name to workerd","file":"template/apps/app/deploy/worker.test.ts","line":84},{"kind":"it.live","suite":null,"title":"prototype routes enforce sandbox CSP, origin checks, path containment, note validation, and size limits (spec/index.md, \"Story: Preview the app\")","file":"packages/studio/test/studio.test.vibe","line":993}]} repoUrl={"https://github.com/lalalune/vibestack"} />

@@ -1,0 +1,451 @@
+---
+title: "lib.ts"
+description: "Holds shared deploy-time helpers for the dashboard example, including request validation, sender authentication, and corrupt-state handling, so the worker and f"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# lib.ts
+
+Holds shared deploy-time helpers for the dashboard example, including request validation, sender authentication, and corrupt-state handling, so the worker and fullstack deploy reuse one implementation.
+
+<ModuleBanner {...{"sourcePath":"examples/dashboard/deploy/lib.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts","kind":"TypeScript","revision":"a5add9c0b0ad","exportedCount":14,"internalCount":4,"uiCount":0,"testCount":3,"usedBy":[{"relFile":"examples/dashboard/deploy/worker.ts","route":"/examples/dashboard/deploy/worker","symbols":["TrackerMetaRow","authorizeProjectsEvent","authorizeTrackerEvent","listChatTasks","parseLegacyDashboardStrict"]},{"relFile":"examples/fullstack/deploy/lib.ts","route":"/examples/fullstack/deploy/lib","symbols":["SAFE_ROOM"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    authenticateDashboardSender["authenticateDashboardSender"]
+    sha256["sha256"]
+    readChatRequest["readChatRequest"]
+    queryInteger["queryInteger"]
+    parseTrackerSqlStrict["parseTrackerSqlStrict"]
+    CorruptStateError["CorruptStateError"]
+    parseProjectsSqlStrict["parseProjectsSqlStrict"]
+    parseLegacyDashboardStrict["parseLegacyDashboardStrict"]
+    authenticateDashboardSender --> sha256
+    readChatRequest --> queryInteger
+    parseTrackerSqlStrict --> CorruptStateError
+    parseProjectsSqlStrict --> CorruptStateError
+    parseLegacyDashboardStrict --> CorruptStateError
+```
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`CorruptStateError`** | class | `extends Error` | [lib.ts:8–13](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L8-L13) |
+| **`TrackerMetaRow`** | type | `{ readonly tasks: string; readonly owners: string; readonly last_id: number; readonly now: number; readonly last: string; }` | [lib.ts:166–172](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L166-L172) |
+
+## Public API
+
+### MAX_BODY_BYTES
+
+*Exported Function* · [lib.ts:5](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L5)
+
+Returns `16384`.
+
+Sets the maximum body bytes (`MAX_BODY_BYTES`) to `16_384`.
+
+### SAFE_ROOM
+
+*Exported Function* · [lib.ts:6](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L6)
+
+Returns `RegExp`.
+
+Sets the safe room (`SAFE_ROOM`) to `/^[a-zA-Z0-9._-]{1,64}$/`.
+
+### isRecord
+
+*Exported Function* · [lib.ts:15–16](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L15-L16)
+
+Takes `value`; returns yes/no flag.
+
+Returns whether the value is an object and the value is set and the value is not an array.
+
+### isJsonContentType
+
+*Exported Function* · [lib.ts:18–21](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L18-L21)
+
+Takes `header` (text or none); returns yes/no flag.
+
+Calls `(header ?? "").trim().toLowerCase()`, then returns whether the normalized is "application/json" or the normalized starts with "application/json;".
+
+### authenticateDashboardSender
+
+*Exported Function* · [lib.ts:44–91](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L44-L91)
+
+Takes `rawTokens` (optional text) and `authHeader` (text or none); asynchronously returns `{ readonly ok: true; readonly by: string; } | { readonly ok: false; readonly status: 401 | 500; readonly error: string; }`.
+
+```mermaid
+flowchart TD
+    s1(["authenticateDashboardSender"])
+    s2{"the raw tokens is not a string?"}
+    s1 --> s2
+    s3["Return { ok: false, status: 500, error: SEN…"]
+    s2 -- "Yes" --> s3
+    s4["Set table"]
+    s2 --> s4
+    s5{"the table is missing?"}
+    s4 --> s5
+    s6["Handle branch"]
+    s5 -- "Yes" --> s6
+    s7["Set token"]
+    s5 --> s7
+    s8{"the token is missing?"}
+    s7 --> s8
+    s9["Return { ok: false, status: 401, error: sig…"]
+    s8 -- "Yes" --> s9
+    s10["sha256(token)"]
+    s8 --> s10
+    s11["Set matched"]
+    s10 --> s11
+    s12["For each entry in table.entries"]
+    s11 --> s12
+    s13{"the matched is missing?"}
+    s12 --> s13
+    s14["Return { ok: false, status: 401, error: sig…"]
+    s13 -- "Yes" --> s14
+    s15(["Return { ok: true, by: matched }"])
+    s13 --> s15
+```
+
+Validates conditions and iterates over entries across 9 steps.
+
+:::details[Step-by-step logic (9 steps)]
+
+- Returns an object containing `ok`, `status`, and `error` if the raw tokens is not a string.
+- Sets the table to the cached tokens when the cached tokens' raw is the raw tokens, otherwise nothing (`undefined`).
+- When the table is missing:
+  - Sets the parsed to nothing (`undefined`).
+  - Tries to updates the parsed to `JSON.parse(rawTokens)`; if that fails, returns an object containing `ok`, `status`, and `error`.
+  - Returns an object containing `ok`, `status`, and `error` if the parsed is not a record.
+  - Sets the entries to an empty list.
+  - Walks through each entry (`token` and `name`) in `Object.entries(parsed)`:
+    - Calls `TrackerModel.parseSender(name)`.
+    - Returns an object containing `ok`, `status`, and `error` if the by is missing or the token is empty.
+    - Appends `{ digest: await sha256(token), sender: by }` to the entries.
+  - Updates the table to `{ raw: rawTokens, entries }`.
+  - Updates the cached tokens to the table.
+- Sets the token to `/^Bearer (\S+)$/i.exec(authHeader ?? "")?.[1]`.
+- Returns an object containing `ok`, `status`, and `error` if the token is missing.
+- Awaits `sha256(token)`.
+- Sets the matched to nothing (`undefined`).
+- Walks through each entry in the table's entries:
+  - If `equalDigest(entry.digest, candidate)`, updates the matched to its sender.
+- Returns an object containing `ok`, `status`, and `error` when the matched is missing, otherwise returns `{ ok: true, by: matched }`.
+
+:::
+
+### readChatRequest
+
+*Exported Function* · [lib.ts:105–115](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L105-L115)
+
+spec/kernel.md, "Story: Only recent requests are accepted"
+
+Takes `params` (`URLSearchParams`) and `nowSeconds` (number); returns `{ readonly ok: false; readonly status: 400; readonly error: "send stamp in Unix seconds and an optional integer page"; readonly page?: undefined; } | { readonly ok: false; readonl…`.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `queryInteger(params, "stamp")`.
+- Calls `queryInteger(params, "page", 0)`.
+- Returns an object containing `ok`, `status`, and `error` if the stamp is missing or the stamp is below 0 or the page is missing or `page * CHAT_PAGE_SIZE` is not safe integer.
+- Returns an object containing `ok`, `status`, and `error` when `!isFresh(nowSeconds, stamp, CHAT_WINDOW_SECONDS)`, otherwise returns `{ ok: true, page }`.
+
+:::
+
+<TestSpecs compact title="Tests covering readChatRequest" tests={[{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### listChatTasks
+
+*Exported Function* · [lib.ts:118–126](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L118-L126)
+
+spec/kernel.md, "Story: A list page never comes up empty"
+
+Takes `tracker` (`TrackerModel.Tracker`), `by` (text), and `page` (number); returns `{ readonly ok: false; readonly status: 403; readonly error: "only project members can list tasks"; readonly page?: undefined; readonly hasNext?: undefined; readonly tasks?: undefi…`.
+
+:::details[Step-by-step logic (5 steps)]
+
+- Returns an object containing `ok`, `status`, and `error` if `!TrackerModel.isMember(tracker, by)`.
+- Calls `pageStart(tracker.tasks.length, page, CHAT_PAGE_SIZE)`.
+- Sets the end to `start + CHAT_PAGE_SIZE`.
+- Transforms each item of `tracker.tasks.slice(start, end)`.
+- Returns an object containing `ok`, `page`, `hasNext`, and `tasks`.
+
+:::
+
+<TestSpecs compact title="Tests covering listChatTasks" tests={[{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### authorizeProjectsEvent
+
+*Exported Function* · [lib.ts:136–148](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L136-L148)
+
+Takes `tracker` (`TrackerModel.Tracker`), `event` (`Projects.Event`), and `by` (text); returns optional text.
+
+Returns whether the by is "sheet" ? undefined : `${by} may not ${event.type} on projects` if the event is a handSetChannel, then returns ``${by} may not ${event.type} on projects`` when `!TrackerModel.isMember(tracker, by)`, otherwise returns nothing (`undefined`).
+
+### authorizeTrackerEvent
+
+*Exported Function* · [lib.ts:150–164](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L150-L164)
+
+Takes `event` (`TrackerModel.Event`) and `by` (text); returns optional text.
+
+```mermaid
+flowchart TD
+    s1(["authorizeTrackerEvent"])
+    s2{"the event is a tick?"}
+    s1 --> s2
+    s3["Return by === clock ? undefined : ${by} may…"]
+    s2 -- "Yes" --> s3
+    s4{"the event is a notify?"}
+    s2 --> s4
+    s5["Return by === notifier ? undefined : ${by} …"]
+    s4 -- "Yes" --> s5
+    s6{"the sheet tracker events (SHEET_TRACKER_EVE…?"}
+    s4 --> s6
+    s7["Return by === sheet ? undefined : ${by} may…"]
+    s6 -- "Yes" --> s7
+    s8(["Return undefined"])
+    s6 --> s8
+```
+
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns whether the by is "clock" ? undefined : `${by} may not tick` if the event is a tick.
+- Returns whether the by is "notifier" ? undefined : `${by} may not notify` if the event is a notify.
+- Returns whether the by is "sheet" ? undefined : `${by} may not ${event.type}` when the sheet tracker events (`SHEET_TRACKER_EVENTS`) already contains the event's type, otherwise returns nothing (`undefined`).
+
+:::
+
+### parseTrackerSqlStrict
+
+*Exported Function* · [lib.ts:174–208](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L174-L208)
+
+Takes `meta` (optional [`TrackerMetaRow`](#trackermetarow)) and `sentRows` (list of `{ readonly note: string }`).
+
+```mermaid
+flowchart TD
+    s1(["parseTrackerSqlStrict"])
+    s2{"the metadata is missing?"}
+    s1 --> s2
+    s3["Handle branch"]
+    s2 -- "Yes" --> s3
+    s4["Set tasks"]
+    s2 --> s4
+    s5["Set owners"]
+    s4 --> s5
+    s6["Set sent"]
+    s5 --> s6
+    s7["Protected scope + error handlers"]
+    s6 --> s7
+    s8["TrackerModel.parseState({ tasks, owners, last…"]
+    s7 --> s8
+    s9{"the parsed is missing?"}
+    s8 --> s9
+    s10["Fail: an error (persisted tracker SQLite st…"]
+    s9 -- "Yes" --> s10
+    s11(["Return parsed"])
+    s9 --> s11
+```
+
+Validates conditions and handles failures across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
+- When the metadata is missing:
+  - Throws an error ("persisted tracker_sent rows exist without tracker_meta") if the sent rows is non-empty.
+  - Returns nothing (`undefined`).
+- Sets the tasks to nothing (`undefined`).
+- Sets the owners to nothing (`undefined`).
+- Sets the sent to an empty list.
+- Tries the following:
+  - Updates the tasks to `JSON.parse(meta.tasks)`.
+  - Updates the owners to `JSON.parse(meta.owners)`.
+  - Walks through each row in the sent rows:
+    - Appends `JSON.parse(row.note)` to the sent.
+  On failure:
+    - Throws an error ("persisted tracker SQLite row contains invalid JSON").
+- Calls `TrackerModel.parseState({ tasks, owners, lastId: meta.last_id, now: meta.now, sent, las…`.
+- Throws an error ("persisted tracker SQLite state failed validation") if the parsed is missing.
+- Returns the parsed.
+
+:::
+
+### parseProjectsSqlStrict
+
+*Exported Function* · [lib.ts:210–225](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L210-L225)
+
+Takes `row` (optional `{ readonly state: string }`).
+
+```mermaid
+flowchart TD
+    s1(["parseProjectsSqlStrict"])
+    s2{"the row is missing?"}
+    s1 --> s2
+    s3["Return undefined"]
+    s2 -- "Yes" --> s3
+    s4["Set raw"]
+    s2 --> s4
+    s5["Protected scope + error handlers"]
+    s4 --> s5
+    s6["Projects.parseState(raw)"]
+    s5 --> s6
+    s7{"the parsed is missing?"}
+    s6 --> s7
+    s8["Fail: an error (persisted projects SQLite s…"]
+    s7 -- "Yes" --> s8
+    s9(["Return parsed"])
+    s7 --> s9
+```
+
+Validates conditions and handles failures across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns nothing (`undefined`) if the row is missing.
+
+#### Step 2
+
+Sets the raw to nothing (`undefined`).
+
+#### Handle failures
+
+Tries to updates the raw to `JSON.parse(row.state)`; if that fails, throws an error ("persisted projects SQLite row contains invalid JSON").
+
+#### Step 4
+
+Calls `Projects.parseState(raw)`.
+
+#### Check condition
+
+Throws an error ("persisted projects SQLite state failed validation") if the parsed is missing.
+
+#### Return result
+
+Returns the parsed.
+
+::::
+
+:::::
+
+### parseLegacyDashboardStrict
+
+*Exported Function* · [lib.ts:227–246](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L227-L246)
+
+Takes `rawTracker` and `rawProjects`; returns `{ readonly tracker?: TrackerModel.Tracker; readonly projects?: Projects.Registry; }`.
+
+```mermaid
+flowchart TD
+    s1(["parseLegacyDashboardStrict"])
+    s2["Set tracker"]
+    s1 --> s2
+    s3{"the raw tracker is present?"}
+    s2 --> s3
+    s4["tracker = TrackerModel.parseState(rawTracke…"]
+    s3 -- "Yes" --> s4
+    s5["Set projects"]
+    s3 --> s5
+    s6{"the raw projects is present?"}
+    s5 --> s6
+    s7["projects = Projects.parseState(rawProjects)"]
+    s6 -- "Yes" --> s7
+    s8(["Return { tracker, projects }"])
+    s6 --> s8
+```
+
+Validates conditions across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the tracker to nothing (`undefined`).
+
+#### Check condition
+
+When the raw tracker is present:
+  - Updates the tracker to `TrackerModel.parseState(rawTracker)`.
+  - Throws an error ("persisted legacy tracker KV state failed validation") if the tracker is missing.
+
+#### Step 3
+
+Sets the projects to nothing (`undefined`).
+
+#### Check condition
+
+When the raw projects is present:
+  - Updates the projects to `Projects.parseState(rawProjects)`.
+  - Throws an error ("persisted legacy projects KV state failed validation") if the projects is missing.
+
+#### Return result
+
+Returns `tracker` and `projects`.
+
+::::
+
+:::::
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising lib.ts" tests={[{"kind":"it.effect","suite":null,"title":"be told what changed and what is due, once, on the chat app","file":"examples/dashboard/test/notify.test.vibe","line":18},{"kind":"it.effect","suite":null,"title":"delivers notifications over loopback HTTP chat emulator with fault injection and request log assertions","file":"examples/dashboard/test/notify.test.vibe","line":120},{"kind":"it.effect","suite":null,"title":"only fresh chat requests page through the current tasks","file":"examples/dashboard/test/notify.test.vibe","line":201}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+:::details[Internal types & shapes (1)]
+
+#### ParsedTokenTable
+
+*Data Shape* · [lib.ts:37–40](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L37-L40)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **raw** | text | required, read-only |
+| **entries** | list of `{ readonly digest: Uint8Array; readonly sender: string }` | required, read-only |
+
+:::
+
+:::details[Internal helpers & plumbing (3)]
+
+#### sha256
+
+*Internal Helper* · [lib.ts:25–26](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L25-L26)
+
+Takes `text` (text); asynchronously returns `Uint8Array<ArrayBufferLike>`.
+
+Returns `new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(text)))`.
+
+#### equalDigest
+
+*Internal Helper* · [lib.ts:28–35](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L28-L35)
+
+Takes `a` (`Uint8Array`) and `b` (`Uint8Array`); returns yes/no flag.
+
+- Returns false if the a's byte length is not the b's byte length.
+- Sets the diff to 0.
+- For let i = 0; i &lt; a.byteLength; i += 1:
+  - Updates `diff |= a[i]! ^ b[i]!`.
+- Returns whether the diff is 0.
+
+#### queryInteger
+
+*Internal Helper* · [lib.ts:96–102](https://github.com/lalalune/vibestack/blob/main/examples/dashboard/deploy/lib.ts#L96-L102)
+
+Takes `params` (`URLSearchParams`), `key` (text), and optional `fallback` (number); returns optional number.
+
+- Calls `params.getAll(key)`.
+- Returns the fallback if the values' length is missing.
+- Returns nothing (`undefined`) if the values' length is not 1 or `!/^-?[0-9]+$/.test(values[0]!)`.
+- Parses the first item in the values as a number.
+- Returns `Number.isSafeInteger(value) ? value : undefined`.
+
+:::

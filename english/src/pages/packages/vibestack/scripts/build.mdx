@@ -1,0 +1,409 @@
+---
+title: "build.mjs"
+description: "Plain-English specification for packages/vibestack/scripts/build.mjs"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# build.mjs
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/scripts/build.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs","kind":"TypeScript","revision":"fe47c45c1c8c","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    repoRoot["repoRoot"]
+    pkgRoot["pkgRoot"]
+    srcDir["srcDir"]
+    distDir["distDir"]
+    cacheDir["cacheDir"]
+    stageDist["stageDist"]
+    buildInfo["buildInfo"]
+    assetsDir["assetsDir"]
+    syncTree["syncTree"]
+    syncFile["syncFile"]
+    pruneExtras["pruneExtras"]
+    distFiles["distFiles"]
+    collectFiles["collectFiles"]
+    specOut["specOut"]
+    syncFromRepo["syncFromRepo"]
+    repoRoot --> pkgRoot
+    srcDir --> pkgRoot
+    distDir --> pkgRoot
+    cacheDir --> pkgRoot
+    stageDist --> cacheDir
+    buildInfo --> cacheDir
+    assetsDir --> pkgRoot
+    syncTree --> syncFile
+    syncTree --> pruneExtras
+    distFiles --> stageDist
+    distFiles --> collectFiles
+    specOut --> distDir
+    syncFromRepo --> repoRoot
+    syncFromRepo --> assetsDir
+    syncFromRepo --> collectFiles
+    syncFromRepo --> syncTree
+    syncFromRepo --> syncFile
+```
+
+## Behavior
+
+### pkgRoot
+
+*Internal Helper* · [build.mjs:7](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L7)
+
+Resolves path from `import.meta.dirname` / `".."`.
+
+### repoRoot
+
+*Internal Helper* · [build.mjs:8](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L8)
+
+Resolves path from [`pkgRoot`](#pkgroot) / `"../.."`.
+
+### srcDir
+
+*Internal Helper* · [build.mjs:9](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L9)
+
+Builds a temporary path alongside the destination.
+
+### distDir
+
+*Internal Helper* · [build.mjs:10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L10)
+
+Builds a temporary path alongside the destination.
+
+### cacheDir
+
+*Internal Helper* · [build.mjs:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L11)
+
+Builds a temporary path alongside the destination.
+
+### stageDist
+
+*Internal Helper* · [build.mjs:12](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L12)
+
+Builds a temporary path alongside the destination.
+
+### buildInfo
+
+*Internal Helper* · [build.mjs:13](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L13)
+
+Builds a temporary path alongside the destination.
+
+### assetsDir
+
+*Internal Helper* · [build.mjs:14](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L14)
+
+Builds a temporary path alongside the destination.
+
+### tscBin
+
+*Internal Helper* · [build.mjs:16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L16)
+
+Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
+
+### filesEqual
+
+*Internal Helper* · [build.mjs:18–22](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L18-L22)
+
+Takes `a` and `b`.
+
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Calls `fs.statSync(b, { throwIfNoEntry: false })`.
+- Returns false if `!statB?.isFile()` or `fs.statSync(a).size` is not the stat b's size.
+- Delegates to `fs.readFileSync(a).equals(fs.readFileSync(b))`.
+
+:::
+
+### syncFile
+
+*Internal Helper* · [build.mjs:24–29](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L24-L29)
+
+Takes `from` and `to`.
+
+Creates directory `path.dirname(to)`, then if `!filesEqual(from, to)`, calls `fs.copyFileSync(from, to)`.
+
+### collectFiles
+
+*Internal Helper* · [build.mjs:31–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L31-L44)
+
+Takes [`rootDir`](/template/packages/cli/src/main#rootdir), optional `filter` (function returning yes/no flag), optional `rel` (text), and optional `out` (map from any value to any value); returns map from any value to any value.
+
+```mermaid
+flowchart TD
+    s1(["collectFiles"])
+    s2{"!fs.existsSync(rootDir)?"}
+    s1 --> s2
+    s3["Return out"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(rootDir, { w…"]
+    s2 --> s4
+    s5(["Return out"])
+    s4 --> s5
+```
+
+Validates conditions and iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Check condition
+
+Returns the out if `!fs.existsSync(rootDir)`.
+
+#### Process each item
+
+Walks through each entry in `fs.readdirSync(rootDir, { withFileTypes: true })`:
+  - Builds a temporary path alongside the destination.
+  - When `filter(srcPath, entry)`:
+    - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
+    - When `entry.isDirectory()`:
+      - Calls `collectFiles(srcPath, filter, nextRel, out)`.
+    - Otherwise:
+      - If `entry.isFile()`, saves the next direction in the out.
+
+#### Return result
+
+Returns the out.
+
+::::
+
+:::::
+
+### pruneExtras
+
+*Internal Helper* · [build.mjs:46–58](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L46-L58)
+
+Takes `targetDir`, `expected`, and optional `rel` (text).
+
+```mermaid
+flowchart TD
+    s1(["pruneExtras"])
+    s2{"!fs.existsSync(targetDir)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(targetDir, {…"]
+    s2 --> s4
+```
+
+Validates conditions and iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Returns if `!fs.existsSync(targetDir)`.
+- Walks through each entry in `fs.readdirSync(targetDir, { withFileTypes: true })`:
+  - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
+  - Builds a temporary path alongside the destination.
+  - When `entry.isDirectory()`:
+    - Calls `pruneExtras(full, expected, nextRel)`.
+    - If `fs.readdirSync(full).length` is 0, calls `fs.rmdirSync(full)`.
+  - Otherwise:
+    - If the expected does not contain the next direction, calls `fs.rmSync(full, { force: true })`.
+
+:::
+
+### syncTree
+
+*Internal Helper* · [build.mjs:60–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L60-L66)
+
+Takes `filesMap` and `destDir`.
+
+Iterates over entries across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Creates directory `destDir`.
+
+#### Process each item
+
+Walks through each entry (`rel` and `srcPath`) in the files map:
+  - Calls `syncFile(srcPath, path.join(destDir, rel))`.
+
+#### Step 3
+
+Calls `pruneExtras(destDir, filesMap)`.
+
+::::
+
+:::::
+
+### pruneStaleStageOutputs
+
+*Internal Helper* · [build.mjs:68–83](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L68-L83)
+
+Takes `dir` and optional `rel` (text).
+
+```mermaid
+flowchart TD
+    s1(["pruneStaleStageOutputs"])
+    s2{"!fs.existsSync(dir)?"}
+    s1 --> s2
+    s3["Return void"]
+    s2 -- "Yes" --> s3
+    s4["For each entry in fs.readdirSync(dir, { withF…"]
+    s2 --> s4
+```
+
+Validates conditions and iterates over entries across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Returns if `!fs.existsSync(dir)`.
+- Walks through each entry in `fs.readdirSync(dir, { withFileTypes: true })`:
+  - Sets the next direction to `path.join(rel, entry.name)` when the direction exists, otherwise its name.
+  - Builds a temporary path alongside the destination.
+  - When `entry.isDirectory()`:
+    - Calls `pruneStaleStageOutputs(full, nextRel)`.
+    - If `fs.readdirSync(full).length` is 0, calls `fs.rmdirSync(full)`.
+  - Otherwise:
+    - When its name ends with ".js" or its name ends with ".d.ts":
+      - Calls `nextRel.replace(/(?:\.d\.ts|\.js)$/, ".ts")`.
+      - If `!fs.existsSync(path.join(srcDir, stem))`, calls `fs.rmSync(full, { force: true })`.
+
+:::
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:85](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L85)
+
+Creates directory [`stageDist`](#stagedist).
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:86](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L86)
+
+Calls `pruneStaleStageOutputs(stageDist)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:88–101](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L88-L101)
+
+Calls `execFileSync( process.execPath, [ tscBin, "-p", path.join(pkgRoot, "tsconfig.build.json…`.
+
+### distFiles
+
+*Internal Helper* · [build.mjs:103](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L103)
+
+Returns map from any value to any value.
+
+Calls `collectFiles(stageDist)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:104](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L104)
+
+Saves `path.join("proof", "lib.dfy")` in the dist files.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:105](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L105)
+
+- Walks through each source in `["conformance.ts", "machine.ts"]`:
+  - Saves the source in the dist files.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:106](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L106)
+
+- Walks through each asset in `["bootstrap.sh", "shim.sh"]`:
+  - Saves `path.join("remote", asset)` in the dist files.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:107–109](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L107-L109)
+
+- Walks through each entry (`rel` and `srcPath`) in `collectFiles(path.join(srcDir, "std"))`:
+  - Saves `path.join("std", rel)` in the dist files.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:110](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L110)
+
+Calls `syncTree(distFiles, distDir)`.
+
+### specOut
+
+*Internal Helper* · [build.mjs:112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L112)
+
+Builds a temporary path alongside the destination.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:113–115](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L113-L115)
+
+If `(fs.statSync(specOut).mode & 0o777)` is not `0o755`, calls `fs.chmodSync(specOut, 0o755)`.
+
+### syncFromRepo
+
+*Internal Helper* · [build.mjs:117–135](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L117-L135)
+
+```mermaid
+flowchart TD
+    s1(["syncFromRepo"])
+    s2["Builds path from repoRoot / .agents/skills"]
+    s1 --> s2
+    s3{"!fs.existsSync(canonicalSkills)?"}
+    s2 --> s3
+    s4["Return void"]
+    s3 -- "Yes" --> s4
+    s5["Builds path from assetsDir / skills"]
+    s3 --> s5
+    s6["collectFiles(canonicalSkills, (source) = path…"]
+    s5 --> s6
+    s7["syncTree(skillFiles, targetSkills)"]
+    s6 --> s7
+    s8["For each [from, to] in [ [path.join(repoRoot,…"]
+    s7 --> s8
+```
+
+Validates conditions and iterates over entries across 6 steps.
+
+:::::details[Step-by-step logic (6 steps)]
+
+::::steps
+
+#### Step 1
+
+Builds a temporary path alongside the destination.
+
+#### Check condition
+
+Returns if `!fs.existsSync(canonicalSkills)`.
+
+#### Step 3
+
+Builds a temporary path alongside the destination.
+
+#### Step 4
+
+Calls `collectFiles(canonicalSkills, (source) => path.basename(source) !== ".DS_Store")`.
+
+#### Step 5
+
+Calls `syncTree(skillFiles, targetSkills)`.
+
+#### Process each item
+
+Walks through each entry (`from` and `to`) in `[ [path.join(repoRoot, ".agents/claude-settings.json"), pat…`:
+  - If `fs.existsSync(from)`, calls `syncFile(from, to)`.
+
+::::
+
+:::::
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/scripts/build.mjs#L137)
+
+Calls `syncFromRepo()`.

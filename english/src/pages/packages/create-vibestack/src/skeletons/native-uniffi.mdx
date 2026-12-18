@@ -1,0 +1,53 @@
+---
+title: "native-uniffi.ts"
+description: "Scaffolds a native project that exposes Rust code to other languages through UniFFI bindings."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# native-uniffi.ts
+
+Scaffolds a native project that exposes Rust code to other languages through UniFFI bindings.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/native-uniffi.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/native-uniffi.ts","kind":"TypeScript","revision":"930478ce7cf6","exportedCount":1,"internalCount":2,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldNativeUniffi"]}]}} />
+
+## Public API
+
+### scaffoldNativeUniffi
+
+*Exported Function* · [native-uniffi.ts:127–361](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/native-uniffi.ts#L127-L361)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
+
+:::details[Step-by-step logic (7 steps)]
+
+- Calls `toIdent(plan.projectName)`.
+- Sets the core name to ``${ident}_core``.
+- Calls `toPascal(plan.projectName)`.
+- Sets the gen crate name to "crates_core_gen".
+- Calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}target/\nios/.build/\ni…\`.
+- Calls `fs.chmodSync(path.join(plan.targetDir, "scripts/package-native.sh"), 0o755)`.
+- Calls `fs.chmodSync(path.join(plan.targetDir, "android/gradlew"), 0o755)`.
+
+:::
+
+:::details[Internal helpers & plumbing (2)]
+
+#### buildPackageNativeSh
+
+*Internal Helper* · [native-uniffi.ts:31–95](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/native-uniffi.ts#L31-L95)
+
+Takes `coreName` (text) and `appPascal` (text); returns text.
+
+Returns \`\`#!/usr/bin/env bash set -euo pipefail MODE="all" DRY_RUN=0 for arg in "$@"; do case "$ar…\`.
+
+#### buildUniffiReleaseWorkflow
+
+*Internal Helper* · [native-uniffi.ts:97–125](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/native-uniffi.ts#L97-L125)
+
+Takes `coreName` (text); returns text.
+
+Returns \`\`name: Release Native Artifacts on: push: tags: ["v*"] workflow_dispatch: jobs: ios-xcfra…\`.
+
+:::

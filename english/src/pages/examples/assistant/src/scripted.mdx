@@ -1,0 +1,57 @@
+---
+title: "scripted.vibe"
+description: "Supplies deterministic scripted model and world scenes so the assistant can be demoed and tested without live model calls."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# scripted.vibe
+
+Supplies deterministic scripted model and world scenes so the assistant can be demoed and tested without live model calls.
+
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/scripted.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe","kind":"VibeLang","revision":"6e4c8e2df705","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":2,"usedBy":[{"relFile":"examples/assistant/src/demo.vibe","route":"/examples/assistant/src/demo","symbols":["scriptedModel","scriptedWorld"]}]}} />
+
+## Data Shapes & Contracts
+
+### Scene
+
+*Data Shape* · [scripted.vibe:17–22](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe#L17-L22)
+
+What the world shows and answers, which a script may change between turns, and what was done to it.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **page** | `T.Page` | required |
+| **bills** | list of number | required |
+| **done** | list of `T.Effect` | required, read-only |
+| **receipts** | set of number | required, read-only |
+
+## Public API
+
+### scriptedModel
+
+*Effect Function* · [scripted.vibe:6–14](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe#L6-L14)
+
+Says each of `answers` once, in order, then stops answering.
+
+Takes `answers` (list of any value).
+
+Sets the left to `[...answers]`, then delegates to `Layer.succeed(Model, { choose() { return $gen(function* () { if (left.length === 0) ret…`.
+
+<TestSpecs compact title="Tests covering scriptedModel" tests={[{"kind":"it.effect","suite":null,"title":"take a turn, look up the bill and pay it once, whatever the model says, and survive a restart","file":"examples/assistant/test/assistant.test.vibe","line":83}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### scriptedWorld
+
+*Effect Function* · [scripted.vibe:24–40](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/scripted.vibe#L24-L40)
+
+Takes `scene` ([`Scene`](#scene)).
+
+Delegates to `Layer.succeed(World, { page: () => sync(() => scene.page), bill() { return $gen(functio…`.
+
+<TestSpecs compact title="Tests covering scriptedWorld" tests={[{"kind":"it.effect","suite":null,"title":"take a turn, look up the bill and pay it once, whatever the model says, and survive a restart","file":"examples/assistant/test/assistant.test.vibe","line":83}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising scripted.vibe" tests={[{"kind":"it.effect","suite":null,"title":"take a turn, look up the bill and pay it once, whatever the model says, and survive a restart","file":"examples/assistant/test/assistant.test.vibe","line":83},{"kind":"it.effect","suite":null,"title":"emulates model and biller over loopback HTTP with strict canned rules, fault retries and wire logs","file":"examples/assistant/test/assistant.test.vibe","line":315}]} repoUrl={"https://github.com/lalalune/vibestack"} />

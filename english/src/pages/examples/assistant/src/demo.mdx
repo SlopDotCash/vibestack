@@ -1,0 +1,135 @@
+---
+title: "demo.vibe"
+description: "Provides a runnable demo that wires the assistant agent to scripted scenes so its behavior can be shown without a real model."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# demo.vibe
+
+Provides a runnable demo that wires the assistant agent to scripted scenes so its behavior can be shown without a real model.
+
+<ModuleBanner {...{"sourcePath":"examples/assistant/src/demo.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe","kind":"VibeLang","revision":"3b916299fd18","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    say["say"]
+    why["why"]
+    main["main"]
+    shown["shown"]
+    say --> why
+    main --> shown
+```
+
+## Behavior
+
+### toJson
+
+*Internal Helper* · [demo.vibe:8](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L8)
+
+Takes `value`; returns text.
+
+- Tries to serializes `value` to JSON; if that fails, returns "null".
+
+### why
+
+*Internal Helper* · [demo.vibe:10–16](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L10-L16)
+
+Takes `refusal` ([`Refusal`](/examples/assistant/src/agent#refusal)).
+
+```mermaid
+flowchart TD
+    s1(["why"])
+    s2["void refusal"]
+    s1 --> s2
+    s3{"the refusal is a Rejected?"}
+    s2 --> s3
+    s4["Return the rules refuse ${toJson(refusal.ev…"]
+    s3 -- "Yes" --> s4
+    s5{"the refusal is a NotAnEvent?"}
+    s3 --> s5
+    s6["Return ${toJson(refusal.input)} is not an e…"]
+    s5 -- "Yes" --> s6
+    s7{"the refusal is a NoAnswer?"}
+    s5 --> s7
+    s8["Return no answer from the ${refusal.from}"]
+    s7 -- "Yes" --> s8
+```
+
+- When the refusal is `Rejected`, returns ``the rules refuse ${toJson(refusal.event)} from the ${refusal.by}``.
+- When the refusal is `NotAnEvent`, returns ``${toJson(refusal.input)} is not an event``.
+- When the refusal is [`NoAnswer`](/examples/assistant/src/agent#noanswer), returns ``no answer from the ${refusal.from}``.
+
+### shown
+
+*Internal Helper* · [demo.vibe:18–24](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L18-L24)
+
+Takes `carried` (`T.Effect`).
+
+```mermaid
+flowchart TD
+    s1(["shown"])
+    s2["void carried.tag"]
+    s1 --> s2
+    s3{"the carried's tag is Said?"}
+    s2 --> s3
+    s4["Return said ${carried.text}"]
+    s3 -- "Yes" --> s4
+    s5{"the carried's tag is Filled?"}
+    s3 --> s5
+    s6["Return typed the card into the ${carried.pa…"]
+    s5 -- "Yes" --> s6
+    s7{"the carried's tag is Submitted?"}
+    s5 --> s7
+    s8["Return paid ${carried.amount} on the ${carr…"]
+    s7 -- "Yes" --> s8
+```
+
+Validates conditions across 3 steps.
+
+:::details[Step-by-step logic (3 steps)]
+
+- Returns ``said "${carried.text}"`` if its tag is "Said".
+- Returns ``typed the card into the ${carried.page} page`` if its tag is "Filled".
+- Returns ``paid ${carried.amount} on the ${carried.page} page`` if its tag is "Submitted".
+
+:::
+
+### say
+
+*Effect Function* · [demo.vibe:26–34](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L26-L34)
+
+Takes `said` ([`Said`](/examples/assistant/src/agent#said)).
+
+Handles failures across 2 steps.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Tries the following:
+  - Runs `hear(said)`.
+  - Returns `[`✓ $\{said.padEnd(8)\} $\{state.phase\}, bill $\{toJson(state.bill)\}`, ...refused.map((refusa…`.
+  On failure: returns `[`✗ $\{said.padEnd(8)\} $\{why(error)\}`]`.
+- Logs `lines.join("\n")`.
+
+:::
+
+### main
+
+*Effect Function* · [demo.vibe:34–43](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L34-L43)
+
+:::details[Step-by-step logic (3 steps)]
+
+- Sets the scene to an object containing `page`, `bills`, `done`, and `receipts`.
+- Runs `Effect.provide([machine(), scriptedWorld(scene), scriptedModel(["Lookup", "Review", "Fi…`.
+- Logs \`\`the program $\{scene.done.map(shown).jo…\`.
+
+:::
+
+### Module Initialization
+
+*Module Entrypoint* · [demo.vibe:43](https://github.com/lalalune/vibestack/blob/main/examples/assistant/src/demo.vibe#L43)
+
+Calls `NodeRuntime.runMain(main())`.

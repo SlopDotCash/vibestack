@@ -1,0 +1,243 @@
+---
+title: "build.mjs"
+description: "Builds the create-vibestack package for publishing, bundling the CLI and templates while skipping excluded entries."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+
+# build.mjs
+
+Builds the create-vibestack package for publishing, bundling the CLI and templates while skipping excluded entries.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/scripts/build.mjs","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs","kind":"TypeScript","revision":"70505896ed00","exportedCount":0,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    syncDirectory["syncDirectory"]
+    srcDir["srcDir"]
+    pkgDir["pkgDir"]
+    distDir["distDir"]
+    cacheDir["cacheDir"]
+    buildInfo["buildInfo"]
+    bundledTemplateDir["bundledTemplateDir"]
+    sourceTemplateDir["sourceTemplateDir"]
+    bundledTargetsDir["bundledTargetsDir"]
+    sourceTargetsDir["sourceTargetsDir"]
+    syncDirectory --> srcDir
+    srcDir --> pkgDir
+    distDir --> pkgDir
+    cacheDir --> pkgDir
+    buildInfo --> cacheDir
+    bundledTemplateDir --> pkgDir
+    sourceTemplateDir --> pkgDir
+    bundledTargetsDir --> pkgDir
+    sourceTargetsDir --> pkgDir
+```
+
+## Behavior
+
+### syncDirectory
+
+*Internal Helper* · [build.mjs:8–49](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L8-L49)
+
+Takes [`srcDir`](#srcdir), `destDir`, and optional `options` (`{}`); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["syncDirectory"])
+    s2["Set { mapName = (name) = name }"]
+    s1 --> s2
+    s3["Set keep"]
+    s2 --> s3
+    s4["Set ensured directory"]
+    s3 --> s4
+    s5["For each entry in fs.readdirSync(srcDir, { wi…"]
+    s4 --> s5
+    s6{"the keep's size is 0?"}
+    s5 --> s6
+    s7["fs.rmSync(destDir, { recursive: true, force…"]
+    s6 -- "Yes" --> s7
+    s8{"fs.existsSync(destDir)?"}
+    s6 --> s8
+    s9["Handle branch"]
+    s8 -- "Yes" --> s9
+    s10(["Return true"])
+    s8 --> s10
+```
+
+Iterates over entries and validates conditions across 7 steps.
+
+:::::details[Step-by-step logic (7 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets `{ mapName = (name) => name }` to the options.
+
+#### Step 2
+
+Sets the keep to `new Set()`.
+
+#### Step 3
+
+Sets the ensured directory to false.
+
+#### Process each item
+
+Walks through each entry in `fs.readdirSync(srcDir, { withFileTypes: true })`:
+  - When `!(excludedEntry(entry.name))`:
+    - Builds a temporary path alongside the destination.
+    - Calls `mapName(entry.name)`.
+    - Builds a temporary path alongside the destination.
+    - When `entry.isDirectory()`:
+      - When `syncDirectory(srcPath, destPath, options)`:
+        - Adds the dest name to the keep.
+        - Updates the ensured directory to true.
+    - Otherwise:
+      - When `entry.isFile()`:
+        - When the ensured directory is missing:
+          - Creates directory `destDir`.
+          - Updates the ensured directory to true.
+        - Adds the dest name to the keep.
+        - Calls `fs.statSync(destPath, { throwIfNoEntry: false })`.
+        - Calls `fs.statSync(srcPath)`.
+        - Sets the same to whether the dest stat is present and `destStat.isFile()` and the dest stat's size is the source stat's size and `fs…`.
+        - If the same is missing, calls `fs.copyFileSync(srcPath, destPath, fs.constants.COPYFILE_FICLONE)`.
+
+#### Check condition
+
+When the keep's size is 0:
+  - Calls `fs.rmSync(destDir, { recursive: true, force: true })`.
+  - Returns false.
+
+#### Check condition
+
+When `fs.existsSync(destDir)`:
+  - Walks through each existing in `fs.readdirSync(destDir, { withFileTypes: true })`:
+    - If the keep does not contain its name, calls `fs.rmSync(path.join(destDir, existing.name), { recursive: true, force: true })`.
+
+#### Return result
+
+Returns true.
+
+::::
+
+:::::
+
+### pkgDir
+
+*Internal Helper* · [build.mjs:51](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L51)
+
+Resolves path from `import.meta.dirname` / `".."`.
+
+### srcDir
+
+*Internal Helper* · [build.mjs:52](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L52)
+
+Builds a temporary path alongside the destination.
+
+### distDir
+
+*Internal Helper* · [build.mjs:53](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L53)
+
+Builds a temporary path alongside the destination.
+
+### cacheDir
+
+*Internal Helper* · [build.mjs:54](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L54)
+
+Builds a temporary path alongside the destination.
+
+### buildInfo
+
+*Internal Helper* · [build.mjs:55](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L55)
+
+Builds a temporary path alongside the destination.
+
+### bundledTemplateDir
+
+*Internal Helper* · [build.mjs:56](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L56)
+
+Builds a temporary path alongside the destination.
+
+### sourceTemplateDir
+
+*Internal Helper* · [build.mjs:57](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L57)
+
+Resolves path from [`pkgDir`](#pkgdir) / `".."` / `".."` / `"template"`.
+
+### bundledTargetsDir
+
+*Internal Helper* · [build.mjs:58](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L58)
+
+Builds a temporary path alongside the destination.
+
+### sourceTargetsDir
+
+*Internal Helper* · [build.mjs:59](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L59)
+
+Resolves path from [`pkgDir`](#pkgdir) / `".."` / `".."` / `"targets"`.
+
+### tscBin
+
+*Internal Helper* · [build.mjs:60](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L60)
+
+Calls `createRequire(import.meta.url).resolve("typescript/bin/tsc")`.
+
+### removeOrphanedOutputs
+
+*Internal Helper* · [build.mjs:62–74](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L62-L74)
+
+Takes `dir` and [`rootDir`](/template/packages/cli/src/main#rootdir).
+
+- Walks through each item in `fs.readdirSync(dir, { withFileTypes: true })`:
+  - Builds a temporary path alongside the destination.
+  - When `item.isDirectory()`:
+    - Calls `removeOrphanedOutputs(abs, rootDir)`.
+    - If `fs.readdirSync(abs).length` is 0, calls `fs.rmdirSync(abs)`.
+    - Skips to the next iteration.
+  - When `/\.(?:js|d\.ts)$/.test(item.name)`:
+    - Calls `path.relative(rootDir, abs).replace(/(?:\.d\.ts|\.js)$/, ".ts")`.
+    - If `!fs.existsSync(path.join(srcDir, sourceRel))`, calls `fs.rmSync(abs, { force: true })`.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:76](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L76)
+
+Creates directory [`distDir`](#distdir).
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:77](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L77)
+
+Creates directory [`cacheDir`](#cachedir).
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:78](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L78)
+
+Calls `removeOrphanedOutputs(distDir, distDir)`.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:80–82](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L80-L82)
+
+Throws an error (`Starter template directory not found: ${sourceTemplateDir}`) if `!fs.existsSync(sourceTemplateDir)`.
+
+### runTsc
+
+*Internal Helper* · [build.mjs:84–104](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L84-L104)
+
+Asynchronously returns any value.
+
+Returns `new Promise((resolve, reject) => { const child = spawn( process.execPath, [ tscBin, "-p",…`.
+
+### Module Initialization
+
+*Module Entrypoint* · [build.mjs:106–127](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/scripts/build.mjs#L106-L127)
+
+Runs `runTsc().then(() => { const cliOut = path.join(distDir, "cl…` and `Promise.resolve().then(() => { syncDirectory(sourceTemplate…` and `Promise.resolve().then(() => { if (fs.existsSync(sourceTarg…` concurrently.

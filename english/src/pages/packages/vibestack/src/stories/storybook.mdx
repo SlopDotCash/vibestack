@@ -1,0 +1,101 @@
+---
+title: "storybook.ts"
+description: "Plain-English specification for packages/vibestack/src/stories/storybook.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# storybook.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/storybook.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/storybook.ts","kind":"TypeScript","revision":"e14753113c45","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+### Data Shape Relationships
+
+```mermaid
+classDiagram
+    class Watcher {
+        +on
+        +off
+        +removeListener
+    }
+    class ServerLike {
+        +watcher
+        +httpServer
+    }
+    ServerLike --> Watcher : watcher
+```
+
+## Data Shapes & Contracts
+
+### Watcher
+
+*Data Shape* · [storybook.ts:6–10](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/storybook.ts#L6-L10)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **on** | any value | required |
+| **off** | any value | optional |
+| **removeListener** | any value | optional |
+
+### ServerLike
+
+*Data Shape* · [storybook.ts:11](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/storybook.ts#L11)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **watcher** | [`Watcher`](#watcher) | required |
+| **httpServer** | `{ once(event: string, listener: () => void): unknown }` or none | optional |
+
+## Public API
+
+### defineMain
+
+*Exported Function* · [storybook.ts:18–66](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/storybook.ts#L18-L66)
+
+Storybook's main config for the project whose `.storybook` directory is `dir`: the generated stories and the hand-written ones, regenerated as components change. The project is never the working directory, which belongs to whatever loads the config.
+
+Takes `dir` (text) and optional `options` (`Omit<Options, "root">`); returns `{ framework: string; stories: string[]; addons: string[]; core: { disableTelemetry: boolean; }; viteFinal: <Config extends { plugins?: unknown[]; }>(config: Config) => Config & { …`.
+
+:::::details[Step-by-step logic (7 steps)]
+
+::::steps
+
+#### Step 1
+
+Calls `dirname(dir)`.
+
+#### Step 2
+
+Calls `generator({ ...options, root })`.
+
+#### Step 3
+
+Helper **`run(observe)`:**
+  - Walks through each line in `generate(observe).diagnostics`:
+    - Calls `console.warn(`stories: $\{line\}`)`.
+
+#### Step 4
+
+Sets the initial paths to `new Set<string>()`.
+
+#### Step 5
+
+Calls `run((file) => initialPaths.add(file))`.
+
+#### Step 6
+
+Sets the initial observed to an object containing `paths` and `stamps`.
+
+#### Step 7
+
+**`viteFinal(config)`:**
+  - Sets the release to nothing (`undefined`).
+  - Helper **`cleanup()`** — Calls `release?.()`, then updates the release to nothing (`undefined`).
+  - Returns an object containing `plugins` and `name`.
+
+::::
+
+:::::

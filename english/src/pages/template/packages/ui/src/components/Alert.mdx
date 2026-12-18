@@ -1,0 +1,41 @@
+---
+title: "Alert.tsx"
+description: "Plain-English specification for template/packages/ui/src/components/Alert.tsx"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# Alert.tsx
+
+<ModuleBanner {...{"sourcePath":"template/packages/ui/src/components/Alert.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Alert.tsx","kind":"TypeScript","revision":"027dde6f38c6","exportedCount":2,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/studio/src/page/App.tsx","route":"/packages/studio/src/page/App","symbols":["Alert"]},{"relFile":"packages/studio/src/page/Build.tsx","route":"/packages/studio/src/page/Build","symbols":["Alert"]},{"relFile":"packages/studio/src/page/Prototypes.tsx","route":"/packages/studio/src/page/Prototypes","symbols":["Alert"]},{"relFile":"packages/studio/src/page/Spec.tsx","route":"/packages/studio/src/page/Spec","symbols":["Alert"]},{"relFile":"template/apps/app/src/App.tsx","route":"/template/apps/app/src/App","symbols":["Alert"]}]}} />
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`AlertProps`** | type | `ComponentProps<"div"> & VariantProps<typeof alertVariants>` | [Alert.tsx:10](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Alert.tsx#L10) |
+
+## Public API
+
+### Alert
+
+*Exported Function* · [Alert.tsx:13–16](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Alert.tsx#L13-L16)
+
+A message about what just happened. `warn` and `destructive` interrupt a screen reader; the others wait their turn.
+
+Takes `variant`, `className`, and `props`.
+
+Sets the urgent to variant === "warn" || variant === "destructive, then renders a layout.
+
+:::details[Internal helpers & plumbing (1)]
+
+#### alertVariants
+
+*Internal Helper* · [Alert.tsx:5–8](https://github.com/lalalune/vibestack/blob/main/template/packages/ui/src/components/Alert.tsx#L5-L8)
+
+Calls `cva("rounded-md border-l-4 bg-muted px-4 py-3 text-sm text-foreground", { variants: { v…`.
+
+:::

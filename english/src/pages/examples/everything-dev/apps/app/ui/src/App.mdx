@@ -1,0 +1,173 @@
+---
+title: "App.tsx"
+description: "Renders the example's front-end counter interface, showing users how a VibeStack app UI talks to its API."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
+
+# App.tsx
+
+Renders the example's front-end counter interface, showing users how a VibeStack app UI talks to its API.
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/ui/src/App.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx","kind":"React UI","revision":"5fab43010a7b","exportedCount":1,"internalCount":10,"uiCount":1,"testCount":0,"usedBy":[]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    publish["publish"]
+    snapshot["snapshot"]
+    callRpc["callRpc"]
+    subscribe["subscribe"]
+    selectRole["selectRole"]
+    App["App"]
+    getSnapshot["getSnapshot"]
+    ROLES["ROLES"]
+    publish --> snapshot
+    callRpc --> snapshot
+    callRpc --> publish
+    subscribe --> snapshot
+    subscribe --> callRpc
+    selectRole --> snapshot
+    selectRole --> publish
+    App --> subscribe
+    App --> getSnapshot
+    App --> ROLES
+```
+
+## UI Components
+
+### App
+
+*UI Component* · [App.tsx:98–199](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L98-L199)
+
+<ComponentPreview spec={{"name":"App","props":[],"variants":[],"tree":{"role":"section","tag":"main","label":"Everything.dev Verified Counter","children":[{"role":"header","tag":"header","children":[{"role":"text","tag":"p","text":"everything.dev verified plugin"},{"role":"heading","tag":"h1","text":"Verified Counter"}]},{"role":"section","tag":"section","label":"Counter State","children":[{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Value"},{"role":"box","tag":"output","text":"{state.value}","label":"Counter Value"}]},{"role":"box","tag":"div","children":[{"role":"text","tag":"span","text":"Total Updates"},{"role":"box","tag":"output","text":"{state.totalUpdates}","label":"Total Updates"}]}]},{"role":"section","tag":"section","label":"Session Role","children":[{"role":"heading","tag":"h2","text":"Active Role"},{"role":"box","tag":"div","label":"Role Switcher","children":[{"role":"repeat","collection":"ROLES","sample":{"role":"button","tag":"button","text":"{entry.label}","inputType":"button"}}]}]},{"role":"section","tag":"section","label":"Counter Actions","children":[{"role":"heading","tag":"h2","text":"Procedures"},{"role":"box","tag":"div","children":[{"role":"button","tag":"button","text":"+1","label":"Increment by 1","inputType":"button"},{"role":"button","tag":"button","text":"+2","label":"Increment by 2","inputType":"button"},{"role":"button","tag":"button","text":"-1","label":"Decrement by 1","inputType":"button"},{"role":"button","tag":"button","text":"Reset","label":"Reset Counter","inputType":"button"}]}]}]}}} />
+
+Calls `useSyncExternalStore(subscribe, getSnapshot, getSnapshot)`, then renders a "Verified Counter" view, iterating over [`ROLES`](#roles).
+
+:::details[Internal types & shapes (2)]
+
+#### StoreSnapshot
+
+*Data Shape* · [App.tsx:13–18](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L13-L18)
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **role** | [`DemoRole`](#demorole) | required, read-only |
+| **state** | `counter.State` | required, read-only |
+| **pending** | yes/no flag | required, read-only |
+| **error** | text or none | required, read-only |
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`DemoRole`** | type | `Lowercase<counter.Role>` | [App.tsx:5](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L5) |
+
+:::
+
+:::details[Internal helpers & plumbing (8)]
+
+#### endpoints
+
+*Configuration Table* · [App.tsx:7–11](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L7-L11)
+
+| Key | Value |
+| :--- | :--- |
+| `increment` | counter.incrementEndpoint |
+| `decrement` | counter.decrementEndpoint |
+| `reset` | counter.resetEndpoint |
+
+#### snapshot
+
+*Configuration Table* · [App.tsx:22–27](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L22-L27)
+
+| Key | Value |
+| :--- | :--- |
+| `role` | "member" |
+| `state` | counter.initial |
+| `pending` | false |
+| `error` | null |
+
+#### publish
+
+*Internal Helper* · [App.tsx:29–34](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L29-L34)
+
+Takes `next` ([`StoreSnapshot`](#storesnapshot)).
+
+- Updates the snapshot to the next.
+- Walks through each listener in the listeners:
+  - Calls `listener()`.
+
+#### callRpc
+
+*Internal Helper* · [App.tsx:36–70](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L36-L70)
+
+Takes `role` ([`DemoRole`](#demorole)) and optional `event` (`counter.Event`).
+
+```mermaid
+flowchart TD
+    s1(["callRpc"])
+    s2["Set { procedure }"]
+    s1 --> s2
+    s3["publish({ ...snapshot, pending: true })"]
+    s2 --> s3
+    s4["Protected scope + error handlers"]
+    s3 --> s4
+```
+
+- Sets `{ procedure }` to `endpoints[event.type]` when the event exists, otherwise the counter's get endpoint.
+- Calls `publish({ ...snapshot, pending: true })`.
+- Tries the following:
+  - Awaits `fetch(`/rpc/$\{procedure\}`, { method: "POST", headers: { "content-type": "application/js…`.
+  - Awaits `response.json()`.
+  - Throws an error ("Invalid RPC response") if the parsed is missing or the parsed is not an object or `!("ok" in parsed)` or the parsed's ok is not a boolean.
+  - Sets the state to `counter.parseState(parsed.state)` when `"state" in parsed`, otherwise nothing (`undefined`).
+  - Throws an error ("Invalid counter state") if `parsed.ok` and the state is missing.
+  - Sets the error to the parsed's error when `"error" in parsed`, otherwise nothing (`undefined`).
+  - Sets the refusal to whether the error exists and the error is an object and `"code" in error` and `typeof error.code` is `"str…`.
+  - Calls `publish({ ...snapshot, state: state ?? snapshot.state, pending: false, error: parsed.ok…`.
+  On failure:
+    - Calls `publish({ ...snapshot, pending: false, error: "Unable to reach the verified plugin API.…`.
+
+#### subscribe
+
+*Internal Helper* · [App.tsx:72–81](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L72-L81)
+
+Takes `listener` (function returning nothing); returns function returning nothing.
+
+- Adds the listener to the listeners.
+- When the initialized is missing:
+  - Updates the initialized to true.
+  - Reads `void callRpc(snapshot.role)`.
+- Removes the listener from the listeners.
+
+#### getSnapshot
+
+*Internal Helper* · [App.tsx:83–85](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L83-L85)
+
+Returns [`StoreSnapshot`](#storesnapshot).
+
+Returns the snapshot.
+
+#### selectRole
+
+*Internal Helper* · [App.tsx:87–89](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L87-L89)
+
+Takes `role` ([`DemoRole`](#demorole)).
+
+Calls `publish({ ...snapshot, role, error: null })`.
+
+#### ROLES
+
+*Configuration Table* · [App.tsx:91–95](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/ui/src/App.tsx#L91-L95)
+
+| ID | label |
+| :--- | :--- |
+| "anonymous" | "Anonymous" |
+| "member" | "Member" |
+| "admin" | "Admin" |
+
+:::

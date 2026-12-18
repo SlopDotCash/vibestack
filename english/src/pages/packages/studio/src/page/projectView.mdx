@@ -1,0 +1,99 @@
+---
+title: "projectView.ts"
+description: "Plain-English specification for packages/studio/src/page/projectView.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../components/reverse/TestSpecs'
+
+# projectView.ts
+
+<ModuleBanner {...{"sourcePath":"packages/studio/src/page/projectView.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts","kind":"TypeScript","revision":"2d2bf1619e30","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":10,"usedBy":[{"relFile":"packages/studio/src/page/studio.ts","route":"/packages/studio/src/page/studio","symbols":["shouldFetchComponents"]}]}} />
+
+## Public API
+
+### formatAppCommand
+
+*Exported Function* · [projectView.ts:7–10](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts#L7-L10)
+
+Display a package.json script with `pnpm ` and a full configured `studio.dev` command as-is.
+
+Takes `script` (text); returns text.
+
+Trims whitespace from `script`, then returns `/[\s=/]/.test(trimmed) ? trimmed : `pnpm $\{trimmed\}\`\`.
+
+### shouldFetchComponents
+
+*Exported Function* · [projectView.ts:13–23](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts#L13-L23)
+
+Whether Studio should request `/api/components` for `snap` (false for non-React repos or projects known to lack a catalog).
+
+Takes `snap` ([`Snapshot`](/packages/studio/src/project#snapshot)); returns yes/no flag.
+
+```mermaid
+flowchart TD
+    s1(["shouldFetchComponents"])
+    s2["Set project ID"]
+    s1 --> s2
+    s3{"Object.values(snap.graphs).some((graph) = g…?"}
+    s2 --> s3
+    s4["Removes projectId from missingComponentsPro…"]
+    s3 -- "Yes" --> s4
+    s5{"the missing components projects already con…?"}
+    s3 --> s5
+    s6["Return false"]
+    s5 -- "Yes" --> s6
+    s7["Trims whitespace from snap.app.script"]
+    s5 --> s7
+    s8{"the script exists and NON_REACT_APP_COMMAND…?"}
+    s7 --> s8
+    s9["Return false"]
+    s8 -- "Yes" --> s9
+    s10(["Return true"])
+    s8 --> s10
+```
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the project ID to its project ID.
+
+#### Check condition
+
+When `Object.values(snap.graphs).some((graph) => graph.components.length > 0)`:
+  - Removes the project ID from the missing components projects.
+  - Returns true.
+
+#### Check condition
+
+Returns false if the missing components projects already contains the project ID.
+
+#### Step 4
+
+Trims whitespace from `snap.app.script`.
+
+#### Step 5
+
+Returns false when the script exists and `NON_REACT_APP_COMMAND.test(script)`, otherwise returns true.
+
+::::
+
+:::::
+
+### markComponentsUnavailable
+
+*Exported Function* · [projectView.ts:26–28](https://github.com/lalalune/vibestack/blob/main/packages/studio/src/page/projectView.ts#L26-L28)
+
+Remember that `projectId` returned 404 for `/api/components` so later refreshes do not re-poll it.
+
+Takes `projectId` (text).
+
+Adds the project ID to the missing components projects.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising projectView.ts" tests={[{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"resolves projectName across package.json, Cargo.toml, pyproject.toml, foundry.toml, and dirname","file":"packages/studio/test/polyglot.test.ts","line":47},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"supports vibestack.json#studio.{dev,build,check}, inline ENV=VAL prefixes, and polyglot build/check/spec fallbacks (spec/index.md, \"Story: Build the app\"; spec/index.md, \"Story: Check\")","file":"packages/studio/test/polyglot.test.ts","line":71},{"kind":"it","suite":"polyglot Studio project metadata (spec/index.md, \"Story: Preview the app\")","title":"hides Components and returns mode 'none' preview when no React owner exists or studio.components is false","file":"packages/studio/test/polyglot.test.ts","line":150},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Capacitor --capacitor commands on macOS and Linux","file":"packages/studio/test/polyglot.test.ts","line":185},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces Tauri device commands without requiring package.json cli script","file":"packages/studio/test/polyglot.test.ts","line":207},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"surfaces UniFFI device commands for Rust Core + UniFFI repositories","file":"packages/studio/test/polyglot.test.ts","line":220},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"parses both legacy plain-text and JSON /__vibestack/app-dir responses","file":"packages/studio/test/polyglot.test.ts","line":239},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scans configured studio.dev port, parses JSON app-dir, and emits vibestack device commands when !hasCli","file":"packages/studio/test/polyglot.test.ts","line":251},{"kind":"it","suite":"polyglot Studio deviceView (spec/index.md, \"Story: Preview the app\")","title":"scopes candidatePortsFor by ecosystem, skips /api/components on non-React repos, and formats non-Node app commands without pnpm","file":"packages/studio/test/polyglot.test.ts","line":301},{"kind":"it","suite":"polyglot Studio model simulation (spec/index.md, \"Story: Preview the app\")","title":"prefers the oracle, keeps model files inside the project, and preserves wide integers","file":"packages/studio/test/polyglot.test.ts","line":359}]} repoUrl={"https://github.com/lalalune/vibestack"} />

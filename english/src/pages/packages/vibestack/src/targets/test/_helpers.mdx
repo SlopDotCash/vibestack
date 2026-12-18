@@ -1,0 +1,340 @@
+---
+title: "_helpers.ts"
+description: "Plain-English specification for packages/vibestack/src/targets/test/_helpers.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
+
+# _helpers.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/test/_helpers.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts","kind":"TypeScript","revision":"d217575f039e","exportedCount":12,"internalCount":0,"uiCount":0,"testCount":24,"usedBy":[{"relFile":"packages/vibestack/src/targets/test/_wire.ts","route":"/packages/vibestack/src/targets/test/_wire","symbols":["makeTestOwnerConfig","writeEmittedFiles"]}]}} />
+
+## Architecture
+
+```mermaid
+flowchart LR
+    compileSpecsWithQuint["compileSpecsWithQuint"]
+    typecheckSpecsWithQuint["typecheckSpecsWithQuint"]
+    compileSpecMarkdown["compileSpecMarkdown"]
+    compileSpecsWithQuint --> typecheckSpecsWithQuint
+    compileSpecMarkdown --> compileSpecsWithQuint
+```
+
+## Public API
+
+### fixtureCitation
+
+*Exported Function* · [_helpers.ts:14–16](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L14-L16)
+
+Takes `spec` (text) and `heading` (text); returns text.
+
+Returns ``${spec}, ${JSON.stringify(heading)}``.
+
+<TestSpecs compact title="Tests covering fixtureCitation" tests={[{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"discovers polyglot owners, computes root-aware codeDirOf, and skips gen/ and nested packages","file":"packages/vibestack/src/targets/test/config.test.ts","line":449},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":888},{"kind":"it","suite":"checkPolyglotTestFiles (static test rules across Rust and Python)","title":"passes clean Python owner with cited src-reaching test and _conformance driver","file":"packages/vibestack/src/targets/test/lint-polyglot.test.ts","line":917}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### writeTestFiles
+
+*Exported Function* · [_helpers.ts:18–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L18-L24)
+
+Takes `root` (text) and `files` (map from text to text).
+
+- Walks through each entry (`rel` and `content`) in `Object.entries(files)`:
+  - Builds a temporary path alongside the destination.
+  - Creates directory `path.dirname(dest)`.
+  - Writes file `dest`.
+
+### createTempTracker
+
+*Exported Function* · [_helpers.ts:26–40](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L26-L40)
+
+Returns `{ makeTempDir(prefix: string): string; cleanup(): void; }`.
+
+:::details[Step-by-step logic (2 steps)]
+
+- Sets the dirs to an empty list.
+- **`makeTempDir(prefix)`:**
+  - Calls `fs.mkdtempSync(path.join(os.tmpdir(), prefix))`.
+  - Appends the directory to the dirs.
+  - Returns the directory.
+- **`cleanup()`:**
+  - While the dirs is non-empty:
+    - Calls `fs.rmSync(dirs.pop()!, { recursive: true, force: true })`.
+
+:::
+
+### makeTestMemory
+
+*Exported Function* · [_helpers.ts:42–44](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L42-L44)
+
+Takes `root` (text); returns [`Memory`](/packages/vibestack/src/cache#memory).
+
+Returns `{ root, fresh: false, used: new Set<string>() }`.
+
+### makeTestOwnerConfig
+
+*Exported Function* · [_helpers.ts:46–63](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L46-L63)
+
+Takes `lang` ([`TargetLang`](/packages/vibestack/src/config#targetlang)), `types` (`Exclude<TypesStageMode, "auto">`), `tests` (`Exclude<TestsStageMode, "auto">`), and optional `overrides` (`Partial<ResolvedOwnerConfig>`); returns [`ResolvedOwnerConfig`](/packages/vibestack/src/config#resolvedownerconfig).
+
+Returns an object containing `area`, `dir`, `lang`, `runtime`, and `faces`.
+
+### canonicalWireJson
+
+*Exported Function* · [_helpers.ts:65–74](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L65-L74)
+
+Takes `value`; returns text.
+
+```mermaid
+flowchart TD
+    s1(["canonicalWireJson"])
+    s2{"the value is a bigint?"}
+    s1 --> s2
+    s3["Serializes value.toString() to JSON"]
+    s2 -- "Yes" --> s3
+    s4{"the value is not an object?"}
+    s2 --> s4
+    s5["Serializes Object.is(value, -0) ? 0 : value…"]
+    s4 -- "Yes" --> s5
+    s6{"the value is an array?"}
+    s4 --> s6
+    s7["Return [${value.map((x) = canonicalWireJson…"]
+    s6 -- "Yes" --> s7
+    s8["Set rec"]
+    s6 --> s8
+    s9["Sorts Object.keys(rec)"]
+    s8 --> s9
+    s10(["Return {${keys.map((k) = ${JSON.stringify(…"])
+    s9 --> s10
+```
+
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
+- If the value is a bigint, serializes `value.toString()` to JSON.
+- If the value is not an object, serializes `Object.is(value, -0) ? 0 : value` to JSON.
+- Returns ``[${value.map((x) => canonicalWireJson(x)).join(",")}]`` if the value is an array.
+- Sets the rec to the value.
+- Sorts `Object.keys(rec)`.
+- Returns ``{${keys.map((k) => `${JSON.stringify(k)}:${canonicalWireJson(rec[k])}`).join(",")}}``.
+
+:::
+
+### typecheckSpecsWithQuint
+
+*Exported Function* · [_helpers.ts:76–97](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L76-L97)
+
+Takes `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `dir` (text), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `{ irs: Map<string, any>; mainTyped: any; }`.
+
+```mermaid
+sequenceDiagram
+    participant typecheckSpecsWithQuint as typecheckSpecsWithQuint
+    participant quintCli as quintCli
+    participant loaded as loaded
+    participant parsed as parsed
+    typecheckSpecsWithQuint->>quintCli: load
+    typecheckSpecsWithQuint->>loaded: asyncChain
+    typecheckSpecsWithQuint->>parsed: asyncChain
+    Note right of typecheckSpecsWithQuint: Fail(Error)
+```
+
+Iterates over entries across 5 steps.
+
+:::::details[Step-by-step logic (5 steps)]
+
+::::steps
+
+#### Process each item
+
+Walks through each `s` in the specs:
+  - Writes file `path.join(dir, `$\{s.name\}.qnt`)`.
+
+#### Step 2
+
+Sets the irs to `new Map<string, any>()`.
+
+#### Step 3
+
+Sets the main typed to nothing (`undefined`).
+
+#### Process each item
+
+Walks through each `s` in the specs:
+  - Builds a temporary path alongside the destination.
+  - Awaits `quintCli.load({ input, verbosity: 0, main: options?.passMain ? s.name : undefined })`.
+  - Awaits `loaded.asyncChain(quintCli.parse)`.
+  - Awaits `parsed.asyncChain(quintCli.typecheck)`.
+  - Calls `quintReporting.outputJson(typed.isRight() ? typed.value : typed.value.stage)`.
+  - Throws an error (`Quint typecheck failed for ${s.name}: ${ir}`) if `!typed.isRight()`.
+  - If `options?.mainModule` and its name is the options' main module, updates the main typed to the typed's value.
+  - Saves its name in the irs.
+
+#### Return result
+
+Returns `irs` and `mainTyped`.
+
+::::
+
+:::::
+
+<TestSpecs compact title="Tests covering typecheckSpecsWithQuint" tests={[{"kind":"it","suite":"parseIrJson and numericBounds","title":"keeps short literals numeric and restores a lone unsafe integer of either sign","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":61},{"kind":"it","suite":"parseIrJson and numericBounds","title":"reports Quint type errors without writing an IR file","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":70},{"kind":"it","suite":"U256 emission, wire codecs, bigint arithmetic, and replay","title":"refuses >2^53 literals in narrow int slots while allowing them in proof mode","file":"packages/vibestack/src/targets/test/num-and-maps.test.ts","line":307}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### compileSpecsWithQuint
+
+*Exported Function* · [_helpers.ts:99–112](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L99-L112)
+
+Takes `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `dir` (text), and optional `options` (`{ mainModule?: string; passMain?: boolean }`); asynchronously returns `{ models: Map<string, Model>; mainTyped: any; }`.
+
+```mermaid
+flowchart TD
+    s1(["compileSpecsWithQuint"])
+    s2["typecheckSpecsWithQuint(specs, dir, options)"]
+    s1 --> s2
+    s3["Set models"]
+    s2 --> s3
+    s4["For each s in specs"]
+    s3 --> s4
+    s5(["Return { models, mainTyped }"])
+    s4 --> s5
+```
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Awaits `typecheckSpecsWithQuint(specs, dir, options)`.
+
+#### Step 2
+
+Sets the models to `new Map<string, Model>()`.
+
+#### Process each item
+
+Walks through each `s` in the specs:
+  - Sets the origins to `new Map<string, { rule: string; line: number }>()`.
+  - Walks through each `r` in its rules:
+    - Walks through each `d` in its defs:
+      - Saves `d` in the origins.
+  - Saves its name in the models.
+
+#### Return result
+
+Returns `models` and `mainTyped`.
+
+::::
+
+:::::
+
+### compileSpecMarkdown
+
+*Exported Function* · [_helpers.ts:114–129](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L114-L129)
+
+Takes `makeTempDir` (function returning text), [`specName`](/packages/vibestack/src/parse#specname) (text), `specMd` (text), `prefix` (text), and optional `relFile` (text); asynchronously returns `{ specs: Spec[]; models: Map<string, Model>; model: Model; }`.
+
+Validates conditions across 8 steps.
+
+:::details[Step-by-step logic (8 steps)]
+
+- Calls `makeTempDir(`$\{prefix\}-root-`)`.
+- Calls `readSpecs(root, { [relFile]: specMd })`.
+- Calls `makeTempDir(`$\{prefix\}-qnt-`)`.
+- Awaits `compileSpecsWithQuint(specs, qntDir)`.
+- Finds the entry in the specs whose file matches the direction file.
+- Sets the model to `models.get(target.name)` when the target exists, otherwise `models.get(specName)`.
+- Throws an error (`missing compiled model ${specName}`) if the model is missing.
+- Returns `specs`, `models`, and `model`.
+
+:::
+
+<TestSpecs compact title="Tests covering compileSpecMarkdown" tests={[{"kind":"it","suite":"Swift and Kotlin TargetBackends","title":"emits idiomatic Kotlin, handles missing toolchain gracefully, and supports ./gradlew, kotlinc, and testCommand","file":"packages/vibestack/src/targets/test/swift-kotlin.test.ts","line":358}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### writeEmittedFiles
+
+*Exported Function* · [_helpers.ts:131–137](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L131-L137)
+
+Takes [`genDir`](/packages/vibestack/src/units#gendir) (text) and `files` (list of `{ path: string; content: string }`).
+
+- Walks through each `f` in the files:
+  - Builds a temporary path alongside the destination.
+  - Creates directory `path.dirname(target)`.
+  - Writes file `target`.
+
+<TestSpecs compact title="Tests covering writeEmittedFiles" tests={[{"kind":"it","suite":"Solana Codama IDL parity and TargetBackend","title":"compiles generated Solana spec crate, runs native replay + proptest, checks Anchor IDL drift, and runs cargo-audit","file":"packages/vibestack/src/targets/test/solana.test.ts","line":563}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+### loadGeneratedTsModule
+
+*Exported Function* · [_helpers.ts:139–154](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L139-L154)
+
+Takes `dir` (text), `models` (map from text to [`Model`](/packages/vibestack/src/gen#model)), and `mainModule` (text); asynchronously returns map from text to any value.
+
+Iterates over entries across 4 steps.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Writes file `path.join(dir, "package.json")`.
+
+#### Step 2
+
+Writes file `path.join(dir, "_machine.ts")`.
+
+#### Process each item
+
+Walks through each entry (`name` and `model`) in the models:
+  - Writes file `path.join(dir, `$\{name\}.ts`)`.
+
+#### Step 4
+
+Delegates to `import(`$\{pathToFileURL(path.join(dir, `${mainModule}.ts`)).href\}?t=$\{Date.now()\}`)`.
+
+::::
+
+:::::
+
+### runCargoTestWithFallback
+
+*Exported Function* · [_helpers.ts:156–175](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_helpers.ts#L156-L175)
+
+Takes `root` (text), `manifest` (text), `testName` (text), `targetDir` (text), and `errorLabel` (text).
+
+Handles failures across 3 steps.
+
+:::::details[Step-by-step logic (3 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the environment to `{ ...process.env, CARGO_TARGET_DIR: targetDir }`.
+
+#### Step 2
+
+Sets the arguments to `["test", "--manifest-path", manifest, "--test", testName, "--quiet"]`.
+
+#### Handle failures
+
+Tries the following:
+  - Calls `execFileSync("cargo", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe…`.
+  If `error (err)` occurs:
+    - Sets the output to ``${err?.stdout ?? ""}\n${err?.stderr ?? ""}``.
+    - When `/download|network|connect|query/i.test(output)`:
+      - Calls `execFileSync("cargo", [args[0], "--offline", ...args.slice(1)], { cwd: root, env, encod…`.
+    - Otherwise:
+      - Throws an error.
+
+::::
+
+:::::
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising _helpers.ts" tests={[{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"resolves defaults when no vibestack.json exists","file":"packages/vibestack/src/targets/test/config.test.ts","line":43},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"uses the declared Effect dependency to choose a legacy TypeScript runtime","file":"packages/vibestack/src/targets/test/config.test.ts","line":70},{"kind":"it","suite":"vibestack.json v1 backward compatibility","title":"maps legacy mode: specs-only and preserves package.json#specOwners + #vibestack","file":"packages/vibestack/src/targets/test/config.test.ts","line":122},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"resolves polyglot owners, defaults, drivers, studio, and remote pass-through","file":"packages/vibestack/src/targets/test/config.test.ts","line":148},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"auto-detects conventionally discovered owners in ownerConfigFor","file":"packages/vibestack/src/targets/test/config.test.ts","line":288},{"kind":"it","suite":"vibestack.json v2 schema and ownerConfigFor","title":"rejects invalid driver timeouts and unsafe driver cwd","file":"packages/vibestack/src/targets/test/config.test.ts","line":299},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"accepts generalized non-apps/packages owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":317},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects path traversal, absolute paths, NUL bytes, and reserved roots","file":"packages/vibestack/src/targets/test/config.test.ts","line":334},{"kind":"it","suite":"validateOwnerDir security and overlap checks","title":"rejects duplicate and overlapping ancestor/descendant owner directories","file":"packages/vibestack/src/targets/test/config.test.ts","line":361},{"kind":"it","suite":"target registry and detectOwnerLang","title":"registers, lazily loads, retrieves, and enumerates target backends and extensions","file":"packages/vibestack/src/targets/test/config.test.ts","line":385},{"kind":"it","suite":"target registry and detectOwnerLang","title":"detects target languages from manifest files with Anchor taking precedence over Cargo","file":"packages/vibestack/src/targets/test/config.test.ts","line":431},{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"discovers polyglot owners, computes root-aware codeDirOf, and skips gen/ and nested packages","file":"packages/vibestack/src/targets/test/config.test.ts","line":449},{"kind":"it","suite":"polyglot workspace discovery, scanning, test paths, and citations","title":"recognizes polyglot CODE_EXT, isTestFile, and fileCitations across .rs, .py, .sol, .swift, .kt","file":"packages/vibestack/src/targets/test/config.test.ts","line":515},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"merges vibestack.json drivers over legacy package.json driver:* scripts","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":88},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"supports JSONL v2 multi-entity reset/keys, outcome validation, probeRaw, and input-hashed caching","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":110},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shrinks failing external driver traces, saves counterexamples, and replays them first","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":216},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"catches malformed raw wire acceptance when probeRaw is enabled and enforces configured timeoutMs","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":286},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"carries exact wide integers into TypeScript driver model paths and saves failures as replayable JSON","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":344},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":401},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"runs seeded random walks and auto-probes JSONL v2 string drivers while respecting explicit probeRaw: false","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":426},{"kind":"it","suite":"conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()","title":"stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":493},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"publishes the oracle core for non-TS projects and removes stale modules","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":555},{"kind":"it","suite":"Ephemeral .spec-cache/oracle/","title":"does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":584},{"kind":"it","suite":"TargetBackend registry (vibelang, ts) and Model.ir","title":"registers vibelang and ts backends and emits Option B faces without TS5056 collisions","file":"packages/vibestack/src/targets/test/conform-oracle.test.ts","line":598}]} repoUrl={"https://github.com/lalalune/vibestack"} />

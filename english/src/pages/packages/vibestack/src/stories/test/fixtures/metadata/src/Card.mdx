@@ -1,0 +1,44 @@
+---
+title: "Card.tsx"
+description: "Plain-English specification for packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx"
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../../../../components/reverse/ModuleBanner'
+
+# Card.tsx
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx","kind":"React UI","revision":"bfdce1bb4cd6","exportedCount":3,"internalCount":0,"uiCount":3,"testCount":0,"usedBy":[]}} />
+
+## UI Components
+
+### Card
+
+*UI Component* · [Card.tsx:10–24](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx#L10-L24)
+
+<ComponentPreview spec={{"name":"Card","props":[{"name":"title","type":"string","optional":false,"humanType":"text"},{"name":"status","type":"Status","optional":true,"humanType":"`Status`"}],"variants":[],"tree":{"role":"component","tag":"Fragment","children":[{"role":"component","tag":"React.Fragment","children":[{"role":"box","tag":"div","children":[{"role":"component","tag":"CardTitle","href":"#cardtitle"},{"role":"component","tag":"Badge"},{"role":"component","tag":"Badge"},{"role":"conditional","condition":"false","whenTrue":{"role":"component","tag":"Card","href":"#card"},"whenFalse":null}]}]}]}}} />
+
+Takes `title` (text) and optional `status` ([`Status`](/packages/studio/src/page/Spec#status)).
+
+Renders a `Fragment` component, composed of `React.Fragment`, [`CardTitle`](#cardtitle), `Badge`, `Card`.
+
+### CardTitle
+
+*UI Component* · [Card.tsx:26–28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx#L26-L28)
+
+<ComponentPreview spec={{"name":"CardTitle","props":[{"name":"text","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"heading","tag":"h3","text":"{text}"}}} />
+
+Takes `text` (text).
+
+Renders a layout.
+
+### CardFooter
+
+*UI Component* · [Card.tsx:30](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/stories/test/fixtures/metadata/src/Card.tsx#L30)
+
+<ComponentPreview spec={{"name":"CardFooter","props":[{"name":"label","type":"string","optional":false,"humanType":"text"}],"variants":[],"tree":{"role":"footer","tag":"footer","text":"{label}","children":[{"role":"component","tag":"Badge"}]}}} />
+
+Takes `label` (text).
+
+Renders a layout, composed of `Badge`.

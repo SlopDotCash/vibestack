@@ -1,0 +1,63 @@
+---
+title: "python.ts"
+description: "Scaffolds the Python project skeleton, generating pyproject, counter service, tests and driver files."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# python.ts
+
+Scaffolds the Python project skeleton, generating pyproject, counter service, tests and driver files.
+
+<ModuleBanner {...{"sourcePath":"packages/create-vibestack/src/skeletons/python.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts","kind":"TypeScript","revision":"c13fb647edb4","exportedCount":6,"internalCount":0,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"packages/create-vibestack/src/compose.ts","route":"/packages/create-vibestack/src/compose","symbols":["scaffoldPython"]},{"relFile":"packages/create-vibestack/src/skeletons/hybrid.ts","route":"/packages/create-vibestack/src/skeletons/hybrid","symbols":["buildPythonCounterDriver","buildPythonCounterInit","buildPythonCounterService","buildPythonCounterTest","buildPythonPyproject"]}]}} />
+
+## Public API
+
+### buildPythonPyproject
+
+*Exported Function* · [python.ts:4–55](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts#L4-L55)
+
+Takes [`projectName`](/packages/studio/src/project#projectname) (text) and optional `pkgName` (text); returns text.
+
+Returns whether \`\`[project] name = "$\{projectName\}" version = "0.1.0" requires-python = "&gt;=3.12" dependenc…\`.
+
+### buildPythonCounterInit
+
+*Exported Function* · [python.ts:57–59](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts#L57-L59)
+
+Returns text.
+
+Returns ``from .service import CounterService\n\n__all__ = ["CounterService"]\n``.
+
+### buildPythonCounterService
+
+*Exported Function* · [python.ts:61–111](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts#L61-L111)
+
+Returns text.
+
+Returns \`\`# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…\`.
+
+### buildPythonCounterTest
+
+*Exported Function* · [python.ts:113–138](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts#L113-L138)
+
+Takes `pkgName` (text); returns text.
+
+Returns \`\`from __future__ import annotations $\{["from gen.counter_machine import Err, Ok", `from $…`.
+
+### buildPythonCounterDriver
+
+*Exported Function* · [python.ts:140–186](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts#L140-L186)
+
+Takes `pkgName` (text); returns text.
+
+Returns \`\`# spec/counter/index.md, "Story: Count up" from __future__ import annotations import sys…\`.
+
+### scaffoldPython
+
+*Exported Function* · [python.ts:188–246](https://github.com/lalalune/vibestack/blob/main/packages/create-vibestack/src/skeletons/python.ts#L188-L246)
+
+Takes `plan` ([`ScaffoldPlan`](/packages/create-vibestack/src/plan#scaffoldplan)).
+
+Calls `toIdent(plan.projectName)`, then calls `writeFiles(plan.targetDir, { ".gitignore": `$\{DEFAULT_GITIGNORE\}$\{PYTHON_GITIGNORE\}`, "…`.

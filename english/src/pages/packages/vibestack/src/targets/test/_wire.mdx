@@ -1,0 +1,51 @@
+---
+title: "_wire.ts"
+description: "Plain-English specification for packages/vibestack/src/targets/test/_wire.ts"
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../components/reverse/TestSpecs'
+
+# _wire.ts
+
+<ModuleBanner {...{"sourcePath":"packages/vibestack/src/targets/test/_wire.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_wire.ts","kind":"TypeScript","revision":"3fab640293bf","exportedCount":2,"internalCount":0,"uiCount":0,"testCount":3,"usedBy":[]}} />
+
+## Public API
+
+### emitAndPrepareRustRoot
+
+*Exported Function* · [_wire.ts:9–28](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_wire.ts#L9-L28)
+
+Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (map from text to [`Model`](/packages/vibestack/src/gen#model)), `needed` (list of text), and `namespace` (text); returns text.
+
+:::details[Step-by-step logic (4 steps)]
+
+- Calls `emitRustOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("rust", "ca…`.
+- Builds a temporary path alongside the destination.
+- Calls `writeEmittedFiles(genDir, emitted.files)`.
+- Returns the gen directory.
+
+:::
+
+### emitAndRunPythonScript
+
+*Exported Function* · [_wire.ts:30–59](https://github.com/lalalune/vibestack/blob/main/packages/vibestack/src/targets/test/_wire.ts#L30-L59)
+
+Takes `root` (text), `specs` (list of [`Spec`](/packages/vibestack/src/parse#spec)), `models` (map from text to [`Model`](/packages/vibestack/src/gen#model)), `needed` (list of text), `namespace` (text), `script` (text), `extraArgs` (list of text), and `errorLabel` (text); returns text.
+
+Validates conditions across 5 steps.
+
+:::details[Step-by-step logic (5 steps)]
+
+- Calls `emitPythonOwner({ root, ownerDir: root, namespace, owner: makeTestOwnerConfig("python",…`.
+- Calls `writeEmittedFiles(path.join(root, "gen"), emitted.files)`.
+- Calls `spawnSync("python3", ["-c", script, ...extraArgs], { cwd: root, encoding: "utf8", env: …`.
+- Throws an error if the r's status is not 0.
+- Returns the r's stdout.
+
+:::
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising _wire.ts" tests={[{"kind":"it","suite":"TargetBackend registry registration","title":"registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget","file":"packages/vibestack/src/targets/test/differential.test.ts","line":590},{"kind":"it","suite":"Cross-language JSON wire roundtrip and negative rejection matrix","title":"completes Quint ITF -> TS -> Rust -> Python -> TS roundtrip and negative rejection matrix across all 3 targets","file":"packages/vibestack/src/targets/test/wire-roundtrip.test.ts","line":249},{"kind":"it","suite":"Cross-language JSON wire roundtrip and negative rejection matrix","title":"roundtrips non-record top-level State types (List[U64], Set[int], str -> U256) with encode_state and JsonFileStore","file":"packages/vibestack/src/targets/test/wire-roundtrip.test.ts","line":470}]} repoUrl={"https://github.com/lalalune/vibestack"} />

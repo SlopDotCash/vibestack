@@ -1,0 +1,40 @@
+---
+title: "contract.ts"
+description: "Defines the typed counter API contract and OpenAPI schemas so the service, clients and scaffolding skeleton share one source of truth."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../../../../components/reverse/TestSpecs'
+
+# contract.ts
+
+Defines the typed counter API contract and OpenAPI schemas so the service, clients and scaffolding skeleton share one source of truth.
+
+<ModuleBanner {...{"sourcePath":"examples/everything-dev/apps/app/api/src/contract.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/contract.ts","kind":"TypeScript","revision":"f76ec9ecfae8","exportedCount":3,"internalCount":0,"uiCount":0,"testCount":6,"usedBy":[{"relFile":"examples/everything-dev/apps/app/api/src/service.ts","route":"/examples/everything-dev/apps/app/api/src/service","symbols":["counterContract","openApiSchemas"]},{"relFile":"packages/create-vibestack/src/skeletons/everything-dev.ts","route":"/packages/create-vibestack/src/skeletons/everything-dev","symbols":["counterContract"]}]}} />
+
+## Public API
+
+### counterProcedures
+
+*Exported Function* · [contract.ts:7–12](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/contract.ts#L7-L12)
+
+Calls `bindEveryEndpoints({ [counter.getEndpoint.procedure]: oc.output(StandardSchemas.State),…`.
+
+### counterContract
+
+*Exported Function* · [contract.ts:14–21](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/contract.ts#L14-L21)
+
+Returns `{ readonly counter: { readonly get: any; readonly increment: any; readonly decrement: any; readonly reset: any; }; }`.
+
+Sets the counter contract to an object containing `counter`, `get`, and `increment`.
+
+### openApiSchemas
+
+*Exported Function* · [contract.ts:24](https://github.com/lalalune/vibestack/blob/main/examples/everything-dev/apps/app/api/src/contract.ts#L24)
+
+Sets the open API schemas to `StandardJsonSchemas`.
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising contract.ts" tests={[{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"runs increment, decrement, and admin reset end-to-end through oRPC and PGlite","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":46},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"enforces Better Auth RBAC and rejects anonymous increments, member resets, and negative decrements","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":63},{"kind":"it.live","suite":"everything.dev verified counter plugin","title":"keeps each counter control, its displayed result and the saved row aligned across accepted and refused changes","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":77},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"propagates NotAState as StorageCorruptionError without wiping corrupted PGlite rows","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":150},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"validates payloads with Standard Schema v1 and serves live RPC routes","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":173},{"kind":"it.effect","suite":"everything.dev verified counter plugin","title":"delivers redacted audit webhooks to the loopback emulator using the secret token","file":"examples/everything-dev/apps/app/api/test/app.test.ts","line":231}]} repoUrl={"https://github.com/lalalune/vibestack"} />

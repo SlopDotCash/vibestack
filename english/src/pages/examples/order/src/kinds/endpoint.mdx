@@ -1,0 +1,115 @@
+---
+title: "endpoint.vibe"
+description: "Declares reusable endpoint and route kinds, including sender checks, so examples and the remote project tooling share one routing vocabulary."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../../components/reverse/ModuleBanner'
+
+# endpoint.vibe
+
+Declares reusable endpoint and route kinds, including sender checks, so examples and the remote project tooling share one routing vocabulary.
+
+<ModuleBanner {...{"sourcePath":"examples/order/src/kinds/endpoint.vibe","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe","kind":"VibeLang","revision":"9778cf138a80","exportedCount":5,"internalCount":1,"uiCount":0,"testCount":0,"usedBy":[{"relFile":"examples/order/src/routes.vibe","route":"/examples/order/src/routes","symbols":["idOn"]},{"relFile":"packages/vibestack/src/remote/project.ts","route":"/packages/vibestack/src/remote/project","symbols":["Route"]}]}} />
+
+## Data Shapes & Contracts
+
+### Endpoint
+
+*Data Shape* · [endpoint.vibe:5–11](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L5-L11)
+
+An instance of the Endpoint kind, as gen writes one into gen/&lt;name&gt;.ts.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **method** | `"Get" \| "Post" \| "Put" \| "Patch" \| "Delete"` | required, read-only |
+| **path** | text | required, read-only |
+| **does** | text | required, read-only |
+| **as** | text | required, read-only |
+| **machine** | `{ readonly spec: string }` | required, read-only |
+
+### Route
+
+*Data Shape* · [endpoint.vibe:20–24](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L20-L24)
+
+A route of the program: an endpoint of the spec, and what a request to it does.
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| **endpoint** | `I` | required, read-only |
+| **answer** | function returning `Effect.Effect<Proof,…` | required, read-only |
+
+### Typed Errors
+
+| Error | Details / Payload | Source |
+| :--- | :--- | :--- |
+| **`NotThisSender`** | The caller is signed in as someone other than the one this route is sent as. (payload `{ path: string; as: string }`) | [endpoint.vibe:14](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L14) |
+
+## Public API
+
+### route
+
+*Exported Function* · [endpoint.vibe:30–50](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L30-L50)
+
+The route of one endpoint. `send` is given only that endpoint's event and a sender of the endpoint's own, and must return the proof that its step was taken: a route cannot answer with the proof of another step, nor send as another.
+
+Takes `bound` (`Bound<I, In, Ev>`), `decode` (function returning `Effect.Effect<Ev, Undecoded, never>`), and `send` (function returning `E…`); returns `Route<I, Proof, Undecoded` or `Refused, Needs>`.
+
+:::::details[Step-by-step logic (4 steps)]
+
+::::steps
+
+#### Step 1
+
+Sets the endpoint to the bound's instance.
+
+#### Step 2
+
+Helper **`sends(event)`** — Returns whether the event's type is the endpoint's does.
+
+#### Step 3
+
+Helper **`sentAs(by)`** — Returns whether the by is the endpoint's as.
+
+#### Step 4
+
+**`answer(id, body, by)`:**
+  - Fails with [`NotThisSender`](#notthissender) if `!sentAs(by)`.
+  - When the body is set and the body is not an object or the body is not set or the body is an array:
+    - Runs `decode(body)`.
+    - Runs `die(`$\{endpoint.path\} accepted non-object body`)`.
+  - Runs `decode({ ...body, type: endpoint.does })`.
+  - Returns `sends(event) ? try send(id, event, by) : try die(`$\{endpoint.path\} decoded another event …\`.
+
+::::
+
+:::::
+
+### idOn
+
+*Exported Function* · [endpoint.vibe:52–59](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L52-L59)
+
+Takes `endpoint` ([`Endpoint`](#endpoint)) and `pathname` (text); returns optional text.
+
+Validates conditions across 6 steps.
+
+:::details[Step-by-step logic (6 steps)]
+
+- Splits `endpoint.path` on ":id".
+- Returns nothing (`undefined`) if the parts' length is not 2.
+- Sets `[before, after]` to the parts.
+- Returns nothing (`undefined`) if the pathname does not start with before or the pathname does not end with after or the pathname's length is at most `before.length + after.length`.
+- Calls `pathname.slice(before.length, pathname.length - after.length)`.
+- Returns whether the ID exists and `!id.includes("/") ? id : undefined`.
+
+:::
+
+:::details[Internal types & shapes (1)]
+
+#### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`Sends`** | type | The event an endpoint sends: the one of its machine's that its step names. (`Extract<Ev, { readonly type: I["does"] }>`) | [endpoint.vibe:17](https://github.com/lalalune/vibestack/blob/main/examples/order/src/kinds/endpoint.vibe#L17) |
+
+:::

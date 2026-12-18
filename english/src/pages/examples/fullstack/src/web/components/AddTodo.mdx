@@ -1,0 +1,45 @@
+---
+title: "AddTodo.tsx"
+description: "Provides the input form component for creating new todos in the fullstack example's page."
+showAskAi: false
+---
+
+import { ComponentPreview } from '../../../../../../components/reverse/ComponentPreview'
+import { ModuleBanner } from '../../../../../../components/reverse/ModuleBanner'
+
+# AddTodo.tsx
+
+Provides the input form component for creating new todos in the fullstack example's page.
+
+<ModuleBanner {...{"sourcePath":"examples/fullstack/src/web/components/AddTodo.tsx","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/AddTodo.tsx","kind":"React UI","revision":"1ffef3d6b31e","exportedCount":2,"internalCount":0,"uiCount":1,"testCount":0,"usedBy":[{"relFile":"examples/fullstack/src/web/components/TodoPage.tsx","route":"/examples/fullstack/src/web/components/TodoPage","symbols":["AddTodo","AddTodoProps"]}]}} />
+
+## UI Components
+
+### AddTodo
+
+*UI Component* · [AddTodo.tsx:18–40](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/AddTodo.tsx#L18-L40)
+
+Adds a to-do with the title typed.
+
+<ComponentPreview spec={{"name":"AddTodo","props":[{"name":"client","type":"unknown","optional":false,"humanType":"any value"},{"name":"providedTodos","type":"unknown","optional":false,"humanType":"any value"},{"name":"id","type":"unknown","optional":false,"humanType":"any value"},{"name":"onEdit","type":"unknown","optional":false,"humanType":"any value"}],"variants":[],"tree":{"role":"box","tag":"form","children":[{"role":"component","tag":"Input","label":"New to-do","href":"/packages/vibestack/src/action#input"},{"role":"component","tag":"Button","text":"+","label":"Add","inputType":"submit","href":"/template/packages/ui/src/components/Button#button"}]}}} />
+
+Takes `client`, `providedTodos`, `id`, and `onEdit`.
+
+:::details[Component logic (6 steps)]
+
+- Tracks UI state `draft` (initially `""`).
+- Memoizes `todos` when [providedTodos, client] changes.
+- Trims whitespace from `draft`.
+- Sets the create to `{ tag: "Create", id, title }`.
+- Calls `opAllowed(todos, create)`.
+- Renders a "New to-do" layout, composed of [`Input`](/packages/vibestack/src/action#input), [`Button`](/template/packages/ui/src/components/Button#button).
+
+:::
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`AddTodoProps`** | type | \`TodoListProps & \{ /** The id the next to-do of this tab gets: [`newId`](/examples/fullstack/src/web/sync#newid) of sync.vibe. */ id: string; \}\` | [AddTodo.tsx:9–12](https://github.com/lalalune/vibestack/blob/main/examples/fullstack/src/web/components/AddTodo.tsx#L9-L12) |

@@ -1,0 +1,78 @@
+---
+title: "links.ts"
+description: "Centralizes external URLs and constants, such as GitHub, skill and explainer video links, so the site references them consistently."
+showAskAi: false
+---
+
+import { ModuleBanner } from '../../../../components/reverse/ModuleBanner'
+import { TestSpecs } from '../../../../components/reverse/TestSpecs'
+
+# links.ts
+
+Centralizes external URLs and constants, such as GitHub, skill and explainer video links, so the site references them consistently.
+
+<ModuleBanner {...{"sourcePath":"apps/site/src/links.ts","sourceUrl":"https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts","kind":"TypeScript","revision":"3cb6183dc073","exportedCount":7,"internalCount":0,"uiCount":0,"testCount":8,"usedBy":[]}} />
+
+## Data Shapes & Contracts
+
+### Type Definitions
+
+| Name | Kind | Definition | Source |
+| :--- | :--- | :--- | :--- |
+| **`ThemeChoice`** | type | "light" or "dark" | [links.ts:7](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L7) |
+
+## Public API
+
+### GITHUB_URL
+
+*Exported Function* · [links.ts:1](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L1)
+
+Returns `"https://github.com/lalalune/vibestack"`.
+
+Sets the github URL (`GITHUB_URL`) to "https\://github.com/lalalune/vibestack".
+
+### SKILL_URL
+
+*Exported Function* · [links.ts:2](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L2)
+
+Returns `"https://vibestack.fun/SKILL.md"`.
+
+Sets the skill URL (`SKILL_URL`) to "https\://vibestack.fun/SKILL.md".
+
+### SHAW_URL
+
+*Exported Function* · [links.ts:3](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L3)
+
+Returns `"https://x.com/shawmakesmagic"`.
+
+Sets the shaw URL (`SHAW_URL`) to "https\://x.com/shawmakesmagic".
+
+### EXPLAINER_ID
+
+*Exported Function* · [links.ts:4](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L4)
+
+Returns `"explainer"`.
+
+Sets the explainer ID (`EXPLAINER_ID`) to "explainer".
+
+### EXPLAINER_URL
+
+*Exported Function* · [links.ts:5](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L5)
+
+Returns `"https://vibestack.fun/#explainer"`.
+
+Sets the explainer URL (`EXPLAINER_URL`) to ``https://vibestack.fun/#${EXPLAINER_ID}``.
+
+### repositoryFileUrl
+
+*Exported Function* · [links.ts:9](https://github.com/lalalune/vibestack/blob/main/apps/site/src/links.ts#L9)
+
+Takes `path` (text); returns text.
+
+Returns ``${GITHUB_URL}/blob/HEAD/${path}``.
+
+<TestSpecs compact title="Tests covering repositoryFileUrl" tests={[{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"every page links only to pages and headings the docs have","file":"apps/site/test/docs.test.tsx","line":22},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"the agents' procedure is not published, and its retired pages redirect to it on GitHub","file":"apps/site/test/docs.test.tsx","line":34}]} repoUrl={"https://github.com/lalalune/vibestack"} />
+
+## Verified By Tests
+
+<TestSpecs title="Test specs exercising links.ts" tests={[{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"prerenders the home page into index.html","file":"apps/site/test/docs.test.tsx","line":14},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"every page links only to pages and headings the docs have","file":"apps/site/test/docs.test.tsx","line":22},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"the agents' procedure is not published, and its retired pages redirect to it on GitHub","file":"apps/site/test/docs.test.tsx","line":34},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"each figure stands under a heading the docs still have","file":"apps/site/test/docs.test.tsx","line":47},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"every diagram shows as a figure, never as its Mermaid source","file":"apps/site/test/docs.test.tsx","line":57},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"plays the captioned explainer where the README links it, the home page's own player, and never links the bare video","file":"apps/site/test/docs.test.tsx","line":62},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"answers a path it has no page for with a not-found page the client renders afresh","file":"apps/site/test/docs.test.tsx","line":72},{"kind":"it","suite":"a newcomer reads the docs on vibestack.fun","title":"renders a single Docs nav per docs page","file":"apps/site/test/docs.test.tsx","line":82}]} repoUrl={"https://github.com/lalalune/vibestack"} />
