@@ -3,6 +3,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildTokenProject, writeTextIfChanged } from "vibestack/design/project";
 import { checkedForms, type FormPlan } from "vibestack/stories/controls";
+import { checkoutPath } from "./checkout-path.ts";
 
 // spec/index.md, "Story: Check out"
 const guard = "A payment never exceeds the balance";
@@ -58,6 +59,7 @@ const stage = join(scratch.path, "ui");
 cpSync(assets, stage, { recursive: true });
 writeTextIfChanged(join(stage, "tsconfig.json"), JSON.stringify({ extends: "../../tsconfig.json", include: ["src"] }));
 buildTokenProject(stage);
+if (process.env.PATH) process.env.PATH = checkoutPath(root, process.env.PATH);
 const compile = await checkedForms(root, stage);
 const { source } = compile(plan);
 
