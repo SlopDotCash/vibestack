@@ -72,6 +72,25 @@ pure val initial: Assistant = {
 }
 ```
 
+### Payment and restart paths
+
+The person starts a turn, the agent looks up the bill and reviews the reply,
+and the person confirms on a genuine page. Repeat that path with a restart
+to check that the paid bill survives it.
+
+```quint
+pure val eval_witness_sometimesPaid = (
+  ("begin", Person), ("choose", Lookup, Agent), ("reply", 1, 5, World),
+  ("choose", Review, Agent), ("choose", Pay, Agent), ("load", Genuine, World),
+  ("confirm", Person)
+)
+pure val eval_witness_sometimesRestartedAfterPaying = (
+  ("begin", Person), ("choose", Lookup, Agent), ("reply", 1, 5, World),
+  ("choose", Review, Agent), ("choose", Pay, Agent), ("load", Genuine, World),
+  ("confirm", Person), ("restart", World)
+)
+```
+
 ## Story: Take a turn
 
 > As a person, I want to ask for help and have the assistant work through it

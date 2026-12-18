@@ -89,6 +89,27 @@ pure val sValues =
   )
 ```
 
+### Notification paths
+
+Ana creates a task for Ben. Three quiet ticks let the edit announcement
+through. For a task due tomorrow, the first pass can send an early reminder
+and a pass two ticks later can send the reminder for the due day.
+
+```quint
+pure val eval_witness_sometimesAnOwnerIsToldOfAnEdit = (
+  ("create", "ana"), ("addOwner", 1, "ben", "ana"),
+  ("tick", "ana"), ("tick", "ana"), ("tick", "ana"), ("notify", "ana")
+)
+pure val eval_witness_sometimesAHeadsUpGoesOut = (
+  ("create", "ana"), ("addOwner", 1, "ben", "ana"), ("setDue", 1, 1, "ana"),
+  ("notify", "ana")
+)
+pure val eval_witness_sometimesADueDayReminderGoesOut = (
+  ("create", "ana"), ("addOwner", 1, "ben", "ana"), ("setDue", 1, 1, "ana"),
+  ("notify", "ana"), ("tick", "ana"), ("tick", "ana"), ("notify", "ana")
+)
+```
+
 ### Small helpers
 
 ```quint

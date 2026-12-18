@@ -6,6 +6,7 @@ import { after, describe, test } from "node:test";
 import { parse as parseYaml } from "yaml";
 import { act } from "../../packages/vibestack/src/action.ts";
 import { entry, recall, store } from "../../packages/vibestack/src/cache.ts";
+import { witnessAction, witnessFile } from "../../packages/vibestack/src/gen/harness.ts";
 import { parseIrJson } from "../../packages/vibestack/src/gen/types.ts";
 import { modules } from "../../packages/vibestack/src/parse.ts";
 import { generated, readSpecs } from "../../packages/vibestack/src/pipeline.ts";
@@ -145,19 +146,44 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
     const model = generated(root, spec, ir, models);
     prepared.push({ spec, model });
   }
+  const examples: Record<string, string[]> = {
+    assistant: ["sometimesPaid", "sometimesRestartedAfterPaying"],
+    fullstack: ["sometimesBothTabsAgree", "sometimesARefusedEdit", "sometimesALoneUsersEditsWereAccepted"],
+    dashboard: ["sometimesAnOwnerIsToldOfAnEdit", "sometimesAHeadsUpGoesOut", "sometimesADueDayReminderGoesOut"],
+  };
+  const pending = new Set(examples[label]);
   const counts = await Promise.all(prepared.map(async ({ spec, model }) => {
     if (!model.harness.includes("val inv")) return { typechecked: 1, simulated: 0 };
+    const compare = async (run: Awaited<ReturnType<typeof simulate>>, files: ReturnType<typeof harnessFiles>, main: string, name: string, traces: number) => {
+      const reference = apart(files);
+      const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--out-itf", "cli-{seq}.itf.json"], reference);
+      assert.equal(said.status, run.broken ? 1 : 0, `${label}: ${spec.name}: ${said.stderr}`);
+      const written = verifiedTraces(path.join(root, `gen/traces/${model.name}.${name}`));
+      assert.equal(written.length, run.broken ? 1 : traces, `${label}: ${spec.name}`);
+      assert.deepEqual(written, verifiedTraces(reference, "cli-"), `${label}: ${spec.name}: ${run.again}`);
+    };
     const harness = { memory, model, files: harnessFiles(spec, specs, model) };
     const run = await simulate(harness, "inv", 5, 50);
-    const main = `${model.name}.run.qnt`;
-    const reference = apart(harness.files);
-    const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--out-itf", "cli-{seq}.itf.json"], reference);
-    assert.equal(said.status, run.broken ? 1 : 0, `${label}: ${spec.name}: ${said.stderr}`);
-    const written = verifiedTraces(path.join(root, `gen/traces/${model.name}.inv.step`));
-    assert.equal(written.length, run.broken ? 1 : 5, `${label}: ${spec.name}`);
-    assert.deepEqual(written, verifiedTraces(reference, "cli-"), `${label}: ${spec.name}: ${run.again}`);
+    await compare(run, harness.files, `${model.name}.run.qnt`, "inv.step", 5);
+    if (model.witness) {
+      const guided = { memory, model, files: harnessFiles(spec, specs, model, model.witness), main: witnessFile(model.name) };
+      for (const [goal, route] of model.witness.paths) {
+        if (!pending.delete(goal)) continue;
+        const step = witnessAction(goal);
+        const invariant = `never_${goal}`;
+        const safe = await simulate(guided, "inv", 1, 1, step, false, route.length);
+        const reached = await simulate(guided, invariant, 1, 1, step, false, route.length);
+        assert.deepEqual(reached.traces, safe.traces, goal);
+        assert.deepEqual(reached.traces[0].slice(1).map((s) => s.event?.type), route, goal);
+        await compare(reached, guided.files, guided.main, `${invariant}.${step}`, 1);
+        const short = await simulate(guided, invariant, 1, 1, step, false, route.length - 1);
+        assert.deepEqual([safe.broken, reached.broken, short.broken], [false, true, false], goal);
+        assert.deepEqual(short.traces[0], reached.traces[0].slice(0, -1), goal);
+      }
+    }
     return { typechecked: 1, simulated: 1 };
   }));
+  assert.deepEqual([...pending], [], `${label} needs a runnable path for each example`);
   return {
     typechecked: counts.reduce((sum, item) => sum + item.typechecked, 0),
     simulated: counts.reduce((sum, item) => sum + item.simulated, 0),

@@ -59,6 +59,32 @@ pure val opValues =
     .union(Set(Remove({ id: "x" })))
 ```
 
+### Paths through the network
+
+For agreement, the tabs create different items. Both see the latest version
+before tab A receives its older acknowledgement. One earlier push remains in
+flight. For refusal, both tabs create the same item before either sees the
+other edit. For a lone user, the second edit completes the item created by
+the first.
+
+```quint
+pure val eval_witness_sometimesBothTabsAgree = (
+  ("act", "a", Create({ id: "x", title: "milk" })),
+  ("act", "b", Create({ id: "y", title: "eggs" })),
+  ("serve", 0), ("serve", 0),
+  ("deliver", 2), ("deliver", 2), ("deliver", 0)
+)
+pure val eval_witness_sometimesARefusedEdit = (
+  ("act", "a", Create({ id: "x", title: "milk" })),
+  ("act", "b", Create({ id: "x", title: "milk" })),
+  ("serve", 0), ("serve", 0), ("deliver", 2)
+)
+pure val eval_witness_sometimesALoneUsersEditsWereAccepted = (
+  ("act", "a", Create({ id: "x", title: "milk" })), ("serve", 0), ("deliver", 0),
+  ("act", "a", SetDone({ id: "x", done: true })), ("serve", 1), ("deliver", 1)
+)
+```
+
 ### Helpers
 
 ```quint
