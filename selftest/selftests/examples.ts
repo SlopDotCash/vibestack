@@ -12,6 +12,7 @@ import { generated, readSpecs } from "../../packages/vibestack/src/pipeline.ts";
 import { bin, exec } from "../../packages/vibestack/src/run.ts";
 import { harnessFiles, simulate } from "../../packages/vibestack/src/simulate.ts";
 import { sha, workspacePackages } from "../../packages/vibestack/src/util.ts";
+import { isolatedInstalls } from "./install.ts";
 import { verifyJourneys } from "./prototype-journey.ts";
 
 const EXAMPLES = "examples";
@@ -176,6 +177,7 @@ async function verifyExampleSimulatorParity(project: string, name: string, onCle
 }
 
 if (import.meta.main) describe("the standalone examples", { concurrency: Math.min(4, os.availableParallelism()) }, () => {
+  isolatedInstalls();
   const project = path.resolve(import.meta.dirname, "../..");
   const turbo = () => bin("turbo", project);
   const storeDir = rootStoreDir(project);

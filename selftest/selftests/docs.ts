@@ -463,7 +463,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const toolInput = (file: string) => ![docsSource, examplesSource].includes(file)
       && !vibestackUnitTest.test(file)
       && ((!workspace(file) && !file.startsWith("patches/") && PACKED.includes(file)) || /^(packages\/vibestack\/|packages\/studio\/|selftest\/|examples\/order\/|\.agents\/skills\/)/.test(file));
-    const exampleJourney = (name: string, file: string) => file === "selftest/selftests/prototype-journey.ts"
+    const exampleJourney = (name: string, file: string) => ["selftest/selftests/install.ts", "selftest/selftests/prototype-journey.ts"].includes(file)
       || (name === "order" && (file === "selftest/selftests/checked-form.ts" || file === tokenFile || file.startsWith("template/packages/ui/src/")));
     const exampleVibestackExcluded = (file: string) =>
       /^packages\/vibestack\/(?:assets\/|README\.md$|LICENSE$|src\/(?:(?:testing|stories|design|emulate|qa|targets|remote)\/test\/|(?:guard|device-web|package|compare|mutate)\.ts$))/.test(file)

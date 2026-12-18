@@ -754,6 +754,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/install.ts",
         "selftest/selftests/prototype-journey.ts",
         "examples/assistant/**",
         "!packages/vibestack/assets/**",
@@ -793,6 +794,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/install.ts",
         "selftest/selftests/prototype-journey.ts",
         "examples/dashboard/**",
         "!packages/vibestack/assets/**",
@@ -832,6 +834,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/install.ts",
         "selftest/selftests/prototype-journey.ts",
         "examples/everything-dev/**",
         "!packages/vibestack/assets/**",
@@ -871,6 +874,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/install.ts",
         "selftest/selftests/prototype-journey.ts",
         "examples/fullstack/**",
         "!packages/vibestack/assets/**",
@@ -911,6 +915,7 @@
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
+        "selftest/selftests/install.ts",
         "selftest/selftests/prototype-journey.ts",
         "selftest/selftests/checked-form.ts",
         "template/tsconfig.base.json",

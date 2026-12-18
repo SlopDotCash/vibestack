@@ -147,7 +147,7 @@ runs:
               if [[ $JOB == selftest-a ]]; then
                 chromium=selftest-a
                 playwright_set=full
-              elif [[ $JOB == examples-rest || $JOB == examples-fullstack || $JOB == examples-everything-dev ]]; then
+              elif [[ $JOB == examples-fullstack || $JOB == examples-everything-dev ]]; then
                 chromium=full
                 playwright_set=full
               elif [[ $JOB == verify-app-tests ]]; then
