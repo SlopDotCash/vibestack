@@ -26,6 +26,7 @@ import { createBatchAuditor, LIB_FILE, isolatedCopies, parseProofFile, readVerdi
 import { heading, isStd } from "../packages/vibestack/src/parse.ts";
 import { precomputeSimulations, prepareProofReceipts, prepareSimulationReceipts } from "../packages/vibestack/src/formal.ts";
 import { exec, run as tool, toolCpuSeconds } from "../packages/vibestack/src/run.ts";
+import { runTasks } from "../packages/vibestack/src/tasks.ts";
 import { admitsNow, estimateFor, learnedAfter, limitedLevels, marginAt, PRIOR_BYTES, taskKey, treeMemory, withoutPreload, withPreload, workingSet } from "../packages/vibestack/src/memory.ts";
 import { pendingSpecs, showPending, writeLedger } from "../packages/vibestack/src/review.ts";
 import { allDone, fileCitations, filesUnder, missingCitations, packageScripts, testInputs, testReceipt, watchStamp, writeWhole } from "../packages/vibestack/src/util.ts";
@@ -1095,6 +1096,39 @@ pure def sometimesMarked(n: int): bool = n == -1`);
     });
     const result = await exec(process.execPath, ["scenario.mjs"], root, { ...process.env, VIBESTACK_MEMORY_DIR: path.join(root, "memory"), XDG_CACHE_HOME: path.join(root, "cache") });
     assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+
+  test("an interrupted Turbo child cannot report an unfinished verification as a pass", { skip: process.platform === "win32" }, async () => {
+    const root = scratch({
+      "package.json": JSON.stringify({ name: "consumer", private: true, packageManager: JSON.parse(read("package.json")).packageManager }),
+      "pnpm-workspace.yaml": "packages: ['packages/*']\n",
+      "pnpm-lock.yaml": "lockfileVersion: '9.0'\nimporters:\n  .: {}\n  packages/kit: {}\n  packages/empty: {}\n",
+      "turbo.json": JSON.stringify({ tasks: { build: { inputs: ["package.json", "build.mjs"] }, hold: { dependsOn: ["build"], cache: false }, finish: { dependsOn: ["hold"] }, fail: {} } }),
+      "packages/kit/package.json": JSON.stringify({ name: "kit", scripts: { build: "node build.mjs", hold: "node hold.mjs", finish: "echo finished", fail: "exit 7" } }),
+      "packages/empty/package.json": JSON.stringify({ name: "empty" }),
+      "packages/kit/build.mjs": 'import fs from "node:fs"; fs.writeFileSync("built", "", { flag: "wx" }); process.stdout.write("Tasks: 0 successful, 1 total\\n");',
+      "packages/kit/hold.mjs": 'import fs from "node:fs"; fs.writeFileSync("started", ""); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30000);',
+    });
+    const cache = `--cache-dir=${path.join(root, ".turbo/cache")}`;
+    const run = (...args: string[]) => runTasks(root, [...args, "--summarize", "--cache=local:rw", cache]);
+    assert.equal(await run("build", "--log-prefix=none"), 0);
+    assert.equal(await run("build", "--json"), 0);
+    assert.equal(await run("build", "--filter=empty", "--output-logs=none"), 0);
+    assert.equal(await run("fail"), 7);
+    const spawns = tracingChannel<{ process: ChildProcess }>("child_process.spawn");
+    let turbo: ChildProcess | undefined;
+    const watch = { start({ process: child }: { process: ChildProcess }) {
+      if (child.spawnargs.includes(cache) && child.spawnargs.includes("finish")) turbo = child;
+    } };
+    spawns.subscribe(watch);
+    try {
+      const interrupted = run("finish");
+      await until(() => fs.existsSync(path.join(root, "packages/kit/started")));
+      assert.ok(turbo?.kill("SIGINT"));
+      assert.notEqual(await interrupted, 0);
+    } finally {
+      spawns.unsubscribe(watch);
+    }
   });
 
   test("a check that is interrupted, or that exits, ends each tool it started and what the tool started, in its process group or out of it, as it ends a tool that writes too much", { skip: process.platform === "win32" }, async () => {
