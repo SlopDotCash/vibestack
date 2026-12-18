@@ -397,16 +397,25 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
           path: |
             ~/.foundry
             ~/.local/share/svm
-          key: foundry-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('${foundryToml}') }}
+          key: foundry-v1.7.1-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('${foundryToml}') }}
           restore-keys: |
-            foundry-\${{ runner.os }}-\${{ runner.arch }}-`,
-      `      - if: steps.foundry-cache.outputs.cache-hit != 'true'
+            foundry-v1.7.1-\${{ runner.os }}-\${{ runner.arch }}-`,
+      `      - id: check-foundry
+        if: steps.foundry-cache.outputs.cache-hit == 'true'
+        run: |
+          for tool in forge anvil cast; do
+            if ! "$HOME/.foundry/bin/$tool" --version | grep -Fx "$tool Version: 1.7.1"; then
+              echo "installed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+          echo "installed=true" >> "$GITHUB_OUTPUT"`,
+      `      - if: steps.foundry-cache.outputs.cache-hit != 'true' || steps.check-foundry.outputs.installed != 'true'
         uses: foundry-rs/foundry-toolchain@v1
         with:
+          version: v1.7.1
           cache: false`,
-      `      - name: Add Foundry to PATH
-        if: steps.foundry-cache.outputs.cache-hit == 'true'
-        run: echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"`,
       `      - run: forge ${evmInstallArgs(`"$PWD/${options.evm.contractsDir}"`).join(" ")}`,
     );
   }

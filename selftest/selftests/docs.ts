@@ -364,12 +364,14 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
   });
 
   test("cache outages leave verification authoritative and incomplete package stores get a single frozen install", () => {
-    type Step = { id?: string; uses?: string; run?: string; "continue-on-error"?: boolean };
+    type Step = { id?: string; uses?: string; run?: string; with?: Record<string, string>; "continue-on-error"?: boolean };
     const steps = (workflow: string) => {
       const jobs: Record<string, { steps: Step[] }> = parseDocument(workflow).toJS().jobs;
       return Object.values(jobs).flatMap((job) => job.steps);
     };
     const setup: Step[] = parseDocument(read(".github/actions/setup/action.yml")).toJS().runs.steps;
+    assert.equal(setup.find((step) => step.uses === "foundry-rs/foundry-toolchain@v1")?.with?.version, "v1.7.1");
+    assert.ok(setup.find((step) => step.id === "check-foundry")?.run?.includes("for tool in forge anvil cast"));
     const install = setup.find((step) => step.id === "install-workspace");
     assert.ok(install?.run);
     assert.equal(install.run.match(/pnpm install/g)?.length, 1);
@@ -656,6 +658,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const turboTasks = JSON.parse(read("turbo.json")).tasks;
     assert.equal(turboTasks["vibestack#checked-ui"].cache, false, "a restored directory can keep deleted UI files");
     assert.equal(turboTasks["vibestack#readme"].cache, false);
+    assert.ok(turboTasks["//#selftest:diff-fuzz"].inputs.includes(".cache/toolchain.json"), "the differential oracle runs the Dafny verifier");
     for (const script of [scripts.prepare, scripts.build]) assert.ok(script.split(" ").includes("vibestack#readme"));
     for (const script of [scripts.prepare, scripts.build]) assert.ok(script.split(" ").includes("vibestack#checked-ui"));
     for (const task of targetSelftests) {

@@ -1052,7 +1052,7 @@
         "packages/vibestack/src/testing/*.ts",
         "package.json",
         "pnpm-lock.yaml",
-        ".cache/toolchain-runtime.json"
+        ".cache/toolchain.json"
       ],
       "outputs": [],
       "env": [
