@@ -33,9 +33,9 @@
   [hidden] { display:none }
 </style>
 <main>
-  <h1>Shared list</h1>
+  <h1 id="list-heading">Shared list</h1>
   <p>Try an edit offline. Reconnect to see what the other tab kept.</p>
-  <div class="tabs">
+  <div class="tabs" role="group" aria-labelledby="list-heading" data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">
     <section aria-label="First tab">
       <div class="bar">
         <h2>First tab</h2>
