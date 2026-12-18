@@ -121,7 +121,7 @@ it runs:
 - **Target presets** in `packages/vibestack/src/remote/presets.ts` combine
   settings for the manifests and `spec.owners` in a project. Committed
   `vibestack.json` remote settings take precedence.
-  - **Solidity** uses `forge install --no-commit` and 8 GB of memory. Before
+  - **Solidity** uses `forge install` and 8 GB of memory. Before
     setup, put prebuilt Forge on the box's `PATH`, for example in
     `~/.local/bin`. Provisioning checks for Forge. A missing executable stops
     the run. The lazy outputs include `out/`, `cache/` and `gen/traces/`.

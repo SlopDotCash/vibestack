@@ -180,7 +180,7 @@ describe("preflight before writes", () => {
     const root = fixture({ "package.json": '{"specOwners":{"evm":{"dir":"apps/contract","lang":"solidity"}}}', "apps/contract/package.json": "{}" });
     const { owners } = requireSupportedProject(root);
     expect(owners.map((owner) => owner.dir)).toEqual(["", "apps/contract"]);
-    expect(readProjectLayers({ path: root, commonDir: root }, undefined, owners)[0].setup).toContain("forge install --no-commit");
+    expect(readProjectLayers({ path: root, commonDir: root }, undefined, owners)[0].setup).toContain("forge install");
     expect(() => requireSupportedProject(root, { remote: { setup: ["cargo build"] } })).toThrow(MigrationRequired);
   });
 

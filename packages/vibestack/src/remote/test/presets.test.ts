@@ -70,7 +70,7 @@ describe("detectTargetPresets & remote layering", () => {
     });
 
     const preset = detectTargetPresets(root);
-    expect(preset.setup).toEqual(["forge install --no-commit"]);
+    expect(preset.setup).toEqual(["forge install"]);
     expect(preset.setupInputs).toEqual(expect.arrayContaining(["foundry.toml", "remappings.txt", ".gitmodules"]));
     expect(preset.lazyOutputs).toEqual(expect.arrayContaining(["out/**", "cache/**", "**/out/**", "**/cache/**", "gen/traces/**"]));
     expect(preset.provision).toEqual([forgeCheck]);
@@ -131,7 +131,7 @@ describe("detectTargetPresets & remote layering", () => {
     });
 
     const unlocked = detectTargetPresets(root);
-    expect(unlocked.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "forge install --no-commit"]);
+    expect(unlocked.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "forge install"]);
     expect(unlocked.lazyOutputs?.filter((item) => item === "gen/traces/**")).toHaveLength(1);
     expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["out/**", "gen/traces/**"]));
     expect(unlocked.memoryGb).toBe(8);
@@ -231,7 +231,7 @@ describe("remote project handoff", () => {
     const { needs, size } = await remoteRequirements(inv);
     expect(size).toEqual({ memoryBytes: 8 * GB, cpus: 4 });
     expect(needs.memoryBytes).toBe(size.memoryBytes);
-    expect(needs.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "forge install --no-commit"]);
+    expect(needs.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "forge install"]);
     expect(needs.setupInputs).toEqual(expect.arrayContaining(["pnpm-lock.yaml", "foundry.toml", "Package.swift", "build.gradle.kts"]));
     expect(needs.provision).toEqual([forgeCheck, "pnpm exec vibestack doctor --install"]);
     expect(needs.lazyOutputs).toEqual(expect.arrayContaining(["out/**", ".build/**", ".gradle/**"]));

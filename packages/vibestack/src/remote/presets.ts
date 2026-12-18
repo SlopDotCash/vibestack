@@ -15,7 +15,7 @@ export const TARGET_PRESETS: Readonly<Record<TargetPresetId, RemoteProject>> = {
     cpus: 4,
   },
   foundry: {
-    setup: ["forge install --no-commit"],
+    setup: ["forge install"],
     setupInputs: ["foundry.toml", "remappings.txt", ".gitmodules"],
     lazyOutputs: ["out/**", "cache/**", "**/out/**", "**/cache/**", "gen/traces/**", "**/gen/traces/**"],
     provision: ["command -v forge >/dev/null || { echo 'Install prebuilt Foundry in ~/.local/bin or on PATH before running Forge' >&2; exit 1; }"],
