@@ -332,6 +332,30 @@ effect function makePathChecker() {
   }
 }
 
+effect function makeProjectReader(root: string, tree: ProjectTree, agents: Record<string, Agent>) {
+  const onPath = try makePathChecker()
+  return effect () => {
+    const read: Pick<Snapshot, "manifest" | "specs" | "review" | "problem" | "graphs" | "specDir"> =
+      effect { return { manifest: readManifest(root), ...readTree(tree) } } catch (e) => ({ problem: e.message, specs: [], review: [], graphs: {}, specDir: specDirOf(root) })
+    const context = { check: checkCommand(root) }
+    const prompt = promptFor(read.manifest, context)
+    const deeplinkPrompt = prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLINK_LIMIT)
+    const shown = []
+    for (const [id, a] of Object.entries(agents)) shown.push({
+      id, label: a.label, available: try onPath(a.command({ root, check: context.check })[0]),
+      link: a.link?.({ root, prompt: deeplinkPrompt }),
+    })
+    return { ...read, prompt, agents: shown }
+  }
+}
+
+/** A running job ends with its process, before another takes the project; what it would have said is not stepped. */
+effect function halt(job: Job) {
+  job.status = "stopped"
+  job.finished = Date.now()
+  if (job.fiber) try Fiber.interrupt(job.fiber)
+}
+
 effect function setDirtyState(
   session: { readonly get: () => Session!! },
   act: (event: Event) => Session!Refused,
@@ -415,7 +439,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
   const files = try FileSystem.FileSystem
   const path = try Path.Path
   const scope = try Scope.Scope
-  const onPath = try makePathChecker()
+  const readProject = try makeProjectReader(root, tree, agents)
   try Scope.addFinalizer(scope, promise(() => { closeTreeMeta(tree); return closePreview(root) }))
   const waiting = (effect { return readManifest(root) } catch () => undefined)?.changes.length ?? 0
   const reviews = try Effect.try(() => proposals(root))
@@ -438,12 +462,6 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
   const changed = effect { jobRevision++; try PubSub.publish(ticks, undefined) }
   const running = () => Object.values(jobs).find((j) => j.status === "running")
   const failed = (job: Job, e: unknown) => { job.status = "failed"; appendLog(job, `✗ ${messageOf(e)}`) }
-  /** A running job ends with its process, before another takes the project; what it would have said is not stepped. */
-  effect function halt(job: Job) {
-    job.status = "stopped"
-    job.finished = Date.now()
-    if (job.fiber) try Fiber.interrupt(job.fiber)
-  }
 
   /** The session moves only by an event it allows; refused, the page hears why. */
   effect function act(event: Event): Session!Refused {
@@ -554,19 +572,10 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
 
   /** Everything the page shows for the project. */
   effect function snapshot(): Snapshot!(PlatformError.PlatformError | Error) {
-    const read: Pick<Snapshot, "manifest" | "specs" | "review" | "problem" | "graphs" | "specDir"> =
-      effect { return { manifest: readManifest(root), ...readTree(tree) } } catch (e) => ({ problem: e.message, specs: [], review: [], graphs: {}, specDir: specDirOf(root) })
-    const context = { check: checkCommand(root) }
-    const prompt = promptFor(read.manifest, context)
-    const deeplinkPrompt = prompt.length <= DEEPLINK_LIMIT ? prompt : promptFor(read.manifest, context, DEEPLINK_LIMIT)
-    const shown = []
-    for (const [id, a] of Object.entries(agents)) shown.push({
-      id, label: a.label, available: try onPath(a.command({ root, check: context.check })[0]),
-      link: a.link?.({ root, prompt: deeplinkPrompt }),
-    })
+    const read = try readProject()
     const current = try lock.withPermits(1)(effect { return { session: try session.get(), heard: specStamp(root) === lastHeard } })
     refreshAppMeta()
-    return { project, ...current, ...read, signOff: signsOff(root), prompt, check, jobs: viewJobs(jobs), agents: shown,
+    return { project, ...current, ...read, signOff: signsOff(root), check, jobs: viewJobs(jobs),
       app: { script: appMeta.script, url: app.url, log: [...app.log], buildable: appMeta.buildable } }
   }
 
