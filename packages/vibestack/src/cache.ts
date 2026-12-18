@@ -1267,13 +1267,12 @@ function loadTools() {
   }
   return { tools, unsure };
 }
-let inventory: ReturnType<typeof loadTools> | undefined;
-const toolInventory = () => inventory ??= loadTools();
-export const isUnsure = () => toolInventory().unsure;
+const { tools, unsure } = loadTools();
+export const isUnsure = () => unsure;
 /** The code of these scripts, by their names and tokens. */
-const code = (files: string[]) => sha(...files.sort().map((f) => `${f}\0${toolInventory().tools.get(f)?.code}`)).slice(0, 12);
+const code = (files: string[]) => sha(...files.sort().map((f) => `${f}\0${tools.get(f)?.code}`)).slice(0, 12);
 /** Every tool's script, where it is: a page that runs one of them may run any (explore.ts, `pageInputs`). */
-export const toolScripts = () => [...toolInventory().tools.keys()].map((f) => path.join(import.meta.dirname, f));
+export const toolScripts = () => [...tools.keys()].map((f) => path.join(import.meta.dirname, f));
 /**
  * The same tools in their other build, which a page may reach instead of the copy that runs: the package's bin and
  * exports run the built one while a checkout runs the source. Its scripts are the tools, not page code, and are never
@@ -1297,7 +1296,7 @@ export function otherToolBuild(): { scripts: Set<string>; digest: () => string |
   if (!isDirectory(dir)) return undefined;
   const extension = layer === "dist" ? ".ts" : ".js";
   const realDir = fs.realpathSync(dir);
-  const scripts = new Set([...toolInventory().tools.keys()].map((file) => realDir + path.sep + file.slice(0, -ext.length) + extension));
+  const scripts = new Set([...tools.keys()].map((file) => realDir + path.sep + file.slice(0, -ext.length) + extension));
   const digest = () => {
     if (!isDirectory(dir)) return undefined;
     const entries = fs.readdirSync(dir, { recursive: true, withFileTypes: true });
@@ -1314,11 +1313,11 @@ export function otherToolBuild(): { scripts: Set<string>; digest: () => string |
 }
 
 /** The code of every tool, which such a page reads (excluding standalone CLI-only subtrees remote, qa, emulate). */
-export const toolsCode = () => code([...toolInventory().tools.keys()].filter((f) => !/^(?:remote|qa|emulate)[\\/]/.test(f)));
+export const toolsCode = () => code([...tools.keys()].filter((f) => !/^(?:remote|qa|emulate)[\\/]/.test(f)));
 /** The scripts that run when these do. */
 const closure = (...roots: string[]) => {
   const reached = new Set(roots.map((f) => f + ext));
-  for (const f of reached) for (const to of toolInventory().tools.get(f)?.imports ?? []) reached.add(to);
+  for (const f of reached) for (const to of tools.get(f)?.imports ?? []) reached.add(to);
   return [...reached];
 };
 
@@ -1355,8 +1354,8 @@ const PLAIN_TESTS_ROOTS = [
   "design/tokens", "design/project", "design/cli",
 ] as const;
 const PLAIN_TRACES_ROOTS = ["conform", "conform-worker", "conformance", "machine", "testing/index", "testing/conformance"] as const;
-const existingTools = (names: readonly string[]) => names.map((f) => f + ext).filter((f) => toolInventory().tools.has(f));
-const existingClosure = (names: readonly string[]) => closure(...names.filter((f) => toolInventory().tools.has(f + ext)));
+const existingTools = (names: readonly string[]) => names.map((f) => f + ext).filter((f) => tools.has(f));
+const existingClosure = (names: readonly string[]) => closure(...names.filter((f) => tools.has(f + ext)));
 
 const toolchains = new Map<string, Promise<Key | undefined>>();
 async function toolchainId(root: string, stage: Stage, runsTools = true): Promise<Key | undefined> {
@@ -1392,7 +1391,7 @@ async function toolchainId(root: string, stage: Stage, runsTools = true): Promis
     if (plainTests) return { node, code: code(existingClosure(PLAIN_TESTS_ROOTS)), typescript: versions[0], vibelang };
     if (plainTraces) return { node, code: code(existingClosure(PLAIN_TRACES_ROOTS)), typescript: versions[0], vibelang };
     const [quint, typescript, , lemmascript, quintProgram, lscProgram] = versions;
-    return { quint, node, code: code(stage === "explore" ? existingTools(EXPLORE_CODE) : [...toolInventory().tools.keys()]), typescript, vibelang, lemmascript, "quint program": quintProgram, "lsc program": lscProgram, verifier };
+    return { quint, node, code: code(stage === "explore" ? existingTools(EXPLORE_CODE) : [...tools.keys()]), typescript, vibelang, lemmascript, "quint program": quintProgram, "lsc program": lscProgram, verifier };
   };
   if (verifier === undefined) return build();
   const known = [stage, plain ? "plain" : "", ...versions, vibelangStamp, verifier].join(" ");
