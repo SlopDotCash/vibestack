@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
+import { scratchTypecheck } from "../../compare.ts";
+import { printAction } from "../../formal-action.ts";
 import { formalSymbols, lowerFormal, printFormal, readFormal } from "../../formal-english.ts";
 import { parseSpec, readSpecs } from "../../parse.ts";
 import { dependencies, pending, ruleMeaning } from "../../review.ts";
@@ -96,6 +98,7 @@ describe("controlled English version 1", () => {
     expect(() => readSpecs("", { [file]: checkout(), "spec/other.md": checkout() })).toThrow("duplicate formal");
     expect(() => parse(checkout().slice(0, -4))).toThrow("close the formal");
     expect(() => parse(checkout().replace("```formal", "```formal unchecked"))).toThrow("bare formal");
+    expect(() => parse(checkout().replace("old.paid plus amount", "old.paid" + " plus amount".repeat(50)))).toThrow("too deeply");
   });
 });
 
@@ -106,12 +109,12 @@ describe("controlled English compilation", () => {
     return dir;
   }
 
-  async function build(spec: ReturnType<typeof parse>) {
+  async function build(spec: ReturnType<typeof parse>, compiled = spec) {
     const root = temporary();
     fs.writeFileSync(path.join(root, "package.json"), '{"name":"checked-shop","type":"module"}');
     const staged = new Map<string, string>();
     const models = new Map();
-    const ir = await typecheckAll({ root, fresh: true, used: new Set() }, [spec], root, staged).get(spec.name);
+    const ir = await typecheckAll({ root, fresh: true, used: new Set() }, [compiled], root, staged, compiled === spec ? undefined : scratchTypecheck).get(spec.name);
     const model = generated(root, spec, ir, models, staged);
     const code = await loadGeneratedTsModule(temporary(), models, spec.name);
     return { code, model, emitted: [...staged].map(([name, text]) => [path.relative(root, name), text]) };
@@ -131,6 +134,32 @@ describe("controlled English compilation", () => {
     }
     expect(a.model.ir.origin("pay")?.formal?.id).toBe("checkout.payment");
     expect(a.model.transitions.find((t) => t.name === "pay")?.guard).toBe("canPay");
+    const checked = a.model.ir;
+    const alternative = readFormal(payment.replace(/Allow exactly when .+/, "Allow exactly when false.")
+      .replace("old.paid plus amount", "old.paid minus amount").replace("then Paid", "then OnHold"), file, 1, "index", symbols);
+    const projected = printAction(alternative, checked);
+    expect(projected).toBe(printAction(checked.origin("pay")!.formal!));
+    expect(projected).not.toBe(printAction(alternative));
+    const changedUnits = readFormal(payment.replaceAll("cents", "dollars"), file, 1, "index", symbols);
+    expect(() => printAction(changedUnits, checked)).toThrow("typed domain disagrees");
+    const again = parse(checkout(projected));
+    expect(again.rules[1].code).toBe(parse(checkout()).rules[1].code);
+    expect(again.rules[1].formal?.clauses.map((c) => c.id)).toEqual(alternative.clauses.map((c) => c.id));
+    const receipt = (output: string) => parse(checkout(payment.replace("Emit nothing.", "Emit " + output + "."))
+      .replace("type Role", "type Receipt = { state: Order, out: List[int] }\ntype Role"));
+    const emitting = receipt("if old.due is 1 cents then amount plus -2 cents else 0 cents");
+    const { model, code } = await build(emitting);
+    const readback = printAction(receipt("amount").rules[1].formal!, model.ir);
+    expect(readback).toBe(printAction(emitting.rules[1].formal!));
+    expect(readback).toContain("Emit (if (old.due is 1 cents) then (amount plus -2 cents) else 0 cents).");
+    const order = { status: "Pending", units: 1, due: 1, paid: 0 };
+    if (typeof code.step !== "function") throw new Error("missing typed dispatch");
+    const pay = { type: "pay", amount: 1 };
+    expect(code.step(order, pay, "Shopper")).toEqual({ state: { ...order, paid: 1, status: "Paid" }, out: [-1] });
+    expect(code.step(order, pay, "Staff")).toEqual({ state: order, out: [] });
+    const extra = receipt("amount");
+    extra.qnt = extra.qnt.replace("out: List(amount)", "out: List(amount, amount)");
+    await expect(build(receipt("amount"), extra)).rejects.toThrow("unsupported Quint expression or changed frame");
   }, 60_000);
 
   it("agrees with the hand-authored guard on the valid domain including the last cent and wrong sender", async () => {
@@ -172,6 +201,19 @@ describe("controlled English compilation", () => {
       expect(broken.qnt).toContain(before);
       broken.qnt = broken.qnt.replace(before, after);
       await expect(build(broken)).rejects.toThrow("checkout.payment#" + id + "  generated Quint differs");
+      await expect(build(parse(checkout()), broken)).rejects.toThrow("typed projection disagrees");
+    }
+    for (const [from, to, why] of [
+      ["o.paid <= 300", "o.paid <= 301", "typed bounds"],
+      ["o.due <= 300", "o.paid <= 300", "typed bounds"],
+      ["o.paid + amount", "o.paid * amount", "unsupported Quint expression"],
+      ["paid: (o.paid", "due: (o.paid", "changed frame"],
+      ["Paid | Cancelled", "Paid", "typed enumeration"],
+    ]) {
+      const broken = parse(checkout());
+      expect(broken.qnt).toContain(from);
+      broken.qnt = broken.qnt.replace(from, to);
+      await expect(build(parse(checkout()), broken)).rejects.toThrow(why);
     }
   }, 60_000);
 

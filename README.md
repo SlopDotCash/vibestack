@@ -56,11 +56,17 @@ story, a rule and its Quint model are; these are the other words you will meet.
 
 ## How it works
 
-You say what your app should do, in plain English. Vibestack turns it into
-rules and a state machine, proves that the rules hold in every state and for
-every input, generates the code that runs the machine, and checks that your
-app keeps to it. A test catches only the bugs someone thought to test for; a
-proof covers every case a rule speaks of.
+You describe the behavior in English. With a state record in place,
+[`vibestack propose`](SPEC.md#drafting-a-rule-from-english) can ask a local
+model for a controlled English action or check an offline reply. Vibestack
+compiles the controlled rule to Quint and reads the typed action back into
+canonical English. Compare that reading with your requirement before you
+save the rule. `vibestack review --project` repeats the comparison offline.
+
+The round trip checks the supported formal grammar. The meaning of your
+original prose still needs human review. Ordinary generation and checks
+use the saved spec without calling a model. They generate the code that
+runs the machine, test the shell and report which properties were proved.
 
 ### From a story to a running app
 
@@ -375,8 +381,8 @@ Preserve existing witnesses, driver observations and proof records. The bundled 
 | --- | --- |
 | `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
 | `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | After [preflight](#check-an-older-project-before-upgrading), initializes an existing repository (including non-Node Foundry, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
-| `pnpm exec vibestack review <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag>\|--project\|--reject\|--cancel [--rebase\|--apply <confirmation>] [--components <names>] [--port <n>] [--json]` | [Review a change](SPEC.md#reviewing-a-proposal) with its source, contracts and examples. Apply only the confirmed version 1 edit without signing off. |
-| `pnpm exec vibestack propose <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag> [--components <names>] [--port <n>] [--json]` | Read a requirement from stdin. [Inspect a proposed rule](SPEC.md#reviewing-a-proposal) without accepting it or changing files. |
+| `pnpm exec vibestack review <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag>\|--project\|--reject\|--cancel [--rebase\|--apply <confirmation>] [--components <names>] [--port <n>] [--json]` | [Review a change](SPEC.md#reviewing-a-proposal) with its source, contracts and examples. Read back either version or apply a confirmed edit without signing off. |
+| `pnpm exec vibestack propose <spec> <rule.id\|story / rule> --request\|--offline <reply.json>\|--local <model:tag> [--components <names>] [--port <n>] [--json]` | [Draft a prose-only rule](SPEC.md#drafting-a-rule-from-english) or read an edit from stdin. [Inspect a proposed rule](SPEC.md#reviewing-a-proposal) without accepting it or changing files. |
 | `pnpm exec vibestack preflight [<dir>] [--json]` | Check owners, prior contracts, generated files, commands and CI before any upgrade writes. Returns exit code 1 on migration risk. |
 | `pnpm exec vibestack upgrade <version> [--dry-run]` | After [preflight](#check-an-older-project-before-upgrading), upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins (leaving non-Node manifests untouched when no `package.json` or JS target is active) |
 | `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and Z3, the bundled TypeScript Quint evaluator, owner tools and stale worktrees. `--install` sets up Dafny and Z3 and adds Chromium for browser projects. |

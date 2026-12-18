@@ -189,7 +189,9 @@ Comparisons accept `is`, `is not`, `is less than`, `is at most`,
 unit, `if … then … else …` for a choice, and parentheses when combining
 `and` with `or`. Attach a unit to every integer literal. An accepted
 action can `Emit nothing.` or emit one typed value, for example
-`Emit amount.` The final sentence specifies refusal for the checked
+`Emit amount.` For this example, declare a named receipt record
+`type Receipt = { state: Order, out: List[int] }` in the surrounding
+Quint so the generators can name the result. The final sentence specifies refusal for the checked
 dispatch path. It leaves state unchanged and emits no output.
 
 The compiler resolves names locally, preserves sentence locations in
@@ -243,8 +245,7 @@ case emits an output.
 Keep effects, opaque assumptions, sample bounds, temporal rules and
 fairness declarations in their existing sources. A checked action can
 be read back with its ID, declared parameters and frame. Other Quint and
-free prose need a separate review. Proposal generation and
-`Bind LemmaScript` currently require version 1.
+free prose need a separate review. `Bind LemmaScript` requires version 1.
 
 On a failed proof, the related action clauses show the English and
 generated Quint locations of its updates, preserved fields and output.
@@ -255,10 +256,59 @@ check uses bounded simulation under the named fairness conditions.
 Reaching a guard or showing a refusal requires a matching event or
 evaluation on a replayable trace.
 
+### Drafting a rule from English
+
+Start with a local record and initial state in Quint. Give a new rule its
+own heading and write the requirement in prose. For example, an entrance
+with a lock could have this spec.
+
+````markdown
+# Entrance
+## Domain
+### State
+```quint
+type Gate = { locked: bool, visits: int }
+pure val initial: Gate = { locked: false, visits: 0 }
+```
+
+## Story: Enter
+### Admission
+
+Allow entry exactly when the gate is unlocked. Count one more visit
+on entry and leave the lock unchanged.
+````
+
+Select the exact story and rule headings in a file under `spec/`.
+
+```sh
+pnpm exec vibestack propose spec/index.md 'Story: Enter / Admission' --request
+```
+
+Review the request first. It includes the selected prose and the file's
+supported record and enum dictionary. Pipe replacement wording on stdin to
+use it instead of the saved prose. Pick a heading with no fenced content.
+Use `--local <model:tag>` or `--offline reply.json` as described below.
+An offline reply contains the request digest and a `proposal` with
+`sentences`, `mappings`, `questions` and `assumptions`. Each sentence is
+one complete controlled line. A mapping connects one requirement index
+to clause IDs. If the author needs clarification they can return empty
+sentence and mapping lists with their questions.
+
+The draft can use local types and the two grammars above. Write helpers
+and their calls separately. The compiler inserts the draft in a temporary
+copy, checks it with Quint, reads the typed expressions back into canonical
+English and lowers that reading again. The result must match the same
+action and Quint. Inspect the mappings and assumptions before copying a
+reviewed `formal` block into the spec. A draft leaves source and approvals
+unchanged and has no evidence about reachable states. Run `pnpm check`
+after saving it.
+
 ### Reviewing a proposal
 
 Write a controlled block directly to work offline. To explore a change
-to an existing block, open the rule in Studio and choose **Review a proposal**.
+to an existing version 1 block, open the rule in Studio and choose **Review a proposal**.
+The CLI accepts edits for both versions. Studio shows version 2 as a
+read-only comparison.
 Enter the wording you want and optionally name the allowed components.
 Leave both sources empty to see a request for offline review. Select a
 locally installed Ollama model by its full tag to ask that model, or paste
@@ -281,12 +331,24 @@ Choose a trusted local server. Exclude personal information and secrets.
 Only the selected rule, typed terms, named components and requirements
 are sent along with formatting instructions. The provider gets no tools.
 
+A version 1 example lists all fields, inputs and `by` in `given`. A version
+2 example uses `given.old` for the complete record, `given.input` for the
+named inputs and `given.by` for the actor. Omit absent slots. Each case
+predicts `allowed`. Use at most 24 cases, lists of up to 64 items, safe
+integers and simple strings of up to 256 characters. Use only `""` or
+`"sample"` for secret strings. The schema describes supported records,
+enums and tagged cases. Unsupported types stop the request. Examples
+exercise the original helpers and the guard's own parameters. Edits must
+preserve the signature and use only helpers already in the action.
+
 The reviewer sees source ranges, exact proposed sentences, a canonical
 reading, questions, stated assumptions, the source digest, model identity
 and examples evaluated by Quint. An example concerns that rule in
 isolation. Its state may be unreachable. A question, a necessity without
 a sufficient condition, or a change without a distinguishing example
-stays unresolved. Malformed data, invented symbols, stale replies and
+stays unresolved. Each changed guard needs a case where permission changes.
+Each changed update or output needs a case allowed by both readings where
+that field or output changes. Malformed data, invented symbols, stale replies and
 incorrect case predictions fail. Check every normative phrase yourself.
 Even a complete phrase mapping cannot establish what a person intended.
 Inspecting a proposal leaves the source and its acceptance unchanged.
@@ -304,11 +366,23 @@ A changed base stops the edit. With `--offline reply.json --rebase`, inspect
 the comparison against the saved source, then replace the request digest
 in your reply and inspect again. To apply the change, repeat the inspection
 with `--apply` and the exact `confirmation` digest you reviewed. Only the
-selected version 1 English rule changes. Run `pnpm check` and review the
+selected English rule changes. Run `pnpm check` and review the
 outcome. Reject or cancel with `--reject` or `--cancel` alone. These stateless
 decisions leave files intact. Interrupt a running provider request with
-Ctrl+C. To compare a version 2 action with its typed projection, use
-`--project` alone. The projection is read-only.
+Ctrl+C. Compare an action of either version with its typed projection
+without invoking a model or editing the spec.
+
+```sh
+pnpm exec vibestack review spec/index.md checkout.payment --project
+```
+
+A matching projection checks the canonical guard, updates, frame and
+output against the compiled action. Clause IDs connect the source lines to
+the generated declarations. Keep the source with the model. Quint integers
+alone cannot recover unit names. The rule ID, refusal policy and wording
+also need source information. Several English sentences can describe the
+same action, so the original free prose cannot be reconstructed from
+the model. The reviewer decides whether the formal rule captures the intent.
 
 ### Comparing a typed contract with a rule
 

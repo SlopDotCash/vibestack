@@ -3892,6 +3892,27 @@ pure val amountValues = Set(0, 1)`;
     assert.ok(moved.includes(payment + ": model changed through a definition it relies on · controlled English checkout.payment owns canPay, pay"), moved.join("\n"));
     const lowered = readSpecs(EXAMPLE).find((spec) => spec.file === "spec/index.md")!.rules.find((rule) => rule.key === payment)!;
     assert.equal(lowered.formal?.id, "checkout.payment");
+    const script = path.join(project, "packages/vibestack/src/spec.ts");
+    const projection = await runCli(script, root, "review", "spec/index.md", "checkout.payment", "--project");
+    assert.equal(projection.status, 0, projection.stdout + projection.stderr);
+    const reading = JSON.parse(projection.stdout);
+    assert.equal(reading.projected, reading.original);
+    assert.equal(reading.quint, lowered.code.trim());
+    assert.equal(reading.written, false);
+    const prose = [original, "### Void a payment", "Allow voiding a payment exactly when it is pending."].join("\n");
+    const draft = scratch({ "spec/index.md": prose });
+    const last = readSpecs(draft).find((s) => s.file === "spec/index.md")!.rules.at(-1)!;
+    const request = [script, "propose", "spec/index.md", last.key];
+    const ask = await exec(process.execPath, [...request, "--request"], draft, undefined, "");
+    assert.equal(ask.status, 0, ask.stdout + ask.stderr);
+    const ticket = JSON.parse(ask.stdout);
+    assert.equal(ticket.dictionary.requirements[0].text, last.prose.trim());
+    fs.writeFileSync(path.join(draft, "reply.json"), JSON.stringify({ request: ticket.request, proposal: {
+      sentences: ["pure def forged(): bool = true"], mappings: [{ index: 0, clauses: [] }], questions: [], assumptions: [],
+    } }));
+    const forged = await exec(process.execPath, [...request, "--offline", "reply.json"], draft, undefined, "");
+    assert.equal(forged.status, 1, forged.stdout);
+    assert.equal(read("spec/index.md", draft), prose);
     const manual = await copyOfProject("spec/index.md", (s) => s.replace(/```formal\nRule checkout\.payment [^]*?\n```/, () => F + "quint\n" + lowered.code.trim() + "\n" + F));
     acceptReviews(manual, readSpecs(manual).find((spec) => spec.file === "spec/index.md")!);
     assert.deepEqual(pendingItems(manual), []);

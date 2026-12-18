@@ -1,14 +1,13 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { lowerFormal, printFormal, type Domain, type FormalRule } from "./formal-english.ts";
+import { isDeepStrictEqual } from "node:util";
+import { lowerFormal, type Domain, type FormalClause, type FormalRule } from "./formal-english.ts";
+import { printAction, type FormalAction } from "./formal-action.ts";
+import { observeCases, prepareCases } from "./proposal-cases.ts";
+import { compileProjection } from "./projection.ts";
 import { parseSpec } from "./parse.ts";
 import { assertNoSecrets } from "./redact.ts";
-import { quintModule, runQuint } from "./simulator.ts";
 import { sha } from "./util.ts";
 
-type Value = number | string | boolean;
-type Example = { given: Record<string, Value>; allowed: boolean };
+type Example = { given: Record<string, unknown>; allowed: boolean };
 type Source = { index: number; start: number; end: number; text: string };
 type Proposal = {
   rule: string;
@@ -23,69 +22,106 @@ export interface Origin {
   model: string;
   digest: string;
 }
-type Context = ReturnType<typeof proposalContext>;
-const fail = (message: string): never => { throw new Error(message); };
+export type Context = Awaited<ReturnType<typeof projectContext>>;
+export const fail = (message: string): never => { throw new Error(message); };
 const slots = (r: FormalRule) => [...r.fields, ...r.inputs, r.actor];
 const controls = ["Button", "Input", "Label", "Alert", "Dialog"];
-const clean = (text: string) => {
+export const clean = (text: string) => {
+  if (/\b(?:password|passwd|access[_-]?token|secret|api[_-]?key|authorization|cookie)\s*[:=]\s*\S/iu.test(text))
+    fail("remove private values from proposal text");
   if (/[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(text.replace(/[\t\r\n]/g, ""))) fail("control character in proposal");
   try { assertNoSecrets(text); } catch { fail("remove private values from proposal text"); }
   return text;
 };
 
-function sentences(text: string): Source[] {
+export function sentences(text: string): Source[] {
   if (!text.trim() || text.length > 8000) fail("submit 1 to 8000 characters");
   const ranges = [...clean(text).matchAll(/\S.*?(?:[.!?;]+(?=\s|$)|(?=\r?\n|$))/gu)];
   if (ranges.length > 64 || ranges.map(([s]) => s).join("").replace(/\s/g, "") !== text.replace(/\s/g, "")) fail("split or shorten the requirements");
   return ranges.map((m, index) => ({ index, text: m[0], start: m.index, end: m.index + m[0].length }));
 }
 
-export function proposalContext(file: string, source: string, id: string, text: string, components: readonly string[] = []) {
-  const spec = parseSpec("", file, source);
-  const rule = spec.rules.find((item) => item.formal?.id === id)?.formal ?? fail("select a controlled rule by its stable ID");
-  if (rule.version !== 1) return fail("proposal edits require a version 1 rule, found version " + rule.version);
+function selected(file: string, source: string, id: string) {
+  return parseSpec("", file, source).rules.find((item) => item.formal?.id === id)?.formal ?? fail("select a controlled rule by its stable ID");
+}
+
+function context(file: string, texts: Record<string, string>, rule: FormalAction, text: string, components: readonly string[]) {
+  const source = texts[file];
   const requirements = sentences(text);
   if (components.some((c) => !controls.includes(c)) || new Set(components).size !== components.length) fail("unknown or duplicate component");
   const basis = {
     rule: rule.id, action: rule.action,
-    slots: slots(rule).map(({ name, domain }) => ({ name, domain })),
     clauses: rule.clauses.map<Pick<FormalRule["clauses"][number], "id" | "role" | "sentence">>(
       ({ id, role, sentence }) => ({ id, role, sentence }),
     ),
     components: [...components], requirements,
   };
-  const base = sha(file, source);
-  return { file, source, rule, text, base, basis, request: sha("proposal/v1", base, JSON.stringify(basis)) };
+  const base = sha(file, JSON.stringify(texts));
+  return { file, texts, source, text, base, basis };
 }
 
-const object = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
-const list = (items: unknown, maxItems: number, minItems = 0) => ({ type: "array", items, minItems, maxItems });
-const line = { type: "string", minLength: 1, maxLength: 1200 };
+function scalarContext(file: string, texts: Record<string, string>, rule: FormalRule, text: string, components: readonly string[]) {
+  const ctx = context(file, texts, rule, text, components);
+  const basis = { ...ctx.basis, slots: slots(rule).map(({ name, domain }) => ({ name, domain })) };
+  return { ...ctx, rule, basis, request: sha("proposal/v1", ctx.base, JSON.stringify(basis)) };
+}
+
+export function proposalContext(file: string, source: string, id: string, text: string, components: readonly string[] = []) {
+  const rule = selected(file, source, id);
+  if (rule.version !== 1) return fail("single-file proposals require a version 1 rule, use a checked project for version 2");
+  return scalarContext(file, { [file]: source }, rule, text, components);
+}
+
+type Structured = Extract<FormalAction, { version: 2 }>;
+const helpers = (rule: Structured) => new Set([...rule.condition.helpers, ...rule.updates.flatMap(({ value }) => value.helpers)]);
+
+export async function projectContext(file: string, texts: Record<string, string>, id: string, text: string, components: readonly string[] = []) {
+  const rule = selected(file, texts[file], id);
+  if (rule.version === 1) return scalarContext(file, texts, rule, text, components);
+  const ctx = context(file, texts, rule, text, components);
+  const { run } = await compileProjection(texts, rule);
+  const cases = prepareCases(run, rule);
+  const basis = { ...ctx.basis, slots: cases.slots, helpers: [...helpers(rule)] };
+  return { ...ctx, rule, cases, basis, request: sha("proposal/v2", ctx.base, JSON.stringify(basis)) };
+}
+
+export const object = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+export const list = (items: unknown, maxItems: number, minItems = 0) => ({ type: "array", items, minItems, maxItems });
+export const line = { type: "string", minLength: 1, maxLength: 1200 };
 const fieldSchema = (d: Domain) => d.kind === "enum" ? { type: "string", enum: d.variants } :
   d.kind === "int" ? { type: "integer", minimum: d.low, maximum: d.high } : { type: "boolean" };
+
+function threshold(text: string) {
+  const word = /^\s*(-?\d+|[a-z]+)\b/i.exec(text)?.[1].toLowerCase();
+  if (!word || /^-?\d+$/.test(word)) return word;
+  const n = "zero one two three four five six seven eight nine ten eleven twelve".split(" ").indexOf(word);
+  return n < 0 ? undefined : String(n);
+}
 
 export function boundaryChoices(ctx: Context) {
   const guard = ctx.basis.clauses.find((c) => c.role === "guard")!;
   const alternatives = [["is at most", "is less than"], ["is at least", "is greater than"]];
   const choices: string[] = [];
   for (const pair of alternatives) for (const [from, to] of [pair, [...pair].reverse()]) {
-    if (!ctx.text.toLowerCase().includes(to.slice(3))) continue;
+    const [, suffix] = ctx.text.toLowerCase().split(to.slice(3));
+    if (suffix === undefined) continue;
+    const requested = threshold(suffix);
     for (const match of guard.sentence.matchAll(new RegExp(from, "g"))) {
-      choices.push(guard.sentence.slice(0, match.index) + to + guard.sentence.slice(match.index + from.length));
+      const rest = guard.sentence.slice(match.index + from.length);
+      if (requested !== undefined && threshold(rest) !== requested) continue;
+      choices.push(guard.sentence.slice(0, match.index) + to + rest);
     }
   }
   return choices;
 }
 
-export function proposalSchema(ctx: Context, boundaries = false) {
+export function proposalSchema(ctx: Context) {
   const { basis } = ctx;
-  const choices = boundaries ? boundaryChoices(ctx) : [];
-  const editable = basis.clauses.filter(({ role }) => ["guard", "update", "output"].includes(role));
+  const editable = basis.clauses.filter(({ role }) => role === "guard" || role === "update" || (role === "output" && ctx.rule.version === 1));
   const count = basis.requirements.length;
   return object({
     rule: { type: "string", enum: [basis.rule] },
-    edits: choices.length ? list(object({ clause: { type: "string", enum: [basis.rule + "#guard"] },
-      sentence: { type: "string", enum: choices } }), 1) : list(object({ clause: { type: "string", enum: editable.map((c) => c.id) }, sentence: line }), editable.length),
+    edits: list(object({ clause: { type: "string", enum: editable.map((c) => c.id) }, sentence: line }), editable.length),
     mappings: list(object({
       index: { type: "integer", minimum: 0, maximum: count - 1 },
       clauses: list({ type: "string", enum: basis.clauses.map((c) => c.id) }, basis.clauses.length),
@@ -94,7 +130,7 @@ export function proposalSchema(ctx: Context, boundaries = false) {
     questions: list(line, 32),
     assumptions: list(line, 32),
     cases: list(object({
-      given: object(Object.fromEntries(basis.slots.map(({ name, domain }) => [name, fieldSchema(domain)]))),
+      given: "cases" in ctx ? ctx.cases.given : object(Object.fromEntries(ctx.basis.slots.map(({ name, domain }) => [name, fieldSchema(domain)]))),
       allowed: { type: "boolean" },
     }), 24),
   });
@@ -123,9 +159,14 @@ export function proposalData(text: string): unknown {
   } catch { return fail("expected complete proposal JSON with exact integers and no secrets"); }
 }
 
-function validate(data: unknown, schema: Record<string, unknown>, name: string): void {
+export function validate(data: unknown, schema: Record<string, unknown>, name: string): void {
   const bad = () => fail("invalid " + name + " in proposal");
-  if (schema.type === "object") {
+  if (Array.isArray(schema.oneOf)) {
+    const matches = schema.oneOf.filter((variant: Record<string, unknown>) => {
+      try { validate(data, variant, name); return true; } catch { return false; }
+    });
+    if (matches.length !== 1) bad();
+  } else if (schema.type === "object") {
     if (!data || typeof data !== "object" || Array.isArray(data)) return bad();
     const props = schema.properties as Record<string, Record<string, unknown>>;
     if (Object.keys(data).length !== Object.keys(props).length) return bad();
@@ -139,9 +180,12 @@ function validate(data: unknown, schema: Record<string, unknown>, name: string):
   } else if (schema.type === "integer") {
     if (typeof data !== "number" || !Number.isSafeInteger(data) || data < Number(schema.minimum) || data > Number(schema.maximum)) return bad();
   } else if (typeof data !== schema.type || (Array.isArray(schema.enum) && !schema.enum.includes(data))
-    || (typeof data === "string" && (!data.trim() || data.length > 1200 || /[\r\n]/.test(data)))) bad();
+    || (typeof data === "string" && ((schema.minLength !== 0 && !data.trim()) || data.length > Number(schema.maxLength ?? 1200)
+      || /[\r\n]/.test(data) || typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(data)))) bad();
 }
 
+export function proposedSource(ctx: ReturnType<typeof proposalContext>, edits: Proposal["edits"]): { source: string; rule: FormalRule };
+export function proposedSource(ctx: Context, edits: Proposal["edits"]): { source: string; rule: FormalAction };
 export function proposedSource(ctx: Context, edits: Proposal["edits"]) {
   const lines = ctx.source.split("\n");
   const seen = new Set<string>();
@@ -156,24 +200,20 @@ export function proposedSource(ctx: Context, edits: Proposal["edits"]) {
   }
   const source = lines.join("\n");
   const rule = parseSpec("", ctx.file, source).rules.find((item) => item.formal?.id === ctx.rule.id)?.formal ?? fail("rule disappeared");
-  if (rule.version !== 1) return fail("a proposal cannot change the grammar version");
-  if (rule.clauses.some((c, i) => c.id !== ctx.rule.clauses[i]?.id) || rule.outputs[0]?.type !== ctx.rule.outputs[0]?.type) fail("a proposal cannot change the declaration or output domain");
+  if (rule.version !== ctx.rule.version || rule.clauses.length !== ctx.rule.clauses.length ||
+    rule.clauses.some((c, i) => c.id !== ctx.rule.clauses[i]?.id) ||
+    rule.version === 1 && ctx.rule.version === 1 && rule.outputs[0]?.type !== ctx.rule.outputs[0]?.type)
+    fail("a proposal cannot change the declaration or output domain");
+  if (rule.version === 2 && ctx.rule.version === 2) {
+    const known = helpers(ctx.rule);
+    if ([...helpers(rule)].some((name) => !known.has(name))) fail("unknown proposal helper");
+    const params = (r: Structured) => [...r.inputs, ...(r.actor ? [r.actor] : [])].filter((p) => r.condition.references.includes(p.id));
+    if (!isDeepStrictEqual(params(rule), params(ctx.rule))) fail("a proposal cannot change guard parameters");
+  }
   return { source, rule };
 }
 
 const qtype = (domain: Domain) => domain.kind === "enum" ? domain.name : domain.kind;
-
-function reading(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(reading);
-  if (!value || typeof value !== "object") return value;
-  if ("#bigint" in value && typeof value["#bigint"] === "string") {
-    const n = Number(value["#bigint"]);
-    if (!Number.isSafeInteger(n)) fail("result exceeds the rule's numeric boundary");
-    return n;
-  }
-  if ("tag" in value && "value" in value && typeof value.tag === "string") return value.tag;
-  return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, reading(v)]));
-}
 
 async function outcomes(rule: FormalRule, cases: Example[]) {
   const types = new Set<string>();
@@ -188,85 +228,113 @@ async function outcomes(rule: FormalRule, cases: Example[]) {
     return "{ allowed: " + guard + ", after: if (" + guard + ") " + accepted + " else " + record
       + (rule.outputs.length ? ", emitted: if (" + guard + ") " + action + ".out else List()" : "") + " }";
   });
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-proposal-"));
-  try {
-    const file = path.join(dir, "proposal.qnt");
-    const output = rule.outputs[0];
-    const outType = output ? ", emitted: List[" + (output.type.startsWith("int/") ? "int" : output.type) + "]" : "";
-    fs.writeFileSync(file, ["module proposal {", ...types, "type " + rule.record + " = { " + state.join(", ") + " }",
-      ...lowerFormal(rule), "var observed: List[{ allowed: bool, after: " + rule.record + outType + " }]",
-      "action init = observed' = List(" + calls.join(", ") + ")", "action step = observed' = observed", "val ok = true", "}",
-    ].join("\n"));
-    const { table, expression } = await quintModule(file, "proposal");
-    const result = await runQuint({ table, init: expression("init"), step: expression("step"), invariant: expression("ok") },
-      { samples: 1, steps: 0, traces: 1, seed: 0n, mbt: false, source: "proposal.qnt" });
-    const answers: unknown = (result.payloads[0]?.states[0] as Record<string, unknown>)?.observed;
-    if (!Array.isArray(answers) || answers.length !== cases.length || !answers.every((a) => typeof a?.allowed === "boolean")) return fail("incomplete proposal observations");
-    return reading(answers) as { allowed: boolean; after: unknown; emitted?: unknown }[];
-  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const output = rule.outputs[0];
+  const outType = output ? ", emitted: List[" + (output.type.startsWith("int/") ? "int" : output.type) + "]" : "";
+  return observeCases({}, [...types, "type " + rule.record + " = { " + state.join(", ") + " }", ...lowerFormal(rule)], rule.record + outType, calls);
 }
 
-export async function reviewProposal(ctx: Context, raw: string, origin: Origin) {
+function checkWording(rule: FormalAction, s: Source, clauses: FormalClause[], open: Set<string>) {
+  const words = clauses.map((c) => c.sentence).join(" ");
+  const necessary = /\b(?:only|necessary|unless|requires?)\b/i.test(s.text);
+  const complete = /\b(?:exactly when|if and only if|necessary and sufficient|whenever)\b/i.test(s.text);
+  if (necessary && !complete) open.add("Sentence " + (s.index + 1) + " is necessary only. Specify when the action is sufficient.");
+  if (!clauses.length || s.text.endsWith("?")) open.add("Resolve sentence " + (s.index + 1));
+  const guard = clauses.filter((c) => c.role === "guard").map((c) => c.sentence).join(" ");
+  if (/\b(?:not|never|no|cannot|without|except)\b|n['’]t\b/i.test(s.text) && !/\b(?:not|false|no)\b/i.test(guard || words))
+    fail("negation is missing from the mapped clauses");
+  const units = new Set(rule.version === 1 ? slots(rule).flatMap(({ domain }) => domain.kind === "int" ? [domain.unit] : []) : []);
+  for (const [token] of s.text.matchAll(/[$€£¢]|\b(?:dollars?|cents?|euros?|pounds?|USD|EUR|GBP)\b/gi)) {
+    const unit = ({ "¢": "cents", "$": "dollars", "€": "euros", "£": "pounds" } as Record<string, string>)[token] ?? token.toLowerCase().replace(/s?$/, "s");
+    if (!units.has(unit)) fail("currency is outside the rule dictionary");
+  }
+  const limits = [
+    [/\bat most\b|≤|<=/i, "is at most"], [/\bless than\b|<(?![=])/i, "is less than"],
+    [/\bat least\b|≥|>=/i, "is at least"], [/\bgreater than\b|>(?![=])/i, "is greater than"],
+  ] as const;
+  for (const [pattern, phrase] of limits) {
+    for (const match of s.text.matchAll(new RegExp(pattern, "gi"))) {
+      const n = threshold(s.text.slice(match.index + match[0].length));
+      const expected = n === undefined ? phrase : phrase + " " + n;
+      if (!new RegExp(expected + "\\b").test(words)) open.add("Confirm the boundary “" + expected + "” in sentence " + (s.index + 1));
+    }
+  }
+  return necessary;
+}
+
+export function mapRequirements(rule: FormalAction, requirements: Source[], rows: { index: number; clauses: string[] }[],
+  checked: Awaited<ReturnType<typeof compileProjection>>["clauses"], open: Set<string>) {
+  const mapped = new Set<string>();
+  const byId = new Map(checked.map((c) => [c.id, c]));
+  const mappings = requirements.map((s) => {
+    const row = rows.find((m) => m.index === s.index) ?? fail("missing or duplicate source range");
+    if (new Set(row.clauses).size !== row.clauses.length) fail("duplicate mapping");
+    const clauses = row.clauses.map((id) => {
+      mapped.add(id);
+      return byId.get(id) ?? fail("unknown clause in mapping");
+    });
+    const necessary = checkWording(rule, s, clauses, open);
+    return { ...s, necessary, clauses };
+  });
+  return { mapped, mappings };
+}
+
+export async function inspectProposal(ctx: Context, raw: string, origin: Origin) {
   const data = proposalData(raw);
   validate(data, proposalSchema(ctx), "response");
   const p = data as Proposal;
   const { rule, source } = proposedSource(ctx, p.edits);
   const open = new Set(p.questions);
-  const mapped = new Set<string>();
-  const projection = lowerFormal(rule);
-  const mappings = ctx.basis.requirements.map((s) => {
-    const row = p.mappings.find((m) => m.index === s.index) ?? fail("missing or duplicate source range");
-    if (new Set(row.clauses).size !== row.clauses.length || new Set(row.components).size !== row.components.length) fail("duplicate mapping");
-    const clauses = row.clauses.map((id) => {
-      mapped.add(id);
-      const index = rule.clauses.findIndex((c) => c.id === id);
-      return { ...rule.clauses[index], projection: projection[index] };
-    });
-    const words = clauses.map((c) => c.sentence).join(" ");
-    const necessary = /\b(?:only|necessary|unless|requires?)\b/i.test(s.text);
-    const complete = /\b(?:exactly when|if and only if|sufficient|enough|whenever)\b/i.test(ctx.text);
-    if (necessary && !complete) open.add("Sentence " + (s.index + 1) + " is necessary only. Specify when the action is sufficient.");
-    if (!clauses.length || s.text.endsWith("?")) open.add("Resolve sentence " + (s.index + 1));
-    const guard = clauses.filter((c) => c.role === "guard").map((c) => c.sentence).join(" ");
-    if (/\b(?:not|never|no|cannot|without|except)\b|n['’]t\b/i.test(s.text) && !/\b(?:not|false)\b/i.test(guard || words))
-      fail("negation is missing from the mapped clauses");
+  const { run, projected: proposed, quint, matches, clauses: checked } = await compileProjection({ ...ctx.texts, [ctx.file]: source }, rule);
+  const { mappings: phrases, mapped } = mapRequirements(rule, ctx.basis.requirements, p.mappings, checked, open);
+  const mappings = phrases.map((s) => {
+    const { components } = p.mappings.find((m) => m.index === s.index)!;
+    if (new Set(components).size !== components.length) fail("duplicate component mapping");
     if (/\b(?:refuse|deny)\b/i.test(s.text) && !open.size && !p.cases.some((c) => !c.allowed)) fail("include the refused case");
-    const units = new Set(ctx.basis.slots.flatMap(({ domain }) => domain.kind === "int" ? [domain.unit] : []));
-    for (const [token] of s.text.matchAll(/[$€£¢]|\b(?:dollars?|cents?|euros?|pounds?|USD|EUR|GBP)\b/gi)) {
-      const unit = ({ "¢": "cents", "$": "dollars", "€": "euros", "£": "pounds" } as Record<string, string>)[token] ?? token.toLowerCase().replace(/s?$/, "s");
-      if (!units.has(unit)) fail("currency is outside the rule dictionary");
-    }
-    if (/\bat most\b|≤/.test(s.text) && !words.includes("is at most")) open.add("Confirm the inclusive boundary in sentence " + (s.index + 1));
-    if (/\bless than\b|</.test(s.text) && !words.includes("is less than")) open.add("Confirm the strict boundary in sentence " + (s.index + 1));
-    return { ...s, necessary, clauses, components: row.components };
+    return { ...s, components };
   });
   for (const edit of p.edits) if (!mapped.has(edit.clause)) fail("an edit has no source phrase");
   const observations = [];
   if (!open.size) {
     if (![true, false].every((allowed) => p.cases.some((c) => c.allowed === allowed))) fail("include an accepted and a refused example");
-    const keys = p.cases.map(({ given }) => slots(rule).map(({ name }) => given[name]));
-    if (new Set(keys.map((values) => JSON.stringify(values))).size !== p.cases.length) fail("duplicate example");
-    const previous = await outcomes(ctx.rule, p.cases);
-    const proposed = source === ctx.source ? previous : await outcomes(rule, p.cases);
+    if (p.cases.some((c, i) => p.cases.slice(0, i).some((earlier) => isDeepStrictEqual(c.given, earlier.given)))) fail("duplicate example");
+    const previous = await ("cases" in ctx ? ctx.cases.outcomes(p.cases) : outcomes(ctx.rule, p.cases));
+    const proposed = source === ctx.source ? previous : await (rule.version === 1 ? outcomes(rule, p.cases) : prepareCases(run, rule).outcomes(p.cases));
     for (const [i, example] of p.cases.entries()) {
       if (example.allowed !== proposed[i].allowed) fail("proposal disagrees with Quint on case " + (i + 1));
-      observations.push({ given: example.given, previous: previous[i], proposed: proposed[i], changed: JSON.stringify(previous[i]) !== JSON.stringify(proposed[i]) });
+      observations.push({ given: example.given, previous: previous[i], proposed: proposed[i], changed: !isDeepStrictEqual(previous[i], proposed[i]) });
     }
   }
-  const proposed = printFormal(rule);
-  if (!open.size && proposed !== printFormal(ctx.rule) && !observations.some((c) => c.changed))
-    open.add("Supply an example that distinguishes the current and proposed decisions.");
-  const receipt = sha(ctx.request, JSON.stringify(p), JSON.stringify(origin), proposed);
-  return {
+  const current = printAction(ctx.rule);
+  if (!open.size && proposed !== current) {
+    const before = current.split("\n");
+    const after = proposed.split("\n");
+    for (const [i, { id, role }] of rule.clauses.entries()) {
+      if (before[i] === after[i]) continue;
+      const field = id.slice(id.lastIndexOf("/") + 1);
+      const witnessed = observations.some(({ previous: a, proposed: b }) => {
+        if (role === "guard") return a.allowed !== b.allowed;
+        if (!a.allowed || !b.allowed) return false;
+        return role === "output" ? !isDeepStrictEqual(a.emitted, b.emitted) : !isDeepStrictEqual(a.after[field], b.after[field]);
+      });
+      if (!witnessed) open.add("Supply an example that distinguishes the current and proposed readings of " + id + ".");
+    }
+  }
+  const receipt = sha(ctx.request, JSON.stringify(p), JSON.stringify(origin), proposed, quint);
+  const review = {
     version: 1 as const, decision: open.size ? "unresolved" as const : "review" as const, accepted: false as const,
-    file: ctx.file, rule: rule.id, base: ctx.base, request: ctx.request, receipt, origin, original: ctx.text, current: printFormal(ctx.rule),
-    proposed, mappings, assumptions: p.assumptions, open: [...open], observations,
+    file: ctx.file, rule: rule.id, base: ctx.base, request: ctx.request, receipt, origin, original: ctx.text, current,
+    proposed, roundTrip: { matches, quint, projected: proposed }, grammar: rule.version, mappings, assumptions: p.assumptions, open: [...open], observations,
     changes: p.edits.map((e) => {
       const previous = ctx.rule.clauses.find((c) => c.id === e.clause)!;
       return { id: e.clause, line: previous.span.line, from: previous.sentence, to: e.sentence };
     }),
     edits: p.edits, proof: "pending" as const,
   };
+  return { review, run, rule, source };
+}
+
+export async function reviewProposal(ctx: Context, raw: string, origin: Origin) {
+  return (await inspectProposal(ctx, raw, origin)).review;
 }
 
 export type ProposalReview = Awaited<ReturnType<typeof reviewProposal>>;

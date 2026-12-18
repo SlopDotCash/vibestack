@@ -9,6 +9,7 @@ export interface FormalSpan {
 
 export interface FormalSymbols {
   shapes: Map<string, string[]>;
+  fieldTypes: Map<string, Map<string, string>>;
   records: Map<string, Map<string, string>>;
   enums: Map<string, string[]>;
   declarations: Set<string>;
@@ -16,26 +17,29 @@ export interface FormalSymbols {
 
 export function formalSymbols(source: string): FormalSymbols {
   const shapes = new Map<string, string[]>();
+  const fieldTypes = new Map<string, Map<string, string>>();
   const records = new Map<string, Map<string, string>>();
   const enums = new Map<string, string[]>();
   const declarations = new Set<string>();
   for (const [, name] of source.matchAll(/^\s*(?:pure\s+)?(?:type|def|val|const)\s+(\w+)/gm)) declarations.add(name);
   for (const [, name, body] of source.matchAll(/^\s*type\s+(\w+)\s*=\s*\{([^{}]+)\}/gm)) {
-    const names = body.trim().replace(/,$/, "").split(",").map((p) => p.trim().match(/^(\w+)\s*:\s*(?:List\[\w+\]|\w+)$/)?.[1]);
-    if (names.every((n) => n !== undefined) && new Set(names).size === names.length) shapes.set(name, names);
     const fields = new Map<string, string>();
     let supported = true;
     for (const field of body.trim().replace(/,$/, "").split(",")) {
-      const match = field.trim().match(/^(\w+)\s*:\s*(\w+)$/);
+      const match = field.trim().match(/^(\w+)\s*:\s*(List\[\w+\]|\w+)$/);
       if (!match || fields.has(match[1])) { supported = false; break; }
       fields.set(match[1], match[2]);
     }
-    if (supported) records.set(name, fields);
+    if (supported) {
+      shapes.set(name, [...fields.keys()]);
+      fieldTypes.set(name, fields);
+      if (![...fields.values()].some((type) => type.startsWith("List["))) records.set(name, fields);
+    }
   }
   for (const [, name, body] of source.matchAll(/^\s*type\s+(\w+)\s*=\s*\|?\s*([A-Z]\w*(?:\s*\|\s*[A-Z]\w*)+)[ \t]*$/gm)) {
     enums.set(name, body.split("|").map((member) => member.trim()));
   }
-  return { shapes, records, enums, declarations };
+  return { shapes, fieldTypes, records, enums, declarations };
 }
 
 export type Domain =
@@ -249,7 +253,13 @@ export function readFormal(source: string, file: string, line: number, module: s
   const parse = (prefix: string) => {
     const text = current();
     if (!text.startsWith(prefix) || !text.endsWith(".")) errorAt(span(), "expected " + prefix + "followed by a complete expression.");
-    return expression(text.slice(prefix.length, -1), { ...span(), column: prefix.length + 1 }, bindings);
+    const at = { ...span(), column: prefix.length + 1 };
+    const source = text.slice(prefix.length, -1);
+    const value = expression(source, at, bindings);
+    const canonical = renderExpression(value);
+    if (canonical !== source && renderExpression(expression(canonical, at, bindings)) !== canonical)
+      errorAt(at, "use parentheses to clarify the expression");
+    return value;
   };
   const condition = parse("Allow exactly when ");
   if (condition.type !== "bool") errorAt(condition.span, "guard must be a predicate");
@@ -293,17 +303,17 @@ function domainText(domain: Domain): string {
   }
 }
 
-export function printFormal(r: FormalRule): string {
+export function printFormal(r: FormalRule, typed?: { guard: string; updates: string[]; output: string }): string {
   const field = (f: Slot) => f.name + " uses " + domainText(f.domain) + ".";
   return [
     "Rule " + r.id + " version " + r.version + ".",
     "Action " + r.action + " changes " + r.record + " as " + r.before + " with actor by of " + domainText(r.actor.domain) + ".",
     ...r.fields.map((f) => "Field " + field(f)),
     ...r.inputs.map((f) => "Input " + field(f)),
-    "Allow exactly when " + renderExpression(r.condition) + ".",
-    ...r.updates.map((u) => "Set " + u.field.name + " to " + renderExpression(u.value) + "."),
+    "Allow exactly when " + (typed ? typed.guard : renderExpression(r.condition)) + ".",
+    ...r.updates.map((u, i) => "Set " + u.field.name + " to " + (typed ? typed.updates[i] : renderExpression(u.value)) + "."),
     "Keep " + (r.kept.map((f) => f.name).join(", ") || "none") + ".",
-    "Emit " + (r.outputs.length ? renderExpression(r.outputs[0]) : "nothing") + ".",
+    "Emit " + (typed ? typed.output : r.outputs.length ? renderExpression(r.outputs[0]) : "nothing") + ".",
     "On refusal keep all and emit nothing.",
   ].join("\n");
 }
@@ -354,27 +364,48 @@ export interface BoundClause extends FormalClause {
   interpretation: "domain" | "precondition" | "postcondition" | "dispatch";
 }
 
-export function bindFormal(r: FormalRule, ir: ModuleIR): BoundClause[] {
+export function checkFormal(r: FormalRule, ir: ModuleIR): void {
   const action = ir.roles.transitions.find((t) => t.name === r.action);
   if (ir.name !== r.module || !action || action.guard !== r.guard || action.emits !== (r.outputs.length > 0))
     errorAt(r.clauses[1].span, "expected one typed guarded transition " + r.module + "." + r.action);
   const guard = ir.funs.find((d) => d.name === r.guard);
   const change = ir.funs.find((d) => d.name === r.action);
   if (!guard || !change) return errorAt(r.clauses[1].span, "missing typed action or guard");
-  const spelling = (d: Domain) => d.kind === "int" ? "number" : d.kind === "bool" ? "boolean" : d.name;
+  const spelling = (d: Domain) => d.kind === "enum" ? d.name : d.kind;
   const expected = [[r.before, r.record], ...[...r.inputs, r.actor].map((s) => [s.name, spelling(s.domain)])];
   for (const def of [guard, change]) {
     const { params } = ir.sig(def);
-    if (params.length !== expected.length || params.some((p, i) => p.name !== expected[i][0] || ir.types.tsType(p.type) !== expected[i][1]))
+    if (params.length !== expected.length || params.some((p, i) => p.name !== expected[i][0] || (p.type.name ?? p.type.kind) !== expected[i][1]))
       errorAt(r.clauses[1].span, "typed parameters disagree with " + def.name);
   }
   const record = ir.types.resolve(ir.sig(guard).params[0].type);
   const fields = ir.types.fields(record);
   for (const field of r.fields) {
     const actual = fields.find((f) => f.fieldName === field.name);
-    if (!actual || ir.types.tsType(actual.fieldType) !== spelling(field.domain)) errorAt(field.span, "typed field mismatch " + field.name);
+    if (!actual || (actual.fieldType.name ?? actual.fieldType.kind) !== spelling(field.domain)) errorAt(field.span, "typed field mismatch " + field.name);
   }
-  if (fields.length !== r.fields.length) errorAt(r.clauses[1].span, "incomplete typed frame");
+  const frame = new Set([...r.kept, ...r.updates.map((u) => u.field)].map((s) => s.name));
+  if (fields.length !== r.fields.length || frame.size !== r.kept.length + r.updates.length || frame.size !== fields.length || r.fields.some((s) => !frame.has(s.name)))
+    errorAt(r.clauses[1].span, "incomplete typed frame");
+  const original = ir.origin(r.action)?.formal;
+  if (original?.version === 1) {
+    const retained = new Map([...original.fields, ...original.inputs].map((s) => [s.id, valueType(s.domain)]));
+    for (const slot of [...r.fields, ...r.inputs]) if (retained.get(slot.id) !== valueType(slot.domain))
+      errorAt(slot.span, "typed domain disagrees with " + slot.id);
+  }
+  for (const { domain, span } of [r.actor, ...r.inputs, ...r.fields]) {
+    if (domain.kind !== "enum") continue;
+    const actual = ir.localTypedefs.find((t) => t.name === domain.name)?.type;
+    if (actual?.kind !== "sum" || ir.types.tagged(actual) || ir.types.fields(actual).length !== domain.variants.length ||
+      ir.types.fields(actual).some((f) => !domain.variants.includes(f.fieldName))) errorAt(span, "typed enumeration disagrees with " + domain.name);
+  }
+  const output = r.outputs[0];
+  if (output && (!ir.roles.output || ir.types.tsType(ir.roles.output.out.elem) !== (output.type.startsWith("int/") ? "number" : output.type === "bool" ? "boolean" : output.type)
+    || original?.version === 1 && original.outputs[0]?.type !== output.type))
+    errorAt(output.span, "typed output domain disagrees with " + r.action);
+}
+
+export function bindFormal(r: FormalRule, ir: ModuleIR): BoundClause[] {
   const code = lowerFormal(r);
   const guardPos = r.clauses.findIndex((c) => c.role === "guard");
   const updatePos = r.clauses.findIndex((c) => c.role === "update" || c.role === "frame");

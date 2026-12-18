@@ -50,7 +50,7 @@ export function proposals(root: string) {
   }
 
   async function compare(base: Base, input: Input, signal: AbortSignal) {
-    const edit = await compareEdit(base, requestContext(base, input.words, input.components), input.reply);
+    const edit = await compareEdit(base, await requestContext(base, input.words, input.components), input.reply);
     const conflict = !current(base);
     if (signal.aborted) return refused();
     const ticket = randomUUID();
@@ -74,7 +74,7 @@ export function proposals(root: string) {
     }
     if (!reviewAvailable(true, !!words.trim(), !!reply, !!model) || (model && !consent)) return refused();
     const components = body.components ? body.components.split(",").map((s) => s.trim()) : [];
-    const ctx = requestContext(base, words, components);
+    const ctx = await requestContext(base, words, components);
     const dictionary = safeReview(proposalRequest(ctx));
     if (!reply && !model) return { request: ctx.request, dictionary };
     const response = model ? await localProposal(ctx, model, 11434, signal) : offlineProposal(ctx, reply);
