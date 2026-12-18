@@ -1310,7 +1310,18 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
       }),
     })
     const { post, settled, project } = try studioOn(root)
-    try post("check", {})
+    // spec/index.md, "Story: Check"
+    const fs = try FileSystem.FileSystem
+    try fs.writeFileString(`${root}/Cargo.toml`, '[package]\nname = "engine"\nversion = "0.1.0"\n')
+    const refused = try post("check", {})
+    try fs.remove(`${root}/Cargo.toml`)
+    const failed = try project()
+    try check(() => assert.deepStrictEqual(
+      [refused.status, failed.session.job, failed.session.verdict, failed.jobs.check?.status, failed.check?.ok],
+      [400, "Idle", "Failing", "failed", false],
+    ))
+    const retry = try post("check", {})
+    try check(() => assert.equal(retry.status, 200))
     const afterCheck = try settled()
     try post("app", { start: true })
     const afterApp = try until(project, (s) => Boolean(s.app.url), (s) => s.app)

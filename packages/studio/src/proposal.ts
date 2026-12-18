@@ -109,11 +109,5 @@ export function proposals(root: string) {
     return { applied: true };
   }
 
-  function takeApplied() {
-    const changed = applied;
-    applied = false;
-    return changed;
-  }
-
-  return { inspect, decide, takeApplied };
+  return { inspect, decide, get applied() { return applied; }, checkStarted() { applied = false; } };
 }

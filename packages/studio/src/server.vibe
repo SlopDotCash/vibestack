@@ -529,7 +529,16 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
     lastHeard = specStamp(root)
     lastNotified = lastHeard
     specWatcher?.sync()
-    const { command: checkCmd, custom } = try Effect.try(() => checkRunCommand(root, reviews.takeApplied() && !signsOff(root)))
+    const prepared = Effect.try(() => checkRunCommand(root, reviews.applied && !signsOff(root))) catch effect (e) => {
+      const finished = Date.now()
+      const next = "Could not start the check. Check the project configuration and run vibestack preflight."
+      jobs.check = { label: "check", status: "failed", started: finished, finished, log: [next] }
+      check = { ...now, ok: false, finished, next }
+      try act({ type: "checked", verdict: "Failing" })
+      try changed
+      throw e
+    }
+    const { command: checkCmd, custom } = prepared
     try run("check", "check", checkCmd, undefined, (text) => {
       const result = parseJsonLine(text)
       if (!result?.stage) return result ? undefined : text
@@ -540,6 +549,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
       if (done.check) check = done.check
       try act({ type: "checked", verdict: done.verdict })
     })
+    try Effect.try(() => reviews.checkStarted())
   }
 
   /** Everything the page shows for the project. */
