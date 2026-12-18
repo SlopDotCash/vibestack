@@ -59,7 +59,7 @@ export function prepareCheckout(repository: string): string {
   const root = path.join(repo, order);
   const before = fingerprint(repo, false);
   checkoutSpecs(root);
-  execFileSync("pnpm", ["gen"], { cwd: root, stdio: "inherit" });
+  execFileSync("pnpm", ["run", "gen"], { cwd: root, stdio: "inherit" });
   const model = inputDigest(repo, generated.map(inOrder));
   const compiler = referenceCompiler(fromOrder(repo));
   const result = compiler.run(root, ["--noEmit", "-p", "tsconfig.json", "--pretty", "false", "--explainFiles"], 8 * 1024 * 1024);
