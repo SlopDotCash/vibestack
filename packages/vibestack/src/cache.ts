@@ -1184,6 +1184,8 @@ export const solver = perCheck(() => resolveSolver((at) => {
 }));
 
 const ext = path.extname(import.meta.filename);
+const bundledCode = (import.meta as ImportMeta & { bundledStudio?: boolean }).bundledStudio
+  ? createHash("sha256").update(fs.readFileSync(import.meta.filename)).digest("hex") : undefined;
 /** A tool's imports of other tools that run with it, as it starts or once it asks for them: `import type` and `export type` load nothing. */
 const IMPORT = /(?:^(?:import\s+(?!type\b)(?:[^;"']*?\bfrom\s+)?|export\s+(?!type\b)[^;"']*?\bfrom\s+)|\bimport\(\s*)(["'])(\.\.?\/[^"'\n$]+)\1/gm;
 /** The tools' directories: their commands, the generator, and what a project's tests, stories and design tokens load of them. */
@@ -1213,6 +1215,7 @@ function codeWithout(text: string, left: ReadonlySet<string>) {
 let answeringCodeMemo: { stamp: string; value: string } | undefined;
 /** The code that decides what a kept run of a tool holds, as `ANSWERS` versions it (action.ts): all of action.ts and run.ts but `SCHEDULING`. */
 export const answeringCode = () => {
+  if (bundledCode) return bundledCode;
   const actionFile = path.join(import.meta.dirname, `action${ext}`);
   const runFile = path.join(import.meta.dirname, `run${ext}`);
   const currentStamp = `${fileStamp(actionFile)}\0${fileStamp(runFile)}`;
@@ -1233,6 +1236,10 @@ export const answeringCode = () => {
  */
 function loadTools() {
   const tools = new Map<string, { code: string; imports: string[] }>();
+  if (bundledCode) {
+    tools.set(path.basename(import.meta.filename), { code: bundledCode, imports: [] });
+    return { tools, unsure: fs.statSync(import.meta.filename).ctimeMs >= performance.timeOrigin };
+  }
   let unsure = false;
   const load = (f: string) => {
     if (tools.has(f)) return;
@@ -1270,7 +1277,7 @@ function loadTools() {
 const { tools, unsure } = loadTools();
 export const isUnsure = () => unsure;
 /** The code of these scripts, by their names and tokens. */
-const code = (files: string[]) => sha(...files.sort().map((f) => `${f}\0${tools.get(f)?.code}`)).slice(0, 12);
+const code = (files: string[]) => bundledCode?.slice(0, 12) ?? sha(...files.sort().map((f) => `${f}\0${tools.get(f)?.code}`)).slice(0, 12);
 /** Every tool's script, where it is: a page that runs one of them may run any (explore.ts, `pageInputs`). */
 export const toolScripts = () => [...tools.keys()].map((f) => path.join(import.meta.dirname, f));
 /**
