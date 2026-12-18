@@ -5,6 +5,7 @@ import { cacheDirectory } from "../config.ts";
 import { SENDER } from "../gen/classify.ts";
 import type { Json } from "../gen/types.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
+import { nativeModels } from "./native-models.ts";
 import { exec, writeWhole } from "../run.ts";
 import type { TestProfile } from "../testing/profile.ts";
 import { digest, fileDigestIfExists } from "../util.ts";
@@ -178,14 +179,6 @@ export function toNativeCamel(name: string): string {
   const head = parts[0]!.charAt(0).toLowerCase() + parts[0]!.slice(1);
   const tail = parts.slice(1).map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
   return head + tail;
-}
-
-export function selectEmittableNativeModels(ctx: EmitContext) {
-  const specsByName = new Map(ctx.specs.map((s) => [s.name, s]));
-  return ctx.needed
-    .map((name) => ({ name, spec: specsByName.get(name), model: ctx.models.get(name) }))
-    .filter((item): item is { name: string; spec: NonNullable<typeof item.spec>; model: NonNullable<typeof item.model> } =>
-      Boolean(item.spec && item.model && !item.model.kind && item.name !== "num"));
 }
 
 export function nativeMissingToolOutcome(label: string, installHint: string): StageOutcome {
@@ -1292,7 +1285,7 @@ export function emitSwiftModule(ir: ModuleIR): {
 
 export function emitSwiftOwner(ctx: EmitContext): EmitResult {
   const files: EmittedFile[] = [];
-  for (const { model } of selectEmittableNativeModels(ctx)) {
+  for (const model of nativeModels(ctx)) {
     files.push(...emitSwiftModule(model.ir).files);
   }
   return { files };

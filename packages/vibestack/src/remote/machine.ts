@@ -9,7 +9,7 @@ import type { ImageFacts } from "./image.ts";
 import { withLock, writeAtomically } from "./lock.ts";
 import type { PackRemote } from "./packs.ts";
 import { parseRemoteProject, type RemoteProject } from "./project.ts";
-import { resolveProjectLayers } from "./presets.ts";
+import { resolveProjectLayers, type PresetOwner } from "./presets.ts";
 import { safePath } from "./tree.ts";
 
 export interface Worktree {
@@ -158,8 +158,9 @@ export function readProject(root: string): RemoteProject | null {
 export function readProjectLayers(
   worktree: Pick<Worktree, "path" | "commonDir">,
   defaultProvision?: (root: string) => readonly string[],
+  owners?: PresetOwner[],
 ): RemoteProject[] {
-  return resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree.path), defaultProvision);
+  return resolveProjectLayers(worktree.path, readMarker(worktree)?.project, readProject(worktree.path), defaultProvision, owners);
 }
 
 const TURBO_CACHE = ".config/vibestack/turbo-cache.json";

@@ -1,26 +1,51 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Order review</title>
 <style>
   * { box-sizing:border-box }
-  body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
-  main { width:min(26rem,92vw); margin:1rem auto; padding:clamp(1rem,5vw,2rem); border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
-  h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
-  button, select { font:inherit; font-weight:600; cursor:pointer; padding:.65rem; border:none; border-radius:.55rem; color:#264faf; background:#edf2ff; margin:.25rem 0; width:100% }
-  button.primary { background:#264faf; color:white }
-  button:disabled { opacity:.5; cursor:default }
-  button:enabled:hover { filter:brightness(.95) }
-  details { margin-top:1rem; border-top:1px solid #dbe1eb; padding-top:.75rem }
-  summary { cursor:pointer; font-weight:600 }
-  output { display:block; margin:1rem 0; color:#126250; font-weight:600 }
-  .row { display:flex; gap:.5rem }
+  body { margin:0; min-height:100svh; display:grid; place-items:center; padding:1rem; background:#f2f5f4; color:#152e2c; font:1rem/1.5 system-ui,sans-serif }
+  main,dialog { width:min(28rem,100%); padding:clamp(1rem,5vw,2rem); border:1px solid #d4dfdc; border-radius:1.25rem; background:white; box-shadow:0 12px 36px #10282009 }
+  dialog { color:inherit; width:min(24rem,92vw) }
+  dialog::backdrop { background:#10282066 }
+  h1,h2,p { margin:0 }
+  h1 { font-size:1.5rem; letter-spacing:-.035em }
+  h2 { margin-bottom:.65rem; font-size:1.2rem }
+  header, .row { display:flex; align-items:center; gap:.6rem }
+  header svg { border-radius:.8rem; padding:.55rem; color:#006a57; background:#e2f6ef }
+  button,select,input { font:inherit; min-height:2.9rem; padding:.65rem .85rem; border:1px solid #cadad7; border-radius:.65rem; color:inherit; background:white; margin:.3rem 0; width:100% }
+  button,summary,select { font-weight:600; cursor:pointer }
+  :focus-visible { outline:3px solid #116fe0; outline-offset:3px }
+  button.primary { background:#006351; color:white; border-color:#006351 }
+  button:disabled { color:#566965; background:#e6eceb; border-color:#e6eceb; cursor:default }
+  button:enabled:hover { filter:brightness(.94) }
+  button.text { border:none; color:#006351; font-size:.9rem; margin:0; padding:.25rem; min-height:2.5rem; width:auto }
+  .field { margin-top:.65rem }
+  .field .row { justify-content:space-between }
+  label { display:block; font-weight:600 }
+  input { font-variant-numeric:tabular-nums; font-size:1.2rem }
+  details { margin-top:1rem; border-top:1px solid #dbe5e3; padding-top:.9rem }
+  summary { color:#325753 }
+  details label { font-size:.9rem; margin-top:.7rem }
+  #items { font-size:.95rem; color:#49625f; margin-top:.12rem }
+  #balance { background:#ecf7f4; margin:1.25rem 0 .8rem; padding:.9rem; border-radius:.7rem; font-variant-numeric:tabular-nums; color:#084c42; font-weight:600 }
+  #message { display:block; font-size:.925rem; font-weight:500; color:#07564a }
+  #message:not(:empty) { margin-top:.5rem }
+  #message[data-error] { color:#9e3329 }
+  dialog p { margin-bottom:1rem }
 </style>
+</head>
+<body>
 <main>
-  <h1>Order review</h1>
-  <p id="items"></p>
-  <output id="balance"></output>
+  <header>
+    <svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M5 7h14l1 14H4L5 7ZM9 9V5a3 3 0 0 1 6 0v4M9 14l2 2 4-4"/>
+    </svg>
+    <div><h1>Order review</h1><p id="items"></p></div>
+  </header>
+  <p id="balance" data-story='spec/index.md, "Story: Reach the shop over HTTP"' data-quint="readRoute"></p>
   <section id="draft">
     <div class="row">
       <button data-story='spec/index.md, "Story: Change my mind"' data-quint="removeItem">Remove one</button>
@@ -29,39 +54,153 @@
     <button class="primary" data-story='spec/index.md, "Story: Check out"' data-quint="submit">Submit order</button>
     <button data-story='spec/index.md, "Story: Start over"' data-quint="empty">Empty order</button>
   </section>
-  <section id="checkout">
-    <button class="primary" data-story='spec/index.md, "Story: Check out"' data-quint="pay">Pay 5¢</button>
+  <section id="checkout" data-story='spec/index.md, "Story: Reach the shop over HTTP"' data-quint="payRoute">
+    <form id="payment" aria-label="Payment" data-story='spec/index.md, "Story: Check out"' data-quint="beginPayment">
+      <div class="field">
+        <div class="row">
+          <label for="amount">Amount in cents</label>
+          <button type="button" class="text" id="help" aria-haspopup="dialog"
+            data-story='spec/index.md, "Story: Check out"' data-quint="canPay">Payment details</button>
+        </div>
+        <input id="amount" value="5" inputmode="numeric" autocomplete="off" aria-describedby="message"
+          data-story='spec/index.md, "Story: Check out"' data-quint="paymentReady">
+      </div>
+      <button class="primary" type="submit" data-story='spec/index.md, "Story: Check out"' data-quint="pay">Pay 5¢</button>
+    </form>
     <button data-story='spec/index.md, "Story: Take back a payment"' data-quint="takeBack">Take back 5¢</button>
     <button data-story='spec/index.md, "Story: Cancel"' data-quint="cancel">Cancel order</button>
   </section>
-  <button class="primary" data-story='spec/index.md, "Story: Reopen a cancelled order"' data-quint="reopen">Reopen draft</button>
+  <output id="message" role="status" aria-label="Payment status" aria-live="polite" aria-atomic="true" data-story='spec/index.md, "Story: Check out"' data-quint="finishPayment"></output>
+  <button data-story='spec/index.md, "Story: Reopen a cancelled order"' data-quint="reopen">Reopen draft</button>
   <details id="staff">
     <summary>Staff controls</summary>
     <button data-story='spec/index.md, "Story: Put an order on hold"' data-quint="hold">Put on hold</button>
     <button data-story='spec/index.md, "Story: Put an order on hold"' data-quint="release">Release hold</button>
   </details>
+  <details id="scenario">
+    <summary>Try service conditions</summary>
+    <label for="identity">Signed in as</label>
+    <select id="identity" data-story='spec/index.md, "Story: Check out"' data-quint="paymentAccessAllowed"><option>Shopper</option><option>Staff</option><option>Signed out</option></select>
+    <label for="connection">Payment service</label>
+    <select id="connection">
+      <option>Online</option><option>Unavailable</option><option>Lose next reply</option>
+      <option>Delay next reply</option><option>Refuse next payment</option>
+    </select>
+    <button id="finish" hidden>Deliver reply</button>
+    <button id="expire" hidden>Report lost reply</button>
+  </details>
+  <dialog id="info" aria-labelledby="info-title" data-story='spec/index.md, "Story: Check out"' data-quint="canPay">
+    <h2 id="info-title">Payment details</h2>
+    <p>Pay part or all of the balance in whole cents. If a reply goes missing, retry the same payment to check its outcome.</p>
+    <button id="close" class="primary" autofocus>Close</button>
+  </dialog>
 </main>
 <script>
+  const el = id => document.getElementById(id)
   const action = name => document.querySelector('[data-quint="' + name + '"]')
-  let units = 3, paid = 0, stage = "Draft"
-  function render(refund = 0) {
-    const due = units * 5 - paid
-    document.getElementById("items").textContent = units + (units === 1 ? " item" : " items") + " · " + units * 5 + "¢"
-    document.getElementById("balance").textContent = stage + (stage === "Cancelled"
-      ? " · " + refund + "¢ refunded" : " · " + paid + "¢ paid · " + due + "¢ due")
-    document.getElementById("draft").hidden = stage !== "Draft"
-    action("addItem").disabled = units === 60
-    action("removeItem").disabled = action("empty").disabled = action("submit").disabled = !units
-    document.getElementById("checkout").hidden = stage !== "Payment pending"
-    action("takeBack").disabled = !paid
-    action("reopen").hidden = stage !== "Cancelled"
-    document.getElementById("staff").hidden = stage !== "Payment pending" && stage !== "On hold"
-    action("hold").hidden = stage !== "Payment pending"
-    action("release").hidden = stage !== "On hold"
+  let units = 3, paid = 0, stage = "Draft", refund = 0
+  let phase = "Editing", ticket = 0, delayed, decision
+  const amount = () => /^(0|[1-9][0-9]*)$/.test(el("amount").value) ? Number(el("amount").value) : NaN
+  const notify = (text, error = false) => {
+    el("message").toggleAttribute("data-error", error)
+    el("message").textContent = text
   }
-  document.querySelector("main").onclick = event => {
-    let refund = 0
-    switch (event.target.dataset.quint) {
+  const pending = () => phase === "Sending" || phase === "Uncertain"
+  const allowed = name => el("identity").value === (name === "hold" || name === "release" ? "Staff" : "Shopper")
+  const disable = (name, blocked = false) => { action(name).disabled = blocked || !allowed(name) }
+  const online = () => allowed("pay") && el("connection").value !== "Unavailable"
+  const ready = () => stage === "Payment pending" && online() && !pending()
+    && Number.isSafeInteger(amount()) && amount() > 0 && amount() <= units * 5 - paid
+  function render() {
+    const due = units * 5 - paid
+    const retry = phase === "Uncertain"
+    const pay = action("pay")
+    el("items").textContent = units + (units === 1 ? " item" : " items") + " · " + units * 5 + "¢"
+    el("balance").textContent = stage + (stage === "Cancelled"
+      ? " · " + refund + "¢ refunded" : " · " + paid + "¢ paid · " + due + "¢ due")
+    el("draft").hidden = stage !== "Draft"
+    disable("addItem", units >= 60)
+    for (const name of ["removeItem", "empty", "submit"]) disable(name, !units)
+    disable("reopen")
+    el("checkout").hidden = stage !== "Payment pending"
+    el("payment").setAttribute("aria-busy", String(phase === "Sending"))
+    el("amount").disabled = pending()
+    pay.disabled = retry ? !online() : !ready()
+    pay.textContent = retry ? "Retry payment" : phase === "Sending" ? "Sending…" : ready() ? "Pay " + amount() + "¢" : "Pay"
+    action("takeBack").disabled = !paid || pending() || !online()
+    action("takeBack").textContent = paid ? "Take back " + Math.min(paid, 5) + "¢" : "Take back payment"
+    action("cancel").disabled = pending() || !online()
+    action("reopen").hidden = stage !== "Cancelled"
+    el("staff").hidden = stage !== "Payment pending" && stage !== "On hold"
+    action("hold").hidden = stage !== "Payment pending"
+    disable("hold", pending())
+    disable("release")
+    action("release").hidden = stage !== "On hold"
+    el("finish").hidden = !delayed
+    el("expire").hidden = !delayed || phase !== "Sending"
+    if (stage === "Payment pending" && !pending()) {
+      el("amount").setAttribute("aria-invalid", String(!Number.isSafeInteger(amount()) || amount() <= 0 || amount() > due))
+      if (!online()) notify(el("identity").value === "Shopper" ? "Payment service unavailable." : "Sign in as a shopper to pay.", true)
+      else if (!ready()) notify("Enter a whole number from 1 to " + due + " cents.", true)
+    }
+  }
+  function complete(id, result) {
+    if (id !== ticket || phase !== "Sending") return
+    if (result.accepted) {
+      paid = result.paid
+      stage = paid === units * 5 ? "Paid in full" : "Payment pending"
+      phase = "Confirmed"
+      el("amount").value = String(Math.min(5, units * 5 - paid))
+      notify(result.amount + "¢ paid.")
+    } else {
+      phase = "Declined"
+      notify("Payment refused. Your balance is unchanged.", true)
+    }
+    decision = undefined
+    render()
+  }
+  function lost() {
+    phase = "Uncertain"
+    notify("Reply lost. Retry to check this payment.", true)
+    render()
+  }
+  el("payment").onsubmit = event => {
+    event.preventDefault()
+    if (phase === "Uncertain" ? !online() : !ready()) return
+    const service = el("connection").value
+    const id = ++ticket
+    decision ??= { amount: amount(), paid: paid + amount(), accepted: service !== "Refuse next payment" }
+    phase = "Sending"
+    el("connection").value = "Online"
+    notify("Sending payment…")
+    render()
+    if (service === "Delay next reply") delayed = { id, result: decision }
+    else if (service === "Lose next reply") lost()
+    else complete(id, decision)
+    render()
+  }
+  el("finish").onclick = () => {
+    const { id, result } = delayed
+    delayed = undefined
+    complete(id, result)
+    render()
+  }
+  el("expire").onclick = lost
+  el("amount").oninput = el("connection").onchange = () => { if (!pending()) notify(""); render() }
+  el("identity").onchange = () => {
+    if (decision) { phase = "Sending"; complete(ticket, decision) }
+    ticket++
+    phase = "Editing"
+    el("amount").value = String(Math.min(5, units * 5 - paid))
+    notify("")
+    render()
+  }
+  el("help").onclick = () => el("info").showModal()
+  el("close").onclick = () => el("info").close()
+  document.querySelector("main").addEventListener("click", event => {
+    const name = event.target.dataset.quint
+    if (event.target.disabled || !allowed(name)) return
+    switch (name) {
       case "addItem": units++; break
       case "removeItem": units--; break
       case "empty": units = 0; break
@@ -69,16 +208,14 @@
       case "submit":
       case "release": stage = "Payment pending"; break
       case "hold": stage = "On hold"; break
-      case "pay":
-        paid += 5
-        if (paid === units * 5) stage = "Paid in full"
-        break
-      case "takeBack": paid -= 5; break
+      case "takeBack": paid -= Math.min(paid, 5); break
       case "cancel": refund = paid; paid = 0; stage = "Cancelled"; break
       default: return
     }
-    render(refund)
-  }
+    notify("")
+    render()
+  })
   render()
 </script>
+</body>
 </html>

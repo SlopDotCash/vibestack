@@ -1,12 +1,15 @@
 import { useState, type ComponentType } from "react";
 import { cn, focusRing } from "@repo/ui";
-import { DOC_NAV_GROUPS, DOC_NAV_ORDER } from "virtual:docs-nav";
+import { DOC_NAV_GROUPS, DOC_NAV_ORDER, HAS_REFERENCE } from "virtual:docs-nav";
 import type { DocFile, DocNavPage, DocPage } from "virtual:docs-data";
 import { SiteHeader } from "../SiteHeader.tsx";
 import { StackFooter } from "../StackFooter.tsx";
 import { FIGURES } from "./figures.tsx";
 import type { Block } from "./markdown.ts";
 import { Inlines, MarkdownBlock } from "./Markdown.tsx";
+import { PreviewGallery } from "./preview-gallery.tsx";
+import { ReferenceSearch } from "./ReferenceSearch.tsx";
+import { components, home, type ReferenceDoc } from "./reference-shared.ts";
 
 type Part =
   | { readonly kind: "block"; readonly block: Block }
@@ -45,6 +48,13 @@ function DocsNav({ current }: { readonly current: DocPage | undefined }) {
         <div key={group.label} className="flex flex-col gap-1">
           <h2 className="px-2 pb-1 text-xs font-semibold text-muted-foreground">{group.label}</h2>
           <ul className="flex flex-col gap-0.5">
+            {HAS_REFERENCE && group.label === "Reference" && [[home, "Source reference"], [components, "Components"]].map(([path, label]) => (
+              <li key={path}>
+                <a href={path} aria-current={current?.path === path ? "page" : undefined}
+                  className={cn(focusRing, "block rounded-md px-2 py-1.5", current?.path === path
+                    ? "bg-accent font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>{label}</a>
+              </li>
+            ))}
             {group.pages.map((page) => {
               const active = page.path === current?.path;
               return (
@@ -104,17 +114,22 @@ function PageLink({ page, rel }: { readonly page: DocNavPage; readonly rel: "pre
   );
 }
 
-function Article({ page, statesFigure }: { readonly page: DocPage; readonly statesFigure?: ComponentType }) {
+function Article({ page, statesFigure }: { readonly page: ReferenceDoc; readonly statesFigure?: ComponentType }) {
   const pageIndex = DOC_NAV_ORDER.findIndex((item) => item.path === page.path);
   const previous = pageIndex > 0 ? DOC_NAV_ORDER[pageIndex - 1] : undefined;
   const next = pageIndex >= 0 ? DOC_NAV_ORDER[pageIndex + 1] : undefined;
   const parts = partsOf(page, statesFigure);
   return (
     <>
-      <article className="flex max-w-3xl flex-col gap-5">
+      <article className={cn("flex max-w-3xl flex-col gap-5", page.file === "reference" && "[overflow-wrap:anywhere]")}>
         <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           <Inlines inlines={page.title} />
         </h1>
+        {page.file === "reference" && <>
+          {page.path !== home && <a className={cn(focusRing, "w-fit text-sm underline underline-offset-4")} href={home}>All declarations</a>}
+          {page.path === home && <ReferenceSearch />}
+          {page.previews && <PreviewGallery manifest={page.previews} />}
+        </>}
         {parts.map((part, index) =>
           part.kind === "figure" ? (
             <div key={`figure-${part.key}`} className="my-2">

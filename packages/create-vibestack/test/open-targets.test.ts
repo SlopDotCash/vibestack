@@ -100,9 +100,10 @@ describe.concurrent("open-set directory targets and target version locking", () 
       "spec/index.md": "# Acme\n",
     });
 
-    writeTargetFixture(targetsRoot, "rust", {
-      "Cargo.toml": "[package]\nname = \"custom_rust_override\"\nversion = \"0.1.0\"\n",
-      "CUSTOM_OVERRIDE.txt": "from targets/rust\n",
+    writeTargetFixture(targetsRoot, "evm", {
+      "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" } }),
+      "foundry.toml": '[profile.default]\nsrc = "src"\n',
+      "CUSTOM_OVERRIDE.txt": "from targets/evm\n",
     });
 
     const help = await runCli(["--help"], work, env);
@@ -118,10 +119,12 @@ describe.concurrent("open-set directory targets and target version locking", () 
     expect(fs.existsSync(path.join(acmeOut, "_gitignore"))).toBe(false);
     expect(fs.readFileSync(path.join(acmeOut, "README.md"), "utf8")).toContain("# my-acme");
 
-    await runCli(["custom-rust", "--target", "rust", "--no-install"], work, env);
-    const rustOut = path.join(work, "custom-rust");
-    expect(fs.readFileSync(path.join(rustOut, "CUSTOM_OVERRIDE.txt"), "utf8")).toBe("from targets/rust\n");
-    expect(fs.existsSync(path.join(rustOut, "src/lib.rs"))).toBe(false);
+    await runCli(["custom-vault", "--target", "evm", "--no-install"], work, env);
+    const custom = path.join(work, "custom-vault");
+    expect(fs.readFileSync(path.join(custom, "CUSTOM_OVERRIDE.txt"), "utf8")).toBe("from targets/evm\n");
+    expect(fs.existsSync(path.join(custom, "foundry.toml"))).toBe(true);
+    expect(fs.existsSync(path.join(custom, "contracts"))).toBe(false);
+    expect(fs.existsSync(path.join(custom, "package.json"))).toBe(false);
   }));
 
   test("version locking matrix for directory targets: URL pin, semver pin, catalog pins (unquoted/quoted), and explicit override", () => inSandbox(async ({ targetsRoot, work, env }) => {
@@ -393,6 +396,28 @@ describe.concurrent("open-set directory targets and target version locking", () 
     }
   }));
 
+  test("retired selectors give a pinned migration path before writing or installing anything", () => inSandbox(async ({ targetsRoot, work, env }) => {
+    writeTargetFixture(targetsRoot, "rust", { "package.json": "{}" });
+    const retired = {
+      "--target": ["rust", "python", "hybrid-rust-ts", "hybrid-python-ts", "solana", "tauri", "native-uniffi"],
+      "--example": ["rust-game", "python-llm"],
+      "--lang": ["rust", "python", "solana"],
+      "--with": ["halmos", "revm", "trident", "kontrol", "slither", "aderyn"],
+      "--without": ["revm"],
+    };
+    const help = await runCli(["--help"], work, env);
+    for (const [flag, names] of Object.entries(retired)) {
+      for (const name of names) {
+        expect(help).not.toContain(name);
+        const value = flag === "--with" ? "capacitor," + name : name;
+        const error = await runCliExpectFail(["app", flag + "=" + value], work, env);
+        expect(error).toContain(name + " is retired");
+        expect(error).toContain("/download/v0.5.0/create-vibestack-0.5.0.tgz");
+        expect(fs.readdirSync(work)).toEqual([]);
+      }
+    }
+  }));
+
   test("unknown --target refuses naming available bundled and built-in targets with nothing written", () => inSandbox(async ({ targetsRoot, work, env }) => {
     writeTargetFixture(targetsRoot, "acme-kit", {
       "package.json": JSON.stringify({ name: "acme-kit", devDependencies: { vibestack: "0.3.1" } }),
@@ -403,7 +428,7 @@ describe.concurrent("open-set directory targets and target version locking", () 
     expect(errOut).toContain("acme-kit");
     expect(errOut).toContain("standard");
     expect(errOut).toContain("everything-dev");
-    expect(errOut).toContain("rust");
+    for (const name of ["ts-web", "ts-api", "evm", "specs-only"]) expect(errOut).toContain(name);
     expect(fs.readdirSync(work)).toEqual([]);
   }));
 });

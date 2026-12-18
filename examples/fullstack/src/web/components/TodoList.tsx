@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { type Client, view } from "../../../gen/client.ts";
 import type { Op, Todo } from "../../../gen/todo.ts";
+import { List } from "./List.tsx";
 import { TodoRow } from "./TodoRow.tsx";
 
 export interface TodoListProps {
@@ -28,18 +29,15 @@ export function TodoList({ client, todos: providedTodos, pendingIds: providedPen
   );
   const liveTodos = useMemo(() => todos.filter((todo) => !todo.deleted), [todos]);
   return (
-    <ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible">
+    <List data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible" label="To-dos">
       {liveTodos.map((todo) => (
         <TodoRow
           key={todo.id}
           isPending={pendingIds.has(todo.id)}
           todo={todo}
-          canTick
-          canRename={todo.title !== ""}
-          canRemove
           onEdit={onEdit}
         />
       ))}
-    </ul>
+    </List>
   );
 }

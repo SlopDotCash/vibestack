@@ -1,6 +1,7 @@
 import { SENDER } from "./classify.ts";
-import { fail, type Json } from "./types.ts";
+import { fail, numericBounds, type Json } from "./types.ts";
 import type { EmitContext, EmitResult, EmittedFile, ModuleIR } from "../targets/types.ts";
+import { nativeModels } from "../targets/native-models.ts";
 
 const SOLIDITY_KEYWORDS = new Set([
   "abstract", "address", "after", "alias", "anonymous", "apply", "as", "assembly", "auto",
@@ -614,6 +615,34 @@ function translateSolidityExpr(
   }
 }
 
+function translateUnsignedBound(ctx: TypeEmitContext, expr: Json, state: string): string | undefined {
+  const { ir } = ctx;
+  if (expr?.kind !== "app" || expr.args?.length !== 1 || ir.localNames.has(expr.opcode) || ir.cameFrom.get(expr.opcode) !== "num") return undefined;
+  const name = String(expr.opcode).split("::").pop()!;
+  const kind = name.slice(2);
+  if (!name.startsWith("is") || (kind !== "U64" && kind !== "U128" && kind !== "U256")) return undefined;
+  const num = ir.links.find((link) => link.module === "num")?.resolve?.();
+  if (num?.source !== "std/num.md") return undefined;
+  const max = "MAX_" + kind;
+  const limit = num.vals.find((d) => d.name === max);
+  if (limit?.qualifier !== "pureval" || limit.expr?.kind !== "int" || limit.expr.value !== numericBounds(kind).max) return undefined;
+  const def = num.funs.find((d) => d.name === name);
+  const fn = def?.expr;
+  if (def?.qualifier !== "puredef" || fn?.kind !== "lambda" || fn.params?.length !== 1) return undefined;
+  const param = fn.params[0]?.name;
+  if (typeof param !== "string" || param === max) return undefined;
+  const pair = (e: Json, op: string): Json[] => e?.kind === "app" && e.opcode === op && Array.isArray(e.args) && e.args.length === 2 ? e.args : [];
+  const named = (e: Json, n: string) => e?.kind === "name" && e.name === n;
+  const [lower, upper] = pair(fn.expr, "and");
+  const [zero, x] = pair(lower, "ilte"), [y, bound] = pair(upper, "ilte");
+  if (zero?.kind !== "int" || zero.value !== 0 || !named(x, param) || !named(y, param) || !named(bound, max)) return undefined;
+  const [base, key] = pair(expr.args[0], "field");
+  if (!named(base, state) || key?.kind !== "str") return undefined;
+  const field = ctx.structFields.get("StateSnapshot")?.find((f) => f.name === key.value);
+  if (!field || !/^uint(?:8|16|32|64|128|256)$/.test(field.solType)) return undefined;
+  return `(snap.${field.solName} <= type(${BOUNDED_INT_TYPES[kind]}).max)`;
+}
+
 function translateAlwaysInvariant(
   ctx: TypeEmitContext,
   ruleName: string,
@@ -625,7 +654,8 @@ function translateAlwaysInvariant(
     return undefined;
   }
   const stateParam = String(fun.expr.params[0].name);
-  return translateSolidityExpr(fun.expr.expr, stateParam, interfaceName, variantToEnum, new Map());
+  return translateUnsignedBound(ctx, fun.expr.expr, stateParam)
+    ?? translateSolidityExpr(fun.expr.expr, stateParam, interfaceName, variantToEnum, new Map());
 }
 
 function translateStepInvariant(
@@ -1043,7 +1073,7 @@ function emitReplayContract(ctx: TypeEmitContext, pascalName: string, interfaceN
     dispatchBranches.push(`        ${prefix} (h == keccak256(bytes(${JSON.stringify(tp.transition.name)}))) {`);
     if (tp.hasSender) {
       dispatchUsesSender = true;
-      dispatchBranches.push("            if (senderAddr != address(0)) VM.prank(senderAddr);");
+      dispatchBranches.push("            VM.prank(senderAddr);");
     }
     const callArgs: string[] = [];
     for (const p of tp.nonSender) {
@@ -1108,7 +1138,7 @@ function emitReplayContract(ctx: TypeEmitContext, pascalName: string, interfaceN
     "",
     `    function _deployReplayTarget() internal virtual returns (${interfaceName}) {`,
     '        string memory artifact = VM.envOr("VIBESTACK_REPLAY_ARTIFACT", "");',
-    `        if (bytes(artifact).length == 0) return ${interfaceName}(address(0));`,
+    '        require(bytes(artifact).length != 0, "missing replay artifact");',
     "        bytes memory code = VM.getCode(artifact);",
     "        address deployed;",
     "        // forge-lint: disable-next-line(asm-keccak256)",
@@ -1149,14 +1179,13 @@ function emitReplayContract(ctx: TypeEmitContext, pascalName: string, interfaceN
     "            if (traceIdx != currentTrace) {",
     "                currentTrace = traceIdx;",
     "                target = _deployReplayTarget();",
+    '                require(address(target).code.length > 0, "replay must deploy a contract");',
     "            }",
     '            if (VM.parseJsonBool(raw, string.concat(prefix, ".hasEvent"))) {',
     '                string memory eventType = VM.parseJsonString(raw, string.concat(prefix, ".eventType"));',
     '                require(_isKnownEvent(eventType), "unknown transition event");',
-    '                if (address(target) != address(0) && VM.parseJsonBool(raw, string.concat(prefix, ".hasArgs"))) {',
-    '                    address senderAddr = VM.parseJsonAddress(raw, string.concat(prefix, ".senderAddr"));',
-    '                    _dispatchReplayEvent(eventType, raw, string.concat(prefix, ".args"), senderAddr, target);',
-    "                }",
+    '                address senderAddr = VM.parseJsonAddress(raw, string.concat(prefix, ".senderAddr"));',
+    '                _dispatchReplayEvent(eventType, raw, string.concat(prefix, ".args"), senderAddr, target);',
     "            }",
     ...(ir.roles.stateType
       ? [
@@ -1169,10 +1198,8 @@ function emitReplayContract(ctx: TypeEmitContext, pascalName: string, interfaceN
           "            } else {",
           "                _checkReplayInvariants(snap);",
           "            }",
-          "            if (address(target) != address(0)) {",
-          `                ${interfaceName}.StateSnapshot memory actual = target.stateSnapshot();`,
-          '                require(keccak256(abi.encode(actual)) == keccak256(abi.encode(snap)), "contract stateSnapshot diverged from Quint");',
-          "            }",
+          `            ${interfaceName}.StateSnapshot memory actual = target.stateSnapshot();`,
+          '            require(keccak256(abi.encode(actual)) == keccak256(abi.encode(snap)), "contract stateSnapshot diverged from Quint");',
         ]
       : [
           "            if (checkWire) {}",
@@ -1246,13 +1273,7 @@ export function emitSolidityModule(ir: ModuleIR): SolidityEmitResult {
 
 export function emitSolidityOwner(ctx: EmitContext): EmitResult {
   const files: EmittedFile[] = [];
-  const specsByName = new Map(ctx.specs.map((s) => [s.name, s]));
-  const modelsToEmit = ctx.needed
-    .map((name) => ({ name, spec: specsByName.get(name), model: ctx.models.get(name) }))
-    .filter((item): item is { name: string; spec: NonNullable<typeof item.spec>; model: NonNullable<typeof item.model> } =>
-      Boolean(item.spec && item.model && !item.model.kind && item.name !== "num"));
-
-  for (const { model } of modelsToEmit) {
+  for (const model of nativeModels(ctx)) {
     const emitted = emitSolidityModule(model.ir);
     files.push(...emitted.files);
   }

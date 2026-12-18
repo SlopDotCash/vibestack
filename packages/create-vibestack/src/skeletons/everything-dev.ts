@@ -374,8 +374,8 @@ that can only do what the spec's rules allow.
 Small inserts, so \`bos sync\` and \`bos upgrade\` see them as local edits:
 
 - \`bos.app.ts\`: \`path: "api"\` and \`ui: { path: "ui" }\`, so bos serves and
-  types this app's own api and ui rather than the parent app's published ones
-  (everything.dev 2.0.0-rc.48's \`bos init\` leaves them out).
+  types this app's own api and ui. The overlay keeps existing mounts and adds
+  any missing ones.
 - \`api/src/contract.ts\`: \`...counterContract\` in the router.
 - \`api/src/index.ts\`: the \`COUNTER_DATABASE_URL\` secret (default
   \`:memory:\`), \`CounterLive\` merged into the layer \`initialize\` returns,
@@ -549,7 +549,7 @@ const BOS_APP_PLUGINS = "  plugins: {";
 
 /**
  * bos.app.ts with the app's own api and ui workspaces mounted. `bos init --overrides ui,api` from everything-dev
- * 2.0.0-rc.48 leaves out their `path` (fixed upstream in everything-dev#1362, not yet released), so bos would load the
+ * 2.0.0-rc.48 leaves out their `path`, so bos would load the
  * parent app's published api and ui: `bos types gen` would read the parent's contract, and `bos dev` would serve an api
  * without the counter. Already mounted: unchanged.
  */
@@ -659,6 +659,15 @@ export function applyEverythingDevOverlay(shellDir: string, plan: ScaffoldPlan, 
   edit("api/src/contract.ts", (source) => patchApiContract(source, release));
   edit("api/src/index.ts", (source) => patchApiIndex(source, release));
   edit("api/vitest.config.ts", (source) => patchVitestConfig(source, release));
+
+  const biomePath = path.join(shellDir, "biome.json");
+  if (fs.existsSync(biomePath)) {
+    const config = readJsonObject(biomePath, "biome.json", release);
+    const overrides = config.overrides ?? [];
+    if (!Array.isArray(overrides)) throw new EverythingDevError(`everything.dev ${release} wrote a biome.json with invalid overrides.`);
+    const lock = { includes: ["spec/lock.json"], formatter: { enabled: false } };
+    fs.writeFileSync(biomePath, biomeJson({ ...config, overrides: [...overrides, lock] }));
+  }
 
   const tsconfigPath = path.join(shellDir, "api/tsconfig.json");
   fs.writeFileSync(tsconfigPath, biomeJson(patchApiTsconfig(readJsonObject(tsconfigPath, "api/tsconfig.json", release))));

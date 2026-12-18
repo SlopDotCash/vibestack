@@ -1,6 +1,7 @@
 // What Studio reads of a project, through the tools' own synchronous API, and the
 // Node edges Effect has no service for. Everything that runs, writes or serves is ./server.vibe's.
 // README, "Studio".
+import { requireSupportedProject } from "../../vibestack/src/preflight.ts";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
@@ -53,9 +54,9 @@ export interface SpecCommandOptions {
  * 3. Target project's or monorepo sibling `packages/vibestack/{dist/spec.js,src/spec.ts}`
  * 4. Global `vibestack` on `PATH` (for standalone non-Node repos)
  * 5. Fallback `pnpm dlx --package=<GitHub Release tarball> vibestack`
- * @throws {never}
  */
-export function specCommand(root: string, args: string[], options?: SpecCommandOptions): [string, string[]] {
+export const specCommand = trusted(function specCommand(root: string, args: string[], options?: SpecCommandOptions): [string, string[]] {
+  requireSupportedProject(root);
   for (const binName of [SPEC_BIN, VIBESTACK_BIN]) {
     const localBin = path.join(root, "node_modules", ".bin", binName);
     if (fs.existsSync(localBin)) return [localBin, args];
@@ -91,7 +92,7 @@ export function specCommand(root: string, args: string[], options?: SpecCommandO
   if (globalBin) return [globalBin, args];
 
   return ["pnpm", ["dlx", `--package=${VIBESTACK_RELEASE_TARBALL}`, "vibestack", ...args]];
-}
+}, [Error]);
 
 /** @throws {never} */
 export const createServer = () => http.createServer();
@@ -304,16 +305,10 @@ function parseTomlSectionName(file: string, section: string): string | undefined
 
 export { parseCommandString, type ParsedCommand };
 
-/** The project's name in `package.json`, `Cargo.toml`, `pyproject.toml`, `foundry.toml`, or its directory's. A trusted call. */
+/** The project's name in `package.json`, `foundry.toml`, or its directory's. A trusted call. */
 export const projectName = trusted((root: string) => {
   const pkgName = readJson<{ name?: string }>(path.join(root, "package.json"))?.name?.trim();
   if (pkgName) return pkgName;
-  const cargoName = parseTomlSectionName(path.join(root, "Cargo.toml"), "package")
-    ?? parseTomlSectionName(path.join(root, "Cargo.toml"), "workspace.package");
-  if (cargoName) return cargoName;
-  const pyName = parseTomlSectionName(path.join(root, "pyproject.toml"), "project")
-    ?? parseTomlSectionName(path.join(root, "pyproject.toml"), "tool.poetry");
-  if (pyName) return pyName;
   const foundryName = parseTomlSectionName(path.join(root, "foundry.toml"), "profile.default");
   if (foundryName) return foundryName;
   return path.basename(root);
@@ -338,21 +333,23 @@ export const appScript = trusted((root: string) => readStudioConfig(root).dev ??
 
 /** The parsed command spawned to run the project's app: `studio.dev` if configured, else `pnpm run <script>`. A trusted call. */
 export const devCommand = trusted(function devCommand(root: string): ParsedCommand | undefined {
+  requireSupportedProject(root);
   const configured = readStudioConfig(root).dev;
   if (configured) return parseCommandString(configured);
   const script = scriptOfApp(root);
   return script ? { command: "pnpm", args: ["run", script], env: {} } : undefined;
 }, [Error]);
 
-/** Whether the project can be built: it has a `studio.build` command, a `build` script, or a Cargo/Foundry/Python manifest (spec/index.md, "The app is built from published specs, when no job runs"). A trusted call. */
+/** Whether the project can be built: it has a `studio.build` command, a `build` script, or a Foundry manifest (spec/index.md, "The app is built from published specs, when no job runs"). A trusted call. */
 export const buildable = trusted((root: string) => buildCommand(root) !== undefined, [Error]);
 
 /**
  * How the project is built (spec/index.md, "The app is built from published specs, when no job runs"): `studio.build`
  * when configured, else at a workspace root every app under `apps/` with a `build` script, else the project's own
- * `build` script, else `cargo build` / `forge build` / `uv build` when those manifests exist. A trusted call.
+ * `build` script, else `forge build` for Foundry. A trusted call.
  */
 export const buildCommand = trusted(function buildCommand(root: string): ParsedCommand | undefined {
+  requireSupportedProject(root);
   const configured = readStudioConfig(root).build;
   if (configured) return parseCommandString(configured);
   const apps = path.join(root, "apps");
@@ -360,20 +357,19 @@ export const buildCommand = trusted(function buildCommand(root: string): ParsedC
     && fs.readdirSync(apps).some((name) => packageScripts(path.join(apps, name)).build);
   if (workspaceApps) return { command: "pnpm", args: ["--filter", "./apps/*", "run", "build"], env: {} };
   if (packageScripts(root).build) return { command: "pnpm", args: ["run", "build"], env: {} };
-  if (fs.existsSync(path.join(root, "Cargo.toml"))) return { command: "cargo", args: ["build"], env: {} };
   if (fs.existsSync(path.join(root, "foundry.toml"))) return { command: "forge", args: ["build"], env: {} };
-  if (fs.existsSync(path.join(root, "pyproject.toml"))) return { command: "uv", args: ["build"], env: {} };
   return undefined;
 }, [Error]);
 
 /** The parsed command Studio runs when checking a project: `studio.check` if configured, else `specCommand(root, ["check", "--json"])`. A trusted call. */
-export const checkRunCommand = trusted(function checkRunCommand(root: string): { readonly command: ParsedCommand; readonly custom: boolean } {
+export const checkRunCommand = trusted(function checkRunCommand(root: string, frozen = false): { readonly command: ParsedCommand; readonly custom: boolean } {
+  requireSupportedProject(root);
   const configured = readStudioConfig(root).check;
-  if (configured) {
+  if (configured && !frozen) {
     const parsed = parseCommandString(configured);
     if (parsed) return { command: parsed, custom: true };
   }
-  const [command, args] = specCommand(root, ["check", "--json"]);
+  const [command, args] = specCommand(root, frozen ? ["check", "--json", "--frozen"] : ["check", "--json"]);
   return { command: { command, args, env: {} }, custom: false };
 }, [Error]);
 
@@ -384,6 +380,7 @@ export const studioRoot = trusted(function studioRoot(cwd: string, directory: st
   const root = projectRoot(directory, cwd);
   const dir = specDirOf(root);
   if (!fs.statSync(path.join(root, dir), { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${root}: no ${dir}/ directory; run \`${vibestackCommand("init")}\` in the project first`);
+  requireSupportedProject(root);
   return root;
 }, [Error]);
 
@@ -689,8 +686,6 @@ function appMetaStamp(root: string): string {
     path.join(root, "vibestack.json"),
     path.join(root, "package.json"),
     path.join(root, "pnpm-workspace.yaml"),
-    path.join(root, "Cargo.toml"),
-    path.join(root, "pyproject.toml"),
     path.join(root, "foundry.toml"),
     appsDir,
   ];
@@ -765,6 +760,7 @@ export const graphOfDraft = trusted(function graphOfDraft(tree: ProjectTree, fil
 
 /** Start or reuse the embedded Vite preview server for `root`, or return `{ url: null, mode: "none" }`. */
 export async function studioPreview(root: string, allowedOrigins: readonly string[] = []): Promise<PreviewInfo> {
+  requireSupportedProject(root);
   let components: ComponentIndex | undefined;
   try { components = componentsOf(root); } catch { components = undefined; }
   return ensurePreview(root, components, allowedOrigins);
@@ -948,6 +944,7 @@ export type Plan =
  * Check a publish against the project, and work out the manifest it leaves: the baseline the agent last synced, and
  * where each story and rule came from. A trusted call. */
 export const planPublish = trusted(function planPublish(root: string, body: Publish): Plan {
+  requireSupportedProject(root);
   if (!body || !Array.isArray(body.files) || !Array.isArray(body.origins)) {
     return { status: 400, body: { error: "files and origins arrays are required" } };
   }

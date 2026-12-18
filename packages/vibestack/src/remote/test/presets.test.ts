@@ -1,18 +1,21 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { installedProgram } from "../../cache.ts";
 import { installChromium, MISSING_PLAYWRIGHT_MESSAGE, resolveChromiumPath } from "../../chromium.ts";
 import { explore, MISSING_BOMBADIL_MESSAGE } from "../../explore.ts";
 import { genManifestInputs, tryFastCheck, tryFastGen, writeCheckManifest, writeGenManifest } from "../../gen-fast.ts";
 import { loadConfig } from "../../config.ts";
 import { toolchainFingerprint } from "../../toolchain.ts";
-import type { TargetBackend } from "../../targets/types.ts";
-import { defaultProvision } from "../client.ts";
+import { swiftTarget } from "../../targets/swift.ts";
+import { solidityTarget } from "../../targets/solidity.ts";
+import { defaultProvision, remoteRequirements, runRemote } from "../client.ts";
 import { readProjectLayers } from "../machine.ts";
 import { detectTargetPresets, mergePresetLayers } from "../presets.ts";
 import { requirementsFor, route, type Requirements } from "../project.ts";
 
+const forgeCheck = "command -v forge >/dev/null || { echo 'Install prebuilt Foundry in ~/.local/bin or on PATH before running Forge' >&2; exit 1; }";
 const GB = 1024 ** 3;
 const tmpDirs: string[] = [];
 
@@ -31,6 +34,7 @@ function writeFiles(root: string, files: Record<string, string>): void {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   while (tmpDirs.length > 0) {
     const dir = tmpDirs.pop()!;
     fs.rmSync(dir, { recursive: true, force: true });
@@ -50,72 +54,16 @@ describe("detectTargetPresets & remote layering", () => {
     expect(layers.some((layer) => layer.provision)).toBe(false);
   });
 
-  it("detects Rust preset with lockfile-aware cargo fetch, target lazyOutputs, sccache, and 8 GB memory", () => {
-    const root = makeTempDir("vs-preset-rust-");
-    writeFiles(root, {
-      "Cargo.toml": '[package]\nname = "vault"\nversion = "0.1.0"\n',
-    });
-
-    const unlocked = detectTargetPresets(root);
-    expect(unlocked.setup).toEqual(["cargo fetch"]);
-    expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["Cargo.toml", "Cargo.lock", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", ".cargo/config.toml"]));
-    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "**/target/**", "gen/traces/**"]));
-    expect(unlocked.provision).toContain("which sccache || cargo install sccache --locked");
-    expect(unlocked.provision).toContain("rustup component add clippy rustfmt");
-    expect(unlocked.provision).toContain("which cargo-nextest || cargo install cargo-nextest --locked");
-    expect(unlocked.provision).toContain("which cargo-audit || cargo install cargo-audit --locked");
-    expect(unlocked.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
-    expect(unlocked.memoryGb).toBe(8);
-    expect(unlocked.cpus).toBe(4);
-
-    writeFiles(root, { "Cargo.lock": "version = 4\n" });
-    expect(detectTargetPresets(root).setup).toEqual(["cargo fetch --locked"]);
+  it.each(["Cargo.toml", "pyproject.toml", "Anchor.toml"])("does not provision tools from %s", (file) => {
+    const root = makeTempDir("vs-preset-unsupported-");
+    writeFiles(root, { [file]: "" });
+    expect(detectTargetPresets(root)).toEqual({});
+    expect(tryFastGen(root)).toBe(false);
+    expect(tryFastCheck(root)).toBeUndefined();
+    expect(fs.readdirSync(root)).toEqual([file]);
   });
 
-  it("detects Python preset with lockfile-aware uv sync, default pyright provisioning, and hybrid owner sync", () => {
-    const root = makeTempDir("vs-preset-py-");
-    writeFiles(root, {
-      "pyproject.toml": '[project]\nname = "analytics"\nversion = "0.1.0"\n',
-    });
-
-    const unlocked = detectTargetPresets(root);
-    expect(unlocked.setup).toEqual(["uv sync"]);
-    expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["pyproject.toml", "uv.lock", "**/uv.lock", "**/pyrightconfig.json", "**/ruff.toml", ".python-version"]));
-    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining([".venv/**", "**/.venv/**", "**/__pycache__/**", ".pytest_cache/**", ".hypothesis/**", ".ty_cache/**", "gen/traces/**"]));
-    expect(unlocked.provision).toContain("which uv || curl -LsSf https://astral.sh/uv/install.sh | sh");
-    expect(unlocked.provision).toContain("which ruff || uv tool install ruff");
-    expect(unlocked.provision).toContain("which pyright || uv tool install pyright");
-    expect(unlocked.memoryGb).toBe(6);
-
-    writeFiles(root, {
-      "uv.lock": "version = 1\n",
-      "vibestack.json": JSON.stringify({ defaults: { lang: "python" }, stages: { types: "pyright" } }),
-    });
-    const withPyright = detectTargetPresets(root);
-    expect(withPyright.setup).toEqual(["uv sync --frozen"]);
-    expect(withPyright.provision).toContain("which pyright || uv tool install pyright");
-
-    writeFiles(root, {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "python" }, stages: { types: "ty", verify: "crosshair" } }),
-    });
-    const withTy = detectTargetPresets(root);
-    expect(withTy.provision).toContain("which ty || uv tool install ty");
-    expect(withTy.provision).toContain("which crosshair || uv tool install crosshair-tool");
-    expect(withTy.provision).not.toContain("which pyright || uv tool install pyright");
-
-    const hybridPy = makeTempDir("vs-preset-hybrid-py-");
-    writeFiles(hybridPy, {
-      "package.json": JSON.stringify({ name: "hybrid", private: true }),
-      "vibestack.json": JSON.stringify({
-        spec: { owners: { api: { dir: "apps/api", lang: "python" } } },
-      }),
-      "apps/api/pyproject.toml": '[project]\nname = "api"\n',
-      "apps/api/uv.lock": "version = 1\n",
-    });
-    expect(detectTargetPresets(hybridPy).setup).toContain('(cd "apps/api" && uv sync --frozen)');
-  });
-
-  it("detects Foundry preset with forge install and gates halmos on verify=halmos", () => {
+  it("detects Foundry preset with forge install and no extra analyzers", () => {
     const root = makeTempDir("vs-preset-foundry-");
     writeFiles(root, {
       "foundry.toml": "[profile.default]\nsrc = \"src\"\n",
@@ -125,13 +73,13 @@ describe("detectTargetPresets & remote layering", () => {
     expect(preset.setup).toEqual(["forge install --no-commit"]);
     expect(preset.setupInputs).toEqual(expect.arrayContaining(["foundry.toml", "remappings.txt", ".gitmodules"]));
     expect(preset.lazyOutputs).toEqual(expect.arrayContaining(["out/**", "cache/**", "**/out/**", "**/cache/**", "gen/traces/**"]));
-    expect(preset.provision).toEqual(["which forge || foundryup"]);
+    expect(preset.provision).toEqual([forgeCheck]);
     expect(preset.memoryGb).toBe(8);
 
     writeFiles(root, {
       "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" }, stages: { verify: "halmos" } }),
     });
-    expect(detectTargetPresets(root).provision).toEqual(["which forge || foundryup", "which halmos || uv tool install halmos"]);
+    expect(detectTargetPresets(root)).toEqual(preset);
   });
 
   it("detects Swift and Kotlin presets with zero pnpm install fallback and non-Node defaultProvision", () => {
@@ -153,12 +101,9 @@ describe("detectTargetPresets & remote layering", () => {
     expect(kotlinNeeds.setup).toEqual([]);
     expect(kotlinNeeds.provision).toEqual(["vibestack doctor --install"]);
 
-    const rustRoot = makeTempDir("vs-preset-rust-prov-");
-    writeFiles(rustRoot, {
-      "Cargo.toml": '[package]\nname = "core"\nversion = "0.1.0"\n',
-      "vibestack.json": JSON.stringify({ defaults: { lang: "rust" } }),
-    });
-    expect(defaultProvision(rustRoot)).toEqual(["vibestack doctor --install"]);
+    const vault = makeTempDir("vs-foundry-prov-");
+    writeFiles(vault, { "foundry.toml": "", "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" } }) });
+    expect(defaultProvision(vault)).toEqual(["vibestack doctor --install"]);
 
     const skippedExplore = makeTempDir("vs-preset-skip-chromium-");
     writeFiles(skippedExplore, {
@@ -168,31 +113,7 @@ describe("detectTargetPresets & remote layering", () => {
     expect(defaultProvision(skippedExplore)).toEqual([]);
   });
 
-  it("detects Solana preset with 10 GB memory and lockfile-aware cargo fetch", () => {
-    const root = makeTempDir("vs-preset-solana-");
-    writeFiles(root, {
-      "Anchor.toml": "[programs.localnet]\nvault = \"11111111111111111111111111111111\"\n",
-      "Cargo.toml": "[workspace]\nmembers = [\"programs/*\"]\n",
-    });
-
-    const unlocked = detectTargetPresets(root);
-    expect(unlocked.setup).toEqual(["cargo fetch"]);
-    expect(unlocked.setupInputs).toEqual(expect.arrayContaining(["Anchor.toml", "Cargo.toml", "Cargo.lock"]));
-    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
-    expect(unlocked.provision).toEqual(expect.arrayContaining([
-      "which sccache || cargo install sccache --locked",
-      "rustup component add clippy rustfmt",
-    ]));
-    expect(unlocked.provision?.some((cmd) => cmd.includes("cargo-build-sbf"))).toBe(true);
-    expect(unlocked.provision?.some((cmd) => cmd.includes("anchor"))).toBe(true);
-    expect(unlocked.memoryGb).toBe(10);
-    expect(unlocked.cpus).toBe(4);
-
-    writeFiles(root, { "Cargo.lock": "version = 4\n" });
-    expect(detectTargetPresets(root).setup).toEqual(["cargo fetch --locked"]);
-  });
-
-  it("union-merges hybrid Rust + TS repositories without duplicating shared entries", () => {
+  it("union-merges hybrid Solidity + TS repositories without duplicating shared entries", () => {
     const root = makeTempDir("vs-preset-hybrid-");
     writeFiles(root, {
       "package.json": JSON.stringify({ name: "hybrid-app", private: true }),
@@ -200,45 +121,43 @@ describe("detectTargetPresets & remote layering", () => {
       "vibestack.json": JSON.stringify({
         spec: {
           owners: {
-            api: { dir: "crates/api", lang: "rust" },
+            vault: { dir: "contracts/core", lang: "solidity" },
             web: { dir: "apps/web", lang: "ts" },
           },
         },
       }),
-      "crates/api/Cargo.toml": '[package]\nname = "api"\nversion = "0.1.0"\n',
+      "contracts/core/foundry.toml": "[profile.default]\n",
       "apps/web/package.json": JSON.stringify({ name: "web" }),
     });
 
     const unlocked = detectTargetPresets(root);
-    expect(unlocked.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "cargo fetch"]);
+    expect(unlocked.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "forge install --no-commit"]);
     expect(unlocked.lazyOutputs?.filter((item) => item === "gen/traces/**")).toHaveLength(1);
-    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["target/**", "gen/traces/**"]));
+    expect(unlocked.lazyOutputs).toEqual(expect.arrayContaining(["out/**", "gen/traces/**"]));
     expect(unlocked.memoryGb).toBe(8);
     expect(unlocked.cpus).toBe(4);
-    expect(unlocked.env).toEqual(["RUSTC_WRAPPER=sccache", "CARGO_INCREMENTAL=0"]);
-
-    writeFiles(root, { "crates/api/Cargo.lock": "version = 4\n" });
-    expect(detectTargetPresets(root).setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "cargo fetch --locked"]);
+    expect(unlocked.provision).toEqual([forgeCheck]);
+    expect(unlocked.env).toBeUndefined();
   });
 
   it("applies automatic presets beneath marker fallback and checked-out project overrides", () => {
     const root = makeTempDir("vs-preset-precedence-");
     writeFiles(root, {
-      "Cargo.toml": '[package]\nname = "core"\nversion = "0.1.0"\n',
-      "vibestack-remote.json": JSON.stringify({ project: { memoryGb: 24, cpus: 8 } }),
-      "vibestack.json": JSON.stringify({ remote: { memoryGb: 16, setup: ["cargo fetch --offline"] } }),
+      "foundry.toml": "[profile.default]\n",
+      "vibestack-remote.json": JSON.stringify({ project: { memoryGb: 24, cpus: 8, env: ["FOUNDRY_PROFILE=ci"] } }),
+      "vibestack.json": JSON.stringify({ remote: { memoryGb: 16, setup: ["forge build --offline"] } }),
     });
 
     const needs = requirementsFor(readProjectLayers({ path: root, commonDir: root }), "check");
     expect(needs.memoryBytes).toBe(16 * GB);
     expect(needs.cpus).toBe(8);
-    expect(needs.setup).toEqual(["cargo fetch --offline"]);
-    expect(needs.envValues).toEqual({ RUSTC_WRAPPER: "sccache", CARGO_INCREMENTAL: "0" });
+    expect(needs.setup).toEqual(["forge build --offline"]);
+    expect(needs.envValues).toEqual({ FOUNDRY_PROFILE: "ci" });
   });
 
   it("adds normal doctor provisioning to a hybrid unless either project layer declares its own", () => {
     const root = makeTempDir("vs-preset-hybrid-provision-");
-    writeFiles(root, { "package.json": "{}", "Cargo.toml": "[workspace]\n" });
+    writeFiles(root, { "package.json": "{}", "foundry.toml": "[profile.default]\n" });
     const worktree = { path: root, commonDir: root };
     const doctor = "pnpm exec vibestack doctor --install";
     const defaults = (project: string) => {
@@ -246,13 +165,7 @@ describe("detectTargetPresets & remote layering", () => {
       return [doctor];
     };
     const implicit = requirementsFor(readProjectLayers(worktree, defaults), "check");
-    expect(implicit.provision).toEqual([
-      "which sccache || cargo install sccache --locked",
-      "rustup component add clippy rustfmt",
-      "which cargo-nextest || cargo install cargo-nextest --locked",
-      "which cargo-audit || cargo install cargo-audit --locked",
-      doctor,
-    ]);
+    expect(implicit.provision).toEqual([forgeCheck, doctor]);
 
     const failIfDefaultRead = () => { throw new Error("the explicit provision should override the fallback"); };
     writeFiles(root, { "vibestack-remote.json": JSON.stringify({ project: { provision: ["install-from-marker"] } }) });
@@ -266,8 +179,9 @@ describe("detectTargetPresets & remote layering", () => {
 
   it("routes polyglot tools through vsr remotely while keeping vibestack device local", () => {
     const needs = (script: string | null): Requirements => requirementsFor([], script);
-    expect(route("vsr", ["cargo", "test"], needs)).toEqual({ where: "remote", argv: ["cargo", "test"], script: "cargo" });
-    expect(route("vsr", ["uv", "run", "pytest"], needs)).toEqual({ where: "remote", argv: ["uv", "run", "pytest"], script: "uv" });
+    for (const tool of ["swift", "./gradlew", "kotlinc"]) {
+      expect(route("vsr", [tool, "test"], needs)).toEqual({ where: "remote", argv: [tool, "test"], script: path.basename(tool) });
+    }
     expect(route("vsr", ["forge", "test"], needs)).toEqual({ where: "remote", argv: ["forge", "test"], script: "forge" });
     expect(route("vsr", ["vibestack", "check"], needs)).toEqual({ where: "remote", argv: ["vibestack", "check"], script: "vibestack" });
 
@@ -288,6 +202,105 @@ describe("detectTargetPresets & remote layering", () => {
       const content = fs.readFileSync(path.join(remoteDir, file), "utf8");
       const parentImports = [...content.matchAll(/^\s*(?:import|export)\b[^;\n]*\bfrom\s+["'](\.\.[^"']*)["']/gm)];
       expect(parentImports, `${file} must not import outside src/remote/`).toEqual([]);
+    }
+  });
+});
+
+describe("remote project handoff", () => {
+  const request = (root: string, cwd = root) => ({
+    worktree: { path: root, commonDir: root, gitDir: root, repoKey: "repo", key: "work", origin: null },
+    argv: ["pnpm", "check"], script: "check", cwd, env: {},
+  });
+
+  it("sizes the box and merges setup, provisioning and outputs from the same resolved package owners", async () => {
+    const root = makeTempDir("vs-remote-owners-");
+    writeFiles(root, {
+      "package.json": JSON.stringify({
+        name: "hybrid", devDependencies: { vibestack: "0.5.0" },
+        specOwners: {
+          vault: { dir: "contracts", lang: "solidity" },
+          ios: { dir: "native/ios", lang: "swift" },
+          android: { dir: "native/android", lang: "kotlin" },
+        },
+      }),
+      "contracts/src/Vault.sol": "",
+      "native/ios/Package.swift": "// swift-tools-version: 6.0\n",
+      "native/android/build.gradle.kts": "",
+    });
+    const inv = request(root);
+    const { needs, size } = await remoteRequirements(inv);
+    expect(size).toEqual({ memoryBytes: 8 * GB, cpus: 4 });
+    expect(needs.memoryBytes).toBe(size.memoryBytes);
+    expect(needs.setup).toEqual(["pnpm install --frozen-lockfile --prefer-offline", "forge install --no-commit"]);
+    expect(needs.setupInputs).toEqual(expect.arrayContaining(["pnpm-lock.yaml", "foundry.toml", "Package.swift", "build.gradle.kts"]));
+    expect(needs.provision).toEqual([forgeCheck, "pnpm exec vibestack doctor --install"]);
+    expect(needs.lazyOutputs).toEqual(expect.arrayContaining(["out/**", ".build/**", ".gradle/**"]));
+    expect(needs.lazyOutputs.filter((entry) => entry === "gen/traces/**")).toHaveLength(1);
+
+    writeFiles(root, { "vibestack-remote.json": JSON.stringify({ project: { cpus: 8, memoryGb: 24, provision: ["install-from-marker"] } }) });
+    expect((await remoteRequirements(inv)).needs.provision).toEqual(["install-from-marker"]);
+    writeFiles(root, { "vibestack.json": JSON.stringify({ remote: { memoryGb: 16, setup: ["forge build"], provision: [], commands: { package: { memoryGb: 20 } } } }) });
+    const override = await remoteRequirements(inv);
+    expect(override.size).toEqual({ memoryBytes: 20 * GB, cpus: 8 });
+    expect(override.needs).toMatchObject({ memoryBytes: 16 * GB, setup: ["forge build"], provision: [] });
+  });
+
+  it("checks the requested command and nested package before remote work", async () => {
+    const root = makeTempDir("vs-remote-command-");
+    const cwd = path.join(root, "tools/check");
+    writeFiles(root, {
+      "vibestack-remote.json": JSON.stringify({ provider: "unconfigured-test-provider" }),
+      "tools/check/package.json": JSON.stringify({ scripts: { check: "forge test" } }),
+    });
+    for (const argv of [["forge", "test"], ["swift", "test"], ["./gradlew", "test"], ["npm", "run", "check"]]) {
+      await expect(remoteRequirements({ ...request(root, cwd), argv })).resolves.toHaveProperty("needs");
+    }
+    for (const argv of [["cargo", "test"], ["uv", "run", "pytest"], ["pnpm", "exec", "halmos"], ["anchor", "build"]]) {
+      const decision = route("vsr", argv, (script) => requirementsFor([], script));
+      if (decision.where !== "remote") throw new Error("expected a remote command");
+      await expect(runRemote({ ...request(root, cwd), argv: decision.argv, script: decision.script })).rejects.toThrow(/Migration required/);
+    }
+    expect(fs.readdirSync(root).sort()).toEqual(["tools", "vibestack-remote.json"]);
+  });
+
+  it("inspects the package selected by a remote package manager command", async () => {
+    const root = makeTempDir("vs-remote-package-");
+    const pkg = "tools/check/package.json";
+    const commands = [
+      ["pnpm", "--dir", "tools/check", "check"], ["pnpm", "-C", "tools/check", "check"],
+      ["npm", "--prefix", "tools/check", "run", "check"], ["pnpm", "--cwd", "tools/check", "run", "check"],
+      ["pnpm", "--dir=tools/check", "check"], ["npm", "--prefix=tools/check", "run", "check"],
+    ];
+    for (const check of ["forge test", "uv run pytest"]) {
+      writeFiles(root, { [pkg]: JSON.stringify({ scripts: { check } }) });
+      for (const argv of commands) {
+        const plan = remoteRequirements({ ...request(root), argv });
+        if (check === "forge test") await expect(plan).resolves.toHaveProperty("needs");
+        else await expect(plan).rejects.toThrow(/Migration required/);
+      }
+    }
+  });
+
+  it("refuses retired project, marker and nested commands before snapshotting any worktree file", async () => {
+    for (const [file, content] of [
+      ["Cargo.toml", "[package]"],
+      ["pyproject.toml", "[project]"],
+      ["Anchor.toml", "[workspace]"],
+      ["vibestack.json", JSON.stringify({ defaults: { lang: "solidity" }, stages: { verify: "halmos" } })],
+      ["vibestack-remote.json", JSON.stringify({ provider: "unconfigured-test-provider", project: { setup: ["cargo build"] } })],
+      ["tools/check/package.json", JSON.stringify({ scripts: { check: "uv run pytest" } })],
+    ]) {
+      const root = makeTempDir("vs-remote-retired-");
+      writeFiles(root, { "vibestack-remote.json": JSON.stringify({ provider: "unconfigured-test-provider" }), [file]: content, "package.json": "{}", "gen/kept.ts": "keep", ".gitignore": "gen/\n" });
+      const tree = () => fs.readdirSync(root, { recursive: true, encoding: "utf8" }).sort().map((name) => {
+        const abs = path.join(root, name);
+        const stat = fs.lstatSync(abs, { bigint: true });
+        return [name, stat.ino, stat.mtimeNs, stat.mode, stat.isFile() ? fs.readFileSync(abs, "utf8") : ""];
+      });
+      const before = tree();
+      const cwd = file.startsWith("tools/") ? path.join(root, "tools/check") : root;
+      await expect(runRemote(request(root, cwd))).rejects.toThrow(/Migration required/);
+      expect(tree()).toEqual(before);
     }
   });
 });
@@ -347,74 +360,71 @@ describe("polyglot toolchainFingerprint and gen-fast v3", () => {
     expect("targetToolchains" in tsOnly).toBe(false);
     expect(tsOnly.vibelang).toBeNull();
 
-    const rustRoot = makeTempDir("vs-tc-rust-");
-    writeFiles(rustRoot, {
-      "Cargo.toml": '[package]\nname = "engine"\nversion = "0.1.0"\n',
-    });
-
+    const root = makeTempDir("vs-tc-foundry-");
+    writeFiles(root, { "foundry.toml": "[profile.default]\n" });
     let calls = 0;
-    const mockRustBackend: TargetBackend = {
-      id: "rust",
-      label: "Rust",
-      mode: "native-core",
-      extensions: [".rs"],
-      manifestFiles: ["Cargo.toml"],
-      lockFiles: ["Cargo.lock"],
-      ignoreDirs: ["target"],
-      emitOwner: () => ({ files: [] }),
-      typecheck: () => Promise.resolve(undefined),
-      fingerprint: () => {
-        calls++;
-        return Promise.resolve({ id: "rust", version: "rustc 1.85.0-test" });
-      },
+    const backend = {
+      ...solidityTarget,
+      fingerprint: (dir: string) => { calls++; return solidityTarget.fingerprint(dir); },
     };
-
-    const first = await toolchainFingerprint({
-      formal: false,
-      root: rustRoot,
-      targets: ["rust"],
-      resolveTarget: (lang) => (lang === "rust" ? mockRustBackend : undefined),
-    });
+    const read = () => toolchainFingerprint({ formal: false, root, targets: ["solidity"], resolveTarget: () => backend });
+    const first = await read();
     expect(first.vibelang).toBeNull();
-    expect(first.targetToolchains).toEqual({ rust: { id: "rust", version: "rustc 1.85.0-test" } });
+    expect(first.targetToolchains?.solidity).toMatchObject({ id: "solidity", extra: { "foundry.toml": expect.any(String) } });
     expect(calls).toBe(1);
-
-    const second = await toolchainFingerprint({
-      formal: false,
-      root: rustRoot,
-      targets: ["rust"],
-      resolveTarget: (lang) => (lang === "rust" ? mockRustBackend : undefined),
-    });
-    expect(second.targetToolchains).toEqual({ rust: { id: "rust", version: "rustc 1.85.0-test" } });
+    expect((await read()).targetToolchains).toEqual(first.targetToolchains);
     expect(calls).toBe(1);
   });
 
-  it("discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests", () => {
+  it.each([
+    ["solidity", "foundry.toml", "[profile.default]\n", "[profile.ci]\n"],
+    ["kotlin", "build.gradle.kts", "plugins {}\n", "repositories {}\n"],
+  ])("discovers arbitrary polyglot owner dirs in gen-fast and writes version 3 manifests for %s", (lang, file, before, after) => {
     const root = makeTempDir("vs-gen-fast-poly-");
+    const owner = "custom/vault";
+    const manifest = owner + "/" + file;
     writeFiles(root, {
-      "vibestack.json": JSON.stringify({
-        spec: {
-          owners: {
-            vault: { dir: "crates/vault", lang: "rust" },
-          },
-        },
-      }),
+      "vibestack.json": JSON.stringify({ spec: { owners: { vault: { dir: owner, lang } } } }),
       "spec/index.md": "# Vault\n",
       "spec/vault/index.md": "# Vault Core\n",
-      "crates/vault/Cargo.toml": '[package]\nname = "vault"\nversion = "0.1.0"\n',
-      "crates/vault/src/lib.rs": "pub fn ok() -> bool { true }\n",
-      "crates/vault/gen/vault.rs": "pub struct State;\n",
+      [manifest]: before,
       "gen/index.ts": "export const ok = true;\n",
     });
+    checkOwnerManifests(root, lang, owner, { [manifest]: after });
+  });
 
+  it("invalidates Swift toolchain fingerprints and generation manifests when a nested package changes", async () => {
+    const root = makeTempDir("vs-gen-fast-swift-");
+    const owner = "native/apple";
+    writeFiles(root, {
+      "vibestack.json": JSON.stringify({ spec: { owners: { vault: { dir: owner, lang: "swift" } } } }),
+      "spec/index.md": "# Vault\n",
+      "spec/vault/index.md": "# Vault Core\n",
+      "native/apple/Package.swift": "// swift-tools-version: 5.9\n",
+      "native/apple/Sources/Core/Vault.swift": "struct Ledger {}\n",
+      "native/apple/gen/Vault.swift": "struct State {}\n",
+      "gen/index.ts": "export const ok = true;\n",
+    });
+    const read = async () => (await toolchainFingerprint({
+      formal: false, root: path.join(root, owner), targets: ["swift"], resolveTarget: () => swiftTarget,
+    })).targetToolchains?.swift;
+    const first = await read();
+    expect(first).toMatchObject({ id: "swift", extra: { "Package.swift": expect.any(String) } });
+    expect(await read()).toEqual(first);
+    checkOwnerManifests(root, "swift", owner, { "native/apple/Package.swift": "// swift-tools-version: 6.0\n" });
+    expect((await read())?.extra?.["Package.swift"]).not.toEqual(first?.extra?.["Package.swift"]);
+  });
+
+  function checkOwnerManifests(root: string, lang: string, owner: string, edit: Record<string, string>) {
+    vi.stubEnv("PATH", (process.env.PATH ?? "").split(path.delimiter).filter(path.isAbsolute).join(path.delimiter));
+    vi.stubEnv("NODE_PATH", undefined);
+    expect(installedProgram(root, "quint")?.id).toBeTruthy();
     const inputs = genManifestInputs(root);
     expect(inputs).toBeDefined();
-    expect(inputs!.dirs).toEqual(["", "crates/vault/"]);
+    expect(inputs!.dirs).toEqual(["", owner + "/"]);
 
     const keyBefore = inputs!.key;
-    writeFiles(root, {
-      "crates/vault/Cargo.toml": '[package]\nname = "vault"\nversion = "0.2.0"\n',
-    });
+    writeFiles(root, edit);
     const afterEdit = genManifestInputs(root);
     expect(afterEdit).toBeDefined();
     expect(afterEdit!.key).not.toBe(keyBefore);
@@ -442,12 +452,12 @@ describe("polyglot toolchainFingerprint and gen-fast v3", () => {
       toolchainStamps: [string, string][];
     };
     expect(savedCheck.version).toBe(3);
-    expect(savedCheck.toolchainStamps.some(([k]) => k.startsWith("target:rust:crates/vault:"))).toBe(true);
+    expect(savedCheck.toolchainStamps.some(([k]) => k.startsWith("target:" + lang + ":" + owner + ":"))).toBe(true);
 
     // Backdate manifest inputs relative to timeOrigin is not guaranteed in vitest; verify v2 manifests are rejected cleanly.
     fs.writeFileSync(path.join(root, ".spec-cache/gen-manifest.json"), JSON.stringify({ ...savedGen, version: 2 }), "utf8");
     expect(tryFastGen(root)).toBe(false);
     fs.writeFileSync(path.join(root, ".spec-cache/check-manifest.json"), JSON.stringify({ ...savedCheck, version: 2 }), "utf8");
     expect(tryFastCheck(root)).toBeUndefined();
-  });
+  }
 });

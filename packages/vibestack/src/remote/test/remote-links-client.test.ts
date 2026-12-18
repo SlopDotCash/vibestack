@@ -11,13 +11,14 @@ registerCleanup();
 describe("run links: client and transport", () => {
   it.concurrent("stops a check that has written nothing for its stallMinutes though the runner wrote about it meanwhile: only the command's own output is its progress", async () => {
     const { dir, home, request, advance, worktree } = boxFor("echo started; sleep 200; touch late");
+    const state = advance({ "a.txt": "b\n" });
+    const tree = git(dir, "rev-parse", "HEAD^{tree}");
     const project = parseRemoteProject({ setup: [], include: [], node: process.versions.node, commands: { check: { stallMinutes: 0.15 } } }, "vibestack.json: remote", "strict");
     const check = await startRun(home, "quiet-1", { ...request, script: "check", needs: requirementsFor([project], "check"), job: jobKey("e1") });
     await until(() => (text(check.frames()).includes("started") ? true : undefined), "the check to start");
     // Half a stall window in, another command moves the worktree to other files: the runner tells the check's client.
     await sleep(4_000);
-    const state = advance({ "a.txt": "b\n" });
-    await finish(home, "quiet-2", { ...request, state, tree: git(dir, "rev-parse", "HEAD^{tree}"), argv: ["true"] });
+    await finish(home, "quiet-2", { ...request, state, tree, argv: ["true"] });
     const exit = await until(() => check.find("exit"), "the exit frame", 240_000);
     const record = exit.frame.t === "exit" ? exit.frame.record : null;
     check.send({ t: "bye" }, 2);

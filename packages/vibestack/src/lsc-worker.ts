@@ -61,6 +61,8 @@ interface LscModules {
 const loadLsc = (() => {
   let pending: Promise<LscModules> | undefined;
   return () => pending ??= (async (): Promise<LscModules> => {
+    if ((import.meta as ImportMeta & { bundledStudio?: boolean }).bundledStudio)
+      return import(new URL("./lemmascript.mjs", import.meta.url).href) as Promise<LscModules>;
     const pkgFile = fs.realpathSync(fileURLToPath(import.meta.resolve("lemmascript/package.json")));
     const distDir = path.join(path.dirname(pkgFile), "tools", "dist");
     const loadDist = <T>(name: string) => import(pathToFileURL(path.join(distDir, name)).href) as Promise<T>;
@@ -322,12 +324,28 @@ function parseIsolatedSingleFileTsConfig(absPath: string, tsConfigPath: string |
   return { raw, optionsKey: JSON.stringify(rawOptions), rawOptions };
 }
 
-function emitFromSourceFile(lsc: LscModules, sourceFile: SourceFileLike, basename: string, options: LscOptions, configPath?: string): string {
+function typedModule(lsc: LscModules, sourceFile: SourceFileLike, options: LscOptions, configPath?: string) {
   const validateDependency = stringModelValidator(lsc, sourceFile, options, configPath);
   validateDependency(sourceFile);
   const raw = lsc.extractModule(sourceFile, options, validateDependency);
   const resolved = lsc.resolveModule(raw);
-  const typed = lsc.autoHavocModule(lsc.narrowModule(resolved));
+  return lsc.autoHavocModule(lsc.narrowModule(resolved));
+}
+
+export async function resolvedContracts(file: string, text: string): Promise<unknown> {
+  const lsc = await loadLsc();
+  const options = lsc.resolveOptions({ "unread-annotations": "error", "run-log": false, ...lsc.parseFileOptions(text, file) }, file);
+  const project = new lsc.tsMorph.Project({ useInMemoryFileSystem: true, compilerOptions: {
+    strict: true, target: lsc.tsMorph.ScriptTarget.ESNext, lib: ["lib.es2023.d.ts"], types: [], noEmit: true,
+  } });
+  const source = project.createSourceFile("/" + path.basename(file), text, { overwrite: false });
+  if (source.getImportDeclarations().length || source.getExportDeclarations().some((d) => d.hasModuleSpecifier()))
+    throw new Error("resolve contracts in the complete proof unit");
+  return typedModule(lsc, source, options);
+}
+
+function emitFromSourceFile(lsc: LscModules, sourceFile: SourceFileLike, basename: string, options: LscOptions, configPath?: string): string {
+  const typed = typedModule(lsc, sourceFile, options, configPath);
   let { typesFile, defFile } = lsc.transformModuleDafny(typed);
   if (typesFile) typesFile = lsc.peepholeModule(typesFile, "dafny");
   defFile = lsc.peepholeModule(defFile, "dafny");

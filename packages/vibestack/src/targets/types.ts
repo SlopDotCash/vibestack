@@ -6,7 +6,6 @@ import type { Held } from "../kinds.ts";
 import type { Spec } from "../parse.ts";
 import type { Step } from "../simulate.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import type { SrcFile } from "../util.ts";
 import type { Memory } from "../cache.ts";
 
 export type EmissionMode = "native-core" | "contract-conformance" | "none";
@@ -28,6 +27,7 @@ export interface ModuleIR {
     readonly module: string;
     readonly alias?: string;
     readonly exports: Model["exports"];
+    readonly resolve?: () => ModuleIR;
   }[];
   readonly localTypedefs: readonly Json[];
   readonly typedefs: readonly Json[];
@@ -112,18 +112,6 @@ export interface TestRequest {
   readonly memory: Memory;
 }
 
-export interface VerifyRequest {
-  readonly frozen?: boolean;
-  readonly srcFiles?: readonly SrcFile[];
-  readonly root: string;
-  readonly ownerDir: string;
-  readonly dirPrefix: string;
-  readonly owner: ResolvedOwnerConfig;
-  readonly specs: readonly Spec[];
-  readonly models: ReadonlyMap<string, Model>;
-  readonly memory: Memory;
-}
-
 export interface TargetFingerprint {
   readonly id: TargetLang;
   readonly version: string;
@@ -142,10 +130,8 @@ export interface TargetBackend {
   replay?(req: ReplayRequest): Promise<StageOutcome>;
   typecheck(req: TypecheckRequest): Promise<StageOutcome | undefined>;
   runTests?(req: TestRequest): Promise<StageOutcome | undefined>;
-  verify?(req: VerifyRequest): Promise<StageOutcome | undefined>;
   fingerprint(ownerDir: string, root?: string): Promise<TargetFingerprint>;
   fastStamps?(root: string, ownerDir: string, clock?: { maxCtimeMs: number }): readonly [string, string][];
-  exploreFingerprint?(ownerDir: string, mode: TestProfile): string | undefined;
   inputFingerprint?(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile): string | undefined;
   isTestFile?(relPosixPath: string): boolean;
 }

@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -6,7 +6,9 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vite";
 import { siteDocsPlugin } from "./src/docs/plugin.ts";
-import type { prerenderSite, RoutePreloads } from "./src/docs/prerender.tsx";
+import type { prerenderReference, prerenderSite, renderReference, RoutePreloads } from "./src/docs/prerender.tsx";
+import { receiptFile } from "./src/docs/checkout-manifest.ts";
+import type { publishReference } from "./src/docs/reference-run.ts";
 
 const PRERENDER_DIR = "node_modules/.prerender";
 const SITE = import.meta.dirname;
@@ -25,7 +27,14 @@ function repositoryInputs(): readonly string[] {
   const inputs = isRecord(task) && Array.isArray(task.inputs) ? task.inputs : [];
   const rooted = inputs.filter((input): input is string => typeof input === "string" && input.startsWith(TURBO_ROOT));
   if (rooted.length === 0 || rooted.length !== inputs.length) throw new Error(`turbo.json's ${REPOSITORY_TASK} must list each repository file the site reads, from ${TURBO_ROOT}`);
-  return rooted.map((input) => input.slice(TURBO_ROOT.length));
+  const inputsFor = (name: string): unknown[] => {
+    const entry = isRecord(tasks) ? tasks["@repo/site#" + name] : undefined;
+    return isRecord(entry) && Array.isArray(entry.inputs) ? entry.inputs : [];
+  };
+  const tests = inputsFor("test");
+  const derived = inputsFor("build").filter((input): input is string =>
+    typeof input === "string" && input.startsWith(TURBO_ROOT) && tests.includes(input));
+  return [...rooted, ...derived].map((input) => input.slice(TURBO_ROOT.length));
 }
 
 function workspaceDirectories(): readonly string[] {
@@ -90,6 +99,7 @@ function extractRoutePreloads(clientOutput: unknown): RoutePreloads {
     docFiles: {
       "README.md": collect((id) => id.endsWith("virtual:docs-file/README.md")),
       "SPEC.md": collect((id) => id.endsWith("virtual:docs-file/SPEC.md")),
+      "examples/order/src/app.vibe": collect((id) => id.endsWith("virtual:docs-file/examples/order/src/app.vibe")),
     },
     studioDoc: collect((id) => id.endsWith("/src/docs/StatesFigure.tsx")),
   };
@@ -113,10 +123,14 @@ const repositoryInputsListed: Plugin = {
 
 interface Prerender {
   readonly prerenderSite: typeof prerenderSite;
+  readonly renderReference: typeof renderReference;
+  readonly prerenderReference: typeof prerenderReference;
 }
 
 const isPrerender = (module: unknown): module is Prerender =>
-  typeof module === "object" && module !== null && "prerenderSite" in module && typeof module.prerenderSite === "function";
+  typeof module === "object" && module !== null && "prerenderSite" in module && typeof module.prerenderSite === "function"
+  && "renderReference" in module && typeof module.renderReference === "function"
+  && "prerenderReference" in module && typeof module.prerenderReference === "function";
 
 export default defineConfig({
   plugins: [siteDocsPlugin(watchedRepoFiles), react(), tailwindcss(), repositoryInputsListed],
@@ -146,6 +160,11 @@ export default defineConfig({
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, page.html);
       }));
+      if (existsSync(path.join(REPOSITORY, receiptFile))) {
+        const entry = pathToFileURL(path.resolve(root, "src/docs/reference-run.ts")).href;
+        const reference = await import(entry) as { publishReference: typeof publishReference };
+        await reference.publishReference(REPOSITORY, dist, template, preloads.docs, prerender);
+      }
     },
   },
 });

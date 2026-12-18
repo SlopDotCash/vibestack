@@ -1,21 +1,18 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cacheDirectory, type TargetLang } from "../config.ts";
-import { findBin, localBin, onPath, startAttached, stopAttached } from "../run.ts";
-import { withCargoLock } from "../targets/shared.ts";
+import type { TargetLang } from "../config.ts";
+import { findBin, isExecutableFile, localBin, onPath, resolveSafeGradlewPath, startAttached, stopAttached } from "../run.ts";
 import { polyglotTestNames } from "../testing/check.ts";
-import { rustTestModule } from "../testing/rust-lex.ts";
-import { parseJunitXml, type ParsedJunitTestCase } from "../testing/junit.ts";
-import { citationKey, fileCitations, findCodeBraceBlockEnd, readRawCargoPackageName, scanRustTestFns } from "../util.ts";
+import { parseJunitXml } from "../testing/junit.ts";
+import { citationKey, fileCitations, findCodeBraceBlockEnd } from "../util.ts";
 import { gradleTarget, type QaStory } from "./stories.ts";
 
-export type QaRunnerId = "vitest" | "cargo" | "pytest" | "foundry" | "swift" | "gradle";
+export type QaRunnerId = "vitest" | "foundry" | "swift" | "gradle";
 
 export interface QaAssertionResult {
   readonly fullName: string;
   readonly title: string;
-  readonly pytestName?: string;
   readonly ancestorTitles?: readonly string[];
   readonly location?: { readonly line: number; readonly column: number };
   readonly status: "passed" | "failed" | "skipped";
@@ -63,22 +60,12 @@ export interface QaRunner {
 export { parseJunitXml };
 
 const SAFE_IDENT_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
-const SAFE_TARGET_NAME_RE = /^[A-Za-z0-9_-]+$/;
 const SAFE_SWIFT_FILTER_RE = /^[A-Za-z_][A-Za-z0-9_.]*$/;
 const SAFE_GRADLE_FILTER_RE = /^[A-Za-z_][A-Za-z0-9_.$ ]*$/;
-const MISSING_PREBUILD_ERROR_RE = /(?:Cannot find module|Failed to resolve import|ERR_MODULE_NOT_FOUND|ENOENT|Could not resolve)[^\n]*(?:(?:^|[/'"`\s])(?:gen|generated|dist\/test-web|dist)\/|theme\.css)|ModuleNotFoundError:\s*No module named ['"]gen(?:\.|['"])|can't find crate for `[A-Za-z0-9_]*gen`|unresolved import `[A-Za-z0-9_]*gen/i;
+const MISSING_PREBUILD_ERROR_RE = /(?:Cannot find module|Failed to resolve import|ERR_MODULE_NOT_FOUND|ENOENT|Could not resolve)[^\n]*(?:(?:^|[/'"`\s])(?:gen|generated|dist\/test-web|dist)\/|theme\.css)/i;
 
 function toPosix(rel: string): string {
   return rel.split(path.sep).join("/");
-}
-
-function isExecutableFile(candidate: string): boolean {
-  try {
-    fs.accessSync(candidate, fs.constants.X_OK);
-    return fs.statSync(candidate).isFile();
-  } catch {
-    return false;
-  }
 }
 
 export function assertPathWithinRoot(root: string, relFile: string): string {
@@ -102,53 +89,9 @@ export function assertPathWithinRoot(root: string, relFile: string): string {
   return abs;
 }
 
-export function resolveSafeGradlewPath(root: string, ownerDir: string): string | undefined {
-  const canonicalRoot = fs.realpathSync(path.resolve(root));
-  const canonicalOwner = fs.realpathSync(path.resolve(ownerDir));
-  const ownerRel = path.relative(canonicalRoot, canonicalOwner);
-  if (ownerRel.startsWith("..") || path.isAbsolute(ownerRel)) {
-    throw new Error(`Gradle owner directory escapes project root: ${ownerDir}`);
-  }
-
-  const gradlew = path.join(canonicalOwner, process.platform === "win32" ? "gradlew.bat" : "gradlew");
-  const lstat = fs.lstatSync(gradlew, { throwIfNoEntry: false });
-  if (!lstat) return undefined;
-
-  let realGradlew: string;
-  try {
-    realGradlew = fs.realpathSync(gradlew);
-  } catch {
-    throw new Error(`Gradle wrapper is a broken symlink: ${gradlew}`);
-  }
-
-  const relToOwner = path.relative(canonicalOwner, realGradlew);
-  const relToRoot = path.relative(canonicalRoot, realGradlew);
-  if (
-    !relToOwner
-    || relToOwner.startsWith("..")
-    || path.isAbsolute(relToOwner)
-    || !relToRoot
-    || relToRoot.startsWith("..")
-    || path.isAbsolute(relToRoot)
-  ) {
-    throw new Error(`Gradle wrapper escapes repository containment: ${gradlew}`);
-  }
-
-  if (!isExecutableFile(realGradlew)) {
-    throw new Error(`Gradle wrapper is not executable: ${gradlew}`);
-  }
-  return realGradlew;
-}
-
 export function detectMissingPrebuildRemediation(messages: readonly string[]): string | undefined {
   for (const msg of messages) {
     if (MISSING_PREBUILD_ERROR_RE.test(msg)) {
-      if (/ModuleNotFoundError:\s*No module named ['"]gen/i.test(msg)) {
-        return "Remediation: generated Python modules in gen/ appear missing. Run `vibestack gen` (or `pnpm gen`) before `vibestack qa run`.";
-      }
-      if (/can't find crate for `[A-Za-z0-9_]*gen`|unresolved import `[A-Za-z0-9_]*gen/i.test(msg)) {
-        return "Remediation: generated Rust crate in gen/ appears missing or unbuilt. Run `vibestack gen` and `cargo build` before `vibestack qa run`.";
-      }
       return "Remediation: generated or built artifacts appear missing (e.g. gen/, generated/, dist/). Run `vibestack gen` / `pnpm gen` or `pnpm build` before `vibestack qa run`.";
     }
   }
@@ -232,14 +175,6 @@ function envWithPrependedPath(binPath: string): Record<string, string> {
   return { PATH: current ? `${dir}${path.delimiter}${current}` : dir };
 }
 
-export function buildPytestPythonPath(ownerDir: string, existing = process.env.PYTHONPATH): string {
-  const parts = [ownerDir];
-  const srcDir = path.join(ownerDir, "src");
-  if (fs.existsSync(srcDir)) parts.push(srcDir);
-  if (existing) parts.push(existing);
-  return parts.join(path.delimiter);
-}
-
 export function buildSwiftTestFilter(filters: readonly string[]): string | undefined {
   if (filters.length === 0) return undefined;
   if (filters.length === 1) return filters[0]!;
@@ -248,11 +183,6 @@ export function buildSwiftTestFilter(filters: readonly string[]): string | undef
 
 export function matchAssertionToTestName(assertion: QaAssertionResult, testName: string, file?: string): boolean {
   if (file && /\.(?:kt|java)$/.test(file)) return assertion.fullName.split(/[([]/, 1)[0] === testName;
-  if (assertion.pytestName !== undefined) return assertion.pytestName === testName;
-  if (file?.endsWith(".rs")) {
-    return assertion.fullName === testName || (assertion.fullName.startsWith(testName + "::")
-      && /^(?:case_\d+|\w+_\d+_)/.test(assertion.fullName.slice(testName.length + 2)));
-  }
   if (assertion.fullName === testName || assertion.title === testName) return true;
   const baseTitle = assertion.title.replace(/\(.*\)$/, "").split("[", 1)[0]!;
   if (baseTitle === testName) return true;
@@ -308,7 +238,7 @@ function parsePolyglotTestSpans(lines: readonly string[], runnerId: QaRunnerId):
 }
 
 /**
- * Map each selected story in a shared polyglot test file (`.rs`, `.py`, `.t.sol`, `.swift`, `.kt`)
+ * Map each selected story in a shared polyglot test file (`.t.sol`, `.swift`, `.kt`)
  * to the specific test functions citing that story or its rules for per-story pass/fail attribution.
  */
 export function resolvePolyglotStoryTests(
@@ -324,12 +254,11 @@ export function resolvePolyglotStoryTests(
   const linesByStory = storyCitationLines(absFile, text, selectedStories, specDir);
   if (!linesByStory) return undefined;
   const result = new Map<string, string[]>();
-  if (runnerId === "cargo" || runnerId === "pytest" || runnerId === "gradle") {
+  if (runnerId === "gradle") {
     const tests = polyglotTestNames(absFile, specDir);
-    const prefix = runnerId === "cargo" ? rustTestModule(absFile)?.prefix ?? "" : "";
     for (const [storyId, citeLines] of linesByStory) {
       const names = new Set(citeLines.flatMap((line) => tests.get(line) ?? []));
-      if (names.size) result.set(storyId, [...names].map((name) => prefix + name).sort());
+      if (names.size) result.set(storyId, [...names].sort());
     }
     return result.size ? result : undefined;
   }
@@ -804,720 +733,7 @@ export const vitestRunner: QaRunner = {
 };
 
 // ---------------------------------------------------------------------------
-// 2. Cargo Runner (prefers cargo-nextest libtest-json-plus, fallback cargo test)
-// ---------------------------------------------------------------------------
-
-/** Parse `cargo nextest run --message-format libtest-json-plus` NDJSON stdout into QA assertions. */
-export function parseCargoNextestJson(stdout: string): QaAssertionResult[] {
-  return parseCargoNextestJsonWithTargets(stdout).map(({ assertion }) => assertion);
-}
-
-interface NextestParsedEvent {
-  readonly binaryTarget?: string;
-  readonly assertion: QaAssertionResult;
-}
-
-function extractNextestBinaryTarget(rawName: string): { readonly binaryTarget?: string; readonly testName: string } {
-  const dollar = rawName.indexOf("$");
-  if (dollar <= 0) return { testName: rawName };
-  const binaryId = rawName.slice(0, dollar);
-  const testName = rawName.slice(dollar + 1) || rawName;
-  const sep = binaryId.lastIndexOf("::");
-  return {
-    binaryTarget: sep >= 0 ? binaryId.slice(sep + 2) : "lib",
-    testName,
-  };
-}
-
-function parseJsonLines(stdout: string): Record<string, unknown>[] {
-  const records: Record<string, unknown>[] = [];
-  for (const rawLine of stdout.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line.startsWith("{")) continue;
-    try {
-      records.push(JSON.parse(line) as Record<string, unknown>);
-    } catch {
-      continue;
-    }
-  }
-  return records;
-}
-
-function parseCargoNextestJsonWithTargets(stdout: string): NextestParsedEvent[] {
-  const events: NextestParsedEvent[] = [];
-  for (const evt of parseJsonLines(stdout)) {
-    if (evt.type !== "test") continue;
-    const eventKind = evt.event;
-    if (eventKind !== "ok" && eventKind !== "failed" && eventKind !== "ignored") continue;
-    const rawName = typeof evt.name === "string" ? evt.name : "test";
-    const { binaryTarget, testName } = extractNextestBinaryTarget(rawName);
-    const fullName = testName;
-    const title = fullName.split("::").at(-1) ?? fullName;
-    const status: "passed" | "failed" | "skipped" =
-      eventKind === "ok" ? "passed" : eventKind === "ignored" ? "skipped" : "failed";
-    const execTime = typeof evt.exec_time === "number" && Number.isFinite(evt.exec_time) ? evt.exec_time : 0;
-    const durationMs = Math.max(0, Math.round(execTime * 1000));
-    const failureMessages: string[] = [];
-    if (status === "failed") {
-      const out = [
-        typeof evt.stdout === "string" ? evt.stdout.trim() : "",
-        typeof evt.stderr === "string" ? evt.stderr.trim() : "",
-      ].filter(Boolean).join("\n");
-      failureMessages.push(out || `${fullName} failed`);
-    }
-    events.push({ binaryTarget, assertion: { fullName, title, status, durationMs, failureMessages } });
-  }
-  return events;
-}
-
-/** Read raw `[package] name` (preserving hyphens) from a `Cargo.toml` file. */
-export function readCargoManifestPackageName(cargoTomlPath: string): string | undefined {
-  return readRawCargoPackageName(cargoTomlPath);
-}
-
-interface CargoFileTarget {
-  readonly relFile: string;
-  readonly localRel: string;
-  readonly absFile: string;
-  readonly crateDir: string;
-  readonly packageName?: string;
-  readonly targetKind: "test" | "lib" | "bin" | "all";
-  readonly testTargetName?: string;
-  readonly surgicalFns?: readonly string[];
-  readonly ambiguousModule?: string;
-}
-
-export function resolveCargoFileTarget(
-  root: string,
-  ownerDir: string,
-  ownerRelPrefix: string,
-  relFile: string,
-  stories: readonly QaStory[],
-  specDir: string,
-): CargoFileTarget {
-  const localRel = ownerRelativePath(relFile, ownerRelPrefix);
-  const absFile = path.join(root, relFile);
-  const resolvedOwner = path.resolve(ownerDir);
-  let crateDir = resolvedOwner;
-  let packageName: string | undefined;
-
-  for (let cur = path.dirname(path.resolve(ownerDir, localRel)); ; cur = path.dirname(cur)) {
-    const candidate = path.join(cur, "Cargo.toml");
-    const found = readCargoManifestPackageName(candidate);
-    if (found && SAFE_TARGET_NAME_RE.test(found)) {
-      packageName = found;
-      crateDir = cur;
-      break;
-    }
-    if (cur === resolvedOwner || cur === path.dirname(cur)) break;
-  }
-
-  const module = rustTestModule(absFile);
-  const crateRel = toPosix(path.relative(crateDir, module?.entry ?? absFile));
-  const integrationMatch = /^tests\/([^/]+)(?:\/main)?\.rs$/.exec(crateRel)
-    ?? (packageName ? null : /^(?:.*\/)?tests\/([^/]+)\.rs$/.exec(localRel));
-  let targetKind: "test" | "lib" | "bin" | "all" = "all";
-  let testTargetName: string | undefined;
-  const binName = crateRel === "src/main.rs" ? packageName : /^src\/bin\/([^/]+?)(?:\/main)?\.rs$/.exec(crateRel)?.[1];
-  if (integrationMatch && SAFE_TARGET_NAME_RE.test(integrationMatch[1]!)) {
-    targetKind = "test";
-    testTargetName = integrationMatch[1]!;
-  } else if (binName && SAFE_TARGET_NAME_RE.test(binName)) {
-    targetKind = "bin";
-    testTargetName = binName;
-  } else if (crateRel.startsWith("src/") && fs.existsSync(path.join(crateDir, "src/lib.rs"))) {
-    targetKind = "lib";
-  }
-
-  if (module?.ambiguous) return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, ambiguousModule: module.prefix.slice(0, -2) };
-  const surgicalFns = resolveRustSurgicalFunctions(absFile, stories, specDir, !module && targetKind !== "all");
-  return { relFile, localRel, absFile, crateDir, packageName, targetKind, testTargetName, surgicalFns };
-}
-
-interface CargoCompiledArtifact {
-  readonly executable: string;
-  readonly targetName: string;
-  readonly targetKinds: readonly string[];
-  readonly srcPath?: string;
-}
-
-/** Extract compiled test executables from `cargo test --no-run --message-format=json*` NDJSON stdout. */
-export function parseCargoArtifactExecutables(stdout: string): CargoCompiledArtifact[] {
-  const artifacts: CargoCompiledArtifact[] = [];
-  for (const evt of parseJsonLines(stdout)) {
-    if (evt.reason !== "compiler-artifact") continue;
-    if (typeof evt.executable !== "string" || !evt.executable) continue;
-    const profile = evt.profile as Record<string, unknown> | undefined;
-    if (profile && profile.test === false) continue;
-    const target = evt.target as Record<string, unknown> | undefined;
-    const targetName = typeof target?.name === "string" ? target.name : "";
-    const targetKinds = Array.isArray(target?.kind)
-      ? target.kind.filter((k): k is string => typeof k === "string")
-      : [];
-    const srcPath = typeof target?.src_path === "string" ? target.src_path : undefined;
-    artifacts.push({ executable: evt.executable, targetName, targetKinds, srcPath });
-  }
-  return artifacts;
-}
-
-function buildCargoTargetArgs(targets: readonly CargoFileTarget[]): string[] {
-  const args: string[] = [];
-  const seenTests = new Set<string>();
-  let includeLib = false;
-  for (const t of targets) {
-    const id = t.targetKind + ":" + t.testTargetName;
-    if ((t.targetKind === "test" || t.targetKind === "bin") && t.testTargetName && !seenTests.has(id)) {
-      seenTests.add(id);
-      args.push("--" + t.targetKind, t.testTargetName);
-    } else if (t.targetKind === "lib") {
-      includeLib = true;
-    }
-  }
-  if (includeLib) args.push("--lib");
-  return args;
-}
-
-function matchCompiledArtifact(
-  target: CargoFileTarget,
-  artifacts: readonly CargoCompiledArtifact[],
-): CargoCompiledArtifact | undefined {
-  let realAbs: string | undefined;
-  try { realAbs = fs.realpathSync(target.absFile); } catch { realAbs = path.resolve(target.absFile); }
-  for (const art of artifacts) {
-    if (!art.srcPath) continue;
-    let artReal: string;
-    try { artReal = fs.realpathSync(art.srcPath); } catch { artReal = path.resolve(art.srcPath); }
-    if (artReal === realAbs) return art;
-  }
-  if ((target.targetKind === "test" || target.targetKind === "bin") && target.testTargetName) {
-    return artifacts.find((art) => art.targetKinds.includes(target.targetKind) && art.targetName === target.testTargetName);
-  }
-  if (target.targetKind === "lib") {
-    return artifacts.find((art) => art.targetKinds.some((k) => k === "lib" || k === "rlib" || k === "proc-macro"));
-  }
-  return undefined;
-}
-
-/** Parse standard `cargo test` text output (`test <name> ... ok|FAILED|ignored`) into QA assertions. */
-export function parseCargoTestOutput(stdout: string, stderr = ""): QaAssertionResult[] {
-  const failureDetails = new Map<string, string>();
-  const combined = `${stdout}\n${stderr}`;
-  const detailRe = /^---- (\S+) stdout ----\r?\n([\s\S]*?)(?=^---- \S+ stdout ----|^failures:|^test result:|(?![\s\S]))/gm;
-  for (const match of combined.matchAll(detailRe)) {
-    const name = match[1]!;
-    const body = match[2]!.trim();
-    if (body) failureDetails.set(name, body);
-  }
-
-  const assertions: QaAssertionResult[] = [];
-  const lineRe = /^test\s+([A-Za-z0-9_:$<>-]+)(?: - should panic)?\s+\.\.\.\s+(ok|FAILED|ignored)\b/gm;
-  const harness = stdout.replace(/^failures:\r?\n[\s\S]*?(?=^test result:|(?![\s\S]))/gm, "");
-  for (const match of harness.matchAll(lineRe)) {
-    const fullName = match[1]!;
-    const rawStatus = match[2]!;
-    const title = fullName.split("::").at(-1) ?? fullName;
-    const status: "passed" | "failed" | "skipped" =
-      rawStatus === "ok" ? "passed" : rawStatus === "ignored" ? "skipped" : "failed";
-    const detail = failureDetails.get(fullName);
-    assertions.push({
-      fullName,
-      title,
-      status,
-      durationMs: 0,
-      failureMessages: status === "failed" ? [detail || `${fullName} failed`] : [],
-    });
-  }
-  return assertions;
-}
-
-function resolveRustSurgicalFunctions(absFile: string, stories: readonly QaStory[], specDir: string, targetRoot: boolean): string[] | undefined {
-  const mapped = resolvePolyglotStoryTests(absFile, "cargo", stories, specDir);
-  if (!mapped || !stories.every((story) => mapped.has(story.id))) return undefined;
-  const selected = new Set([...mapped.values()].flat());
-  const lines = readExistingLines(absFile)?.lines;
-  if (!lines || (targetRoot && selected.size >= scanRustTestFns(lines).length)) return undefined;
-  if ([...selected].some((name) => name.split("::").some((part) => !SAFE_IDENT_RE.test(part)))) return undefined;
-  return [...selected].sort();
-}
-
-function cargoTestFilters(target: CargoFileTarget): readonly string[] {
-  if (!target.surgicalFns?.length) return [];
-  if (/\brstest\b/.test(fs.readFileSync(target.absFile, "utf8"))) return target.surgicalFns;
-  return ["--exact", ...target.surgicalFns];
-}
-
-export const cargoRunner: QaRunner = {
-  id: "cargo",
-  matchesFile(relFile: string, ownerLang?: TargetLang): boolean {
-    if (relFile.endsWith(".rs")) return true;
-    return ownerLang === "rust" || ownerLang === "solana";
-  },
-  async runBatch(req: QaBatchRequest): Promise<QaBatchOutcome> {
-    for (const relFile of req.testFiles) assertPathWithinRoot(req.root, relFile);
-    const cargoExtraDirs = [path.join(os.homedir(), ".cargo", "bin")];
-    const cargoBin = findToolchainBin("cargo", cargoExtraDirs);
-    if (!cargoBin) {
-      return missingToolOutcome(
-        "cargo",
-        "cargo binary not found on PATH or in ~/.cargo/bin",
-        "Install Rust toolchain (cargo) via rustup before running Rust QA tests.",
-      );
-    }
-
-    const basePathEnv = envWithPrependedPath(cargoBin);
-    const sccacheBin = !process.env.RUSTC_WRAPPER ? findToolchainBin("sccache", cargoExtraDirs) : undefined;
-    const cargoPathEnv: Record<string, string> = {
-      ...basePathEnv,
-      RUST_TEST_NOCAPTURE: "0",
-      ...(sccacheBin ? { RUSTC_WRAPPER: sccacheBin } : {}),
-    };
-    const limits = qaSpawnLimits();
-    const useNextest = Boolean(findToolchainBin("cargo-nextest", cargoExtraDirs));
-    const started = performance.now();
-    const fileResults = new Map<string, QaFileOutcome>();
-    const acc: SpawnAccumulator = { overallExit: 0, anyTimedOut: false, stdout: [], stderr: [] };
-
-    const byPackage = new Map<string, CargoFileTarget[]>();
-    for (const relFile of req.testFiles) {
-      const stories = req.storiesByFile.get(relFile) ?? [];
-      const target = resolveCargoFileTarget(req.root, req.ownerDir, req.ownerRelPrefix, relFile, stories, req.specDir);
-      if (target.ambiguousModule) {
-        acc.overallExit = 1;
-        fileResults.set(relFile, summarizeAssertions([], false, 0,
-          `Ambiguous Rust module ${target.ambiguousModule} in ${relFile}. Give each source a unique module name and keep its cited tests in a single Cargo target.`));
-        continue;
-      }
-      const key = target.packageName ?? "";
-      const list = byPackage.get(key) ?? [];
-      list.push(target);
-      byPackage.set(key, list);
-    }
-
-    const runSingleFallback = async (target: CargoFileTarget, pkgArgs: readonly string[]): Promise<void> => {
-      const targetArgs = buildCargoTargetArgs([target]);
-      const fileStart = performance.now();
-      const args = [
-        "test",
-        "--no-fail-fast",
-        ...pkgArgs,
-        ...targetArgs,
-        "--",
-        ...cargoTestFilters(target),
-      ];
-      const res = await withCargoLock(req.ownerDir, () => spawnSafe(cargoBin, args, req.ownerDir, cargoPathEnv, limits));
-      const assertions = parseCargoTestOutput(res.stdout, res.stderr);
-      const fileDurationMs = Math.round(performance.now() - fileStart);
-      recordSpawn(acc, res);
-      const fallbackMsg = res.timedOut ? `cargo test timed out after ${limits.timeoutMs}ms` : `${res.stderr}\n${res.stdout}`.trim().slice(-2000);
-      fileResults.set(target.relFile, summarizeAssertions(assertions, res.exitCode === 0 && !res.timedOut, fileDurationMs, fallbackMsg));
-    };
-
-    for (const [pkgKey, pkgTargets] of byPackage) {
-      const pkgArgs = pkgKey ? ["--package", pkgKey] : [];
-
-      if (useNextest) {
-        const wholeTargets = pkgTargets.filter((t) => !t.surgicalFns?.length);
-        const surgicalTargets = pkgTargets.filter((t) => Boolean(t.surgicalFns?.length));
-
-        if (wholeTargets.length > 0) {
-          const targetArgs = buildCargoTargetArgs(wholeTargets);
-          const batchStart = performance.now();
-          const args = [
-            "nextest",
-            "run",
-            "--message-format",
-            "libtest-json-plus",
-            "--no-fail-fast",
-            ...pkgArgs,
-            ...targetArgs,
-          ];
-          const res = await withCargoLock(req.ownerDir, () =>
-            spawnSafe(cargoBin, args, req.ownerDir, { ...cargoPathEnv, NEXTEST_EXPERIMENTAL_LIBTEST_JSON: "1" }, limits));
-          const batchDurationMs = Math.round(performance.now() - batchStart);
-          recordSpawn(acc, res);
-
-          const events = parseCargoNextestJsonWithTargets(res.stdout);
-          const fallbackMsg = res.timedOut ? `cargo nextest timed out after ${limits.timeoutMs}ms` : `${res.stderr}\n${res.stdout}`.trim().slice(-2000);
-          if (wholeTargets.length === 1) {
-            const single = wholeTargets[0]!;
-            const assertions = events.length > 0
-              ? events.map((e) => e.assertion)
-              : parseCargoTestOutput(res.stdout, res.stderr);
-            fileResults.set(single.relFile, summarizeAssertions(assertions, res.exitCode === 0 && !res.timedOut, batchDurationMs, fallbackMsg));
-          } else {
-            const byFile = new Map<string, QaAssertionResult[]>();
-            for (const t of wholeTargets) byFile.set(t.relFile, []);
-            for (const evt of events) {
-              const hits = wholeTargets.filter((t) =>
-                (t.targetKind === "test" && evt.binaryTarget === t.testTargetName)
-                || (t.targetKind === "bin" && evt.binaryTarget === "bin/" + t.testTargetName)
-                || (t.targetKind === "lib" && evt.binaryTarget === "lib"),
-              );
-              for (const hit of hits) byFile.get(hit.relFile)!.push(evt.assertion);
-            }
-            for (const t of wholeTargets) {
-              const assertions = byFile.get(t.relFile) ?? [];
-              const filePassed = !res.timedOut && (assertions.length > 0
-                ? assertions.every((a) => a.status !== "failed")
-                : res.exitCode === 0);
-              const fileDur = assertions.reduce((sum, a) => sum + a.durationMs, 0) || batchDurationMs;
-              fileResults.set(t.relFile, summarizeAssertions(assertions, filePassed, fileDur, fallbackMsg));
-            }
-          }
-        }
-
-        for (const target of surgicalTargets) {
-          const targetArgs = buildCargoTargetArgs([target]);
-          const fileStart = performance.now();
-          const args = [
-            "nextest",
-            "run",
-            "--message-format",
-            "libtest-json-plus",
-            "--no-fail-fast",
-            ...pkgArgs,
-            ...targetArgs,
-            "--",
-            ...(target.surgicalFns ?? []),
-          ];
-          const res = await withCargoLock(req.ownerDir, () =>
-            spawnSafe(cargoBin, args, req.ownerDir, { ...cargoPathEnv, NEXTEST_EXPERIMENTAL_LIBTEST_JSON: "1" }, limits));
-          const fileDurationMs = Math.round(performance.now() - fileStart);
-          recordSpawn(acc, res);
-          let assertions = parseCargoNextestJson(res.stdout);
-          if (assertions.length === 0) assertions = parseCargoTestOutput(res.stdout, res.stderr);
-          const fallbackMsg = res.timedOut ? `cargo nextest timed out after ${limits.timeoutMs}ms` : `${res.stderr}\n${res.stdout}`.trim().slice(-2000);
-          fileResults.set(target.relFile, summarizeAssertions(assertions, res.exitCode === 0 && !res.timedOut, fileDurationMs, fallbackMsg));
-        }
-        continue;
-      }
-
-      const concreteTargets = pkgTargets.filter((t) => t.targetKind !== "all");
-      const genericTargets = pkgTargets.filter((t) => t.targetKind === "all");
-
-      if (concreteTargets.length > 0) {
-        const targetArgs = buildCargoTargetArgs(concreteTargets);
-        const buildStart = performance.now();
-        const buildArgs = [
-          "test",
-          "--no-run",
-          "--message-format=json-render-diagnostics",
-          ...pkgArgs,
-          ...targetArgs,
-        ];
-        const buildRes = await withCargoLock(req.ownerDir, () => spawnSafe(cargoBin, buildArgs, req.ownerDir, cargoPathEnv, limits));
-        const buildDurationMs = Math.round(performance.now() - buildStart);
-        if (buildRes.timedOut) acc.anyTimedOut = true;
-        if (buildRes.stderr) acc.stderr.push(buildRes.stderr);
-
-        if (buildRes.exitCode !== 0 || buildRes.timedOut) {
-          acc.overallExit = buildRes.exitCode;
-          const compileMsg = buildRes.timedOut ? `cargo test --no-run timed out after ${limits.timeoutMs}ms` : `${buildRes.stderr}\n${buildRes.stdout}`.trim().slice(-2000);
-          for (const target of concreteTargets) {
-            fileResults.set(target.relFile, summarizeAssertions([], false, buildDurationMs, compileMsg));
-          }
-        } else {
-          const artifacts = parseCargoArtifactExecutables(buildRes.stdout);
-          const matched: Array<{ readonly target: CargoFileTarget; readonly executable: string }> = [];
-          const unmatched: CargoFileTarget[] = [];
-          for (const target of concreteTargets) {
-            const art = matchCompiledArtifact(target, artifacts);
-            if (art && isExecutableFile(art.executable)) {
-              matched.push({ target, executable: art.executable });
-            } else {
-              unmatched.push(target);
-            }
-          }
-
-          const runResults = await Promise.all(
-            matched.map(async ({ target, executable }) => {
-              const fileStart = performance.now();
-              const binArgs = cargoTestFilters(target);
-              const res = await spawnSafe(executable, binArgs, target.crateDir, {
-                ...cargoPathEnv,
-                CARGO_MANIFEST_DIR: target.crateDir,
-              }, limits);
-              const fileDurationMs = Math.round(performance.now() - fileStart);
-              return { target, res, fileDurationMs };
-            }),
-          );
-
-          for (const { target, res, fileDurationMs } of runResults) {
-            recordSpawn(acc, res);
-            const assertions = parseCargoTestOutput(res.stdout, res.stderr);
-            const fallbackMsg = res.timedOut ? `cargo test binary timed out after ${limits.timeoutMs}ms` : `${res.stderr}\n${res.stdout}`.trim().slice(-2000);
-            fileResults.set(target.relFile, summarizeAssertions(assertions, res.exitCode === 0 && !res.timedOut, fileDurationMs, fallbackMsg));
-          }
-
-          for (const target of unmatched) {
-            await runSingleFallback(target, pkgArgs);
-          }
-        }
-      }
-
-      for (const target of genericTargets) {
-        await runSingleFallback(target, pkgArgs);
-      }
-    }
-
-    return finalizeAccBatchOutcome("cargo", acc, limits.timeoutMs, started, fileResults);
-  },
-};
-
-// ---------------------------------------------------------------------------
-// 3. Pytest Runner (uv run pytest / .venv/bin/pytest / pytest + --junitxml)
-// ---------------------------------------------------------------------------
-
-function resolvePytestInvocation(root: string, ownerDir: string): { bin: string; prefixArgs: string[] } | undefined {
-  const venvRel = process.platform === "win32"
-    ? path.join(".venv", "Scripts", "pytest.exe")
-    : path.join(".venv", "bin", "pytest");
-  const venvCandidates = [
-    path.join(ownerDir, venvRel),
-    path.join(root, venvRel),
-  ];
-  for (const candidate of venvCandidates) {
-    if (isExecutableFile(candidate)) return { bin: candidate, prefixArgs: [] };
-  }
-  const uvBin = onPath("uv");
-  const hasUvEnv =
-    fs.existsSync(path.join(ownerDir, ".venv"))
-    || fs.existsSync(path.join(ownerDir, "uv.lock"))
-    || fs.existsSync(path.join(root, ".venv"))
-    || fs.existsSync(path.join(root, "uv.lock"));
-  if (uvBin && hasUvEnv) {
-    return { bin: uvBin, prefixArgs: ["run", "pytest"] };
-  }
-  const sysPytest = onPath("pytest");
-  if (sysPytest) return { bin: sysPytest, prefixArgs: [] };
-  if (uvBin) return { bin: uvBin, prefixArgs: ["run", "pytest"] };
-  return undefined;
-}
-
-function mapPytestCaseToRelFile(
-  tc: ParsedJunitTestCase,
-  ownerRelFiles: readonly { relFile: string; localRel: string }[],
-): string | undefined {
-  if (tc.file) {
-    const norm = tc.file.replaceAll("\\", "/").replace(/^\.\//, "");
-    const exact = ownerRelFiles.find((f) => f.localRel === norm || f.relFile === norm || norm.endsWith(`/${f.localRel}`));
-    if (exact) return exact.relFile;
-  }
-  if (tc.classname) {
-    const classParts = tc.classname.split(".");
-    for (let len = classParts.length; len >= 1; len--) {
-      const candidatePath = `${classParts.slice(0, len).join("/")}.py`;
-      const hit = ownerRelFiles.find((f) => f.localRel === candidatePath || f.localRel.endsWith(`/${candidatePath}`));
-      if (hit) return hit.relFile;
-    }
-  }
-  return ownerRelFiles.length === 1 ? ownerRelFiles[0]!.relFile : undefined;
-}
-
-function initBatchState(): {
-  started: number;
-  fileResults: Map<string, QaFileOutcome>;
-  allStdout: string[];
-  allStderr: string[];
-  overallExit: number;
-} {
-  return {
-    started: performance.now(),
-    fileResults: new Map<string, QaFileOutcome>(),
-    allStdout: [],
-    allStderr: [],
-    overallExit: 0,
-  };
-}
-
-export function buildQaPytestEnv(ownerDir: string, reportDir = cacheDirectory(ownerDir)): Record<string, string> {
-  const pycacheDir = path.join(reportDir, "pycache");
-  return {
-    PYTHONPATH: buildPytestPythonPath(ownerDir),
-    PYTHONPYCACHEPREFIX: pycacheDir,
-    PYTHONOPTIMIZE: "0",
-  };
-}
-
-function resolvePythonSurgicalNodeIds(
-  absFile: string,
-  localRel: string,
-  stories: readonly QaStory[],
-  specDir: string,
-): string[] | undefined {
-  const tests = resolvePolyglotStoryTests(absFile, "pytest", stories, specDir);
-  if (!tests || !stories.every((story) => tests.has(story.id))) return undefined;
-  const selected = new Set([...tests.values()].flat());
-  return [...selected].map((fn) => `${localRel}::${fn}`);
-}
-
-function pytestCaseName(file: string, tc: ParsedJunitTestCase): string {
-  const parts = tc.classname.split(".");
-  const moduleIndex = parts.lastIndexOf(path.basename(file, ".py"));
-  const classes = moduleIndex < 0 ? [] : parts.slice(moduleIndex + 1);
-  return [...classes, tc.name].join("::");
-}
-
-const PYTEST_SELECTION = String.raw`
-import json, os
-from pathlib import Path
-
-base = Path.cwd()
-cases = []
-passed = set()
-
-def record(item, outcome):
-    file = os.path.relpath(item.path, base).replace(os.sep, "/")
-    cases.append((file, item.nodeid.partition("::")[2], outcome))
-
-def pytest_deselected(items):
-    for item in items:
-        record(item, "dropped")
-
-def pytest_runtest_logreport(report):
-    if report.when == "call" and report.passed:
-        passed.add(report.nodeid)
-
-def pytest_sessionfinish(session):
-    for item in session.items:
-        if item.nodeid in passed:
-            record(item, "passed")
-    Path(__file__).with_suffix(f".{os.getpid()}.json").write_text(json.dumps(cases), encoding="utf-8")
-`;
-
-function pytestSelection(dir: string, plugin: string, successful: boolean) {
-  const reports = fs.readdirSync(dir).filter((name) => name.startsWith(plugin + ".") && name.endsWith(".json"));
-  if (!reports.length && successful) throw new Error("pytest did not report which tests it selected");
-  const dropped = new Map<string, Set<string>>();
-  const passed = new Map<string, Set<string>>();
-  for (const report of reports) {
-    const rows: unknown = JSON.parse(fs.readFileSync(path.join(dir, report), "utf8"));
-    if (!Array.isArray(rows)) throw new Error("Invalid pytest selection report");
-    for (const row of rows) {
-      if (!Array.isArray(row) || typeof row[0] !== "string" || typeof row[1] !== "string" || (row[2] !== "passed" && row[2] !== "dropped")) {
-        throw new Error("Invalid pytest selection report");
-      }
-      const outcomes = row[2] === "passed" ? passed : dropped;
-      const cases = outcomes.get(row[0]) ?? new Set<string>();
-      cases.add(row[1]);
-      outcomes.set(row[0], cases);
-    }
-  }
-  return { passed, dropped };
-}
-
-export const pytestRunner: QaRunner = {
-  id: "pytest",
-  matchesFile(relFile: string, ownerLang?: TargetLang): boolean {
-    if (relFile.endsWith(".py")) return true;
-    return ownerLang === "python";
-  },
-  async runBatch(req: QaBatchRequest): Promise<QaBatchOutcome> {
-    for (const relFile of req.testFiles) assertPathWithinRoot(req.root, relFile);
-    const inv = resolvePytestInvocation(req.root, req.ownerDir);
-    if (!inv) {
-      return missingToolOutcome(
-        "pytest",
-        "pytest/uv not found on PATH",
-        "Install pytest or uv (e.g. `uv sync` or `pip install pytest`) before running Python QA tests.",
-      );
-    }
-
-    const { started, fileResults, allStdout, allStderr } = initBatchState();
-    const limits = qaSpawnLimits();
-    const acc: SpawnAccumulator = { overallExit: 0, anyTimedOut: false, stdout: allStdout, stderr: allStderr };
-
-    const ownerRelFiles = req.testFiles.map((relFile) => ({
-      relFile,
-      localRel: ownerRelativePath(relFile, req.ownerRelPrefix),
-    }));
-    const targets: string[] = [];
-    for (const { relFile, localRel } of ownerRelFiles) {
-      const nodeIds = resolvePythonSurgicalNodeIds(
-        path.join(req.root, relFile),
-        localRel,
-        req.storiesByFile.get(relFile) ?? [],
-        req.specDir,
-      );
-      if (nodeIds?.length) targets.push(...nodeIds);
-      else targets.push(localRel);
-    }
-
-    const reportDir = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-qa-pytest-"));
-    const reportFile = path.join(reportDir, "junit.xml");
-    try {
-      const plugin = "vibestack_qa_" + path.basename(reportDir).slice(-6);
-      fs.writeFileSync(path.join(reportDir, plugin + ".py"), PYTEST_SELECTION);
-      const args = [
-        ...inv.prefixArgs,
-        "-p", plugin,
-        `--junitxml=${reportFile}`,
-        "--",
-        ...targets,
-      ];
-      const groupStart = performance.now();
-      const pytestEnv = buildQaPytestEnv(req.ownerDir, reportDir);
-      pytestEnv.PYTHONPATH = reportDir + path.delimiter + pytestEnv.PYTHONPATH;
-      fs.mkdirSync(pytestEnv.PYTHONPYCACHEPREFIX!, { recursive: true });
-      const res = await spawnSafe(inv.bin, args, req.ownerDir, pytestEnv, limits);
-      const groupDur = Math.round(performance.now() - groupStart);
-      recordSpawn(acc, res);
-
-      const assertionsByFile = new Map<string, QaAssertionResult[]>();
-      const { dropped, passed } = pytestSelection(reportDir, plugin, res.exitCode === 0 && !res.timedOut);
-      for (const { relFile, localRel } of ownerRelFiles) {
-        const list: QaAssertionResult[] = [];
-        for (const name of dropped.get(localRel) ?? []) {
-          list.push({
-            fullName: relFile + "::" + name, title: name, pytestName: name.split("[", 1)[0]!,
-            status: "failed", durationMs: 0,
-            failureMessages: ["pytest deselected " + name + ". Remove filters from PYTEST_ADDOPTS or pytest configuration and rerun the story."],
-          });
-        }
-        assertionsByFile.set(relFile, list);
-      }
-
-      if (fs.existsSync(reportFile)) {
-        const xml = fs.readFileSync(reportFile, "utf8");
-        for (const tc of parseJunitXml(xml)) {
-          const mapped = mapPytestCaseToRelFile(tc, ownerRelFiles);
-          if (!mapped) continue;
-          const name = pytestCaseName(mapped, tc);
-          const unconfirmed = tc.status === "passed" && !passed.get(ownerRelativePath(mapped, req.ownerRelPrefix))?.has(name);
-          assertionsByFile.get(mapped)!.push({
-            fullName: tc.classname ? `${tc.classname}::${tc.name}` : tc.name,
-            title: tc.name,
-            pytestName: name.split("[", 1)[0]!,
-            status: unconfirmed ? "failed" : tc.status,
-            durationMs: tc.durationMs,
-            failureMessages: unconfirmed
-              ? [`pytest did not confirm a passing call for ${name}. Remove --setup-only or --setup-plan from PYTEST_ADDOPTS or pytest configuration and rerun the story.`]
-              : tc.failureMessages,
-          });
-        }
-      }
-
-      const fallbackMsg = res.timedOut
-        ? `pytest batch timed out after ${limits.timeoutMs}ms`
-        : `${res.stderr}\n${res.stdout}`.trim().slice(-2000);
-      for (const f of req.testFiles) {
-        const list = assertionsByFile.get(f) ?? [];
-        if (list.length > 0 || res.exitCode !== 0 || res.timedOut) {
-          const outcome = summarizeAssertions(list, res.exitCode === 0 && !res.timedOut, groupDur, fallbackMsg);
-          if (!outcome.passed && acc.overallExit === 0) acc.overallExit = 1;
-          fileResults.set(f, outcome);
-        }
-      }
-    } finally {
-      fs.rmSync(reportDir, { recursive: true, force: true });
-    }
-
-    return finalizeAccBatchOutcome("pytest", acc, limits.timeoutMs, started, fileResults);
-  },
-};
-
-// ---------------------------------------------------------------------------
-// 4. Foundry Runner (`forge test --json`)
+// 2. Foundry Runner (`forge test --json`)
 // ---------------------------------------------------------------------------
 
 interface FoundryDurationObj {
@@ -1649,9 +865,10 @@ export const foundryRunner: QaRunner = {
     }
     const forgePathEnv = envWithPrependedPath(forgeBin);
 
-    const { started, fileResults, allStdout, allStderr } = initBatchState();
+    const started = performance.now();
+    const fileResults = new Map<string, QaFileOutcome>();
     const limits = qaSpawnLimits();
-    const acc: SpawnAccumulator = { overallExit: 0, anyTimedOut: false, stdout: allStdout, stderr: allStderr };
+    const acc: SpawnAccumulator = { overallExit: 0, anyTimedOut: false, stdout: [], stderr: [] };
 
     const wholeFiles: { relFile: string; localRel: string }[] = [];
     const surgicalFiles: { relFile: string; localRel: string; fns: string[] }[] = [];
@@ -1703,7 +920,7 @@ export const foundryRunner: QaRunner = {
 };
 
 // ---------------------------------------------------------------------------
-// 5. Swift Runner (`swift test --xunit-output`)
+// 3. Swift Runner (`swift test --xunit-output`)
 // ---------------------------------------------------------------------------
 
 const isCStyleAnnotationSkippable = (t: string): boolean =>
@@ -1794,7 +1011,7 @@ export const swiftRunner: QaRunner = {
 };
 
 // ---------------------------------------------------------------------------
-// 6. Gradle Runner (`./gradlew test --tests <fqcn>`)
+// 4. Gradle Runner (`./gradlew test --tests <fqcn>`)
 // ---------------------------------------------------------------------------
 
 function gradleReports(root: string, dir: string) {
@@ -1872,8 +1089,6 @@ export const gradleRunner: QaRunner = {
 // ---------------------------------------------------------------------------
 
 export const QA_RUNNERS: readonly QaRunner[] = [
-  cargoRunner,
-  pytestRunner,
   foundryRunner,
   swiftRunner,
   gradleRunner,

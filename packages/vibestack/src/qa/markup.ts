@@ -3,6 +3,7 @@ import path from "node:path";
 import { type DefaultTreeAdapterMap, parse } from "parse5";
 import type * as TS from "typescript";
 import { isTestFile, packageFiles, tsApi } from "../util.ts";
+import { checkedBindings } from "./checked-forms.ts";
 
 export interface StoryBinding {
   file: string;
@@ -63,7 +64,7 @@ export function htmlBindings(file: string, text: string, result: StoryMarkup) {
   visit(doc);
 }
 
-function jsxBindings(file: string, text: string, result: StoryMarkup) {
+function jsxBindings(file: string, text: string, result: StoryMarkup, mounts: Map<string, Set<number>>) {
   const ts = tsApi();
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
   const unwrap = (node: TS.Node | undefined) => {
@@ -130,6 +131,11 @@ function jsxBindings(file: string, text: string, result: StoryMarkup) {
         || node.operatorToken.kind === ts.SyntaxKind.BarBarToken && left)) inactive = true;
     }
     if (ts.isJsxElement(node) && hidden(node.openingElement) || ts.isJsxSelfClosingElement(node) && hidden(node)) inactive = true;
+    if (!inactive && ts.isJsxSelfClosingElement(node) && !node.attributes.properties.length && /(?:^|\.)Form$/.test(node.tagName.getText(source))) {
+      const starts = mounts.get(file) ?? new Set<number>();
+      starts.add(node.getStart(source));
+      mounts.set(file, starts);
+    }
     if (ts.isJsxAttributes(node)) {
       const attrs = new Map<string, string>();
       let line = 0;
@@ -149,8 +155,24 @@ function jsxBindings(file: string, text: string, result: StoryMarkup) {
   visit(source);
 }
 
-export function readStoryMarkup(root: string, dirs: readonly string[]): StoryMarkup {
+export interface MarkupFile {
+  hash: string;
+  bindings: StoryBinding[];
+  errors: string[];
+  hidden: string[];
+  mounts: number[];
+}
+
+export interface MarkupScan {
+  hashes: Record<string, string>;
+  entries: Map<string, MarkupFile>;
+  parsed: number;
+  reused: number;
+}
+
+export function readStoryMarkup(root: string, dirs: readonly string[], scan?: MarkupScan): StoryMarkup {
   const result: StoryMarkup = { bindings: [], errors: [] };
+  const mounts = new Map<string, Set<number>>();
   const seen = new Set<string>();
   for (const dir of new Set(["", ...dirs])) {
     const base = path.join(root, dir);
@@ -161,14 +183,32 @@ export function readStoryMarkup(root: string, dirs: readonly string[]): StoryMar
       const file = dir + rel;
       if (seen.has(file)) continue;
       seen.add(file);
+      const hash = scan?.hashes[file];
+      const saved = scan?.entries.get(file);
+      if (hash && saved?.hash === hash) {
+        scan!.reused++;
+        result.bindings.push(...saved.bindings);
+        result.errors.push(...saved.errors);
+        for (const id of saved.hidden) (result.hiddenUi ??= new Set()).add(id);
+        if (saved.mounts.length) mounts.set(file, new Set(saved.mounts));
+        continue;
+      }
+      if (scan) scan.parsed++;
       const prototype = isPrototype(file) && /\.html?$/i.test(file);
       const text = fs.readFileSync(path.join(root, file), "utf8");
-      if (!prototype && !/data-(?:story|quint)/i.test(text)) continue;
-      const before = result.bindings.length;
-      if (/\.html?$/i.test(file)) htmlBindings(file, text, result);
-      else jsxBindings(file, text, result);
-      if (prototype && result.bindings.length === before) result.errors.push(file + ':1 add data-story to a visible element, for example data-story=\'spec/index.md, "Story: Check out"\'');
+      const part: StoryMarkup = { bindings: [], errors: [] };
+      if (prototype || /data-(?:story|quint)|[<.]Form[\s/]/i.test(text)) {
+        if (/\.html?$/i.test(file)) htmlBindings(file, text, part);
+        else jsxBindings(file, text, part, mounts);
+      }
+      if (prototype && !part.bindings.length) part.errors.push(file + ':1 add data-story to a visible element, for example data-story=\'spec/index.md, "Story: Check out"\'');
+      if (hash) scan!.entries.set(file, { hash, bindings: part.bindings, errors: part.errors, hidden: [...part.hiddenUi ?? []], mounts: [...mounts.get(file) ?? []] });
+      result.bindings.push(...part.bindings);
+      result.errors.push(...part.errors);
+      for (const id of part.hiddenUi ?? []) (result.hiddenUi ??= new Set()).add(id);
     }
   }
+  if (scan) for (const name of scan.entries.keys()) if (!seen.has(name)) scan.entries.delete(name);
+  result.bindings.push(...checkedBindings(root, mounts));
   return result;
 }

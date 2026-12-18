@@ -1,5 +1,4 @@
 import type { ScaffoldPlan } from "../plan.ts";
-import { RUST_TOOLCHAIN_TOML } from "./rust.ts";
 import { BASE_TSCONFIG, DEFAULT_GITIGNORE, REACT_VITE_CONFIG, baseCheckWorkflow, json, polyglotRootPackageJson, toPascal, webOwnerEntry, webPackageName, writeFiles } from "./shared.ts";
 
 const EVM_VAULT_SPEC_MD = `# Vault
@@ -20,6 +19,7 @@ type Vault = { total: U256, owner: Address }
 
 pure val initial: Vault = { total: 0, owner: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266" }
 pure val amountValues = Set(1, 10)
+pure val byValues = Set(initial.owner, "", "a", "b")
 \`\`\`
 
 ### Anyone can deposit within U256 bounds and only the owner can withdraw
@@ -87,8 +87,9 @@ interface LiveAnvilClient {
     args: readonly unknown[];
     account: \`0x\${string}\`;
   }): Promise<\`0x\${string}\`>;
-  waitForTransactionReceipt(args: { hash: \`0x\${string}\` }): Promise<{ contractAddress?: \`0x\${string}\` | null }>;
+  waitForTransactionReceipt(args: { hash: \`0x\${string}\` }): Promise<{ status: "success" | "reverted"; contractAddress?: \`0x\${string}\` | null }>;
   writeContract(args: {
+    gas: bigint;
     address: \`0x\${string}\`;
     abi: readonly unknown[];
     functionName: string;
@@ -290,21 +291,19 @@ async function handleLive(ctx: LiveContext, cmd: WireRequest): Promise<Record<st
     return { state: await readLiveState(ctx, address), outcome: "refused" };
   }
   const caller = asAddress(cmd.by);
-  try {
-    await ctx.client.impersonateAccount({ address: caller });
-    await ctx.client.setBalance({ address: caller, value: ETH_TOP_UP });
-    const hash = await ctx.client.writeContract({
-      address,
-      abi: ctx.abi,
-      functionName: fn,
-      args: [amount],
-      account: caller,
-    });
-    await ctx.client.waitForTransactionReceipt({ hash });
-    return { state: await readLiveState(ctx, address), outcome: "accepted" };
-  } catch {
-    return { state: await readLiveState(ctx, address), outcome: "refused" };
-  }
+  await ctx.client.impersonateAccount({ address: caller });
+  await ctx.client.setBalance({ address: caller, value: ETH_TOP_UP });
+  const hash = await ctx.client.writeContract({
+    address,
+    abi: ctx.abi,
+    functionName: fn,
+    args: [amount],
+    account: caller,
+    gas: 1_000_000n,
+  });
+  const receipt = await ctx.client.waitForTransactionReceipt({ hash });
+  const state = await readLiveState(ctx, address);
+  return receipt.status === "success" ? { state, outcome: "accepted" } : { state, outcome: "refused" };
 }
 
 async function handle(cmd: WireRequest): Promise<Record<string, unknown> | undefined> {
@@ -429,6 +428,20 @@ contract ${contractName} is IVault {
     }
 }
 `,
+    "contracts/test/VaultReplayHarness.t.sol": `// SPDX-License-Identifier: MIT
+// spec/vault/index.md, "Story: Deposit and withdraw"
+pragma solidity ^0.8.28;
+
+import {IVault} from "../src/gen/IVault.sol";
+import {${contractName}} from "../src/${contractName}.sol";
+import {VaultReplayTest} from "./gen/VaultReplay.t.sol";
+
+contract VaultReplayHarness is VaultReplayTest {
+    function _deployReplayTarget() internal override returns (IVault) {
+        return new ${contractName}(0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266);
+    }
+}
+`,
     [`contracts/test/${contractName}.t.sol`]: `// SPDX-License-Identifier: MIT
 // spec/vault/index.md, "Story: Deposit and withdraw"
 pragma solidity ^0.8.28;
@@ -446,7 +459,10 @@ contract ${contractName}Test is VaultConformanceBase {
 
     function encodeSender(string memory role) internal pure override returns (address) {
         bytes32 roleHash = keccak256(bytes(role));
-        if (roleHash == keccak256(bytes("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266")) || roleHash == keccak256(bytes("owner"))) {
+        if (
+            roleHash == keccak256(bytes("0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"))
+                || roleHash == keccak256(bytes("owner"))
+        ) {
             return DEFAULT_OWNER;
         }
         return address(uint160(uint256(roleHash)));
@@ -474,30 +490,27 @@ contract ${contractName}Test is VaultConformanceBase {
 
 export function scaffoldEvm(plan: ScaffoldPlan): void {
   const contractName = toPascal(plan.projectName);
-  const hasHalmos = plan.modules.includes("halmos");
-  const hasRevm = plan.modules.includes("revm");
 
   writeFiles(plan.targetDir, {
-    ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontracts/cache/\ncontracts/broadcast/\n`,
+    ".gitignore": `${DEFAULT_GITIGNORE}contracts/out/\ncontracts/cache/\ncontracts/broadcast/\ncontracts/lib/forge-std/\n`,
     ".nvmrc": "26.13.0\n",
     ".github/workflows/check.yml": baseCheckWorkflow({
       node: true,
       ignoreScripts: true,
-      evm: { contractsDir: "contracts", halmos: hasHalmos },
-      ...(hasRevm ? { rust: { targetDirs: ["crates/driver-revm/target"] } } : {}),
+      evm: { contractsDir: "contracts" },
+      beforeCheck: ["pnpm run contracts:prepare"],
       extraSpecCachePaths: ["contracts/.spec-cache", "contracts/cache", "apps/*/.spec-cache"],
     }),
     "pnpm-workspace.yaml": "packages:\n  - apps/web\n",
-    ...(hasRevm ? { "rust-toolchain.toml": RUST_TOOLCHAIN_TOML } : {}),
     "tsconfig.json": BASE_TSCONFIG,
     "vibestack.json": json({
-      defaults: { lang: "solidity", runtime: plan.runtime },
+      defaults: { lang: "ts", runtime: "plain" },
       spec: {
         owners: {
           vault: {
             dir: "contracts",
             lang: "solidity",
-            verify: hasHalmos ? "halmos" : "none",
+            verify: "none",
             drivers: {
               vault: "node test/drivers/vault.driver.ts",
             },
@@ -513,12 +526,13 @@ export function scaffoldEvm(plan: ScaffoldPlan): void {
     "package.json": polyglotRootPackageJson(
       plan,
       {
+        "@types/node": "^26.6.6",
         viem: "^2.23.0",
       },
       {
         "contracts:build": "forge build --root contracts",
-        "contracts:deploy:dry-run": "forge script script/Deploy.s.sol --root contracts --offline",
-        "contracts:audit": "slither contracts --foundry-ignore-compile --exclude-dependencies --filter-paths 'test/|script/|lib/|src/gen/'",
+        "contracts:prepare": "pnpm gen && pnpm run contracts:build && pnpm --dir apps/web run gen:wagmi",
+        "contracts:deploy:dry-run": "forge script contracts/script/Deploy.s.sol --root contracts --offline",
       },
     ),
     "spec/index.md": "# Product\n\n- [Vault](./vault/)\n",
@@ -557,16 +571,54 @@ import { foundry } from "@wagmi/cli/plugins";
 
 export default defineConfig({
   out: "src/gen/wagmi.ts",
-  plugins: [foundry({ project: "../../contracts" })],
+  plugins: [foundry({ project: "../../contracts", exclude: ["build-info/**"], forge: { build: false, rebuild: false } })],
 });
 `,
     "apps/web/tsconfig.json": json({
       extends: "../../tsconfig.json",
-      include: ["src", "wagmi.config.ts"],
+      include: ["src", "test", "wagmi.config.ts"],
     }),
     "apps/web/vite.config.ts": REACT_VITE_CONFIG,
+    "apps/web/test/vault.test.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw"
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, test } from "vitest";
+import { App } from "../src/App.tsx";
+import { iVaultAbi } from "../src/gen/wagmi.ts";
+
+test("the vault shell identifies the app and its interface exposes both operations", () => {
+  const page = renderToStaticMarkup(<App />);
+  expect(page).toContain("<h1>${plan.projectName}</h1>");
+  expect(page).toContain('data-story="spec/vault/index.md, &quot;Story: Deposit and withdraw&quot;">Inspect vault interface</button>');
+  expect(page).toContain("<code>deposit(uint256)</code>");
+  expect(page).toContain("<code>withdraw(uint256)</code>");
+  const operations = iVaultAbi.filter((item) => item.type === "function").map((item) => item.name);
+  expect(operations).toEqual(expect.arrayContaining(["deposit", "withdraw"]));
+});
+`,
     "apps/web/index.html": `<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><title>${plan.projectName}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n`,
-    "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw"\nexport function App() {\n  return <main><h1>${plan.projectName}</h1><p>Foundry + viem + wagmi verified EVM workspace.</p></main>;\n}\n`,
+    "apps/web/src/App.tsx": `// spec/vault/index.md, "Story: Deposit and withdraw"
+import { iVaultAbi } from "./gen/wagmi.ts";
+
+export function App() {
+  const methods = iVaultAbi.filter((item) => item.type === "function");
+  return (
+    <main>
+      <h1>${plan.projectName}</h1>
+      <p>Inspect the generated vault interface. No wallet is connected.</p>
+      <button type="button" popoverTarget="vault-interface" data-story='spec/vault/index.md, "Story: Deposit and withdraw"'>
+        Inspect vault interface
+      </button>
+      <section popover="auto" id="vault-interface" aria-label="Vault contract interface">
+        <ul>
+          {methods.map((method) => (
+            <li key={method.name}><code>{method.name}({method.inputs.map((input) => input.type).join(", ")})</code></li>
+          ))}
+        </ul>
+      </section>
+    </main>
+  );
+}
+`,
     "apps/web/src/main.tsx": `import { StrictMode } from "react";\nimport { createRoot } from "react-dom/client";\nimport { App } from "./App.tsx";\nconst container = document.getElementById("root");\nif (!container) throw new Error("index.html has no #root");\ncreateRoot(container).render(<StrictMode><App /></StrictMode>);\n`,
     "README.md": `# ${plan.projectName}\n\nMode-2 EVM / Foundry Vibestack workspace (\`contracts/\` + \`apps/web/\`).\n`,
   });

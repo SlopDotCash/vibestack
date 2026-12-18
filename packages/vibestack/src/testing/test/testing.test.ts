@@ -1,6 +1,6 @@
 // The testing library on itself: the Effect driver, the schema and contract properties, and the generator on
 // copies of test/fixture, whose generated tests a second Vitest runs as a package's `pnpm test` would.
-import { assert, describe, expect, it } from "@effect/vitest";
+import { afterAll, assert, describe, expect, it } from "@effect/vitest";
 import { Cause, Effect, Exit, Layer, Schema, SchemaTransformation } from "effect";
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -61,6 +61,95 @@ describe("model-based testing", () => {
     },
   };
   const doorEvents: DoorEvent[] = [{ type: "open" }, { type: "close" }, { type: "lock" }, { type: "unlock" }];
+
+  it("keeps a reachable guard outside the sampled state key when a transition path fits", () => {
+    type Pick = { type: "pick"; value: number };
+    const events: Pick[] = Array.from({ length: 100 }, (_, value) => ({ type: "pick", value }));
+    const oracle = {
+      initial: 0,
+      enabled: (state: number, e: Pick) => e.value === 0 || (state === 2 && e.value >= 98),
+      step: (state: number, e: Pick) => {
+        if (!oracle.enabled(state, e)) throw new Error("stepped a disabled event");
+        return { state: e.value === 0 ? Math.min(state + 1, 2) : 0, out: [e.value] };
+      },
+      parseState: (raw: unknown) => typeof raw === "number" ? raw : undefined,
+      parseEvent: (raw: unknown) => events.find((event) => event === raw),
+    };
+    const options = { hasOutput: true, maxPaths: 2 };
+    const plan = planModel(oracle, events, "scalar", options);
+    const capped = planModel(oracle, events, "scalar", { ...options, maxPaths: 1 });
+    expect(capped.paths).toHaveLength(1);
+    expect(plan.paths[0]).toEqual(capped.paths[0]);
+    expect(plan.coverage.transitions.refused).toEqual(["pick"]);
+    expect(plan.paths[1]?.steps.map((step) => step.out)).toEqual([[0], [0], [98]]);
+    expect(planModel(oracle, [...events].reverse(), "scalar", options)).toEqual(plan);
+    for (const limit of [{ maxDepth: 2 }, { maxStates: 2 }, { stateKey: () => "one" }]) {
+      expect(planModel(oracle, events, "scalar", { ...options, ...limit }).paths).toHaveLength(1);
+    }
+    expect(planModel(oracle, events, "scalar", { ...options, strategy: "shortest" }).paths).toEqual([]);
+    const accepted = planModel(oracle, events, "scalar", { ...options, includeRefusals: false });
+    expect(accepted.paths.flatMap((p) => p.steps).every((s) => s.allowed)).toBe(true);
+  });
+
+  it("preserves observed plans while checking distinct replies and refusing an absent sender only when disabled", () => {
+    type Pick = { type: "pick"; value: number };
+    const roles = ["Reader", "Writer", "Guest"];
+    const events = Array.from({ length: 18 }, (_, value) => roles.map((by) => ({ type: "pick" as const, value, by })))
+      .flat().filter(({ by, value }) => by !== "Guest" || (value !== 5 && value !== 6));
+    const oracle = {
+      initial: 0,
+      enabled: (_state: number, { value }: Pick, by?: string) => by === "Writer" || (by === "Guest" && value === 5),
+      step: (state: number, event: Pick, by?: string) => {
+        if (!oracle.enabled(state, event, by)) throw new Error("stepped a disabled event");
+        return { state, out: [event.value] };
+      },
+      parseState: (raw: unknown) => raw === 0 ? 0 : undefined,
+      parseSender: (raw: unknown) => roles.find((role) => role === raw),
+      parseEvent: (raw: unknown) => events.find(({ type, value }) => JSON.stringify({ type, value }) === JSON.stringify(raw)),
+    };
+    const seed = events.find((event) => event.value === 2 && event.by === "Writer")!;
+    const options = { hasOutput: true, seedTraces: [[seed]], maxDepth: 1 };
+    const plan = planModel(oracle, events, "scalar", options);
+    const basic = planModel(oracle, events, "scalar", { ...options, maxPaths: 1 });
+    expect(plan.paths[0]).toEqual(basic.paths[0]);
+    expect(plan.paths.slice(1).every((path) => path.steps.length === 1)).toBe(true);
+    expect(plan.paths.some((path) => path.steps.some((step) => JSON.stringify(step.out) === "[6]"))).toBe(true);
+    const denied = plan.paths.filter((path) => path.description.startsWith("supplemental sender refusal"));
+    expect(denied.map((path) => path.events)).toEqual([[{ type: "pick", value: 6, by: "Guest" }]]);
+    expect(denied[0]!.steps[0]!.allowed).toBe(false);
+    const invalid = { ...oracle, parseSender: () => undefined };
+    expect(planModel(invalid, events, "scalar", options).paths.some((p) => p.description.startsWith("supplemental sender refusal"))).toBe(false);
+    expect(planModel(oracle, events.toReversed(), "scalar", options)).toEqual(plan);
+    expect(planModel(oracle, events, "scalar", { ...options, includeRefusals: false }).paths.flatMap((p) => p.steps).every((s) => s.allowed)).toBe(true);
+    expect(planModel(oracle, events, "scalar", { ...options, maxStates: 1 }).paths).toEqual(basic.paths);
+  });
+
+  it("bounds response search over long repeated prefixes without dropping the existing plans", () => {
+    const events = Array.from({ length: 50 }, (_, value) => ({ type: "pick" as const, value }));
+    const seedTraces = events.map((event) => Array.from({ length: 24 }, () => event));
+    const options = { seedTraces, maxStates: 50, maxDepth: 12, maxPaths: 64 };
+    let calls = 0;
+    const oracle = {
+      initial: 0,
+      enabled: () => true,
+      step(state: number, event: (typeof events)[number]) {
+        calls++;
+        return { state: (state + 1) % 24, out: state === 23 ? [event.value] : [] };
+      },
+      parseState: (raw: unknown) => typeof raw === "number" ? raw : undefined,
+      parseEvent: (raw: unknown) => events.find((event) => event === raw),
+    };
+    const base = planModel(oracle, events, "scalar", options);
+    const initial = calls;
+    calls = 0;
+    const plan = planModel(oracle, events, "scalar", { ...options, hasOutput: true });
+    expect(calls).toBeGreaterThan(initial);
+    expect(calls - initial).toBeLessThanOrEqual(options.maxStates * events.length);
+    expect(plan.coverage.truncated).toBe(true);
+    expect(plan.paths.slice(0, base.paths.length)).toEqual(base.paths);
+    expect(plan.paths.length).toBeLessThanOrEqual(options.maxPaths);
+    expect(plan.paths.every((path) => path.events.length <= options.maxDepth)).toBe(true);
+  });
 
   it("plans shortest, transition-covering, and simple paths with bounded abstraction and prefix deduplication", () => {
     const transitions = planModel(doorOracle, doorEvents, "scalar", { strategy: "transitions" });
@@ -227,10 +316,13 @@ describe("properties", () => {
 });
 
 const root = path.resolve(import.meta.dirname, "../../../../..");
+const cache = path.resolve(import.meta.dirname, "../../../.cache");
+fs.mkdirSync(cache, { recursive: true });
+const scratch = fs.mkdtempSync(path.join(cache, "testing-"));
+afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
 /** A fresh copy of the fixture package, with `overlay` over it. */
 function fixture(name: string, overlay?: string) {
-  const dir = path.join(import.meta.dirname, ".cache", name);
-  fs.rmSync(dir, { recursive: true, force: true });
+  const dir = path.join(scratch, "test/fixture", name);
   fs.cpSync(path.join(import.meta.dirname, "fixture/good"), dir, { recursive: true });
   if (overlay) fs.cpSync(path.join(import.meta.dirname, "fixture", overlay), dir, { recursive: true });
   return dir;
@@ -443,6 +535,8 @@ import * as shell from "shell";
 import { state } from "state";
 it("built", () => expect([kit.transformed, shell.transformed, shell.state === state, import.meta.env !== undefined]).toEqual([false, true, true, true]));
 `, ["kit", "shell", "state"]);
+    const relative = path.relative(path.join(root, "packages/vibestack"), fs.realpathSync(dir));
+    expect(relative.split(path.sep)[0]).toBe(".cache");
     const run = await vitest(dir);
     expect(run.status, run.said).toBe(0);
     expect(run.said).toMatch(/^ *✓ \|node\| test\/built\.test\.ts \(1 test\)/m);
@@ -484,7 +578,7 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
       fs.writeFileSync(path.join(dir, file), 'import { it, expect } from "vitest"; it("passes", () => expect(1).toBe(1));\n');
     }
     const alternate = path.join(dir, "vitest.smoke.config.ts");
-    fs.writeFileSync(alternate, 'import { project } from "../../../vitest.ts";\nexport default project({ root: import.meta.dirname, tests: ["test/smoke.test.ts"] });\n');
+    fs.writeFileSync(alternate, 'import { project } from "../../../../../src/testing/vitest.ts";\nexport default project({ root: import.meta.dirname, tests: ["test/smoke.test.ts"] });\n');
     const full = await vitest(dir, {}, undefined, "normal", ["--config", path.join(dir, "vitest.config.ts")]);
     expect(full.status, full.said).toBe(0);
     expect(full.said).toMatch(/Tests {2}2 passed \(2\)/);
@@ -590,3 +684,28 @@ it("built", () => expect([kit.transformed, shell.transformed, shell.state === st
     }
   });
 });
+
+it("runs a failing generated property despite a passing twin and refuses selectors hiding either file", async () => {
+  const dir = fixture("property-collision", "broken");
+  fs.rmSync(path.join(dir, "src/throws.schema.ts"));
+  fs.mkdirSync(path.join(dir, "test"));
+  fs.writeFileSync(path.join(dir, "test/abs.contract.test.ts"), [
+    'import { describe, it, expect } from "vitest";',
+    'describe("src/abs.contract.ts", () => {',
+    '  it("absolute is invariant", () => expect(Math.abs(-1)).toBe(1));',
+    '});',
+  ].join("\n"));
+  const run = (...args: string[]) => vitest(dir, { SPEC_TESTS: dir }, undefined, "normal", args);
+  const full = await run();
+  expect(full.status, full.said).toBe(1);
+  expect(full.said).toContain("test/abs.contract.test.ts");
+  expect(full.said).toContain(".cache/generated/tests/src/abs.contract.test.ts");
+  expect(full.said).toContain("Shrunk input: -1");
+  expect(full.said).toMatch(/Tests {2}1 failed \| 15 passed \(16\)/);
+  for (const selection of ["test/abs.contract.test.ts", ".cache/generated/tests/src/abs.contract.test.ts"]) {
+    const filtered = await run("--exclude", selection);
+    expect(filtered.status, filtered.said).toBe(1);
+    expect(filtered.said).toContain("check needs the full Node suite");
+    expect(fs.existsSync(testReceipt(dir))).toBe(false);
+  }
+}, 120_000);

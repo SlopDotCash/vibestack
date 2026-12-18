@@ -7,23 +7,33 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { serialize } from "node:v8";
 import { withTracesTools } from "./cache.ts";
-import { isProbeRawExplicitlyDisabled, type ResolvedDriverConfig, type ResolvedOwnerConfig } from "./config.ts";
+import { DEFAULT_DRIVER_TIMEOUT_MS, isProbeRawExplicitlyDisabled, resolveExternalDrivers, type ResolvedDriverConfig, type ResolvedOwnerConfig } from "./config.ts";
 import { canonical, compareObservation, departure, planModel, receiptProblem, transition, type Found, type Line, type Oracle, type Sent } from "./conformance.ts";
 import type { Model } from "./gen.ts";
 import { heading, type Spec } from "./parse.ts";
 import { exec, runDriver } from "./run.ts";
 import type { Step } from "./simulate.ts";
-import { resolveDirectCargoCommand } from "./targets/shared.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
-import { pythonImports, scanPythonLines } from "./testing/python-evidence.ts";
-import { rustCodeLines, rustPaths } from "./testing/rust-lex.ts";
 import { traceDigest } from "./trace-values.ts";
-import { cachedFileData, COUNTEREXAMPLES, discoverCargoWorkspaceMembers, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, readCargoPackageName, testInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
+import { cachedFileData, COUNTEREXAMPLES, DRIVERS, fileDigest, filesUnder, indent, invalidateCheckInputs, packageRunsFormalTools, testInputs, TRACES, workspacePackages, type Remember, type Reported } from "./util.ts";
 
 export type Simulated = Found<any> & { traces: Sent<any>[][] };
 export interface Machine { domain: Oracle<any, any>; model: Model; found: Simulated }
 
 const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
+export function simultaneousOutputs(traces: readonly Step[][]) {
+  const seen = new Set<string>();
+  const selected = new Map<Step[], number>();
+  for (const trace of traces) for (const { event, out } of trace) {
+    if (!event || !out || out.length < 2) continue;
+    const key = canonical([event.type, out], "scalar");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    selected.set(trace, Math.max(out.length, selected.get(trace) ?? 0));
+  }
+  return [...selected.keys()].sort((a, b) => selected.get(b)! - selected.get(a)!);
+}
 
 export function conformanceFound(model: Model, spec: Spec, traces: Step[][], witnesses: { w: string; trace: Step[] }[]): Simulated {
   const events = new Map<string, any>();
@@ -50,7 +60,9 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
       }
     }
   }
-  const rawTraces = traces.map((trace) => trace.flatMap((step) => step.event ? [step.event] : [])).filter((trace) => trace.length > 0);
+  const eventsOf = (trace: Step[]) => trace.flatMap((step) => step.event ? [step.event] : []);
+  const rawTraces = traces.map(eventsOf).filter((trace) => trace.length > 0);
+  const simultaneous = model.output ? simultaneousOutputs(traces).map(eventsOf) : [];
   const byTransition = new Map<string, Sent<any>[]>();
   for (const trace of rawTraces) {
     for (let i = 0; i < trace.length; i++) {
@@ -61,7 +73,7 @@ export function conformanceFound(model: Model, spec: Spec, traces: Step[][], wit
     }
   }
   const keptTraces = new Map<string, Sent<any>[]>();
-  for (const trace of [...byTransition.values(), ...rawTraces]) {
+  for (const trace of [...byTransition.values(), ...simultaneous, ...rawTraces]) {
     if (keptTraces.size >= 100) break;
     keptTraces.set(canonical(trace, "scalar"), trace);
   }
@@ -93,50 +105,13 @@ export function writeConformance(model: Model, write: (name: string, text: strin
   ].join("\n"));
 }
 
-const DEFAULT_ANSWER_TIMEOUT_MS = 10_000;
 const MAX_ANSWER_TIMEOUT_MS = 300_000;
 const MAX_DRIVER_STDERR_BYTES = 65_536;
 const MAX_DRIVER_LINE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_RESPONSE_KEYS = new Set(["state", "out", "receipts", "outcome"]);
+const ALLOWED_RESPONSE_KEYS = new Set(["state", "states", "out", "receipts", "outcome"]);
 
 const bigintReplacer = (_key: string, value: unknown) => (typeof value === "bigint" ? value.toString() : value);
 const stringifyWire = (value: unknown) => JSON.stringify(value, bigintReplacer);
-
-export interface ExternalDriverEntry {
-  readonly specName: string;
-  readonly label: string;
-  readonly config?: ResolvedDriverConfig;
-}
-
-export function resolveExternalDrivers(
-  ownerDrivers?: Readonly<Record<string, ResolvedDriverConfig>>,
-  scripts?: Readonly<Record<string, unknown>>,
-): ExternalDriverEntry[] {
-  const merged = new Map<string, ExternalDriverEntry>();
-  if (scripts) {
-    for (const [scriptName, command] of Object.entries(scripts)) {
-      if (!scriptName.startsWith("driver:")) continue;
-      const specName = scriptName.slice("driver:".length);
-      merged.set(specName, {
-        specName,
-        label: `script ${scriptName}`,
-        config: typeof command === "string"
-          ? { command, timeoutMs: DEFAULT_ANSWER_TIMEOUT_MS, cache: true, probeRaw: false, cwd: "." }
-          : undefined,
-      });
-    }
-  }
-  if (ownerDrivers) {
-    for (const [specName, config] of Object.entries(ownerDrivers)) {
-      merged.set(specName, {
-        specName,
-        label: `driver ${specName}`,
-        config,
-      });
-    }
-  }
-  return [...merged.values()];
-}
 
 interface DriverRequest {
   reset?: true;
@@ -149,6 +124,7 @@ interface DriverRequest {
 
 interface DriverResponse {
   state: unknown;
+  states?: Record<string, unknown>;
   out?: unknown;
   receipts?: unknown;
   outcome?: "accepted" | "refused";
@@ -263,7 +239,7 @@ function resolveDriverCwd(root: string, cfg: ResolvedDriverConfig): string {
 
 /** A real program, one JSON answer for each reset/event/raw request (JSONL v1/v2). */
 function driver(child: ChildProcessWithoutNullStreams, cfg: ResolvedDriverConfig) {
-  const timeoutMs = Math.min(MAX_ANSWER_TIMEOUT_MS, Math.max(100, cfg.timeoutMs || DEFAULT_ANSWER_TIMEOUT_MS));
+  const timeoutMs = Math.min(MAX_ANSWER_TIMEOUT_MS, Math.max(100, cfg.timeoutMs || DEFAULT_DRIVER_TIMEOUT_MS));
   let stderr = "";
   let launchError: Error | undefined;
   child.on("error", (error) => { launchError = error; });
@@ -309,29 +285,6 @@ function driver(child: ChildProcessWithoutNullStreams, cfg: ResolvedDriverConfig
 
 type ExternalTraceStep = [key: string, payload: Record<string, unknown>];
 
-function resolveDirectPythonCommand(command: string, cwd: string): string {
-  const match = /^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+run(?:\s+(?:--no-sync|--frozen|--quiet|-q))*\s+python3?(?:\s+([\s\S]*))?$/.exec(command.trim());
-  if (!match) return command;
-  const venvRel = process.platform === "win32" ? path.join(".venv", "Scripts", "python.exe") : path.join(".venv", "bin", "python");
-  let venvPython: string | undefined;
-  let dir = path.resolve(cwd);
-  for (let depth = 0; depth < 6; depth += 1) {
-    const candidate = path.join(dir, venvRel);
-    try {
-      fs.accessSync(candidate, fs.constants.X_OK);
-      venvPython = candidate;
-      break;
-    } catch { /* walk up */ }
-    const parent = path.dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  if (!venvPython) return command;
-  const envPrefix = match[1] ?? "";
-  const tail = match[2] ? ` ${match[2]}` : "";
-  return `${envPrefix}${JSON.stringify(venvPython)}${tail}`;
-}
-
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -342,6 +295,8 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+interface DriverObservations { sawOutcome: boolean; steps: number; outputs: number; partialFrame: boolean }
+
 async function executeExternalStep(
   program: ReturnType<typeof driver>,
   machine: Machine,
@@ -351,70 +306,57 @@ async function executeExternalStep(
   multiEntity: boolean,
   lines: Record<string, unknown>[],
   traceLabel: string,
-  meta?: { sawOutcome: boolean },
+  meta?: DriverObservations,
 ): Promise<string | undefined> {
   const { domain, model, found } = machine;
   if (!states.has(key)) states.set(key, domain.initial);
   const current = states.get(key)!;
-  if (Object.hasOwn(payload, "__raw")) {
-    const req: DriverRequest = {
-      raw: payload.__raw,
-      ...(model.sender ? { by: payload.by } : {}),
-      ...(multiEntity ? { key } : {}),
-    };
-    const answer = await program.ask(req);
-    if (meta && answer.outcome !== undefined) meta.sawOutcome = true;
-    lines.push({ ...req, ...answer });
-    if (Object.hasOwn(payload, "__extraCleanEvent")) {
-      const cleanEvent = payload.__extraCleanEvent as Record<string, unknown>;
-      const applied = transition(domain, found, current, cleanEvent, payload.by);
-      if (typeof applied === "string") return applied;
-      if (answer.outcome === "accepted") {
-        if (!applied.allowed) {
-          return `${traceLabel}, line ${lines.length}: extra-field raw input was accepted when spec refuses clean event\n${lines.map(stringifyWire).join("\n")}`;
-        }
-        states.set(key, applied.after);
-        const problem = compareObservation(domain, found, applied.after, answer.state);
-        if (problem) return `${traceLabel}, line ${lines.length}: extra-field raw input diverged from clean event: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
-        return undefined;
-      }
-      const problem = compareObservation(domain, found, current, answer.state);
-      if (problem) return `${traceLabel}, line ${lines.length}: refused extra-field raw input changed state: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
-      return undefined;
-    }
-    if (answer.outcome !== undefined && answer.outcome !== "refused") {
-      return `${traceLabel}, line ${lines.length}: malformed raw input was ${answer.outcome}, expected refused\n${lines.map(stringifyWire).join("\n")}`;
-    }
-    const problem = compareObservation(domain, found, current, answer.state);
-    if (problem) return `${traceLabel}, line ${lines.length}: malformed raw input changed state: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
-    return undefined;
-  }
+  const raw = Object.hasOwn(payload, "__raw");
   const { by, ...event } = payload;
   const req: DriverRequest = {
-    event,
+    ...raw ? { raw: payload.__raw } : { event },
     ...(model.sender ? { by } : {}),
     ...(multiEntity ? { key } : {}),
   };
   const answer = await program.ask(req);
-  if (meta && answer.outcome !== undefined) meta.sawOutcome = true;
-  const line = { ...req, ...answer };
-  lines.push(line);
-  const applied = transition(domain, found, current, event, by);
-  if (typeof applied === "string") return applied;
+  lines.push({ ...req, ...answer });
+  if (meta) {
+    meta.sawOutcome ||= answer.outcome !== undefined;
+    meta.steps++;
+    if (Object.hasOwn(answer, "out")) meta.outputs++;
+    if (states.size > 1 && !answer.states) meta.partialFrame = true;
+  }
+  const fail = (why: string) => `${traceLabel}, line ${lines.length}: ${why}\n${lines.map(stringifyWire).join("\n")}`;
+  const malformed = raw && !Object.hasOwn(payload, "__extraCleanEvent");
+  if (malformed && answer.outcome === "accepted") return fail("malformed raw input was accepted, expected refused");
+  const decoded = malformed ? undefined : transition(domain, found, current, raw ? payload.__extraCleanEvent : event, by);
+  if (typeof decoded === "string") return fail(decoded);
+  const invalid = !decoded || raw && decoded.allowed && answer.outcome === "refused";
+  const applied = invalid ? { allowed: false, event: payload.__raw, after: current, out: [] } : decoded;
   if (answer.outcome !== undefined && applied.allowed !== (answer.outcome === "accepted")) {
-    return `${traceLabel}, line ${lines.length}: the spec ${applied.allowed ? "allows" : "refuses"} it, the driver ${answer.outcome} it\n${lines.map(stringifyWire).join("\n")}`;
+    return fail(`the spec ${applied.allowed ? "allows" : "refuses"} it, the driver ${answer.outcome} it`);
   }
   states.set(key, applied.after);
   if (Object.hasOwn(answer, "out")) {
-    if (!found.outputShape) return `${traceLabel}, line ${lines.length}: this spec does not emit effects\n${lines.map(stringifyWire).join("\n")}`;
-    if (canonical(answer.out, found.outputShape) !== canonical(applied.out, found.outputShape)) {
-      return `${traceLabel}, line ${lines.length}: emitted effects differ from the spec\n${lines.map(stringifyWire).join("\n")}`;
+    if (!found.outputShape) return fail("this spec does not emit effects");
+    if (canonical(answer.out, found.outputShape) !== canonical(applied.out, found.outputShape)) return fail("emitted effects differ from the spec");
+  }
+  if (Object.hasOwn(answer, "receipts")) {
+    if (invalid && (!Array.isArray(answer.receipts) || answer.receipts.length)) return fail("malformed input filed receipts");
+    const filed = receiptProblem(domain, found, applied.event, applied.allowed, answer.receipts);
+    if (filed) return fail(filed);
+  }
+  const problem = compareObservation(domain, found, applied.after, answer.state);
+  if (problem) return fail(malformed ? `malformed raw input changed state: ${problem}` : problem);
+  if (Object.hasOwn(answer, "states")) {
+    if (!answer.states || typeof answer.states !== "object" || Array.isArray(answer.states) || Object.keys(answer.states).length !== states.size)
+      return fail("states must report each tracked entity");
+    for (const [name, state] of states) {
+      if (!Object.hasOwn(answer.states, name)) return fail(`missing entity ${name}`);
+      const mismatch = compareObservation(domain, found, state, answer.states[name]);
+      if (mismatch) return fail(`${name} ${mismatch}`);
     }
   }
-  const filed = Object.hasOwn(answer, "receipts") && receiptProblem(domain, found, applied.event, applied.allowed, answer.receipts);
-  if (filed) return `${traceLabel}, line ${lines.length}: ${filed}\n${lines.map(stringifyWire).join("\n")}`;
-  const problem = compareObservation(domain, found, applied.after, answer.state);
-  if (problem) return `${traceLabel}, line ${lines.length}: ${problem}\n${lines.map(stringifyWire).join("\n")}`;
   return undefined;
 }
 
@@ -489,12 +431,11 @@ async function drive(
   cfg: ResolvedDriverConfig,
   wrote: Map<string, string>,
   mode: TestProfile,
+  meta: DriverObservations,
 ): Promise<string | undefined> {
   const cwd = resolveDriverCwd(root, cfg);
-  const cargo = await resolveDirectCargoCommand(cfg.command, cwd);
-  const command = resolveDirectPythonCommand(cargo ?? cfg.command, cwd);
-  return runDriver(root, machine.model.name, command, cwd, (child) =>
-    compareDriver(root, machine, cfg, wrote, mode, driver(child, cfg)));
+  return runDriver(root, machine.model.name, cfg.command, cwd, (child) =>
+    compareDriver(root, machine, cfg, wrote, mode, driver(child, cfg), meta));
 }
 
 async function compareDriver(
@@ -504,6 +445,7 @@ async function compareDriver(
   wrote: Map<string, string>,
   mode: TestProfile,
   program: ReturnType<typeof driver>,
+  meta: DriverObservations,
 ): Promise<string | undefined> {
   const { domain, model, found } = machine;
   const keys = cfg.keys && cfg.keys.length > 0 ? cfg.keys : ["a"];
@@ -550,7 +492,6 @@ async function compareDriver(
   const savedDirRel = `${COUNTEREXAMPLES}/${model.name}`;
   const savedDirAbs = path.join(root, savedDirRel);
   const { seed } = profile(mode);
-  const meta = { sawOutcome: false };
 
   const persistShrunk = async (executed: ExternalTraceStep[], rawWhy: string, label: string): Promise<string> => {
     const { trace: shrunk, why } = await shrinkExternalTrace(program, machine, keys, multiEntity, executed, rawWhy);
@@ -711,48 +652,10 @@ function stripScriptComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
 }
 
-const readCargoCrateName = readCargoPackageName;
-
-function normalizeShellModuleName(raw: string): string | undefined {
-  if (!raw || raw === "_machine" || raw === "_conformance" || raw === "_emulate" || raw === "prelude" || raw === "self" || raw === "super") {
-    return undefined;
-  }
-  if (raw.endsWith("_kinds") || raw.endsWith("_strategies") || raw.startsWith("test_")) return undefined;
-  if (raw.endsWith("_machine")) {
-    const base = raw.slice(0, -"_machine".length);
-    return base || undefined;
-  }
-  return raw;
-}
-
 function stripSimpleComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/\/\/[^\n]*/g, "");
 }
 
-function collectPythonShellFiles(root: string): string[] {
-  const out: string[] = [];
-  if (fs.existsSync(path.join(root, "src"))) {
-    out.push(...filesUnder(root, "src").filter((f) => f.endsWith(".py")));
-  }
-  if (fs.existsSync(path.join(root, "pyproject.toml"))) {
-    try {
-      for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
-        if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-        if (["gen", "src", "test", "tests", "spec", "emulators", "venv", "__pycache__", "node_modules"].includes(entry.name)) continue;
-        if (fs.existsSync(path.join(root, entry.name, "__init__.py"))) {
-          out.push(...filesUnder(root, entry.name).filter((f) => f.endsWith(".py")));
-        }
-      }
-    } catch { /* ignore */ }
-  }
-  return [...new Set(out)].sort();
-}
-
-/**
- * The machines whose generated adapter/module the package's `src/` shells (TS/VibeLang `.effect`/`.store` `apply`,
- * Rust `<gen>::<m>` / `<m>_machine`, Python `gen.<m>`, or Solidity `is I<Name>`): a shell that keeps the
- * machine's state itself, which only a driver compares with the spec.
- */
 export function shelled(root: string): Set<string> {
   const names = new Set<string>();
   const srcFiles = filesUnder(root, "src");
@@ -769,47 +672,6 @@ export function shelled(root: string): Set<string> {
         if (new RegExp(`\\b${alias}\\.apply\\b`).test(text)) out.push(name);
       }
       return out;
-    });
-    for (const name of found) names.add(name);
-  }
-
-  const cargoMembers = discoverCargoWorkspaceMembers(root);
-  const rustCandidates = [
-    ...srcFiles.filter((f) => f.endsWith(".rs")),
-    ...cargoMembers.flatMap((member) => filesUnder(root, `${member}/src`).filter((f) => f.endsWith(".rs"))),
-  ];
-  const rustFiles = [...new Set(rustCandidates)].filter((f) => !/(?:^|\/)src\/bin\/driver[^/]*(?:\/main)?\.rs$/.test(f)).sort();
-  if (rustFiles.length > 0) {
-    const genCrate = readCargoCrateName(path.join(root, "gen", "Cargo.toml"));
-    const isGenCrate = (crate: string) => crate === "gen" || crate === genCrate || crate.endsWith("_gen");
-    for (const file of rustFiles) {
-      const code = rustCodeLines(fs.readFileSync(path.join(root, file), "utf8")).join("\n");
-      const aliases = new Set<string>();
-      for (const { path: [crate, module], name } of rustPaths(code, true)) {
-        if (!crate) continue;
-        const generated = isGenCrate(crate) || aliases.has(crate);
-        if (generated && !module) aliases.add(name);
-        const raw = generated ? module : crate.endsWith("_machine") ? crate : undefined;
-        if (!raw || raw === "*" || raw.endsWith("_conformance")) continue;
-        const norm = normalizeShellModuleName(raw);
-        if (norm) names.add(norm);
-      }
-    }
-  }
-
-  for (const file of collectPythonShellFiles(root)) {
-    if (/(?:^|\/)(?:tests?\/|test_[^/]+\.py$|[^/]+_test\.py$|driver_[^/]+\.py$)/.test(file)) continue;
-    const found = cachedFileData<string[]>(path.join(root, file), "shelled", (bytes) => {
-      const raw = bytes.toString("utf8");
-      if (!raw.includes("gen")) return [];
-      const out: string[] = [];
-      for (const { module } of pythonImports(scanPythonLines(raw.split("\n")).code)) {
-        const [pkg, item] = module.split(".");
-        if (pkg !== "gen" || !item || item === "*" || item.endsWith("_conformance")) continue;
-        const norm = normalizeShellModuleName(item);
-        if (norm) out.push(norm);
-      }
-      return [...new Set(out)];
     });
     for (const name of found) names.add(name);
   }
@@ -851,36 +713,6 @@ export const driver: Driver = {
   /** What the application now holds for \`key\`, read back through its own storage or interface. */
   observe: todo,
 };
-`;
-
-const pythonStub = (name: string, model: Model) => `# The conformance driver of ${model.source} (SPEC.md, "Conformance").
-from __future__ import annotations
-
-from typing import Any
-from gen._conformance import Outcome, run_driver
-
-
-class Driver:
-    def reset(self, keys: list[str] | None = None) -> dict[str, Any]:
-        _ = keys
-        raise NotImplementedError("tests/drivers/${name}.py: fill in reset, dispatch, observe")
-
-    def dispatch(self, key: str, event: dict[str, Any], by: Any = None) -> Outcome:
-        _ = (key, event, by)
-        raise NotImplementedError("tests/drivers/${name}.py: fill in reset, dispatch, observe")
-
-    def receive(self, key: str, raw: Any, by: Any = None) -> Outcome:
-        if not isinstance(raw, dict):
-            return "refused"
-        return self.dispatch(key, dict(raw), by)
-
-    def observe(self, key: str) -> dict[str, Any]:
-        _ = key
-        raise NotImplementedError("tests/drivers/${name}.py: fill in reset, dispatch, observe")
-
-
-if __name__ == "__main__":
-    run_driver(Driver())
 `;
 
 type DriverVerdict = { summary: string; problem?: never } | { problem: string; summary?: never };
@@ -975,7 +807,7 @@ export async function conformance(
 ): Promise<Reported<"traces">[]> {
   const results: Reported<"traces">[] = [];
   const add = (where: string, machine: Machine | undefined, problem: string | undefined, subject: string) => results.push([!problem, "traces",
-    `${where}: ${problem ? /^(?:conformance to|trace|line) /.test(problem) ? "the program departs from the spec" : "the run did not get as far as comparing" : `${subject} agree with ${machine!.model.source}${machine!.found.outputShape ? "; effects checked where out is reported" : ""}`}`,
+    `${where}: ${problem ? /^(?:conformance to|trace|line) /.test(problem) ? "the program departs from the spec" : "the run did not get as far as comparing" : `${subject} agree with ${machine!.model.source}`}`,
     problem ? indent(problem) : "", where]);
   const ownerLang = options?.owner?.lang;
   const selected = (name: string) => options?.moduleName === undefined || options.moduleName === name;
@@ -989,15 +821,6 @@ export async function conformance(
     const file = path.join(root, DRIVERS, `${name}.ts`);
     if (hasConfiguredDriver || fs.existsSync(file)) continue;
     if (isPolyglotOwner) {
-      if (ownerLang === "python") {
-        const pyStubFile = path.join(root, "tests", "drivers", `${name}.py`);
-        if (!fs.existsSync(pyStubFile)) {
-          fs.mkdirSync(path.dirname(pyStubFile), { recursive: true });
-          const text = pythonStub(name, model);
-          fs.writeFileSync(pyStubFile, text);
-          wrote.set(pyStubFile, text);
-        }
-      }
       add(`driver ${name}`, machine, `src/ shells ${model.source} without a configured conformance driver: configure drivers.${name} in vibestack.json`, "conformance driver");
     } else {
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -1062,7 +885,7 @@ export async function conformance(
     const { problem, summary } = await (inputs === undefined
       ? run()
       : withTracesTools(runsTools, () => remember(
-        JSON.stringify(["typed-driver-v2", name, inputs, beforeCe, traceDigest(machine.found)]),
+        JSON.stringify(["typed-driver-v3", name, inputs, beforeCe, traceDigest(machine.found)]),
         run,
         (r) => !r.problem && driverWave?.afterInputs === inputs && counterexamplesDigest(root, name) === beforeCe,
       )));
@@ -1077,7 +900,9 @@ export async function conformance(
     const rawText = fs.readFileSync(path.join(dir, file), "utf8").trimEnd();
     const lines = rawText ? rawText.split("\n").map((line) => { try { return JSON.parse(line); } catch { return line; } }) : [];
     const off = machine && departure(machine.domain, machine.found, lines);
-    add(`${TRACES}/${file}`, machine, machine ? off && `line ${off.line}: ${off.why}` : "no state-machine spec has this name", `${lines.length} recorded lines`);
+    const steps = lines.filter((line) => line && typeof line === "object" && Object.hasOwn(line, "event"));
+    const effects = machine?.found.outputShape ? steps.length && steps.every((line) => Object.hasOwn(line, "out")) ? "checked" : "not observed on every event" : "none";
+    add(`${TRACES}/${file}`, machine, machine ? off && `line ${off.line}: ${off.why}` : "no state-machine spec has this name", `${lines.length} recorded lines (effects ${effects})`);
   }
   const externalDrivers = resolveExternalDrivers(options?.owner?.drivers, scripts).filter(({ specName }) => selected(specName));
   const extRunsTools = externalDrivers.length ? packageRunsFormalTools(root, "traces") : false;
@@ -1098,7 +923,8 @@ export async function conformance(
     const beforeCe = counterexamplesDigest(root, specName);
     const extInputs = config.cache ? cachedExtInputs : undefined;
     let driverWave: DriverWave | undefined;
-    const runExt = async (): Promise<{ problem?: string }> => {
+    const runExt = async () => {
+      const meta: DriverObservations = { sawOutcome: false, steps: 0, outputs: 0, partialFrame: false };
       if (!activeExtWave) {
         let resolve!: () => void;
         const done = new Promise<void>((r) => { resolve = r; });
@@ -1109,7 +935,7 @@ export async function conformance(
       wave.inFlight++;
       let problem: string | undefined;
       try {
-        problem = await drive(root, machine, config, wrote, mode).catch((error: Error) => error.message);
+        problem = await drive(root, machine, config, wrote, mode, meta).catch((error: Error) => error.message);
       } finally {
         wave.inFlight--;
         if (wave.inFlight === 0) {
@@ -1125,19 +951,20 @@ export async function conformance(
         }
       }
       await wave.done;
-      return problem ? { problem } : {};
+      const effects = machine.found.outputShape ? meta.steps && meta.outputs === meta.steps ? "checked" : "not observed on every event" : "none";
+      return { problem, summary: `simulated states and refused events (effects ${effects}${meta.partialFrame ? ", other entities not observed on every event" : ""})` };
     };
     const outcome = await (config.cache && extInputs !== undefined
       ? withTracesTools(extRunsTools, () => remember(
-        JSON.stringify(["ext-driver-v3", specName, config, extInputs, beforeCe, traceDigest(machine.found)]),
+        JSON.stringify(["ext-driver-v4", specName, config, extInputs, beforeCe, traceDigest(machine.found)]),
         runExt,
         (r) => !r.problem && driverWave?.afterInputs === extInputs && counterexamplesDigest(root, specName) === beforeCe,
       ))
       : runExt());
-    return { label, machine, problem: outcome.problem };
+    return { label, machine, problem: outcome.problem, summary: outcome.summary };
   }));
-  for (const { label, machine, problem } of extOutcomes) {
-    add(label, machine, problem, "simulated states and refused events");
+  for (const { label, machine, problem, summary } of extOutcomes) {
+    add(label, machine, problem, summary ?? "");
   }
   return results;
 }

@@ -128,14 +128,14 @@ function isLocalAddress(address: string | undefined): boolean {
   );
 }
 
-function isAllowedAppDirRequest(req: IncomingMessage): boolean {
+export function isAllowedAppDirRequest(req: Pick<IncomingMessage, "method" | "headers">, peer: string | undefined): boolean {
   if (req.method !== "GET") return false;
   if (req.headers.origin !== undefined) return false;
   const secFetch = req.headers["sec-fetch-site"];
   if (secFetch !== undefined && secFetch !== "none") return false;
   const hostName = URL.parse(`http://${req.headers.host ?? ""}`)?.hostname.replace(/^\[(.*)\]$/, "$1") ?? "";
   if (hostName !== "localhost" && net.isIP(hostName) === 0) return false;
-  return isLocalAddress(req.socket.remoteAddress);
+  return isLocalAddress(peer);
 }
 
 export async function startCounterServer(options: CounterServerOptions = {}): Promise<RunningCounterServer> {
@@ -175,7 +175,7 @@ export async function startCounterServer(options: CounterServerOptions = {}): Pr
       }
 
       if (pathname === "/__vibestack/app-dir") {
-        if (!isAllowedAppDirRequest(req)) {
+        if (!isAllowedAppDirRequest(req, req.socket.remoteAddress)) {
           sendJson(res, 404, { ok: false, error: { code: "NOT_FOUND", message: "Route not found." } });
           return;
         }

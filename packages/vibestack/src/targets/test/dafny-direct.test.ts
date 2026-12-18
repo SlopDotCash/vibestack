@@ -1,20 +1,22 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { BigNumber } from "bignumber.js";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Memory } from "../../cache.ts";
-import { compareSpecs } from "../../compare.ts";
+import { compareSpecs, comparisonVerdict } from "../../compare.ts";
 import type { Model } from "../../gen.ts";
-import { escapeDafny } from "../../gen/dafny.ts";
+import { emitDafnyBundle, emitDafnyModule, escapeDafny } from "../../gen/dafny.ts";
 import { mutateSpec } from "../../mutate.ts";
 import { located, readSpecs } from "../../parse.ts";
 import { check } from "../../pipeline.ts";
 import { moved, pendingContracts, reviewedLock } from "../../review.ts";
-import { findDafny, onPath } from "../../run.ts";
+import { findDafny } from "../../run.ts";
 import { fileDigest, readSrc } from "../../util.ts";
 import { createBatchAuditor, LIB_FILE, prove, referencedImports } from "../../prove.ts";
-import { generated, proofUnits, typecheckAll } from "../../units.ts";
+import { checkVerifiedSource, generated, proofUnits, typecheckAll } from "../../units.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const LIB_TEXT = fs.readFileSync(LIB_FILE, "utf8");
@@ -70,6 +72,58 @@ async function proveProjectSpecs(projectDir: string, unitNames: readonly string[
 }
 
 describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
+  it("blocks reference comparisons before proving executable TypeScript and keeps value comparisons", () => {
+    const verify = (expr: string, setup = "") => () => proofUnits(SUITE_CACHE, [], [{
+      file: "src/pair.ts", ts: true,
+      code: [
+        "//@ backend dafny",
+        'type Tag = "L" | "R"',
+        "interface Pair { amount: number; tag: Tag }",
+        "function same(a: Pair, b: Pair): boolean {",
+        "  //@ requires a.amount === b.amount && a.tag === b.tag",
+        "  //@ ensures \\result",
+        setup + "  return " + expr + ";",
+        "}",
+      ].join("\n"),
+    }]);
+    const a = { amount: 3, tag: "L" };
+    expect([a].includes({ ...a })).toBe(false);
+    for (const expr of [
+      "a === b", "a !== b", "a == b", "[a].includes(b)", "[a].indexOf(b) === 0", "new Set([a, b]).size === 1",
+      "new Set<Pair>([a]).has(b)", "new Map<Pair, number>([[a, 1]]).get(b) === 1", "(a as unknown as number) === (b as unknown as number)",
+    ]) expect(verify(expr), expr).toThrow(/src\/pair.ts:7: .*reference equality/);
+    expect(verify("x === y", "const u: any = a; const v: any = b; const x: number = u; const y: number = v;")).toThrow(/reference equality/);
+    expect(verify("((x, y) => x === y)(a as unknown as number, b as unknown as number)")).toThrow(/reference equality/);
+    expect(verify("a.amount === b.amount && a.tag === b.tag && [a.tag].includes(b.tag) && new Set([a.amount]).has(b.amount)")).not.toThrow();
+  }, 30_000);
+
+  it("renders imported obligations once, only when requested, with the same names used for proofs", async () => {
+    const { models } = await buildProjectModels(path.join(REPO_ROOT, "examples/fullstack"));
+    const todo = models.get("todo")!;
+    const client = models.get("client")!;
+    const system = models.get("system")!;
+    const server = models.get("server")!;
+    let reads = 0;
+    const steps = client.ir.roles.steps.map((step) => ({ ...step, get via() { reads++; return step.via; } }));
+    const dependency = { ...client, ir: { ...client.ir, roles: { ...client.ir.roles, steps } } };
+    const bundle = emitDafnyBundle([todo, dependency, server], system);
+    const expected = emitDafnyBundle([todo, client, server], system);
+    expect(bundle.dfy).toEqual(expected.dfy);
+    expect(bundle.dfy).not.toContain("client_step_ensures");
+    expect(bundle.prelude).toEqual(expected.prelude);
+    expect(reads).toBe(0);
+    const obligations = bundle.importedDfy;
+    const demand = reads;
+    expect(demand).toBeGreaterThan(0);
+    expect(obligations).toContain("client_step_ensures");
+    expect(obligations).toEqual(expected.importedDfy);
+    expect(bundle.importedDfy).toBe(obligations);
+    expect(reads).toBe(demand);
+    const standalone = emitDafnyBundle([], todo);
+    expect(standalone.importedDfy).toBe("");
+    expect(standalone.dfy).toBe(emitDafnyModule(todo.ir));
+  });
+
   it("escapes Dafny keywords and leading underscores identically to LemmaScript", () => {
     expect(escapeDafny("by")).toBe("by_");
     expect(escapeDafny("seq")).toBe("seq_");
@@ -79,110 +133,170 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     expect(escapeDafny("order")).toBe("order");
   });
 
-  it("proves Python contracts with floor arithmetic and fails closed on invalid bodies or untranslated clauses", async () => {
-    const root = fs.mkdtempSync(path.join(SUITE_CACHE, "python-contracts-"));
+  it("requires safe intermediate numbers only on executed paths and preserves exact bigint arithmetic", async () => {
+    const dir = fs.mkdtempSync(path.join(SUITE_CACHE, "precision-"));
+    const unit = (body: string) => proofUnits(dir, [], [{
+      file: "src/limits.ts", ts: true,
+      code: [
+        "//@ backend dafny",
+        "type Count = number",
+        "export function roundTrip(x: Count): Count {",
+        "  //@ requires x === 2",
+        "  //@ ensures \\result === x",
+        "  return " + body + ";",
+        "}",
+        "export function wide(x: bigint): bigint {",
+        "  //@ ensures \\result === x",
+        "  return x + 9007199254740991n - 9007199254740991n;",
+        "}",
+      ].join("\n"),
+    }])[0];
+    const proofOf = async (body: string) => {
+      const proof = await prove({ ...SHARED_MEMORY, root: dir }, unit(body), { lib: LIB_TEXT, axioms: [] }, undefined, 1);
+      if (typeof proof !== "object" || !("errors" in proof)) throw new Error("abandoned range proof");
+      return proof;
+    };
+    const x = 2;
+    expect(x + 9007199254740991 - 9007199254740991).toBe(1);
+    const unsafe = await proofOf("x + 9007199254740991 - 9007199254740991");
+    expect(unsafe.errors.join("\n")).toContain("src/limits.ts:6:12:");
+    expect(unsafe.errors.join("\n")).toContain("safe integer");
+    const safe = await proofOf("x === 2 || x + 9007199254740991 === 0 ? x * 2 - x : 0");
+    expect(safe).toMatchObject({ total: 2, errors: [], unproved: [] });
+    for (const expr of ["x / 1", "x % 3", "x << 0", "Number(9007199254740993n)"])
+      expect(() => unit(expr).meaning).toThrow(/src\/limits.ts:6:.*unsupported verified arithmetic/);
+    expect(() => unit("x + 1.0000000000000001 - 1").meaning).toThrow("expected an exact safe integer at src/limits.ts:6");
+    expect(() => unit("(x as unknown as bigint) + 1n").meaning).toThrow(/reference equality|unsupported verified arithmetic/);
+  }, 120_000);
+
+  it("proves TypeScript bigint contracts and rejects invalid bodies and unproved clauses", async () => {
+    const root = fs.mkdtempSync(path.join(SUITE_CACHE, "bigint-contracts-"));
     fs.mkdirSync(path.join(root, "spec"));
     fs.mkdirSync(path.join(root, "src"));
     fs.writeFileSync(path.join(root, "spec/index.md"), "# Arithmetic\n");
-    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ defaults: { lang: "python" }, signOff: true }));
-    const file = path.join(root, "src/limits.py");
-    const source = [
-      "def clamp(x: int, lo: int, hi: int) -> int:",
-      "    #@ requires lo <= hi",
-      "    #@ ensures lo <= result <= hi",
-      "    if x < lo:",
-      "        return lo",
-      "    if x > hi:",
-      "        return hi",
-      "    return x",
-      "",
-      "def residue(x: int, y: int) -> int:",
-      "    #@ requires y != 0",
-      "    #@ ensures x == (x // y) * y + result",
-      "    #@ ensures y >= 0 or (y < result <= 0)",
-      "    return x % y",
-      "",
-      "def positive(x: int) -> bool:",
-      "    #@ ensures result == (x > 0)",
-      "    return not (x <= 0)",
-      "",
-    ].join("\n");
-    fs.writeFileSync(file, source);
-    fileDigest(file);
+    fs.writeFileSync(path.join(root, "vibestack.json"), JSON.stringify({ defaults: { lang: "ts" }, signOff: true }));
+    const file = path.join(root, "src/limits.ts");
+    const source = String.raw`//@ pure
+export function clamp(x: bigint, lo: bigint, hi: bigint): bigint {
+  //@ requires lo <= hi
+  //@ ensures lo <= \result && \result <= hi
+  return x < lo ? lo : x > hi ? hi : x;
+}
+//@ pure
+export function positive(x: bigint): boolean {
+  //@ ensures \result === (x > 0n)
+  return !(x <= 0n);
+}
+//@ pure
+export function residue(x: bigint, y: bigint): bigint {
+  //@ requires y !== 0n
+  //@ ensures x === x / y * y + \result
+  return x % y;
+}
+//@ pure
+export function quotient(x: bigint, y: bigint): bigint {
+  //@ requires y !== 0n
+  //@ ensures x === \result * y + x % y
+  //@ ensures y !== 1n || \result === x
+  return x / y;
+}
+//@ pure
+export function bounded(): bigint {
+  //@ ensures \result >= 0n
+  return clamp(1n, 0n, 2n);
+}
+`;
+    const write = (code: string) => {
+      fs.writeFileSync(file, code);
+      fileDigest(file);
+    };
+    write(source);
     const run = () => check(root, "frozen", undefined, "normal", { only: ["proof"] });
     const valid = await run();
     expect(valid.ok, JSON.stringify(valid.results)).toBe(true);
-    expect(valid.results.some((r) => r.stage === "proof" && r.summary.includes("all 6 obligations proved"))).toBe(true);
-    const dfy = path.join(root, "gen/proof/src-limits.py/src-limits.py.dfy");
-    execFileSync(findDafny()!, ["translate", "py", "--include-runtime", "--output", "differential", dfy], { cwd: root });
-    execFileSync(onPath("python3") ?? "python", ["-I", "-B", "-c", `
-import sys
-sys.path[:0] = ["src", "differential-py"]
-import limits
-from module_ import default__ as proof
-values = [-(2**80), *range(-12, 13), 2**80]
-for x in values:
-    assert proof.Py3(x) is limits.positive(x)
-    for y in values:
-        if y:
-            assert proof.PyDiv(x, y) == x // y
-            assert proof.Py2(x, y) == limits.residue(x, y)
-        for z in values:
-            if y <= z:
-                assert proof.Py1(x, y, z) == limits.clamp(x, y, z)
-`], { cwd: root });
+    expect(valid.results.some((r) => r.stage === "proof" && r.summary.includes("all 7 obligations proved"))).toBe(true);
+
+    const requireHere = createRequire(import.meta.url);
+    fs.mkdirSync(path.join(root, "node_modules"));
+    fs.symlinkSync(path.dirname(requireHere.resolve("bignumber.js")), path.join(root, "node_modules/bignumber.js"), "junction");
+    const dfy = path.join(root, "gen/proof/src-limits/src-limits.dfy");
+    const output = execFileSync(findDafny()!, ["build", "--target:js", "--cores:2", "--output=Verified", dfy], { cwd: root, encoding: "utf8" });
+    expect(output).toMatch(/verifier finished with [1-9]\d* verified, 0 errors/);
+    const js = fs.readFileSync(path.join(root, "Verified.js"), "utf8");
+    const compiled = path.join(root, "verified-limits.cjs");
+    fs.writeFileSync(compiled, js + "\nmodule.exports = _module.__default;\n");
+    type Limits<T> = {
+      clamp(x: T, lo: T, hi: T): T;
+      positive(x: T): boolean;
+      residue(x: T, y: T): T;
+      quotient(x: T, y: T): T;
+    };
+    const limits = requireHere(file) as Limits<bigint>;
+    const proof = requireHere(compiled) as Limits<BigNumber>;
+    const values = [-(2n ** 80n), ...Array.from({ length: 25 }, (_, i) => BigInt(i - 12)), 2n ** 80n]
+      .map((n) => [n, new BigNumber(n.toString())] as const);
+    for (const [x, a] of values) {
+      expect(proof.positive(a)).toBe(limits.positive(x));
+      for (const [y, b] of values) {
+        if (y) {
+          expect(proof.quotient(a, b).toFixed()).toBe(limits.quotient(x, y).toString());
+          expect(proof.residue(a, b).toFixed()).toBe(limits.residue(x, y).toString());
+        }
+        for (const [z, c] of values) if (y <= z) expect(proof.clamp(a, b, c).toFixed()).toBe(limits.clamp(x, y, z).toString());
+      }
+    }
     const pending = pendingContracts(root);
-    expect(moved(pending).join("\n")).toContain("its #@ lines");
-    expect(pending[0]?.lines).toContain("residue: #@ ensures x == (x // y) * y + result");
+    expect(moved(pending).join("\n")).toContain("its //@ lines");
+    expect(pending[0]?.lines).toContain(String.raw`residue: //@ ensures x === x / y * y + \result`);
     const original = readSrc(root);
     const lock = reviewedLock(root, [], original, { version: 1, specs: {}, contracts: {}, unproved: {} });
-    fs.writeFileSync(file, source.replaceAll("#@", "# @"));
-    fileDigest(file);
-    const formatted = readSrc(root);
-    expect(pendingContracts(root, formatted, lock)).toEqual([]);
-    expect(formatted.find((src) => src.python)?.python).toEqual(original.find((src) => src.python)?.python);
-    fs.writeFileSync(file, "# @dataclass\nclass Unchecked: pass\n");
-    expect(readSrc(root).some((src) => src.python)).toBe(false);
-    fs.writeFileSync(file, source.replace("return hi", "return hi + 1"));
+    write(source.replaceAll("  //@", "    //@"));
     expect(pendingContracts(root, readSrc(root), lock)).toEqual([]);
-    const wrong = await run();
-    expect(wrong.results.some((r) => !r.ok && r.stage === "proof" && r.summary.includes("not proved")), JSON.stringify(wrong.results)).toBe(true);
-    fs.writeFileSync(file, source.replace("lo <= result", "lo < result"));
+    write(source.replace("return !(x <= 0n);", "return x > 0n;"));
+    expect(pendingContracts(root, readSrc(root), lock)).toEqual([]);
+    write(source.replace("x > 0n", "x >= 0n"));
     expect(pendingContracts(root, readSrc(root), lock)[0]?.status).toBe("contract changed");
-    fs.writeFileSync(file, source.replace("return hi", "return abs(hi)"));
-    expect(() => readSrc(root)).toThrow(/unsupported Python expression/);
-    fs.writeFileSync(file, source.replace("#@ requires", "#@ assume"));
-    expect(() => readSrc(root)).toThrow(/expected #@ requires/);
-    fs.writeFileSync(file, source + "#@ ensures True\n");
-    expect(() => readSrc(root)).toThrow(/unconsumed Python contract/);
-    fs.writeFileSync(file, 'marker = "#@ ensures False"\n');
+    write("export function positive(x: bigint): boolean { return x > 0n; }\n");
     expect(readSrc(root)).toEqual([]);
-    fs.writeFileSync(file, "def f(x: int) -> int: #@ ensures result > x\n    return x\n");
-    expect(() => readSrc(root)).toThrow(/missing #@ ensures/);
-    fs.writeFileSync(file, source.replace("lo <= hi", "lo < lo"));
-    expect((await run()).ok).toBe(false);
-    fs.writeFileSync(file, source.replace("    #@ requires y != 0\n", ""));
-    expect((await run()).ok).toBe(false);
+    expect(pendingContracts(root, readSrc(root), lock)[0]?.status).toBe("contract removed");
+    for (const invalid of [
+      source.replace("return !(x <= 0n);", "return x <= 0n;"),
+      source.replace("x > 0n", "unknownValue > 0n"),
+      source.replace("requires lo <= hi", "requires lo < lo"),
+      source.replace("  //@ requires y !== 0n\n", ""),
+    ]) {
+      write(invalid);
+      const failed = await run();
+      expect(failed.ok, invalid + JSON.stringify(failed.results)).toBe(false);
+      expect(failed.results.some((r) => !r.ok && r.stage === "proof")).toBe(true);
+    }
     expect(fs.existsSync(path.join(root, "spec/lock.json"))).toBe(false);
   }, 180_000);
 
-  it("locates Python contract mistakes at their source before handing them to the solver", () => {
-    const root = fs.mkdtempSync(path.join(SUITE_CACHE, "python-diagnostics-"));
-    fs.mkdirSync(path.join(root, "src"));
-    const file = path.join(root, "src", "limits.py");
-    const check = (source: string) => {
-      fs.writeFileSync(file, source);
-      return () => readSrc(root);
-    };
-    const valid = "def positive(x: int) -> bool:\n    #@ ensures result == (x > 0)\n    return x > 0\n";
-    expect(check(valid.replace("return x > 0", "return x"))).toThrow(/limits.py:3: expected bool, got int/);
-    expect(check(valid.replace("(x > 0)", "x"))).toThrow(/limits.py:2: expected bool, got int/);
-    expect(check(valid.replace("x > 0", "x >"))).toThrow(/limits.py:2: invalid #@ ensures in positive/);
-    expect(check(valid.replace("(x > 0)", "positive_x"))).toThrow(/limits.py:2: unknown name positive_x/);
-    expect(check(valid.replace("return x > 0", "if x > 0:\n        return True"))).toThrow(/limits.py:3: every branch must return/);
-    expect(check(valid.replace("x: int", "\n    x: int, #@ requires x > 0\n"))).toThrow(/limits.py:2: move this contract/);
-    expect(check(valid.replace("return x > 0", "return (x > 0"))).toThrow(/limits.py:\d+: invalid Python source/);
-    expect(check(valid.replace("x: int", "\n    x: int,\n"))()[0]?.python?.clauses).toHaveLength(1);
+  it("locates invalid TypeScript contracts and unsupported declarations before invoking the solver", () => {
+    const valid = [
+      "//@ pure",
+      "export function positive(x: bigint): boolean {",
+      "  //@ ensures \\result === (x > 0n)",
+      "  return x > 0n;",
+      "}",
+    ].join("\n");
+    const verify = (code: string) => () => checkVerifiedSource("src/limits.ts", code);
+    expect(verify(valid)).not.toThrow();
+    expect(verify(valid.replace("x: bigint", "\n    x: bigint,\n"))).not.toThrow();
+    for (const [code, line, detail] of [
+      [valid.replace("export function", "export async function"), 2, "async"],
+      [valid.replace("x: bigint", "ProofLib: bigint"), 2, "Dafny library"],
+      [valid.replace("  //@", "  /* //@").replace("0n)", "0n) */"), 3, "not an annotation"],
+      [valid.replace("return x > 0n;", 'return require("./helper")(x);'), 4, "require()"],
+      [valid.replace("return x > 0n;", 'return import("./helper");'), 4, "import()"],
+      [valid + "\nlet count = 0;", 6, "const declarations"],
+      [valid + '\nimport { f as renamed } from "./helper";', 6, "may not rename"],
+      [valid + '\nimport * as ns from "./helper";', 6, "only by name"],
+    ] as const) {
+      expect(verify(code)).toThrow(new RegExp("src/limits.ts:" + line + ":"));
+      expect(verify(code)).toThrow(detail);
+    }
   });
 
   it.concurrent("verifies existing repo .proof.dfy specs (std/net, template echo & app) with zero edits and zero lsc calls", async () => {
@@ -435,6 +549,160 @@ for x in values:
     }
   }, 180_000);
 
+  it.concurrent("compareSpecs names both order models with the same variants and bundled endpoint kind", async () => {
+    const order = path.join(REPO_ROOT, "examples/order/spec/index.md");
+    const result = await compareSpecs(order, order, { samples: 6, steps: 4 });
+    expect(result.inputs[0].files.map((f) => f.path)).toContain("std/kinds/endpoint.md");
+    expect(result.equivalent, result.summary).toBe(true);
+    expect(result.proof?.errors).toEqual([]);
+    expect(result.paired).toContain("pay");
+  }, 180_000);
+
+  it.concurrent("compareSpecs pins both import graphs across nested paths, Git history and dirty files", async () => {
+    const cwd = fs.realpathSync(fs.mkdtempSync(path.join(SUITE_CACHE, "snapshots-")));
+    const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+    const write = (file: string, body: string) => {
+      const dest = path.join(cwd, file);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, ["# Model", "## Ops", "### Step", "```quint", body, "```", ""].join("\n"));
+    };
+    const root = "spec/counter.md";
+    const library = "spec/catalog/prices/index.md";
+    write(root, [
+      'import catalog.* from "./catalog"',
+      'type Counter = { n: int }',
+      'pure val initial: Counter = { n: 0 }',
+      'pure def inc(c: Counter): Counter = { n: c.n + price }',
+      'pure def alwaysBound(c: Counter): bool = c.n >= 0',
+    ].join("\n"));
+    write("spec/catalog/index.md", 'import prices.* from "./prices"\npure val price = unitPrice');
+    write(library, "pure val unitPrice = 5");
+    git("init", "-q");
+    const commit = () => {
+      git("add", "spec");
+      git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.org", "-c", "commit.gpgsign=false", "commit", "-qm", "fixture");
+      return git("rev-parse", "HEAD");
+    };
+    const a = commit();
+    write(library, "pure val unitPrice = 6");
+    const b = commit();
+    write(library, "pure val unitPrice = 5");
+    const args = { cwd, samples: 2, steps: 2 };
+    const [ab, ba, same] = await Promise.all([
+      compareSpecs(a + ":" + root, b + ":" + root, args),
+      compareSpecs(b + ":" + root, root, args),
+      compareSpecs(a + ":" + root, root, args),
+    ]);
+    expect(ab.simulation?.ok).toBe(false);
+    expect(ba.simulation?.ok).toBe(false);
+    expect(ab.proof?.ok).toBe(false);
+    expect(ab.inputs.map((s) => s.revision)).toEqual([a, b]);
+    expect(ab.inputs.map((s) => s.digest)).toEqual(ba.inputs.map((s) => s.digest).reverse());
+    expect(ab.inputs[0].files).toHaveLength(3);
+    expect(same.equivalent).toBe(true);
+    expect(same.inputs[0].digest).toEqual(same.inputs[1].digest);
+    fs.unlinkSync(path.join(cwd, library));
+    await expect(compareSpecs("HEAD:" + root, root, args)).rejects.toThrow(/unresolved import/);
+    write(root, 'import prices.* from "../outside"');
+    await expect(compareSpecs(root, root, args)).rejects.toThrow(/outside the spec tree/);
+  }, 180_000);
+
+  it("requires independent proof and sampling, and distinguishes missing evidence from a conflicting witness", () => {
+    const simulation = { ok: true, samples: 10, steps: 20, detail: "bounded" };
+    const proof = { ok: true, total: 8, errors: [], unproved: [] };
+    const valid = { proof, simulation, assumptions: [] };
+    expect(comparisonVerdict(valid)).toBe("proved");
+    expect(comparisonVerdict({ assumptions: [] })).toBe("skipped");
+    expect(comparisonVerdict({ ...valid, simulation: undefined })).toBe("skipped");
+    expect(comparisonVerdict({ ...valid, proof: undefined })).toBe("sampled");
+    expect(comparisonVerdict({ ...valid, assumptions: ["opaque pricing"] })).toBe("conditional");
+    expect(comparisonVerdict({ ...valid, proof: { ...proof, total: 0 } })).toBe("unknown");
+    expect(comparisonVerdict({ ...valid, proof: { ...proof, errors: ["solver stopped"] } })).toBe("unknown");
+    expect(comparisonVerdict({ ...valid, proof: { ...proof, unproved: ["postcondition"] } })).toBe("unknown");
+    const witness = [{ v1: 1, v2: 2, action: "inc", picks: {}, guardsAndOutputsAgree: true }];
+    expect(comparisonVerdict({ ...valid, simulation: { ...simulation, ok: false, witness } })).toBe("conflicting");
+  });
+
+  it("compareSpecs rejects vacuous invariants, structural gaps, skipped checks and finds the first differing state", async () => {
+    const directory = fs.mkdtempSync(path.join(SUITE_CACHE, "late-"));
+    const file = (name: string, body: string, assertion = "n <= 20", extra = "") => {
+      const target = path.join(directory, name + ".md");
+      fs.writeFileSync(target, [
+        "# Numbers", "", "## Count", "", "### Increment", "", "```quint",
+        "pure val initial: int = 0", "pure def inc(n: int): int = " + body,
+        "pure def alwaysSmall(n: int): bool = " + assertion, extra, "```", "",
+      ].join("\n"));
+      return target;
+    };
+    const left = file("left", "n + 1"), right = file("right", "if (n <= 20) n + 1 else n + 2");
+    const opts = { samples: 2, steps: 20 };
+    const shallow = await compareSpecs(left, right, opts);
+    expect(shallow.verdict).toBe("unknown");
+    expect(shallow.proof?.unproved).toHaveLength(2);
+    expect(shallow.simulation?.witness).toBeUndefined();
+    const deep = await compareSpecs(left, right, { ...opts, steps: 24 });
+    expect(deep.verdict).toBe("witness");
+    expect(deep.simulation?.witness).toHaveLength(23);
+    expect(deep.simulation?.witness?.at(-1)).toMatchObject({ action: "inc", v1: { "#bigint": "22" }, v2: { "#bigint": "23" } });
+    const impossible = file("impossible", "n + 1", "n < 0 and n > 0");
+    expect((await compareSpecs(impossible, impossible, opts)).proof?.unproved.join(" ")).toContain("compare_initial");
+    const extra = file("extra", "n + 1", "n >= 0", "pure def clear(n: int): int = 0");
+    expect(await compareSpecs(left, extra, opts)).toMatchObject({ verdict: "structure", equivalent: false, onlyInB: ["clear"] });
+    expect(await compareSpecs(left, right, { ...opts, prove: false, simulate: false })).toMatchObject({ verdict: "skipped", equivalent: false });
+    await expect(compareSpecs(left, right, { samples: 0 })).rejects.toThrow(/positive/);
+  }, 180_000);
+
+  it("compareSpecs observes order and multiplicity even when states agree", async () => {
+    const directory = fs.mkdtempSync(path.join(SUITE_CACHE, "out-"));
+    const file = (name: string, list: string) => {
+      const target = path.join(directory, name + ".md");
+      fs.writeFileSync(target, [
+        "# Queue", "", "## Count", "", "### Emit", "", "```quint",
+        "type Change = { state: int, out: List[int] }",
+        "pure val initial: int = 0", "pure def inc(n: int): Change = { state: n + 1, out: " + list + " }",
+        "pure def alwaysNonNeg(n: int): bool = n >= 0", "```", "",
+      ].join("\n"));
+      return target;
+    };
+    const left = file("left", "List(1, 2, 2)");
+    for (const right of [file("order", "List(2, 2, 1)"), file("count", "List(1, 2)")]) {
+      const result = await compareSpecs(left, right, { samples: 1, steps: 2 });
+      expect(result.verdict, result.summary).toBe("witness");
+      expect(result.simulation?.witness?.at(-1)?.guardsAndOutputsAgree).toBe(false);
+      expect(result.proof?.ok).toBe(false);
+    }
+  }, 180_000);
+
+  it("mutates the actual opaque harness and requires a settled trace before judging the guard", async () => {
+    const spec = path.join(SUITE_CACHE, "slots.md");
+    const run = (law: string, initial = "0") => {
+      fs.writeFileSync(spec, [
+        "# Slots", "## Capacity", "### Keep one slot", "```quint",
+        "pure val chooseValues = Set(true)",
+        "const choose: (int) => bool",
+        "pure def lawChoose(i: int): bool = " + law,
+        "pure val initial = " + initial,
+        "pure def canInc(n: int): bool = n >= 0 and n < 1",
+        "pure def inc(n: int): int = n + 1",
+        "pure def alwaysValid(n: int): bool = n <= 1 and n <= 3",
+        "```",
+      ].join("\n"));
+      return mutateSpec(spec, { samples: 4, steps: 5, concurrency: 1 });
+    };
+    const result = await run("choose(i)");
+    expect(result.assumptions).toEqual(["sampled choose table assuming lawChoose"]);
+    expect(result).toMatchObject({ total: 4, killed: 1, survived: 1, unknown: 2, invalid: 0 });
+    expect(result.mutants[0]).toMatchObject({ expr: "n >= 0", status: "survived" });
+    const killed = result.mutants[1];
+    expect(killed).toMatchObject({ expr: "n < 1", status: "killed" });
+    if (killed.witness?.kind !== "trace") throw new Error("missing trace");
+    expect(killed.witness.states.at(-1)).toMatchObject({ moved: true, settled: true, last: "inc", state: { "#bigint": "2" } });
+    for (const inconclusive of [await run("not(choose(i))"), await run("choose(i)", "2")]) {
+      expect(inconclusive).toMatchObject({ total: 4, killed: 0, survived: 0, unknown: 4, invalid: 0 });
+      expect(inconclusive.mutants.every((m) => !m.witness)).toBe(true);
+    }
+  }, 120_000);
+
   it.concurrent("mutateSpec distinguishes load-bearing (killed) vs redundant (survived) conjuncts", async () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "vibestack-mutate-test-"));
     try {
@@ -462,11 +730,13 @@ for x in values:
       expect(guardMutants.length).toBe(3);
       const loadBearing = guardMutants.find((m) => m.expr.includes("w.balance >= amount"));
       expect(loadBearing?.status).toBe("killed");
+      expect(loadBearing?.witness?.kind).toBe("trace");
       const redundantGuard = guardMutants.find((m) => m.expr.includes("w.balance >= 0"));
       expect(redundantGuard?.status).toBe("survived");
 
       const invMutants = res.mutants.filter((m) => m.kind === "invariant" && m.def === "alwaysNonNeg");
       expect(invMutants.length).toBe(2);
+      expect(invMutants.find((m) => m.status === "killed")?.witness?.kind).toBe("predicate");
       expect(invMutants.find((m) => m.expr.includes("w.balance >= 0"))?.status).toBe("killed");
       expect(invMutants.find((m) => m.expr.includes("w.balance >= -10"))?.status).toBe("survived");
     } finally {

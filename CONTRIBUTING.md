@@ -41,7 +41,7 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 |---|---|
 | `packages/vibestack/src/spec.ts`, `packages/vibestack/src/pipeline.ts` | the `vibestack` / `spec` CLI (`check [--only <stage\|owner>] [--frozen] [--skip-tests]`, `init --lang`, `package`, `device`, `compare`, `mutate`, `qa`, `emulate`), and the pipeline it runs |
 | `packages/vibestack/src/config.ts` | `vibestack.json` and `package.json#vibestack` configuration (`mode`, `spec.exclude`, `spec.owners`, `cacheDir`, `stages` including `format` and `audit`, `studio`, `signOff`) |
-| `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny \| --install]` (including polyglot toolchain checks and installers), `vibestack init [--lang <lang>]`, `vibestack link`, and `vibestack upgrade` |
+| `packages/vibestack/src/doctor.ts`, `packages/vibestack/src/upgrade.ts` | `vibestack doctor [--install-dafny \| --install]` (including per-owner tool checks), `vibestack init [--lang <lang>]`, `vibestack link`, and `vibestack upgrade` |
 | `packages/vibestack/src/worktrees.ts` | `vibestack worktrees` and `vibestack clean`: the `.worktrees.json` registry, each worktree's class, and removal |
 | `packages/vibestack/src/parse.ts`, `packages/vibestack/src/review.ts` | literate specs and the review ledger |
 | `packages/vibestack/src/cache.ts`, `packages/vibestack/src/run.ts` | stage caches and bounded tool execution |
@@ -49,15 +49,15 @@ Pull requests go to `main`, the only long-lived branch; what CI runs on them is 
 | `packages/vibestack/src/util.ts` | source discovery, package fingerprints and citations |
 | `packages/vibestack/src/testing/check.ts` | the `tests` stage and the rules it holds tests to |
 | `packages/vibestack/src/gen/effect-ts.ts`, `packages/vibestack/src/gen/vibe.ts`, `packages/vibestack/src/gen/store-ts.ts` | canonical `gen/<name>.effect.ts` Effect/Standard Schema adapter, thin `gen/<name>.effect.vibe` shim for VibeLang owners, and zero-Effect `gen/<name>.store.ts` for `runtime: "plain"` |
-| `packages/vibestack/src/gen/dafny.ts`, `packages/vibestack/src/gen/rust.ts`, `packages/vibestack/src/gen/python.ts`, `packages/vibestack/src/gen/solidity.ts`, `packages/vibestack/src/gen/solana.ts` | direct Quint-to-Dafny proof emission, Mode-1 Rust (`gen/<name>.rs`) and Python (`gen/<name>.py`) emitters, Mode-2 Solidity (`I<Name>.sol`, `ConformanceBase.t.sol`, Foundry `replay`) emitter, and Solana (`_spec.rs`, `solana_replay.rs`, `solana_properties.rs`, `solana_spec_meta.json`) emitter |
-| `packages/vibestack/src/targets/` | `TargetBackend` contract (`types.ts`), registry (`index.ts`), and all 8 registered backends (`ts.ts`, `rust.ts`, `python.ts`, `solidity.ts`, `solana.ts`, `solana-idl.ts`, `swift.ts`, `kotlin.ts`) |
-| `packages/vibestack/src/compare.ts`, `packages/vibestack/src/mutate.ts`, `packages/vibestack/src/package.ts`, `packages/vibestack/src/device-native.ts`, `packages/vibestack/src/device-web.ts` | lockstep V1-vs-V2 `vibestack compare`, guard/invariant `vibestack mutate`, cross-target `vibestack package`, and Capacitor/Tauri/UniFFI + web/LAN QR + `/__vibestack/app-dir` `vibestack device` orchestration |
-| `packages/vibestack/src/qa/runners.ts` | pluggable `shell: false` polyglot QA runners (`vitest`, `cargo`, `pytest`, `foundry`, `swift`, `gradle`) and JUnit/JSON parsers |
+| `packages/vibestack/src/gen/dafny.ts`, `packages/vibestack/src/gen/solidity.ts` | Quint-to-Dafny proofs, Solidity interfaces, conformance tests and Foundry replay |
+| `packages/vibestack/src/targets/` | `TargetBackend` contract, registry and backends for VibeLang, TypeScript, Solidity, Swift and Kotlin |
+| `packages/vibestack/src/compare.ts`, `packages/vibestack/src/mutate.ts`, `packages/vibestack/src/package.ts`, `packages/vibestack/src/device-native.ts`, `packages/vibestack/src/device-web.ts` | lockstep V1-vs-V2 `vibestack compare`, guard/invariant `vibestack mutate`, cross-target `vibestack package`, and Capacitor + web/LAN QR + `/__vibestack/app-dir` `vibestack device` orchestration |
+| `packages/vibestack/src/qa/runners.ts` | pluggable `shell: false` polyglot QA runners (`vitest`, `foundry`, `swift`, `gradle`) and JUnit/JSON parsers |
 | `packages/vibestack/src/machine.ts` | `gen/_machine.ts`, a copy in each package's `gen/`: what its generated machines share when the program runs |
 | `packages/vibestack/src/gen/react.ts` | `gen/<name>.react.ts` (`useMachine`), in a package that depends on React |
 | `packages/vibestack/src/scan.ts` | how a spec's lines are read; imports nothing, so Studio's page uses it too |
 | `packages/studio/` | Standalone `vibestack-studio` package with its own spec, checked by `pnpm --filter vibestack-studio check`: change `packages/studio/spec/`, then its shell in `packages/studio/src/`. Resolves Vite preview dynamically from the target project, steps non-TS specs through `<cacheDir>/oracle/`, reads `vibestack.json#studio` commands, and delegates `check`/`accept` to the target project's `spec` |
-| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling `template/` for default omakase and fetching `examples/` on demand |
+| `packages/create-vibestack/` | Modular multi-target scaffolder (`packages/create-vibestack/src/cli.ts`, `plan.ts`, `compose.ts`, `external.ts`, `skeletons/`, `modules/`), bundling the starter in `template/` and the official examples in `dist/examples/` for offline scaffolding |
 | `packages/vibestack/src/prove.ts` | proves one unit: checks and splices the proof file, runs LemmaScript and `dafny audit`, verifies again with every assertion isolated each definition that fails, and alone every postcondition a failing one could hide |
 | `packages/vibestack/src/proof/lib.dfy` | the library proof files call |
 | `packages/vibestack/src/std/` | specs that ship with the tools, which any spec may import, each with its proof file |
@@ -112,13 +112,12 @@ errors in subscribers, since Node reports a thrown subscriber error as an uncaug
 
 `vibestack emulate audit --json` scans configured owners and their language
 specific source files for outbound services. Bind service URLs at the shell
-boundary and register emulators in `emulators/manifest.json`. Rust and Python
-owners with a manifest also get generated helpers for namespacing and emulator
-control. Captured traffic is redacted before it is written to disk.
+boundary and register emulators in `emulators/manifest.json`. Captured
+traffic is redacted before it is written to disk.
 
 `vibestack qa plan --changed --json` and `vibestack qa run --changed --json`
 work from the spec citations in an owner's tests. The tool chooses Vitest,
-Cargo, pytest, Foundry, Swift, or Gradle for the owner, hashes the cited code,
+Foundry, Swift, or Gradle for the owner, hashes the cited code,
 local dependencies and toolchain inputs, and writes receipts under
 `.cache/qa/`. See the [command reference](README.md#commands) for filters.
 
@@ -129,14 +128,11 @@ review surfaces. The common input is the reviewed Quint specification.
 Dafny sees mathematical definitions and obligations from that model. A green
 model proof alone leaves the generator, codec, driver and runtime to check.
 
-| Check | TypeScript and VibeLang | Rust | Python |
-|---|---|---|---|
-| Model | Quint simulation, safety, reachability and liveness searches, direct Dafny obligations | Same | Same |
-| Translation | Compare sampled states, transitions, refusals, laws and selected evaluations with Quint | Replay those observations against the generated crate and exercise the JSON codec | Replay those observations against generated Python and exercise the JSON codec |
-| Shell | Type-checked ESLint rules, Effect or plain-store boundaries, TS or VibeLang compiler | Policy lint, strict Clippy and rustfmt on user packages, including a workspace root package | AST policy lint, Ruff lint and format, Pyright or the configured checker |
-| Tests | Vitest, properties, recorded traces, model walks and journeys | Cargo or nextest, generated proptest suites, native driver | pytest, generated Hypothesis suites, native driver |
-| Handwritten proofs | LemmaScript contracts in `src/**/*.ts` | Kani harnesses or authored Verus proofs when configured | Direct Dafny for the [restricted Python subset](SPEC.md#native-verification-and-python-contracts), optional CrossHair on original functions and native contracts |
-| Residual risk | Effects, concurrency, serialization and actual callers | Undefined behavior outside the harness, allocation, scheduling and FFI | Dynamic dispatch, package initialization, I/O and numerical libraries |
+| Owner | What to verify alongside the Quint model |
+| --- | --- |
+| VibeLang and TypeScript | Compare sampled states, transitions, refusals, laws and selected evaluations with Quint. Type-check the shell and run Vitest, recorded traces and journeys. Check handwritten TypeScript contracts with LemmaScript where present. |
+| Solidity | Rebuild with prebuilt Foundry, run the generated replay and the owner's own tests. Exercise the driver against real compiled artifacts and require a clear refusal when an artifact is missing. |
+| Swift and Kotlin | Run Swift or Gradle builds and tests for the configured owner. Verify the shell's behavior, including how it handles refused actions. |
 
 Read the lines naming unprobed definitions and assumed laws. A module can
 have zero inductive obligations, for example a stateless codec. Count checked
@@ -144,72 +140,19 @@ properties separately from executions of a trace. Inspect the user driver
 for an observation independent of generated code. Check the installed tool,
 frozen dependencies, flags and solver revision when reproducing a failure.
 
-**Rust.** The [Kani model checker](https://model-checking.github.io/kani/)
-explores generated harnesses with symbolic inputs. The starter's increment
-guard used to allow a positive delta that exceeded the safe integer limit.
-A harness reached the checked addition and failed. A second regression at
-41 + 1 guards against testing only tiny integers. Read the generated bounds
-for each type. Very small strings and collections, finite unwinding and a
-bounded deterministic table for each opaque function still limit coverage.
-Uninterpreted results can violate assumptions a real implementation is meant
-to satisfy. Prove separate contracts on that implementation. Check Verus's
-[verification summary](https://github.com/verus-lang/verus/blob/main/source/docs/guide/src/getting_started_cmd_line.md)
-for every requested crate, including handwritten code.
-
-For Rust event enums with multiple variants and secret payloads, the
-generator gives the tag its own integer representation in both production
-and Kani builds. Otherwise the compiler can encode the tag in unused
-payload values. The submission proof in the game then explored movement
-and combat as well, and one hosted solver exceeded 13 GB of resident
-memory. On arm64 the explicit tag grew this event from 24 to 32 bytes.
-Serde still uses the same event names. Keep unwinding assertions enabled
-even on a single effect. Comparing the four-byte token also needs a loop.
-
-[Anneal's alpha guide](https://github.com/google/anneal/blob/main/docs/alpha.md)
-describes checking Lean proofs against captured Rust MIR on x86-64 Linux.
-The current scalar profile excludes the dependencies, references and calls
-of the normal generated crate. Use a dependency-free scalar library actually
-linked by the application for a pilot. Pin the compiler and Anneal revision,
-write the specification and proof, then use a custom verification command
-on a supported runner. Require its receipt to match the source, function,
-build flags, proof inputs and expected assumptions. A proof about a copied
-helper would leave the actual call path unchecked. Anneal is experimental
-and has no default role in the green check.
-
-**Model connections.** [Quint Connect](https://github.com/quint-co/quint-connect/blob/main/connect/README.md)
-maps named actions to a Rust driver and observes its state. It fits existing
-services with their own state representation. [Quint's trace format](https://github.com/quint-co/quint/blob/main/docs/content/docs/model-based-testing.mdx)
-records action and nondeterministic choice metadata. The in-tree runner
-already holds the independent expected observations, including events that
-are refused. Native replay consumes these directly. A second simulator
-invocation would require matching picks and seeds and would add a toolchain
-dependency. For an external Python service, [pytest-quint-connect](https://pypi.org/project/pytest-quint-connect/)
-provides a driver model. [quint-connect-py](https://pypi.org/project/quint-connect-py/)
-also supports offline ITF traces. Qualify a connector against the locked
-Quint version and replay the same recorded failure in both runners before
-adding it to a default workflow.
-
-**Python.** [LemmaScript issue 228](https://github.com/midspiral/LemmaScript/issues/228)
-proposes a Python frontend. The installed LemmaScript 0.6.18 has no such
-public interface. The in-tree translator uses the existing direct Dafny
-proof stage, checks precondition feasibility and rejects unsupported syntax.
-The regression translates verified Dafny back to Python and compares it
-with CPython, including negative divisors and integers beyond machine width.
-This tests translation fidelity on the enumerated inputs. The translator
-itself remains trusted. [PastaLean](https://arxiv.org/abs/2610.34205) offers
-an AST-to-Lean research route, and [Nagini](https://github.com/marcoeilers/nagini)
-uses Viper for annotated Python. Require a supported grammar, executable
-differential tests and equivalent proof auditing before adopting either.
-With CrossHair enabled, each translated postcondition needs a confirmation
-on a wrapper that calls the original Python function. The check maps
-failures back to the source. Read [CrossHair's limitations](https://crosshair.readthedocs.io/en/latest/limitations.html)
-when interpreting symbolic exploration.
+Before changing owners, follow the [migration guide](README.md#check-an-older-project-before-upgrading).
+Archive a failing replay as well as successful observations. Record which
+checks disappeared and how the replacement handles each case. A Foundry
+test does not establish an old symbolic proof or an analyzer result.
+Test the actual codec, driver and caller as well as the generated machine.
+Keep [Quint trace metadata](https://github.com/quint-co/quint/blob/main/docs/content/docs/model-based-testing.mdx)
+with recorded failures so the same actions and choices can be replayed.
 
 Verify that the intended tests executed. A filtered Vitest run cannot
 stand in for a full Node test receipt. A check that discovers only skipped
-Vitest tests fails. The native runners inspect Cargo or nextest output
-and pytest's JUnit report for executed tests. Check the generated
-properties as well as the application's own tests. Replay counts belong
+Vitest tests fails. Check generated properties as well as the application's
+own tests. Confirm the runner executed the intended cases and report
+skips and missing toolchains separately. Replay counts belong
 to the replay stage. Cached successes depend on the run profile and the
 relevant tool and environment inputs.
 
@@ -253,26 +196,6 @@ three V8 serialization digests and one tagged JSON digest. Keep V8 bytes
 for the worker transport. Check the keys across a structured clone and a
 disk round trip, including maps, sets, large integers and tag-like records.
 
-For a Rust allocation check, build the game core in release mode on
-arm64 with Rust 1.100. In a separate binary, wrap the system allocator
-to count allocation calls and requested bytes. Construct the initial
-state once, reset both counters and call `inv(black_box(&state))` 1,000
-times, checking all 1,000 results. Across seven rounds of three release
-builds with three batches per build per round, the old field projection
-requested 45,000 allocations and 4,096,000 bytes per batch. Direct field
-reads requested 5,000 and 320,000 bytes. Borrowing list inputs and
-counting matches directly brought both figures to zero. All three
-used the same game spec from `a87bbfe`. These counts
-exclude state construction, the shell, rendering and subsequent rule edits.
-
-To measure record updates, clear the initial guardians and place a key,
-one gold stash and a potion at the starting position. Call the public
-pickup step 1,000 times from that state and check each result and both
-invariants. Fourteen alternating release batches per revision measured
-7,000 allocations and 476,000 requested bytes per batch before the change
-at `04a1e5c`, then 6,000 allocations and 380,000 bytes. The emitted update
-now copies only the fields it keeps. Returned states and effects matched.
-
 Dafny stores the proof library as a ZIP archive. Six independent builds
 with identical programs and manifests gave five digests because entry
 timestamps varied. Normalize the local and central timestamps together
@@ -288,11 +211,10 @@ owner recovery and throughput for a lone workspace as well.
 
 | Layer | Reuse and invalidation | Next measurement or acceptance test |
 |---|---|---|
-| Spec and generation | Reuse the resolved owner map during one pass, recheck manifests on the next. Cargo member dependency aliases affect generated crate names. | Edit one transitive import, one owner manifest and one unrelated file separately. Check regenerated bytes against a cold run. |
+| Spec and generation | Reuse the resolved owner map during one pass, recheck manifests on the next. | Edit one transitive import, one owner manifest and one unrelated file separately. Check regenerated bytes against a cold run. |
 | Quint and proofs | Keep independent safety, liveness and witness searches. Key native observations separately, including imported modules. Retain proof identities for Dafny, Z3, source text and imported claims. | Compare entry reuse with `vibestack cache why --json`, count witness searches and replay a counterexample on a warm cache. Track compressed trace bytes and peak memory for large models. |
 | TS build and shell | Keep generation ahead of dependent packages, independent checks parallel, and declaration, test and lint keys sensitive to imported workspace changes. | Compare VibeLang, tsc, Vite, ESLint and Vitest cold and warm CPU and wall times individually. Check the installed CLI at startup before changing compile-cache policy. |
-| Rust | Share the Cargo target directory and compiler cache, batch replay, and run strict Clippy once. Include effective compiler, Cargo settings, lockfile and test inputs. | A local Kani starter run had 32 compiler requests, five eligible. Rebuilding clean outputs at the same target path hit five, changing the path hit zero. Record runner-specific hit counts and separate linker and solver time. |
-| Python | Scope tool probes to the owner and root environment, batch replay over stdin, isolate runtime bytecode, and avoid a one-worker xdist pool. | Replace a helper with different same-size content in one second. Verify fresh behavior and check lockfile, interpreter and test-option invalidation. |
+| Native and Solidity | Fingerprint Swift and Kotlin for the native checks and Foundry for Solidity. | Change each toolchain separately and check the consuming tasks miss. Move the memory cache without changing task inputs and check for reuse. |
 | Tests and services | Reuse deterministic source checks independently of current advisory data. Rerun user shell commands with undeclared inputs. Preserve real drivers, emulators and browser action budgets. | Change external inputs only. A warm pass must detect failure. Measure browser startup separately from the action budget. |
 | CI and downstream | Split command-line selftests out of the former long shard. Keep toolchain variables available under Turbo. Check native examples and packaged scaffolds, gate releases on matching successful push jobs or rerun them. | Compare the longest required job, total runner minutes, install bytes, and cold and warm hit rates across comparable pushes. Include a clean consumer of the packed release. |
 
@@ -316,7 +238,7 @@ summary once, including preparatory builds. Check that a changed input
 still reruns its consumers before interpreting higher reuse as an improvement.
 
 For a generated workspace, change only a face in `vibestack.json`, then
-only a nested Cargo manifest. Check that the generation task misses and
+only the Foundry or Swift manifest of a declared owner. Check that the generation task misses and
 an unrelated stylesheet task still hits. Existing projects using
 `vibestack tasks` get the layout fingerprint. For direct Turbo invocations
 in older workspaces, copy the configuration and owner manifest inputs from
@@ -330,15 +252,24 @@ negative case for every new proof backend and compare the same failing
 observation through the native shell. Next, repeat paired timing on isolated
 runners and inspect the dominant stage before changing concurrency. Finally,
 qualify the release in downstream repositories using the published package.
-Existing copies of workflows and vendored forks require an explicit update.
-Changing this repository does not rewrite them.
+For each maintained consumer, follow the [compatibility and rollback procedure](README.md#check-an-older-project-before-upgrading).
+Record the CLI, creator and Studio versions separately. Inspect nested
+owner pins and catalog entries, wrappers, pending proof obligations and
+any custom verification. Compare copied CI with the matching scaffold.
+Bundled examples use `template/.github/workflows/check.yml`. Other targets
+can generate their own checks. Preserve the frozen install, frozen spec
+check, application tests and QA where configured. Record the owner and any
+missing evidence. Existing workflow copies and vendored forks need an
+explicit update in their own repository.
 
 ## Releasing
 
 Set the matching `version` in `packages/vibestack/package.json`, `packages/studio/package.json`, and
 `packages/create-vibestack/package.json`, merge to `main`, and push the tag `v<version>` from it.
 `.github/workflows/release.yml` does the rest, attaching versioned and unversioned tarballs to the GitHub Release
-for that tag so both pinned release URLs and `/releases/latest/download/*.tgz` URLs resolve.
+for that tag. Prereleases are marked separately. Check the exact release assets
+and their digests before use. A moving `latest` URL may still select an older
+release. The last compatible tag and existing release tags cannot be reused.
 (The unscoped `vibestack` name on npm belongs to an unrelated package, so releases are distributed via GitHub Releases.)
 Projects install or adopt Vibestack as [README.md, "Add to an existing project"](README.md#add-to-an-existing-project) says.
 ## Architecture
@@ -381,7 +312,7 @@ changed files. An invalid edit leaves the existing outputs in use. A check loads
 each generated module from its own `.spec-cache/run-<number>/`, removed when it ends. The first check in a new
 process uses the same path so Node can reuse compiled modules. `.spec-cache/`
 remembers each run of Quint (which parses and typechecks a harness once for all its simulations, each run by Quint's
-evaluator on the result, in workers that load Quint once and take one typecheck, compile or simulation after another:
+TypeScript evaluator on the result, in workers that load Quint once and take one typecheck, compile or simulation after another:
 `packages/vibestack/src/simulator.ts`, keyed by the bytes of that script too), and of LemmaScript and Dafny on a proof, under the program as installed, its arguments and
 the files it reads, without their prose, comments and layout (`packages/vibestack/src/action.ts`),
 and each simulation and proof result under a fingerprint of a spec and its
@@ -488,11 +419,10 @@ task entry point includes the spec ownership layout and any Markdown under
 those proof-named directories in the generation key. Dependent task keys
 follow these changes. The task entry point fingerprints Node, Dafny, Z3, and only the active
 targets' toolchains (`TargetBackend.fingerprint` in `toolchain.ts`, stamping
-VibeLang only for `vibelang` owners and delegating to Rust/Python/Solidity/Solana
-backends without invalidating default TS/VibeLang cache keys). `gen-fast.ts`
-(manifest v3) resolves arbitrary `spec.owners` directories and polyglot
-lockfiles (`Cargo.lock`, `uv.lock`, `foundry.toml`, `Anchor.toml`,
-`Package.swift`) with per-target `fastStamps`. A build can run
+VibeLang only for `vibelang` owners). Swift, Kotlin and Solidity supply
+their own toolchain identities. `gen-fast.ts` resolves configured owner
+directories and their manifests, including `foundry.toml`, `Package.swift`
+and Gradle build files, with per-target `fastStamps`. A build can run
 without the verifier. Its task key records missing verification tools,
 and a proof still requires them. What it reads of an
 installed file, and Dafny's version, is remembered across processes in
@@ -545,9 +475,20 @@ dependency, or reaches one through a workspace dependency, runs its inner tests,
 drivers afresh. The linked checkout can supply compiled files and resources outside the
 consumer's lockfile. Its project's Turbo tasks can cache those commands when they declare
 the external inputs and outputs they use. The site in `apps/site` renders the root's
-documents and the order example: `@repo/site#repository` in `turbo.json` lists those files
-once, its build and tests wait on it, and its build refuses a file it reads from outside
-the site and its workspace dependencies that the list leaves out.
+documents and the order example. Its `@repo/site#repository` task in `turbo.json`
+lists the source files. Both the build and the tests also track the generated modules,
+declarations and local receipts. The build rejects an undeclared repository input.
+
+To rebuild the checkout reference
+locally, start from a clean checkout with Dafny and Chromium available. Run
+`pnpm install --frozen-lockfile` and `pnpm --filter @repo/site build:reference`.
+The command installs the example from its lockfile, generates VibeLang declarations,
+runs the frozen check, replays four payment amounts and exercises the app and local
+worker. It writes source and evidence digests to `.cache` inside `apps/site`. Run
+`pnpm --filter @repo/site preview` and open `/docs/reference/checkout`.
+The page distinguishes linked code, completed tests, sampled agreement and proof
+assumptions. A plain build without those files reports missing evidence. After a
+source change, record a new revision and regenerate the reference before publishing.
 
 The spec cache's limits are `collectGarbage`'s in `packages/vibestack/src/cache.ts`. A checkout's first
 check starts from the entries the repository's main worktree keeps, cloned
@@ -581,11 +522,13 @@ shims and Node preload options retain ordinary execution without receipt reuse.
 The first action, long actions, completed stages and the end of the check flush pending results.
 If a concurrent installation changes these files, the check discards the pending results
 and retries under the same project lock. It stops after two unsuccessful retries. A
-simulation also depends on the bytes of Quint's installed Rust evaluator. A
-run that installs its evaluator can produce a result; the next run records it
-against the installed binary. The task runner supplies the evaluator fingerprint
-to simulation-capable tests and selftests, leaving generation, builds and
-typechecks reusable before and after installation.
+simulation depends on the pinned Quint TypeScript runtime, Node and the
+worker script. The simulator uses up to four shards, each with its own
+deterministic seed and a fresh evaluator. Workers use Quint’s locked default
+retry policy for nondeterministic choices. The reported replay command pins
+`QUINT_RETRY_NONDET_SMALLER_THAN=100` and `--backend=typescript` for the
+current version. Run it in a POSIX shell or Windows Command Prompt. The task runner supplies the engine fingerprint
+to checks and tests that simulate. The runtime comes from the locked package.
 In CI, a Turborepo cache entry is
 kept for seven days after its last hit, which the run summary names.
 
@@ -648,12 +591,15 @@ runner and one installation across all Linux checks. Windows native tests
 run separately. Each Linux step reports its own result and later checks
 continue after a failure if setup succeeded.
 
-On pull requests the `changes` job routes documentation-only changes through `verify-docs`
-and selects the TypeScript, Rust, Python, Web3, native, and differential
-checks for other pull requests. Alongside the Node examples, Rust and
-Python jobs check `examples/rust-game` and `examples/python-llm` with their
-native toolchains. Nightly CI runs deeper differential checks across Quint,
-TypeScript, Rust, and Python, plus Web3 and macOS native jobs.
+A push with `[no deploy]` in the head commit message still verifies the site
+and examples locally on the runner and holds their live deployments.
+
+The `changes` job routes documentation-only changes through `verify-docs`
+and selects TypeScript, native, Solidity and differential checks for other
+pull requests. Windows checks Swift and native support. Nightly runs
+exercise the larger differential budget, Foundry and macOS native checks.
+The release reuses required verification only for a matching commit
+with complete receipts. Otherwise it runs those checks again.
 
 This repository runs its root specs in the ordinary check. Consumer
 workflows can reuse `lalalune/vibestack/.github/actions/setup@vX` and invoke
@@ -691,21 +637,17 @@ Local `pnpm` task commands read the operator's cache credential from
 are never part of a task fingerprint.
 
 The standalone examples exercise the packaged tools. `pnpm selftest`,
-`pnpm selftest:examples` and `pnpm verify` include all seven examples. Install
-Rust and uv as well as Node and pnpm. The TypeScript examples install from
-their own lock files. Run a single example with `pnpm selftest:examples:rust-game`
-or `pnpm selftest:examples:python-llm`. A release reuses a successful push's
-target and native example checks only for the same commit, whether they
-ran in `verify-linux` or in the dedicated target jobs. Each
+`pnpm selftest:examples` and `pnpm verify` include all five examples. Each
+installs from its own lockfile. Run `pnpm selftest:examples:order` or
+`pnpm selftest:examples:everything-dev` to isolate one. Each
 example checks the [story links](SPEC.md#story-links) in its prototype, verifies
 that every story links to its implementation and an active journey, and requires
 a current passing QA receipt for every story. Worker tests must stay in that
 plan. Run `node selftest/selftests/prototype-journey.ts` for the template.
 Each example selftest also exercises every modeled interactive control in
 its prototype in Chromium. Extend the journey beside the action when adding
-a control. Verify the resulting text, state or refusal. The Rust and Python
-journeys start the real app with its exploration command. TypeScript web
-apps exercise the running shell from their linked tests.
+a control. Verify the resulting text, state or refusal. Exercise the
+running shell independently with the linked tests.
 
-An application built on the tools never checks them. Its `check`
-reaches only its own packages, and the packed toolchain carries no example.
+An application's `check` reaches only its own packages. The project creator
+bundles the examples and validates their contents before copying them.

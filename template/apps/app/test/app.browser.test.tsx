@@ -144,6 +144,9 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
   };
   await send(ask, 1);
   const reply = page.getByRole("status", { name: "Reply" });
+  const card = page.getByRole("region", { name: "Reply" });
+  await expect.element(card).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+  await expect.element(card).toHaveAttribute("data-quint", "deliver");
   await expect.element(reply).toHaveTextContent("Hello back!");
   await expect.element(reply).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
   await expect.element(reply).toHaveAttribute("data-quint", "deliver");
@@ -161,6 +164,11 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
     await network.send("Network.setBlockedURLs", { urls: [endpoint] });
     await send(ask, 2);
     await expect.element(retry).toBeEnabled();
+    await expect.element(retry).toHaveFocus();
+    const alert = page.getByRole("alert", { name: "Reply failed" });
+    await expect.element(alert).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+    await expect.element(alert).toHaveAttribute("data-quint", "lose");
+    await expect.element(alert).toHaveTextContent("No reply yet. Try again.");
     await expect.element(retry).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
     await expect.element(retry).toHaveAttribute("data-quint", "resend");
     await expect.element(reply).not.toBeInTheDocument();
@@ -173,6 +181,90 @@ it("Hear back without changing the greeting, then start a fresh hello", async ()
   await expect.element(reply).toHaveTextContent("Hello back!");
   await expect.element(retry).not.toBeInTheDocument();
   expect(storedGreeter()).toEqual({ name: "Grace", count: 2 });
+
+  // spec/app/echo.md, "The network loses or repeats a copy, or delivers it and the page hears the server's answer"
+  const held: string[] = [];
+  const wires: { method: string; url: string; body: boolean; privateHeaders: string[] }[] = [];
+  const watch = ({ requestId, request }: { requestId: string; request: { method: string; url: string; hasPostData?: boolean; headers: object } }) => {
+    held.push(requestId);
+    wires.push({
+      method: request.method,
+      url: request.url,
+      body: !!request.hasPostData,
+      privateHeaders: Object.keys(request.headers).filter((key) => /^(?:authorization|cookie|referer)$/i.test(key)),
+    });
+  };
+  const wait = async (count: number) => {
+    await expect.poll(() => held.length).toBe(count);
+    expect(wires[count - 1]).toEqual({ method: "GET", url: endpoint, body: false, privateHeaders: [] });
+  };
+  const progress = page.getByRole("status", { name: "Request in progress" });
+  const start = async (button: typeof ask) => {
+    const count = held.length + 1;
+    await act(() => userEvent.click(button));
+    await wait(count);
+    await expect.element(button).toBeDisabled();
+    await expect.element(button).toHaveAttribute("aria-busy", "true");
+    await expect.element(progress).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+    expect(progress.element().textContent).toBe("Waiting for a reply…");
+    const bar = page.getByRole("progressbar", { name: "Waiting for a reply" });
+    await expect.element(bar).toHaveAttribute("data-story", 'spec/app/echo.md, "Story: Hear back"');
+    await expect.element(bar).toHaveAttribute("data-quint", "ask");
+    await expect.element(bar).not.toHaveAttribute("aria-valuenow");
+    await act(() => { button.element().dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    expect(held).toHaveLength(count);
+  };
+  const lose = async (body: string | null) => {
+    const requestId = held[held.length - 1];
+    await network.send("Fetch.fulfillRequest", body === null
+      ? { requestId, responseCode: 302, responseHeaders: [{ name: "Location", value: "/echo/redirect.json" }] }
+      : { requestId, responseCode: 200, responseHeaders: [{ name: "Content-Type", value: "application/json" }], body: btoa(body) });
+  };
+  document.cookie = "echo-test=present; Path=/echo/; SameSite=Strict";
+  network.on("Fetch.requestPaused", watch);
+  try {
+    await network.send("Fetch.enable", { patterns: [{ urlPattern: new URL("/echo/*", location.origin).href }] });
+    const name = page.getByRole("textbox", { name: "Name" });
+    await act(() => userEvent.type(name, "Katherine{Enter}"));
+    await start(ask);
+    await expect.element(progress).toHaveAttribute("data-quint", "ask");
+    await act(async () => {
+      await lose(null);
+      await wait(2);
+      await lose('{"id":1,"reply":"Wrong hello"}');
+    });
+    await expect.element(retry).toBeEnabled();
+    await expect.element(reply).not.toBeInTheDocument();
+    expect(storedGreeter()).toEqual({ name: "Katherine", count: 3 });
+    await start(retry);
+    await act(async () => {
+      await lose('{"id":0,"reply":""}');
+      await wait(4);
+      await lose("{");
+    });
+    await expect.element(retry).toBeEnabled();
+    await expect.element(retry).toHaveFocus();
+    await expect.element(progress).not.toBeInTheDocument();
+    await expect.element(reply).not.toBeInTheDocument();
+    expect(held).toHaveLength(4);
+    await start(retry);
+    await act(() => userEvent.type(name, "Dorothy{Enter}"));
+    await expect.element(ask).toBeEnabled();
+    await expect.element(progress).not.toBeInTheDocument();
+    await start(ask);
+    const before = attempts();
+    await act(async () => {
+      await network.send("Fetch.continueRequest", { requestId: held[5] });
+      await expect.poll(attempts).toBe(before + 1);
+    });
+    expect(held).toHaveLength(6);
+    await expect.element(reply).toHaveTextContent("Hello back!");
+    expect(storedGreeter()).toEqual({ name: "Dorothy", count: 4 });
+  } finally {
+    network.off("Fetch.requestPaused", watch);
+    await network.send("Fetch.disable");
+    document.cookie = "echo-test=; Path=/echo/; Max-Age=0";
+  }
 });
 
 // spec/app/index.md, "Story: Say hello"; spec/app/index.md, "Only a name that is not empty can be greeted, and a link greets only a name not greeted last"; spec/app/index.md, "The greeter can give a second greeting"

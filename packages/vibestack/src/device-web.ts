@@ -1,3 +1,4 @@
+import { requireSupportedProject } from "./preflight.ts";
 import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -293,10 +294,10 @@ function patchServerArgs(args: readonly string[], host: string, port: number): s
     }
   }
   const joined = out.join(" ");
-  if (!setHost && /(?:mini_llm\.server|vaultbound|server\.ts|uvicorn|vite)/.test(joined)) {
+  if (!setHost && /(?:server\.ts|vite)/.test(joined)) {
     out.push("--host", host);
   }
-  if (!setPort && /(?:mini_llm\.server|vaultbound|server\.ts|uvicorn)/.test(joined)) {
+  if (!setPort && /(?:server\.ts)/.test(joined)) {
     out.push("--port", String(port));
   }
   return out;
@@ -492,6 +493,7 @@ function sameRealDir(a: string, b: string): boolean {
 }
 
 export async function runWebDevice(opts: WebDeviceRunOptions): Promise<WebDeviceResult> {
+  requireSupportedProject(opts.appDir);
   const appDir = path.resolve(opts.appDir);
   const probeInfo = opts.probeAppDir ?? appInfoAt;
   const probeOpen = opts.probeAccepts ?? accepts;

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { vibestackPackageSpec, workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
+import { evmInstallArgs, vibestackPackageSpec, workspacePackagePrefix, type ScaffoldPlan } from "../plan.ts";
 
 export function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -143,39 +143,6 @@ export default defineConfig({
 });
 `;
 
-export function reactWebPackageJson(
-  plan: ScaffoldPlan,
-  extraDependencies: Readonly<Record<string, string>> = {},
-): string {
-  return json({
-    name: webPackageName(plan),
-    version: "0.1.0",
-    private: true,
-    type: "module",
-    scripts: {
-      dev: "vite",
-      build: "vite build",
-      typecheck: "tsc --noEmit -p tsconfig.json",
-      test: "vitest run",
-    },
-    dependencies: {
-      ...extraDependencies,
-      react: "^19.3.1",
-      "react-dom": "^19.3.1",
-    },
-    devDependencies: {
-      "@types/node": "^26.6.6",
-      "@types/react": "^19.3.0",
-      "@types/react-dom": "^19.3.0",
-      "@vitejs/plugin-react": "^6.3.0",
-      typescript: "^6.0.3",
-      vibestack: plan.vibestackVersion,
-      vite: "8.3.5",
-      vitest: "5.1.0",
-    },
-  });
-}
-
 export function writeFiles(root: string, files: Readonly<Record<string, string>>): void {
   for (const [rel, content] of Object.entries(files)) {
     const abs = path.join(root, rel);
@@ -263,21 +230,6 @@ coverage/
 .DS_Store
 `;
 
-export const PYTHON_GITIGNORE = `.venv/
-__pycache__/
-*.pyc
-*.pyo
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
-.ty_cache/
-.hypothesis/
-.coverage
-.coverage.*
-build/
-`;
-
 export const TS_ESLINT_CONFIG_JS = `import js from "@eslint/js";
 import tseslint from "typescript-eslint";
 import { vibestackConfig } from "vibestack/eslint";
@@ -309,22 +261,8 @@ export function buildBaseTsconfig(options: { readonly jsx?: boolean; readonly in
 
 export const BASE_TSCONFIG = buildBaseTsconfig({ jsx: true });
 
-export interface RustWorkflowConfig {
-  readonly targetDirs: readonly string[];
-  readonly modelDir?: "apps/api";
-}
-
-export interface PythonWorkflowConfig {
-  readonly dir: string;
-}
-
 export interface EvmWorkflowConfig {
   readonly contractsDir: string;
-  readonly halmos?: boolean;
-}
-
-export interface SolanaWorkflowConfig {
-  readonly anchorToml: string;
 }
 
 export interface CheckWorkflowOptions {
@@ -332,10 +270,7 @@ export interface CheckWorkflowOptions {
   readonly vibestackVersion?: string;
   readonly bombadil?: boolean;
   readonly ignoreScripts?: boolean;
-  readonly rust?: RustWorkflowConfig;
-  readonly python?: PythonWorkflowConfig;
   readonly evm?: EvmWorkflowConfig;
-  readonly solana?: SolanaWorkflowConfig;
   readonly extraSpecCachePaths?: readonly string[];
   readonly runCommand?: string;
   /** Commands run after the tools are installed and before `pnpm check --frozen`. */
@@ -368,87 +303,6 @@ function formatHashFiles(patterns: readonly string[]): string {
   return patterns.map((pattern) => `'${pattern}'`).join(", ");
 }
 
-function formatRustSetupSteps(rust: RustWorkflowConfig): string[] {
-  const cargoPaths = [
-    "~/.cargo/registry/index",
-    "~/.cargo/registry/cache",
-    "~/.cargo/git/db",
-    ...rust.targetDirs,
-  ];
-  return [
-    `      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt`,
-    `      - uses: taiki-e/install-action@v2
-        with:
-          tool: nextest, sccache, cargo-deny`,
-    `      - id: rust-cache
-        run: |
-          echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
-          {
-            echo "compiler=$(rustc -vV | sha256sum | cut -c1-16)"
-            echo "dependencies=\${{ hashFiles('**/Cargo.lock', '**/Cargo.toml', '**/rust-toolchain.toml') }}"
-            jq -r '
-              .defaults.lang as $default |
-              if any(.. | objects; .verify == "kani") then "kani=configured"
-              elif (.stages.verify // .defaults.stages.verify) == null and
-                ${rust.modelDir ? "" : '.defaults.lang == "rust" and (.spec.owners | length) == 1 and '}any(.spec.owners[] | objects;
-                  .dir == "${rust.modelDir ?? "."}" and (.lang // $default) == "rust" and (.stages.verify // .verify) == null)
-              then "kani=generated"
-              else "kani=none" end
-            ' vibestack.json
-          } >> "$GITHUB_OUTPUT"`,
-    `      - id: kani-cache
-        if: steps.rust-cache.outputs.kani != 'none'
-        continue-on-error: true
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/bin/kani
-            ~/.cargo/bin/cargo-kani
-            ~/.kani/kani-0.68.0
-            ~/.rustup/toolchains/nightly-2026-08-21-*
-          key: kani-\${{ runner.os }}-\${{ runner.arch }}-0.68.0`,
-    `      - name: Install Kani
-        if: steps.rust-cache.outputs.kani != 'none' && steps.kani-cache.outputs.cache-hit != 'true'
-        run: |
-          env -u RUSTC_WRAPPER cargo install --locked --version 0.68.0 kani-verifier
-          rustup set profile minimal
-          cargo kani setup`,
-    `      - uses: actions/cache@v6
-        continue-on-error: true
-        with:
-          path: ~/.cache/sccache
-          key: sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-\${{ steps.rust-cache.outputs.dependencies }}
-          restore-keys: |
-            sccache-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-`,
-    `      - uses: actions/cache@v6
-        continue-on-error: true
-        with:
-          path: |
-${formatIndentedPaths(cargoPaths, "            ")}
-          key: cargo-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-\${{ steps.rust-cache.outputs.dependencies }}
-          restore-keys: |
-            cargo-\${{ runner.os }}-\${{ runner.arch }}-\${{ steps.rust-cache.outputs.compiler }}-`,
-  ];
-}
-
-function formatPythonSyncStep(python: PythonWorkflowConfig): string {
-  const lockPath = python.dir === "." ? "uv.lock" : `${python.dir}/uv.lock`;
-  const bin = `${python.dir}/.venv/bin`;
-  const syncPrefix = python.dir === "." ? "uv sync" : `uv sync --directory ${python.dir}`;
-  return `      - name: Sync Python dependencies
-        run: |
-          if [ -f ${lockPath} ]; then
-            ${syncPrefix} --frozen
-          else
-            ${syncPrefix}
-          fi
-          if [[ ! -x ${bin}/crosshair ]] && jq -e 'any(.. | objects; .verify == "crosshair")' vibestack.json >/dev/null; then
-            uv pip install --python ${bin}/python crosshair-tool==0.0.118
-          fi`;
-}
-
 function formatBrowserSetupSteps(): string[] {
   const version = "0.7.10";
   return [
@@ -479,20 +333,6 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
 
   const cliInfo = options.node ? undefined : resolveCiVibestackSpec(options.vibestackVersion);
 
-  const envLines: string[] = [];
-  if (options.rust) {
-    envLines.push('      CARGO_INCREMENTAL: "0"');
-    envLines.push("      CARGO_TERM_COLOR: always");
-    envLines.push("      RUSTC_WRAPPER: sccache");
-    envLines.push('      CARGO_PROFILE_DEV_DEBUG: "0"');
-  }
-  if (options.python) {
-    const pycache = options.python.dir === "."
-      ? ".spec-cache/pycache"
-      : "${{ github.workspace }}/.spec-cache/pycache";
-    envLines.push(`      PYTHONPYCACHEPREFIX: ${pycache}`);
-  }
-
   const specCachePaths = [
     ...[".spec-cache", ...(options.extraSpecCachePaths ?? [])].flatMap((dir) =>
       dir.endsWith(".spec-cache") ? [`${dir}/*.json.zst`, `${dir}/*.json.gz`] : [dir]),
@@ -505,17 +345,8 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
   if (options.node) {
     specKeyPatterns.push("pnpm-lock.yaml", ".nvmrc");
   }
-  if (options.rust) {
-    specKeyPatterns.push("**/Cargo.lock", "**/Cargo.toml", "**/rust-toolchain.toml");
-  }
-  if (options.python) {
-    specKeyPatterns.push("**/uv.lock", "**/pyproject.toml");
-  }
   if (options.evm) {
     specKeyPatterns.push(`${options.evm.contractsDir}/foundry.toml`);
-  }
-  if (options.solana) {
-    specKeyPatterns.push(options.solana.anchorToml);
   }
   specKeyPatterns.push("vibestack.json");
   const specHashExpr = `\${{ hashFiles(${formatHashFiles(specKeyPatterns)}) }}`;
@@ -556,29 +387,6 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
     if (options.bombadil) steps.push(...formatBrowserSetupSteps());
   }
 
-  if (options.rust) steps.push(...formatRustSetupSteps(options.rust));
-
-  if (options.python) {
-    steps.push(
-      `      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true
-          cache-dependency-glob: |
-            **/pyproject.toml
-            **/uv.lock`,
-    );
-  } else if (options.evm?.halmos) {
-    steps.push(
-      `      - uses: astral-sh/setup-uv@v6
-        with:
-          enable-cache: true`,
-      `      - name: Install Halmos
-        run: |
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          command -v halmos >/dev/null 2>&1 || uv tool install halmos`,
-    );
-  }
-
   if (options.evm) {
     const foundryToml = `${options.evm.contractsDir}/foundry.toml`;
     steps.push(
@@ -599,43 +407,21 @@ export function baseCheckWorkflow(optionsOrCommand?: string | CheckWorkflowOptio
       `      - name: Add Foundry to PATH
         if: steps.foundry-cache.outputs.cache-hit == 'true'
         run: echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"`,
-    );
-  }
-
-  if (options.solana) {
-    steps.push(
-      `      - uses: actions/cache@v6
-        continue-on-error: true
-        with:
-          path: |
-            ~/.local/share/solana
-            ~/.avm
-          key: solana-\${{ runner.os }}-\${{ runner.arch }}-\${{ hashFiles('${options.solana.anchorToml}') }}
-          restore-keys: |
-            solana-\${{ runner.os }}-\${{ runner.arch }}-`,
-      `      - name: Configure Solana toolchain path
-        run: |
-          for dir in "$HOME/.local/share/solana/install/active_release/bin" "$HOME/.avm/bin"; do
-            if [ -d "$dir" ]; then
-              echo "$dir" >> "$GITHUB_PATH"
-            fi
-          done`,
+      `      - run: forge ${evmInstallArgs(`"$PWD/${options.evm.contractsDir}"`).join(" ")}`,
     );
   }
 
   const formalKey = options.node
-    ? "vibestack-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}"
-    : `vibestack-formal-\${{ runner.os }}-\${{ runner.arch }}-${cliInfo!.cacheTag}-\${{ hashFiles('vibestack.json') }}`;
+    ? "vibestack-formal-ts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}"
+    : `vibestack-formal-ts-\${{ runner.os }}-\${{ runner.arch }}-${cliInfo!.cacheTag}-\${{ hashFiles('vibestack.json') }}`;
 
   steps.push(
     `      - uses: actions/cache@v6
         continue-on-error: true
         with:
-          path: |
-            ~/.cache/vibestack
-            ~/.quint
+          path: ~/.cache/vibestack
           key: ${formalKey}
-          restore-keys: vibestack-formal-\${{ runner.os }}-\${{ runner.arch }}-`,
+          restore-keys: vibestack-formal-ts-\${{ runner.os }}-\${{ runner.arch }}-`,
     `      - id: spec-cache
         continue-on-error: true
         uses: actions/cache/restore@v6
@@ -656,7 +442,6 @@ ${formatIndentedPaths(specCachePaths, "            ")}
         ? "pnpm install --frozen-lockfile"
         : "pnpm install --frozen-lockfile --ignore-scripts";
       steps.push(`      - run: ${installCmd} --prefer-offline`);
-      if (options.python) steps.push(formatPythonSyncStep(options.python));
       steps.push(
         "      - run: pnpm exec vibestack doctor --install",
         ...(options.beforeCheck ?? []).map((command) => `      - run: ${command}`),
@@ -665,7 +450,6 @@ ${formatIndentedPaths(specCachePaths, "            ")}
       );
     }
   } else {
-    if (options.python) steps.push(formatPythonSyncStep(options.python));
     steps.push(
       "      - run: vibestack doctor --install",
       "      - run: vibestack check --frozen",
@@ -674,24 +458,6 @@ ${formatIndentedPaths(specCachePaths, "            ")}
 
   if (!options.runCommand) {
     steps.push(`      - run: ${options.node ? "pnpm exec " : ""}vibestack qa run --summary`);
-  }
-
-  if (options.rust) {
-    steps.push(`      - name: Prove the generated Rust model
-        if: steps.rust-cache.outputs.kani == 'generated'
-        working-directory: ${options.rust.modelDir ?? "."}
-        shell: bash
-        run: |
-          expected=$(grep -rhE --include='*.rs' '^[[:space:]]*#\\[kani::proof\\][[:space:]]*$' gen/src | wc -l | tr -d '[:space:]') ||
-            { echo "::error::No generated Kani proof harness found"; exit 1; }
-          (( expected > 0 )) || { echo "::error::No generated Kani proof harness found"; exit 1; }
-          report=$(mktemp)
-          sha256sum Cargo.lock > "$report.lock"
-          cargo tree --locked --depth 0 --manifest-path gen/Cargo.toml
-          cargo kani --manifest-path gen/Cargo.toml --output-format terse 2>&1 | tee "$report"
-          sha256sum --check "$report.lock"
-          grep -Fxq "Complete - $expected successfully verified harnesses, 0 failures, $expected total." "$report" ||
-            { echo "::error::Kani did not verify all $expected generated harnesses"; exit 1; }`);
   }
 
   steps.push(
@@ -705,8 +471,6 @@ ${formatIndentedPaths(specCachePaths, "            ")}
 ${formatIndentedPaths(specCachePaths, "            ")}
           key: \${{ steps.spec-cache.outputs.cache-primary-key }}`,
   );
-
-  const envBlock = envLines.length > 0 ? `    env:\n${envLines.join("\n")}\n` : "";
 
   return `name: check
 
@@ -726,7 +490,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-${envBlock}    steps:
+    steps:
 ${steps.join("\n")}
 `;
 }

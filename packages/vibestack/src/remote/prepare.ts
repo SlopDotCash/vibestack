@@ -81,7 +81,7 @@ const isToolDir = (tool: string) => !tool.startsWith("dpkg ") && !path.basename(
 /**
  * Pure. Provision runs when its commands changed, when it never ran against
  * these lockfiles and provision inputs (its commands read node_modules and
- * vendored source: Playwright's browser, the Quint evaluator's version, the
+ * vendored source: Playwright's browser, the
  * Dafny a vendored doctor.ts names), or when a tool home lost something it held.
  * An apt upgrade, another repository's provision included, is none of these.
  */
@@ -93,15 +93,15 @@ export function provisionDue(record: ProvisionRecord | null, commands: string, l
 
 /**
  * The directories, two levels deep, of ms-playwright and vibestack in the
- * commands' `cache` home and of ~/.quint, hidden ones apart. Directories only:
+ * commands' `cache` home, hidden ones apart. Directories only:
  * the files beside them are caches their tools prune. Directory metadata only,
  * so a disk that is still hydrating is never asked for file contents.
  */
-export function toolFingerprint(cache: string, home = HOME): string[] {
+export function toolFingerprint(cache: string): string[] {
   const dirs = (dir: string) => {
     try { return fs.readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => path.join(dir, entry.name)).filter(isToolDir); } catch { return []; }
   };
-  const homes = [path.join(cache, "ms-playwright"), path.join(cache, "vibestack"), path.join(home, ".quint")];
+  const homes = [path.join(cache, "ms-playwright"), path.join(cache, "vibestack")];
   return homes.flatMap((base) => dirs(base).flatMap((dir) => [dir, ...dirs(dir)])).sort();
 }
 

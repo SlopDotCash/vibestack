@@ -49,7 +49,6 @@ export async function exampleCheckKeys(root: string, turbo: string, selected?: r
   if (!names.length) return new Map();
   const taskIds = names.map((name) => `${TASK_PREFIX}${name}`);
   const env: NodeJS.ProcessEnv = { ...process.env, TURBO_TELEMETRY_DISABLED: "1" };
-  for (const key of ["CARGO_TARGET_DIR", "SCCACHE_DIR", "UV_CACHE_DIR"]) delete env[key];
   const planned = await exec(turbo, ["run", ...taskIds, "--dry=json", "--cache=local:w"], root, env);
   assert.equal(planned.status, 0, planned.stderr);
   const Schema = await import("effect/Schema");
@@ -70,7 +69,7 @@ export async function exampleCheckKeys(root: string, turbo: string, selected?: r
   for (const name of names) {
     const task = plan.tasks.find(({ taskId }) => taskId === `${TASK_PREFIX}${name}`);
     assert.ok(task, `${TASK_PREFIX}${name}`);
-    if (task.dependencies.some((dep) => dep !== "vibestack#build") || !task.resolvedTaskDefinition.cache) continue;
+    if (task.dependencies.some((dep) => dep !== "vibestack#build" && !(name === "order" && dep === "vibestack#checked-ui")) || !task.resolvedTaskDefinition.cache) continue;
     if (fs.existsSync(path.join(root, EXAMPLES, name, "test/__traces__/bombadil"))) continue;
     const { inputs, ...settings } = task;
     const sorted = Object.entries(inputs).sort(([a], [b]) => a.localeCompare(b));
@@ -86,6 +85,35 @@ function rootStoreDir(project: string): string | undefined {
   return typeof parsed?.storeDir === "string" && path.isAbsolute(parsed.storeDir) ? parsed.storeDir : undefined;
 }
 
+export function verifiedTraces(dir: string, prefix = ""): string[] {
+  const cli = prefix !== "";
+  const files = fs.readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith(".itf.json"))
+    .sort((a, b) => Number.parseInt(a.slice(prefix.length), 10) - Number.parseInt(b.slice(prefix.length), 10));
+  return files.flatMap((file) => {
+    const body = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8"));
+    const traces = file === "bundle.itf.json" ? body : [body];
+    assert.ok(Array.isArray(traces));
+    return traces.map((trace) => {
+      const meta = trace["#meta"];
+      assert.ok(Array.isArray(trace.states) && trace.states.length > 0);
+      if (cli) {
+        assert.equal(typeof meta.timestamp, "number");
+        assert.equal(typeof meta.description, "string");
+        delete meta.timestamp;
+        delete meta.description;
+      } else {
+        assert.match(meta.engine, /^quint-ts\//);
+        assert.match(meta.seed, /^\d+$/);
+        assert.equal(typeof meta.stoppedEarly, "boolean");
+        delete meta.engine;
+        delete meta.seed;
+        delete meta.stoppedEarly;
+      }
+      return JSON.stringify(trace);
+    });
+  });
+}
+
 export async function verifySimulatorParity(label: string, root: string, quint: string): Promise<{ typechecked: number; simulated: number }> {
   const apart = (files: Record<string, { text: string }>) => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(root, "apart-")));
@@ -95,9 +123,6 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
     }
     return dir;
   };
-  const traces = (dir: string, prefix = "") => Object.fromEntries(fs.readdirSync(dir)
-    .filter((f) => f.startsWith(prefix) && f.endsWith(".itf.json"))
-    .map((f) => [f.slice(prefix.length), fs.readFileSync(path.join(dir, f), "utf8").replace(/"description":"[^"]*","timestamp":\d+/, "")]));
   const memory = { root, fresh: true, used: new Set<string>() };
   const specs = readSpecs(root);
   fs.mkdirSync(path.join(root, "gen"), { recursive: true });
@@ -126,11 +151,11 @@ export async function verifySimulatorParity(label: string, root: string, quint: 
     const run = await simulate(harness, "inv", 5, 50);
     const main = `${model.name}.run.qnt`;
     const reference = apart(harness.files);
-    const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--n-traces", "5", "--out-itf", "cli-{seq}.itf.json"], reference);
+    const said = await exec(quint, ["run", main, ...run.again.split(` gen/${main} `)[1].split(" "), "--out-itf", "cli-{seq}.itf.json"], reference);
     assert.equal(said.status, run.broken ? 1 : 0, `${label}: ${spec.name}: ${said.stderr}`);
-    const written = traces(path.join(root, `gen/traces/${model.name}.inv.step`));
-    assert.ok(Object.keys(written).length > 0, `${label}: ${spec.name}`);
-    assert.deepEqual(written, traces(reference, "cli-"), `${label}: ${spec.name}: ${run.again}`);
+    const written = verifiedTraces(path.join(root, `gen/traces/${model.name}.inv.step`));
+    assert.equal(written.length, run.broken ? 1 : 5, `${label}: ${spec.name}`);
+    assert.deepEqual(written, verifiedTraces(reference, "cli-"), `${label}: ${spec.name}: ${run.again}`);
     return { typechecked: 1, simulated: 1 };
   }));
   return {
@@ -170,34 +195,21 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
         context.diagnostic("Reused a complete standalone install and check for these inputs");
         return;
       }
-      const isNodeExample = fs.existsSync(path.join(example, "package.json"));
-      const specCli = path.join(project, "packages/vibestack/bin/spec.js");
-      const runVibestack = (args: string[]) => isNodeExample
-        ? exec(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["exec", "vibestack", ...args], example)
-        : exec(process.execPath, [specCli, ...args], example);
-
-      if (isNodeExample) {
-        const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-        const hasOwnWorkspace = fs.existsSync(path.join(example, "pnpm-workspace.yaml"));
-        const installArgs = [
-          "install",
-          "--frozen-lockfile",
-          "--prefer-offline",
-          ...(hasOwnWorkspace ? [] : ["--ignore-workspace"]),
-          ...(storeDir ? ["--store-dir", storeDir] : []),
-        ];
-        const installed = await exec(pnpm, installArgs, example);
-        assert.equal(installed.status, 0, installed.stdout + installed.stderr);
-        const checked = await exec(pnpm, ["check", "--frozen"], example);
-        assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
-      } else {
-        if (fs.existsSync(path.join(example, "pyproject.toml"))) {
-          const uvSetup = await exec("uv", ["sync", "--locked", "--dev"], example);
-          assert.equal(uvSetup.status, 0, uvSetup.stdout + uvSetup.stderr);
-        }
-        const checked = await exec(process.execPath, [specCli, "check", "--frozen"], example);
-        assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
-      }
+      assert.ok(fs.existsSync(path.join(example, "package.json")), name + " needs a package manifest");
+      const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+      const runVibestack = (args: string[]) => exec(pnpm, ["exec", "vibestack", ...args], example);
+      const hasOwnWorkspace = fs.existsSync(path.join(example, "pnpm-workspace.yaml"));
+      const installArgs = [
+        "install",
+        "--frozen-lockfile",
+        "--prefer-offline",
+        ...(hasOwnWorkspace ? [] : ["--ignore-workspace"]),
+        ...(storeDir ? ["--store-dir", storeDir] : []),
+      ];
+      const installed = await exec(pnpm, installArgs, example);
+      assert.equal(installed.status, 0, installed.stdout + installed.stderr);
+      const checked = await exec(pnpm, ["check", "--frozen"], example);
+      assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`.trim().split("\n").slice(-80).join("\n"));
       const postChecks: Promise<void>[] = [];
       if (fs.existsSync(path.join(example, "emulators/manifest.json"))) {
         postChecks.push(
@@ -234,12 +246,16 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
           assert.equal(qa.fingerprint, planned.get(id), name + " rerun QA after refreshing the inputs for " + id);
         }
         await verifyJourneys(name, example);
+        if (name === "order") {
+          const { checkedJourney } = await import("./checked-form.ts");
+          const { commits } = await checkedJourney(project);
+          context.diagnostic("Checked form commits " + JSON.stringify(commits));
+        }
       })());
-      if (isNodeExample && name === "everything-dev") {
+      if (name === "everything-dev") {
         const ui = fs.realpathSync(path.join(example, "apps/app/ui"));
         assert.ok(workspacePackages(path.join(example, "apps/app/api")).some(({ directory }) => directory === ui),
           "the counter API test receipt must include the UI its browser journey builds");
-        const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
         postChecks.push(
           exec(pnpm, ["run", "typecheck"], example).then((tc) => {
             assert.equal(tc.status, 0, `${name} typecheck:\n${tc.stdout}${tc.stderr}`);
@@ -253,7 +269,7 @@ if (import.meta.main) describe("the standalone examples", { concurrency: Math.mi
       if (receipt && key) completed.push({ name, key, memory, receipt });
     });
     if (name !== "order") {
-      test(`the ${name} example simulator workers write the IR quint typecheck writes and the traces quint run writes byte for byte`, async (context) => {
+      test(`the ${name} example simulator workers write the IR quint typecheck writes and the traces quint run writes byte for byte apart from execution metadata`, async (context) => {
         await verifyExampleSimulatorParity(project, name, (fn) => context.after(fn));
       });
     }

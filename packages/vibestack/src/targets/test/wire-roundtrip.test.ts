@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import * as quintHelpers from "@informalsystems/quint/dist/src/cliHelpers.js";
@@ -8,29 +7,17 @@ import { newRng } from "@informalsystems/quint/dist/src/rng.js";
 import { Evaluator } from "@informalsystems/quint/dist/src/runtime/impl/evaluator.js";
 import { newTraceRecorder } from "@informalsystems/quint/dist/src/runtime/trace.js";
 import type { Model } from "../../gen.ts";
-import { rustCrateName } from "../../gen/rust.ts";
+import { readWireJson } from "../../machine.ts";
 import type { Json } from "../../gen/types.ts";
-import { readSpecs, type Spec } from "../../parse.ts";
+import { readSpecs } from "../../parse.ts";
 import * as helpers from "./_helpers.ts";
-import { emitAndPrepareRustRoot, emitAndRunPythonScript } from "./_wire.ts";
+import { buildMachine, compileReference, referenceValue } from "./_reference.ts";
+import { mulberry32, roundtrip, type StateCodec } from "./_wire.ts";
 
 const temps = helpers.createTempTracker();
 const makeTempDir = temps.makeTempDir;
 const canonicalJson = helpers.canonicalWireJson;
-const {
-  compileSpecsWithQuint,
-  loadGeneratedTsModule,
-  runCargoTestWithFallback,
-} = helpers;
-let cachedTargetDir: string | undefined;
-
-function cargoTargetDir(): string {
-  if (!cachedTargetDir) {
-    cachedTargetDir = process.env.CARGO_TARGET_DIR || path.join(os.tmpdir(), "vibestack-rust-test-target");
-    fs.mkdirSync(cachedTargetDir, { recursive: true });
-  }
-  return cachedTargetDir;
-}
+const { compileSpecsWithQuint, loadGeneratedTsModule } = helpers;
 
 afterAll(() => temps.cleanup());
 
@@ -159,97 +146,95 @@ pure def update(
 `;
 
 interface CompiledWire {
-  readonly specs: Spec[];
   readonly models: Map<string, Model>;
   readonly itfInitialWireJson: string;
+  readonly raw: unknown;
 }
 
-interface TsWireModule {
-  parseState: (x: unknown) => unknown;
-  encodeState: (s: unknown) => string;
+interface TsWireModule extends StateCodec {
+  inv: (state: unknown) => boolean;
+  enabled: (state: unknown, event: unknown) => boolean;
   parseEvent: (x: unknown) => unknown;
   toWireJson: (v: unknown) => string;
   step: (s: unknown, e: unknown) => unknown;
 }
 
-async function compileWireSpec(): Promise<CompiledWire> {
-  const root = makeTempDir("vs-wire-qnt-");
-  const specs = readSpecs(root, { "spec/wire.md": WIRE_SPEC_MD });
-  const { models, mainTyped } = await compileSpecsWithQuint(specs, root, { mainModule: "wire", passMain: true });
-
+function wireState(mainTyped: Parameters<typeof quintHelpers.toExpr>[0], expression: string) {
   const rng = newRng(1n);
   const evaluator = new Evaluator(mainTyped.resolver.table, newTraceRecorder(0, rng, 1), rng);
-  const asked = quintHelpers.toExpr(mainTyped, "{ initial: initial }").unwrap();
+  const asked = quintHelpers.toExpr(mainTyped, expression).unwrap();
   const evaluated = evaluator.evaluate(asked);
   if (evaluated.isLeft()) {
     throw new Error(`Quint evaluation failed: ${String(evaluated.value.message ?? evaluated.value.code)}`);
   }
   const itfRes = toItf(["initial"], [evaluated.value]);
   if (itfRes.isLeft()) throw new Error(`Quint toItf failed: ${String(itfRes.value)}`);
-  const itfState = (itfRes.value as { states: Record<string, unknown>[] }).states[0].initial;
+  return itfRes.value.states[0] as Record<string, unknown>;
+}
+
+async function compileWireSpec(observe = false): Promise<CompiledWire> {
+  const root = makeTempDir("vs-wire-qnt-");
+  const observations = [
+    "", "### Compare one accepted update", "",
+    "```quint",
+    'pure val observations: State = update(initial, 100, 1234567890123456789012345678901234567890, "__proto__", "gamma", High, Token({ wei: 42000000000000000000, label: "tip" }))',
+    "```", "",
+  ].join("\n");
+  const specs = readSpecs(root, { "spec/wire.md": WIRE_SPEC_MD + (observe ? observations : "") });
+  const { models, mainTyped } = await compileSpecsWithQuint(specs, root, { mainModule: "wire", passMain: true });
+
+  const state = wireState(mainTyped, observe ? "{ initial: initial, observations: observations }" : "{ initial: initial }");
+  const itfState = state.initial;
   const wireModel = models.get("wire")!;
   const stateVal = wireModel.ir.vals.find((v) => v.name === "initial")!;
   const stateType: Json = stateVal.typeAnnotation ?? wireModel.ir.typeOf(stateVal.id);
   const decoded = wireModel.decode(stateType, itfState);
   const canon = wireModel.holdsSet(stateType) ? wireModel.canon(stateType, decoded) : decoded;
-  return { specs, models, itfInitialWireJson: wireStringify(canon) };
+  return { models, itfInitialWireJson: wireStringify(canon), raw: state.observations };
 }
 
 async function loadTsWireModule(models: Map<string, Model>): Promise<TsWireModule> {
   return await loadGeneratedTsModule(makeTempDir("vs-wire-ts-"), models, "wire") as unknown as TsWireModule;
 }
 
-function runRustHarness(
-  specs: Spec[],
-  models: Map<string, Model>,
-  namespace: string,
-  payload: Record<string, unknown>,
-  rustTestCode: string,
-): Record<string, unknown> {
-  const root = makeTempDir("vs-wire-rust-");
-  const genDir = emitAndPrepareRustRoot(root, specs, models, ["num", "wire"], namespace);
-  const inFile = path.join(root, "in.json");
-  const outFile = path.join(root, "out.json");
-  fs.writeFileSync(inFile, JSON.stringify(payload), "utf8");
-
-  const crate = rustCrateName(namespace);
-  const fullRust = [
-    `use ${crate}::wire;`,
-    "",
-    "#[test]",
-    "fn run_wire_check() {",
-    `    let raw_in = std::fs::read_to_string(${JSON.stringify(inFile)}).expect("read in");`,
-    `    let input: serde_json::Value = serde_json::from_str(&raw_in).expect("parse in");`,
-    rustTestCode,
-    `    let json = serde_json::to_string(&output).expect("serialize out");`,
-    `    std::fs::write(${JSON.stringify(outFile)}, json).expect("write out");`,
-    "}",
-    "",
-  ].join("\n");
-  fs.writeFileSync(path.join(genDir, "tests", "wire_check.rs"), fullRust, "utf8");
-  runCargoTestWithFallback(root, path.join(genDir, "Cargo.toml"), "wire_check", cargoTargetDir(), "Rust wire test failed");
-  return JSON.parse(fs.readFileSync(outFile, "utf8")) as Record<string, unknown>;
-}
-
-function runPythonHarness(
-  specs: Spec[],
-  models: Map<string, Model>,
-  namespace: string,
-  payload: Record<string, unknown>,
-  script: string,
-): Record<string, unknown> {
-  const root = makeTempDir("vs-wire-py-");
-  const inFile = path.join(root, "in.json");
-  fs.writeFileSync(inFile, JSON.stringify(payload), "utf8");
-  const stdout = emitAndRunPythonScript(root, specs, models, ["num", "wire"], namespace, script, [inFile], "Python wire test failed");
-  return JSON.parse(stdout) as Record<string, unknown>;
-}
-
 describe("Cross-language JSON wire roundtrip and negative rejection matrix", () => {
-  it("completes Quint ITF -> TS -> Rust -> Python -> TS roundtrip and negative rejection matrix across all 3 targets", async () => {
-    const { specs, models, itfInitialWireJson } = await compileWireSpec();
-    const tsMod = await loadTsWireModule(models);
+  it("compares the actual parsed update with typed Quint and verified Dafny JS across the wire", async () => {
+    const { models, itfInitialWireJson, raw } = await compileWireSpec(true);
+    const machine = await buildMachine(makeTempDir("wire-build-"), models, "wire") as unknown as TsWireModule;
+    const { jsonFromTs, eventJsonFromTs, tsNextJson } = checkWireValues(machine, itfInitialWireJson);
+    expect(canonicalJson(JSON.parse(jsonFromTs))).toEqual(canonicalJson(JSON.parse(itfInitialWireJson)));
+    const wire = JSON.parse(jsonFromTs) as Record<string, unknown>;
+    for (const bits of [64n, 128n, 256n]) {
+      const half = 1n << (bits - 1n);
+      for (const [field, min, max] of [[`i${bits}Val`, -half, half - 1n], [`u${bits}Val`, 0n, 2n * half - 1n]] as const) {
+        const parse = (n: bigint) => machine.parseState({ ...wire, [field]: String(n) });
+        for (const n of [min, max]) expect(parse(n)).toMatchObject({ [field]: n });
+        for (const n of [min - 1n, max + 1n]) expect(parse(n)).toBeUndefined();
+      }
+    }
+    const initial = machine.parseState(JSON.parse(itfInitialWireJson));
+    const event = machine.parseEvent({
+      type: "update", delta: 100, amount: "1234567890123456789012345678901234567890",
+      key: "__proto__", tag: "gamma", priority: "High", attachment: { tag: "Token", wei: "42000000000000000000", label: "tip" },
+    });
+    expect(initial).toBeDefined();
+    expect(event).toBeDefined();
+    expect(machine.parseEvent(JSON.parse(eventJsonFromTs))).toEqual(event);
+    const request = JSON.parse(eventJsonFromTs) as Record<string, unknown>;
+    for (const attachment of [null, {}, { tag: "Unknown" }, { tag: "Token", wei: "1" },
+      { tag: "Token", wei: 1, label: "x" }, { tag: "Bundle", ids: [false], tags: [] }])
+      expect(machine.parseEvent({ ...request, attachment })).toBeUndefined();
+    const actual = machine.step(initial, event);
+    const expected = referenceValue("quint", raw);
+    expect(machine.parseState(JSON.parse(tsNextJson))).toEqual(actual);
+    expect(referenceValue("machine", actual)).toEqual(expected);
+    expect(machine.parseState(JSON.parse(machine.encodeState(actual)))).toEqual(actual);
+    const checked = await compileReference(makeTempDir("wire-reference-"), models, "wire");
+    expect(checked.verified).toBeGreaterThan(0);
+    expect(checked.value).toEqual(expected);
+  }, 120_000);
 
+  function checkWireValues(tsMod: TsWireModule, itfInitialWireJson: string) {
     const tsState1 = tsMod.parseState(JSON.parse(itfInitialWireJson)) as Record<string, unknown> | undefined;
     expect(tsState1).toBeDefined();
     expect(Object.getPrototypeOf(tsState1!.scores)).toBeNull();
@@ -326,148 +311,46 @@ describe("Cross-language JSON wire roundtrip and negative rejection matrix", () 
     for (const [name, bad] of Object.entries(negativeEventCases)) {
       expect(tsMod.parseEvent(bad), `TS should reject event case: ${name}`).toBeUndefined();
     }
+    return { jsonFromTs, eventJsonFromTs, tsNextJson, rawEventWithExtra, negativeStateCases, negativeEventCases };
+  }
 
-    const rustResult = runRustHarness(
-      specs,
-      models,
-      "wire-rt",
-      {
-        stateJson: jsonFromTs,
-        eventWithExtra: rawEventWithExtra,
-        negativeStateCases,
-        negativeEventCases,
-      },
-      `
-    let state_json = input["stateJson"].as_str().expect("stateJson str");
-    let rs_state = wire::parse_state_str(state_json).expect("Rust parse_state_str failed");
-    let rs_state_json = wire::encode_state_str(&rs_state).expect("Rust encode_state_str failed");
-    let rs_state_val = wire::encode_state_value(&rs_state).expect("Rust encode_state_value failed");
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&rs_state_json).expect("parse val"), rs_state_val);
-
-    let ev_val = &input["eventWithExtra"];
-    let rs_event = wire::parse_event(ev_val).expect("Rust parse_event failed on event with extra field");
-    let rs_event_json = wire::encode_event_str(&rs_event).expect("Rust encode_event_str failed");
-    let rs_event_val = wire::encode_event_value(&rs_event).expect("Rust encode_event_value failed");
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&rs_event_json).expect("parse ev val"), rs_event_val);
-    assert_eq!(rs_event.event_type(), "update");
-    let rs_next = wire::step(&rs_state, &rs_event);
-    let rs_next_json = wire::encode_state_str(&rs_next).expect("Rust encode_state_str next failed");
-
-    let mut neg_states = serde_json::Map::new();
-    for (k, v) in input["negativeStateCases"].as_object().expect("neg states obj") {
-        let s = serde_json::to_string(v).expect("ser neg state");
-        neg_states.insert(k.clone(), serde_json::Value::Bool(wire::parse_state_str(&s).is_none()));
+  it("roundtrips Quint ITF through generated and compiled machines, rejecting malformed state and event JSON", async () => {
+    const { models, itfInitialWireJson, raw } = await compileWireSpec(true);
+    const tsMod = await loadTsWireModule(models);
+    const built = await buildMachine(makeTempDir("wire-reload-"), models, "wire") as unknown as TsWireModule;
+    const { jsonFromTs, eventJsonFromTs, tsNextJson, rawEventWithExtra, negativeStateCases, negativeEventCases } = checkWireValues(tsMod, itfInitialWireJson);
+    for (const [name, bad] of Object.entries(negativeStateCases)) {
+      expect(built.parseState(readWireJson(JSON.stringify(bad))), name).toBeUndefined();
     }
-    let mut neg_events = serde_json::Map::new();
-    for (k, v) in input["negativeEventCases"].as_object().expect("neg events obj") {
-        let s = serde_json::to_string(v).expect("ser neg event");
-        neg_events.insert(k.clone(), serde_json::Value::Bool(wire::parse_event_str(&s).is_none()));
+    for (const [name, bad] of Object.entries(negativeEventCases)) {
+      expect(built.parseEvent(readWireJson(JSON.stringify(bad))), name).toBeUndefined();
     }
-    let output = serde_json::json!({
-        "stateJson": rs_state_json,
-        "eventJson": rs_event_json,
-        "nextStateJson": rs_next_json,
-        "negStates": neg_states,
-        "negEvents": neg_events,
-    });`,
-    );
-
-    const jsonFromRust = rustResult.stateJson as string;
-    const eventJsonFromRust = rustResult.eventJson as string;
-    const rustNextJson = rustResult.nextStateJson as string;
-    expect(eventJsonFromRust).not.toContain("unknownExtraField");
-
-    for (const [name, rejected] of Object.entries(rustResult.negStates as Record<string, boolean>)) {
-      expect(rejected, `Rust should reject state case: ${name}`).toBe(true);
-    }
-    for (const [name, rejected] of Object.entries(rustResult.negEvents as Record<string, boolean>)) {
-      expect(rejected, `Rust should reject event case: ${name}`).toBe(true);
-    }
-
-    const pyResult = runPythonHarness(
-      specs,
-      models,
-      "wire-rt",
-      {
-        stateJsonFromRust: jsonFromRust,
-        eventWithExtra: rawEventWithExtra,
-        negativeStateCases,
-        negativeEventCases,
-      },
-      [
-        "import json, sys",
-        "from gen import wire",
-        "with open(sys.argv[1], 'r', encoding='utf-8') as f:",
-        "    data = json.load(f)",
-        "raw_state = json.loads(data['stateJsonFromRust'])",
-        "py_state = wire.parse_state(raw_state)",
-        "assert py_state is not None, 'Python parse_state failed'",
-        "if wire.STATE_ADAPTER is not None:",
-        "    pyd_state = wire.STATE_ADAPTER.validate_python(raw_state)",
-        "    assert pyd_state == py_state",
-        "py_state_json = json.dumps(wire.encode_state(py_state))",
-        "py_event = wire.parse_event(data['eventWithExtra'])",
-        "assert py_event is not None, 'Python parse_event failed on event with extra field'",
-        "py_event_encoded = wire.encode_event(py_event)",
-        "assert 'unknownExtraField' not in py_event_encoded",
-        "py_event_json = json.dumps(py_event_encoded)",
-        "py_next = wire.step(py_state, py_event)",
-        "py_next_json = json.dumps(wire.encode_state(py_next))",
-        "neg_states = {k: (wire.parse_state(v) is None) for k, v in data['negativeStateCases'].items()}",
-        "neg_events = {k: (wire.parse_event(v) is None) for k, v in data['negativeEventCases'].items()}",
-        "print(json.dumps({",
-        "    'stateJson': py_state_json,",
-        "    'eventJson': py_event_json,",
-        "    'nextStateJson': py_next_json,",
-        "    'negStates': neg_states,",
-        "    'negEvents': neg_events,",
-        "}))",
-      ].join("\n"),
-    );
-
-    const jsonFromPython = pyResult.stateJson as string;
-    const eventJsonFromPython = pyResult.eventJson as string;
-    const pyNextJson = pyResult.nextStateJson as string;
-
-    for (const [name, rejected] of Object.entries(pyResult.negStates as Record<string, boolean>)) {
-      expect(rejected, `Python should reject state case: ${name}`).toBe(true);
-    }
-    for (const [name, rejected] of Object.entries(pyResult.negEvents as Record<string, boolean>)) {
-      expect(rejected, `Python should reject event case: ${name}`).toBe(true);
-    }
-
-    const tsStateFinal = tsMod.parseState(JSON.parse(jsonFromPython)) as Record<string, unknown> | undefined;
+    expect(readWireJson(jsonFromTs.replace("{", '{"safeCount":1,'))).toBeUndefined();
+    expect(readWireJson(eventJsonFromTs.replace("{", '{"delta":100,'))).toBeUndefined();
+    const initial = built.parseState(readWireJson(jsonFromTs));
+    const event = built.parseEvent(readWireJson(JSON.stringify(rawEventWithExtra)));
+    expect(initial).toBeDefined();
+    expect(event).toMatchObject({ type: "update" });
+    expect(event).not.toHaveProperty("unknownExtraField");
+    expect(built.parseEvent(readWireJson(eventJsonFromTs))).toEqual(event);
+    expect(canonicalJson(readWireJson(built.toWireJson(event)))).toBe(canonicalJson(readWireJson(eventJsonFromTs)));
+    const reopened = roundtrip(built.encodeStoredState, built.parseStoredState, initial);
+    const next = roundtrip(built.encodeState, built.parseState, built.step(reopened, event));
+    expect(canonicalJson(readWireJson(built.encodeState(next)))).toBe(canonicalJson(readWireJson(tsNextJson)));
+    expect(referenceValue("machine", next)).toEqual(referenceValue("quint", raw));
+    const jsonFinal = built.encodeState(initial);
+    const tsStateFinal = tsMod.parseState(readWireJson(jsonFinal)) as Record<string, unknown> | undefined;
     expect(tsStateFinal).toBeDefined();
     expect(Object.getPrototypeOf(tsStateFinal!.scores)).toBeNull();
     expect(Object.getPrototypeOf(tsStateFinal!.balances)).toBeNull();
     expect(tsStateFinal!.u256Val).toBe((1n << 256n) - 1n);
-    const jsonFinal = tsMod.encodeState(tsStateFinal);
-
     const cItf = canonicalJson(JSON.parse(itfInitialWireJson));
-    const cTs = canonicalJson(JSON.parse(jsonFromTs));
-    const cRust = canonicalJson(JSON.parse(jsonFromRust));
-    const cPy = canonicalJson(JSON.parse(jsonFromPython));
-    const cFinal = canonicalJson(JSON.parse(jsonFinal));
-
-    expect(cTs).toBe(cItf);
-    expect(cRust).toBe(cItf);
-    expect(cPy).toBe(cItf);
-    expect(cFinal).toBe(cItf);
-
-    const cEvTs = canonicalJson(JSON.parse(eventJsonFromTs));
-    const cEvRust = canonicalJson(JSON.parse(eventJsonFromRust));
-    const cEvPy = canonicalJson(JSON.parse(eventJsonFromPython));
-    expect(cEvRust).toBe(cEvTs);
-    expect(cEvPy).toBe(cEvTs);
-
-    const cNextTs = canonicalJson(JSON.parse(tsNextJson));
-    const cNextRust = canonicalJson(JSON.parse(rustNextJson));
-    const cNextPy = canonicalJson(JSON.parse(pyNextJson));
-    expect(cNextRust).toBe(cNextTs);
-    expect(cNextPy).toBe(cNextTs);
+    for (const wire of [jsonFromTs, jsonFinal, tsMod.encodeState(tsStateFinal)]) {
+      expect(canonicalJson(readWireJson(wire))).toBe(cItf);
+    }
   }, 120_000);
 
-  it("roundtrips non-record top-level State types (List[U64], Set[int], str -> U256) with encode_state and JsonFileStore", async () => {
+  async function checkNonRecordStates() {
     const NON_RECORD_SPECS: Record<string, string> = {
       "spec/u64list.md": `# U64 List State
 
@@ -517,56 +400,134 @@ pure def credit(s: str -> U256, k: str, v: U256): str -> U256 = s.put(k, v)
     const root = makeTempDir("vs-wire-nonrec-");
     const specs = readSpecs(root, NON_RECORD_SPECS);
     const { models } = await compileSpecsWithQuint(specs, root, {});
-    const tsSet = await loadGeneratedTsModule(makeTempDir("vs-wire-ts-set-"), models, "setstate") as unknown as TsWireModule;
+    const built = async (name: string) => await buildMachine(makeTempDir("wire-" + name + "-"), models, name) as unknown as TsWireModule & { initial: unknown };
+    const tsList = await built("u64list");
+    expect(tsList.initial).toEqual([0n, (1n << 64n) - 1n]);
+    const u64Wire = '["0","18446744073709551615"]';
+    expect(tsList.encodeState(tsList.initial)).toEqual(u64Wire);
+    expect(tsList.parseState(JSON.parse(u64Wire))).toEqual(tsList.initial);
+    expect(tsList.parseState([0, 123])).toBeUndefined();
+    const next = tsList.step(tsList.initial, tsList.parseEvent({ type: "push", v: "42" }));
+    expect(next).toEqual([0n, (1n << 64n) - 1n, 42n]);
+    const saved = path.join(root, "account.json");
+    fs.writeFileSync(saved, tsList.encodeState(next));
+    const reopened = await built("u64list");
+    expect(reopened.parseState(JSON.parse(fs.readFileSync(saved, "utf8")))).toEqual(next);
+    const tsMap = await built("mapstate");
+    const balances = JSON.parse(tsMap.encodeState(tsMap.initial));
+    expect(balances).toEqual({ eth: ((1n << 256n) - 1n).toString(), zero: "0" });
+    expect(tsMap.parseState(balances)).toEqual(tsMap.initial);
+    expect(tsMap.parseState({ eth: (1n << 256n).toString() })).toBeUndefined();
+    const tsSet = await built("setstate");
+    expect(tsSet.parseState([1, 1])).toBeUndefined();
+    expect(tsSet.parseState([9007199254740992])).toBeUndefined();
     const tsSetParsed = tsSet.parseState([-1, 0, 42]);
     expect(tsSetParsed).toBeDefined();
     const tsSetInit = typeof tsSet.encodeState === "function" ? tsSet.encodeState(tsSetParsed) : wireStringify(tsSetParsed);
+    const credit = tsMap.parseEvent({ type: "credit", k: "__proto__", v: "9223372036854775808" });
+    const add = tsSet.parseEvent({ type: "add", x: 6 });
+    expect(credit).toBeDefined();
+    expect(add).toBeDefined();
+    const after = {
+      amounts: next,
+      members: tsSet.step(tsSetParsed, add),
+      balances: tsMap.step(tsMap.initial, credit),
+    };
+    const before = { amounts: tsList.initial, members: tsSetParsed, balances: tsMap.initial };
+    const setFile = path.join(root, "setstate.json");
+    fs.writeFileSync(setFile, JSON.stringify(after.members));
+    expect((await built("setstate")).parseState(JSON.parse(fs.readFileSync(setFile, "utf8")))).toEqual(after.members);
+    const mapFile = path.join(root, "mapstate.json");
+    fs.writeFileSync(mapFile, tsMap.encodeStoredState(after.balances));
+    expect((await built("mapstate")).parseStoredState(JSON.parse(fs.readFileSync(mapFile, "utf8")))).toEqual(after.balances);
+    expect(Object.hasOwn(after.balances as object, "__proto__")).toBe(true);
+    return { tsList, tsSet, tsMap, tsSetInit, definitions: NON_RECORD_SPECS, observed: { before, after } };
+  }
 
-    const rustRoot = makeTempDir("vs-wire-rs-nonrec-");
-    const namespace = "nonrec-wire";
-    const crateName = rustCrateName(namespace);
-    const genDir = emitAndPrepareRustRoot(rustRoot, specs, models, ["num", "u64list", "setstate", "mapstate"], namespace);
-    const manifest = path.join(genDir, "Cargo.toml");
-    const testSrc = `
-use ${crateName}::_machine::JsonFileStore;
-use ${crateName}::{mapstate, setstate, u64list, u64list_machine};
-
-#[test]
-fn non_record_states_roundtrip() -> Result<(), String> {
-    let u0 = u64list::initial();
-    let u0_str = u64list::encode_state_str(&u0).map_err(|e| e.to_string())?;
-    assert_eq!(u0_str, r#"["0","18446744073709551615"]"#);
-    assert_eq!(u64list::parse_state_str(&u0_str), Some(u0.clone()));
-    assert_eq!(u64list::encode_state_value(&u0).map_err(|e| e.to_string())?, serde_json::json!(["0", "18446744073709551615"]));
-    assert!(u64list::parse_state(&serde_json::json!([0, 123])).is_none());
-
-    let store_dir = std::env::temp_dir().join(format!("vs-u64-store-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&store_dir);
-    let store = JsonFileStore::new(&store_dir);
-    let m1 = u64list_machine::Machine::with_store(store.clone(), "acct/1");
-    let next = m1.send_push(42).map_err(|e| e.to_string())?;
-    assert_eq!(next, vec![0_u64, u64::MAX, 42_u64]);
-    let m2 = u64list_machine::Machine::open(store, "acct/1").map_err(|e| e.to_string())?;
-    assert_eq!(m2.get().map_err(|e| e.to_string())?, vec![0_u64, u64::MAX, 42_u64]);
-    let _ = std::fs::remove_dir_all(&store_dir);
-
-    let s0 = setstate::initial();
-    let s0_str = setstate::encode_state_str(&s0).map_err(|e| e.to_string())?;
-    assert_eq!(setstate::parse_state_str(&s0_str), Some(s0));
-    assert!(setstate::parse_state_str("[1,1]").is_none());
-    assert!(setstate::parse_state_str("[9007199254740992]").is_none());
-
-    let mp0 = mapstate::initial();
-    let mp0_str = mapstate::encode_state_str(&mp0).map_err(|e| e.to_string())?;
-    let mp0_val = mapstate::encode_state_value(&mp0).map_err(|e| e.to_string())?;
-    assert_eq!(mp0_val["eth"], serde_json::json!("115792089237316195423570985008687907853269984665640564039457584007913129639935"));
-    assert_eq!(mapstate::parse_state_str(&mp0_str), Some(mp0));
-    Ok(())
-}
-`;
-    fs.writeFileSync(path.join(genDir, "tests", "nonrec_roundtrip.rs"), testSrc, "utf8");
-    runCargoTestWithFallback(rustRoot, manifest, "nonrec_roundtrip", cargoTargetDir(), "Rust non-record roundtrip failed");
-    runCargoTestWithFallback(rustRoot, manifest, "properties", cargoTargetDir(), "Rust non-record properties failed");
+  it("preserves top-level list, set and map values across compiled machine reloads", async () => {
+    const { tsSetInit, definitions, observed } = await checkNonRecordStates();
     expect(canonicalJson(JSON.parse(tsSetInit))).toBe(canonicalJson([-1, 0, 42]));
+    const root = makeTempDir("vs-collection-reference-");
+    const specs = readSpecs(root, {
+      ...definitions,
+      "spec/wire.md": `# Collection observations
+
+## Rules
+
+### Initial values and accepted steps
+
+\`\`\`quint
+import num.* from "./num"
+import u64list as L from "./u64list"
+import setstate as S from "./setstate"
+import mapstate as M from "./mapstate"
+
+type Snapshot = { amounts: List[U64], members: Set[int], balances: str -> U256 }
+type Pair = { before: Snapshot, after: Snapshot }
+pure val observations: Pair = {
+  before: { amounts: L::initial, members: S::initial, balances: M::initial },
+  after: {
+    amounts: L::push(L::initial, 42),
+    members: S::add(S::initial, 6),
+    balances: M::credit(M::initial, "__proto__", 9223372036854775808),
+  },
+}
+\`\`\`
+`,
+    });
+    const { models, mainTyped } = await compileSpecsWithQuint(specs, root, { mainModule: "wire", passMain: true });
+    const raw = wireState(mainTyped, "{ observations: observations }");
+    const expected = referenceValue("quint", raw.observations);
+    const checked = await compileReference(makeTempDir("wire-collections-"), models, "wire");
+    expect(checked.verified).toBeGreaterThan(0);
+    expect(checked.value).toEqual(expected);
+    expect(referenceValue("machine", observed)).toEqual(expected);
+    const reordered = { ...observed.after, amounts: [42n, (1n << 64n) - 1n, 0n] };
+    expect(referenceValue("machine", { ...observed, after: reordered })).not.toEqual(expected);
+  }, 120_000);
+
+  it("roundtrips non-record list, set and map state and preserves invariants and refused steps on seeded runs", async () => {
+    const { tsList, tsSet, tsMap, tsSetInit } = await checkNonRecordStates();
+    expect(canonicalJson(JSON.parse(tsSetInit))).toBe(canonicalJson([-1, 0, 42]));
+    const rng = mulberry32(Number(process.env.VIBESTACK_DIFF_FUZZ_SEED ?? "42"));
+    const cases = Number(process.env.VIBESTACK_DIFF_FUZZ_COUNT ?? "64");
+    expect(Number.isSafeInteger(cases) && cases > 0).toBe(true);
+    const wide = () => BigInt(Math.trunc(rng() * 2 ** 32));
+    const push = () => ({ type: "push", v: String(wide() << 32n | wide()) });
+    const add = (at: number) => ({ type: "add", x: [100, 101][at] ?? Math.trunc(rng() * 401) - 200 });
+    const credit = (at: number) => ({ type: "credit", k: ["__proto__", ""][at] ?? ["", "__proto__", "$", "x"][Math.trunc(rng() * 4)], v: String(wide() << 224n | wide()) });
+    for (const [machine, request] of [[tsList, push], [tsSet, add], [tsMap, credit]] as const) {
+      const encode = machine === tsSet ? JSON.stringify : machine.encodeState;
+      const eventWire = machine === tsSet ? JSON.stringify : machine.toWireJson;
+      const reload = (state: unknown) => {
+        const parsed = roundtrip(encode, machine.parseState, state);
+        return machine === tsMap ? roundtrip(machine.encodeStoredState, machine.parseStoredState, parsed) : parsed;
+      };
+      let accepted = 0;
+      let refused = 0;
+      for (let i = 0; i < cases; i++) {
+        let state = reload(machine.initial);
+        expect(machine.inv(state)).toBe(true);
+        const steps = i === 0 ? 12 : Math.trunc(rng() * 8);
+        for (let step = 0; step < steps; step++) {
+          const event = machine.parseEvent(request(i === 0 ? step : -1));
+          expect(event).toBeDefined();
+          expect(machine.parseEvent(readWireJson(eventWire(event)))).toEqual(event);
+          const enabled = machine.enabled(state, event);
+          const before = encode(state);
+          const next = machine.step(state, event);
+          expect(encode(state)).toBe(before);
+          expect(machine.inv(next)).toBe(true);
+          if (enabled) accepted++;
+          else {
+            refused++;
+            expect(next).toEqual(state);
+          }
+          state = reload(next);
+        }
+      }
+      expect(accepted).toBeGreaterThan(0);
+      expect(refused).toBeGreaterThan(0);
+    }
   }, 150_000);
 });

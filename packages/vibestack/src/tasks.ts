@@ -121,7 +121,7 @@ function isRecordObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const nativeKeys = { python: "VIBESTACK_PYTHON_TOOLCHAIN", rust: "VIBESTACK_RUST_TOOLCHAIN" } as const;
+const nativeKeys = { swift: "VIBESTACK_SWIFT_TOOLCHAIN", kotlin: "VIBESTACK_KOTLIN_TOOLCHAIN", solidity: "VIBESTACK_SOLIDITY_TOOLCHAIN" } as const;
 type NativeTarget = keyof typeof nativeKeys;
 
 interface TaskNeeds {
@@ -171,7 +171,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
   const globalRuntimeToolchain = Array.isArray(config.globalDependencies)
     && config.globalDependencies.some((dep) => typeof dep === "string" && isRuntimeToolchainRef(dep));
   const globalEvaluator = Array.isArray(config.globalEnv)
-    && config.globalEnv.includes("VIBESTACK_QUINT_EVALUATOR");
+    && config.globalEnv.includes("VIBESTACK_QUINT_ENGINE");
   let toolchainFormal = globalFormalToolchain;
   let toolchainRuntime = globalRuntimeToolchain;
   let evaluator = globalEvaluator;
@@ -215,7 +215,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
       }
     }
     readNativeKeys(def.env);
-    if (!evaluator && Array.isArray(def.env) && def.env.includes("VIBESTACK_QUINT_EVALUATOR")) {
+    if (!evaluator && Array.isArray(def.env) && def.env.includes("VIBESTACK_QUINT_ENGINE")) {
       evaluator = true;
     }
     if (only || !Array.isArray(def.dependsOn)) continue;
@@ -235,7 +235,7 @@ function resolveTaskNeeds(root: string, args: readonly string[], tasks: readonly
 
 async function generationLayout(root: string): Promise<GenerationLayout> {
   try {
-    const [{ cargoWorkspaceMemberDirs, loadConfig, OWNER_MANIFEST_FILES }, { specFiles }, { codeDirs, digest, owner }] = await Promise.all([
+    const [{ loadConfig, OWNER_MANIFEST_FILES }, { specFiles }, { codeDirs, digest, owner }] = await Promise.all([
       import("./config.ts"),
       import("./parse.ts"),
       import("./util.ts"),
@@ -246,10 +246,7 @@ async function generationLayout(root: string): Promise<GenerationLayout> {
     const dirs = codeDirs(root);
     const inputs = [
       "vibestack.json",
-      ...dirs.flatMap((dir) => [
-        ...OWNER_MANIFEST_FILES.map((file) => dir + file),
-        ...[...cargoWorkspaceMemberDirs(path.join(root, dir))].sort().map((member) => `${dir}${member}/Cargo.toml`),
-      ]),
+      ...dirs.flatMap((dir) => OWNER_MANIFEST_FILES.map((file) => dir + file)),
       ...(specDir === "spec" ? [] : files),
     ];
     const configuration = digest(JSON.stringify(inputs.flatMap((file) => {
@@ -585,7 +582,7 @@ export async function runTasks(root: string, args: string[]): Promise<number | n
       }
     })() : undefined;
     if (installedMod) {
-      env.VIBESTACK_QUINT_EVALUATOR = installedMod.evaluatorIdentity(root) ?? randomUUID();
+      env.VIBESTACK_QUINT_ENGINE = installedMod.evaluatorIdentity(root) ?? randomUUID();
     }
     const [computed] = await Promise.all([toolchainPromise, nativePromise]);
     if (computed && toolchainMod) {

@@ -8,6 +8,7 @@ import { composeProject } from "./compose.ts";
 import { commandExists, commandSpec, THROUGH_SHELL } from "./process.ts";
 import {
   discoverDirectoryTargets,
+  evmInstallArgs,
   formatUsage,
   parseArgs,
   releaseTarball,
@@ -28,6 +29,9 @@ const INSTALL_TOOLS = ["exec", "vibestack", "doctor", "--install"] as const;
 const INSTALL_TOOLS_COMMAND = `pnpm ${INSTALL_TOOLS.join(" ")}`;
 const INIT = ["exec", "vibestack", "init", "--yes"] as const;
 const INIT_COMMAND = `pnpm ${INIT.join(" ")}`;
+const BOS_FORMAT_FILES = ["bos.app.ts", "ui/src/components/index.ts"] as const;
+const BOS_FORMAT = ["exec", "biome", "format", "--write", ...BOS_FORMAT_FILES] as const;
+const BOS_FORMAT_COMMAND = `pnpm ${BOS_FORMAT.join(" ")}`;
 const BOS_TYPES = ["run", "types:gen"] as const;
 const BOS_TYPES_COMMAND = `pnpm ${BOS_TYPES.join(" ")}`;
 
@@ -95,10 +99,10 @@ function initRepository(targetDir: string): Repository {
   return spawnSync("git", ["init", "--quiet"], { cwd: targetDir, stdio: "ignore" }).status === 0 ? { kind: "made" } : { kind: "none" };
 }
 
-function enclosingRepositoryCi(targetDir: string, repository: Repository, hasNodeManifest: boolean): readonly string[] {
+function enclosingRepositoryCi(targetDir: string, repository: Repository, hasNodeManifest: boolean, install: string | undefined): readonly string[] {
   if (repository.kind !== "enclosing") return [];
   const project = path.relative(repository.root, fs.realpathSync(targetDir));
-  const command = hasNodeManifest ? `${INSTALL_TOOLS_COMMAND} and pnpm check --frozen` : "vibestack doctor --install and vibestack check --frozen";
+  const command = hasNodeManifest ? `${INSTALL_TOOLS_COMMAND} and ${install ? `${install} and pnpm run contracts:prepare and ` : ""}pnpm check --frozen` : "vibestack doctor --install and vibestack check --frozen";
   const guidance = `have that repository's CI run ${command} in ${shellWord(project)}.`;
   const enclosing = `This project is inside the git repository at ${repository.root}`;
   return fs.existsSync(path.join(targetDir, ".github/workflows/check.yml"))
@@ -144,64 +148,6 @@ function resolveVibestackCommand(version: string): VibestackRunner | undefined {
   return undefined;
 }
 
-function parseWorkspaceMembers(cargoToml: string): readonly string[] {
-  const workspaceSection = /(?:^|\n)\[workspace\]([\s\S]*?)(?=\n\[|$)/.exec(cargoToml)?.[1];
-  if (!workspaceSection) return [];
-  const membersMatch = /\bmembers\s*=\s*\[([\s\S]*?)\]/.exec(workspaceSection);
-  if (!membersMatch) return [];
-  return [...membersMatch[1]!.matchAll(/"([^"]+)"|'([^']+)'/g)]
-    .map((m) => (m[1] ?? m[2] ?? "").replace(/^\.\//, "").replace(/\/+$/, ""))
-    .filter((entry) => entry.length > 0);
-}
-
-function matchesWorkspaceMember(crateDir: string, memberPatterns: readonly string[]): boolean {
-  const normalized = crateDir.replace(/^\.\//, "").replace(/\/+$/, "");
-  for (const pattern of memberPatterns) {
-    if (pattern === normalized) return true;
-    if (pattern.includes("*")) {
-      const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+");
-      if (new RegExp(`^${escaped}$`).test(normalized)) return true;
-    }
-  }
-  return false;
-}
-
-function discoverCargoManifests(targetDir: string): string[] {
-  const rootCargoPath = path.join(targetDir, "Cargo.toml");
-  const hasRootCargo = fs.existsSync(rootCargoPath);
-  const workspaceMembers = hasRootCargo
-    ? parseWorkspaceMembers(fs.readFileSync(rootCargoPath, "utf8"))
-    : [];
-
-  const candidates: string[] = [];
-  const addIfExists = (rel: string): void => {
-    if (fs.existsSync(path.join(targetDir, rel)) && !candidates.includes(rel)) {
-      candidates.push(rel);
-    }
-  };
-
-  addIfExists("Cargo.toml");
-  addIfExists("apps/api/Cargo.toml");
-  addIfExists("src-tauri/Cargo.toml");
-
-  for (const parent of ["crates", "programs"]) {
-    const parentAbs = path.join(targetDir, parent);
-    if (!fs.existsSync(parentAbs) || !fs.statSync(parentAbs).isDirectory()) continue;
-    const entries = fs.readdirSync(parentAbs, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      if (entry.isDirectory()) {
-        addIfExists(`${parent}/${entry.name}/Cargo.toml`);
-      }
-    }
-  }
-
-  return candidates.filter((rel) => {
-    if (rel === "Cargo.toml" || workspaceMembers.length === 0) return true;
-    const crateDir = path.posix.dirname(rel);
-    return !matchesWorkspaceMember(crateDir, workspaceMembers);
-  });
-}
-
 async function runEcosystemSetup(bin: string, args: readonly string[], cwd: string, label: string): Promise<void> {
   try {
     const status = await runCommandAsync(bin, args, cwd);
@@ -213,16 +159,24 @@ async function runEcosystemSetup(bin: string, args: readonly string[], cwd: stri
   }
 }
 
-async function installNonNodeEcosystems(targetDir: string): Promise<void> {
-  for (const rel of discoverCargoManifests(targetDir)) {
-    const manifest = path.join(targetDir, rel);
-    await runEcosystemSetup("cargo", ["fetch", "--manifest-path", manifest], targetDir, `cargo fetch --manifest-path ${rel}`);
-  }
-  for (const rel of [".", "apps/api"]) {
-    if (fs.existsSync(path.join(targetDir, rel, "pyproject.toml"))) {
-      const cwd = path.join(targetDir, rel);
-      await runEcosystemSetup("uv", ["sync"], cwd, rel === "." ? "uv sync" : `uv sync (in ${rel})`);
-    }
+function freshBosShell(command: CreateCommand): boolean {
+  return command.source.kind === "template" && command.target.kind === "builtin" && command.target.name === "everything-dev";
+}
+
+function evmInstall(command: CreateCommand): string | undefined {
+  return command.target.kind === "builtin" && command.target.name === "evm"
+    ? `forge ${evmInstallArgs('"$PWD/contracts"').join(" ")}`
+    : undefined;
+}
+
+async function installFoundryDependencies(command: CreateCommand): Promise<void> {
+  const { targetDir } = command;
+  const install = evmInstall(command);
+  if (install) {
+    const cwd = path.join(targetDir, "contracts");
+    await runEcosystemSetup("forge", evmInstallArgs(fs.realpathSync(cwd)), cwd, install);
+    await runEcosystemSetup("pnpm", ["run", "contracts:prepare"], targetDir, "pnpm run contracts:prepare");
+    return;
   }
   for (const rel of [".", "contracts"]) {
     if (fs.existsSync(path.join(targetDir, rel, "foundry.toml"))) {
@@ -261,6 +215,17 @@ async function installAndSetup(command: CreateCommand): Promise<void> {
         process.stderr.write(`\nWarning: ${BOS_TYPES_COMMAND} exited with status ${typesStatus}; the UI's API types stay a stub until it succeeds.\nRetry with: ${BOS_TYPES_COMMAND}\n`);
       }
     }
+    if (freshBosShell(command)) {
+      const root = fs.realpathSync(targetDir);
+      for (const rel of BOS_FORMAT_FILES) {
+        const file = path.join(root, rel);
+        const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+        if (stat && (!stat.isFile() || stat.nlink > 1 || fs.realpathSync(file) !== file)) {
+          throw new Error(`Refusing to format a redirected ${rel}.`);
+        }
+      }
+      await runEcosystemSetup("pnpm", BOS_FORMAT, targetDir, BOS_FORMAT_COMMAND);
+    }
     const hasTokens = fs.existsSync(path.join(targetDir, "packages", "design-system", "tokens.json"));
     const buildTokens = ["--filter", `${workspacePackagePrefix(command)}design-system`, "build"] as const;
     const [tokensStatus, toolsStatus] = await Promise.all([
@@ -285,7 +250,7 @@ async function installAndSetup(command: CreateCommand): Promise<void> {
     }
   }
 
-  await installNonNodeEcosystems(targetDir);
+  await installFoundryDependencies(command);
 }
 
 type DevServes = "studio-and-app" | "studio" | "app" | "none";
@@ -308,7 +273,7 @@ const STUDIO_ALONE = `pnpm dlx --package=${releaseTarball("vibestack-studio", PA
 const SERVES: Record<DevServes, { readonly run: string; readonly says: string; readonly starts: string }> = {
   "studio-and-app": { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} and the app on ${APP_URL} (or the next free ports).`, starts: "Studio and the app" },
   studio: { run: "pnpm dev", says: `pnpm dev serves Studio on ${STUDIO_URL} (or the next free port).`, starts: "Studio" },
-  app: { run: "pnpm dev", says: `pnpm dev starts the app's dev server. ${STUDIO_ALONE} serves Studio beside it on ${STUDIO_URL} (or the next free port).`, starts: "the app" },
+  app: { run: "pnpm dev", says: `pnpm dev starts the app's dev server. For Studio on ${STUDIO_URL} (or the next free port), run this command in another terminal.\n  ${STUDIO_ALONE}`, starts: "the app" },
   none: { run: STUDIO_ALONE, says: `That serves Studio on ${STUDIO_URL} (or the next free port).`, starts: "Studio" },
 };
 
@@ -325,6 +290,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
     : resolveVibestackCommand(command.vibestackVersion)?.label ?? `pnpm dlx --package=${shellWord(vibestackPackageSpec(command.vibestackVersion))} vibestack`;
   const check = hasNodeManifest ? "pnpm check" : `${runner} check`;
   const matchingRelease = command.vibestackVersion === releaseTarball("vibestack", PACKAGE_VERSION) || command.vibestackVersion === VIBESTACK_LATEST_URL;
+  const install = evmInstall(command);
   const noInstallSteps = hasNodeManifest
     ? [
         "  pnpm install",
@@ -332,6 +298,8 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
         "  pnpm install",
         ...(generatesBosTypes(command.targetDir) ? [`  ${BOS_TYPES_COMMAND}`] : []),
         `  ${INSTALL_TOOLS_COMMAND}`,
+        ...(freshBosShell(command) ? [`  ${BOS_FORMAT_COMMAND}`] : []),
+        ...(install ? [`  ${install}`, "  pnpm run contracts:prepare"] : []),
         ...(repository.kind === "made" ? [`  ${COMMIT_INSTALL_COMMAND}`] : []),
       ]
     : [`  ${runner} init --yes`, `  ${runner} doctor --install`];
@@ -350,7 +318,7 @@ function printNextSteps(command: CreateCommand, serves: DevServes, repository: R
       : [
           "vibestack check verifies the spec, generated code, and tests without a Node workspace.",
         ]),
-    ...enclosingRepositoryCi(command.targetDir, repository, hasNodeManifest),
+    ...enclosingRepositoryCi(command.targetDir, repository, hasNodeManifest, install),
     ...(matchingRelease
       ? [`With a local twin server running, \`${runner} emulate twins --run journey-42 --json\` lists browser and API URLs. Use a fresh run name for each agent.`]
       : []),

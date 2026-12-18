@@ -1,9 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { loadConfig, type ResolvedVibestackConfig } from "./config.ts";
-import { cargoHasUniffiFeature, detectNativeMode, findUniffiCrateDir } from "./device-native.ts";
-import { exec, onPath, parseCommandString } from "./run.ts";
+import { isRecord, loadConfig, type ResolvedVibestackConfig } from "./config.ts";
+import { detectNativeMode } from "./device-native.ts";
+import { requireSupportedProject } from "./preflight.ts";
+import { exec, parseCommandString, resolveSafeGradlewPath } from "./run.ts";
 import { packageScripts } from "./util.ts";
 
 export interface PackageStep {
@@ -39,7 +40,6 @@ export interface PackageReport {
 export interface PlanPackageOptions {
   readonly owner?: string;
   readonly target?: string;
-  readonly hasBin?: (name: string) => boolean;
 }
 
 export interface RunPackageOptions extends PlanPackageOptions {
@@ -78,46 +78,6 @@ function findSolidityDeployScripts(cwd: string): string[] {
     .map((name) => `script/${name}`);
 }
 
-function cargoIsWorkspace(cwd: string): boolean {
-  const manifest = path.join(cwd, "Cargo.toml");
-  if (!isFile(manifest)) return false;
-  try {
-    return /^\s*\[workspace\]/m.test(fs.readFileSync(manifest, "utf8"));
-  } catch {
-    return false;
-  }
-}
-
-function resolveCargoTargetRoot(cwd: string, resolvedRoot: string): string {
-  const envTarget = process.env.CARGO_TARGET_DIR?.trim();
-  if (envTarget) return path.resolve(cwd, envTarget);
-  for (let cur = path.resolve(cwd); ; cur = path.dirname(cur)) {
-    if (cargoIsWorkspace(cur)) return path.join(cur, "target");
-    if (cur === resolvedRoot || path.dirname(cur) === cur) break;
-  }
-  return path.join(cwd, "target");
-}
-
-function cargoArtifactPattern(cwd: string, resolvedRoot: string, subPattern: string): string {
-  const targetDir = resolveCargoTargetRoot(cwd, resolvedRoot);
-  const rel = path.relative(cwd, targetDir).replaceAll(path.sep, "/");
-  if (!rel || rel.startsWith("..") || path.isAbsolute(rel)) {
-    return `${targetDir.replaceAll(path.sep, "/")}/${subPattern}`;
-  }
-  return `${rel}/${subPattern}`;
-}
-
-function findAnchorRootForOwner(cwd: string, resolvedRoot: string, lang?: string): string | undefined {
-  if (isFile(path.join(cwd, "Anchor.toml"))) return cwd;
-  if (lang === "solana") {
-    for (let cur = path.resolve(cwd); ; cur = path.dirname(cur)) {
-      if (isFile(path.join(cur, "Anchor.toml"))) return cur;
-      if (cur === resolvedRoot || path.dirname(cur) === cur) break;
-    }
-  }
-  return undefined;
-}
-
 function resolveSimpleArtifactPattern(cwd: string, pattern: string): string[] {
   const isAbs = path.isAbsolute(pattern);
   const norm = pattern.replaceAll("\\", "/");
@@ -134,13 +94,6 @@ function resolveSimpleArtifactPattern(cwd: string, pattern: string): string[] {
     .filter((name) => regex.test(name))
     .sort()
     .map((name) => (dirPart === "." ? name : `${dirPart}/${name}`));
-}
-
-function findUniffiPackageScript(cwd: string): string | undefined {
-  for (const rel of ["scripts/package-uniffi.sh", "scripts/package-native.sh"]) {
-    if (isFile(path.join(cwd, rel))) return rel;
-  }
-  return undefined;
 }
 
 interface OwnerCandidate {
@@ -167,71 +120,10 @@ function collectOwnerCandidates(resolvedRoot: string, config?: ResolvedVibestack
   return candidates;
 }
 
-function planNativeShellSteps(
-  owner: string,
-  cwd: string,
-  resolvedRoot: string,
-  nativeMode: ReturnType<typeof detectNativeMode>,
-): PackageStep[] {
-  if (nativeMode === "capacitor") {
-    return [{
-      target: "capacitor",
-      owner,
-      label: "pnpm exec cap sync (production)",
-      kind: "command",
-      command: "pnpm",
-      args: ["exec", "cap", "sync"],
-      env: { NODE_ENV: "production" },
-      cwd,
-    }];
-  }
-  if (nativeMode === "tauri") {
-    return [{
-      target: "tauri",
-      owner,
-      label: "cargo tauri build",
-      kind: "command",
-      command: "cargo",
-      args: ["tauri", "build"],
-      cwd,
-    }];
-  }
-  if (nativeMode !== "uniffi") return [];
-  const crateDir = findUniffiCrateDir(cwd) ?? cwd;
-  const featureArgs = cargoHasUniffiFeature(crateDir) ? ["--features", "uniffi"] : [];
-  const steps: PackageStep[] = [{
-    target: "uniffi",
-    owner,
-    label: "cargo build --release (uniffi)",
-    kind: "command",
-    command: "cargo",
-    args: ["build", "--release", ...featureArgs],
-    cwd: crateDir,
-    expectedArtifacts: [cargoArtifactPattern(crateDir, resolvedRoot, "release/lib*")],
-  }];
-  const pkgScript = findUniffiPackageScript(cwd);
-  if (pkgScript) {
-    steps.push({
-      target: "uniffi",
-      owner,
-      label: `verify ${pkgScript} (XCFramework/AAR packaging)`,
-      kind: "verify-manifest",
-      cwd,
-      manifestPath: path.join(cwd, pkgScript),
-    });
-  }
-  return steps;
-}
-
 export function planPackage(root: string, opts: PlanPackageOptions = {}): PackageStep[] {
   const resolvedRoot = path.resolve(root);
-  const hasBin = opts.hasBin ?? ((name: string) => Boolean(onPath(name)));
-  let config: ResolvedVibestackConfig | undefined;
-  try {
-    config = loadConfig(resolvedRoot);
-  } catch {
-    config = undefined;
-  }
+  requireSupportedProject(resolvedRoot, { packageTarget: opts.target });
+  const config = loadConfig(resolvedRoot);
 
   const rawSteps: PackageStep[] = [];
   const bosManifestsAtRoot = findBosAppManifests(resolvedRoot);
@@ -240,7 +132,18 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
 
   for (const { owner, cwd, lang } of candidates) {
     const nativeMode = detectNativeMode(cwd);
-    rawSteps.push(...planNativeShellSteps(owner, cwd, resolvedRoot, nativeMode));
+    if (nativeMode === "capacitor") {
+      rawSteps.push({
+        target: "capacitor",
+        owner,
+        label: "pnpm exec cap sync (production)",
+        kind: "command",
+        command: "pnpm",
+        args: ["exec", "cap", "sync"],
+        env: { NODE_ENV: "production" },
+        cwd,
+      });
+    }
 
     const bosManifests = cwd === resolvedRoot ? bosManifestsAtRoot : findBosAppManifests(cwd);
     if (bosManifests.length > 0) {
@@ -268,70 +171,13 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
       }
     }
 
-    const anchorRoot = findAnchorRootForOwner(cwd, resolvedRoot, lang);
-    const hasAnchor = Boolean(anchorRoot);
     const hasFoundry = isFile(path.join(cwd, "foundry.toml"));
-    const hasCargo = isFile(path.join(cwd, "Cargo.toml"));
-    const hasPyproject = isFile(path.join(cwd, "pyproject.toml"));
     const hasSwiftPkg = isFile(path.join(cwd, "Package.swift"));
     const hasGradle = isFile(path.join(cwd, "build.gradle.kts"))
       || isFile(path.join(cwd, "build.gradle"))
       || isFile(path.join(cwd, "settings.gradle.kts"))
       || isFile(path.join(cwd, "settings.gradle"));
     const hasPackageJson = isFile(path.join(cwd, "package.json"));
-
-    if (hasAnchor && anchorRoot) {
-      if (hasBin("anchor")) {
-        rawSteps.push({
-          target: "solana",
-          owner,
-          label: "anchor build",
-          kind: "command",
-          command: "anchor",
-          args: ["build"],
-          cwd: anchorRoot,
-          expectedArtifacts: [
-            cargoArtifactPattern(anchorRoot, resolvedRoot, "deploy/*.so"),
-            cargoArtifactPattern(anchorRoot, resolvedRoot, "idl/*.json"),
-          ],
-        });
-      } else if (hasBin("cargo-build-sbf")) {
-        rawSteps.push({
-          target: "solana",
-          owner,
-          label: "cargo build-sbf",
-          kind: "command",
-          command: "cargo",
-          args: ["build-sbf"],
-          cwd,
-          expectedArtifacts: [cargoArtifactPattern(cwd, resolvedRoot, "deploy/*.so")],
-        });
-      } else {
-        rawSteps.push({
-          target: "solana",
-          owner,
-          label: "cargo build --release",
-          kind: "command",
-          command: "cargo",
-          args: ["build", "--release"],
-          cwd,
-          expectedArtifacts: [cargoArtifactPattern(cwd, resolvedRoot, "release")],
-        });
-      }
-    } else if (hasCargo && nativeMode !== "tauri" && nativeMode !== "uniffi") {
-      const isWs = cargoIsWorkspace(cwd);
-      const hasLock = isFile(path.join(cwd, "Cargo.lock"));
-      rawSteps.push({
-        target: "rust",
-        owner,
-        label: "cargo build --release",
-        kind: "command",
-        command: "cargo",
-        args: ["build", "--release", ...(isWs ? ["--workspace"] : []), ...(hasLock ? ["--locked"] : [])],
-        cwd,
-        expectedArtifacts: [cargoArtifactPattern(cwd, resolvedRoot, "release")],
-      });
-    }
 
     if (hasSwiftPkg) {
       rawSteps.push({
@@ -348,7 +194,7 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
 
     if (hasGradle) {
       const wrapperName = process.platform === "win32" ? "gradlew.bat" : "gradlew";
-      const hasWrapper = isFile(path.join(cwd, wrapperName));
+      const hasWrapper = resolveSafeGradlewPath(resolvedRoot, cwd) !== undefined;
       rawSteps.push({
         target: "kotlin",
         owner,
@@ -357,20 +203,6 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
         command: hasWrapper ? `./${wrapperName}` : "gradle",
         args: ["assemble"],
         cwd,
-      });
-    }
-
-    if (hasPyproject) {
-      const useUv = hasBin("uv");
-      rawSteps.push({
-        target: "python",
-        owner,
-        label: useUv ? "uv build" : "python3 -m build",
-        kind: "command",
-        command: useUv ? "uv" : "python3",
-        args: useUv ? ["build"] : ["-m", "build"],
-        cwd,
-        expectedArtifacts: ["dist/*.whl", "dist/*.tar.gz"],
       });
     }
 
@@ -398,8 +230,8 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
       }
     }
 
-    if (!hasEverythingDev && !hasAnchor && !hasFoundry && !hasCargo && !hasPyproject && !hasSwiftPkg && !hasGradle && nativeMode === "web") {
-      const studioBuild = cwd === resolvedRoot ? config?.studio.build : undefined;
+    if (!hasEverythingDev && !hasFoundry && !hasSwiftPkg && !hasGradle && nativeMode === "web") {
+      const studioBuild = cwd === resolvedRoot ? config.studio.build : undefined;
       const scripts = hasPackageJson ? packageScripts(cwd) : {};
       const jsTarget = lang === "vibelang" ? "vibelang" : "ts";
       const hasAlchemy = isFile(path.join(cwd, "alchemy.run.ts"));
@@ -458,6 +290,14 @@ export function planPackage(root: string, opts: PlanPackageOptions = {}): Packag
   return deduped;
 }
 
+function localBosWorkspace(file: string, slot: unknown): boolean {
+  if (!isRecord(slot) || typeof slot.path !== "string" || !slot.path.trim() || path.isAbsolute(slot.path)) return false;
+  const base = fs.realpathSync(path.dirname(file));
+  const workspace = path.resolve(base, slot.path);
+  const manifest = path.join(workspace, "package.json");
+  return workspace.startsWith(base + path.sep) && isFile(manifest) && fs.realpathSync(manifest) === manifest;
+}
+
 async function verifyManifestStep(step: PackageStep): Promise<{ ok: boolean; output: string; artifacts: string[] }> {
   const file = step.manifestPath;
   if (!file || !isFile(file)) {
@@ -477,13 +317,24 @@ async function verifyManifestStep(step: PackageStep): Promise<{ ok: boolean; out
     return { ok: true, output: `packaging script present (${rel})`, artifacts: [rel] };
   }
   try {
-    const mod = await import(`${pathToFileURL(file).href}?t=${String(Date.now())}`) as {
-      bosApp?: { id?: unknown; contract?: unknown; mounts?: unknown; mountRoute?: unknown };
-      default?: { id?: unknown; contract?: unknown; mounts?: unknown; mountRoute?: unknown };
-    };
+    const mod = await import(`${pathToFileURL(file).href}?t=${String(Date.now())}`) as { bosApp?: unknown; default?: unknown };
     const app = mod.bosApp ?? mod.default;
-    if (!app || typeof app !== "object") {
+    if (!isRecord(app)) {
       return { ok: false, output: `${rel}: expected exported bosApp object`, artifacts: [] };
+    }
+    if (!("bosApp" in mod) && !("id" in app) && "release" in app) {
+      for (const field of ["name", "release", "account", "domain"]) {
+        const value = app[field];
+        if (typeof value !== "string" || !value.trim()) {
+          return { ok: false, output: `${rel}: ${field} must be a non-empty string`, artifacts: [] };
+        }
+      }
+      for (const slot of ["api", "ui"]) {
+        if (!localBosWorkspace(file, app[slot])) {
+          return { ok: false, output: `${rel}: ${slot}.path must name a local workspace with a package.json`, artifacts: [] };
+        }
+      }
+      return { ok: true, output: `App "${String(app.name)}" verified`, artifacts: [rel] };
     }
     if (typeof app.id !== "string" || !app.id.trim()) {
       return { ok: false, output: `${rel}: bosApp.id must be a non-empty string`, artifacts: [] };

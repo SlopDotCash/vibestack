@@ -1,15 +1,30 @@
 import { execFile, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, test } from "vitest";
+import { copyDirectory } from "../src/compose.ts";
+import { EXAMPLES } from "../src/plan.ts";
 
 const execFileAsync = promisify(execFile);
 const pkgDir = path.resolve(import.meta.dirname, "..");
 const cliPath = path.join(pkgDir, "dist", "cli.js");
 const pkgVersion = (JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf8")) as { version: string }).version;
 const repoRoot = path.resolve(pkgDir, "..", "..");
+const offline = "data:text/javascript," + encodeURIComponent('globalThis.fetch = () => { throw new Error("Unexpected fetch"); };');
+
+function publishedCli(cwd: string): string {
+  const host = path.join(cwd, "registry");
+  const published = path.join(host, "node_modules", "create-vibestack");
+  for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
+  const shadow = path.join(host, "examples/order");
+  fs.mkdirSync(shadow, { recursive: true });
+  fs.writeFileSync(path.join(shadow, "package.json"), "{}");
+  fs.writeFileSync(path.join(shadow, "host.txt"), "unrelated");
+  return path.join(published, "dist/cli.js");
+}
 
 /** pnpm 10's own commands and their aliases, which `pnpm <name>` runs in place of a script of that name; `test` and `start` run the script. */
 const PNPM_OWN_COMMANDS = new Set([
@@ -121,8 +136,19 @@ describe.concurrent("create-vibestack CLI", () => {
     });
     expect(readJson(path.join(target, "packages/ui/package.json"))).toMatchObject({
       name: "@my-cool-app/ui",
-      devDependencies: { typescript: "catalog:", vibestack: "catalog:" },
+      devDependencies: { "@vibestack/design-system": "workspace:@my-cool-app/design-system@*", typescript: "catalog:", vibestack: "catalog:" },
     });
+    expect(readJson(path.join(target, "packages/design-system/package.json"))).toMatchObject({
+      name: "@my-cool-app/design-system",
+      exports: { "./tokens.json": "./tokens.json" },
+    });
+    expect(fs.readFileSync(path.join(target, "packages/ui/src/lib/cn.ts"), "utf8")).toContain('from "@vibestack/design-system/tokens.json"');
+    const tokens = "packages/design-system/tokens.json";
+    expect(readJson(path.join(target, tokens))).toEqual(readJson(path.join(pkgDir, "template", tokens)));
+    for (const file of ["lib/cn.ts", "components/Button.meta.tsx", "components/Dialog.meta.tsx", "components/LabeledField.meta.tsx"]) {
+      const rel = path.join("packages/ui/src", file);
+      expect(fs.readFileSync(path.join(target, rel), "utf8")).toEqual(fs.readFileSync(path.join(pkgDir, "template", rel), "utf8"));
+    }
     expect(readme).toContain("# my-cool-app");
     expect(readme).not.toContain("my-vibestack-app");
     const { scripts } = readJson(path.join(target, "package.json")) as { scripts: Record<string, string> };
@@ -138,6 +164,9 @@ describe.concurrent("create-vibestack CLI", () => {
     const { stdout: workflow } = await execFileAsync("git", ["show", "HEAD:.github/workflows/check.yml"], { cwd: target, encoding: "utf8" });
     expect(workflow).toMatch(/^ +- run: pnpm check --frozen$/m);
     expect(workflow).toContain("pnpm exec spec tasks @my-cool-app/design-system#check");
+    expect(workflow).toContain("path: ~/.cache/vibestack");
+    expect(workflow).toContain("restore-keys: vibestack-formal-ts-");
+    expect(workflow).not.toContain("~/.quint");
     const { tasks } = readJson(path.join(target, "turbo.json")) as { tasks: Record<string, { env: string[] }> };
     for (const key of ["NODE_ENV", "NODE_OPTIONS", "NODE_PATH", "NODE_PRESERVE_SYMLINKS", "NODE_PRESERVE_SYMLINKS_MAIN", "TZ", "CI"]) {
       expect(tasks["test:deploy"]?.env).toContain(key);
@@ -288,9 +317,9 @@ describe.concurrent("create-vibestack CLI", () => {
     expect(vibeFiles).toEqual([]);
   }));
 
-  test.skipIf(process.platform === "win32")("scaffolds an example from monorepo sibling, pins vibestack version, and says the enclosing repository's CI must run the check, and makes its first commit outside a repository, copied or downloaded from GitHub, with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32")("scaffolds an example from source, pins vibestack version, and says the enclosing repository's CI must run the check, and makes its first commit outside a repository, copied from the offline package, with the template's workflow and .nvmrc, a lockfile installed after what init adds to package.json, and without node_modules, which an install after --no-install leaves untracked too", () => withTempDir(async (cwd) => {
     await execFileAsync("git", ["init", "--quiet"], { cwd });
-    const out = await runNode([cliPath, "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
+    const out = await runNode([path.join(pkgDir, "src/cli.ts"), "order-demo", "--example", "order", "--no-install", "--vibestack-version", "./local-vibestack.tgz"], cwd);
     const target = path.join(cwd, "order-demo");
     expect(out).toContain(`\n  pnpm dlx --package=https://github.com/lalalune/vibestack/releases/download/v${pkgVersion}/vibestack-studio-${pkgVersion}.tgz vibestack-studio\n`);
     expect(out).not.toMatch(/releases\/latest|pnpm cli device|git commit/);
@@ -333,15 +362,10 @@ describe.concurrent("create-vibestack CLI", () => {
       const { stdout: pending } = await execFileAsync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: uninstalled, encoding: "utf8" });
       expect([fs.existsSync(path.join(uninstalled, "node_modules/.pnpm/effect/index.js")), pending, await commitsIn(uninstalled)]).toEqual([true, "", ["Create uninstalled-order with create-vibestack"]]);
 
-      const published = path.join(outside, "registry", "node_modules", "create-vibestack");
-      for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
-      const archive = path.join(outside, "vibestack.tar.gz");
-      await execFileAsync("git", ["archive", "--format=tar.gz", `--prefix=vibestack-${pkgVersion}/`, `--output=${archive}`, "HEAD", "examples/order"], { cwd: repoRoot });
-      const github = `data:text/javascript,${encodeURIComponent(`import fs from "node:fs";
-globalThis.fetch = async (url) => url === "https://github.com/lalalune/vibestack/archive/refs/tags/v${pkgVersion}.tar.gz" ? new Response(fs.readFileSync(${JSON.stringify(archive)})) : new Response(null, { status: 404 });`)}`;
-      await runNode(["--import", github, path.join(published, "dist", "cli.js"), "downloaded-order", "--example", "order", "--no-install"], outside);
-      const downloaded = path.join(outside, "downloaded-order");
-      expect([fs.existsSync(path.join(downloaded, "spec/index.md")), await committedFromTemplate(downloaded)]).toEqual([true, templateFiles]);
+      const published = publishedCli(outside);
+      await runNode(["--import", offline, published, "offline-order", "--example", "order", "--no-install"], outside);
+      const bundled = path.join(outside, "offline-order");
+      expect([fs.existsSync(path.join(bundled, "spec/index.md")), await committedFromTemplate(bundled)]).toEqual([true, templateFiles]);
     });
   }), 120_000);
 
@@ -407,90 +431,67 @@ registerHooks({ load(url, context, next) {
     expect(fs.readdirSync(cwd)).toEqual([]);
   }));
 
-  test("escapes shell metacharacters in next-steps output and cleans up targetDir on failed download", () => withTempDir(async (cwd) => {
+  test("escapes shell metacharacters in next-steps output and cleans up targetDir on missing or corrupt bundled examples", () => withTempDir(async (cwd) => {
     const weirdName = 'app $HOME `id`';
     const out = await runNode([cliPath, weirdName, "--no-install"], cwd);
     expect(out).toContain('  cd "app \\$HOME \\`id\\`"\n');
 
-    const published = path.join(cwd, "isolated", "node_modules", "create-vibestack");
-    for (const entry of ["package.json", "dist", "template"]) fs.cpSync(path.join(pkgDir, entry), path.join(published, entry), { recursive: true });
-    const failingFetch = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async () => new Response(null, { status: 404 });`)}`;
-    await expect(runNode(["--import", failingFetch, path.join(published, "dist", "cli.js"), "failed-example", "--example", "order", "--no-install"], cwd)).rejects.toThrow("Failed to download example");
+    const published = publishedCli(cwd);
+    const bundled = path.join(path.dirname(published), "examples/order");
+    const attempt = () => runNode(["--import", offline, published, "failed-example", "--example", "order", "--no-install"], cwd);
+    fs.appendFileSync(path.join(bundled, "README.md"), "corrupt");
+    await expect(attempt()).rejects.toThrow("Missing or corrupt bundled example: order");
+    expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
+    fs.rmSync(bundled, { recursive: true });
+    await expect(attempt()).rejects.toThrow("Missing example directory");
+    expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
+    fs.symlinkSync(path.join(pkgDir, "dist/examples/order"), bundled, "junction");
+    await expect(attempt()).rejects.toThrow("Missing example directory");
     expect(fs.existsSync(path.join(cwd, "failed-example"))).toBe(false);
   }));
 
-  test.skipIf(process.platform === "win32")("discovers standalone Cargo manifests and falls back to pnpm dlx / npx when vibestack is absent on non-Node repos", () => withTempDir(async (cwd) => {
+  test.skipIf(process.platform === "win32").each(["pnpm", "npx"])("a standalone Foundry directory uses pinned %s commands without a Node manifest", (tool) => withTempDir(async (cwd) => {
+    const targets = path.join(cwd, "targets");
+    const kit = path.join(targets, "foundry-kit");
     const calls = path.join(cwd, "tool-calls.log");
-    const binDir = path.join(cwd, "stub-bin");
-    fs.mkdirSync(binDir, { recursive: true });
-    for (const tool of ["pnpm", "cargo", "forge"]) {
-      fs.writeFileSync(
-        path.join(binDir, tool),
-        `#!/bin/sh\necho "${tool} $*" >> ${shellQuote(calls)}\n`,
-        { mode: 0o755 },
-      );
+    const bin = path.join(cwd, "bin");
+    fs.mkdirSync(kit, { recursive: true });
+    fs.writeFileSync(path.join(kit, "vibestack.json"), JSON.stringify({ defaults: { lang: "solidity" } }));
+    fs.writeFileSync(path.join(kit, "foundry.toml"), '[profile.default]\nsrc = "src"\n');
+    fs.mkdirSync(bin);
+    for (const name of [tool, "forge"]) {
+      fs.writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $* in \${PWD##*/}" >> ${shellQuote(calls)}\n`, { mode: 0o755 });
     }
-    const baseBins = ["/usr/bin", "/bin"].join(path.delimiter);
-    const stubPath = `${binDir}${path.delimiter}${baseBins}`;
-
-    const rustOut = await runNode(
-      [cliPath, "rust-fallback", "--target", "rust", "--vibestack-version", "0.3.4", "--no-dev"],
-      cwd,
-      { PATH: stubPath },
-    );
-    const rustCalls = fs.readFileSync(calls, "utf8").trim().split("\n");
-    const rustPin = "https://github.com/lalalune/vibestack/releases/download/v0.3.4/vibestack-0.3.4.tgz";
-    expect(rustCalls).toContain(`pnpm dlx --package=${rustPin} vibestack init --yes`);
-    expect(rustCalls).toContain(`pnpm dlx --package=${rustPin} vibestack doctor --install`);
-    expect(fs.readFileSync(path.join(cwd, "rust-fallback/.github/workflows/check.yml"), "utf8")).toContain(`CLI_SOURCE: "${rustPin}"`);
-    expect(rustCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/rust-fallback/Cargo.toml"))).toBe(true);
-    expect(rustOut).toContain(`pnpm dlx --package=${rustPin} vibestack check`);
-    expect(rustOut).not.toContain("emulate twins");
-    expect(rustOut).toContain(`pnpm dlx --package=${rustPin} vibestack studio --open`);
-    expect(rustOut).toMatch(/next: .*vibestack check.*first failure/);
+    const env = { CREATE_VIBESTACK_TARGETS_DIR: targets, PATH: [bin, "/usr/bin", "/bin"].join(path.delimiter) };
+    const release = tool === "pnpm" ? "0.3.4" : "0.4.4-rc.1";
+    const pin = `https://github.com/lalalune/vibestack/releases/download/v${release}/vibestack-${release}.tgz`;
+    const prefix = tool === "pnpm" ? "pnpm dlx --package=" : "npx --yes --package ";
+    const runner = prefix + pin + " vibestack";
+    const out = await runNode([cliPath, "vault", "--target", "foundry-kit", "--vibestack-version", tool === "pnpm" ? release : "v" + release, "--no-dev"], cwd, env);
+    expect(fs.existsSync(path.join(cwd, "vault/package.json"))).toBe(false);
+    expect(fs.readFileSync(calls, "utf8").trim().split("\n")).toEqual([
+      `${runner} init --yes in vault`, `${runner} doctor --install in vault`, "forge install --no-git in vault",
+    ]);
+    expect(out).toContain(runner + " check");
+    expect(out).toContain(runner + " studio --open");
+    expect(out).not.toContain("emulate twins");
+    expect(out).toMatch(/next: .*vibestack check.*first failure/);
     const local = path.join(cwd, "tools with spaces.tgz");
-    const localOut = await runNode(
-      [cliPath, "local-cli", "--target", "rust", "--vibestack-version", local, "--no-install"],
-      cwd,
-      { PATH: stubPath },
-    );
+    const hints = await runNode([cliPath, "local", "--target", "foundry-kit", "--vibestack-version", local, "--no-install"], cwd, env);
     for (const action of ["init --yes", "doctor --install", "check", "studio --open"]) {
-      expect(localOut).toContain(`pnpm dlx --package="file:${local}" vibestack ${action}`);
+      expect(hints).toContain(`${prefix}"file:${local}" vibestack ${action}`);
     }
-
-    fs.writeFileSync(calls, "");
-    await runNode(
-      [cliPath, "evm-revm-app", "--target", "evm", "--with", "revm", "--no-dev"],
-      cwd,
-      { PATH: stubPath },
-    );
-    const evmCalls = fs.readFileSync(calls, "utf8").trim().split("\n");
-    expect(evmCalls.some((line) => line.startsWith("cargo fetch --manifest-path ") && line.endsWith("/evm-revm-app/crates/driver-revm/Cargo.toml"))).toBe(true);
-
-    const npxBinDir = path.join(cwd, "npx-only-bin");
-    fs.mkdirSync(npxBinDir, { recursive: true });
-    const npxCallsFile = path.join(cwd, "npx-calls.log");
-    for (const tool of ["npx", "cargo"]) {
-      fs.writeFileSync(
-        path.join(npxBinDir, tool),
-        `#!/bin/sh\necho "${tool} $*" >> ${shellQuote(npxCallsFile)}\n`,
-        { mode: 0o755 },
-      );
+    expect(fs.readFileSync(calls, "utf8").trim().split("\n")).toHaveLength(3);
+    if (tool === "pnpm") {
+      await runNode([cliPath, "evm-app", "--target", "evm", "--no-dev"], cwd, env);
+      expect(fs.readFileSync(calls, "utf8").trim().split("\n").slice(3)).toEqual([
+        "pnpm install --no-frozen-lockfile in evm-app",
+        "pnpm exec vibestack init --yes in evm-app",
+        "pnpm exec vibestack doctor --install in evm-app",
+        `forge install --root ${fs.realpathSync(path.join(cwd, "evm-app/contracts"))} --no-git foundry-rs/forge-std@rev=429be6ed31a005436cf769b5919680a53d3cefac in contracts`,
+        "pnpm run contracts:prepare in evm-app",
+      ]);
     }
-    const npxOut = await runNode(
-      [cliPath, "uniffi-npx", "--target", "native-uniffi", "--vibestack-version", "v0.4.4-rc.1", "--no-dev"],
-      cwd,
-      { PATH: `${npxBinDir}${path.delimiter}${baseBins}` },
-    );
-    const npxCalls = fs.readFileSync(npxCallsFile, "utf8").trim().split("\n");
-    const nativePin = "https://github.com/lalalune/vibestack/releases/download/v0.4.4-rc.1/vibestack-0.4.4-rc.1.tgz";
-    expect(npxCalls).toContain(`npx --yes --package ${nativePin} vibestack init --yes`);
-    expect(npxCalls).toContain(`npx --yes --package ${nativePin} vibestack doctor --install`);
-    expect(fs.readFileSync(path.join(cwd, "uniffi-npx/.github/workflows/check.yml"), "utf8")).toContain(`CLI_SOURCE: "${nativePin}"`);
-    const cargoFetches = npxCalls.filter((line) => line.startsWith("cargo fetch --manifest-path "));
-    expect(cargoFetches).toHaveLength(1);
-    expect(cargoFetches[0]).toMatch(/\/uniffi-npx\/Cargo\.toml$/);
-    expect(npxOut).toContain(`npx --yes --package ${nativePin} vibestack check`);
   }));
 });
 
@@ -527,19 +528,23 @@ describe("--target everything-dev runs everything.dev's bos init", () => {
   // orphan: bos hangs, and so does what it started; leave: bos exits, and what it started keeps its output open.
   test.skipIf(process.platform === "win32").each(["orphan", "leave"])("stopping a hung bos init stops what it started (%s)", (mode) => withTempDir(async (cwd) => {
     const pids = path.join(cwd, "pids.log");
-    await failing(["stuck", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, {
+    const failed = await failing(["stuck", "--target", "everything-dev", "--no-install", "--no-dev"], cwd, {
       BOS_STUB_MODE: mode,
       BOS_STUB_PIDS: pids,
-      CREATE_VIBESTACK_BOS_TIMEOUT_MS: "1000",
+      CREATE_VIBESTACK_BOS_TIMEOUT_MS: "5000",
     });
-    const started = fs.readFileSync(pids, "utf8").trim().split("\n").map(Number);
+    expect(failed.stderr).toContain("did not finish in 5 s.");
+    const record = fs.readFileSync(pids, "utf8");
+    expect(record).toMatch(/^[1-9]\d*\n$/);
+    const started = record.trim().split("\n").map(Number);
     expect(started).toHaveLength(1);
     const alive = (pid: number) => {
       try {
         process.kill(pid, 0);
         return true;
-      } catch {
-        return false;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ESRCH") return false;
+        throw error;
       }
     };
     for (let tries = 0; tries < 20 && started.some(alive); tries++) await new Promise((resolve) => setTimeout(resolve, 100));
@@ -558,6 +563,15 @@ describe("--target everything-dev runs everything.dev's bos init", () => {
     expect(fs.existsSync(path.join(cwd, "no-runner"))).toBe(false);
   }));
 
+  test.skipIf(process.platform === "win32")("fresh setup refuses to format a redirected BOS file", () => withTempDir(async (cwd) => {
+    const outside = path.join(cwd, "keep.ts");
+    fs.writeFileSync(outside, "export  const keep =  1;");
+    const PATH = stubPnpm(cwd, `if [ "$1" = install ]; then ln -sf ${shellQuote(outside)} ui/src/components/index.ts; fi`);
+    const error = await failing(["unsafe", "--target", "everything-dev", "--no-dev"], cwd, { PATH });
+    expect(error.stderr).toContain("Refusing to format a redirected ui/src/components/index.ts");
+    expect(fs.readFileSync(outside, "utf8")).toBe("export  const keep =  1;");
+  }));
+
   test.skipIf(process.platform === "win32")("installing generates the UI's API types, and a failure to only warns", () => withTempDir(async (cwd) => {
     const calls = path.join(cwd, "pnpm-calls.log");
     const PATH = stubPnpm(cwd, [`echo "$*" >> ${shellQuote(calls)}`, 'if [ "$1 $2" = "run types:gen" ]; then exit 3; fi'].join("\n"));
@@ -565,9 +579,114 @@ describe("--target everything-dev runs everything.dev's bos init", () => {
     const ran = fs.readFileSync(calls, "utf8").trim().split("\n");
     expect(ran.indexOf("run types:gen")).toBeGreaterThan(ran.indexOf("exec vibestack init --yes"));
     expect(ran).toContain("exec vibestack doctor --install");
+    const format = "exec biome format --write bos.app.ts ui/src/components/index.ts";
+    expect(ran.filter((line) => line.includes("biome"))).toEqual([format]);
+    expect(ran.indexOf(format)).toBeGreaterThan(ran.indexOf("run types:gen"));
     expect(out.stderr).toContain("Warning: pnpm run types:gen exited with status 3; the UI's API types stay a stub until it succeeds.");
 
     const listed = await runNode([cliPath, "untyped", "--target", "everything-dev", "--no-install", "--no-dev"], cwd);
     expect(listed).toContain("  pnpm install\n  pnpm run types:gen\n  pnpm exec vibestack doctor --install\n");
+    expect(listed).toContain(`  pnpm ${format}\n`);
   }));
+});
+
+describe("offline example packages", () => {
+  test("every published example scaffolds offline without reading a host's examples directory", () => withTempDir(async (cwd) => {
+    const published = publishedCli(cwd);
+    await execFileAsync("git", ["init", "--quiet"], { cwd });
+    if (fs.existsSync(path.join(repoRoot, ".git"))) {
+      const { stdout } = await execFileAsync("git", ["ls-files", "-z", "--", ...EXAMPLES.map((name) => "examples/" + name)], { cwd: repoRoot });
+      for (const file of stdout.split("\0").filter((name) => name && !name.endsWith("/pnpm-lock.yaml"))) {
+        const bundled = path.join(path.dirname(published), file.replace(/\.gitignore$/, "_gitignore"));
+        expect(fs.readFileSync(bundled).equals(fs.readFileSync(path.join(repoRoot, file))), file).toBe(true);
+      }
+    }
+    for (const name of EXAMPLES) {
+      await runNode(["--import", offline, published, name, "--example", name, "--no-install"], cwd);
+      const project = path.join(cwd, name);
+      const source = path.join(repoRoot, "examples", name);
+      for (const file of ["spec/index.md", "spec/lock.json", "prototype/index.html", ".gitignore"]) {
+        expect(fs.readFileSync(path.join(project, file), "utf8")).toBe(fs.readFileSync(path.join(source, file), "utf8"));
+      }
+      expect(fs.existsSync(path.join(project, ".github/workflows/check.yml"))).toBe(true);
+      for (const file of ["host.txt", "pnpm-lock.yaml", "_gitignore", ".env", "node_modules", "gen"]) {
+        expect(fs.existsSync(path.join(project, file))).toBe(false);
+      }
+    }
+  }), 120_000);
+
+  test("rebuilding from a source archive prunes stale examples and omits private files and build output", () => withTempDir(async (cwd) => {
+    const build = path.join(cwd, "packages/create-vibestack");
+    for (const file of ["package.json", "src", "scripts/build.mjs", "tsconfig.build.json"]) {
+      fs.cpSync(path.join(pkgDir, file), path.join(build, file), { recursive: true });
+    }
+    fs.symlinkSync(path.join(pkgDir, "node_modules"), path.join(build, "node_modules"), "junction");
+    fs.mkdirSync(path.join(cwd, "template"));
+    fs.copyFileSync(path.join(repoRoot, "template/package.json"), path.join(cwd, "template/package.json"));
+    const output = path.join(build, "dist/examples");
+    const source = path.join(cwd, "examples");
+    for (const name of EXAMPLES) {
+      await copyDirectory(path.join(pkgDir, "dist/examples", name), path.join(source, name), { skipLockfile: true });
+    }
+    const order = path.join(source, "order");
+    const junk = [".env", ".env.local", ".npmrc", "credentials.json", "private.pem", "pnpm-lock.yaml", "src/.aws/config", "src/.env", "src/secrets.ts", "src/ignored/node_modules/example/index.js"];
+    for (const file of junk) {
+      fs.mkdirSync(path.dirname(path.join(order, file)), { recursive: true });
+      fs.writeFileSync(path.join(order, file), "excluded");
+    }
+    fs.writeFileSync(path.join(order, ".env.example"), "API_URL=\n");
+    fs.mkdirSync(path.join(source, "unrelated"));
+    fs.writeFileSync(path.join(source, "unrelated/package.json"), "{}");
+    fs.symlinkSync(path.join(cwd, "template"), path.join(order, "src/link"), "junction");
+    fs.mkdirSync(path.join(output, "stale"), { recursive: true });
+    fs.writeFileSync(path.join(output, "stale/package.json"), "{}");
+    await runNode(["scripts/build.mjs"], build);
+    expect(fs.readdirSync(output).sort()).toEqual(EXAMPLES.flatMap((name) => [name, name + ".sha256"]).sort());
+    for (const file of [...junk, "src/link", "src/ignored"]) expect(fs.existsSync(path.join(output, "order", file))).toBe(false);
+    expect(fs.readFileSync(path.join(output, "order/.env.example"), "utf8")).toBe("API_URL=\n");
+    expect(fs.existsSync(path.join(output, "fullstack/.storybook/main.ts"))).toBe(true);
+    const snapshot = () => new Map(fs.readdirSync(output, { recursive: true, encoding: "utf8" }).flatMap((name) => {
+      const file = path.join(output, name);
+      const stat = fs.lstatSync(file, { bigint: true });
+      if (!stat.isFile()) return [];
+      return [[name.split(path.sep).join("/"), [stat.ino, stat.mtimeNs, createHash("sha256").update(fs.readFileSync(file)).digest("hex")]] as const];
+    }));
+    const before = snapshot();
+    await runNode(["scripts/build.mjs"], build);
+    expect(snapshot()).toEqual(before);
+    const stale = path.join(output, "order/obsolete.ts");
+    fs.writeFileSync(stale, "obsolete");
+    fs.writeFileSync(path.join(output, "obsolete.sha256"), "stale");
+    fs.appendFileSync(path.join(order, "README.md"), "archive change");
+    await runNode(["scripts/build.mjs"], build);
+    expect(fs.existsSync(stale)).toBe(false);
+    expect(fs.readFileSync(path.join(output, "order/README.md"), "utf8")).toContain("archive change");
+    const changed = snapshot();
+    for (const name of ["order/README.md", "order.sha256"]) {
+      expect(changed.get(name)?.[2]).not.toBe(before.get(name)?.[2]);
+      before.delete(name);
+      changed.delete(name);
+    }
+    expect(changed).toEqual(before);
+
+    const outside = path.join(cwd, "outside");
+    const sentinel = path.join(outside, "private");
+    fs.mkdirSync(outside);
+    fs.writeFileSync(sentinel, "untouched");
+    const nested = path.join(output, "order/src");
+    const receipt = path.join(output, "order.sha256");
+    const manifest = path.join(output, "order/package.json");
+    fs.rmSync(nested, { recursive: true });
+    fs.symlinkSync(outside, nested, "junction");
+    fs.unlinkSync(receipt);
+    fs.linkSync(sentinel, receipt);
+    fs.unlinkSync(manifest);
+    fs.symlinkSync(outside, manifest, "junction");
+    await runNode(["scripts/build.mjs"], build);
+    expect(fs.readdirSync(outside)).toEqual(["private"]);
+    expect(fs.readFileSync(sentinel, "utf8")).toBe("untouched");
+    expect(fs.lstatSync(nested).isDirectory()).toBe(true);
+    expect(fs.readFileSync(manifest, "utf8")).toBe(fs.readFileSync(path.join(order, "package.json"), "utf8"));
+    expect(fs.readFileSync(receipt, "utf8")).toMatch(/^[a-f0-9]{64}\n$/);
+  }), 120_000);
 });

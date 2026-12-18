@@ -114,16 +114,18 @@ const buildPageTask = async () => {
 };
 
 const buildServerTask = async () => {
-  await esbuild({
-    entryPoints: [mainEntry],
-    nodePaths: [path.join(packagesDir, "vibestack", "node_modules")],
+  const tools = path.join(packagesDir, "vibestack");
+  for (const runtime of ["conformance.ts", "machine.ts"]) fs.copyFileSync(path.join(tools, "src", runtime), path.join(distDir, runtime));
+  const lsc = createRequire(path.join(tools, "package.json")).resolve("lemmascript/package.json");
+  const options = {
+    nodePaths: [path.join(tools, "node_modules")],
     bundle: true,
+    define: { "import.meta.main": "false", "import.meta.bundledStudio": "true" },
     minify: true,
     keepNames: true,
     platform: "node",
     format: "esm",
     target: "node26",
-    outfile: serverOut,
     external: ["node:*"],
     banner: {
       js: [
@@ -134,7 +136,14 @@ const buildServerTask = async () => {
       ].join("\n"),
     },
     logLevel: "warning",
+  };
+  await esbuild({
+    ...options,
+    entryPoints: [path.join(studioDir, "scripts", "lemmascript.mjs")],
+    alias: { "ts-morph": createRequire(lsc).resolve("ts-morph") },
+    outfile: path.join(distDir, "lemmascript.mjs"),
   });
+  await esbuild({ ...options, entryPoints: [mainEntry], outfile: serverOut });
 
   fs.chmodSync(serverOut, 0o755);
 };

@@ -54,6 +54,18 @@ it("varies one prop at a time from a derived default, with a spy for a function"
 });
 
 it("reads CVA variants in the order written, and their defaults, and varies them before an inherited prop", () => {
+  const linked = join(root, "linked");
+  for (const install of ["a", "z"]) {
+    const app = join(linked, "project-" + install);
+    const modules = join(linked, install, "node_modules");
+    cpSync(join(import.meta.dirname, "fixtures/modules"), modules, { recursive: true });
+    mkdirSync(app);
+    symlinkSync(modules, join(app, "node_modules"), "junction");
+    for (const file of ["src/Tag.tsx", "tsconfig.json", "package.json"]) cpSync(join(root, file), join(app, file));
+    const relocated = generator({ root: app })();
+    expect(component("Tag", relocated).props.map((p) => p.name)).toEqual(["className", "children", "translate", "size", "tone"]);
+    expect(component("Tag", relocated)).toEqual(component("Tag"));
+  }
   expect(component("Tag").props.filter((p) => p.kind === "union")).toEqual([
     { name: "translate", kind: "union", options: ["no", "yes"], required: false },
     { name: "size", kind: "union", options: ["sm", "md", "lg"], required: false, default: "md" },

@@ -1,3 +1,4 @@
+import { requireSupportedProject } from "./preflight.ts";
 import { createHash } from "node:crypto";
 import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import fs from "node:fs";
@@ -35,8 +36,8 @@ export interface SimulationPrepFn {
   }>;
 }
 
-const INIT_LANGS = new Set<string>(["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
-const NON_JS_INIT_LANGS = new Set<string>(["rust", "python", "solidity", "solana", "swift", "kotlin"]);
+const INIT_LANGS = new Set<string>(["vibelang", "ts", "solidity", "swift", "kotlin", "specs-only"]);
+const NON_JS_INIT_LANGS = new Set<string>(["solidity", "swift", "kotlin"]);
 
 const COMMANDS = [
   ["check", "[<directory>] [--only <stage|owner>[,...]] [--json] [--nightly] [--frozen] [--timings] [--skip-tests]", "run every stage (or selected stages/owners with --only); --json prints JSON lines; --nightly uses nightly profile; --frozen records nothing and fails where the check would change spec/lock.json, as CI runs it; --timings prints phase durations; --skip-tests skips executing test scripts (static citation/rule checks still run)"],
@@ -44,17 +45,22 @@ const COMMANDS = [
   ["gen", "[<directory>] [--if-valid] or --owner <name> [<directory>] or --install [--skip-gen-on-pack] [//#task…]", "write gen/ from the spec; --install prepares a checkout"],
   ["accept", "[<directory>] [unproved] [--timings]", "sign off what was reviewed (with \"signOff\": true), or record the obligations that are simulated only; reruns only what changed since the last check; --timings prints phase durations"],
   ["new", "[<path>]", "fill an empty spec/index.md, or write a starter spec/<path>/index.md"],
-  ["init", "[<directory>] [--lang vibelang|ts|rust|python|solidity|solana|swift|kotlin|specs-only] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
+  ["init", "[<directory>] [--lang vibelang|ts|solidity|swift|kotlin|specs-only] [--mode vibelang|typescript|specs-only] [--exclude <dirs>] [--yes]", "set up Vibestack in a project"],
   ["link", "[<directory>]", "create or refresh gitignored agent skill symlinks and the git hook that registers worktrees (postinstall-safe); a workspace root a release before 0.3.3 made gains the template's overrides it lacks, then one pnpm install"],
+  ["contract", "[<dir>] <rule.id#guard> <src/file.ts#name> [--given JSON] [--baseline file] [--json]", "check both implications, satisfiability and the body of a typed contract"],
+  ["review", "<spec> <rule.id> --request|--offline <reply.json>|--local <model:tag>|--project|--reject|--cancel [--rebase|--apply <confirmation>] [--components <names>] [--port <n>] [--json]", "inspect a versioned rule and its dependencies, or explicitly apply a reviewed change without sign-off"],
+  ["propose", "<spec> <rule.id> --request|--offline <reply.json>|--local <model:tag> [--components <names>] [--port <n>] [--json]", "review a proposal from stdin with typed examples, without changing or accepting the rule"],
+  ["preflight", "[<dir>] [--json]", "check compatibility before upgrading without writing any files"],
   ["upgrade", "[version] [--dry-run] [--from <path>] [--force]", "upgrade Vibestack, managed assets, and aligned toolchain pins"],
   ["doctor", "[<directory>] [--install-dafny | --install] [--json]", "check Node, pnpm, Dafny 4.11 and its Z3, Quint, Chromium, target toolchains, skills, and manifest; install Dafny, or every tool check runs"],
   ["package", "[<directory>] [--owner <name>] [--target <lang>] [--dry-run] [--json]", "build and verify production packages/artifacts for every active target owner"],
+  ["quint", "run <harness.qnt> [replay options]", "reproduce a check trace with the bundled Quint TypeScript evaluator"],
   ["cache why", "[<directory>] [--json]", "say which part of each key changed where a result was produced again"],
   ["conformance", "[<module>] [--nightly]", "run conformance drivers and traces for one or all modules"],
   ["explore", "[<directory>] [--nightly]", "run Bombadil page exploration"],
   ["compare", "[<spec>…] [--json]", "compare direct Dafny proofs across specs or variants"],
   ["mutate", "<spec> [--json]", "run spec mutation analysis against proofs and simulations"],
-  ["device", "[<dir>] [--capacitor|--tauri|--uniffi] [--ios|--android] [--scheme <s>] [--bundle-id <id>] [--simulator <id>] [--json]", "run or preview a native app on a simulator, emulator, or device"],
+  ["device", "[<dir>] [--capacitor] [--ios|--android] [--target <id>] [--simulator <id>] [--json]", "preview a web or Capacitor app on a simulator, emulator, or device"],
   ["studio", "[<directory>] [--port <n>] [--open]", "open standalone Vibestack Studio; --open opens the browser where output is not a terminal"],
   ["create", "[<args>…]", "scaffold a new Vibestack project via create-vibestack"],
   ["ci", "precompute-simulations|precompute-proofs|cache|typecheck-receipt|chromium [options]", "run CI helper commands"],
@@ -80,6 +86,9 @@ export function parseInitArgs(args: string[]): { dir?: string; options: InitOpti
     if (arg === "--yes" || arg === "-y") options.yes = true;
     else if (arg === "--lang" || arg.startsWith("--lang=")) {
       const value = arg === "--lang" ? args[++i] : arg.slice("--lang=".length);
+      if (value === "rust" || value === "python" || value === "solana") {
+        throw new Error("init: --lang " + value + " is retired. Keep the current project pinned to Vibestack 0.5.0 and run vibestack preflight before migrating.");
+      }
       if (!value || !INIT_LANGS.has(value)) {
         throw new Error(`init: --lang must be one of ${[...INIT_LANGS].join(", ")} (got ${value ?? "nothing"})`);
       }
@@ -293,6 +302,7 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
     { holding },
     { readSpecs },
     { simulation },
+    { observeInvariants },
     { loadTarget },
     { profile },
     { emitTargetOwners, generated, instantiated, mirrorGen, publishGen, typecheckAll },
@@ -303,6 +313,7 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
     import("./kinds.ts"),
     import("./parse.ts"),
     import("./simulate.ts"),
+    import("./qa/snapshot.ts"),
     import("./targets/index.ts"),
     import("./testing/profile.ts"),
     import("./units.ts"),
@@ -337,7 +348,7 @@ export async function runConformanceCommand(root: string, moduleName?: string, m
         if (moduleName !== undefined && spec.name !== moduleName) continue;
         if (!model.stateType || !model.transitions.length) continue;
         const domain = await import(pathToFileURL(file).href);
-        const simulated = simulation(memory, spec, specs, model, domain, seed);
+        const simulated = simulation(memory, spec, specs, model, domain, seed, false, observeInvariants);
         simulated.catch(() => {});
         started.push({ model, domain, simulated });
       }
@@ -821,6 +832,8 @@ function attachAndPropagateExit(exe: string, args: string[], cwd: string, label:
 }
 
 export function launchStudio(root: string, args: string[]) {
+  const dir = args.filter((arg) => arg !== "--open")[0];
+  requireSupportedProject(dir && dir !== "--port" ? path.resolve(root, dir) : root);
   const envPath = process.env.VIBESTACK_STUDIO_PATH;
   if (envPath) {
     const resolved = path.resolve(envPath);

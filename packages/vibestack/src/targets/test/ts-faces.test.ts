@@ -1,3 +1,4 @@
+import { declarations, signature, value, type ValueType } from "../../gen/declarations.ts";
 import { describe, expect, it } from "vitest";
 import type * as EffectNS from "effect/Effect";
 import { execFile, spawnSync } from "node:child_process";
@@ -12,13 +13,51 @@ import { reactHook } from "../../gen/react.ts";
 import type { Held } from "../../kinds.ts";
 import { generateTests } from "../../testing/generate.ts";
 import { isKind, readSpecs } from "../../parse.ts";
-import { tsTarget } from "../ts.ts";
+import { tsTarget, vibelangTarget } from "../ts.ts";
+import { compileSpecsWithQuint } from "./_helpers.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const MACHINE_SRC = path.join(REPO_ROOT, "packages/vibestack/src/machine.ts");
 const TSC_BIN = path.join(REPO_ROOT, "node_modules/.bin/tsc");
 const VIBELANG_BIN = path.join(REPO_ROOT, "node_modules/.bin/vibelang");
 const REACT_TYPES = path.join(REPO_ROOT, "packages/studio/node_modules/@types/react");
+
+const shared = declarations();
+const field = (name: string, type: string | ValueType) => ({ name, type: typeof type === "string" ? value(type) : type });
+shared.types.push(
+  { name: "Tag", shape: { kind: "literals", values: ["A", "B"] } },
+  { name: "Meta", shape: { kind: "record", fields: [field("tag", "Tag"), field("note", "string")] } },
+);
+shared.consts.push({ name: "defaultMeta", type: "Meta", doc: "" });
+const ledger = declarations([{ module: "shared", types: ["Meta"] }]);
+ledger.usesBigInt = true;
+ledger.machine = { state: "Ledger", sender: "Role", output: { type: "Stepped", item: value("EffectItem") }, storageCodec: false };
+ledger.types.push(
+  { name: "Role", shape: { kind: "literals", values: ["Admin", "User"] } },
+  { name: "Amount", shape: { kind: "alias", type: value("bigint", "num.U256") } },
+  { name: "EffectItem", shape: { kind: "variants", key: "tag", variants: [{ name: "Logged", fields: [field("delta", "Amount")] }] } },
+  { name: "Ledger", shape: { kind: "record", fields: [
+    field("total", "Amount"), field("balances", { kind: "map", key: "string", value: value("number") }),
+    field("roleCounts", { kind: "map", key: "Role", value: value("number") }),
+    field("byId", { kind: "map", key: "number", value: value("string") }),
+    field("tags", { kind: "set", item: value("string") }), field("meta", "shared_Meta"),
+  ] } },
+  { name: "Stepped", shape: { kind: "record", fields: [field("state", "Ledger"), field("out", { kind: "list", item: value("EffectItem") })] } },
+  { name: "Event", shape: { kind: "variants", key: "type", variants: [
+    { name: "credit", fields: [field("account", "string"), field("amount", "Amount")] }, { name: "reset", fields: [] },
+  ] } },
+);
+const current = { name: "current", type: "Ledger" };
+const by = { name: "by", type: "Role" };
+const credit = [current, { name: "account", type: "string" }, { name: "amount", type: "Amount" }, by];
+const call = [current, { name: "event", type: "Event" }, by];
+const raw = [{ name: "x", type: "unknown" }];
+ledger.funs.push(signature("inv", [current], "boolean"), signature("canCredit", credit, "boolean"), signature("credit", credit, "Stepped"),
+  signature("canReset", [current, by], "boolean"), signature("reset", [current, by], "Stepped"), signature("enabled", call, "boolean"),
+  signature("step", call, "Stepped"), signature("parseEvent", raw, "Event | undefined"), signature("parseState", raw, "Ledger | undefined"),
+  signature("parseSender", raw, "Role | undefined"));
+ledger.consts.push({ name: "initial", type: "Ledger", doc: "" },
+  { name: "admits", type: '{ readonly credit: readonly ["Admin", "User"]; readonly reset: readonly ["Admin"] }', doc: "" });
 
 const SHARED_TS = `// GENERATED from spec/shared.md by vibestack/spec.ts. Do not edit.
 export type Tag = "A" | "B";
@@ -218,6 +257,100 @@ async function emitAndTypecheckGen(dir: string, files: Record<string, string>): 
 }
 
 describe("Wave 1C TypeScript & VibeLang faces", () => {
+  it("seals each secret alias once and keeps wide fields sealed across module boundaries", async () => {
+    const dir = makeWorkspace("vibestack-secret-alias-");
+    try {
+      const spec = (source: string) => "# Vault\n\n## Rules\n\n### Codes\n\n```quint\n" + source + "\n```\n";
+      const keys = spec(`import num.* from "./num"
+type SecretCode = int
+type Code = SecretCode
+type SecretOther = SecretCode
+type SecretWide = U256
+type Wide = SecretWide
+pure def localMove(n: Code): Code = n + 1`);
+      const locked = spec(`import keys as K from "./keys"
+type Copy = (K::Code)
+type Large = (K::Wide)
+pure def expand(n: K::Code): K::Code = n + 1
+pure def grow(n: K::Wide): K::Wide = n + 1`);
+      const wild = spec(`import locked.* from "./locked"
+type End = Copy
+type Box = { code: End, value: Large, nested: List[Large] }
+pure def adjust(n: Copy): Copy = n + 1
+pure def deep(n: End): End = n + 1
+pure val initial: Box = { code: 1, value: 0, nested: List() }
+pure def save(b: Box, k: End, w: Large): Box = { code: k, value: w, nested: List(w) }`);
+      const specs = readSpecs(dir, { "spec/keys.md": keys, "spec/locked.md": locked, "spec/wild.md": wild });
+      const { models } = await compileSpecsWithQuint(specs, dir);
+      fs.copyFileSync(MACHINE_SRC, path.join(dir, "src/_machine.ts"));
+      for (const [name, model] of models) {
+        const source = "spec/" + name + ".md";
+        for (const folder of ["src", "gen"]) fs.writeFileSync(path.join(dir, folder, name + ".ts"), model.ts);
+        fs.writeFileSync(path.join(dir, "src", name + ".effect.ts"), effectAdapterTs(name, source, model.declarations, "vault"));
+        fs.writeFileSync(path.join(dir, "gen", name + ".effect.vibe"), effectAdapterVibe(name, source, model.declarations, "vault"));
+        expect(model.render("")).not.toContain("Secret<");
+      }
+      fs.writeFileSync(path.join(dir, "src/consumer.ts"), `
+import type { Code, SecretCode, SecretOther } from "./keys.ts";
+import type { Large } from "./locked.ts";
+import type { Box, End } from "./wild.ts";
+import type { Plain } from "./_machine.ts";
+type Deny<T extends false> = T;
+type Allows<T extends true> = T;
+type Checks = [
+  Allows<Plain<End> extends number ? true : false>,
+  Allows<Plain<Large> extends bigint ? true : false>,
+  Deny<Code extends number ? true : false>,
+  Deny<number extends Code ? true : false>,
+  Deny<Code extends SecretCode ? true : false>,
+  Deny<SecretCode extends SecretOther ? true : false>,
+  Deny<Plain<Box>["value"] extends bigint ? true : false>,
+  Deny<Plain<Box["nested"]>[number] extends bigint ? true : false>,
+];
+`);
+      fs.writeFileSync(path.join(dir, "tsconfig.json"), JSON.stringify({
+        compilerOptions: { target: "es2023", module: "nodenext", strict: true, noUncheckedIndexedAccess: true,
+          rewriteRelativeImportExtensions: true, noEmitOnError: true, outDir: "js", rootDir: ".", types: [] },
+        include: ["src/*.ts", "gen/*.vibe"],
+      }));
+      const tsc = await execAsync(TSC_BIN, ["-p", "."], { cwd: dir });
+      expect(tsc.status, tsc.stdout + tsc.stderr).toBe(0);
+      const run = await execAsync(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `
+import assert from "node:assert/strict";
+import { Schema } from "effect";
+for (const [folder, suffix] of [["./js/src/", ".effect.js"], ["./gen/", ".effect.vibe"]]) {
+  const keys = await import(folder + "keys" + suffix);
+  const locked = await import(folder + "locked" + suffix);
+  const wild = await import(folder + "wild" + suffix);
+  const decode = Schema.decodeUnknownSync;
+  const max = (1n << 256n) - 1n;
+  const code = decode(keys.Schemas.Code)(1);
+  assert.equal(keys.localMove(code), 2);
+  assert.equal(locked.expand(code), 2);
+  assert.equal(locked.grow(decode(keys.Schemas.Wide)(String(max - 1n))), max);
+  assert.equal(wild.adjust(decode(locked.Schemas.Copy)(3)), 4);
+  assert.equal(wild.deep(decode(wild.Schemas.End)(3)), 4);
+  const raw = { code: 7, value: String(max), nested: [String(max)] };
+  const state = decode(wild.Schemas.Box)(raw);
+  assert.deepEqual(Schema.encodeSync(wild.Schemas.Box)(state), raw);
+  assert.deepEqual(wild.parseState(raw), state);
+  const event = decode(wild.Schemas.Event)({ type: "save", k: 7, w: String(max) });
+  assert.deepEqual(wild.step(wild.initial, event), state);
+  for (const value of ["01", "-1", String(max + 1n)]) {
+    assert.throws(() => decode(wild.Schemas.Box)({ ...raw, value }));
+    assert.equal(wild.parseState({ ...raw, value }), undefined);
+  }
+  for (const invalid of [Number.MAX_SAFE_INTEGER + 1, 0.5, "1"]) assert.throws(() => decode(keys.Schemas.Code)(invalid));
+}
+`], { cwd: dir });
+      expect(run.status, run.stdout + run.stderr).toBe(0);
+      const bad = readSpecs(dir, { "spec/keys.md": keys, "spec/leak.md": spec('import keys as K from "./keys"\npure def expose(n: K::Code): int = n + 1') });
+      await expect(compileSpecsWithQuint(bad, dir)).rejects.toThrow(/expose.*depends on a secret/);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it("compiles the generated adapter for a prose-only index without forced module detection", async () => {
     const dir = makeWorkspace("vibestack-prose-index-");
     try {
@@ -253,15 +386,15 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
   it.concurrent("emits canonical gen/<m>.effect.ts that compiles under tsc --noEmit and passes runtime checks (null-proto maps, bigint, StandardSchemas, stored)", async () => {
     const dir = makeWorkspace("vibestack-effect-ts-", true);
     try {
-      const sharedEffect = effectAdapterTs("shared", "spec/shared.md", SHARED_TS, "pkg-ts");
-      const ledgerEffect = effectAdapterTs("ledger", "spec/ledger.md", LEDGER_TS, "pkg-ts");
-      const ledgerReact = reactHook("ledger", "spec/ledger.md", LEDGER_TS, "effect", "ts");
+      const sharedEffect = effectAdapterTs("shared", "spec/shared.md", shared, "pkg-ts");
+      const ledgerEffect = effectAdapterTs("ledger", "spec/ledger.md", ledger, "pkg-ts");
+      const ledgerReact = reactHook("ledger", "spec/ledger.md", ledger, "effect", "ts");
       expect(ledgerReact).toBeDefined();
       expect(ledgerReact).toContain(`from "./ledger.effect.ts"`);
       expect(ledgerReact).not.toContain(".effect.vibe");
       expect(ledgerEffect).toContain(`from "./shared.effect.ts"`);
       expect(ledgerEffect).not.toContain(".effect.vibe");
-      expect(reactHook("shared", "spec/shared.md", SHARED_TS, "effect", "ts")).toBeUndefined();
+      expect(reactHook("shared", "spec/shared.md", shared, "effect", "ts")).toBeUndefined();
 
       await emitAndTypecheckGen(dir, {
         "gen/shared.effect.ts": sharedEffect,
@@ -285,6 +418,10 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
       expect(decoded.balances["__proto__"]).toBe(9);
       expect(decoded.balances.constructor).toBe(7);
       expect(Object.getPrototypeOf(decoded.roleCounts)).toBeNull();
+      const byId = { [Number.MAX_SAFE_INTEGER]: "max", [Number.MIN_SAFE_INTEGER]: "min" };
+      expect(Schema.decodeUnknownSync(mod.Schemas.Ledger)({ ...rawLedger, byId }).byId).toEqual(byId);
+      for (const key of ["9007199254740992", "-9007199254740992", "01", "1e3", "-0"])
+        expect(() => Schema.decodeUnknownSync(mod.Schemas.Ledger)({ ...rawLedger, byId: { [key]: "bad" } })).toThrow();
 
       // Out-of-range U256 rejected
       expect(() => Schema.decodeUnknownSync(mod.Schemas.Amount)("-1")).toThrow();
@@ -325,9 +462,9 @@ describe("Wave 1C TypeScript & VibeLang faces", () => {
   it.concurrent("emits gen/<m>.effect.vibe that compiles cleanly under vibelang --noEmit and runs under vibelang/register with exhaustive match", async () => {
     const dir = makeWorkspace("vibestack-effect-vibe-", true);
     try {
-      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", SHARED_TS, "pkg-vibe");
-      const ledgerVibe = effectAdapter("ledger", "spec/ledger.md", LEDGER_TS, "pkg-vibe");
-      const ledgerReact = reactHook("ledger", "spec/ledger.md", LEDGER_TS, "effect", "vibelang");
+      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", shared, "pkg-vibe");
+      const ledgerVibe = effectAdapter("ledger", "spec/ledger.md", ledger, "pkg-vibe");
+      const ledgerReact = reactHook("ledger", "spec/ledger.md", ledger, "effect", "vibelang");
       expect(ledgerVibe).toContain(`from "./shared.effect.vibe"`);
       expect(ledgerReact).toContain(`from "./ledger.effect.vibe"`);
 
@@ -428,10 +565,10 @@ export const meta = {
   }, 30_000);
 
   it.concurrent("emits zero-Effect gen/<m>.store.ts and plain gen/<m>.react.ts that compile under tsc and pass concurrency, corruption, freeze, and StandardSchemas tests", async () => {
-    const dir = makeWorkspace("vibestack-plain-store-", true);
+    const dir = fs.realpathSync(makeWorkspace("vibestack-plain-store-", true));
     try {
-      const storeCode = plainStoreTs("ledger", "spec/ledger.md", LEDGER_TS);
-      const reactCode = reactHook("ledger", "spec/ledger.md", LEDGER_TS, "plain");
+      const storeCode = plainStoreTs("ledger", "spec/ledger.md", ledger);
+      const reactCode = reactHook("ledger", "spec/ledger.md", ledger, "plain");
       expect(storeCode).not.toMatch(/from\s+["']effect/);
       expect(storeCode).not.toMatch(/vibelang/);
       expect(reactCode).toBeDefined();
@@ -445,7 +582,7 @@ export const meta = {
       });
 
       const storeMod = await import(pathToFileURL(path.join(dir, "gen/ledger.store.ts")).href);
-      const { authenticated } = await import(pathToFileURL(path.join(dir, "gen/_machine.ts")).href);
+      const { authenticated, fileReceipt, fileDebt } = await import(pathToFileURL(path.join(dir, "gen/_machine.ts")).href);
       const admin = authenticated("Admin" as const);
       const user = authenticated("User" as const);
 
@@ -463,6 +600,12 @@ export const meta = {
 
       const okSend = m.send({ type: "credit", account: "alice", amount: 25n }, user);
       expect(okSend.ok).toBe(true);
+      expect(fileReceipt("ledger", "notify", okSend.value)).toEqual({
+        spec: "ledger", effect: "notify", step: "credit", event: { type: "credit", account: "alice", amount: 25n },
+      });
+      expect(fileDebt("ledger", "audit")).toEqual({ spec: "ledger", effect: "audit", step: null, event: null });
+      expect(() => fileReceipt("other", "notify", okSend.value)).toThrow(TypeError);
+      expect(() => fileReceipt("ledger", "notify", rejected)).toThrow(TypeError);
       expect(notifications).toBe(1);
       expect(m.get().total).toBe(25n);
       expect(Object.isFrozen(m.get())).toBe(true);
@@ -480,6 +623,11 @@ export const meta = {
       const corruptRes = await storeMod.createStoredMachine(corruptStorage, "k");
       expect(corruptRes.ok).toBe(false);
       if (!corruptRes.ok) expect(corruptRes.error._tag).toBe("NotAState");
+      for (const balances of ['{"alice":6.0000000000000001}', '{"alice":6,"alice":5}', '{"alice":1e-9999}']) {
+        const raw = JSON.stringify({ ...storeMod.initial, total: "0" }).replace('"balances":{}', '"balances":' + balances);
+        const result = await storeMod.createStoredMachine({ ...corruptStorage, get: () => Promise.resolve(raw) }, "k");
+        expect(result).toEqual({ ok: false, error: { _tag: "NotAState", input: raw } });
+      }
 
       // Stored machine: rejects invariant-violating state with NotAState
       const badStateStorage = {
@@ -502,6 +650,16 @@ export const meta = {
           kv.set(k, v);
         },
       };
+      const blocked = await storeMod.createStoredMachine({
+        ...delayedStorage, set: () => Promise.reject(new Error("read only")),
+      }, "acct");
+      expect(blocked.ok).toBe(true);
+      let blockedNotifications = 0;
+      const stop = blocked.value.subscribe(() => { blockedNotifications++; });
+      await expect(blocked.value.send({ type: "credit", account: "a", amount: 10n }, admin)).rejects.toThrow("read only");
+      expect((await blocked.value.get()).total).toBe(0n);
+      expect(blockedNotifications).toBe(0);
+      stop();
       const storedRes = await storeMod.createStoredMachine(delayedStorage, "acct");
       expect(storedRes.ok).toBe(true);
       if (!storedRes.ok) throw new Error("expected ok");
@@ -514,6 +672,8 @@ export const meta = {
       expect(results.every((r) => r.ok)).toBe(true);
       const finalState = await storedMachine.get();
       expect(finalState.total).toBe(60n);
+      const reopened = await storeMod.createStoredMachine(delayedStorage, "acct");
+      expect(await reopened.value.get()).toEqual(finalState);
       expect(Object.isFrozen(finalState)).toBe(true);
       expect(Object.getPrototypeOf(finalState.balances)).toBeNull();
       expect(finalState.balances).toMatchObject({ a: 10, b: 20, c: 30 });
@@ -535,9 +695,9 @@ export const meta = {
   it.concurrent("discovers gen/*.effect.ts canonically in testing/generate.ts without duplicating gen/*.effect.vibe", async () => {
     const dir = makeWorkspace("vibestack-gen-discover-");
     try {
-      const ledgerTs = effectAdapterTs("ledger", "spec/ledger.md", LEDGER_TS, "pkg-disc");
-      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", SHARED_TS, "pkg-disc");
-      const ledgerVibe = effectAdapterVibe("ledger", "spec/ledger.md", LEDGER_TS, "pkg-disc");
+      const ledgerTs = effectAdapterTs("ledger", "spec/ledger.md", ledger, "pkg-disc");
+      const sharedVibe = effectAdapterVibe("shared", "spec/shared.md", shared, "pkg-disc");
+      const ledgerVibe = effectAdapterVibe("ledger", "spec/ledger.md", ledger, "pkg-disc");
 
       fs.writeFileSync(path.join(dir, "gen/ledger.effect.ts"), ledgerTs);
       fs.writeFileSync(path.join(dir, "gen/ledger.effect.vibe"), ledgerVibe);
@@ -637,7 +797,7 @@ export const meta = {
         lang: "ts" as const,
         targets: ["ts" as const],
         runtime: "effect" as const,
-        faces: { effect: true, store: false, react: false, uniffi: false, hypothesis: false },
+        faces: { effect: true, store: false, react: false },
         stages: { types: "tsc" as const, tests: "vitest" as const, explore: "skip" as const, verify: "none" as const },
         drivers: {},
       };
@@ -648,7 +808,7 @@ export const meta = {
         namespace: "demo",
         owner: effectOwner,
         specs: [{ name: "ledger", file: "spec/ledger.md" } as never],
-        models: new Map([["ledger", { name: "ledger", ts: LEDGER_TS, kind: false, stateType: true, transitions: [{}] } as never]]),
+        models: new Map([["ledger", { name: "ledger", ts: LEDGER_TS, declarations: ledger, kind: false, stateType: true, transitions: [{}] } as never]]),
         needed: ["ledger"],
       });
       expect(emittedNoHeld.files.some((f) => f.path.endsWith(".kinds.ts"))).toBe(false);
@@ -659,7 +819,7 @@ export const meta = {
         namespace: "demo",
         owner: effectOwner,
         specs: [{ name: "counter", file: "spec/counter/index.md" } as never],
-        models: new Map([["counter", { name: "counter", ts: SHARED_TS, kind: false, stateType: undefined, transitions: [] } as never]]),
+        models: new Map([["counter", { name: "counter", ts: SHARED_TS, declarations: shared, kind: false, stateType: undefined, transitions: [] } as never]]),
         needed: ["counter"],
         held: new Map([["counter", fakeHeld]]),
       });
@@ -698,4 +858,32 @@ export const meta = {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+it("fingerprints same-size edits in a project test and keeps drivers separate from TypeScript and VibeLang journeys", async () => {
+  const root = makeWorkspace("vs-fingerprint-");
+  try {
+    const journey = "test/unit/pricer.test.ts";
+    fs.mkdirSync(path.dirname(path.join(root, journey)), { recursive: true });
+    const write = (n: number) => {
+      fs.writeFileSync(path.join(root, journey), `export const expected = ${n};\n`);
+      fs.utimesSync(path.join(root, journey), 1700000000, 1700000000);
+    };
+    for (const target of [tsTarget, vibelangTarget]) {
+      expect(await target.fingerprint(root)).toMatchObject({ id: target.id, version: expect.stringMatching(target.id === "ts" ? /^typescript@\d/ : /^vibelang@\d/) });
+      expect(target.isTestFile!(journey)).toBe(true);
+      expect(target.isTestFile!("test/drivers/pricer.test.ts")).toBe(false);
+      expect(target.isTestFile!("src/pricer.ts")).toBe(false);
+      const fingerprint = () => target.inputFingerprint!(root, "tests", "normal");
+      write(1);
+      const before = fingerprint();
+      expect(before).toMatch(/^[a-f0-9]{64}$/);
+      write(2);
+      expect(fingerprint()).not.toBe(before);
+      write(1);
+      expect(fingerprint()).toBe(before);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
 });

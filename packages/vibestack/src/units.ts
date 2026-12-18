@@ -1,16 +1,20 @@
+import { proofArithmetic } from "./proof-arithmetic.ts";
+import { requireSupportedProject } from "./preflight.ts";
 import fs from "node:fs";
 import path from "node:path";
 import type * as TS from "typescript";
 import { cacheDirectory, isExcludedSpecPath, loadConfig, ownerConfigFor, ownerConfigsFor, type ResolvedOwnerConfig } from "./config.ts";
+import { bindAction, lowerAction } from "./formal-action.ts";
 import { generate, kindModel, type Model, type Origin } from "./gen.ts";
 import { writeConformance } from "./conform.ts";
 import { refusalFile, simulated, witnessFile } from "./gen/harness.ts";
-import { kindOf, reflectFile } from "./gen/kinds.ts";
+import type { ModuleDeclarations } from "./gen/declarations.ts";
+import { instanceGroups } from "./kinds.ts";
+import { kindOf, instanceType, reflectFile } from "./gen/kinds.ts";
 import type { Held } from "./kinds.ts";
 import { fail, parseIrJson } from "./gen/types.ts";
 import type { Unit } from "./prove.ts";
-import { isKind, modules, originalColumn, heading, type Spec } from "./parse.ts";
-import { defines, parsedSourceFile } from "./review.ts";
+import { defines, expandListHelpers, isKind, modules, originalColumn, heading, type Spec } from "./parse.ts";
 import { act, type Ran } from "./action.ts";
 import type { Memory } from "./cache.ts";
 import { lasting } from "./installed.ts";
@@ -18,7 +22,7 @@ import { escapeRegex } from "./run.ts";
 import { plainText } from "./scan.ts";
 import { loadTarget } from "./targets/index.ts";
 import type { EmitContext, EvaluatedKindInstance } from "./targets/types.ts";
-import { codeDirOf, codeDirs, filesUnder, manifest, ownerFrom, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
+import { codeDirOf, codeDirs, filesUnder, manifest, ownerFrom, parsedSourceFile, readSrc, sha, SIMULATIONS, tsApi, writeWhole, type SrcFile } from "./util.ts";
 import { effectAdapterTs, everyKindsTs } from "./gen/effect-ts.ts";
 import { emitDafnyBundle, type DafnyBundle } from "./gen/dafny.ts";
 import { plainStoreTs } from "./gen/store-ts.ts";
@@ -58,7 +62,10 @@ const machineText = fs.readFileSync(path.join(import.meta.dirname, "machine.ts")
  */
 function genDir(root: string, staged?: Map<string, string>): string {
   const dir = path.join(root, "gen");
-  if (!staged) fs.mkdirSync(dir, { recursive: true });
+  if (!staged) {
+    if (!generations.has(root)) requireSupportedProject(root);
+    fs.mkdirSync(dir, { recursive: true });
+  }
   put(root, path.join(dir, "package.json"), `${JSON.stringify({ type: "module" })}\n`, staged);
   put(root, path.join(dir, MACHINE), machineText, staged);
   return dir;
@@ -125,6 +132,7 @@ function projectNeedsOracle(oracleRoot: string): boolean {
 }
 
 export function publishGen(root: string, staged: ReadonlyMap<string, string>, clearTraces = true, oracleRoot = root): string[] {
+  requireSupportedProject(oracleRoot);
   const changed = new Map<string, string | undefined>();
   const dir = path.join(root, "gen");
   const existed = fs.existsSync(dir);
@@ -181,6 +189,8 @@ function typeErrors(spec: Spec, ir: any, out: string, specs: Spec[]): Error {
   const errors = (ir?.errors ?? []).map((e: any) => {
     const at = e.locs?.[0];
     const owner = specs.find((s) => s.name === path.basename(at?.source ?? "", ".qnt")) ?? spec;
+    const clause = at && owner.rules.flatMap((r) => r.formal?.clauses ?? []).find((c) => c.span.line === at.start.line + 1);
+    if (clause) return owner.file + ":" + clause.span.line + ":" + clause.span.column + "  " + clause.id + "  " + clause.sentence + "\n  " + e.explanation;
     const col = at && originalColumn(owner.tangled, owner.qnt, at.start.line, at.start.col);
     return at ? `${owner.file}:${at.start.line + 1}${col === undefined ? "" : `:${col + 1}`}  ${e.explanation}` : e.explanation;
   });
@@ -206,8 +216,27 @@ export function generated(root: string, spec: Spec, ir: any, models: Map<string,
     return kind;
   }
   const origins = new Map<string, Origin>();
-  for (const r of spec.rules) for (const d of r.defs) origins.set(d, { rule: r.key, line: r.line });
+  for (const r of spec.rules) for (const d of r.defs) {
+    const formal = r.formal;
+    const point = formal?.clauses.find((c) => d === formal.guard ? c.role === "guard" : c.role === "update" || c.role === "frame");
+    origins.set(d, { rule: r.key, line: point?.span.line ?? r.line, ...(formal ? { formal } : {}) });
+  }
   const model = generate(ir, spec.name, spec.file, (d) => origins.get(d), models);
+  const actions = spec.rules.flatMap((r) => r.formal ? [r.formal] : []);
+  if (actions.length) {
+    const original = spec.tangled.split("\n");
+    const expanded = expandListHelpers(spec.tangled).split("\n");
+    const lines = spec.qnt.split("\n");
+    model.formal = actions.flatMap((formal) => {
+      const expected = lowerAction(formal);
+      for (const [i, clause] of formal.clauses.entries()) {
+        const at = clause.span.line - 1;
+        if (original[at] !== expected[i] || lines[at] !== expanded[at])
+          throw new Error(spec.file + ":" + clause.span.line + ":1  " + clause.id + "  generated Quint differs from " + clause.sentence);
+      }
+      return bindAction(formal, model.ir, spec.qnt);
+    });
+  }
   const write = (name: string, text: string) => put(root, path.join(dir, name), text, staged);
   write(`${spec.name}.run.qnt`, model.harness);
   if (model.guardHarness) write(`${spec.name}.guard.run.qnt`, model.guardHarness);
@@ -216,7 +245,7 @@ export function generated(root: string, spec: Spec, ir: any, models: Map<string,
   // A spec that holds instances has its module written once they are checked, with them in it (`instantiated`).
   if (!spec.instances.length) {
     write(`${spec.name}.ts`, model.ts);
-    writeFaces(root, root, dir, spec, model.ts, rootOwner, staged);
+    writeFaces(root, root, dir, spec, model.declarations, rootOwner, staged);
   }
   if (model.opaques.length) write(`${spec.name}.sim.qnt`, simulated(spec.qnt, model.opaques));
   writeConformance(model, write);
@@ -246,13 +275,22 @@ export function instantiated(root: string, spec: Spec, model: Model, held: Held,
         ...(origin ? { doc: heading(origin) } : {}),
       };
     });
+    const { type, doc } = instanceGroups(held.evaluated);
+    const declarations = { ...model.declarations, types: [...model.declarations.types], consts: [...model.declarations.consts] };
+    for (const e of evaluatedInstances) {
+      const name = instanceType(e.name);
+      declarations.types.push({ name, shape: { kind: "instance" } });
+      declarations.consts.push({ name: e.name, type: name, doc: e.doc ? e.doc.replace(/\*\//g, "* /") + " (" + spec.file + ")" : "" });
+    }
+    declarations.consts.push({ name: "instances", type, doc });
+    model.declarations = declarations;
     nextModel = { ...model, ir: { ...model.ir, evaluatedInstances } };
   }
   put(root, path.join(dir, `${spec.name}.ts`), nextModel.ts, staged);
   put(root, path.join(dir, reflectFile(spec.name)), held.reflect, staged);
   const kindsFile = everyKindsTs(spec.name, spec.file, held);
   if (kindsFile) put(root, path.join(dir, `${spec.name}.kinds.ts`), kindsFile, staged);
-  writeFaces(root, root, dir, spec, nextModel.ts, rootOwner, staged);
+  writeFaces(root, root, dir, spec, nextModel.declarations, rootOwner, staged);
   return nextModel;
 }
 
@@ -288,7 +326,7 @@ function writeFaces(
   dir: string,
   to: string,
   spec: Spec,
-  text: string,
+  declarations: ModuleDeclarations,
   ownerCfg: ResolvedOwnerConfig,
   staged?: Map<string, string>,
   info = packageFaceInfo(dir),
@@ -297,19 +335,19 @@ function writeFaces(
   const faces = new Map<string, string>();
   if (ownerCfg.lang === "vibelang") {
     if (ownerCfg.faces.effect) {
-      faces.set(path.join(to, `${spec.name}.effect.vibe`), effectAdapterVibe(spec.name, spec.file, text, info.ns));
+      faces.set(path.join(to, `${spec.name}.effect.vibe`), effectAdapterVibe(spec.name, spec.file, declarations, info.ns));
     }
   } else {
     if (ownerCfg.faces.effect) {
-      faces.set(path.join(to, `${spec.name}.effect.ts`), effectAdapterTs(spec.name, spec.file, text, info.ns));
+      faces.set(path.join(to, `${spec.name}.effect.ts`), effectAdapterTs(spec.name, spec.file, declarations, info.ns));
     }
     if (ownerCfg.faces.store) {
-      faces.set(path.join(to, `${spec.name}.store.ts`), plainStoreTs(spec.name, spec.file, text));
+      faces.set(path.join(to, `${spec.name}.store.ts`), plainStoreTs(spec.name, spec.file, declarations));
     }
   }
   const emitReact = ownerCfg.faces.react === true || (ownerCfg.faces.react === "auto" && info.hasReact);
   if (emitReact) {
-    const hook = reactHook(spec.name, spec.file, text, ownerCfg.runtime, ownerCfg.lang);
+    const hook = reactHook(spec.name, spec.file, declarations, ownerCfg.runtime, ownerCfg.lang);
     if (hook) faces.set(path.join(to, `${spec.name}.react.ts`), hook);
   }
   return [...faces].filter(([file, face]) => put(root, file, face, staged)).map(([file]) => file);
@@ -385,8 +423,9 @@ export function mirrorGen(
   specs: Spec[],
   scope?: { scratch: string; ownerDir: string },
   inMemory?: ReadonlyMap<string, string>,
-  _models?: ReadonlyMap<string, Model>,
+  models?: ReadonlyMap<string, Model>,
 ): string[] {
+  requireSupportedProject(root);
   const output = scope?.scratch ?? root;
   const cachedText = inMemory ?? stagedCopies.get(output);
   const wrote: string[] = [];
@@ -446,7 +485,10 @@ export function mirrorGen(
       const info = packageFaceInfo(ownerDir);
       for (const spec of specs) {
         const tsText = copied.get(`${spec.name}.ts`);
-        if (tsText !== undefined) writeFaces(output, ownerDir, to, spec, tsText, ownerCfg, ownerStaged, info);
+        if (tsText === undefined) continue;
+        const model = models?.get(spec.name);
+        if (!model || model.ts !== tsText) throw new Error(spec.file + " has no matching declaration descriptor. Regenerate all modules");
+        writeFaces(output, ownerDir, to, spec, model.declarations, ownerCfg, ownerStaged, info);
       }
       if (ownerStaged.size) {
         fs.mkdirSync(to, { recursive: true });
@@ -488,8 +530,10 @@ export async function emitTargetOwners(
   models: ReadonlyMap<string, Model>,
   scope?: { ownerDir: string },
   held?: ReadonlyMap<string, Held>,
+  staged?: Map<string, string>,
 ): Promise<string[]> {
   const wrote: string[] = [];
+  requireSupportedProject(root);
   const dirs = scope ? [scope.ownerDir] : codeDirs(root);
   const owners = ownerConfigsFor(root, dirs);
   for (const [dir, needed] of targetModules(root, specs, owners)) {
@@ -501,10 +545,6 @@ export async function emitTargetOwners(
     const genWritten = new Set<string>();
     const ownerRootWritten = new Set<string>();
     const ownerRootGenDirs = new Set<string>();
-    if (ownerCfg.targets.includes("python")) {
-      const pycache = path.join(to, "__pycache__");
-      if (fs.existsSync(pycache)) genWritten.add(pycache);
-    }
     if (dir === "") {
       genWritten.add(path.join(root, SIMULATIONS));
       genWritten.add(path.join(root, "gen", "proof"));
@@ -543,6 +583,7 @@ export async function emitTargetOwners(
           : safeEmittedPath(to, file.path, "gen/");
         if (file.ownerRoot) {
           ownerRootWritten.add(dest);
+          if (targetLang === "solidity" && /^test\/gen\/[^/]+Replay\.t\.sol$/.test(file.path)) staged?.set(path.resolve(dest), file.content);
           const parentDir = path.dirname(dest);
           if (path.basename(parentDir) === "gen") ownerRootGenDirs.add(parentDir);
         } else {
@@ -669,6 +710,7 @@ function decodeIrBigInts(value: unknown): unknown {
 }
 
 /** What a remembered typecheck holds, by the code that makes it. */
+export type Typecheck = (own: string, inputs: ReturnType<typeof modules>) => Promise<Ran>;
 const PROJECTION = `model-module-v5 ${sha(projectionOf.toString(), signatureOf.toString(), encodeIrBigInts.toString())}`;
 
 /**
@@ -680,8 +722,9 @@ const PROJECTION = `model-module-v5 ${sha(projectionOf.toString(), signatureOf.t
  * promise rejects with the errors of its spec. This begins a generation of gen/ (`mirrorGen` ends it); gen/<name>.qnt
  * is written for every spec, since the simulation harness imports it.
  */
-export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>): Map<string, Promise<any>> {
+export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root, staged?: Map<string, string>, check?: Typecheck): Map<string, Promise<any>> {
   if (!staged) {
+    requireSupportedProject(memory.root);
     generations.set(output, new Set());
     fs.rmSync(path.join(output, SIMULATIONS), { recursive: true, force: true });
   }
@@ -710,7 +753,7 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
         return { ok: true, status: 0, out: "", stderr: "", files: signature ? { signature } : {}, projectedIr: encodeIrBigInts(projected.ir) };
       };
       const actionProjection = { version: PROJECTION, encode };
-      const ran = await act({ ...memory, actionProjection }, "simulator", ["typecheck", "--out", "ir.json", own], { tempPrefix: "vibestack-typecheck-" }, inputs);
+      const ran = check ? await check(own, inputs) : await act({ ...memory, actionProjection }, "simulator", ["typecheck", "--out", "ir.json", own], { tempPrefix: "vibestack-typecheck-" }, inputs);
       const cached = (ran as Ran & { projectedIr?: Typed["ir"] }).projectedIr;
       if (ran.ok && cached) return { ir: decodeIrBigInts(cached) as Typed["ir"], signature: ran.files.signature };
       const said = projected ? undefined : readIr(ran.files["ir.json"]);
@@ -730,6 +773,52 @@ export function typecheckAll(memory: Memory, specs: Spec[], output = memory.root
 
 const proofFileOf = (m: Model) => m.source.replace(/\.md$/, ".proof.dfy");
 const definesAnything = (m: Model) => m.exports.types.length > 0 || m.exports.values.length > 0;
+
+function checkedExecution(file: string, code: string, declarations: () => string) {
+  const ts = tsApi();
+  const source = ts.createSourceFile("/verified.ts", code, ts.ScriptTarget.Latest, true);
+  let checker: TS.TypeChecker | undefined;
+  const types = () => {
+    if (!checker) {
+      const generated = ts.createSourceFile("/generated.ts", declarations(), ts.ScriptTarget.Latest, true);
+      const options = { strict: true, noResolve: true, noEmit: true, types: [], lib: ["lib.es2023.d.ts"] };
+      const host = ts.createCompilerHost(options);
+      const read = host.getSourceFile;
+      host.getSourceFile = (name, ...args) => name === source.fileName ? source : name === generated.fileName ? generated : read(name, ...args);
+      host.resolveModuleNameLiterals = (names) => names.map(() => ({ resolvedModule: { resolvedFileName: generated.fileName, extension: ts.Extension.Ts } }));
+      checker = ts.createProgram([source.fileName, generated.fileName], options, host).getTypeChecker();
+    }
+    return checker;
+  };
+  const flags = ts.TypeFlags;
+  const primitive = (t: TS.Type): boolean => t.isUnion() ? t.types.every(primitive) : t.isIntersection() ? t.types.some(primitive)
+    : !!(t.flags & (flags.StringLike | flags.BooleanLike | flags.NumberLike | flags.BigIntLike | flags.Null | flags.Undefined | flags.Never));
+  const scalar = (n: TS.Node): boolean => ts.isAsExpression(n) || ts.isTypeAssertionExpression(n) || ts.isParenthesizedExpression(n)
+    ? scalar(n.expression) : primitive(types().getTypeAtLocation(n));
+  const refuse = (n: TS.Node): never => {
+    const line = source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
+    throw new Error(`${file}:${line}: verified code must rule out reference equality. Compare primitive fields, use a primitive key and avoid unchecked casts.`);
+  };
+  const visit = (n: TS.Node) => {
+    if (n.kind === ts.SyntaxKind.AnyKeyword) refuse(n);
+    if (ts.isAsExpression(n) || ts.isTypeAssertionExpression(n)) {
+      const from = types().getTypeAtLocation(n.expression);
+      if (!primitive(from) && (from.flags & flags.Any || !types().isTypeAssignableTo(from, types().getTypeAtLocation(n)))) refuse(n);
+    }
+    if (ts.isBinaryExpression(n) && ["===", "!==", "==", "!="].includes(n.operatorToken.getText(source))
+      && !scalar(n.left) && !scalar(n.right)) refuse(n.operatorToken);
+    if (ts.isCaseClause(n) && !scalar(n.expression) && !scalar(n.parent.parent.expression)) refuse(n.expression);
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.arguments[0]
+      && ["includes", "indexOf", "has", "get", "add", "set", "delete"].includes(n.expression.name.text) && !scalar(n.arguments[0])) refuse(n);
+    if ((ts.isTypeReferenceNode(n) || ts.isNewExpression(n)) && /^(?:Readonly)?(?:Map|Set)$/.test((ts.isTypeReferenceNode(n) ? n.typeName : n.expression).getText(source))) {
+      const key = types().getTypeArguments(types().getTypeAtLocation(n) as TS.TypeReference)[0];
+      if (!key || !primitive(key)) refuse(n);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(source);
+  return () => proofArithmetic(file, source, types);
+}
 
 /**
  * LemmaScript verifies one file at a time and does not carry definitions across
@@ -810,7 +899,7 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
       for (const dep of cur.imports) {
         if (seen.has(dep)) continue;
         seen.add(dep);
-        visit(byName.get(dep)!);
+        visit(byName.get(dep) ?? fail(cur.source + ": missing proof dependency " + dep));
         order.push(dep);
       }
     };
@@ -858,24 +947,7 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
     return unitObj;
   });
 
-  for (const { file, code, python } of srcFiles) {
-    if (!python) continue;
-    units.push({
-      unit: file.replaceAll("/", "-"),
-      backend: "direct-dafny",
-      dfy: python.dfy,
-      text: code,
-      meaning: python.dfy,
-      src: true,
-      proofFile: `${file}.proof.dfy`,
-      imports: { text: "", lemmas: [] },
-      rests: [],
-      externs: [],
-      assumed: [],
-      requires: python.requires,
-    });
-  }
-  const other = srcFiles.find((u) => !u.ts && !u.python);
+  const other = srcFiles.find((u) => !u.ts);
   if (other) throw new Error(`${other.file}: \`//@\` appears in it, but only .ts files under src/ are proved; rename it to .ts or remove the annotations`);
   const modelsByPackage = new Map<string, Map<string, string>>();
   const genLookupFor = (dir: string) => {
@@ -922,18 +994,31 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
     const depModel = d ? byName.get(d)! : undefined;
     const depNeeds = depModel ? needs(depModel) : [];
     const imp = imported(d ? [...prefixed(depNeeds), [d, ""]] : []);
+    const arithmetic = checkedExecution(f, code, () => depModel ? [...depNeeds.map(asDependency), rendered(depModel.name, "")].join("\n") : "");
+    let checked: ReturnType<typeof arithmetic> | null;
+    const exact = () => {
+      if (checked === undefined) {
+        const result = arithmetic();
+        checked = result ? { ...result, text: withoutImports(result.text, parsedSourceFile(f, result.text)).kept } : null;
+      }
+      return checked;
+    };
+    const beside = (text: string) => {
+      const deps = depModel ? [...depNeeds.map(asDependency), withoutObligations(rendered(depModel.name, ""))] : [];
+      return [...deps, `// ---- ${f} ----`, text].join("\n");
+    };
     units.push({
       requires: used.filter((k) => k === "requires").length,
       unit: f.replaceAll("/", "-"),
       backend: "lemmascript",
-      get text() {
-        const beside = depModel ? [...depNeeds.map(asDependency), withoutObligations(rendered(depModel.name, ""))] : [];
-        return [...beside, `// ---- ${f} ----`, kept].join("\n");
+      get text() { return beside(kept); },
+      get arithmetic() {
+        const proof = exact();
+        return proof ? { ...proof, source: f, text: beside(proof.text) } : undefined;
       },
-      // The hand-written code exactly as it is: only what the tools generated is read without its citations.
       get meaning() {
         const beside = depModel ? [...depNeeds.map(asDependencyWithoutDocs), withoutDocsOf(withoutObligations(rendered(depModel.name, "")), depModel.source)] : [];
-        return [...beside, `// ---- ${f} ----`, kept].join("\n");
+        return [...beside, `// ---- ${f} ----`, exact()?.text ?? kept].join("\n");
       },
       src: true,
       proofFile: f.replace(/\.ts$/, ".proof.dfy"),

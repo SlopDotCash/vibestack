@@ -3,7 +3,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { encode } from "uqr";
 import { loadConfig } from "../../vibestack/src/config.ts";
-import { EXPOSURE, accepts, appDirAt, detectNativeMode, lanAddresses, parseAppDirResponse, type NativeMode } from "../../vibestack/src/device.ts";
+import { EXPOSURE, accepts, appDirAt, detectNativeMode, lanAddresses, parseAppDirResponse } from "../../vibestack/src/device.ts";
+import { requireSupportedProject } from "../../vibestack/src/preflight.ts";
 import { packageScripts } from "../../vibestack/src/util.ts";
 
 type NonEmpty<T> = readonly [T, ...T[]];
@@ -36,7 +37,6 @@ interface Served { readonly dir: string; readonly local?: string; readonly netwo
 
 const VITE_PORT = 5173;
 const VITE_PORTS_TRIED = 8;
-const PYTHON_DEFAULT_PORTS = [8000] as const;
 const API_DEFAULT_PORTS = [3000, 8080] as const;
 const DEFAULT_APP = "apps/app";
 
@@ -90,7 +90,7 @@ function portOfUrl(raw: string): number | undefined {
   }
 }
 
-function detectProjectNative(root: string, servedDir?: string): { mode: Exclude<NativeMode, "web">; relDir: string } | undefined {
+function capacitorApp(root: string, servedDir?: string): string | undefined {
   const candidates: string[] = [];
   const add = (dir: string) => {
     const abs = realDir(dir);
@@ -111,11 +111,7 @@ function detectProjectNative(root: string, servedDir?: string): { mode: Exclude<
     } catch { /* ignore */ }
   }
   for (const dir of candidates) {
-    const mode = detectNativeMode(dir);
-    if (mode !== "web") {
-      const rel = path.relative(root, dir).split(path.sep).join("/") || ".";
-      return { mode, relDir: rel };
-    }
+    if (detectNativeMode(dir) === "capacitor") return path.relative(root, dir).split(path.sep).join("/") || ".";
   }
   return undefined;
 }
@@ -173,10 +169,6 @@ export function candidatePortsFor(project: string, started?: string): number[] {
     || fs.existsSync(path.join(root, "pnpm-workspace.yaml"))
     || langs.has("vibelang")
     || langs.has("ts");
-  const hasPython = fs.existsSync(path.join(root, "pyproject.toml")) || langs.has("python");
-  const hasAnchor = fs.existsSync(path.join(root, "Anchor.toml"));
-  const hasRust = (fs.existsSync(path.join(root, "Cargo.toml")) && !hasAnchor) || langs.has("rust");
-
   const ports: number[] = [];
   if (startedPort !== undefined) ports.push(startedPort);
 
@@ -197,8 +189,6 @@ export function candidatePortsFor(project: string, started?: string): number[] {
       ports.push(...API_DEFAULT_PORTS);
     }
   }
-  if (hasPython) ports.push(...PYTHON_DEFAULT_PORTS);
-  if (hasRust) ports.push(...API_DEFAULT_PORTS);
 
   return [...new Set(ports)];
 }
@@ -210,6 +200,7 @@ export async function deviceView(
   options?: { platform?: NodeJS.Platform },
 ): Promise<DeviceView> {
   const root = realDir(project) ?? project;
+  requireSupportedProject(root);
   const platform = options?.platform ?? process.platform;
   let studioDev: string | undefined;
   let exploreCommand: string | undefined;
@@ -225,34 +216,18 @@ export async function deviceView(
   const app = found.find((served) => served.network.length === 0 && (shared === undefined || served.dir === shared.dir)) ?? shared;
   const served = shared ?? app;
   const hasCli = packageScripts(root).cli !== undefined;
-  const native = detectProjectNative(root, served?.dir);
+  const appRel = capacitorApp(root, served?.dir);
 
   let commands: DeviceCommand[];
-  if (native !== undefined) {
-    const appRel = native.relDir;
-    const isDefaultOrRoot = appRel === "." || appRel === DEFAULT_APP;
-    const appFlag = isDefaultOrRoot ? "" : ` --app ${shellWord(appRel)}`;
-    if (native.mode === "capacitor") {
-      const chosen = appRel === DEFAULT_APP ? "" : (appRel === "." && !hasCli ? "" : ` --app ${shellWord(appRel)}`);
-      const simulated = shared?.reusePort === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port ${String(shared.reusePort)}`;
-      const base = hasCli ? "pnpm cli device" : "vibestack device";
-      commands = [
-        ...(hasCli && shared === undefined ? [{ device: "phone" as const, command: `pnpm cli device${chosen}` }] : []),
-        ...(platform === "darwin" ? [{ device: "ios" as const, command: `${base} --capacitor --ios${hasCli ? simulated : chosen}` }] : []),
-        { device: "android", command: `${base} --capacitor --android${hasCli ? simulated : chosen}` },
-      ];
-    } else if (native.mode === "tauri") {
-      const base = hasCli ? "pnpm cli device" : "vibestack device";
-      commands = [
-        ...(platform === "darwin" ? [{ device: "ios" as const, command: `${base} --tauri --ios${appFlag}` }] : []),
-        { device: "android", command: `${base} --tauri --android${appFlag}` },
-      ];
-    } else {
-      commands = [
-        ...(platform === "darwin" ? [{ device: "ios" as const, command: `vibestack device --uniffi --ios${appFlag}` }] : []),
-        { device: "android", command: `vibestack device --uniffi --android${appFlag}` },
-      ];
-    }
+  if (appRel !== undefined) {
+    const chosen = appRel === DEFAULT_APP ? "" : (appRel === "." && !hasCli ? "" : ` --app ${shellWord(appRel)}`);
+    const simulated = shared?.reusePort === undefined ? ` --host 127.0.0.1${chosen}` : `${chosen} --port ${String(shared.reusePort)}`;
+    const base = hasCli ? "pnpm cli device" : "vibestack device";
+    commands = [
+      ...(hasCli && shared === undefined ? [{ device: "phone" as const, command: `pnpm cli device${chosen}` }] : []),
+      ...(platform === "darwin" ? [{ device: "ios" as const, command: `${base} --capacitor --ios${hasCli ? simulated : chosen}` }] : []),
+      { device: "android", command: `${base} --capacitor --android${hasCli ? simulated : chosen}` },
+    ];
   } else if (!hasCli) {
     const hasWebServer = served !== undefined || Boolean(studioDev) || Boolean(exploreCommand);
     if (!hasWebServer) {

@@ -14,7 +14,7 @@ import { exec, findBin, onPath, startGroup, writeWhole } from "./run.ts";
 import { vibestackCommand } from "./skill-links.ts";
 import { pageEnvironment, targetEnvironment } from "./targets/stamps.ts";
 import { getTarget, loadTarget } from "./targets/index.ts";
-import { collectOwnerFiles, resolveDirectCargoCommand } from "./targets/shared.ts";
+import { collectOwnerFiles } from "./targets/shared.ts";
 import { profile, type TestProfile } from "./testing/profile.ts";
 import { appScript, COLOUR, COUNTEREXAMPLES, dependencyFiles, DRIVERS, fileDigest, filesUnder, indent, isTestFile, lockSliceDigest, manifest, NAMES_PATHS, packageFiles, packageManager, quoteCommandBin, readFileWithDigest, servedAt, TRACES, tsApi, workspacePackages, type Remember, type Reported } from "./util.ts";
 
@@ -529,26 +529,18 @@ const EXPLORE_SKIP_DIRS = new Set([
 ]);
 
 const EXPLORE_MANIFEST_NAMES = new Set([
-  "Cargo.toml", "Cargo.lock", "pyproject.toml", "uv.lock",
-  "foundry.toml", "Anchor.toml", "package.json", "Package.swift",
+  "foundry.toml", "package.json", "Package.swift",
   "build.gradle", "build.gradle.kts",
 ]);
 
 export function isExploreExcludedPath(relPosix: string): boolean {
   const norm = relPosix.replaceAll("\\", "/").replace(/^(?:\.\/)+/, "");
-  return /(?:^|\/)tests\/.*\.rs$/.test(norm)
-    || /(?:^|\/)bin\/driver[^/]*\.rs$/.test(norm)
-    || /(?:^|\/)tests?\/(?:.*\/)?test_[^/]*\.py$/.test(norm)
-    || /(?:^|\/)tests?\/(?:.*\/)?[^/]+_test\.py$/.test(norm)
-    || /(?:^|\/)tests?\/drivers(?:\/|$)/.test(norm)
-    || /\.test\.[^/]+$/.test(norm)
-    || /(?:^|\/)conftest\.py$/.test(norm);
+  return /(?:^|\/)tests?\/drivers(?:\/|$)/.test(norm)
+    || /\.test\.[^/]+$/.test(norm);
 }
 
 export function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: TestProfile): string | undefined {
   const backend = getTarget(plan.owner.lang);
-  const compiled = backend?.exploreFingerprint?.(ownerDir, mode);
-  if ((backend?.exploreFingerprint || plan.owner.lang === "rust") && !compiled) return undefined;
   const skipDirs = new Set<string>([...EXPLORE_SKIP_DIRS, ...(backend?.ignoreDirs ?? [])]);
   const manifests = new Set<string>([
     ...EXPLORE_MANIFEST_NAMES,
@@ -556,12 +548,11 @@ export function nonTsExploreInputs(ownerDir: string, plan: ExplorePlan, mode: Te
     ...(backend?.lockFiles ?? []),
   ]);
   const exts = new Set<string>([
-    ".rs", ".py", ".pyi", ".sol", ".swift", ".kt", ".html", ".htm", ".css", ".js", ".mjs", ".ts",
+    ".sol", ".swift", ".kt", ".html", ".htm", ".css", ".js", ".mjs", ".ts",
     ...(backend?.extensions ?? []),
   ]);
   const hash = createHash("sha256").update(JSON.stringify([
-    "explore-polyglot-v3",
-    compiled,
+    "explore-native-v4",
     targetEnvironment(plan.owner.lang, false),
     plan.owner.lang,
     process.platform,
@@ -779,31 +770,13 @@ async function answering(origin: string, ended: Promise<unknown>, cancelled?: Ab
   finally { done.abort(); }
 }
 
-function resolveDirectPythonCommand(command: string, root: string): string | undefined {
-  const trimmed = command.trim();
-  if (/[;&|<>()$`\r\n"']/.test(trimmed)) return undefined;
-  const match = /^((?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*)uv\s+run(?:\s+--no-sync)?\s+(python3?|uvicorn)\s+(.*)$/.exec(trimmed);
-  if (!match) return undefined;
-  const [, envPrefix, tool, rest] = match;
-  const binDir = path.join(root, ".venv", process.platform === "win32" ? "Scripts" : "bin");
-  const candidates = process.platform === "win32"
-    ? [`${tool}.exe`]
-    : tool === "python" ? ["python", "python3"] : [tool];
-  const exe = candidates.map((name) => path.join(binDir, name)).find((candidate) => fs.existsSync(candidate));
-  if (!exe) return undefined;
-  const quoted = quoteCommandBin(exe);
-  return quoted ? `${envPrefix}${quoted} ${rest}` : undefined;
-}
-
 /** Run the package's app script or configured explore command until it serves, explore it, and stop it. */
 export async function served<T>(root: string, launch: { command: string; script?: "start" | "dev"; url?: string; readyPath?: string }, checking: string, explore: (origin: string) => Promise<T>, onFailed: (failed: Extract<Explored, { kind: "failed" }>) => T, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return onFailed({ kind: "failed", why: "aborted", output: "" });
   const command = launch.command;
   const directVite = launch.script ? resolveViteServeCommand(root, launch.script) : undefined;
-  const directPython = !directVite ? resolveDirectPythonCommand(launch.command, root) : undefined;
-  const directCargo = !directVite && !directPython ? await resolveDirectCargoCommand(launch.command, root) : undefined;
   const env: NodeJS.ProcessEnv = { ...process.env, FORCE_COLOR: "0", NO_COLOR: "1", BROWSER: "none", SPEC_TESTS: checking, ...(directVite ? { PATH: nodeBinPath(root) } : {}) };
-  const app = startGroup(directVite ?? directPython ?? directCargo ?? launch.command, root, env);
+  const app = startGroup(directVite ?? command, root, env);
   app.child.stdin.end();
   const said: string[] = [];
   let error: Error | undefined;

@@ -2,18 +2,19 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
-import { readStoryMarkup } from "./markup.ts";
+import { currentEvidence, recordEvidence } from "./snapshot.ts";
 import { loadConfig, ownerConfigFor } from "../config.ts";
 import { readSpecs } from "../parse.ts";
 import { redactStringSecrets } from "../redact.ts";
 import { escapeRegex, localBin } from "../run.ts";
 import { SUBDIR_VITEST_CONFIG_NAMES, VITEST_CONFIG_NAMES, scriptTests, type ScriptRegistration } from "../testing/typescript-evidence.ts";
-import { citationHeading, citationKey, citations, citationTargets, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
+import { citationHeading, citationKey, citationTargets, fileCitationSpans, missingCitations, pool, shellQuote, tokenize, tsApi } from "../util.ts";
 import {
   clearQaCache,
   computeStoryFingerprint,
-  createQaFingerprintMemo,
   planQa,
+  scanQa,
+  getCurrentBranch,
   qaEvidence,
   recordQaReceipt,
   recordQaReceipts,
@@ -57,7 +58,7 @@ Story-driven cached QA engine keyed to spec/**/*.md stories.
       which stories/tests would run. Use --summary for compact output without the full stories array.
 
   run [--changed] [--base <ref>] [--story <query>] [--all] [--no-cache] [--branch <name>] [--summary] [--json]
-      Execute polyglot QA runners (Vitest, Cargo/nextest, pytest, Foundry, Swift, Gradle)
+      Execute polyglot QA runners (Vitest, Foundry, Swift, Gradle)
       only on test files linked to selected non-cached stories, recording pass/fail receipts
       in .cache/qa/receipts.json and writing structured failure evidence bundles under .cache/qa/evidence/.
       For long runs, set VIBESTACK_QA_TIMEOUT_MS to the limit per runner process in milliseconds
@@ -412,6 +413,7 @@ function serializePlan(plan: QaPlan, compact = false) {
     unmappedChangedFiles: plan.unmappedChangedFiles,
     ...(plan.warnings.length ? { warnings: plan.warnings } : {}),
     summary: plan.summary,
+    shadow: plan.shadow,
     selectedTestFiles: plan.selectedTestFiles,
   };
   if (compact) {
@@ -632,16 +634,22 @@ function qaCommands(cwd: string, root: string, flags: ParsedFlags, tracing = fal
   return { run: command + " qa run" + selection, trace: command + " qa trace" + options, check: command + " check" + target };
 }
 
+function recordRun(plan: QaPlan, refreshed: QaPlan, inputs: RecordQaReceiptInput[]) {
+  const recorded = recordQaReceipts(plan.root, inputs, () =>
+    !inputs.some((entry) => entry.status === "pass") || !!currentEvidence(plan.shadow, refreshed.shadow));
+  recordEvidence(plan.root, plan.shadow, refreshed.shadow, recorded);
+  return recorded;
+}
+
 async function executeQaRun(
   targetRoot: string,
   flags: ParsedFlags,
   cmd: ReturnType<typeof qaCommands>,
   out: (text: string) => void,
   err: (text: string) => void,
-  retry?: { plan: QaPlan; started: number },
 ): Promise<number> {
-  const started = retry?.started ?? performance.now();
-  const plan = retry?.plan ?? planQa(targetRoot, {
+  const started = performance.now();
+  const plan = planQa(targetRoot, {
     changed: flags.changed,
     base: flags.base,
     story: flags.story,
@@ -835,29 +843,6 @@ async function executeQaRun(
 
   const refreshed = planQa(plan.root, { all: true, branch: plan.branch });
   const current = new Map(refreshed.stories.map((entry) => [entry.story.id, entry]));
-  if (!retry && !failedCount && plannedBatches.some((batch) => batch.runner.id === "cargo")) {
-    const changed = runnableStories.filter((entry) => current.get(entry.story.id)?.fingerprint !== entry.fingerprint);
-    const newLocks = new Set<string>();
-    for (const entry of changed) {
-      for (const file of current.get(entry.story.id)?.trackedFiles ?? []) {
-        if (path.basename(file) === "Cargo.lock" && !entry.trackedFiles.includes(file)
-          && entry.trackedFiles.includes(path.posix.join(path.posix.dirname(file), "Cargo.toml"))) {
-          newLocks.add(path.join(plan.root, file));
-        }
-      }
-    }
-    if (newLocks.size) {
-      const memo = createQaFingerprintMemo(readSpecs(plan.root), plan.root);
-      for (const lock of newLocks) memo.fileExists.set(lock, false);
-      if (changed.every((entry) => {
-        const fresh = current.get(entry.story.id);
-        return fresh && computeStoryFingerprint(plan.root, fresh.story, { memo }).fingerprint === entry.fingerprint;
-      })) {
-        for (const entry of changed) entry.fingerprint = current.get(entry.story.id)!.fingerprint;
-        return executeQaRun(targetRoot, flags, cmd, out, err, { plan, started });
-      }
-    }
-  }
   for (const input of receiptInputs) {
     if (current.get(input.storyId)?.fingerprint !== input.fingerprint && input.status === "pass") {
       input.status = "fail";
@@ -865,7 +850,7 @@ async function executeQaRun(
       failedCount++;
     }
   }
-  const recorded = recordQaReceipts(plan.root, receiptInputs);
+  const recorded = recordRun(plan, refreshed, receiptInputs);
   const durationMs = Math.round(performance.now() - started);
   const ok = failedCount === 0 && !missing;
   const next = missing?.next ?? (ok ? verify
@@ -940,20 +925,18 @@ export async function runQaCommand(
     const { run, check, trace } = cmd;
     const noMatch = () => fail("no story matches " + flags.story, "Run `" + trace + "` to list the exact headings, then retry.");
     if (subcommand === "trace") {
-      const dirs = discoverCodeDirs(targetRoot);
-      const markup = readStoryMarkup(targetRoot, dirs);
-      const specs = readSpecs(targetRoot);
-      const rows = citations(targetRoot, dirs);
-      const all = discoverStories(targetRoot, { markup, specs, citations: rows });
+      const branch = flags.branch?.trim() || getCurrentBranch(targetRoot);
+      const scan = scanQa(fs.realpathSync(targetRoot), branch);
+      const { stories: all, markup, rows } = scan;
+      const specs = scan.specs?.length ? scan.specs : readSpecs(targetRoot);
       const selected = flags.story ? findStories(all, flags.story) : all;
       if (flags.story && !selected.length) return noMatch();
       const invalid = new Set<string>();
-      const problems = [...missingCitations(specs, rows), ...storyLinkProblems(targetRoot, all, markup, true, invalid)];
-      const memo = createQaFingerprintMemo(specs, targetRoot);
-      memo.codeDirs = dirs;
-      const { assess } = qaEvidence(targetRoot, flags.branch?.trim() || undefined);
+      const problems = [...missingCitations([...specs], rows), ...storyLinkProblems(targetRoot, all, markup, true, invalid)];
+      const { assess } = qaEvidence(targetRoot, branch);
+      const shadow = scan.publish([], true);
       const verification = (story: QaStory) => {
-        const { fingerprint, unresolvedInput } = computeStoryFingerprint(targetRoot, story, { memo });
+        const { fingerprint, unresolvedInput } = scan.fingerprints.get(story.id)!;
         const { status, reason, receipt } = assess(story, fingerprint, [], unresolvedInput);
         return { status, reason, fingerprint, ...(receipt ? { receipt: {
           status: receipt.status, branch: receipt.branch, recordedAt: receipt.recordedAt, manual: !!receipt.manual,
@@ -983,7 +966,7 @@ export async function runQaCommand(
         : summary.passing < summary.linked ? "Run " + cmd.run + ", fix failures, then rerun " + cmd.trace + " and " + cmd.check + "."
         : summary.modelOnly || summary.incomplete ? "Run " + check + " for the model. Link any implemented shell and its active journey, then rerun " + trace + "."
         : "Run " + cmd.check + " to verify the model and shell together.";
-      if (flags.json) out(JSON.stringify({ ok: !problems.length, problems, summary, stories, next }, null, 2) + "\n");
+      if (flags.json) out(JSON.stringify({ ok: !problems.length, problems, summary, shadow, stories, next }, null, 2) + "\n");
       else {
         for (const story of stories) {
           out(story.id + " (" + story.lang + ", " + story.module + ")\n");

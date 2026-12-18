@@ -17,8 +17,6 @@ export {
   isLoopbackHost,
   lanAddresses,
   planCapacitorDev,
-  planTauriDev,
-  planUniffiDev,
   runNativeDevice,
   type CapacitorDevOptions,
   type NativeCommandExecutor,
@@ -30,8 +28,6 @@ export {
   type NativeRunOptions,
   type NativeRunResult,
   type NativeStepResult,
-  type TauriDevOptions,
-  type UniffiDevOptions,
 } from "./device.ts";
 import { syncDoc, themeCss, tokensCss } from "./design/generate.ts";
 import { buildTokenProject } from "./design/project.ts";

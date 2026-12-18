@@ -61,11 +61,9 @@ jobs:
       - uses: actions/cache@v6
         continue-on-error: true
         with:
-          path: |
-            ~/.cache/vibestack
-            ~/.quint
-          key: vibestack-formal-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-workspace.yaml', 'pnpm-lock.yaml') }}
-          restore-keys: vibestack-formal-${{ runner.os }}-${{ runner.arch }}-
+          path: ~/.cache/vibestack
+          key: vibestack-formal-ts-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-workspace.yaml', 'pnpm-lock.yaml') }}
+          restore-keys: vibestack-formal-ts-${{ runner.os }}-${{ runner.arch }}-
       - id: playwright-cache
         continue-on-error: true
         uses: actions/cache@v6

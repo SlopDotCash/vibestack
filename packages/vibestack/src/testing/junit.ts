@@ -36,7 +36,7 @@ function parseXmlAttributes(rawAttrs: string): Record<string, string> {
   return attrs;
 }
 
-/** Zero-dependency JUnit / xUnit XML parser shared by pytest, Swift, and Gradle QA runners. */
+/** Zero-dependency JUnit / xUnit XML parser shared by Swift and Gradle QA runners. */
 export function parseJunitXml(xml: string): ParsedJunitTestCase[] {
   const cases: ParsedJunitTestCase[] = [];
   const testcaseRe = /<testcase\b([^>]*?)(?:\/>|>([\s\S]*?)<\/testcase>)/g;

@@ -12,6 +12,7 @@ import { ChildProcessSpawner } from "effect/process/ChildProcessSpawner"
 import { ExperimentalNodeProcess } from "vibelang-runtime/experimental/platform-node"
 import { EXPOSURE, accepts, lanAddresses } from "../../vibestack/src/device.ts"
 import { acceptReviews, readSpecs, type Result } from "../../vibestack/src/pipeline.ts"
+import { actions, migrateAction } from "../../vibestack/src/testing/test/_scoped-actions.ts"
 import { manifestOf, nodesOf } from "../src/doc.ts"
 import { NODE, REPO_ROOT, STUDIO_ROOT, TOOLS, type Snapshot } from "../src/project.ts"
 import type { PrototypesSnapshot } from "../src/prototype-types.ts"
@@ -436,6 +437,173 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }))
   }) } }, 120_000)
 
+  // spec/outline.md, "Story: Review a proposed rule"
+  it.live("a scoped action has a checked projection and no edit decision", () => effect { provide services { try scoped(effect {
+    const fs = try FileSystem.FileSystem
+    const order = try fs.readFileString(`${REPO_ROOT}/examples/order/spec/index.md`)
+    const original = try Effect.try(() => migrateAction(order, actions[0]))
+    const root = try scratch({ "spec/index.md": original })
+    const { url } = try launchStudio(ChildProcess.make(NODE, [STUDIO_ROOT + "/dist/server.mjs", "--port", "0"], { cwd: root, stderr: "inherit" }))
+    const { page, on, bound } = try browse(url)
+    try on(async () => {
+      await page.getByText("Story: Check out", { exact: true }).click()
+      const rule = page.getByRole("button", { name: "Only a non-empty draft can be submitted", exact: true })
+      if ((await rule.getAttribute("aria-expanded")) !== "true") await rule.click()
+      await page.getByText("Review a proposal · checkout.submit", { exact: true }).click()
+      const review = bound("outline", "Review a proposed rule")
+      await review("reviewAvailable").and(page.getByRole("button", { name: "Inspect projection", exact: true })).click()
+      const projection = page.getByRole("article", { name: "Read-only projection" })
+      await projection.getByText("Readings match", { exact: false }).waitFor()
+      assert.match(await projection.innerText(), /Action submit changes Order/)
+      assert.equal(await review("applyReviewed").count(), 0)
+      assert.equal(await projection.locator("xpath=ancestor::details[1]").getByLabel("Offline reply").count(), 0)
+    })
+    const disk = try fs.readFileString(`${root}/spec/index.md`)
+    try check(() => assert.equal(disk, original))
+  }) } }, 90_000)
+
+  // spec/outline.md, "Story: Review a proposed rule"
+  it.live("a saved rule shows changed Quint examples and refuses a stale reply without writing", () => effect { provide services { try scoped(effect {
+    const fs = try FileSystem.FileSystem
+    const original = try fs.readFileString(`${REPO_ROOT}/examples/order/spec/index.md`)
+    const ledger = try fs.readFileString(`${REPO_ROOT}/examples/order/spec/lock.json`)
+    const root = try scratch({
+      "spec/index.md": original, "spec/lock.json": ledger,
+      "vibestack.json": toJson({ signOff: true, studio: { check: '"' + NODE + '" "' + TOOLS + '/spec.ts" qa trace --json' } }),
+    })
+    const { url, project, post, settled } = try studioOn(root)
+    const { page, on, bound } = try browse(`${url}/?project=.`)
+    const inspect = try Effect.try(() => bound("outline", "Review a proposed rule")("reviewAvailable").and(page.getByRole("button", { name: "Inspect proposal", exact: true })))
+    try on(() => page.getByText("Story: Check out", { exact: true }).click())
+    const payment = try Effect.try(() => page.getByRole("button", { name: "A payment never exceeds the balance", exact: true }))
+    if ((try on(() => payment.getAttribute("aria-expanded"))) !== "true") try on(() => payment.click())
+    try on(() => page.getByText("Review a proposal · checkout.payment", { exact: true }).click())
+    const words = try Effect.try(() => page.getByLabel("Requirement", { exact: true }))
+    const requirement = "Allow a shopper to pay exactly when Pending and the amount is positive and less than the balance."
+    try on(() => words.fill(requirement))
+    const inspectReply = () => on(async () => {
+      const [response] = await Promise.all([page.waitForResponse((r) => r.url().includes("/api/proposal")), inspect.click()])
+      const body = await response.text()
+      assert.equal(response.status(), 200, body)
+      return JSON.parse(body) as { request?: string; ticket?: string; confirmation?: string }
+    })
+    const prepared = try inspectReply()
+    const dictionary = try on(() => page.getByLabel("Offline request", { exact: true }).inputValue())
+    const request = try Effect.try(() => JSON.parse(dictionary).request as string)
+    try check(() => assert.equal(request, prepared.request))
+    const clause = "checkout.payment#guard"
+    const given = { status: "Pending", units: 2, due: 10, paid: 4, by: "Shopper", amount: 5 }
+    const proposal = {
+      rule: "checkout.payment",
+      edits: [{ clause, sentence: "Allow exactly when by is Shopper and old.status is Pending and amount is greater than 0 cents and amount is less than old.due minus old.paid." }],
+      mappings: [{ index: 0, clauses: [clause], components: [] }],
+      questions: [], assumptions: [], cases: [{ given, allowed: true }, { given: { ...given, amount: 6 }, allowed: false }],
+    }
+    try on(() => page.getByLabel("Offline reply", { exact: true }).fill(toJson({ request, proposal })))
+    try inspectReply()
+    const review = try Effect.try(() => page.getByRole("article", { name: "Rule comparison" }))
+    try on(() => review.getByText("Changed · Allowed → Refused").waitFor())
+    const report = try on(() => review.innerText())
+    try on(() => words.fill("Only shoppers may pay."))
+    try on(() => inspect.click())
+    try on(() => page.getByRole("alert").filter({ hasText: "stale proposal" }).waitFor())
+    const compared = try on(() => review.count())
+    const disk = try fs.readFileString(`${root}/spec/index.md`)
+    const session = (try project()).session
+    try check(() => {
+      assert.match(report, /Unaccepted · Proof pending/)
+      assert.match(report, /"amount": 6/)
+      assert.equal(compared, 0)
+      assert.equal(disk, original)
+      assert.equal(session.waiting, 0)
+    })
+    const button = (action: string, name: string) => bound("outline", "Review a proposed rule")(action).and(page.getByRole("button", { name, exact: true }))
+    try on(async () => {
+      const reply = page.getByLabel("Offline reply", { exact: true })
+      const model = page.getByLabel("Local Ollama model")
+      await reply.clear()
+      await model.fill("disallowed:cloud")
+      await inspect.click()
+      await page.getByRole("alert").filter({ hasText: "consent missing" }).waitFor()
+      await page.getByLabel("Send this rule", { exact: false }).check()
+      await inspect.click()
+      await page.getByRole("alert").filter({ hasText: "Provider unavailable" }).waitFor()
+      await model.clear()
+      await words.fill("password: example-private-text")
+      await inspect.click()
+      const alert = page.getByRole("alert").filter({ hasText: "remove sensitive input" })
+      await alert.waitFor()
+      assert.notMatch(await alert.innerText(), /example-private-text/)
+      await words.fill(requirement)
+      let release = () => {}
+      const stalled = new Promise<void>((resolve) => { release = resolve })
+      await page.route("**/api/proposal**", async (route) => {
+        await stalled
+        await route.continue()
+      }, { times: 1 })
+      try {
+        await inspect.click()
+        await page.getByRole("status").filter({ hasText: "Checking the proposal" }).waitFor()
+        await button("cancelReview", "Cancel request").click()
+        await page.getByRole("status").filter({ hasText: "Request cancelled" }).waitFor()
+      } finally { release(); await page.unrouteAll({ behavior: "wait" }) }
+      await reply.fill(toJson({ request, proposal }))
+    })
+    const rejected = try inspectReply()
+    try on(() => button("rejectReview", "Reject proposal").click())
+    try on(() => page.getByRole("status").filter({ hasText: "Proposal rejected" }).waitFor())
+    const apply = (r: { ticket?: string; confirmation?: string }, confirmed: boolean) =>
+      post("proposal/decision", { action: "apply", ticket: r.ticket, confirmed, confirmation: r.confirmation })
+    const replayed = try apply(rejected, true)
+    try check(() => assert.equal(replayed.status, 409))
+    try on(() => words.fill(requirement))
+    try on(() => page.getByLabel("Offline reply", { exact: true }).fill(toJson({ request, proposal })))
+    const checked = try inspectReply()
+    const missing = try apply(checked, false)
+    const mismatch = try apply({ ...checked, confirmation: "wrong" }, true)
+    const before = try fs.readFileString(`${root}/spec/index.md`)
+    try check(() => {
+      assert.equal(missing.status, 409)
+      assert.equal(mismatch.status, 409)
+      assert.equal(before, original)
+    })
+    const confirm = try Effect.try(() => page.getByRole("checkbox", { name: "I reviewed the changed rule and its effects." }))
+    const write = try Effect.try(() => button("applyReviewed", "Apply to source"))
+    try on(async () => {
+      assert.ok(await write.isDisabled())
+      await confirm.check()
+      assert.ok(await write.isEnabled())
+    })
+    const revised = original + "\n"
+    try fs.writeFileString(`${root}/spec/index.md`, revised)
+    const stale = try apply(checked, true)
+    const untouched = try fs.readFileString(`${root}/spec/index.md`)
+    try check(() => {
+      assert.equal(stale.body.conflict, true)
+      assert.equal(untouched, revised)
+    })
+    try settled()
+    try on(async () => {
+      await page.getByRole("alert").filter({ hasText: "The source changed" }).waitFor()
+      assert.ok(await write.isDisabled())
+      await button("rebaseReview", "Rebase proposal").click()
+      await page.getByRole("status").filter({ hasText: "Rebased on the saved rule" }).waitFor()
+      assert.equal(await confirm.isChecked(), false)
+      assert.ok(await write.isDisabled())
+      await review.getByText("Changed · Allowed → Refused").waitFor()
+      await confirm.check()
+      await write.click()
+      await page.getByRole("status").filter({ hasText: "Applied to source" }).waitFor()
+    })
+    try settled()
+    const applied = try fs.readFileString(`${root}/spec/index.md`)
+    const unchanged = try fs.readFileString(`${root}/spec/lock.json`)
+    try check(() => {
+      assert.equal(applied, revised.replace("at most old.due", "less than old.due"))
+      assert.equal(unchanged, ledger)
+    })
+  }) } }, 90_000)
+
   // spec/index.md, "Story: Edit, then publish"; spec/outline.md, "Story: Group rules under stories"; spec/outline.md, "Story: Shape the outline"
   it.live("a rule is edited, a story added and both published from the page", () => effect { provide services { try scoped(effect {
     const fs = try FileSystem.FileSystem
@@ -525,9 +693,22 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     }
     try on(() => door().getByText("Story: Use the door").click())
     const before = try on(ruleTitles)
+    const storyRow = () => door().locator("[data-row]").first()
+    try on(() => storyRow().evaluate((row) => {
+      const advance = (event: KeyboardEvent) => {
+        if (event.altKey && event.key === "ArrowUp") {
+          row.ownerDocument.removeEventListener("keydown", advance)
+          row.focus()
+        }
+      }
+      row.ownerDocument.addEventListener("keydown", advance)
+    }))
     try on(() => door().locator(group("moveRule")).last().locator("[data-row]").press("Alt+ArrowUp"))
     const moved = try until(effect () => try on(ruleTitles), (titles) => titles[0] === before[1], (titles) => titles)
-    try on(() => door().locator("[data-row]").first().press("Alt+ArrowUp"))
+    const focused = try on(() => storyRow().evaluate((row) =>
+      new Promise<boolean>((resolve) => row.ownerDocument.defaultView!.requestAnimationFrame(() => resolve(row === row.ownerDocument.activeElement)))))
+    try check(() => assert.ok(focused, "moving a rule must not steal a later keyboard focus"))
+    try on(() => storyRow().press("Alt+ArrowUp"))
     const reordered = try until(effect () => try on(headings), (titles) => titles[0] === "Story: Use the door", (titles) => titles)
     try check(() => {
       assert.equal(before.length, 2)
@@ -1106,11 +1287,11 @@ describe.concurrent("Studio through its server, its files and a browser", () => 
     const root = try scratch({
       "spec/index.md": "# Door\n",
       "check-runner.mjs": 'console.log("custom-check:" + process.env.CHECK_TOKEN)\n',
-      "dev-runner.mjs": 'console.log("Local: http://127.0.0.1:43210/ (" + process.env.PYTHONPATH + ")")\nsetInterval(() => {}, 1000)\n',
+      "dev-runner.mjs": 'console.log("Local: http://127.0.0.1:43210/ (" + process.env.APP_ROOT + ")")\nsetInterval(() => {}, 1000)\n',
       "vibestack.json": toJson({
         studio: {
           check: `CHECK_TOKEN="ok-42" "${NODE}" check-runner.mjs`,
-          dev: `PYTHONPATH=.:src "${NODE}" dev-runner.mjs`,
+          dev: `APP_ROOT=.:src "${NODE}" dev-runner.mjs`,
         },
       }),
     })

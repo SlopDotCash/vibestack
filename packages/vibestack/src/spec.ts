@@ -42,20 +42,15 @@ const fastDir = (args: string[], allowed: readonly string[]): { root: string; fl
   }
   return { root, flags: cleaned };
 };
-const DEVICE_USAGE = "usage: vibestack device [<dir>] [--capacitor|--tauri|--uniffi] [--ios|--android] [--target <id>] [--simulator <id>] [--scheme <name>] [--bundle-id <id>] [--activity <component>] [--crate-dir <dir>] [--library <name>] [--port <n>] [--host <h>] [--url <url>] [--allow-exposure] [--json]";
+const DEVICE_USAGE = "usage: vibestack device [<dir>] [--capacitor] [--ios|--android] [--target <id>] [--simulator <id>] [--port <n>] [--host <h>] [--url <url>] [--allow-exposure] [--json]";
 
 interface ParsedDeviceArgs {
   readonly help: boolean;
   readonly json: boolean;
-  readonly mode?: "capacitor" | "tauri" | "uniffi";
+  readonly mode?: "capacitor";
   readonly platform?: "ios" | "android";
   readonly target?: string;
   readonly simulator?: string;
-  readonly scheme?: string;
-  readonly bundleId?: string;
-  readonly activity?: string;
-  readonly crateDir?: string;
-  readonly library?: string;
   readonly port?: number;
   readonly host?: string;
   readonly url?: string;
@@ -68,15 +63,10 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
   const help = argv.includes("-h") || argv.includes("--help");
   const json = argv.includes("--json");
   let allowExposure = false;
-  let mode: "capacitor" | "tauri" | "uniffi" | undefined;
+  let mode: "capacitor" | undefined;
   let platform: "ios" | "android" | undefined;
   let target: string | undefined;
   let simulator: string | undefined;
-  let scheme: string | undefined;
-  let bundleId: string | undefined;
-  let activity: string | undefined;
-  let crateDir: string | undefined;
-  let library: string | undefined;
   let port: number | undefined;
   let host: string | undefined;
   let url: string | undefined;
@@ -90,20 +80,15 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
     return { value: next, consumed: true };
   };
 
-  const valueFlags = new Set([
-    "--target", "--simulator", "--scheme", "--bundle-id", "--activity",
-    "--crate-dir", "--library", "--port", "--host", "--url", "--app",
-  ]);
+  const valueFlags = new Set(["--target", "--simulator", "--port", "--host", "--url", "--app"]);
 
   for (let i = 0; i < argv.length; i++) {
     const raw = argv[i];
     if (raw === "--" || raw === "--json") continue;
     if (raw === "--allow-exposure") { allowExposure = true; continue; }
-    if (raw === "--capacitor" || raw === "--tauri" || raw === "--uniffi") {
-      const nextMode = raw.slice(2) as "capacitor" | "tauri" | "uniffi";
-      if (mode && mode !== nextMode) return fail("pass at most one of --capacitor, --tauri, or --uniffi");
-      mode = nextMode;
-      continue;
+    if (raw === "--capacitor") { mode = "capacitor"; continue; }
+    if (/^--(?:tauri|uniffi|scheme|bundle-id|activity|crate-dir|library)(?:=|$)/.test(raw)) {
+      return fail(raw.split("=")[0] + " is retired. Run vibestack preflight for migration guidance. Use --capacitor for iOS or Android.");
     }
     if (raw === "--ios" || raw === "--android") {
       const nextPlatform = raw.slice(2) as "ios" | "android";
@@ -126,16 +111,6 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
         target = taken.value;
       } else if (flag === "--simulator") {
         simulator = taken.value;
-      } else if (flag === "--scheme") {
-        scheme = taken.value;
-      } else if (flag === "--bundle-id") {
-        bundleId = taken.value;
-      } else if (flag === "--activity") {
-        activity = taken.value;
-      } else if (flag === "--crate-dir") {
-        crateDir = taken.value;
-      } else if (flag === "--library") {
-        library = taken.value;
       } else if (flag === "--host") {
         host = taken.value;
       } else if (flag === "--url") {
@@ -154,7 +129,7 @@ function parseDeviceArgs(argv: readonly string[]): ParsedDeviceArgs {
     return fail("pass either --target or --simulator, not conflicting values");
   }
 
-  return { help, json, mode, platform, target, simulator, scheme, bundleId, activity, crateDir, library, port, host, url, appDir, allowExposure };
+  return { help, json, mode, platform, target, simulator, port, host, url, appDir, allowExposure };
 }
 
 function findLocalCapBin(startDir: string): string | undefined {
@@ -251,12 +226,6 @@ async function runDeviceCommand(argv: readonly string[], cwd: string): Promise<n
       ...(serverUrl ? { serverUrl } : {}),
       ...(parsed.host ? { host: parsed.host } : {}),
       ...(resolvedTarget ? { target: resolvedTarget } : {}),
-      ...(parsed.scheme ? { scheme: parsed.scheme } : {}),
-      ...(parsed.bundleId ? { bundleId: parsed.bundleId } : {}),
-      ...(parsed.activity ? { androidActivity: parsed.activity } : {}),
-      ...(parsed.crateDir ? { crateDir: parsed.crateDir } : {}),
-      ...(parsed.library ? { libraryName: parsed.library } : {}),
-      ...(parsed.port !== undefined ? { ports: [parsed.port] } : {}),
       ...(parsed.allowExposure ? { allowExposure: true } : {}),
       ...(capBin ? { capBin } : {}),
     });
@@ -279,6 +248,7 @@ async function runDeviceCommand(argv: readonly string[], cwd: string): Promise<n
     }
     return 0;
   } catch (error: unknown) {
+    if (error instanceof (await import("./preflight.ts")).MigrationRequired) return emitError("MIGRATION_REQUIRED", error.message, 2);
     if (error instanceof native.NativeDeviceError) {
       return emitError(error.code, error.message, error.code === "COMMAND_FAILED" ? 1 : 2);
     }
@@ -313,6 +283,25 @@ if (!command) {
 } else if (command === "--help" || command === "-h") {
   if (stripDoubleDash(rest).length === 0) console.log((await import("./commands.ts")).USAGE);
   else await printUsageError();
+} else if (command === "review" || command === "propose" || command === "contract") {
+  if (!needsNode26()) {
+    try {
+      const run = command === "review" ? (await import("./review-cli.ts")).reviewCommand
+        : command === "propose" ? (await import("./propose.ts")).proposeCommand : (await import("./contract-cli.ts")).contractCommand;
+      const { status, output } = await run(stripDoubleDash(rest));
+      console.log(output);
+      process.exitCode = status;
+    } catch (e) {
+      const error = (e as Error).message;
+      console.error(rest.includes("--json") ? JSON.stringify({ error, accepted: false }) : error);
+      process.exitCode = 1;
+    }
+  }
+} else if (command === "preflight") {
+  if (!needsNode26()) {
+    try { process.exitCode = (await import("./preflight.ts")).runPreflight(rest); }
+    catch (e) { console.error((e as Error).message); process.exitCode = 1; }
+  }
 } else if (command === "doctor") {
   if (!needsNode26()) {
     const args = stripDoubleDash(rest);
@@ -363,7 +352,8 @@ if (!command) {
         import("./commands.ts"),
         import("./upgrade.ts"),
       ]);
-      const summary = await upgradeProject(process.cwd(), parseUpgradeArgs(args));
+      const options = parseUpgradeArgs(args);
+      const summary = await upgradeProject(process.cwd(), options);
       if (!summary.handedOff) console.log(formatUpgradeResult(summary));
       if (summary.doctor && !summary.doctor.ok) process.exitCode = 1;
     } catch (e) {
@@ -375,7 +365,8 @@ if (!command) {
   if (!needsNode26()) {
     const args = stripDoubleDash(rest);
     if (fitsPattern(args.filter((arg) => arg !== "--open"), [[], ["*"], ["--port", "*"], ["*", "--port", "*"]])) {
-      (await import("./commands.ts")).launchStudio(process.cwd(), args);
+      try { (await import("./commands.ts")).launchStudio(process.cwd(), args); }
+      catch (e) { console.error((e as Error).message); process.exitCode = 1; }
     } else {
       await printUsageError();
     }
@@ -418,6 +409,15 @@ if (!command) {
       } else {
         await printUsageError();
       }
+    } catch (e) {
+      console.error((e as Error).message);
+      process.exitCode = 1;
+    }
+  }
+} else if (command === "quint") {
+  if (!needsNode26()) {
+    try {
+      await (await import("./simulator.ts")).replayQuint(rest);
     } catch (e) {
       console.error((e as Error).message);
       process.exitCode = 1;

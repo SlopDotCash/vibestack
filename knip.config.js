@@ -96,7 +96,6 @@ export default {
         "src/cli.ts",
         "test/*.test.ts"
       ],
-      "ignoreBinaries": ["jq"],
       "project": [
         "src/**/*.{ts,vibe,vibex}",
         "test/**/*.{ts,vibe,vibex}",

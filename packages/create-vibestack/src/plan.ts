@@ -3,33 +3,30 @@ import { isBuiltin } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const EXAMPLES = ["order", "dashboard", "fullstack", "assistant", "everything-dev", "python-llm", "rust-game"] as const;
+export const EXAMPLES = ["order", "dashboard", "fullstack", "assistant", "everything-dev"] as const;
 export const MODES = ["vibelang", "typescript", "specs-only"] as const;
 export const BUILTIN_TARGETS = [
   "standard",
   "everything-dev",
   "ts-web",
   "ts-api",
-  "rust",
-  "python",
-  "hybrid-rust-ts",
-  "hybrid-python-ts",
   "evm",
-  "solana",
-  "tauri",
-  "native-uniffi",
   "specs-only",
 ] as const;
-export const LANGS = ["vibelang", "ts", "rust", "python", "solidity", "solana", "specs-only"] as const;
+export const LANGS = ["vibelang", "ts", "solidity", "specs-only"] as const;
 export const RUNTIMES = ["effect", "plain"] as const;
-export const MODULES = ["capacitor", "alchemy", "design-system", "halmos", "revm", "trident"] as const;
+export const MODULES = ["capacitor", "alchemy", "design-system"] as const;
 
 export const GITHUB_RELEASES_BASE = "https://github.com/lalalune/vibestack/releases";
 export const VIBESTACK_LATEST_URL = `${GITHUB_RELEASES_BASE}/latest/download/vibestack.tgz`;
 export const NPM_SPECIFIER_RE = /^(?:@[a-z0-9~][a-z0-9-._~]*\/)?[a-z0-9~][a-z0-9-._~]*(?:@[0-9A-Za-z._+-]+)?$/;
 export const TARGET_NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
-export const TARGET_MANIFEST_FILES = ["package.json", "Cargo.toml", "pyproject.toml", "vibestack.json"] as const;
+export const TARGET_MANIFEST_FILES = ["package.json", "vibestack.json"] as const;
 export const TARGETS_DIR_ENV = "CREATE_VIBESTACK_TARGETS_DIR";
+
+export function evmInstallArgs(root: string): readonly string[] {
+  return ["install", "--root", root, "--no-git", "foundry-rs/forge-std@rev=429be6ed31a005436cf769b5919680a53d3cefac"];
+}
 
 const DEFAULT_PACKAGE_ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const MAX_PROJECT_NAME_LENGTH = 214 - "@/design-system".length;
@@ -90,6 +87,14 @@ export function workspacePackagePrefix(plan: ScaffoldPlan): string {
     : TEMPLATE_PACKAGE_PREFIX;
 }
 
+const retiredTargets = new Set(["rust", "python", "hybrid-rust-ts", "hybrid-python-ts", "solana", "tauri", "native-uniffi"]);
+const retiredModules = new Set(["halmos", "revm", "trident", "slither", "aderyn", "kontrol"]);
+
+function retired(value: string): { kind: "error"; message: string } {
+  const archive = GITHUB_RELEASES_BASE + "/download/v0.5.0/create-vibestack-0.5.0.tgz";
+  return { kind: "error", message: value + " is retired. Keep existing projects pinned to Vibestack 0.5.0. For a legacy scaffold use pnpm dlx " + archive + " or choose a supported stack." };
+}
+
 function hasTargetManifest(dir: string): boolean {
   return TARGET_MANIFEST_FILES.some((file) => {
     const stat = fs.statSync(path.join(dir, file), { throwIfNoEntry: false });
@@ -111,7 +116,7 @@ export function discoverDirectoryTargets(options?: ParseArgsOptions): ReadonlyMa
     if (!stat?.isDirectory()) continue;
     const entries = fs.readdirSync(root, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (!entry.isDirectory() || !TARGET_NAME_RE.test(entry.name) || discovered.has(entry.name)) {
+      if (!entry.isDirectory() || !TARGET_NAME_RE.test(entry.name) || retiredTargets.has(entry.name) || discovered.has(entry.name)) {
         continue;
       }
       const candidateDir = path.join(root, entry.name);
@@ -209,14 +214,7 @@ const TARGET_DEFAULT_LANG: Record<BuiltinTarget, ScaffoldLang> = {
   "everything-dev": "ts",
   "ts-web": "ts",
   "ts-api": "ts",
-  rust: "rust",
-  python: "python",
-  "hybrid-rust-ts": "rust",
-  "hybrid-python-ts": "python",
   evm: "solidity",
-  solana: "solana",
-  tauri: "rust",
-  "native-uniffi": "rust",
   "specs-only": "specs-only",
 };
 
@@ -225,34 +223,21 @@ const TARGET_ALLOWED_LANGS: Record<BuiltinTarget, readonly ScaffoldLang[]> = {
   "everything-dev": ["ts"],
   "ts-web": ["ts"],
   "ts-api": ["ts"],
-  rust: ["rust"],
-  python: ["python"],
-  "hybrid-rust-ts": ["rust", "ts"],
-  "hybrid-python-ts": ["python", "ts"],
   evm: ["solidity"],
-  solana: ["solana"],
-  tauri: ["rust"],
-  "native-uniffi": ["rust"],
   "specs-only": ["specs-only"],
 };
 
 const LANG_DEFAULT_TARGET: Record<ScaffoldLang, BuiltinTarget> = {
   vibelang: "standard",
   ts: "ts-web",
-  rust: "rust",
-  python: "python",
   solidity: "evm",
-  solana: "solana",
   "specs-only": "specs-only",
 };
 
 const CAPACITOR_TARGETS = new Set<BuiltinTarget>([
   "standard",
   "ts-web",
-  "hybrid-rust-ts",
-  "hybrid-python-ts",
   "evm",
-  "solana",
 ]);
 
 const NODE_OVERLAY_TARGETS = new Set<BuiltinTarget>([
@@ -260,21 +245,13 @@ const NODE_OVERLAY_TARGETS = new Set<BuiltinTarget>([
   "ts-web",
   "ts-api",
   "everything-dev",
-  "hybrid-rust-ts",
-  "hybrid-python-ts",
   "evm",
-  "solana",
-  "tauri",
 ]);
 
 const PLAIN_RUNTIME_TARGETS = new Set<BuiltinTarget>([
   "ts-web",
   "ts-api",
-  "hybrid-rust-ts",
-  "hybrid-python-ts",
   "evm",
-  "solana",
-  "tauri",
 ]);
 
 function isOneOf<const T extends readonly string[]>(list: T, value: string): value is T[number] {
@@ -304,6 +281,7 @@ function parseModuleList(raw: string, flag: string): { ok: true; values: Scaffol
   }
   const values: ScaffoldModule[] = [];
   for (const part of parts) {
+    if (retiredModules.has(part)) return { ok: false, message: retired(part).message };
     if (!isOneOf(MODULES, part)) {
       return { ok: false, message: `Unknown module "${part}" for ${flag}. Choose from: ${MODULES.join(", ")}.` };
     }
@@ -351,12 +329,6 @@ function resolveModules(
   }
   if (target.kind === "builtin") {
     for (const mod of withSet) {
-      if ((mod === "halmos" || mod === "revm") && target.name !== "evm") {
-        return { ok: false, message: `--with ${mod} is only valid with --target evm.` };
-      }
-      if (mod === "trident" && target.name !== "solana") {
-        return { ok: false, message: `--with trident is only valid with --target solana.` };
-      }
       if (mod === "capacitor" && !CAPACITOR_TARGETS.has(target.name)) {
         return { ok: false, message: `--with capacitor requires a web UI target; incompatible with --target ${target.name}.` };
       }
@@ -516,6 +488,7 @@ export function parseArgs(
     if (arg === "--target" || arg.startsWith("--target=")) {
       const taken = takeFlagValue(argv, i, "--target");
       if (!taken) return { kind: "error", message: `Missing value for --target. Choose one of: ${availableTargets.join(", ")}, or npm:<pkg>.` };
+      if (retiredTargets.has(taken.value)) return retired(taken.value);
       if (taken.value.startsWith("npm:")) {
         const specifier = taken.value.slice("npm:".length);
         if (!isValidNpmSpecifier(specifier)) {
@@ -538,6 +511,7 @@ export function parseArgs(
     if (arg === "--lang" || arg.startsWith("--lang=")) {
       const taken = takeFlagValue(argv, i, "--lang");
       if (!taken) return { kind: "error", message: `Missing value for --lang. Choose one of: ${LANGS.join(", ")}.` };
+      if (retiredTargets.has(taken.value)) return retired(taken.value);
       if (!isOneOf(LANGS, taken.value)) {
         return { kind: "error", message: `Unknown lang "${taken.value}". Choose one of: ${LANGS.join(", ")}.` };
       }
@@ -576,6 +550,7 @@ export function parseArgs(
     if (arg === "--example" || arg.startsWith("--example=")) {
       const taken = takeFlagValue(argv, i, "--example");
       if (!taken) return { kind: "error", message: `Missing value for --example. Choose one of: ${EXAMPLES.join(", ")}.` };
+      if (taken.value === "python-llm" || taken.value === "rust-game") return retired(taken.value);
       if (!isOneOf(EXAMPLES, taken.value)) {
         return { kind: "error", message: `Unknown example "${taken.value}". Choose one of: ${EXAMPLES.join(", ")}.` };
       }

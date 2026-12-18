@@ -13,6 +13,7 @@ import type { Event, Session, Verdict } from "../gen/index.ts"
 import { deviceView } from "./device.ts"
 import { promptFor } from "./doc.ts"
 import { Simulator } from "./graph.ts"
+import { proposals } from "./proposal.ts"
 import {
   PUBLIC, buildCommand, buildPage, cachedAppMeta, checkCommand, checkRunCommand, closePreview, closeTreeMeta, createServer, devCommand, finder, graphOfDraft, interactive, manifestFile, markTreeCitationsDirty, openBrowser, ownedFiles,
   planPublish, projectName, readManifest, readTree, servedAt, servingFile, signsOff, specCommand, specDirOf, specStamp, stateFile, studioPreview, studioRoot, treeComponents, verdictOf, watchSpecTree, writeServingFile, type Check, type JobView, type ParsedCommand, type ProjectTree, type Publish, type Snapshot, type SpecTreeWatcher,
@@ -184,8 +185,28 @@ effect function makeSpawner(root: string) {
     })
 }
 
+// spec/outline.md, "Story: Review a proposed rule"
+effect function decideReview(tree: ProjectTree, reviews: ReturnType<typeof proposals>, current: Session, body: unknown) {
+  const result = try tryPromise({
+    try: (signal) => reviews.decide(body, current.job === "Idle" && !current.unpublished && !current.waiting, signal),
+    catch: () => new Refused({ status: 409, message: "Cannot apply this review. Finish any edits or jobs and inspect the saved rule again." }),
+  })
+  if ("applied" in result && result.applied) markTreeCitationsDirty(tree)
+  return result
+}
+
 /** Handle read-only POST endpoints that do not mutate session state. */
-effect function handleReadOnlyPost(tree: ProjectTree, simulator: Simulator, route: string, body: any) {
+effect function handleReadOnlyPost(tree: ProjectTree, simulator: Simulator, reviews: ReturnType<typeof proposals>, route: string, body: any) {
+  // spec/outline.md, "Story: Review a proposed rule"
+  if (route === "/api/proposal") {
+    const result = try tryPromise({
+      try: (signal) => reviews.inspect(body, signal),
+      catch: () => new Refused({ status: 400, message: body.model
+        ? body.consent === true ? "Provider unavailable. Clear the model and use an offline reply." : "Local model consent missing. Use an offline reply or confirm what will be sent."
+        : "Invalid or stale proposal. Check the saved rule, remove sensitive input and prepare a new request." }),
+    })
+    return json(200, result)
+  }
   if (route === "/api/graph") {
     if (typeof body.file !== "string" || typeof body.text !== "string") throw new Refused({ status: 400, message: "file and text are required" })
     return json(200, graphOfDraft(tree, body.file, body.text))
@@ -397,6 +418,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
   const onPath = try makePathChecker()
   try Scope.addFinalizer(scope, promise(() => { closeTreeMeta(tree); return closePreview(root) }))
   const waiting = (effect { return readManifest(root) } catch () => undefined)?.changes.length ?? 0
+  const reviews = try Effect.try(() => proposals(root))
   const session = Context.get(try Layer.build(machine()), Machine)
   try session.send({ type: "resume", changes: waiting })
   const jobs: Partial<Record<Kind, Job>> = {}
@@ -507,7 +529,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
     lastHeard = specStamp(root)
     lastNotified = lastHeard
     specWatcher?.sync()
-    const { command: checkCmd, custom } = checkRunCommand(root)
+    const { command: checkCmd, custom } = try Effect.try(() => checkRunCommand(root, reviews.takeApplied() && !signsOff(root)))
     try run("check", "check", checkCmd, undefined, (text) => {
       const result = parseJsonLine(text)
       if (!result?.stage) return result ? undefined : text
@@ -580,6 +602,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
   /** What each route does; the session decides whether it may. */
   effect function post(route: string, body: any) {
     switch (route) {
+      case "/api/proposal/decision": return try decideReview(tree, reviews, try session.get(), body)
       case "/api/dirty": return try setDirtyState(session, act, body.unpublished)
       case "/api/publish": return try publish(body)
       // spec/index.md, "Story: Build the app": the project's own build script, as a job.
@@ -673,7 +696,7 @@ effect function studio(project: Project, slot: number, agents: Record<string, Ag
         return try protoLock.withPermits(1)(handlePrototypeNotePost(root, slot, protoToken, body, protoTouched))
       }
       const body = try parseJsonBody(request)
-      const direct = try handleReadOnlyPost(tree, simulator, route, body)
+      const direct = try handleReadOnlyPost(tree, simulator, reviews, route, body)
       if (direct) return direct
       return json(200, try lock.withPermits(1)(post(route, body)))
     },

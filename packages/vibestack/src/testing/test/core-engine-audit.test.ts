@@ -1,3 +1,4 @@
+import { declarations } from "../../gen/declarations.ts";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,9 +29,8 @@ import {
   withoutPreload,
   writeWhole,
 } from "../../memory.ts";
-import { codeOf, expandListHelpers } from "../../parse.ts";
+import { codeOf, defines, expandListHelpers } from "../../parse.ts";
 import { isolatedCopies, readVerdict } from "../../prove.ts";
-import { defines } from "../../review.ts";
 import { quoteCmdArg, spawnable } from "../../run.ts";
 import { parseStamps } from "../../toolchain.ts";
 import { checkVerifiedSource } from "../../units.ts";
@@ -384,12 +384,11 @@ describe("secrecy structural tainting", () => {
 
 describe("codegen fixes (vibe, print, kinds)", () => {
   it("wraps single-variant Secret tagged union in Secret.schema", () => {
-    const tsText = [
-      'import type { Secret } from "vibestack/machine";',
-      'export type SecretWrapped = Secret<"SecretWrapped", { tag: "Only"; value: string }>;',
-      "",
-    ].join("\n");
-    const vibe = effectAdapter("tok", "spec/tok.md", tsText, "app");
+    const input = declarations();
+    input.types.push({ name: "SecretWrapped", shape: { kind: "secret", key: "SecretWrapped", held: {
+      kind: "variants", key: "tag", variants: [{ name: "Only", fields: [{ name: "value", type: { kind: "value", name: "string" } }] }],
+    } } });
+    const vibe = effectAdapter("tok", "spec/tok.md", input, "app");
     expect(vibe).toContain('tag: adapter_codec.Literal("Only")');
     expect(vibe).toContain("Codec<T.SecretWrapped>");
   });

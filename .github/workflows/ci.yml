@@ -26,8 +26,6 @@ jobs:
     timeout-minutes: 5
     outputs:
       core: ${{ steps.filter.outputs.core }}
-      rust: ${{ steps.filter.outputs.rust }}
-      python: ${{ steps.filter.outputs.python }}
       web3: ${{ steps.filter.outputs.web3 }}
       native: ${{ steps.filter.outputs.native }}
       studio: ${{ steps.filter.outputs.studio }}
@@ -48,36 +46,29 @@ jobs:
           if [[ $EVENT_NAME != pull_request || -z $BASE_SHA || -z $HEAD_SHA ]] ||
              [[ $(git rev-parse --verify HEAD^1) != "$BASE_SHA" || $(git rev-parse --verify HEAD^2) != "$HEAD_SHA" ]] ||
              ! git diff --name-only -z --no-renames "$BASE_SHA" HEAD > "$files" || [[ ! -s $files ]]; then
-            printf 'core=true\nrust=true\npython=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
+            printf 'core=true\nweb3=true\nnative=true\nstudio=true\ncreate=true\ndocs_only=false\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          core=false rust=false python=false web3=false native=false studio=false create=false
+          core=false web3=false native=false studio=false create=false
           docs_only=true
           while IFS= read -r -d '' file; do
             case "$file" in
               README.md|SPEC.md|AGENTS.md|CONTRIBUTING.md|LICENSE|.agents/skills/*.md|.github/assets/*) continue ;;
               .github/*|*/.github/*) core=true ;;
-              examples/rust-game/*) rust=true ;;
-              examples/python-llm/*) python=true ;;
               examples/everything-dev/*) create=true ;;
               examples/assistant/*|examples/dashboard/*|examples/fullstack/*|examples/order/*|apps/site/*) ;;
               packages/studio/src/device.ts) studio=true native=true ;;
               packages/studio/*) studio=true ;;
               template/packages/cli/src/commands/device.ts) create=true native=true ;;
               template/*) create=true ;;
-              packages/create-vibestack/src/skeletons/rust.ts) create=true rust=true ;;
-              packages/create-vibestack/src/skeletons/python.ts) create=true python=true ;;
-              packages/create-vibestack/src/skeletons/hybrid.ts) create=true rust=true python=true ;;
-              packages/create-vibestack/src/skeletons/evm.ts|packages/create-vibestack/src/skeletons/solana.ts|packages/create-vibestack/src/modules/web3-addons.ts) create=true web3=true ;;
-              packages/create-vibestack/src/skeletons/tauri.ts|packages/create-vibestack/src/skeletons/native-uniffi.ts|packages/create-vibestack/src/modules/capacitor.ts) create=true native=true ;;
+              packages/create-vibestack/src/skeletons/evm.ts) create=true web3=true ;;
+              packages/create-vibestack/src/modules/capacitor.ts) create=true native=true ;;
               *) core=true ;;
             esac
             docs_only=false
           done < "$files"
           {
             echo "core=$core"
-            echo "rust=$rust"
-            echo "python=$python"
             echo "web3=$web3"
             echo "native=$native"
             echo "studio=$studio"
@@ -206,28 +197,7 @@ jobs:
         env:
           SIMULATION_RECEIPTS: ${{ runner.temp }}/simulation-receipts
         run: &import-simulation-receipts |
-          node --input-type=module <<'JS'
-          import fs from "node:fs";
-          import path from "node:path";
-          const source = process.env.SIMULATION_RECEIPTS;
-          const cache = ".spec-cache";
-          const candidates = fs.globSync(["*", "simulations-*/*"], { cwd: source })
-            .filter((file) => /^(?:simulations-\d+\/)?(?:action|simulate)-[a-f0-9]{24}\.json\.(?:zst|gz)$/.test(file) && fs.lstatSync(path.join(source, file)).isFile());
-          fs.mkdirSync(cache, { recursive: true });
-          let imported = 0;
-          for (const [key, files] of Map.groupBy(candidates, (file) => path.basename(file, path.extname(file)))) {
-            if (["zst", "gz"].some((codec) => fs.lstatSync(path.join(cache, `${key}.${codec}`), { throwIfNoEntry: false }))) continue;
-            const name = path.basename(files[0]);
-            const bytes = fs.readFileSync(path.join(source, files[0]));
-            if (files.slice(1).some((file) => path.basename(file) !== name || !bytes.equals(fs.readFileSync(path.join(source, file))))) {
-              console.log(`::warning::Shards disagree on ${key}; the ordinary check will recompute it.`);
-              continue;
-            }
-            fs.writeFileSync(path.join(cache, name), bytes, { flag: "wx" });
-            imported++;
-          }
-          console.log(`Imported ${imported} simulation and typecheck receipts.`);
-          JS
+          node selftest/selftests/verification.ts local
       - if: steps.simulations.outcome == 'failure' || steps.import-simulations.outcome == 'failure'
         run: echo "::warning::The shard receipts were not fully imported; the ordinary check will compute missing results."
       - id: restore-eslint-cache
@@ -249,6 +219,7 @@ jobs:
           restore-keys: |
             knip-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'knip.config.js', 'package.json') }}-
       - id: verify-tasks
+        name: Execute required verification
         env:
           JOB: ${{ matrix.name }}
           TASKS: ${{ matrix.tasks }}
@@ -270,6 +241,8 @@ jobs:
             "${spec[@]}" tasks vibestack#build vibestack-studio#build create-vibestack#build --log-order=stream --concurrency=4
           elif [[ $JOB == verify-check ]]; then
             "${spec[@]}" tasks vibestack#build vibestack-studio#build @repo/app#build --log-order=stream --concurrency=4
+          elif [[ $JOB == examples-* && " $TASKS " == *" //#selftest:examples:order "* ]]; then
+            "${spec[@]}" tasks vibestack#build vibestack#checked-ui --log-order=stream
           elif [[ $JOB == selftest-* || $JOB == examples-* ]]; then
             "${spec[@]}" tasks vibestack#build --log-order=stream
           fi
@@ -300,6 +273,9 @@ jobs:
           wait $checks || status=1
           [[ -n $others ]] && { wait $others || status=1; }
           exit $status
+      - name: Check registered test files and cases
+        if: matrix.name == 'verify-core'
+        run: node selftest/selftests/inventory.ts
       - name: Verify passing journeys for every template and Studio story
         if: matrix.name == 'verify-app-tests'
         run: &verify-journeys |
@@ -360,7 +336,7 @@ jobs:
         id: task-timings
         if: ${{ !cancelled() }}
         env:
-          RESTORED_FIXTURE_EVALUATOR: ${{ steps.setup.outputs.spec-evaluator-restored == 'true' && steps.verify-tasks.outcome == 'success' }}
+          SUCCEEDED_FIXTURE: ${{ steps.verify-tasks.outcome == 'success' }}
           TASK: ${{ steps.verify-tasks.outputs.fixture-task }}
         run: |
           for report in .turbo/runs/*.json; do
@@ -382,7 +358,7 @@ jobs:
                 ""
             ' "$report" >> "$GITHUB_STEP_SUMMARY" || echo "::warning::Could not read the Turbo run summary"
           done
-          [[ $RESTORED_FIXTURE_EVALUATOR == true ]] || exit 0
+          [[ $SUCCEEDED_FIXTURE == true ]] || exit 0
           shopt -s nullglob
           reports=(.turbo/runs/*.json)
           (( ${#reports[@]} )) || exit 0
@@ -439,7 +415,7 @@ jobs:
         run: |
           if [[ $JOB == selftest-* ]]; then
             dirs=(.cache/selftest/.spec-cache)
-          elif [[ $JOB == examples-* || $JOB == target-python ]]; then
+          elif [[ $JOB == examples-* ]]; then
             shopt -s nullglob
             dirs=(examples/*/.spec-cache examples/*/.cache/qa)
           else
@@ -597,125 +573,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ $GITHUB_EVENT_NAME == pull_request && -n $GH_TOKEN ]]; then
-            python3 - <<'PYTHON' &
-          from collections import defaultdict
-          from hashlib import file_digest
-          from pathlib import Path
-          from tempfile import TemporaryDirectory, TemporaryFile
-          from urllib.error import HTTPError
-          from urllib.parse import urlencode, urlsplit
-          from urllib.request import HTTPRedirectHandler, Request, build_opener
-          from zipfile import BadZipFile, ZipFile
-          import json
-          import os
-          import re
-          import shutil
-          import time
-
-          class HttpsRedirect(HTTPRedirectHandler):
-              def redirect_request(self, request, stream, status, message, headers, url):
-                  if urlsplit(url).scheme != "https":
-                      raise ValueError("expected an HTTPS artifact redirect")
-                  return super().redirect_request(request, stream, status, message, headers, url)
-
-          def receive():
-              base = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["pull_request"]["base"]
-              repository = int(os.environ["GITHUB_REPOSITORY_ID"])
-              if base["repo"]["id"] != repository:
-                  return
-              api = f'{os.environ["GITHUB_API_URL"]}/repos/{os.environ["GITHUB_REPOSITORY"]}/actions/'
-              opener = build_opener(HttpsRedirect())
-              def get(path, etag=None):
-                  request = Request(api + path, headers={"Accept": "application/vnd.github+json"})
-                  request.add_unredirected_header("Authorization", "Bearer " + os.environ["GH_TOKEN"])
-                  if etag:
-                      request.add_header("If-None-Match", etag)
-                  return opener.open(request, timeout=6)
-              deadline = time.monotonic() + 3600
-              traces = Path("gen/traces")
-              while time.monotonic() < deadline:
-                  time.sleep(30)
-                  if any(child.is_dir() and not child.name.endswith(".ordinary") for child in traces.glob("*")):
-                      break
-              else:
-                  return
-              query = urlencode({"branch": base["ref"], "head_sha": base["sha"], "event": "push", "per_page": 1})
-              with get("workflows/ci.yml/runs?" + query) as response:
-                  runs = json.load(response)["workflow_runs"]
-              if not runs:
-                  return
-              run = runs[0]
-              if (run["event"] != "push" or run["path"] != ".github/workflows/ci.yml" or
-                  run["head_branch"] != base["ref"] or run["head_sha"] != base["sha"] or
-                  run["head_repository"]["id"] != repository or run["repository"]["id"] != repository):
-                  return
-              source = {"id": run["id"], "repository_id": repository, "head_repository_id": repository,
-                        "head_branch": base["ref"], "head_sha": base["sha"]}
-              name = "simulations-" + os.environ["SHARD"]
-              listing = f'runs/{run["id"]}/artifacts?' + urlencode({"name": name, "per_page": 2})
-              delay = 90
-              etag = None
-              while time.monotonic() < deadline:
-                  try:
-                      with get(listing, etag) as response:
-                          etag = response.headers.get("etag")
-                          delay = max(delay, int(response.headers.get("x-poll-interval", "0")))
-                          artifacts = [item for item in json.load(response)["artifacts"]
-                                       if item["name"] == name and not item["expired"] and item["workflow_run"] == source]
-                  except HTTPError as error:
-                      if error.code != 304:
-                          raise
-                      artifacts = []
-                  if len(artifacts) == 1:
-                      break
-                  if artifacts or run["status"] == "completed":
-                      return
-                  with get(f'runs/{run["id"]}') as status_response:
-                      run = json.load(status_response)
-                  if run["status"] == "completed":
-                      return
-                  time.sleep(delay)
-              else:
-                  return
-              artifact = artifacts[0]
-              with TemporaryFile() as archive:
-                  with get(f'artifacts/{artifact["id"]}/zip') as response:
-                      shutil.copyfileobj(response, archive)
-                  if archive.tell() != artifact["size_in_bytes"]:
-                      return
-                  archive.seek(0)
-                  if "sha256:" + file_digest(archive, "sha256").hexdigest() != artifact["digest"]:
-                      return
-                  cache = Path(".spec-cache")
-                  cache.mkdir(exist_ok=True)
-                  with ZipFile(archive) as packed, TemporaryDirectory(dir=cache.parent) as staging:
-                      keys = defaultdict(list)
-                      for member in packed.infolist():
-                          if re.fullmatch(r"(?:action|simulate)-[0-9a-f]{24}\.json\.(?:gz|zst)", member.filename):
-                              keys[member.filename.rsplit(".", 1)[0]].append(member)
-                      count = 0
-                      for key, members in keys.items():
-                          if len(members) != 1 or any(os.path.lexists(cache / (key + suffix)) for suffix in (".gz", ".zst")):
-                              continue
-                          member = members[0]
-                          temporary = Path(staging) / member.filename
-                          with packed.open(member) as src, temporary.open("xb") as dest:
-                              shutil.copyfileobj(src, dest)
-                          try:
-                              os.link(temporary, cache / member.filename)
-                              count += 1
-                          except FileExistsError:
-                              pass
-              if count:
-                  with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-                      output.write("base-receipts=true\n")
-                  print(f'Imported {count} published receipts from base run {run["id"]}, artifact {artifact["id"]}.', flush=True)
-
-          try:
-              receive()
-          except (OSError, ValueError, KeyError, TypeError, BadZipFile) as error:
-              print("Optional base receipt transfer ended:", type(error).__name__, flush=True)
-          PYTHON
+            node selftest/selftests/verification.ts base &
             receiver=$!
             trap 'kill "$receiver" 2>/dev/null || true; wait "$receiver" 2>/dev/null || true' EXIT
           fi
@@ -770,7 +628,7 @@ jobs:
           - name: examples-everything-dev
             tasks: //#selftest:examples:everything-dev
           - name: examples-rest
-            tasks: //#selftest:examples:dashboard //#selftest:examples:assistant //#selftest:examples:order
+            tasks: //#selftest:examples:dashboard //#selftest:examples:assistant //#selftest:examples:order //#selftest:registry
     environment: *cache-environment
     env: *cache-env
     steps: *verification-steps
@@ -831,21 +689,22 @@ jobs:
           install-chromium: "false"
           install-dafny: "true"
       - id: verify-tasks
+        name: Execute required verification
         run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:ts --log-order=stream --concurrency=4 --summarize
       - *task-timings
       - *closed-pr-cache
       - *prune-turbo-cache
       - *save-turbo-cache
 
-  target-rust:
-    name: target-rust
+  target-native:
+    name: target-native
     needs: changes
     if: >-
       ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.native == 'true'))) }}
+           (needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true'))) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     environment: *cache-environment
     env: *cache-env
     steps:
@@ -853,95 +712,18 @@ jobs:
       - id: setup
         uses: ./.github/actions/setup
         with:
-          job: target-rust
-          verification: "true"
+          job: target-native
+          ignore-scripts: "true"
           cache-verification: "false"
           install-chromium: "false"
           install-dafny: "false"
-          ignore-scripts: "true"
-          install-rust: "true"
       - id: verify-tasks
-        run: |
-          while sleep 30; do
-            ps -C cbmc -o comm,etime,time,rss,pcpu || true
-          done &
-          monitor=$!
-          trap 'kill "$monitor" 2>/dev/null || true; wait "$monitor" 2>/dev/null || true' EXIT
-          node packages/vibestack/src/spec.ts tasks //#selftest:targets:rust //#selftest:targets:native --log-order=stream --concurrency=2 --summarize
+        name: Execute required verification
+        run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:native --log-order=stream --concurrency=4 --summarize
       - *task-timings
       - *closed-pr-cache
       - *prune-turbo-cache
       - *save-turbo-cache
-
-  examples-rust-game:
-    name: examples-rust-game
-    needs: changes
-    if: >-
-      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true'))) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment: *cache-environment
-    env: *cache-env
-    steps:
-      - uses: actions/checkout@v7
-      - id: setup
-        uses: ./.github/actions/setup
-        with:
-          job: examples-rust-game
-          verification: "true"
-          ignore-scripts: "true"
-          install-dafny: "true"
-          install-chromium: "full"
-          install-rust: "true"
-      - id: verify-tasks
-        run: |
-          node packages/vibestack/src/spec.ts tasks vibestack#build --log-order=stream
-          node packages/vibestack/src/spec.ts tasks //#selftest:examples:rust-game --only --log-order=stream --summarize
-      - *task-timings
-      - *closed-pr-cache
-      - *prune-turbo-cache
-      - *save-turbo-cache
-      - &example-cache-changed
-        id: spec-cache-changed
-        if: always() && steps.closed-pr-cache.outputs.skip != 'true' && steps.setup.outputs.spec-cache-key != ''
-        shell: bash
-        env:
-          INVENTORY: ${{ steps.setup.outputs.spec-cache-inventory }}
-        run: |
-          shopt -s nullglob
-          dirs=(examples/*/.spec-cache examples/*/.cache/qa)
-          current=$(mktemp)
-          existing=()
-          for d in "${dirs[@]}"; do [[ -d $d ]] && existing+=("$d"); done
-          if (( ${#existing[@]} )); then
-            find "${existing[@]}" -type f \( -name '*.json.zst' -o -name '*.json.gz' -o -name 'receipts.json' -o -name 'index.json' \) -printf '%p %s\n' | LC_ALL=C sort > "$current"
-          fi
-          if [[ -n $INVENTORY && -f $INVENTORY ]] && cmp -s "$INVENTORY" "$current"; then
-            echo 'skip=true' >> "$GITHUB_OUTPUT"
-          fi
-          rm -f "$current"
-      - &save-example-cache
-        if: always() && steps.closed-pr-cache.outputs.skip != 'true' && steps.setup.outputs.spec-cache-key != '' && steps.spec-cache-changed.outputs.skip != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ steps.setup.outputs.spec-cache-path }}
-          key: ${{ steps.setup.outputs.spec-cache-key }}
-      - &failure-artifacts
-        if: failure()
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: failures-${{ github.job }}-${{ github.run_attempt }}
-          path: |
-            examples/*/test/counterexamples/
-            examples/*/test/__traces__/
-            examples/*/tests/counterexamples/
-            examples/*/tests/__traces__/
-          retention-days: 5
-          if-no-files-found: ignore
 
   native-windows:
     name: native-windows
@@ -963,50 +745,14 @@ jobs:
           verification: "false"
           cache-verification: "false"
           ignore-scripts: "true"
-          install-rust: "true"
       - uses: compnerd/gha-setup-swift@v0.5.1
         with:
           swift-version: swift-6.4.3-release
           swift-build: 6.4.3-RELEASE
-      - name: Verify Windows native toolchains (Swift / UniFFI / Tauri)
-        run: |
-          swift --version
-          rustc --version
-      - run: pnpm selftest:targets:native
-
-  target-python:
-    name: target-python
-    needs: changes
-    if: >-
-      ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
-          (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.python == 'true'))) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    environment: *cache-environment
-    env: *cache-env
-    steps:
-      - uses: actions/checkout@v7
-      - id: setup
-        uses: ./.github/actions/setup
-        with:
-          job: target-python
-          verification: "true"
-          ignore-scripts: "true"
-          install-dafny: "true"
-          install-chromium: "full"
-          install-python: "true"
-      - id: verify-tasks
-        run: |
-          node packages/vibestack/src/spec.ts tasks vibestack#build --log-order=stream
-          node packages/vibestack/src/spec.ts tasks //#selftest:targets:python //#selftest:examples:python-llm --only --log-order=stream --concurrency=2 --summarize
-      - *task-timings
-      - *closed-pr-cache
-      - *prune-turbo-cache
-      - *save-turbo-cache
-      - *example-cache-changed
-      - *save-example-cache
-      - *failure-artifacts
+      - name: Verify Swift on Windows
+        run: swift --version
+      - name: Verify native targets on Windows
+        run: pnpm selftest:targets:native
 
   target-web3:
     name: target-web3
@@ -1027,9 +773,9 @@ jobs:
           job: target-web3
           verification: "false"
           ignore-scripts: "true"
-          install-rust: "true"
           install-foundry: "true"
       - id: verify-tasks
+        name: Execute required verification
         run: node packages/vibestack/src/spec.ts tasks //#selftest:targets:web3 --log-order=stream --summarize
       - *task-timings
       - *closed-pr-cache
@@ -1042,7 +788,7 @@ jobs:
     if: >-
       ${{ !cancelled() && ((github.event_name == 'push' && github.repository != 'lalalune/vibestack') ||
           (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' &&
-           (needs.changes.outputs.core == 'true' || needs.changes.outputs.rust == 'true' || needs.changes.outputs.python == 'true'))) }}
+           (needs.changes.outputs.core == 'true' || needs.changes.outputs.web3 == 'true' || needs.changes.outputs.native == 'true'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: *cache-environment
@@ -1057,10 +803,10 @@ jobs:
         with:
           job: diff-fuzz-pr
           verification: "false"
+          install-dafny: "true"
           ignore-scripts: "true"
-          install-rust: "true"
-          install-python: "true"
       - id: verify-tasks
+        name: Execute required verification
         run: node packages/vibestack/src/spec.ts tasks //#selftest:diff-fuzz --log-order=stream --summarize
       - *task-timings
       - *closed-pr-cache
@@ -1082,13 +828,14 @@ jobs:
           ignore-scripts: "true"
           install-dafny: "true"
           install-chromium: both
-          install-rust: "true"
-          install-python: "true"
           install-foundry: "true"
       - name: Build and typecheck
         run: pnpm all build typecheck --concurrency=3 --continue=dependencies-successful --summarize
-      - name: Test tools, applications, browsers and deployment
+      - name: Check registered test files and cases
         if: &after-setup ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: node selftest/selftests/inventory.ts
+      - name: Test tools, applications, browsers and deployment
+        if: *after-setup
         run: pnpm all test test:browser @repo/app#test:deploy --concurrency=2 --continue=dependencies-successful --summarize
       - name: Verify passing journeys for every template and Studio story
         if: *after-setup
@@ -1099,7 +846,7 @@ jobs:
       - name: Lint and analyze
         if: *after-setup
         run: pnpm all //#lint:js //#lint:css //#analyze --concurrency=2 --continue=always --summarize
-      - name: Test tools, documentation and all seven examples
+      - name: Test tools, documentation and all five examples
         if: *after-setup
         run: pnpm selftest --only --concurrency=2 --continue=always --summarize
       - name: Verify all targets and differential cases
@@ -1108,8 +855,8 @@ jobs:
         env:
           VIBESTACK_DIFF_FUZZ_COUNT: "500"
         run: >-
-          pnpm all //#selftest:targets:ts //#selftest:targets:rust //#selftest:targets:native
-          //#selftest:targets:python //#selftest:targets:web3 //#selftest:diff-fuzz
+          pnpm all //#selftest:targets:ts //#selftest:targets:native
+          //#selftest:targets:web3 //#selftest:diff-fuzz
           --only --concurrency=1 --continue=always --summarize
       - *task-timings
       - *closed-pr-cache

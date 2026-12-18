@@ -1,6 +1,3 @@
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import * as quintHelpers from "@informalsystems/quint/dist/src/cliHelpers.js";
 import { toItf } from "@informalsystems/quint/dist/src/itf.js";
 import { newRng } from "@informalsystems/quint/dist/src/rng.js";
@@ -8,45 +5,32 @@ import { Evaluator } from "@informalsystems/quint/dist/src/runtime/impl/evaluato
 import { newTraceRecorder } from "@informalsystems/quint/dist/src/runtime/trace.js";
 import { afterAll, describe, expect, it } from "vitest";
 import type { Model } from "../../gen.ts";
-import { emitPythonOwner } from "../../gen/python.ts";
-import { rustCrateName } from "../../gen/rust.ts";
 import type { Json } from "../../gen/types.ts";
-import { readSpecs, type Spec } from "../../parse.ts";
-import { exec } from "../../run.ts";
+import { readSpecs } from "../../parse.ts";
 import { allTargets, ensureTargetsLoaded, getTarget, requireTarget } from "../index.ts";
-import { pythonTarget } from "../python.ts";
-import { rustTarget } from "../rust.ts";
+import { kotlinTarget } from "../kotlin.ts";
+import { solidityTarget } from "../solidity.ts";
+import { swiftTarget } from "../swift.ts";
 import { tsTarget, vibelangTarget } from "../ts.ts";
 import {
   canonicalWireJson,
   compileSpecsWithQuint,
   createTempTracker,
   loadGeneratedTsModule,
-  makeTestOwnerConfig,
-  writeEmittedFiles,
 } from "./_helpers.ts";
-import { emitAndPrepareRustRoot } from "./_wire.ts";
+import { buildMachine, compileReference, referenceValue } from "./_reference.ts";
+import { mulberry32, roundtrip, type StateCodec } from "./_wire.ts";
 
 const temps = createTempTracker();
 const makeTempDir = temps.makeTempDir;
-let sharedCargoTargetDir: string | undefined;
-
-function cargoTargetDir(): string {
-  if (!sharedCargoTargetDir) {
-    sharedCargoTargetDir = process.env.CARGO_TARGET_DIR || path.join(os.tmpdir(), "vibestack-rust-test-target");
-    fs.mkdirSync(sharedCargoTargetDir, { recursive: true });
-  }
-  return sharedCargoTargetDir;
-}
-
 afterAll(() => temps.cleanup());
 
 const canonicalJson = canonicalWireJson;
 
 interface CompiledBundle {
-  readonly specs: Spec[];
   readonly models: Map<string, Model>;
   readonly quintEvaluated: Record<string, unknown>;
+  readonly raw: Record<string, unknown>;
 }
 
 async function compileAndEvalQuint(
@@ -84,61 +68,11 @@ async function compileAndEvalQuint(
     const decoded = mainModel.decode(vt, itfState[name]);
     quintEvaluated[name] = mainModel.holdsSet(vt) ? mainModel.canon(vt, decoded) : decoded;
   }
-  return { specs, models, quintEvaluated };
+  return { models, quintEvaluated, raw: itfState };
 }
 
 function runTsTarget(models: Map<string, Model>, mainModule: string): Promise<Record<string, unknown>> {
   return loadGeneratedTsModule(makeTempDir("vs-diff-ts-"), models, mainModule);
-}
-
-async function runRustEval(
-  specs: Spec[],
-  models: Map<string, Model>,
-  needed: readonly string[],
-  namespace: string,
-  mainModule: string,
-  rustBody: string,
-): Promise<Record<string, unknown>> {
-  const root = makeTempDir("vs-diff-rust-");
-  const genDir = emitAndPrepareRustRoot(root, specs, models, needed, namespace);
-  const crate = rustCrateName(namespace);
-  const outFile = path.join(root, "rust-out.json");
-  const harness = [
-    `use ${crate}::${mainModule};`,
-    "",
-    "#[test]",
-    "fn emit_eval_json() {",
-    rustBody,
-    `    let json = serde_json::to_string(&out).expect("serialize");`,
-    `    std::fs::write(${JSON.stringify(outFile)}, json).expect("write");`,
-    "}",
-    "",
-  ].join("\n");
-  fs.writeFileSync(path.join(genDir, "tests", "diff_eval.rs"), harness, "utf8");
-  const env = { ...process.env, CARGO_TARGET_DIR: cargoTargetDir() };
-  const args = ["test", "--manifest-path", path.join(genDir, "Cargo.toml"), "--test", "diff_eval", "--quiet"];
-  let r = await exec("cargo", args, root, env);
-  if (r.status !== 0 && /download|network|connect|query/i.test(`${r.stdout}\n${r.stderr}`)) {
-    r = await exec("cargo", [args[0], "--offline", ...args.slice(1)], root, env);
-  }
-  if (r.status !== 0) throw new Error(`Rust differential test failed:\n${r.stdout}\n${r.stderr}`);
-  return JSON.parse(fs.readFileSync(outFile, "utf8")) as Record<string, unknown>;
-}
-
-async function runPythonEval(
-  specs: Spec[],
-  models: Map<string, Model>,
-  needed: readonly string[],
-  namespace: string,
-  pyScript: string,
-): Promise<Record<string, unknown>> {
-  const root = makeTempDir("vs-diff-py-");
-  const owner = makeTestOwnerConfig("python", "pyright", "pytest");
-  const { files } = emitPythonOwner({ specs, models, needed, namespace, owner, root, ownerDir: root });
-  writeEmittedFiles(path.join(root, "gen"), files);
-  const r = await exec("python3", ["-c", pyScript], root, { ...process.env, PYTHONPATH: root, PYTHONDONTWRITEBYTECODE: "1" });
-  if (r.status !== 0) throw new Error(`Python differential eval failed (exit ${r.status}):\nSTDOUT:\n${r.stdout}\nSTDERR:\n${r.stderr}`);
-  return JSON.parse(r.stdout) as Record<string, unknown>;
 }
 
 const CORNER_SPEC_MD = `# Differential Corner Cases
@@ -251,6 +185,8 @@ pure def buildAdvMap(base: str -> int): str -> int =
     .put("0", 70)
     .put("-1", 80)
     .put("__proto__", 22)
+
+pure def signedRemainder(x: int): int = x % 3
 
 pure def makeQuads(x: int): DivModQuad = {
   negPosQ: (-7) / 2,
@@ -397,16 +333,6 @@ pure def touch(s: State, k: str, v: int): State = {
 \`\`\`
 `;
 
-function mulberry32(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const ADVERSARIAL_KEYS = [
   "",
   "__proto__",
@@ -528,6 +454,10 @@ function buildFuzzSpec(count: number, seed: number): { md: string; exprs: Genera
     exprs.push({ index: i, source });
   }
 
+  return fuzzModule(exprs);
+}
+
+function fuzzModule(exprs: GeneratedFuzzExpr[]) {
   const batchSize = 25;
   const batchNames: string[] = [];
   const batchDefs: string[] = [];
@@ -587,25 +517,27 @@ function buildFuzzSpec(count: number, seed: number): { md: string; exprs: Genera
 }
 
 describe("TargetBackend registry registration", () => {
-  it("registers rustTarget and pythonTarget alongside vibelangTarget and tsTarget", async () => {
+  it("registers VibeLang, TypeScript, Swift, Kotlin and Solidity backends", async () => {
     const expected = [
       ["vibelang", vibelangTarget],
       ["ts", tsTarget],
-      ["rust", rustTarget],
-      ["python", pythonTarget],
+      ["swift", swiftTarget],
+      ["kotlin", kotlinTarget],
+      ["solidity", solidityTarget],
     ] as const;
     await ensureTargetsLoaded(expected.map(([id]) => id));
-    for (const [id, target] of expected) expect(getTarget(id)).toBe(target);
-    expect(requireTarget("rust")).toBe(rustTarget);
-    expect(requireTarget("python")).toBe(pythonTarget);
+    for (const [id, target] of expected) {
+      expect(getTarget(id)).toBe(target);
+      expect(requireTarget(id)).toBe(target);
+    }
     const ids = allTargets().map((t) => t.id);
     for (const [id] of expected) expect(ids).toContain(id);
   });
 });
 
-describe("4-way differential equivalence (Quint == TS == Rust == Python)", () => {
-  it.concurrent("matches identically across all 4 engines on truncating div/mod, std/num boundaries, adversarial maps, collections, records, and sums", async () => {
-    const { specs, models, quintEvaluated } = await compileAndEvalQuint(
+describe("Quint ITF and generated TypeScript wire and storage codecs", () => {
+  it.concurrent("matches Quint on truncating div/mod, std/num boundaries, adversarial maps, collections, records, and sums", async () => {
+    const { models, quintEvaluated } = await compileAndEvalQuint(
       { "spec/corner.md": CORNER_SPEC_MD },
       "corner",
       ["initial"],
@@ -613,39 +545,21 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
 
     const quintCanonical = canonicalJson(quintEvaluated.initial);
 
-    const [tsMod, rustOut, pyOut] = await Promise.all([
-      runTsTarget(models, "corner"),
-      runRustEval(
-        specs,
-        models,
-        ["num", "corner"],
-        "diff-corner",
-        "corner",
-        "    let out = corner::initial();",
-      ),
-      runPythonEval(
-        specs,
-        models,
-        ["num", "corner"],
-        "diff-corner",
-        "import json\nfrom gen import corner\nprint(json.dumps(corner.encode_state(corner.initial)))",
-      ),
-    ]);
+    const tsMod = await runTsTarget(models, "corner") as unknown as StateCodec & { initial: unknown; signedRemainder(x: number): number };
+    expect(tsMod.signedRemainder(-0)).toBe(0);
+    expect(tsMod.signedRemainder(-7)).toBe(-1);
+    const reopened = roundtrip(tsMod.encodeStoredState, tsMod.parseStoredState, roundtrip(tsMod.encodeState, tsMod.parseState, tsMod.initial));
     const tsInitial = tsMod.initial as { quads: { zeroMulNeg: number }; advMap: Record<string, number> };
     expect(Object.is(tsInitial.quads.zeroMulNeg, 0)).toBe(true);
     expect(Object.getPrototypeOf(tsInitial.advMap)).toBeNull();
     expect(Object.hasOwn(Object.prototype, "__proto__")).toBe(true);
     expect((Object.prototype as Record<string, unknown>).polluted).toBeUndefined();
-    const tsEncoded = (tsMod.encodeState as (s: unknown) => string)(tsInitial);
+    const tsEncoded = tsMod.encodeState(tsInitial);
     expect(tsEncoded).not.toContain("$__proto__");
     expect(tsEncoded).toContain('"$prefixed":60');
     const tsCanonical = canonicalJson(JSON.parse(tsEncoded));
-    const rustCanonical = canonicalJson(rustOut);
-    const pyCanonical = canonicalJson(pyOut);
-
     expect(tsCanonical).toBe(quintCanonical);
-    expect(rustCanonical).toBe(quintCanonical);
-    expect(pyCanonical).toBe(quintCanonical);
+    expect(canonicalJson(JSON.parse(tsMod.encodeState(reopened)))).toBe(quintCanonical);
 
     const parsed = JSON.parse(quintCanonical) as {
       quads: Record<string, number>;
@@ -682,14 +596,14 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
     expect(parsed.advMap["-1"]).toBe(80);
   }, 120_000);
 
-  it.concurrent("matches identically across all 4 engines on seeded randomized expressions (VIBESTACK_DIFF_FUZZ_COUNT)", async () => {
+  it.concurrent("matches Quint on seeded randomized expressions (VIBESTACK_DIFF_FUZZ_COUNT)", async () => {
     const rawCount = Number.parseInt(process.env.VIBESTACK_DIFF_FUZZ_COUNT ?? "100", 10);
     const count = Number.isFinite(rawCount) && rawCount > 0 ? rawCount : 100;
     const rawSeed = Number.parseInt(process.env.VIBESTACK_DIFF_FUZZ_SEED ?? "42", 10);
     const seed = Number.isFinite(rawSeed) ? rawSeed : 42;
 
     const { md, exprs } = buildFuzzSpec(count, seed);
-    const { specs, models, quintEvaluated } = await compileAndEvalQuint(
+    const { models, quintEvaluated } = await compileAndEvalQuint(
       { "spec/fuzz.md": md },
       "fuzz",
       ["initial"],
@@ -698,24 +612,8 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
     const quintBatches = (quintEvaluated.initial as { batches: unknown[][] }).batches.flat();
     expect(quintBatches).toHaveLength(count);
 
-    const [tsMod, rustOut, pyOut] = await Promise.all([
-      runTsTarget(models, "fuzz"),
-      runRustEval(
-        specs,
-        models,
-        ["fuzz"],
-        "diff-fuzz",
-        "fuzz",
-        "    let out = fuzz::initial();",
-      ),
-      runPythonEval(
-        specs,
-        models,
-        ["fuzz"],
-        "diff-fuzz",
-        "import json\nfrom gen import fuzz\nprint(json.dumps(fuzz.encode_state(fuzz.initial)))",
-      ),
-    ]);
+    const tsMod = await runTsTarget(models, "fuzz") as unknown as StateCodec & { initial: unknown };
+    const reopened = roundtrip(tsMod.encodeStoredState, tsMod.parseStoredState, roundtrip(JSON.stringify, tsMod.parseState, tsMod.initial));
     const fuzzModel = models.get("fuzz")!;
     const fuzzStateVal = fuzzModel.ir.vals.find((v) => v.name === "initial")!;
     const fuzzStateType: Json = fuzzStateVal.typeAnnotation ?? fuzzModel.ir.typeOf(fuzzStateVal.id);
@@ -723,25 +621,19 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
     const tsBatches = tsCanonicalInitial.batches.flat();
     expect(tsBatches).toHaveLength(count);
 
-    const rustBatches = (rustOut.batches as unknown[][]).flat();
-    expect(rustBatches).toHaveLength(count);
-
-    const pyBatches = (pyOut.batches as unknown[][]).flat();
-    expect(pyBatches).toHaveLength(count);
+    const stored = (fuzzModel.canon(fuzzStateType, reopened) as { batches: unknown[][] }).batches.flat();
+    expect(stored).toHaveLength(count);
 
     for (let i = 0; i < count; i++) {
       const q = canonicalJson(quintBatches[i]);
       const t = canonicalJson(tsBatches[i]);
-      const r = canonicalJson(rustBatches[i]);
-      const p = canonicalJson(pyBatches[i]);
       const ctx = `fuzz[${i}] (seed=${seed}): ${exprs[i].source}`;
       expect(t, `TS vs Quint mismatch on ${ctx}`).toBe(q);
-      expect(r, `Rust vs Quint mismatch on ${ctx}`).toBe(q);
-      expect(p, `Python vs Quint mismatch on ${ctx}`).toBe(q);
+      expect(canonicalJson(stored[i]), `Stored state vs Quint mismatch on ${ctx}`).toBe(q);
     }
   }, 180_000);
 
-  it.concurrent("handles Set().union(Set()).size() cleanly in TS and typed empty set unions across all 4 engines", async () => {
+  it.concurrent("handles Set().union(Set()).size() cleanly in TS and typed empty set unions in verified Dafny", async () => {
     const polyEmptyMd = [
       "# Empty Set Union Regression",
       "",
@@ -781,30 +673,122 @@ describe("4-way differential equivalence (Quint == TS == Rust == Python)", () =>
       compileAndEvalQuint({ "spec/empty.md": typedEmptyMd }, "empty", ["initial"]),
     ]);
     const qCanon = canonicalJson(bundle.quintEvaluated.initial);
-    const [tsMod, tsTyped, rustTyped, pyTyped] = await Promise.all([
-      runTsTarget(models, "emptySet"),
-      runTsTarget(bundle.models, "empty"),
-      runRustEval(
-        bundle.specs,
-        bundle.models,
-        ["empty"],
-        "diff-empty-set",
-        "empty",
-        "    let out = empty::initial();",
-      ),
-      runPythonEval(
-        bundle.specs,
-        bundle.models,
-        ["empty"],
-        "diff-empty-set",
-        "import json\nfrom gen import empty\nprint(json.dumps(empty.encode_state(empty.initial)))",
-      ),
-    ]);
+    const [tsMod, tsTyped] = await Promise.all([runTsTarget(models, "emptySet"), runTsTarget(bundle.models, "empty")]);
     expect(canonicalJson(tsMod.initial)).toBe(canonicalJson(quintEvaluated.initial));
     expect(tsMod.initial).toEqual({ polySize: 0, typedSize: 0 });
     expect(canonicalJson(tsTyped.initial)).toBe(qCanon);
-    expect(canonicalJson(rustTyped)).toBe(qCanon);
-    expect(canonicalJson(pyTyped)).toBe(qCanon);
     expect(JSON.parse(qCanon)).toEqual({ emptyUnionSize: 0 });
+    for (const [name, graph, expected] of [["empty", bundle.models, { emptyUnionSize: 0 }], ["emptySet", models, { polySize: 0, typedSize: 0 }]] as const) {
+      const built = await buildMachine(makeTempDir("diff-empty-ts-"), graph, name);
+      expect(built.initial).toEqual(expected);
+      const checked = await compileReference(makeTempDir("diff-empty-verified-"), graph, name);
+      expect(checked.verified).toBeGreaterThan(0);
+      expect(checked.value).toEqual(expected);
+    }
   }, 120_000);
+});
+
+describe("independent Quint, compiled TypeScript and verified Dafny JavaScript", () => {
+  it("preserves widths, negative division and remainder, lossless maps, sums and collection order", async () => {
+    const { models, raw } = await compileAndEvalQuint({ "spec/corner.md": CORNER_SPEC_MD }, "corner", ["initial"]);
+    const expected = referenceValue("quint", raw.initial);
+    const [machine, checked] = await Promise.all([
+      buildMachine(makeTempDir("diff-ts-"), models, "corner"),
+      compileReference(makeTempDir("diff-dafny-"), models, "corner"),
+    ]);
+    expect(checked.verified).toBeGreaterThan(0);
+    expect(checked.value).toEqual(expected);
+    expect(referenceValue("machine", machine.initial)).toEqual(expected);
+  }, 120_000);
+
+  it("catches a removed sender guard in compiled code and rejects unsafe amounts", async () => {
+    const spec = [
+      "# Account", "", "## Story: Debit", "", "### Only the owner can debit", "", "```quint",
+      "type Role = Owner | Guest",
+      "type Amount = int",
+      "type State = { balance: Amount }",
+      "type OptionalCharge = Unspecified | Charge({ amount: Amount })",
+      "type Observations = { allow: bool, wrongSender: bool, overdraw: bool, left: Amount, absent: Amount, present: Amount, edge: Amount, disjoint: bool, polySize: int, typedSize: int }",
+      "pure val emptyIntSet: Set[int] = Set()",
+      "pure val initial: State = { balance: 5 }",
+      "pure def canDebit(s: State, amount: Amount, by: Role): bool = by == Owner and 0 < amount and amount <= s.balance",
+      "pure def debit(s: State, amount: Amount, by: Role): State = { balance: s.balance - amount }",
+      "pure def alwaysNonnegative(s: State): bool = s.balance >= 0",
+      "pure def optional(c: OptionalCharge): Amount = match c { Unspecified => 0 | Charge(x) => x.amount }",
+      "pure def bump(n: Amount): Amount = (n + 1) - 1",
+      "pure val observations: Observations = {",
+      "  allow: canDebit(initial, 3, Owner), wrongSender: canDebit(initial, 3, Guest), overdraw: canDebit(initial, 6, Owner),",
+      "  left: debit(initial, 3, Owner).balance, absent: optional(Unspecified), present: optional(Charge({ amount: 3 })),",
+      "  edge: bump(9007199254740990), disjoint: (if (1 < 2) 9 else -29) == (if (3 < 4) -8 else 18),",
+      "  polySize: Set().union(Set()).size(), typedSize: emptyIntSet.union(Set()).size(),",
+      "}",
+      "```", "",
+    ].join("\n");
+    const { models, raw } = await compileAndEvalQuint({ "spec/account.md": spec }, "account", ["observations"]);
+    const expected = referenceValue("quint", raw.observations);
+    const probes = { absent: 0, present: 3, edge: 9007199254740990, disjoint: false, polySize: 0, typedSize: 0 };
+    expect(expected).toEqual({ allow: true, wrongSender: false, overdraw: false, left: 2, ...probes });
+    const checked = await compileReference(makeTempDir("diff-dafny-"), models, "account");
+    expect(checked.value).toEqual(expected);
+    const observe = async (edit?: (text: string) => string) => {
+      const code = await buildMachine(makeTempDir("diff-ts-"), models, "account", edit) as {
+        initial: { balance: number };
+        observations: typeof probes;
+        bump(n: number): number;
+        parseEvent(value: unknown): unknown;
+        enabled(state: unknown, event: unknown, actor: string): boolean;
+        step(state: unknown, event: unknown, actor: string): { balance: number };
+      };
+      const request = (amount: unknown) => code.parseEvent({ type: "debit", by: "Owner", amount });
+      const debit = request(3);
+      expect(debit).toEqual({ type: "debit", amount: 3 });
+      for (const bad of [undefined, null, false, {}, 1.25, "3", Number.MAX_SAFE_INTEGER + 1]) expect(request(bad)).toBeUndefined();
+      if (!edit) expect(code.step(code.initial, debit, "Guest")).toEqual(code.initial);
+      expect(() => code.bump(Number.MAX_SAFE_INTEGER)).toThrow(new RangeError("an integer result is beyond the safe range from -(2^53 - 1) to 2^53 - 1"));
+      const { absent, present, edge, disjoint, polySize, typedSize } = code.observations;
+      return {
+        absent, present, edge, disjoint, polySize, typedSize,
+        allow: code.enabled(code.initial, debit, "Owner"), wrongSender: code.enabled(code.initial, debit, "Guest"),
+        overdraw: code.enabled(code.initial, request(6), "Owner"), left: code.step(code.initial, debit, "Owner").balance,
+      };
+    };
+    expect(await observe()).toEqual(expected);
+    const mutant = await observe((text) => {
+      const changed = text.replace('by === "Owner" && ', "");
+      expect(changed).not.toBe(text);
+      return changed;
+    });
+    expect(mutant).toEqual({ allow: true, wrongSender: true, overdraw: false, left: 2, ...probes });
+    expect(mutant).not.toEqual(checked.value);
+    expect(mutant).not.toEqual(expected);
+  }, 120_000);
+
+  it("executes the same seeded case inventory with independent decoding and compiled code", async () => {
+    const count = Number(process.env.VIBESTACK_DIFF_FUZZ_COUNT ?? "100");
+    const seed = Number(process.env.VIBESTACK_DIFF_FUZZ_SEED ?? "42");
+    expect(Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(seed)).toBe(true);
+    const { md, exprs } = buildFuzzSpec(count, seed);
+    const { models, raw } = await compileAndEvalQuint({ "spec/fuzz.md": md }, "fuzz", ["initial"]);
+    const machine = await buildMachine(makeTempDir("diff-ts-"), models, "fuzz");
+    const cases = (state: unknown) => (state as { batches: unknown[][] }).batches.flat();
+    const q = cases(referenceValue("quint", raw.initial));
+    const t = cases(referenceValue("machine", machine.initial));
+    const d: unknown[] = [];
+    const width = 500;
+    for (let at = 0; at < count; at += width) {
+      const batch = exprs.slice(at, at + width);
+      const graph = count <= width ? models : (await compileAndEvalQuint({ "spec/fuzz.md": fuzzModule(batch).md }, "fuzz", ["initial"])).models;
+      const checked = await compileReference(makeTempDir("diff-dafny-"), graph, "fuzz");
+      expect(checked.verified).toBeGreaterThan(0);
+      const values = cases(checked.value);
+      expect(values.length, "Dafny slice starting at " + at).toBe(batch.length);
+      d.push(...values);
+    }
+    expect([q.length, t.length, d.length]).toEqual([count, count, count]);
+    for (let i = 0; i < count; i++) {
+      const context = "seed " + seed + " case " + i + " " + exprs[i].source;
+      expect(t[i], "compiled TS " + context).toEqual(q[i]);
+      expect(d[i], "compiled Dafny " + context).toEqual(q[i]);
+    }
+  }, 1_800_000);
 });

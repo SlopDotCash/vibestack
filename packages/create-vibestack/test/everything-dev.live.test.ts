@@ -54,6 +54,7 @@ describe.skipIf(!live)("the pinned bos init (live)", () => {
     const { cwd, target } = await scaffold(true);
     try {
       const pnpm = (args: readonly string[], dir = target) => run("pnpm", args, { cwd: dir, env, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+      await pnpm(["lint"]);
       await pnpm(["typecheck"]);
       await pnpm(["test"], path.join(target, "api"));
       const checked = await pnpm(["check"]).then(({ stdout }) => stdout, (error: { stdout: string }) => error.stdout);
@@ -62,6 +63,7 @@ describe.skipIf(!live)("the pinned bos init (live)", () => {
       expect(checked).toMatch(/^✓ proof /m);
       expect(checked).toMatch(/^✓ traces /m);
       expect(checked).toMatch(/^✓ tests /m);
+      await pnpm(["lint"]);
     } finally {
       fs.rmSync(cwd, { recursive: true, force: true });
     }

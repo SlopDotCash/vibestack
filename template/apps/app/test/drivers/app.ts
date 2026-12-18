@@ -3,7 +3,7 @@
 import { Context, Effect, Layer, Ref } from "effect";
 import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { effectDriver } from "vibestack/testing";
-import type { Options } from "../../gen/app.conformance.ts";
+import type { Driver, Options } from "../../gen/app.conformance.ts";
 import type { Machine } from "../../gen/app.effect.vibe";
 import type { Event, Greeted, Greeter } from "../../gen/app.ts";
 import { greeter, linked, typed } from "../../src/greeter.vibe";
@@ -22,7 +22,7 @@ const receive = (_key: string, input: unknown, by?: unknown) =>
 /** The greeter as stored; nothing is stored until someone is greeted. */
 const observe = () => Effect.map(KeyValueStore.KeyValueStore.use((store) => store.get("greeter")), (found) => found === undefined ? null : JSON.parse(found) as Greeter);
 
-export const driver = effectDriver<Event, Greeter | null, Machine | KeyValueStore.KeyValueStore | Said, unknown>(
+export const driver: Driver<Greeter | null> & AsyncDisposable = effectDriver<Event, Greeter | null, Machine | KeyValueStore.KeyValueStore | Said, unknown>(
   Layer.merge(Layer.provideMerge(greeter, KeyValueStore.layerMemory), saidLayer),
   { dispatch: receive, receive, observe, observeOutput: () => Said.use((said) => Ref.get(said)) },
 );

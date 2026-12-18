@@ -17,6 +17,7 @@ export function encodeCachedValue(value: unknown): unknown {
   if (value !== null && typeof value === "object") {
     const entries = Object.entries(value).filter(([, v]) => v !== undefined);
     const out = Object.fromEntries(entries.map(([k, v]) => [k, encodeCachedValue(v)]));
+    if (Object.getPrototypeOf(value) === null) return { [OBJ_TAG]: [out] };
     if (entries.length === 1 && (entries[0]![0] === BIGINT_TAG || entries[0]![0] === MAP_TAG || entries[0]![0] === SET_TAG || entries[0]![0] === OBJ_TAG)) {
       return { [OBJ_TAG]: out };
     }
@@ -39,8 +40,13 @@ export function decodeCachedValue(value: unknown): unknown {
       if (only === SET_TAG && Array.isArray(rec[only])) {
         return new Set((rec[only] as unknown[]).map(decodeCachedValue));
       }
-      if (only === OBJ_TAG && rec[only] !== null && typeof rec[only] === "object") {
-        return Object.fromEntries(Object.entries(rec[only]).map(([k, v]) => [k, decodeCachedValue(v)]));
+      if (only === OBJ_TAG) {
+        const payload = rec[only];
+        const dictionary = Array.isArray(payload);
+        const fields = dictionary ? payload[0] : payload;
+        if ((dictionary && payload.length !== 1) || !fields || typeof fields !== "object" || Array.isArray(fields)) throw new TypeError("Invalid cached trace object");
+        const result = Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, decodeCachedValue(v)]));
+        return dictionary ? Object.assign(Object.create(null), result) : result;
       }
     }
     return Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, decodeCachedValue(v)]));

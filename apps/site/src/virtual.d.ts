@@ -1,5 +1,5 @@
 declare module "virtual:docs-data" {
-  export type DocFile = "README.md" | "SPEC.md";
+  export type DocFile = "README.md" | "SPEC.md" | "examples/order/src/app.vibe" | "reference";
 
   export type Inline =
     | { readonly kind: "text"; readonly text: string }
@@ -84,6 +84,7 @@ declare module "virtual:docs-nav" {
   import type { DocNavGroup, DocNavPage, PipelineExcerpt, ReliesChain, StageRow } from "virtual:docs-data";
 
   export const DOC_NAV_GROUPS: readonly DocNavGroup[];
+  export const HAS_REFERENCE: boolean;
   export const DOC_NAV_ORDER: readonly DocNavPage[];
   export const PIPELINE: readonly PipelineExcerpt[];
   export const STAGES: readonly StageRow[];
@@ -91,6 +92,12 @@ declare module "virtual:docs-nav" {
 }
 
 declare module "virtual:docs-file/README.md" {
+  import type { DocPage } from "virtual:docs-data";
+
+  export const DOC_FILE_PAGES: readonly DocPage[];
+}
+
+declare module "virtual:docs-file/examples/order/src/app.vibe" {
   import type { DocPage } from "virtual:docs-data";
 
   export const DOC_FILE_PAGES: readonly DocPage[];

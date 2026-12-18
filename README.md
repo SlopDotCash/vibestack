@@ -130,7 +130,7 @@ For desktop app deeplinks (`codex://`, `claude://`, `grokbot://`, `cursor://`) o
 ```bash
 # New project (or scaffold an example: order | dashboard | fullstack | assistant)
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack my-app
-cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install (Dafny, Quint's evaluator, Chromium), and offers to start this itself
+cd my-app && pnpm dev   # create-vibestack installs, runs doctor --install (Dafny, Chromium), and offers to start this itself
 
 # Launch Vibestack Studio on any project with spec/
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
@@ -142,10 +142,10 @@ pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/downloa
 
 | Flag | Values / Example | Effect |
 | --- | --- | --- |
-| `--target <name>` | `standard` (default), `everything-dev` (its shell from everything.dev's own `bos init`, so it needs the network), `ts-web`, `ts-api`, `rust`, `python`, `hybrid-rust-ts`, `hybrid-python-ts`, `evm`, `solana`, `tauri`, `native-uniffi`, `specs-only`, or any directory under `targets/<name>/` | Selects a built-in skeleton or dynamically discovered open-set `targets/<name>/` directory; directory and `npm:<pkg>` targets preserve their own verified `vibestack` pin (from `package.json` or `pnpm-workspace.yaml` catalog) unless `--vibestack-version` overrides it |
-| `--lang <lang>` | `vibelang`, `ts`, `rust`, `python`, `solidity`, `solana`, `specs-only` | Selects primary implementation language (`--mode typescript` aliases `--lang ts`) |
+| `--target <name>` | `standard` (default), `everything-dev` (its shell from everything.dev's own `bos init`, so it needs the network), `ts-web`, `ts-api`, `evm`, `specs-only`, or a discovered directory under `targets/<name>/` | Selects a built-in skeleton or dynamically discovered open-set `targets/<name>/` directory. Directory and `npm:<pkg>` targets preserve their own verified `vibestack` pin (from `package.json` or `pnpm-workspace.yaml` catalog) unless `--vibestack-version` overrides it |
+| `--lang <lang>` | `vibelang`, `ts`, `solidity`, `specs-only` | Selects primary implementation language (`--mode typescript` aliases `--lang ts`) |
 | `--runtime <rt>` | `effect` (default), `plain` | For TypeScript owners, chooses `gen/<m>.effect.ts` vs zero-Effect `gen/<m>.store.ts` |
-| `--with <mods>` / `--without <mods>` | `capacitor`, `alchemy`, `design-system`, `halmos`, `revm`, `trident` | Composes or omits optional feature modules (comma-separated or repeatable) |
+| `--with <mods>` / `--without <mods>` | `capacitor`, `alchemy`, `design-system` | Composes or omits optional feature modules (comma-separated or repeatable) |
 | `--target npm:<pkg>` | `create-vibestack my-app --target npm:<pkg>` (`--allow-external` for third-party scopes outside the `@vibestack` org) | Loads a declarative external `vibestack-target.json` kit with `--ignore-scripts` and path/symlink checks |
 
 ### Your first change
@@ -198,18 +198,22 @@ Stories and rules live in `spec/**/*.md` with formal [Quint](https://quint-lang.
 | Interface | React, Vite, Tailwind v4, shadcn/ui on Radix, workspace design-system tokens | `types`, ESLint token rules, Storybook |
 | Deployment | Alchemy v2 (`alchemy.run`) on Cloudflare Workers, Static Assets, and SQLite Durable Objects | `pnpm test:deploy` (`workerd`), post-deploy `Alchemy.Action` |
 | Tests | Vitest + Playwright journeys, spec conformance drivers, Bombadil page exploration | `tests`, `traces`, `explore` |
-| Polyglot omakase stacks | **Python:** FastAPI + Uvicorn + Pydantic v2 strict + `httpx` + Textual + `uv` + Pyright/Ruff + Hypothesis · **Rust:** Edition 2024 `#![no_std]` core + `#![forbid(unsafe_code)]` + Tokio + Axum 0.8 + Ratatui 0.30 + strict Clippy + `proptest` · plus Vanilla TS (`plain`/`effect`), Solidity (Foundry `replay`, Halmos, Aderyn/Slither), Solana (`gen/solana.ts`, Codama + Anchor IDL drift), registered Swift & Kotlin `TargetBackend`s, and Capacitor/Tauri/UniFFI | Direct Dafny proofs, built-in polyglot policy linter, `replay`, JSONL v2 conformance, `stages.audit`, `qa`, `emulate`, `package`, Bombadil `explore` |
+| Additional owners | Solidity with prebuilt Foundry, Swift packages and Kotlin with Gradle | Owner-specific builds, tests and QA |
 
 Agents follow [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md), and [`.agents/skills/`](.agents/skills/), iterating on `pnpm check` until it is green; what moved in the spec is recorded by that check and shows in its output and the diff, or, with [`signOff`](#configuration) on, waits for your `pnpm accept`. See [CONTRIBUTING.md](CONTRIBUTING.md#architecture) for caching, test policy, and CI details.
 
 ## Studio
 
+[Check compatibility](#check-an-older-project-before-upgrading) before opening
+an existing project. Verify the matching Studio archive separately and set
+`version` to the CLI release number without its `v` prefix.
+
 ```bash
-# open Vibestack Studio on the current project
+# for the new project above
 pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio
 
-# open Vibestack Studio on any directory with spec/
-npx --yes --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio ./path/to/project
+# for an existing compatible project with spec/
+npx --yes --package="https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-studio-${version:?}.tgz" vibestack-studio ./path/to/project
 
 # in a scaffolded app: Studio + app dev servers, Studio opened in the browser
 pnpm dev
@@ -231,22 +235,22 @@ Studio prints its address (`studio: http://localhost:4321/…`, or the next free
 
 ## Add to an existing project
 
-`vibestack init` is non-destructive and auto-detects `vibelang`, plain `typescript`, or polyglot targets (pass `--lang vibelang|ts|rust|python|solidity|solana|swift|kotlin|specs-only`, `--mode vibelang|typescript|specs-only`, or `--exclude <dirs>` to customize):
+**Before installing, upgrading or opening an older project in Studio**, follow
+[the compatibility check](#check-an-older-project-before-upgrading). Use the
+verified release number without its `v` prefix as `version` below. The setup
+commands are for a repository adopting Vibestack for the first time.
+
+`vibestack init` detects the project type. To override it, use `--lang vibelang|ts|solidity|swift|kotlin|specs-only`, `--mode vibelang|typescript|specs-only` or `--exclude <dirs>`.
 
 ```bash
-pnpm add -D https://github.com/lalalune/vibestack/releases/latest/download/vibestack.tgz
+pnpm add -D "https://github.com/lalalune/vibestack/releases/download/v${version:?}/vibestack-${version:?}.tgz"
 pnpm exec vibestack init
 pnpm exec vibestack doctor --install
 pnpm exec spec new
 pnpm check
 ```
 
-Upgrade an existing project to the latest release in one command without clobbering custom edits (`upgrade` installs the new release and re-execs it with `--finish` so new migrations, skills, hooks, and aligned toolchain pins apply immediately):
-
-```bash
-pnpm exec vibestack upgrade                # upgrade to latest release
-pnpm exec vibestack upgrade --dry-run      # preview managed file updates first
-```
+If the project already uses Vibestack, follow the [upgrade and rollback steps](#check-an-older-project-before-upgrading). The installed upgrader delegates managed file updates to the selected version.
 
 `vibestackConfig` (`vibestack/eslint`) also runs `vibestack/version` on `eslint.config.*` (cached for 1h in `~/.cache/vibestack/latest-release.json`, fail-open offline, skipped in CI unless `VIBESTACK_CHECK_VERSION=1`), failing lint when behind on a minor/point release or pinned to the moving `/releases/latest/download/vibestack.tgz` URL and warning when behind on a major release. `pnpm exec vibestack doctor` surfaces the same version status.
 
@@ -305,33 +309,93 @@ that already has reviews in
 `vibestack upgrade` that takes it past 0.3.0, that the default is now `false`;
 set `"signOff": true` there to keep signing off each review.
 
+### Check an older project before upgrading
+
+Save a restorable copy of the whole project, including ignored and untracked
+files, lockfiles, proof records, hooks and agent settings. Preserve file modes
+and links. Try the migration in a disposable copy first. With Node 26 and a
+verified CLI tarball extracted outside the project, run
+`node /path/to/package/dist/preflight.js /path/to/project --json`.
+This reads the project without installing packages or running its commands.
+The checker also works with just `dist/preflight.js`, `dist/config.js` and a
+`package.json` declaring `"type": "module"` in a separate directory.
+
+For a release URL, choose an exact version first, even when following
+`latest`. Download `https://github.com/lalalune/vibestack/releases/download/v<version>/vibestack-<version>.tgz`,
+verify its SHA-256 against that release and extract it outside the project.
+Run the checker above from that same package before changing any pins.
+If that release lacks the checker, stop and obtain a verified scanner for
+the intended migration. Stop on a nonzero exit or a report without `compatible: true`. A successful
+`upgrade --dry-run` from an older client does not establish compatibility.
+Use `pnpm exec vibestack upgrade --from /path/to/package --dry-run` to inspect
+the target managed files. After checking the report and saving a backup,
+run `pnpm exec vibestack upgrade <version>` with that same exact version to
+pin Vibestack and any declared Studio dependency together. Check the actual
+versions in each workspace and the lockfile. A local CLI archive does not
+supply the standalone Studio package. Verify its own matching archive.
+
+An older installed upgrader can change dependency pins before delegating to
+a new version. Run the extracted checker first. If it reports issues, keep
+the [0.5.0 installer](https://github.com/lalalune/vibestack/releases/download/v0.5.0/vibestack-0.5.0.tgz)
+and your original lockfiles until each listed check has a replacement.
+The report lists command locations for manual inspection. It cannot infer
+what a custom script or remote service does. Inspect wrappers, copied CI,
+external owners and pending proof obligations separately. If a check has no
+replacement, keep the working pins and record the gap for its owner.
+
+After upgrading, compare the changes, reinstall from the frozen lockfile
+and rerun the project's checks with `--frozen` and its application tests.
+If anything fails, restore the saved copy to a clean location, reinstall
+from the original frozen lockfile and verify the previous checks. A version
+downgrade alone can leave edits in manifests, generated files and hooks.
+
+Use the same [Studio](https://github.com/lalalune/vibestack/releases/download/v0.5.0/vibestack-studio-0.5.0.tgz) and [project creator](https://github.com/lalalune/vibestack/releases/download/v0.5.0/create-vibestack-0.5.0.tgz) release while migrating. A newer creator still uses its own templates when you override `--vibestack-version`.
+
+| Surface | Choices or checks to replace | Scope |
+| --- | --- | --- |
+| Built-in `--target` | `standard`, `everything-dev`, `ts-web`, `ts-api`, `evm`, `specs-only` | `everything-dev` runs the upstream BOS scaffolder. Its similarly named example is a bundled plugin. |
+| Bundled `--example` | `order`, `dashboard`, `fullstack`, `assistant`, `everything-dev` | Choose one example or a target. |
+| Scaffold `--lang` | `vibelang`, `ts`, `solidity`, `specs-only` | Existing projects may also declare standalone Swift and Kotlin owners. |
+| Scaffold `--runtime` | `effect`, `plain` | Choose `plain` with `ts-web`, `ts-api` or `evm`. |
+| Optional modules | `capacitor`, `alchemy`, `design-system` | Use with `standard`, `ts-web`, `ts-api` or `evm`. Capacitor requires a web UI and excludes `ts-api`. |
+| **Retired products** | **Checks lost on upgrade** | **Migration options** |
+| `rust`, `python`, `hybrid-rust-ts`, `hybrid-python-ts`, `rust-game`, `python-llm` | Generated machines and replay, Cargo and pytest journeys, proptest and Hypothesis, language lint and typing, Kani, Verus, Python contracts and CrossHair | Port the shell and its drivers to a supported owner. Compare the same accepted and refused actions against Quint. |
+| `solana` and Trident | Program builds, IDL parity, Solana driver replay and fuzzing | Keep the pinned program project until an independent migration is ready. |
+| `tauri` and `native-uniffi` | Desktop hosts, generated bridges, mobile packaging and device launch through Rust | Standalone Swift and Kotlin owners, Capacitor and web device previews remain available. |
+| revm, Halmos, Kontrol, Slither and Aderyn | Bytecode parity, symbolic checks and analyzer findings | Solidity retains Foundry builds, tests and driver conformance. Review every removed gate separately. |
+
+Preserve existing witnesses, driver observations and proof records. The bundled TypeScript Quint evaluator replaces the previous Rust executable. Recheck saved failures with the same input choices. Rerun the new checks on the same cases, including refusal paths, before changing project pins. See [cross-language verification](CONTRIBUTING.md#cross-language-verification).
+
 ## Commands
 
 `vibestack` and `spec` are identical binaries provided by the `vibestack` package.
 
 | Command | Does |
 | --- | --- |
-| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev\|python-llm\|rust-game] [--vibestack-version <ver>]` | Scaffolds the default omakase workspace, an open-set `targets/<name>/` directory target (with target version locking), a built-in skeleton (`ts`, `everything-dev`, `rust`, `python`, `hybrid-*`, `evm`, `solana`, `tauri`, `native-uniffi`, `npm:<pkg>`), or a standalone example |
-| `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository (including non-Node Rust, Python, Foundry, Solana, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
-| `pnpm vibestack upgrade [version] [--dry-run]` | Upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins (leaving non-Node manifests untouched when no `package.json` or JS target is active) |
-| `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and Z3, Quint and its evaluator, active target toolchains (`cargo`/`rustc`, `uv`/`pyright`/`ruff`, `forge`/`halmos`/`aderyn`/`slither`, `anchor`, `swift`, `gradle`), Chromium (skipped when no web/browser owner exists), and stale worktrees; `--install` installs Dafny, Z3, Quint's evaluator, Chromium, and polyglot tooling (`rustup component add clippy rustfmt`, `uv sync --dev`, `ruff`, `pyright`) |
-| `pnpm exec vibestack device [<dir>] [--capacitor\|--tauri\|--uniffi] [--ios\|--android] [--target <id>] [--port <n>] [--host <h>] [--allow-exposure] [--json]` | Orchestrates native device dev workflows (ephemeral Capacitor dev server config, Tauri v2 desktop/mobile dev, and Rust UniFFI Swift/Kotlin builds + simulator/emulator launch) and polyglot web/LAN previews with zero-dep terminal QR codes and `/__vibestack/app-dir` JSON/plain-text discovery |
-| `pnpm exec vibestack package [<dir>] [--owner <name>] [--target <lang>] [--dry-run] [--json]` | Plans or builds target-native release artifacts across owners (`cargo build --release --locked`, `uv build`, `forge build --sizes`, `anchor build`, Capacitor/Tauri/UniFFI release artifacts, and `everything-dev` `bos.app.ts` manifest checks) |
+| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/create-vibestack.tgz create-vibestack <name> [--target <target>] [--lang <lang>] [--runtime effect\|plain] [--with <mods>] [--without <mods>] [--example order\|dashboard\|fullstack\|assistant\|everything-dev] [--vibestack-version <ver>]` | Creates a built-in project, a directory or npm kit, or a bundled example. Directory and npm kits keep their verified version pins unless explicitly overridden. |
+| `pnpm exec vibestack init [<dir>] [--lang <lang>] [--mode vibelang\|typescript\|specs-only]` | Non-destructively initializes an existing repository (including non-Node Foundry, Swift, and Kotlin repositories) with target-appropriate `vibestack.json` and `.gitignore` entries |
+| `pnpm exec vibestack review <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag>\|--project\|--reject\|--cancel [--rebase\|--apply <confirmation>] [--components <names>] [--port <n>] [--json]` | [Review a change](SPEC.md#reviewing-a-proposal) with its source, contracts and examples. Apply only the confirmed version 1 edit without signing off. |
+| `pnpm exec vibestack propose <spec> <rule.id> --request\|--offline <reply.json>\|--local <model:tag> [--components <names>] [--port <n>] [--json]` | Read a requirement from stdin. [Inspect a proposed rule](SPEC.md#reviewing-a-proposal) without accepting it or changing files. |
+| `pnpm exec vibestack preflight [<dir>] [--json]` | Check owners, prior contracts, generated files, commands and CI before any upgrade writes. Returns exit code 1 on migration risk. |
+| `pnpm exec vibestack upgrade <version> [--dry-run]` | After [preflight](#check-an-older-project-before-upgrading), upgrades `vibestack`, refreshes managed skills/docs, and aligns toolchain pins (leaving non-Node manifests untouched when no `package.json` or JS target is active) |
+| `pnpm exec vibestack doctor [--install-dafny \| --install]` | Checks Node 26+, pnpm, Dafny 4.11 and Z3, the bundled TypeScript Quint evaluator, owner tools and stale worktrees. `--install` sets up Dafny and Z3 and adds Chromium for browser projects. |
+| `pnpm exec vibestack device [<dir>] [--capacitor] [--ios\|--android] [--target <id>] [--port <n>] [--host <h>] [--allow-exposure] [--json]` | Starts a Capacitor or web preview with local network controls, QR codes and `/__vibestack/app-dir` discovery. |
+| `pnpm exec vibestack package [<dir>] [--owner <name>] [--target <lang>] [--dry-run] [--json]` | Plans or builds artifacts for configured owners, including Foundry, Swift, Gradle and Capacitor projects. Also checks the Everything.dev plugin manifest. |
 | `pnpm exec vibestack compare <specA> <specB> [--equiv <expr\|file>] [--no-sim] [--no-prove] [--json]` | Checks lockstep V1-vs-V2 behavioral equivalence across two specs or git refs (`HEAD~1:spec/index.md`) via Quint simulation and direct Dafny proof |
 | `pnpm exec vibestack mutate <spec> [--samples <n>] [--no-invariants] [--json]` | Mutates `can*` guard and `always*` invariant conjuncts one at a time to surface redundant or unguarded conditions |
 | `pnpm exec vibestack qa trace [--story <query>] [--branch <name>] [--json]` | Checks [story links](SPEC.md#story-links) from HTML and JSX through rules and Quint to implementation and active tests. Reports each story’s current QA status and separate counts for linked stories and linked stories with a matching automated pass |
-| `pnpm exec vibestack qa <plan\|run\|status\|record\|clean> [--changed] [--json]` | Runs change-scoped, cached story-driven QA across Vitest, `cargo test`/`nextest`, `pytest`, `forge test`, `swift test`, and Gradle |
-| `pnpm exec vibestack emulate <audit\|status\|twins\|bindings\|capture\|verify\|start\|stop\|ps> [--json]` | Audits outbound HTTP/WS/gRPC/SDK calls across TS, VibeLang, Rust, Python, Solidity, Swift and Kotlin. Manages emulators, discovers [website twins](#local-website-and-api-twins) and verifies shapes with secret redaction |
+| `pnpm exec vibestack qa <plan\|run\|status\|record\|clean> [--changed] [--json]` | Runs change-scoped, cached story-driven QA across Vitest, `forge test`, `swift test`, and Gradle |
+| `pnpm exec vibestack emulate <audit\|status\|twins\|bindings\|capture\|verify\|start\|stop\|ps> [--json]` | Audits outbound HTTP/WS/gRPC/SDK calls across TS, VibeLang, Solidity, Swift and Kotlin. Manages emulators, discovers [website twins](#local-website-and-api-twins) and verifies shapes with secret redaction |
 | `pnpm exec vibestack worktrees [--json]` / `worktrees add <name> --purpose <text> [--base <ref>]` / `worktrees note <path> <purpose>` / `worktrees hook uninstall` | Lists the repository's worktrees with class, age, size and purpose from the git-ignored `.worktrees.json`, which the git hook `vibestack link` installs fills on each `git worktree add`; adds one under `.worktrees/` on a branch of its own, records why one exists, or removes the hooks and keeps them off in this clone |
 | `pnpm exec vibestack clean [--json] [--apply] [--idle] [--orphans] [--machine] [--days <n>]` | Shows what merged, pruned and idle worktrees and agents' orphaned checkouts take, and with `--machine` what else fills the disk; `--apply` removes the merged and pruned ones (idle ones with `--idle`, orphans with `--orphans`, stale Vibestack cache entries with `--machine`, and never a worktree or orphan holding a nested repository's unpushed work) and relinks worktrees of a moved repository |
 | `pnpm exec vibestack cache why [<dir>] [--json]` | Says which part of each cache key changed where `check` produced a result again: an input, the tools' code, the verifier |
-| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on any project with `spec/` |
+| `pnpm dlx --package=https://github.com/lalalune/vibestack/releases/latest/download/vibestack-studio.tgz vibestack-studio [<dir>]` | Launches standalone Vibestack Studio on a compatible project with `spec/`. Check the release before opening an older project |
 | `pnpm dev` | Writes `gen/`, then starts Vibestack Studio and every workspace package's `dev` script together, on `localhost`, and opens Studio in the browser; a saved spec change reaches the running app without a rebuild |
 | `pnpm cli device [--app <path>] [--port <number>] [--host <address>] [--ios] [--android] [--target <device>] [--https]` | In a scaffolded app: serves the app on the local network with hot reload and prints its address, on macOS its Bonjour `.local` address too, and a QR code for a phone on the same Wi-Fi; with no network address it serves `127.0.0.1` alone. A server of the same app already on the network is reused, not started twice, and nothing is built; otherwise it builds what the app uses, with `//#gen`, and while it serves, a saved spec regenerates `gen/`. When `adb` is installed it runs `adb reverse`, for the app's port and the local ports its Vite config proxies to, on each attached Android device and each one attached later, and removes those forwards when it stops; with none attached it prints the command. A run that reuses a server forwards only the devices attached then and leaves those forwards in place, so the emulator keeps reaching it; a `pnpm cli device` run that started that server removes them when it stops. `--ios` opens `http://localhost:<port>/` in an iOS Simulator (the booted one, else Simulator's current device, else the newest iPhone), booting it; `--android` runs `adb reverse` and sends a VIEW intent for that address to the attached emulator or USB phone, else boots the only AVD first; with several to choose from it names them and asks for `--target`. Both need `--host` on loopback, `0.0.0.0` or no `--host`, and refuse `--https`, since a browser already treats `localhost` as secure. Devices boot before anything is built. It never stops a device. Checked in an iOS Simulator and an Android emulator, not on a phone: a saved `.tsx` edit or design token reaches the page as a hot update that keeps what was typed. A saved `.vibe` edit reaches it as a hot update that `src/main.tsx` takes without running again, which neither reloads the page nor loses what was typed or where focus was, there and in desktop Chromium; the machine's state is the new layer's, carried over only as far as that layer stores it, as `stored` does in the browser. `--https` serves over HTTPS, for what a browser allows only on a secure page, with a self-signed certificate that `openssl` makes and `.cache/device-tls/` keeps. Chrome on an Android emulator warns, opens the page from that warning and keeps hot updates; Safari in the iOS Simulator shows an internal error instead of a warning until the Simulator trusts the certificate (`xcrun simctl keychain booted add-root-cert .cache/device-tls/cert.pem`), then opens it and keeps hot updates; a phone's browser was not checked. Saving the Vite config restarts the server on the same port, still regenerating `gen/`. While it runs, anyone on that network can read the project's files through it; `--host 127.0.0.1` serves the simulators alone, and does not reuse a server that answers on the network: it starts another on the next free port, or refuses the `--port` it was given; `--host 0.0.0.0` prints the network addresses it serves |
 | `pnpm dev:cf` | Starts local Cloudflare `workerd` runtime via Alchemy (`ALCHEMY_FAST_DISTILLED=1 alchemy dev`) in scaffolded apps and examples |
 | `pnpm run deploy` / `pnpm deploy:plan` | Plans or deploys Cloudflare infrastructure via `pnpm cli deploy` and verifies live endpoints; it needs `run`, since `deploy` is also a command of pnpm's own |
 | `pnpm test:deploy` | Verifies built Workers and static assets inside offline local `workerd` |
-| `pnpm check [<dir>] [--only <stage\|owner>] [--json] [--frozen] [--nightly] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, security/formal verification, and exploration; `--only <stage\|owner>` runs a focused subset without touching `spec/lock.json`, `--frozen` enforces `spec/lock.json` plus lockfile checks (`cargo --locked`, `uv lock --check`), and `--nightly` (`VIBESTACK_NIGHTLY=1`) runs deeper simulation/verification/exploration profiles |
+| `pnpm check [<dir>] [--only <stage\|owner>] [--json] [--frozen] [--nightly] [--timings]` | Runs generation, simulation, proofs, types, tests, conformance, security/formal verification, and exploration. `--only <stage\|owner>` runs a focused subset without touching `spec/lock.json`, `--frozen` enforces `spec/lock.json` and dependency lock checks, and `--nightly` (`VIBESTACK_NIGHTLY=1`) runs deeper simulation/verification/exploration profiles |
 | `pnpm gen [<dir>]` | Generates `gen/` only |
 | `pnpm exec spec watch [<dir>]` | Writes `gen/` whenever the spec changes, then checks; a newer change to the spec stops that check and starts again |
 | `pnpm accept [<dir>] [unproved] [--timings]` | With `"signOff": true`, the user's sign-off: checks again, rerunning only what changed since the last check, and records reviewed rules in `spec/lock.json`; off, says the check records them. `unproved` records the obligations that are simulated only |
@@ -810,7 +874,7 @@ set -e
 nvm install 26 && nvm alias default 26   # or however the image installs Node 26
 npm install -g pnpm@10                   # it switches itself to the version packageManager pins
 pnpm install                             # also runs vibestack link: CLAUDE.md, the skill links, the hooks
-pnpm exec vibestack doctor --install     # Dafny and Z3 (x86_64), Quint's evaluator, Chromium and its libraries
+pnpm exec vibestack doctor --install     # Dafny and Z3 (x86_64), Chromium and its libraries
 ```
 
 In the vibestack checkout the last line is `node packages/vibestack/src/spec.ts doctor --install`.
@@ -818,8 +882,8 @@ Dafny publishes no Linux arm64 build, so on an arm64 host (a devcontainer on App
 use an x64 image (`--platform linux/amd64`) or put Dafny 4.11 and its Z3 on PATH.
 The setup script is the phase with network access, and Codex cloud's agent phase has none by
 default, so nothing `pnpm check` needs is left to download later. It reaches the npm registry
-(or the one `.npmrc` names), `github.com` and `release-assets.githubusercontent.com` (Dafny,
-Quint's evaluator), `cdn.playwright.dev` and `playwright.download.prss.microsoft.com`
+(or the one `.npmrc` names), `github.com` and `release-assets.githubusercontent.com` (Dafny),
+`cdn.playwright.dev` and `playwright.download.prss.microsoft.com`
 (Chromium) and the distribution's package mirrors (Chromium's libraries, as root or with
 sudo: a sudo that asks for a password asks on the terminal, and with no terminal `doctor`
 names the `sudo` command to run). Add what the project's `remote.setup`, `provision` and `start` run on a box, and set
@@ -843,8 +907,6 @@ Each example is a standalone project consuming `vibestack` as a package:
 | [Shared to-do list](examples/fullstack/README.md) | HTTP server, browser client, and two tabs over an unreliable network | `create-vibestack demo --example fullstack` · `vibestack-studio examples/fullstack` |
 | [Assistant](examples/assistant/README.md) | Trusted senders, bounded turns, confirmation before payment, secret card | `create-vibestack demo --example assistant` · `vibestack-studio examples/assistant` |
 | [Everything.dev Plugin (TypeScript + Effect)](examples/everything-dev/README.md) | Live-verified `everything.dev` full-stack plugin on the `bosApp` plugin descriptor (`std/everything/plugin`; `--target everything-dev` instead scaffolds an app from everything.dev's own `bos init`): RBAC & secrecy, direct Dafny 4.11 proof, PGlite storage, oRPC Standard Schema v1 procedures, React 19 UI, loopback webhook emulator, and Bombadil exploration | `create-vibestack demo --example everything-dev` · `vibestack-studio examples/everything-dev` |
-| [NanoLoom Mini-LLM (Python)](examples/python-llm/README.md) | Dafny proofs for the training and chat models, Python replay, BPE tokenizer, FastAPI SSE console, Textual TUI, Hypothesis properties, loopback telemetry emulator, and Bombadil exploration | `create-vibestack demo --example python-llm` · `vibestack-studio examples/python-llm` |
-| [Vaultbound Roguelike (Rust)](examples/rust-game/README.md) | Dafny proofs for the 7×7 dungeon model, Rust replay of the `#![no_std]` core, Tokio/Axum REST+WS HTML5 Canvas viewer, Ratatui TUI, `proptest` suite, loopback leaderboard emulator, and Bombadil exploration | `create-vibestack demo --example rust-game` · `vibestack-studio examples/rust-game` |
 
 ## Repository
 
@@ -855,7 +917,7 @@ Each example is a standalone project consuming `vibestack` as a package:
 | `packages/create-vibestack` | Released as `create-vibestack.tgz`: project scaffolder bundling `template/` |
 | `apps/site` | [vibestack.fun](https://vibestack.fun): the landing page, and the docs rendered from `README.md` and `SPEC.md` |
 | `template/` | Starter workspace (`template/apps/app`, `template/packages/cli`, `template/packages/design-system`, `template/packages/ui`, `template/spec/`) |
-| `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`, `examples/everything-dev`, `examples/python-llm`, `examples/rust-game`) |
+| `examples/` | Standalone example applications (`examples/order`, `examples/dashboard`, `examples/fullstack`, `examples/assistant`, `examples/everything-dev`) |
 | `selftest/` | Tool self-tests, docs/example checks, and spec fixtures |
 | `.agents/skills/` | Canonical agent skills and references |
 

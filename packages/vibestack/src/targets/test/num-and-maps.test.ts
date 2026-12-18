@@ -4,6 +4,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import ts from "typescript";
+import { conformanceFound } from "../../conform.ts";
+import { buildReplaySteps } from "../../pipeline.ts";
 import { canonical } from "../../conformance.ts";
 import { generate, type Model } from "../../gen.ts";
 import { effectAdapterTs } from "../../gen/effect-ts.ts";
@@ -11,8 +13,10 @@ import { effectAdapterVibe } from "../../gen/vibe.ts";
 import { printer } from "../../gen/print.ts";
 import { numericBounds, parseIrJson, typeWalks, type NumericKind } from "../../gen/types.ts";
 import { parseSpec, readSpecs, type Spec } from "../../parse.ts";
-import { readTrace, replay } from "../../simulate.ts";
-import { compileSpecsWithQuint, createTempTracker, typecheckSpecsWithQuint } from "./_helpers.ts";
+import { matchesReplayValue, readTrace, replay, simulation, type Step } from "../../simulate.ts";
+import { decodeCachedValue, encodeCachedValue, traceDigest } from "../../trace-values.ts";
+import { tsTarget, vibelangTarget } from "../ts.ts";
+import { compileSpecsWithQuint, createTempTracker, makeTestMemory, makeTestOwnerConfig, typecheckSpecsWithQuint } from "./_helpers.ts";
 
 const temps = createTempTracker();
 const makeTempDir = temps.makeTempDir;
@@ -200,7 +204,7 @@ pure def withBonus(s: State): U256 = s.balance + WEI + s.count
   it("emits valid TS for U256 (10^18, 2^256 - 1), enforces strict wire codecs, and replays ITF #bigint traces", async () => {
     const projectDir = makeTempDir("vs-vault-proj-");
     const specs = readSpecs(projectDir, { "spec/vault.md": vaultMd });
-    const { models, modules } = await compileAndLoad(specs);
+    const { models, modules, genDir } = await compileAndLoad(specs);
     const model = models.get("vault")!;
     const mod = modules.get("vault")!;
     const maxU256 = (1n << 256n) - 1n;
@@ -248,6 +252,22 @@ pure def withBonus(s: State): U256 = s.balance + WEI + s.count
     expect(decoded.balance).toBe(maxU256);
     expect(Object.getPrototypeOf(decoded.byUser)).toBeNull();
     expect(decoded.byUser.whale).toBe(maxU256);
+
+    fs.symlinkSync(path.resolve(import.meta.dirname, "../../../node_modules"), path.join(genDir, "node_modules"), "junction");
+    for (const [name, generated] of models)
+      fs.writeFileSync(path.join(genDir, name + ".effect.ts"), effectAdapterTs(name, generated.source, generated.declarations, "vault-test"));
+    const { Schemas } = await import(pathToFileURL(path.join(genDir, "vault.effect.ts")).href);
+    const { decodeUnknownSync } = await import("effect/Schema");
+    const decode = decodeUnknownSync(Schemas.State);
+    const state = JSON.parse(encoded);
+    expect(decode(state)).toEqual(decoded);
+    for (const invalid of ["-1", (maxU256 + 1n).toString(), "01", "-0", "1e3"]) {
+      for (const patch of [{ balance: invalid }, { byUser: { whale: invalid } }, { tags: { [invalid]: "whale" } }]) {
+        const bad = { ...state, ...patch };
+        expect(mod.parseState(bad)).toBeUndefined();
+        expect(() => decode(bad)).toThrow();
+      }
+    }
 
     // Strict decimal-string validation in parseEvent
     expect(mod.parseEvent({ type: "deposit", user: "a", amount: "0" })).toEqual({ type: "deposit", user: "a", amount: 0n });
@@ -400,6 +420,13 @@ pure def apply(s: State, delta: Num::I64): State =
       history: [{ "#bigint": "1000000000000000000" }],
       notes: { "#map": [["__proto__", { "#bigint": "1000000000000000000" }]] },
     });
+    const asTrace = { total: 0, seen: { "#set": [] }, history: [], notes: { "#map": [] } };
+    const read = (patch: object) => model.decode(model.stateType, { ...asTrace, ...patch });
+    expect(() => read({ seen: { "#set": [1, { "#bigint": "1" }] } })).toThrow(/duplicate trace set/);
+    expect(() => read({ notes: { "#map": [["__proto__", 1], ["__proto__", 2]] } })).toThrow(/duplicate trace map/);
+    expect(() => read({ notes: { "#map": [[null, 1]] } })).toThrow(/string/);
+    expect(() => read({ notes: { "#map": [["x", 1, 2]] } })).toThrow(/pair/);
+    expect(() => read({ total: { "#bigint": " 0x10" } })).toThrow(/integer/);
     const canonState = model.canon(model.stateType, decoded);
     expect(canonState.seen).toEqual([0n, 1000000000000000000n, maxU256]);
     expect(Object.getPrototypeOf(canonState.notes)).toBeNull();
@@ -507,8 +534,8 @@ pure def getEntryOr(s: State, key: str, fallback: int): int =
       compilerOptions: { target: "es2023", module: "nodenext", strict: true, noUncheckedIndexedAccess: true, noEmit: true, rewriteRelativeImportExtensions: true, skipLibCheck: true },
       include: ["*.ts", "*.vibe"],
     }));
-    fs.writeFileSync(path.join(genDir, "registry.effect-ts.ts"), effectAdapterTs("registry", "spec/registry.md", model.ts, "registry-test"));
-    fs.writeFileSync(path.join(genDir, "registry.effect.vibe"), effectAdapterVibe("registry", "spec/registry.md", model.ts, "registry-test"));
+    fs.writeFileSync(path.join(genDir, "registry.effect-ts.ts"), effectAdapterTs("registry", "spec/registry.md", model.declarations, "registry-test"));
+    fs.writeFileSync(path.join(genDir, "registry.effect.vibe"), effectAdapterVibe("registry", "spec/registry.md", model.declarations, "registry-test"));
     const run = spawnSync(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `
 import assert from "node:assert/strict";
 import { Effect, Layer } from "effect";
@@ -525,6 +552,14 @@ for (const entry of ["./registry.effect-ts.ts", "./registry.effect.vibe"]) {
     size: Effect.sync(() => backing.size),
   });
   const machine = (key) => stored(key).pipe(Layer.provide(Layer.succeed(KeyValueStore.KeyValueStore, kv)));
+  for (const entries of ['{"x":6.0000000000000001}', '{"x":6,"x":5}', '{"x":1e-9999}']) {
+    const raw = '["vibestack.state/1",{"entries":' + entries + '}]';
+    backing.set("bad", raw);
+    await assert.rejects(Effect.runPromise(Effect.gen(function* () {
+      return yield* (yield* Machine).get();
+    }).pipe(Effect.provide(machine("bad")))), { _tag: "NotAState", input: raw });
+    assert.equal(backing.get("bad"), raw);
+  }
   await Effect.runPromise(Effect.gen(function* () {
     const m = yield* Machine;
     assert.deepEqual(Object.entries((yield* m.get()).entries), [["constructor", 2], ["$prefixed", 4]]);
@@ -538,5 +573,536 @@ for (const entry of ["./registry.effect-ts.ts", "./registry.effect.vibe"]) {
 }
 `], { cwd: genDir, encoding: "utf8" });
     expect(run.status, run.stderr).toBe(0);
+  });
+});
+
+describe("typed replay in TypeScript and VibeLang", () => {
+  async function generated(name: string, quint: string, imports: Record<string, string> = {}) {
+    const root = makeTempDir("vs-replay-");
+    const specs = readSpecs(root, Object.fromEntries(Object.entries({ ...imports, [name]: quint }).map(([key, body]) =>
+      [`spec/${key}.md`, `# Replay\n\n## Rules\n\n### Contract\n\n\`\`\`quint\n${body}\n\`\`\`\n`])));
+    const { models, genDir } = await compileAndLoad(specs);
+    const spec = specs.find((s) => s.name === name)!;
+    const model = models.get(name)!;
+    fs.symlinkSync(genDir, path.join(root, "gen"), "junction");
+    const domain = await import(pathToFileURL(path.join(genDir, name + ".ts")).href);
+    const run = (traces: Step[][], target = tsTarget) => target.replay!({
+      root, ownerDir: root, owner: makeTestOwnerConfig(target.id, target.id === "ts" ? "tsc" : "vibelang", "vitest"),
+      memory: makeTestMemory(root), spec, model, traces,
+    });
+    return { model, domain, run, genDir, spec, specs };
+  }
+
+  it("replays exact U256 observations, isolates concurrent opaque tables and rejects incomplete or inconsistent probes", async () => {
+    const { model, domain, run } = await generated("rates", `
+import num.* from "./num"
+const quote: (U256) => U256
+pure def amount(n: U256): U256 = quote(n)
+\`\`\`
+
+### Compare exact amounts
+
+\`\`\`quint
+pure def lawLess(x: U256, y: U256): bool = x < y
+type Note = { label: str, wei: U256 }
+pure val noteValues = Set({ label: "a", wei: 1 })
+pure def lawNote(note: Note): bool = note.wei > 0`);
+    const wide = (1n << 256n) - 1n;
+    const key = { "#bigint": String(wide) };
+    const first: Step = { tables: { quote: { rows: [[[wide], 7n]], otherwise: 11n } } };
+    const amount: Step = { evaluated: { name: "amount", picks: { n: wide }, result: 7n } };
+    const law: Step = { law: { name: "lawLess", args: { x: 5n, y: wide } }, lawsHold: true };
+    const note: Step = { law: { name: "lawNote", args: { note: { label: "a", wei: wide } } }, lawsHold: true };
+    const trace = readTrace(JSON.stringify({ states: [
+      { settled: false },
+      { settled: true, opaque_quote: { "#map": [[key, 7]] }, opaque_quote_else: 11 },
+      { settled: true, "mbt::actionTaken": "eval_amount", "mbt::nondetPicks": { n: { value: key } }, outcome: { value: 7 } },
+      { settled: true, "mbt::actionTaken": "lawLess", "mbt::nondetPicks": { x: { value: 5 }, y: { value: key } }, lawsHold: true },
+      { settled: true, "mbt::actionTaken": "lawNote", "mbt::nondetPicks": { note: { value: { label: "a", wei: key } } }, lawsHold: true },
+    ] }), model, false, false);
+    expect(trace).toMatchObject([first, amount, law, note]);
+    expect(() => domain.amount(wide)).toThrow(/set opaque.quote/);
+    replay(domain, trace, model);
+    expect.soft(() => domain.amount(wide)).toThrow(/set opaque.quote/);
+    domain.opaque.quote = () => 29n;
+    expect(() => replay(domain, [first, { ...law, lawsHold: false }], model)).toThrow(/lawLess/);
+    expect.soft(domain.amount(wide)).toBe(29n);
+    const other: Step = { tables: { quote: { rows: [], otherwise: 19n } } };
+    const valid = await Promise.all([
+      run([[...trace, { evaluated: { name: "amount", picks: { n: wide - 1n }, result: 11n } }]]),
+      run([[other, { evaluated: { ...amount.evaluated!, result: 19n } }]], vibelangTarget),
+      run([[first, { law: { name: "lawLess", args: { y: wide, x: 5n } }, lawsHold: true }]]),
+    ]);
+    for (const result of valid) expect.soft(result.ok, result.detail).toBe(true);
+    expect.soft(domain.amount(wide)).toBe(29n);
+    const invalid: [Step[], RegExp][] = [
+      [[first, { evaluated: { ...amount.evaluated!, result: 11n } }], /amount/],
+      [[first, { evaluated: { ...amount.evaluated!, result: 7 } }], /amount/],
+      [[first, { evaluated: { name: "unknownEval", picks: {}, result: 1 } }], /unknownEval/],
+      [[first, { law: { name: "unknownLaw", args: {} }, lawsHold: true }], /unknownLaw/],
+      [[first, { ...law, lawsHold: false }], /lawLess/],
+      [[first, { ...note, lawsHold: false }], /lawNote/],
+      [[first, { law: { name: "lawLess", args: { x: wide } }, lawsHold: false }], /missing.*y/],
+      [[first, { evaluated: { name: "amount", picks: {}, result: 11n } }], /missing.*n/],
+      [[first, { law: { name: "amount", args: { n: wide } }, lawsHold: true }], /unknown law.*amount/],
+      [[{ tables: { quote: { rows: [[[wide], 7n], [[wide], 9n]], otherwise: 11n } } }, amount], /duplicate argument.*quote/],
+      [[{ tables: { quote: { rows: [[[], 7n]], otherwise: 11n } } }, amount], /arity.*quote/],
+      [[amount], /missing.*quote/],
+      [[first, { ...amount, tables: other.tables }], /step 2.*table/],
+      [[first, { ...law, ...amount }], /step 2.*observations/],
+      [[first, { evaluated: { ...amount.evaluated!, picks: { n: wide, spare: 2 } } }], /step 2.*argument/],
+      [[first, { law: { name: "lawLess", args: { x: 5n, y: wide, spare: 3 } }, lawsHold: true }], /step 2.*argument/],
+      [[first, { law: { name: "lawNote", args: { note: { label: "x", wei: "7" } } }, lawsHold: true }], /step 2.*note/],
+      [[first, { evaluated: { name: "amount", picks: { n: 5 }, result: 11n } }], /step 2.*argument/],
+      [[first, { ...amount, out: ["unmodeled"] }], /step 2.*output/],
+      [[{ tables: { quote: { rows: [[[wide], 7]], otherwise: 11n } } }, { evaluated: { ...amount.evaluated!, result: 7 } }], /quote.*result/],
+      [[{ tables: { quote: { rows: [[[5], 7n]], otherwise: 11n } } }, law], /quote.*argument/],
+      [[{ tables: { quote: { rows: [], otherwise: "11" } } }, law], /quote.*otherwise/],
+    ];
+    for (const [steps, detail] of invalid) expect.soft(await run([steps])).toMatchObject({ ok: false, detail: expect.stringMatching(detail) });
+    for (const traces of [[], [[]], [[first]]]) expect.soft(await run(traces)).toMatchObject({ ok: false, cacheable: false, detail: expect.stringContaining("sampling sets") });
+    expect.soft(domain.amount(wide)).toBe(29n);
+    expect((await run([[first], [first, amount]])).ok).toBe(true);
+  });
+
+  it("enforces the generated wire bounds on replay, including integer map keys, and leaves BigInt unbounded", async () => {
+    const { model, domain, run } = await generated("widths", `
+import num.* from "./num"
+type Units = U64
+type Limits = { signed: I64, qty: Units, cost: U128, grant: U256, huge: BigInt, balances: Units -> U128 }
+pure val initial: Limits = { signed: 0, qty: 0, cost: 0, grant: 0, huge: 0, balances: Map() }
+pure def recordLimits(s: Limits, signed: I64, qty: Units, cost: U128, grant: U256, huge: BigInt): Limits =
+  { signed: signed, qty: qty, cost: cost, grant: grant, huge: huge, balances: s.balances.put(qty, cost) }`);
+    const max = (bits: bigint) => (1n << bits) - 1n;
+    const upper = { type: "recordLimits", signed: max(63n), qty: max(64n), cost: max(128n), grant: max(256n), huge: 1n << 600n };
+    const lower = { type: "recordLimits", signed: -(1n << 63n), qty: 0n, cost: 0n, grant: 0n, huge: -(1n << 600n) };
+    const wire = (value: unknown) => JSON.parse(domain.toWireJson(value));
+    const step = (event: typeof upper) => ({ event, state: domain.step(domain.initial, event) });
+    const first = { state: domain.initial };
+    for (const event of [upper, lower]) {
+      const next = step(event);
+      expect(domain.parseEvent(wire(event))).toEqual(event);
+      expect(domain.parseState(wire(next.state))).toEqual(next.state);
+      const valid = await run([[first, next]]);
+      expect(valid.ok, valid.detail).toBe(true);
+    }
+    for (const field of ["qty", "cost", "grant", "signed"] as const) {
+      for (const n of [upper[field] + 1n, lower[field] - 1n]) {
+        const event = { ...upper, [field]: n };
+        expect(domain.parseEvent(wire(event))).toBeUndefined();
+        expect.soft(await run([[first, step(event)]])).toMatchObject({ ok: false, detail: expect.stringContaining("invalid argument " + field) });
+      }
+    }
+    for (const key of ["-1", "01", "-0", String(upper.qty + 1n)]) {
+      const wrong = { ...first.state, balances: { [key]: 1n } };
+      expect(domain.parseState(wire(wrong))).toBeUndefined();
+      expect.soft(matchesReplayValue(model.ir.types, model.stateType, wrong)).toBe(false);
+    }
+  });
+
+  it("matches structured Quint set elements by value even though generated TS sets require simple values", async () => {
+    const { model } = await generated("samples", `
+type Note = { label: str, amount: int }
+pure val noteValues = Set({ label: "a", amount: 1 })
+pure def lawNote(note: Note): bool = note.amount > 0`);
+    const set = { kind: "set", elem: model.exports.samples.find((sample) => sample.name === "noteValues")!.elem };
+    const first = { label: "a", amount: 1 };
+    const map = { kind: "fun", arg: { kind: "str" }, res: { kind: "int" } };
+    const maps = { kind: "set", elem: map };
+    const one = { "#map": [["__proto__", -0], ["b", 1]] };
+    const other = { "#map": [["b", 1], ["__proto__", 0]] };
+    expect(() => model.decode(maps, { "#set": [one, other] })).toThrow(/duplicate trace set/);
+    expect(model.decode(maps, { "#set": [one, { "#map": [["b", 1]] }] })).toHaveLength(2);
+    expect(() => model.decode(set, { "#set": [first, { amount: 1, label: "a" }] })).toThrow(/duplicate trace set/);
+    expect(model.decode(set, { "#set": [first, { amount: 2, label: "a" }] })).toHaveLength(2);
+    expect(() => model.decode({ ...map, arg: set.elem }, { "#map": [] })).toThrow(/map's keys/);
+    expect(() => model.decode({ ...map, arg: map.res }, { "#map": [[0, 1], [-0, 2]] })).toThrow(/duplicate trace map/);
+    expect(() => model.decode(set, { "#set": Object.setPrototypeOf(Array(1), [first]) })).toThrow(/hole/);
+    expect(() => model.decode(map, { "#map": [Array(2)] })).toThrow(/pair/);
+    expect(matchesReplayValue(model.ir.types, set, [first, { amount: 2, label: "a" }])).toBe(true);
+    expect.soft(matchesReplayValue(model.ir.types, set, [first, { amount: 1, label: "a" }])).toBe(false);
+    await expect(generated("unsupported", `
+type Note = { label: str, amount: int }
+type Log = { notes: Set[Note] }
+pure val initial: Log = { notes: Set({ label: "a", amount: 1 }) }
+pure def reset(s: Log): Log = initial`)).rejects.toThrow(/sets of records or lists/);
+  });
+
+  it("compares opaque argument tuples by value and rejects unsupported record keys", async () => {
+    await expect(generated("records", `
+type Pair = { key: str, count: int }
+const quote: (Pair, int) => int
+pure def amount(n: int): int = quote({ key: "abc", count: n }, 4)`)).rejects.toThrow(/opaque function takes only simple values/);
+    const { run } = await generated("pairs", `
+const quote: (str, int) => int
+pure def amount(n: int): int = quote("abc", n)`);
+    const tuple = ["abc", 2];
+    const first: Step = { tables: { quote: { rows: [[tuple, 7]], otherwise: 11 } } };
+    const amount: Step = { evaluated: { name: "amount", picks: { n: 2 }, result: 7 } };
+    const valid = await run([[first, amount]]);
+    expect(valid.ok, valid.detail).toBe(true);
+    first.tables!.quote.rows.push([["abc", 2], 9]);
+    expect(await run([[first, amount]])).toMatchObject({ ok: false, detail: expect.stringMatching(/duplicate argument.*quote/) });
+  });
+
+  it("restores ambient opaque functions after successful, interleaved, failed and incomplete projection", async () => {
+    const { model, domain, spec, run } = await generated("ratio", `
+const divisor: (int) => int
+type Ratio = { value: int }
+pure val initial: Ratio = { value: 0 }
+pure def divide(s: Ratio, n: int): Ratio = { value: n / divisor(n) }`);
+    const event = { type: "divide", n: 12 };
+    const tested = conformanceFound(model, spec, [[{ state: domain.initial }, { event, state: { value: 3 } }]], []);
+    const ambient = () => 4;
+    domain.opaque.divisor = ambient;
+    const project = (denominator?: number) => buildReplaySteps(model, tested, () => Promise.resolve(domain), denominator === undefined ? undefined : [
+      { tables: { divisor: { rows: [], otherwise: denominator } }, events: [event] },
+    ]);
+    const [first, second] = await Promise.all([project(2), project(3)]);
+    expect(first[0][1].state).toEqual({ value: 6 });
+    expect(second[0][1].state).toEqual({ value: 4 });
+    expect.soft(domain.opaque.divisor).toBe(ambient);
+    expect((await run(first, vibelangTarget)).ok).toBe(true);
+    await expect(project(0)).rejects.toThrow(/zero/);
+    expect.soft(domain.opaque.divisor).toBe(ambient);
+    await expect.soft(project()).rejects.toThrow(/missing.*divisor/);
+    expect.soft(domain.opaque.divisor).toBe(ambient);
+  });
+
+  it("keeps a type-only library with no trace workload distinct from missing observations", async () => {
+    const { run } = await generated("types", "type Status = Ready | Waiting");
+    expect(await run([])).toMatchObject({ ok: true });
+  });
+
+  it("roundtrips a bounded ledger with sender, effects, sums, sets, lists and user-controlled map keys together", async () => {
+    const { model, domain, run } = await generated("ledger", `
+import num.* from "./num"
+type Role = Customer | Admin
+type Action = Deposit({ note: str }) | Reset
+type Notice = Notify({ target: str }) | Audit
+type Ledger = { balance: int, wei: U256, tags: Set[str], history: List[int], meta: str -> str, last: Action }
+type StepOut = { state: Ledger, out: List[Notice] }
+pure val initial: Ledger = { balance: 0, wei: 0, tags: Set("init"), history: List(0), meta: Map(), last: Reset }
+pure def validPositive(n: int): bool = n > 0
+type Geo = { lat: int, lng: int }
+pure def validGeo(g: Geo): bool = -90 <= g.lat and g.lat <= 90 and -180 <= g.lng and g.lng <= 180
+pure def keptHistory(s: Ledger): List[int] = s.history.select(x => x > 0)
+pure def describeAction(a: Action): str = match a { | Deposit(d) => d.note | Reset => "reset" }
+pure def canCredit(s: Ledger, amount: int, by: Role): bool = validPositive(amount) and by == Admin
+pure def credit(s: Ledger, amount: int, weiDelta: U256, tag: str, key: str, value: str, by: Role): StepOut = {
+  val total = s.balance + amount
+  { state: { ...s, balance: total, wei: s.wei + weiDelta, tags: s.tags.union(Set(tag)),
+      history: s.history.append(total), meta: s.meta.put(key, value), last: Deposit({ note: tag }) },
+    out: List(Notify({ target: key })) }
+}`);
+    expect(model.declarations.machine).toEqual({
+      state: "Ledger", sender: "Role", storageCodec: true,
+      output: { type: "StepOut", item: { kind: "value", name: "Notice" } },
+    });
+    const max = (1n << 256n) - 1n;
+    for (const key of ["__proto__", "constructor", "$vsObj", "$vsBigInt", "$vsSet", "$vsMap"]) {
+      const row = { [key]: [{ n: max }] };
+      const dictionary = Object.assign(Object.create(null), row);
+      expect(traceDigest(row)).not.toBe(traceDigest(dictionary));
+      const encoded = encodeCachedValue([row, dictionary]);
+      for (const payload of [encoded, JSON.parse(JSON.stringify(encoded))]) {
+        const [plain, restored] = decodeCachedValue(payload) as object[];
+        expect(Object.getPrototypeOf(plain!)).toBe(Object.prototype);
+        expect(Object.getPrototypeOf(restored!)).toBeNull();
+        expect(Object.entries(plain!)).toStrictEqual(Object.entries(row));
+        expect(Object.entries(restored!)).toStrictEqual(Object.entries(row));
+      }
+    }
+    for (const malformed of [null, [], [null], [[]], [{}, {}]]) {
+      expect(() => decodeCachedValue({ $vsObj: malformed })).toThrow("Invalid cached trace object");
+    }
+    const raw = { type: "credit", amount: 5, weiDelta: String(max), tag: "paid", key: "__proto__", value: "safe" };
+    const event = domain.parseEvent({ ...raw, spare: true });
+    expect(event).toEqual({ ...raw, weiDelta: max });
+    expect(domain.enabled(domain.initial, { ...event, amount: 0 }, "Admin")).toBe(false);
+    expect(domain.validGeo({ lat: 45, lng: -122 })).toBe(true);
+    expect(domain.validGeo({ lat: 95, lng: 0 })).toBe(false);
+    const history = [-1, 3, 0, 3, 1];
+    expect(domain.keptHistory({ ...domain.initial, history })).toEqual([3, 3, 1]);
+    expect(history).toEqual([-1, 3, 0, 3, 1]);
+    expect(domain.enabled(domain.initial, event, "Customer")).toBe(false);
+    expect(domain.enabled(domain.initial, event, "Admin")).toBe(true);
+    for (const amount of [true, 2 ** 53, -(2 ** 53)]) expect(domain.parseEvent({ ...raw, amount })).toBeUndefined();
+    const wire = { balance: 5, wei: String(max), tags: ["init", "paid"], history: [0, 5],
+      meta: { ["__proto__"]: "safe" }, last: { tag: "Deposit", note: "paid" } };
+    const updated = domain.step(domain.initial, event, "Admin");
+    const out = [{ tag: "Notify", target: "__proto__" }];
+    expect(domain.describeAction(domain.initial.last)).toBe("reset");
+    expect(domain.describeAction(updated.state.last)).toBe("paid");
+    expect(updated.out).toEqual(out);
+    expect(JSON.parse(domain.encodeState(updated.state))).toEqual(wire);
+    expect(domain.parseState(wire)).toEqual(updated.state);
+    const hidden = Object.defineProperty({ ...wire, rogue: true }, "balance", { enumerable: false });
+    expect(domain.parseState(hidden)).toBeUndefined();
+    const hole = Object.setPrototypeOf(Array<number>(1), [17]);
+    expect(domain.parseState({ ...wire, history: hole })).toBeUndefined();
+    const matches = (state: unknown) => matchesReplayValue(model.ir.types, model.stateType, state);
+    const legal = { ...wire, wei: max };
+    expect(matches(legal)).toBe(true);
+    for (const malformed of [
+      { ...legal, history: hole }, { ...legal, history: Array(1) },
+      { ...legal, meta: new Map() }, { ...legal, meta: Object.create({ inherited: "value" }) },
+      Object.defineProperty({ ...legal, extra: true }, "balance", { enumerable: false }),
+    ]) expect(matches(malformed)).toBe(false);
+    let reads = 0;
+    const accessor = { get amount() { reads++; return 5; } };
+    const getter = Object.getOwnPropertyDescriptor(accessor, "amount")!;
+    expect(domain.parseEvent(Object.defineProperty({ ...raw, extra: true }, "amount", getter))).toEqual(event);
+    expect(domain.parseState(Object.defineProperty({ ...wire }, "balance", getter))).toBeUndefined();
+    expect(domain.parseState({ ...wire, meta: Object.defineProperty({}, "name", getter) })).toBeUndefined();
+    expect(domain.parseState({ ...wire, meta: Object.create({ constructor: "inherited" }) })).toBeUndefined();
+    expect(domain.parseState({ ...wire, meta: new Map() })).toBeUndefined();
+    expect(reads).toBe(1);
+    for (const bad of [{ balance: true }, { tags: ["init", "init"] }, { rogue: true }]) {
+      expect(domain.parseState({ ...wire, ...bad })).toBeUndefined();
+    }
+    const credit = { event: { ...event, by: "Admin" }, state: { ...wire, wei: max, meta: Object.assign(Object.create(null), wire.meta) }, out };
+    expect(model.canon(model.stateType, updated.state)).toStrictEqual(credit.state);
+    const first = { state: domain.initial };
+    const traces = [[first, credit]];
+    const accepted = await run(traces);
+    expect(accepted.ok, accepted.detail).toBe(true);
+    const cached = decodeCachedValue(JSON.parse(JSON.stringify(encodeCachedValue(traces)))) as Step[][];
+    expect(traceDigest(cached)).toBe(traceDigest(traces));
+    const restored = await run(cached);
+    expect(restored.ok, restored.detail).toBe(true);
+    expect((await run([[first, { ...credit, out: [] }]])).ok).toBe(false);
+    expect((await run([[first, { ...credit, event: { ...event, by: "Customer" } }]])).ok).toBe(false);
+  });
+
+  it("checks fee, guard, before/via/after/output and structured laws on the generated machine and Effect adapters", async () => {
+    const { model, domain, run, genDir, spec, specs } = await generated("pricer", `
+const fee: (int) => int
+type Role = Customer | Admin
+type Ledger = { total: int }
+type Audit = Charged({ amount: int, total: int })
+type StepOut = { state: Ledger, out: List[Audit] }
+pure val initial: Ledger = { total: 0 }
+pure val amountValues = Set(0, 10, 20)
+pure val feeValues = Set(0, 1, 2)
+pure def alwaysNonNeg(s: Ledger): bool = s.total >= 0
+pure def canCharge(s: Ledger, amount: int, by: Role): bool = by == Admin and amount > 0 and amount <= 100 and fee(amount) >= 0
+pure def charge(s: Ledger, amount: int, by: Role): StepOut =
+  val nextTotal = s.total + amount + fee(amount)
+  { state: { total: nextTotal }, out: List(Charged({ amount: amount, total: nextTotal })) }
+pure def stepChargeAudit(before: Ledger, via: str, after: Ledger, out: List[Audit]): bool =
+  if (via == "charge") after.total > before.total and out.length() == 1 else after.total == before.total
+pure def sometimesCharged(s: Ledger): bool = s.total > 0
+\`\`\`
+
+### Structured notes
+
+\`\`\`quint
+type Note = { label: str, wei: int }
+pure val noteValues = Set({ label: "a", wei: 1 })
+pure def lawNote(note: Note): bool = note.wei > 0`);
+    const first: Step = { state: { total: 0 }, tables: { fee: { rows: [[[10], 2]], otherwise: -1 } } };
+    const event = { type: "charge", amount: 10 };
+    const paid = { state: { total: 12 }, out: [{ tag: "Charged", amount: 10, total: 12 }] };
+    const charge = { event: { ...event, by: "Admin" }, ...paid };
+    const audit: Step = { evaluated: { name: "stepChargeAudit", picks: { via: "charge" }, result: true } };
+    const law: Step = { law: { name: "lawNote", args: { note: { label: "x", wei: 3 } } }, lawsHold: true };
+    const valid = await run([[first, charge, audit, law]]);
+    expect(valid.ok, valid.detail).toBe(true);
+    expect(domain.parseEvent(JSON.parse(JSON.stringify(event)))).toStrictEqual(event);
+    expect(domain.parseEvent({ ...event, amount: "10" })).toBeUndefined();
+    const memory = makeTestMemory(makeTempDir("vs-replay-pricer-"));
+    const ambient = () => 41;
+    domain.opaque.fee = ambient;
+    const observed = await simulation(memory, spec, specs, model, domain, 1, true);
+    expect.soft(domain.opaque.fee).toBe(ambient);
+    expect(observed.said.filter((r) => !r.ok)).toEqual([]);
+    expect(observed.said).toEqual(expect.arrayContaining(["always", "sometimes", "replay"].map((stage) => expect.objectContaining({ stage, ok: true }))));
+    const sampled = observed.quintTraces!;
+    expect(sampled.some((t) => t[0].tables?.fee && t.some((step) => step.event?.type === "charge" && step.out?.length === 1))).toBe(true);
+    expect(sampled.flat().find((step) => step.law?.name === "lawNote")?.law?.args).toEqual({ note: { label: "a", wei: 1 } });
+    const persisted = JSON.stringify(encodeCachedValue(sampled));
+    const retained = await run(decodeCachedValue(JSON.parse(persisted)) as Step[][]);
+    expect(retained.ok, retained.detail).toBe(true);
+    expect(domain.sometimesCharged(first.state)).toBe(false);
+    expect(domain.sometimesCharged(paid.state)).toBe(true);
+    expect(domain.stepChargeAudit(first.state, "charge", paid.state, paid.out)).toBe(true);
+    expect(domain.stepChargeAudit(paid.state, "charge", first.state, paid.out)).toBe(false);
+    expect(domain.stepChargeAudit(first.state, "wrong", paid.state, paid.out)).toBe(false);
+    expect(domain.stepChargeAudit(first.state, "charge", paid.state, [])).toBe(false);
+    const altered = (fields: Record<string, unknown>) => ({ ...charge, event: { ...charge.event, ...fields } });
+    const invalid: [Step[], RegExp][] = [
+      [[altered({ by: "Customer" })], /allowed/],
+      [[altered({ amount: 20 })], /allowed/],
+      [[{ ...charge, state: { total: 13 } }], /reached/],
+      [[{ event: charge.event, out: paid.out }], /step 2.*state/],
+      [[altered({ spare: 1 })], /step 2.*argument/],
+      [[altered({ type: "unknown" })], /step 2.*unknown/],
+      [[{ ...charge, event }], /step 2.*missing.*by/],
+      [[altered({ amount: "10" })], /step 2.*invalid.*amount/],
+      [[charge, { ...audit, out: [] }], /step 3.*output/],
+      [[{ ...charge, out: [{ ...paid.out[0], amount: 11 }] }], /outputs/],
+      [[charge, { evaluated: { ...audit.evaluated!, picks: { via: "wrong" } } }], /stepChargeAudit/],
+      [[charge, { ...law, lawsHold: false }], /lawNote/],
+    ];
+    for (const [steps, detail] of invalid) expect(await run([[first, ...steps]])).toMatchObject({ ok: false, detail: expect.stringMatching(detail) });
+    fs.symlinkSync(path.resolve(import.meta.dirname, "../../../node_modules"), path.join(genDir, "node_modules"), "junction");
+    fs.writeFileSync(path.join(genDir, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { target: "es2023", module: "nodenext", strict: true, noEmit: true, rewriteRelativeImportExtensions: true, skipLibCheck: true },
+      include: ["*.ts", "*.vibe"],
+    }));
+    fs.writeFileSync(path.join(genDir, "pricer.effect-ts.ts"), effectAdapterTs("pricer", model.source, model.declarations, "pricer-test"));
+    fs.writeFileSync(path.join(genDir, "pricer.effect.vibe"), effectAdapterVibe("pricer", model.source, model.declarations, "pricer-test"));
+    const result = spawnSync(process.execPath, ["--import", "vibelang/register", "--input-type=module", "-e", `
+import assert from "node:assert/strict";
+import { Effect } from "effect";
+import { initial, opaque } from "./pricer.ts";
+import { authenticated } from "./_machine.ts";
+const admin = authenticated("Admin");
+opaque.fee = (n) => n === 10 ? 2 : -1;
+for (const entry of ["./pricer.effect-ts.ts", "./pricer.effect.vibe"]) {
+  const { apply } = await import(entry);
+  assert.deepEqual(await Effect.runPromise(apply(initial, ${JSON.stringify(event)}, admin)), ${JSON.stringify(paid)});
+  await assert.rejects(Effect.runPromise(apply(initial, ${JSON.stringify(event)}, authenticated("Customer"))), { _tag: "Rejected" });
+  for (const amount of [0, 20, 101]) {
+    await assert.rejects(Effect.runPromise(apply(initial, { type: "charge", amount }, admin)), { _tag: "Rejected" });
+  }
+  assert.deepEqual(initial, { total: 0 });
+}
+`], { cwd: genDir, encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+  });
+
+  it("refuses implicit disclosure and redacts secret state, event arguments and output on replay mismatches", async () => {
+    const rules = `
+type SecretCard = str
+type SecretPin = int
+type Vault = { card: SecretCard, pin: SecretPin }
+type Audit = Logged({ pin: SecretPin })
+type StepOut = { state: Vault, out: List[Audit] }
+pure val initial: Vault = { card: "", pin: 0 }
+pure def save(s: Vault, card: SecretCard, pin: SecretPin): StepOut =
+  { state: { card: card, pin: pin }, out: List(Logged({ pin: pin })) }
+pure def declassifyToGateway(c: SecretCard): str = c`;
+    await expect(generated("leak", rules.replace("declassifyToGateway", "publishCard"))).rejects.toThrow(/publishCard.*depends on a secret/);
+    const { domain, run, genDir } = await generated("vault", rules);
+    const secret = { card: "card-canary-587", pin: 987656789 };
+    const event = { type: "save", ...secret };
+    const out = [{ tag: "Logged", pin: secret.pin }];
+    const save = { event, state: secret, out };
+    const first = { state: { card: "", pin: 0 } };
+    const egress = path.join(genDir, "gateway.egress.ts");
+    fs.writeFileSync(egress, `
+import { declassifyToGateway, type SecretCard } from "./vault.ts";
+export function deliver(card: SecretCard, gateway: (value: string) => void) { gateway(declassifyToGateway(card)); }
+`);
+    const sink: string[] = [];
+    const { deliver } = await import(pathToFileURL(egress).href);
+    deliver(domain.step(first.state, event).state.card, (value: string) => sink.push(value));
+    expect(sink).toEqual([secret.card]);
+    expect((await run([[first, save]])).ok).toBe(true);
+    expect(await run([])).toMatchObject({ ok: false, cacheable: false });
+    expect(await run([[{}], [first, save]])).toMatchObject({ ok: false, detail: expect.stringMatching(/step 1.*state/) });
+    const malformed = { ...event, pin: secret.card };
+    const rejected = await run([[first, { ...save, event: malformed }]], vibelangTarget);
+    expect(rejected).toMatchObject({ ok: false, where: "spec/vault.md", detail: expect.stringMatching(/step 2.*invalid argument pin/) });
+    expect(JSON.stringify(rejected)).not.toMatch(/card-canary-587|987656789/);
+    for (const wrong of [{ ...save, state: first.state }, { ...save, out: [] }]) {
+      const failure = await run([[first, wrong]]);
+      expect(failure.ok).toBe(false);
+      expect.soft(JSON.stringify(failure)).not.toMatch(/card-canary-587|987656789/);
+      expect.soft(failure.detail).toMatch(/step 2.*save.*redacted/);
+    }
+  });
+
+  it("redacts generated helper errors for local, imported and opaque secret operands", async () => {
+    const { domain, run } = await generated("locked", `
+import num.* from "./num"
+import keys as K from "./keys"
+import arithmetic.* from "./arithmetic"
+type SecretWide = U256
+const keyAt: (int) => K::SecretCode
+pure def split(n: K::SecretCode): K::SecretCode = n / 0
+pure def expand(n: K::SecretCode): K::SecretCode = n + 1
+pure def atIndex(n: K::SecretCode): K::SecretCode = List(0).nth(n + 0)
+pure def atKey(n: K::SecretCode): K::SecretCode = Map(0 -> 0).get(n + 0)
+pure def external(n: K::SecretCode): K::SecretCode = ratio(n + 1, 0)
+pure def wideDiv(n: SecretWide): SecretWide = n / 0
+pure def wideMod(n: SecretWide): SecretWide = n % 0
+pure def opaqueKey(n: int): K::SecretCode = Map(0 -> 0).get(keyAt(n) + 0)`, {
+      keys: "type SecretCode = int",
+      arithmetic: "pure def ratio(x: int, y: int): int = x / y",
+    });
+    const code = 7151228;
+    const wide = 1n << 200n;
+    const tables = { keyAt: { rows: [[[1], code]], otherwise: 0 } } satisfies NonNullable<Step["tables"]>;
+    const cases = [
+      ["split", code, /divided by zero/], ["expand", Number.MAX_SAFE_INTEGER, /beyond/],
+      ["atIndex", code, /list/], ["atKey", code, /map/], ["external", code, /divided by zero/],
+      ["wideDiv", wide, /divided by zero/], ["wideMod", wide, /divided by zero/], ["opaqueKey", 1, /map/],
+    ] as const;
+    for (const [name, n, reason] of cases) {
+      const result = typeof n === "bigint" ? 0n : 0;
+      if (name !== "opaqueKey") expect.soft(() => domain[name](n), name).toThrow(reason);
+      const failure = await run([[{ tables, evaluated: { name, picks: { n }, result } }]], vibelangTarget);
+      expect.soft(failure, name).toMatchObject({ ok: false, detail: expect.stringMatching(reason) });
+      for (const value of [code, code + 1, wide, 2 ** 53]) expect.soft(JSON.stringify(failure), name).not.toContain(String(value));
+    }
+    expect(domain.opaque).toEqual({});
+  });
+
+  it("leaves public helper errors informative", async () => {
+    const { domain, run } = await generated("open", "pure def ratio(n: int): int = n / 0\npure def echo(n: int): int = n");
+    expect(() => domain.ratio(7321)).toThrow("an integer cannot be divided by zero");
+    expect(await run([[{ evaluated: { name: "ratio", picks: { n: 7321 }, result: 0 } }]]))
+      .toMatchObject({ ok: false, detail: "an integer cannot be divided by zero" });
+    expect(await run([[{ evaluated: { name: "echo", picks: { n: 7321 }, result: 2876 } }]]))
+      .toMatchObject({ ok: false, detail: expect.stringMatching(/echo.*7321.*2876/) });
+  });
+
+  it("rejects malformed secret trace labels without printing their contents", async () => {
+    const { model, run } = await generated("privatevault", 'import keys as K from "./keys"\npure def echo(n: K::Token): K::Token = n\npure def lawSame(n: K::Token): bool = n == n', {
+      keys: "type SecretKey = str\ntype Token = SecretKey",
+    });
+    const name = "secret-label-586";
+    const echo = { evaluated: { name: "echo", picks: { n: name }, result: name } };
+    expect((await run([[echo]])).ok).toBe(true);
+    const law = { name: "lawSame", args: { n: name } };
+    expect((await run([[{ law, lawsHold: true }]])).ok).toBe(true);
+    expect(await run([[{ law, lawsHold: false }]])).toMatchObject({ ok: false, detail: expect.stringMatching(/lawSame.*Quint says false/) });
+    for (const lawsHold of [name, 0, null]) {
+      const step = { law, lawsHold };
+      const failure = await run([[JSON.parse(JSON.stringify(step))]]);
+      expect.soft(failure).toMatchObject({ ok: false, detail: expect.stringMatching(/step 1.*lawSame.*invalid law verdict/) });
+      expect.soft(JSON.stringify(failure)).not.toContain(name);
+      const states = [{ "mbt::actionTaken": law.name, "mbt::nondetPicks": { n: { value: name } }, lawsHold }];
+      expect.soft(() => readTrace(JSON.stringify({ states }), model, false, false)).toThrow(/invalid law verdict/);
+    }
+    const wrong = await run([[{ evaluated: { ...echo.evaluated, result: "" } }]]);
+    expect(wrong).toMatchObject({ ok: false, detail: expect.stringMatching(/echo.*redacted/) });
+    expect(JSON.stringify(wrong)).not.toContain(name);
+    for (const step of [{ event: { type: name } }, { law: { name, args: {} } }, { evaluated: { name, picks: {}, result: name } }]) {
+      const failure = await run([[echo, step]]);
+      expect.soft(failure).toMatchObject({ ok: false, detail: expect.stringMatching(/step 2.*unknown/) });
+      expect.soft(JSON.stringify(failure)).not.toContain(name);
+    }
+  });
+
+  it("reports a secret-bearing counterexample with its rule citation and replay seed intact", async () => {
+    const { spec, specs, model, domain } = await generated("sealed", `
+const gate: (int) => int
+type SecretKey = str
+type Box = { key: SecretKey, count: int }
+pure val initial: Box = { key: "key-canary-742", count: 1 }
+pure def alwaysZero(s: Box): bool = s.count == 0 and gate(0) >= 0
+pure def clear(s: Box): Box = { ...s, count: 0 }`);
+    const memory = makeTestMemory(makeTempDir("vs-replay-sealed-"));
+    const { said } = await simulation(memory, spec, specs, model, domain, 1);
+    expect(said).toMatchObject([{
+      ok: false, stage: "always", where: spec.file, rules: [{ file: spec.file, key: spec.rules[0].key }],
+      summary: expect.stringContaining(`${spec.file}:${spec.rules[0].line}`), detail: expect.stringMatching(/initial.*redacted[\s\S]*seed /),
+    }]);
+    expect(JSON.stringify(said)).not.toContain("key-canary-742");
+    expect(domain.opaque).toEqual({});
   });
 });

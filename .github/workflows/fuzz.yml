@@ -1,44 +1,153 @@
 name: fuzz
-run-name: 'Quint evaluator qualification ${{ github.run_number }}'
+
+# The fixed nightly profile checks 20,000 values with seed 2; repeat it with
+# `pnpm all check -- --nightly`. The shrunk
+# counterexamples a failing run saves come back as a pull request into its branch, or the default branch for a tag.
+# Beside it, the self-test of the tools runs without the tool runs earlier
+# self-tests kept.
 on:
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
-permissions:
-  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  qualify:
-    if: github.ref == 'refs/heads/codex/qualify-494-20261217' && github.repository == 'lalalune/vibestack'
-    name: 'Qualify on one standard Linux runner'
-    runs-on: ubuntu-22.04
-    timeout-minutes: 330
+  vibestack-nightly-check:
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment:
+      name: turbo-cache-read
+      deployment: false
+    permissions:
+      contents: write
+      pull-requests: write
     env:
-      APPS: 'examples/order examples/assistant examples/dashboard examples/fullstack template packages/studio'
-      TURBO_TELEMETRY_DISABLED: '1'
-      DO_NOT_TRACK: '1'
-      FORCE_COLOR: '0'
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
+      TURBO_TELEMETRY_DISABLED: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: template
+            task: //#check
+          - target: studio
+            task: vibestack-studio#check
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
         with:
-          persist-credentials: false
-          fetch-depth: 4
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false
-      - name: Prepare the pinned fixtures and both builds
-        run: bash .qualification/prepare.sh
-      - name: Compare five alternating cold and warm pairs per project
+          job: verify-check
+          install-chromium: "both"
+          cache-verification: "false"
+          ignore-scripts: "true"
+      - run: node packages/vibestack/src/spec.ts tasks vibestack#build vibestack-studio#build @repo/app#build --log-order=stream --concurrency=4
+      # --nightly bypasses the inner verification cache and always exercises the real application.
+      - run: pnpm all ${{ matrix.task }} --only --continue -- --nightly
+      - if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: fuzz/${{ matrix.target }}-${{ github.run_id }}-${{ github.run_attempt }}
+          BASE_BRANCH: ${{ github.ref_type == 'branch' && github.ref_name || github.event.repository.default_branch }}
         run: |
-          result=0
-          for APP in $APPS; do
-            export APP
-            path="$RUNNER_TEMP/bench/${APP##*/}"
-            echo "Testing $APP"
-            if node .qualification/qualify.mjs pin "$path.json" "$path.pin.json"; then
-              node .qualification/qualify.mjs run "$path.json" "$path.pin.json" "$path.output" || result=1
-              node .qualification/report.mjs "$path.output" || result=1
-            else
-              result=1
-            fi
-          done
-          exit "$result"
+          counterexamples=':(glob)**/test/counterexamples/**'
+          [[ -n "$(git status --porcelain -- "$counterexamples")" ]] || exit 0
+          git add -- "$counterexamples"
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -m "Counterexamples from nightly profile run $GITHUB_RUN_ID (${{ matrix.target }})"
+          git push origin "$BRANCH"
+          gh pr create --base "$BASE_BRANCH" --head "$BRANCH" --title "Fuzz counterexamples (${{ matrix.target }}), nightly profile" \
+            --body "The nightly fuzz run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID (${{ matrix.target }}) failed and saved these shrunk traces. Each is a regression test: decide whether the application or the spec is wrong, fix that, and keep the trace."
+  vibestack-fixture-selftests:
+    name: selftest (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: turbo-cache-read
+      deployment: false
+    permissions:
+      contents: read
+    env:
+      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_CACHE: ${{ secrets.TURBO_TOKEN != '' && 'local:rw,remote:r' || 'local:rw' }}
+      TURBO_TELEMETRY_DISABLED: "1"
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b, c, cli, d, e, f, rest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: selftest-${{ matrix.shard }}
+          cache-verification: "false"
+          ignore-scripts: "true"
+      - run: node packages/vibestack/src/spec.ts tasks vibestack#build ${{ matrix.shard == 'rest' && 'vibestack-studio#build create-vibestack#build' || '' }}
+      - run: pnpm selftest:tools:${{ matrix.shard }}
+  diff-fuzz-nightly:
+    name: diff-fuzz-nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      VIBESTACK_DIFF_FUZZ_COUNT: "10000"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: diff-fuzz-nightly
+          verification: "false"
+          install-dafny: "true"
+          cache-verification: "false"
+          ignore-scripts: "true"
+      - run: pnpm selftest:diff-fuzz
+  web3-deep-verify:
+    name: web3-deep-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+      VIBESTACK_NIGHTLY: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: web3-deep-verify
+          verification: "false"
+          cache-verification: "false"
+          ignore-scripts: "true"
+          install-foundry: "true"
+      - run: forge --version && anvil --version
+      - run: pnpm selftest:targets:web3
+  native-macos:
+    name: native-macos
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      TURBO_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          job: native-macos
+          verification: "false"
+          cache-verification: "false"
+          ignore-scripts: "true"
+      - name: Verify macOS native toolchains (SwiftUI / Capacitor iOS)
+        run: |
+          swift --version
+          xcodebuild -version || true
+      - run: pnpm selftest:targets:native

@@ -7,10 +7,7 @@ export type * from "./types.ts";
 export const REGISTERED_TARGET_LANGS = [
   "vibelang",
   "ts",
-  "rust",
-  "python",
   "solidity",
-  "solana",
   "swift",
   "kotlin",
 ] as const;
@@ -20,10 +17,7 @@ export type BuiltinTargetLang = (typeof REGISTERED_TARGET_LANGS)[number];
 export const TARGET_LABELS: Readonly<Record<BuiltinTargetLang, string>> = {
   vibelang: "VibeLang",
   ts: "TypeScript",
-  rust: "Rust",
-  python: "Python",
   solidity: "Solidity (Foundry)",
-  solana: "Solana (Anchor / Codama)",
   swift: "Swift",
   kotlin: "Kotlin",
 };
@@ -31,10 +25,7 @@ export const TARGET_LABELS: Readonly<Record<BuiltinTargetLang, string>> = {
 const TARGET_LOADERS: Readonly<Record<BuiltinTargetLang, () => Promise<TargetBackend>>> = {
   vibelang: async () => (await import("./ts.ts")).vibelangTarget,
   ts: async () => (await import("./ts.ts")).tsTarget,
-  rust: async () => (await import("./rust.ts")).rustTarget,
-  python: async () => (await import("./python.ts")).pythonTarget,
   solidity: async () => (await import("./solidity.ts")).solidityTarget,
-  solana: async () => (await import("./solana.ts")).solanaTarget,
   swift: async () => (await import("./swift.ts")).swiftTarget,
   kotlin: async () => (await import("./kotlin.ts")).kotlinTarget,
 };
@@ -44,7 +35,7 @@ const pendingLoads = new Map<TargetLang, Promise<TargetBackend | undefined>>();
 
 const BASE_CODE_EXTENSIONS = [
   ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs",
-  ".vibe", ".vibex", ".rs", ".py", ".pyi", ".sol", ".swift", ".kt", ".kts",
+  ".vibe", ".vibex", ".sol", ".swift", ".kt", ".kts",
 ] as const;
 
 const BASE_IGNORE_DIRS = [

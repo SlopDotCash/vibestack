@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { loadConfig, ownerConfigFor } from "../../config.ts";
-import { conformance, resolveExternalDrivers, shelled, type Machine } from "../../conform.ts";
+import { loadConfig, ownerConfigFor, resolveExternalDrivers } from "../../config.ts";
+import { conformance, shelled, type Machine } from "../../conform.ts";
+import { check, type Driver, type Found, type Oracle } from "../../conformance.ts";
 import { generate } from "../../gen.ts";
 import { parseIrJson } from "../../gen/types.ts";
 import { publishGen } from "../../units.ts";
@@ -85,11 +86,42 @@ function makeMemoryRemember() {
 }
 
 describe("conform.ts v2: external drivers, JSONL v2, shrinking, caching, and shelled()", () => {
+  it("keeps configured driver boundaries and refuses an unobserved Solidity shell without writing a TS driver", async () => {
+    const root = makeTempDir("vs-shell-");
+    const driver = { command: "node ledger.ts", timeoutMs: 25000, cache: false, probeRaw: true, keys: ["a", "b"], cwd: "tools" };
+    writeTree(root, {
+      "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" }, drivers: { ledger: driver } }),
+      "foundry.toml": "[profile.default]\n",
+      "src/Counter.sol": "contract Counter is ICounter {}\n",
+      "src/one.vibe": 'import { apply } from "../gen/alpha.effect.vibe"\n',
+      "src/two.ts": 'import { apply as run } from "../gen/beta.effect.ts";\n',
+      "src/three.ts": 'import * as store from "../gen/gamma.store.ts"; store.apply();\n',
+      "src/ignored.ts": 'import { Machine } from "../gen/delta.effect.ts";\n',
+    });
+    expect([...shelled(root)].sort()).toEqual(["alpha", "beta", "counter", "gamma"]);
+    writeTree(root, {
+      "src/four.ts": 'import { createMachine, apply } from "../gen/stock.store.ts";\n',
+      "src/unused.ts": 'import { createMachine } from "../gen/empty.store.ts";\n',
+    });
+    expect([...shelled(root)].sort()).toEqual(["alpha", "beta", "counter", "gamma", "stock"]);
+    const owner = loadConfig(root).rootOwner;
+    const drivers = resolveExternalDrivers(owner.drivers, { test: "vitest run", "driver:ledger": "node old.ts", "driver:orders": "node orders.ts" });
+    expect(drivers).toHaveLength(2);
+    expect(drivers.find((d) => d.specName === "orders")?.label).toBe("script driver:orders");
+    expect(drivers.find((d) => d.specName === "ledger")).toMatchObject({ label: "driver ledger", config: driver });
+    expect(drivers.find((d) => d.specName === "orders")?.config?.command).toBe("node orders.ts");
+    const writes = new Map<string, string>();
+    const results = await conformance(root, new Map([["counter", makeCounterMachine()]]), {}, makeMemoryRemember().remember, writes, "normal", { owner });
+    expect(results.some(([ok, stage, msg]) => !ok && stage === "traces" && msg.includes("driver counter"))).toBe(true);
+    expect(fs.existsSync(path.join(root, "test/drivers/counter.ts"))).toBe(false);
+    expect(writes.size).toBe(0);
+  });
+
   it("merges vibestack.json drivers over legacy package.json driver:* scripts", () => {
     const merged = resolveExternalDrivers(
       {
-        order: { command: "cargo run --bin driver", timeoutMs: 25_000, cache: true, keys: ["a", "b"], probeRaw: true, cwd: "." },
-        billing: { command: "pytest -q", timeoutMs: 10_000, cache: false, probeRaw: false, cwd: "services/billing" },
+        order: { command: "swift run driver", timeoutMs: 25_000, cache: true, keys: ["a", "b"], probeRaw: true, cwd: "." },
+        billing: { command: "forge test -q", timeoutMs: 10_000, cache: false, probeRaw: false, cwd: "services/billing" },
       },
       {
         test: "vitest run",
@@ -99,10 +131,10 @@ describe("conform.ts v2: external drivers, JSONL v2, shrinking, caching, and she
     );
     const byName = new Map(merged.map((m) => [m.specName, m]));
     expect(byName.size).toBe(3);
-    expect(byName.get("order")?.config?.command).toBe("cargo run --bin driver");
-    expect(byName.get("order")?.config?.keys).toEqual(["a", "b"]);
+    expect(byName.get("order")?.config?.command).toBe("swift run driver");
+    expect(byName.get("order")?.config).toMatchObject({ keys: ["a", "b"], timeoutMs: 25_000, cache: true, probeRaw: true, cwd: "." });
     expect(byName.get("order")?.label).toBe("driver order");
-    expect(byName.get("billing")?.config?.cache).toBe(false);
+    expect(byName.get("billing")?.config).toMatchObject({ command: "forge test -q", timeoutMs: 10_000, cache: false, probeRaw: false, cwd: "services/billing" });
     expect(byName.get("legacy")?.config?.command).toBe("node legacy-only.mjs");
     expect(byName.get("legacy")?.label).toBe("script driver:legacy");
   });
@@ -398,26 +430,24 @@ export function parseEvent(event) {
     expect(replayed).toEqual([[false, "traces", expect.any(String), expect.stringContaining("replayed, 1 events"), "test/drivers/counter.ts"]]);
   });
 
-  it("shelled() detects apply imports across .effect.vibe, .effect.ts, .store.ts, and Cargo workspace crates/*/src", () => {
+  it("shelled() detects direct and aliased adapter imports and implemented Solidity interfaces, excluding comments and drivers", () => {
     const root = makeTempDir("vibestack-shelled-");
     writeTree(root, {
       "src/a.vibe": `import { apply, Machine } from "../gen/alpha.effect.vibe"\n`,
       "src/b.ts": `import { apply as runApply } from "../gen/beta.effect.ts";\n`,
       "src/c.ts": `import { createMachine, apply } from "../gen/gamma.store.ts";\n`,
       "src/d.ts": `import { Machine, machine } from "../gen/delta.effect.ts";\nimport { createMachine } from "../gen/epsilon.store.ts";\n`,
-      "Cargo.toml": '[workspace]\nmembers = ["gen", "crates/*"]\n',
-      "gen/Cargo.toml": '[package]\nname = "demo_gen"\nversion = "0.1.0"\n',
-      "crates/game/Cargo.toml": '[package]\nname = "game"\nversion = "0.1.0"\n',
-      "crates/game/src/engine.rs": [
-        "use demo_gen::vault_machine::Machine;",
-        "use demo_gen::{ledger::{initial, step}, dungeon_machine::Machine as Dungeon};",
-        "use demo_gen as model;",
-        "fn enter() { model::entrance::enter(); }",
-        'const EXAMPLE: &str = r#"use demo_gen::fake::step;"#;',
-        "/* outer /* inner */ use demo_gen::ghost_machine::Machine; */",
+      "src/nested/engine.ts": [
+        'import * as dungeon from "../../gen/dungeon.store.ts";',
+        'import * as unused from "../../gen/unused.effect.ts";',
+        'import { apply as enter } from "../../gen/entrance.effect.ts";',
+        'export const run = dungeon.apply;',
+        '/* import { apply } from "../../gen/ghost.effect.ts"; */',
+        'export const other = unused.createMachine;',
       ].join("\n"),
-      "crates/game/src/bin/driver_alt/main.rs": "use demo_gen::ignored_alt_machine::Machine;",
-      "crates/game/src/bin/driver.rs": "use demo_gen::ignored_machine::Machine;\n",
+      "src/Vault.sol": "contract Vault is IVault, ILedger {} // contract Fake is IFake {}",
+      "src/gen/Generated.sol": "contract Generated is IGenerated {}",
+      "test/drivers/demo.ts": 'import { apply } from "../../gen/ignored.store.ts";',
     });
     const found = shelled(root);
     expect([...found].sort()).toEqual(["alpha", "beta", "dungeon", "entrance", "gamma", "ledger", "vault"]);
@@ -490,33 +520,16 @@ for await (const line of rl) {
     expect(loggedNoRaw.some((r) => Object.hasOwn(r, "raw"))).toBe(false);
   });
 
-  it("stamps Rust/Python config files and binaries and excludes gen/ ctime across Web3 and Native targets", () => {
-    const rustDir = makeTempDir("vibestack-stamps-rust-");
-    writeTree(rustDir, {
-      "Cargo.toml": '[package]\nname = "demo"\n',
-      "clippy.toml": "too-many-lines-threshold = 250\n",
-      "rustfmt.toml": "max_width = 100\n",
-      "deny.toml": "[advisories]\n",
-      "rust-toolchain.toml": '[toolchain]\nchannel = "stable"\n',
-      ".cargo/config.toml": "[build]\n",
-      "src/lib.rs": "pub fn ok() {}\n",
-    });
-    const rustStamps = new Map(collectTargetFastStamps("rust", rustDir, rustDir));
-    for (const rel of ["Cargo.toml", "clippy.toml", "rustfmt.toml", "deny.toml", "rust-toolchain.toml", ".cargo/config.toml", "src/lib.rs"]) {
-      expect(rustStamps.has(rel)).toBe(true);
-    }
-
-    const pyDir = makeTempDir("vibestack-stamps-py-");
-    writeTree(pyDir, {
-      "pyproject.toml": '[project]\nname = "demo"\n',
-      "mypy.ini": "[mypy]\nstrict = True\n",
-      "ty.toml": "[rules]\n",
-      "conftest.py": "",
-      "src/app.py": "x = 1\n",
-    });
-    const pyStamps = new Map(collectTargetFastStamps("python", pyDir, pyDir));
-    for (const rel of ["pyproject.toml", "mypy.ini", "ty.toml", "conftest.py", "src/app.py"]) {
-      expect(pyStamps.has(rel)).toBe(true);
+  it("stamps native manifests, lockfiles, lint settings, sources and binaries and excludes generated Solidity from the clock", () => {
+    for (const [lang, tracked, excluded] of [
+      ["swift", ["Package.swift", "Package.resolved", ".swiftlint.yml", "Sources/Lib.swift", "Tests/LibTests.swift"], [".build/Lib.swift", "DerivedData/Lib.swift"]],
+      ["kotlin", ["build.gradle", "settings.gradle", "build.gradle.kts", "settings.gradle.kts", "gradle.lockfile", "detekt.yml", "src/main/App.kt"], [".gradle/App.kt", "build/App.kt"]],
+    ] as const) {
+      const dir = makeTempDir("vibestack-stamps-" + lang + "-");
+      writeTree(dir, Object.fromEntries([...tracked, ...excluded].map((name) => [name, ""])));
+      const stamps = new Map(collectTargetFastStamps(lang, dir, dir));
+      for (const file of tracked) expect(stamps.has(file), file).toBe(true);
+      for (const file of excluded) expect(stamps.has(file), file).toBe(false);
     }
 
     const solDir = makeTempDir("vibestack-stamps-sol-");
@@ -552,12 +565,12 @@ describe("Ephemeral .spec-cache/oracle/", () => {
       ...entries.map(([rel, text]): [string, string] => [path.join(root, rel), text]),
     ]);
 
-  it("publishes the oracle core for non-TS projects and removes stale modules", () => {
+  function checkOracle(lang: "kotlin" | "swift", manifest: string, content: string) {
     const root = makeTempDir("vibestack-oracle-studio-");
     writeTree(root, {
-      "Cargo.toml": '[package]\nname = "oracle-test"\nversion = "0.1.0"\n',
+      [manifest]: content,
       "vibestack.json": JSON.stringify({
-        defaults: { lang: "rust" },
+        defaults: { lang },
         cacheDir: ".custom-cache",
       }),
     });
@@ -573,12 +586,41 @@ describe("Ephemeral .spec-cache/oracle/", () => {
     expect(fs.existsSync(path.join(oracleDir, "_machine.ts"))).toBe(true);
     expect(fs.existsSync(path.join(oracleDir, "vault.ts"))).toBe(true);
     expect(fs.existsSync(path.join(oracleDir, "vault.effect.ts"))).toBe(false);
+    for (const name of ["package.json", "_machine.ts", "vault.ts"])
+      expect(fs.existsSync(path.join(root, "gen", name))).toBe(false);
 
     // Stale oracle files are swept when a module is removed.
     const stagedNext = makeOracleStaged(root, [["gen/fresh.ts", "export const x = 1;\n"]]);
     publishGen(root, stagedNext, false);
     expect(fs.existsSync(path.join(oracleDir, "fresh.ts"))).toBe(true);
     expect(fs.existsSync(path.join(oracleDir, "vault.ts"))).toBe(false);
+  }
+
+  it("publishes the oracle core for non-TS projects and removes stale modules", () => {
+    checkOracle("kotlin", "build.gradle.kts", "");
+  });
+
+  it("publishes only the current oracle modules in a Swift workspace", () => {
+    checkOracle("swift", "Package.swift", "// swift-tools-version: 6.0\n");
+  });
+
+  it("tracks native build settings and excludes generated outputs from the source clock", () => {
+    for (const [lang, manifest, lock, source, generated] of [
+      ["swift", "Package.swift", "Package.resolved", "Sources/App.swift", "gen/App.swift"],
+      ["kotlin", "build.gradle.kts", "gradle.lockfile", "src/App.kt", "gen/App.kt"],
+      ["solidity", "foundry.toml", "remappings.txt", "src/App.sol", "src/gen/App.sol"],
+    ] as const) {
+      const root = makeTempDir("vs-owner-inputs-");
+      writeTree(root, { [manifest]: "", [lock]: "", [source]: "" });
+      const before = { maxCtimeMs: 0 }, after = { maxCtimeMs: 0 };
+      const inputs = collectTargetFastStamps(lang, root, root, before);
+      expect(inputs.map(([key]) => key)).toEqual(expect.arrayContaining([manifest, lock, source]));
+      writeTree(root, { [generated]: "" });
+      const next = collectTargetFastStamps(lang, root, root, after);
+      expect(next.filter(([key]) => key !== generated)).toEqual(inputs);
+      expect(next.some(([key]) => key === generated)).toBe(true);
+      expect(after.maxCtimeMs).toBe(before.maxCtimeMs);
+    }
   });
 
   it("does not duplicate gen/*.ts into .spec-cache/oracle/ for pure TS/VibeLang projects", () => {
@@ -692,5 +734,109 @@ describe("TargetBackend registry (vibelang, ts) and Model.ir", () => {
     expect(tsPlainPaths).not.toContain("tally.effect.ts");
     expect(tsPlainPaths).not.toContain("tally.effect.vibe");
     expect(tsPlainOut.files.find((f) => f.path === "tally.react.ts")?.content).toContain("./tally.store.ts");
+  });
+});
+
+describe("effects at the completion of dispatch and receive", () => {
+  interface Add { type: "add"; n: number }
+  const event: Add = { type: "add", n: 1 };
+  const oracle: Oracle<number, Add> = {
+    initial: 0,
+    enabled: (n, e) => n === 0 && e.n === 1,
+    step: (n, e) => n === 0 && e.n === 1
+      ? { state: 1, out: ["first", "second", "second"] }
+      : { state: n === 1 ? 2 : n, out: ["refusal"] },
+    parseState: (raw) => typeof raw === "number" ? raw : undefined,
+    parseEvent: (raw) => {
+      const e = raw as Add;
+      return e?.type === "add" && Number.isSafeInteger(e.n) ? { type: "add", n: e.n } : undefined;
+    },
+  };
+  const found: Found<Add> = {
+    spec: "till", source: "spec/index.md", sender: false, shape: "scalar", outputShape: { list: "scalar" },
+    events: [event, { ...event, n: -1 }], transitions: ["add"],
+    journeys: [{ story: "Pay", rule: "Pay once", events: [event, event, event] }],
+  };
+  const opts = { walks: 1, steps: 4, receipts: { add: ["pay", "print"] }, effects: "required" } as const;
+  function till(bug = ""): Driver<Add, number> {
+    const stores = new Map<string, number>();
+    let out: string[], receipts: string[], late = false;
+    const dispatch = (key: string, e: Add) => {
+      const n = stores.get(key) ?? 0;
+      if (n !== 0 || e.n !== 1) {
+        if (n === 1) stores.set(key, 2);
+        receipts = [];
+        out = bug === "lost audit" ? [] : ["refusal"];
+        return "refused" as const;
+      }
+      stores.set(key, 1);
+      out = bug === "dispatch" ? [] : bug === "reorder" ? ["second", "second", "first"] : bug === "missing" ? ["first", "second"] : ["first", "second", "second"];
+      receipts = bug === "missing receipt" ? ["pay"] : bug === "repeat" ? ["pay", "pay", "print"] : bug === "order" ? ["print", "pay"] : ["pay", "print"];
+      return "accepted" as const;
+    };
+    return {
+      reset() { stores.clear(); late = false; out = []; receipts = []; },
+      dispatch,
+      receive(key, raw) {
+        const e = raw as Add;
+        if (e.type === "add") {
+          const n = e.n;
+          if (Number.isSafeInteger(n)) return dispatch(key, { type: "add", n: bug === "reread" ? e.n : n });
+        }
+        receipts = [];
+        out = bug === "raw" ? ["bad"] : [];
+        if (bug === "other") stores.set("b", 7);
+        if (bug === "late") late = true;
+        return "refused";
+      },
+      async settled() { await Promise.resolve(); if (late) out.push("bad"); },
+      observe: (key) => stores.get(key) ?? 0,
+      observeOutput: () => out,
+      observeReceipts: () => receipts.map((effect) => ({ spec: "till", step: "add", effect, event })),
+    };
+  }
+
+  it("distinguishes invalid wire, business refusal with audit, and checked vs unobserved effects", async () => {
+    const driver = till();
+    const result = await check(oracle, found, driver, opts);
+    expect(result.effects).toBe("checked");
+    expect(result.effectChecks).toBeGreaterThan(result.probes);
+    expect(result.coverage.refused).toContain("add");
+    delete driver.observeOutput;
+    expect((await check(oracle, found, driver)).effects).toBe("not observed");
+    await expect(check(oracle, found, driver, opts)).rejects.toThrow(/requires observed effects/);
+    await expect(check(oracle, { ...found, journeys: [] }, { ...till(), receive: undefined }, { ...opts, walks: 0, paths: false })).rejects.toThrow(/requires observed effects/);
+  });
+
+  it.each([
+    ["dispatch", /effects differ/], ["reorder", /effects differ/], ["missing", /effects differ/],
+    ["lost audit", /effects differ/], ["other", /b should be/], ["reread", /allows it/],
+    ["raw", /unexpected effects for malformed/], ["late", /unexpected effects for malformed/],
+    ["missing receipt", /filed receipts/], ["repeat", /filed receipts/], ["order", /filed receipts/],
+  ] as const)("rejects %s", async (bug, message) => {
+    await expect(check(oracle, found, till(bug), opts)).rejects.toThrow(message);
+  });
+
+  it("reports observation status across the worker boundary", async () => {
+    const root = makeTempDir("vibestack-effects-");
+    const { model, domain } = makeCounterMachine();
+    const machine = { model, domain, found: { ...found, traces: [] } } as Machine;
+    const base = `export const options = { walks: 0, paths: false };
+let n, out;
+export const driver = {
+  reset() { n = 0; },
+  dispatch() { const allowed = n === 0; n = Math.min(n + 1, 2); out = allowed ? ["first", "second", "second"] : ["refusal"]; return allowed ? "accepted" : "refused"; },
+  observe(key) { return key === "a" ? n : 0; },
+};`;
+    writeTree(root, {
+      "package.json": JSON.stringify({ name: "till", type: "module" }),
+      "gen/counter.ts": `export const initial = 0, enabled = n => n === 0, step = n => ({ state: Math.min(n + 1, 2), out: n ? ["refusal"] : ["first", "second", "second"] }), parseEvent = x => x, parseState = x => x;`,
+    });
+    for (const [source, report] of [[base, "effects not observed"], [base + "driver.observeOutput = () => out;", "effects checked (3 events)"]]) {
+      writeTree(root, { "test/drivers/counter.ts": source });
+      const results = await conformance(root, new Map([["counter", machine]]), {}, makeMemoryRemember().remember, new Map());
+      expect(results[0][0], results[0][3]).toBe(true);
+      expect(results[0][2]).toContain(report);
+    }
   });
 });

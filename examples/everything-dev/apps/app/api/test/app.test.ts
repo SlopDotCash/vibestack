@@ -15,7 +15,7 @@ import { decodeWebhookToken } from "../src/audit.egress.ts";
 import { AuthorizationError, type PluginAuthContext } from "../src/auth.ts";
 import { counterProcedures } from "../src/contract.ts";
 import { createCounterService, StorageCorruptionError } from "../src/service.ts";
-import { startCounterServer } from "../src/server.ts";
+import { isAllowedAppDirRequest, startCounterServer } from "../src/server.ts";
 import { createPgliteStateStore, type PgliteStateStore } from "../src/storage.ts";
 
 const anonymousAuth: PluginAuthContext = { session: null };
@@ -221,6 +221,12 @@ describe("everything.dev verified counter plugin", () => {
           headers: { "sec-fetch-site": "cross-site" },
         });
         expect(crossSite.status).toBe(404);
+
+        const request = { method: "GET", headers: { host: "127.0.0.1:5173" } };
+        expect(isAllowedAppDirRequest(request, "::ffff:127.0.0.1")).toBe(true);
+        for (const peer of ["198.51.100.1", "::ffff:198.51.100.1", undefined]) {
+          expect(isAllowedAppDirRequest(request, peer)).toBe(false);
+        }
       } finally {
         await server.close();
       }

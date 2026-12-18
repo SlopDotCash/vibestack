@@ -1,21 +1,22 @@
-import { spawnSync } from "node:child_process";
+import { beginSnapshot, encodeQaIndex, finishSnapshot, localQaCache, qaTools, reuseStories, validRequirements, type Shadow } from "./snapshot.ts";
+import { readStoryMarkup, type MarkupFile, type MarkupScan } from "./markup.ts";
+import { observingHost, type Lookup } from "./resolution.ts";
+import { projectInputs, styleInputs, type Inputs, type Style } from "./inputs.ts";
+import { requirementsOf, type Requirements } from "./requirements.ts";
+import { getCurrentBranch, gitRun, isFile, resolveGitDir, resolveGitCommonDir } from "./revision.ts";
+export { getCurrentBranch };
 import { createHash, randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { parse as parseToml } from "smol-toml";
 import type * as TS from "typescript";
-import { isRecord, loadConfig, OWNER_MANIFEST_FILES } from "../config.ts";
+import { loadConfig, ownerFrom, OWNER_MANIFEST_FILES } from "../config.ts";
 import { DEFAULT_MANIFEST_PATH } from "../emulate/registry.ts";
-import { stampsMatchRestored } from "../installed.ts";
 import { isStd, located, readSpecs, specFiles, type Spec } from "../parse.ts";
 import { dependencies } from "../review.ts";
 import { formatStamp, tryLock, writeWhole } from "../run.ts";
-import { cargoInputs, untrackedRustInput } from "../targets/rust-inputs.ts";
-import { rustSettingsFiles, targetEnvironment } from "../targets/stamps.ts";
-import { PYTEST_CONFIG_FILES, pytestPlugins, pythonImports, scanPythonLines } from "../testing/python-evidence.ts";
 import { VITEST_CONFIG_NAMES } from "../testing/typescript-evidence.ts";
-import { resolveRustInclude, rustCodeLines, rustIncludes, rustModules, rustPaths, rustTestModule } from "../testing/rust-lex.ts";
 import {
+  digest,
   fileCitations,
   fileDigestIfExists,
   filesUnder,
@@ -26,7 +27,6 @@ import {
   nodeTestEnvironment,
   packageCode,
   packageManager,
-  parseTomlStringArray,
   tsApi,
   workspacePackages,
   testEnvDigest,
@@ -46,7 +46,7 @@ import {
 } from "./stories.ts";
 
 export const QA_SCHEMA_VERSION = 1 as const;
-export const QA_INDEX_VERSION = 7 as const;
+export const QA_INDEX_VERSION = 10 as const;
 export const QA_CACHE_DIR = ".cache/qa";
 export const QA_RECEIPTS_FILE = ".cache/qa/receipts.json";
 export const QA_INDEX_FILE = ".cache/qa/index.json";
@@ -56,6 +56,7 @@ export type QaReceiptStatus = "pass" | "fail";
 export type QaStoryPlanStatus = "cached" | "stale" | "failed" | "new" | "uncovered";
 
 export interface QaReceipt {
+  integrity?: string;
   manual?: boolean;
   storyId: string;
   fingerprint: string;
@@ -92,6 +93,7 @@ interface QaSpecIndexCache {
   configStamps: Record<string, string>;
   specStamps: Record<string, string>;
   stories: QaCachedSpecStory[];
+  requirements: Requirements;
 }
 
 interface QaCachedFileEntry {
@@ -109,6 +111,8 @@ interface QaCachedFileEntry {
 interface QaDiskIndex {
   version: typeof QA_INDEX_VERSION;
   specIndex?: QaSpecIndexCache;
+  snapshot?: string;
+  markup?: [string, MarkupFile][];
   files: Record<string, QaCachedFileEntry>;
 }
 
@@ -130,6 +134,11 @@ export interface QaFingerprintMemo {
   readonly fileStamps: Map<string, { stamp: string; settled: boolean } | null>;
   readonly realPaths: Map<string, string | null>;
   readonly directImports: Map<string, readonly string[]>;
+  inputs?: Inputs;
+  toolchain?: string;
+  markup?: MarkupScan;
+  styles?: Map<string, Style>;
+  lookups?: Map<string, Lookup>;
   unresolvedInput?: Map<string, string>;
   readonly closures: Map<string, { files: readonly string[]; codeChunk: string }>;
   readonly fileDigests: Map<string, string>;
@@ -140,6 +149,7 @@ export interface QaFingerprintMemo {
   readonly lockSlices: Map<string, string>;
   scriptConfigurations?: Map<string, readonly string[]>;
   workspaceTestFiles?: Map<string, readonly string[] | undefined>;
+  testEnvironment?: Map<string, string | undefined>;
   scriptResolvers?: Map<string, ((specifier: string, file: string) => string | null) | null>;
   readonly configChunks: Map<string, { configFiles: string[]; configChunk: string; configIssue?: string }>;
   readonly fileIds: Map<string, number>;
@@ -153,10 +163,6 @@ export interface QaFingerprintMemo {
   workspaceSig?: string;
   codeDirs?: readonly string[];
   solidityRemappings?: Map<string, readonly [string, string][]>;
-  pythonPaths?: Map<string, readonly string[]>;
-  pytestSettings?: Map<string, PytestSettings | undefined>;
-  cargoPackageNames?: Map<string, string | null>;
-  cargoWorkspaceCrates?: Map<string, string>;
   targetModuleFiles?: Map<string, readonly string[]>;
   lockFile?: string | null;
   disk?: QaDiskIndexState;
@@ -240,6 +246,7 @@ export interface QaPlanEntry {
 }
 
 export interface QaPlan {
+  shadow?: Shadow;
   root: string;
   branch: string;
   defaultBranch: string;
@@ -299,21 +306,17 @@ const KNOWN_EXACT_EXT_RE = /\.(?:[cm]?ts|tsx|vibex?|css|json|mjs|cjs)$/;
 const FROM_IMPORT_RE = /\b(?:import|export)\s+(?:type\s+)?[^;"'=(]*?\s+from\s+(["'])([^"'\r\n]+)\1/g;
 const SIDE_EFFECT_IMPORT_RE = /\bimport\s+(["'])([^"'\r\n]+)\1/g;
 const CALL_IMPORT_RE = /\b(?:import|require)\s*\(\s*(["'])([^"'\r\n]+)\1/g;
-const SCANNABLE_CODE_FILE = /\.(?:[cm]?[jt]sx?|vibex?|rs|py|sol)$/;
+const SCANNABLE_CODE_FILE = /\.(?:[cm]?[jt]sx?|vibex?|sol)$/;
 const TARGET_MODULE_FILE = /\.(?:swift|kt|java)$/;
-const IGNORED_UNMAPPED = /^(?:\.cache\/|\.spec-cache\/|\.studio\/|gen\/|spec\/lock\.json$|pnpm-lock\.yaml$|package-lock\.json$|yarn\.lock$|Cargo\.lock$|uv\.lock$|Package\.resolved$|gradle\.lockfile$|\.gitignore$)/;
+const IGNORED_UNMAPPED = /^(?:\.cache\/|\.spec-cache\/|\.studio\/|gen\/|spec\/lock\.json$|pnpm-lock\.yaml$|package-lock\.json$|yarn\.lock$|Package\.resolved$|gradle\.lockfile$|\.gitignore$)/;
 const STORY_CONFIG_FILES = [
   "vibestack.json",
   "package.json",
   "tsconfig.json",
   "tsconfig.base.json",
   ...VITEST_CONFIG_NAMES,
-  "Cargo.toml",
-  "rust-toolchain.toml",
-  "pyproject.toml",
   "foundry.toml",
   "remappings.txt",
-  "Anchor.toml",
   "Package.swift",
   "build.gradle",
   "build.gradle.kts",
@@ -321,8 +324,6 @@ const STORY_CONFIG_FILES = [
   "settings.gradle.kts",
 ] as const;
 const POLYGLOT_LOCK_FILES = [
-  "Cargo.lock",
-  "uv.lock",
   "Package.resolved",
   "gradle.lockfile",
 ] as const;
@@ -346,14 +347,6 @@ function toNullProtoRecord<T>(src: Record<string, T> | undefined): Record<string
 
 function ownGet<T>(rec: Record<string, T> | undefined, key: string): T | undefined {
   return rec && Object.hasOwn(rec, key) ? rec[key] : undefined;
-}
-
-function isFile(filePath: string): boolean {
-  try {
-    return fs.statSync(filePath, { throwIfNoEntry: false })?.isFile() ?? false;
-  } catch {
-    return false;
-  }
 }
 
 function statStampMemo(absPath: string, memo: QaFingerprintMemo): { stamp: string; settled: boolean } | null {
@@ -392,69 +385,6 @@ function realPathMemo(filePath: string, memo: QaFingerprintMemo): string | null 
   }
   memo.realPaths.set(filePath, result);
   return result;
-}
-
-function resolveGitDir(gitTop: string): string | undefined {
-  const dotGit = path.join(gitTop, ".git");
-  const stat = fs.lstatSync(dotGit, { throwIfNoEntry: false });
-  if (!stat) return undefined;
-  if (stat.isDirectory()) return dotGit;
-  if (stat.isFile()) {
-    try {
-      const content = fs.readFileSync(dotGit, "utf8").trim();
-      const match = /^gitdir:\s*(.+)$/.exec(content);
-      if (match) return path.resolve(gitTop, match[1].trim());
-    } catch {
-      return undefined;
-    }
-  }
-  return undefined;
-}
-
-function resolveGitCommonDir(gitDir: string): string {
-  const commonFile = path.join(gitDir, "commondir");
-  if (isFile(commonFile)) {
-    try {
-      return path.resolve(gitDir, fs.readFileSync(commonFile, "utf8").trim());
-    } catch {
-      return gitDir;
-    }
-  }
-  return gitDir;
-}
-
-function gitRun(cwd: string, args: string[]): string | undefined {
-  const res = spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 1 << 24 });
-  if (res.error || res.status !== 0) return undefined;
-  return res.stdout;
-}
-
-function envBranchFallback(): string {
-  const candidate =
-    process.env.VIBESTACK_REMOTE_BRANCH?.trim()
-    || process.env.GITHUB_HEAD_REF?.trim()
-    || process.env.GITHUB_REF_NAME?.trim();
-  return candidate || "default";
-}
-
-/** Current git branch name, falling back to remote/CI env vars or `"default"` when outside a git repo or detached. */
-export function getCurrentBranch(root: string): string {
-  const gitTop = findGitTopLevel(root);
-  if (!gitTop) return envBranchFallback();
-  const gitDir = resolveGitDir(gitTop);
-  if (gitDir) {
-    const headFile = path.join(gitDir, "HEAD");
-    if (isFile(headFile)) {
-      try {
-        const head = fs.readFileSync(headFile, "utf8").trim();
-        if (head.startsWith("ref: refs/heads/")) return head.slice("ref: refs/heads/".length);
-        return envBranchFallback();
-      } catch { /* fall through to git CLI */ }
-    }
-  }
-  const out = gitRun(gitTop, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim();
-  if (!out || out === "HEAD") return envBranchFallback();
-  return out;
 }
 
 /** Detect the repository's default branch (`origin/HEAD`, `main`, `develop`, or `master`), falling back to `"main"`. */
@@ -564,7 +494,7 @@ function indexPath(root: string): string {
   return path.join(path.resolve(root), QA_INDEX_FILE);
 }
 
-function readDiskIndex(root: string): QaDiskIndexState {
+function readDiskIndex(root: string, snapshot: string): QaDiskIndexState {
   const nowNs = BigInt(Date.now()) * 1_000_000n;
   const empty: QaDiskIndex = { version: QA_INDEX_VERSION, files: nullProtoRecord<QaCachedFileEntry>() };
   const file = indexPath(root);
@@ -581,11 +511,13 @@ function readDiskIndex(root: string): QaDiskIndexState {
     ) {
       return { index: empty, nowNs, dirty: false };
     }
-    const raw = parsed as QaDiskIndex;
+    const { integrity, ...raw } = parsed as QaDiskIndex & { integrity?: string };
+    if (raw.snapshot !== snapshot || integrity !== digest(JSON.stringify(raw))) return { index: empty, nowNs, dirty: false };
     const index: QaDiskIndex = {
       version: QA_INDEX_VERSION,
-      files: toNullProtoRecord(raw.files),
-      ...(raw.specIndex && typeof raw.specIndex === "object"
+      snapshot, files: toNullProtoRecord(raw.files),
+      markup: raw.markup,
+      ...(raw.specIndex && validRequirements(raw.specIndex.requirements) && Array.isArray(raw.specIndex.stories)
         ? {
             specIndex: {
               ...raw.specIndex,
@@ -601,10 +533,11 @@ function readDiskIndex(root: string): QaDiskIndexState {
   }
 }
 
-function writeDiskIndex(root: string, state: QaDiskIndexState): void {
-  if (!state.dirty) return;
+function writeDiskIndex(root: string, state: QaDiskIndexState, snapshot: string): void {
+  if (!state.dirty && state.index.snapshot === snapshot) return;
+  state.index.snapshot = snapshot;
   try {
-    const nextText = JSON.stringify(state.index);
+    const nextText = encodeQaIndex(state.index);
     if (nextText !== state.previousText) writeWhole(indexPath(root), nextText);
     state.dirty = false;
   } catch {
@@ -631,12 +564,8 @@ function readCachedFileBuffer(
   }
   const disk = memo.disk;
   const existing = rel && disk ? ownGet(disk.index.files, rel) : undefined;
-  if (existing && existing.settled && existing.sha256 && stampsMatchRestored(existing.stamp, stampInfo.stamp)) {
-    if (existing.stamp !== stampInfo.stamp) {
-      existing.stamp = stampInfo.stamp;
-      existing.settled = stampInfo.settled;
-      disk!.dirty = true;
-    }
+  if (existing?.settled && existing.sha256 && existing.stamp === stampInfo.stamp
+    && (!rel || (memo.inputs?.files[rel] ?? existing.sha256) === existing.sha256)) {
     memo.fileDigests.set(absPath, existing.sha256);
     return { sha256: existing.sha256, stampInfo, diskEntry: existing };
   }
@@ -739,15 +668,9 @@ function getWorkspaceMap(root: string, memo: QaFingerprintMemo): { map: Map<stri
   }
   for (const dirRel of ["", ...memo.codeDirs]) {
     const absDir = dirRel ? path.join(root, dirRel) : root;
-    for (const manifestName of ["Cargo.toml", "foundry.toml", ...PYTEST_CONFIG_FILES]) {
-      const manifestAbs = path.join(absDir, manifestName);
-      const st = statStampMemo(manifestAbs, memo);
-      if (st) {
-        if (PYTEST_CONFIG_FILES.has(manifestName)) sigParts.push("python-imports-v5");
-        if (manifestName === "Cargo.toml") sigParts.push("rust-paths-v3", "rust-includes-v3");
-        sigParts.push(`poly\0${dirRel}${manifestName}\0${st.stamp}\0${fileDigestMemo(root, manifestAbs, memo)}`);
-      }
-    }
+    const manifestAbs = path.join(absDir, "foundry.toml");
+    const st = statStampMemo(manifestAbs, memo);
+    if (st) sigParts.push(`poly\0${dirRel}foundry.toml\0${st.stamp}\0${fileDigestMemo(root, manifestAbs, memo)}`);
   }
   const sig = createHash("sha256").update(sigParts.sort().join("\n")).digest("hex").slice(0, 16);
   memo.workspaceMap = map;
@@ -787,42 +710,12 @@ function digestLineForId(root: string, id: number, memo: QaFingerprintMemo): str
   return line;
 }
 
-function cargoTargets(root: string, file: string, memo: QaFingerprintMemo): string[] {
-  const targets: string[] = [];
-  const dir = path.dirname(path.join(root, file));
-  if (file.endsWith(".rs")) {
-    for (let base = dir; ; base = path.dirname(base)) {
-      const manifest = path.join(base, "Cargo.toml");
-      if (isFileMemo(manifest, memo)) targets.push(toPosix(path.relative(root, manifest)));
-      if (base === root || base === path.dirname(base)) break;
-    }
-  } else if (path.basename(file) === "Cargo.toml") {
-    const manifest = path.join(root, file);
-    const issue = untrackedRustInput(root, manifest);
-    if (issue) {
-      (memo.unresolvedInput ??= new Map()).set(file, issue);
-      return targets;
-    }
-    const { paths, library } = cargoInputs(manifest);
-    for (const input of ["build.rs", library, ...paths.map((dep) => path.join(dep, "Cargo.toml"))]) {
-      const candidate = path.resolve(dir, input);
-      const target = resolveExactWithinRoot(root, candidate, memo);
-      if (target) targets.push(target);
-      else if (isFileMemo(candidate, memo)) (memo.unresolvedInput ??= new Map()).set(file, "external Cargo input in " + file);
-    }
-  }
-  return targets;
-}
-
 function directImportIdsOf(root: string, id: number, memo: QaFingerprintMemo): readonly number[] {
   let ids = memo.idToDirectIds[id];
   if (ids !== undefined) return ids;
   const file = memo.idToFile[id];
   const targets = directImportsOf(root, file, memo);
   ids = targets.map((target) => internFileId(root, target, memo));
-  if (file.endsWith(".rs") || file.endsWith("Cargo.toml")) {
-    ids = [...ids, ...cargoTargets(root, file, memo).map((target) => internFileId(root, target, memo))];
-  }
   memo.idToDirectIds[id] = ids;
   return ids;
 }
@@ -1003,13 +896,19 @@ function scriptResolver(root: string, file: string, memo: QaFingerprintMemo) {
   const dir = findEnclosingManifestDir(root, file, "tsconfig.json");
   if (dir && !resolvers.has(dir)) {
     const ts = tsApi();
+    const rel = (file: string) => toPosix(path.relative(root, file));
+    const installed = (file: string) => /(^|[\\/])node_modules([\\/]|$)/.test(file);
+    const observe = observingHost(ts.sys, ts.sys, installed, rel, (candidate) =>
+      toRelWithinRoot(root, candidate) && !installed(candidate) ? candidate : undefined, (lookup) => {
+      if (!lookup[1].startsWith("../")) (memo.lookups ??= new Map()).set(JSON.stringify(lookup), lookup);
+    });
     const options = ts.getParsedCommandLineOfConfigFile(path.join(dir, "tsconfig.json"), {}, {
-      ...ts.sys, readDirectory: () => [], onUnRecoverableConfigFileDiagnostic() {},
+      ...ts.sys, ...observe, useCaseSensitiveFileNames: ts.sys.useCaseSensitiveFileNames, readDirectory: () => [], onUnRecoverableConfigFileDiagnostic() {},
     })?.options;
     if (options?.paths || options?.baseUrl) {
       const cache = ts.createModuleResolutionCache(dir, (name) => name, options);
       resolvers.set(dir, (specifier: string, source: string) => {
-        const resolved = ts.resolveModuleName(specifier, source, options, ts.sys, cache).resolvedModule;
+        const resolved = ts.resolveModuleName(specifier, source, options, observe, cache).resolvedModule;
         if (!resolved || resolved.isExternalLibraryImport) return null;
         return resolveExactWithinRoot(root, resolved.resolvedFileName, memo) ?? null;
       });
@@ -1033,302 +932,12 @@ function bareImportTargets(root: string, file: string, name: string, memo: QaFin
 
 function sameAliases(root: string, file: string, entry: QaCachedFileEntry, memo: QaFingerprintMemo): boolean {
   if (!entry.scriptAliases?.length) return true;
-  if (file.endsWith(".py")) return entry.scriptAliases.every(([candidate, target]) =>
-    candidate === "" ? JSON.stringify([pytestPaths(root, path.dirname(file), memo), process.env.PYTHONPATH]) === target
-      : target === null ? !isFileMemo(path.join(root, candidate), memo)
-      : resolveExactWithinRoot(root, path.join(root, candidate), memo) === target);
   return entry.scriptAliases.every(([name, target]) => {
     const resolved = name.startsWith("./") || name.startsWith("../")
       ? resolveLocalImport(root, file, name, memo)
       : JSON.stringify(bareImportTargets(root, file, name, memo));
     return (resolved ?? null) === target;
   });
-}
-
-function getCargoPackageName(cargoDir: string, memo: QaFingerprintMemo): string | null {
-  memo.cargoPackageNames ??= new Map();
-  const cached = memo.cargoPackageNames.get(cargoDir);
-  if (cached !== undefined) return cached;
-  let result: string | null = null;
-  try {
-    const text = fs.readFileSync(path.join(cargoDir, "Cargo.toml"), "utf8");
-    let inPackage = false;
-    for (const rawLine of text.split(/\r?\n/)) {
-      const line = rawLine.replace(/#.*$/, "").trim();
-      if (!line) continue;
-      if (line.startsWith("[")) {
-        inPackage = /^\[package\]$/i.test(line);
-        continue;
-      }
-      if (!inPackage) continue;
-      const m = /^name\s*=\s*["']([^"']+)["']/.exec(line);
-      if (m) {
-        result = m[1]!.trim().replaceAll("-", "_");
-        break;
-      }
-    }
-  } catch { /* ignore */ }
-  memo.cargoPackageNames.set(cargoDir, result);
-  return result;
-}
-
-function getCargoWorkspaceCrates(root: string, memo: QaFingerprintMemo): Map<string, string> {
-  if (memo.cargoWorkspaceCrates) return memo.cargoWorkspaceCrates;
-  const crates = new Map<string, string>();
-  const seenDirs = new Set<string>();
-  const registerCrateDir = (crateDir: string) => {
-    const resolved = path.resolve(crateDir);
-    if (seenDirs.has(resolved)) return;
-    seenDirs.add(resolved);
-    const cargoPath = path.join(resolved, "Cargo.toml");
-    if (!isFileMemo(cargoPath, memo)) return;
-    const pkgName = getCargoPackageName(resolved, memo);
-    if (pkgName) {
-      const srcDir = fs.existsSync(path.join(resolved, "src")) ? path.join(resolved, "src") : resolved;
-      crates.set(pkgName, srcDir);
-    }
-    const genDir = path.join(resolved, "gen");
-    if (isFileMemo(path.join(genDir, "Cargo.toml"), memo)) registerCrateDir(genDir);
-    try {
-      const text = fs.readFileSync(cargoPath, "utf8");
-      for (const m of text.matchAll(/\bpath\s*=\s*["']([^"']+)["']/g)) {
-        const depDir = path.resolve(resolved, m[1]!);
-        const rel = toPosix(path.relative(root, depDir));
-        if (rel && !rel.startsWith("../") && !path.isAbsolute(rel) && isFileMemo(path.join(depDir, "Cargo.toml"), memo)) {
-          registerCrateDir(depDir);
-        }
-      }
-    } catch { /* ignore unreadable Cargo.toml */ }
-  };
-
-  registerCrateDir(root);
-  const rootCargo = path.join(root, "Cargo.toml");
-  if (isFileMemo(rootCargo, memo)) {
-    try {
-      const text = fs.readFileSync(rootCargo, "utf8");
-      for (const pat of parseTomlStringArray(text, /^\[workspace\]$/i, "members")) {
-        if (!pat.includes("*")) {
-          registerCrateDir(path.join(root, pat));
-        } else {
-          for (const found of fs.globSync(pat, { cwd: root })) {
-            registerCrateDir(path.join(root, found));
-          }
-        }
-      }
-    } catch { /* ignore */ }
-  }
-  memo.codeDirs ??= discoverCodeDirs(root);
-  for (const dirRel of memo.codeDirs) {
-    if (dirRel) registerCrateDir(path.join(root, dirRel));
-  }
-
-  memo.cargoWorkspaceCrates = crates;
-  return crates;
-}
-
-function resolveRustModulePath(
-  root: string,
-  baseDir: string,
-  segments: readonly string[],
-  memo: QaFingerprintMemo,
-  found: Set<string>,
-): boolean {
-  let matched = false;
-  for (let len = segments.length; len >= 1; len--) {
-    const sub = segments.slice(0, len);
-    const asFile = resolveExactWithinRoot(root, path.join(baseDir, ...sub.slice(0, -1), `${sub[sub.length - 1]}.rs`), memo);
-    if (asFile) {
-      found.add(asFile);
-      matched = true;
-      break;
-    }
-    const asMod = resolveExactWithinRoot(root, path.join(baseDir, ...sub, "mod.rs"), memo);
-    if (asMod) {
-      found.add(asMod);
-      matched = true;
-      break;
-    }
-  }
-  return matched;
-}
-
-function extractRustImports(
-  root: string,
-  absFile: string,
-  text: string,
-  raw: string,
-  memo: QaFingerprintMemo,
-  found: Set<string>,
-): boolean {
-  let unresolved = false;
-  const dir = path.dirname(absFile);
-  const baseName = path.basename(absFile);
-  const stem = baseName.replace(/\.rs$/, "");
-  const isModEntry = baseName === "lib.rs" || baseName === "main.rs" || baseName === "mod.rs";
-
-  for (const { candidates, explicit } of rustModules(absFile, raw, text)) {
-    const hit = candidates.map((candidate) => resolveExactWithinRoot(root, candidate, memo)).find(Boolean);
-    if (hit) found.add(hit);
-    else if (explicit) unresolved = true;
-  }
-
-  const cargoDir = findEnclosingManifestDir(root, absFile, "Cargo.toml");
-  const crateSrcDir = cargoDir && fs.existsSync(path.join(cargoDir, "src")) ? path.join(cargoDir, "src") : dir;
-  const cratePkgName = cargoDir ? getCargoPackageName(cargoDir, memo) : null;
-  const workspaceCrates = getCargoWorkspaceCrates(root, memo);
-
-  for (const { path: [origin, ...segments] } of rustPaths(text, true)) {
-    const segs = segments.filter((seg) => seg !== "*");
-    if (origin === "super") {
-      const superDir = isModEntry ? path.dirname(dir) : dir;
-      if (!resolveRustModulePath(root, superDir, segs, memo, found)) {
-        resolveRustModulePath(root, path.dirname(dir), segs, memo, found);
-      }
-    } else if (origin === "self") {
-      resolveRustModulePath(root, isModEntry ? dir : path.join(dir, stem), segs, memo, found);
-    } else if (origin) {
-      const target = origin === "crate" || origin === cratePkgName ? crateSrcDir : workspaceCrates.get(origin);
-      if (!target) continue;
-      const resolved = resolveRustModulePath(root, target, segs, memo, found);
-      if (!resolved || origin !== "crate") {
-        const lib = resolveExactWithinRoot(root, path.join(target, "lib.rs"), memo);
-        if (lib) found.add(lib);
-      }
-    }
-  }
-  return unresolved;
-}
-
-type PytestSettings = { paths: string[]; addopts: string };
-
-function pytestSettings(file: string, memo: QaFingerprintMemo): PytestSettings | undefined {
-  const cache = memo.pytestSettings ??= new Map();
-  if (!cache.has(file)) cache.set(file, parsePytestSettings(path.basename(file), fs.readFileSync(file, "utf8")));
-  return cache.get(file);
-}
-
-function parsePytestSettings(name: string, text: string): PytestSettings | undefined {
-  const words = (value: string) => [...value.matchAll(/"([^"]+)"|'([^']+)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]!);
-  if (name.endsWith(".toml")) {
-    try {
-      const toml = parseToml(text);
-      const table = name === "pyproject.toml" ? (isRecord(toml.tool) && toml.tool.pytest) : toml.pytest;
-      if (!isRecord(table)) return name === "pyproject.toml" ? undefined : { paths: [], addopts: "" };
-      const { pythonpath, addopts } = isRecord(table.ini_options) ? table.ini_options : table;
-      const paths = Array.isArray(pythonpath) ? pythonpath.map(String) : words(String(pythonpath ?? ""));
-      return { paths, addopts: Array.isArray(addopts) ? addopts.join(" ") : String(addopts ?? "") };
-    } catch {
-      return undefined;
-    }
-  }
-  const section = name === "setup.cfg" ? "[tool:pytest]" : "[pytest]";
-  const lines = text.split(/\r?\n/).map((s) => s.replace(/(?:^|\s)[#;].*$/, "").trimEnd());
-  const start = lines.findIndex((s) => s.trim() === section);
-  const settings: PytestSettings = { paths: [], addopts: "" };
-  if (start < 0) return name.endsWith("pytest.ini") ? settings : undefined;
-  let collecting = "";
-  for (const line of lines.slice(start + 1)) {
-    if (!line) continue;
-    if (line.trimStart().startsWith("[")) break;
-    const key = /^\s*(\w+)\s*[:=]\s*(.*)$/.exec(line);
-    if (key || !/^\s/.test(line)) collecting = key?.[1] ?? "";
-    const value = key?.[2] ?? line;
-    if (collecting === "pythonpath") settings.paths.push(...words(value));
-    if (collecting === "addopts") settings.addopts += " " + value;
-  }
-  return settings;
-}
-
-function volatilePytestOptions(value: string): boolean {
-  return /(?:^|[\s'"])(?:@|-c|--config-file\b|--(?:lf|last-failed|sw|stepwise)\b|-p(?!\s*no:)|(?:-o|--override-ini)[\s'="]*(?:pythonpath|addopts)\s*=)/.test(value);
-}
-
-function pytestPaths(root: string, dir: string, memo: QaFingerprintMemo): readonly string[] {
-  memo.pythonPaths ??= new Map();
-  const cached = memo.pythonPaths.get(dir);
-  if (cached) return cached;
-  let paths: readonly string[] | undefined;
-  for (const name of PYTEST_CONFIG_FILES) {
-    const file = path.join(dir, name);
-    if (!resolveExactWithinRoot(root, file, memo)) continue;
-    const entries = pytestSettings(file, memo)?.paths;
-    if (entries) {
-      paths = entries.map((p) => path.resolve(dir, p));
-      break;
-    }
-  }
-  paths ??= dir === root || path.dirname(dir) === dir ? [] : pytestPaths(root, path.dirname(dir), memo);
-  memo.pythonPaths.set(dir, paths);
-  return paths;
-}
-
-function resolvePythonModule(base: string, parts: readonly string[], resolve: (candidate: string) => string | undefined) {
-  for (let len = parts.length; len > 0; len--) {
-    const stem = path.join(base, ...parts.slice(0, len));
-    const file = resolve(path.join(stem, "__init__.py")) ?? resolve(stem + ".py");
-    if (file) return file;
-  }
-  return undefined;
-}
-
-function extractPythonImports(
-  root: string,
-  absFile: string,
-  text: string,
-  memo: QaFingerprintMemo,
-  found: Set<string>,
-  aliases?: Map<string, string | null>,
-): boolean {
-  const dir = path.dirname(absFile);
-  const pyProjectDir = findEnclosingManifestDir(root, absFile, "pyproject.toml");
-  const testFile = /(?:^|\/)tests?\/|(?:^|\/)(?:conftest|test_[^/]+|[^/]+_test)\.py$/.test(toPosix(path.relative(root, absFile)));
-  const configured = pytestPaths(root, dir, memo);
-  aliases?.set("", JSON.stringify([configured, process.env.PYTHONPATH]));
-  const searchBases = [...new Set([
-    ...(testFile && !isFileMemo(path.join(dir, "__init__.py"), memo) ? [dir] : []),
-    ...configured,
-    ...(pyProjectDir ? [pyProjectDir, path.join(pyProjectDir, "src")] : []),
-    root,
-    path.join(root, "src"),
-    ...(process.env.PYTHONPATH ?? "").split(path.delimiter).filter(Boolean).map((dir) => path.resolve(pyProjectDir ?? root, dir)),
-  ])];
-
-  let external = false;
-  const resolve = (candidate: string) => {
-    const rel = toPosix(path.relative(root, candidate));
-    if (rel.startsWith("../") || path.isAbsolute(rel)) {
-      external = true;
-      return undefined;
-    }
-    const hit = resolveExactWithinRoot(root, candidate, memo);
-    if (!hit && isFileMemo(candidate, memo)) external = true;
-    aliases?.set(rel, hit ?? null);
-    return hit;
-  };
-  const lines = text.split("\n");
-  const code = scanPythonLines(lines).code;
-  const imports: { module: string; member?: string; binding?: string }[] = pythonImports(code);
-  const plugins = pytestPlugins(lines, code);
-  for (const module of plugins.modules) imports.push({ module });
-  for (const { module, member } of imports) {
-    const dots = /^\.+/.exec(module)?.[0].length ?? 0;
-    const parts = module.split(".").filter(Boolean);
-    const bases = dots ? [path.resolve(dir, "../".repeat(dots - 1))] : searchBases;
-    for (const base of bases) {
-      const hit = resolvePythonModule(base, parts, resolve);
-      const child = member && resolvePythonModule(base, [...parts, member], resolve);
-      if (hit || child) {
-        if (hit) found.add(hit);
-        if (child) found.add(child);
-        for (let len = 1; len < parts.length; len++) {
-          const parent = resolve(path.join(base, ...parts.slice(0, len), "__init__.py"));
-          if (parent) found.add(parent);
-        }
-        break;
-      }
-    }
-  }
-  return external || plugins.dynamic || imports.some(({ binding }) => binding === "pytest_plugins");
 }
 
 function getSolidityRemappings(projectDir: string, memo: QaFingerprintMemo): readonly [string, string][] {
@@ -1456,18 +1065,7 @@ export function extractDirectImports(
   let hasUnresolvedImport = false;
   const ext = path.extname(absFile).toLowerCase();
 
-  if (ext === ".rs") {
-    const code = rustCodeLines(text).join("\n");
-    hasUnresolvedImport = extractRustImports(resolvedRoot, absFile, code, text, activeMemo, found);
-    for (const include of rustIncludes(text, code)) {
-      const asset = resolveRustInclude(resolvedRoot, absFile, include);
-      const target = asset && resolveExactWithinRoot(resolvedRoot, asset, activeMemo);
-      if (target) found.add(target);
-      if (!target || (include?.source && !target.endsWith(".rs"))) hasUnresolvedImport = true;
-    }
-  } else if (ext === ".py") {
-    hasUnresolvedImport = extractPythonImports(resolvedRoot, absFile, text, activeMemo, found, aliases);
-  } else if (ext === ".sol") {
+  if (ext === ".sol") {
     extractSolidityImports(resolvedRoot, absFile, text, activeMemo, found);
   } else if (TARGET_MODULE_FILE.test(absFile)) {
     const self = toRelWithinRoot(resolvedRoot, absFile);
@@ -1499,6 +1097,18 @@ function directImportsOf(root: string, file: string, memo: QaFingerprintMemo): r
   const cached = memo.directImports.get(file);
   if (cached !== undefined) return cached;
   if (TARGET_MODULE_FILE.test(file)) return targetSources(root, path.join(root, file), memo);
+  if (file.endsWith(".css")) {
+    const abs = path.join(root, file);
+    const inputs = memo.inputs ??= projectInputs(root);
+    const style = styleInputs(file, fs.readFileSync(abs, "utf8"), inputs, (name) => {
+      const local = resolveLocalImport(root, abs, name, memo);
+      return local ? [local] : name.startsWith(".") ? [] : bareImportTargets(root, abs, name, memo);
+    });
+    (memo.styles ??= new Map()).set(file, style);
+    if (style.unknown.length) (memo.unresolvedInput ??= new Map()).set(file, "unresolved style input in " + file);
+    memo.directImports.set(file, style.imports);
+    return style.imports;
+  }
   if (!SCANNABLE_CODE_FILE.test(file)) {
     memo.directImports.set(file, []);
     return [];
@@ -1519,6 +1129,7 @@ function directImportsOf(root: string, file: string, memo: QaFingerprintMemo): r
       && existing
       && existing.settled
       && existing.stamp === stampInfo.stamp
+      && (memo.inputs?.files[file] ?? existing.sha256) === existing.sha256
       && existing.workspaceSig === workspaceSig
       && existing.directImports !== undefined
       && !existing.hasUnresolvedImport
@@ -1545,14 +1156,7 @@ function directImportsOf(root: string, file: string, memo: QaFingerprintMemo): r
   const aliases = new Map<string, string | null>();
   const imports = extractDirectImports(root, abs, text, memo, aliases);
   const result = imports.files;
-  const dynamic = file.endsWith(".rs") && (text.includes("env") || path.basename(file) === "build.rs") ? untrackedRustInput(root, abs) : undefined;
-  const hasUnresolvedImport = imports.hasUnresolvedImport || !!dynamic;
-  if (hasUnresolvedImport && (file.endsWith(".rs") || file.endsWith(".py"))) {
-    const reason = file.endsWith(".py")
-      ? "cannot safely track external Python imports or dynamic pytest plugins in " + file + ". Keep imports in the project and declare literal plugin names, or rerun the linked tests"
-      : imports.hasUnresolvedImport ? "cannot safely track a Rust include in " + file : dynamic!;
-    (memo.unresolvedInput ??= new Map()).set(file, reason);
-  }
+  const hasUnresolvedImport = imports.hasUnresolvedImport;
   memo.directImports.set(file, result);
 
   if (disk) {
@@ -1907,13 +1511,6 @@ function collectStoryConfigAndLock(
     workspaceDirs.add(pkg.absDir);
   }
 
-  const rust = story.testFiles.some((file) => file.endsWith(".rs"));
-  if (rust) {
-    for (const file of closureFiles) {
-      if (file.endsWith("/Cargo.toml")) dirs.add(path.posix.dirname(file) + "/");
-    }
-  }
-  const python = story.testFiles.some((file) => file.endsWith(".py"));
   const node = story.testFiles.some((file) => /\.(?:[cm]?[jt]sx?|vibex?)$/.test(file));
   const jvm = story.testFiles.some((file) => /\.(?:kt|java)$/.test(file));
   const gradleTests = new Map<string, NonNullable<ReturnType<typeof gradleTarget>>>();
@@ -1933,6 +1530,7 @@ function collectStoryConfigAndLock(
       if (!inputs.has(owner)) inputs.set(owner, workspaceTestFiles(owner, root));
       const files = inputs.get(owner);
       const env = testEnvDigest(owner, root);
+      (memo.testEnvironment ??= new Map()).set(owner, env);
       if (!files || env === undefined) (memo.unresolvedInput ??= new Map()).set(file, "cannot safely track Turbo test inputs for " + file);
       else {
         if (files.length) testOwners.add(owner);
@@ -1941,7 +1539,7 @@ function collectStoryConfigAndLock(
     }
   }
   const testEnv = environments.size ? JSON.stringify([...environments].sort(([a], [b]) => a.localeCompare(b))) : "";
-  const dirsKey = JSON.stringify([rust, python, node, jvm, [...gradleTests], [...dirs].sort(), [...testOwners].sort(), testEnv]);
+  const dirsKey = JSON.stringify([node, jvm, [...gradleTests], [...dirs].sort(), [...testOwners].sort(), testEnv]);
   let configInfo = memo.configChunks.get(dirsKey);
   if (!configInfo) {
     const configSet = new Set<string>();
@@ -1964,19 +1562,6 @@ function collectStoryConfigAndLock(
       const sets = task.endsWith(":testDebugUnitTest") ? "{test,debug,testDebug}" : "test";
       for (const file of moduleSources(root, moduleDir, `src/${sets}/{java,kotlin}/**/*.{java,kt}`, memo)) configSet.add(file);
     }
-    if (python) parts.push("\0PYTEST-v3\0" + targetEnvironment("python"));
-    if (rust) {
-      parts.push("\0CARGO-v2\0" + targetEnvironment("rust"));
-      const settings = new Set([...dirs].flatMap((dir) => rustSettingsFiles(path.join(root, dir), true)));
-      for (const file of settings) {
-        const rel = toRelWithinRoot(root, file);
-        if (rel) configSet.add(rel);
-        else {
-          configIssue ??= untrackedRustInput(root, file);
-          parts.push(`\0RUST\0${path.basename(file)}\0${fileDigestIfExists(file)}`);
-        }
-      }
-    }
     for (const dir of dirs) {
       for (const name of STORY_CONFIG_FILES) {
         const rel = `${dir}${name}`;
@@ -1985,7 +1570,6 @@ function collectStoryConfigAndLock(
     }
     const configFiles = [...configSet].sort();
     for (const file of configFiles) {
-      if (rust) configIssue ??= untrackedRustInput(root, path.join(root, file));
       if (gradleProjects.size && /(?:^|\/)build\.gradle(?:\.kts)?$/.test(file) && gradleProjects.has(path.dirname(path.join(root, file)))) {
         const { code } = jvmSource(fs.readFileSync(path.join(root, file), "utf8"));
         if (/\b(?:sourceSets|srcDirs?|setSrcDirs)\b/.test(code)) configIssue ??= "cannot safely track custom source sets in " + file;
@@ -2072,34 +1656,13 @@ export function computeStoryFingerprint(
   const specSectionHash = precomputedSpecHash ?? computeSpecSectionHash(story, ownerSpec, specs, memo);
   const emulatorData = collectEmulatorFilesWithChunk(resolvedRoot, manifestPath, memo);
   const seedFiles = [...story.srcFiles, ...story.testFiles, ...story.qaFiles, ...story.prototypeFiles, ...story.uiFiles, ...story.supportFiles, ...story.driverFiles, ...story.traceFiles];
-  seedFiles.push(...scriptConfigInputs(resolvedRoot, seedFiles, memo));
-  let pytestIssue: string | undefined;
-  for (const file of story.testFiles) {
-    if (file.endsWith(".rs")) {
-      const module = rustTestModule(path.join(resolvedRoot, file));
-      if (module) for (const entry of module.entries) seedFiles.push(toPosix(path.relative(resolvedRoot, entry)));
-    }
-    if (!file.endsWith(".py")) continue;
-    if (process.env.PYTEST_PLUGINS || volatilePytestOptions(process.env.PYTEST_ADDOPTS ?? "")) {
-      pytestIssue = "cannot safely track pytest options from PYTEST_ADDOPTS or PYTEST_PLUGINS. Rerun the linked tests";
-    }
-    const parts = file.split("/");
-    while (parts.pop()) {
-      for (const config of [...PYTEST_CONFIG_FILES, "__init__.py", "conftest.py"]) {
-        const rel = [...parts, config].join("/");
-        const abs = path.join(resolvedRoot, rel);
-        if (!isFileMemo(abs, memo)) continue;
-        if (!resolveExactWithinRoot(resolvedRoot, abs, memo)) {
-          pytestIssue ??= "cannot safely track external pytest input " + rel + ". Rerun the linked tests";
-          continue;
-        }
-        seedFiles.push(rel);
-        if (!pytestIssue && PYTEST_CONFIG_FILES.has(config) && volatilePytestOptions(pytestSettings(abs, memo)?.addopts ?? "")) {
-          pytestIssue = "cannot safely track pytest addopts in " + rel + ". Rerun the linked tests";
-        }
-      }
+  if (story.bindings.length || seedFiles.some((file) => /\.(?:[jt]sx|vibex)$/.test(file))) {
+    const inputs = memo.inputs ??= projectInputs(resolvedRoot);
+    for (const file of Object.keys(inputs.files)) {
+      if (file.endsWith(".css") && (!story.owner || file.startsWith(story.owner + "/"))) seedFiles.push(file);
     }
   }
+  seedFiles.push(...scriptConfigInputs(resolvedRoot, seedFiles, memo));
   const canonicalSeeds = [...new Set(seedFiles.map((raw) => raw.replaceAll("\\", "/")))].sort();
   const seedKey = JSON.stringify([canonicalSeeds, story.journeyFiles]);
 
@@ -2154,7 +1717,9 @@ export function computeStoryFingerprint(
   );
 
   const hash = createHash("sha256");
-  hash.update("vibestack-qa-fp-v7\0");
+  hash.update("vibestack-qa-fp-v8\0");
+  hash.update(memo.toolchain ??= digest(JSON.stringify(qaTools(resolvedRoot))));
+  hash.update(JSON.stringify([story.owner ?? ".", story.specName, story.bindings]));
   hash.update(specSectionHash);
   hash.update(seedKey);
   if (importedSpecsChunk) hash.update(importedSpecsChunk);
@@ -2163,12 +1728,15 @@ export function computeStoryFingerprint(
   if (lockDigest) hash.update(`\0LOCK\0${lockDigest}`);
   if (emulatorData.chunk) hash.update(emulatorData.chunk);
 
+  const members = new Set<string>();
+  for (const file of closure.files) for (const member of memo.styles?.get(file)?.members ?? []) members.add(member);
+  for (const member of [...members].sort()) hash.update("\0STYLE\0" + member + "\0" + memo.inputs!.files[member]);
   const fingerprint = hash.digest("hex");
-  const closureFiles = [...closure.files];
+  const closureFiles = members.size ? [...new Set([...closure.files, ...members])].sort() : [...closure.files];
   const emulatorFiles = [...emulatorData.files];
   const trackedFiles = buildTrackedFiles(closureFiles, configFiles, emulatorFiles);
   const unresolved = memo.unresolvedInput && closureFiles.find((file) => memo.unresolvedInput!.has(file));
-  const unresolvedInput = unresolved ? memo.unresolvedInput!.get(unresolved) : configIssue ?? pytestIssue;
+  const unresolvedInput = unresolved ? memo.unresolvedInput!.get(unresolved) : configIssue;
 
   return {
     fingerprint,
@@ -2187,7 +1755,8 @@ function collectSpecConfigStamps(root: string, specDir: string, memo: QaFingerpr
   };
   recordStamp("package.json");
   recordStamp("vibestack.json");
-  for (const ownerDir of Object.values(loadConfig(root).spec.owners)) {
+  const config = loadConfig(root).spec;
+  for (const ownerDir of Object.values(config.owners)) {
     for (const manifestName of OWNER_MANIFEST_FILES) {
       recordStamp(`${ownerDir}/${manifestName}`);
     }
@@ -2198,6 +1767,8 @@ function collectSpecConfigStamps(root: string, specDir: string, memo: QaFingerpr
     try {
       for (const entry of fs.readdirSync(specRoot, { withFileTypes: true })) {
         if (!entry.isDirectory()) continue;
+        const area = `${specDir}/${entry.name}/`;
+        out[area] = ownerFrom(root, area, config) ?? "";
         for (const base of [`apps/${entry.name}`, `packages/${entry.name}`]) {
           recordStamp(`${base}/package.json`);
           out[`${base}/${specDir}`] = fs.existsSync(path.join(root, base, specDir)) ? "1" : "0";
@@ -2214,7 +1785,13 @@ function loadSpecStoriesCached(
 ): { baseStories: QaStorySpecBase[]; specs?: readonly Spec[] } {
   const specDir = loadConfig(root).spec.dir;
   const projectSpecs = specFiles(root).sort();
-  if (!projectSpecs.length) return { baseStories: [], specs: [] };
+  if (!projectSpecs.length) {
+    if (memo.disk?.index.specIndex) {
+      delete memo.disk.index.specIndex;
+      memo.disk.dirty = true;
+    }
+    return { baseStories: [], specs: [] };
+  }
 
   const configStamps = collectSpecConfigStamps(root, specDir, memo);
   const disk = memo.disk;
@@ -2276,6 +1853,7 @@ function loadSpecStoriesCached(
         configStamps,
         specStamps,
         stories: cachedStories,
+        requirements: requirementsOf(root, specs),
       };
       disk.dirty = true;
     }
@@ -2302,8 +1880,7 @@ function scanCitationsCached(root: string, dirs: readonly string[], memo: QaFing
       const existing = disk ? ownGet(disk.index.files, rel) : undefined;
       if (
         existing
-        && existing.settled
-        && existing.stamp === stampInfo.stamp
+        && (memo.inputs?.files[rel] !== undefined ? memo.inputs.files[rel] === existing.sha256 : existing.settled && existing.stamp === stampInfo.stamp)
         && existing.citationsSpecDir === citationsSpecDir
         && existing.citations !== undefined
       ) {
@@ -2400,8 +1977,8 @@ export function readQaReceipts(root: string): QaReceiptStore {
 
 function validReceipt(value: unknown, branch: string, id: string): value is QaReceipt {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-  const r = value as Partial<QaReceipt>;
-  return r.branch === branch && r.storyId === id && (r.status === "pass" || r.status === "fail")
+  const { integrity, ...r } = value as Partial<QaReceipt>;
+  return integrity === digest(JSON.stringify(r)) && r.branch === branch && r.storyId === id && (r.status === "pass" || r.status === "fail")
     && typeof r.recordedAt === "string" && Number.isFinite(Date.parse(r.recordedAt))
     && typeof r.fingerprint === "string" && !!r.fingerprint.trim()
     && (r.manual === undefined || typeof r.manual === "boolean")
@@ -2414,7 +1991,7 @@ function validReceipt(value: unknown, branch: string, id: string): value is QaRe
 function receiptData(root: string): Omit<QaReceiptStore, "branches"> & { branches: Record<string, Record<string, unknown> | null> } {
   const defaultBranch = getDefaultBranch(root);
   const file = receiptsPath(root);
-  if (!fs.existsSync(file)) return emptyStore(defaultBranch);
+  if (!fs.existsSync(file) || !localQaCache(root)) return emptyStore(defaultBranch);
   try {
     const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as Partial<QaReceiptStore> | null;
     if (parsed?.version !== QA_SCHEMA_VERSION || !parsed.branches || typeof parsed.branches !== "object" || Array.isArray(parsed.branches)) {
@@ -2459,13 +2036,14 @@ export function qaEvidence(root: string, branch = getCurrentBranch(root)) {
 }
 
 /** Batch-record one or more story QA pass/fail receipts with a single read + single atomic write. */
-export function recordQaReceipts(root: string, inputs: readonly RecordQaReceiptInput[]): QaReceipt[] {
+export function recordQaReceipts(root: string, inputs: readonly RecordQaReceiptInput[], current?: () => boolean): QaReceipt[] {
   if (inputs.length === 0) return [];
   const resolvedRoot = path.resolve(root);
   const defaultCurrentBranch = inputs.some((item) => !item.branch?.trim())
     ? getCurrentBranch(resolvedRoot)
     : "";
 
+  if (!localQaCache(resolvedRoot)) throw new Error("Refusing tracked or redirected QA receipts");
   return withReceiptsLock(resolvedRoot, () => {
     const store = receiptData(resolvedRoot);
     const recordedAt = new Date().toISOString();
@@ -2485,6 +2063,7 @@ export function recordQaReceipts(root: string, inputs: readonly RecordQaReceiptI
         ...(input.evidenceDir ? { evidenceDir: input.evidenceDir } : {}),
         ...(input.note ? { note: input.note } : {}),
       };
+      receipt.integrity = digest(JSON.stringify(receipt));
       let branchEntries = ownGet(store.branches, branch);
       if (!branchEntries) {
         branchEntries = nullProtoRecord<QaReceipt>();
@@ -2494,6 +2073,7 @@ export function recordQaReceipts(root: string, inputs: readonly RecordQaReceiptI
       receipts.push(receipt);
     }
 
+    if ((current && !current()) || !localQaCache(resolvedRoot)) throw new Error("QA inputs changed during the run. Rerun the linked tests");
     writeWhole(receiptsPath(resolvedRoot), `${JSON.stringify(store, null, 2)}\n`);
     return receipts;
   });
@@ -2514,6 +2094,49 @@ export function clearQaCache(root: string): { removed: boolean; path: string } {
   return { removed: true, path: cacheDir };
 }
 
+export function scanQa(root: string, branch: string, options: QaPlanOptions = {}) {
+  const memo = createQaFingerprintMemo(undefined, root);
+  let session: ReturnType<typeof beginSnapshot> | undefined;
+  try {
+    if (localQaCache(root)) {
+      session = beginSnapshot(root, branch, () => getCurrentBranch(root));
+      memo.inputs = session.source.inputs;
+      memo.toolchain = digest(JSON.stringify(session.source.tools));
+    }
+  } catch { session = undefined; }
+  const disk: QaDiskIndexState = memo.disk = session?.previous && !options.noCache && JSON.stringify(session.previous.tools) === JSON.stringify(session.source.tools)
+    ? readDiskIndex(root, session.previous.identity)
+    : { nowNs: BigInt(Date.now()) * 1_000_000n, dirty: false, index: { version: QA_INDEX_VERSION, files: nullProtoRecord<QaCachedFileEntry>() } };
+  const { baseStories, specs } = loadSpecStoriesCached(root, memo);
+  const dirs = memo.codeDirs = discoverCodeDirs(root);
+  const marks: MarkupScan = memo.markup = { hashes: memo.inputs?.files ?? {}, entries: new Map(disk.index.markup), parsed: 0, reused: 0 };
+  const markup = readStoryMarkup(root, dirs, marks);
+  if (marks.parsed || marks.entries.size !== (disk.index.markup?.length ?? 0)) {
+    disk.index.markup = [...marks.entries];
+    disk.dirty = true;
+  }
+  const rows = scanCitationsCached(root, dirs, memo);
+  const stories = attachCitationsToStories(baseStories, rows, dirs, root, markup);
+  let reuse: ReturnType<typeof reuseStories>;
+  const custom = options.maxImportDepth !== undefined || options.emulatorManifest !== undefined;
+  if (session && disk.previousText && !custom) {
+    try { reuse = reuseStories(session, memo, stories); } catch { reuse = undefined; }
+  }
+  const fingerprints = new Map(stories.map((story) => [story.id, reuse?.retained.get(story.id) ?? computeStoryFingerprint(root, story, {
+    maxImportDepth: options.maxImportDepth, emulatorManifest: options.emulatorManifest, specs, memo,
+  })]));
+  reuse?.merge();
+  const publish = (unmapped: string[] = [], readOnly = false) => {
+    if (!session) return;
+    try {
+      const results = stories.map((story) => ({ story, result: fingerprints.get(story.id)! }));
+      return finishSnapshot(session, memo, disk.index.specIndex?.requirements ?? [], rows, results, unmapped, readOnly || custom,
+        reuse?.retained.size, (identity) => writeDiskIndex(root, disk, identity));
+    } catch { return; }
+  };
+  return { stories, markup, rows, specs, fingerprints, publish };
+}
+
 /**
  * Plan which stories are cached, stale, failed, new, or uncovered, and select
  * the minimal set of stories & test files to run.
@@ -2523,14 +2146,7 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
   const branch = options.branch?.trim() || getCurrentBranch(resolvedRoot);
   const { assess, defaultBranch } = qaEvidence(resolvedRoot, branch);
 
-  const memo = createQaFingerprintMemo(undefined, resolvedRoot);
-  memo.disk = readDiskIndex(resolvedRoot);
-
-  const { baseStories, specs } = loadSpecStoriesCached(resolvedRoot, memo);
-  const dirs = discoverCodeDirs(resolvedRoot);
-  memo.codeDirs = dirs;
-  const citationRows = baseStories.length ? scanCitationsCached(resolvedRoot, dirs, memo) : [];
-  const allStories = attachCitationsToStories(baseStories, citationRows, dirs, resolvedRoot);
+  const { stories: allStories, fingerprints, publish } = scanQa(resolvedRoot, branch, options);
 
   const matchedIds = options.story?.trim()
     ? new Set(findStories(allStories, options.story).map((s) => s.id))
@@ -2558,12 +2174,7 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
   for (const story of allStories) {
     if (matchedIds && !matchedIds.has(story.id) && !needAllTracked) continue;
 
-    const fp = computeStoryFingerprint(resolvedRoot, story, {
-      maxImportDepth: options.maxImportDepth,
-      emulatorManifest: options.emulatorManifest,
-      specs,
-      memo,
-    });
+    const fp = fingerprints.get(story.id)!;
     if (needAllTracked) {
       for (const file of fp.trackedFiles) allTrackedFiles.add(file);
     }
@@ -2594,14 +2205,12 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
     });
   }
 
-  if (memo.disk) {
-    writeDiskIndex(resolvedRoot, memo.disk);
-  }
-
   const unmappedChangedFiles = changedFiles.filter(
     (file) => !allTrackedFiles.has(file) && !IGNORED_UNMAPPED.test(file),
   );
 
+  const shadow = publish(unmappedChangedFiles);
+  if (shadow && !shadow.current) throw new Error("QA inputs changed while planning. Rerun QA");
   const selectedStories = entries.filter((entry) => entry.selected);
   const selectedTestFiles = [...new Set(selectedStories.flatMap((entry) => entry.story.testFiles))].sort();
 
@@ -2617,6 +2226,7 @@ export function planQa(root: string, options: QaPlanOptions = {}): QaPlan {
 
   return {
     root: resolvedRoot,
+    shadow,
     branch,
     defaultBranch,
     changedFiles,

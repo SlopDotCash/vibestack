@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parse as parseToml } from "smol-toml";
-import { configuredPolyglotDrivers, polyglotTestCitationLines, rustInlineCitationLines, typeScriptTestCitations } from "../testing/check.ts";
+import { polyglotTestCitationLines, scriptDrivers, typeScriptTestCitations } from "../testing/check.ts";
 import { isPrototype, readStoryMarkup, type StoryBinding, type StoryMarkup } from "./markup.ts";
 import { isRecord, loadConfig, ownerConfigFor } from "../config.ts";
 import { readPnpmWorkspaceDirs } from "../emulate/registry.ts";
 import { heading, isKind, isStd, readSpecs, specFiles, type Rule, type Spec } from "../parse.ts";
-import { citationKey, citations, citationTargets, codeDirOf, codeDirs, isTestFile, jvmSource, owner, parseTomlStringArray, scanRustTestFns, UNREAD, workspacePackages, type Citation } from "../util.ts";
+import { citationKey, citations, citationTargets, codeDirOf, codeDirs, isTestFile, jvmSource, owner, packageScripts, UNREAD, workspacePackages, type Citation } from "../util.ts";
 
 export { readPnpmWorkspaceDirs };
 
@@ -53,16 +53,11 @@ export interface QaStory {
 
 const STORY_HEADING = /^Story:\s*/i;
 const QA_FILE_PATTERN = /(?:^|\/)(?:qa|e2e|capture)\/|(?:\.qa(?:\.test)?|\.flow)\.[^/.]+$/;
-const RUST_TEST_FILE_PATTERN = /(?:^|\/)tests\/.*\.rs$|_test\.rs$/;
-const DRIVER_FILE_PATTERN = /(?:^|\/)driver_[^/]+\.(?:rs|py)$/;
-const PYTHON_TEST_FILE_PATTERN = /(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/;
 const SOLIDITY_TEST_FILE_PATTERN = /\.t\.sol$/;
 const SOLIDITY_GENERATED_BASE_PATTERN = /(?:^|\/)test\/gen\/[^/]*ConformanceBase\.t\.sol$/;
 const SWIFT_TEST_FILE_PATTERN = /Tests?\.swift$/;
 const JVM_TEST_FILE_PATTERN = /Tests?\.(?:kt|java)$/;
 const POLYGLOT_PROJECT_MANIFESTS = [
-  "Cargo.toml",
-  "pyproject.toml",
   "foundry.toml",
   "Package.swift",
   "settings.gradle",
@@ -103,48 +98,17 @@ function isQaPath(file: string): boolean {
   return QA_FILE_PATTERN.test(file);
 }
 
-function rustFileHasInlineTests(absPath: string): boolean {
-  try {
-    const text = fs.readFileSync(absPath, "utf8");
-    return scanRustTestFns(text.split(/\r?\n/)).length > 0;
-  } catch {
-    return false;
-  }
-}
-
 export function isRunnableTestPath(file: string, dirs?: readonly string[], root?: string): boolean {
   const normalized = file.replaceAll("\\", "/").replace(/^\.\//, "");
   if (/(?:^|\/)(?:tests?\/drivers|generated\/stories|src\/bin\/driver[^/]*)\//.test(normalized)) return false;
-  if (DRIVER_FILE_PATTERN.test(normalized)) return false;
   if (SOLIDITY_GENERATED_BASE_PATTERN.test(normalized)) return false;
 
   const local = stripLeadingCodeDir(normalized, dirs);
   if (JVM_TEST_FILE_PATTERN.test(local)) return root ? !!gradleTarget(root, normalized) : /(?:^|\/)src\/test\//.test(normalized);
   if (isTestFile(local)) return true;
-  if (RUST_TEST_FILE_PATTERN.test(local)) return true;
-  if (PYTHON_TEST_FILE_PATTERN.test(local)) return true;
   if (SOLIDITY_TEST_FILE_PATTERN.test(local)) return true;
   if (SWIFT_TEST_FILE_PATTERN.test(local)) return true;
-  if (local.endsWith(".rs") && root && rustFileHasInlineTests(path.join(root, normalized))) return true;
   return false;
-}
-
-const parseTomlMembers = parseTomlStringArray;
-
-function expandDirGlob(root: string, pattern: string): string[] {
-  if (!pattern.includes("*")) {
-    const abs = path.join(root, pattern);
-    return fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory() ? [pattern] : [];
-  }
-  const out: string[] = [];
-  try {
-    for (const found of fs.globSync(pattern, { cwd: root })) {
-      const norm = found.replaceAll("\\", "/").replace(/\/+$/, "");
-      if (!norm || norm.startsWith("..")) continue;
-      if (fs.statSync(path.join(root, norm), { throwIfNoEntry: false })?.isDirectory()) out.push(norm);
-    }
-  } catch { /* ignore invalid glob */ }
-  return out;
 }
 
 function parseGradleModules(root: string): string[] {
@@ -253,29 +217,6 @@ export function discoverCodeDirs(root: string): string[] {
     if (fs.existsSync(path.join(abs, "package.json"))) {
       tryAdd(abs);
     }
-  }
-
-  const cargoToml = path.join(resolvedRoot, "Cargo.toml");
-  if (fs.existsSync(cargoToml)) {
-    try {
-      const text = fs.readFileSync(cargoToml, "utf8");
-      for (const pat of parseTomlMembers(text, /^\[workspace\]$/i, "members")) {
-        for (const member of expandDirGlob(resolvedRoot, pat)) tryAdd(member);
-      }
-    } catch { /* ignore */ }
-  }
-
-  const pyprojectToml = path.join(resolvedRoot, "pyproject.toml");
-  if (fs.existsSync(pyprojectToml)) {
-    try {
-      const text = fs.readFileSync(pyprojectToml, "utf8");
-      for (const pat of [
-        ...parseTomlMembers(text, /^\[tool\.uv\.workspace\]$/i, "members"),
-        ...parseTomlMembers(text, /^\[tool\.hatch\.build\.targets\.wheel\]$/i, "packages"),
-      ]) {
-        for (const member of expandDirGlob(resolvedRoot, pat)) tryAdd(member);
-      }
-    } catch { /* ignore */ }
   }
 
   try {
@@ -391,17 +332,20 @@ export function extractStoriesFromSpecs(root: string, specs: readonly Spec[]): Q
 function conformanceFiles(root: string | undefined, stories: readonly QaStorySpecBase[]) {
   const byModule = new Map<string, { driverFiles: string[]; traceFiles: string[] }>();
   const drivers = new Set<string>();
+  const configured = new Map<string, Map<string, string>>();
   if (root) for (const { specName, owner } of stories) {
     if (byModule.has(specName)) continue;
     const dir = owner ? owner + "/" : "";
     const base = path.join(root, dir);
-    const cfg = ownerConfigFor(root, dir);
-    const command = cfg.drivers[specName];
-    const driverFiles = command
-      ? [...configuredPolyglotDrivers(base, { ...cfg, drivers: { [specName]: command } })].map((file) => dir + file)
-      : [];
-    const local = "test/drivers/" + specName + ".ts";
-    if (fs.statSync(path.join(base, local), { throwIfNoEntry: false })?.isFile()) driverFiles.push(dir + local);
+    if (!configured.has(dir)) configured.set(dir, scriptDrivers(base, ownerConfigFor(root, dir), packageScripts(base)).bySpec);
+    const driverFiles: string[] = [];
+    for (const file of new Set([configured.get(dir)?.get(specName), "test/drivers/" + specName + ".ts"])) {
+      if (!file) continue;
+      const absolute = path.join(base, file);
+      if (!fs.statSync(absolute, { throwIfNoEntry: false })?.isFile()) continue;
+      const rel = path.relative(fs.realpathSync(root), fs.realpathSync(absolute));
+      if (!path.isAbsolute(rel) && !rel.startsWith(".." + path.sep)) driverFiles.push(dir + file);
+    }
     for (const file of driverFiles) drivers.add(file);
     const traces = path.join(base, "test/traces");
     const traceFiles = fs.existsSync(traces) ? fs.readdirSync(traces)
@@ -415,7 +359,6 @@ function conformanceFiles(root: string | undefined, stories: readonly QaStorySpe
 export function classifyCitations(rows: readonly Citation[], dirs?: readonly string[], root?: string, drivers: ReadonlySet<string> = new Set()) {
   const specDir = root ? loadConfig(root).spec.dir : "spec";
   const matches = new Map<string, (row: Citation, line: number) => boolean>();
-  const inline = new Map<string, ReadonlySet<number>>();
   const test = new Map<string, boolean>();
   const active: Citation[] = [];
   const source: Citation[] = [];
@@ -431,29 +374,19 @@ export function classifyCitations(rows: readonly Citation[], dirs?: readonly str
     if (!test.has(file)) test.set(file, isRunnableTestPath(file, dirs, JVM_TEST_FILE_PATTERN.test(file) ? root : undefined));
     const qa = isQaPath(file);
     if (qa) flows.push(row);
-    if (root && file.endsWith(".rs") && !isTestFile(local) && !isSupportFile(file)) {
-      let spans = inline.get(file);
-      if (!spans) {
-        spans = rustInlineCitationLines(path.join(root, file), local, specDir);
-        inline.set(file, spans);
-      }
-      if (!spans.has(line)) {
-        if (!qa) source.push(row);
-        continue;
-      }
-    } else if (!test.get(file)) {
+    if (!test.get(file)) {
       if (!qa) (isSupportFile(file) ? support : source).push(row);
       continue;
     }
     cases.push(row);
-    if (!root || !/\.(?:rs|py|kt|java|[cm]?[jt]sx?|vibex?)$/.test(file)) {
+    if (!root || !/\.(?:kt|java|[cm]?[jt]sx?|vibex?)$/.test(file)) {
       active.push(row);
       continue;
     }
     let matchesTest = matches.get(file);
     if (!matchesTest) {
       const absolute = path.join(root, file);
-      if (/\.(rs|py|kt|java)$/.test(file)) {
+      if (/\.(kt|java)$/.test(file)) {
         const evidence = polyglotTestCitationLines(absolute, local, specDir);
         matchesTest = (_, line) => evidence.has(line);
       } else {

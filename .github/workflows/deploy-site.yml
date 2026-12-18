@@ -5,15 +5,43 @@ on:
     branches: [main]
     paths: &site-sources
       - "apps/site/**"
+      - "examples/**"
+      - "packages/**"
+      - "template/**"
+      - "selftest/**"
+      - "package.json"
+      - "tsconfig*.json"
+      - "turbo.json"
       - "README.md"
       - "SPEC.md"
       - ".github/assets/**"
       - "examples/order/spec/**"
-      - "examples/order/src/app.vibe"
-      - "examples/order/test/app.test.vibe"
+      - "examples/order/package.json"
+      - "examples/order/vibestack.json"
+      - "packages/vibestack/src/std/**"
+      - "packages/vibestack/src/parse.ts"
+      - "packages/vibestack/src/review.ts"
+      - "packages/vibestack/src/formal-english.ts"
+      - "packages/vibestack/src/formal-action.ts"
+      - "packages/vibestack/src/formal-projection.ts"
+      - "packages/vibestack/src/qa/requirements.ts"
+      - "packages/vibestack/src/qa/snapshot.ts"
+      - "examples/order/pnpm-lock.yaml"
+      - "examples/order/tsconfig.json"
+      - "examples/order/vite.config.ts"
+      - "examples/order/vitest.config.ts"
+      - "examples/order/alchemy.run.ts"
+      - "examples/order/src/**"
+      - "examples/order/test/**"
+      - "examples/order/deploy/**"
+      - "examples/order/scripts/**"
+      - "examples/order/prototype/**"
+      - "packages/vibestack/package.json"
       - "packages/vibestack/src/alchemy.ts"
       - "template/packages/design-system/**"
       - "template/packages/ui/**"
+      - "template/packages/design-system/tokens.json"
+      - "template/packages/ui/src/**"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
       - ".github/workflows/deploy-site.yml"
@@ -50,9 +78,18 @@ jobs:
         with:
           job: deploy-site
           verification: "false"
+          install-dafny: "true"
           run-install: "false"
-      - name: Install marketing site workspace dependencies
-        run: pnpm --filter @repo/site... install --frozen-lockfile --ignore-scripts
+      - name: Install the reference workspace
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Record the checkout evidence before rendering the site
+        run: |
+          pnpm turbo run vibestack#build vibestack#checked-ui vibestack#readme
+          node packages/vibestack/src/spec.ts ci chromium both
+          for project in examples/assistant examples/dashboard examples/fullstack; do
+            (cd "$project" && pnpm install --ignore-workspace --frozen-lockfile --ignore-scripts)
+          done
+          pnpm --filter @repo/site reference
       - name: Build vibestack toolchain and marketing site
         run: pnpm turbo run build typecheck --filter=@repo/site...
       - name: Verify marketing site in offline workerd
@@ -60,8 +97,8 @@ jobs:
       - name: Check live deploy mode
         id: deploy-mode
         if: >-
-          github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository
+          (github.event_name != 'push' || !contains(github.event.head_commit.message, '[no deploy]')) &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         env:
           CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}
           ALCHEMY_LIVE_DEPLOY: ${{ vars.ALCHEMY_LIVE_DEPLOY || '' }}
@@ -85,8 +122,8 @@ jobs:
       - name: Deploy marketing site
         id: alchemy-deploy
         if: >-
-          github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository
+          steps.deploy-mode.outcome == 'success' &&
+          (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         working-directory: apps/site
         env:
           CLOUDFLARE_WORKERS_API_TOKEN: ${{ secrets.CLOUDFLARE_WORKERS_API_TOKEN }}

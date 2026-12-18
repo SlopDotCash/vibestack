@@ -10,6 +10,15 @@ copies on the network (`std/net`).
 > As a visitor, I want my hello answered even over a network that loses,
 > repeats and reorders it, without my name ever leaving the page.
 
+Keep the greeting visible and unchanged while the request is pending.
+Announce the wait and disable the active action until this attempt finishes.
+A second press cannot start another request. A missing, redirected, malformed,
+empty or mismatched reply counts as a loss. The page retries once, then
+announces the failure and offers **Try again**. Accept a reply only for the
+current greeting and hello number. A late response to an earlier greeting
+cannot replace the current reply. The reply can contain any nonempty text
+under the server assumption below.
+
 ### The page keeps the name typed and what it heard, and has sent one hello or none, of which the network holds copies
 
 Only the hello's number goes on the network: the name is the visitor's own.

@@ -4,14 +4,13 @@ import os from "node:os";
 import path from "node:path";
 import type * as TS from "typescript";
 import { entry, recall, store } from "../cache.ts";
-import { cacheDirectory } from "../config.ts";
 import { emitSolidityOwner, toSolidityCamel, toSolidityPascal } from "../gen/solidity.ts";
 import type { Json } from "../gen/types.ts";
 import { policyLintStageFailure } from "../lint-polyglot.ts";
 import { exec } from "../run.ts";
 import type { Step } from "../simulate.ts";
 import type { TestProfile } from "../testing/profile.ts";
-import { digest, fileDigestIfExists, tsApi } from "../util.ts";
+import { digest, fileDigestIfExists, pool, tsApi } from "../util.ts";
 import {
   collectOwnerFiles,
   computeOwnerFingerprint,
@@ -19,7 +18,7 @@ import {
   isFormatSkipped,
   probeToolVersion,
 } from "./shared.ts";
-import { collectTargetFastStamps } from "./stamps.ts";
+import { collectTargetFastStamps, targetEnvironment } from "./stamps.ts";
 import type {
   ModuleIR,
   ReplayRequest,
@@ -28,7 +27,6 @@ import type {
   TargetFingerprint,
   TestRequest,
   TypecheckRequest,
-  VerifyRequest,
 } from "./types.ts";
 
 const SOLIDITY_EXTENSIONS = [".sol"] as const;
@@ -44,29 +42,10 @@ export interface ForgeTestSummary {
   readonly failures: readonly string[];
 }
 
-export interface HalmosResult {
-  readonly ok: boolean;
-  readonly passed: number;
-  readonly failed: number;
-  readonly counterexamples: readonly { readonly test: string; readonly detail: string }[];
-}
-
 export interface WagmiSyncResult {
   readonly checked: boolean;
   readonly ok: boolean;
   readonly message?: string;
-}
-
-export interface SolidityAuditFinding {
-  readonly severity: string;
-  readonly check: string;
-  readonly description: string;
-}
-
-export interface SolidityAuditResult {
-  readonly ok: boolean;
-  readonly tool: "slither" | "aderyn";
-  readonly findings: readonly SolidityAuditFinding[];
 }
 
 export interface NormalizedSolidityStep {
@@ -76,20 +55,12 @@ export interface NormalizedSolidityStep {
   readonly eventType: string;
   readonly sender: string;
   readonly senderAddr: string;
-  readonly hasArgs: boolean;
   readonly args: Record<string, unknown>;
   readonly state: Record<string, unknown>;
 }
 
-const findBinary = findBinaryIn;
-
-function foundryExtraDirs(): string[] {
-  return [
-    path.join(os.homedir(), ".foundry", "bin"),
-    path.join(os.homedir(), ".cargo", "bin"),
-    path.join(os.homedir(), ".local", "bin"),
-    "/opt/miniconda3/bin",
-  ];
+function findForge(): string | undefined {
+  return findBinaryIn("forge", [path.join(os.homedir(), ".foundry", "bin"), path.join(os.homedir(), ".local", "bin")]);
 }
 
 const isSolidityFile = (name: string): boolean =>
@@ -104,28 +75,15 @@ function solidityFastStamps(root: string, ownerDir: string, clock?: { maxCtimeMs
 }
 
 function solidityInputFingerprint(ownerDir: string, kind: "types" | "tests" | "driver", mode: TestProfile): string | undefined {
-  return computeOwnerFingerprint(ownerDir, collectSolidityFiles(ownerDir), "solidity-v1", kind, mode);
-}
-
-function toolVersion(name: string, args: string[], cwd: string): Promise<string | undefined> {
-  return probeToolVersion(findBinary(name, foundryExtraDirs()), args, cwd);
+  const env = targetEnvironment("solidity", kind === "tests");
+  return computeOwnerFingerprint(ownerDir, collectSolidityFiles(ownerDir), `solidity-v2:${env}`, kind, mode);
 }
 
 async function fingerprintSolidity(ownerDir: string): Promise<TargetFingerprint> {
   const cwd = fs.existsSync(ownerDir) ? ownerDir : process.cwd();
-  const [forgeVer, halmosVer, kontrolVer, slitherVer, aderynVer] = await Promise.all([
-    toolVersion("forge", ["--version"], cwd),
-    toolVersion("halmos", ["--version"], cwd),
-    toolVersion("kontrol", ["--version"], cwd),
-    toolVersion("slither", ["--version"], cwd),
-    toolVersion("aderyn", ["--version"], cwd),
-  ]);
+  const forgeVer = await probeToolVersion(findForge(), ["--version"], cwd);
   const extra: Record<string, string> = {};
-  if (halmosVer) extra.halmos = halmosVer;
-  if (kontrolVer) extra.kontrol = kontrolVer;
-  if (slitherVer) extra.slither = slitherVer;
-  if (aderynVer) extra.aderyn = aderynVer;
-  for (const manifest of ["foundry.toml", "remappings.txt", ".gitmodules"]) {
+  for (const manifest of [...SOLIDITY_MANIFESTS, ...SOLIDITY_LOCKFILES]) {
     const full = path.join(ownerDir, manifest);
     if (fs.existsSync(full)) extra[manifest] = fileDigestIfExists(full);
   }
@@ -378,51 +336,13 @@ export function parseForgeTestJson(stdout: string): ForgeTestSummary {
   return { passed: 0, failed: 0, skipped: 0, failures: [] };
 }
 
-export function parseHalmosOutput(output: string): HalmosResult {
-  let passed = 0;
-  let failed = 0;
-  const counterexamples: { test: string; detail: string }[] = [];
-  const lines = output.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/\[PASS\]/.test(line)) {
-      passed++;
-    } else if (/\[FAIL\]/.test(line)) {
-      failed++;
-      const testMatch = line.match(/\[FAIL\]\s+([^\s(]+)/);
-      const test = testMatch?.[1] ?? "check";
-      const detailLines = [line.trim()];
-      while (i + 1 < lines.length && /^\s+(?:Counterexample|p_|├|└|│)/.test(lines[i + 1])) {
-        i++;
-        detailLines.push(lines[i].trim());
-      }
-      counterexamples.push({ test, detail: detailLines.join("\n") });
-    }
-  }
-  return { ok: failed === 0, passed, failed, counterexamples };
-}
-
-function hasHalmosTests(ownerDir: string): boolean {
-  const testDir = path.join(ownerDir, "test");
-  if (!fs.existsSync(testDir)) return false;
-  const files = collectSolidityFiles(testDir);
-  return files.some((file) => {
-    if (file.endsWith(".halmos.t.sol")) return true;
-    try {
-      return /\bfunction\s+check_[A-Za-z0-9_]+\s*\(/.test(fs.readFileSync(file, "utf8"));
-    } catch {
-      return false;
-    }
-  });
-}
-
 async function prepareFoundryStage(
   ownerDir: string,
   kind: "types" | "tests",
   mode: TestProfile,
 ): Promise<{ forgeExe: string; fp: TargetFingerprint; inputs: string | undefined } | StageOutcome | undefined> {
   if (!fs.existsSync(path.join(ownerDir, "foundry.toml"))) return undefined;
-  const forgeExe = findBinary("forge", foundryExtraDirs());
+  const forgeExe = findForge();
   if (!forgeExe) {
     return {
       ok: false,
@@ -706,56 +626,54 @@ function normalizeSolidityValue(ir: ModuleIR, t0: Json, raw: unknown, where: str
   return raw;
 }
 
-const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+const replayTest = "^test_replayQuintTraces\\(\\)$";
 
 export function normalizeSolidityReplayFixture(
   ir: ModuleIR,
   traces: readonly Step[][],
-): { readonly stepCount: number; readonly steps: readonly NormalizedSolidityStep[]; readonly allEventsHaveArgs: boolean } {
+): { readonly stepCount: number; readonly steps: readonly NormalizedSolidityStep[] } {
   const transitionsByName = new Map(ir.roles.transitions.map((t) => [t.name, t]));
   const steps: NormalizedSolidityStep[] = [];
-  let allEventsHaveArgs = true;
   for (let ti = 0; ti < traces.length; ti++) {
     const trace = traces[ti] ?? [];
     for (let si = 0; si < trace.length; si++) {
       const step = trace[si]!;
       const ev = step.event as (Record<string, unknown> & { type?: string }) | undefined;
-      const hasEvent = Boolean(ev?.type);
+      const hasEvent = ev !== undefined;
       const eventType = ev?.type ?? "";
       const sender = typeof ev?.by === "string" ? ev.by : "";
-      const senderAddr = sender ? toDeterministicAddress(sender) : ZERO_ADDRESS;
+      const senderAddr = toDeterministicAddress(sender);
       const argsObj: Record<string, unknown> = {};
-      let hasArgs = false;
+      const where = `trace[${ti}][${si}]`;
       if (hasEvent) {
         const transition = transitionsByName.get(eventType);
-        const nonSender = transition?.params.filter((p) => p.name !== "by") ?? [];
-        const complete = Boolean(transition) && nonSender.every((p) => Object.hasOwn(ev!, p.name));
-        if (complete) {
-          hasArgs = true;
-          for (const p of nonSender) {
-            const pResolved = ir.types.resolve(p.type);
-            const val = normalizeSolidityValue(ir, p.type, ev![p.name], `trace[${ti}][${si}].event.${p.name}`);
-            argsObj[p.name] = val;
-            if (pResolved.kind === "list" || pResolved.kind === "set" || pResolved.kind === "fun") {
-              argsObj[`${p.name}__len`] = Array.isArray(val) ? val.length : 0;
-            }
+        if (!transition) throw new Error(`${where}: unknown event ${eventType}`);
+        for (const p of transition.params) {
+          if (!Object.hasOwn(ev, p.name) || (p.name === "by" && typeof ev.by !== "string")) {
+            throw new Error(`${where}: missing ${eventType} argument ${p.name}`);
           }
-        } else {
-          allEventsHaveArgs = false;
+          if (p.name === "by") continue;
+          const pResolved = ir.types.resolve(p.type);
+          const val = normalizeSolidityValue(ir, p.type, ev[p.name], `${where}.event.${p.name}`);
+          argsObj[p.name] = val;
+          if (pResolved.kind === "list" || pResolved.kind === "set" || pResolved.kind === "fun") {
+            argsObj[`${p.name}__len`] = Array.isArray(val) ? val.length : 0;
+          }
         }
       }
       let stateObj: Record<string, unknown> = {};
-      if (ir.roles.stateType && step.state !== undefined) {
+      if (ir.roles.stateType) {
+        if (step.state === undefined) throw new Error(`${where}: missing contract state`);
         const resolved = ir.types.resolve(ir.roles.stateType);
         const normalized = normalizeSolidityValue(ir, ir.roles.stateType, step.state, `trace[${ti}][${si}].state`);
         stateObj = resolved.kind === "rec" && normalized && typeof normalized === "object" && !Array.isArray(normalized)
           ? normalized as Record<string, unknown>
           : { value: normalized };
       }
-      steps.push({ traceIndex: ti, stepIndex: si, hasEvent, eventType, sender, senderAddr, hasArgs, args: argsObj, state: stateObj });
+      steps.push({ traceIndex: ti, stepIndex: si, hasEvent, eventType, sender, senderAddr, args: argsObj, state: stateObj });
     }
   }
-  return { stepCount: steps.length, steps, allEventsHaveArgs };
+  return { stepCount: steps.length, steps };
 }
 
 const MAX_REPLAY_ENV_BYTES = 48_000;
@@ -786,33 +704,13 @@ function chunkSolidityReplaySteps(steps: readonly NormalizedSolidityStep[]): str
   return payloads;
 }
 
-function findZeroArgReplayArtifact(ownerDir: string, pascalName: string): string | undefined {
-  const artifactPath = path.join(ownerDir, "out", `${pascalName}.sol`, `${pascalName}.json`);
-  if (!fs.existsSync(artifactPath)) return undefined;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(artifactPath, "utf8")) as {
-      abi?: { type?: string; name?: string; inputs?: unknown[] }[];
-      bytecode?: { object?: string };
-    };
-    const abi = Array.isArray(parsed.abi) ? parsed.abi : [];
-    const hasSnapshot = abi.some((item) => item.type === "function" && item.name === "stateSnapshot");
-    const ctor = abi.find((item) => item.type === "constructor");
-    const hasCtorArgs = Array.isArray(ctor?.inputs) && ctor.inputs.length > 0;
-    const bytecodeObj = parsed.bytecode?.object ?? "";
-    if (hasSnapshot && !hasCtorArgs && bytecodeObj.length > 2) {
-      return `${pascalName}.sol:${pascalName}`;
-    }
-  } catch {
-    return undefined;
-  }
-  return undefined;
-}
-
 async function replaySolidityOwner(req: ReplayRequest): Promise<StageOutcome> {
+  if (!req.traces.length) return { ok: true, summary: "Foundry replay skipped (no traces supplied)", cacheable: false };
+  if (req.traces.some((trace) => !trace.length)) return { ok: false, summary: "Foundry replay requires an observation in every trace", cacheable: false };
   if (!fs.existsSync(path.join(req.ownerDir, "foundry.toml"))) {
     return { ok: false, summary: `no foundry.toml found in ${req.ownerDir}`, cacheable: false };
   }
-  const forgeExe = findBinary("forge", foundryExtraDirs());
+  const forgeExe = findForge();
   if (!forgeExe) {
     return {
       ok: false,
@@ -835,7 +733,7 @@ async function replaySolidityOwner(req: ReplayRequest): Promise<StageOutcome> {
     };
   }
 
-  let fixture: { readonly stepCount: number; readonly steps: readonly NormalizedSolidityStep[]; readonly allEventsHaveArgs: boolean };
+  let fixture: { readonly stepCount: number; readonly steps: readonly NormalizedSolidityStep[] };
   try {
     fixture = normalizeSolidityReplayFixture(req.model.ir, req.traces);
   } catch (error) {
@@ -846,13 +744,16 @@ async function replaySolidityOwner(req: ReplayRequest): Promise<StageOutcome> {
       cacheable: false,
     };
   }
-  if (fixture.stepCount === 0) {
-    return { ok: true, summary: `Foundry replay agrees with Quint on 0 traces`, cacheable: true };
-  }
 
-  const replayArtifact = fixture.allEventsHaveArgs && relReplayPath.startsWith("test/gen/")
-    ? findZeroArgReplayArtifact(req.ownerDir, pascalName)
-    : undefined;
+  const replayArtifact = relReplayPath === customHarnessRel ? "" : `${pascalName}.sol:${pascalName}`;
+  if (replayArtifact && !fs.existsSync(path.join(req.ownerDir, "src", `${pascalName}.sol`))) {
+    return {
+      ok: false,
+      summary: `Foundry replay requires src/${pascalName}.sol or a deployment harness at ${customHarnessRel}`,
+      detail: `Extend ${pascalName}ReplayTest and override _deployReplayTarget() to return a new contract for each trace.`,
+      cacheable: false,
+    };
+  }
   const payloads = chunkSolidityReplaySteps(fixture.steps);
   const traceHash = digest(payloads.join("\n"));
   const fp = await fingerprintSolidity(req.ownerDir);
@@ -860,12 +761,12 @@ async function replaySolidityOwner(req: ReplayRequest): Promise<StageOutcome> {
   const relOwner = path.relative(req.root, req.ownerDir).replaceAll(path.sep, "/");
   const kept = inputs
     ? await entry(req.root, "action", `solidity-replay:${relOwner}:${req.spec.name}`, {
-      format: "solidity-replay-v2",
+      format: "solidity-replay-v3",
       fp: JSON.stringify(fp),
       inputs,
       traceHash,
       wireRoundtrip: String(Boolean(req.wireRoundtrip)),
-      replayArtifact: replayArtifact ?? "",
+      replayArtifact,
       replayPath: relReplayPath,
     }, false)
     : undefined;
@@ -877,19 +778,19 @@ async function replaySolidityOwner(req: ReplayRequest): Promise<StageOutcome> {
   const runChunk = async (payload: string): Promise<StageOutcome | undefined> => {
     const r = await exec(
       forgeExe,
-      ["test", "--match-path", relReplayPath, "--json"],
+      ["test", "--match-path", relReplayPath, "--match-test", replayTest, "--threads", "1", "--json"],
       req.ownerDir,
       {
         ...process.env,
         VIBESTACK_REPLAY_JSON: payload,
         VIBESTACK_WIRE_ROUNDTRIP: req.wireRoundtrip ? "1" : "0",
-        ...(replayArtifact ? { VIBESTACK_REPLAY_ARTIFACT: replayArtifact } : {}),
+        VIBESTACK_REPLAY_ARTIFACT: replayArtifact,
       },
       undefined,
       req.memory.actionSignal,
     );
     const parsed = parseForgeTestJson(r.stdout);
-    const ok = r.status === 0 && !r.stopped && parsed.failed === 0 && parsed.passed > 0;
+    const ok = r.status === 0 && !r.stopped && parsed.failed === 0 && parsed.skipped === 0 && parsed.passed === 1;
     if (!ok) {
       const detail = parsed.failures.length
         ? parsed.failures.join("\n")
@@ -907,7 +808,7 @@ async function replaySolidityOwner(req: ReplayRequest): Promise<StageOutcome> {
   const firstFail = await runChunk(payloads[0]!);
   if (firstFail) return firstFail;
   if (payloads.length > 1) {
-    const restFails = await Promise.all(payloads.slice(1).map((payload) => runChunk(payload)));
+    const restFails = await pool(payloads.slice(1), runChunk, Math.min(4, os.availableParallelism()));
     const failed = restFails.find((f): f is StageOutcome => Boolean(f));
     if (failed) return failed;
   }
@@ -935,7 +836,7 @@ export async function verifyForgeDeployScript(
 }
 
 export function forgeTestArgsForMode(mode: TestProfile): string[] {
-  return ["test", "--json", "--fuzz-runs", mode === "nightly" ? "2048" : "256"];
+  return ["test", "--json", "--no-match-test", replayTest, "--fuzz-runs", mode === "nightly" ? "2048" : "256"];
 }
 
 async function testSolidityOwner(req: TestRequest): Promise<StageOutcome | undefined> {
@@ -943,16 +844,15 @@ async function testSolidityOwner(req: TestRequest): Promise<StageOutcome | undef
   if (!prep || "ok" in prep) return prep;
   const { forgeExe, fp, inputs } = prep;
   const kept = !req.fresh && inputs
-    ? await entry(req.root, "tests", req.dirPrefix, { format: "solidity-tests-v3", fp: JSON.stringify(fp), inputs, mode: req.mode })
+    ? await entry(req.root, "tests", req.dirPrefix, { format: "solidity-tests-v5", fp: JSON.stringify(fp), inputs, mode: req.mode })
     : undefined;
   if (kept && recall<boolean>(req.memory, kept)) {
     return { ok: true, summary: "Foundry tests pass (cached)", detail: "", cacheable: true };
   }
 
   const r = await exec(forgeExe, forgeTestArgsForMode(req.mode), req.ownerDir, process.env, undefined, req.memory.actionSignal);
-  const ok = r.status === 0 && !r.stopped;
   const parsed = parseForgeTestJson(r.stdout);
-  if (!ok) {
+  if (r.status !== 0 || r.stopped || parsed.failed > 0) {
     const detail = parsed.failures.length ? parsed.failures.join("\n") : `${r.stdout}\n${r.stderr}`.trim();
     return {
       ok: false,
@@ -962,6 +862,14 @@ async function testSolidityOwner(req: TestRequest): Promise<StageOutcome | undef
     };
   }
 
+  if (!parsed.passed) {
+    return {
+      ok: false,
+      summary: "Foundry reported no passing tests",
+      detail: `${parsed.skipped} skipped. Check the Forge test filters and JSON output.`,
+      cacheable: false,
+    };
+  }
   const deployFailure = await verifyForgeDeployScript(req.ownerDir, forgeExe, req.memory.actionSignal);
   if (deployFailure) return deployFailure;
 
@@ -972,374 +880,6 @@ async function testSolidityOwner(req: TestRequest): Promise<StageOutcome | undef
     detail: "",
     cacheable: true,
   };
-}
-
-export function parseSlitherJson(stdout: string): SolidityAuditResult {
-  const trimmed = stdout.trim();
-  const start = trimmed.indexOf("{");
-  if (start < 0) {
-    return {
-      ok: false,
-      tool: "slither",
-      findings: [{ severity: "Error", check: "parse-error", description: "Slither produced no JSON report" }],
-    };
-  }
-  try {
-    const parsed = JSON.parse(trimmed.slice(start)) as {
-      results?: { detectors?: { impact?: string; check?: string; description?: string }[] };
-    };
-    if (!parsed || typeof parsed !== "object" || !parsed.results || typeof parsed.results !== "object") {
-      return {
-        ok: false,
-        tool: "slither",
-        findings: [{ severity: "Error", check: "parse-error", description: "Slither JSON report is missing `results`" }],
-      };
-    }
-    const detectors = Array.isArray(parsed.results.detectors) ? parsed.results.detectors : [];
-    const findings: SolidityAuditFinding[] = detectors
-      .filter((d) => d.impact === "High" || d.impact === "Medium")
-      .map((d) => ({
-        severity: String(d.impact ?? "High"),
-        check: String(d.check ?? "slither"),
-        description: String(d.description ?? "").trim(),
-      }));
-    return { ok: findings.length === 0, tool: "slither", findings };
-  } catch (error) {
-    return {
-      ok: false,
-      tool: "slither",
-      findings: [{
-        severity: "Error",
-        check: "parse-error",
-        description: `Slither produced malformed JSON: ${error instanceof Error ? error.message : String(error)}`,
-      }],
-    };
-  }
-}
-
-export function parseAderynJson(jsonText: string): SolidityAuditResult {
-  try {
-    const parsed = JSON.parse(jsonText) as {
-      high_issues?: { issues?: { title?: string; description?: string; detector_name?: string; instances?: unknown[] }[] };
-    } | null;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed) || !Array.isArray(parsed.high_issues?.issues)) {
-      return {
-        ok: false,
-        tool: "aderyn",
-        findings: [{ severity: "Error", check: "parse-error", description: "Aderyn JSON report is missing high_issues.issues" }],
-      };
-    }
-    const rawIssues = parsed.high_issues.issues;
-    const findings: SolidityAuditFinding[] = rawIssues.map((issue) => ({
-      severity: "High",
-      check: String(issue.detector_name ?? issue.title ?? "aderyn"),
-      description: `${issue.title ?? ""}${issue.description ? `: ${issue.description}` : ""}${Array.isArray(issue.instances) ? ` (${issue.instances.length} instance(s))` : ""}`.trim(),
-    }));
-    return { ok: findings.length === 0, tool: "aderyn", findings };
-  } catch (error) {
-    return {
-      ok: false,
-      tool: "aderyn",
-      findings: [{
-        severity: "Error",
-        check: "parse-error",
-        description: `Aderyn produced malformed JSON: ${error instanceof Error ? error.message : String(error)}`,
-      }],
-    };
-  }
-}
-
-export async function runSolidityStaticAudit(
-  req: VerifyRequest,
-  tool: "slither" | "aderyn",
-): Promise<StageOutcome> {
-  const exe = findBinary(tool, foundryExtraDirs());
-  if (!exe) {
-    const strict = Boolean(process.env.CI);
-    const installCmd = tool === "aderyn" ? "cargo install aderyn" : "pip install slither-analyzer";
-    return {
-      ok: !strict,
-      summary: strict
-        ? `${tool} is not installed (required when running Solidity static audit in CI)`
-        : `${tool} skipped (not installed; install with \`${installCmd}\`)`,
-      detail: `Install ${tool} with \`${installCmd}\` to run Solidity static security auditing.`,
-      cacheable: false,
-    };
-  }
-
-  const { kept, cached } = await lookupSolidityVerifyCache(
-    req,
-    `solidity-verify-${tool}`,
-    `solidity-verify-${tool}-v1`,
-    false,
-    { tool },
-  );
-  if (cached) return cached;
-
-  if (tool === "slither") {
-    const r = await exec(
-      exe,
-      [".", "--foundry-ignore-compile", "--exclude-dependencies", "--filter-paths", "test/|script/|lib/|src/gen/", "--json", "-"],
-      req.ownerDir,
-      process.env,
-      undefined,
-      req.memory.actionSignal,
-    );
-    const parsed = parseSlitherJson(r.stdout);
-    if (!parsed.ok) {
-      return {
-        ok: false,
-        summary: `Slither found ${parsed.findings.length} high/medium severity finding(s)`,
-        detail: parsed.findings.map((f) => `[${f.severity}] ${f.check}: ${f.description}`).join("\n"),
-        cacheable: false,
-      };
-    }
-    if (r.stopped || (r.status !== 0 && !r.stdout.includes('"results"'))) {
-      const out = `${r.stdout}\n${r.stderr}`.trim();
-      return {
-        ok: false,
-        summary: "Slither static audit failed",
-        detail: r.stopped ? `${r.stopped}\n${out}`.trim() : out,
-        cacheable: false,
-      };
-    }
-    const okSummary = "Slither static audit passed (0 high/medium findings)";
-    if (kept) store(req.memory, kept, okSummary);
-    return { ok: true, summary: okSummary, detail: "", cacheable: true };
-  }
-
-  const cacheDir = cacheDirectory(req.root);
-  fs.mkdirSync(cacheDir, { recursive: true });
-  const reportPath = path.join(cacheDir, `aderyn-${digest(req.ownerDir).slice(0, 8)}.json`);
-  const r = await exec(
-    exe,
-    [".", "--src", "src", "--path-excludes", "gen/", "--skip-build", "--skip-cloc", "--skip-update-check", "--highs-only", "-o", reportPath],
-    req.ownerDir,
-    process.env,
-    undefined,
-    req.memory.actionSignal,
-  );
-  if (r.stopped || (r.status !== 0 && !fs.existsSync(reportPath))) {
-    const out = `${r.stdout}\n${r.stderr}`.trim();
-    return {
-      ok: false,
-      summary: "Aderyn static audit failed",
-      detail: r.stopped ? `${r.stopped}\n${out}`.trim() : out,
-      cacheable: false,
-    };
-  }
-  const reportText = fs.existsSync(reportPath) ? fs.readFileSync(reportPath, "utf8") : "{}";
-  const parsed = parseAderynJson(reportText);
-  if (!parsed.ok) {
-    return {
-      ok: false,
-      summary: `Aderyn found ${parsed.findings.length} high severity finding(s)`,
-      detail: parsed.findings.map((f) => `[${f.severity}] ${f.check}: ${f.description}`).join("\n"),
-      cacheable: false,
-    };
-  }
-  const okSummary = "Aderyn static audit passed (0 high findings)";
-  if (kept) store(req.memory, kept, okSummary);
-  return { ok: true, summary: okSummary, detail: "", cacheable: true };
-}
-
-async function lookupSolidityVerifyCache(
-  req: VerifyRequest,
-  keyName: string,
-  format: string,
-  isNightly: boolean,
-  extra: Record<string, string>,
-): Promise<{ kept: Awaited<ReturnType<typeof entry>> | undefined; cached?: StageOutcome }> {
-  const fp = await fingerprintSolidity(req.ownerDir);
-  const inputs = solidityInputFingerprint(req.ownerDir, "tests", isNightly ? "nightly" : "normal");
-  const kept = inputs
-    ? await entry(req.root, "action", `${keyName}:${req.dirPrefix}`, {
-      format,
-      fp: JSON.stringify(fp),
-      inputs,
-      ...extra,
-    }, false)
-    : undefined;
-  const cachedSummary = kept ? recall<string>(req.memory, kept) : undefined;
-  return cachedSummary
-    ? { kept, cached: { ok: true, summary: `${cachedSummary} (cached)`, detail: "", cacheable: true } }
-    : { kept };
-}
-
-async function runSolidityAuditSelection(req: VerifyRequest, selector: string): Promise<StageOutcome | undefined> {
-  if (selector === "slither" || selector === "aderyn") {
-    return runSolidityStaticAudit(req, selector);
-  }
-  const hasAderyn = Boolean(findBinary("aderyn", foundryExtraDirs()));
-  const hasSlither = Boolean(findBinary("slither", foundryExtraDirs()));
-  if (!hasAderyn && !hasSlither) {
-    return selector === "audit" ? runSolidityStaticAudit(req, "aderyn") : undefined;
-  }
-  const tools: ("aderyn" | "slither")[] = [];
-  if (hasAderyn) tools.push("aderyn");
-  if (hasSlither) tools.push("slither");
-  const outcomes = await Promise.all(tools.map((tool) => runSolidityStaticAudit(req, tool)));
-  const failed = outcomes.find((res) => !res.ok);
-  if (failed) return failed;
-  return {
-    ok: true,
-    summary: outcomes.map((res) => res.summary).join("; "),
-    detail: "",
-    cacheable: outcomes.every((res) => res.cacheable !== false),
-  };
-}
-
-async function runSymbolicSolidityVerify(
-  req: VerifyRequest,
-  verifyMode: "halmos" | "kontrol",
-  isNightly: boolean,
-): Promise<StageOutcome> {
-  if (verifyMode === "kontrol") {
-    const kontrolExe = findBinary("kontrol", foundryExtraDirs());
-    if (!kontrolExe) {
-      const strict = Boolean(process.env.CI);
-      return {
-        ok: !strict,
-        summary: strict
-          ? 'kontrol is not installed (required when verify is "kontrol" in CI)'
-          : "Kontrol skipped (not installed; install with `kup install kontrol`)",
-        detail: "Install Kontrol with `kup install kontrol` to run K-framework symbolic verification.",
-        cacheable: false,
-      };
-    }
-    const { kept, cached } = await lookupSolidityVerifyCache(
-      req,
-      "solidity-verify-kontrol",
-      "solidity-verify-kontrol-v1",
-      isNightly,
-      { nightly: String(isNightly) },
-    );
-    if (cached) return cached;
-    const args = isNightly ? ["prove", "--max-depth", "1000"] : ["prove"];
-    const r = await exec(kontrolExe, args, req.ownerDir, process.env, undefined, req.memory.actionSignal);
-    const output = `${r.stdout}\n${r.stderr}`.trim();
-    const ok = r.status === 0 && !r.stopped;
-    const okSummary = `Kontrol proofs verified${isNightly ? " (nightly)" : ""}`;
-    if (ok && kept) store(req.memory, kept, okSummary);
-    return {
-      ok,
-      summary: ok ? okSummary : "Kontrol verification failed",
-      detail: ok ? "" : (r.stopped ? `${r.stopped}\n${output}`.trim() : output),
-      cacheable: ok,
-    };
-  }
-
-  const halmosExe = findBinary("halmos", foundryExtraDirs());
-  if (!halmosExe) {
-    const strict = Boolean(process.env.CI);
-    return {
-      ok: !strict,
-      summary: strict
-        ? 'halmos is not installed (required when verify is "halmos" in CI)'
-        : "Halmos skipped (not installed; install with `uv tool install halmos`)",
-      detail: "Install Halmos with `uv tool install halmos` or `pip install halmos` to run symbolic verification.",
-      cacheable: false,
-    };
-  }
-
-  if (!hasHalmosTests(req.ownerDir)) {
-    return {
-      ok: true,
-      summary: "Halmos found no check_* harnesses",
-      detail: "",
-      cacheable: true,
-    };
-  }
-
-  const loopBound = isNightly ? "4" : "2";
-  const { kept, cached } = await lookupSolidityVerifyCache(
-    req,
-    "solidity-verify",
-    "solidity-verify-halmos-v1",
-    isNightly,
-    { loopBound },
-  );
-  if (cached) return cached;
-
-  const r = await exec(
-    halmosExe,
-    ["--root", req.ownerDir, "--solver-timeout-assertion", "30000", "--loop", loopBound],
-    req.ownerDir,
-    process.env,
-    undefined,
-    req.memory.actionSignal,
-  );
-  const output = `${r.stdout}\n${r.stderr}`.trim();
-  const parsed = parseHalmosOutput(output);
-  const ok = r.status === 0 && !r.stopped && parsed.ok;
-
-  if (!ok) {
-    const ruleOrigins = new Map<string, string>();
-    for (const model of req.models.values()) {
-      for (const rule of [...model.always, ...model.steps.map((s) => s.name)]) {
-        const orig = model.ir.origin(rule);
-        if (orig) ruleOrigins.set(rule.toLowerCase(), `${model.source}, "${orig.rule}"`);
-      }
-    }
-    const cited = parsed.counterexamples.map((cx) => {
-      const ruleName = cx.test.replace(/^check_/, "").toLowerCase();
-      const citation = ruleOrigins.get(ruleName);
-      return citation ? `${cx.test} (${citation})\n${cx.detail}` : `${cx.test}\n${cx.detail}`;
-    });
-    return {
-      ok: false,
-      summary: `Halmos found ${parsed.failed || 1} counterexample(s)`,
-      detail: cited.length ? cited.join("\n\n") : output,
-      cacheable: false,
-    };
-  }
-
-  const okSummary = `Halmos verified ${parsed.passed} check(s) (loop bound ${loopBound})`;
-  if (kept) store(req.memory, kept, okSummary);
-  return {
-    ok: true,
-    summary: okSummary,
-    detail: "",
-    cacheable: true,
-  };
-}
-
-async function verifySolidityOwner(req: VerifyRequest): Promise<StageOutcome | undefined> {
-  const verifyMode = req.owner.stages.verify;
-  const auditMode = req.owner.stages.audit;
-
-  if (verifyMode === "slither" || verifyMode === "aderyn" || verifyMode === "audit") {
-    if (auditMode === "skip") return undefined;
-    return runSolidityAuditSelection(req, verifyMode);
-  }
-
-  if (verifyMode !== "halmos" && verifyMode !== "kontrol") {
-    if (auditMode !== "skip" && auditMode !== undefined && fs.existsSync(path.join(req.ownerDir, "src"))) {
-      return runSolidityAuditSelection(req, auditMode);
-    }
-    return undefined;
-  }
-
-  const isNightly = (req as VerifyRequest & { readonly mode?: TestProfile }).mode === "nightly"
-    || process.env.VIBESTACK_NIGHTLY === "1";
-
-  const wantsAudit = auditMode !== "skip" && auditMode !== undefined && fs.existsSync(path.join(req.ownerDir, "src"));
-  const [symbolicRes, auditRes] = await Promise.all([
-    runSymbolicSolidityVerify(req, verifyMode, isNightly),
-    wantsAudit ? runSolidityAuditSelection(req, auditMode) : Promise.resolve(undefined),
-  ]);
-
-  if (!symbolicRes.ok) return symbolicRes;
-  if (auditRes && !auditRes.ok) return auditRes;
-  if (auditRes) {
-    return {
-      ok: true,
-      summary: `${symbolicRes.summary}; ${auditRes.summary}`,
-      detail: "",
-      cacheable: symbolicRes.cacheable !== false && auditRes.cacheable !== false,
-    };
-  }
-  return symbolicRes;
 }
 
 export const solidityTarget: TargetBackend = {
@@ -1354,7 +894,6 @@ export const solidityTarget: TargetBackend = {
   replay: replaySolidityOwner,
   typecheck: typecheckSolidityOwner,
   runTests: testSolidityOwner,
-  verify: verifySolidityOwner,
   fingerprint: fingerprintSolidity,
   fastStamps: solidityFastStamps,
   inputFingerprint: solidityInputFingerprint,

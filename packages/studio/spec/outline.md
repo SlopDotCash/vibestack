@@ -201,6 +201,66 @@ pure def stepMovesKeepEverything(before: Outline, via: str, after: Outline): boo
     (after.stories.length() == before.stories.length() and ruleCount(after) == ruleCount(before))
 ```
 
+## Story: Review a proposed rule
+
+> As a spec author, I want to see how my wording changes an existing controlled
+> rule, including the inputs for which its decision changes, before I decide
+> whether to edit it.
+
+### A proposal reviews one saved rule and leaves its source and approvals intact
+
+Submit only a saved rule, its allowed symbols, the selected components and
+the wording I enter. With no reply or model, show the offline request. I can
+inspect either a pasted reply or an explicitly chosen local model. If the
+source changed, the wording is empty or I gave two providers, refuse. Show
+unanswered questions, terms and assumptions next to both readings, the
+corresponding clauses and the actual accepted and refused examples. Nothing
+in a reply accepts or publishes a rule.
+
+```quint
+pure def reviewAvailable(matchesBase: bool, hasWords: bool, hasReply: bool, hasModel: bool): bool =
+  matchesBase and hasWords and not(hasReply and hasModel)
+
+pure def lawReviewNeedsOneSource(matchesBase: bool, hasWords: bool, hasReply: bool, hasModel: bool): bool =
+  reviewAvailable(matchesBase, hasWords, hasReply, hasModel) implies
+    (matchesBase and hasWords and (not(hasReply) or not(hasModel)))
+```
+
+### A decision applies only the reviewed meaning to the same saved owner
+
+Show the original English and each changed clause with the file, line and
+stable rule ID. Show imported definitions, contract annotations, controls,
+assumptions, changed examples and outstanding proof work. A changed example
+shows both decisions and their effects. An inspected rule is still unaccepted.
+A projected version 2 action is read-only. A generated annotation never owns
+a rule.
+
+Apply only a complete version 1 comparison I explicitly confirm against the
+same saved source, bindings, inputs and approval ledger. Reopen a changed
+base as a conflict. Rebase prepares a fresh comparison and clears confirmation.
+Reject dismisses the change. Cancel interrupts a pending request. Both leave
+my files in place. Help me continue offline if a provider is unavailable.
+Keep private wording out of logs and generated pages. No decision signs off
+the result or accepts a proof obligation.
+
+```quint
+pure def applyReviewed(matchesBase: bool, isAuthor: bool, isComplete: bool, isConfirmed: bool): bool =
+  matchesBase and isAuthor and isComplete and isConfirmed
+
+pure def rebaseReview(matchesBase: bool, isAuthor: bool): bool = not(matchesBase) and isAuthor
+pure def rejectReview(isOpen: bool): bool = isOpen
+pure def cancelReview(inProgress: bool): bool = inProgress
+
+pure def lawRebasedReviewNeedsFreshConfirmation(matchesBase: bool, isAuthor: bool, isComplete: bool): bool =
+  rebaseReview(matchesBase, isAuthor) implies
+    (not(applyReviewed(matchesBase, isAuthor, isComplete, true)) and
+     not(applyReviewed(true, isAuthor, isComplete, false)))
+
+pure def lawReviewProtectsOwner(matchesBase: bool, isAuthor: bool, isComplete: bool, isConfirmed: bool): bool =
+  applyReviewed(matchesBase, isAuthor, isComplete, isConfirmed) implies
+    (matchesBase and isAuthor and isComplete and isConfirmed)
+```
+
 ## Story: Publish only what reads as a spec
 
 > As a spec author, I want the studio to stop me publishing a spec whose

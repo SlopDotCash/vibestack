@@ -315,7 +315,6 @@ interface Additions {
   proof?: { file: string; text: string };
   /** The body the tools give `step_ensures` when the proof file does not. */
   stepBody?: string;
-  python?: boolean;
   /** Lemmas the tools add: what the units this one imports proved, each in its own unit (importedAxioms), and the laws assumed of opaque functions (assumedAxioms). */
   axioms: { name: string; text: string }[];
   /** The library, added when there is a proof file. */
@@ -424,7 +423,7 @@ export function libraryFor(lib: string, proof: string): string | undefined {
  * added; nothing generated changes. Each line is recorded with the definition
  * it belongs to, so that a failure is charged to where it really is.
  */
-export function splice(gen: string, { proof, stepBody, python, axioms, lib }: Additions, where = "gen/proof/<unit>/<unit>.dfy", prelude: ReadonlySet<string> = new Set()): Spliced {
+export function splice(gen: string, { proof, stepBody, axioms, lib }: Additions, where = "gen/proof/<unit>/<unit>.dfy", prelude: ReadonlySet<string> = new Set()): Spliced {
   const lemmas = proof ? parseProofFile(proof.text, proof.file) : [];
   const empty = emptyLemmas(gen);
   const bodies = new Map<string, string>();
@@ -444,17 +443,6 @@ export function splice(gen: string, { proof, stepBody, python, axioms, lib }: Ad
   if (proof) checkNames(proof, lib);
   const usedLibrary = lib && proof ? libraryFor(lib, proof.text) : undefined;
   if (stepBody && empty.has("step_ensures") && !bodies.has("step_ensures")) bodies.set("step_ensures", stepBody);
-  if (python) for (const [name, { lines }] of empty) {
-    if (!name.endsWith("_feasible_ensures") || bodies.has(name)) continue;
-    const ints = new Set(["0", "1", "-1"]);
-    for (const literal of lines.match(/\b\d{1,24}\b/g) ?? []) {
-      const n = BigInt(literal);
-      for (const i of [n, n + 1n, n - 1n, -n, -n - 1n, 1n - n]) ints.add(String(i));
-      if (ints.size >= 24) break;
-    }
-    const terms = [...ints].map((n) => `PyInt(${n})`).concat("PyBool(false)", "PyBool(true)");
-    bodies.set(name, `  assert ${terms.join(" && ")};`);
-  }
   const lines: string[] = [];
   const regions: Region[] = [];
   const add = (text: string, region: Region) => { for (const l of text.split("\n")) { lines.push(l); regions.push(region); } };
@@ -1145,6 +1133,7 @@ export interface Unit {
   /** Prelude helper function names emitted directly by `gen/dafny.ts`. */
   prelude?: ReadonlySet<string>;
   text: string;
+  arithmetic?: { source: string; text: string; bounds: number; postconditions: Map<string, number[]> };
   /** Hand-written code under src/, whose obligations must be proved: nothing simulates them. */
   src: boolean;
   /** spec/<path>.proof.dfy or src/<path>.proof.dfy, relative to the project. */
@@ -1274,7 +1263,7 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
     importedGen = offered.proof && offered.axioms.length ? u.importedDfy : undefined;
     prelude = u.prelude ?? new Set<string>();
   } else {
-    unitText = u.text;
+    unitText = u.arithmetic?.text ?? u.text;
     unitTextHash = hashText(unitText);
     // What imported units proved, and the library, are only of use to a proof file. The imported modules are generated
     // again beside the unit, with their obligations, for the lemmas that state them.
@@ -1296,7 +1285,7 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   let spliced: Spliced;
   try {
     axioms = [...(importedGen ? importedAxioms(importedGen, offered.axioms) : []), ...(offered.proof ? assumedAxioms(gen, u.assumed) : [])];
-    spliced = splice(gen, { proof: offered.proof, lib: offered.proof && offered.lib, axioms, stepBody: u.transitions && stepBody(gen, u.transitions), python: u.src && u.unit.endsWith(".py") }, where.dfy, prelude);
+    spliced = splice(gen, { proof: offered.proof, lib: offered.proof && offered.lib, axioms, stepBody: u.transitions && stepBody(gen, u.transitions) }, where.dfy, prelude);
   } catch (e) {
     return result([(e as Error).message], genOut);
   }
@@ -1370,6 +1359,11 @@ export async function prove(memory: Memory, u: Unit, offered: { proof?: { file: 
   const { findings, log: auditLog } = audited;
   log += `\n---- dafny audit ----\n${auditLog}`;
   for (const f of findings) v.errors.add(f);
+  if (v.errors.size && u.arithmetic) {
+    const file = u.arithmetic.source;
+    for (const e of [...v.errors]) for (const m of e.matchAll(/\bjsSafeIntegerAt(\d+)C(\d+)\b/g))
+      v.errors.add(`${file}:${m[1]}:${m[2]}: this expression must be a safe integer on every executing path`);
+  }
   return { total, unproved: [...v.unproved.keys()].sort(), exhausted: [...v.exhausted].sort(), resting, errors: [...v.errors].sort(), log, dfy,
     scaffold: scaffold(dfy, new Set(v.unproved.values()), u.transitions?.map((t) => t.name) ?? []) };
 }

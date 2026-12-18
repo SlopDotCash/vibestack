@@ -3,7 +3,6 @@ import fs from "node:fs";
 import type { ServerResponse } from "node:http";
 import path from "node:path";
 import { loadConfig } from "../config.ts";
-import { parseTomlStringArray } from "../util.ts";
 import {
   CORS_HEADERS,
   createEmulatorServer,
@@ -493,37 +492,11 @@ const SKIP_DIR_NAMES = new Set([
   ".gradle",
   "build",
 ]);
-const SOURCE_FILE_RE = /\.(?:[mc]?ts|tsx|[mc]?jsx?|vibex?|rs|py|sol|swift|kt)$/;
+const SOURCE_FILE_RE = /\.(?:[mc]?ts|tsx|[mc]?jsx?|vibex?|sol|swift|kt)$/;
 const IMPORT_SPECIFIER_RE = /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["']([^"']+)["']/g;
 const URL_LITERAL_RE = /["'`]((?:https?|wss?|grpcs?):\/\/[^\s"'`<>)]+)["'`]/g;
 const ENV_PATTERN_RE = /\b([A-Z][A-Z0-9_]{1,40}_(?:API_KEY|BASE_URL|API_URL|SECRET_KEY|WEBHOOK_SECRET|ACCESS_TOKEN|BOT_TOKEN))\b/g;
 const BASE_URL_ENV_RE = /_(?:BASE_URL|API_URL)$/;
-
-const RUST_SDK_TO_SERVICE: Readonly<Record<string, string>> = {
-  async_openai: "openai",
-  anthropic_sdk: "anthropic",
-  async_stripe: "stripe",
-  octocrab: "github",
-  slack_morphism: "slack",
-  teloxide: "telegram",
-};
-
-const PYTHON_SDK_TO_SERVICE: Readonly<Record<string, string>> = {
-  openai: "openai",
-  anthropic: "anthropic",
-  "google.genai": "google-ai",
-  stripe: "stripe",
-  slack_sdk: "slack",
-  twilio: "twilio",
-  resend: "resend",
-  boto3: "aws",
-  botocore: "aws",
-  github: "github",
-  cartesia: "cartesia",
-  elevenlabs: "elevenlabs",
-  deepgram: "deepgram",
-  sendgrid: "sendgrid",
-};
 
 const SWIFT_SDK_TO_SERVICE: Readonly<Record<string, string>> = {
   Stripe: "stripe",
@@ -537,21 +510,6 @@ const KOTLIN_SDK_PREFIX_TO_SERVICE: readonly [string, string][] = [
   ["software.amazon.awssdk", "aws"],
 ];
 
-const RUST_HTTP_CLIENTS = new Set(["reqwest", "ureq", "hyper", "hyper_util", "tonic", "tokio_tungstenite", "isahc", "surf"]);
-const PYTHON_HTTP_CLIENTS = new Set(["httpx", "aiohttp", "requests", "urllib3", "websockets", "grpc", "grpcio"]);
-
-function inferPythonOutboundClient(modPath: string, imported?: string): string | undefined {
-  if (modPath === "urllib.request" || modPath.startsWith("urllib.request.")) return "urllib.request";
-  if (modPath === "urllib" && imported && /\brequest\b/.test(imported)) return "urllib.request";
-  const top = modPath.split(".")[0]!;
-  if (PYTHON_HTTP_CLIENTS.has(top)) return top;
-  return undefined;
-}
-
-const RUST_USE_OR_EXTERN_RE = /\b(?:use|extern\s+crate)\s+([A-Za-z_][A-Za-z0-9_]*)/g;
-const RUST_QUALIFIED_HTTP_RE = /\b(reqwest|ureq|hyper|hyper_util|tonic|tokio_tungstenite|isahc|surf)::/g;
-const PY_FROM_IMPORT_RE = /^\s*from\s+([A-Za-z_][A-Za-z0-9_.]*)\s+import\s+(.+)$/;
-const PY_IMPORT_RE = /^\s*import\s+(.+)$/;
 const SWIFT_IMPORT_RE = /^\s*(?:@testable\s+)?import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?([A-Za-z_][A-Za-z0-9_]*)/;
 const SWIFT_HTTP_RE = /\b(URLSession)\b/g;
 const KOTLIN_IMPORT_RE = /^\s*import\s+([A-Za-z_][A-Za-z0-9_.*]*)/;
@@ -572,24 +530,6 @@ function inferServiceFromSdk(specifier: string): string | undefined {
   if (Object.hasOwn(KNOWN_SDK_TO_SERVICE, pkgName)) return KNOWN_SDK_TO_SERVICE[pkgName];
   if (pkgName.startsWith("@aws-sdk/")) return "aws";
   if (pkgName.startsWith("@octokit/")) return "github";
-  return undefined;
-}
-
-function inferServiceFromRustCrate(crateName: string): string | undefined {
-  if (Object.hasOwn(RUST_SDK_TO_SERVICE, crateName)) return RUST_SDK_TO_SERVICE[crateName];
-  if (crateName.startsWith("aws_sdk_")) return "aws";
-  return undefined;
-}
-
-function inferServiceFromPythonModule(modPath: string): string | undefined {
-  if (Object.hasOwn(PYTHON_SDK_TO_SERVICE, modPath)) return PYTHON_SDK_TO_SERVICE[modPath];
-  const segments = modPath.split(".");
-  if (segments.length >= 2) {
-    const two = `${segments[0]}.${segments[1]}`;
-    if (Object.hasOwn(PYTHON_SDK_TO_SERVICE, two)) return PYTHON_SDK_TO_SERVICE[two];
-  }
-  const top = segments[0]!;
-  if (Object.hasOwn(PYTHON_SDK_TO_SERVICE, top)) return PYTHON_SDK_TO_SERVICE[top];
   return undefined;
 }
 
@@ -785,15 +725,6 @@ function parseGradleIncludedModules(root: string): string[] {
   return [...new Set(modules)];
 }
 
-function hasDirectPythonFiles(dirPath: string): boolean {
-  try {
-    for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith(".py")) return true;
-    }
-  } catch { /* ignore */ }
-  return false;
-}
-
 function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] {
   const dirs = new Set<string>();
   const candidate = (rel: string): void => {
@@ -807,7 +738,6 @@ function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] 
     const absBase = baseRel ? path.join(root, baseRel) : root;
     if (!fs.statSync(absBase, { throwIfNoEntry: false })?.isDirectory()) return;
 
-    const before = dirs.size;
     if (fs.existsSync(path.join(absBase, "foundry.toml"))) {
       candidate(`${prefix}${parseFoundrySrcDir(absBase)}`);
     } else {
@@ -819,46 +749,6 @@ function discoverSrcDirs(root: string, ignoreDirs: readonly string[]): string[] 
     candidate(`${prefix}src/main/kotlin`);
     candidate(`${prefix}src/main/java`);
     candidate(`${prefix}src/main`);
-
-    if (fs.existsSync(path.join(absBase, "Cargo.toml"))) {
-      try {
-        const cargoText = fs.readFileSync(path.join(absBase, "Cargo.toml"), "utf8");
-        const members = parseTomlStringArray(cargoText, /^\[workspace\]$/i, "members");
-        for (const pat of members) {
-          for (const memberDir of expandWorkspacePattern(absBase, pat)) {
-            const relMember = `${prefix}${memberDir}`;
-            if (isIgnoredDir(relMember, ignoreDirs)) continue;
-            candidate(`${relMember}/src`);
-          }
-        }
-      } catch { /* ignore */ }
-    }
-
-    if (fs.existsSync(path.join(absBase, "pyproject.toml"))) {
-      try {
-        const pyText = fs.readFileSync(path.join(absBase, "pyproject.toml"), "utf8");
-        for (const pkg of [
-          ...parseTomlStringArray(pyText, /^\[tool\.hatch\.build\.targets\.wheel\]$/i, "packages"),
-          ...parseTomlStringArray(pyText, /^\[tool\.setuptools(?:\.packages(?:\.find)?)?\]$/i, "packages"),
-          ...parseTomlStringArray(pyText, /^\[tool\.setuptools\.packages\.find\]$/i, "where"),
-        ]) {
-          candidate(`${prefix}${pkg}`);
-        }
-      } catch { /* ignore */ }
-      try {
-        for (const entry of fs.readdirSync(absBase, { withFileTypes: true })) {
-          if (!entry.isDirectory() || SKIP_DIR_NAMES.has(entry.name)) continue;
-          if (entry.name === "test" || entry.name === "tests" || entry.name === "spec" || entry.name === "emulators") continue;
-          if (fs.existsSync(path.join(absBase, entry.name, "__init__.py"))) {
-            candidate(`${prefix}${entry.name}`);
-          }
-        }
-      } catch { /* ignore */ }
-    }
-
-    if (dirs.size === before && baseRel && hasDirectPythonFiles(absBase)) {
-      candidate(baseRel);
-    }
   };
 
   addPolyglotDirCandidates("");
@@ -914,120 +804,6 @@ function walkSourceFiles(root: string, relDir: string, ignoreDirs: readonly stri
   }
 }
 
-function isPythonDocstringPrefix(prefixOut: string): boolean {
-  const trimmed = prefixOut.trim();
-  return trimmed === "" || /^[rRuUbBfF]{1,2}$/.test(trimmed);
-}
-
-function stripPythonCommentsPreservingLines(content: string): string[] {
-  const rawLines = content.split(/\r?\n/);
-  const result: string[] = [];
-  let tripleQuote: '"""' | "'''" | undefined;
-  let tripleIsDocstring = false;
-  let tripleIsRaw = false;
-
-  for (const rawLine of rawLines) {
-    let out = "";
-    let singleQuote: '"' | "'" | undefined;
-    let singleIsRaw = false;
-    let escaped = false;
-
-    for (let i = 0; i < rawLine.length; i += 1) {
-      const ch = rawLine[i]!;
-
-      if (tripleQuote) {
-        if (escaped) {
-          escaped = false;
-          if (!tripleIsDocstring) out += ch;
-          continue;
-        }
-        if (!tripleIsRaw && ch === "\\") {
-          escaped = true;
-          if (!tripleIsDocstring) out += ch;
-          continue;
-        }
-        if (rawLine.startsWith(tripleQuote, i)) {
-          if (!tripleIsDocstring) out += tripleQuote;
-          else out += " ";
-          i += 2;
-          tripleQuote = undefined;
-          tripleIsDocstring = false;
-          tripleIsRaw = false;
-          continue;
-        }
-        if (!tripleIsDocstring) out += ch;
-        continue;
-      }
-
-      if (singleQuote) {
-        out += ch;
-        if (escaped) {
-          escaped = false;
-          continue;
-        }
-        if (!singleIsRaw && ch === "\\") {
-          escaped = true;
-          continue;
-        }
-        if (ch === singleQuote) {
-          singleQuote = undefined;
-          singleIsRaw = false;
-        }
-        continue;
-      }
-
-      if (ch === "#") {
-        break;
-      }
-
-      if ((ch === '"' || ch === "'") && rawLine.startsWith(ch.repeat(3), i)) {
-        const prevSlice = rawLine.slice(Math.max(0, i - 2), i);
-        const isRaw = /[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice);
-        tripleQuote = (ch === '"' ? '"""' : "'''");
-        tripleIsDocstring = isPythonDocstringPrefix(out);
-        tripleIsRaw = isRaw;
-        if (tripleIsDocstring) {
-          out = "";
-        } else {
-          out += tripleQuote;
-        }
-        i += 2;
-        continue;
-      }
-
-      if (ch === '"' || ch === "'") {
-        const prevSlice = rawLine.slice(Math.max(0, i - 2), i);
-        singleIsRaw = /[rR]$/.test(prevSlice) || /[rR][bBfFuU]$/.test(prevSlice);
-        singleQuote = ch;
-        out += ch;
-        continue;
-      }
-
-      out += ch;
-    }
-    result.push(out);
-  }
-  return result;
-}
-
-function matchRustRawStringStart(line: string, idx: number): { hashes: number; quoteIdx: number } | undefined {
-  const ch = line[idx];
-  if (ch !== "r") return undefined;
-  if (idx > 0 && /[A-Za-z0-9_]/.test(line[idx - 1]!)) {
-    const prev = line[idx - 1];
-    const beforePrev = idx > 1 ? line[idx - 2] : undefined;
-    if (!((prev === "b" || prev === "c") && (!beforePrev || !/[A-Za-z0-9_]/.test(beforePrev)))) {
-      return undefined;
-    }
-  }
-  let j = idx + 1;
-  while (j < line.length && line[j] === "#") j += 1;
-  if (line[j] === '"') {
-    return { hashes: j - idx - 1, quoteIdx: j };
-  }
-  return undefined;
-}
-
 function matchCharLiteralEnd(line: string, idx: number): number | undefined {
   if (line[idx] !== "'") return undefined;
   const next = line[idx + 1];
@@ -1049,10 +825,7 @@ function stripNestedCStyleCommentsPreservingLines(content: string, ext: string):
   const rawLines = content.split(/\r?\n/);
   const result: string[] = [];
   let blockDepth = 0;
-  let rustRawHashes: number | undefined;
   let tripleDoubleQuote = false;
-  const isRust = ext === ".rs";
-  const isSwiftOrKotlin = ext === ".swift" || ext === ".kt";
 
   for (const rawLine of rawLines) {
     let out = "";
@@ -1071,25 +844,6 @@ function stripNestedCStyleCommentsPreservingLines(content: string, ext: string):
           blockDepth -= 1;
           i += 1;
           if (blockDepth === 0) out += " ";
-        }
-        continue;
-      }
-
-      if (rustRawHashes !== undefined) {
-        out += ch;
-        if (ch === '"') {
-          let matched = true;
-          for (let h = 0; h < rustRawHashes; h += 1) {
-            if (rawLine[i + 1 + h] !== "#") {
-              matched = false;
-              break;
-            }
-          }
-          if (matched) {
-            out += "#".repeat(rustRawHashes);
-            i += rustRawHashes;
-            rustRawHashes = undefined;
-          }
         }
         continue;
       }
@@ -1130,17 +884,7 @@ function stripNestedCStyleCommentsPreservingLines(content: string, ext: string):
         continue;
       }
 
-      if (isRust && ch === "r") {
-        const rawStart = matchRustRawStringStart(rawLine, i);
-        if (rawStart) {
-          out += rawLine.slice(i, rawStart.quoteIdx + 1);
-          i = rawStart.quoteIdx;
-          rustRawHashes = rawStart.hashes;
-          continue;
-        }
-      }
-
-      if (isSwiftOrKotlin && rawLine.startsWith('"""', i)) {
+      if (rawLine.startsWith('"""', i)) {
         out += '"""';
         i += 2;
         tripleDoubleQuote = true;
@@ -1153,7 +897,7 @@ function stripNestedCStyleCommentsPreservingLines(content: string, ext: string):
         continue;
       }
 
-      if (ch === "'" && (isRust || ext === ".kt")) {
+      if (ch === "'" && ext === ".kt") {
         const end = matchCharLiteralEnd(rawLine, i);
         if (end !== undefined) {
           out += rawLine.slice(i, end + 1);
@@ -1188,11 +932,10 @@ const REGEX_PRECEDING_KEYWORDS = new Set([
   "default",
 ]);
 
-/** Strip line and block comments (and Python docstrings) while preserving 1-to-1 line numbers. */
+/** Strip line and block comments while preserving 1-to-1 line numbers. */
 export function stripCommentsPreservingLines(content: string, ext = ".ts"): string[] {
   const lowerExt = ext.toLowerCase();
-  if (lowerExt === ".py") return stripPythonCommentsPreservingLines(content);
-  if (lowerExt === ".rs" || lowerExt === ".swift" || lowerExt === ".kt") {
+  if (lowerExt === ".swift" || lowerExt === ".kt") {
     return stripNestedCStyleCommentsPreservingLines(content, lowerExt);
   }
 
@@ -1407,7 +1150,7 @@ function entryCoversService(entry: ResolvedEmulatorEntry, service: string, refs:
 }
 
 /**
- * Scan workspace source files across TS/JS/VibeLang/Rust/Python/Solidity/Swift/Kotlin for external URLs,
+ * Scan workspace source files across TS/JS/VibeLang/Solidity/Swift/Kotlin for external URLs,
  * `*_API_KEY`/`*_BASE_URL` env patterns, external SDK imports, and generic HTTP clients,
  * cross-referencing against `emulators/manifest.json` to flag uncovered external services.
  */
@@ -1472,65 +1215,7 @@ export function auditExternalServices(root: string, options?: AuditExternalServi
       if (!line.trim()) continue;
       const lineNo = i + 1;
 
-      if (ext === ".rs") {
-        if (line.includes("use ") || line.includes("extern ")) {
-          RUST_USE_OR_EXTERN_RE.lastIndex = 0;
-          for (const match of line.matchAll(RUST_USE_OR_EXTERN_RE)) {
-            const crateName = match[1]!;
-            const service = inferServiceFromRustCrate(crateName);
-            if (service) record({ kind: "sdk", service, value: crateName, file: relFile, line: lineNo });
-            if (RUST_HTTP_CLIENTS.has(crateName)) recordHttpClient(crateName, crateName, relFile, lineNo);
-          }
-        }
-        if (line.includes("::")) {
-          RUST_QUALIFIED_HTTP_RE.lastIndex = 0;
-          for (const match of line.matchAll(RUST_QUALIFIED_HTTP_RE)) {
-            const client = match[1]!;
-            recordHttpClient(client, `${client}::`, relFile, lineNo);
-          }
-        }
-      } else if (ext === ".py") {
-        let effectiveLine = line;
-        if (/^\s*(?:from\s+[A-Za-z0-9_.]+\s+import\b|import\s+)/.test(line)) {
-          let openParens = (line.match(/\(/g)?.length ?? 0) - (line.match(/\)/g)?.length ?? 0);
-          let needsContinuation = openParens > 0 || line.trimEnd().endsWith("\\");
-          let nextIdx = i;
-          const joinedParts = [line.trimEnd().replace(/\\$/, "")];
-          while (needsContinuation && nextIdx + 1 < lines.length) {
-            nextIdx += 1;
-            const cont = lines[nextIdx]!;
-            openParens += (cont.match(/\(/g)?.length ?? 0) - (cont.match(/\)/g)?.length ?? 0);
-            joinedParts.push(cont.trim().replace(/\\$/, ""));
-            needsContinuation = openParens > 0 || cont.trimEnd().endsWith("\\");
-          }
-          effectiveLine = joinedParts.join(" ").replace(/[()]/g, " ");
-          i = nextIdx;
-        }
-        const fromMatch = PY_FROM_IMPORT_RE.exec(effectiveLine);
-        if (fromMatch) {
-          const modPath = fromMatch[1]!;
-          const imported = fromMatch[2]!;
-          let service = inferServiceFromPythonModule(modPath);
-          if (!service && modPath === "google" && /\bgenai\b/.test(imported)) {
-            service = "google-ai";
-          }
-          if (service) record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo });
-          const pyClient = inferPythonOutboundClient(modPath, imported);
-          if (pyClient) recordHttpClient(pyClient, modPath, relFile, lineNo);
-        } else {
-          const impMatch = PY_IMPORT_RE.exec(effectiveLine);
-          if (impMatch) {
-            for (const rawPart of impMatch[1]!.split(",")) {
-              const modPath = rawPart.trim().split(/\s+as\s+/i, 1)[0]?.trim();
-              if (!modPath) continue;
-              const service = inferServiceFromPythonModule(modPath);
-              if (service) record({ kind: "sdk", service, value: modPath, file: relFile, line: lineNo });
-              const pyClient = inferPythonOutboundClient(modPath);
-              if (pyClient) recordHttpClient(pyClient, modPath, relFile, lineNo);
-            }
-          }
-        }
-      } else if (ext === ".swift") {
+      if (ext === ".swift") {
         const swiftMatch = SWIFT_IMPORT_RE.exec(line);
         if (swiftMatch) {
           const mod = swiftMatch[1]!;

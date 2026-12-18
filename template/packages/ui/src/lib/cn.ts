@@ -1,4 +1,4 @@
-import tokens from "@repo/design-system/tokens.json" with { type: "json" };
+import tokens from "@vibestack/design-system/tokens.json" with { type: "json" };
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge, twMerge } from "tailwind-merge";
 

@@ -4,7 +4,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { inflateSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   acceptWebSocket,
   assertNoSecrets,
@@ -974,6 +974,28 @@ describe("emulate/bindings", () => {
     const cli = await runCliAt(root, ["bindings", "maps", "--service", "web", "--json"]);
     expect(cli.code, cli.stderr).toBe(0);
     expect(JSON.parse(cli.stdout)).toEqual({ ok: true, ...direct });
+    const alternate = await createWebsiteTwinServer({
+      sites: [{ id: "library", title: "Library", actions: ["read"] }],
+      emulators: { version: 1, services: [{ ...maps, port: server.port }] },
+      initial: () => ({}),
+      render: () => "<main>Library</main>",
+      apply: () => undefined,
+    });
+    runningServers.push(alternate);
+    saveManifest(root, { version: 1, entries: [{ ...entry, service: "telemetry", kind: "http", baseUrlEnv: "TELEMETRY_BASE_URL" }] });
+    const lookup = async () => {
+      const result = await runCliAt(root, ["bindings", "maps", "--service", "telemetry", "--json"]);
+      expect(result.code, result.stderr).toBe(0);
+      return JSON.parse(result.stdout).environment.MAPS_BASE_URL;
+    };
+    try {
+      vi.stubEnv("TELEMETRY_BASE_URL", alternate.origin);
+      expect(await lookup()).toBe(server.origin);
+      vi.stubEnv("TELEMETRY_BASE_URL", undefined);
+      expect(await lookup()).toBe(direct.origin);
+    } finally {
+      vi.unstubAllEnvs();
+    }
     const text = await runCliAt(root, ["bindings", "4over", "--url", server.origin, "--emulator-url", server.origin]);
     expect(text.stdout.split("\n")).toContain("PLACES_URL=" + server.origin + "/venues");
     expect(text.stdout).not.toContain("MAPS_BASE_URL");
@@ -2165,6 +2187,7 @@ describe("emulate/hardening", () => {
     // Namespace isolation on POST & DELETE /__control/fault + control client
     const nsA = createEmulatorControlClient(srv.origin, "ns-a");
     const nsB = createEmulatorControlClient(srv.origin, "ns-b");
+    await expect(createEmulatorControlClient(srv.origin, "ns\r\nX-Injected: 1").reset()).rejects.toThrow();
 
     const armedA = await nsA.armFault({
       path: "/v1/ping",

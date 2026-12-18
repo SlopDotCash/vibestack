@@ -2,11 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { isExcludedSpecPath, loadConfig } from "./config.ts";
 import { BUILTINS, LIST_HELPERS } from "./gen/print.ts";
+import { formalSymbols, uniqueFormal } from "./formal-english.ts";
+import { lowerAction, printAction, readAction, type FormalAction } from "./formal-action.ts";
 import { plainText, scanSpec } from "./scan.ts";
 import type { Input } from "./action.ts";
 
 /** `defs` are the rule's top-level definitions and types; `locals` the names it binds inside a definition (`val x = …` in a body). */
-export interface Rule { key: string; story: string; line: number; prose: string; code: string; defs: string[]; locals: string[] }
+export interface Rule { key: string; story: string; line: number; prose: string; code: string; defs: string[]; locals: string[]; formal?: FormalAction }
 /** A rule's own heading, without its story. */
 export const heading = (rule: Rule) => rule.key.slice(rule.story.length + 3);
 /** A `##` heading: a story or another group of rules. Its prose is the text between the heading and its first rule. */
@@ -24,6 +26,11 @@ export interface SpecReference { target: string; line: number }
 export interface Instance { name: string; type: string; line: number }
 interface SpecImport extends Import { target?: string; line: number; column: number; pathLine?: number; pathColumn?: number; pathLength?: number }
 const importSources = new WeakMap<Spec, SpecImport[]>();
+
+export function comparisonReferences(text: string) {
+  const spec = parseSpecInternal("", "spec/index.md", text, "spec", true);
+  return { imports: importSources.get(spec)!, identities: spec.rules.flatMap((r) => r.formal ? [r.formal.clauses[0].span.line] : []) };
+}
 /**
  * `tangled` is `qnt` before the list helpers were expanded, to map Quint's columns back. `code` is `qnt` as Quint reads
  * it (`codeOf`): what decides a run of Quint on `qnt`, whatever its prose, comments and layout.
@@ -138,7 +145,23 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
     }
   };
   // Quint and Markdown may not agree on where a line ends at an odd line break, and prose could then end a comment early.
-  scanSpec(plainText(file, text)).forEach(({ text, kind }, i) => {
+  const lines = scanSpec(plainText(file, text));
+  const formalByLine = new Map<number, FormalAction>();
+  let symbols: ReturnType<typeof formalSymbols> | undefined;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].kind !== "open" || !/^\s*(?:`{3,}|~{3,})\s*formal\b/.test(lines[i].text)) continue;
+    if (!/^\s*(?:`{3,}|~{3,})\s*formal\s*$/.test(lines[i].text)) throw new Error(file + ":" + (i + 1) + ": use a bare formal fence");
+    symbols ??= formalSymbols(bareQuint(lines.map((l) => l.kind === "quint" ? l.text : "").join("\n")));
+    const start = i++;
+    while (i < lines.length && lines[i].kind === "fenced") i++;
+    if (lines[i]?.kind !== "close") throw new Error(file + ":" + (start + 1) + ": close the formal block");
+    const r = readAction(lines.slice(start + 1, i).map((l) => l.text).join("\n"), file, start + 2, name, symbols);
+    formalByLine.set(start, r);
+    lines[start].kind = "open quint";
+    const code = lowerAction(r);
+    for (let j = start + 1; j < i; j++) lines[j] = { kind: "quint", text: code[j - start - 1] ?? "" };
+  }
+  lines.forEach(({ text, kind }, i) => {
     if (!story && !rule && kind !== "story" && kind !== "rule") preamble += text + "\n";
     if (kind === "quint") {
       block += text + "\n";
@@ -156,6 +179,12 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
       block = "";
     } else if (kind === "open quint") {
       if (!rule) throw new Error(`${file}:${i + 1}: a quint block must sit under a ### rule`);
+      const formal = formalByLine.get(i);
+      if (rule.formal || formal && (rule.code || depth)) throw new Error(file + ":" + (i + 1) + ": use exactly one formal or hand-authored Quint owner per rule");
+      if (formal) {
+        rule.formal = formal;
+        rule.prose += printAction(formal) + "\n";
+      }
       quint = true;
     } else if (kind === "story") {
       story = { title: text.slice(3).trim(), line: i + 1, prose: "" };
@@ -189,6 +218,7 @@ function parseSpecInternal(root: string, file: string, text = fs.readFileSync(lo
     if (scanned.mode) throw new Error(`${file}: a quint block is never closed, and a comment or string in it is still open`);
     declare(block, rule!, scanned.mask);
   }
+  if (formalByLine.size) uniqueFormal(rules);
   const tangled = qnt.join("\n");
   // The tangler's own names (expandListHelpers, expandBuiltins) tell the translator what a fold or a call stands for.
   const scannedTangled = scan(tangled);
@@ -448,6 +478,38 @@ export const bareQuint = (text: string) => {
   return out.join("");
 };
 
+const definesCache = new WeakMap<Rule, string[]>();
+/** The names a rule's Quint defines: its definitions and types, and the variants of its sum types. */
+export function defines(rule: Rule): string[] {
+  let cached = definesCache.get(rule);
+  if (cached) return cached;
+  const variants: string[] = [];
+  let typeBody: string[] | undefined;
+  const flushType = () => {
+    if (!typeBody) return;
+    const joined = typeBody.join("\n");
+    if (joined.includes("|") || joined.includes("(")) {
+      for (const line of typeBody) {
+        for (const m of line.matchAll(/(?:^|\|)\s*([A-Z]\w*)\s*(?=\(|\||$)/g)) variants.push(m[1]);
+      }
+    }
+    typeBody = undefined;
+  };
+  for (const line of bareQuint(rule.code).split("\n")) {
+    const declared = line.match(/^\s*(?:pure\s+)?(?:def|val|type|import|var|const)\b/);
+    if (declared) {
+      flushType();
+      if (/^\s*type\s+\w+\s*=/.test(line)) typeBody = [line.slice(line.indexOf("=") + 1)];
+      continue;
+    }
+    if (typeBody) typeBody.push(line);
+  }
+  flushType();
+  cached = [...rule.defs, ...variants];
+  definesCache.set(rule, cached);
+  return cached;
+}
+
 /** Expand total collection operations without moving the source lines. */
 export function expandBuiltins(text: string, module: string): { text: string; names: string[] } {
   if (!HAS_BUILTIN.test(text)) return { text, names: [] };
@@ -598,5 +660,6 @@ export function readSpecs(root: string, texts?: Record<string, string>, ownerNam
   roots.forEach(visit);
   const ownersAndImports = ordered.length;
   all.slice(roots.length).forEach(visit);
+  uniqueFormal(ordered.flatMap((spec) => spec.rules));
   return ownerName === undefined ? ordered : ordered.slice(0, ownersAndImports);
 }

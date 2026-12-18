@@ -34,6 +34,7 @@ import {
   type QaPageLike,
   type QaResponseLike,
 } from "../index.ts";
+import { encodeQaIndex } from "../snapshot.ts";
 
 const cite = (specPath: string, title: string): string => `${specPath}, "${title}"`;
 const tempDirs: string[] = [];
@@ -59,7 +60,7 @@ function settleQaIndex(root: string): void {
   const file = path.join(root, QA_INDEX_FILE);
   const index = JSON.parse(fs.readFileSync(file, "utf8")) as { files: Record<string, { settled: boolean }> };
   for (const entry of Object.values(index.files)) entry.settled = true;
-  fs.writeFileSync(file, JSON.stringify(index));
+  fs.writeFileSync(file, encodeQaIndex(index));
 }
 
 function initGitRepo(root: string): void {
@@ -259,6 +260,38 @@ describe("qa caching and surgical invalidation", () => {
       const before = entry().fingerprint;
       fs.appendFileSync(path.join(root, file), "\n");
       expect(entry().fingerprint).not.toBe(before);
+    }
+  });
+
+  it("tracks configured scripts as driver inputs without crediting a journey or running the command", () => {
+    const root = makeTwoStoryProject();
+    const script = "src/configured.test.ts";
+    writeFile(root, "package.json", JSON.stringify({ scripts: { "driver:index": "pnpm run dispatch", dispatch: "node " + script } }));
+    writeFile(root, script, "// " + cite("spec/index.md", "Story: Create item") + "\nthrow Error('driver only');");
+    const entry = () => planQa(root).stories.find((s) => s.story.title === "Story: Create item")!;
+    const first = entry();
+    expect(first.story.driverFiles).toEqual([script]);
+    expect(first.story.supportFiles).toContain(script);
+    expect(first.story.testFiles).toEqual(["test/create.test.ts"]);
+    expect(first.story.journeyFiles).toEqual(["test/create.test.ts"]);
+    fs.appendFileSync(path.join(root, script), "\n");
+    expect(entry().fingerprint).not.toBe(first.fingerprint);
+
+    const command = (value: string) => writeFile(root, "vibestack.json", JSON.stringify({ drivers: { index: { command: value, cwd: "src" } } }));
+    writeFile(root, "src/run driver.sh", "exit 1\n");
+    for (const value of ['sh "run driver.sh"', '"./run driver.sh"']) {
+      command(value);
+      const active = entry();
+      expect(active.story.driverFiles).toEqual(["src/run driver.sh"]);
+      expect(active.trackedFiles).toContain("src/run driver.sh");
+      fs.appendFileSync(path.join(root, "src/run driver.sh"), "\n");
+      expect(entry().fingerprint).not.toBe(active.fingerprint);
+    }
+    const outside = makeProject({ "away.ts": "throw Error();" });
+    fs.symlinkSync(path.join(outside, "away.ts"), path.join(root, "src/linked.ts"));
+    for (const value of ["node missing.ts", "node linked.ts", "sh -c 'echo ignored'"]) {
+      command(value);
+      expect(entry().story.driverFiles).toEqual([]);
     }
   });
 
@@ -628,12 +661,16 @@ describe("qa CLI commands", () => {
     fs.mkdirSync(path.dirname(bin), { recursive: true });
     if (process.platform === "win32") fs.writeFileSync(bin + ".cmd", `@node "${cli}" %*\r\n`);
     else fs.symlinkSync(cli, bin);
-    for (const dir of ["template", "native"]) {
+    for (const dir of ["template", "native", "apple"]) {
       const target = path.join(workspace, dir);
       fs.renameSync(makeTwoStoryProject(), target);
       if (dir === "native") {
         fs.unlinkSync(path.join(target, "package.json"));
-        writeFile(target, "Cargo.toml", '[package]\nname = "native"\nversion = "0.1.0"\n');
+        writeFile(target, "Package.swift", "// swift-tools-version: 5.9\n");
+      }
+      if (dir === "apple") {
+        fs.unlinkSync(path.join(target, "package.json"));
+        writeFile(target, "Package.swift", "// swift-tools-version: 6.0\n");
       }
       const result = await invoke(["trace", dir, "--branch", "feature/$scope", "--json"], workspace);
       expect(result.code).toBe(0);
@@ -1281,6 +1318,41 @@ describe("qa CLI commands", () => {
 });
 
 describe("qa disk index, branch detection, workspace imports, and evidence edge cases", () => {
+  it("rechecks a restored JSON dependency in CI only when its bytes change", async () => {
+    const root = makeTwoStoryProject();
+    writeFile(root, "src/helpers/format.ts", 'import options from "./format.json";\nexport const normalizeTitle = (s: string) => options.trim ? s.trim() : s;\n');
+    const file = path.join(root, "src/helpers/format.json");
+    const restore = (trim: number) => {
+      const previous = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+      const copy = file + ".copy";
+      fs.writeFileSync(copy, JSON.stringify({ trim }));
+      fs.utimesSync(copy, 1700000000, 1700000000);
+      fs.renameSync(copy, file);
+      if (previous) {
+        const next = fs.statSync(file, { bigint: true });
+        expect(next.ino).not.toBe(previous.ino);
+        expect([next.size, next.mtimeNs]).toEqual([previous.size, previous.mtimeNs]);
+      }
+    };
+    vi.stubEnv("CI", "true");
+    try {
+      restore(1);
+      const first = await invoke(["run", "--changed", "--json"], root);
+      expect(first.code, first.stderr).toBe(0);
+      expect(JSON.parse(first.stdout).recorded).toHaveLength(2);
+      vi.setSystemTime(Date.now() + 5000);
+      const plan = () => planQa(root, { changed: true });
+      expect(plan().selectedTestFiles).toEqual([]);
+      restore(1);
+      expect(plan().selectedTestFiles).toEqual([]);
+      restore(0);
+      expect(plan().selectedTestFiles).toEqual(["test/create.test.ts"]);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("persists .cache/qa/index.json, serves settled hits, invalidates on edit, and supports batched recordQaReceipts", () => {
     const root = makeTwoStoryProject();
     const firstPlan = planQa(root, { changed: true });
@@ -1305,7 +1377,7 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
         rawIndex.specIndex.specStamps[k] = v.replace(/^unsettled:/, "");
       }
     }
-    fs.writeFileSync(indexFile, JSON.stringify(rawIndex));
+    fs.writeFileSync(indexFile, encodeQaIndex(rawIndex));
 
     const secondPlan = planQa(root, { changed: true });
     expect(secondPlan.stories.map((s) => [s.story.id, s.fingerprint])).toEqual(
@@ -1468,6 +1540,26 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     expect(read()[0].fingerprint).not.toEqual(relaxed.fingerprint);
   });
 
+  it("rejects cached receipts for a nested setup file redirected outside the project", () => {
+    const root = makeTwoStoryProject();
+    const outside = makeProject({ "hooks.ts": 'throw Error("external setup must not run");' });
+    const id = cite("spec/index.md", "Story: Create item");
+    writeFile(root, "deploy/mail.test.ts", 'import { it } from "vitest";\n// ' + id + '\nit("mail", () => {});');
+    writeFile(root, "deploy/vitest.config.ts", 'export default { test: { setupFiles: ["./hooks.ts"] } };');
+    const hook = "deploy/hooks.ts";
+    writeFile(root, hook, "export {};");
+    const plan = () => planQa(root, { changed: true });
+    for (const entry of plan().stories) recordQaReceipt(root, { storyId: entry.story.id, fingerprint: entry.fingerprint, status: "pass" });
+    expect(plan().selectedStories).toEqual([]);
+    fs.unlinkSync(path.join(root, hook));
+    fs.symlinkSync(path.join(outside, "hooks.ts"), path.join(root, hook));
+    for (let i = 0; i < 2; i++) {
+      const changed = plan().selectedStories;
+      expect(changed).toMatchObject([{ story: { id }, status: "stale", reason: expect.stringContaining("cannot safely track Vitest setup") }]);
+      recordQaReceipt(root, { storyId: id, fingerprint: changed[0]!.fingerprint, status: "pass" });
+    }
+  });
+
   it("reruns only stories with computed Vitest setup files, including after a warm cache read", () => {
     const root = makeTwoStoryProject();
     const active = cite("spec/index.md", "Story: Create item");
@@ -1569,7 +1661,7 @@ describe("qa disk index, branch detection, workspace imports, and evidence edge 
     const index = path.join(root, QA_INDEX_FILE);
     const disk = JSON.parse(fs.readFileSync(index, "utf8")) as { files: Record<string, { settled: boolean }> };
     for (const entry of Object.values(disk.files)) entry.settled = true;
-    fs.writeFileSync(index, JSON.stringify(disk));
+    fs.writeFileSync(index, encodeQaIndex(disk));
     writeFile(root, "src/override/format.ts", "export const normalizeTitle = (s: string) => s;");
     const [overridden] = read();
     expect(overridden.closureFiles).toContain("src/override/format.ts");
@@ -1813,10 +1905,9 @@ describe("qa audit hardening regressions", () => {
     const heading = 'Story: "Use my location" in C:\\Docs and "Go"';
     const citation = 'spec/index.md, ' + JSON.stringify(heading);
     const next = cite("spec/index.md", "Story: Continue");
-    for (const file of ["src/app.ts", "src/app.vibe", "src/app.rs", "src/app.py", "src/App.java", "src/App.kt", "test/app.test.ts"]) {
+    for (const file of ["src/app.ts", "src/app.vibe", "src/App.swift", "src/Vault.sol", "src/App.java", "src/App.kt", "test/app.test.ts"]) {
       const title = file.startsWith("test/");
-      const prefix = file.endsWith(".py") ? "#" : "//";
-      const source = title ? "it(" + JSON.stringify(citation + "; " + next) + ", () => {});" : prefix + " " + citation + "; " + next;
+      const source = title ? "it(" + JSON.stringify(citation + "; " + next) + ", () => {});" : "// " + citation + "; " + next;
       const spans = fileCitationSpans(file, source, "spec");
       expect(spans.map(({ citation }) => citation.heading), file).toEqual([heading, "Story: Continue"]);
       expect(spans.map(({ start, end }) => source.slice(start, end)), file)
@@ -1895,6 +1986,48 @@ describe("qa audit hardening regressions", () => {
     const receipt = JSON.parse(run.stdout).recorded[0];
     expect(receipt.status).toBe("pass");
     expect(receipt.testFiles).toContain(quoted);
+  });
+
+  it("attributes shared test names by file and suite without trusting printed results or executing story text", async () => {
+    const title = "Story: Open; touch unexpected; $(echo text)";
+    const open = cite("spec/index.md", title);
+    const closed = cite("spec/index.md", "Story: Closed");
+    const root = makeProject({
+      "package.json": '{"name":"paths","type":"module"}',
+      "spec/index.md": "# Mail\n\n## " + title + "\n\nOpen mail.\n\n## Story: Closed\n\nClose mail.\n",
+      "src/mail.ts": "export const mailbox = () => 42;",
+      "test/a.test.ts": [
+        'import { it, describe, expect } from "vitest";',
+        'import { mailbox } from "../src/mail.ts";',
+        'import fs from "node:fs";',
+        'describe("inbox", () => {',
+        "// " + open,
+        'it("check", () => { expect(mailbox()).toBe(42); fs.appendFileSync("runs", "a"); });',
+        '});',
+        "// " + closed,
+        'if (process.argv.length === 0) it("check", () => expect(mailbox()).toBe(41));',
+        'process.stdout.write("✓ check (1 passed)\\n");',
+      ].join("\n"),
+      "test/b.test.ts": [
+        'import { it, expect } from "vitest";',
+        'import fs from "node:fs";',
+        "// " + open,
+        'it("check", () => { expect(42).toBeGreaterThan(0); fs.appendFileSync("runs", "b"); });',
+      ].join("\n"),
+    });
+    const run = () => invoke(["run", "--changed", "--story", title, "--json"], root);
+    const first = await run();
+    expect(first.code, first.stdout).toBe(0);
+    expect(JSON.parse(first.stdout)).toMatchObject({ recorded: [{ storyId: open, status: "pass" }] });
+    expect(readQaReceipts(root).version).toBe(1);
+    const again = await run();
+    expect(again.code, again.stdout).toBe(0);
+    expect(JSON.parse(again.stdout).ranTestFiles).toEqual([]);
+    expect(fs.readFileSync(path.join(root, "runs"), "utf8").split("").sort()).toEqual(["a", "b"]);
+    expect(fs.existsSync(path.join(root, "unexpected"))).toBe(false);
+    const missing = await invoke(["run", "--story", "Closed", "--json"], root);
+    expect(missing.code, missing.stdout).toBe(1);
+    expect(JSON.parse(missing.stdout).recorded).toMatchObject([{ storyId: closed, status: "fail" }]);
   });
 
   it("retains exact runtime attribution when file headers, tables and hidden registrations share a suite", async () => {

@@ -49,7 +49,7 @@ function withPreloads(html: string, preloads: readonly string[] | undefined): st
 function withBody(html: string, route: RouteKind | "not-found", body: string): string {
   const pattern = /<div id="root"><\/div>/;
   if (!pattern.test(html)) throw new Error('index.html has no <div id="root"></div> to prerender into');
-  return html.replace(pattern, `<div id="root" data-route="${route}">${body}</div>`);
+  return html.replace(pattern, () => `<div id="root" data-route="${route}">${body}</div>`);
 }
 
 function documentOf(template: string, page: DocPage, body: string, preloads?: readonly string[]): string {
@@ -106,6 +106,17 @@ export function prerenderNotFound(template: string, preloads?: readonly string[]
     file: "404.html",
     html: withBody(withPreloads(titled, preloads), "not-found", renderToString(<DocsPage pathname="/404" pages={DOC_PAGES} />)),
   };
+}
+
+export function renderReference(page: DocPage) {
+  return renderToString(<DocsPage pathname={encodeURI(page.path)} pages={[page]} />);
+}
+
+export function prerenderReference(template: string, page: DocPage, root: string, preloads?: readonly string[]) {
+  const payload = JSON.stringify(page).replace(/[<>&\u2028\u2029]/g, (character) => "\\u" + character.charCodeAt(0).toString(16).padStart(4, "0"));
+  const html = documentOf(template, page, root, preloads);
+  if (!html.includes("</body>")) throw new Error("Missing reference document body");
+  return html.replace("</body>", () => '<script id="reference-data" type="application/json">' + payload + "</script></body>");
 }
 
 export function prerenderSite(template: string, preloads?: RoutePreloads): readonly PrerenderedPage[] {

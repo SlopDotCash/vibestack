@@ -303,7 +303,7 @@ const PNPM_LOCAL = new Set(["-v", "--version", "help", "-h", "--help", "config",
 const PNPM_VALUE_FLAGS = new Set(["-C", "--dir", "--filter", "-F", "--workspace-dir", "--reporter", "--loglevel", "--filter-prod", "--test-pattern", "--changed-files-ignore-pattern"]);
 
 /** vibestack commands about this machine: its remote runs, its worktrees, local devices and what fills its disk. */
-const LOCAL_COMMANDS = new Set(["remote", "worktrees", "clean", "device"]);
+const LOCAL_COMMANDS = new Set(["remote", "worktrees", "clean", "device", "preflight"]);
 /** Project scripts about this machine, with their subcommand: `cli device` serves the app to phones on its network. */
 const LOCAL_SCRIPTS = new Set(["cli device"]);
 

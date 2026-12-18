@@ -1,4 +1,4 @@
-import { parseGeneratedTs } from "./effect-ts.ts";
+import type { ModuleDeclarations } from "./declarations.ts";
 import { fail } from "./types.ts";
 
 const STORE_OWN = [
@@ -19,13 +19,13 @@ const STORE_OWN = [
   "StandardSchemas",
 ];
 
-export function plainStoreTs(name: string, source: string, text: string): string {
-  const { types: declared, consts: constants, funs } = parseGeneratedTs(text);
+export function plainStoreTs(name: string, source: string, declarations: ModuleDeclarations): string {
+  const { types: declared, consts: constants, funs } = declarations;
   const types = declared.map((d) => d.name);
   const isInstance = (c: { type: string }) => declared.find((d) => d.name === c.type)?.shape.kind === "instance";
   const consts = constants.filter((c) => !isInstance(c));
   const names = [...consts.map((c) => c.name), ...funs.map((f) => f.name)];
-  const step = funs.find((f) => f.name === "step");
+  const step = declarations.machine;
 
   const reExports = names.length ? [`export { ${names.join(", ")} } from "./${name}.ts";`] : [];
   if (!step) {
@@ -41,16 +41,16 @@ export function plainStoreTs(name: string, source: string, text: string): string
   if (reserved) fail(`${source}: \`${reserved}\` is a name of the generated plain store (gen/${name}.store.ts); name the definition otherwise`);
 
   const typed = (typeText: string, otherwise: string) => (types.includes(typeText) ? `T.${typeText}` : otherwise);
-  const state = typed(step.params[0].type, "Parameters<typeof M.step>[0]");
-  const stepped = typed(step.returnType, "ReturnType<typeof M.step>");
-  const sender = step.params[2] && typed(step.params[2].type, "Parameters<typeof M.step>[2]");
-  const emits = step.returnType !== step.params[0].type;
+  const state = typed(step.state, "Parameters<typeof M.step>[0]");
+  const stepped = typed(step.output?.type ?? step.state, "ReturnType<typeof M.step>");
+  const sender = step.sender && typed(step.sender, "Parameters<typeof M.step>[2]");
+  const emits = !!step.output;
   const admitted = consts.some((c) => c.name === "admits");
   const signed = (event: string) => (sender ? `, by: Sender<${admitted ? `(typeof M.admits)[${event}["type"]][number]` : sender}>` : "");
   const byParam = sender ? `, by: ${sender}` : "";
   const passed = sender ? ", by" : "";
   const proven = (event: string) => `Proven<${stepped}, ${JSON.stringify(name)}, ${event}>`;
-  const usesBigInt = /\bbigint\b/.test(text);
+  const usesBigInt = declarations.usesBigInt;
   const stringifyExpr = usesBigInt
     ? `JSON.stringify(next, (_k, v) => (typeof v === "bigint" ? v.toString() : v))`
     : `JSON.stringify(next)`;
@@ -62,7 +62,7 @@ export function plainStoreTs(name: string, source: string, text: string): string
     ...reExports,
     `import * as M from "./${name}.ts";`,
     `import type * as T from "./${name}.ts";`,
-    `import { type Proven${sender ? ", type Sender" : ""}, prove } from "./_machine.ts";`,
+    `import { type Proven${sender ? ", type Sender" : ""}, prove, readWireJson } from "./_machine.ts";`,
     ``,
     `export type Result<A, E> = { readonly ok: true; readonly value: A } | { readonly ok: false; readonly error: E };`,
     `export type Rejected = { readonly _tag: "Rejected"; readonly event: T.Event; readonly state: ${state}${sender ? `; readonly by: ${sender}` : ""} };`,
@@ -167,8 +167,8 @@ export function plainStoreTs(name: string, source: string, text: string): string
     `}`,
     ``,
     `function parseStored(raw: string): Result<${state}, NotAState> {`,
-    `  let parsed: unknown;`,
-    `  try { parsed = JSON.parse(raw) as unknown; } catch { return { ok: false, error: { _tag: "NotAState", input: raw } }; }`,
+    `  const parsed = readWireJson(raw);`,
+    `  if (parsed === undefined) return { ok: false, error: { _tag: "NotAState", input: raw } };`,
     `  return decodeState(parsed);`,
     `}`,
     ``,

@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,14 @@ import type { ResolvedOwnerConfig, TargetLang, TestsStageMode, TypesStageMode } 
 import { generate, type Model } from "../../gen.ts";
 import { parseIrJson } from "../../gen/types.ts";
 import { readSpecs, type Spec } from "../../parse.ts";
+
+export function treeSnapshot(root: string) {
+  return fs.readdirSync(root, { recursive: true, encoding: "utf8" }).sort().map((file) => {
+    const abs = path.join(root, file);
+    const stat = fs.lstatSync(abs, { bigint: true });
+    return [file, stat.ino, stat.mode, stat.mtimeNs, stat.isFile() ? createHash("sha256").update(fs.readFileSync(abs)).digest("hex") : ""];
+  });
+}
 
 export function fixtureCitation(spec: string, heading: string): string {
   return `${spec}, ${JSON.stringify(heading)}`;
@@ -55,7 +63,7 @@ export function makeTestOwnerConfig(
     lang,
     targets: [lang],
     runtime: "plain",
-    faces: { effect: false, store: false, react: false, uniffi: false, hypothesis: false },
+    faces: { effect: false, store: false, react: false },
     stages: { types, tests, explore: "skip", verify: "none" },
     drivers: {},
     ...overrides,
@@ -151,25 +159,4 @@ export async function loadGeneratedTsModule(
     fs.writeFileSync(path.join(dir, `${name}.ts`), model.ts, "utf8");
   }
   return await import(`${pathToFileURL(path.join(dir, `${mainModule}.ts`)).href}?t=${Date.now()}`) as Record<string, unknown>;
-}
-
-export function runCargoTestWithFallback(
-  root: string,
-  manifest: string,
-  testName: string,
-  targetDir: string,
-  errorLabel: string,
-): void {
-  const env = { ...process.env, CARGO_TARGET_DIR: targetDir };
-  const args = ["test", "--manifest-path", manifest, "--test", testName, "--quiet"];
-  try {
-    execFileSync("cargo", args, { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  } catch (err: any) {
-    const output = `${err?.stdout ?? ""}\n${err?.stderr ?? ""}`;
-    if (/download|network|connect|query/i.test(output)) {
-      execFileSync("cargo", [args[0], "--offline", ...args.slice(1)], { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-    } else {
-      throw new Error(`${errorLabel}:\n${output}`, { cause: err });
-    }
-  }
 }

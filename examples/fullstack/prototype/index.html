@@ -4,46 +4,180 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Shared list</title>
 <style>
+  * { box-sizing:border-box }
   body { margin:0; min-height:100svh; display:grid; place-items:center; background:#f2f5fa; color:#172746; font:1rem/1.5 system-ui,sans-serif }
-  main { box-sizing:border-box; width:min(25rem,94vw); padding:clamp(1rem,5vw,2rem); border:1px solid #dbe1eb; border-radius:1rem; background:white; box-shadow:0 12px 36px #1727460a }
-  h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em }
-  summary { cursor:pointer; background:#264faf; padding:.75rem 1rem; border-radius:.5rem; color:white; font-weight:600 }
-  details { margin-top:.75rem }
-  details p { margin:.75rem 0 0 }
-  summary:focus-visible { outline:3px solid #ce6811; outline-offset:3px }
-  details details summary, details + details summary { color:#163d92; background:#edf2ff }
-  output { font-variant-numeric:tabular-nums; font-weight:600 }
+  main { width:min(55rem,94vw); padding:clamp(1rem,4vw,2.5rem) 0 }
+  h1 { margin:0; font-size:1.8rem; letter-spacing:-.03em }
+  h2 { margin:0; font-size:1.1rem }
+  p { margin:.25rem 0 .75rem }
+  section, details { padding:1rem; background:white; border:1px solid #d0daec; border-radius:1rem; min-width:0 }
+  details { margin-top:1rem }
+  summary { cursor:pointer; font-weight:600 }
+  output { font-variant-numeric:tabular-nums; display:block; margin-top:.5rem }
+  .tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:1rem }
+  .bar, form, .actions { display:flex; align-items:center; justify-content:space-between; gap:.5rem; flex-wrap:wrap }
+  form { margin-top:1rem }
+  button, input { min-height:2.65rem; padding:.5rem .75rem; border:1px solid #8ea6c7; font:inherit; border-radius:.5rem; max-width:100% }
+  input[type=text] { flex:1 1 9rem; min-width:0 }
+  input[type=checkbox] { width:1.25rem; height:1.25rem; flex-shrink:0; margin:0 }
+  button { color:#163d92; background:#edf2ff; cursor:pointer; font-weight:600 }
+  button[type=submit] { background:#264faf; color:white }
+  button:disabled { background:#e5eaf1; color:#526179; cursor:default }
+  :focus-visible { outline:3px solid #ce6811; outline-offset:3px }
+  ul { padding:0; margin:.75rem 0; list-style:none }
+  li { padding:.75rem 0; border-top:1px solid #dbe1eb }
+  li[aria-busy=true]::after { content:"Pending"; color:#814014; font-weight:600 }
+  .title { flex:1; min-width:6rem; overflow-wrap:anywhere }
+  .refusal { color:#8c3211; font-weight:600 }
+  .actions { justify-content:flex-start }
+  [hidden] { display:none }
 </style>
 <main>
   <h1>Shared list</h1>
-  <details open>
-    <summary data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOffline">Work offline</summary>
-    <p>Offline · No items</p>
-    <details>
-      <summary data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue">Add “Buy apples”</summary>
-      <ul data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible"><li>Buy apples</li></ul>
-      <p>Waiting for a connection</p>
-      <details>
-        <summary data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOnline">Go online</summary>
-        <p data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveAck">Buy apples is synced.</p>
-        <details name="edit">
-          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Mark Buy apples done</summary>
-          <p>✓ <s>Buy apples</s></p>
-        </details>
-        <details name="edit">
-          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Rename Buy apples</summary>
-          <p>Buy green apples</p>
-        </details>
-        <details name="edit">
-          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Remove Buy apples</summary>
-          <p>The list is empty.</p>
-        </details>
-        <details name="edit">
-          <summary data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Try a rename that gets refused</summary>
-          <p data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveRefusal" role="status">1 edit refused. Your new title was not saved.</p>
-        </details>
-      </details>
-    </details>
+  <p>Try an edit offline. Reconnect to see what the other tab kept.</p>
+  <div class="tabs">
+    <section aria-label="First tab">
+      <div class="bar">
+        <h2>First tab</h2>
+        <button id="away" data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOffline">Work offline</button>
+        <button id="back" data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOnline">Go online</button>
+      </div>
+      <form id="add" data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue">
+        <input data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue" id="title" type="text" aria-label="New to-do" placeholder="New to-do" autocomplete="off">
+        <button id="create" type="submit" data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="queue">Add</button>
+      </form>
+      <ul id="local" aria-label="To-dos in the first tab" data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible"></ul>
+      <p id="connection" data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveAck" role="status"></p>
+      <p id="conflict" class="refusal" data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveRefusal" role="status"></p>
+    </section>
+    <section aria-label="Other tab">
+      <h2>Other tab</h2>
+      <p>Online</p>
+      <ul id="other" aria-label="To-dos in the other tab" data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="visible"></ul>
+      <p id="empty">No items</p>
+    </section>
+  </div>
+  <details>
+    <summary>Sync details</summary>
+    <output id="snapshot" aria-label="Service state"></output>
+    <p>Try resending the last request after the first tab reconnects.</p>
+    <div class="actions">
+      <button data-story='spec/server.md, "Story: Change the list over HTTP"' data-quint="acceptedAs" id="retry" type="button">Repeat last request</button>
+      <button data-story='spec/server.md, "Story: Change the list over HTTP"' data-quint="acceptedAs" id="reuse" type="button">Reuse number for another edit</button>
+    </div>
+    <output id="outcome" aria-label="Retry outcome"></output>
   </details>
+  <template id="item">
+    <li data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveAck">
+      <div class="bar">
+        <input type="checkbox" data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">
+        <button class="title" type="button" data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit"></button>
+        <button class="remove" type="button" data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Remove</button>
+      </div>
+      <form hidden data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">
+        <input type="text" data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">
+        <button type="submit" data-story='spec/todo.md, "Story: Keep a shared list of things to do"' data-quint="edit">Save</button>
+      </form>
+    </li>
+  </template>
 </main>
+<script>
+  const el = id => document.getElementById(id)
+  const log = []
+  const pending = []
+  let first = [], server = [], online = true, made = 0, second = 0, version = 0, refusals = 0, last
+  function applied(items, op) {
+    if (op.type === "create") return items.concat({id:op.id, title:op.title, done:false, deleted:false})
+    return items.map(item => item.id !== op.id ? item : {...item, ...op.changes})
+  }
+  function answer(request) {
+    const {tab, seq, op} = request
+    const old = log.find(entry => entry.tab === tab && entry.seq === seq)
+    if (old) return old.ok && JSON.stringify(old.op) === JSON.stringify(op)
+    const item = server.find(item => item.id === op.id)
+    const ok = op.type === "create" ? !item : !!item && !item.deleted
+    if (ok) { server = applied(server, op); version++ }
+    log.push({...request,ok})
+    return ok
+  }
+  function refresh() {
+    if (online) {
+      for (const request of pending) {
+        last = request
+        if (!answer(request)) refusals++
+      }
+      pending.length = 0
+      first = server
+    }
+    render()
+  }
+  function edit(tab, op) {
+    if (tab === 1) {
+      pending.push({tab,seq:++made,op})
+      first = applied(first,op)
+    } else answer({tab,seq:++second,op})
+    refresh()
+  }
+  function row(tab, item) {
+    const li = el("item").content.firstElementChild.cloneNode(true)
+    const change = changes => edit(tab,{type:"edit",id:item.id,changes})
+    li.setAttribute("aria-label","Task " + item.title)
+    li.setAttribute("aria-busy",String(tab === 1 && pending.some(r => r.op.id === item.id)))
+    const check = li.querySelector("input")
+    check.checked = item.done
+    check.setAttribute("aria-label","Mark " + item.title + (item.done ? " not done" : " done"))
+    check.onchange = () => change({done:check.checked})
+    const title = li.querySelector(".title")
+    title.textContent = item.title
+    title.setAttribute("aria-label","Rename " + item.title)
+    if (item.done) title.style.textDecoration = "line-through"
+    const remove = li.querySelector(".remove")
+    remove.setAttribute("aria-label","Remove " + item.title)
+    remove.onclick = () => change({deleted:true})
+    const form = li.querySelector("form")
+    const field = form.querySelector("input")
+    field.setAttribute("aria-label","New title of " + item.title)
+    title.onclick = () => { form.hidden = false; field.value = item.title; field.select() }
+    field.oninput = () => { form.querySelector("button").disabled = !field.value.trim() }
+    field.onkeydown = event => { if (event.key === "Escape") { form.hidden = true; title.focus() } }
+    form.onsubmit = event => {
+      event.preventDefault()
+      if (field.value.trim() && field.value.trim() !== item.title) change({title:field.value.trim()})
+      else { form.hidden = true; title.focus() }
+    }
+    return li
+  }
+  function render() {
+    el("away").hidden = !online
+    el("back").hidden = online
+    el("local").replaceChildren(...first.filter(i => !i.deleted).map(i => row(1,i)))
+    el("other").replaceChildren(...server.filter(i => !i.deleted).map(i => row(2,i)))
+    el("empty").hidden = server.some(i => !i.deleted)
+    el("connection").textContent = online ? "Online · Synced" : "Offline · " + pending.length + " pending"
+    el("conflict").textContent = refusals ? refusals + (refusals === 1 ? " edit refused." : " edits refused.") : ""
+    el("snapshot").textContent = "Version " + version + " · " + log.length + " recorded · " + server.filter(i => i.deleted).length + " removed"
+    el("retry").disabled = el("reuse").disabled = !last || !online
+    el("outcome").textContent = ""
+  }
+  function replay(changed) {
+    const ok = answer(changed ? {...last,op:{type:"edit",id:last.op.id + "-other",changes:{title:"Other title"}}} : last)
+    render()
+    el("outcome").textContent = ok ? "Accepted before. No new change." : "Refused. No new change."
+  }
+  el("retry").onclick = () => replay(false)
+  el("reuse").onclick = () => replay(true)
+  el("title").oninput = () => { el("create").disabled = !el("title").value.trim() }
+  el("add").onsubmit = event => {
+    event.preventDefault()
+    const title = el("title").value.trim()
+    if (!title) return
+    edit(1,{type:"create",id:"item-" + (made + 1),title})
+    el("title").value = ""
+    el("create").disabled = true
+  }
+  el("away").onclick = () => { online = false; refresh() }
+  el("back").onclick = () => { online = true; refresh() }
+  el("create").disabled = true
+  render()
+</script>
 </html>

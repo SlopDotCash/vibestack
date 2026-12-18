@@ -16,17 +16,17 @@ export const isJsonContentType = (header: string | null): boolean => {
   return normalized === "application/json" || normalized.startsWith("application/json;");
 };
 
-export interface TodoMetaRow {
+export type TodoMetaRow = {
   readonly version: number;
   readonly todos: string;
-}
+};
 
-export interface TodoLogRow {
+export type TodoLogRow = {
   readonly client: string;
   readonly seq: number;
   readonly op: string;
   readonly ok: number;
-}
+};
 
 export const parseTodoSqlStrict = (
   meta: TodoMetaRow | undefined,

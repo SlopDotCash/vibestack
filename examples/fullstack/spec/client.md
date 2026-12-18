@@ -67,6 +67,12 @@ pure val psValues =
 > server has not answered yet or I am offline, so that the page never feels
 > slow.
 
+A title crosses the browser boundary after leading and trailing whitespace,
+including nonbreaking spaces, is trimmed. If that leaves an empty title,
+neither Add nor Rename queues an edit. The browser checks each normalized
+edit against the visible list. The row stays marked pending until the
+server answers, even if the tab is offline.
+
 ### The user sees the queued edits applied over the confirmed copy, in order
 
 A removed to-do is not shown.
@@ -129,6 +135,12 @@ pure def lawAnOfflineEditJoinsTheQueue(c: Client, op: Op): bool =
 
 > As a user, I want my page to follow the server's answers and other
 > people's changes, and to tell me when an edit of mine was refused.
+
+If another tab removes a to-do while this tab is offline, this tab can still
+show its queued rename. On reconnect, show the refusal once and remove the row
+from both lists. The server keeps the removal and its version. A refused edit
+may add one entry to the request log. Replaying that request adds none and
+cannot raise the refusal count a second time.
 
 ### An answer takes its edit out of the queue
 

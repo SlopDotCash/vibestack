@@ -1,23 +1,17 @@
 import { isUtf8 } from "node:buffer";
-import { execFile, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import { bundledExample } from "./examples.ts";
 import { excludedEntry } from "./excluded.ts";
 import { loadExternalTarget, type ExternalKitResult, type LoadExternalTargetOptions } from "./external.ts";
 import { applyAlchemyModule } from "./modules/alchemy.ts";
 import { applyCapacitorModule } from "./modules/capacitor.ts";
 import { applyDesignSystemModule } from "./modules/design-system.ts";
-import { applyWeb3Addons } from "./modules/web3-addons.ts";
 import {
   releaseTarball,
-  TARGET_MANIFEST_FILES,
   TEMPLATE_PACKAGE_PREFIX,
   workspacePackagePrefix,
-  type ExampleName,
   type ProjectMode,
   type ProjectSource,
   type ScaffoldPlan,
@@ -25,16 +19,7 @@ import {
 import { scaffoldEverythingDev } from "./skeletons/everything-dev.ts";
 import type { BosInitRunner } from "./everything-dev/bos-init.ts";
 import { scaffoldEvm } from "./skeletons/evm.ts";
-import { scaffoldHybrid } from "./skeletons/hybrid.ts";
-import { scaffoldNativeUniffi } from "./skeletons/native-uniffi.ts";
-import { scaffoldPython } from "./skeletons/python.ts";
-import { scaffoldRust } from "./skeletons/rust.ts";
-import { baseCheckWorkflow, writeFiles } from "./skeletons/shared.ts";
-import { scaffoldSolana } from "./skeletons/solana.ts";
-import { scaffoldTauri } from "./skeletons/tauri.ts";
 import { scaffoldSpecsOnly, scaffoldTypeScript } from "./skeletons/ts.ts";
-
-const execFileAsync = promisify(execFile);
 
 const EVERY_PROJECT_FROM_TEMPLATE = [".github/workflows/check.yml", ".nvmrc"] as const;
 
@@ -284,106 +269,9 @@ function resolveTemplateDir(packageRoot: string): string {
   throw new Error("Bundled template directory could not be found.");
 }
 
-async function detectTarFlavor(): Promise<"bsd" | "gnu" | "other"> {
-  try {
-    const { stdout, stderr } = await execFileAsync("tar", ["--version"], { encoding: "utf8" });
-    const text = `${stdout}\n${stderr}`;
-    if (/bsdtar/i.test(text)) return "bsd";
-    if (/GNU tar/i.test(text)) return "gnu";
-  } catch {
-    return "other";
-  }
-  return "other";
-}
-
-async function extractExampleStream(
-  body: ReadableStream<Uint8Array>,
-  name: ExampleName,
-  targetDir: string,
-  flavor: "bsd" | "gnu",
-): Promise<void> {
-  const args = flavor === "bsd"
-    ? ["-xzf", "-", "--strip-components=3", "-C", targetDir, `--include=*/examples/${name}/*`]
-    : ["-xzf", "-", "--strip-components=3", "-C", targetDir, "--wildcards", `*/examples/${name}/*`];
-  const child = spawn("tar", args, { stdio: ["pipe", "ignore", "pipe"] });
-  let stderr = "";
-  child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
-  const exitPromise = new Promise<number>((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", (code, signal) => resolve(code ?? (signal ? 1 : 0)));
-  });
-  const streamPromise = pipeline(
-    Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]),
-    child.stdin,
-  ).catch(() => {});
-  const [status] = await Promise.all([exitPromise, streamPromise]);
-  if (status !== 0) {
-    throw new Error(`Failed to extract example "${name}": ${stderr.trim()}`);
-  }
-  if (fs.readdirSync(targetDir).length === 0) {
-    throw new Error(`Example "${name}" was not found in the downloaded archive.`);
-  }
-}
-
-async function downloadExampleFromGitHub(name: ExampleName, version: string, targetDir: string): Promise<void> {
-  const urls = [
-    `https://github.com/lalalune/vibestack/archive/refs/tags/v${version}.tar.gz`,
-    "https://github.com/lalalune/vibestack/archive/refs/heads/main.tar.gz",
-  ];
-  const flavorPromise = detectTarFlavor();
-  let response: Response | undefined;
-  for (const url of urls) {
-    const attempt = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(60_000) });
-    if (attempt.ok) {
-      response = attempt;
-      break;
-    }
-    await attempt.body?.cancel().catch(() => {});
-  }
-  if (!response) {
-    throw new Error(`Failed to download example "${name}" from GitHub.`);
-  }
-  const flavor = await flavorPromise;
-  if (flavor !== "other" && response.body) {
-    await extractExampleStream(response.body, name, targetDir, flavor);
-    fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true });
-    return;
-  }
-
-  const archiveBytes = Buffer.from(await response.arrayBuffer());
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "create-vibestack-"));
-  const tarballPath = path.join(tmpDir, "vibestack.tar.gz");
-  try {
-    fs.writeFileSync(tarballPath, archiveBytes);
-    const listed = spawnSync("tar", ["-tzf", tarballPath], { encoding: "utf8" });
-    if (listed.status !== 0) {
-      throw new Error(`Failed to read downloaded archive: ${listed.stderr.trim()}`);
-    }
-    const firstEntry = listed.stdout.split("\n").find((line) => line.includes(`/examples/${name}/`));
-    if (!firstEntry) {
-      throw new Error(`Example "${name}" was not found in the downloaded archive.`);
-    }
-    const archiveRoot = firstEntry.split("/", 1)[0];
-    if (!archiveRoot) {
-      throw new Error(`Unexpected archive layout for example "${name}".`);
-    }
-    const member = `${archiveRoot}/examples/${name}`;
-    const extracted = spawnSync("tar", ["-xzf", tarballPath, "--strip-components=3", "-C", targetDir, member], {
-      encoding: "utf8",
-    });
-    if (extracted.status !== 0) {
-      throw new Error(`Failed to extract example "${name}": ${extracted.stderr.trim()}`);
-    }
-    fs.rmSync(path.join(targetDir, "pnpm-lock.yaml"), { force: true });
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-}
-
 async function populateFromTemplateOrExample(
   source: ProjectSource,
   packageRoot: string,
-  pkgVersion: string,
   targetDir: string,
 ): Promise<void> {
   const templateDir = resolveTemplateDir(packageRoot);
@@ -391,13 +279,10 @@ async function populateFromTemplateOrExample(
     await copyDirectory(templateDir, targetDir, { skipLockfile: false });
     return;
   }
-  const localExampleDir = path.resolve(packageRoot, "..", "..", "examples", source.name);
-  const hasLocalManifest = TARGET_MANIFEST_FILES.some((file) => fs.existsSync(path.join(localExampleDir, file)));
-  if (hasLocalManifest) {
-    await copyDirectory(localExampleDir, targetDir, { skipLockfile: true });
-  } else {
-    await downloadExampleFromGitHub(source.name, pkgVersion, targetDir);
-  }
+  const directory = fileURLToPath(import.meta.url) === path.resolve(packageRoot, "src/compose.ts")
+    ? path.resolve(packageRoot, "../../examples", source.name)
+    : bundledExample(packageRoot, source.name);
+  await copyDirectory(directory, targetDir, { skipLockfile: true });
   if (fs.existsSync(path.join(targetDir, "package.json"))) {
     for (const file of EVERY_PROJECT_FROM_TEMPLATE) {
       fs.mkdirSync(path.dirname(path.join(targetDir, file)), { recursive: true });
@@ -636,18 +521,7 @@ export async function composeProject(
 ): Promise<ComposeResult> {
   if (plan.source.kind === "example") {
     fs.mkdirSync(plan.targetDir, { recursive: true });
-    await populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir);
-    if (!fs.existsSync(path.join(plan.targetDir, "package.json"))) {
-      writeFiles(plan.targetDir, {
-        ".github/workflows/check.yml": baseCheckWorkflow({
-          node: false,
-          vibestackVersion: plan.vibestackVersion,
-          bombadil: ["test", "tests"].some((dir) => fs.existsSync(path.join(plan.targetDir, dir, "bombadil.ts"))),
-          ...(fs.existsSync(path.join(plan.targetDir, "Cargo.toml")) && { rust: { targetDirs: ["target"] } }),
-          ...(fs.existsSync(path.join(plan.targetDir, "pyproject.toml")) && { python: { dir: "." } }),
-        }),
-      });
-    }
+    await populateFromTemplateOrExample(plan.source, packageRoot, plan.targetDir);
     applyCapacitorModule(plan.targetDir, plan);
     applyAlchemyModule(plan.targetDir, plan);
     applyDesignSystemModule(plan.targetDir, plan);
@@ -670,7 +544,6 @@ export async function composeProject(
     applyCapacitorModule(plan.targetDir, effectivePlan);
     applyAlchemyModule(plan.targetDir, effectivePlan);
     applyDesignSystemModule(plan.targetDir, effectivePlan);
-    applyWeb3Addons(plan.targetDir, effectivePlan);
     applyProjectCustomizations(plan.targetDir, plan.projectName, resolvedVersion, plan.mode);
     return { resolvedVibestackVersion: resolvedVersion };
   }
@@ -698,7 +571,7 @@ export async function composeProject(
   const targetName = plan.target.name;
   switch (targetName) {
     case "standard":
-      await populateFromTemplateOrExample(plan.source, packageRoot, pkgVersion, plan.targetDir);
+      await populateFromTemplateOrExample(plan.source, packageRoot, plan.targetDir);
       break;
     case "specs-only":
       scaffoldSpecsOnly(plan);
@@ -710,29 +583,8 @@ export async function composeProject(
     case "everything-dev":
       await scaffoldEverythingDev(plan, options?.bosInit ? { bosInit: options.bosInit } : {});
       break;
-    case "rust":
-      scaffoldRust(plan);
-      break;
-    case "python":
-      scaffoldPython(plan);
-      break;
-    case "hybrid-rust-ts":
-      scaffoldHybrid(plan, "rust");
-      break;
-    case "hybrid-python-ts":
-      scaffoldHybrid(plan, "python");
-      break;
     case "evm":
       scaffoldEvm(plan);
-      break;
-    case "solana":
-      scaffoldSolana(plan);
-      break;
-    case "tauri":
-      scaffoldTauri(plan);
-      break;
-    case "native-uniffi":
-      scaffoldNativeUniffi(plan);
       break;
     default: {
       const _exhaustive: never = targetName;
@@ -743,7 +595,6 @@ export async function composeProject(
   applyCapacitorModule(plan.targetDir, plan);
   applyAlchemyModule(plan.targetDir, plan);
   applyDesignSystemModule(plan.targetDir, plan);
-  applyWeb3Addons(plan.targetDir, plan);
   const packagePrefix = workspacePackagePrefix(plan);
   if (targetName === "standard" && packagePrefix !== TEMPLATE_PACKAGE_PREFIX) {
     renderWorkspaceScope(plan.targetDir, packagePrefix);

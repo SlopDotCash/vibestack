@@ -147,10 +147,6 @@ export {
   isLoopbackHost,
   planCapacitorDev,
   planCapacitorRelease,
-  planTauriDev,
-  planTauriRelease,
-  planUniffiDev,
-  planUniffiRelease,
   runNativeDevice,
   type CapacitorDevOptions,
   type NativeCommandExecutor,
@@ -162,6 +158,4 @@ export {
   type NativeRunOptions,
   type NativeRunResult,
   type NativeStepResult,
-  type TauriDevOptions,
-  type UniffiDevOptions,
 } from "./device-native.ts";

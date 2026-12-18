@@ -4,7 +4,7 @@ Built with [Vibestack](https://github.com/lalalune/vibestack) ([docs](https://vi
 
 ## Getting started
 
-Requires Node 26+ and pnpm 10+. `pnpm check` also runs Dafny 4.11, Quint's evaluator and Chromium: `pnpm exec vibestack doctor --install` checks them and installs what is missing.
+Requires Node 26+ and pnpm 10+. `pnpm install` includes the TypeScript Quint evaluator. Run `pnpm exec vibestack doctor --install` to install any missing Dafny 4.11, Z3 and Chromium tools for `pnpm check`.
 
 ```sh
 pnpm install
@@ -39,7 +39,7 @@ Where this project is its repository's root, `.github/workflows/check.yml` runs 
 | `pnpm new <name>` | Scaffolds a new spec area |
 | `pnpm quick` | Fast local check: typecheck, unit tests, and lint |
 | `pnpm verify` | Full build, typecheck, tests, browser tests, `check`, and lint |
-| `pnpm exec vibestack upgrade` | Upgrades Vibestack and refreshes managed agent skills |
+| `pnpm exec vibestack upgrade <version>` | Follow the target CLI README's rollback instructions and run the extracted preflight checker before upgrading to that exact version. |
 | `pnpm exec vibestack doctor` | Checks Node, pnpm, Dafny, Quint, Chromium, and skill links; `--install` installs what is missing |
 
 ## Layout

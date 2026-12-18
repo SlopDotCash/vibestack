@@ -1,11 +1,11 @@
 name: setup
-description: Reusable Vibestack CI setup for Node 26, pnpm and its store cache, Dafny 4.11, Quint evaluator, Chromium, spec caches, and Turborepo local cache.
+description: Reusable Vibestack CI setup for Node 26, pnpm and its store cache, Dafny 4.11, Chromium, spec caches, and Turborepo local cache.
 inputs:
   job:
     description: Names the caches this job saves, so jobs of one run do not collide on a single key, and selects what the spec cache holds.
     default: verify
   verification:
-    description: Set up verification tools (Dafny, Quint evaluator, Chromium, spec cache) beyond Node and pnpm.
+    description: Set up verification tools (Dafny, Chromium, spec cache) beyond Node and pnpm.
     default: "true"
   cache-verification:
     description: Restore prior verification results. Nightly checks run fresh.
@@ -28,17 +28,8 @@ inputs:
   node-version-file:
     description: Path to a Node version file; falls back to Node 26 when the file is absent.
     default: .nvmrc
-  install-rust:
-    description: Install Rust stable toolchain with clippy, sccache, and isolated cargo caches ("true" or "false").
-    default: "false"
-  install-python:
-    description: Install uv, Python 3.13, and the shared Python verification environment ("true" or "false").
-    default: "false"
   install-foundry:
     description: Install Foundry (forge/anvil/cast) with isolated ~/.foundry cache ("true" or "false").
-    default: "false"
-  install-solana:
-    description: Restore or install Solana / Anchor toolchain with isolated cache ("true" or "false").
     default: "false"
 outputs:
   spec-cache-path:
@@ -50,9 +41,6 @@ outputs:
   spec-cache-inventory:
     description: Inventory of spec cache files present after restore, used to skip saving unchanged caches.
     value: ${{ steps.spec-cache-inventory.outputs.path }}
-  spec-evaluator-restored:
-    description: Whether the fixture job reused its pinned evaluator from a spec cache for the same lockfile.
-    value: ${{ steps.install-quint-evaluator.outputs.spec-evaluator-restored }}
   fixture-turbo-inventory:
     description: Inventory of the Turbo cache restored for this job on the same pull request.
     value: ${{ steps.fixture-turbo-inventory.outputs.path }}
@@ -140,10 +128,7 @@ runs:
         INSTALL_CHROMIUM: ${{ inputs.install-chromium }}
         NODE_VERSION_FILE: ${{ inputs.node-version-file }}
         CACHE_KEY_PREFIX: ${{ inputs.cache-key-prefix }}
-        RUST_LOCK: ${{ inputs.install-rust == 'true' && hashFiles('**/Cargo.lock', '**/Cargo.toml', '**/rust-toolchain.toml', 'packages/vibestack/src/gen/rust.ts') || '' }}
-        PYTHON_LOCK: ${{ inputs.install-python == 'true' && hashFiles('**/uv.lock', '**/pyproject.toml', '.github/actions/setup/action.yml') || '' }}
         FOUNDRY_LOCK: ${{ inputs.install-foundry == 'true' && hashFiles('**/foundry.toml', 'packages/vibestack/src/targets/solidity.ts') || '' }}
-        SOLANA_LOCK: ${{ inputs.install-solana == 'true' && hashFiles('**/Anchor.toml', 'packages/vibestack/src/targets/solana.ts') || '' }}
       run: |
         dafny=false
         if [[ $INSTALL_DAFNY == true ]]; then
@@ -162,7 +147,7 @@ runs:
               if [[ $JOB == selftest-a ]]; then
                 chromium=selftest-a
                 playwright_set=full
-              elif [[ $JOB == examples-rest || $JOB == examples-fullstack || $JOB == examples-everything-dev || $JOB == examples-rust-game || $JOB == target-python ]]; then
+              elif [[ $JOB == examples-rest || $JOB == examples-fullstack || $JOB == examples-everything-dev ]]; then
                 chromium=full
                 playwright_set=full
               elif [[ $JOB == verify-app-tests ]]; then
@@ -187,12 +172,8 @@ runs:
         prefix=""
         if [[ -n $CACHE_KEY_PREFIX ]]; then prefix="${CACHE_KEY_PREFIX}-"; fi
         needs_spec_cache=false
-        if [[ $VERIFICATION == true && $CACHE_VERIFICATION == true && $JOB != verify-core && $JOB != verify-static && $JOB != verify-app-tests && $JOB != verify-tools* && $JOB != target-rust && $JOB != target-ts && $JOB != target-web3 && $JOB != diff-fuzz-pr ]]; then
+        if [[ $VERIFICATION == true && $CACHE_VERIFICATION == true && $JOB != verify-core && $JOB != verify-static && $JOB != verify-app-tests && $JOB != verify-tools* && $JOB != target-ts && $JOB != target-web3 && $JOB != diff-fuzz-pr ]]; then
           needs_spec_cache=true
-        fi
-        needs_quint=false
-        if [[ $VERIFICATION == true && $JOB != verify-core && $JOB != verify-static ]]; then
-          needs_quint=true
         fi
         {
           echo "install-dafny=$dafny"
@@ -200,12 +181,8 @@ runs:
           echo "playwright-set=$playwright_set"
           echo "has-nvmrc=$has_nvmrc"
           echo "key-prefix=$prefix"
-          echo "rust-lock=$RUST_LOCK"
-          echo "python-lock=$PYTHON_LOCK"
           echo "foundry-lock=$FOUNDRY_LOCK"
-          echo "solana-lock=$SOLANA_LOCK"
           echo "needs-spec-cache=$needs_spec_cache"
-          echo "needs-quint=$needs_quint"
         } >> "$GITHUB_OUTPUT"
     - id: restore-dafny
       if: steps.resolve-options.outputs.install-dafny == 'true' && steps.preinstalled.outputs.dafny != 'true'
@@ -304,9 +281,6 @@ runs:
           ${{ steps.pnpm-store.outputs.prefix }}
     # Turborepo skips a task whose inputs it has seen; spec skips a simulation or proof it has seen, and the selftest's
     # shared projects skip a tool run an earlier selftest made (nightly, fuzz.yml runs it without them).
-    # Quint downloads its evaluator to ~/.quint from GitHub's rate-limited API: once per cache, not per run.
-    # Only restored here: ci.yml saves it at the end, except a complete fixture replay with a restored evaluator
-    # or cancelled verification of a superseded default-branch push. A job tries both key layouts for this lockfile first.
     # Each entry is named by the tools and inputs that produced it. A selftest-* job holds the selftest's tool runs,
     # which no other job adds to, and any other job the spec caches of the projects, which no selftest-* job checks.
     - id: spec-cache
@@ -339,7 +313,7 @@ runs:
           echo "key=$key"
           echo "path<<EOF"
           if [[ $JOB == selftest-* ]]; then printf '%s\n' .cache/selftest/.spec-cache
-          elif [[ $JOB == examples-* || $JOB == target-python ]]; then
+          elif [[ $JOB == examples-* ]]; then
             printf '%s\n' 'examples/*/.spec-cache/*.json.zst' 'examples/*/.spec-cache/*.json.gz' 'examples/*/.cache/qa/receipts.json' 'examples/*/.cache/qa/index.json'
           else
             for cache in .spec-cache 'apps/*/.spec-cache' 'packages/*/.spec-cache' template/.spec-cache 'template/apps/*/.spec-cache' 'template/packages/*/.spec-cache'; do
@@ -365,7 +339,7 @@ runs:
         inventory=$(mktemp)
         if [[ $JOB == selftest-* ]]; then
           dirs=(.cache/selftest/.spec-cache)
-        elif [[ $JOB == examples-* || $JOB == target-python ]]; then
+        elif [[ $JOB == examples-* ]]; then
           shopt -s nullglob
           dirs=(examples/*/.spec-cache examples/*/.cache/qa)
         else
@@ -547,87 +521,6 @@ runs:
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
         key: ${{ steps.pnpm-store.outputs.key }}
-    - name: Read the pinned Quint evaluator version
-      id: quint-evaluator
-      if: steps.resolve-options.outputs.needs-quint == 'true'
-      shell: bash
-      run: |
-        version=$(node --input-type=module <<'JS'
-        import fs from "node:fs";
-        import { createRequire } from "node:module";
-        import path from "node:path";
-        const candidates = [
-          path.resolve("packages/vibestack/package.json"),
-          path.resolve("node_modules/vibestack/package.json"),
-          path.resolve("package.json"),
-        ];
-        for (const file of candidates) {
-          if (!fs.existsSync(file)) continue;
-          try {
-            const mod = createRequire(file)("@informalsystems/quint/dist/src/rust/binaryManager.js");
-            if (mod?.QUINT_EVALUATOR_VERSION) {
-              process.stdout.write(mod.QUINT_EVALUATOR_VERSION);
-              process.exit(0);
-            }
-          } catch {}
-        }
-        process.exit(1);
-        JS
-        )
-        echo "version=$version" >> "$GITHUB_OUTPUT"
-        quint_root="${QUINT_HOME:-$HOME/.quint}"
-        if [[ -x "$quint_root/rust-evaluator-$version/quint_evaluator" ]]; then
-          echo "preinstalled=true" >> "$GITHUB_OUTPUT"
-        fi
-    - id: quint-cache
-      if: steps.resolve-options.outputs.needs-quint == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true'
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        path: ~/.quint/rust-evaluator-${{ steps.quint-evaluator.outputs.version }}
-        key: ${{ steps.resolve-options.outputs.key-prefix }}quint-evaluator-${{ runner.os }}-${{ runner.arch }}-${{ steps.quint-evaluator.outputs.version }}
-    # Quint's first-run downloader uses the unauthenticated GitHub API.
-    # Fetch its pinned release directly before concurrent checks need it and verify its SHA-256.
-    - name: Install Quint evaluator
-      id: install-quint-evaluator
-      if: steps.resolve-options.outputs.needs-quint == 'true'
-      env:
-        EVALUATOR_VERSION: ${{ steps.quint-evaluator.outputs.version }}
-        SPEC_CACHE_MATCHED: >-
-          ${{ startsWith(inputs.job, 'selftest-') &&
-              steps.restore-spec-cache.outcome == 'success' && steps.restore-spec-cache.outputs.cache-matched-key != '' &&
-              ((github.event_name == 'pull_request' && steps.spec-cache.outputs.pr-lock-prefix != '' &&
-                startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.pr-lock-prefix)) ||
-               (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) &&
-                steps.spec-cache.outputs.lock-prefix != '' && steps.spec-cache.outputs.prior-lock-prefix != '' &&
-                (startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.lock-prefix) ||
-                 startsWith(steps.restore-spec-cache.outputs.cache-matched-key, steps.spec-cache.outputs.prior-lock-prefix)))) }}
-      run: |
-        evaluator_dir="${QUINT_HOME:-$HOME/.quint}/rust-evaluator-$EVALUATOR_VERSION"
-        if [ ! -x "$evaluator_dir/quint_evaluator" ]; then
-          archive="$RUNNER_TEMP/quint_evaluator-$EVALUATOR_VERSION.tar.gz"
-          curl --fail --location --retry 3 -o "$archive" "https://github.com/quint-co/quint/releases/download/evaluator/$EVALUATOR_VERSION/quint_evaluator-x86_64-unknown-linux-gnu.tar.gz"
-          if [ "$EVALUATOR_VERSION" = "v0.7.1" ]; then
-            printf '%s  %s\n' "ce0502bdef65dc26c242a9e56379a9bb26de6f3db38f0e3989339d46a542f5eb" "$archive" | sha256sum --check --strict
-          else
-            echo "::error::No pinned SHA-256 digest for quint_evaluator $EVALUATOR_VERSION in .github/actions/setup/action.yml" >&2
-            exit 1
-          fi
-          mkdir -p "$evaluator_dir"
-          tar -xzf "$archive" -C "$evaluator_dir"
-          rm -f "$archive"
-        fi
-        if [[ $SPEC_CACHE_MATCHED == true ]]; then
-          echo 'spec-evaluator-restored=true' >> "$GITHUB_OUTPUT"
-        fi
-        "$evaluator_dir/quint_evaluator" --help
-      shell: bash
-    - if: steps.resolve-options.outputs.needs-quint == 'true' && steps.quint-evaluator.outputs.preinstalled != 'true' && (inputs.job == 'verify' || inputs.job == 'verify-check') && steps.quint-cache.outputs.cache-primary-key != '' && steps.quint-cache.outputs.cache-hit != 'true'
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        path: ~/.quint/rust-evaluator-${{ steps.quint-evaluator.outputs.version }}
-        key: ${{ steps.quint-cache.outputs.cache-primary-key }}
     - id: playwright-version
       if: steps.resolve-options.outputs.playwright-set != 'none'
       shell: bash
@@ -697,172 +590,6 @@ runs:
             "${spec[@]}" ci chromium "$CHROMIUM_MODE"
             ;;
         esac
-    - id: rust-preinstalled
-      if: inputs.install-rust == 'true'
-      shell: bash
-      run: |
-        ready=false
-        if command -v rustc >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1 && cargo clippy --version >/dev/null 2>&1 && rustfmt --version >/dev/null 2>&1; then
-          ready=true
-        fi
-        echo "ready=$ready" >> "$GITHUB_OUTPUT"
-    - name: Install Rust toolchain
-      if: inputs.install-rust == 'true' && steps.rust-preinstalled.outputs.ready != 'true'
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        components: clippy, rustfmt
-    - id: rust-tools-cache
-      if: inputs.install-rust == 'true'
-      continue-on-error: true
-      uses: actions/cache@v6
-      with:
-        path: ${{ runner.temp }}/rust-tools
-        key: rust-tools-v1-${{ runner.os }}-${{ runner.arch }}-sccache-0.10.0-nextest-0.9.95
-    - name: Install prebuilt sccache and cargo-nextest
-      if: inputs.install-rust == 'true'
-      shell: bash
-      run: |
-        tools_dir="$RUNNER_TEMP/rust-tools"
-        mkdir -p "$tools_dir"
-        if [[ ! -x "$tools_dir/sccache" || ! -x "$tools_dir/cargo-nextest" ]]; then
-          if [[ $RUNNER_OS == Linux && $RUNNER_ARCH == X64 ]]; then
-            sc_target="x86_64-unknown-linux-musl"
-            nt_target="x86_64-unknown-linux-gnu"
-          elif [[ $RUNNER_OS == macOS && $RUNNER_ARCH == ARM64 ]]; then
-            sc_target="aarch64-apple-darwin"
-            nt_target="aarch64-apple-darwin"
-          else
-            sc_target=""
-            nt_target=""
-          fi
-          if [[ -n $sc_target && ! -x "$tools_dir/sccache" ]]; then
-            curl -fsSL --retry 3 "https://github.com/mozilla/sccache/releases/download/v0.10.0/sccache-v0.10.0-${sc_target}.tar.gz" \
-              | tar -xz --strip-components=1 -C "$tools_dir" "sccache-v0.10.0-${sc_target}/sccache" || true
-          fi
-          if [[ -n $nt_target && ! -x "$tools_dir/cargo-nextest" ]]; then
-            curl -fsSL --retry 3 "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.95/cargo-nextest-0.9.95-${nt_target}.tar.gz" \
-              | tar -xz -C "$tools_dir" cargo-nextest || true
-          fi
-        fi
-        echo "$tools_dir" >> "$GITHUB_PATH"
-    - name: Configure Rust cache environment
-      id: rust-info
-      if: inputs.install-rust == 'true'
-      shell: bash
-      run: |
-        if [[ -x "$RUNNER_TEMP/rust-tools/sccache" ]]; then
-          echo "RUSTC_WRAPPER=$RUNNER_TEMP/rust-tools/sccache" >> "$GITHUB_ENV"
-          echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
-        elif command -v sccache >/dev/null 2>&1; then
-          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
-          echo "SCCACHE_DIR=$HOME/.cache/sccache" >> "$GITHUB_ENV"
-        fi
-        echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
-        echo "CARGO_PROFILE_DEV_DEBUG=0" >> "$GITHUB_ENV"
-        echo "CARGO_TARGET_DIR=$RUNNER_TEMP/cargo-target" >> "$GITHUB_ENV"
-        mkdir -p "$RUNNER_TEMP/cargo-target"
-        sum=$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")
-        ver=$(rustc -vV | $sum | cut -c 1-12)
-        echo "version=$ver" >> "$GITHUB_OUTPUT"
-        rustc --version
-        cargo --version
-    - id: rust-cache
-      if: inputs.install-rust == 'true'
-      continue-on-error: true
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.cargo/registry/index
-          ~/.cargo/registry/cache
-          ~/.cargo/git/db
-          ~/.cache/sccache
-          ${{ runner.temp }}/cargo-target
-        key: ${{ steps.resolve-options.outputs.key-prefix }}rust-v4-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ steps.rust-info.outputs.version }}-${{ steps.resolve-options.outputs.rust-lock }}
-        restore-keys: |
-          ${{ steps.resolve-options.outputs.key-prefix }}rust-v4-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-${{ steps.rust-info.outputs.version }}-
-          ${{ steps.resolve-options.outputs.key-prefix }}rust-v4-${{ runner.os }}-${{ runner.arch }}-${{ inputs.job }}-
-    - id: kani-cache
-      if: inputs.install-rust == 'true' && (inputs.job == 'target-rust' || inputs.job == 'release')
-      continue-on-error: true
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.cargo/bin/kani
-          ~/.cargo/bin/cargo-kani
-          ~/.kani/kani-0.68.0
-          ~/.rustup/toolchains/nightly-2026-08-21-*
-        key: kani-${{ runner.os }}-${{ runner.arch }}-0.68.0
-    - name: Install Kani
-      if: inputs.install-rust == 'true' && (inputs.job == 'target-rust' || inputs.job == 'release') && steps.kani-cache.outputs.cache-hit != 'true'
-      shell: bash
-      run: |
-        env -u CARGO_TARGET_DIR -u RUSTC_WRAPPER cargo install --locked --version 0.68.0 kani-verifier
-        rustup set profile minimal
-        cargo kani setup
-    - name: Fingerprint Rust tools
-      if: inputs.install-rust == 'true'
-      shell: bash
-      env:
-        JOB: ${{ inputs.job }}
-      run: |
-        tools=$(mktemp)
-        rustc -vV > "$tools"
-        cargo --version >> "$tools"
-        cargo clippy --version >> "$tools"
-        rustfmt --version >> "$tools"
-        if command -v cargo-nextest >/dev/null; then cargo nextest --version >> "$tools"; fi
-        if [[ $JOB == target-rust || $JOB == release ]]; then cargo kani --version >> "$tools"; fi
-        cat "$tools"
-        sum=$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")
-        echo "VIBESTACK_RUST_TOOLCHAIN=$($sum "$tools" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-    - id: uv-preinstalled
-      if: inputs.install-python == 'true'
-      shell: bash
-      run: |
-        if command -v uv >/dev/null 2>&1; then echo "ready=true" >> "$GITHUB_OUTPUT"; else echo "ready=false" >> "$GITHUB_OUTPUT"; fi
-    - name: Install uv for Python
-      if: inputs.install-python == 'true' && steps.uv-preinstalled.outputs.ready != 'true'
-      uses: astral-sh/setup-uv@v6
-      with:
-        enable-cache: false
-    - id: uv-cache
-      if: inputs.install-python == 'true'
-      continue-on-error: true
-      uses: actions/cache@v6
-      with:
-        path: |
-          ${{ runner.temp }}/uv-cache
-          ${{ runner.temp }}/vibestack-python
-          ~/.local/share/uv/python
-        key: ${{ steps.resolve-options.outputs.key-prefix }}uv-v5-${{ (inputs.job == 'target-python' || inputs.job == 'release') && 'crosshair' || 'base' }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve-options.outputs.python-lock }}
-        restore-keys: |
-          ${{ steps.resolve-options.outputs.key-prefix }}uv-v5-${{ (inputs.job == 'target-python' || inputs.job == 'release') && 'crosshair' || 'base' }}-${{ runner.os }}-${{ runner.arch }}-
-    - name: Install Python verification environment
-      if: inputs.install-python == 'true'
-      shell: bash
-      env:
-        JOB: ${{ inputs.job }}
-      run: |
-        export UV_CACHE_DIR="$RUNNER_TEMP/uv-cache"
-        echo "UV_CACHE_DIR=$UV_CACHE_DIR" >> "$GITHUB_ENV"
-        python_env="$RUNNER_TEMP/vibestack-python"
-        if ! "$python_env/bin/python3" -c 'import sys; assert sys.version_info[:2] == (3, 13)' 2>/dev/null; then
-          uv venv --clear --python 3.13 "$python_env"
-        fi
-        deps=('pydantic>=2.10,<3' 'hypothesis>=6.122,<7' 'PyYAML>=6,<7'
-              'pytest>=8.3,<9' 'pytest-asyncio>=0.25,<2' 'pyright>=1.1.390,<2' 'ruff==0.15.13')
-        if [[ $JOB == target-python || $JOB == release ]]; then deps+=('crosshair-tool==0.0.118'); fi
-        uv pip install --python "$python_env/bin/python" "${deps[@]}"
-        "$python_env/bin/python3" -c 'import hypothesis, pydantic, pytest, yaml'
-        tools=$(mktemp)
-        "$python_env/bin/python3" --version > "$tools"
-        uv --version >> "$tools"
-        uv pip freeze --python "$python_env/bin/python3" >> "$tools"
-        cat "$tools"
-        sum=$(command -v sha256sum >/dev/null && echo sha256sum || echo "shasum -a 256")
-        echo "VIBESTACK_PYTHON_TOOLCHAIN=$($sum "$tools" | cut -d ' ' -f1)" >> "$GITHUB_ENV"
-        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-        echo "$python_env/bin" >> "$GITHUB_PATH"
     - id: foundry-cache
       if: inputs.install-foundry == 'true'
       continue-on-error: true
@@ -891,23 +618,3 @@ runs:
       uses: foundry-rs/foundry-toolchain@v1
       with:
         cache: false
-    - id: solana-cache
-      if: inputs.install-solana == 'true'
-      continue-on-error: true
-      uses: actions/cache@v6
-      with:
-        path: |
-          ~/.local/share/solana
-          ~/.avm
-        key: ${{ steps.resolve-options.outputs.key-prefix }}solana-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve-options.outputs.solana-lock }}
-        restore-keys: |
-          ${{ steps.resolve-options.outputs.key-prefix }}solana-v1-${{ runner.os }}-${{ runner.arch }}-
-    - name: Configure Solana toolchain path
-      if: inputs.install-solana == 'true'
-      shell: bash
-      run: |
-        for dir in "$HOME/.local/share/solana/install/active_release/bin" "$HOME/.avm/bin"; do
-          if [ -d "$dir" ]; then
-            echo "$dir" >> "$GITHUB_PATH"
-          fi
-        done

@@ -1,6 +1,7 @@
 // Quint types as the type checker reports them, and everything that is decided by walking one: how TypeScript and
 // the harness spell it, how an untrusted value is tested and copied, and how a value in a simulated trace is read.
-import type { ComparisonShape } from "../conformance.ts";
+import { declareType, typeText, value, type Declared, type ValueType, type Shape } from "./declarations.ts";
+import { canonical, type ComparisonShape } from "../conformance.ts";
 
 export type Json = any;
 export const fail = (msg: string): never => { throw new Error(msg); };
@@ -9,10 +10,6 @@ export const fail = (msg: string): never => { throw new Error(msg); };
 export const typeOfIn = (inferred: (id: number) => Json | undefined) => (id: number): Json => inferred(id) ?? fail(`no inferred type for expression ${id}`);
 
 const PRIMITIVE: Record<string, string> = { int: "number", bool: "boolean", str: "string" };
-/** What a declaration writes before an array that is a set (`declared`, below). */
-export const SET_MARK = "/* set */";
-/** The optional field that tells one named integer or string from another in the module Node runs (`declaration`, below). */
-export const FLAVOR = "__named";
 
 export type NumericKind = "int" | "SafeInt" | "I64" | "U64" | "I128" | "U128" | "I256" | "U256" | "BigInt";
 
@@ -65,12 +62,8 @@ function wideRangeCheck(n: string, kind: NumericKind): string {
 }
 
 /**
- * `typedefs` are the types a module can name: its own and those of the specs it imports. A type the module defines
- * is spelled with `prefix` in TypeScript; one from another module is spelled <module>_<name>.
- */
-/**
  * The integer in a trace value that Quint wrote as a bignumber.js object rather than as {"#bigint": "<digits>"}.
- * Quint 0.33 reads the Rust simulator's output through json-bigint, which turns every integer of 16 or more
+ * Quint traces encoded through json-bigint can turn every integer of 16 or more
  * digits into a BigNumber; the trace then holds its fields: sign s, exponent e, and digit groups c of base 10^14,
  * the first group holding the digits before the remaining full groups. Anything else, or a fraction, is undefined.
  */
@@ -99,7 +92,7 @@ interface ParserContext {
   sealedSecret: (t: Json) => boolean;
 }
 
-function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = false) {
+function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = false, field?: string) {
   const { fields, typedef, resolve, payload, tagged, keyOf, numericKind, isWideInt, typeName, tsType, sealedSecret } = ctx;
   const made = new Map<string, string>();
   let readsLegacyMapKeys = false;
@@ -117,7 +110,7 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
       const valVar = `${prefix}v${idx}`;
       const keyLit = JSON.stringify(f.fieldName);
       return [
-        `const ${rawVar} = Object.hasOwn(${o}, ${keyLit}) ? ${o}[${keyLit}] : undefined;`,
+        field && exact ? `const ${rawVar} = ${field}(${o}, ${keyLit});` : `const ${rawVar} = Object.hasOwn(${o}, ${keyLit}) ? ${o}[${keyLit}] : undefined;`,
         `const ${valVar} = ${parse(rawVar, f.fieldType, depth + 1)};`,
         `if (${valVar} === undefined) return undefined;`,
       ];
@@ -128,7 +121,7 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
       return [
         `if (typeof ${v} !== "object" || ${v} === null || Array.isArray(${v})) return undefined;`,
         `const ${o} = ${v} as Record<string, unknown>;`,
-        ...(exact ? [`if (Object.keys(${o}).length !== ${fs.length}) return undefined;`] : []),
+        ...(exact ? [`if (${field ? "Reflect.ownKeys" : "Object.keys"}(${o}).length !== ${fs.length}) return undefined;`] : []),
         ...recFields(t, `f${depth}_`),
         `return { ${recLit(t, `f${depth}_`)} };`,
       ].join(" ");
@@ -140,7 +133,7 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
         const count = 1 + (carried ? fields(carried).length : 0);
         const prefix = `a${depth}_${armIdx}_`;
         const armBody = [
-          ...(exact ? [`if (Object.keys(${o}).length !== ${count}) return undefined;`] : []),
+          ...(exact ? [`if (${field ? "Reflect.ownKeys" : "Object.keys"}(${o}).length !== ${count}) return undefined;`] : []),
           ...(carried ? recFields(carried, prefix) : []),
           `return { ${[`tag: ${JSON.stringify(f.fieldName)}`, ...(carried ? [recLit(carried, prefix)] : [])].join(", ")} };`,
         ];
@@ -149,7 +142,7 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
       return [
         `if (typeof ${v} !== "object" || ${v} === null || Array.isArray(${v})) return undefined;`,
         `const ${o} = ${v} as Record<string, unknown>;`,
-        `const ${tag} = Object.hasOwn(${o}, "tag") ? ${o}.tag : undefined;`,
+        field && exact ? `const ${tag} = ${field}(${o}, "tag");` : `const ${tag} = Object.hasOwn(${o}, "tag") ? ${o}.tag : undefined;`,
         ...arms,
         `return undefined;`,
       ].join(" ");
@@ -161,8 +154,10 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
         `const ${res}: ${elemType}[] = new Array(${v}.length);`,
         ...(t.kind === "set" ? [`const ${seen} = new Set<${elemType}>();`] : []),
         `for (let ${i} = 0; ${i} < ${v}.length; ${i}++) {`,
-        `if (!(${i} in ${v})) return undefined;`,
-        `const ${r} = ${v}[${i}];`,
+        ...(field && exact ? [`const ${r} = ${field}(${v}, ${i});`] : [
+          field ? `if (!Object.hasOwn(${v}, ${i})) return undefined;` : `if (!(${i} in ${v})) return undefined;`,
+          `const ${r} = ${v}[${i}];`,
+        ]),
         `const ${item} = ${parse(r, t.elem, depth + 1)};`,
         `if (${item} === undefined) return undefined;`,
         ...(t.kind === "set" ? [`if (${seen}.has(${item})) return undefined; ${seen}.add(${item});`] : []),
@@ -188,9 +183,13 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
         `if (typeof ${v} !== "object" || ${v} === null || Array.isArray(${v})) return undefined;`,
         `const ${o} = ${v} as Record<string, unknown>;`,
         `const ${res}: Record<string, ${resType}> = Object.create(null);`,
-        `for (const ${k} of Object.keys(${o})) {`,
+        ...(field ? [
+          `if (Object.getPrototypeOf(${o}) !== null && Object.getPrototypeOf(${o}) !== Object.prototype) return undefined;`,
+          `for (const ${k} of Reflect.ownKeys(${o})) {`,
+          `if (typeof ${k} !== "string") return undefined;`,
+        ] : [`for (const ${k} of Object.keys(${o})) {`]),
         ...(keyOk ? [`if (!(${keyOk})) return undefined;`] : []),
-        `const ${r} = ${o}[${k}];`,
+        field ? `const ${r} = ${field}(${o}, ${k});` : `const ${r} = ${o}[${k}];`,
         `const ${item} = ${parse(r, t.res, depth + 1)};`,
         `if (${item} === undefined) return undefined;`,
         `${res}[${ownKey}] = ${item};`,
@@ -240,6 +239,8 @@ function buildParsers(ctx: ParserContext, exact = false, supportLegacyMapKeys = 
 }
 
 interface CodecOps {
+  comparison: (t: Json) => ComparisonShape;
+  keyOf: (t: Json) => Json;
   fields: (t: Json) => Json[];
   resolve: (t: Json) => Json;
   carriedBy: (t: Json, tag: string) => Json | undefined;
@@ -251,7 +252,7 @@ interface CodecOps {
 
 const wireReplacer = (_k: string, v: unknown) => (typeof v === "bigint" ? v.toString() : v);
 
-function buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named, needsCanon }: CodecOps) {
+function buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named, needsCanon, comparison, keyOf }: CodecOps) {
   const declaredRec = (t0: Json, t: Json) => {
     const decl = t0.kind === "rec" ? named(t0, "rec") : undefined;
     return decl ? resolve(decl.type) : t;
@@ -265,7 +266,7 @@ function buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named,
     const t = resolve(t0);
     if (t.kind === "int") {
       const n: bigint = typeof v === "bigint" ? v
-        : typeof v?.["#bigint"] === "string" ? BigInt(v["#bigint"])
+        : typeof v?.["#bigint"] === "string" && CANONICAL_DECIMAL.test(v["#bigint"]) ? BigInt(v["#bigint"])
         : typeof v === "number" && Number.isSafeInteger(v) ? BigInt(v)
         : typeof v === "string" && CANONICAL_DECIMAL.test(v) ? BigInt(v)
         : bigNumberInteger(v) ?? fail(`a trace holds ${JSON.stringify(v, wireReplacer)} where an integer belongs`);
@@ -274,19 +275,46 @@ function buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named,
       return Number.isSafeInteger(num) ? num + 0
         : fail(`a simulated trace reached the integer ${n}, which is beyond 2^53 and so cannot be represented exactly in TypeScript; bound it with a guard`);
     }
-    if (t.kind === "list") return v.map((x: any) => decode(t.elem, x));
-    if (t.kind === "set") return v["#set"].map((x: any) => decode(t.elem, x));
+    if (t.kind === "bool" && typeof v !== "boolean") return fail("a trace expected a boolean");
+    if (t.kind === "str" && typeof v !== "string") return fail("a trace expected a string");
+    if (t.kind === "sum" && !fields(t).some((f) => f.fieldName === v?.tag)) return fail("a trace expected a declared variant");
+    if (t.kind === "list" || t.kind === "set") {
+      const entries = t.kind === "list" ? v : v?.["#set"];
+      if (!Array.isArray(entries)) return fail("a trace expected a list or set");
+      const decoded = new Array<unknown>(entries.length);
+      for (let i = 0; i < entries.length; i++) {
+        if (!Object.hasOwn(entries, i)) return fail("a trace collection cannot have a hole");
+        decoded[i] = decode(t.elem, entries[i]);
+      }
+      if (t.kind === "set" && decoded.length > 1) {
+        const shape = comparison(t.elem);
+        const keys = shape === "scalar" ? decoded : decoded.map((member) => canonical(member, shape));
+        if (new Set(keys).size !== decoded.length) return fail("duplicate trace set member");
+      }
+      return decoded;
+    }
     if (t.kind === "rec") {
       const rec = declaredRec(t0, t);
       const out: Record<string, unknown> = {};
-      for (const f of fields(rec)) out[f.fieldName] = decode(f.fieldType, v[f.fieldName]);
+      for (const f of fields(rec)) {
+        if (!Object.hasOwn(v, f.fieldName)) return fail("a trace record is missing a field");
+        out[f.fieldName] = decode(f.fieldType, v[f.fieldName]);
+      }
       return out;
     }
     if (t.kind === "fun") {
       const out: Record<string, unknown> = Object.create(null);
       const wideKey = isWideInt(t.arg);
-      for (const [k, x] of v["#map"] as [any, any][]) {
+      keyOf(t);
+      const entries = v?.["#map"];
+      if (!Array.isArray(entries)) return fail("a trace expected a map");
+      for (let i = 0; i < entries.length; i++) {
+        if (!Object.hasOwn(entries, i)) return fail("a trace map cannot have a hole");
+        const pair = entries[i];
+        if (!Array.isArray(pair) || pair.length !== 2 || !Object.hasOwn(pair, 0) || !Object.hasOwn(pair, 1)) return fail("a trace expected a key-value pair");
+        const [k, x] = pair;
         const key = decode(t.arg, k);
+        if (Object.hasOwn(out, key)) return fail("duplicate trace map key");
         out[wideKey ? String(key) : key] = decode(t.res, x);
       }
       return out;
@@ -341,7 +369,7 @@ function buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named,
 }
 
 /** A type named Secret<Something> marks its values secret (SPEC.md, "Secrets"; gen/secrecy.ts). */
-const SECRET = /^Secret[A-Z0-9_]/;
+export const SECRET = /^Secret[A-Z0-9_]/;
 
 interface SpellingOps {
   readonly module: string;
@@ -349,6 +377,7 @@ interface SpellingOps {
   readonly sealed: boolean;
   readonly isSecret: (t: Json | undefined) => boolean;
   readonly isWideInt: (t: Json | undefined) => boolean;
+  readonly numericKind: (t: Json | undefined) => NumericKind | undefined;
   readonly fields: (t: Json) => Json[];
   readonly typedef: (n: string) => Json;
   readonly resolve: (t: Json) => Json;
@@ -376,37 +405,38 @@ function buildTypeSpellings(ops: SpellingOps) {
     const d = named(t);
     return d ? typeName(d) : fail(`a ${t.kind} type is not in the Quint a spec may use (SPEC.md, "Supported Quint"); name it with \`type\` or use a supported one`);
   };
-  /**
-   * A type as a declaration spells it in the module Node runs: `tsType`, with each set marked. An array does not say
-   * whether it may hold a value twice, and the Schema of gen/<name>.effect.vibe is read off these declarations (gen/vibe.ts).
-   */
-  const declared = (t: Json, own = false): string => {
-    // What an event carries keeps the name the spec gave an integer or a string, so that one kind is not sent for another.
-    if (own && t.kind === "const" && (isWideInt(t) || (typedef(t.name).type.kind !== "const" && ["int", "str"].includes(typedef(t.name).type.kind)))) return typeName(typedef(t.name));
-    if (t.kind === "set") return `${SET_MARK} ${tsType(t)}`;
-    if (t.kind === "list") return `${declared(t.elem)}[]`;
-    if (t.kind === "fun") return `Record<${mapKeyTsType(t)}, ${declared(t.res)}>`;
-    return tsType(t);
+  const valueType = (t: Json, own = false, marked = true): ValueType => {
+    if (own && t.kind === "const" && (isWideInt(t) || (typedef(t.name).type.kind !== "const" && ["int", "str"].includes(typedef(t.name).type.kind))))
+      return value(typeName(typedef(t.name)));
+    if (t.kind === "set" || t.kind === "list")
+      return { kind: t.kind === "set" && marked ? "set" : "list", item: valueType(t.kind === "set" ? setElem(t) : t.elem, false, marked) };
+    if (t.kind === "fun") return { kind: "map", key: mapKeyTsType(t), value: valueType(t.res, false, marked),
+      ...(isWideInt(t.arg) ? { wideKey: ops.numericKind(t.arg) } : {}) };
+    if (isWideInt(t) && !(sealed && isSecret(t))) return { kind: "value", name: "bigint", wide: ops.numericKind(t) };
+    return value(tsType(t));
   };
-  /** The TypeScript declaration of one of the module's own types; `marked` for the module Node runs, never for the prover's. */
-  const declaration = (d: Json, marked = false): string => {
-    const t = d.type;
-    const spelled = marked ? declared : tsType;
-    const selfWide = isWideInt({ kind: "const", name: d.name });
-    const variant = (f: Json) => `{ ${[`tag: ${JSON.stringify(f.fieldName)}`, ...(payload(f) ? fields(payload(f)).map((x: Json) => `${x.fieldName}: ${spelled(x.fieldType)}`) : [])].join("; ")} }`;
-    const record = () => `{ ${fields(t).map((f) => `${f.fieldName}: ${spelled(f.fieldType)}`).join("; ")} }`;
-    const literals = () => fields(t).map((f) => JSON.stringify(f.fieldName)).join(" | ");
-    // A secret holds what its type declares, behind a brand of its own (`Secret` in machine.ts), on one line.
-    if (sealed && isSecret({ kind: "const", name: d.name }))
-      return `export type ${prefix}${d.name} = Secret<${JSON.stringify(`${d.module}.${d.name}`)}, ${tagged(t) ? fields(t).map(variant).join(" | ") : t.kind === "sum" ? literals() : t.kind === "rec" ? record() : selfWide ? "bigint" : PRIMITIVE[t.kind] ?? spelled(t)}>;`;
-    if (tagged(t)) return `export type ${prefix}${d.name} =\n${fields(t).map((f) => `  | ${variant(f)}`).join("\n")};`;
-    if (t.kind === "sum") return `export type ${prefix}${d.name} = ${literals()};`;
-    if (t.kind === "rec") return `export interface ${prefix}${d.name} ${record()}`;
-    // An integer or a string under a name of its own is told from every other, and still takes and gives a bare one.
-    if (marked && (selfWide || t.kind === "int" || t.kind === "str")) return `export type ${d.name} = ${selfWide ? "bigint" : PRIMITIVE[t.kind]} & { readonly ${FLAVOR}?: ${JSON.stringify(`${d.module}.${d.name}`)} };`;
-    if (selfWide) return `export type ${prefix}${d.name} = bigint;`;
-    return `export type ${prefix}${d.name} = ${spelled(t)};`;
+  const declared = (t: Json, own = false): string => typeText(valueType(t, own));
+  const typeDeclaration = (d: Json, marked = false): Declared => {
+    const self = { kind: "const", name: d.name };
+    const selfWide = isWideInt(self);
+    const secret = sealed && isSecret(self);
+    const t = secret && isSecret(d.type) ? resolve(d.type) : d.type;
+    const fieldList = (rec: Json) => fields(rec).map((f) => ({ name: f.fieldName as string, type: valueType(f.fieldType, false, marked) }));
+    const underlying = (): Shape => {
+      if (tagged(t)) return { kind: "variants", key: "tag", variants: fields(t).map((f) => ({
+        name: f.fieldName as string, fields: payload(f) ? fieldList(payload(f)) : [],
+      })) };
+      if (t.kind === "sum") return { kind: "literals", values: fields(t).map((f) => f.fieldName as string) };
+      if (t.kind === "rec") return { kind: "record", fields: fieldList(t) };
+      if (selfWide || t.kind === "int" || t.kind === "str")
+        return { kind: "alias", type: { kind: "value", name: selfWide ? "bigint" : PRIMITIVE[t.kind],
+          ...(marked && !secret ? { flavor: d.module + "." + d.name } : {}), ...(selfWide ? { wide: ops.numericKind(self) } : {}) } };
+      return { kind: "alias", type: valueType(t, false, marked) };
+    };
+    const held = underlying();
+    return { name: prefix + d.name, shape: secret ? { kind: "secret", key: d.module + "." + d.name, held } : held };
   };
+  const declaration = (d: Json, marked = false) => declareType(typeDeclaration(d, marked));
   /** A type as the harness writes it: named types by the module that defines them. */
   const qType = (t: Json): string => {
     if (PRIMITIVE[t.kind]) return t.kind;
@@ -427,10 +457,12 @@ function buildTypeSpellings(ops: SpellingOps) {
     if (t.kind === "sum" || PRIMITIVE[t.kind]) return "scalar";
     return fail(`a comparison of type ${t.kind} is not supported`);
   };
-  return { typeName, mapKeyTsType, tsType, declared, declaration, qType, comparison };
+  return { typeName, mapKeyTsType, tsType, declared, declaration, typeDeclaration, valueType, qType, comparison };
 }
 
 /**
+ * `typedefs` are the types a module can name: its own and those of the specs it imports. A type the module defines
+ * is spelled with `prefix` in TypeScript; one from another module is spelled <module>_<name>.
  * `sealed` for the module Node runs, where a secret type is a brand (`Secret` in machine.ts) that only generated code
  * reads or makes; the prover's module, the harness and the checks spell it as what it holds.
  */
@@ -664,17 +696,17 @@ export function typeWalks(typedefs: Json[], module: string, prefix = "", sealed 
   };
 
   // --- spellings -------------------------------------------------------------
-  const { typeName, mapKeyTsType, tsType, declared, declaration, qType, comparison } = buildTypeSpellings({
-    module, prefix, sealed, isSecret, isWideInt, fields, typedef, resolve, payload, tagged, setElem, keyOf, named,
+  const { typeName, mapKeyTsType, tsType, declared, declaration, typeDeclaration, valueType, qType, comparison } = buildTypeSpellings({
+    module, prefix, sealed, isSecret, isWideInt, numericKind, fields, typedef, resolve, payload, tagged, setElem, keyOf, named,
   });
 
   // --- untrusted values --------------------------------------------------------
   /** Single-read validate-and-copy parsers for untrusted inputs (defeating TOCTOU getters without JSON round-trips). */
-  const parsers = (exact = false, supportLegacyMapKeys = false) => buildParsers({ fields, typedef, resolve, payload, tagged, keyOf, numericKind, isWideInt, typeName, tsType, sealedSecret: (t) => sealed && isSecret(t) }, exact, supportLegacyMapKeys);
+  const parsers = (exact = false, supportLegacyMapKeys = false, field?: string) => buildParsers({ fields, typedef, resolve, payload, tagged, keyOf, numericKind, isWideInt, typeName, tsType, sealedSecret: (t) => sealed && isSecret(t) }, exact, supportLegacyMapKeys, field);
 
   // --- values in a simulated trace -----------------------------------------------
-  const { decode, canon } = buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named, needsCanon });
+  const { decode, canon } = buildValueCodec({ fields, resolve, carriedBy, tagged, isWideInt, named, needsCanon, comparison, keyOf });
 
-  return { isSecret, numericKind, isWideInt, hasWideInt, fields, typedef, resolve, shape, payload, tagged, isScalar, setElem, keyOf, storedKey, mapKeyTsType, holdsSet, named, ownerOf, typeName, tsType, declared, declaration, qType, parsers, decode, canon, comparison };
+  return { isSecret, numericKind, isWideInt, hasWideInt, fields, typedef, resolve, shape, payload, tagged, isScalar, setElem, keyOf, storedKey, mapKeyTsType, holdsSet, named, ownerOf, typeName, tsType, declared, declaration, typeDeclaration, valueType, qType, parsers, decode, canon, comparison };
 }
 export type Types = ReturnType<typeof typeWalks>;

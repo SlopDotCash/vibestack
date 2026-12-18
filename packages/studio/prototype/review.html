@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review the payment limit · Studio prototype</title>
+<style>
+*{box-sizing:border-box}body{font:17px/1.5 system-ui;color:#182536;background:#fafbfc;margin:auto;max-width:48rem;padding:5vw 1rem}h1{font-size:2rem;line-height:1.15;letter-spacing:-.04em;margin:.3em 0}small{color:#455970}article{border:1px solid #d6dde5;border-radius:12px;background:white;padding:1rem;margin:1rem 0}blockquote{margin:1rem 0}del,ins{display:block;padding:.5rem;text-decoration:none}del{background:#fff0e8}ins{background:#e6f8f0}table{width:100%;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:.4rem;border-bottom:1px solid #ddd}summary{cursor:pointer;margin-top:1rem}button{padding:.7rem;border-radius:.5rem;background:#fff;border:1px solid #66768a;color:inherit;margin:.3rem .1rem;font:inherit;cursor:pointer}#apply{color:white;background:#1541a2}button:disabled{opacity:.45;cursor:default}#status{font-weight:600}code{overflow-wrap:anywhere;font-size:.9em}
+</style>
+<main data-story='spec/outline.md, "Story: Review a proposed rule"' data-quint="reviewAvailable">
+<small>Studio prototype · Illustrative data · No files are written</small>
+<h1>Review the payment limit</h1>
+<code>spec/index.md · checkout.payment#guard · line 21</code>
+<article>
+<blockquote>“Allow payment exactly when the existing conditions hold and the amount is less than the unpaid balance.”</blockquote>
+<del>Saved · The amount is at most the unpaid balance.</del>
+<ins>Proposed · The amount is less than the unpaid balance.</ins>
+<p>Paying the exact balance would now be refused. The order could no longer reach Paid by this action.</p>
+<table><caption>Quint examples · 6 cents due</caption><tr><th>Payment</th><th>Saved</th><th>Proposed</th></tr>
+<tr><td>5 cents</td><td>Allow</td><td>Allow</td></tr><tr><td>6 cents</td><td>Paid</td><td>Refuse, keep Pending</td></tr></table>
+<details open><summary>What else to review</summary>
+<p>Order and Role · spec/types.md, line 4<br>Pay button · src/Order.tsx, line 54<br>paymentAllowed · src/ledger.ts, line 18<br><code>amount &lt;= due − paid</code> still permits the last cent.</p>
+<p>Assumed whole cents. Proof pending. Example reachability unchecked. No sign-off.</p></details>
+</article>
+<label for="state">Explore a review state </label><select id="state"><option value="open">Current proposal</option><option value="conflict">Source changed</option><option value="busy">Provider pending</option><option value="offline">Provider unavailable</option></select>
+<p id="status" role="status" aria-live="polite"></p>
+<label id="confirm"><input type="checkbox" id="checked"> I reviewed the changed limit and its effects.</label>
+<div>
+<button id="apply" data-story='spec/outline.md, "Story: Review a proposed rule"' data-quint="applyReviewed">Apply to source</button>
+<button id="rebase" data-story='spec/outline.md, "Story: Review a proposed rule"' data-quint="rebaseReview">Rebase proposal</button>
+<button id="reject" data-story='spec/outline.md, "Story: Review a proposed rule"' data-quint="rejectReview">Reject proposal</button>
+<button id="cancel" data-story='spec/outline.md, "Story: Review a proposed rule"' data-quint="cancelReview">Cancel request</button>
+</div>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+function show(mode, text){
+ el('checked').checked=false
+ el('apply').disabled=true
+ el('apply').hidden=el('confirm').hidden=mode!=='open'
+ el('rebase').hidden=mode!=='conflict'
+ el('reject').hidden=!['open','conflict'].includes(mode)
+ el('cancel').hidden=mode!=='busy'
+ el('status').textContent=text||({open:'Ready for review · Source unchanged',conflict:'The source changed. Rebase and review again.',busy:'Waiting for a local model…',offline:'Provider unavailable. Paste an offline reply to continue.'})[mode]
+}
+el('checked').onchange=()=>el('apply').disabled=!el('checked').checked
+el('state').onchange=event=>show(event.target.value)
+el('rebase').onclick=()=>{el('state').value='open';show('open','Rebased on the saved rule. Review the new comparison.')}
+el('apply').onclick=()=>show('done','Applied in the prototype. Check before signing off.')
+el('reject').onclick=()=>show('done','Rejected. Source unchanged.')
+el('cancel').onclick=()=>show('done','Cancelled. Source unchanged.')
+show('open')
+</script></html>

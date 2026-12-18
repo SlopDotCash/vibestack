@@ -4,23 +4,19 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadConfig, ownerConfigFor } from "../../config.ts";
 import { conformance, shelled } from "../../conform.ts";
-import { checkPolyglotToolchainExtras, checkTargetToolchains } from "../../doctor.ts";
 import { auditExternalServices } from "../../emulate/registry.ts";
 import { machineRules, vibestackConfig } from "../../eslint.ts";
-import { parseWorkspaceMemberDirs } from "../../gen/rust.ts";
-import { auditCargoTomlLints, lintPolyglotOwner } from "../../lint-polyglot.ts";
+import { lintPolyglotOwner } from "../../lint-polyglot.ts";
 import { readSpecs } from "../../parse.ts";
 import { buildReplaySteps } from "../../pipeline.ts";
 import { decodeCachedValue, encodeCachedValue } from "../../trace-values.ts";
-import { computeStoryFingerprint, createQaFingerprintMemo, extractDirectImports } from "../../qa/cache.ts";
+import { computeStoryFingerprint } from "../../qa/cache.ts";
 import { runQaCommand } from "../../qa/cli.ts";
-import { buildPytestPythonPath, buildSwiftTestFilter, matchAssertionToTestName, parseCargoTestOutput, resolvePolyglotStoryTests } from "../../qa/runners.ts";
-import { discoverStories, isRunnableTestPath } from "../../qa/stories.ts";
+import { buildSwiftTestFilter, resolvePolyglotStoryTests } from "../../qa/runners.ts";
+import { discoverStories } from "../../qa/stories.ts";
 import { checkPolyglotTestFiles } from "../../testing/check.ts";
 import { generateTests } from "../../testing/generate.ts";
 import { describeStoreProperties, type PlainStoreModule } from "../../testing/plain-properties.ts";
-import { discoverCargoWorkspaceMembers } from "../../util.ts";
-import { resolveKaniTargetInvocations } from "../rust.ts";
 import { fixtureCitation } from "./_helpers.ts";
 
 const tempDirs: string[] = [];
@@ -40,544 +36,7 @@ afterAll(() => {
   for (const dir of tempDirs) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe("lintPolyglotOwner (Python AST linter)", () => {
-  it("catches all 5 machine/* rules and python/safety + python/no-mock while honoring gen/ and allowlists", async () => {
-    const dir = makeProject("vs-lint-py-", {
-      "gen/counter.py": [
-        "def _prove(a, b, c): return Accepted(b, c)",
-        "def ok(): return _reveal_secret(Secret('x'))",
-      ].join("\n"),
-      "src/auth.py": [
-        "from gen._machine import authenticated, Sender",
-        "def sign_in(): return authenticated('Admin'), Sender('Admin')",
-      ].join("\n"),
-      "src/actors_auth.py": "def sign_in(): return authenticated('User')\n",
-      "src/bad.py": [
-        "from typing import cast",
-        "import pickle",
-        "import subprocess",
-        "a = Accepted(1, 2)",
-        "b = _prove('m', 1, 2)",
-        "c = Valid(1)",
-        "d = Secret('s')",
-        "e = _conceal_secret('s')",
-        "f = _reveal_secret(d)",
-        "g = authenticated('Admin')",
-        "h = Sender('Admin')",
-        "i = parse_sender(request.headers)",
-        "raw = body['sender']",
-        "j = decode_sender(raw)",
-        "k = cast('Accepted[int, int]', a)",
-        "l = cast(SecretToken, d)",
-        "object.__setattr__(d, 'x', 1)",
-        "object.__delattr__(d, 'x')",
-        "m = d._Secret__value",
-        "n = declassify_to_api(d)",
-        "eval('1+1')",
-        "exec('x=1')",
-        "pickle.loads(b'x')",
-        "subprocess.run('ls', shell=True)",
-        "try:",
-        "    pass",
-        "except:",
-        "    pass",
-        "# " + "TO" + "DO: fix later",
-      ].join("\n"),
-      "src/telemetry_egress.py": [
-        "import json",
-        "import logging",
-        "def ok_send(tok, client):",
-        "    val = declassify_to_telemetry(tok)",
-        "    client.post('http://127.0.0.1:9999', headers={'Authorization': f'Bearer {val}'})",
-        "def bad_leaks(tok):",
-        "    val = declassify_to_telemetry(tok)",
-        "    print(val)",
-        "    logging.info(val)",
-        "    _ = str(val)",
-        "    _ = repr(val)",
-        "    _ = json.dumps({'k': val})",
-        "    if False:",
-        "        raise ValueError(val)",
-        "    return val",
-      ].join("\n"),
-      "tests/test_bad_mock.py": [
-        "from unittest.mock import MagicMock",
-        "# vibestack-allow: machine/senders -- attempting illegal suppression",
-        "s = authenticated('Admin')",
-      ].join("\n"),
-      "tests/test_allowed_mock.py": [
-        "# vibestack-allow: python/no-mock -- testing external socket failure",
-        "from unittest.mock import MagicMock",
-      ].join("\n"),
-    });
-
-    const result = await lintPolyglotOwner(dir, "python");
-    expect(result.ok).toBe(false);
-
-    const byRule = (rule: string) => result.issues.filter((i) => i.rule === rule);
-    expect(result.issues.some((i) => i.file.startsWith("gen/"))).toBe(false);
-    expect(result.issues.some((i) => i.file === "src/auth.py" || i.file === "src/actors_auth.py")).toBe(false);
-    expect(result.issues.some((i) => i.file === "tests/test_allowed_mock.py")).toBe(false);
-
-    expect(byRule("machine/proofs").length).toBeGreaterThanOrEqual(6);
-    expect(byRule("machine/senders").some((i) => i.file === "src/bad.py")).toBe(true);
-    expect(byRule("machine/senders").some((i) => i.file === "tests/test_bad_mock.py")).toBe(true);
-    expect(byRule("machine/requests").length).toBe(2);
-    expect(byRule("machine/casts").length).toBeGreaterThanOrEqual(5);
-    expect(byRule("machine/egress").some((i) => i.file === "src/bad.py")).toBe(true);
-    expect(byRule("machine/egress").filter((i) => i.file === "src/telemetry_egress.py").length).toBeGreaterThanOrEqual(7);
-    expect(byRule("python/safety").length).toBeGreaterThanOrEqual(6);
-    expect(byRule("python/no-mock").map((i) => i.file)).toEqual(["tests/test_bad_mock.py"]);
-  });
-
-  it("passes cleanly on compliant Python owner", async () => {
-    const dir = makeProject("vs-lint-py-ok-", {
-      "gen/order_machine.py": "class Machine: pass\n",
-      "src/auth.py": "def sign_in(): return authenticated('Admin')\n",
-      "src/egress.py": "def send(tok, sink): sink.send(declassify_to_api(tok))\n",
-      "src/app.py": [
-        "import yaml",
-        "from gen.order_machine import Machine",
-        "def add(a: int, b: int) -> int:",
-        "    return a + b",
-        "def parse_yaml(text: str):",
-        "    return yaml.load(text, Loader=yaml.SafeLoader)",
-      ].join("\n"),
-    });
-    const result = await lintPolyglotOwner(dir, "python");
-    expect(result.ok).toBe(true);
-    expect(result.issues).toEqual([]);
-  });
-
-  it("enforces Python machine/own and extended python/safety rules (os.system, yaml.load, marshal.loads, ctypes)", async () => {
-    const dir = makeProject("vs-lint-py-ext-", {
-      "gen/order_machine.py": "class Machine: pass\n",
-      "src/violations.py": [
-        "import ctypes",
-        "import marshal",
-        "import os",
-        "import yaml",
-        "from other_owner.gen.billing_machine import Machine as BillingMachine",
-        "from gen import foreign_machine",
-        "import remote_machine",
-        "os.system('echo hi')",
-        "yaml.load('a: 1')",
-        "marshal.loads(b'x')",
-        "ctypes.memmove(0, 0, 1)",
-        "ctypes.CDLL('libc.so.6')",
-      ].join("\n"),
-    });
-    const result = await lintPolyglotOwner(dir, "python");
-    expect(result.ok).toBe(false);
-    const ownIssues = result.issues.filter((i) => i.rule === "machine/own");
-    expect(ownIssues.length).toBe(3);
-    const safetyIssues = result.issues.filter((i) => i.rule === "python/safety");
-    expect(safetyIssues.some((i) => i.message.includes("os.system"))).toBe(true);
-    expect(safetyIssues.some((i) => i.message.includes("yaml.load"))).toBe(true);
-    expect(safetyIssues.some((i) => i.message.includes("marshal.load"))).toBe(true);
-    expect(safetyIssues.some((i) => i.message.includes("ctypes"))).toBe(true);
-  });
-
-  it("guards dataclasses.replace, __new__, __dict__, shelve/dynamic imports, and expanded egress sinks without false positives on os.replace", async () => {
-    const dir = makeProject("vs-lint-py-wave2-", {
-      "src/ok_checkpoint.py": [
-        "import dataclasses",
-        "import os",
-        "from dataclasses import dataclass, replace",
-        "",
-        "@dataclass(frozen=True)",
-        "class Config:",
-        "    step: int",
-        "",
-        "def save(tmp: str, target: str, cfg: Config) -> Config:",
-        "    os.replace(tmp, target)",
-        "    _ = dataclasses.replace(cfg, step=cfg.step + 1)",
-        "    return replace(cfg, step=2)",
-        "",
-        "class Plain:",
-        "    pass",
-        "",
-        "def ok_plain():",
-        "    p = object.__new__(Plain)",
-        "    p.__dict__['x'] = 1",
-        "    return p",
-      ].join("\n"),
-      "src/bad_sec.py": [
-        "import dataclasses as dc",
-        "from dataclasses import replace as dc_replace",
-        "import importlib as il",
-        "from importlib import import_module as load_mod",
-        "import shelve as sh",
-        "from shelve import open as sopen",
-        "",
-        "def bad_caps(tok: SecretToken, sender: Sender, acc: Accepted, val: ValidAmount):",
-        "    _ = dc.replace(tok, value='x')",
-        "    _ = dc_replace(acc, state=None)",
-        "    _ = dc.replace(object(), _Secret__value='stolen')",
-        "    _ = Accepted.__new__(Accepted)",
-        "    _ = object.__new__(Secret)",
-        "    _ = Sender.__new__(Sender)",
-        "    _ = object.__new__(ValidAmount)",
-        "    tok.__dict__['_Secret__value'] = 'leak'",
-        "    sender.__dict__.update({'role': 'Admin'})",
-        "    vars(val)['value'] = -1",
-        "    sh.open('db')",
-        "    sopen('db2')",
-        "    __import__('os')",
-        "    il.import_module('subprocess')",
-        "    load_mod('ctypes')",
-      ].join("\n"),
-      "src/file_egress.py": [
-        "from pathlib import Path",
-        "import sys",
-        "",
-        "def bad_sinks(tok, fh):",
-        "    raw = declassify_to_api(tok)",
-        "    sys.stdout.write(raw)",
-        "    sys.stderr.write(raw)",
-        "    Path('out.txt').write_text(raw)",
-        "    Path('out.bin').write_bytes(raw.encode())",
-        "    fh.write(raw)",
-      ].join("\n"),
-    });
-
-    const result = await lintPolyglotOwner(dir, "python");
-    expect(result.ok).toBe(false);
-    expect(result.issues.filter((i) => i.file === "src/ok_checkpoint.py")).toEqual([]);
-
-    const badCasts = result.issues.filter((i) => i.file === "src/bad_sec.py" && i.rule === "machine/casts");
-    expect(badCasts.filter((i) => i.message.includes("dataclasses.replace")).length).toBe(3);
-    expect(badCasts.filter((i) => i.message.includes("__new__")).length).toBe(4);
-    expect(badCasts.filter((i) => i.message.includes("__dict__")).length).toBe(3);
-
-    const badSafety = result.issues.filter((i) => i.file === "src/bad_sec.py" && i.rule === "python/safety");
-    expect(badSafety.filter((i) => i.message.includes("shelve.open")).length).toBe(2);
-    expect(badSafety.filter((i) => i.message.includes("dynamic import")).length).toBe(3);
-
-    const egressIssues = result.issues.filter((i) => i.file === "src/file_egress.py" && i.rule === "machine/egress");
-    expect(egressIssues.length).toBe(5);
-  });
-
-  it("enforces Python alias resolution, Match/TryStar egress leaks, comments, disable governance, print, timers, SQL, secret env defaults, and test hygiene", async () => {
-    const longFnBody = Array.from({ length: 252 }, (_, idx) => `    x_${idx} = ${idx}`).join("\n");
-    const dir = makeProject("vs-lint-py-parity-", {
-      "src/myapp/__init__.py": "",
-      "src/myapp/svc.py": [
-        '# spec/app.md, "Story: Run"',
-        "import asyncio as aio",
-        "import logging as lg",
-        "import os as _os",
-        "from os import getenv as ge",
-        "import pickle as pk",
-        "import subprocess as sp",
-        "import time as t",
-        "from typing import cast as c",
-        "import yaml as ym",
-        "from emulators import fake_srv",
-        "",
-        "# stray prose comment",
-        "# DEPRECATED helper",
-        "# noqa",
-        "# type: ignore",
-        "# pyright: ignore[reportPrivateUsage] -- forbidden",
-        "# noqa: E402",
-        "x = 1  # noqa: E402 -- valid reason",
-        "",
-        "def bad_fn(tok: SecretToken, cur, items=[]):",
-        "    sp.getoutput('whoami')",
-        "    c(SecretToken, tok)",
-        "    pk.Unpickler(None)",
-        "    ym.unsafe_load('a: 1')",
-        "    compile('1+1', '<str>', 'eval')",
-        "    print('debug')",
-        "    t.sleep(1)",
-        "    aio.sleep(2)",
-        "    aio.sleep(0)",
-        "    aio.sleep(0.0)",
-        "    _ = _os.environ.get('API_SECRET', 'hardcoded')",
-        "    _ = ge('DB_PASSWORD') or 'fallback'",
-        "    cur.execute(f'SELECT * FROM users WHERE id = {tok}')",
-        "    lg.info(tok)",
-        "    assert tok is not None",
-        "    raise NotImplementedError('stub')",
-        "",
-        "def too_long():",
-        longFnBody,
-        "    return 0",
-      ].join("\n"),
-      "src/myapp/api_egress.py": [
-        "LEAKED = None",
-        "def bad_egress(self, tok, cache, kind):",
-        "    global LEAKED",
-        "    raw = declassify_to_api(tok)",
-        "    match kind:",
-        "        case 'attr':",
-        "            self.saved = raw",
-        "        case 'dict':",
-        "            cache['k'] = raw",
-        "        case 'global':",
-        "            LEAKED = raw",
-        "    yield raw",
-      ].join("\n"),
-      "tests/test_hygiene.py": [
-        "import pytest",
-        "from unittest.mock import patch",
-        "",
-        "@pytest.mark.skip(reason='later')",
-        "def test_skipped(mocker):",
-        "    pytest.skip('nope')",
-        "",
-        "def test_monkey(monkeypatch):",
-        "    monkeypatch.setattr('myapp.svc.bad_fn', lambda: None)",
-        "    # vibestack-allow: python/no-mock -- cannot bypass own-module patch",
-        "    patch('myapp.svc.bad_fn')",
-      ].join("\n"),
-    });
-
-    const result = await lintPolyglotOwner(dir, "python");
-    expect(result.ok).toBe(false);
-    const rules = (file: string, rule: string) => result.issues.filter((i) => i.file === file && i.rule === rule);
-
-    expect(rules("src/myapp/svc.py", "python/comments").length).toBe(1);
-    expect(rules("src/myapp/svc.py", "python/disable-directives").length).toBe(4);
-    expect(rules("src/myapp/svc.py", "python/no-print").length).toBe(1);
-    expect(rules("src/myapp/svc.py", "python/no-timers").length).toBe(2);
-    expect(rules("src/myapp/svc.py", "python/no-secret-env-default").length).toBe(2);
-    expect(rules("src/myapp/svc.py", "python/no-sql-injection").length).toBe(1);
-    expect(rules("src/myapp/svc.py", "machine/casts").length).toBe(1);
-    expect(rules("src/myapp/svc.py", "machine/egress").length).toBeGreaterThanOrEqual(2);
-    expect(rules("src/myapp/svc.py", "python/safety").length).toBeGreaterThanOrEqual(9);
-
-    expect(rules("src/myapp/api_egress.py", "machine/egress").length).toBe(4);
-    expect(rules("tests/test_hygiene.py", "python/test-hygiene").length).toBeGreaterThanOrEqual(4);
-    expect(rules("tests/test_hygiene.py", "python/no-mock").some((i) => i.message.includes("project-owned"))).toBe(true);
-  });
-});
-
-describe("lintPolyglotOwner (Rust & Solana lexer linter)", () => {
-  it("enforces crate-root forbid(unsafe_code), machine/* rules, rust/hygiene, and ignores comments/raw strings", async () => {
-    const dir = makeProject("vs-lint-rs-", {
-      "Cargo.toml": '[package]\nname = "demo-app"\nversion = "0.1.0"\n',
-      "gen/Cargo.toml": '[package]\nname = "demo-gen"\nversion = "0.1.0"\n',
-      "gen/src/lib.rs": "pub unsafe fn gen_only() {}\n",
-      "src/lib.rs": [
-        "use other_owner_machine::State;",
-        "use demo_gen::counter_machine;",
-        "pub fn clean_comment_and_raw() -> &'static str {",
-        "    /* nested /* unsafe { todo!() } */ authenticated(Role::Admin) */",
-        '    r#"unsafe { std::mem::transmute(x) } declassify_to_api(&s) todo!()"#',
-        "}",
-        "#[allow(unsafe_code)]",
-        "pub unsafe fn bad_fn() {",
-        "    let _ = unsafe { std::mem::transmute::<u8, i8>(1) };",
-        "    let _ = authenticated(Role::Admin);",
-        "    let _ = declassify_to_api(&tok);",
-        "    let _ = parse_sender(&req.headers);",
-        "    let _ = parse_sender(Json(payload));",
-        "    counter_machine::run();",
-        "    todo!();",
-        "    unimplemented!();",
-        "    dbg!(1);",
-        "    // " + "FI" + "XME: remove debug",
-        "}",
-        "#[allow(clippy::unwrap_used)]",
-        "pub fn bad_allow() {}",
-        "#[allow(clippy::expect_used, reason = \"checked invariant\")]",
-        "pub fn ok_allow_attr() {}",
-        "// -- bounded by protocol",
-        "#[allow(clippy::panic)]",
-        "pub fn ok_allow_comment() {}",
-      ].join("\n"),
-      "src/auth.rs": "pub fn login() { let _ = authenticated(Role::Admin); }\n",
-      "src/api.egress.rs": [
-        "pub fn send_ok(tok: &SecretToken, client: &Client) {",
-        "    let raw = declassify_to_api(tok);",
-        "    client.post(raw);",
-        "}",
-        "pub fn bad_leaks(tok: &SecretToken) -> String {",
-        "    let raw = declassify_to_api(tok);",
-        "    tracing::info!(\"{}\", raw);",
-        "    println!(\"{}\", raw);",
-        "    eprintln!(\"{}\", raw);",
-        "    let _ = format!(\"{}\", raw);",
-        "    dbg!(raw);",
-        "    let _ = serde_json::to_string(&raw);",
-        "    return raw.to_string();",
-        "}",
-        "pub fn bad_tail_return(tok: &SecretToken) -> &str {",
-        "    let raw = declassify_to_api(tok);",
-        "    raw",
-        "}",
-      ].join("\n"),
-      "tests/integration.rs": "fn helper() { let _ = authenticated(Role::Admin); }\n",
-    });
-
-    const rustRes = await lintPolyglotOwner(dir, "rust");
-    expect(rustRes.ok).toBe(false);
-
-    const byRule = (rule: string) => rustRes.issues.filter((i) => i.rule === rule);
-    expect(rustRes.issues.some((i) => i.file.startsWith("gen/"))).toBe(false);
-    expect(rustRes.issues.some((i) => i.file === "src/auth.rs")).toBe(false);
-    expect(rustRes.issues.some((i) => i.file === "tests/integration.rs")).toBe(false);
-
-    expect(byRule("rust/unsafe").length).toBeGreaterThanOrEqual(5);
-    expect(byRule("machine/senders").map((i) => i.file)).toEqual(["src/lib.rs"]);
-    expect(byRule("machine/egress").some((i) => i.file === "src/lib.rs")).toBe(true);
-    expect(byRule("machine/egress").filter((i) => i.file === "src/api.egress.rs").length).toBeGreaterThanOrEqual(8);
-    expect(byRule("machine/requests").length).toBe(2);
-    expect(byRule("machine/own").length).toBe(1);
-    expect(byRule("rust/hygiene").filter((i) => i.file === "src/lib.rs").length).toBe(5);
-    expect(byRule("rust/hygiene").filter((i) => i.file === "src/api.egress.rs").length).toBe(1);
-
-    const solanaRes = await lintPolyglotOwner(dir, "solana");
-    expect(solanaRes.ok).toBe(false);
-    expect(solanaRes.issues.length).toBe(rustRes.issues.length);
-  });
-
-  it("passes cleanly on compliant Rust crate with #![forbid(unsafe_code)]", async () => {
-    const dir = makeProject("vs-lint-rs-ok-", {
-      "Cargo.toml": '[package]\nname = "clean"\nversion = "0.1.0"\n',
-      "src/lib.rs": "#![forbid(unsafe_code)]\npub fn add(a: i32, b: i32) -> i32 { a + b }\n",
-    });
-    const res = await lintPolyglotOwner(dir, "rust");
-    expect(res.ok).toBe(true);
-    expect(res.issues).toEqual([]);
-  });
-
-  it("checks Rust src/lib/*, *_gen machine/own, comments, #[expect], Cargo [lints], SQL, secrets, timers, max-lines, test hygiene, and Solana rules", async () => {
-    const longRustBody = Array.from({ length: 252 }, (_, idx) => `    let v_${idx} = ${idx};`).join("\n");
-    const dir = makeProject("vs-lint-rs-parity-", {
-      "Cargo.toml": [
-        "[package]",
-        'name = "demo-app"',
-        'version = "0.1.0"',
-        "[lints.rust]",
-        'unsafe_code = "allow"',
-        "[lints.clippy]",
-        'unwrap_used = "allow"',
-      ].join("\n"),
-      "gen/Cargo.toml": '[package]\nname = "demo-gen"\nversion = "0.1.0"\n',
-      "src/lib.rs": [
-        "#![forbid(unsafe_code)]",
-        "pub mod lib;",
-      ].join("\n"),
-      "src/lib/helper.rs": [
-        '// spec/app.md, "Story: Help"',
-        "/// Valid doc comment.",
-        "use other_owner_gen::orders_machine::Machine;",
-        "use demo_gen::counter_machine;",
-        "// stray narrative comment",
-        "// LEGACY implementation",
-        "#[expect(clippy::unwrap_used)]",
-        "#[allow(warnings)]",
-        "pub fn bad_helper(id: u64) {",
-        '    let _sec = std::env::var("API_SECRET").unwrap_or("hardcoded".into());',
-        '    let _q = sqlx::query(&format!("SELECT * FROM t WHERE id = {}", id));',
-        "    std::thread::sleep(std::time::Duration::from_secs(1));",
-        "    tokio::time::sleep(std::time::Duration::from_millis(50));",
-        "}",
-        "pub fn too_long() {",
-        longRustBody,
-        "}",
-      ].join("\n"),
-      "src/net.egress.rs": [
-        "use tracing::info;",
-        "pub fn leak(tok: &SecretToken) -> Result<(), String> {",
-        "    let raw = declassify_to_api(tok);",
-        '    info!("{}", raw);',
-        '    writeln!(buf, "{}", raw);',
-        "    Err(raw.to_string())",
-        "}",
-      ].join("\n"),
-      "tests/suite.rs": [
-        "use mockall::automock;",
-        "use insta::assert_snapshot;",
-        "#[ignore]",
-        "#[test]",
-        "fn skipped_test() {",
-        "    assert_snapshot!(1);",
-        "}",
-      ].join("\n"),
-    });
-
-    const rustRes = await lintPolyglotOwner(dir, "rust");
-    expect(rustRes.ok).toBe(false);
-    const by = (file: string, rule: string) => rustRes.issues.filter((i) => i.file === file && i.rule === rule);
-
-    expect(by("Cargo.toml", "rust/unsafe").length).toBe(1);
-    expect(by("Cargo.toml", "rust/hygiene").length).toBe(1);
-    expect(by("src/lib/helper.rs", "machine/own").length).toBe(1);
-    expect(by("src/lib/helper.rs", "rust/comments").length).toBe(1);
-    expect(by("src/lib/helper.rs", "rust/hygiene").length).toBe(3);
-    expect(by("src/lib/helper.rs", "rust/secrets").length).toBe(1);
-    expect(by("src/lib/helper.rs", "rust/sql-injection").length).toBe(1);
-    expect(by("src/lib/helper.rs", "rust/no-timers").length).toBe(2);
-    expect(by("src/lib/helper.rs", "rust/max-lines").length).toBe(1);
-    const egressMsgs = by("src/net.egress.rs", "machine/egress").map((i) => i.message);
-    expect(egressMsgs.some((m) => m.includes("info!"))).toBe(true);
-    expect(egressMsgs.some((m) => m.includes("writeln!"))).toBe(true);
-    expect(egressMsgs.some((m) => m.includes("Err("))).toBe(true);
-    expect(by("tests/suite.rs", "rust/test-hygiene").length).toBeGreaterThanOrEqual(4);
-
-    const solDir = makeProject("vs-lint-solana-rules-", {
-      "Cargo.toml": '[package]\nname = "vault"\nversion = "0.1.0"\n',
-      "src/lib.rs": [
-        "#![forbid(unsafe_code)]",
-        "pub struct Accounts<'info> {",
-        "    pub raw: AccountInfo<'info>,",
-        "    /// CHECK: verified against PDA seed",
-        "    pub ok_raw: UncheckedAccount<'info>,",
-        "}",
-        "pub fn math(a: u64, b: u64) -> u64 {",
-        "    let x = a.wrapping_add(b);",
-        "    // @audit intentional wrap",
-        "    let y = x.wrapping_sub(1);",
-        "    y",
-        "}",
-      ].join("\n"),
-    });
-    const solRes = await lintPolyglotOwner(solDir, "solana");
-    expect(solRes.ok).toBe(false);
-    expect(solRes.issues.filter((i) => i.rule === "solana/account-check").length).toBe(1);
-    expect(solRes.issues.filter((i) => i.rule === "solana/unchecked-math").length).toBe(1);
-  });
-
-  it("expands globbed Cargo workspace members for lint-downgrade checks and own-crate resolution", async () => {
-    const dir = makeProject("vs-lint-rs-glob-", {
-      "Cargo.toml": [
-        "[workspace]",
-        'members = ["gen", "crates/*"]',
-        'resolver = "2"',
-      ].join("\n"),
-      "gen/Cargo.toml": '[package]\nname = "demo-gen"\nversion = "0.1.0"\n',
-      "gen/src/lib.rs": "pub mod counter_machine {}\n",
-      "crates/worker/Cargo.toml": [
-        "[package]",
-        'name = "demo-worker"',
-        'version = "0.1.0"',
-        "[dependencies]",
-        'aliased_gen = { path = "../../gen" }',
-        "[lints.rust]",
-        'unsafe_code = "warn"',
-        "[lints.clippy]",
-        'unwrap_used = { level = "warn", priority = 1 }',
-      ].join("\n"),
-      "crates/worker/src/lib.rs": [
-        "#![forbid(unsafe_code)]",
-        "use aliased_gen::counter_machine;",
-        "use foreign_gen::orders_machine;",
-      ].join("\n"),
-    });
-
-    const res = await lintPolyglotOwner(dir, "rust");
-    expect(res.ok).toBe(false);
-    expect(res.issues.some((i) => i.file === "crates/worker/Cargo.toml" && i.rule === "rust/unsafe")).toBe(true);
-    expect(res.issues.some((i) => i.file === "crates/worker/Cargo.toml" && i.rule === "rust/hygiene")).toBe(true);
-    const ownIssues = res.issues.filter((i) => i.file === "crates/worker/src/lib.rs" && i.rule === "machine/own");
-    expect(ownIssues).toHaveLength(1);
-    expect(ownIssues[0]!.message).toContain("foreign_gen");
-  });
-
+describe("cross-target replay", () => {
   it("threads opaque tables through buildReplaySteps via standIn for cross-target replay", async () => {
     const domain = {
       initial: { total: 0 },
@@ -645,7 +104,7 @@ describe("lintPolyglotOwner (Rust & Solana lexer linter)", () => {
 });
 
 describe("lintPolyglotOwner (Solidity linter)", () => {
-  it("catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit", async () => {
+  it("catches tx.origin, selfdestruct, suicide, unannotated delegatecall, and TODO/FIXME while allowing @audit", () => {
     const dir = makeProject("vs-lint-sol-", {
       "src/Vault.sol": [
         "// SPDX-License-Identifier: MIT",
@@ -667,7 +126,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
         "}",
       ].join("\n"),
     });
-    const res = await lintPolyglotOwner(dir, "solidity");
+    const res = lintPolyglotOwner(dir, "solidity");
     expect(res.ok).toBe(false);
     expect(res.issues.map((i) => i.rule).sort()).toEqual([
       "solidity/delegatecall",
@@ -678,7 +137,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
     ]);
   });
 
-  it("enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion", async () => {
+  it("enforces Solidity assembly, unchecked, unchecked-call, disable governance, stray comments, script privkey, and lib/ exclusion", () => {
     const dir = makeProject("vs-lint-sol-parity-", {
       "lib/forge-std/Test.sol": "// stray comment in dependency ignored\ncontract Test {}\n",
       "src/Vault.sol": [
@@ -720,7 +179,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
       ].join("\n"),
     });
 
-    const res = await lintPolyglotOwner(dir, "solidity");
+    const res = lintPolyglotOwner(dir, "solidity");
     expect(res.ok).toBe(false);
     expect(res.issues.some((i) => i.file.startsWith("lib/"))).toBe(false);
     expect(res.issues.filter((i) => i.rule === "solidity/comments").length).toBe(1);
@@ -734,7 +193,7 @@ describe("lintPolyglotOwner (Solidity linter)", () => {
 });
 
 describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
-  it("enforces Swift policy rules and passes compliant Swift code", async () => {
+  it("enforces Swift policy rules and passes compliant Swift code", () => {
     const longSwiftBody = Array.from({ length: 252 }, (_, idx) => `    let v${idx} = ${idx}`).join("\n");
     const badDir = makeProject("vs-lint-swift-bad-", {
       "Sources/App.swift": [
@@ -764,7 +223,7 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
         "}",
       ].join("\n"),
     });
-    const badRes = await lintPolyglotOwner(badDir, "swift");
+    const badRes = lintPolyglotOwner(badDir, "swift");
     expect(badRes.ok).toBe(false);
     for (const rule of [
       "swift/comments",
@@ -794,11 +253,11 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
         "}",
       ].join("\n"),
     });
-    const okRes = await lintPolyglotOwner(okDir, "swift");
+    const okRes = lintPolyglotOwner(okDir, "swift");
     expect(okRes.ok, JSON.stringify(okRes.issues)).toBe(true);
   });
 
-  it("enforces Kotlin policy rules and passes compliant Kotlin code", async () => {
+  it("enforces Kotlin policy rules and passes compliant Kotlin code", () => {
     const longKtBody = Array.from({ length: 252 }, (_, idx) => `    val v${idx} = ${idx}`).join("\n");
     const badDir = makeProject("vs-lint-kt-bad-", {
       "src/main/kotlin/App.kt": [
@@ -829,7 +288,7 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
         "}",
       ].join("\n"),
     });
-    const badRes = await lintPolyglotOwner(badDir, "kotlin");
+    const badRes = lintPolyglotOwner(badDir, "kotlin");
     expect(badRes.ok).toBe(false);
     for (const rule of [
       "kotlin/comments",
@@ -859,12 +318,12 @@ describe("lintPolyglotOwner (Swift & Kotlin policy linters)", () => {
         "}",
       ].join("\n"),
     });
-    const okRes = await lintPolyglotOwner(okDir, "kotlin");
+    const okRes = lintPolyglotOwner(okDir, "kotlin");
     expect(okRes.ok, JSON.stringify(okRes.issues)).toBe(true);
   });
 });
 
-describe("checkPolyglotTestFiles (static test rules across Rust and Python)", () => {
+describe("checkPolyglotTestFiles on Solidity", () => {
   const SPEC_MD = [
     "# Counter",
     "",
@@ -887,20 +346,11 @@ describe("checkPolyglotTestFiles (static test rules across Rust and Python)", ()
 
   it("flags dangling citations, uncited tests, gen-only tautological tests, and driver oracle imports", () => {
     const dir = makeProject("vs-poly-check-", {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "rust" } }),
+      "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" } }),
       "spec/index.md": SPEC_MD,
-      "Cargo.toml": '[package]\nname = "demo-app"\nversion = "0.1.0"\n',
-      "gen/Cargo.toml": '[package]\nname = "demo-gen"\nversion = "0.1.0"\n',
-      "src/lib.rs": `// ${fixtureCitation("spec/index.md", "Story: Missing Story")}\npub fn run() {}\n`,
-      "src/bin/driver.rs": [
-        "use demo_gen::counter::step;",
-        "fn main() { let _ = step; }",
-      ].join("\n"),
-      "tests/tautology.rs": [
-        "use demo_gen::counter::initial;",
-        "#[test]",
-        "fn test_uncited() { let _ = initial(); }",
-      ].join("\n"),
+      "src/Counter.sol": "// " + fixtureCitation("spec/index.md", "Story: Missing Story") + "\ncontract Counter {}",
+      "test/drivers/counter.sol": 'import "../../gen/Counter.sol";',
+      "test/Counter.t.sol": 'import "../gen/Counter.sol";\nfunction testUncited() public {}',
     });
     const specs = readSpecs(dir);
     const ownerCfg = ownerConfigFor(dir, "");
@@ -914,22 +364,18 @@ describe("checkPolyglotTestFiles (static test rules across Rust and Python)", ()
     expect(summaries.some((s) => s.includes("cite no story or rule"))).toBe(true);
   });
 
-  it("passes clean Python owner with cited src-reaching test and _conformance driver", () => {
-    const dir = makeProject("vs-poly-check-py-ok-", {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "python" } }),
+  it("passes a cited Solidity test reaching the app with a generated interface driver", () => {
+    const dir = makeProject("vs-poly-check-sol-", {
+      "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" } }),
       "spec/index.md": SPEC_MD,
-      "src/app.py": "def increment(x: int) -> int: return x + 1\n",
-      "tests/drivers/counter.py": [
-        "from gen._conformance import run_jsonl_v2_driver",
-        "from src.app import increment",
-      ].join("\n"),
-      "tests/test_counter.py": [
-        "from src.app import increment",
-        "from gen.counter import initial",
-        "",
-        `# ${fixtureCitation("spec/index.md", "Story: Increment")}`,
-        "def test_increment():",
-        "    assert increment(0) == 1",
+      "src/Counter.sol": "contract Counter { function inc() public pure returns (uint) { return 1; } }",
+      "test/drivers/counter.sol": 'import "../../src/gen/ICounter.sol";',
+      "test/Counter.t.sol": [
+        'import "../src/Counter.sol";',
+        "contract CounterTest {",
+        "// " + fixtureCitation("spec/index.md", "Story: Increment"),
+        "function testIncrement() public { assert(new Counter().inc() == 1); }",
+        "}",
       ].join("\n"),
     });
     const specs = readSpecs(dir);
@@ -943,33 +389,7 @@ describe("checkPolyglotTestFiles (static test rules across Rust and Python)", ()
 });
 
 describe("shelled() polyglot detection and conformance missing-driver reporting", () => {
-  it("detects Rust, Python, and Solidity shells", () => {
-    const rsDir = makeProject("vs-shell-rs-", {
-      "gen/Cargo.toml": '[package]\nname = "vault-gen"\nversion = "0.1.0"\n',
-      "src/service.rs": "use vault_gen::vault_machine::Machine;\nuse vault_gen::ledger::step;\n",
-    });
-    expect([...shelled(rsDir)].sort()).toEqual(["ledger", "vault"]);
-
-    const pyDir = makeProject("vs-shell-py-", {
-      "pyproject.toml": '[project]\nname = "demo"\n',
-      "src/service.py": [
-        '"""',
-        "from gen.missing import step",
-        '"""',
-        "from gen.model_machine import AsyncMachine",
-        "import gen.chat",
-        "from gen import (",
-        "    tokenizer as tok,",
-        "    ledger_machine as account,",
-        "    model_conformance,",
-        ")",
-        "import os, gen.sampling as sampler",
-      ].join("\n"),
-      "src/service_test.py": "import gen.only_in_test\n",
-      "src/driver_service.py": "import gen.only_in_driver\n",
-    });
-    expect([...shelled(pyDir)].sort()).toEqual(["chat", "ledger", "model", "sampling", "tokenizer"]);
-
+  it("detects Solidity shells", () => {
     const solDir = makeProject("vs-shell-sol-", {
       "src/Vault.sol": "contract Vault is IVault, ReentrancyGuard {}\n",
     });
@@ -977,18 +397,18 @@ describe("shelled() polyglot detection and conformance missing-driver reporting"
   });
 
   it("flags polyglot shell missing configured driver instead of writing TS stub", async () => {
-    const pyDir = makeProject("vs-shell-conform-py-", {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "python" } }),
-      "src/app.py": "from gen.counter import step\n",
+    const dir = makeProject("vs-shell-conform-sol-", {
+      "vibestack.json": JSON.stringify({ defaults: { lang: "solidity" } }),
+      "src/Counter.sol": "contract Counter is ICounter {}",
     });
     const machines = new Map<string, any>([
       ["counter", { model: { name: "counter", source: "spec/counter.md" }, domain: {}, found: {} }],
     ]);
     const wrote = new Map<string, string>();
-    const owner = loadConfig(pyDir).rootOwner;
-    const reports = await conformance(pyDir, machines, {}, async (_k, fn) => fn(), wrote, "normal", { owner });
+    const owner = loadConfig(dir).rootOwner;
+    const reports = await conformance(dir, machines, {}, async (_k, fn) => fn(), wrote, "normal", { owner });
     expect(reports.some(([ok, stage, msg]) => !ok && stage === "traces" && msg.includes("driver counter"))).toBe(true);
-    expect(fs.existsSync(path.join(pyDir, "test/drivers/counter.ts"))).toBe(false);
+    expect(fs.existsSync(path.join(dir, "test/drivers/counter.ts"))).toBe(false);
   });
 });
 
@@ -1123,197 +543,72 @@ describe("generateTests discovers gen/*.store.ts without Effect imports", () => 
   });
 });
 
-describe("Polyglot QA fixes, emulate Rust HTTP clients, and doctor checks", () => {
-  it("covers all 7 polyglot QA fixes", async () => {
-    expect(isRunnableTestPath("tests/nested/deep/counter.rs")).toBe(true);
+
+describe("native and web QA boundaries", () => {
+  it("separates shared Gradle journeys, Swift filters, service clients and uncovered stories", async () => {
+    const file = "src/test/kotlin/CounterTest.kt";
+    const root = makeProject("vs-native-qa-", {
+      "spec/index.md": "# Counter\n\n## Story: Add\n\nAdds.\n\n## Story: Sub\n\nSubtracts.\n",
+      "build.gradle.kts": 'plugins { kotlin("jvm") }',
+      "src/main/kotlin/Counter.kt": "package app\nimport okhttp3.OkHttpClient\nimport retrofit2.Retrofit\nclass Counter",
+      [file]: [
+        "package app", "import kotlin.test.Test", "class CounterTest {",
+        "// " + fixtureCitation("spec/index.md", "Story: Add"),
+        "@Test fun add() { check(Counter() is Counter) }",
+        "// " + fixtureCitation("spec/index.md", "Story: Sub"),
+        "@Test fun subtract() { check(Counter() is Counter) }",
+        "// " + fixtureCitation("spec/index.md", "Story: Add"),
+        "@org.junit.Ignore", "@Test fun disabled() { error(\"ignored\") }", "}",
+      ].join("\n"),
+    });
+    const stories = discoverStories(root);
+    const mapping = resolvePolyglotStoryTests(path.join(root, file), "gradle", stories, "spec");
+    expect([...mapping!.entries()]).toEqual([
+      [fixtureCitation("spec/index.md", "Story: Add"), ["app.CounterTest.add"]],
+      [fixtureCitation("spec/index.md", "Story: Sub"), ["app.CounterTest.subtract"]],
+    ]);
+    const before = computeStoryFingerprint(root, stories[0]!).fingerprint;
+    fs.appendFileSync(path.join(root, "build.gradle.kts"), "\nversion = \"2\"\n");
+    expect(computeStoryFingerprint(root, stories[0]!).fingerprint).not.toBe(before);
+    expect(auditExternalServices(root).httpClients.map((item) => item.service).sort()).toEqual(["okhttp3", "retrofit2"]);
+
+    const ios = makeProject("vs-swift-qa-", {
+      "vibestack.json": JSON.stringify({ defaults: { lang: "swift" } }),
+      "Package.swift": "", "Sources/App.swift": "let session = URLSession.shared",
+      "spec/index.md": "# Empty\n\n## Story: Uncovered\n\nNo tests.\n",
+    });
+    expect(auditExternalServices(ios).httpClients.map((item) => item.service)).toEqual(["URLSession"]);
     expect(buildSwiftTestFilter(["CounterTests.testInc"])).toBe("CounterTests.testInc");
     expect(buildSwiftTestFilter(["CounterTests.testInc", "CounterTests.testDec"])).toBe(
       "(?:^|[./])(CounterTests[./]testInc|CounterTests[./]testDec)$",
     );
-
-    const pyDir = makeProject("vs-qa-pypath-", {
-      "src/app.py": "",
-    });
-    const pyPath = buildPytestPythonPath(pyDir, "/existing");
-    expect(pyPath.split(path.delimiter)).toEqual([pyDir, path.join(pyDir, "src"), "/existing"]);
-
-    const cargoAssertions = parseCargoTestOutput("test alpha::test_one ... ok\ntest alpha::test_two ... FAILED\n");
-    expect(matchAssertionToTestName(cargoAssertions[0]!, "test_one")).toBe(true);
-    expect(matchAssertionToTestName(cargoAssertions[1]!, "test_two")).toBe(true);
-    expect(matchAssertionToTestName(cargoAssertions[0]!, "test_two")).toBe(false);
-
-    const rsWorkspace = makeProject("vs-qa-rs-ws-", {
-      "Cargo.toml": '[workspace]\nmembers = ["crates/app", "crates/shared"]\n',
-      "crates/app/Cargo.toml": '[package]\nname = "app"\nversion = "0.1.0"\n',
-      "crates/shared/Cargo.toml": '[package]\nname = "shared-lib"\nversion = "0.1.0"\n',
-      "crates/shared/src/lib.rs": "pub mod math;\n",
-      "crates/shared/src/math.rs": "pub fn add(a: i32, b: i32) -> i32 { a + b }\n",
-      "crates/app/tests/nested/math_test.rs": [
-        `// ${fixtureCitation("spec/index.md", "Story: Add")}`,
-        "use shared_lib::math::add;",
-        "#[test]",
-        "fn test_add() { assert_eq!(add(1, 2), 3); }",
-      ].join("\n"),
-      "spec/index.md": "# Math\n\n## Story: Add\n\nAdds.\n\n## Story: Sub\n\nSubs.\n",
-    });
-
-    const memo = createQaFingerprintMemo(undefined, rsWorkspace);
-    const imports = extractDirectImports(
-      rsWorkspace,
-      path.join(rsWorkspace, "crates/app/tests/nested/math_test.rs"),
-      fs.readFileSync(path.join(rsWorkspace, "crates/app/tests/nested/math_test.rs"), "utf8"),
-      memo,
-    );
-    expect(imports.files).toContain("crates/shared/src/math.rs");
-
-    const stories = discoverStories(rsWorkspace);
-    const addStory = stories.find((s) => s.title === "Story: Add")!;
-    expect(addStory.testFiles).toContain("crates/app/tests/nested/math_test.rs");
-    const fp1 = computeStoryFingerprint(rsWorkspace, addStory).fingerprint;
-    fs.writeFileSync(path.join(rsWorkspace, "Cargo.toml"), '[workspace]\nmembers = ["crates/app", "crates/shared"]\n# updated\n', "utf8");
-    const fp2 = computeStoryFingerprint(rsWorkspace, addStory).fingerprint;
-    expect(fp2).not.toBe(fp1);
-
-    const sharedPyDir = makeProject("vs-qa-attr-py-", {
-      "spec/index.md": "# Demo\n\n## Story: PassCase\n\nPasses.\n\n## Story: FailCase\n\nFails.\n",
-      "src/service.py": "def count(): return 1\n",
-      "tests/test_shared.py": [
-        "from src.service import count",
-        `# ${fixtureCitation("spec/index.md", "Story: PassCase")}`,
-        "def test_pass_case():",
-        "    assert count() == 1",
-        "",
-        `# ${fixtureCitation("spec/index.md", "Story: FailCase")}`,
-        "def test_fail_case():",
-        "    assert False",
-      ].join("\n"),
-    });
-    const sharedStories = discoverStories(sharedPyDir);
-    const mapping = resolvePolyglotStoryTests(
-      path.join(sharedPyDir, "tests/test_shared.py"),
-      "pytest",
-      sharedStories,
-      "spec",
-    );
-    expect(mapping?.get(fixtureCitation("spec/index.md", "Story: PassCase"))).toEqual(["test_pass_case"]);
-    expect(mapping?.get(fixtureCitation("spec/index.md", "Story: FailCase"))).toEqual(["test_fail_case"]);
-
-    const emptySkipDir = makeProject("vs-qa-skip-msg-", {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "rust" } }),
-      "spec/index.md": "# Empty\n\n## Story: Uncovered\n\nNo tests.\n",
-    });
-    let stdout = "";
-    const exitCode = await runQaCommand(["run"], emptySkipDir, { stdout: (t) => { stdout += t; } });
-    expect(exitCode).toBe(0);
-    expect(stdout).toContain("skipped test execution");
-    expect(stdout).not.toContain("skipped Vitest");
+    let output = "";
+    expect(await runQaCommand(["run"], ios, { stdout: (text) => { output += text; } })).toBe(0);
+    expect(output).toContain("skipped test execution");
+    expect(output).not.toContain("skipped Vitest");
   });
 
-  it("detects hyper, hyper_util, tonic, tokio_tungstenite, isahc, and surf in emulate audit", () => {
-    const dir = makeProject("vs-emu-rs-clients-", {
-      "Cargo.toml": '[package]\nname = "net"\nversion = "0.1.0"\n',
-      "src/net.rs": [
-        "use hyper::Client;",
-        "use hyper_util::client::legacy::Client as UtilClient;",
-        "use tonic::transport::Channel;",
-        "use tokio_tungstenite::connect_async;",
-        "use isahc::get;",
-        "fn call() { let _ = surf::get(\"http://localhost:8080\"); }",
+  it("rejects a skip after setup without discarding the passing sibling in the same file", async () => {
+    const root = makeProject("vs-web-qa-", {
+      "package.json": JSON.stringify({ name: "web", type: "module" }),
+      "spec/index.md": "# App\n\n## Story: Offline\n\nUnavailable.\n\n## Story: Online\n\nAvailable.\n",
+      "src/app.ts": "export function ready() { return true; }",
+      "test/app.test.ts": [
+        'import { it, expect } from "vitest";',
+        'import { ready } from "../src/app.ts";',
+        "// " + fixtureCitation("spec/index.md", "Story: Offline"),
+        'it("offline", (ctx) => { expect(ready()).toBe(true); ctx.skip("offline"); });',
+        "// " + fixtureCitation("spec/index.md", "Story: Online"),
+        'it("online", (ctx) => { if (!ready()) ctx.skip("offline"); expect(ready()).toBe(true); });',
       ].join("\n"),
     });
-    const audit = auditExternalServices(dir);
-    const detected = new Set(audit.httpClients.map((c) => c.service));
-    for (const client of ["hyper", "hyper_util", "tonic", "tokio_tungstenite", "isahc", "surf"]) {
-      expect(detected.has(client)).toBe(true);
-    }
-  });
-
-  it("checks cargo clippy, cargo-nextest, kani/verus verify gates, and Python competing web frameworks in doctor", async () => {
-    const makeMockOptions = (present: Record<string, string>) => ({
-      findBinary: (name: string) => (name in present ? `/mock/bin/${name}` : undefined),
-      readVersion: (bin: string, args: readonly string[]) => {
-        const base = path.basename(bin);
-        if (base === "cargo" && args[0] === "clippy") return Promise.resolve(present["cargo-clippy"]);
-        return Promise.resolve(present[base]);
-      },
-    });
-
-    const rustKaniDir = makeProject("vs-doc-kani-", {
-      "vibestack.json": JSON.stringify({
-        spec: { owners: { core: { dir: "crates/core", lang: "rust", verify: "kani" } } },
-      }),
-    });
-    const kaniMissing = await checkTargetToolchains(rustKaniDir, makeMockOptions({ cargo: "cargo 1.94.0", rustc: "rustc 1.94.0" }));
-    expect(kaniMissing.find((c) => c.name === "cargo-kani")?.status).toBe("fail");
-
-    const rustExtrasFail = await checkPolyglotToolchainExtras(rustKaniDir, makeMockOptions({ cargo: "cargo 1.94.0" }));
-    expect(rustExtrasFail.find((c) => c.name === "clippy")?.status).toBe("fail");
-    expect(rustExtrasFail.find((c) => c.name === "cargo-nextest")?.status).toBe("warn");
-
-    const rustExtrasOk = await checkPolyglotToolchainExtras(
-      rustKaniDir,
-      makeMockOptions({ cargo: "cargo 1.94.0", "cargo-clippy": "clippy 0.1.94", "cargo-nextest": "cargo-nextest 0.9.90" }),
-    );
-    expect(rustExtrasOk.find((c) => c.name === "clippy")?.status).toBe("ok");
-    expect(rustExtrasOk.find((c) => c.name === "cargo-nextest")?.status).toBe("ok");
-
-    const pyConflictDir = makeProject("vs-doc-py-conflict-", {
-      "vibestack.json": JSON.stringify({ defaults: { lang: "python" } }),
-      "pyproject.toml": '[project]\nname = "demo"\ndependencies = ["fastapi>=0.115", "flask>=3.0"]\n',
-    });
-    const pyChecks = await checkPolyglotToolchainExtras(pyConflictDir, makeMockOptions({}));
-    const stackWarn = pyChecks.find((c) => c.name === "python-stack");
-    expect(stackWarn?.status).toBe("warn");
-    expect(stackWarn?.detail).toContain("fastapi");
-    expect(stackWarn?.detail).toContain("flask");
-  });
-
-  it("blocks path traversal, expands '*' and segment globs, and honors globbed exclude in workspace discovery and Kani targeting", () => {
-    const outer = makeProject("vs-ws-outer-", {
-      "escaped/Cargo.toml": '[package]\nname = "escaped"\nversion = "0.1.0"\n[lints.rust]\nunsafe_code = "allow"\n',
-      "escaped/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
-    });
-    const ws = path.join(outer, "ws");
-    for (const [rel, content] of Object.entries({
-      "Cargo.toml": [
-        "[workspace]",
-        'members = ["*", "crates/app-*", "../*", "crates/../../escaped", "/tmp/evil"]',
-        'exclude = ["crates/app-excluded-*", "skipped-*"]',
-        'resolver = "2"',
-      ].join("\n"),
-      "gen/Cargo.toml": '[package]\nname = "ws_gen"\nversion = "0.1.0"\n',
-      "gen/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
-      "top-crate/Cargo.toml": '[package]\nname = "top_crate"\nversion = "0.1.0"\n[lints.clippy]\nunwrap_used = "warn"\n',
-      "top-crate/src/lib.rs": "pub fn ok() {}\n",
-      "skipped-dir/Cargo.toml": '[package]\nname = "skipped_dir"\nversion = "0.1.0"\n[lints.rust]\nunsafe_code = "allow"\n',
-      "skipped-dir/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
-      "crates/app-one/Cargo.toml": '[package]\nname = "app_one"\nversion = "0.1.0"\n',
-      "crates/app-one/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
-      "crates/app-excluded-two/Cargo.toml": '[package]\nname = "app_excluded_two"\nversion = "0.1.0"\n[lints.rust]\nunsafe_code = "allow"\n',
-      "crates/app-excluded-two/src/lib.rs": "#[cfg(kani)]\nmod kani_proofs {}\n",
-    })) {
-      const dest = path.join(ws, rel);
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, content);
-    }
-
-    const discovered = discoverCargoWorkspaceMembers(ws);
-    expect(discovered).toEqual(["crates/app-one", "top-crate"]);
-
-    const memberDirs = parseWorkspaceMemberDirs(ws, path.join(ws, "Cargo.toml"));
-    expect(memberDirs.map((d) => path.relative(ws, d).replaceAll("\\", "/"))).toEqual([
-      "crates/app-one",
-      "gen",
-      "top-crate",
+    let output = "";
+    const code = await runQaCommand(["run", "--json"], root, { stdout: (text) => { output += text; } });
+    const report = JSON.parse(output) as { recorded: { storyId: string; status: string }[] };
+    expect(code).toBe(1);
+    expect(report.recorded).toMatchObject([
+      { storyId: fixtureCitation("spec/index.md", "Story: Offline"), status: "fail", note: expect.stringContaining("no non-skipped assertions") },
+      { storyId: fixtureCitation("spec/index.md", "Story: Online"), status: "pass" },
     ]);
-
-    const lintIssues = auditCargoTomlLints(ws);
-    expect(lintIssues.map((i) => i.file)).toEqual(["top-crate/Cargo.toml"]);
-
-    const kaniTargets = resolveKaniTargetInvocations(ws);
-    expect(kaniTargets).toEqual([
-      { args: ["kani", "-p", "app_one"], label: "app_one" },
-      { args: ["kani", "-p", "ws_gen"], label: "ws_gen" },
-    ]);
-  });
+  }, 60_000);
 });

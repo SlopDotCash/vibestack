@@ -144,6 +144,7 @@ const readInstall = (): Install | null => {
 
 /** What setup copies from `dir`: the agent's files, chosen as agentFiles() chooses them, then the shim. */
 const clientFiles = (dir: string) => [
+  ...["config", "preflight"].map((name) => "../" + name + path.extname(import.meta.filename)).filter((file) => fs.existsSync(path.join(dir, file))),
   ...fs.readdirSync(dir).filter((name) => /\.(?:ts|js|sh)$/.test(name) && !name.endsWith(".d.ts") && name !== "shim.sh").sort(), "shim.sh",
 ].map((name) => path.join(dir, name));
 

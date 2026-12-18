@@ -1,6 +1,7 @@
 // spec/client.md, "A tab can go offline and back online, and queue edits while offline"; spec/client.md, "A client can catch up after editing, and can be told of a refusal"
 import { type Client, canGoOffline, canGoOnline } from "../../../gen/client.ts";
 import { cn, focusRing } from "../lib/cn.ts";
+import { Alert } from "./Alert.tsx";
 
 export interface SyncStatusProps {
   client: Client;
@@ -14,6 +15,7 @@ export interface SyncStatusProps {
  */
 export function SyncStatus({ client, onOnline }: SyncStatusProps) {
   const { online, refusals } = client;
+  const refusal = `${refusals} ${refusals === 1 ? "edit" : "edits"} refused`;
   const toggle = {
     type: "button",
     title: online ? "Online" : "Offline",
@@ -26,9 +28,9 @@ export function SyncStatus({ client, onOnline }: SyncStatusProps) {
   return (
     <div className="flex items-center gap-2">
       {refusals > 0 && (
-        <span data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveRefusal" role="status" aria-label={`${refusals} ${refusals === 1 ? "edit" : "edits"} refused`} className="font-semibold text-warn">
-          <span aria-hidden="true">⚠</span> {refusals}
-        </span>
+        <Alert data-story='spec/client.md, "Story: Hear back from the server"' data-quint="receiveRefusal" variant="info" aria-label={refusal}>
+          {refusal}.
+        </Alert>
       )}
       {online ? (
         <button {...toggle} data-story='spec/client.md, "Story: Edit the list in the browser"' data-quint="goOffline">

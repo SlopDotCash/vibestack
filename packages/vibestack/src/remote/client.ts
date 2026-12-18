@@ -1,11 +1,12 @@
 // The laptop side of one remote run. Resolves to the command's exit code, or
 // EXIT_UNAVAILABLE after `[remote]` lines saying why no box could run it.
-import { execFile, spawn, type ChildProcess } from "node:child_process";
+import { execFile, fork, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import type { PresetOwner } from "./presets.ts";
 import { isAdopted, isSealed, type BoxFacts, type Sealed } from "./adopt.ts";
 import { agentDigest, agentFiles, AGENT_ENTRY, bootstrapDigest } from "./agent.ts";
 import { afterRun } from "./image.ts";
@@ -890,11 +891,11 @@ function explain(record: RunRecord) {
 
 export const indexFileOf = (worktree: Worktree) => path.join(worktree.gitDir, "vibestack-remote.index");
 
-function boxContext(worktree: Worktree): { provider: Provider; want: BoxWant; machine: MachineConfig } {
+function boxContext(worktree: Worktree, size = boxRequirements(readProjectLayers(worktree))): { provider: Provider; want: BoxWant; machine: MachineConfig } {
   const machine = loadMachine();
   const marker = readMarker(worktree);
   const provider = providerFor(machine, marker);
-  const want: BoxWant = { worktree, ...boxRequirements(readProjectLayers(worktree)), pinned: marker?.box ?? null };
+  const want: BoxWant = { worktree, ...size, pinned: marker?.box ?? null };
   return { provider, want, machine };
 }
 
@@ -903,19 +904,13 @@ function boxContext(worktree: Worktree): { provider: Provider; want: BoxWant; ma
  * remote command: a worktree keeps one box, so sizing it for whichever command
  * happened to run first would leave later, larger ones without room.
  */
-export async function acquireBox(worktree: Worktree): Promise<{ box: Box; provider: Provider; want: BoxWant; machine: MachineConfig }> {
-  const { provider, want, machine } = boxContext(worktree);
+export async function acquireBox(worktree: Worktree, size?: ReturnType<typeof boxRequirements>): Promise<{ box: Box; provider: Provider; want: BoxWant; machine: MachineConfig }> {
+  const { provider, want, machine } = boxContext(worktree, size);
   return { box: await provider.acquire(want), provider, want, machine };
 }
 
 const exists = (root: string, file: string) => fs.existsSync(path.join(root, file));
 const readText = (file: string) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
-
-/**
- * Downloads Quint's Rust evaluator from its release, as CI does: Quint's own
- * downloader asks GitHub's API, which limits the addresses boxes share.
- */
-const QUINT_EVALUATOR = `v=$(node -p "require('@informalsystems/quint/dist/src/rust/binaryManager.js').QUINT_EVALUATOR_VERSION" 2>/dev/null) || exit 0; d="$HOME/.quint/rust-evaluator-$v"; [ -x "$d/quint_evaluator" ] || { mkdir -p "$d" && curl -fsSL --retry 3 --retry-all-errors "https://github.com/quint-co/quint/releases/download/evaluator/$v/quint_evaluator-$(uname -m)-unknown-linux-gnu.tar.gz" | tar -xz -C "$d"; }`;
 
 function remoteNeedsChromium(root: string): boolean {
   const raw = readText(path.join(root, "vibestack.json"));
@@ -935,7 +930,7 @@ function remoteNeedsChromium(root: string): boolean {
   const explore = config.explore as Record<string, unknown> | undefined;
   if (explore?.command || explore?.url) return true;
   const lang = typeof defaults?.lang === "string" ? defaults.lang : undefined;
-  const nonWebLangs = new Set(["rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
+  const nonWebLangs = new Set(["solidity", "swift", "kotlin", "specs-only"]);
   if (lang && nonWebLangs.has(lang)) {
     const owners = ((config.spec as Record<string, unknown> | undefined)?.owners ?? {}) as Record<string, unknown>;
     return Object.values(owners).some((entry) => {
@@ -955,8 +950,7 @@ function remoteNeedsChromium(root: string): boolean {
  * Provisioning for a project that names none. A project on vibestack, and vibestack's own checkout, run
  * `doctor --install`, which installs every tool `pnpm check` runs through vibestack's own Playwright and Quint.
  * Non-Node repos with `vibestack.json` or `spec/` use global `vibestack doctor --install` instead of pnpm.
- * Any other project gets Playwright's Chromium when its root declares Playwright and explore is not skipped,
- * and Quint's evaluator where its lockfile has Quint.
+ * Any other project gets Playwright's Chromium when its root declares Playwright and explore is not skipped.
  */
 export function defaultProvision(root: string): string[] {
   const hasPkg = exists(root, "package.json");
@@ -965,10 +959,8 @@ export function defaultProvision(root: string): string[] {
   if (exists(root, "packages/vibestack/src/spec.ts")) return ["node packages/vibestack/src/spec.ts doctor --install"];
   if (declares("vibestack")) return ["pnpm exec vibestack doctor --install"];
   if (!hasPkg && (exists(root, "vibestack.json") || exists(root, "spec"))) return ["vibestack doctor --install"];
-  return [
-    ...((declares("playwright") || declares("@playwright/test")) && remoteNeedsChromium(root) ? ["pnpm exec playwright install --with-deps chromium"] : []),
-    ...(readText(path.join(root, "pnpm-lock.yaml")).includes("@informalsystems/quint") ? [QUINT_EVALUATOR] : []),
-  ];
+  return (declares("playwright") || declares("@playwright/test")) && remoteNeedsChromium(root)
+    ? ["pnpm exec playwright install --with-deps chromium"] : [];
 }
 
 /** A box that has finished a run of a repository, and the upstream commits its runs were based on: the box holds those. */
@@ -1005,14 +997,33 @@ function sweepLater() {
   spawn(process.execPath, [cli, "gc", "--stopped"], { detached: true, stdio: "ignore" }).unref();
 }
 
+function inspectProject(inv: Invocation): Promise<PresetOwner[]> {
+  const name = "preflight" + path.extname(import.meta.filename);
+  const scanner = path.join(import.meta.dirname, exists(import.meta.dirname, name) ? "." : "..", name);
+  const remote = readMarker(inv.worktree)?.project;
+  return new Promise((resolve, reject) => {
+    const child = fork(scanner, [inv.worktree.path, inv.cwd], { execArgv: [], stdio: ["ignore", "ignore", "inherit", "ipc"] });
+    child.once("error", reject);
+    child.once("exit", () => reject(new Error("remote preflight did not return an owner plan")));
+    child.once("message", (result: { owners: PresetOwner[] } | { error: string }) =>
+      "error" in result ? reject(new Error(result.error)) : resolve(result.owners));
+    child.send({ remote, argv: inv.argv });
+  });
+}
+
+export async function remoteRequirements(inv: Invocation) {
+  const owners = await inspectProject(inv);
+  const layers = readProjectLayers(inv.worktree, defaultProvision, owners);
+  return { needs: requirementsFor(layers, inv.script), size: boxRequirements(layers) };
+}
+
 export async function runRemote(inv: Invocation): Promise<number> {
-  const layers = readProjectLayers(inv.worktree, defaultProvision);
-  const needs = requirementsFor(layers, inv.script);
+  const { needs, size } = await remoteRequirements(inv);
   const indexFile = indexFileOf(inv.worktree);
   // `needs.include` only: outputs are never sent, they only come back.
   const [snap, acquired, upstream] = await Promise.all([
     snapshot({ worktree: inv.worktree.path, indexFile }, { include: needs.include, maxFileBytes: MAX_FILE_BYTES }),
-    acquireBox(inv.worktree).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error as Error })),
+    acquireBox(inv.worktree, size).then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error: error as Error })),
     upstreamOf(inv.worktree),
     noteSubmodules(inv.worktree).catch(() => undefined),
   ]);

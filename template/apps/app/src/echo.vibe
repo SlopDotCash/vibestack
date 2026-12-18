@@ -20,14 +20,13 @@ function hear(sent: Echo, reply: string) {
   }
 }
 
-export effect function hearBack(name: string, previous?: Echo) {
+export effect function hearBack(previous: Echo) {
   const options = Layer.succeed(FetchHttpClient.RequestInit, {
     credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", cache: "no-store"
   })
   provide machine(previous), FetchHttpClient.layer, options {
     const page = try Machine
-    if (!previous) try page.receive({ type: "enter", name })
-    let sent = try page.send({ type: previous ? "resend" : "ask" })
+    let sent = try page.send({ type: canResend(previous) ? "resend" : "ask" })
     for (let attempt = 0; ; attempt++) {
       const id = sent.net.at(0)
       if (id === undefined) return sent

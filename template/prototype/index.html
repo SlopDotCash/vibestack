@@ -13,6 +13,18 @@
   summary:focus-visible { outline:3px solid #ce6811; outline-offset:3px }
   details details summary, details + details summary { color:#163d92; background:#edf2ff }
   output { font-variant-numeric:tabular-nums; font-weight:600 }
+  #reply { display:grid; gap:.75rem; padding:1rem 0 }
+  #reply p { margin:0 }
+  #reply [hidden] { display:none }
+  #reply button,#reply select { font:inherit; min-height:2.75rem; padding:.5rem .75rem; border:1px solid #a8bddf; border-radius:.5rem; cursor:pointer; max-width:100% }
+  #reply button { color:white; background:#264faf; font-weight:600 }
+  #reply :focus-visible { outline:3px solid #ce6811; outline-offset:3px }
+  #reply button:disabled { background:#465c81; cursor:wait }
+  #lost { color:#973910 }
+  #answer { color:#175542 }
+  #reply progress { width:3rem; vertical-align:middle; accent-color:#264faf }
+  #service > * + * { margin-top:.75rem }
+  @media (prefers-reduced-motion: reduce) { #reply progress { animation:none } }
 </style>
 <main>
   <h1>Greeter</h1>
@@ -21,15 +33,32 @@
     <summary data-story='spec/app/index.md, "Story: Say hello"' data-quint="greet">Say hello</summary>
     <p data-story='spec/app/words.md, "Story: Say something"' data-quint="hello" role="status">Hello, Ada!</p>
     <output data-story='spec/app/tally.md, "Story: Count greetings"' data-quint="greet" aria-label="Greetings">1 greeting</output>
-    <details>
-      <summary data-story='spec/app/echo.md, "Story: Hear back"' data-quint="ask">Ask for a reply</summary>
-      <p>Only the hello number is sent. Your name stays here.</p>
-      <output data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver" aria-label="Reply">Hello back!</output>
-      <details>
-        <summary data-story='spec/app/echo.md, "Story: Hear back"' data-quint="resend">No reply yet? Try again</summary>
-        <output data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver" aria-label="Reply">Hello back!</output>
+    <section id="reply" aria-label="Hear back">
+      <p id="notice">Only the hello number is sent. Your name stays here.</p>
+      <button id="ask" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="ask">Ask for a reply</button>
+      <p id="lost" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="lose" role="alert" aria-label="Reply failed"></p>
+      <button id="resend" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="resend">Try again</button>
+      <div id="pending" role="status" aria-label="Request in progress" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="ask">
+        <progress aria-label="Waiting for a reply" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="ask"></progress> Waiting for a reply…
+      </div>
+      <section id="delivered" aria-label="Reply" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver">
+        <output id="answer" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver" aria-label="Reply"></output>
+      </section>
+      <details id="service">
+        <summary>Try service conditions</summary>
+        <p>Choose what happens to the next reply in this preview.</p>
+        <select aria-label="Service condition" id="condition">
+          <option>Reply immediately</option>
+          <option>Hold the reply</option>
+          <option>Lose two replies</option>
+          <option>Reply for another request</option>
+          <option>Send an empty reply</option>
+          <option>Redirect the request</option>
+        </select>
+        <button id="deliver" data-story='spec/app/echo.md, "Story: Hear back"' data-quint="deliver">Deliver reply</button>
+        <p id="attempts" role="status" aria-label="Request attempts"></p>
       </details>
-    </details>
+    </section>
     <details>
       <summary data-story='spec/app/index.md, "Story: Say hello"' data-quint="canGreet">Open the link that greets Ada</summary>
       <p>Ada was greeted last. The count stays at 1.</p>
@@ -41,4 +70,42 @@
     </details>
   </details>
 </main>
+<script>
+  const element = id => document.getElementById(id)
+  const show = (id, visible) => { element(id).hidden = !visible }
+  let attempts = 0
+  let phase = "Idle"
+  function update(next) {
+    phase = next
+    const active = next === "Sending" || next === "Retrying"
+    const tried = next === "Lost" || next === "Retrying"
+    show("notice", next === "Idle")
+    show("ask", next === "Idle" || next === "Sending")
+    show("resend", tried)
+    show("pending", active)
+    show("lost", next === "Lost")
+    show("delivered", next === "Heard")
+    show("deliver", active)
+    element("ask").disabled = active
+    element("resend").disabled = active
+    element("lost").textContent = next === "Lost" ? "No reply yet. Try again." : ""
+    element("answer").textContent = next === "Heard" ? "Hello back!" : ""
+    element("attempts").textContent = attempts + (attempts === 1 ? " attempt" : " attempts")
+  }
+  function request(retry) {
+    if (phase !== (retry ? "Lost" : "Idle")) return
+    update(retry ? "Retrying" : "Sending")
+    const mode = element("condition").selectedIndex
+    element("condition").selectedIndex = 0
+    attempts += mode < 2 ? 1 : 2
+    update(mode === 0 ? "Heard" : mode === 1 ? phase : "Lost")
+    if (phase === "Lost") element("resend").focus()
+  }
+  element("ask").onclick = () => request(false)
+  element("resend").onclick = () => request(true)
+  element("deliver").onclick = () => {
+    if (phase === "Sending" || phase === "Retrying") update("Heard")
+  }
+  update("Idle")
+</script>
 </html>

@@ -13,6 +13,7 @@ import {
   reviewCount, reviewOf, ruleBodyVisible, ruleChanged, setAllStoriesOpen, setDragging, setView, soleHeading, specLabel,
   storyChanged, stripQuote, structureVersion, takeTheirs, toggle, toggleRuleBody, ui, useStudioSelector, type EditableItem, type Working,
 } from "./studio.ts";
+import { RuleProposal } from "./RuleProposal.tsx";
 import { Code, Dot, Icon, IconButton, InlineMarkdown, Markdown, Quint, Tooltip, type Mark } from "./text.tsx";
 import type { Result } from "../../../vibestack/src/pipeline.ts";
 
@@ -359,6 +360,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
   const unique = soleHeading(story.rules.map((x) => x.title.trim()), rule.title.trim());
   const visibleItems = showBody ? items : items.filter((i) => !i.quint && density === "prose");
   const hasCollapsibleBody = items.length > 0;
+  const formal = /^\s*(?:`{3,}|~{3,})\s*formal[ \t]*\r?\nRule ([a-z0-9.-]+) version ([12])\./m.exec(rule.body);
 
   if (editing) {
     return (
@@ -408,6 +410,7 @@ const RuleItem = memo(function RuleItem({ spec, was: _was, story, rule, r, byKey
       {Boolean(visibleItems.length > 0 || review || fails?.length || (showBody && ruleMeta?.components.length)) && (
         <div data-body className="flex flex-col gap-2 px-3 pb-3 pl-9">
           {visibleItems.map((i) => (i.quint ? <Quint key={i.key} code={i.text} /> : <Markdown key={i.key} text={i.text} file={spec.file} className="text-sm text-muted-foreground" />))}
+          {showBody && formal && <RuleProposal key={spec.file + formal[1]} spec={spec} id={formal[1]} projection={formal[2] === "2"} />}
           {showBody && ruleMeta && ruleMeta.components.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-xs text-muted-foreground">
               <span>UI</span>

@@ -2378,12 +2378,8 @@ function loosensLint(file: string, call: ToolCall): string | undefined {
   return what.length ? what.join("; ") : undefined;
 }
 
-const PYRIGHT_MODE_RANK: Record<string, number> = { off: 0, basic: 1, standard: 2, strict: 3 };
-const PYRIGHT_DIAG_RANK: Record<string, number> = { none: 0, false: 0, information: 1, warning: 2, error: 3, true: 3 };
-const CARGO_LINT_RANK: Record<string, number> = { allow: 0, warn: 1, deny: 2, forbid: 3 };
-
-/** Strips `#` or `;` comments from one TOML/INI line outside quoted strings. */
-function stripHashComment(line: string, allowSemicolon = false): string {
+/** Strips `#` comments from one line outside quoted strings. */
+function stripHashComment(line: string): string {
   let quote: string | undefined;
   for (let i = 0; i < line.length; i++) {
     const ch = line[i]!;
@@ -2392,15 +2388,15 @@ function stripHashComment(line: string, allowSemicolon = false): string {
       if (ch === quote) quote = undefined;
     } else if (ch === '"' || ch === "'") {
       quote = ch;
-    } else if (ch === "#" || (allowSemicolon && ch === ";")) {
+    } else if (ch === "#") {
       return line.slice(0, i);
     }
   }
   return line;
 }
 
-/** Parses `[section]` key/value pairs from a TOML or INI document, joining multi-line brackets. */
-function parseSectionConfig(text: string, allowSemicolon = false): Map<string, Map<string, string>> {
+/** Parses `[section]` key/value pairs from a TOML document, joining multi-line brackets. */
+function parseSectionConfig(text: string): Map<string, Map<string, string>> {
   const sections = new Map<string, Map<string, string>>();
   let current = "";
   const ensure = (name: string) => {
@@ -2410,7 +2406,7 @@ function parseSectionConfig(text: string, allowSemicolon = false): Map<string, M
   };
   const rawLines = text.split(/\r?\n/);
   for (let i = 0; i < rawLines.length; i++) {
-    const clean = stripHashComment(rawLines[i]!, allowSemicolon).trim();
+    const clean = stripHashComment(rawLines[i]!).trim();
     if (!clean) continue;
     const header = /^\[\[?\s*([^\]]+?)\s*\]\]?$/.exec(clean);
     if (header) { current = header[1]!.trim(); ensure(current); continue; }
@@ -2432,7 +2428,7 @@ function parseSectionConfig(text: string, allowSemicolon = false): Map<string, M
     countDelta(val);
     while (depth > 0 && i + 1 < rawLines.length) {
       i++;
-      const next = stripHashComment(rawLines[i]!, allowSemicolon).trim();
+      const next = stripHashComment(rawLines[i]!).trim();
       val += ` ${next}`;
       countDelta(next);
     }
@@ -2441,7 +2437,7 @@ function parseSectionConfig(text: string, allowSemicolon = false): Map<string, M
   return sections;
 }
 
-/** Extracts quoted or comma-separated scalar items from a TOML/INI value. */
+/** Extracts quoted or comma-separated scalar items from a config value. */
 function configList(raw: string | undefined): string[] {
   if (!raw) return [];
   const trimmed = raw.trim();
@@ -2450,7 +2446,7 @@ function configList(raw: string | undefined): string[] {
   return trimmed.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-/** Extracts a scalar string, boolean, or number from a TOML/INI value. */
+/** Extracts a scalar string, boolean, or number from a config value. */
 const configScalar = (raw: string | undefined) => raw?.trim().replace(/^["']|["']$/g, "") ?? undefined;
 const configBool = (raw: string | undefined) => {
   const s = configScalar(raw)?.toLowerCase();
@@ -2461,32 +2457,6 @@ const configNum = (raw: string | undefined) => {
   if (!s || !/^-?\d+(?:\.\d+)?$/.test(s)) return undefined;
   return Number(s);
 };
-
-/** Compares two Pyright/Basedpyright key maps (from JSON or TOML) for weakening. */
-function checkPyrightMap(was: ReadonlyMap<string, unknown>, is: ReadonlyMap<string, unknown>, label: string, what: string[]): void {
-  const modeOf = (m: ReadonlyMap<string, unknown>) => {
-    const raw = m.get("typeCheckingMode");
-    return typeof raw === "string" ? PYRIGHT_MODE_RANK[raw.toLowerCase()] : undefined;
-  };
-  const oldMode = modeOf(was), newMode = modeOf(is);
-  if (oldMode !== undefined && (newMode === undefined || newMode < oldMode)) {
-    what.push(`it lowers ${label} typeCheckingMode`);
-  } else if (oldMode === undefined && newMode !== undefined && newMode < PYRIGHT_MODE_RANK.strict!) {
-    what.push(`it sets ${label} typeCheckingMode below strict`);
-  }
-  const strList = (v: unknown) => Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? configList(v) : [];
-  for (const key of ["ignore", "exclude"]) {
-    const added = gained(strList(was.get(key)), strList(is.get(key)));
-    if (added.length) what.push(`it adds ${added.join(", ")} to ${label} ${key}`);
-  }
-  const diagRank = (v: unknown) => v === undefined ? undefined : PYRIGHT_DIAG_RANK[String(v).toLowerCase()];
-  for (const key of new Set([...was.keys(), ...is.keys()])) {
-    if (!key.startsWith("report")) continue;
-    const oldR = diagRank(was.get(key)), newR = diagRank(is.get(key));
-    if (oldR !== undefined && newR !== undefined && newR < oldR) what.push(`it weakens ${label} ${key}`);
-    else if (oldR === undefined && newR !== undefined && newR < PYRIGHT_DIAG_RANK.error!) what.push(`it disables or lowers ${label} ${key}`);
-  }
-}
 
 /** Compares two `vibestack.json` objects for disabled stages, verifiers, or strictness. */
 function checkVibestackJson(before: string, after: string, what: string[]): void {
@@ -2513,92 +2483,7 @@ function checkVibestackJson(before: string, after: string, what: string[]): void
   }
 }
 
-/** Compares Ruff lint sections between two TOML section maps. */
-function checkRuffSections(was: Map<string, Map<string, string>>, is: Map<string, Map<string, string>>, prefix: string, what: string[]): void {
-  const sec = (m: Map<string, Map<string, string>>, suffix: string) => m.get(prefix ? (suffix ? `${prefix}.${suffix}` : prefix) : suffix) ?? new Map<string, string>();
-  const oldRoot = sec(was, ""), newRoot = sec(is, "");
-  const oldLint = sec(was, "lint"), newLint = sec(is, "lint");
-  for (const [o, n] of [[oldRoot, newRoot], [oldLint, newLint]] as const) {
-    for (const key of ["ignore", "extend-ignore", "exclude", "extend-exclude"]) {
-      const added = gained(configList(o.get(key)), configList(n.get(key)));
-      if (added.length) what.push(`it adds ${added.join(", ")} to ruff ${key}`);
-    }
-    for (const key of ["select", "extend-select"]) {
-      const removed = gained(configList(n.get(key)), configList(o.get(key)));
-      if (removed.length) what.push(`it removes ${removed.join(", ")} from ruff ${key}`);
-    }
-  }
-  const oldPfi = sec(was, "lint.per-file-ignores"), newPfi = sec(is, "lint.per-file-ignores");
-  for (const [glob, val] of newPfi) {
-    const added = gained(configList(oldPfi.get(glob)), configList(val));
-    if (added.length) what.push(`it expands ruff per-file-ignores for ${glob} with ${added.join(", ")}`);
-  }
-}
-
-/** Compares Mypy sections (from `pyproject.toml` or `mypy.ini`) for weakening. */
-function checkMypySections(was: Map<string, Map<string, string>>, is: Map<string, Map<string, string>>, sectionNames: readonly string[], what: string[]): void {
-  const strictBoolKeys = ["strict", "disallow_untyped_defs", "disallow_incomplete_defs", "check_untyped_defs", "warn_return_any", "warn_unused_ignores"];
-  for (const name of sectionNames) {
-    const o = was.get(name) ?? new Map<string, string>(), n = is.get(name) ?? new Map<string, string>();
-    for (const key of strictBoolKeys) {
-      if ((configBool(o.get(key)) === true && configBool(n.get(key)) !== true) || (o.get(key) === undefined && configBool(n.get(key)) === false)) {
-        what.push(`it disables mypy ${key}`);
-      }
-    }
-    if (configBool(o.get("ignore_errors")) !== true && configBool(n.get("ignore_errors")) === true) {
-      what.push(`it enables mypy ignore_errors in [${name}]`);
-    }
-    for (const key of ["disable_error_code", "exclude"]) {
-      const added = gained(configList(o.get(key)), configList(n.get(key)));
-      if (added.length) what.push(`it adds ${added.join(", ")} to mypy ${key}`);
-    }
-  }
-}
-
-/** Compares Cargo.toml `[lints.*]` and `[workspace.lints.*]` sections for weakening. */
-function checkCargoLints(was: Map<string, Map<string, string>>, is: Map<string, Map<string, string>>, what: string[]): void {
-  const levelOf = (raw: string | undefined) => {
-    if (!raw) return undefined;
-    const inline = /\blevel\s*=\s*["']?([a-z]+)["']?/i.exec(raw)?.[1] ?? configScalar(raw);
-    return inline ? CARGO_LINT_RANK[inline.toLowerCase()] : undefined;
-  };
-  for (const name of ["lints.rust", "lints.clippy", "workspace.lints.rust", "workspace.lints.clippy"]) {
-    const o = was.get(name) ?? new Map<string, string>(), n = is.get(name) ?? new Map<string, string>();
-    for (const key of new Set([...o.keys(), ...n.keys()])) {
-      const oldL = levelOf(o.get(key)), newL = levelOf(n.get(key));
-      if (oldL !== undefined && oldL >= CARGO_LINT_RANK.deny! && (newL === undefined || newL < oldL)) {
-        what.push(`it weakens Cargo [${name}] ${key}`);
-      } else if (oldL === undefined && newL !== undefined && newL <= CARGO_LINT_RANK.warn!) {
-        what.push(`it sets Cargo [${name}] ${key} to allow/warn`);
-      } else if (oldL !== undefined && newL !== undefined && newL < oldL) {
-        what.push(`it lowers Cargo [${name}] ${key}`);
-      }
-    }
-  }
-}
-
-/** Compares `clippy.toml` or `foundry.toml` sections for lint/fuzz/security weakening. */
-function checkClippyOrFoundry(base: string, was: Map<string, Map<string, string>>, is: Map<string, Map<string, string>>, what: string[]): void {
-  if (base === "clippy.toml" || base === ".clippy.toml") {
-    const o = was.get("") ?? new Map<string, string>(), n = is.get("") ?? new Map<string, string>();
-    for (const [k, v] of n) {
-      if (/^allow-.*-in-tests$/.test(k) && configBool(v) === true && configBool(o.get(k)) !== true) {
-        what.push(`it enables clippy ${k}`);
-      }
-      if (/-threshold$/.test(k)) {
-        const oldN = configNum(o.get(k)), newN = configNum(v);
-        if (oldN !== undefined && newN !== undefined && newN > oldN) what.push(`it raises clippy ${k} from ${oldN} to ${newN}`);
-      }
-    }
-    for (const k of o.keys()) {
-      if (/-threshold$/.test(k) && !n.has(k)) what.push(`it removes clippy ${k}`);
-      if (/^disallowed-/.test(k)) {
-        const removed = gained(configList(n.get(k)), configList(o.get(k)));
-        if (removed.length) what.push(`it removes entries from clippy ${k}`);
-      }
-    }
-    return;
-  }
+function checkFoundry(was: Map<string, Map<string, string>>, is: Map<string, Map<string, string>>, what: string[]): void {
   for (const name of new Set([...was.keys(), ...is.keys()])) {
     const o = was.get(name) ?? new Map<string, string>(), n = is.get(name) ?? new Map<string, string>();
     for (const k of ["fuzz_runs", "runs", "depth"]) {
@@ -2681,33 +2566,10 @@ function loosensPolyglotConfig(file: string, call: ToolCall): string | undefined
   const { before, after } = edited;
   const base = path.basename(file);
   const what: string[] = [];
-  if (base === "pyrightconfig.json") {
-    let oldObj: Record<string, unknown>, newObj: Record<string, unknown>;
-    try { oldObj = JSON.parse(before) as Record<string, unknown>; } catch { return undefined; }
-    try { newObj = JSON.parse(after) as Record<string, unknown>; } catch { return "it leaves invalid JSON in pyrightconfig.json"; }
-    checkPyrightMap(new Map(Object.entries(oldObj)), new Map(Object.entries(newObj)), "pyright", what);
-  } else if (base === "vibestack.json") {
+  if (base === "vibestack.json") {
     checkVibestackJson(before, after, what);
-  } else if (base === "pyproject.toml" || base === "ruff.toml" || base === ".ruff.toml") {
-    const was = parseSectionConfig(before), is = parseSectionConfig(after);
-    checkRuffSections(was, is, base === "pyproject.toml" ? "tool.ruff" : "", what);
-    if (base === "pyproject.toml") {
-      for (const sec of ["tool.pyright", "tool.basedpyright"]) {
-        if (was.has(sec) || is.has(sec)) {
-          const toMap = (m?: Map<string, string>) => new Map([...(m ?? new Map<string, string>())].map(([k, v]) => [k, configScalar(v) ?? v]));
-          checkPyrightMap(toMap(was.get(sec)), toMap(is.get(sec)), sec, what);
-        }
-      }
-      checkMypySections(was, is, ["tool.mypy"], what);
-    }
-  } else if (base === "mypy.ini" || base === ".mypy.ini") {
-    const was = parseSectionConfig(before, true), is = parseSectionConfig(after, true);
-    const names = [...new Set([...was.keys(), ...is.keys()])].filter((k) => k === "mypy" || k.startsWith("mypy-"));
-    checkMypySections(was, is, names, what);
-  } else if (base === "Cargo.toml") {
-    checkCargoLints(parseSectionConfig(before), parseSectionConfig(after), what);
-  } else if (base === "clippy.toml" || base === ".clippy.toml" || base === "foundry.toml") {
-    checkClippyOrFoundry(base, parseSectionConfig(before), parseSectionConfig(after), what);
+  } else if (base === "foundry.toml") {
+    checkFoundry(parseSectionConfig(before), parseSectionConfig(after), what);
   } else if (base.startsWith(".swiftlint.") || base.startsWith("detekt.")) {
     checkYamlLintConfig(base, before, after, what);
   }

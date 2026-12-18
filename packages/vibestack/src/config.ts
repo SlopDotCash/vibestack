@@ -2,23 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 
 export type VibestackMode = "vibelang" | "typescript" | "specs-only";
-export type TargetLang = "vibelang" | "ts" | "rust" | "python" | "solidity" | "solana" | "swift" | "kotlin" | "specs-only";
+export type TargetLang = "vibelang" | "ts" | "solidity" | "swift" | "kotlin" | "specs-only";
 export type TsRuntime = "effect" | "plain";
 type OwnerRuntimeDefault = TsRuntime | "legacy-ts";
-export type TypesStageMode = "auto" | "vibelang" | "tsc" | "cargo" | "pyright" | "basedpyright" | "ty" | "mypy" | "forge" | "anchor" | "swift" | "kotlin" | "gradle" | "skip";
-export type TestsStageMode = "auto" | "vitest" | "cargo" | "pytest" | "forge" | "swift" | "kotlin" | "gradle" | "custom" | "skip";
+export type TypesStageMode = "auto" | "vibelang" | "tsc" | "forge" | "swift" | "kotlin" | "gradle" | "skip";
+export type TestsStageMode = "auto" | "vitest" | "forge" | "swift" | "kotlin" | "gradle" | "custom" | "skip";
 export type ExploreStageMode = "auto" | "skip";
-export type VerifyStageMode = "none" | "kani" | "verus" | "halmos" | "kontrol" | "slither" | "aderyn" | "audit" | "crosshair" | "custom";
+export type VerifyStageMode = "none" | "custom";
 export type FormatStageMode = "auto" | "skip";
-export type AuditStageMode = "auto" | "skip";
 
 export interface OwnerFacesConfig {
   effect?: boolean;
   store?: boolean;
   react?: boolean;
-  uniffi?: boolean;
-  hypothesis?: boolean;
-  proptest?: boolean;
 }
 
 export interface OwnerExploreConfig {
@@ -35,7 +31,6 @@ export interface OwnerStagesConfig {
   explore?: ExploreStageMode;
   verify?: VerifyStageMode;
   format?: FormatStageMode;
-  audit?: AuditStageMode;
 }
 
 export type VibestackStagesConfig = OwnerStagesConfig;
@@ -116,9 +111,6 @@ export interface ResolvedOwnerConfig {
     effect: boolean;
     store: boolean;
     react: boolean | "auto";
-    uniffi: boolean;
-    hypothesis: boolean;
-    proptest?: boolean;
   };
   stages: {
     types: Exclude<TypesStageMode, "auto">;
@@ -126,7 +118,6 @@ export interface ResolvedOwnerConfig {
     explore: ExploreStageMode;
     verify: VerifyStageMode;
     format?: FormatStageMode;
-    audit?: AuditStageMode;
   };
   drivers: Record<string, ResolvedDriverConfig>;
   explore?: OwnerExploreConfig;
@@ -154,7 +145,6 @@ export interface ResolvedVibestackConfig {
     explore: ExploreStageMode;
     verify: VerifyStageMode;
     format?: FormatStageMode;
-    audit?: AuditStageMode;
   };
   explore?: OwnerExploreConfig;
   studio: VibestackStudioConfig;
@@ -176,16 +166,15 @@ export const OWNER_MANIFEST_FILES = [
 ] as const;
 
 const MODES = new Set<string>(["vibelang", "typescript", "specs-only"]);
-const TARGET_LANGS = new Set<string>(["vibelang", "ts", "rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
+const TARGET_LANGS = new Set<string>(["vibelang", "ts", "solidity", "swift", "kotlin", "specs-only"]);
 const TS_RUNTIMES = new Set<string>(["effect", "plain"]);
-const TYPES_MODES = new Set<string>(["auto", "vibelang", "tsc", "cargo", "pyright", "basedpyright", "ty", "mypy", "forge", "anchor", "swift", "kotlin", "gradle", "skip"]);
-const TESTS_MODES = new Set<string>(["auto", "vitest", "cargo", "pytest", "forge", "swift", "kotlin", "gradle", "custom", "skip"]);
+const TYPES_MODES = new Set<string>(["auto", "vibelang", "tsc", "forge", "swift", "kotlin", "gradle", "skip"]);
+const TESTS_MODES = new Set<string>(["auto", "vitest", "forge", "swift", "kotlin", "gradle", "custom", "skip"]);
 const EXPLORE_MODES = new Set<string>(["auto", "skip"]);
-const VERIFY_MODES = new Set<string>(["none", "kani", "verus", "halmos", "kontrol", "slither", "aderyn", "audit", "crosshair", "custom"]);
+const VERIFY_MODES = new Set<string>(["none", "custom"]);
 const FORMAT_MODES = new Set<string>(["auto", "skip"]);
-const AUDIT_MODES = new Set<string>(["auto", "skip"]);
 
-const DEFAULT_DRIVER_TIMEOUT_MS = 10_000;
+export const DEFAULT_DRIVER_TIMEOUT_MS = 10_000;
 const MAX_DRIVER_TIMEOUT_MS = 300_000;
 
 const SPEC_AREA = /^[a-z][A-Za-z0-9]*$/;
@@ -193,10 +182,7 @@ const OWNER_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const RESERVED_OWNER_ROOTS = new Set([".git", "node_modules", "gen", ".spec-cache", ".cache", ".studio", ".turbo"]);
 
 export function detectOwnerLang(dir: string): TargetLang | undefined {
-  if (fs.existsSync(path.join(dir, "Anchor.toml"))) return "solana";
   if (fs.existsSync(path.join(dir, "foundry.toml"))) return "solidity";
-  if (fs.existsSync(path.join(dir, "Cargo.toml"))) return "rust";
-  if (fs.existsSync(path.join(dir, "pyproject.toml"))) return "python";
   if (fs.existsSync(path.join(dir, "Package.swift"))) return "swift";
   if (fs.existsSync(path.join(dir, "build.gradle.kts")) || fs.existsSync(path.join(dir, "build.gradle"))) return "kotlin";
   return undefined;
@@ -278,8 +264,11 @@ function parseTsRuntime(value: unknown, field: string, source: string): TsRuntim
 
 function parseFaces(raw: unknown, field: string, source: string): OwnerFacesConfig {
   if (!isRecord(raw)) throw new Error(`${source}: ${field} must be an object`);
+  for (const key of ["uniffi", "proptest", "hypothesis"]) {
+    if (raw[key] !== undefined && raw[key] !== false) throw new Error(`${source}: ${field}.${key} requires a retired target. Run vibestack preflight before migrating.`);
+  }
   const faces: OwnerFacesConfig = {};
-  for (const key of ["effect", "store", "react", "uniffi", "hypothesis", "proptest"] as const) {
+  for (const key of ["effect", "store", "react"] as const) {
     if (raw[key] !== undefined) {
       if (typeof raw[key] !== "boolean") throw new Error(`${source}: ${field}.${key} must be true or false`);
       faces[key] = raw[key];
@@ -354,12 +343,7 @@ function parseStages(raw: unknown, field: string, source: string): OwnerStagesCo
     }
     stages.format = raw.format as FormatStageMode;
   }
-  if (raw.audit !== undefined) {
-    if (typeof raw.audit !== "string" || !AUDIT_MODES.has(raw.audit)) {
-      throw new Error(`${source}: ${field}.audit must be one of "auto" or "skip"`);
-    }
-    stages.audit = raw.audit as AuditStageMode;
-  }
+  if (raw.audit !== undefined && raw.audit !== "skip") throw new Error(`${source}: ${field}.audit requires a retired analyzer. Run vibestack preflight before migrating.`);
   return stages;
 }
 
@@ -544,18 +528,50 @@ export function isProbeRawExplicitlyDisabled(cfg: ResolvedDriverConfig): boolean
   return Boolean((cfg as ResolvedDriverConfig & { [EXPLICIT_PROBE_RAW_FALSE]?: boolean })[EXPLICIT_PROBE_RAW_FALSE]);
 }
 
+function defaultDriver(command: string): ResolvedDriverConfig {
+  return { command, timeoutMs: DEFAULT_DRIVER_TIMEOUT_MS, cache: true, probeRaw: false, cwd: "." };
+}
+
+export interface ExternalDriverEntry {
+  readonly specName: string;
+  readonly label: string;
+  readonly config?: ResolvedDriverConfig;
+}
+
+export function resolveExternalDrivers(
+  ownerDrivers?: Readonly<Record<string, ResolvedDriverConfig>>,
+  scripts?: Readonly<Record<string, unknown>>,
+): ExternalDriverEntry[] {
+  const merged = new Map<string, ExternalDriverEntry>();
+  if (scripts) {
+    for (const [scriptName, command] of Object.entries(scripts)) {
+      if (!scriptName.startsWith("driver:")) continue;
+      const specName = scriptName.slice("driver:".length);
+      merged.set(specName, {
+        specName,
+        label: `script ${scriptName}`,
+        config: typeof command === "string" ? defaultDriver(command) : undefined,
+      });
+    }
+  }
+  if (ownerDrivers) {
+    for (const [specName, config] of Object.entries(ownerDrivers)) {
+      merged.set(specName, {
+        specName,
+        label: `driver ${specName}`,
+        config,
+      });
+    }
+  }
+  return [...merged.values()];
+}
+
 function resolveDrivers(entries: Record<string, OwnerDriverEntry> | undefined): Record<string, ResolvedDriverConfig> {
   if (!entries) return {};
   const resolved: Record<string, ResolvedDriverConfig> = {};
   for (const [name, entry] of Object.entries(entries)) {
     if (typeof entry === "string") {
-      resolved[name] = {
-        command: entry,
-        timeoutMs: DEFAULT_DRIVER_TIMEOUT_MS,
-        cache: true,
-        probeRaw: false,
-        cwd: ".",
-      };
+      resolved[name] = defaultDriver(entry);
     } else {
       const cfg: ResolvedDriverConfig = {
         command: entry.command,
@@ -595,14 +611,11 @@ function pkgUsesVitest(dir: string): boolean {
   return isRecord(pkg.devDependencies) && "vitest" in pkg.devDependencies;
 }
 
-function defaultTypesFor(lang: TargetLang): Exclude<TypesStageMode, "auto"> {
+export function defaultTypesFor(lang: TargetLang): Exclude<TypesStageMode, "auto"> {
   switch (lang) {
     case "vibelang": return "vibelang";
     case "ts": return "tsc";
-    case "rust": return "cargo";
-    case "python": return "pyright";
     case "solidity": return "forge";
-    case "solana": return "anchor";
     case "swift": return "swift";
     case "kotlin": return "gradle";
     case "specs-only": return "skip";
@@ -613,9 +626,6 @@ function defaultTestsFor(lang: TargetLang, absDir: string): Exclude<TestsStageMo
   switch (lang) {
     case "vibelang": return "vitest";
     case "ts": return pkgUsesVitest(absDir) ? "vitest" : "custom";
-    case "rust":
-    case "solana": return "cargo";
-    case "python": return "pytest";
     case "solidity": return "forge";
     case "swift": return "swift";
     case "kotlin": return "gradle";
@@ -659,9 +669,6 @@ function resolveOwnerConfig(
     effect: ownerCfg?.faces?.effect ?? defaultFaces?.effect ?? defaultEffect,
     store: ownerCfg?.faces?.store ?? defaultFaces?.store ?? defaultStore,
     react: ownerCfg?.faces?.react ?? defaultFaces?.react ?? defaultReact,
-    uniffi: ownerCfg?.faces?.uniffi ?? defaultFaces?.uniffi ?? false,
-    hypothesis: ownerCfg?.faces?.hypothesis ?? defaultFaces?.hypothesis ?? targets.includes("python"),
-    proptest: ownerCfg?.faces?.proptest ?? defaultFaces?.proptest ?? (targets.includes("rust") || targets.includes("solana")),
   };
 
   const explore = ownerCfg?.explore;
@@ -670,7 +677,6 @@ function resolveOwnerConfig(
   const rawExplore = ownerCfg?.stages?.explore ?? defaultStages?.explore;
   const rawVerify = ownerCfg?.stages?.verify ?? ownerCfg?.verify ?? defaultStages?.verify ?? "none";
   const rawFormat = ownerCfg?.stages?.format ?? defaultStages?.format;
-  const rawAudit = ownerCfg?.stages?.audit ?? defaultStages?.audit;
 
   const stages = {
     types: rawTypes === "auto" ? defaultTypesFor(lang) : rawTypes,
@@ -678,7 +684,6 @@ function resolveOwnerConfig(
     explore: rawExplore ?? defaultExploreFor(lang, explore),
     verify: rawVerify,
     ...(rawFormat !== undefined ? { format: rawFormat } : {}),
-    ...(rawAudit !== undefined ? { audit: rawAudit } : {}),
   };
 
   return {
@@ -841,7 +846,6 @@ function loadConfigEntry(root: string): { config: ResolvedVibestackConfig; expli
       explore: rootOwner.stages.explore,
       verify: rootOwner.stages.verify,
       ...(rootOwner.stages.format !== undefined ? { format: rootOwner.stages.format } : {}),
-      ...(rootOwner.stages.audit !== undefined ? { audit: rootOwner.stages.audit } : {}),
     },
     ...(rootOwner.explore ? { explore: rootOwner.explore } : {}),
     studio: { ...(rawConfig.studio ?? {}) },
@@ -1143,41 +1147,6 @@ export function workspaceMemberDirs(root: string): string[] {
   return [...new Set(found)].sort((a, b) => a.localeCompare(b));
 }
 
-function parseTomlSectionStringArray(text: string, sectionRe: RegExp, key: string): string[] {
-  const lines = text.split(/\r?\n/);
-  let inSection = false;
-  let collecting = false;
-  let buf = "";
-  const keyRe = new RegExp(`^\\s*${key}\\s*=\\s*(.*)$`);
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/#.*$/, "");
-    const trimmed = line.trim();
-    if (!collecting && /^\[[^\]]+\]$/.test(trimmed)) {
-      inSection = sectionRe.test(trimmed);
-      continue;
-    }
-    if (!inSection) continue;
-    if (!collecting) {
-      const m = keyRe.exec(line);
-      if (!m) continue;
-      buf = m[1];
-      collecting = true;
-    } else {
-      buf += ` ${line}`;
-    }
-    if (collecting && buf.includes("]")) {
-      const closeIdx = buf.indexOf("]");
-      const slice = buf.slice(0, closeIdx + 1);
-      const out: string[] = [];
-      for (const match of slice.matchAll(/["']([^"']+)["']/g)) {
-        if (match[1]) out.push(match[1]);
-      }
-      return out;
-    }
-  }
-  return [];
-}
-
 export function expandWorkspacePattern(root: string, pattern: string): string[] {
   const norm = pattern.trim().replaceAll("\\", "/").replace(/^(?:\.\/)+/, "").replace(/\/+$/, "");
   if (!norm) return [];
@@ -1219,23 +1188,70 @@ export function expandWorkspacePattern(root: string, pattern: string): string[] 
   return frontier;
 }
 
-export function cargoWorkspaceMemberDirs(dir: string): Set<string> {
-  const manifestPath = path.join(dir, "Cargo.toml");
-  if (!fs.existsSync(manifestPath)) return new Set();
-  let text: string;
-  try { text = fs.readFileSync(manifestPath, "utf8"); } catch { return new Set(); }
-  const memberPatterns = parseTomlSectionStringArray(text, /^\[workspace\]$/i, "members");
-  if (!memberPatterns.length) return new Set();
-  const excludePatterns = parseTomlSectionStringArray(text, /^\[workspace\]$/i, "exclude");
-  const excluded = new Set<string>(["gen"]);
-  for (const pat of excludePatterns) {
-    for (const hit of expandWorkspacePattern(dir, pat)) excluded.add(hit);
+export function specOwnerPathsFrom(declared: Readonly<Record<string, string>>, name: string): string[] {
+  const conventional = [`apps/${name}`, `packages/${name}`];
+  const entries = Object.entries(declared);
+  if (!entries.length) return conventional;
+  const claimed = new Set<string>();
+  let match: string | undefined;
+  for (const [area, dir] of entries) {
+    if (dir) claimed.add(dir);
+    if (area === name) match = dir;
   }
-  const members = new Set<string>();
-  for (const pat of memberPatterns) {
-    for (const hit of expandWorkspacePattern(dir, pat)) {
-      if (!excluded.has(hit)) members.add(hit);
-    }
-  }
-  return members;
+  if (match !== undefined) return match ? [match] : [];
+  return conventional.filter((dir) => !claimed.has(dir));
 }
+
+/** The directories a spec area may map to: an entry in `vibestack.json` `spec.owners` or `package.json` `specOwners`, or conventional `apps/<name>` and `packages/<name>`. */
+export function specOwnerPaths(root: string, name: string): string[] {
+  return specOwnerPathsFrom(loadConfig(root).spec.owners, name);
+}
+
+function isOwnerDir(root: string, dir: string, specDir: string, isDeclared: boolean, exists: (file: string) => boolean): boolean {
+  const full = path.join(root, dir);
+  if (!exists(full) || !fs.statSync(full, { throwIfNoEntry: false })?.isDirectory()) return false;
+  if (exists(path.join(full, specDir))) return false;
+  if (isDeclared) return true;
+  return OWNER_MANIFEST_FILES.some((file) => exists(path.join(full, file)));
+}
+
+export function ownerFrom(root: string, spec: string, specConfig: ResolvedVibestackConfig["spec"], observe?: (file: string) => void): string | undefined {
+  const prefix = `${specConfig.dir}/`;
+  if (!spec.startsWith(prefix)) return undefined;
+  const rest = spec.slice(prefix.length);
+  const slash = rest.indexOf("/");
+  if (slash < 0) return undefined;
+  const name = rest.slice(0, slash);
+  if (isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig)) return undefined;
+  observe?.(path.join(root, "package.json"));
+  observe?.(path.join(root, "vibestack.json"));
+  const exists = observe ? (file: string) => { observe(file); return fs.existsSync(file); } : fs.existsSync;
+  const isDeclared = Object.hasOwn(specConfig.owners, name);
+  return specOwnerPathsFrom(specConfig.owners, name).find((dir) => isOwnerDir(root, dir, specConfig.dir, isDeclared, exists));
+}
+
+/**
+ * The workspace package a spec belongs to by name, as a path from the root: `<specDir>/<name>/…` is a declared owner
+ * or conventional `apps/<name>` / `packages/<name>`, if that directory has no `<specDir>/` of its own. The root's check
+ * generates into its `gen/` and checks its code (SPEC.md, "One spec tree").
+ */
+export function owner(root: string, spec: string, observe?: (file: string) => void): string | undefined {
+  return ownerFrom(root, spec, loadConfig(root).spec, observe);
+}
+/**
+ * The directories whose code a check reads, each as the prefix of a path from the root: "" for the root's own
+ * `src/` and `test/`, then `<dir>/` for each package that owns a directory of the spec tree.
+ */
+export const codeDirs = (root: string): string[] => {
+  const { spec: specConfig } = loadConfig(root);
+  const specRoot = path.join(root, specConfig.dir);
+  const discovered = !fs.existsSync(specRoot)
+    ? []
+    : fs.readdirSync(specRoot)
+      .filter((name) => !isExcludedSpecPath(`${specConfig.dir}/${name}`, specConfig))
+      .flatMap((name) => ownerFrom(root, `${specConfig.dir}/${name}/`, specConfig) ?? []);
+  const declared = Object.values(specConfig.ownerConfigs)
+    .map((cfg) => cfg.dir)
+    .filter((dir) => dir !== "" && isOwnerDir(root, dir, specConfig.dir, true, fs.existsSync));
+  return ["", ...[...new Set([...discovered, ...declared])].sort().map((dir) => `${dir}/`)];
+};

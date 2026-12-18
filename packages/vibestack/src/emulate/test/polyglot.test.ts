@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { preflight } from "../../preflight.ts";
 import {
   assertNoSecrets,
   auditExternalServices,
@@ -54,204 +55,83 @@ afterEach(async () => {
 });
 
 describe("emulate/polyglot audit & comment stripping", () => {
-  it("strips Python # comments and docstrings while preserving line numbers and value strings", () => {
-    const py = [
-      '"""',
-      'Example docstring:',
-      'import openai',
-      'https://api.openai.com/v1/chat',
-      'OPENAI_API_KEY',
-      '"""',
-      'import stripe  # https://api.anthropic.com/v1/messages',
-      'URL = """https://api.resend.com/emails#frag"""',
-      'LOCAL = "https://api.twilio.com/2010" # comment with SLACK_API_KEY',
-    ].join("\n");
-
-    const lines = stripCommentsPreservingLines(py, ".py");
-    expect(lines).toHaveLength(9);
-    expect(lines.slice(0, 6).join("\n")).not.toContain("openai");
-    expect(lines.slice(0, 6).join("\n")).not.toContain("OPENAI_API_KEY");
-    expect(lines[6]).toContain("import stripe");
-    expect(lines[6]).not.toContain("anthropic");
-    expect(lines[7]).toContain("https://api.resend.com/emails#frag");
-    expect(lines[8]).toContain("https://api.twilio.com/2010");
-    expect(lines[8]).not.toContain("SLACK_API_KEY");
+  it("keeps native multiline strings and source positions while stripping nested comments", () => {
+    for (const ext of [".swift", ".kt"]) {
+      const lines = stripCommentsPreservingLines([
+        "/* hidden /* import Stripe */",
+        "  https://api.slack.com/api */",
+        'let endpoint = """',
+        "https://api.openai.com/v1#model // literal",
+        '""" // ANTHROPIC_API_KEY',
+        'let url = "https://api.resend.com/emails#frag" /* TWILIO_API_KEY */',
+      ].join("\n"), ext);
+      expect(lines).toHaveLength(6);
+      expect(lines.join("\n")).not.toMatch(/Stripe|slack|ANTHROPIC|TWILIO/);
+      expect(lines[3]).toContain("https://api.openai.com/v1#model // literal");
+      expect(lines[5]).toContain("https://api.resend.com/emails#frag");
+    }
   });
 
-  it("strips nested /* /* */ */ block comments and preserves raw strings & lifetimes in Rust/Swift/Kotlin", () => {
-    const rs = [
-      "/* outer /* inner https://api.stripe.com/v1 */ still commented https://api.openai.com/v1 */",
-      "pub fn fetch<'a>(url: &'a str) -> &'a str { // https://api.slack.com/api",
-      '    let endpoint = r#"https://api.cartesia.ai/tts // not a comment"#;',
-      "    let ch = '\"';",
-      "    endpoint",
-      "}",
-    ].join("\n");
-
-    const lines = stripCommentsPreservingLines(rs, ".rs");
-    expect(lines).toHaveLength(6);
-    expect(lines[0]).not.toContain("stripe");
-    expect(lines[0]).not.toContain("openai");
-    expect(lines[1]).not.toContain("slack");
-    expect(lines[2]).toContain("https://api.cartesia.ai/tts");
+  it("discovers native and contract manifests, nested modules and advisories with and without explicit owners", () => {
+    for (const declared of [false, true]) {
+      const root = makeTempDir("vs-emu-native-");
+      const base = declared ? "clients/" : "";
+      const iosDir = declared ? "clients/ios/" : "";
+      const ios = iosDir + "Sources/Core/Client.swift";
+      const android = base + "core/net/src/main/kotlin/Client.kt";
+      if (declared) writeFiles(root, {
+        "vibestack.json": JSON.stringify({ spec: { owners: {
+          ios: { dir: "clients/ios", lang: "swift" },
+          android: { dir: "clients/core/net", lang: "kotlin" },
+          vault: { dir: "evm", lang: "solidity" },
+        } } }),
+      });
+      const contracts = declared ? "evm/" : "";
+      writeFiles(root, {
+        "apps/web/src/sdk.ts": 'import {\n  Client,\n} from "openai";\n',
+        [iosDir + "Package.swift"]: "// swift-tools-version: 5.9\n",
+        [ios]: "/* outside /* import Stripe */ end */\nimport OpenAI\nlet session = URLSession.shared",
+        [base + "settings.gradle.kts"]: 'include(":core:net")\n',
+        [android]: "import com.stripe.Stripe\nimport retrofit2.Retrofit\nimport okhttp3.OkHttpClient",
+        [contracts + "foundry.toml"]: '[profile.default]\nsrc = "contracts_src"\n',
+        [contracts + "contracts_src/Feed.sol"]: 'string constant FEED = "https://api.chainlink.network/v1";',
+        [contracts + "out/Ignored.sol"]: 'string constant URL = "https://api.slack.com/api";',
+      });
+      const audit = auditExternalServices(root);
+      expect(audit.scannedFiles).toBe(4);
+      expect(audit.uncovered.map((s) => s.service)).toEqual(["chainlink", "openai", "stripe"]);
+      expect(audit.httpClients.map((c) => c.service).sort()).toEqual(["URLSession", "okhttp3", "retrofit2"]);
+      expect(audit.warnings).toHaveLength(2);
+      saveManifest(root, { version: 1, entries: [{
+        service: "openai", kind: "llm", provider: "vibestack-custom", baseUrlEnv: "OPENAI_BASE_URL",
+        files: [], status: "unverified", contractHash: "",
+      }] });
+      const covered = auditExternalServices(root);
+      expect(covered.covered.map((s) => s.service)).toEqual(["openai"]);
+      expect(covered.covered[0]!.references).toContainEqual(expect.objectContaining({ file: "apps/web/src/sdk.ts", line: 3, kind: "sdk" }));
+      expect(covered.warnings).toEqual([expect.stringContaining(android)]);
+      fs.appendFileSync(path.join(root, android), '\nval base = System.getenv("STRIPE_BASE_URL")');
+      expect(auditExternalServices(root).warnings).toEqual([]);
+    }
   });
 
-  it("audits Rust, Python, Solidity, Swift, and Kotlin sources, SDKs, and HTTP client advisories", () => {
-    const root = makeTempDir("vs-emu-polyglot-");
+  it("ignores unrelated source languages and build trees in a supported workspace", () => {
+    const root = makeTempDir("vs-emu-boundaries-");
     writeFiles(root, {
-      "vibestack.json": JSON.stringify(
-        {
-          spec: {
-            owners: {
-              api: { dir: "crates/api", lang: "rust" },
-              ml: { dir: "services/ml", lang: "python" },
-              vault: { dir: "contracts", lang: "solidity" },
-              ios: { dir: "ios", lang: "swift" },
-              android: { dir: "android", lang: "kotlin" },
-            },
-          },
-        },
-        null,
-        2,
-      ),
+      "pnpm-workspace.yaml": "packages:\n  - 'apps/*'\n",
+      "apps/client/src/mail.ts": 'import { Resend } from "resend";',
+      "apps/client/src/legacy.py": 'endpoint = "https://api.twilio.com/v1"',
+      "apps/client/src/legacy.rs": 'const ENDPOINT: &str = "https://api.stripe.com/v1";',
+      "apps/client/src/target/vendor.ts": 'import { Client } from "openai";',
+      "apps/client/src/.venv/vendor.ts": 'import { Client } from "openai";',
       "Cargo.toml": '[workspace]\nmembers = ["crates/*"]\n',
-      "crates/api/Cargo.toml": '[package]\nname = "api"\nversion = "0.1.0"\n',
-      "crates/api/src/client.rs": [
-        "/* nested /* use async_stripe::Client; */ ignored */",
-        "use async_openai::Client;",
-        "use aws_sdk_s3::Client as S3;",
-        "use reqwest::Client as Http;",
-        'pub const BASE: &str = "https://api.openai.com/v1";',
-        "// ignore https://api.slack.com/api",
-      ].join("\n"),
-      "crates/api/target/debug/ignored.rs": 'use teloxide::Bot;\n',
-      "services/ml/pyproject.toml": '[project]\nname = "ml"\n',
-      "services/ml/ml_pkg/__init__.py": "",
-      "services/ml/ml_pkg/worker.py": [
-        '"""',
-        "Docstring mentions https://api.twilio.com and TWILIO_API_KEY",
-        '"""',
-        "import httpx",
-        "from google import genai",
-        "import anthropic  # ignore RESEND_API_KEY",
-      ].join("\n"),
-      "services/ml/.venv/lib/ignored.py": "import stripe\n",
-      "contracts/foundry.toml": '[profile.default]\nsrc = "contracts_src"\n',
-      "contracts/contracts_src/Oracle.sol": [
-        "// SPDX-License-Identifier: MIT",
-        "pragma solidity ^0.8.28;",
-        "contract Oracle {",
-        '    string public constant FEED = "https://api.chainlink.network/v1";',
-        "}",
-      ].join("\n"),
-      "contracts/out/ignored.sol": 'string constant X = "https://api.stripe.com/v1";\n',
-      "ios/Package.swift": "// swift-tools-version: 5.9\n",
-      "ios/Sources/App/Network.swift": [
-        "import OpenAI",
-        "/* nested /* import Stripe */ end */",
-        "let session = URLSession.shared",
-      ].join("\n"),
-      "android/settings.gradle.kts": 'include(":app")\n',
-      "android/app/src/main/kotlin/Net.kt": [
-        "import com.stripe.Stripe",
-        "import okhttp3.OkHttpClient",
-        "val client = OkHttpClient()",
-      ].join("\n"),
+      "crates/foreign/src/client.ts": 'import { Client } from "openai";',
+      "pyproject.toml": '[tool.hatch.build.targets.wheel]\npackages = ["scripts"]\n',
+      "scripts/client.ts": 'import { Client } from "openai";',
     });
-
     const audit = auditExternalServices(root);
-    expect(audit.ok).toBe(false);
-    expect(audit.scannedFiles).toBe(6);
-
-    const uncovered = audit.uncovered.map((s) => s.service).sort();
-    expect(uncovered).toEqual(["anthropic", "aws", "chainlink", "google-ai", "openai", "stripe"]);
-    expect(uncovered).not.toContain("twilio");
-    expect(uncovered).not.toContain("slack");
-    expect(uncovered).not.toContain("resend");
-    expect(uncovered).not.toContain("telegram");
-
-    const httpClientNames = [...new Set(audit.httpClients.map((h) => h.service))].sort();
-    expect(httpClientNames).toEqual(["URLSession", "httpx", "okhttp3", "reqwest"]);
-    expect(audit.warnings.length).toBe(4);
-
-    // Covering openai + adding *_BASE_URL in python suppresses advisories for those files
-    writeFiles(root, {
-      "services/ml/ml_pkg/worker.py": [
-        "import os",
-        "import httpx",
-        "from google import genai",
-        "BASE = os.environ.get('ANTHROPIC_BASE_URL')",
-      ].join("\n"),
-    });
-    saveManifest(root, {
-      version: 1,
-      entries: [
-        {
-          service: "openai",
-          kind: "llm",
-          provider: "vibestack-custom",
-          baseUrlEnv: "OPENAI_BASE_URL",
-          files: [],
-          status: "unverified",
-          contractHash: "",
-        },
-      ],
-    });
-
-    const after = auditExternalServices(root);
-    expect(after.covered.map((s) => s.service)).toEqual(["openai"]);
-    expect(after.warnings.some((w) => w.includes("crates/api/src/client.rs"))).toBe(false);
-    expect(after.warnings.some((w) => w.includes("ios/Sources/App/Network.swift"))).toBe(false);
-    expect(after.warnings.some((w) => w.includes("services/ml/ml_pkg/worker.py"))).toBe(false);
-    expect(after.warnings.some((w) => w.includes("android/app/src/main/kotlin/Net.kt"))).toBe(true);
-  });
-
-  it("discovers root Cargo.toml workspace, pyproject.toml, foundry.toml, Package.swift, and settings.gradle.kts without vibestack.json", () => {
-    const root = makeTempDir("vs-emu-discover-");
-    writeFiles(root, {
-      "Cargo.toml": '[workspace]\nmembers = ["crates/svc"]\n',
-      "crates/svc/src/lib.rs": "use ureq::get;\n",
-      "pyproject.toml": '[project]\nname = "demo"\n',
-      "demo/__init__.py": "import requests\n",
-      "Package.swift": "// swift-tools-version: 5.9\n",
-      "Sources/App/Api.swift": "let s = URLSession.shared\n",
-      "settings.gradle.kts": 'include(":core:net")\n',
-      "core/net/src/main/kotlin/Http.kt": "import retrofit2.Retrofit\n",
-    });
-
-    const audit = auditExternalServices(root);
-    expect(audit.scannedFiles).toBe(4);
-    expect(audit.httpClients.map((h) => h.service).sort()).toEqual(["URLSession", "requests", "retrofit2", "ureq"]);
-    expect(audit.warnings).toHaveLength(4);
-  });
-
-  it("discovers nested Rust workspace members under owner dirs and multiline Python imports", () => {
-    const root = makeTempDir("vs-emu-nested-multiline-");
-    writeFiles(root, {
-      "vibestack.json": JSON.stringify({
-        spec: {
-          owners: {
-            api: { dir: "apps/api", lang: "rust" },
-            ml: { dir: "services/ml", lang: "python" },
-          },
-        },
-      }),
-      "apps/api/Cargo.toml": '[workspace]\nmembers = ["crates/*"]\n',
-      "apps/api/crates/worker/Cargo.toml": '[package]\nname = "worker"\nversion = "0.1.0"\n',
-      "apps/api/crates/worker/src/lib.rs": "use async_openai::Client;\n",
-      "services/ml/pyproject.toml": '[project]\nname = "ml"\n',
-      "services/ml/src/client.py": [
-        "from google import (",
-        "    genai,",
-        ")",
-        "from openai import \\",
-        "    OpenAI",
-      ].join("\n"),
-    });
-
-    const audit = auditExternalServices(root);
-    expect(audit.scannedFiles).toBe(2);
-    expect(audit.uncovered.map((s) => s.service).sort()).toEqual(["google-ai", "openai"]);
+    expect(audit.scannedFiles).toBe(1);
+    expect(audit.uncovered.map((service) => service.service)).toEqual(["resend"]);
   });
 
   it("rejects symlinks escaping project root in computeContractHash", () => {
@@ -416,26 +296,28 @@ describe("redact/polyglot & web3 secret redaction", () => {
     expect(parity.ok).toBe(true);
   });
 
-  it("supports grpc kind, http/ws/grpc URL detection, and Python urllib.request/websockets/grpc client detection", () => {
-    const root = makeTempDir("emulate-proto-py-");
+  it("covers gRPC while keeping HTTP, WebSocket and dynamic URL boundaries in a Swift client", () => {
+    const root = makeTempDir("vs-emu-proto-swift-");
     writeFiles(root, {
-      "pyproject.toml": '[project]\nname = "svc"\n',
-      "emulators/grpc_mock.py": "# grpc emulator\n",
-      "src/net.py": [
-        "import urllib.request",
-        "from urllib.parse import urlparse",
-        "import websockets",
-        "import grpc",
-        'HTTP_API = "http://api.stripe.com/v1/charges"',
-        'WS_API = "ws://realtime.deepgram.com/v1/listen"',
-        'GRPC_API = "grpc://payments.acme.io:443"',
-        'PATH_PARAM_API = "https://api.openai.com/v1/runs/{run_id}"',
-        'FMT_HOST = "http://{addr}/health"',
-        'LOCAL_API = "http://127.0.0.1:8000/health"',
-        'IPV6_LOCAL = "http://[::1]:8000/health"',
+      "Package.swift": "// swift-tools-version: 5.9\n",
+      "emulators/server.mjs": "export const port = 50051;\n",
+      "Sources/Api/Network.swift": [
+        "let session = URLSession.shared",
+        'let http = "http://api.stripe.com/v1/charges"',
+        'let ws = "ws://realtime.deepgram.com/v1/listen"',
+        'let rpc = "grpc://payments.acme.io:443"',
+        'let api = "https://api.openai.com/v1/runs/{run_id}"',
+        'let host = "http://{addr}/health"',
+        'let local = "http://127.0.0.1:8000/health"',
+        'let ipv6 = "http://[::1]:8000/health"',
       ].join("\n"),
     });
+    const audit = checkTransports(root, "emulators/server.mjs", "node emulators/server.mjs");
+    expect(audit.httpClients.map((c) => c.service)).toEqual(["URLSession"]);
+    expect(audit.covered[0]!.references).toContainEqual(expect.objectContaining({ line: 4, value: "grpc://payments.acme.io:443" }));
+  });
 
+  function checkTransports(root: string, entrypoint: string, startCommand: string) {
     saveManifest(root, {
       version: 1,
       entries: [
@@ -444,10 +326,10 @@ describe("redact/polyglot & web3 secret redaction", () => {
           kind: "grpc",
           provider: "vibestack-custom",
           baseUrlEnv: "ACME_GRPC_URL",
-          files: ["emulators/grpc_mock.py"],
+          files: [entrypoint],
           status: "unverified",
-          contractHash: computeContractHash(root, ["emulators/grpc_mock.py"]),
-          startCommand: "python3 emulators/grpc_mock.py",
+          contractHash: computeContractHash(root, [entrypoint]),
+          startCommand,
           port: 50051,
           healthPath: "/health",
         },
@@ -458,7 +340,7 @@ describe("redact/polyglot & web3 secret redaction", () => {
     expect(loaded.entries[0]).toMatchObject({
       service: "acme",
       kind: "grpc",
-      startCommand: "python3 emulators/grpc_mock.py",
+      startCommand,
       port: 50051,
       healthPath: "/health",
     });
@@ -470,12 +352,8 @@ describe("redact/polyglot & web3 secret redaction", () => {
     expect(audit.services.some((s) => s.service.includes("127"))).toBe(false);
     expect(audit.services.some((s) => s.service.includes("::1"))).toBe(false);
 
-    const detectedClients = audit.httpClients.map((c) => c.service);
-    expect(detectedClients).toContain("urllib.request");
-    expect(detectedClients).toContain("websockets");
-    expect(detectedClients).toContain("grpc");
-    expect(detectedClients).not.toContain("urllib.parse");
-  });
+    return audit;
+  }
 
   it("manages emulator process lifecycle via vibestack emulate start, ps, and stop with readiness probes", async () => {
     expect(emulatorStartTimeoutMs("website")).toBe(180_000);
@@ -542,8 +420,28 @@ describe("redact/polyglot & web3 secret redaction", () => {
       expect(rejected.code).toBe(2);
       expect(rejected.stdout).toContain("--timeout");
     }
+    const original = loadManifest(root);
+    const server = original.entries[0]!;
+    const old = { ...server, service: "z-old", startCommand: 'MODE="local test" python3.13 emulators/legacy.py' };
+    saveManifest(root, { version: 1, entries: [server, old] });
+    const key = "emulators/manifest.json.entries[1].startCommand";
+    expect(preflight(root).issues).toContainEqual(expect.objectContaining({ area: "python", path: key }));
+    const batch = await runCli(["start", "--json"]);
+    expect(batch.code).toBe(1);
+    expect(batch.stdout).toContain(key);
+    expect(batch.stdout).toContain("Migration required");
+    expect(batch.stdout).not.toContain("local test");
+    const alternate = "emulators/alternate.json";
+    saveManifest(root, { version: 1, entries: [{ ...old, startCommand: "cargo run" }] }, alternate);
+    const selected = await runCli(["start", "--manifest", alternate, "z-old", "--json"]);
+    expect(selected.code).toBe(1);
+    expect(selected.stdout).toContain(alternate + ".entries[0].startCommand");
+    expect(selected.stdout).toContain("Rust generation");
+    expect(fs.existsSync(path.join(root, ".spec-cache"))).toBe(false);
     const startRes = await runCli(["start", "telemetry", "--json"]);
     expect(startRes.code, startRes.stderr).toBe(0);
+    saveManifest(root, { version: 1, entries: [{ ...server, notes: "python and cargo", startCommand: server.startCommand + ' "python" "cargo"' }] });
+    expect(preflight(root).compatible).toBe(true);
     const startJson = JSON.parse(startRes.stdout) as { ok: boolean; started: Array<{ service: string; pid: number; healthy: boolean; alreadyRunning: boolean; url: string }> };
     expect(startJson.ok).toBe(true);
     expect(startJson.started).toHaveLength(1);

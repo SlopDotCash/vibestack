@@ -67,13 +67,15 @@ describe("bos init", () => {
     expect(bosInitArgs("my-counter")).toEqual(fixture.args);
     expect(bosInitArgs("shop")).toContain("--no-interactive");
     expect(bosInitArgs("shop")).toContain("--no-install");
+    expect(bosInitArgs("shop")).not.toContain("--overrides");
+    expect(shellFile("pnpm-workspace.yaml")).toContain("every-plugin: 3.0.0-rc.21");
     expect(bosInitArgs("shop")[bosInitArgs("shop").indexOf("--domain") + 1]).toBe("shop");
   });
 
   test("never runs an unpinned bos; an override wins, and a script override runs with this Node", () => {
     const pinned = resolveBosInvocation({});
-    expect(pinned?.prefixArgs).toEqual([`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@2.0.0-rc.10", "dlx", "bos"]);
-    expect(shellFile("pnpm-workspace.yaml")).toContain("better-near-auth: 2.0.0-rc.10");
+    expect(pinned?.prefixArgs).toEqual([`--package=everything-dev@${EVERYTHING_DEV_CLI_PIN}`, "--package=better-near-auth@2.0.0-rc.11", "dlx", "bos"]);
+    expect(shellFile("pnpm-workspace.yaml")).toContain("better-near-auth: 2.0.0-rc.11");
     expect(resolveBosInvocation({ [BOS_ENV]: "/opt/bos" })).toMatchObject({ bin: "/opt/bos", prefixArgs: [], label: "/opt/bos" });
     expect(resolveBosInvocation({ [BOS_ENV]: "/stub.mjs" })).toMatchObject({ bin: process.execPath, prefixArgs: ["/stub.mjs"], shell: false });
     // bos init runs in a staging directory, so a relative override is taken from where create-vibestack was started.
@@ -89,7 +91,14 @@ describe("bos init", () => {
 
 describe("the overlay's edits to the shell", () => {
   test("bos.app.ts mounts the app's own api and ui, which rc.48's bos init leaves to the parent's", () => {
-    const shell = shellFile("bos.app.ts");
+    const current = shellFile("bos.app.ts");
+    const ui = '  // Local UI workspace override.\n  ui: {\n    path: "ui"\n  },\n';
+    expect(current).toContain(`${ui}  // Attached plugins`);
+    const mounted = patchBosApp(current);
+    expect(mounted).toContain('  api: {\n    path: "api",\n');
+    expect(mounted.replace('    path: "api",\n', "")).toBe(current);
+    expect(patchBosApp(mounted)).toBe(mounted);
+    const shell = current.replace(ui, "");
     expect(shell).not.toMatch(/path: "api"/);
     expect(shell).not.toMatch(/^ {2}ui:/m);
     const patched = patchBosApp(shell);
@@ -159,10 +168,27 @@ describe("the overlay's edits to the shell", () => {
   });
 });
 
+test("the shell keeps its Biome checks and skips formatting only the generated lock", () => withProject(async (cwd) => {
+  const config = {
+    files: { includes: ["**", "!!repos"] },
+    overrides: [{ includes: ["ui/**/*.ts"], formatter: { lineWidth: 120 } }],
+  };
+  await composeProject(plan(cwd), packageRoot, "0.0.0", {
+    bosInit: recordedShell((files) => { files["biome.json"] = JSON.stringify(config); }),
+  });
+  expect(JSON.parse(fs.readFileSync(path.join(cwd, "my-counter/biome.json"), "utf8"))).toEqual({
+    ...config,
+    overrides: [...config.overrides, { includes: ["spec/lock.json"], formatter: { enabled: false } }],
+  });
+}));
+
 describe("a failed scaffold writes nothing", () => {
   const cases: readonly [string, BosInitRunner, RegExp][] = [
     ["bos init fails", (_args, cwd) => (stages.push(cwd), Promise.reject(new EverythingDevError("bos init (stub) exited with status 1."))), /exited with status 1/],
     ["bos init writes nothing", (_args, cwd) => (stages.push(cwd), Promise.resolve()), /bos init exited 0 but wrote no bos\.app\.ts/],
+    ["invalid Biome settings", recordedShell((files) => {
+      files["biome.json"] = '{"overrides":{}}';
+    }), /biome\.json with invalid overrides/],
     ["the shell is another release line", recordedShell((files) => {
       files["bos.app.ts"] = shellFile("bos.app.ts").replace(`release: "${EVERYTHING_DEV_CLI_PIN}"`, 'release: "3.0.0"');
     }), /scaffolded release 3\.0\.0, but this create-vibestack supports the everything\.dev 2\.0\.0-rc line only/],
@@ -192,13 +218,13 @@ describe("a failed scaffold writes nothing", () => {
     try {
       await composeProject(plan(cwd), packageRoot, "0.0.0", {
         bosInit: recordedShell((files) => {
-          files["bos.app.ts"] = shellFile("bos.app.ts").replace(`release: "${EVERYTHING_DEV_CLI_PIN}"`, 'release: "2.0.0-rc.49"');
+          files["bos.app.ts"] = shellFile("bos.app.ts").replace(`release: "${EVERYTHING_DEV_CLI_PIN}"`, 'release: "2.0.0-rc.50"');
         }),
       });
     } finally {
       process.stderr.write = write;
     }
-    expect(warnings.join("")).toContain(`scaffolded everything.dev 2.0.0-rc.49 (the parent app's latest release); this create-vibestack was verified against ${EVERYTHING_DEV_CLI_PIN}`);
+    expect(warnings.join("")).toContain(`scaffolded everything.dev 2.0.0-rc.50 (the parent app's latest release); this create-vibestack was verified against ${EVERYTHING_DEV_CLI_PIN}`);
     expect(fs.existsSync(path.join(cwd, "my-counter/api/src/counter/service.ts"))).toBe(true);
   }));
 });

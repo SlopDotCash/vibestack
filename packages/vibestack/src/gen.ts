@@ -19,10 +19,14 @@ import { checkSecrets, sealing } from "./gen/secrecy.ts";
 import { EMITTED, HELPERS, typescript } from "./gen/typescript.ts";
 import { fail, typeOfIn, typeWalks, type Json } from "./gen/types.ts";
 import path from "node:path";
+import { declarations, type ModuleDeclarations } from "./gen/declarations.ts";
 import type { ComparisonShape } from "./conformance.ts";
+import type { FormalAction } from "./formal-action.ts";
+import type { BoundClause } from "./formal-english.ts";
 import type { ModuleIR } from "./targets/types.ts";
 
 export interface Model extends Roles {
+  formal?: readonly BoundClause[];
   name: string;
   /** The source in the project, or std/ for a spec shipped with the tools. */
   source: string;
@@ -55,6 +59,7 @@ export interface Model extends Roles {
   /** What importers may refer to; `visible` includes the types this module imported. */
   exports: { types: string[]; values: string[]; variants: string[]; visible: Json[]; samples: { name: string; elem: Json }[] };
   ts: string;
+  declarations: ModuleDeclarations;
   harness: string;
   guardHarness: string;
   guideNames: readonly string[];
@@ -100,12 +105,12 @@ export const kindModel = (name: string, source: string, imports: string[], kind:
     name, source, imports, ir, kind, ...emptyRoles, fair: new Map(), within: new Map(), evals: [], uncompared: [],
     render: () => "", proofTypeOfConstant: () => undefined,
     decode: (_type, value) => value, canon: (_type, value) => value, holdsSet: () => false, shape: undefined, outputShape: undefined,
-    exports: { types: [], values: [], variants: [], visible: [], samples: [] }, ts: "", harness: "", guardHarness: "", guideNames: [],
+    exports: { types: [], values: [], variants: [], visible: [], samples: [] }, ts: "", declarations: declarations(), harness: "", guardHarness: "", guideNames: [],
   };
 };
 
 /** Where a definition came from in the spec, for doc comments and diagnostics. */
-export interface Origin { rule: string; line: number }
+export interface Origin { rule: string; line: number; formal?: FormalAction }
 
 /** Names a spec may not bind: the generated code, the harness, the Std.Collections.Seq of the proofs or the proof library (ProofLib) use them, TypeScript reserves them, or Dafny does and LemmaScript passes them on unchanged. */
 const TAKEN = new Set([...EMITTED, ...HARNESS, ...REFLECTED, ...`
@@ -195,10 +200,11 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     const from = rel.startsWith("../") ? rel : `./${rel}`;
     const short = from.split("/").pop()!;
     if (dep.opaques.length) fail(`import of ${short}: it declares opaque functions (${dep.opaques.map((o) => o.name).join(", ")}), which only its own spec can simulate; move them into the spec that imports it`);
-    if (d.qualifiedName) return { module: dep.name, exports: dep.exports, alias: d.qualifiedName as string };
+    const link = { module: dep.name, exports: dep.exports, resolve: () => dep.ir };
+    if (d.qualifiedName) return { ...link, alias: d.qualifiedName as string };
     if (d.defName !== "*") fail(`import ${short}: write \`import ${short}.* from "${from}"\` or \`import ${short} as X from "${from}"\``);
     if (dep.stateType) fail(`import of ${short}: a spec with a state of its own is imported under a name, as in \`import ${short} as X from "${from}"\``);
-    return { module: dep.name, exports: dep.exports, alias: undefined as string | undefined };
+    return { ...link, alias: undefined as string | undefined };
   });
   const imports = links.map((l) => l.module);
   const twice = imports.find((m, i) => imports.indexOf(m) !== i);
@@ -310,7 +316,7 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     return l.alias && dep.stateType ? [{ alias: l.alias, module: l.module, stateType: spelled(dep.stateType),
       transitions: dep.transitions.map((t) => ({ ...t, params: t.params.map((p) => ({ ...p, type: spelled(p.type) })) })) }] : [];
   });
-  const declared = classify(funs, initial && typeOf(initial.id), sig, types, machines);
+  const declared = classify(funs, initial && (initial.typeAnnotation ?? typeOf(initial.id)), sig, types, machines);
   const at = (d: string) => `${d} (${source}${origin(d) ? `:${origin(d)!.line}` : ""})`;
   // The laws in an opaque function's rule are what is assumed of it; every other law is proved.
   const opaques: Opaque[] = consts.map((d) => {
@@ -349,11 +355,13 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     const item = (n: string, isType: boolean) => `${isType ? "type " : ""}${n} as ${l.module}_${n}`;
     return `import { ${[...l.exports.types.map((t) => item(t, true)), ...l.exports.values.map((v) => item(v, false))].join(", ")} } from "./${l.module}.ts";`;
   };
+  const extraTypes = typeOnly.map((m) => ({ module: m, types: [...new Set(typedefs.filter((d) => d.module === m).map((d) => d.base as string))] }));
+  const declaredModule = declarations([...links.map((l) => ({ module: l.module, types: l.exports.types })), ...extraTypes]);
   const header = [
     `// GENERATED from ${source} by vibestack/spec.ts. Do not edit: change the spec and run \`pnpm gen\`.`,
     `//@ backend dafny`,
     ...links.map(importLine),
-    ...typeOnly.map((m) => `import { ${[...new Set(typedefs.filter((d) => d.module === m).map((d) => d.base as string))].map((b) => `type ${b} as ${m}_${b}`).join(", ")} } from "./${m}.ts";`),
+    ...extraTypes.map(({ module, types }) => `import { ${types.map((b) => `type ${b} as ${module}_${b}`).join(", ")} } from "./${module}.ts";`),
   ];
   const bundleHeader = links.length || typeOnly.length ? [""] : header;
   const proofTypes = typeWalks(typedefs, name, `${name}_`);
@@ -382,7 +390,7 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
     const scoped = !proof ? typeWalks(typedefs, name, prefix, true) : prefix === "" ? types : prefix === `${name}_` ? proofTypes : typeWalks(typedefs, name, prefix);
     const print = printer({ types: scoped, inferred, importedConstantType, importedDeclaredType, ref, helper, bind, variants, definitions: new Set([...localNames, ...cameFrom.keys()]), simulatorOnly, proof,
       sealing: proof ? undefined : sealing({ funs, vals, sig, inferred, variants }, scoped) });
-    return typescript({ header: proof ? bundleHeader : header, typedefs: localTypedefs, vals, funs, sig, typeOf, doc: docs ? doc : () => "", local, source, module: name }, roles, scoped, print, helper);
+    return typescript({ header: proof ? bundleHeader : header, typedefs: localTypedefs, vals, funs, sig, typeOf, doc: docs ? doc : () => "", local, source, module: name }, roles, scoped, print, helper, proof ? undefined : declaredModule);
   };
   const ts = render("", true, false);
 
@@ -443,7 +451,7 @@ export function generate(ir: Json, name: string, source: string, origin: (def: s
   };
   return {
     name, source, imports, ir: moduleIr, ...roles, fair, within, evals: run.evals, uncompared: run.uncompared, harness: run.text, guardHarness: run.guardHarness, guideNames: guides.map((d) => d.name), witness, refusal,
-    ts, render, proofTypeOfConstant, decode: types.decode, canon: types.canon, holdsSet: types.holdsSet,
+    ts, declarations: declaredModule, render, proofTypeOfConstant, decode: types.decode, canon: types.canon, holdsSet: types.holdsSet,
     shape: roles.stateType ? types.comparison(roles.stateType) : undefined,
     outputShape: roles.output ? types.comparison(roles.output.out) : undefined,
     exports: { types: localTypedefs.map((d) => d.name as string), values: [...localNames], variants: localVariants, visible: typedefs, samples: ownSamples },

@@ -1,8 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Lexer, type MarkedToken, type Tokens } from "marked";
+import { indexedRequirements } from "vibestack/qa";
 import type { Plugin, ViteDevServer } from "vite";
 import { EXPLAINER_URL, repositoryFileUrl } from "../links.ts";
+import { checkoutFile, checkoutGroup, checkoutPage } from "./checkout-page.ts";
+import { readCheckout } from "./checkout-manifest.ts";
+import type { DocFile, DocPage } from "virtual:docs-data";
 import { plainText, slugOf, type Block, type Inline, type Resolve } from "./markdown.ts";
 
 const DOCS_ID = "virtual:docs-data";
@@ -34,8 +38,6 @@ const NAMED_ENTITIES: Readonly<Record<string, string>> = {
   times: "×",
   middot: "·",
 };
-
-type DocFile = "README.md" | "SPEC.md";
 
 interface DocSource {
   readonly file: DocFile;
@@ -228,28 +230,26 @@ function chainOf(source: string) {
   return { nodes: order.map((id) => (labels.get(id) ?? id).split("<br/>")), links };
 }
 
+function orderModule(watch: (file: string) => void) {
+  const root = path.join(REPOSITORY, ORDER);
+  const modules = indexedRequirements(root);
+  for (const spec of modules) {
+    const source = spec.file.startsWith("std/") ? path.join(REPOSITORY, "packages/vibestack/src") : root;
+    watch(path.join(source, spec.file));
+  }
+  watch(path.join(root, "package.json"));
+  watch(path.join(root, "vibestack.json"));
+  const order = modules.find((spec) => spec.file === "spec/index.md");
+  if (!order) throw new Error(ORDER + "/spec/index.md has no order module");
+  return order;
+}
+
 function buildOrderQuintModule(watch: (file: string) => void): string {
-  const rel = `${ORDER}/spec/index.md`;
-  const abs = path.join(REPOSITORY, rel);
-  watch(abs);
-  const orderLines = readFileSync(abs, "utf8").split("\n");
-  const headingDepth = (line: string) => /^(#{1,6}) /.exec(line)?.[1].length ?? 0;
-  const sectionOf = (depth: number, heading: string, within: readonly [number, number] = [0, orderLines.length]): readonly [number, number] => {
-    const start = orderLines.findIndex((line, index) => index >= within[0] && index < within[1] && line === `${"#".repeat(depth)} ${heading}`);
-    if (start === -1) throw new Error(`${rel} has no heading "${heading}" for the home page's Studio`);
-    const end = orderLines.findIndex((line, index) => index > start && headingDepth(line) > 0 && headingDepth(line) <= depth);
-    return [start, end === -1 ? orderLines.length : end];
-  };
-  for (const title of Object.values(ORDER_STORIES)) sectionOf(2, title);
+  const order = orderModule(watch);
   const rules: Record<string, { readonly kind: "transition" | "always" | "sometimes"; readonly quint: string }> = {};
   for (const [id, storyId, heading] of ORDER_RULES) {
-    const storyTitle = ORDER_STORIES[storyId];
-    if (!storyTitle) throw new Error(`Unknown story "${storyId}"`);
-    const [from, to] = sectionOf(3, heading, sectionOf(2, storyTitle));
-    const open = orderLines.indexOf("```quint", from);
-    const close = orderLines.indexOf("```", open + 1);
-    if (open === -1 || close === -1 || close >= to) throw new Error(`${rel} has no Quint under "${heading}"`);
-    const quint = orderLines.slice(open + 1, close).join("\n");
+    const quint = order.rules.find((rule) => rule.story === ORDER_STORIES[storyId] && rule.heading === heading)?.quint;
+    if (!quint) missing(ORDER + '/spec/index.md, "' + heading + '"');
     const kind = quint.startsWith("pure def always") ? "always" : quint.startsWith("pure def sometimes") ? "sometimes" : "transition";
     rules[id] = { kind, quint };
   }
@@ -349,7 +349,7 @@ function compileDocs(watch: (file: string) => void) {
     },
   });
 
-  const pages = kept.map((draft) => {
+  const pages: DocPage[] = kept.map((draft) => {
     const all = toBlocks(draft.tokens, resolverFor(draft.source.file));
     const titleAt = all.findIndex((block) => block.kind === "heading" && block.depth <= PAGE_DEPTH);
     const heading = all[titleAt];
@@ -385,7 +385,7 @@ function compileDocs(watch: (file: string) => void) {
   const RULE = "A payment never exceeds the balance";
   const [storyHeading, storyQuote] = afterHeading(STORY, (token) => token.type === "blockquote");
   const [ruleHeading, ruleProse] = afterHeading(RULE, (token) => token.type === "paragraph");
-  const [, ruleQuint] = afterHeading(RULE, (token) => token.type === "code");
+  const ruleQuint = orderModule(watch).rules.find((rule) => rule.story === STORY && rule.heading === RULE)?.quint;
 
   const pipeline = [
     {
@@ -407,7 +407,7 @@ function compileDocs(watch: (file: string) => void) {
       label: "Quint",
       caption: "Under the rule, Quint says the same thing exactly: when a payment is allowed, and what it changes.",
       file: "spec/index.md",
-      text: ruleQuint.type === "code" ? ruleQuint.text : missing("Quint block"),
+      text: ruleQuint || missing("Quint model"),
     },
     {
       id: "gen",
@@ -450,7 +450,9 @@ function compileDocs(watch: (file: string) => void) {
   const reliesSource = reviewAt !== -1 && mermaidBlock?.kind === "code" ? mermaidBlock.text : missing("the Mermaid diagram under SPEC.md#review");
   const relies = chainOf(reliesSource);
 
-  return { pages, assets, pipeline, stages, relies };
+  const checkout = readCheckout(REPOSITORY, watch);
+  pages.push(checkoutPage(checkout));
+  return { pages, assets, pipeline, stages, relies, reference: Boolean(checkout?.evidence) };
 }
 
 type CompiledDocs = ReturnType<typeof compileDocs>;
@@ -458,7 +460,7 @@ type CompiledDocs = ReturnType<typeof compileDocs>;
 function buildDocsModule(compiled: CompiledDocs): string {
   const { pages, assets, pipeline, stages, relies } = compiled;
   const { imports, literal } = emitPagesLiteral(pages, assets);
-  const groupMeta = DOC_SOURCES.map((source) => ({ label: source.group, file: source.file }));
+  const groupMeta = [...DOC_SOURCES.map((source) => ({ label: source.group, file: source.file })), checkoutGroup];
   return [
     ...imports,
     `export const DOC_PAGES = ${literal};`,
@@ -474,9 +476,10 @@ function buildDocsModule(compiled: CompiledDocs): string {
 function buildDocsNavModule(compiled: CompiledDocs): string {
   const { pages, pipeline, stages, relies } = compiled;
   const navOrder = pages.map(({ path: pagePath, file, slug, label, sections }) => ({ path: pagePath, file, slug, label, sections }));
-  const groupMeta = DOC_SOURCES.map((source) => ({ label: source.group, file: source.file }));
+  const groupMeta = [...DOC_SOURCES.map((source) => ({ label: source.group, file: source.file })), checkoutGroup];
   return [
     `export const DOC_NAV_ORDER = ${JSON.stringify(navOrder)};`,
+    `export const HAS_REFERENCE = ${JSON.stringify(compiled.reference)};`,
     `const GROUP_META = ${JSON.stringify(groupMeta)};`,
     `export const DOC_NAV_GROUPS = GROUP_META.map((group) => ({ label: group.label, pages: DOC_NAV_ORDER.filter((page) => page.file === group.file) }));`,
     `export const PIPELINE = ${JSON.stringify(pipeline)};`,
@@ -494,7 +497,7 @@ function buildDocsFileModule(file: DocFile, compiled: CompiledDocs): string {
 }
 
 const isDocFile = (value: string): value is DocFile =>
-  value === "README.md" || value === "SPEC.md";
+  value === "README.md" || value === "SPEC.md" || value === checkoutFile;
 
 export function siteDocsPlugin(watched?: Set<string>): Plugin {
   const depsByModule = new Map<string, Set<string>>();

@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
+import { requireSupportedProject } from "../preflight.ts";
 import { parseCommandString } from "../run.ts";
 import { DEFAULT_MANIFEST_PATH, type EmulatorEntry, loadManifest } from "./registry.ts";
 import { saveJsonAtomic } from "./server.ts";
@@ -249,6 +250,7 @@ function loadAllRecords(root: string): Array<{ readonly filePath: string; readon
 async function startSingleEmulator(
   resolvedRoot: string,
   entry: EmulatorEntry,
+  parsed: ParsedEmulatorCommand,
   timeoutMs: number,
   fetchImpl: typeof fetch,
 ): Promise<StartedEmulatorProcess> {
@@ -263,11 +265,6 @@ async function startSingleEmulator(
   }
   if (existing) {
     fs.rmSync(pidPath, { force: true });
-  }
-
-  const parsed = parseEmulatorStartCommand(entry.startCommand);
-  if (!parsed) {
-    throw new Error(`Emulator "${entry.service}" has an invalid startCommand: ${entry.startCommand}`);
   }
 
   fs.mkdirSync(pidsDir(resolvedRoot), { recursive: true });
@@ -387,10 +384,21 @@ export async function startEmulators(
     }
   }
 
+  const launches = targets.map((entry) => {
+    const parsed = parseEmulatorStartCommand(entry.startCommand!);
+    if (!parsed) throw new Error('Emulator "' + entry.service + '" has an invalid startCommand');
+    return { entry, parsed };
+  });
+  requireSupportedProject(resolvedRoot, {
+    emulators: launches.map(({ entry, parsed }) => ({
+      file: manifestPath + ".entries[" + manifest.entries.indexOf(entry) + "].startCommand",
+      argv: [parsed.command, ...parsed.args],
+    })),
+  });
   const started: StartedEmulatorProcess[] = [];
-  for (const entry of targets) {
+  for (const { entry, parsed } of launches) {
     const timeoutMs = emulatorStartTimeoutMs(entry.kind, options?.timeoutMs);
-    started.push(await startSingleEmulator(resolvedRoot, entry, timeoutMs, fetchImpl));
+    started.push(await startSingleEmulator(resolvedRoot, entry, parsed, timeoutMs, fetchImpl));
   }
   return started;
 }

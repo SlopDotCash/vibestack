@@ -1,9 +1,10 @@
+import { requireSupportedProject } from "./preflight.ts";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { choosesSignOff, detectOwnerLang, loadConfig, workspaceMemberDirs, type TargetLang, type VibestackConfig, type VibestackMode } from "./config.ts";
+import { choosesSignOff, detectOwnerLang, isRecord, loadConfig, workspaceMemberDirs, type TargetLang, type VibestackConfig, type VibestackMode } from "./config.ts";
 import { doctor, formatDoctorReport, type DoctorReport } from "./doctor.ts";
 import { readReviewLock } from "./review.ts";
 import { exec, writeWhole } from "./run.ts";
@@ -37,7 +38,8 @@ async function latestReleaseVersion(): Promise<string> {
     const why = error instanceof Error ? [error.message, error.cause instanceof Error ? error.cause.message : undefined].filter(Boolean).join(": ") : String(error);
     throw new Error(`${latest} could not be reached (${why}); ${nameIt}`, { cause: error });
   });
-  const tag = /\/releases\/tag\/([^/?#]+)$/.exec(response.url)?.[1];
+  const prefix = `${GITHUB_RELEASES_BASE}/tag/`;
+  const tag = response.status === 200 && response.url.startsWith(prefix) ? response.url.slice(prefix.length) : undefined;
   if (!tag || !RELEASE_VERSION.test(tag)) {
     throw new Error(`${latest} led to ${response.url || `status ${response.status}`}, not a release's tag; ${nameIt}`);
   }
@@ -90,6 +92,7 @@ export interface UpgradeOptions {
 export interface UpgradeResult {
   fromVersion?: string;
   toVersion: string;
+  previewAssetsVersion?: string;
   dryRun: boolean;
   handedOff?: boolean;
   bumped: string[];
@@ -118,7 +121,9 @@ function readManifest(root: string): ManagedManifest | undefined {
 
 function writeManifest(root: string, manifest: ManagedManifest) {
   const sorted = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => a.localeCompare(b)));
-  writeWhole(path.join(root, MANIFEST_PATH), JSON.stringify({ version: manifest.version, files: sorted }, null, 2) + "\n");
+  const file = path.join(root, MANIFEST_PATH);
+  const content = JSON.stringify({ version: manifest.version, files: sorted }, null, 2) + "\n";
+  if (!fs.existsSync(file) || fs.readFileSync(file, "utf8") !== content) writeWhole(file, content);
 }
 
 function readRootPackageDeps(root: string): Record<string, string> {
@@ -187,10 +192,11 @@ function makeSkillFilter(root: string, isNonJs: boolean, mode: VibestackMode): S
 
 function existingSkillFiles(root: string): Set<string> {
   const found = new Set<string>();
+  if (!fs.lstatSync(path.join(root, ".agents"), { throwIfNoEntry: false })?.isDirectory()) return found;
   const base = path.join(root, SKILL_ROOT);
   const walk = (rel = "") => {
     const dir = rel ? path.join(base, rel) : base;
-    if (!fs.existsSync(dir)) return;
+    if (!fs.lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const nextRel = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) walk(nextRel);
@@ -202,10 +208,7 @@ function existingSkillFiles(root: string): Set<string> {
 }
 
 const NON_JS_TOOLCHAIN_DESC: Readonly<Record<Exclude<TargetLang, "vibelang" | "ts">, string>> = {
-  rust: "Cargo (`cargo nextest run` / `cargo test`), strict Clippy (`cargo clippy --all-targets -- -D warnings`), `cargo fmt --check`, `cargo-audit`, and policy lints",
-  python: "`uv`, strict Pyright (`pyright`/`basedpyright`/`ty`/`mypy`), Ruff lint/format, `pytest`, and policy lints",
-  solidity: "Foundry (`forge build`, `forge test`), static audits (`slither`/`aderyn`), and conformance verification",
-  solana: "Cargo, Solana SBF (`cargo build-sbf`), Anchor/Pinocchio tests, Codama IDL parity, and policy lints",
+  solidity: "Foundry (`forge build`, `forge test`) and conformance verification",
   swift: "SwiftPM (`swift build`, `swift test`), `swiftlint`/`swift-format`, and policy lints",
   kotlin: "Gradle (`./gradlew test`), `ktlint`/`detekt`, and policy lints",
   "specs-only": "Quint model checking and Dafny proofs",
@@ -453,10 +456,7 @@ function claudeMdGenerated(root: string): boolean {
  */
 const JS_GITIGNORE_ENTRIES = ["node_modules/", "dist/", ".vibe/", ".turbo/", ".alchemy/", ".wrangler/", "test/__traces__/"] as const;
 const TARGET_GITIGNORE_ENTRIES: Readonly<Record<Exclude<TargetLang, "vibelang" | "ts">, readonly string[]>> = {
-  rust: ["target/"],
-  python: [".venv/", "__pycache__/", "*.pyc", "*.egg-info/", ".coverage", ".pytest_cache/", ".ruff_cache/", ".mypy_cache/", ".ty_cache/", ".hypothesis/", "dist/", "build/"],
   solidity: ["out/", "cache/", "broadcast/"],
-  solana: ["target/", ".anchor/", "test-ledger/"],
   swift: [".build/", ".swiftpm/", "DerivedData/"],
   kotlin: [".gradle/", "build/"],
   "specs-only": [],
@@ -486,10 +486,6 @@ export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang, exp
       }
     } catch { /* ignore unreadable config */ }
   }
-  const hasAnchor = fs.existsSync(path.join(root, "Anchor.toml"));
-  if (hasAnchor) langs.add("solana");
-  if (fs.existsSync(path.join(root, "Cargo.toml")) && !hasAnchor) langs.add("rust");
-  if (fs.existsSync(path.join(root, "pyproject.toml"))) langs.add("python");
   if (fs.existsSync(path.join(root, "foundry.toml"))) langs.add("solidity");
   if (fs.existsSync(path.join(root, "Package.swift"))) langs.add("swift");
   if (fs.existsSync(path.join(root, "build.gradle.kts")) || fs.existsSync(path.join(root, "build.gradle"))) langs.add("kotlin");
@@ -528,7 +524,7 @@ export function gitignoreEntriesFor(root: string, explicitLang?: TargetLang, exp
   } else if (isSpecsOnly && fs.existsSync(path.join(root, "package.json"))) {
     add(["node_modules/"]);
   }
-  for (const lang of ["rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"] as const) {
+  for (const lang of ["solidity", "swift", "kotlin", "specs-only"] as const) {
     if (langs.has(lang)) add(TARGET_GITIGNORE_ENTRIES[lang]);
   }
   add(UNIVERSAL_GITIGNORE_ENTRIES);
@@ -565,7 +561,7 @@ function toolchainPins(assets: PackageAssets): Record<string, string> {
   };
 }
 
-const NON_JS_TARGETS = new Set<TargetLang>(["rust", "python", "solidity", "solana", "swift", "kotlin", "specs-only"]);
+const NON_JS_TARGETS = new Set<TargetLang>(["solidity", "swift", "kotlin", "specs-only"]);
 
 function detectNonJsTarget(root: string): TargetLang | undefined {
   const configPath = path.join(root, "vibestack.json");
@@ -579,7 +575,6 @@ function detectNonJsTarget(root: string): TargetLang | undefined {
     }
     return undefined;
   }
-  if (fs.existsSync(path.join(root, "Anchor.toml"))) return "solana";
   if (fs.existsSync(path.join(root, "foundry.toml"))) return "solidity";
   if (!fs.existsSync(path.join(root, "package.json"))) {
     return detectOwnerLang(root);
@@ -659,6 +654,7 @@ function addMissingScripts(json: Record<string, any>, mode: VibestackMode, isWor
 }
 
 export function initProject(root: string, options: InitOptions = {}): string[] {
+  requireSupportedProject(root, { lang: options.lang, operation: "init" });
   const warn = options.warn ?? ((message: string) => console.warn(`note: ${message}`));
   const assets = resolvePackageAssets();
   const explicitLang = options.lang;
@@ -750,6 +746,7 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
     const manifestFiles: Record<string, string> = { ...(prevManifest?.files ?? {}) };
     for (const [rel, content] of managed) {
       if (manifestFiles[rel]) continue;
+      if (rel.startsWith(skillPrefix) && !preExistingSkills.has(rel) && !agentAdded.includes(rel)) continue;
       const target = path.join(root, rel);
       if (fs.existsSync(target) && fs.lstatSync(target).isFile() && fs.readFileSync(target).equals(content)) manifestFiles[rel] = sha256(content);
     }
@@ -780,74 +777,6 @@ export function initProject(root: string, options: InitOptions = {}): string[] {
   }
   const specDir = loadConfig(root).spec.dir;
   if (!fs.existsSync(path.join(root, specDir))) addIfMissing(`${specDir}/index.md`, () => "");
-
-  if (nonJsLang === "python") {
-    const pkgSlug = path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
-    const moduleName = pkgSlug.replace(/[-_]+/g, "_");
-    const moduleDir = fs.existsSync(path.join(root, moduleName)) ? moduleName : `src/${moduleName}`;
-    addIfMissing("pyproject.toml", () => [
-      "[build-system]",
-      'requires = ["hatchling"]',
-      'build-backend = "hatchling.build"',
-      "",
-      "[project]",
-      `name = ${JSON.stringify(pkgSlug)}`,
-      'version = "0.1.0"',
-      'requires-python = ">=3.12"',
-      'dependencies = ["pydantic>=2.10"]',
-      "",
-      "[dependency-groups]",
-      'dev = ["pytest>=8.3", "pytest-xdist>=3.6", "hypothesis>=6.122", "ruff>=0.9", "pyright>=1.1.390"]',
-      "",
-      "[tool.hatch.build.targets.wheel]",
-      `packages = [${JSON.stringify(moduleDir)}]`,
-      "",
-      "[tool.ruff]",
-      "line-length = 100",
-      'target-version = "py312"',
-      "",
-      "[tool.ruff.lint]",
-      'select = ["E", "F", "W", "I", "UP", "B", "S", "T20", "RUF"]',
-      "",
-      "[tool.ruff.lint.per-file-ignores]",
-      '"tests/**" = ["S101"]',
-      "",
-      "[tool.pytest.ini_options]",
-      'testpaths = ["tests"]',
-      "",
-    ].join("\n"));
-    addIfMissing("pyrightconfig.json", () => `${JSON.stringify({
-      typeCheckingMode: "strict",
-      pythonVersion: "3.12",
-      include: ["src", "gen", "tests"],
-    }, null, 2)}\n`);
-  } else if (nonJsLang === "rust") {
-    const crateSlug = path.basename(path.resolve(root)).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "app";
-    addIfMissing("Cargo.toml", () => [
-      "[package]",
-      `name = ${JSON.stringify(crateSlug)}`,
-      'version = "0.1.0"',
-      'edition = "2024"',
-      "",
-      "[lints.rust]",
-      'unsafe_code = "forbid"',
-      "",
-      "[lints.clippy]",
-      'unwrap_used = "deny"',
-      'expect_used = "deny"',
-      'panic = "deny"',
-      'todo = "deny"',
-      'unimplemented = "deny"',
-      'dbg_macro = "deny"',
-      "",
-    ].join("\n"));
-    addIfMissing("rust-toolchain.toml", () => [
-      "[toolchain]",
-      'channel = "stable"',
-      'components = ["clippy", "rustfmt"]',
-      "",
-    ].join("\n"));
-  }
 
   if (isNonJs) return done;
 
@@ -1433,6 +1362,14 @@ function readHandedOffList(envVar: string): string[] {
   }
 }
 
+function checkUpgradeSource(dir: string, source: string, needsCli: boolean): void {
+  const pkg: unknown = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8"));
+  if (!isRecord(pkg) || pkg.name !== "vibestack" || typeof pkg.version !== "string" || !RELEASE_VERSION.test(pkg.version)) {
+    throw new Error(`${source} is not a versioned vibestack package`);
+  }
+  if (needsCli && !resolveInstalledEntry(dir)) throw new Error(`${source} has no Vibestack CLI entry`);
+}
+
 function resolveInstalledEntry(installedPkgDir: string): string | undefined {
   for (const rel of ["dist/spec.js", "bin/spec.js", "src/spec.ts"]) {
     const candidate = path.join(installedPkgDir, rel);
@@ -1453,6 +1390,7 @@ function updateCachedLatestAfterUpgrade(version: string, upgradedToLatest: boole
 }
 
 export async function upgradeProject(root: string, options: UpgradeOptions = {}): Promise<UpgradeResult> {
+  requireSupportedProject(root);
   const dryRun = Boolean(options.dryRun);
   const force = Boolean(options.force);
   const finish = Boolean(options.finish);
@@ -1474,23 +1412,32 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
   const hasNode = hasNodeManifest(root);
   const upgradedToLatest = !options.from && (!options.version || options.version === "latest");
 
+  let previewVersion: string | undefined;
   let localSourceDir: string | undefined;
   let tempExtractDir: string | undefined;
   try {
     if (!finish) {
       if (options.from) {
         const local = resolveLocalPackage(root, options.from);
-        localSourceDir = local.dir;
+        const source = local.dir ? { dir: local.dir } : await fetchAndExtractReleasePackage(root, options.from);
+        localSourceDir = source.dir;
+        tempExtractDir = source.tempDir;
+        if (!localSourceDir) throw new Error(`--from requires a local vibestack package: ${options.from}`);
+        checkUpgradeSource(localSourceDir, options.from, hasNode);
         if (hasNode) bumped.push(...bumpVibestackSpec(root, local.spec, dryRun, !isNonJs, warn));
       } else if (hasNode) {
         const spec = await resolveReleaseSpec(options.version);
         bumped.push(...bumpVibestackSpec(root, spec, dryRun, !isNonJs, warn));
         const versionFromSpec = /\/vibestack-([^/]+)\.tgz$/.exec(spec)?.[1];
         if (versionFromSpec) bumpStudioSpecIfDeclared(root, versionFromSpec, dryRun, bumped);
+        if (dryRun && versionFromSpec && RELEASE_VERSION.test(versionFromSpec) && spec === versionedReleaseTarballUrl("vibestack", versionFromSpec)) {
+          previewVersion = versionFromSpec;
+        }
       } else if (options.version) {
         const fetched = await fetchAndExtractReleasePackage(root, options.version);
         localSourceDir = fetched.dir;
         tempExtractDir = fetched.tempDir;
+        if (localSourceDir) checkUpgradeSource(localSourceDir, options.version, false);
       }
     }
     const config = loadConfig(root);
@@ -1550,7 +1497,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
     const assetBase = localSourceDir ?? (fs.existsSync(path.join(installedPkgDir, "package.json")) ? installedPkgDir : undefined);
     const assets = resolvePackageAssets(assetBase);
-    if (!hasNode && options.version && prevManifest?.version !== assets.version) {
+    if (!hasNode && (options.version || options.from) && prevManifest?.version !== assets.version) {
       bumped.push(`vibestack -> ${assets.version}`);
     }
     const postRepaired = !dryRun && needsRepair ? repairWorkspaceRoot(root, assets, config.mode, false, warn) : [];
@@ -1659,7 +1606,8 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
 
     return {
       fromVersion,
-      toVersion: assets.version,
+      toVersion: previewVersion ?? assets.version,
+      ...(previewVersion && previewVersion !== assets.version && { previewAssetsVersion: assets.version }),
       dryRun,
       bumped,
       added,
@@ -1681,6 +1629,7 @@ export async function upgradeProject(root: string, options: UpgradeOptions = {})
  * The install that follows a repair brings node_modules in step; the link it runs finds nothing left to repair.
  */
 export function linkAgents(root: string, warn: (message: string) => void): string[] {
+  requireSupportedProject(root);
   const assets = resolvePackageAssets();
   const manifest = readManifest(root);
   const repaired = detectNonJsTarget(root) === undefined && hasNodeManifest(root) && manifest && atMost(manifest.version, UNREPAIRED_THROUGH)
@@ -1698,6 +1647,9 @@ export function formatUpgradeResult(result: UpgradeResult): string {
   const lines: string[] = [];
   const prefix = result.dryRun ? "[dry-run] " : "";
   lines.push(`${prefix}vibestack upgrade ${result.fromVersion ? `${result.fromVersion} -> ` : ""}${result.toVersion}`);
+  if (result.previewAssetsVersion) {
+    lines.push(`  Managed files shown for installed ${result.previewAssetsVersion}. To preview target files, extract ${result.toVersion} and use --from <package-directory> --dry-run.`);
+  }
   if (result.bumped.length) lines.push(`  bumped: ${result.bumped.join(", ")}`);
   if (result.added.length) lines.push(`  added (${result.added.length}): ${result.added.join(", ")}`);
   if (result.updated.length) lines.push(`  updated (${result.updated.length}): ${result.updated.join(", ")}`);

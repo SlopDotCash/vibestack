@@ -1,7 +1,6 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "globalPassThroughEnv": [
-    "QUINT_HOME",
     "CHROME"
   ],
   "globalDependencies": [
@@ -17,6 +16,7 @@
         "$TURBO_ROOT$/packages/vibestack/src/*.ts",
         "$TURBO_ROOT$/packages/vibestack/src/gen/**",
         "$TURBO_ROOT$/packages/vibestack/src/targets/index.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/targets/native-models.ts",
         "$TURBO_ROOT$/packages/vibestack/src/targets/stamps.ts",
         "$TURBO_ROOT$/packages/vibestack/src/proof/**",
         "$TURBO_ROOT$/packages/vibestack/src/std/**",
@@ -79,7 +79,7 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -97,7 +97,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -124,7 +124,8 @@
         "package.json",
         "tsconfig.json",
         "tsconfig.build.json",
-        "scripts/**",
+        "scripts/build.mjs",
+        "scripts/sync.mjs",
         "src/**",
         "!src/testing/test/**",
         "!src/stories/test/**",
@@ -142,8 +143,37 @@
       ],
       "outputs": [
         "dist/**",
-        "assets/**",
+        "assets/skills/**",
+        "assets/*.{md,json,yaml}",
         "LICENSE"
+      ]
+    },
+    "vibestack#readme": {
+      "cache": false,
+      "inputs": [
+        "package.json",
+        "scripts/readme.mjs",
+        "scripts/sync.mjs",
+        "$TURBO_ROOT$/README.md"
+      ],
+      "outputs": [
+        "README.md"
+      ]
+    },
+    "vibestack#checked-ui": {
+      "cache": false,
+      "inputs": [
+        "package.json",
+        "scripts/checked-ui.mjs",
+        "scripts/sync.mjs",
+        "$TURBO_ROOT$/template/packages/ui/src/**/*.{ts,tsx}",
+        "!$TURBO_ROOT$/template/packages/ui/src/**/*.{stories,spec,test}.{ts,tsx}",
+        "$TURBO_ROOT$/template/packages/ui/package.json",
+        "$TURBO_ROOT$/template/packages/ui/styles.css",
+        "$TURBO_ROOT$/template/packages/design-system/tokens.json"
+      ],
+      "outputs": [
+        "assets/checked-ui/**"
       ]
     },
     "vibestack#typecheck": {
@@ -167,7 +197,7 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -190,7 +220,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -213,7 +243,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -236,7 +266,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -259,7 +289,10 @@
         "$TURBO_ROOT$/targets/**",
         "!$TURBO_ROOT$/targets/**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.studio,.lemmascript,_apalache-out,__traces__,generated,storybook-static,gen,.alchemy,.wrangler}/**",
         "!$TURBO_ROOT$/targets/**/.DS_Store",
-        "!targets/**"
+        "!targets/**",
+        "$TURBO_ROOT$/examples/*/**",
+        "!$TURBO_ROOT$/examples/**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.studio,.lemmascript,_apalache-out,__traces__,generated,storybook-static,gen,.alchemy,.wrangler,target,.venv,__pycache__,.mypy_cache,.ty_cache,.hypothesis,.pytest_cache,.ruff_cache}/**",
+        "!$TURBO_ROOT$/examples/**/.DS_Store"
       ],
       "outputs": [
         "dist/**",
@@ -324,17 +357,19 @@
         "!template/packages/*/spec/**/*.proof.dfy",
         "template/package.json",
         "template/vibestack.json",
-        "template/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}",
-        "template/{apps,packages}/*/{Anchor.toml,foundry.toml,Cargo.toml,pyproject.toml,Package.swift,build.gradle.kts,build.gradle}",
-        "template/crates/*/Cargo.toml",
-        "template/{apps,packages}/*/crates/*/Cargo.toml",
+        "template/{foundry.toml,Package.swift,build.gradle.kts,build.gradle}",
+        "template/{apps,packages}/*/{foundry.toml,Package.swift,build.gradle.kts,build.gradle}",
         "package.json",
         "packages/vibestack/src/spec.ts",
         "packages/vibestack/src/commands.ts",
         "packages/vibestack/src/gen-fast.ts",
         "packages/vibestack/src/targets/index.ts",
+        "packages/vibestack/src/targets/native-models.ts",
         "packages/vibestack/src/targets/stamps.ts",
         "packages/vibestack/src/parse.ts",
+        "packages/vibestack/src/formal-english.ts",
+        "packages/vibestack/src/formal-action.ts",
+        "packages/vibestack/src/formal-projection.ts",
         "packages/vibestack/src/scan.ts",
         "packages/vibestack/src/units.ts",
         "packages/vibestack/src/gen.ts",
@@ -352,6 +387,7 @@
         "packages/vibestack/src/simulator.ts",
         "packages/vibestack/src/lsc-worker.ts",
         "packages/vibestack/src/simulate.ts",
+        "packages/vibestack/src/qa/{inputs,requirements,revision,snapshot}.ts",
         "packages/vibestack/src/conformance.ts",
         "packages/vibestack/src/conform.ts",
         "packages/vibestack/src/review.ts",
@@ -411,7 +447,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:b": {
@@ -444,7 +480,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:c": {
@@ -477,7 +513,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:cli": {
@@ -523,7 +559,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:d": {
@@ -556,7 +592,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:e": {
@@ -590,7 +626,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:f": {
@@ -623,7 +659,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:tools:rest": {
@@ -676,7 +712,7 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:docs": {
@@ -691,6 +727,23 @@
         "!packages/create-vibestack/targets/**",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,__traces__,.venv,target,.pytest_cache,.ruff_cache,__pycache__}/**",
         "!{template,packages/studio,examples}/**/gen/**"
+      ],
+      "outputs": []
+    },
+    "//#selftest:registry": {
+      "dependsOn": ["vibestack#build", "vibestack#checked-ui"],
+      "inputs": [
+        "selftest/selftests/checked-{form,regions}.ts",
+        "packages/vibestack/src/**",
+        "!packages/vibestack/src/**/test/**",
+        "template/tsconfig.base.json",
+        "template/packages/ui/src/**",
+        "template/packages/ui/{package.json,styles.css,tsconfig.json,vite.config.ts}",
+        "template/packages/design-system/tokens.json",
+        "template/apps/app/src/**",
+        "examples/fullstack/{src/web/**,tokens.json,package.json,pnpm-lock.yaml}",
+        "template/spec/**",
+        "examples/{fullstack,order}/spec/**"
       ],
       "outputs": []
     },
@@ -714,8 +767,8 @@
         "!packages/vibestack/src/targets/test/**",
         "!packages/vibestack/src/remote/test/**",
         "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{rust,python,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{rust,python,solidity,solana,solana-idl,swift,kotlin}.ts",
+        "!packages/vibestack/src/gen/solidity.ts",
+        "!packages/vibestack/src/targets/{solidity,swift,kotlin}.ts",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -727,7 +780,7 @@
         "examples/assistant/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -753,8 +806,8 @@
         "!packages/vibestack/src/targets/test/**",
         "!packages/vibestack/src/remote/test/**",
         "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{rust,python,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{rust,python,solidity,solana,solana-idl,swift,kotlin}.ts",
+        "!packages/vibestack/src/gen/solidity.ts",
+        "!packages/vibestack/src/targets/{solidity,swift,kotlin}.ts",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -766,7 +819,7 @@
         "examples/dashboard/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -792,8 +845,8 @@
         "!packages/vibestack/src/targets/test/**",
         "!packages/vibestack/src/remote/test/**",
         "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{rust,python,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{rust,python,solidity,solana,solana-idl,swift,kotlin}.ts",
+        "!packages/vibestack/src/gen/solidity.ts",
+        "!packages/vibestack/src/targets/{solidity,swift,kotlin}.ts",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -805,7 +858,7 @@
         "examples/everything-dev/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -831,8 +884,8 @@
         "!packages/vibestack/src/targets/test/**",
         "!packages/vibestack/src/remote/test/**",
         "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{rust,python,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{rust,python,solidity,solana,solana-idl,swift,kotlin}.ts",
+        "!packages/vibestack/src/gen/solidity.ts",
+        "!packages/vibestack/src/targets/{solidity,swift,kotlin}.ts",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -844,7 +897,7 @@
         "examples/fullstack/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
@@ -852,12 +905,18 @@
     },
     "//#selftest:examples:order": {
       "dependsOn": [
-        "vibestack#build"
+        "vibestack#build",
+        "vibestack#checked-ui"
       ],
       "inputs": [
         "packages/vibestack/**",
         "selftest/selftests/examples.ts",
         "selftest/selftests/prototype-journey.ts",
+        "selftest/selftests/checked-form.ts",
+        "template/tsconfig.base.json",
+        "template/packages/ui/src/**",
+        "template/packages/ui/{package.json,styles.css,tsconfig.json,vite.config.ts}",
+        "template/packages/design-system/tokens.json",
         "examples/order/**",
         "!packages/vibestack/assets/**",
         "!packages/vibestack/README.md",
@@ -870,8 +929,8 @@
         "!packages/vibestack/src/targets/test/**",
         "!packages/vibestack/src/remote/test/**",
         "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{rust,python,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{rust,python,solidity,solana,solana-idl,swift,kotlin}.ts",
+        "!packages/vibestack/src/gen/solidity.ts",
+        "!packages/vibestack/src/targets/{solidity,swift,kotlin}.ts",
         "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out}/**",
         "!**/.DS_Store",
         "!examples/**/gen/**",
@@ -883,111 +942,10 @@
         "examples/order/.spec-cache/tests-*.json.{gz,zst}"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "CI",
         "VIBESTACK_EXPLORE_DEV",
         "VITE_*"
-      ]
-    },
-    "//#selftest:examples:python-llm": {
-      "dependsOn": [
-        "vibestack#build"
-      ],
-      "inputs": [
-        "packages/vibestack/**",
-        "selftest/selftests/examples.ts",
-        "selftest/selftests/prototype-journey.ts",
-        "selftest/selftests/python-journey.ts",
-        "examples/python-llm/**",
-        "!packages/vibestack/assets/**",
-        "!packages/vibestack/README.md",
-        "!packages/vibestack/LICENSE",
-        "!packages/vibestack/src/testing/test/**",
-        "!packages/vibestack/src/stories/test/**",
-        "!packages/vibestack/src/design/test/**",
-        "!packages/vibestack/src/emulate/test/**",
-        "!packages/vibestack/src/qa/test/**",
-        "!packages/vibestack/src/targets/test/**",
-        "!packages/vibestack/src/remote/test/**",
-        "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{rust,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{rust,solidity,solana,solana-idl,swift,kotlin}.ts",
-        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out,.venv,.mypy_cache,.ty_cache,.hypothesis,.pytest_cache,.ruff_cache,__pycache__}/**",
-        "!**/.DS_Store",
-        "!examples/**/gen/**",
-        "package.json",
-        "pnpm-lock.yaml",
-        ".cache/toolchain.json"
-      ],
-      "outputs": [
-        "examples/python-llm/.spec-cache/tests-*.json.{gz,zst}"
-      ],
-      "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
-        "CI",
-        "VIBESTACK_PYTHON_TOOLCHAIN",
-        "VIBESTACK_EXPLORE_DEV",
-        "VITE_*",
-        "PYTHONOPTIMIZE",
-        "PYTHONHASHSEED",
-        "UV_PYTHON"
-      ],
-      "passThroughEnv": [
-        "UV_CACHE_DIR"
-      ]
-    },
-    "//#selftest:examples:rust-game": {
-      "dependsOn": [
-        "vibestack#build"
-      ],
-      "inputs": [
-        "packages/vibestack/**",
-        "selftest/selftests/examples.ts",
-        "selftest/selftests/prototype-journey.ts",
-        "selftest/selftests/rust-journey.ts",
-        "examples/rust-game/**",
-        "!packages/vibestack/assets/**",
-        "!packages/vibestack/README.md",
-        "!packages/vibestack/LICENSE",
-        "!packages/vibestack/src/testing/test/**",
-        "!packages/vibestack/src/stories/test/**",
-        "!packages/vibestack/src/design/test/**",
-        "!packages/vibestack/src/emulate/test/**",
-        "!packages/vibestack/src/qa/test/**",
-        "!packages/vibestack/src/targets/test/**",
-        "!packages/vibestack/src/remote/test/**",
-        "!packages/vibestack/src/{guard,device-web,package,compare,mutate}.ts",
-        "!packages/vibestack/src/gen/{python,solidity,solana}.ts",
-        "!packages/vibestack/src/targets/{python,solidity,solana,solana-idl,swift,kotlin}.ts",
-        "!**/{node_modules,dist,.vibe,.cache,.spec-cache,.turbo,.alchemy,.wrangler,generated,storybook-static,.studio,.lemmascript,_apalache-out,target}/**",
-        "!**/.DS_Store",
-        "!examples/**/gen/**",
-        "package.json",
-        "pnpm-lock.yaml",
-        ".cache/toolchain.json"
-      ],
-      "outputs": [
-        "examples/rust-game/.spec-cache/tests-*.json.{gz,zst}"
-      ],
-      "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
-        "CI",
-        "VIBESTACK_RUST_TOOLCHAIN",
-        "RUST_TEST_THREADS",
-        "NEXTEST_TEST_THREADS",
-        "CARGO_PROFILE_DEV_DEBUG",
-        "VIBESTACK_EXPLORE_DEV",
-        "VITE_*",
-        "RUSTUP_TOOLCHAIN",
-        "RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS"
-      ],
-      "passThroughEnv": [
-        "CARGO_BUILD_JOBS",
-        "CARGO_TARGET_DIR",
-        "CARGO_INCREMENTAL",
-        "RUSTC_WRAPPER",
-        "SCCACHE_DIR"
       ]
     },
     "//#selftest:targets:ts": {
@@ -998,16 +956,17 @@
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
         "packages/vibestack/src/*.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,effect-ts,store-ts,dafny,harness,react,vibe}.ts",
+        "packages/vibestack/src/gen/{declarations,types,print,classify,admits,kinds,secrecy,typescript,effect-ts,store-ts,dafny,harness,react,vibe}.ts",
         "packages/vibestack/src/targets/*.ts",
-        "packages/vibestack/src/targets/test/{config,ts-faces,num-and-maps,conform-oracle,dafny-direct,doctor-upgrade,core-perf,lint-polyglot}.test.ts",
-        "packages/vibestack/src/targets/test/_helpers.ts",
+        "packages/vibestack/src/targets/test/{config,preflight,ts-faces,num-and-maps,conform-oracle,dafny-direct,contract,declarations,doctor-upgrade,core-perf,lint-polyglot}.test.ts",
+        "packages/vibestack/src/targets/test/{_helpers,_reference}.ts",
+        "examples/order/spec/**",
+        "examples/order/src/ledger.ts",
         "packages/vibestack/src/std/**",
         "packages/vibestack/src/qa/*.ts",
         "packages/vibestack/src/emulate/{registry,server}.ts",
         "packages/vibestack/src/design/{eslint,tokens}.ts",
-        "packages/vibestack/src/gen/rust.ts",
-        "packages/vibestack/src/remote/{presets,project}.ts",
+        "packages/vibestack/src/remote/*.ts",
         "packages/vibestack/src/testing/*.ts",
         "package.json",
         "pnpm-lock.yaml",
@@ -1015,95 +974,21 @@
       ],
       "outputs": [],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR"
-      ]
-    },
-    "//#selftest:targets:rust": {
-      "inputs": [
-        "examples/rust-game/spec/**",
-        "examples/rust-game/{test/counters.rs,vibestack.json,Cargo.lock}",
-        "packages/vibestack/src/*.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust,dafny,harness,effect-ts,store-ts,react,vibe}.ts",
-        "packages/vibestack/src/std/**",
-        "packages/vibestack/package.json",
-        "packages/vibestack/vitest.targets.config.ts",
-        "packages/vibestack/src/targets/{index,stamps,types,shared,rust,rust-inputs}.ts",
-        "packages/vibestack/src/targets/test/{_helpers.ts,rust-target.test.ts}",
-        "packages/vibestack/src/qa/*.ts",
-        "packages/vibestack/src/qa/test/polyglot.test.ts",
-        "packages/vibestack/src/emulate/{registry,server}.ts",
-        "packages/vibestack/src/remote/project.ts",
-        "packages/vibestack/src/testing/*.ts",
-        "package.json",
-        "pnpm-lock.yaml",
-        ".cache/toolchain-runtime.json"
-      ],
-      "outputs": [],
-      "env": [
-        "CI",
-        "VIBESTACK_RUST_TOOLCHAIN",
-        "RUST_TEST_THREADS",
-        "NEXTEST_TEST_THREADS",
-        "CARGO_PROFILE_DEV_DEBUG",
-        "RUSTUP_TOOLCHAIN",
-        "RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS"
-      ],
-      "passThroughEnv": [
-        "CARGO_BUILD_JOBS",
-        "CARGO_TARGET_DIR",
-        "CARGO_INCREMENTAL",
-        "RUSTC_WRAPPER",
-        "SCCACHE_DIR",
-        "KANI_HOME"
-      ]
-    },
-    "//#selftest:targets:python": {
-      "inputs": [
-        "packages/vibestack/package.json",
-        "packages/vibestack/vitest.targets.config.ts",
-        "packages/vibestack/src/{action,cache,config,gen,installed,lint-polyglot,machine,parse,redact,run,scan,simulate,toolchain,util}.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,python,effect-ts,harness,vibe}.ts",
-        "packages/vibestack/src/targets/{index,stamps,types,shared,python}.ts",
-        "packages/vibestack/src/python-contracts.ts",
-        "packages/vibestack/src/targets/test/{_helpers.ts,python-target.test.ts}",
-        "packages/vibestack/src/std/num.md",
-        "packages/vibestack/src/qa/*.ts",
-        "packages/vibestack/src/qa/test/polyglot.test.ts",
-        "packages/vibestack/src/emulate/{registry,server}.ts",
-        "packages/vibestack/src/{memory,review,skill-links}.ts",
-        "packages/vibestack/src/remote/project.ts",
-        "packages/vibestack/src/targets/rust-inputs.ts",
-        "packages/vibestack/src/testing/*.ts",
-        "package.json",
-        "pnpm-lock.yaml",
-        ".cache/toolchain-runtime.json"
-      ],
-      "outputs": [],
-      "env": [
-        "CI",
-        "VIBESTACK_PYTHON_TOOLCHAIN",
-        "PYTHONOPTIMIZE",
-        "PYTHONHASHSEED",
-        "UV_PYTHON"
-      ],
-      "passThroughEnv": [
-        "UV_CACHE_DIR"
+        "VIBESTACK_QUINT_ENGINE"
       ]
     },
     "//#selftest:targets:web3": {
       "inputs": [
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
-        "packages/vibestack/src/{action,cache,config,gen,installed,lint-polyglot,machine,parse,redact,run,scan,simulate,toolchain,util}.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,solidity,solana,rust,effect-ts,harness,vibe}.ts",
-        "packages/vibestack/src/targets/{index,stamps,types,shared,solidity,solana,solana-idl,rust,rust-inputs}.ts",
-        "packages/vibestack/src/targets/test/{_helpers.ts,solidity.test.ts,solana.test.ts}",
+        "packages/vibestack/src/*.ts",
+        "packages/vibestack/src/gen/{declarations,types,print,classify,admits,kinds,secrecy,typescript,solidity,effect-ts,store-ts,dafny,harness,react,vibe}.ts",
+        "packages/vibestack/src/targets/{index,native-models,stamps,types,shared,solidity}.ts",
+        "packages/vibestack/src/targets/test/{_helpers.ts,solidity.test.ts}",
         "packages/vibestack/src/std/num.md",
         "packages/vibestack/src/qa/*.ts",
         "packages/vibestack/src/qa/test/polyglot.test.ts",
         "packages/vibestack/src/emulate/{registry,server}.ts",
-        "packages/vibestack/src/{memory,python-contracts,review,skill-links}.ts",
         "packages/vibestack/src/remote/project.ts",
         "packages/vibestack/src/testing/*.ts",
         "package.json",
@@ -1113,32 +998,23 @@
       "outputs": [],
       "env": [
         "CI",
-        "VIBESTACK_RUST_TOOLCHAIN",
-        "RUST_TEST_THREADS",
-        "NEXTEST_TEST_THREADS",
-        "CARGO_PROFILE_DEV_DEBUG",
-        "RUSTUP_TOOLCHAIN",
-        "RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS"
+        "VIBESTACK_SOLIDITY_TOOLCHAIN",
+        "VIBESTACK_NIGHTLY"
       ],
       "passThroughEnv": [
-        "CARGO_BUILD_JOBS",
-        "CARGO_TARGET_DIR",
-        "CARGO_INCREMENTAL",
-        "RUSTC_WRAPPER",
-        "SCCACHE_DIR"
+        "VIBESTACK_MEMORY_DIR"
       ]
     },
     "//#selftest:targets:native": {
       "inputs": [
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
-        "packages/vibestack/src/{cache,config,device,device-native,device-web,installed,lint-polyglot,package,gen,kinds,parse,run,scan,toolchain,util}.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,effect-ts,harness,vibe}.ts",
-        "packages/vibestack/src/targets/{index,stamps,types,shared,swift,kotlin}.ts",
+        "packages/vibestack/src/{cache,config,conformance,device,device-native,device-web,installed,lint-polyglot,package,gen,kinds,parse,formal-english,formal-action,formal-projection,preflight,run,scan,toolchain,util}.ts",
+        "packages/vibestack/src/gen/{declarations,types,print,classify,admits,kinds,secrecy,typescript,effect-ts,harness,vibe}.ts",
+        "packages/vibestack/src/targets/{index,native-models,stamps,types,shared,swift,kotlin}.ts",
         "packages/vibestack/src/std/{machine.md,kinds/nativeBridge.md}",
         "packages/vibestack/src/targets/test/{_helpers.ts,device-native.test.ts,swift-kotlin.test.ts}",
-        "packages/vibestack/src/{memory,python-contracts,skill-links}.ts",
+        "packages/vibestack/src/{memory,skill-links}.ts",
         "packages/vibestack/src/remote/project.ts",
         "packages/vibestack/src/testing/*.ts",
         "package.json",
@@ -1148,32 +1024,25 @@
       "outputs": [],
       "env": [
         "CI",
-        "VIBESTACK_RUST_TOOLCHAIN",
-        "RUST_TEST_THREADS",
-        "NEXTEST_TEST_THREADS",
-        "CARGO_PROFILE_DEV_DEBUG",
-        "RUSTUP_TOOLCHAIN",
-        "RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS"
+        "VIBESTACK_SWIFT_TOOLCHAIN",
+        "VIBESTACK_KOTLIN_TOOLCHAIN"
       ],
       "passThroughEnv": [
-        "CARGO_BUILD_JOBS",
-        "CARGO_TARGET_DIR",
-        "CARGO_INCREMENTAL",
-        "RUSTC_WRAPPER",
-        "SCCACHE_DIR"
+        "VIBESTACK_MEMORY_DIR"
       ]
     },
     "//#selftest:diff-fuzz": {
       "inputs": [
+        "packages/vibestack/src/{prove,gen/dafny}.ts",
         "packages/vibestack/package.json",
         "packages/vibestack/vitest.targets.config.ts",
-        "packages/vibestack/src/{action,cache,config,gen,installed,machine,parse,python-contracts,run,scan,simulate,toolchain,util}.ts",
-        "packages/vibestack/src/gen/{types,print,classify,admits,kinds,secrecy,typescript,rust,python,solidity,solana,effect-ts,harness,react,store-ts,vibe}.ts",
+        "packages/vibestack/src/{action,cache,config,gen,installed,machine,parse,formal-english,formal-action,formal-projection,preflight,run,scan,simulate,toolchain,util}.ts",
+        "packages/vibestack/src/gen/{declarations,types,print,classify,admits,kinds,secrecy,typescript,solidity,effect-ts,harness,react,store-ts,vibe}.ts",
         "packages/vibestack/src/targets/*.ts",
-        "packages/vibestack/src/targets/test/{_helpers.ts,_wire.ts,differential.test.ts,wire-roundtrip.test.ts}",
+        "packages/vibestack/src/targets/test/{_helpers.ts,_wire.ts,_reference.ts,differential.test.ts,wire-roundtrip.test.ts}",
         "packages/vibestack/src/std/num.md",
-        "packages/vibestack/src/{conform,conformance,lint-polyglot,memory,simulator,skill-links,trace-values}.ts",
+        "packages/vibestack/src/{conform,conformance,lint-polyglot,memory,review,simulator,skill-links,trace-values}.ts",
+        "packages/vibestack/src/qa/{inputs,requirements,revision,snapshot}.ts",
         "packages/vibestack/src/remote/project.ts",
         "packages/vibestack/src/testing/*.ts",
         "package.json",
@@ -1185,25 +1054,10 @@
         "VIBESTACK_DIFF_FUZZ_COUNT",
         "VIBESTACK_DIFF_FUZZ_SEED",
         "CI",
-        "VIBESTACK_RUST_TOOLCHAIN",
-        "RUST_TEST_THREADS",
-        "NEXTEST_TEST_THREADS",
-        "CARGO_PROFILE_DEV_DEBUG",
-        "VIBESTACK_PYTHON_TOOLCHAIN",
-        "PYTHONOPTIMIZE",
-        "PYTHONHASHSEED",
-        "UV_PYTHON",
-        "RUSTUP_TOOLCHAIN",
-        "RUSTFLAGS",
-        "CARGO_ENCODED_RUSTFLAGS"
+        "VIBESTACK_QUINT_ENGINE"
       ],
       "passThroughEnv": [
-        "CARGO_BUILD_JOBS",
-        "CARGO_TARGET_DIR",
-        "CARGO_INCREMENTAL",
-        "RUSTC_WRAPPER",
-        "SCCACHE_DIR",
-        "UV_CACHE_DIR"
+        "VIBESTACK_MEMORY_DIR"
       ]
     },
     "//#check": {
@@ -1318,8 +1172,12 @@
         "$TURBO_ROOT$/packages/vibestack/src/commands.ts",
         "$TURBO_ROOT$/packages/vibestack/src/gen-fast.ts",
         "$TURBO_ROOT$/packages/vibestack/src/targets/index.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/targets/native-models.ts",
         "$TURBO_ROOT$/packages/vibestack/src/targets/stamps.ts",
         "$TURBO_ROOT$/packages/vibestack/src/parse.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/formal-english.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/formal-action.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/formal-projection.ts",
         "$TURBO_ROOT$/packages/vibestack/src/scan.ts",
         "$TURBO_ROOT$/packages/vibestack/src/units.ts",
         "$TURBO_ROOT$/packages/vibestack/src/gen.ts",
@@ -1337,6 +1195,7 @@
         "$TURBO_ROOT$/packages/vibestack/src/simulator.ts",
         "$TURBO_ROOT$/packages/vibestack/src/lsc-worker.ts",
         "$TURBO_ROOT$/packages/vibestack/src/simulate.ts",
+        "$TURBO_ROOT$/packages/vibestack/src/qa/{inputs,requirements,revision,snapshot}.ts",
         "$TURBO_ROOT$/packages/vibestack/src/conformance.ts",
         "$TURBO_ROOT$/packages/vibestack/src/conform.ts",
         "$TURBO_ROOT$/packages/vibestack/src/review.ts",
@@ -1400,7 +1259,7 @@
         ".cache/test-result-*.json"
       ],
       "env": [
-        "VIBESTACK_QUINT_EVALUATOR",
+        "VIBESTACK_QUINT_ENGINE",
         "NODE_ENV",
         "NODE_OPTIONS",
         "NODE_PATH",
@@ -1538,12 +1397,34 @@
         "$TURBO_ROOT$/SPEC.md",
         "$TURBO_ROOT$/.github/assets/**",
         "$TURBO_ROOT$/examples/order/spec/**",
-        "$TURBO_ROOT$/examples/order/src/app.vibe",
-        "$TURBO_ROOT$/examples/order/test/app.test.vibe"
+        "$TURBO_ROOT$/examples/order/package.json",
+        "$TURBO_ROOT$/examples/order/vibestack.json",
+        "$TURBO_ROOT$/packages/vibestack/src/std/**",
+        "$TURBO_ROOT$/examples/order/pnpm-lock.yaml",
+        "$TURBO_ROOT$/examples/order/tsconfig.json",
+        "$TURBO_ROOT$/examples/order/vite.config.ts",
+        "$TURBO_ROOT$/examples/order/vitest.config.ts",
+        "$TURBO_ROOT$/examples/order/alchemy.run.ts",
+        "$TURBO_ROOT$/examples/order/src/**",
+        "$TURBO_ROOT$/examples/order/test/**",
+        "$TURBO_ROOT$/examples/order/deploy/**",
+        "$TURBO_ROOT$/examples/order/scripts/**",
+        "$TURBO_ROOT$/examples/order/prototype/**",
+        "$TURBO_ROOT$/template/packages/ui/src/**",
+        "$TURBO_ROOT$/template/packages/design-system/tokens.json",
+        "$TURBO_ROOT$/packages/vibestack/package.json"
       ],
       "outputs": []
     },
     "@repo/site#build": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".cache/checkout-*.json",
+        ".cache/checkout-*.sha256",
+        "$TURBO_ROOT$/examples/order/gen/**",
+        "$TURBO_ROOT$/examples/order/generated/checkout/**",
+        "$TURBO_ROOT$/examples/order/.vibe/declarations/**"
+      ],
       "dependsOn": [
         "^build",
         "repository"
@@ -1553,7 +1434,16 @@
       ]
     },
     "@repo/site#test": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".cache/checkout-*.json",
+        ".cache/checkout-*.sha256",
+        "$TURBO_ROOT$/examples/order/gen/**",
+        "$TURBO_ROOT$/examples/order/generated/checkout/**",
+        "$TURBO_ROOT$/examples/order/.vibe/declarations/**"
+      ],
       "dependsOn": [
+        "vibestack#checked-ui",
         "^build",
         "repository"
       ],
