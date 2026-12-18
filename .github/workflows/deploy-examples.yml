@@ -68,7 +68,7 @@ jobs:
             (
               set -euo pipefail
               cd "examples/$ex"
-              pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts --prefer-offline
+              pnpm install --frozen-lockfile --ignore-workspace --ignore-scripts --prefer-offline --package-import-method=clone-or-copy
               pnpm gen
               if [[ "$ex" == order ]]; then
                 pnpm exec playwright install --only-shell chromium
