@@ -96,9 +96,14 @@ describe("direct Quint IR -> Dafny 4.11 proof spine", () => {
     expect([a].includes({ ...a })).toBe(false);
     for (const expr of [
       "a === b", "a !== b", "a == b", "[a].includes(b)", "[a].indexOf(b) === 0", "new Set([a, b]).size === 1",
+      "([a].includes)(b)", "([a].indexOf!)(b) === 0", '[a]["includes"](b)', "[a].lastIndexOf(b) === 0",
+      "new (Set)([a, b]).size === 1", "new (Map)([[a, 1]]).size === 1",
       "new Set<Pair>([a]).has(b)", "new Map<Pair, number>([[a, 1]]).get(b) === 1", "(a as unknown as number) === (b as unknown as number)",
     ]) expect(verify(expr), expr).toThrow(/src\/pair.ts:7: .*reference equality/);
     expect(verify("x === y", "const u: any = a; const v: any = b; const x: number = u; const y: number = v;")).toThrow(/reference equality/);
+    expect(verify("x === y", "const x: number = a, y: number = b;")).toThrow(/not assignable to type 'number'/);
+    expect(verify("x === y", "// @ts-ignore\nconst x: number = a, y: number = b;")).toThrow(/suppressed TypeScript/);
+    expect(verify("([a.amount].includes)(b.amount) && ([a.tag].includes)(b.tag)")).not.toThrow();
     expect(verify("((x, y) => x === y)(a as unknown as number, b as unknown as number)")).toThrow(/reference equality/);
     expect(verify("a.amount === b.amount && a.tag === b.tag && [a.tag].includes(b.tag) && new Set([a.amount]).has(b.amount)")).not.toThrow();
   }, 30_000);

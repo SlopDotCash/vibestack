@@ -804,8 +804,9 @@ function checkedExecution(file: string, code: string, generated: readonly Model[
   const flags = ts.TypeFlags;
   const primitive = (t: TS.Type): boolean => t.isUnion() ? t.types.every(primitive) : t.isIntersection() ? t.types.some(primitive)
     : !!(t.flags & (flags.StringLike | flags.BooleanLike | flags.NumberLike | flags.BigIntLike | flags.Null | flags.Undefined | flags.Never));
-  const scalar = (n: TS.Node): boolean => ts.isAsExpression(n) || ts.isTypeAssertionExpression(n) || ts.isParenthesizedExpression(n)
-    ? scalar(n.expression) : primitive(types().getTypeAtLocation(n));
+  const unwrap = (n: TS.Expression): TS.Expression => ts.isAsExpression(n) || ts.isTypeAssertionExpression(n) || ts.isParenthesizedExpression(n)
+    || ts.isNonNullExpression(n) || ts.isSatisfiesExpression(n) ? unwrap(n.expression) : n;
+  const scalar = (n: TS.Expression) => primitive(types().getTypeAtLocation(unwrap(n)));
   const refuse = (n: TS.Node): never => {
     const line = source.getLineAndCharacterOfPosition(n.getStart(source)).line + 1;
     throw new Error(`${file}:${line}: verified code must rule out reference equality. Compare primitive fields, use a primitive key and avoid unchecked casts.`);
@@ -819,30 +820,33 @@ function checkedExecution(file: string, code: string, generated: readonly Model[
     if (ts.isBinaryExpression(n) && ["===", "!==", "==", "!="].includes(n.operatorToken.getText(source))
       && !scalar(n.left) && !scalar(n.right)) refuse(n.operatorToken);
     if (ts.isCaseClause(n) && !scalar(n.expression) && !scalar(n.parent.parent.expression)) refuse(n.expression);
-    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.arguments[0]
-      && ["includes", "indexOf", "has", "get", "add", "set", "delete"].includes(n.expression.name.text) && !scalar(n.arguments[0])) refuse(n);
-    if ((ts.isTypeReferenceNode(n) || ts.isNewExpression(n)) && /^(?:Readonly)?(?:Map|Set)$/.test((ts.isTypeReferenceNode(n) ? n.typeName : n.expression).getText(source))) {
+    if (ts.isCallExpression(n) && n.arguments[0]) {
+      const callee = unwrap(n.expression);
+      const key = ts.isElementAccessExpression(callee) && unwrap(callee.argumentExpression);
+      const method = ts.isPropertyAccessExpression(callee) ? callee.name.text : key && ts.isStringLiteralLike(key) ? key.text : "";
+      if (["includes", "indexOf", "lastIndexOf", "has", "get", "add", "set", "delete"].includes(method) && !scalar(n.arguments[0])) refuse(n);
+    }
+    const collection = ts.isNewExpression(n) ? unwrap(n.expression) : ts.isTypeReferenceNode(n) ? n.typeName : undefined;
+    if (collection && ts.isIdentifier(collection) && /^(?:Readonly)?(?:Map|Set)$/.test(collection.text)) {
       const key = types().getTypeArguments(types().getTypeAtLocation(n) as TS.TypeReference)[0];
       if (!key || !primitive(key)) refuse(n);
     }
     ts.forEachChild(n, visit);
   };
   visit(source);
-  if (source.statements.some(ts.isImportDeclaration)) {
-    if (/@ts-/i.test(code)) {
-      const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, code);
-      for (let k = scanner.scan(); k !== ts.SyntaxKind.EndOfFileToken; k = scanner.scan()) {
-        if (k !== ts.SyntaxKind.SingleLineCommentTrivia && k !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
-        if (!/^\s*[/*]*\s*@ts-(ignore|expect-error|nocheck)/im.test(scanner.getTokenText())) continue;
-        const line = source.getLineAndCharacterOfPosition(scanner.getTokenStart()).line + 1;
-        throw new Error(file + ":" + line + ": verified imports cannot rely on suppressed TypeScript diagnostics");
-      }
+  if (/@ts-/i.test(code)) {
+    const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, ts.LanguageVariant.Standard, code);
+    for (let k = scanner.scan(); k !== ts.SyntaxKind.EndOfFileToken; k = scanner.scan()) {
+      if (k !== ts.SyntaxKind.SingleLineCommentTrivia && k !== ts.SyntaxKind.MultiLineCommentTrivia) continue;
+      if (!/^\s*[/*]*\s*@ts-(ignore|expect-error|nocheck)/im.test(scanner.getTokenText())) continue;
+      const line = source.getLineAndCharacterOfPosition(scanner.getTokenStart()).line + 1;
+      throw new Error(file + ":" + line + ": verified code cannot rely on suppressed TypeScript diagnostics");
     }
-    const [issue] = authored().getSemanticDiagnostics(source);
-    if (issue) {
-      const line = source.getLineAndCharacterOfPosition(issue.start ?? 0).line + 1;
-      throw new Error(file + ":" + line + ": " + ts.flattenDiagnosticMessageText(issue.messageText, "\n"));
-    }
+  }
+  const [issue] = authored().getSemanticDiagnostics(source);
+  if (issue) {
+    const line = source.getLineAndCharacterOfPosition(issue.start ?? 0).line + 1;
+    throw new Error(file + ":" + line + ": " + ts.flattenDiagnosticMessageText(issue.messageText, "\n"));
   }
   return () => proofArithmetic(file, source, types);
 }
@@ -863,7 +867,7 @@ function checkedExecution(file: string, code: string, generated: readonly Model[
  * A spec that defines no type or value of its own, prose only or imports
  * only, has no unit: it gives LemmaScript and Dafny nothing to check.
  */
-export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = readSrc(root)): Unit[] {
+export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = readSrc(root), requiredModule?: string): Unit[] {
   const byName = new Map(models.map((m) => [m.name, m]));
   const withoutImports = (text: string, file: TS.SourceFile) => {
     const ts = tsApi();
@@ -1018,6 +1022,7 @@ export function proofUnits(root: string, models: Model[], srcFiles: SrcFile[] = 
     if (new Set(deps).size > 1) throw new Error(`${f}: verified code may import one generated module; put what it needs from the others into that module's spec`);
     // The module it imports sits beside it under its own names, as the code refers to them.
     const d = deps[0];
+    if (requiredModule !== undefined && d !== requiredModule) fail(`${f}: the declaration must import its checked rule's generated module (gen/${requiredModule}.ts)`);
     const depModel = d ? byName.get(d)! : undefined;
     const depNeeds = depModel ? needs(depModel) : [];
     const imp = imported(d ? [...prefixed(depNeeds), [d, ""]] : []);

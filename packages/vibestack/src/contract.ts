@@ -185,7 +185,7 @@ export async function inspectContract({ root, models, rule, source, src, selecto
   const { expr, term, guard } = selected(rule, selector);
   const target = models.get(rule.module);
   if (!target?.formal || !isDeepStrictEqual(target.ir.origin(rule.action)?.formal, rule) || !rule.clauses.every((c) => target.formal!.some((k) => k.id === c.id && k.sentence === c.sentence && k.span.line === c.span.line))) return fail("use the checked rule from this graph");
-  const unit = proofUnits(root, [...models.values()], [src]).find((u) => u.src && u.unit === src.file.replaceAll("/", "-"));
+  const unit = proofUnits(root, [...models.values()], [src], rule.module).find((u) => u.src && u.unit === src.file.replaceAll("/", "-"));
   if (!unit || unit.rests.at(-1) !== rule.module + ".ts") return fail("the declaration must import its checked rule's generated module");
   const contract = await readContract(src, unit, rule, declaration, guard);
   if (term.type !== contract.result) fail("rule and result types differ");
