@@ -598,10 +598,14 @@ on duplicated code. Their configured scopes are in `knip.config.js`,
 `--frozen`, so a pull request whose `spec/lock.json` misses a review fails
 instead of recording it in the runner's checkout.
 
-On pushes to this repository's `main`, `verify-linux` shares one Ubuntu
-runner and one installation across all Linux checks. Windows native tests
-run separately. Each Linux step reports its own result and later checks
-continue after a failure if setup succeeded. A newer push cancels the
+Pull requests and pushes to this repository's `main` request one Ubuntu
+runner and one Windows runner together. Both inspect the PR merge against
+its base on their own runner. Documentation-only PRs run `pnpm selftest:docs`
+and `pnpm lint:js`. Other PRs and pushes share one installation across all
+eight Linux checks. Windows installs Swift and runs native tests on pushes,
+core or native PRs, and whenever the comparison is uncertain. Each Linux
+step reports its own result and later checks continue after a failure if
+setup succeeded. A newer push cancels the
 previous push's queued or running CI. A manual rerun has its own group
 so it can verify an older commit independently.
 
@@ -609,10 +613,10 @@ A push with `[no deploy]` in the head commit message still verifies the site
 and examples locally on the runner. Each workflow replaces its previous
 verification-only run in a separate group, leaving live deployments alone.
 
-The `changes` job routes documentation-only changes through `verify-docs`
-and selects TypeScript, native, Solidity and differential checks for other
-pull requests. Windows checks Swift and native support. Nightly runs
-exercise the larger differential budget, Foundry and macOS native checks.
+In other repositories the `changes` job routes documentation-only changes
+through `verify-docs` and selects TypeScript, native, Solidity and differential
+checks for other pull requests. Nightly runs exercise the larger differential
+budget, Foundry and macOS native checks.
 The release reuses a successful push run for the tagged commit only if the
 required Linux jobs and the Windows native job each have complete results.
 Missing, skipped or duplicate checks require a fresh run. In that case the
@@ -632,7 +636,7 @@ Each run's budget is in [Seeds and budgets](#seeds-and-budgets).
 Each `selftest:tools:a..f` task waits only for `vibestack#build`.
 The CLI and failed-proof journey runs as `selftest:tools:cli`.
 `selftest:tools:rest` waits for the three packaged builds (`vibestack`,
-`vibestack-studio`, `create-vibestack`). On pull requests the `verify` matrix runs the
+`vibestack-studio`, `create-vibestack`). In other repositories the `verify` matrix runs
 core builds, typechecks, tests, static checks and spec checks in parallel.
 The pnpm store cache holds public packages only because fork pull requests
 can read it.

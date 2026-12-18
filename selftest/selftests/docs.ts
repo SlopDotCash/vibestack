@@ -282,21 +282,33 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const verifyExamples = parseDocument(read(".github/workflows/deploy-examples.yml")).toJS().jobs.verify.steps as { run?: string }[];
     const exercise = verifyExamples.find((s) => s.run?.includes("deploy/vitest.config.ts"))?.run ?? "";
     assert.match(exercise, /if \[\[ "\$ex" == order \]\]; then\s+pnpm exec playwright install --only-shell chromium\s+pnpm exec vibelang\s+else\s+pnpm build\s+fi\s+pnpm exec vitest run -c deploy\/vitest\.config\.ts/);
-    const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string }> = workflow.jobs;
-    assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' }}");
+    type Step = { id?: string; name?: string; if?: string; run?: string; uses?: string; with?: Record<string, unknown> };
+    const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string; steps: Step[] }> = workflow.jobs;
+    assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' && github.repository != 'lalalune/vibestack' }}");
     assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
     const linux = jobs["verify-linux"];
-    assert.equal(linux?.if, "${{ github.event_name == 'push' && github.repository == 'lalalune/vibestack' }}");
+    assert.equal(linux?.if, "${{ github.repository == 'lalalune/vibestack' }}");
     assert.equal(linux["runs-on"], "ubuntu-latest");
     assert.equal(linux.needs, undefined);
     assert.equal(linux.strategy, undefined);
-    assert.equal(jobs["native-windows"]["runs-on"], "windows-latest");
+    const windows = jobs["native-windows"];
+    assert.equal(windows["runs-on"], "windows-latest");
+    assert.equal(windows.needs, "changes");
+    assert.equal(windows.if.replace(/\s+/g, " ").trim(), "${{ !cancelled() && (github.event_name == 'push' || github.repository == 'lalalune/vibestack' || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true' && (needs.changes.outputs.core == 'true' || needs.changes.outputs.native == 'true'))) }}");
+    assert.equal(jobs.changes.steps[1].if, "github.event_name == 'pull_request'");
+    for (const job of [linux, windows]) assert.deepEqual(job.steps.slice(0, 2), jobs.changes.steps);
+    const docs = jobs["verify-docs"].steps.slice(1);
+    assert.deepEqual(docs.map((step) => step.run ?? step.with), [{ job: "verify-docs", verification: "false" }, "pnpm selftest:docs", "pnpm lint:js"]);
+    assert.deepEqual(linux.steps.slice(2, 5), docs.map((step) => ({ ...step, if: "steps.filter.outputs.docs_only == 'true'" })));
+    assert.equal(linux.steps[5].id, "setup");
+    assert.equal(linux.steps[5].if, "steps.filter.outputs.docs_only != 'true'");
+    for (const name of linuxSteps) assert.equal(linux.steps.find((step) => step.name === name)?.if, "${{ !cancelled() && steps.setup.outcome == 'success' }}", name);
     const simulation = "vibestack-precompute-simulations";
     assert.ok(jobs[simulation].if.includes("github.repository != 'lalalune/vibestack'"));
     for (const [name, job] of Object.entries(jobs)) {
-      if (name === "changes" || name === "verify-docs" || name === "verify-linux") continue;
+      if (name === "changes" || name === "verify-docs" || job === linux || job === windows) continue;
       const condition = job.if.replace(/\s+/g, " ");
-      const push = name === "native-windows" || name === simulation
+      const push = name === simulation
         ? "github.event_name == 'push'"
         : "(github.event_name == 'push' && github.repository != 'lalalune/vibestack')";
       assert.ok(condition.startsWith("${{ !cancelled() && (" + push + " || (needs.changes.result == 'success' && needs.changes.outputs.docs_only != 'true'"), name);
@@ -493,7 +505,7 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     type LinuxStep = { name?: string; id?: string; run?: string; with?: Record<string, string>; env?: Record<string, string>; "continue-on-error"?: boolean };
     const linux: LinuxStep[] = parseDocument(ciText).toJS().jobs["verify-linux"].steps;
     const setupOptions = linux.find((step) => step.id === "setup")?.with;
-    assert.equal(setupOptions?.job, "release");
+    assert.equal(setupOptions?.job, "verify");
     assert.equal(setupOptions?.["install-chromium"], "both");
     for (const tool of ["dafny", "foundry"]) assert.equal(setupOptions?.[`install-${tool}`], "true");
     const commands = linux.filter((step) => step.run?.startsWith("pnpm "));
@@ -606,7 +618,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.equal(releaseJobs["native-windows"].needs, "verification");
     assert.equal(releaseJobs["native-windows"].if, "needs.verification.outputs.verified != 'true'");
     assert.equal(releaseJobs["native-windows"]["runs-on"], "windows-latest");
-    assert.deepEqual(releaseJobs["native-windows"].steps, ciJobs["native-windows"].steps);
+    const [checkout, ...native] = releaseJobs["native-windows"].steps as LinuxStep[];
+    assert.deepEqual(ciJobs["native-windows"].steps, [
+      { ...checkout, with: { "fetch-depth": 2 } },
+      ciJobs.changes.steps[1],
+      ...native.map((step) => ({ ...step, if: "github.event_name == 'push' || steps.filter.outputs.core == 'true' || steps.filter.outputs.native == 'true'" })),
+    ]);
     assert.equal(releaseJobs.release.if.trim().replace(/\s+/g, " "),
       "${{ !cancelled() && needs.verification.result == 'success' && " +
       "((needs.verification.outputs.verified == 'true' && needs.native-windows.result == 'skipped') || " +
