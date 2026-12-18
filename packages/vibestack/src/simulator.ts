@@ -1,18 +1,407 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { hash } from "node:crypto";
 import fs from "node:fs";
-import { createRequire } from "node:module";
-import path from "node:path";
 import { parseArgs } from "node:util";
 import type { QuintEx } from "@informalsystems/quint/dist/src/ir/quintIr.js";
 import type { LookupTable } from "@informalsystems/quint/dist/src/names/base.js";
-import type * as BinaryManager from "@informalsystems/quint/dist/src/rust/binaryManager.js";
 import type * as CliCommands from "@informalsystems/quint/dist/src/cliCommands.js";
 import type * as CliHelpers from "@informalsystems/quint/dist/src/cliHelpers.js";
 import type * as CliReporting from "@informalsystems/quint/dist/src/cliReporting.js";
-import type * as JsonHelper from "@informalsystems/quint/dist/src/jsonHelper.js";
-import type * as RustHelpers from "@informalsystems/quint/dist/src/rust/helpers.js";
+import type { Builder, EvalFunction } from "@informalsystems/quint/dist/src/runtime/impl/builder.js";
+import type { CachedValue } from "@informalsystems/quint/dist/src/runtime/impl/Context.js";
+import type { Rng } from "@informalsystems/quint/dist/src/rng.js";
+import type { VarStorage } from "@informalsystems/quint/dist/src/runtime/impl/VarStorage.js";
+import type { Evaluator } from "@informalsystems/quint/dist/src/runtime/impl/evaluator.js";
+import type { RuntimeValue } from "@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js";
 
+async function compactTrace(evaluator: Evaluator, mbt: boolean, batch?: QuintRun, probe = false) {
+  const [{ rv, RuntimeValueVariant }, registers, itf] = await Promise.all([
+    import("@informalsystems/quint/dist/src/runtime/impl/runtimeValue.js"),
+    import("@informalsystems/quint/dist/src/runtime/impl/VarStorage.js"),
+    import("@informalsystems/quint/dist/src/itf.js"),
+  ]);
+  const empty = rv.mkVariant("None", rv.mkTuple([]));
+  const storage = evaluator.ctx.varStorage;
+  const layout = () => ({
+    source: storage.vars, target: storage.nextVars,
+    outcome: probe ? storage.vars.find((reg) => reg.name === "outcome") : undefined,
+    emitted: !probe && batch ? storage.vars.find((reg) => reg.name === "emitted") : undefined,
+    entries: storage.vars.entrySeq().toArray().map(([key, reg]) => ({ reg, next: storage.nextVars.get(key), initial: registers.initialRegisterValue(reg.name) })),
+    next: storage.nextVars.valueSeq().toArray().map((reg) => ({ reg, initial: registers.initialRegisterValue(reg.name) })),
+  });
+  let current = layout();
+  let states: (() => RuntimeValue)[] = [];
+  let width = 0;
+  type Sample = { seed: bigint; trace: RuntimeValue[] };
+  let extra: Sample | undefined;
+  const positives: Sample[] = [];
+  const seen = new Set<string>();
+  const found = new Set<string>();
+  const yes = rv.mkBool(true);
+  if (batch) {
+    const { recorder } = evaluator;
+    const record = recorder.onRunReturn.bind(recorder);
+    const call = recorder.onRunCall.bind(recorder);
+    let seed = batch.seed;
+    let widest = 1;
+    recorder.onRunCall = () => {
+      seed = recorder.rng.getState();
+      call();
+    };
+    recorder.onRunReturn = (result, trace) => {
+      record(result, trace);
+      if ((width > widest || found.size) && trace.length === batch.steps + 1 && result.isRight() && result.value.toBool()) {
+        const kept = recorder.bestTraces.some((t) => t.frame.args === trace);
+        if (probe) {
+          for (const name of found) seen.add(name);
+          if (!kept && positives.length < batch.traces) positives.push({ seed, trace });
+        } else {
+          widest = width;
+          extra = kept ? undefined : { seed, trace };
+        }
+      }
+      found.clear();
+      width = 0;
+    };
+  }
+  const shift = () => {
+    if (current.source !== storage.vars || current.target !== storage.nextVars) current = layout();
+    const entries = current.entries;
+    const values = entries.map(({ reg, next, initial }) => reg.value = next?.value ?? initial);
+    const emitted = current.emitted?.value;
+    if (emitted?.isRight() && "kind" in emitted.value && emitted.value.kind === "List") width = Math.max(width, emitted.value.toList().size);
+    for (const item of current.next) item.reg.value = item.initial;
+    for (const cached of storage.cachesToClear) cached.value = undefined;
+    const picks = mbt ? Array.from(storage.nondetPicks) : undefined;
+    const action = storage.actionTaken;
+    if (probe && action?.startsWith("eval_can") && !seen.has(action)) {
+      const result = current.outcome?.value;
+      if (result?.isRight() && result.value instanceof RuntimeValueVariant &&
+          result.value.label === "Out_" + action.slice(5) && result.value.value.equals(yes)) found.add(action);
+    }
+    states.push(() => {
+      const fields: [string, RuntimeValue][] = [];
+      for (const [i, v] of values.entries()) if (v.isRight()) fields.push([entries[i].reg.name, v.unwrap()]);
+      if (picks) {
+        fields.push([itf.NONDET_PICKS, rv.mkRecord(picks.map(([k, v]) => [k, v ? rv.mkVariant("Some", v) : empty]))]);
+        fields.push([itf.ACTION_TAKEN, rv.mkStr(action ?? "")]);
+      }
+      return rv.mkRecord(fields);
+    });
+    storage.clearMetadata();
+  };
+  const get = () => {
+    const snapshot = states.slice();
+    return new Proxy(new Array<RuntimeValue>(snapshot.length).fill(empty), {
+      get(target, key, receiver) {
+        if (typeof key === "string" && /^\d+$/.test(key)) {
+          const i = Number(key);
+          if (snapshot[i] && target[i] === empty) target[i] = snapshot[i]();
+        }
+        return Reflect.get(target, key, receiver);
+      },
+    });
+  };
+  Object.assign(evaluator.ctx, { shift });
+  Object.assign(evaluator.trace, {
+    get, reset(values: RuntimeValue[] = []) { states = values.map((v) => () => v); },
+    extend(value: RuntimeValue) { states.push(() => value); },
+    dropLast() { states.pop(); },
+  });
+  const snapshot = ({ seed, trace }: Sample) => ({ seed, states: trace.map(rv.toQuintEx), result: true });
+  return () => ({ widest: extra && snapshot(extra), positives: positives.map(snapshot) });
+}
+
+function pureOperators(program: QuintProgram) {
+  const total = new Set("List Rec Tup Set and append concat eq field iadd idiv imul isub iff igt igte ilt ilte implies ite iuminus length neq not nth or slice tail union variant with head in contains intersect size excl subseteq put get keys range to replaceAt".split(" "));
+  const checked = new Map<bigint, boolean>();
+  const expression = (ex: QuintEx, local: Set<bigint>): boolean => {
+    switch (ex.kind) {
+      case "bool": case "int": case "str": return true;
+      case "lambda": return expression(ex.expr, new Set([...local, ...ex.params.map((p) => p.id)]));
+      case "let": return ex.opdef.qualifier !== "nondet" && ex.opdef.expr.kind !== "lambda" &&
+        expression(ex.opdef.expr, local) && expression(ex.expr, new Set([...local, ex.opdef.id]));
+      case "name": case "app": {
+        const def = program.table.get(ex.id);
+        if (def) {
+          if (def.importedFrom?.kind === "instance" || (def.kind === "def" && def.qualifier === "action")) return false;
+          if (local.has(def.id)) return ex.kind === "name";
+          if (def.kind !== "def" || def.depth || (def.expr.kind === "lambda") !== (ex.kind === "app")) return false;
+          if (!checked.has(def.id)) {
+            checked.set(def.id, false);
+            checked.set(def.id, expression(def.expr, new Set()));
+          }
+          if (!checked.get(def.id)) return false;
+        }
+        if (ex.kind === "name") return !!def;
+        if (def || total.has(ex.opcode)) return ex.args.every((a) => a.kind !== "lambda" && expression(a, local));
+        const count = ex.args.length;
+        if (["foldl", "foldr", "select", "map", "exists", "forall", "filter"].includes(ex.opcode)) {
+          return ex.args.every((a, i) => (a.kind === "lambda") === (i === count - 1) && expression(a, local));
+        }
+        if (ex.opcode === "matchVariant")
+          return ex.args.every((a, i) => (a.kind === "lambda") === (i > 0 && i % 2 === 0) && expression(a, local));
+        return false;
+      }
+    }
+  };
+  return (ex: QuintEx) => expression(ex, new Set());
+}
+
+async function prepareEvaluator(evaluator: Evaluator, program: QuintProgram) {
+  const { buildExpr } = await import("@informalsystems/quint/dist/src/runtime/impl/builder.js");
+  const builder: Builder = evaluator["builder"];
+  if (builder.table !== program.table) throw new Error("Quint evaluator layout changed");
+  if ([...program.table.values()].some((d) => d.importedFrom?.kind === "instance")) return;
+  const fields = new Map<string, WeakMap<RuntimeValue, ReturnType<EvalFunction>>>();
+  const cacheProjection = (expr: QuintEx) => {
+    if (expr.kind !== "app" || expr.args.length !== 2 || builder.memo.has(expr.id) || builder.table.has(expr.id)) return;
+    const [input, rhs] = expr.args;
+    const field = expr.opcode === "field" && rhs.kind === "str" ? rhs.value : undefined;
+    if (field === undefined) {
+      if (expr.opcode !== "eq" && expr.opcode !== "neq") return;
+      if (rhs.kind === "name") {
+        const value = builder.table.get(rhs.id);
+        if (value?.kind !== "def" || value.depth || !nullaryVariant(value.expr)) return;
+      } else if (rhs.kind !== "str" && rhs.kind !== "int" && rhs.kind !== "bool") return;
+    }
+    const param = field === undefined && input.kind === "app" && input.opcode === "field" &&
+      input.args[1]?.kind === "str" && !builder.table.has(input.id) ? input.args[0] : input;
+    if (param.kind !== "name") return;
+    const def = builder.table.get(param.id);
+    if (def?.kind !== "param") return;
+    const values = (field !== undefined ? fields.get(field) : undefined) ?? new WeakMap<RuntimeValue, ReturnType<EvalFunction>>();
+    if (field !== undefined) fields.set(field, values);
+    const evaluate = buildExpr(builder, expr);
+    const read = builder.paramRegistry.get(def.id);
+    if (!read) return;
+    const projected = param === input ? undefined : buildExpr(builder, input);
+    builder.memo.set(expr.id, (ctx) => {
+      const state = projected ? projected(ctx) : read.value;
+      if (state.isLeft()) return evaluate(ctx);
+      const known = values.get(state.value);
+      if (known) return known;
+      const result = evaluate(ctx);
+      if (result.isRight()) values.set(state.value, result);
+      return result;
+    });
+  };
+  const visited = new Set<bigint>();
+  const nullaryVariant = (ex: QuintEx) => {
+    if (ex.kind !== "app" || ex.opcode !== "variant" || builder.table.has(ex.id) || ex.args.length !== 2) return false;
+    const [label, unit] = ex.args;
+    return label.kind === "str" && unit.kind === "app" && unit.opcode === "Tup" && !unit.args.length && !builder.table.has(unit.id);
+  };
+  const constant = (expr: QuintEx): boolean => {
+    if (expr.kind === "str" || expr.kind === "int" || expr.kind === "bool") return true;
+    if (expr.kind === "name") {
+      const def = builder.table.get(expr.id);
+      return !!def && def.kind === "def" && !def.depth && (def.qualifier === "pureval" || def.qualifier === "val" && nullaryVariant(def.expr)) && def.importedFrom?.kind !== "instance" && def.expr.kind !== "lambda";
+    }
+    if (expr.kind === "lambda") { constant(expr.expr); return false; }
+    if (expr.kind === "let") { constant(expr.opdef.expr); constant(expr.expr); return false; }
+    const closed = expr.args.map(constant).every(Boolean);
+    cacheProjection(expr);
+    if (!closed || builder.table.has(expr.id) || !["List", "Set", "Tup", "to", "Rec", "variant", "iuminus"].includes(expr.opcode)) return false;
+    if (!builder.memo.has(expr.id)) {
+      const evaluate = buildExpr(builder, expr);
+      let value: ReturnType<typeof evaluate> | undefined;
+      builder.memo.set(expr.id, (ctx: Evaluator["ctx"]) => value ??= evaluate(ctx));
+    }
+    return true;
+  };
+  for (const def of program.table.values()) {
+    if (def.kind !== "def" || visited.has(def.id)) continue;
+    visited.add(def.id);
+    constant(def.expr);
+  }
+  const safe = pureOperators(program);
+  const { lazyBuiltinLambda } = await import("@informalsystems/quint/dist/src/runtime/impl/builtins.js");
+  const { evalNondet } = await import("@informalsystems/quint/dist/src/runtime/impl/nondet.js");
+  const all = lazyBuiltinLambda("actionAll");
+  const fixedChoices = (set: ReturnType<EvalFunction>) => {
+    if (set.isLeft()) return;
+    const bounds = set.value.bounds();
+    if (bounds.length !== 1 || !bounds[0].isJust()) return;
+    const size = bounds[0].value;
+    if (size < 1n || size > 32n) return;
+    const values = Array.from({ length: Number(size) }, (_, i) => set.value.pick([BigInt(i)].values()));
+    if (values.every((v) => v.isRight())) return { values, size };
+  };
+  const pureGuard = (ex: QuintEx): EvalFunction | undefined => {
+    const def = builder.table.get(ex.id);
+    if (ex.kind !== "app" || def?.kind !== "def" || def.qualifier !== "puredef" || def.depth ||
+        def.expr.kind !== "lambda" || def.expr.params.length !== ex.args.length || !safe(def.expr) ||
+        !ex.args.every((a) => {
+          const arg = builder.table.get(a.id);
+          return a.kind === "name" && (arg?.kind === "var" || (arg?.kind === "def" && arg.qualifier === "nondet"));
+        })) return;
+    const original = buildExpr(builder, ex);
+    const target = def.expr.params.map((p) => builder.paramRegistry.get(p.id));
+    if (!target.every((reg) => reg !== undefined)) return original;
+    const source = ex.args.map((arg) => buildExpr(builder, arg));
+    const evaluate = buildExpr(builder, def.expr.expr);
+    return (ctx) => {
+      for (let i = 0; i < source.length; i++) {
+        const input = source[i](ctx);
+        if (input.isLeft()) return input;
+        target[i].value = input;
+      }
+      return evaluate(ctx);
+    };
+  };
+  const action = (ex: QuintEx): EvalFunction => {
+    const built = builder.memo.get(ex.id);
+    if (built) return built;
+    const guard = ex.kind === "app" && ex.opcode === "actionAll" && ex.args.length && pureGuard(ex.args[0]);
+    if (ex.kind === "name") {
+      const def = builder.table.get(ex.id);
+      if (def?.kind === "def" && def.qualifier === "action" && !def.depth) action(def.expr);
+    } else if (ex.kind === "app" && ex.opcode === "actionAny") {
+      ex.args.forEach(action);
+    } else if (guard && ex.kind === "app") {
+      const rest = ex.args.slice(1).map((arg) => buildExpr(builder, arg));
+      const writes = ex.args.slice(1).every((arg) => arg.kind === "app" && arg.opcode === "assign" && !builder.table.has(arg.id));
+      builder.memo.set(ex.id, (ctx) => {
+        let result = guard(ctx);
+        if (result.isLeft() || !result.value.toBool()) return result;
+        if (!writes) return all(ctx, rest);
+        for (const assign of rest) {
+          result = assign(ctx);
+          if (result.isLeft()) break;
+        }
+        return result;
+      });
+    } else if (ex.kind === "let" && ex.opdef.qualifier === "nondet" && ex.opdef.expr.kind === "app" && ex.opdef.expr.opcode === "oneOf") {
+      const domain = ex.opdef.expr.args[0];
+      if (process.env.QUINT_RETRY_NONDET_SMALLER_THAN !== undefined || !constant(domain) || !safe(domain)) return buildExpr(builder, ex);
+      const { name, id } = ex.opdef;
+      builder.initialNondetPicks.set(name, undefined);
+      const picked: CachedValue = { value: undefined };
+      builder.memo.set(id, () => picked.value!);
+      const evaluate = buildExpr(builder, domain);
+      const body = action(ex.expr);
+      const prepare = (ctx: Evaluator["ctx"]): EvalFunction => {
+        const choices = fixedChoices(evaluate(ctx));
+        if (!choices) return evalNondet(name, picked, evaluate, body);
+        const { values, size } = choices;
+        return (ctx) => {
+          const first = Number(ctx.rand(size));
+          let i = first;
+          let result;
+          do {
+            picked.value = values[i];
+            result = body(ctx);
+            if (result.isLeft() || result.value.toBool()) {
+              ctx.varStorage.nondetPicks.set(name, picked.value.unwrap());
+              break;
+            }
+            if (++i === values.length) i = 0;
+          } while (i !== first);
+          picked.value = undefined;
+          return result;
+        };
+      };
+      let run: EvalFunction | undefined;
+      builder.memo.set(ex.id, (ctx) => (run ??= prepare(ctx))(ctx));
+    }
+    return buildExpr(builder, ex);
+  };
+  buildExpr(builder, program.init);
+  action(program.step);
+  buildExpr(builder, program.invariant);
+  const seen = new Set<bigint>();
+  for (const def of program.table.values()) {
+    if (def.kind !== "def" || def.qualifier !== "puredef" || def.expr.kind !== "lambda" || def.depth || seen.has(def.id)) continue;
+    seen.add(def.id);
+    const evaluate = builder.memo.get(def.id);
+    if (!evaluate || !safe(def.expr)) continue;
+    const result = evaluate(evaluator.ctx);
+    if (result.isLeft()) continue;
+    const lambda: RuntimeValue = result.value;
+    const call = lambda.toArrow();
+    if (def.expr.params.length === 2) {
+      const second = new Map<RuntimeValue, ReturnType<typeof call>>();
+      let state: RuntimeValue | undefined;
+      const memo: typeof call = (ctx, args) => {
+        if (args[0] !== state) { second.clear(); state = args[0]; }
+        const hit = second.get(args[1]);
+        if (hit) return hit;
+        const value = call(ctx, args);
+        if (value.isRight() && state === args[0] && second.size < 32) second.set(args[1], value);
+        return value;
+      };
+      Object.assign(lambda, { toArrow: () => memo });
+      continue;
+    }
+    let last: RuntimeValue[] | undefined;
+    let value: ReturnType<typeof call>;
+    const cached: typeof call = (ctx, args) => {
+      if (last && last.length === args.length) {
+        let same = true;
+        for (let i = 0; i < args.length; i++) if (last[i] !== args[i]) { same = false; break; }
+        if (same) return value;
+      }
+      const outcome = call(ctx, args);
+      if (!outcome.isLeft()) { last = args; value = outcome; }
+      return outcome;
+    };
+    Object.assign(lambda, { toArrow: () => cached });
+  }
+}
+
+export function quintRandom(seed: bigint): Rng {
+  let current = seed;
+  const lane = (v: bigint) => BigInt.asUintN(64, v);
+  const rotate = (v: bigint) => lane((v << 32n) | (lane(v) >> 32n));
+  const draw = () => {
+    const key = 0xfb9e125878fa6cb3n;
+    const a = lane(current * key);
+    current = lane(current + 1n);
+    const b = lane(a + key);
+    const x = rotate(a * a + a);
+    const y = rotate(x * x + b);
+    const z = rotate(y * y + a);
+    return lane(z * z + b) >> 32n;
+  };
+  return {
+    getState: () => current,
+    setState(value) { current = lane(value < 0n ? -value : value); },
+    next(bound) {
+      if (bound <= 0n) throw new Error("invalid Quint choice bound");
+      if (bound < 0x100000000n) return draw() % bound;
+      let lower = 0n;
+      let shift = 0n;
+      while (bound >= 0x100000000n) {
+        lower = (lower << 32n) | draw();
+        shift += 32n;
+        bound >>= 32n;
+      }
+      return ((draw() % bound) << shift) | lower;
+    },
+  };
+}
+
+function compactSnapshots(storage: VarStorage) {
+  let source = storage.nextVars;
+  let registers = source.valueSeq().toArray();
+  const snapshot = () => {
+    if (source !== storage.nextVars) {
+      source = storage.nextVars;
+      registers = source.valueSeq().toArray();
+    }
+    return { registers, values: registers.map((r) => r.value), picks: new Map(storage.nondetPicks), action: storage.actionTaken };
+  };
+  const recoverSnapshot = (saved: ReturnType<typeof snapshot>) => {
+    for (let i = 0; i < saved.registers.length; i++) saved.registers[i].value = saved.values[i];
+    storage.nondetPicks = saved.picks;
+    storage.actionTaken = saved.action;
+  };
+  Object.assign(storage, { snapshot, recoverSnapshot });
+}
+export const POSITIVES = "positives.json";
+export const WIDEST = "widest.json";
 export const TABLE = "table.json";
+export const LOCATIONS = "locations.json";
 export const compiledAs = (name: string) => `${name}.expr.json`;
 
 /** What a job is asked of this process (run.ts, `serve`): a command and its arguments, in a directory that holds its files. */
@@ -24,23 +413,20 @@ const RUNNABLE_ACTION = /^(?:(?:init|step|probe)$|eval_witnessStep_|eval_.+__[12
 const TABLE_CACHE_MAX_ENTRIES = 8;
 const TABLE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
 const MAX_EVALUATOR_STDOUT_BYTES = 256 * 1024 * 1024;
-const MAX_EVALUATOR_STDERR_BYTES = 64 * 1024;
-const NEEDS_JSON_BIG = /(?:^|[:[,\s])-?\d{16,}|"(?:constructor|__proto__)"\s*:/;
-const UNSERIALIZABLE = Symbol("unserializable");
 
-const tableCache = new Map<string, Buffer>();
+const tableCache = new Map<string, { table: LookupTable; length: number }>();
 let tableCacheBytes = 0;
 
-function readTableBuffer(file: string): Buffer {
-  const stat = fs.statSync(file, { bigint: true });
-  const key = `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`;
+function readTable(file: string): LookupTable {
+  const buf = fs.readFileSync(file);
+  const key = hash("sha256", buf);
   const hit = tableCache.get(key);
   if (hit) {
     tableCache.delete(key);
     tableCache.set(key, hit);
-    return hit;
+    return hit.table;
   }
-  const buf = fs.readFileSync(file);
+  const table = quintTable(buf.toString("utf8"));
   if (buf.length <= TABLE_CACHE_MAX_BYTES) {
     while (tableCache.size >= TABLE_CACHE_MAX_ENTRIES || tableCacheBytes + buf.length > TABLE_CACHE_MAX_BYTES) {
       const oldest = tableCache.keys().next().value;
@@ -48,10 +434,10 @@ function readTableBuffer(file: string): Buffer {
       tableCacheBytes -= tableCache.get(oldest)!.length;
       tableCache.delete(oldest);
     }
-    tableCache.set(key, buf);
+    tableCache.set(key, { table, length: buf.length });
     tableCacheBytes += buf.length;
   }
-  return buf;
+  return table;
 }
 
 const loadParser = (() => {
@@ -61,51 +447,32 @@ const loadParser = (() => {
     typecheck: typeof CliCommands.typecheck;
     toExpr: typeof CliHelpers.toExpr;
     writeOutputToJson: typeof CliReporting.writeOutputToJson;
-    bigintCheckerReplacer: typeof RustHelpers.bigintCheckerReplacer;
-    json: { stringify(value: unknown, replacer: (key: string, value: unknown) => unknown): string };
   }> | undefined;
   return () => pending ??= Promise.all([
     import("@informalsystems/quint/dist/src/cliCommands.js"),
     import("@informalsystems/quint/dist/src/cliHelpers.js"),
     import("@informalsystems/quint/dist/src/cliReporting.js"),
-    import("@informalsystems/quint/dist/src/rust/helpers.js"),
-  ]).then(([commands, helpers, reporting, rustHelpers]) => ({
+  ]).then(([commands, helpers, reporting]) => ({
     load: commands.load,
     parse: commands.parse,
     typecheck: commands.typecheck,
     toExpr: helpers.toExpr,
     writeOutputToJson: reporting.writeOutputToJson,
-    bigintCheckerReplacer: rustHelpers.bigintCheckerReplacer,
-    get json() { return createRequire(import.meta.resolve("@informalsystems/quint/package.json"))("json-bigint") as { stringify(value: unknown, replacer: (key: string, value: unknown) => unknown): string }; },
   }));
 })();
 
-const loadJsonBig = (() => {
-  let pending: Promise<typeof JsonHelper.parseJsonBig> | undefined;
-  return () => pending ??= import("@informalsystems/quint/dist/src/jsonHelper.js").then((m) => m.parseJsonBig);
-})();
-
-const getEvaluatorPath = (() => {
-  let binaryManager: Promise<typeof BinaryManager> | undefined;
-  let cachedPath: string | undefined;
-  return async (): Promise<string> => {
-    if (cachedPath && fs.existsSync(cachedPath)) return cachedPath;
-    const mod = await (binaryManager ??= import("@informalsystems/quint/dist/src/rust/binaryManager.js"));
-    const resolved = await mod.getRustEvaluatorPath();
-    cachedPath = resolved;
-    return resolved;
-  };
-})();
-
 /** `quint typecheck --out <out> <input>`: the IR, or the errors, written where the CLI writes them. */
-async function typecheck(input: string, out: string) {
+export async function typecheck(input: string, out: string) {
   const quint = await loadParser();
   const typed = await (await (await quint.load({ input, out })).asyncChain(quint.parse)).asyncChain(quint.typecheck);
   quint.writeOutputToJson(out, typed.isRight() ? typed.value : typed.value.stage);
   return typed.isRight() ? 0 : 1;
 }
 
-export const QUINT_ENGINE = "quint-ts/0.33.1:bigint/1:harness/1:itf/2";
+export const QUINT_ENGINE = "quint-ts/0.33.1:bigint/1:harness/1:itf/3";
+export function requireQuintVersion(version: string) {
+  if (!QUINT_ENGINE.startsWith("quint-ts/" + version + ":")) throw new QuintFault("unsupported", "Quint " + version + " does not match " + QUINT_ENGINE);
+}
 export type QuintProgram = { table: LookupTable; init: QuintEx; step: QuintEx; invariant: QuintEx };
 export interface QuintRun {
   source: string;
@@ -171,7 +538,12 @@ export function quintExpression(encoded: string): QuintEx {
 export async function quintModule(input: string, main: string) {
   const quint = await loadParser();
   const checked = await (await (await quint.load({ input, main })).asyncChain(quint.parse)).asyncChain(quint.typecheck);
-  if (checked.isLeft()) return invalid(JSON.stringify(checked.value.stage.errors, (_, v: unknown) => typeof v === "bigint" ? v.toString() : v));
+  const show = (loc: { source: string; start: { line: number; col: number } }) =>
+    (loc.source.split(/[\\/]/).at(-1) ?? input) + ":" + (loc.start.line + 1) + ":" + (loc.start.col + 1);
+  if (checked.isLeft()) {
+    const { msg, stage } = checked.value;
+    return invalid([...stage.errors.map((err) => err.explanation + " " + err.locs.map(show).join(", ")), msg].join("\n"));
+  }
   const typed = checked.value;
   const module = typed.modules.find((m) => m.name === main);
   if (!module) return invalid("unknown Quint module " + main);
@@ -179,7 +551,7 @@ export async function quintModule(input: string, main: string) {
     const expr = quint.toExpr(typed, name);
     return expr.isRight() ? expr.value : invalid("could not resolve Quint expression " + name);
   };
-  return { table: typed.resolver.table, expression, module };
+  return { table: typed.resolver.table, expression, module, locations: () => Object.fromEntries([...typed.sourceMap].map(([id, loc]) => [String(id), show(loc)])) };
 }
 
 const runtime = () => Promise.all([
@@ -193,8 +565,9 @@ export async function runQuint(program: QuintProgram, options: QuintRun) {
   const { samples, steps, traces, choices, seed, mbt } = options;
   if (![samples, steps, traces].every(Number.isSafeInteger) || samples < 1 || steps < 0 || traces < 1
     || typeof seed !== "bigint" || seed < 0n || (choices && samples !== 1)) return invalid("invalid Quint budget, seed or replay");
-  const [{ Evaluator }, { newTraceRecorder }, { newRng }, { toItf }] = await runtime();
-  const rng = newRng(seed);
+  requireQuintVersion((await import("@informalsystems/quint/dist/src/version.js")).version);
+  const [{ Evaluator }, { newTraceRecorder }, , { toItf }] = await runtime();
+  const rng = quintRandom(seed);
   let index = 0;
   let incompatible: QuintFault | undefined;
   if (choices) rng.next = (bound) => {
@@ -207,15 +580,19 @@ export async function runQuint(program: QuintProgram, options: QuintRun) {
   };
   const recorder = newTraceRecorder(0, rng, traces);
   const evaluator = new Evaluator(program.table, recorder, rng, mbt);
+  compactSnapshots(evaluator.ctx.varStorage);
+  const batch = mbt && samples > traces && traces > 1 && program.step.kind === "name" && program.step.name;
+  const supplemental = await compactTrace(evaluator, mbt, batch === "step" || batch === "probe" ? options : undefined, batch === "probe");
+  await prepareEvaluator(evaluator, program);
   const result = evaluator.simulate(program.init, program.step, program.invariant, [], samples, steps, 1);
   if (incompatible) throw incompatible;
   if (result.status === "error") {
     const unsupported = result.errors.some((e) => /Runtime does not support|Unknown builtin|not implemented/.test(e.message));
-    throw new QuintFault(unsupported ? "unsupported" : "runtime", result.errors.map((e) => e.code + " " + e.message).join("\n"));
+    throw new QuintFault(unsupported ? "unsupported" : "runtime", result.errors.map((e) => "Runtime error " + e.code + " " + e.message + (e.reference === undefined ? "" : " [Quint #" + e.reference + "]")).join("\n"));
   }
   if (choices && index !== choices.length) return invalid("unused Quint picks");
   if (!result.bestTraces.length || !result.bestTraces.some((t) => t.states.length > 0)) throw new QuintFault("runtime", "no successful initial state");
-  const payloads = result.bestTraces.filter((t) => t.states.length).map((trace) => {
+  const payload = (trace: typeof result.bestTraces[number]) => {
     const itf = toItf(evaluator.varNames(), trace.states, mbt);
     if (itf.isLeft()) throw new QuintFault("unsupported", itf.value);
     return {
@@ -227,28 +604,19 @@ export async function runQuint(program: QuintProgram, options: QuintRun) {
       },
       ...itf.value,
     };
-  });
-  return { status: result.status, samples: result.samples, payloads };
-}
-
-type QuintOutcome = "ok" | "violation" | "runtime" | "invalid" | "unsupported" | "timeout" | "canceled" | "crash";
-
-export function quintFailure(outcome: { status: number; stopped?: string }): QuintOutcome {
-  if (outcome.stopped) {
-    if (/timed out|time limit|exceeded|longer than|minutes/i.test(outcome.stopped)) return "timeout";
-    if (/cancel|abort/i.test(outcome.stopped)) return "canceled";
-    return "crash";
-  }
-  return (["ok", "violation", "runtime", "invalid", "unsupported"] as const)[outcome.status] ?? "crash";
+  };
+  const payloads = result.bestTraces.filter((t) => t.states.length).map(payload);
+  const extra = result.status === "ok" ? supplemental() : undefined;
+  return { status: result.status, samples: result.samples, payloads, widest: extra?.widest && payload(extra.widest), positives: extra?.positives.map(payload) };
 }
 
 async function compile(input: string, main: string) {
-  const quint = await loadParser();
-  const typed = (await quint.typecheck((await quint.parse((await quint.load({ input, main })).unwrap())).unwrap())).unwrap();
-  const names = typed.modules.find((m) => m.name === main)?.declarations.flatMap((d) =>
-    (d.kind === "def" && (d.qualifier === "val" || (d.qualifier === "action" && RUNNABLE_ACTION.test(d.name))) ? [d.name] : [])) ?? [];
-  for (const name of names) fs.writeFileSync(compiledAs(name), quint.json.stringify(quint.toExpr(typed, name).unwrap(), quint.bigintCheckerReplacer));
-  fs.writeFileSync(TABLE, quint.json.stringify(typed.resolver.table, quint.bigintCheckerReplacer));
+  const { table, module, expression, locations } = await quintModule(input, main);
+  fs.writeFileSync(LOCATIONS, JSON.stringify(locations()));
+  const names = module.declarations.flatMap((d) =>
+    (d.kind === "def" && (d.qualifier === "val" || (d.qualifier === "action" && RUNNABLE_ACTION.test(d.name))) ? [d.name] : []));
+  for (const name of names) fs.writeFileSync(compiledAs(name), encodeQuint(expression(name)));
+  fs.writeFileSync(TABLE, encodeQuint(table));
   return 0;
 }
 
@@ -293,7 +661,7 @@ async function evaluate(input: string, main: string, out: string) {
     if (field.kind !== "str") throw new Error("Quint returned an unnamed result");
     literals[field.value] = expressionToString(record.args[i + 1]);
   }
-  fs.writeFileSync(VALUES, quint.json.stringify({ ...trace.value, literals }, quint.bigintCheckerReplacer));
+  fs.writeFileSync(VALUES, JSON.stringify({ ...trace.value, literals }));
   return 0;
 }
 
@@ -307,227 +675,70 @@ function expandOutItf(template: string, index: number, autoAppend: boolean): str
   return template;
 }
 
-function bigIntText(value: unknown): string | undefined {
-  if (typeof value === "bigint") return value.toString();
-  if (typeof value === "number") return `${BigInt(value)}`;
-  if (typeof value === "string") return `${BigInt(value)}`;
-  if (value !== null && typeof value === "object") {
-    const bn = value as { _isBigNumber?: unknown; isBigNumber?: unknown; isInteger?: () => boolean; toFixed?: (dp?: number) => string };
-    if ((bn._isBigNumber === true || bn.isBigNumber === true) && typeof bn.toFixed === "function" && (typeof bn.isInteger !== "function" || bn.isInteger())) {
-      return `${BigInt(bn.toFixed(0))}`;
-    }
+type QuintOutcome = "ok" | "violation" | "runtime" | "invalid" | "unsupported" | "timeout" | "canceled" | "crash";
+
+export function quintFailure(outcome: { status: number; stopped?: string }): QuintOutcome {
+  if (outcome.stopped) {
+    if (/timed out|time limit|exceeded|longer than|minutes/i.test(outcome.stopped)) return "timeout";
+    if (/cancel|abort/i.test(outcome.stopped)) return "canceled";
+    return "crash";
   }
-  return undefined;
+  return (["ok", "violation", "runtime", "invalid", "unsupported"] as const)[outcome.status] ?? "crash";
 }
 
-function normalizeItf(value: unknown): unknown {
-  if (typeof value === "boolean" || typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "bigint") return { "#bigint": `${BigInt(value)}` };
-  if (Array.isArray(value)) {
-    const out = new Array(value.length);
-    for (let i = 0; i < value.length; i++) {
-      const item = normalizeItf(value[i]);
-      if (item === UNSERIALIZABLE) return UNSERIALIZABLE;
-      out[i] = item;
-    }
-    return out;
-  }
-  if (value !== null && typeof value === "object") {
-    const bareBig = bigIntText(value);
-    if (bareBig !== undefined) return { "#bigint": bareBig };
-    const obj = value as Record<string, unknown>;
-    if (obj["#bigint"] !== undefined) {
-      const text = bigIntText(obj["#bigint"]);
-      if (text === undefined) throw new Error(`internal error: unhandled ITF #bigint ${String(obj["#bigint"])}`);
-      return { "#bigint": text };
-    }
-    if (obj["#tup"] !== undefined) {
-      const tup = obj["#tup"] as unknown[];
-      const out = new Array(tup.length);
-      for (let i = 0; i < tup.length; i++) {
-        const item = normalizeItf(tup[i]);
-        if (item === UNSERIALIZABLE) return UNSERIALIZABLE;
-        out[i] = item;
-      }
-      return { "#tup": out };
-    }
-    if (obj["#set"] !== undefined) {
-      const set = obj["#set"] as unknown[];
-      const out = new Array(set.length);
-      for (let i = 0; i < set.length; i++) {
-        const item = normalizeItf(set[i]);
-        if (item === UNSERIALIZABLE) return UNSERIALIZABLE;
-        out[i] = item;
-      }
-      return { "#set": out };
-    }
-    if (obj["#unserializable"] !== undefined) return UNSERIALIZABLE;
-    if (obj["#map"] !== undefined) {
-      const pairs = obj["#map"] as [unknown, unknown][];
-      const out = new Array(pairs.length);
-      for (let i = 0; i < pairs.length; i++) {
-        const k = normalizeItf(pairs[i][0]);
-        const v = normalizeItf(pairs[i][1]);
-        if (k === UNSERIALIZABLE || v === UNSERIALIZABLE) return UNSERIALIZABLE;
-        out[i] = [k, v];
-      }
-      return { "#map": out };
-    }
-    const keys = Object.keys(obj);
-    if (keys.length === 1 && obj.tag !== undefined) {
-      if (obj.tag === "UNIT") return { "#tup": [] };
-      const tag = normalizeItf(obj.tag);
-      return tag === UNSERIALIZABLE ? UNSERIALIZABLE : { tag };
-    }
-    if (keys.length === 2 && obj.tag !== undefined && obj.value !== undefined) {
-      const tag = normalizeItf(obj.tag);
-      const val = normalizeItf(obj.value);
-      return tag === UNSERIALIZABLE || val === UNSERIALIZABLE ? UNSERIALIZABLE : { tag, value: val };
-    }
-    const out: Record<string, unknown> = {};
-    for (let i = 0; i < keys.length; i++) {
-      const k = keys[i];
-      if (k === "#meta" || k.startsWith("__")) continue;
-      const v = normalizeItf(obj[k]);
-      if (v === UNSERIALIZABLE) return UNSERIALIZABLE;
-      out[k] = v;
-    }
-    return out;
-  }
-  throw new Error(`internal error: unhandled ITF value ${String(value)}`);
-}
-
-let evaluating: ChildProcess | undefined;
-
-/**
- * What `quint run` does with the compiled harness: Quint's evaluator is given the table and expressions as compile wrote
- * them, in the input Quint's own wrapper writes, and the traces it finds are written as `quint run --out-itf` writes them.
- */
-async function run(input: string, o: { main: string; step: string; invariant: string; samples: number; steps: number; traces: number; threads: number; seed: bigint; mbt: boolean; itf: string }) {
-  const text = (file: string) => fs.readFileSync(file, "utf8");
-  const tableBuf = readTableBuffer(TABLE);
-  const prefix = `{"parsed":{"modules":[],"table":`;
-  const suffix = `,"main":${JSON.stringify(o.main)},"init":${text(compiledAs("init"))},"step":${text(compiledAs(o.step))},"invariants":[${text(compiledAs(o.invariant))}],"witnesses":[]},"source":${JSON.stringify(path.resolve(input))},"nruns":${o.samples},"nsteps":${o.steps},"ntraces":${o.traces},"nthreads":${Math.min(o.samples, o.threads)},"seed":${o.seed},"mbt":${o.mbt},"verbosity":0}`;
-  const evaluator = evaluating = spawn(await getEvaluatorPath(), ["simulate-from-stdin"], { stdio: ["pipe", "pipe", "pipe"] });
-  evaluator.stdin!.on("error", () => {});
-  evaluator.stdin!.write(prefix);
-  evaluator.stdin!.write(tableBuf);
-  evaluator.stdin!.end(suffix);
-  const stdoutChunks: Buffer[] = [];
-  let stdoutBytes = 0;
-  let stdoutOverflow = false;
-  evaluator.stdout!.on("data", (chunk: Buffer) => {
-    stdoutBytes += chunk.length;
-    if (stdoutBytes > MAX_EVALUATOR_STDOUT_BYTES) {
-      if (!stdoutOverflow) {
-        stdoutOverflow = true;
-        evaluator.kill("SIGKILL");
-      }
-      return;
-    }
-    stdoutChunks.push(chunk);
-  });
-  const stderrChunks: Buffer[] = [];
-  let stderrBytes = 0;
-  evaluator.stderr!.on("data", (chunk: Buffer) => {
-    if (stderrBytes >= MAX_EVALUATOR_STDERR_BYTES) return;
-    const keep = chunk.subarray(0, MAX_EVALUATOR_STDERR_BYTES - stderrBytes);
-    stderrChunks.push(keep);
-    stderrBytes += keep.length;
-  });
-  const [code, killed] = await new Promise<[number | null, NodeJS.Signals | null]>((settle) => {
-    evaluator.once("error", () => settle([null, null]));
-    evaluator.once("close", (exit, by) => settle([exit, by]));
-  });
-  evaluating = undefined;
-  if (stdoutOverflow) {
-    console.error(`error: Quint evaluator output exceeded ${MAX_EVALUATOR_STDOUT_BYTES} bytes`);
-    return 2;
-  }
-  let answer = "";
-  const fullStdout = stdoutChunks.length === 1 ? stdoutChunks[0].toString("utf8") : Buffer.concat(stdoutChunks).toString("utf8");
-  for (let start = 0; start < fullStdout.length;) {
-    const nl = fullStdout.indexOf("\n", start);
-    const end = nl < 0 ? fullStdout.length : nl;
-    const lineEnd = end > start && fullStdout.charCodeAt(end - 1) === 13 ? end - 1 : end;
-    let firstNonSpace = start;
-    while (firstNonSpace < lineEnd && fullStdout.charCodeAt(firstNonSpace) <= 32) firstNonSpace++;
-    if (firstNonSpace < lineEnd && fullStdout.charCodeAt(firstNonSpace) === 123) {
-      answer = fullStdout.slice(start, lineEnd);
-    } else if (lineEnd > start || nl >= 0) {
-      console.log(fullStdout.slice(start, lineEnd));
-    }
-    if (nl < 0) break;
-    start = nl + 1;
-  }
-  if (code !== 0 || killed) {
-    if (stderrChunks.length) console.error(Buffer.concat(stderrChunks).toString("utf8").trimEnd());
-    return 2;
-  }
-  const result = NEEDS_JSON_BIG.test(answer) ? (await loadJsonBig())(answer) : JSON.parse(answer);
-  const bestTraces = result.bestTraces as { seed: bigint | number | string; result: boolean; states: { states: Record<string, unknown>[] } }[];
-  const first = bestTraces[0]?.states.states[0];
-  if (first && o.itf) {
-    const firstNormalized = normalizeItf(first);
-    if (firstNormalized !== UNSERIALIZABLE && firstNormalized !== null && typeof firstNormalized === "object" && !Array.isArray(firstNormalized)) {
-      const baseVars = Object.keys(firstNormalized);
-      const vars = o.mbt ? [...baseVars, "mbt::actionTaken", "mbt::nondetPicks"] : baseVars;
-      const cwd = process.cwd();
-      const description = `Created by Quint on ${new Date().toString()}`;
-      const timestamp = Date.now();
-      const bundleMode = o.itf.endsWith("bundle.itf.json");
-      const bundledPayloads: unknown[] = [];
-      for (let index = 0; index < bestTraces.length; index++) {
-        const trace = bestTraces[index];
-        const rawStates = trace.states.states;
-        const states: Record<string, unknown>[] = [];
-        let ok = true;
-        for (let i = 0; i < rawStates.length; i++) {
-          const norm = index === 0 && i === 0 ? firstNormalized : normalizeItf(rawStates[i]);
-          if (norm === UNSERIALIZABLE || norm === null || typeof norm !== "object" || Array.isArray(norm)) {
-            console.error(`ITF conversion failed on ${index}: Unexpected expression`);
-            ok = false;
-            break;
-          }
-          states.push({ "#meta": { index: i }, ...(norm as Record<string, unknown>) });
-        }
-        if (!ok) continue;
-        const payload = {
-          "#meta": {
-            format: "ITF",
-            "format-description": "https://apalache-mc.org/docs/adr/015adr-trace.html",
-            source: input,
-            status: trace.result ? "ok" : "violation",
-            seed: String(trace.seed),
-            description,
-            timestamp,
-          },
-          vars,
-          states,
-        };
-        if (bundleMode) {
-          bundledPayloads.push(payload);
-        } else {
-          const filename = expandOutItf(o.itf, index, o.traces > 1);
-          fs.writeFileSync(path.resolve(cwd, filename), JSON.stringify(payload));
-        }
-      }
-      if (bundleMode && bundledPayloads.length > 0) {
-        fs.writeFileSync(path.resolve(cwd, o.itf), JSON.stringify(bundledPayloads));
-      }
-    }
+async function run(input: string, o: Omit<QuintRun, "source"> & { step: string; invariant: string; itf: string }) {
+  const expression = (name: string) => quintExpression(fs.readFileSync(compiledAs(name), "utf8"));
+  const result = await runQuint({
+    table: readTable(TABLE), init: expression("init"), step: expression(o.step), invariant: expression(o.invariant),
+  }, { ...o, source: input });
+  if (o.itf) {
+    const bundle = o.itf.endsWith("bundle.itf.json");
+    const shown = result.status === "violation" ? result.payloads.filter((t) => t["#meta"].status === "violation") : result.payloads;
+    const payloads = bundle ? [shown] : shown;
+    let bytes = 0;
+    const write = (file: string, payload: unknown) => {
+      const body = JSON.stringify(payload);
+      if ((bytes += Buffer.byteLength(body)) > MAX_EVALUATOR_STDOUT_BYTES) throw new QuintFault("runtime", "Quint trace limit exceeded");
+      fs.writeFileSync(file, body);
+    };
+    for (const [i, payload] of payloads.entries()) write(bundle ? o.itf : expandOutItf(o.itf, i, o.traces > 1), payload);
+    if (bundle && result.widest) write(WIDEST, result.widest);
+    if (bundle && result.positives?.length) write(POSITIVES, result.positives);
   }
   if (result.status === "violation") console.error("error: Invariant violated");
-  return result.status === "ok" ? 0 : result.status === "violation" ? 1 : 2;
+  return result.status === "ok" ? 0 : 1;
+}
+
+const text = { type: "string", default: "" } as const;
+const simulationArgs = {
+  main: text, step: text, invariant: text, "max-samples": text, "max-steps": text,
+  "n-traces": text, "n-threads": text, seed: text, mbt: { type: "boolean", default: false }, "out-itf": text,
+} as const;
+
+export async function replayQuint(args: string[]) {
+  const [command, input, ...options] = args;
+  if (command !== "run" || !input?.endsWith(".qnt") || input.startsWith("-")) return invalid("expected quint run <harness.qnt>");
+  const { values, tokens } = parseArgs({ args: options, tokens: true, options: { ...simulationArgs, backend: text } });
+  const count = (v: string, min: number) => /^\d+$/.test(v) && Number.isSafeInteger(Number(v)) && Number(v) >= min;
+  if (values.backend !== "typescript" || values["n-threads"] !== "1" || !values.mbt || !values.main || !values.invariant || !values.step
+    || !/^\d+$/.test(values.seed) || !count(values["max-steps"], 0) || !count(values["max-samples"], 1) || !count(values["n-traces"], 1)
+    || tokens.length !== new Set(tokens.map((t) => t.kind === "option" ? t.name : "")).size) {
+    return invalid("expected a complete, single-threaded TypeScript replay command from vibestack check");
+  }
+  requireQuintVersion((await import("@informalsystems/quint/dist/src/version.js")).version);
+  process.env.QUINT_RETRY_NONDET_SMALLER_THAN = "100";
+  const flags = Object.entries(values).flatMap(([key, value]) => value === true ? ["--" + key] : value ? ["--" + key + "=" + value] : []);
+  process.argv.splice(2, process.argv.length, "run", input, ...flags);
+  await import("@informalsystems/quint/dist/src/cli.js");
 }
 
 function answer(args: string[]) {
-  const text = { type: "string", default: "" } as const;
-  const { positionals: [command, input], values } = parseArgs({ args, allowPositionals: true, options: { out: text, main: text, step: text, invariant: text, "max-samples": text, "max-steps": text, "n-traces": text, "n-threads": text, seed: text, mbt: { type: "boolean", default: false }, "out-itf": text } });
+  const { positionals: [command, input], values } = parseArgs({ args, allowPositionals: true, options: { ...simulationArgs, out: text } });
   if (command === "typecheck") return typecheck(input, values.out);
   if (command === "compile") return compile(input, values.main);
   if (command === "evaluate") return evaluate(input, values.main, values.out);
-  return run(input, { main: values.main, step: values.step, invariant: values.invariant, samples: Number(values["max-samples"]), steps: Number(values["max-steps"]), traces: Number(values["n-traces"]), threads: Number(values["n-threads"]), seed: BigInt(values.seed), mbt: values.mbt, itf: values["out-itf"] });
+  if (command !== "run" || values["n-threads"] !== "1") return invalid("the worker runs one Quint simulation per shard");
+  return run(input, { step: values.step, invariant: values.invariant, samples: Number(values["max-samples"]), steps: Number(values["max-steps"]), traces: Number(values["n-traces"]), seed: BigInt(values.seed), mbt: values.mbt, itf: values["out-itf"] });
 }
 
 if (import.meta.main) {
@@ -541,7 +752,6 @@ if (import.meta.main) {
     };
   }
   process.once("disconnect", () => {
-    evaluating?.kill("SIGKILL");
     process.exit();
   });
   const home = process.cwd();
@@ -551,8 +761,8 @@ if (import.meta.main) {
       process.chdir(cwd);
       status = await answer(args);
     } catch (error) {
-      console.error(error instanceof Error ? error.stack : String(error));
-      status = 1;
+      console.error(error instanceof QuintFault ? error.message : error instanceof Error ? error.stack : String(error));
+      status = error instanceof QuintFault ? { runtime: 2, invalid: 3, unsupported: 4 }[error.kind] : 5;
     } finally {
       process.chdir(home);
     }
@@ -560,8 +770,3 @@ if (import.meta.main) {
   });
   say({ ready: true });
 }
-
-export const POSITIVES = "positives.json";
-export const WIDEST = "widest.json";
-export const LOCATIONS = "locations.json";
-export { typecheck, answer as replayQuint };
