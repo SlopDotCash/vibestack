@@ -35,7 +35,7 @@ export function ModuleBanner({
     <div className="rev-card not-prose">
       <p className="rev-body">
         Historical source summary. Counts and line numbers describe the original import.
-        Source links open the current branch. See the <a href="https://vibestack.fun/docs">maintained reference</a> for setup and supported targets.
+        Source links open a fixed revision. For setup and supported targets, read the <a href="https://vibestack.fun/docs">current documentation</a>.
       </p>
       <div className="rev-header">
         <div className="rev-badges">

@@ -9,7 +9,7 @@ import type { Block } from "./markdown.ts";
 import { Inlines, MarkdownBlock } from "./Markdown.tsx";
 import { PreviewGallery } from "./preview-gallery.tsx";
 import { ReferenceSearch } from "./ReferenceSearch.tsx";
-import { components, home, type ReferenceDoc } from "./reference-shared.ts";
+import { checkout, components, home, type ReferenceDoc } from "./reference-shared.ts";
 
 type Part =
   | { readonly kind: "block"; readonly block: Block }
@@ -125,6 +125,13 @@ function Article({ page, statesFigure }: { readonly page: ReferenceDoc; readonly
         <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
           <Inlines inlines={page.title} />
         </h1>
+        {page.path === "/docs" && HAS_REFERENCE && (
+          <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm underline underline-offset-4">
+            <a className={focusRing} href={home}>Search declarations</a>
+            <a className={focusRing} href={components}>Try components</a>
+            <a className={focusRing} href={checkout}>Trace a checkout</a>
+          </p>
+        )}
         {page.file === "reference" && <>
           {page.path !== home && <a className={cn(focusRing, "w-fit text-sm underline underline-offset-4")} href={home}>All declarations</a>}
           {page.path === home && page.letters && <ReferenceSearch letters={page.letters} />}

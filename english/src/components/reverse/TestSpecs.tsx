@@ -9,6 +9,7 @@ export interface LinkedTestCase {
   title: string
   file: string
   line: number
+  revision?: string
   symbols?: string[]
 }
 
@@ -49,7 +50,8 @@ export function TestSpecs({
       {open && (
         <div className="rev-body" style={{ paddingTop: '0.4rem', paddingBottom: '0.4rem' }}>
           {tests.map((tc, i) => {
-            const href = repoUrl ? `${repoUrl}/blob/0cb82c11200e6832700ba6e983a9477697ee934e/${tc.file}#L${tc.line}` : ''
+            const revision = tc.revision ?? '0cb82c11200e6832700ba6e983a9477697ee934e'
+            const href = repoUrl && /^[0-9a-f]{40}$/.test(revision) ? `${repoUrl}/blob/${revision}/${tc.file}#L${tc.line}` : ''
             return (
               <div key={`${tc.file}:${tc.line}:${i}`} className="rev-test-row">
                 <div>

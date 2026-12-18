@@ -1,11 +1,14 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PIPELINE } from "virtual:docs-nav";
 import { ORDER_QUINT_RULES } from "virtual:order-quint";
+import { generatedPage } from "../src/docs/reference-dev.ts";
 import { FIGURES } from "../src/docs/figures.tsx";
 import { DOC_PAGES } from "../src/docs/pages.ts";
-import { prerenderDocs, prerenderHome, prerenderNotFound } from "../src/docs/prerender.tsx";
+import { home, type ReferenceDoc } from "../src/docs/reference-shared.ts";
+import { prerenderDocs, prerenderHome, prerenderNotFound, prerenderReference, renderReference } from "../src/docs/prerender.tsx";
 import { repositoryFileUrl } from "../src/links.ts";
 
 const template = readFileSync(path.resolve(import.meta.dirname, "../index.html"), "utf8");
@@ -28,11 +31,28 @@ describe("a newcomer reads the docs on vibestack.fun", () => {
     expect(home.html).toContain("Vibestack Studio");
   });
 
+  it("reads a generated link target only at its own reference route", () => {
+    using work = mkdtempDisposableSync(path.join(tmpdir(), "docs-links-"));
+    const root = realpathSync(work.path);
+    const dir = path.join(root, "dist/docs/reference");
+    mkdirSync(dir, { recursive: true });
+    const page: ReferenceDoc = {
+      path: home, file: "reference", slug: "reference", label: "Source reference", title: [{ kind: "text", text: "Source reference" }],
+      sections: [], blocks: [], letters: ["a"],
+    };
+    const html = prerenderReference(template, page, renderReference(page));
+    expect(generatedPage(root, home)).toBeUndefined();
+    writeFileSync(dir + ".html", html);
+    expect(generatedPage(root, home)?.html).toBe(html);
+    writeFileSync(path.join(dir, "index-a.html"), html);
+    expect(() => generatedPage(root, home + "/index-a")).toThrow("Wrong reference page");
+  });
+
   it("every page links only to pages and headings the docs have", () => {
     const broken = [...rendered].flatMap(([pagePath, html]) =>
       [...html.matchAll(/<a [^>]*?href="([/#][^"]*)"/g)].flatMap(([, href = ""]) => {
         const [target = "", hash = ""] = href.split("#");
-        const page = target ? rendered.get(target) : html;
+        const page = target ? rendered.get(target) ?? generatedPage(path.resolve(import.meta.dirname, ".."), target)?.html : html;
         const lands = target === "/" || (page !== undefined && (!hash || ids(page).has(hash)));
         return lands ? [] : [`${pagePath} → ${href}`];
       }),

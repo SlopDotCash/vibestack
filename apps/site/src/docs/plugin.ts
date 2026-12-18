@@ -5,7 +5,8 @@ import { indexedRequirements } from "vibestack/qa";
 import type { Plugin, ViteDevServer } from "vite";
 import { EXPLAINER_URL, repositoryFileUrl } from "../links.ts";
 import { checkoutFile, checkoutGroup, checkoutPage } from "./checkout-page.ts";
-import { readCheckout } from "./checkout-manifest.ts";
+import { generatedNavigation, generatedPage, serveReferenceAssets } from "./reference-dev.ts";
+import { readCheckout, receiptFile } from "./checkout-manifest.ts";
 import type { DocFile, DocPage } from "virtual:docs-data";
 import { plainText, slugOf, type Block, type Inline, type Resolve } from "./markdown.ts";
 
@@ -502,6 +503,7 @@ const isDocFile = (value: string): value is DocFile =>
 export function siteDocsPlugin(watched?: Set<string>): Plugin {
   const depsByModule = new Map<string, Set<string>>();
   const addedToWatcher = new Set<string>();
+  let site: string | undefined;
   let devServer: ViteDevServer | undefined;
   let cachedDocs: { readonly result: CompiledDocs; readonly deps: readonly string[] } | undefined;
 
@@ -515,6 +517,7 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
     if (!cachedDocs) {
       const collected = new Set<string>();
       const result = compileDocs((file) => { collected.add(path.resolve(file)); });
+      if (site && result.reference) result.reference = generatedNavigation(site, (file) => { collected.add(file); });
       cachedDocs = { result, deps: [...collected] };
     }
     for (const file of cachedDocs.deps) watch(file);
@@ -523,7 +526,16 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
 
   return {
     name: "site-docs-data",
+    configResolved(config) {
+      if (config.command === "serve") site = config.root;
+    },
+    transformIndexHtml(_, context) {
+      if (!devServer || !existsSync(path.join(REPOSITORY, receiptFile))) return;
+      const page = generatedPage(devServer.config.root, (context.originalUrl ?? context.path).split("?")[0].replace(/\/+$/, ""));
+      if (page) return [{ tag: "script", attrs: { id: "reference-data", type: "application/json" }, children: page.payload }];
+    },
     configureServer(server) {
+      serveReferenceAssets(server);
       devServer = server;
       for (const deps of depsByModule.values()) {
         for (const file of deps) trackInWatcher(file);
@@ -571,7 +583,7 @@ export function siteDocsPlugin(watched?: Set<string>): Plugin {
         const resolved = path.resolve(file);
         deps.add(resolved);
         watched?.add(resolved);
-        this.addWatchFile(resolved);
+        if (!devServer || existsSync(resolved)) this.addWatchFile(resolved);
         trackInWatcher(resolved);
       };
       let code: string | undefined;
