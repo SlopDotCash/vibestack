@@ -105,7 +105,8 @@ interface Graph {
 function programOf(tree: Sources, outputs: Map<string, Emission>, graph: Graph, selected?: Set<string>) {
   const { root, files } = tree;
   const options: ts.CompilerOptions = { module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler,
-    allowJs: true, jsx: ts.JsxEmit.ReactJSX, types: [], target: ts.ScriptTarget.ES2023, noEmit: true, strict: true };
+    allowJs: true, jsx: ts.JsxEmit.ReactJSX, types: ["node"], typeRoots: [path.join(root, "node_modules/@types")],
+    target: ts.ScriptTarget.ES2023, noEmit: true, strict: true };
   const host = ts.createCompilerHost(options, true);
   const sources = new Map<string, string>();
   const add = (name: string, text: string) => {
@@ -263,6 +264,16 @@ function signature(node: ts.Declaration, checker: ts.TypeChecker) {
     }).join("\n") + "\n}";
   }
   return node.getText();
+}
+
+function hasOpenType({ kind, signature }: Declaration) {
+  if (!/\b(?:any|unknown)\b/.test(signature)) return false;
+  const code = kind === "VariableDeclaration" ? "declare const " + signature
+    : kind === "Service" ? signature.replace(/^service (\w+) /, "type $1 = ") : signature;
+  const open = (node: ts.Node): boolean => node.kind === ts.SyntaxKind.AnyKeyword || node.kind === ts.SyntaxKind.UnknownKeyword
+    || ts.forEachChild(node, open) === true;
+  const source = ts.createSourceFile("signature.ts", code, ts.ScriptTarget.Latest);
+  return !("parseDiagnostics" in source) || !Array.isArray(source.parseDiagnostics) || source.parseDiagnostics.length > 0 || open(source);
 }
 
 interface Projection {
@@ -472,6 +483,11 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
     if (output && key !== output.file + ".d.ts") continue;
     const name = originFile(file);
     if (!files[name] || !include(name)) continue;
+    for (const node of file.statements) {
+      if (!ts.isExportDeclaration(node) || node.exportClause || !node.moduleSpecifier || checker.getSymbolAtLocation(node.moduleSpecifier)) continue;
+      diagnostics.push({ file: name, line: span(node, output)?.line, severity: "warning", code: "alias",
+        text: "Unresolved wildcard export from " + node.moduleSpecifier.getText() });
+    }
     const module = checker.getSymbolAtLocation(file);
     const ambient = file.statements.filter(ts.isModuleDeclaration).flatMap((decl) => {
       const symbol = checker.getSymbolAtLocation(decl.name);
@@ -493,7 +509,7 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
       const qualified = ambientOwner && ts.isStringLiteral(ambientOwner.name) ? ambientOwner.name.text + "." + item.name : item.name;
       const entry = declare(qualified, sig.startsWith("service ") ? "Service" : ts.SyntaxKind[node.kind], source(name, at.line, at.end), sig, contracts);
       items.set(symbol, { entry, nodes: entry.kind === "Service" ? file.statements.filter((s) => ts.isTypeAliasDeclaration(s) && s.name.text === item.name + "_shape") : own });
-      if (/\b(?:any|unknown)\b/.test(sig)) entry.unknown.push("Signature contains any or unknown");
+      if (hasOpenType(entry)) entry.unknown.push("Signature contains any or unknown");
     }
   }
   for (const { file, alias, target } of aliases) {

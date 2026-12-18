@@ -68,6 +68,21 @@ it("pins compiler declarations, contracts and owner-specific test references wit
   expect(start.dependencies).toContain(emulator + ".d.mts#StartWebhookEmulatorOptions");
   expect(start.dependencies).toContain(emulator + ".d.mts#WebhookEmulatorState");
   expect(get(emulator + ".d.mts#WebhookEmulatorState").dependencies).toContain(emulator + ".d.mts#WebhookDelivery");
+  const openType = "Signature contains any or unknown";
+  const checksum = get("apps/site/src/docs/checkout-observations.ts#checksum");
+  expect(checksum.signature).toContain("(value: unknown) => string");
+  expect(checksum.unknown).toContain(openType);
+  const fingerprint = get("apps/site/src/docs/checkout-context.ts#fingerprint");
+  expect(fingerprint.signature).toMatch(/\): string$/);
+  expect(fingerprint.unknown).not.toContain(openType);
+  for (const id of ["apps/site/src/docs/reference.ts#Declaration", "packages/vibestack/src/compare.ts#ComparisonVerdict",
+    "template/packages/ui/src/components/Progress.tsx#ProgressProps"]) expect(get(id).unknown).not.toContain(openType);
+  expect(get("packages/vibestack/src/gen/types.ts#Json").unknown).toContain(openType);
+  expect(get("apps/site/src/docs/checkout-observations.ts#checkoutMeasurements").unknown).toContain(openType);
+  const wildcards = data.diagnostics.filter((issue) => issue.text.startsWith("Unresolved wildcard export"));
+  expect(wildcards).toContainEqual(expect.objectContaining({ file: "packages/studio/scripts/lemmascript.mjs",
+    code: "alias", severity: "warning", text: 'Unresolved wildcard export from "lemmascript/tools/dist/config.js"' }));
+  expect(wildcards.some((issue) => issue.file === "template/packages/ui/src/index.ts")).toBe(false);
   const unresolved = get("examples/order/deploy/lib.ts#Event");
   expect(unresolved.kind).toBe("Unresolved export");
   expect(JSON.stringify(referencePage(data, unresolved.route))).toContain("Unresolved export Event");

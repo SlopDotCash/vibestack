@@ -127,7 +127,7 @@ function Article({ page, statesFigure }: { readonly page: ReferenceDoc; readonly
         </h1>
         {page.file === "reference" && <>
           {page.path !== home && <a className={cn(focusRing, "w-fit text-sm underline underline-offset-4")} href={home}>All declarations</a>}
-          {page.path === home && <ReferenceSearch />}
+          {page.path === home && page.letters && <ReferenceSearch letters={page.letters} />}
           {page.previews && <PreviewGallery manifest={page.previews} />}
         </>}
         {parts.map((part, index) =>

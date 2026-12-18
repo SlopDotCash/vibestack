@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, unlinkSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempDisposableSync, readdirSync, readFileSync, realpathSync, renameSync, unlinkSync } from "node:fs";
 import { gzipSync, gunzipSync } from "node:zlib";
 import path from "node:path";
 import type { DocPage } from "virtual:docs-data";
@@ -8,7 +8,7 @@ import { readCache, saveCache } from "./reference-context.ts";
 import { hash } from "./reference-inputs.ts";
 import { referenceDirectory } from "./reference-directory.ts";
 import { referencePage } from "./reference-page.ts";
-import { checkout, components, declarationRoute, type ReferenceDoc } from "./reference-shared.ts";
+import { checkout, components, declarationRoute, home, type ReferenceDoc } from "./reference-shared.ts";
 import { previewPage, type PreviewManifest } from "./preview-page.ts";
 import type { ReferenceManifest } from "./reference.ts";
 
@@ -34,11 +34,57 @@ function target(dist: string, file: string) {
   return absolute;
 }
 
+function localOutput(repo: string, dist: string) {
+  if (dist !== path.join(repo, "apps/site/dist") || realpathSync(dist) !== dist) throw new Error("Expected the local site output");
+}
+
+export async function keepReference<T>(repo: string, dist: string, build: () => Promise<T>) {
+  if (!existsSync(dist)) return build();
+  localOutput(repo, dist);
+  const prior = readCache<PageCache>(repo, "pages");
+  if (!prior?.outputs) return build();
+  const index = home.slice(1);
+  const checkoutFile = checkout.slice(1) + ".html";
+  const owned = (file: string) => managed.test(file) && Object.hasOwn(prior.outputs, file);
+  using saved = mkdtempDisposableSync(path.join(repo, "apps/site/.cache/client-"));
+  using held = {
+    files: new Map<string, string>(),
+    [Symbol.dispose]() {
+      if (!this.files.size) return;
+      mkdirSync(dist, { recursive: true });
+      localOutput(repo, dist);
+      for (const [output, hold] of this.files) {
+        const dir = path.dirname(output);
+        mkdirSync(dir, { recursive: true });
+        if (realpathSync(dir) !== dir || lstatSync(output, { throwIfNoEntry: false })) throw new Error("Client overwrote reference output " + output);
+        renameSync(hold, output);
+      }
+    },
+  };
+  for (const file of [index, index + ".html", "reference-search"]) {
+    const output = path.join(dist, file);
+    const stat = lstatSync(output, { throwIfNoEntry: false });
+    if (!stat) continue;
+    if (realpathSync(output) !== output) throw new Error("Redirected reference output " + file);
+    if (file === index + ".html") {
+      if (!stat.isFile() || !owned(file)) continue;
+    } else if (!stat.isDirectory() || !readdirSync(output, { withFileTypes: true }).every((item) =>
+      item.isFile() && (file + "/" + item.name === checkoutFile || owned(file + "/" + item.name)))) continue;
+    const hold = path.join(saved.path, path.basename(file));
+    renameSync(output, hold);
+    held.files.set(output, hold);
+  }
+  const result = await build();
+  const old = path.join(saved.path, path.basename(index), path.basename(checkoutFile));
+  if (existsSync(old)) unlinkSync(old);
+  return result;
+}
+
 export function emitReference(
   repo: string, dist: string, template: string, preloads: readonly string[] | undefined,
   renderer: Renderer, data: ReferenceManifest, previews: PreviewManifest, rendererKey: string,
 ) {
-  if (dist !== path.join(repo, "apps/site/dist") || realpathSync(dist) !== dist) throw new Error("Expected the local site output");
+  localOutput(repo, dist);
   const { pages, buckets } = referenceDirectory(data);
   const previous = readCache<PageCache>(repo, "pages");
   const cache: PageCache = { pages: {}, outputs: {} };

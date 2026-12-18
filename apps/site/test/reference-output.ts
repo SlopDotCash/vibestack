@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect } from "vitest";
@@ -6,11 +6,11 @@ import { GITHUB_URL } from "../src/links.ts";
 import { prerenderReference, renderReference } from "../src/docs/prerender.tsx";
 import type { PreviewManifest } from "../src/docs/preview-page.ts";
 import { routeOf, type Declaration, type ReferenceManifest } from "../src/docs/reference.ts";
-import { emitReference } from "../src/docs/reference-output.ts";
-import { components, home, referencePayload, searchEntries } from "../src/docs/reference-shared.ts";
+import { emitReference, keepReference } from "../src/docs/reference-output.ts";
+import { checkout, components, home, referencePayload, searchEntries } from "../src/docs/reference-shared.ts";
 import { hash } from "../src/docs/reference-inputs.ts";
 
-export function checkPages(previews: PreviewManifest) {
+export async function checkPages(previews: PreviewManifest) {
   using scratch = mkdtempDisposableSync(path.join(tmpdir(), "reference-site-"));
   const root = realpathSync(scratch.path);
   const dist = path.join(root, "apps/site/dist");
@@ -59,6 +59,31 @@ export function checkPages(previews: PreviewManifest) {
   expect(() => referencePayload(home, JSON.stringify(readDocument(item.route)))).toThrow(/Wrong/);
   expect(run()).toMatchObject({ rendered: 0, reused: 54, written: 0 });
   expect(read(item.route)).toBe(first);
+  const tracked = [item.route + ".html", home + ".html", "reference-search/a.json"];
+  const stamps = () => tracked.map((file) => {
+    const { ino, mtimeNs } = statSync(path.join(dist, file), { bigint: true });
+    return { ino, mtimeNs };
+  });
+  const original = stamps();
+  const standalone = path.join(dist, checkout + ".html");
+  writeFileSync(standalone, "old checkout");
+  await expect(keepReference(root, dist, () => Promise.reject(new Error("client failed")))).rejects.toThrow("client failed");
+  expect(stamps()).toEqual(original);
+  expect(readFileSync(standalone, "utf8")).toBe("old checkout");
+  const rebuild = () => keepReference(root, dist, () => {
+    rmSync(dist, { recursive: true });
+    mkdirSync(dist);
+    return Promise.resolve("new client");
+  });
+  expect(await rebuild()).toBe("new client");
+  expect(existsSync(standalone)).toBe(false);
+  expect(run()).toMatchObject({ rendered: 0, reused: 54, written: 0 });
+  expect(stamps()).toEqual(original);
+  const alien = path.join(dist, "reference-search/unknown.json");
+  writeFileSync(alien, "other");
+  await rebuild();
+  expect(existsSync(alien)).toBe(false);
+  expect(run()).toMatchObject({ rendered: 0, reused: 54, written: 1 });
   item.signature = "valid";
   expect(run()).toMatchObject({ rendered: 1, reused: 53, written: 1 });
   const name = path.join(dist, item.route + ".html");

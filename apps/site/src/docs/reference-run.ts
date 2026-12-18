@@ -7,6 +7,8 @@ import { prepareReferenceContext, saveCache } from "./reference-context.ts";
 import { hash, sourceInputs } from "./reference-inputs.ts";
 import { emitReference, type Renderer } from "./reference-output.ts";
 
+export { keepReference } from "./reference-output.ts";
+
 export async function publishReference(
   repo: string, dist: string, template: string, preloads: readonly string[] | undefined, renderer: Renderer,
 ) {

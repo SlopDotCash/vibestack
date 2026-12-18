@@ -9,7 +9,21 @@ import { PreviewGallery } from "../src/docs/preview-gallery.tsx";
 import { exercise } from "../src/docs/preview-observe.ts";
 import { asset, examples, fingerprint, previewPage, ui, verifyPreviews } from "../src/docs/preview-page.ts";
 import { hash } from "../src/docs/reference-inputs.ts";
+import { home, referencePayload, searchBucket } from "../src/docs/reference-shared.ts";
 import { checkPages } from "./reference-output.ts";
+
+it("looks up only shards advertised on the reference home page", () => {
+  const page = { file: "reference", path: home, title: [], blocks: [], sections: [], label: "Source", slug: "reference" };
+  const read = (letters: string[]) => referencePayload(home, JSON.stringify({ ...page, letters }))[0].letters;
+  const letters = read(["a", "other"]) ?? [];
+  expect(searchBucket("Alpha", letters)).toBe("a");
+  expect(searchBucket("!", letters)).toBe("other");
+  expect(searchBucket("zzz", letters)).toBeUndefined();
+  expect(searchBucket("999", letters)).toBeUndefined();
+  expect(searchBucket("!", ["a"])).toBeUndefined();
+  expect(() => read(["../bad"])).toThrow(/Invalid search directory/);
+  expect(() => referencePayload(home, JSON.stringify(page))).toThrow(/Invalid search directory/);
+});
 
 it("rejects a nested package hiding the reviewed preview import", async () => {
   using work = mkdtempDisposableSync(path.join(tmpdir(), "preview-import-"));
@@ -59,7 +73,7 @@ it("exercises each mandatory component state in an isolated frame and rejects st
   const page = previewPage(verifyPreviews(manifest, revision, read));
   expect(page.sections).toHaveLength(12);
   expect(page.path).toBe("/docs/reference/components");
-  checkPages(manifest);
+  await checkPages(manifest);
   const gallery = renderToStaticMarkup(<PreviewGallery manifest={manifest} />);
   expect(gallery).not.toContain("<iframe");
   for (const row of stories) {

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { cn, focusRing, Input, Label } from "@repo/ui";
-import { bucket, directory, searchEntries, type SearchEntry } from "./reference-shared.ts";
+import { bucket, directory, searchBucket, searchEntries, type SearchEntry } from "./reference-shared.ts";
 
 const shards = new Map<string, Promise<SearchEntry[]>>();
 
@@ -25,15 +25,16 @@ interface Results {
   readonly failed?: boolean;
 }
 
-export function ReferenceSearch() {
+export function ReferenceSearch({ letters }: { readonly letters: readonly string[] }) {
   const [results, setResults] = useState<Results>({ query: "" });
   const { query, matches, failed } = results;
   const update = (input: string) => {
     const q = input.trim().toLowerCase();
-    setResults({ query: input });
-    if (!q) return;
+    const letter = searchBucket(q, letters);
+    setResults({ query: input, matches: letter ? undefined : [] });
+    if (!q || !letter) return;
     const finish = (result: Results) => setResults((previous) => previous.query === input ? result : previous);
-    void search(bucket(q)).then(
+    void search(letter).then(
       (rows) => finish({ query: input, matches: rows.filter((row) => row.label.toLowerCase().startsWith(q)) }),
       () => finish({ query: input, failed: true }),
     );

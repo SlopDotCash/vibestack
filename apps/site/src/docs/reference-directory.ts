@@ -1,6 +1,5 @@
-import type { DocPage } from "virtual:docs-data";
 import { text, link, paragraph, table } from "./reference-blocks.ts";
-import { bucket, checkout, components, directory, home, type SearchEntry } from "./reference-shared.ts";
+import { bucket, checkout, components, directory, home, type ReferenceDoc, type SearchEntry } from "./reference-shared.ts";
 import type { ReferenceManifest } from "./reference.ts";
 
 const pageSize = 48;
@@ -9,7 +8,7 @@ const section = (letter: string, offset: number) => directory + letter + (offset
 
 export function referenceDirectory(data: ReferenceManifest) {
   const buckets = new Map<string, SearchEntry[]>();
-  const pages: DocPage[] = [];
+  const pages: ReferenceDoc[] = [];
   const groups = [];
   let count = 0;
   for (const item of Object.values(data.declarations)) {
@@ -19,7 +18,8 @@ export function referenceDirectory(data: ReferenceManifest) {
     buckets.set(letter, rows);
     count++;
   }
-  for (const letter of [...buckets.keys()].sort()) {
+  const letters = [...buckets.keys()].sort();
+  for (const letter of letters) {
     const items = buckets.get(letter);
     if (!items) throw new Error("Missing reference section " + letter);
     items.sort((a, b) => compare(a.label.toLowerCase(), b.label.toLowerCase()) || compare(a.from, b.from) || compare(a.path, b.path));
@@ -41,7 +41,7 @@ export function referenceDirectory(data: ReferenceManifest) {
   const errors = data.diagnostics.filter((issue) => issue.severity === "error").length;
   const warnings = data.diagnostics.length - errors;
   pages.unshift({
-    path: home, file: "reference", slug: "reference", label: "Source reference", title: [text("Source reference")], sections: [],
+    path: home, letters, file: "reference", slug: "reference", label: "Source reference", title: [text("Source reference")], sections: [],
     blocks: [
       paragraph(text("Browse " + count + " declarations from " + Object.keys(data.files).length +
         " files. Follow each declaration to its source, contracts and dependencies.")),

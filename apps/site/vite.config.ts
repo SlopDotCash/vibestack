@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 import { siteDocsPlugin } from "./src/docs/plugin.ts";
 import type { prerenderReference, prerenderSite, renderReference, RoutePreloads } from "./src/docs/prerender.tsx";
 import { receiptFile } from "./src/docs/checkout-manifest.ts";
-import type { publishReference } from "./src/docs/reference-run.ts";
+import type * as Reference from "./src/docs/reference-run.ts";
 
 const PRERENDER_DIR = "node_modules/.prerender";
 const SITE = import.meta.dirname;
@@ -148,9 +148,14 @@ export default defineConfig({
     async buildApp(builder) {
       const { client, ssr } = builder.environments;
       if (!client || !ssr) throw new Error("The site builds a client and a prerender environment");
-      const [clientOutput] = await Promise.all([builder.build(client), builder.build(ssr)]);
       const root = builder.config.root;
       const dist = path.resolve(root, client.config.build.outDir);
+      const reference = existsSync(path.join(REPOSITORY, receiptFile))
+        ? await import(pathToFileURL(path.resolve(root, "src/docs/reference-run.ts")).href) as typeof Reference : undefined;
+      const build = () => builder.build(client);
+      const [clientOutput] = await Promise.all([
+        reference ? reference.keepReference(REPOSITORY, dist, build) : build(), builder.build(ssr),
+      ]);
       const prerender: unknown = await import(pathToFileURL(path.resolve(root, PRERENDER_DIR, "prerender.js")).href);
       if (!isPrerender(prerender)) throw new Error(`${PRERENDER_DIR}/prerender.js does not export prerenderSite`);
       const template = await readFile(path.join(dist, "index.html"), "utf8");
@@ -160,11 +165,7 @@ export default defineConfig({
         await mkdir(path.dirname(file), { recursive: true });
         await writeFile(file, page.html);
       }));
-      if (existsSync(path.join(REPOSITORY, receiptFile))) {
-        const entry = pathToFileURL(path.resolve(root, "src/docs/reference-run.ts")).href;
-        const reference = await import(entry) as { publishReference: typeof publishReference };
-        await reference.publishReference(REPOSITORY, dist, template, preloads.docs, prerender);
-      }
+      await reference?.publishReference(REPOSITORY, dist, template, preloads.docs, prerender);
     },
   },
 });
