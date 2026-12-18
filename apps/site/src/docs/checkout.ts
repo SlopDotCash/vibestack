@@ -2,10 +2,9 @@ import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import type * as Emit from "vibelang/emit";
-import { contractBindings, readSpecs } from "vibestack/formal";
 import { discoverStories, indexedRequirements } from "vibestack/qa";
 import { GITHUB_URL } from "../links.ts";
-import { fingerprint, fromOrder, manifest, order, ui } from "./checkout-context.ts";
+import { checkoutSpecs, fingerprint, fromOrder, manifest, order, ui } from "./checkout-context.ts";
 
 export { prepareCheckout } from "./checkout-context.ts";
 
@@ -96,6 +95,7 @@ export function checkoutReference(repository: string, revision: string, watch?: 
   const root = path.join(repo, order);
   const read = (file: string) => readFileSync(path.join(repo, file), "utf8");
   const digest = fingerprint(repo, true, watch);
+  const { specs, bindings: candidates } = checkoutSpecs(root);
   watch?.(path.join(repo, manifest));
   need(realpathSync(path.join(repo, manifest)) === path.join(repo, manifest) && read(manifest) === digest + "\n", "generation manifest");
   const source = (file: string, line: number, end = line): CheckoutSource => {
@@ -106,7 +106,6 @@ export function checkoutReference(repository: string, revision: string, watch?: 
   const lineOf = (file: string, pattern: RegExp) => one(read(order + "/" + file).split("\n").flatMap((s, i) => pattern.test(s) ? [i + 1] : []), file + " declaration");
   const parse = (file: string) => ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
   const origin = (node: ts.Node) => source(node.getSourceFile().fileName, first(node), last(node));
-  const specs = readSpecs(root);
   const spec = one(specs.filter((s) => s.file === "spec/index.md"), "spec");
   const requirement = one(indexedRequirements(root, specs).filter((s) => s.file === spec.file).flatMap((s) => s.rules).filter((r) => r.id === "checkout.payment"), "rule");
   const rule = one(spec.rules.filter((r) => r.formal?.id === requirement.id), "controlled rule");
@@ -138,11 +137,8 @@ export function checkoutReference(repository: string, revision: string, watch?: 
   add("rule", requirement.heading, english, location, "quint", "role", "control");
   add("quint", "Lowered Quint", requirement.quint, location, "rule", "generated", "worker");
   const model = parse(order + "/gen/index.ts");
-  const bindings = contractBindings(specs).filter((b) => b.rule === formal);
-  const bound = bindings.map((b) => {
-    need(b.file === "src/ledger.ts", "checkout ledger binding");
-    return b.declaration;
-  });
+  const bindings = candidates.filter((b) => b.rule === formal);
+  const bound = bindings.map((b) => b.declaration);
   const generated = (bound.length ? [formal.guard, formal.action] : [formal.action]).map((name) =>
     one(nodes(model, ts.isFunctionDeclaration).filter((fn) => fn.name?.text === name), "generated " + name).getText());
   add("generated", "Generated LemmaScript obligations", generated.join("\n\n"), location, "quint", "balance", ...bound);

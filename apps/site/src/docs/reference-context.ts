@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "
 import path from "node:path";
 import { writeTextIfChanged } from "vibestack/design/project";
 import { fingerprint, manifest, order } from "./checkout-context.ts";
-import { codeFile, hash, packageLinks, sourceInputs, type Sources, type Compilation } from "./reference-inputs.ts";
+import { codeFile, hash, packageLinks, referenceCompiler, sourceInputs, type Sources, type Compilation } from "./reference-inputs.ts";
 
 export interface GeneratedInput {
   project: string;
@@ -163,8 +163,7 @@ export function withGenerated(tree: Sources, context: ReferenceContext) {
 function toolKey() {
   const compiler = ["reference.ts", "reference-inputs.ts", "reference-context.ts"].map((file) => hash(readFileSync(path.join(import.meta.dirname, file), "utf8")));
   const installed = createRequire(path.resolve(import.meta.dirname, "../../../../packages/vibestack/package.json"));
-  const native = (installed("vibelang/binary") as { resolveNativeBinary(): string | undefined }).resolveNativeBinary();
-  if (!native) throw new Error("No Vibe compiler for reference");
+  const { native } = referenceCompiler(installed);
   const tools = [native, installed.resolve("vibelang/project"), installed.resolve("typescript")]
     .map((file) => createHash("sha256").update(readFileSync(file)).digest("hex"));
   return hash(JSON.stringify([process.version, compiler, tools]));

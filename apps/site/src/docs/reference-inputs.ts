@@ -104,11 +104,19 @@ interface CompilerCache {
   fingerprint: (reads: string[]) => string;
 }
 
+export function referenceCompiler(installed: NodeJS.Require) {
+  const native = (installed("vibelang/binary") as { resolveNativeBinary(): string | undefined }).resolveNativeBinary();
+  if (!native) throw new Error("No Vibe compiler for reference");
+  const env = { ...process.env, VIBELANG_FORMAT_NODE: process.execPath, VIBELANG_FORMAT_MODULE: installed.resolve("vibelang/format") };
+  const run = (cwd: string, args: string[], maxBuffer: number) => spawnSync(native, args, { cwd, env, encoding: "utf8", maxBuffer });
+  return { native, run, project: installed("vibelang/project") as typeof Compiler };
+}
+
 export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], cache?: CompilerCache) {
   const { files, inputs } = tree;
   const root = path.resolve(import.meta.dirname, "../../../..");
   const installed = createRequire(path.join(root, "packages/vibestack/package.json"));
-  const compiler = installed("vibelang/project") as typeof Compiler;
+  const compiler = referenceCompiler(installed);
   const emissions = new Map<string, Emission>();
   const projects = new Set<string>();
   const sources = files.filter((file) => isVibe.test(file));
@@ -160,10 +168,10 @@ export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], ca
     const start = diagnostics.length;
     using temporary = mkdtempDisposableSync(path.join(tmpdir(), "vibe-reference-"));
     const out = temporary.path;
-    const run = spawnSync("pnpm", ["exec", "vibelang", "--project", path.join(mirror, project), "--project-emit", "--pretty", "false",
+    const run = compiler.run(root, ["--project", path.join(mirror, project), "--project-emit", "--pretty", "false",
       ...(cache ? ["--traceResolution"] : []), "--listFiles", "--declaration", "--declarationMap", "--sourceMap", "--inlineSources", "--noEmit", "false", "--noEmitOnError", "false",
       "--incremental", "false", "--composite", "false", "--outDir", out, "--declarationDir", out, "--rootDir", mirror,
-      "--rewriteRelativeImportExtensions", "true"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 27 });
+      "--rewriteRelativeImportExtensions", "true"], 1 << 27);
     if (run.error || run.signal) throw run.error ?? new Error("Vibe compilation interrupted");
     const remember = (file: string) => {
       if (file.startsWith(out + path.sep)) return;
@@ -184,7 +192,7 @@ export function compileVibe(tree: CompilerSources, diagnostics: Diagnostic[], ca
       remember(line);
       return false;
     });
-    const parsed = compiler.parseOutput(messages.join("\n") + "\n" + run.stderr, root);
+    const parsed = compiler.project.parseOutput(messages.join("\n") + "\n" + run.stderr, root);
     if (run.status && !parsed.diagnostics.length) throw new Error("Cannot compile " + project + ": " + run.stderr.slice(0, 300));
     for (const d of parsed.diagnostics) diagnostics.push({
       file: d.file ? path.relative(mirror, d.file).replaceAll("\\", "/") : project,

@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import type * as Project from "vibelang/project";
+import { contractBindings, readSpecs } from "vibestack/formal";
 import { writeTextIfChanged } from "vibestack/design/project";
+import { referenceCompiler } from "./reference-inputs.ts";
 
 export const order = "examples/order";
 export const ui = "template/packages/ui/src";
@@ -13,10 +14,10 @@ export const fromOrder = (repo: string) => createRequire(path.join(repo, order, 
 
 const authored = ["package.json", "pnpm-lock.yaml", "tsconfig.json", "vite.config.ts", "vitest.config.ts", "alchemy.run.ts",
   "spec", "src", "test", "deploy", "scripts", "prototype"];
-const generated = ["gen/index.ts", "gen/_machine.ts", "gen/index.qnt", "gen/index.effect.vibe", "generated/checkout",
-  ...["gen/index.effect", "src/app", "src/sign-in.auth", "src/routes"].map((file) => ".vibe/declarations/" + file + ".d.vibe.ts")];
+const generated = ["gen/index.ts", "gen/_machine.ts", "gen/index.qnt", "gen/index.effect.vibe", "generated/checkout"];
+const declarations = ["gen/index.effect", "src/app", "src/sign-in.auth", "src/routes"].map((file) => ".vibe/declarations/" + file + ".d.vibe.ts");
 
-export function fingerprint(repo: string, prepared: boolean, watch?: (file: string) => void) {
+function inputDigest(repo: string, roots: string[], watch?: (file: string) => void) {
   const hash = createHash("sha256").update("checkout-reference-v1");
   const add = (file: string) => {
     const abs = path.join(repo, file);
@@ -32,22 +33,41 @@ export function fingerprint(repo: string, prepared: boolean, watch?: (file: stri
       hash.update(JSON.stringify([file, createHash("sha256").update(readFileSync(abs)).digest("hex")]));
     }
   };
-  for (const file of [...authored, ...(prepared ? generated : [])]) add(order + "/" + file);
-  for (const file of [ui, "template/packages/design-system/tokens.json", "packages/vibestack/src/std", "packages/vibestack/package.json"]) add(file);
+  for (const root of roots) add(root);
   return hash.digest("hex");
+}
+
+const inOrder = (file: string) => order + "/" + file;
+
+export function fingerprint(repo: string, prepared: boolean, watch?: (file: string) => void) {
+  const local = prepared ? [...authored, ...generated, ...declarations] : authored;
+  return inputDigest(repo, [...local.map(inOrder), ui, "template/packages/design-system/tokens.json",
+    "packages/vibestack/src/std", "packages/vibestack/package.json"], watch);
+}
+
+export function checkoutSpecs(root: string) {
+  const specs = readSpecs(root);
+  const bindings = contractBindings(specs);
+  for (const { spec, rule, file } of bindings) {
+    if (spec === "spec/index.md" && rule.id === "checkout.payment" && file !== "src/ledger.ts") throw new Error("Invalid checkout ledger binding");
+  }
+  return { specs, bindings };
 }
 
 export function prepareCheckout(repository: string): string {
   const repo = realpathSync(repository);
   const root = path.join(repo, order);
   const before = fingerprint(repo, false);
-  for (const args of [["gen"], ["exec", "vibelang", "--noEmit", "-p", "tsconfig.json"]]) {
-    execFileSync("pnpm", args, { cwd: root, stdio: "inherit" });
-  }
+  checkoutSpecs(root);
+  execFileSync("pnpm", ["gen"], { cwd: root, stdio: "inherit" });
+  const model = inputDigest(repo, generated.map(inOrder));
+  const compiler = referenceCompiler(fromOrder(repo));
+  const result = compiler.run(root, ["--noEmit", "-p", "tsconfig.json", "--pretty", "false", "--explainFiles"], 8 * 1024 * 1024);
+  if (result.error) throw result.error;
+  const { imports, diagnostics } = compiler.project.parseExplainFiles(result.stdout + "\n" + result.stderr, root);
+  for (const issue of diagnostics) process.stderr.write(compiler.project.formatDiagnostic(issue) + "\n");
+  if (result.status !== 0 || diagnostics.some((issue) => issue.category === "error")) throw new Error("Cannot resolve checkout imports");
   const digest = fingerprint(repo, true);
-  const compiler = fromOrder(repo)("vibelang/project") as typeof Project;
-  const { imports, errors } = compiler.projectImports({ project: path.join(root, "tsconfig.json") });
-  if (errors.length) throw new Error("Cannot resolve checkout imports");
   for (const [file, target] of [
     ["gen/index.effect.vibe", "gen/index.ts"],
     ["src/app.vibe", "gen/index.effect.vibe"],
@@ -63,7 +83,9 @@ export function prepareCheckout(repository: string): string {
     const matches = imports.filter((edge) => edge.importer === source && path.resolve(path.dirname(source), edge.specifier) === dest);
     if (!matches.length || matches.some((edge) => edge.file !== dest)) throw new Error("Unresolved checkout import: " + file + " → " + target);
   }
-  if (before !== fingerprint(repo, false) || digest !== fingerprint(repo, true)) throw new Error("Checkout inputs changed during generation");
+  if (before !== fingerprint(repo, false) || model !== inputDigest(repo, generated.map(inOrder)) || digest !== fingerprint(repo, true)) {
+    throw new Error("Checkout inputs changed during generation");
+  }
   const target = path.join(repo, manifest);
   if ([path.dirname(target), target].some((file) => lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink())) {
     throw new Error("Redirected checkout manifest");

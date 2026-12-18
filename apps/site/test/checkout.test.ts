@@ -177,6 +177,7 @@ it("derives a pinned checkout from its own typed declarations and rejects stale 
   expect(code.some((text) => text.includes("export function paymentAllowed(") && text.includes("amount < order.due - order.paid"))).toBe(true);
   const bound = readFileSync(spec, "utf8");
   writeFileSync(spec, bound.replace("src/ledger.ts#paymentAllowed", "src/missing.ts#paymentAllowed"));
-  prepareCheckout(scratch.path);
+  expect(() => prepareCheckout(scratch.path)).toThrow(/checkout ledger binding/);
+  expect(readFileSync(stamp, "utf8")).toBe(strict.digest + "\n");
   expect(discover).toThrow(/checkout ledger binding/);
 });

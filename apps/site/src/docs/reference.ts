@@ -351,8 +351,12 @@ function extract(tree: Sources, history?: ReferenceHistory, context?: ReferenceC
     while (dir !== "." && !inputs.has(dir + "/package.json")) dir = path.posix.dirname(dir);
     return dir;
   };
+  const lineCounts = new Map<string, number>();
   const source = (file: string, line: number, end = line): Origin => {
-    if (!inputs.has(file) || line < 1 || end < line || end > tree.source(file).split("\n").length) throw new Error("Invalid reference span " + file);
+    if (!inputs.has(file) || line < 1 || end < line) throw new Error("Invalid reference span " + file);
+    const count = lineCounts.get(file) ?? tree.source(file).split("\n").length;
+    if (end > count) throw new Error("Invalid reference span " + file);
+    lineCounts.set(file, count);
     return { file, line, end, url: GITHUB_URL + "/blob/" + revision + "/" + file.split("/").map(encodeURIComponent).join("/") + "#L" + line + (end > line ? "-L" + end : "") };
   };
   const register = (file: string, kind: ReferenceFile["kind"]) => {
