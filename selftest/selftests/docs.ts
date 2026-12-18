@@ -273,6 +273,12 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     const workflow = parseDocument(read(".github/workflows/ci.yml")).toJS();
     assert.match(workflow.concurrency.group, /github\.run_attempt == '1' && github\.ref \|\| github\.run_id/);
     assert.equal(workflow.concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository == 'lalalune/vibestack' && github.run_attempt == '1') }}");
+    const offline = "github.event_name == 'push' && github.repository == 'lalalune/vibestack' && contains(github.event.head_commit.message, '[no deploy]')";
+    for (const name of ["deploy-site", "deploy-examples"]) {
+      const { concurrency } = parseDocument(read(".github/workflows/" + name + ".yml")).toJS();
+      assert.equal(concurrency.group, name + "-${{ " + offline + " && format('verify-{0}', github.run_attempt == '1' && github.ref || github.run_id) || github.ref }}");
+      assert.equal(concurrency["cancel-in-progress"], "${{ github.event_name == 'pull_request' || (" + offline + " && github.run_attempt == '1') }}");
+    }
     const jobs: Record<string, { if: string; needs?: string; strategy?: unknown; "runs-on": string }> = workflow.jobs;
     assert.equal(jobs.changes.if, "${{ github.event_name == 'pull_request' }}");
     assert.equal(jobs["verify-docs"].if, "${{ needs.changes.outputs.docs_only == 'true' }}");
@@ -612,12 +618,15 @@ describe("the documents name what exists", { concurrency: 4 }, () => {
     assert.ok(releaseSteps.some((step) => step.run === gate + "fallback" && step.if === "needs.verification.outputs.verified != 'true'" && !step["continue-on-error"]));
     assert.deepEqual(fallback.toSorted(), ["check", ...targetSelftests.map((task) => "//#" + task)].sort());
     const apps = ciJobs.verify.strategy?.matrix.include.find((entry) => entry.name === "verify-app-tests");
-    assert.equal(apps?.tasks, "test test:browser @repo/app#test:deploy");
+    const appTests = ["test", "test:browser", "@repo/app#test:deploy"];
+    assert.equal(apps?.tasks, appTests.join(" "));
+    const lint = listed("lint");
+    assert.deepEqual(lint, ["//#lint:js", "//#lint:css"]);
     const options = ["--log-order=stream", "--concurrency=2", "--summarize"];
     assert.deepEqual(fallbackCommands, [
-      ["build", "typecheck", "test", "test:browser", "@repo/app#test:deploy", ...options],
+      ["build", "typecheck", ...appTests, ...options],
       ["check", "--only", ...options, "--", "--frozen"],
-      ["//#lint:js", "//#lint:css", "//#analyze", ...options],
+      [...lint, "//#analyze", ...options],
       [...fallback.filter((task) => task !== "check"), ...options],
     ]);
     for (const [job, tasks] of Object.entries(required)) {

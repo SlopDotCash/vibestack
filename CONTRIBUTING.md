@@ -601,7 +601,8 @@ previous push's queued or running CI. A manual rerun has its own group
 so it can verify an older commit independently.
 
 A push with `[no deploy]` in the head commit message still verifies the site
-and examples locally on the runner and holds their live deployments.
+and examples locally on the runner. Each workflow replaces its previous
+verification-only run in a separate group, leaving live deployments alone.
 
 The `changes` job routes documentation-only changes through `verify-docs`
 and selects TypeScript, native, Solidity and differential checks for other

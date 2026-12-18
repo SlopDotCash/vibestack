@@ -15,8 +15,8 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy-examples-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: deploy-examples-${{ github.event_name == 'push' && github.repository == 'lalalune/vibestack' && contains(github.event.head_commit.message, '[no deploy]') && format('verify-{0}', github.run_attempt == '1' && github.ref || github.run_id) || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.repository == 'lalalune/vibestack' && contains(github.event.head_commit.message, '[no deploy]') && github.run_attempt == '1') }}
 
 permissions:
   contents: read
